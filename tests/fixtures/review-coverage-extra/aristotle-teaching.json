@@ -1,0 +1,99 @@
+{
+  "ops/aristotle.mjs": [
+    "tests/operator-docs.test.mjs",
+    "tests/operator-help.test.mjs"
+  ],
+  "ops/aristotle_bar.mjs": [
+    "tests/operator-docs.test.mjs"
+  ],
+  "ops/aristotle_brake.mjs": [
+    "tests/aristotle.test.mjs"
+  ],
+  "ops/aristotle_brief.mjs": [
+    "tests/aristotle.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "ops/aristotle_home.mjs": [
+    "tests/aristotle-bar.test.mjs"
+  ],
+  "ops/aristotle_session.mjs": [
+    "tests/aristotle.test.mjs"
+  ],
+  "ops/aristotle_store.mjs": [
+    "tests/aristotle.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "ops/aristotle_audio.mjs": [
+    "tests/aristotle.test.mjs"
+  ],
+  "ops/brainstorm.mjs": [
+    "tests/aristotle.test.mjs"
+  ],
+  "ops/tab_status.mjs": [
+    "tests/aristotle-bar.test.mjs"
+  ],
+  "templates/aristotle/practices.md": [
+    "tests/aristotle-brief.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "tests/fixtures/aristotle-provider.mjs": [
+    "tests/aristotle.test.mjs"
+  ],
+  "tests/fixtures/aristotle-ghostty.mjs": [
+    "tests/aristotle-bar.test.mjs"
+  ],
+  "tests/fixtures/aristotle-brake-claude.jsonl": [
+    "tests/aristotle.test.mjs",
+    "tests/aristotle-bar.test.mjs"
+  ],
+  "tests/fixtures/aristotle-brake-claude-answered.jsonl": [
+    "tests/aristotle.test.mjs",
+    "tests/aristotle-bar.test.mjs"
+  ],
+  "tests/fixtures/aristotle-brake-codex.jsonl": [
+    "tests/aristotle.test.mjs",
+    "tests/aristotle-bar.test.mjs"
+  ],
+  "tests/fixtures/aristotle-brake-codex-question.jsonl": [
+    "tests/aristotle-bar.test.mjs"
+  ],
+  "tests/fixtures/aristotle-brake-codex-idle.jsonl": [
+    "tests/aristotle-bar.test.mjs"
+  ],
+  "tests/fixtures/aristotle-worker.mjs": [
+    "tests/aristotle.test.mjs"
+  ],
+  "tests/fixtures/aristotle-player.mjs": [
+    "tests/aristotle.test.mjs"
+  ],
+  "tests/helpers/ops-fixture.mjs": [
+    "tests/aristotle.test.mjs",
+    "tests/aristotle-bar.test.mjs",
+    "tests/aristotle-brief.test.mjs"
+  ],
+  "plugin/lib/claude-paths.mjs": [
+    "tests/aristotle.test.mjs"
+  ],
+  "plugin/lib/config.mjs": [
+    "tests/aristotle.test.mjs",
+    "tests/aristotle-bar.test.mjs"
+  ],
+  "docs/ARISTOTLE.md": [
+    "tests/operator-docs.test.mjs"
+  ],
+  "bin/orbit": [
+    "tests/aristotle.test.mjs"
+  ],
+  "lib/operator-help.mjs": [
+    "tests/aristotle.test.mjs"
+  ],
+  "README.md": [
+    "tests/aristotle-brief.test.mjs"
+  ],
+  "docs/ARISTOTLE-VOICE.md": [
+    "tests/aristotle-brief.test.mjs"
+  ],
+  "ops/backlog_cli.mjs": [
+    "tests/aristotle.test.mjs"
+  ]
+}

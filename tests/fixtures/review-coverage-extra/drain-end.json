@@ -1,0 +1,8 @@
+{
+  "ops/design_map_refresh.mjs": [
+    "tests/drain.test.mjs",
+    "tests/program-runtime.test.mjs"
+  ],
+  "tests/fixtures/drain/drain-recording-spawn.mjs": "tests/drain.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/drain.test.mjs"
+}

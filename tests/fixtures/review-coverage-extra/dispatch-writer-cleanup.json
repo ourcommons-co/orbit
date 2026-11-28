@@ -1,0 +1,7 @@
+{
+  "tests/helpers/owned-processes.mjs": "tests/drain-prelaunch.test.mjs",
+  "tests/helpers/provider-launch.mjs": [
+    "tests/dispatch-headless.test.mjs",
+    "tests/drain-prelaunch.test.mjs"
+  ]
+}

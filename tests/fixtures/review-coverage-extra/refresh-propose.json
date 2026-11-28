@@ -1,0 +1,8 @@
+{
+  "ops/backlog_cli.mjs": ["tests/refresh-propose.test.mjs", "tests/refresh-propose-rows.test.mjs"],
+  "ops/backlog_refresh.mjs": ["tests/refresh-propose.test.mjs", "tests/refresh-propose-rows.test.mjs"],
+  "ops/refresh_propose.mjs": "tests/refresh-propose-rows.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/refresh-propose-rows.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/refresh-propose-rows.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/refresh-propose-rows.test.mjs"
+}

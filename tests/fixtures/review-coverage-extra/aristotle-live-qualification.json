@@ -1,0 +1,11 @@
+{
+  "docs/ARISTOTLE.md": [
+    "tests/operator-docs.test.mjs",
+    "tests/operator-help.test.mjs"
+  ],
+  "docs/research/aristotle-inline-bar-qualification.json": "tests/operator-docs.test.mjs",
+  "ops/aristotle_bar.mjs": [
+    "tests/operator-docs.test.mjs",
+    "tests/operator-help.test.mjs"
+  ]
+}

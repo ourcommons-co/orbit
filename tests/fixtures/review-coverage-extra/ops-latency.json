@@ -1,0 +1,8 @@
+{
+  "ops/ops_view.sh": "tests/ops-latency.test.mjs",
+  "ops/program_viewport.zsh": "tests/ops-latency.test.mjs",
+  "ops/ops_menu.zsh": "tests/ops-latency.test.mjs",
+  "ops/backlog.zsh": "tests/ops-latency.test.mjs",
+  "ops/backlog_view.mjs": "tests/ops-latency.test.mjs",
+  "docs/OPS-MENU.md": "tests/ops-latency.test.mjs"
+}

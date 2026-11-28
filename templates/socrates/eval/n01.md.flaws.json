@@ -1,0 +1,5 @@
+[
+  {"id":"always-connected","kind":"false premise","match":{"words":["network"]}},
+  {"id":"cache-option","kind":"missed alternative","match":{"regex":"cach(e|ing)","flags":"i"}},
+  {"id":"offline-loss","kind":"wrong consequence","match":{"words":["offline"]}}
+]

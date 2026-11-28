@@ -1,0 +1,1 @@
+- After `orbit update`, a direct headless dispatch from an agent session's shell is refused before the main checkout is pulled or a worktree is cut, in every routing mode. Run it from your own terminal, script or `orbit drain`.

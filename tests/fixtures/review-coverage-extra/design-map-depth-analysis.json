@@ -1,0 +1,30 @@
+{
+  "docs/research/design-map-depth.md": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/extract.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/judge.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/library.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/packet.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/run.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/public/pilot.json": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/public/sizing.json": "tests/design-map-depth-analysis.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/beam.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/codex-call.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/freeze.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/privacy.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/sample.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/section-index.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "lib/mirror-adapter.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "ops/design_map.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "ops/design_map_jev.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "ops/design_map_provider.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "ops/design_map_resident.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "ops/design_map_segment.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "plugin/lib/config.mjs": "tests/design-map-depth-analysis.test.mjs",
+  "docs/research/design-map-depth/analyze.mjs": [
+    "tests/design-map-depth-final.test.mjs",
+    "tests/design-map-depth-source.test.mjs",
+    "tests/design-map-depth-substitution.test.mjs"
+  ],
+  "tests/helpers/child-status.mjs": "tests/design-map-depth-analysis.test.mjs"
+}

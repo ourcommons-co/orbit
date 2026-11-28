@@ -1,0 +1,43 @@
+name: full-run-watch
+# GitHub delays and drops the test workflow's schedule, and a version needs a green full macOS run on main
+# (.github/workflows/version.yml). Each tick requests one full run for a slot left unserved past its grace, at most once
+# per slot, and says in its summary why it did or did not, and which test held the last version back
+# (ops/full_run_watch.mjs; docs/OPS-MENU.md, "Orbit's versions"). A workflow of its own, not the lander's tick: the
+# lander does not always run. Its own schedule can be late too, so every finished main push run ticks it as well.
+# It also recovers an untagged tip once: failed jobs of a timed-out push, or the version run that finished before
+# Linux. GitHub's run_attempt records the retry across runners; summaries and orbit status explain push holds.
+on:
+  schedule:
+    - cron: '47 * * * *'
+  workflow_run:
+    workflows: [test]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+# One tick at a time: a tick that requested a run waits until GitHub lists it, so the next one sees the slot served.
+concurrency:
+  group: full-run-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    timeout-minutes: 5
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0   # the flake check compares a test file between two full runs' commits
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      - name: watch the full run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node ops/full_run_watch.mjs watch

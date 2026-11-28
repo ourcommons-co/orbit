@@ -1,0 +1,390 @@
+{
+  "schema": "pr-closure-evidence-reuse/1",
+  "collected_at": "2026-10-19T11:15:49.314Z",
+  "note": "Existing ordinary runs only: GitHub run metadata and git diffs between consecutive published PR heads. No suite or benchmark was run.",
+  "pr_range": [
+    389,
+    430
+  ],
+  "prs": 42,
+  "publications": 59,
+  "follow_ups": [
+    {
+      "pr": 389,
+      "from_run": 38859645986,
+      "from_head": "1fb10e115df09545ac4635153877e32b7906e590",
+      "from_conclusion": "failure",
+      "to_run": 38861237281,
+      "to_head": "c12dd9aaa9f23cd5f79d92805f1cf49fa3c37f33",
+      "to_conclusion": "success",
+      "paths": [
+        "docs/plans/validation-delivery/local-slot/EVIDENCE.md",
+        "docs/plans/validation-delivery/local-slot/VALIDATION.json",
+        "tests/ops-load.test.mjs"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 391,
+      "from_run": 38871265822,
+      "from_head": "a261e166755451ab0f155bb7db11648b58cdaafb",
+      "from_conclusion": "failure",
+      "to_run": 38874460593,
+      "to_head": "6a857f314c69b36408bdc120fd55f6ef1be3569d",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/ch-mv9f0fmrn54s.md",
+        "docs/plans/validation-delivery/ci-evidence/CH-MV9F0FMRN54S.md",
+        "ops/agents.zsh",
+        "tests/ops-worktrees.test.mjs"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 397,
+      "from_run": 38999794396,
+      "from_head": "ffd55ca2c980bff2d9a07bf19d740a056c63a118",
+      "from_conclusion": "success",
+      "to_run": 39000664983,
+      "to_head": "e741236855c9a0ad1751cb3a2a39e92cb9f593c8",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/ch-mvbt0995y5fa.md",
+        "backlog/ch-mvbt0995y5fa.md",
+        "docs/plans/validation-delivery/ci-evidence/CH-MVBT0995Y5FA.md"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 400,
+      "from_run": 39007608400,
+      "from_head": "0281a2d6c5f4d9770370684100b049bae1b574d4",
+      "from_conclusion": "success",
+      "to_run": 39008470260,
+      "to_head": "8bbc4d6efb40c98ef57f978b2119fbd4755632cc",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/ch-mvbusehrw81n.md",
+        "backlog/ch-mvbusehrw81n.md",
+        "docs/plans/validation-delivery/ci-evidence/CH-MVBUSEHRW81N.md"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 404,
+      "from_run": 39021687420,
+      "from_head": "c13ff84830a4ecc8c665ce669e612817c085742e",
+      "from_conclusion": "success",
+      "to_run": 39022647769,
+      "to_head": "04144f584f8bc5917d342ddfab8a093b78beb961",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/ch-mvc5hj6rob1p.md",
+        "backlog/ch-mvc5hj6rob1p.md",
+        "docs/plans/validation-delivery/ci-evidence/CH-MVC5HJ6ROB1P.md"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 411,
+      "from_run": 39083249897,
+      "from_head": "4425108458daa26365387ecd296dbc54c89cce8b",
+      "from_conclusion": "success",
+      "to_run": 39090024257,
+      "to_head": "25531139f5573d26544d9fce3c17d6add9a4a153",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/bf-mv8969ruq0t0.md",
+        "docs/plans/validation-delivery/fixture-reliability/BF-MV8969RUQ0T0.jsonl",
+        "docs/plans/validation-delivery/fixture-reliability/BF-MV8969RUQ0T0.md"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 411,
+      "from_run": 39090024257,
+      "from_head": "25531139f5573d26544d9fce3c17d6add9a4a153",
+      "from_conclusion": "success",
+      "to_run": 39100992661,
+      "to_head": "05108f998aa18652bcff7df3e8e560e613102eea",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/bf-mv885g6b9x8l.md",
+        "backlog/archive/bf-mv8969ruq0t0.md",
+        "backlog/bf-mv885g6b9x8l.md",
+        "backlog/bf-mv8969ruq0t0.md",
+        "backlog/bf-mvd9fjjzglyk.md",
+        "backlog/t-mv72z1bv9w7q.md",
+        "docs/plans/validation-delivery/fixture-reliability/BF-MV8969RUQ0T0-local-suite.txt",
+        "docs/plans/validation-delivery/fixture-reliability/BF-MV8969RUQ0T0.jsonl",
+        "docs/plans/validation-delivery/fixture-reliability/BF-MV8969RUQ0T0.md",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV72Z1BV9W7Q.jsonl",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV72Z1BV9W7Q.md",
+        "tests/install.test.mjs"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 412,
+      "from_run": 39094433740,
+      "from_head": "62074fd8faa4af9a5071791cb09fbf0e494b55f0",
+      "from_conclusion": "success",
+      "to_run": 39095087890,
+      "to_head": "82e434d20b5dadaf0542a803e15afcc74cfb4880",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/t-mv72z1bv9w7q.md",
+        "backlog/t-mv72z1bv9w7q.md"
+      ],
+      "class": "closing-task-file-only",
+      "body_changed": true
+    },
+    {
+      "pr": 412,
+      "from_run": 39095087890,
+      "from_head": "82e434d20b5dadaf0542a803e15afcc74cfb4880",
+      "from_conclusion": "success",
+      "to_run": 39097977740,
+      "to_head": "463534c0fa3ecc1235d730dbf00299352c53e89e",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/t-mv72z1bv9w7q.md",
+        "backlog/t-mv72z1bv9w7q.md",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV72Z1BV9W7Q.md"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 413,
+      "from_run": 39104053210,
+      "from_head": "ccfddf4b1576f8bf6b5a7d5c1fa97b1b36fe4e3d",
+      "from_conclusion": "success",
+      "to_run": 39174030707,
+      "to_head": "96f2e3e4bb89ed3087a0a70c68b2096d5dcaaebf",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/t-mv9bhcoqa6vr.md",
+        "backlog/t-mv9bhcoqa6vr.md",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-diagnostic-capture-checks.txt",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-diagnostic-suite-output.txt",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-diagnostic-suite.jsonl",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-diagnostic-suite.md",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-holder-investigation-checks.txt",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-holder-investigation.jsonl",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-holder-investigation.md",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR.md",
+        "tests/ops-load.test.mjs"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 413,
+      "from_run": 39174030707,
+      "from_head": "96f2e3e4bb89ed3087a0a70c68b2096d5dcaaebf",
+      "from_conclusion": "success",
+      "to_run": 39175329428,
+      "to_head": "b348baf2b78fe17b0afa683789e393a0f921ec41",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/t-mv9bhcoqa6vr.md",
+        "docs/plans/validation-delivery/ci-evidence/CH-MVC5HJ6ROB1P.md",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-diagnostic-suite.md",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-provenance-fallback.json",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-provenance-fallback.md"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 414,
+      "from_run": 39124747213,
+      "from_head": "47c402b41a9298bb3fa10fa3bec4dc9e1a851481",
+      "from_conclusion": "success",
+      "to_run": 39178892820,
+      "to_head": "3faddb196a480966cd8db01499a2c65a1d82dd24",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/rs-mva7hzqgj4pk.md",
+        "backlog/archive/t-mv9bhcoqa6vr.md",
+        "backlog/bf-mvdfwphuuv2j.md",
+        "backlog/do-mv9gskk9m00l.md",
+        "backlog/rs-mva7hzqgj4pk.md",
+        "backlog/t-mv9bhcoqa6vr.md",
+        "docs/plans/validation-delivery/RUNBOOK.md",
+        "docs/plans/validation-delivery/ci-evidence/CH-MVC5HJ6ROB1P.md",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-diagnostic-capture-checks.txt",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-diagnostic-suite-output.txt",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-diagnostic-suite.jsonl",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-diagnostic-suite.md",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-holder-investigation-checks.txt",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-holder-investigation.jsonl",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-holder-investigation.md",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-local-suite.txt",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-provenance-fallback.json",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-provenance-fallback.md",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR-reproduction.txt",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR.jsonl",
+        "docs/plans/validation-delivery/fixture-reliability/T-MV9BHCOQA6VR.md",
+        "docs/plans/validation-delivery/validation-decision/PLAN.md",
+        "docs/plans/validation-delivery/validation-decision/RS-MVA7HZQGJ4PK.md",
+        "docs/plans/validation-delivery/validation-decision/SOCRATES-S2-DISPOSITIONS.md",
+        "docs/plans/validation-delivery/validation-decision/SOCRATES-S2-FINAL.md",
+        "docs/research/validation-after-optimisation-options-comparison.md",
+        "docs/research/validation-after-optimisation.json",
+        "docs/research/validation-after-optimisation.md",
+        "tests/helpers/cli-cost-preload.cjs",
+        "tests/helpers/cli-cost.mjs",
+        "tests/ops-load.test.mjs",
+        "tests/ops-program-watch.test.mjs"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 415,
+      "from_run": 39180915190,
+      "from_head": "99965c25fa204de2a931cb6fe920f39077f4154c",
+      "from_conclusion": "success",
+      "to_run": 39182494250,
+      "to_head": "a8680dc66b1c519c584567c089d9db6ad20fd996",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/do-mv9gskk9m00l.md",
+        "backlog/do-mv9gskk9m00l.md",
+        "docs/plans/validation-delivery/RUNBOOK.md",
+        "docs/plans/validation-delivery/validation-decision/DO-MV9GSKK9M00L.md"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 418,
+      "from_run": 39196077979,
+      "from_head": "24f7a235f24216733f14ec67badb6b23f4fc12cc",
+      "from_conclusion": "failure",
+      "to_run": 39198651263,
+      "to_head": "dcb9e48120517cd5122ddd33a3715f0b5c43b77c",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/archive/ch-mvemuce0j54r.md",
+        "backlog/ch-mvemuce0j54r.md",
+        "backlog/ch-mven9tdhonja.md",
+        "backlog/t-mveq1m3ruvo2.md"
+      ],
+      "class": "backlog-other",
+      "body_changed": null
+    },
+    {
+      "pr": 420,
+      "from_run": 39197767409,
+      "from_head": "10e57639c4411b62bc32aff980ad4cb3931f4ba7",
+      "from_conclusion": "failure",
+      "to_run": 39198928341,
+      "to_head": "a327b78bea424fe3dd710809a5b03c309dde5061",
+      "to_conclusion": "failure",
+      "paths": [
+        "backlog/archive/bf-mvd9fjjzglyk.md",
+        "backlog/bf-mvd9fjjzglyk.md",
+        "backlog/bf-mvepbtqn4a6m.md",
+        "tests/helpers/backlog-view-pty.py",
+        "tests/ops-ui.test.mjs"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    },
+    {
+      "pr": 420,
+      "from_run": 39198928341,
+      "from_head": "a327b78bea424fe3dd710809a5b03c309dde5061",
+      "from_conclusion": "failure",
+      "to_run": 39200061386,
+      "to_head": "a5bc5fe08824bd0794afa946a5875f7a3b0200d9",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/t-mverdq0by13u.md"
+      ],
+      "class": "backlog-other",
+      "body_changed": null
+    },
+    {
+      "pr": 426,
+      "from_run": 39212977040,
+      "from_head": "2c6c8871e436bb980426bb4a86e7508fe9e61ae7",
+      "from_conclusion": "failure",
+      "to_run": 39236756392,
+      "to_head": "e2fec5cc9ea5bb3350c4febc25d0ef4f615fec29",
+      "to_conclusion": "success",
+      "paths": [
+        "backlog/bf-mvf3qintk7wu.md",
+        "backlog/t-mverdq0by13u.md",
+        "tests/helpers/backlog-view-pty.py",
+        "tests/ops-ui.test.mjs"
+      ],
+      "class": "non-backlog",
+      "body_changed": null
+    }
+  ],
+  "backlog_only_runs": [
+    {
+      "run": 39186869647,
+      "event": "pull_request",
+      "conclusion": "success",
+      "created_at": "2026-10-19T01:46:20Z",
+      "backlog_job": {
+        "started_at": "2026-10-19T01:46:34Z",
+        "completed_at": "2026-10-19T01:47:07Z",
+        "conclusion": "success"
+      },
+      "ci_ok_completed_at": "2026-10-19T01:47:13Z",
+      "run_to_ci_ok_s": 53
+    },
+    {
+      "run": 39212437193,
+      "event": "pull_request",
+      "conclusion": "success",
+      "created_at": "2026-10-19T06:52:24Z",
+      "backlog_job": {
+        "started_at": "2026-10-19T06:52:44Z",
+        "completed_at": "2026-10-19T06:53:11Z",
+        "conclusion": "success"
+      },
+      "ci_ok_completed_at": "2026-10-19T06:53:18Z",
+      "run_to_ci_ok_s": 54
+    },
+    {
+      "run": 39213528205,
+      "event": "pull_request",
+      "conclusion": "success",
+      "created_at": "2026-10-19T07:03:16Z",
+      "backlog_job": {
+        "started_at": "2026-10-19T07:03:29Z",
+        "completed_at": "2026-10-19T07:03:57Z",
+        "conclusion": "success"
+      },
+      "ci_ok_completed_at": "2026-10-19T07:04:02Z",
+      "run_to_ci_ok_s": 46
+    },
+    {
+      "run": 39214985858,
+      "event": "pull_request",
+      "conclusion": "success",
+      "created_at": "2026-10-19T07:16:58Z",
+      "backlog_job": {
+        "started_at": "2026-10-19T07:17:14Z",
+        "completed_at": "2026-10-19T07:17:52Z",
+        "conclusion": "success"
+      },
+      "ci_ok_completed_at": "2026-10-19T07:17:58Z",
+      "run_to_ci_ok_s": 60
+    }
+  ]
+}

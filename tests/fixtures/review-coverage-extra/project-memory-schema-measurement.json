@@ -1,0 +1,6 @@
+{
+  "docs/research/project-memory-outcome/schema-measurement.mjs": ["tests/project-memory-schema-measurement.test.mjs"],
+  "docs/research/project-memory-outcome/schema-measurement.json": ["tests/project-memory-schema-measurement.test.mjs"],
+  "docs/research/project-memory-outcome/schema-measurement.md": ["tests/project-memory-schema-measurement.test.mjs"],
+  "docs/research/project-memory-delivery.md": ["tests/project-memory-schema-measurement.test.mjs"]
+}

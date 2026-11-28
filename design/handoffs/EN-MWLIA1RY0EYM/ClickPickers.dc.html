@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Click instead of type: Morse options, mint proposals and multi-dispatch</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;800&amp;display=swap">
+<style>
+body{margin:0;background:#0d0e14}
+a{color:#7dcfff}a:hover{color:#c0caf5}
+.ln{white-space:pre;overflow:hidden;height:19px}
+.act{font:inherit;cursor:pointer;height:30px;padding:0 14px;border-radius:0}
+.act:focus-visible{outline:1px solid #7dcfff;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 560px; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 19px; font-weight: 500; color: #c0caf5">
+
+  <!-- 1. Morse options -->
+  <div style="background: #1a1b26; border: 1px solid #3b4261; padding: 8px 12px; display: flex; flex-direction: column">
+    <div class="ln" style="color: #7aa2f7; font-weight: 800">1 · MORSE OPTIONS · keys or clicks</div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln"><span style="color: #a9b1d6">codex · T-MW1Q</span> <span style="color: #737aa2">· worker · unverified</span></div>
+    <div class="ln">Which parser should the importer use?</div>
+    <div class="ln"> </div>
+    <div class="ln" style="background: #292e42"><span style="color: #7dcfff">▶ 1  yaml</span>   <span style="color: #9ece6a">↩ Morse · suggestion</span></div>
+    <div class="ln">  2  json</div>
+    <div class="ln">  3  toml</div>
+    <div class="ln">  <span style="color: #737aa2">4  type your own answer…</span></div>
+    <div class="ln"> </div>
+    <div class="ln"><span style="color: #7dcfff">  click</span><span style="color: #a9b1d6"> a row selects it</span></div>
+    <div class="ln"><span style="color: #7dcfff">  double-click</span><span style="color: #a9b1d6"> opens the review</span></div>
+    <div class="ln"><span style="color: #a9b1d6">  saving happens only on the review screen</span></div>
+    <div style="flex: 1"></div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln" style="color: #737aa2">1-9 pick · tab next · enter review · esc leave</div>
+  </div>
+
+  <!-- 2. Mint proposal -->
+  <div style="background: #1a1b26; border: 1px solid #3b4261; padding: 8px 12px; display: flex; flex-direction: column">
+    <div class="ln" style="color: #7aa2f7; font-weight: 800">2 · MINT PROPOSAL · one choice</div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln"><span style="color: #ff9e64">✋</span> claude · EN-MWK1 <span style="color: #a9b1d6">proposes a task</span></div>
+    <div class="ln" style="color: #737aa2">  worker · unverified · 2m</div>
+    <div class="ln"><span style="color: #7aa2f7">  title  </span> Show a pending transfer in BACKLOG</div>
+    <div class="ln"><span style="color: #7aa2f7">  type   </span> EN · from EN-MWK1WL0D7XVX</div>
+    <div style="white-space: pre-wrap; padding-left: 11ch; color: #a9b1d6">BACKLOG rows give no sign that a worktree is mid-transfer, so a task can look idle while it is moving.</div>
+    <div class="ln"> </div>
+    <div class="ln" style="background: #292e42"><span style="color: #7dcfff">▶ 1  Mint it</span>       <span style="color: #737aa2">opens MINT, prefilled</span></div>
+    <div class="ln">  2  Edit first    <span style="color: #737aa2">MINT, draft editable</span></div>
+    <div class="ln">  3  Discard       <span style="color: #737aa2">asks for a reason</span></div>
+    <div class="ln"> </div>
+    <div class="ln"><span style="color: #ff9e64">  only you decide · Morse never answers these</span></div>
+    <div class="ln" style="color: #a9b1d6">  MINT still interviews and confirms</div>
+    <div style="flex: 1"></div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln" style="color: #737aa2">1-3 pick · enter review · esc leave waiting</div>
+  </div>
+
+  <!-- 3. Multi-dispatch -->
+  <div style="background: #161f1c; border: 1px solid #3b4261; padding: 8px 12px; display: flex; flex-direction: column">
+    <div class="ln" style="color: #7aa2f7; font-weight: 800">3 · BACKLOG · mark, then dispatch once</div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln"><span style="color: #7dcfff; font-weight: 800">ready</span><span style="color: #737aa2">  for me · in flight · blocked · all</span></div>
+    <div class="ln"><span style="color: #9ece6a">✓</span> BF-MWK1WKDY0LW4  ask guard → morse ask</div>
+    <div class="ln"><span style="color: #9ece6a">✓</span> BF-MWK1WNTJ42C1  Morse test files</div>
+    <div class="ln" style="background: #292e42"><span style="color: #9ece6a">✓</span><span style="color: #7dcfff"> EN-MWLIA2KXVLJT  OSC 8 links</span></div>
+    <div class="ln"><span style="color: #737aa2">·</span> EN-MWLIA2Q0FPIM  clickable hints</div>
+    <div class="ln"> </div>
+    <div style="border: 1px solid #ff9e64; padding: 6px 10px; display: flex; flex-direction: column">
+      <div class="ln"><span style="color: #ff9e64; font-weight: 800">DISPATCH 3 TASKS</span><span style="color: #737aa2"> · claude</span></div>
+      <div class="ln"><span style="color: #9ece6a">  ● 2 start now</span><span style="color: #737aa2"> · ceiling 2 workers</span></div>
+      <div class="ln"><span style="color: #bb9af7">  ⏸ 1 waits for a slot</span></div>
+      <div class="ln"><span style="color: #737aa2">  ready checked · admission shared</span></div>
+      <div style="display: flex; gap: 10px; margin-top: 6px">
+        <button class="act" style="background: #7dcfff; color: #1a1b26; border: 1px solid #7dcfff; font-weight: 800">Dispatch 3</button>
+        <button class="act" style="background: transparent; color: #a9b1d6; border: 1px solid #3b4261">Cancel</button>
+      </div>
+    </div>
+    <div style="flex: 1"></div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln" style="color: #737aa2">tab or click mark · ctrl-a all · d dispatch 3</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

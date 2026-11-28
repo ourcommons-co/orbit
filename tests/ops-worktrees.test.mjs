@@ -1,0 +1,1893 @@
+// Ops → WORKTREES, map and clean up in one view (docs/OPS-MENU.md, "WORKTREES").
+// MAP and CLEAN UP scanned the same worktrees twice, drew them in two renderers that disagreed (wt_map.py
+// kept its own cut-down copy of the clean-up verdict), and enter on CLEAN UP removed worktrees with no
+// look first. One row now opens one view, and only a key inside it cleans:
+//   worktrees row opens the view   one row, its label, and enter removing nothing
+//   clean key re-judges            c runs the unchanged _wt_clean (fetch, fresh judgement), then reloads;
+//                                  n runs the dry run
+//   trunk band                     the trunk line, unlanded and parked branches, the main checkout's
+//                                  behind count; per worktree the folder it sits inside and its open tabs
+//   tab warns only when active     a tab or shell is a plain line; a non-agent process still running in
+//                                  an eligible worktree is a warning that never stops the clean
+//   one judge                      every ✓ and ✗ comes from _wt_clean's records, and wt_map.py is gone
+//   wt map opens the view          the alias, and wt clean / wt clean -n printing what they always did
+//   keeps menu uplift              the cached pane with its summary, and the clean key's progress and toast
+//   preview ages survive a vanishing worktree   _wt_times and _age print - and no error for a worktree the clean
+//                                  removes while the view's preview still scans it
+// Each zsh contract has source assertions and runs the real functions against a throwaway fixture
+// wherever zsh exists, including the Ubuntu PR shards and post-submit macOS. The renderer
+// (clean_view.mjs) and ops_view.sh run everywhere.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { band, openIn, parse, render, transferMarker, TRANSFER_PENDING, visibleWidth } from '../ops/clean_view.mjs';
+import { attentionOf } from '../lib/morse/attention.mjs';
+import { TRANSFER_STATES } from '../lib/morse/contracts.mjs';
+import { emptyState, transact } from '../lib/morse/store.mjs';
+import * as cleanView from '../ops/clean_view.mjs';
+import { backgroundLabel, headlessOrigin } from '../ops/agent_labels.mjs';
+import * as resume from '../ops/stranded_resume.mjs';
+
+import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
+import { readPidFile } from './helpers/pid-file.mjs';
+import { hermeticGit } from './helpers/hermetic-git.mjs';
+import { readerClock } from './helpers/reader-clock.mjs';
+import { localePs } from './helpers/locale-ps.mjs';
+import { localeLsof, lsofNames } from './helpers/locale-lsof.mjs';
+import { hermeticEnv } from './helpers/hermetic-env.mjs';
+import { recoverTrash } from './helpers/trash-recovery.mjs';
+import { waitForResidentCleanup } from './helpers/resident-cleanup.mjs';
+import { once } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { ownedProcesses } from './helpers/owned-processes.mjs';
+import { readPs, waitForExit } from './helpers/probe.mjs';
+import { spawnExited } from './helpers/child-status.mjs';
+import { SWEEP_WAIT_MS, withTransition } from '../plugin/lib/worktree-owner.mjs';
+
+// The fixture project's base branch, for the views rendered in this process (the shell exports it for its own).
+process.env.ORBIT_BASE = 'staging';
+/** A child's environment: hermeticEnv, the same base, then extra. */
+const childEnv = (extra = {}) => hermeticEnv({ ORBIT_BASE: 'staging', ...extra });
+const OPS = fileURLToPath(new URL('../ops/', import.meta.url)).replace(/\/$/, '');
+const AGENTS = join(OPS, 'agents.zsh');
+const VIEW = join(OPS, 'ops_view.sh');
+const RENDER = join(OPS, 'clean_view.mjs');
+const read = (f) => readFileSync(f, 'utf8');
+const SRC = read(AGENTS);
+const MENU = read(join(OPS, 'ops_menu.zsh'));
+const onPath = (bin) => spawnSync('sh', ['-c', `command -v ${bin}`]).status === 0;
+const NO_ZSH = onPath('zsh') ? false : 'zsh is not installed here (the CI runner); the source-level tests pin this contract';
+const plain = (s) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const LABEL = 'WORKTREES: map and clean up';
+const TITLE = 'worktrees: map and clean up';
+
+test('codex daemon task is not Agent View: WORKTREES row tips', () => {
+  for (const tool of ['codex', 'claude']) {
+    const facts = parse(`AGENT\t${tool}:42\t${tool}\t42\t\tbg\tworking\t0\t/w/task\t\t\nHOLD\t/w/task\t${tool}:42\tchild\t0\t`);
+    const tip = cleanView.rowAction({ path: '/w/task', blockers: [] }, facts).tip;
+    if (tool === 'codex') {
+      assert.match(tip, /Codex.*codex agents/);
+      assert.doesNotMatch(tip, /Agent View|claude agents/);
+    } else assert.match(tip, /Agent View \(claude agents\)/);
+  }
+});
+
+test('codex daemon task is not Agent View: shell navigation and fallback', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.wt('daemon');
+  for (const tool of ['codex', 'claude']) {
+    const holds = `AGENT\t${tool}:42\t${tool}\t42\t\tbg\tworking\t0\t${dir}\t\t\nHOLD\t${dir}\t${tool}:42\tchild\t0\t`;
+    for (const target of [{ path: dir, agent: `${tool}:42` }, { path: dir }]) {
+      const token = Buffer.from(JSON.stringify(target)).toString('base64url');
+      const r = fx.run(`_wt_view_action goto ${token}`, { holds });
+      assert.equal(r.status, 0, r.stderr);
+      if (tool === 'codex') {
+        assert.match(r.stdout, /Codex.*codex agents/);
+        assert.doesNotMatch(r.stdout, /Agent View|claude agents/);
+      } else assert.match(r.stdout, /Agent View \(claude agents\)/);
+    }
+  }
+  const token = Buffer.from(JSON.stringify({ path: dir })).toString('base64url');
+  const missing = fx.run(`_wt_view_action goto ${token}`);
+  assert.match(missing.stdout, /No live agent tab/);
+  assert.doesNotMatch(missing.stdout, /Agent View|claude agents/);
+});
+
+test('codex daemon task is not Agent View: shell messages share provider labels', () => {
+  assert.match(body(SRC, '_wt_agent_go'), /agent_labels\.mjs.*background.*"\$tool"/);
+  assert.doesNotMatch(body(SRC, '_wt_agent_go') + body(SRC, '_wt_view_action'), /Agent View|claude agents/);
+});
+
+test('origin: headless run providers override the shared Claude worktree path', { skip: NO_ZSH }, t => {
+  const fx = fixture(t);
+  for (const provider of ['claude', 'codex', 'mirror', 'antigravity']) {
+    const dir = fx.wt(provider), run = join(fx.main, '.orbit', 'dispatch', provider);
+    mkdirSync(run, { recursive: true });
+    writeFileSync(join(run, 'run.json'), JSON.stringify({ provider, worktree: dir, started: '2026-01-01T00:00:00Z' }));
+    const before = read(join(run, 'run.json'));
+    const r = fx.run(`_wt_origin '${dir}'`);
+    assert.equal(read(join(run, 'run.json')), before, 'origin lookup leaves the record unchanged');
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), `${provider} headless`);
+  }
+  assert.doesNotMatch(SRC, /bg = background Claude session/);
+});
+
+test('origin: missing or malformed records never infer a provider from the path', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.wt('unknown');
+  assert.equal(fx.run(`_wt_origin '${dir}'`).stdout.trim(), 'bg');
+  const run = join(fx.main, '.orbit', 'dispatch', 'broken');
+  mkdirSync(run, { recursive: true });
+  writeFileSync(join(run, 'run.json'), '{broken');
+  const r = fx.run(`_wt_origin '${dir}'`);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'bg');
+});
+
+test('origin: configured state, newest run and unknown providers are explicit', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.wt('reused'), state = join(fx.base, 'state');
+  for (const [id, provider, started] of [['old', 'codex', '2026-01-01'], ['new', 'mirror', '2026-02-01']]) {
+    const run = join(state, 'dispatch', id);
+    mkdirSync(run, { recursive: true });
+    writeFileSync(join(run, 'run.json'), JSON.stringify({ provider, worktree: dir, started }));
+  }
+  const r = fx.run(`_wt_origin '${dir}'`, { env: { ORBIT_STATE_DIR: state } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'mirror headless');
+  writeFileSync(join(state, 'dispatch', 'new', 'run.json'), JSON.stringify({ provider: 'future', worktree: dir, started: '2026-02-01' }));
+  assert.equal(headlessOrigin(state, dir), 'headless unknown');
+  assert.equal(headlessOrigin(state, fx.wt('unrelated')), '');
+  assert.equal(backgroundLabel(''), 'background session (provider unknown)');
+  assert.match(backgroundLabel('mirror'), /Mirror.*orbit dispatch status/);
+  assert.match(backgroundLabel('antigravity'), /Antigravity.*orbit dispatch status/);
+  assert.match(backgroundLabel('chain'), /chain.*orbit status/);
+});
+
+// These catch missing navigation, treating pushed work as local, and dropping restore context.
+test('worktree actions: live agents navigate, idle dirty or unpushed trees resume, other rows explain why', () => {
+  assert.equal(typeof cleanView.rowAction, 'function');
+  const wt = { path: '/w/one', branch: 'feat/one', blockers: [{ kind: 'dirty', detail: '1 0' }] };
+  const agent = { key: 'codex:42', tool: 'codex', pid: '42', cwd: '/w/one', kind: 'interactive' };
+  const facts = { agents: new Map([[agent.key, agent]]), holds: new Map(), procs: [] };
+  const go = cleanView.rowAction(wt, { ...facts, holds: new Map([['one', { wt: wt.path, key: agent.key }]]) });
+  assert.equal(go.kind, 'goto');
+  assert.equal(go.agent.key, 'codex:42');
+  assert.match(go.tip, /enter.*tab/i);
+  assert.match(go.tip, /cannot resume.*live agent/i);
+  assert.equal(cleanView.rowAction(wt).kind, 'resume');
+  const clean = { ...wt, blockers: [] };
+  assert.equal(cleanView.rowAction(clean, { unpushed: 2 }).kind, 'resume');
+  assert.match(cleanView.rowAction(clean, { unpushed: 0 }).tip, /cannot resume.*no uncommitted or unpushed/i);
+  assert.match(cleanView.rowAction(null).tip, /cannot resume/i);
+  const job = { ...wt, blockers: [{ kind: 'job', detail: 'job-1' }, ...wt.blockers] };
+  assert.match(cleanView.rowAction(job).tip, /Agent View.*job-1/);
+  assert.equal(cleanView.rowAction(job).kind, 'goto');
+  const bg = { ...agent, tool: 'claude', kind: 'bg' };
+  assert.match(cleanView.agentAction(bg).tip, /background.*Agent View/i);
+});
+
+test('worktree actions: restore bar names conversation age, handoff or task record and fresh', () => {
+  assert.equal(typeof cleanView.rowAction, 'function');
+  const wt = { path: '/w/one', branch: 'feat/one', blockers: [{ kind: 'dirty' }] };
+  for (const [context, pattern] of [
+    [{ source: 'conversation', engine: 'codex', session: 'thread-id', at: 1999992800 }, /r.*codex conversation.*thread-id.*2h ago/i],
+    [{ source: 'handoff', handoff: 'Saved next step' }, /r.*handoff\.md/i],
+    [{ source: 'task' }, /r.*task record/i],
+  ]) {
+    const action = cleanView.rowAction(wt, { context, now: 2000000000 });
+    assert.match(action.tip, pattern);
+    assert.match(action.tip, /R.*fresh/);
+  }
+});
+
+test('worktree actions: terminal mapping follows agent ancestry, never a sibling process or a title', () => {
+  assert.equal(typeof cleanView.agentAction, 'function');
+  const agent = { key: 'codex:42', tool: 'codex', pid: '42', cwd: '/w/one', kind: 'interactive' };
+  const procs = [{ pid: '42', ppid: '11' }, { pid: '11', ppid: '1' }, { pid: '12', ppid: '1' }];
+  assert.equal(cleanView.agentAction(agent, { procs, terminals: new Map([['11', 'term-uuid']]) }).terminal, 'term-uuid');
+  assert.equal(cleanView.agentAction(agent, { procs, terminals: new Map([['12', 'other-term']]) }).terminal, null);
+});
+
+test('worktree actions: active folder holder wins over an old by-path hold and background agents never inherit a tab', () => {
+  const outer = { key: 'codex:10', tool: 'codex', pid: '10', status: 'done', kind: 'interactive' };
+  const inner = { key: 'codex:42', tool: 'codex', pid: '42', status: 'working', kind: 'interactive' };
+  const wt = { path: '/w/one', blockers: [{ kind: 'rest', detail: outer.key }, { kind: 'agent', detail: 'codex (pid 42)' }] };
+  const facts = { agents: new Map([[outer.key, outer], [inner.key, inner]]), holds: new Map([
+    ['old', { wt: wt.path, key: outer.key, how: 'cd', at: 1 }],
+    ['active', { wt: wt.path, key: inner.key, how: 'folder', at: 2 }],
+  ]) };
+  assert.equal(cleanView.rowAction(wt, facts).agent.key, 'codex:42');
+  assert.equal(cleanView.agentAction({ ...inner, kind: 'bg' }, { procs: [{ pid: '42', ppid: '11' }], terminals: new Map([['11', 'launcher-tab']]) }).terminal, null);
+});
+
+test('worktree actions: machine row targets cover the worktree facts and agent headings without changing verdicts', () => {
+  const text = 'WT\t/w/one\tfeat/one\t0\t\t\t\t\t\tdirty\x1f1 0\n';
+  const rendered = render({ text, tips: true, actions: true, width: 100, git: () => '' });
+  const rows = rendered.split('\n').map(r => r.split('\t'));
+  const selected = rows.find(r => plain(r[1] || '').includes('└─ feat/one'));
+  assert.equal(selected?.length, 3);
+  assert.deepEqual(JSON.parse(Buffer.from(selected[2], 'base64url')), { path: '/w/one' });
+  const files = rows.find(r => plain(r[1] || '').includes('✗ files'));
+  assert.equal(files[2], selected[2]);
+  assert.match(selected[0], /task record/);
+  assert.deepEqual(verdicts(lines(rendered)), { eligible: [], kept: ['feat/one'] });
+});
+
+// body(src, name): a top-level zsh function's body, "name() {" up to the next line that is just "}".
+function body(src, name) {
+  const m = src.match(new RegExp(`^${name}\\(\\) \\{[^\\n]*\\n([\\s\\S]*?)^\\}$`, 'm'));
+  assert.ok(m, `defines ${name}()`);
+  return m[1];
+}
+
+// The view's rows ("<tip><TAB><line>") as plain lines, and the eligible and kept names in them.
+const lines = (rows) => rows.split('\n').map((r) => plain(r.includes('\t') ? r.split('\t')[1] : r));
+function verdicts(ls) {
+  const e = ls.findIndex((l) => /^ELIGIBLE NOW \(\d+\)/.test(l)), k = ls.findIndex((l) => /^KEPT \(\d+\)/.test(l));
+  assert.ok(e >= 0 && k > e, `the view has ELIGIBLE NOW then KEPT:\n${ls.join('\n')}`);
+  const eligible = ls.slice(e + 1, k).map((l) => l.match(/^ {2}✓ (\S+)/)?.[1]).filter(Boolean);
+  const kept = ls.slice(k + 1).map((l) => l.match(/^(?:[│ ]  )*[├└]─ (\S+)/)?.[1]).filter(Boolean);
+  return { eligible: eligible.sort(), kept: kept.sort() };
+}
+// The worktrees `wt clean -n` would remove, from its per-worktree lines.
+const wouldRemove = (out) => [...plain(out).matchAll(/\] (\S+) +✓ would remove/g)].map((m) => m[1]).sort();
+
+// bindOf(argv, key): the fzf action a picker binds to key, e.g. "execute(...)+reload-sync(...)".
+const bindOf = (argv, key) => argv.find((a) => a.startsWith(`--bind=${key}:`))?.slice(`--bind=${key}:`.length);
+// The shell command inside one action of a bind: execute(...) or reload-sync(...).
+const actionCmd = (bind, action) => bind.match(new RegExp(`${action}\\(([^)]*)\\)`))?.[1];
+
+// A main checkout on staging with a bare origin and a second clone that lands commits on it, worktrees
+// under <main>/.claude/worktrees, fake fzf (logs {argv, stdin}; on the Ops menu it picks the row named in
+// PICK once, everything else is esc), fake claude and gh, and zsh runs of agents.zsh with the live-agent
+// probes replaced by fixture data.
+function fixture(t, { ownProcesses = false } = {}) {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-worktrees-')));
+  const recoveryGroups = [];
+  // Register group teardown before the fixture's resident cleanup and directory removal.
+  const track = ownProcesses ? ownedProcesses(t, base, { remove: () => {} }) : undefined;
+  t.after(async () => {
+    await waitForResidentCleanup({ groups: recoveryGroups });
+    try { rmSync(base, { recursive: true, force: true, maxRetries: 3 }); } catch { /* the trash sweep may race us */ }
+  });
+  const home = join(base, 'home'), main = join(base, 'main'), origin = join(base, 'origin.git'), other = join(base, 'other'), bin = join(base, 'bin');
+  for (const d of [home, bin, join(base, 'tmp'), join(main, 'scripts')]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(home, '.gitconfig'), '[user]\n\tname = Ops Test\n\temail = ops@example.invalid\n[init]\n\tdefaultBranch = staging\n');
+  const env = {
+    PATH: `${bin}:${dirname(process.execPath)}:${process.env.PATH}`, HOME: home, TMPDIR: join(base, 'tmp'), TERM_PROGRAM: '', // path-allow: git and zsh exercise the scratch worktree commands with provider stubs
+    ORBIT_MAIN: main, ORBIT_WT: join(base, 'wt'), ORBIT_IDEAS: join(base, 'ideas'),
+    GIT_CONFIG_GLOBAL: join(home, '.gitconfig'), GIT_CONFIG_NOSYSTEM: '1', OPS_LOG: join(base, 'calls.jsonl'),
+    OPS_PROGRESS_TTY: '/dev/null', OPS_ACTIVITY_LOG: join(base, 'activity.log'), OPS_PICKED: join(base, 'picked'), COLUMNS: '110',
+    OPS_ASSUME_TTY: '1',   // the fake fzf draws nothing, so the view need not wait for a terminal
+    OPS_PROCS: join(base, 'processes.json'), OPS_MERGED_FIXTURE: join(base, 'merged.json'), OPS_NO_SIGNAL: '1',   // no process is ever signalled here
+  };
+  writeFileSync(env.OPS_PROCS, '[]');
+  const git = (...a) => {
+    const r = spawnExited('git', a, { env, encoding: 'utf8' });
+    assert.equal(r.status, 0, `git ${a.join(' ')}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  const script = (path, text) => { writeFileSync(path, text); chmodSync(path, 0o755); };
+  script(join(bin, 'fzf'), `#!${process.execPath}\nconst fs = require('fs');\nconst argv = process.argv.slice(2);\n` +
+    "const stdin = fs.readFileSync(0, 'utf8');\n" +
+    "fs.appendFileSync(process.env.OPS_LOG, JSON.stringify({ tool: 'fzf', argv, stdin }) + '\\n');\n" +
+    "if (argv.includes('--border-label= Ops ') && process.env.PICK && !fs.existsSync(process.env.OPS_PICKED)) {\n" +
+    "  fs.writeFileSync(process.env.OPS_PICKED, '');\n" +
+    "  const row = stdin.split('\\n').find((l) => l.startsWith(process.env.PICK + '\\t'));\n" +
+    "  if (row) { process.stdout.write(row + '\\n'); process.exit(0); }\n}\nprocess.exit(130);\n");
+  script(join(bin, 'claude'), `#!${process.execPath}\nrequire('fs').appendFileSync(process.env.OPS_LOG, JSON.stringify({ tool: 'claude', argv: process.argv.slice(2) }) + '\\n');\nconsole.log('[]');\n`);
+  // no open PRs, merged PRs from OPS_MERGED_FIXTURE, and never the network
+  script(join(bin, 'gh'), '#!/bin/sh\ncase "$*" in *"--state merged"*) cat "$OPS_MERGED_FIXTURE" 2>/dev/null || echo "[]" ;;\n*) echo "[]" ;; esac\n');
+  writeFileSync(join(main, '.gitignore'), '.claude/\n.orbit/\n');
+  adoptFixture(main, { backlog: false });
+  git('init', '-q', '-b', 'staging', main); hermeticGit(main);
+  git('-C', main, 'add', '.');
+  git('-C', main, 'commit', '-q', '-m', 'fixture');
+  git('init', '-q', '--bare', '-b', 'staging', origin); hermeticGit(origin);
+  git('-C', main, 'remote', 'add', 'origin', origin);
+  git('-C', main, 'push', '-q', 'origin', 'staging');
+  git('-C', main, 'fetch', '-q', 'origin');
+  git('clone', '-q', '--no-hardlinks', '-b', 'staging', origin, other); hermeticGit(other);
+  const wt = (k) => join(main, '.claude', 'worktrees', k);
+  // add(k, {branch, detached, commit}): a worktree from origin/staging, optionally with one commit of its own
+  const add = (k, { branch = `chore/${k}`, detached = false, commit = false } = {}) => {
+    if (detached) git('-C', main, 'worktree', 'add', '-q', '--detach', wt(k), 'origin/staging');
+    else git('-C', main, 'worktree', 'add', '-q', '-b', branch, wt(k), 'origin/staging');
+    if (commit) git('-C', wt(k), 'commit', '-q', '--allow-empty', '-m', `work in ${k}`);
+    return wt(k);
+  };
+  // land(branch): merge a branch into origin/staging from the other clone, so only a fetch shows it here
+  const land = (branch) => {
+    git('-C', main, 'push', '-q', origin, `${branch}:refs/heads/${branch}`);
+    git('-C', other, 'fetch', '-q', 'origin', branch);
+    git('-C', other, 'merge', '-q', '--ff-only', 'FETCH_HEAD');
+    git('-C', other, 'push', '-q', 'origin', 'staging');
+  };
+  // advance(n): n new commits on origin/staging from the other clone (not fetched here)
+  const advance = (n) => {
+    git('-C', other, 'pull', '-q', '--ff-only');
+    for (let i = 0; i < n; i++) git('-C', other, 'commit', '-q', '--allow-empty', '-m', `incoming ${i}`);
+    git('-C', other, 'push', '-q', 'origin', 'staging');
+  };
+  const run = (text, { roots = '', sessions = '', holds = '', jobs = '', tabs = '', procs = '', realProcs = false, env: extra = {}, launch = spawnExited } = {}) => launch('zsh', ['-f', '-c', [
+    `source ${JSON.stringify(AGENTS)}`,
+    '_agent_roots() { [[ -n $STUB_ROOTS ]] && print -r -- "$STUB_ROOTS"; return 0; }',
+    '_bg_sessions() { [[ -n $STUB_SESSIONS ]] && print -r -- "$STUB_SESSIONS"; return 0; }',
+    '_agent_holds() { [[ -n $STUB_HOLDS ]] && print -r -- "$STUB_HOLDS"; return 0; }',
+    '_agent_jobs() { [[ -n $STUB_JOBS ]] && print -r -- "$STUB_JOBS"; return 0; }',
+    '_ghostty_tabs() { [[ -n $STUB_TABS ]] && print -r -- "$STUB_TABS"; return 0; }',
+    realProcs ? '' : '_wt_procs() { [[ -n $STUB_PROCS ]] && print -r -- "$STUB_PROCS"; return 0; }',
+    '_wt_signal() { return 1; }', '_wt_alive() { return 1; }', '_wt_whois() { return 1; }',   // wt clean ends no real process
+    text,
+  ].join('\n')], {
+    cwd: main, encoding: 'utf8', timeout: 90_000,
+    env: { ...env, STUB_ROOTS: roots, STUB_SESSIONS: sessions, STUB_HOLDS: holds, STUB_JOBS: jobs, STUB_TABS: tabs, STUB_PROCS: procs, ...extra },
+  });
+  // shell(cmd): a bind's command as fzf runs it, in a fresh shell (it sources agents.zsh itself)
+  const shell = (cmd, extra = {}) => spawnExited('zsh', ['-f', '-c', cmd], { cwd: main, encoding: 'utf8', timeout: 90_000, env: { ...env, ...extra } });
+  const calls = (tool) => (existsSync(env.OPS_LOG) ? read(env.OPS_LOG).trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []).filter((c) => c.tool === tool);
+  return { base, main, env, git, wt, add, land, advance, run, shell, calls, recoveryGroups, track };
+}
+
+test('worktree resume: taskless changes restore handoff or conversation; fresh preserves files and saved sources', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('taskless');
+  writeFileSync(join(dir, 'scratch.txt'), 'keep this work\n');
+  const project = join(fx.env.HOME, '.claude', 'projects', dir.replace(/[^a-zA-Z0-9]/g, '-'));
+  mkdirSync(project, { recursive: true });
+  const handoff = join(project, 'handoff.md');
+  writeFileSync(handoff, '# Saved handoff\nContinue the existing experiment.\n');
+  const before = fx.git('-C', dir, 'status', '--porcelain');
+  const index = fx.git('-C', dir, 'rev-parse', '--git-path', 'index');
+  const indexBefore = readFileSync(index);
+  assert.equal(typeof resume.worktreeLaunch, 'function');
+  const options = { engine: 'claude', env: { ...fx.env, CLAUDE_CONFIG_DIR: join(fx.env.HOME, '.claude') } };
+  const launch = resume.worktreeLaunch(dir, options);
+  assert.equal(launch.source, 'handoff');
+  assert.match(launch.args.at(-1), /Saved handoff/);
+  assert.match(launch.args.at(-1), /preserve uncommitted work/);
+  assert.match(launch.args.at(-1), /no consent to commit, push, open or merge/);
+  const session = '11111111-1111-4111-8111-111111111111';
+  writeFileSync(join(project, `${session}.jsonl`), '{"type":"user"}\n');
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', `orbit:session=${session}@123`, dir);
+  assert.deepEqual(resume.worktreeLaunch(dir, options).args.slice(0, 2), ['--resume', session]);
+  const context = resume.worktreeContext(dir, { ...options, withAge: true });
+  assert.equal(typeof context.at, 'number');
+  const fresh = resume.worktreeLaunch(dir, { ...options, forceFresh: true });
+  assert.equal(fresh.source, 'task');
+  assert.equal(fresh.args.length, 1);
+  assert.doesNotMatch(fresh.args[0], /Saved handoff/);
+  assert.equal(read(handoff), '# Saved handoff\nContinue the existing experiment.\n');
+  assert.deepEqual(readFileSync(index), indexBefore, 'lookup and launch construction do not refresh the index');
+  assert.equal(fx.git('-C', dir, 'status', '--porcelain'), before);
+  assert.equal(read(join(dir, 'scratch.txt')), 'keep this work\n');
+});
+
+test('worktree resume: a holder appearing after the draw refuses before any tab opens', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('race');
+  writeFileSync(join(dir, 'scratch.txt'), 'keep\n');
+  const token = Buffer.from(JSON.stringify({ path: dir })).toString('base64url');
+  const r = fx.run([
+    'ops_fzf() { print claude; }',
+    '_agent_tab() { print TAB_OPENED; }',
+    `_wt_view_action resume ${token}`,
+  ].join('\n'), { holds: `AGENT\tcodex:42\tcodex\t42\t\tinteractive\tworking\t0\t${dir}\t\t\nHOLD\t${dir}\tcodex:42\tfolder\t0\t` });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr + r.stdout, /already has an agent/);
+  assert.doesNotMatch(r.stdout, /TAB_OPENED/);
+  assert.doesNotMatch(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), /locked/);
+});
+
+test('worktree resume: a live Agent View job in another folder blocks preflight and wrapper reservation', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('job-race', { branch: 'feat/en-abcdefghijkl-job' });
+  writeFileSync(join(dir, 'scratch.txt'), 'keep\n');
+  const jobs = 'other-project\tEN-ABCDEFGHIJKL\tEN-ABCDEFGHIJKL active-job\trunning';
+  for (const flag of ['--check', '']) {
+    const r = fx.run(`_wt_take ${(JSON.stringify(dir))} ${flag}`, { jobs });
+    assert.equal(r.status, 1, r.stderr + r.stdout);
+    assert.match(r.stderr, /Agent View.*active-job/);
+    assert.doesNotMatch(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), /locked/);
+  }
+});
+
+test('worktree resume: unchanged task records named by a folder or unpushed commit survive fresh resume', { skip: NO_ZSH }, t => {
+  const fx = fixture(t);
+  adoptFixture(fx.main, { extra: { backlog: { dir: 'docs/backlog', cli: 'ops/backlog_cli.mjs', operator: 'operator' } } });
+  mkdirSync(join(fx.main, 'ops'), { recursive: true });
+  writeFileSync(join(fx.main, 'ops/backlog_cli.mjs'), '// fixture builtin backlog\n');
+  const name = 'en-abcdefghijkl.md', file = join(fx.main, 'docs/backlog', name);
+  writeFileSync(file, '---\nid: EN-ABCDEFGHIJKL\ntitle: Existing task\nstatus: TODO\n---\nAcceptance: preserve the existing criteria.\n');
+  fx.git('-C', fx.main, 'add', 'docs/backlog', 'ops/backlog_cli.mjs');
+  fx.git('-C', fx.main, 'commit', '-m', 'existing task');
+  fx.git('-C', fx.main, 'push', 'origin', 'staging');
+  const fromFolder = fx.add('en-abcdefghijkl-folder', { branch: 'feat/generic-folder' });
+  const fromCommit = fx.add('generic-commit', { branch: 'feat/generic-commit' });
+  fx.git('-C', fromCommit, 'commit', '--allow-empty', '-m', 'EN-ABCDEFGHIJKL implementation');
+  for (const dir of [fromFolder, fromCommit]) {
+    const prompt = resume.worktreeLaunch(dir, { engine: 'claude', env: fx.env, forceFresh: true }).args.at(-1);
+    assert.match(prompt, /Acceptance: preserve the existing criteria/);
+    assert.match(prompt, /docs\/backlog\/en-abcdefghijkl\.md/);
+  }
+});
+
+test('worktree actions: keys carry hidden targets, reload only on ctrl-r and navigation focuses the stable terminal (source)', () => {
+  const view = body(SRC, '_wt_view');
+  assert.match(view, /--with-nth=2/);
+  assert.match(view, /enter:execute\(\$src; _wt_view_action goto \{3\}\)/);
+  assert.match(view, /r:execute\(\$src; _wt_view_action resume \{3\}\)/);
+  assert.match(view, /R:execute\(\$src; _wt_view_action fresh \{3\}\)/);
+  assert.match(view, /ctrl-r:\$reload/);
+  assert.match(body(SRC, '_wt_view_action'), /_wt_take "\$dir" --check/);
+  assert.match(body(SRC, '_wt_agent_go'), /focus terminal id/);
+});
+
+test('worktree actions: enter selects the live agent terminal, unknown background tab reports Codex', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('live');
+  const bin = join(fx.base, 'bin', 'osascript');
+  writeFileSync(bin, '#!/bin/sh\nprintf "%s\\n" "$@" > "$FOCUS_OUT"\n'); chmodSync(bin, 0o755);
+  const cache = join(fx.env.HOME, '.cache/ops/tabs'); mkdirSync(cache, { recursive: true });
+  writeFileSync(join(cache, '11'), 'term-for-selected-agent\n');
+  const holds = `AGENT\tcodex:10\tcodex\t10\t\tinteractive\tdone\t0\telsewhere\t\t\nHOLD\t${dir}\tcodex:10\tcd\t1\t\nAGENT\tcodex:42\tcodex\t42\t\tinteractive\tworking\t0\t${dir}\t\t\nHOLD\t${dir}\tcodex:42\tfolder\t0\t`;
+  const token = Buffer.from(JSON.stringify({ path: dir })).toString('base64url');
+  const focus = join(fx.base, 'focused');
+  const r = fx.run(`_wt_whois() { case $1 in 42) print '11\tzsh\t${dir}' ;; 11) print '1\tzsh\t${dir}' ;; esac; }\n_wt_view_action goto ${token}`, {
+    holds, env: { TERM_PROGRAM: 'ghostty', FOCUS_OUT: focus },
+  });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(read(focus), /focus terminal id/);
+  assert.match(read(focus), /term-for-selected-agent\n$/);
+  rmSync(focus);
+  const background = fx.run(`_wt_view_action goto ${token}`, { holds: holds.replace(/interactive/g, 'bg'), env: { TERM_PROGRAM: 'ghostty', FOCUS_OUT: focus } });
+  assert.equal(background.status, 0, background.stderr + background.stdout);
+  assert.match(background.stdout, /Codex background \(codex agents\)/);
+  assert.ok(!existsSync(focus), 'no unrelated terminal is selected for a background agent');
+});
+
+test('worktree resume: real row action launches saved context, R launches fresh and a stale clean row does nothing', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('resume-row');
+  writeFileSync(join(dir, 'scratch.txt'), 'preserve\n');
+  const project = join(fx.env.HOME, '.claude', 'projects', dir.replace(/[^a-zA-Z0-9]/g, '-'));
+  mkdirSync(project, { recursive: true });
+  writeFileSync(join(project, 'handoff.md'), '# Prior decisions\nKeep the experiment.\n');
+  const token = Buffer.from(JSON.stringify({ path: dir })).toString('base64url');
+  const output = join(fx.base, 'launch');
+  const run = action => fx.run(`ops_fzf() { print claude; }\n_agent_tab() { print -r -- "$1" "$2" "$4" > "$LAUNCH_OUT"; }\n_wt_view_action ${action} ${token}`, {
+    env: { CLAUDE_CONFIG_DIR: join(fx.env.HOME, '.claude'), LAUNCH_OUT: output },
+  });
+  const r = run('resume');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(read(output), /Prior/);
+  assert.match(read(output), /no.*consent.*commit/);
+  assert.match(read(output), /preserve.*uncommitted/);
+  assert.doesNotMatch(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), /locked/, 'preflight preserves the previous lock for the wrapper');
+  assert.equal(run('fresh').status, 0);
+  assert.doesNotMatch(read(output), /Prior/);
+  rmSync(output); rmSync(join(dir, 'scratch.txt'));
+  const stale = run('resume');
+  assert.equal(stale.status, 0, stale.stderr + stale.stdout);
+  assert.match(stale.stdout, /no uncommitted or unpushed work remains/);
+  assert.ok(!existsSync(output), 'clean worktrees never start another agent');
+});
+
+// ── worktrees row opens the view (AC1) ──
+
+test('worktrees row opens the view: one row labelled WORKTREES: map and clean up, no MAP or CLEAN UP row, enter calls nothing that removes (source)', () => {
+  const r = spawnExited('sh', [VIEW, 'rows', '0', '0', 'on'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const rows = r.stdout.split('\n').filter(Boolean).map((l) => l.split('\t'));
+  assert.ok(rows.some(([key]) => key === '__sep_maintain__'));
+  assert.equal(rows.filter(([key]) => key === '__worktrees__').length, 1);
+  assert.match(plain(rows.find(([key]) => key === '__worktrees__')[1]), new RegExp(`^ {2}🧹 {2}${LABEL}$`));
+  for (const [, label] of rows) assert.doesNotMatch(plain(label), /CLEAN UP|MAP of/, 'no separate row is left');
+  assert.match(MENU, /^ {6}__worktrees__\) _wt_view ;;/m, 'enter on the row opens the view');
+  assert.doesNotMatch(MENU, /^ {6}__(clean|map)__\)/m);
+  const view = body(SRC, '_wt_view');
+  // cleanup remains inside c; enter navigates without touching worktrees
+  assert.deepEqual([...view.matchAll(/_wt_clean[^\n;)]*/g)].map((m) => m[0].trim()), ['_wt_clean --preview'], 'opening the view only previews');
+  // fzf keeps the last binding of a key, so exactly one may name enter, and it only closes the view
+  assert.deepEqual([...view.matchAll(/[",]enter:([a-z-]+)/g)].map((m) => m[1]), ['execute'], 'enter navigates through the row action');
+  assert.match(view, /enter:execute\(\$src; _wt_view_action goto \{3\}\)/);
+  assert.match(body(SRC, '_wt_view_rows'), /_wt_clean --preview$/m, 'the rows are the preview: no fetch, nothing removed');
+  assert.ok(SRC.includes('[[ $1 == --preview ]] && { dry=1; preview=1; quiet=1; }'), '--preview is a dry run');
+  assert.match(view, /\{ _wt_view_rows \$\$ \|\n[\s\S]*'q:abort,left:abort'; \} >\/dev\/null$/m,
+    'braced: esc (fzf exit 130) out of a piped function with its own redirect would end the ops loop');
+  assert.match(body(SRC, '_wt_stranded'), /picked=\$\(\{ node [\s\S]*--expect=r,R[\s\S]*--bind='enter:abort,q:abort,left:abort'; \}\)/,
+    'NOT LANDED keeps its pipeline braced, reports the resume/fresh key and aborts on return keys');
+});
+
+test('worktrees row opens the view: enter on the row opens the view and an eligible fixture worktree survives', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const dir = fx.add('landed');
+  const r = fx.run('ops; print -r -- "rc=$?"', { env: { PICK: '__worktrees__' } });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [menu, view, again, ...more] = fx.calls('fzf');
+  assert.equal(more.length, 0, 'menu, view, menu again (esc), then the shell');
+  assert.ok(menu.argv.includes('--border-label= Ops ') && again.argv.includes('--border-label= Ops '));
+  assert.ok(view.argv.includes(`--border-label= ${TITLE} `), 'enter opened the WORKTREES view');
+  assert.deepEqual(verdicts(lines(view.stdin)), { eligible: ['chore/landed'], kept: [] }, 'it shows the worktree as eligible');
+  const enter = view.argv.filter((a) => a.startsWith('--bind=')).flatMap((a) => a.slice(7).split(',')).filter((b) => b.startsWith('enter:'));
+  assert.equal(enter.length, 1);
+  assert.match(enter[0], /^enter:execute\(.*_wt_view_action goto \{3\}\)/, 'enter navigates and never cleans');
+  assert.ok(existsSync(dir), 'and the eligible worktree is still there');
+  assert.match(fx.git('-C', fx.main, 'branch', '--list', 'chore/landed'), /chore\/landed/, 'its branch too');
+  assert.ok(!existsSync(fx.env.OPS_ACTIVITY_LOG) || !read(fx.env.OPS_ACTIVITY_LOG).includes('CLEAN UP'), 'no clean-up ran');
+  assert.match(r.stdout, /Ops menu closed[\s\S]*rc=0$/m, 'esc in the view returned to the menu, and esc there to the shell');
+});
+
+// ── clean key re-judges (AC2) ──
+
+test('clean key re-judges: c runs the unchanged _wt_clean then reloads, n runs _wt_clean -n (source)', () => {
+  const view = body(SRC, '_wt_view');
+  assert.ok(view.includes('--bind="c:execute($src; _wt_view_key clean)+$reload"'), 'c: CLEAN UP on the terminal, then reload');
+  assert.ok(view.includes('--bind="n:execute($src; _wt_view_key dry)+$reload"'), 'n: the dry run, then reload');
+  assert.ok(view.includes('reload="reload-sync($src; _wt_view_rows $$)"'));
+  const key = body(SRC, '_wt_view_key');
+  assert.match(key, /^ {4}clean\) _ops_run 'CLEAN UP' _wt_clean ;;$/m, 'plain _wt_clean: its own fetch and judgement, never the drawn rows');
+  assert.match(key, /^ {4}dry\) _wt_clean -n;/m);
+  const clean = body(SRC, '_wt_clean');
+  assert.ok(clean.includes('ops_spin "git fetch origin $ORBIT_BASE" git -C "$main" fetch -q origin "$ORBIT_BASE"'), '_wt_clean fetches the base first');
+});
+
+test('clean key re-judges: a worktree changed between draw and key press is judged as it is then, after a fresh fetch', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const a = fx.add('a'), b = fx.add('b'), c = fx.add('c', { commit: true });
+  writeFileSync(join(b, 'scratch.txt'), 'wip\n');
+  const r = fx.run('_wt_view');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [call] = fx.calls('fzf');
+  assert.deepEqual(verdicts(lines(call.stdin)), { eligible: ['chore/a'], kept: ['chore/b', 'chore/c'] }, 'as drawn');
+  // after the draw: a gains a file, b loses its file, c's commit lands on origin/staging (not fetched here)
+  writeFileSync(join(a, 'new.txt'), 'new\n');
+  rmSync(join(b, 'scratch.txt'));
+  fx.land('chore/c');
+  // n: the dry run judges the fresh state (its own fetch included) and removes nothing
+  const dry = fx.shell(actionCmd(bindOf(call.argv, 'n'), 'execute'));
+  assert.equal(dry.status, 0, dry.stderr + dry.stdout);
+  assert.deepEqual(wouldRemove(dry.stdout), ['chore/b', 'chore/c'], dry.stdout);
+  for (const d of [a, b, c]) assert.ok(existsSync(d), 'the dry run removed nothing');
+  // c: CLEAN UP itself, on the same fresh state
+  const cBind = bindOf(call.argv, 'c');
+  assert.match(cBind, /^execute\([^)]*\)\+reload-sync\([^)]*\)$/, 'clean, then reload');
+  const run = fx.shell(actionCmd(cBind, 'execute'));
+  assert.equal(run.status, 0, run.stderr + run.stdout);
+  assert.ok(existsSync(a), 'a was eligible when drawn but has a new file now: kept');
+  assert.ok(!existsSync(b) && !existsSync(c), 'b (clean now) and c (landed, seen only after the fetch) are removed');
+  assert.match(plain(run.stdout), /keep: untracked files \(1\)/);
+  // the reload shows the tree as it is now
+  const reload = fx.shell(actionCmd(cBind, 'reload-sync'));
+  assert.equal(reload.status, 0, reload.stderr);
+  assert.deepEqual(verdicts(lines(reload.stdout)), { eligible: [], kept: ['chore/a'] });
+  assert.ok(lines(reload.stdout).some((l) => /✗ files {5}1 untracked$/.test(l)));
+});
+
+// ── trunk band (AC3) ──
+
+const NOW = 2_000_000_000;
+const BAND = [
+  'TRUNK\tabc1234\tMerge pull request #1086 from x',
+  'MAIN\t/m\tstaging\t3\t0',
+  'BRANCH\tchore/t-aaaaaaaaaaaa-band-fixture\t3\t2\t/w/outer',
+  'BRANCH\tfix/parked-work\t2\t40\t',
+  'BRANCH\t\t1\t9\t/w/loose',
+  'WT\t/w/outer\tchore/t-aaaaaaaaaaaa-band-fixture\t0\tT-AAAAAAAAAAAA\t1m\t2m\tnot yet\t\tunmerged\x1f3\tnested\x1f/w/outer/inner',
+  'WT\t/w/outer/inner\tchore/inner\t1\t\t3h\t4h\t2h #1040\t',
+  'WT\t/w/loose\t\t0\t\t1d\t1d\tnot yet\t\tdetached\tunmerged\x1f1',
+  'TAB\t🟠 ⏳ T-AAAAAAAAAAAA band\t/w/outer',
+].join('\n');
+
+test('trunk band: the trunk line, unlanded and parked branches, the main checkout behind, and per worktree its parent folder and tabs', () => {
+  const out = render({ text: BAND, width: 110, git: () => '', now: NOW });
+  const ls = out.split('\n').map(plain);
+  for (const l of out.split('\n')) assert.ok(visibleWidth(l) <= 110, `wider than the pane: ${plain(l)}`);
+  const at = (re) => { const i = ls.findIndex((l) => re.test(l)); assert.ok(i >= 0, `no line matches ${re}\n${ls.join('\n')}`); return i; };
+  const head = at(/^TRUNK AND BRANCHES {2}the code: what is not in origin\/staging yet$/);
+  assert.ok(head < at(/^ELIGIBLE NOW/), 'the band sits above the clean tree');
+  const trunk = ls[at(/^ {2}trunk ━/)];
+  assert.match(trunk, /^ {2}trunk [━┳]+● now {2}abc1234 · Merge pull request #1086 from x$/);
+  assert.equal((trunk.match(/┳/g) ?? []).length, 3, 'a fork mark per branch');
+  // newest fork first; each ┗ sits under its ┳ on the trunk line
+  const rows = ls.filter((l) => /^ {8}[ ┃]*[┗┣]━/.test(l));
+  assert.equal(rows.length, 3);
+  assert.match(rows[0], /┗━◆◆◆ T-AAAAAAAAAAAA band-fixture {2}→ 📁 outer$/);
+  assert.match(rows[1], /┗━◆ loose \(detached\) {2}→ 📁 loose$/);
+  assert.match(rows[2], /┗━◆◆ parked-work {2}parked, not checked out$/, 'a parked branch: shown, no folder');
+  for (const r of rows) assert.equal(trunk[r.search(/[┗┣]/)], '┳', `the fork lines up: ${r}`);
+  assert.match(ls[at(/^ {2}main checkout/)], /^ {2}main checkout \(staging\) ⬇ 3 to pull$/);
+  // per worktree: the folder it sits inside and the tabs open in it, as plain lines
+  const inner = at(/^ {2}✓ chore\/inner /);
+  assert.equal(ls[inner + 1], '      inside    chore/t-aaaaaaaaaaaa-band-fixture');
+  const outer = at(/[├└]─ chore\/t-aaaaaaaaaaaa-band-fixture /);
+  assert.ok(ls.slice(outer, outer + 6).includes('     open      tab 🟠 ⏳ T-AAAAAAAAAAAA band'), ls.slice(outer, outer + 6).join('\n'));
+  // the band alone (the Ops menu pane), and a checkout with local commits
+  const cli = spawnExited(process.execPath, [RENDER, '--band'], { input: BAND, encoding: 'utf8', env: childEnv({ FZF_PREVIEW_COLUMNS: '90' }) });
+  assert.equal(cli.status, 0, cli.stderr);
+  const only = plain(cli.stdout).trimEnd().split('\n');
+  assert.equal(only.length, 6, only.join('\n'));
+  assert.match(only[0], /^TRUNK AND BRANCHES/);
+  assert.match(only[1], /^ {2}trunk /);
+  for (const l of only.slice(2, 5)) assert.match(l, /[┗┣]━◆/);
+  assert.match(only[5], /^ {2}main checkout \(staging\) ⬇ 3 to pull$/);
+  const ahead = band(parse('MAIN\t/m\tstaging\t2\t1'), 100).map((b) => plain(b.line));
+  assert.match(ahead.at(-1), /main checkout \(staging\) 1 local commit\(s\) not on origin: cannot fast-forward$/);
+  assert.deepEqual(band(parse('WT\t/w/x\tfix/x\t1'), 100), [], 'no facts, no band');
+});
+
+test('worktrees view: the preview writes no stderr when the tabs job ends first', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const r = fx.run([
+    '_ghostty_tabs() { return 0; }',
+    // Reap the finished tabs job at the process-probe boundary, before _wt_facts waits on it.
+    // This forces the reported ordering without sleeps or inspecting the host's processes.
+    '_wt_procs() { wait "$tpid" 2>/dev/null; return 0; }',
+    '_wt_clean --preview',
+  ].join('\n'));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stderr, '');
+  assert.match(plain(r.stdout), /TRUNK/);
+});
+
+test('trunk band: _wt_facts reports the trunk, the main checkout, unlanded, parked and detached work, and nothing landed', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  fx.add('landed');
+  const own = fx.add('own', { commit: true });
+  const loose = fx.add('loose', { detached: true, commit: true }); // owned-allow: a detached git HEAD, not a process
+  fx.add('parked', { commit: true });
+  fx.git('-C', fx.main, 'worktree', 'remove', fx.wt('parked'));   // the branch stays, no folder
+  fx.advance(2); fx.git('-C', fx.main, 'fetch', '-q', 'origin');
+  const tab = `TAB\t⚪ shell\t${own}`;
+  const r = fx.run('_wt_facts', { tabs: tab, procs: `PROC\t9\tzsh\t${own}\t1\t-zsh` });
+  assert.equal(r.status, 0, r.stderr);
+  const recs = r.stdout.trim().split('\n').map((l) => l.split('\t'));
+  const sha = fx.git('-C', fx.main, 'rev-parse', '--short', 'origin/staging');
+  assert.deepEqual(recs.find((x) => x[0] === 'TRUNK'), ['TRUNK', sha, 'incoming 1']);
+  assert.deepEqual(recs.find((x) => x[0] === 'MAIN'), ['MAIN', fx.main, 'staging', '2', '0'], 'two behind, none ahead');
+  assert.deepEqual(recs.filter((x) => x[0] === 'BRANCH').sort(), [
+    ['BRANCH', '', '1', '2', loose], ['BRANCH', 'chore/own', '1', '2', own], ['BRANCH', 'chore/parked', '1', '2', ''],
+  ], 'landed work is not listed; parked work has no folder');
+  assert.ok(recs.some((x) => x.join('\t') === tab) && recs.some((x) => x[0] === 'PROC'), 'tabs and processes');
+  const trunkOnly = fx.run('_wt_facts --trunk', { tabs: tab });
+  assert.ok(!/^(TAB|PROC)\t/m.test(trunkOnly.stdout), '--trunk: git facts only');
+});
+
+// ── tab warns only when active (AC4) ──
+
+test('tab warns only when active: a tab or shell is a plain line; a non-agent process in an eligible worktree warns and it stays eligible', () => {
+  const text = [
+    'WT\t/w/tab\tchore/tab\t1\t\t1h\t1h\t1h #1\t',
+    'WT\t/w/dev\tchore/dev\t1\t\t1h\t1h\t1h #2\t',
+    'WT\t/w/held\tfix/held\t0\t\t1h\t1h\tnot yet\t\tunmerged\x1f1',
+    'TAB\t⚪ shell\t/w/tab',
+    'PROC\t100\tzsh\t/w/tab\t1\t-zsh',
+    'PROC\t101\tgitstatusd-darwin-arm64\t/w/tab\t100\tgitstatusd',
+    'PROC\t102\tnode\t/w/tab\t100\tnode /r/ops/tab_status.mjs watch --tool=claude',
+    'PROC\t200\tnode\t/w/dev/apps/web\t1\tnode next dev',
+    'PROC\t300\tvim\t/w/held\t1\tvim a.ts',
+    'PROC\t400\tclaude\t/w/tab\t1\tclaude',          // an agent and its helpers are _wt_clean's to judge
+    'PROC\t401\tnode\t/w/tab\t400\tnode mcp-server.js',
+    'PROC\t500\tzsh\t/w/main\t1\tzsh',              // the shell drawing the view, and what it runs
+    'PROC\t501\tlsof\t/w/tab\t500\tlsof',
+  ].join('\n');
+  const ls = render({ text, width: 100, git: () => '', now: NOW, self: '500' }).split('\n').map(plain);
+  const at = (re) => { const i = ls.findIndex((l) => re.test(l)); assert.ok(i >= 0, `no line matches ${re}\n${ls.join('\n')}`); return i; };
+  assert.deepEqual(verdicts(ls), { eligible: ['chore/dev', 'chore/tab'], kept: ['fix/held'] }, 'the warning blocks nothing');
+  const tab = at(/^ {2}✓ chore\/tab /);
+  assert.equal(ls[tab + 1], '      open      tab ⚪ shell, 1 shell', 'a tab and its shell: one plain line');
+  assert.match(ls[tab + 2] ?? '', /^ {2}✓|^$/, 'and nothing else: no warning');
+  const dev = at(/^ {2}✓ chore\/dev /);
+  assert.equal(ls[dev + 1], '    ! running   node 200: still running here; the clean does not wait for it');
+  assert.ok(ls.some((l) => /^ {5}running {3}vim 300$/.test(l)), 'in a kept worktree the process is a plain fact');
+  assert.equal(ls.filter((l) => /^ *! /.test(l)).length, 1, 'one warning in all');
+  const facts = openIn(['/w/tab'], parse(text), '500').get('/w/tab');
+  assert.deepEqual(facts, { tabs: ['⚪ shell'], shells: 1, active: [] }, 'agent, prompt helper, tab watcher and the view itself are not activity');
+});
+
+test('tab warns only when active: a process left running in an eligible worktree is a warning, and wt clean still removes it', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const dir = fx.add('busy');
+  const quiet = fx.add('quiet');
+  // a real process with its working folder in the worktree, orphaned so no agent is among its parents
+  const pidFile = join(fx.base, 'sleep.pid');
+  assert.equal(spawnExited('sh', ['-c', '(cd "$1" && exec sleep 120) > /dev/null 2>&1 & echo $! > "$2"', 'sh', dir, pidFile]).status, 0);
+  const pid = readPidFile(pidFile);
+  t.after(() => { if (pid !== null) try { process.kill(pid); } catch { /* gone */ } });
+  assert.notEqual(pid, null, 'the completed shell published its child pid');
+  const rows = fx.run('_wt_view_rows', { tabs: `TAB\t⚪ shell\t${quiet}`, realProcs: true });
+  assert.equal(rows.status, 0, rows.stderr);
+  const ls = lines(rows.stdout);
+  assert.deepEqual(verdicts(ls).eligible, ['chore/busy', 'chore/quiet']);
+  const busy = ls.findIndex((l) => /^ {2}✓ chore\/busy /.test(l));
+  assert.equal(ls[busy + 1], `    ! running   sleep ${pid}: still running here; the clean does not wait for it`, ls.join('\n'));
+  const q = ls.findIndex((l) => /^ {2}✓ chore\/quiet /.test(l));
+  assert.equal(ls[q + 1], '      open      tab ⚪ shell');
+  const r = fx.run('_wt_clean');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.ok(!existsSync(dir) && !existsSync(quiet), 'neither the process nor the tab stopped the clean');
+});
+
+// Exercise the real cwd readers through their consumers, with the native bytes replayed on PATH.
+for (const [name, escaped] of lsofNames) {
+  test(`BF-MVTFKAUISYN0: _wt_whois ends the idle agent before cleaning wt-${name}`, { skip: NO_ZSH }, t => {
+    const fx = fixture(t), dir = fx.add(`wt-${name}`);
+    const ps = localePs(t, { args: ['-o', 'ppid=,comm=', '-p', '4242'], utf8: '11 claude\n', c: '11 claude\n' });
+    const PATH = localeLsof(t, [{ args: ['-a', '-p', '4242', '-d', 'cwd', '-Fn'],
+      utf8: `p4242\nn${dir}\n`, c: `p4242\nn${dir.replace(name, escaped)}\n` }], `${ps.split(':')[0]}:${fx.env.PATH}`);
+    for (const LC_ALL of ['C.UTF-8', 'C']) {
+      // Only the signal and liveness boundary are synthetic; real whois/root/end decide whether to signal.
+      const r = fx.shell(`source ${JSON.stringify(AGENTS)}
+        _wt_alive() { [[ ! -e "$DEAD" ]]; }
+        _wt_signal() { print -r -- "$*"; touch "$DEAD"; }
+        _wt_end ${JSON.stringify(dir)} claude:4242; print -r -- "end=$?"`,
+      { PATH, LC_ALL, DEAD: join(fx.base, `dead-${LC_ALL}`) });
+      assert.equal(r.stdout, 'INT 4242\nend=0\n', `${LC_ALL}: ${r.stderr}`);
+    }
+  });
+
+  test(`BF-MVTFKAUISYN0: _wt_procs matches the running process to wt-${name}`, { skip: NO_ZSH }, t => {
+    const fx = fixture(t), dir = fx.add(`wt-${name}`);
+    const ps = localePs(t, { args: ['-axo', 'pid=,args='], utf8: '4242 sleep 60\n', c: '4242 sleep 60\n' });
+    const PATH = localeLsof(t, [{ args: ['-a', '-d', 'cwd', '-F', 'pRcn'],
+      utf8: `p4242\nR1\ncsleep\nn${dir}\n`, c: `p4242\nR1\ncsleep\nn${dir.replace(name, escaped)}\n` }], ps);
+    for (const LC_ALL of ['C.UTF-8', 'C']) {
+      const r = fx.run('_wt_procs', { realProcs: true, env: { PATH, LC_ALL } });
+      const facts = openIn([dir], parse(r.stdout), '').get(dir);
+      assert.equal(facts.active.length, 1, `${LC_ALL}: ${r.stdout} ${r.stderr}`);
+      assert.equal(facts.active[0].pid, '4242');
+    }
+  });
+}
+
+// BF-MVTBA7Z52YA5: _wt_whois's ps reading needs no locale of its own. zsh's read does not split on U+2028, and the
+// name's tail is claude both as ps prints it under UTF-8 (its own bytes) and under C (meta notation). A ps that
+// cannot be read is no answer, so _wt_end keeps the worktree while the pid lives.
+test('wt clean: _wt_whois names the agent in either ps rendering, and a ps that cannot be read ends nothing', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const ps = (rows) => localePs(t, { args: ['-o', 'ppid=,comm=', '-p', '4242'], ...rows });
+  const named = ps({ utf8: '  11 /opt/a\\011b\u2028é/claude\n', c: '  11 /opt/a\\011bM-bM^@M-(M-CM-)/claude\n' });
+  for (const LC_ALL of ['C.UTF-8', 'C']) {
+    const r = fx.shell(`source ${JSON.stringify(AGENTS)}\n_wt_whois 4242 | cut -f1,2`, { PATH: named, LC_ALL });
+    assert.equal(r.stdout, '11\tclaude\n', `${LC_ALL}: ${r.stderr}`);
+  }
+  const failed = ps({ error: true });
+  const r = fx.shell(`source ${JSON.stringify(AGENTS)}\n_wt_whois 4242; print -r -- "whois=$?"\n` +
+    '_wt_alive() { return 0; }; _wt_signal() { print -r -- "signal $*"; }\n_wt_end /w claude:4242; print -r -- "end=$?"', { PATH: failed, LC_ALL: 'C' });
+  assert.equal(r.stdout, 'whois=1\nend=1\n', r.stderr);
+});
+
+// ── a worktree row shows its pending transfer (EN-MWK1WL0D7XVX) ──
+// docs/MORSE.md ("Operator surfaces"): a pending transfer shows on its worktree in the worktrees pane. The marker is
+// transferMarker, pure over the attention summary's transfers; render draws it as a plain `transfer` line.
+
+const TICKET = (id, worktree, state, reason) => ({ v: 1, id, worktree, predecessor: 'morse:claude:a', successor: 'morse:codex:b', expected: 'orbit:session=a@1',
+  state, writer_stop: null, snapshot: null, acknowledged: null, reason, requested: new Date(NOW * 1000).toISOString() });
+
+test('a worktree row shows its pending transfer: the successor and the ticket state; released shows assigned; aborted leaves the row unchanged', () => {
+  const text = [
+    'WT\t/w/pending\tfeat/pending\t0\t\t1h\t1h\tnot yet\t\tlocked\x1forbit:session=a@1\tunmerged\x1f2',
+    'WT\t/w/released\tfeat/released\t0\t\t1h\t1h\tnot yet\t\tlocked\x1forbit:transfer=tr-2\tunmerged\x1f1',
+    'WT\t/w/aborted\tfeat/aborted\t0\t\t1h\t1h\tnot yet\t\tunmerged\x1f1',
+    'WT\t/w/none\tfeat/none\t0\t\t1h\t1h\tnot yet\t\tunmerged\x1f1',
+    'MAIN\t/w/main\tmain\t0\t0',
+  ].join('\n');
+  // the attention summary's shape, from the real reducer over fixture tickets (lib/morse/attention.mjs)
+  const state = emptyState();
+  for (const t of [TICKET('tr-1', '/w/pending', 'pausing', 'waiting for the owner to pause and release'),
+    TICKET('tr-2', '/w/released', 'assigned', 'waiting for morse:codex:b to acknowledge the snapshot'),
+    TICKET('tr-3', '/w/aborted', 'aborted', 'cancelled'),
+    TICKET('tr-4', '/w/none', 'acknowledged', null)]) state.transfers[t.id] = t;
+  const { transfers } = attentionOf(state, { now: NOW * 1000 });
+  assert.deepEqual(transfers.map((t) => t.id), ['tr-1', 'tr-2'], 'attention hands the view only the tickets still under way');
+
+  // the pure marker over fixture rows
+  const wts = parse(text).wts;
+  const at = (p) => wts.find((w) => w.path === p);
+  assert.deepEqual(transferMarker(at('/w/pending'), transfers), { id: 'tr-1', successor: 'morse:codex:b', predecessor: 'morse:claude:a', state: 'pausing',
+    body: '→ morse:codex:b · pausing: waiting for the owner to pause and release' }, 'pending: the successor and the state');
+  assert.equal(transferMarker(at('/w/released'), transfers).body, '→ morse:codex:b · assigned: waiting for morse:codex:b to acknowledge the snapshot', 'released: the lock has moved, the successor has not acknowledged');
+  assert.equal(transferMarker(at('/w/aborted'), transfers), null, 'aborted: no marker');
+  assert.equal(transferMarker(at('/w/none'), transfers), null, 'acknowledged: no marker');
+  // raw tickets straight from the journal state, and the states the contract names, read the same
+  const raw = Object.values(state.transfers);
+  assert.equal(transferMarker(at('/w/pending'), raw).state, 'pausing');
+  assert.equal(transferMarker(at('/w/aborted'), raw), null);
+  for (const st of TRANSFER_PENDING) assert.ok(TRANSFER_STATES.includes(st), `${st} is a ticket state`);
+  assert.deepEqual(TRANSFER_STATES.filter((st) => !TRANSFER_PENDING.includes(st)), ['acknowledged', 'aborted'], 'every other state is pending');
+
+  // the rendered view: a `transfer` line under the worktree, none elsewhere, and the no-transfer rows unchanged
+  const ls = render({ text, width: 110, git: () => '', now: NOW, transfers }).split('\n').map(plain);
+  const rowAt = (re) => { const i = ls.findIndex((l) => re.test(l)); assert.ok(i >= 0, `no line matches ${re}\n${ls.join('\n')}`); return i; };
+  const pending = rowAt(/feat\/pending /);
+  assert.ok(ls.slice(pending + 1, pending + 4).some((l) => /^transfer {2}→ morse:codex:b · pausing: waiting for the owner to pause and release$/.test(l.replace(/^[│ ]+/, ''))),
+    `pending marker under its row\n${ls.slice(pending, pending + 4).join('\n')}`);
+  const released = rowAt(/feat\/released /);
+  assert.ok(ls.slice(released + 1, released + 4).some((l) => /transfer {2}→ morse:codex:b · assigned: /.test(l)), 'released marker names assigned');
+  assert.equal(ls.filter((l) => /transfer {2}→/.test(l)).length, 2, 'two markers in all: aborted and acknowledged tickets draw nothing');
+  const without = render({ text, width: 110, git: () => '', now: NOW }).split('\n').map(plain);
+  const block = (lines, name) => { const i = lines.findIndex((l) => l.includes(`feat/${name} `)); return lines.slice(i, i + 3).join('\n'); };
+  assert.equal(block(ls, 'aborted'), block(without, 'aborted'), 'an aborted ticket leaves the row as it was');
+  assert.equal(block(ls, 'none'), block(without, 'none'), 'no ticket, no change');
+  assert.equal(without.filter((l) => /transfer {2}→/.test(l)).length, 0, 'without transfers the view draws no marker');
+  // the bar explains the marker
+  const tips = render({ text, width: 110, git: () => '', now: NOW, transfers, tips: true }).split('\n');
+  assert.ok(tips.some((l) => l.includes('Morse transfer tr-1: going to morse:codex:b, pausing.')), 'the row tip names the ticket, successor and state');
+});
+
+test('a worktree row shows its pending transfer: the view reads Morse\'s journal for the MAIN checkout and writes nothing', (t) => {
+  // source: the renderer's CLI reads the attention summary (never throwing) for the MAIN record's path
+  const src = readFileSync(join(OPS, 'clean_view.mjs'), 'utf8');
+  assert.match(src, /import \{ readAttention \} from '\.\.\/lib\/morse\/attention\.mjs'/, 'clean_view reads attention through lib/morse/attention.mjs');
+  assert.match(src, /readAttention\(parsed\.main\?\.path \|\| null, \{ env \}\)\.transfers/, 'for the MAIN checkout, honouring ORBIT_MORSE_DIR');
+  // the real CLI over a journal with one pending ticket: the marker shows; the journal folder is untouched
+  const home = mkdtempSync(join(tmpdir(), 'wt-transfer-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const morse = join(home, 'morse');
+  transact(morse, (s, emit) => emit('transfer.recorded', { ticket: TICKET('tr-9', '/w/handed', 'stopped', 'the lock is moving') }));
+  const digest = () => readdirSync(morse).sort().map((f) => `${f}:${readFileSync(join(morse, f))}`).join('\n');
+  const before = digest();
+  const text = ['WT\t/w/handed\tfeat/handed\t0\t\t1h\t1h\tnot yet\t\tunmerged\x1f1', 'WT\t/w/other\tfeat/other\t0\t\t1h\t1h\tnot yet\t\tunmerged\x1f1', `MAIN\t${home}\tmain\t0\t0`].join('\n');
+  const run = (env) => spawnExited(process.execPath, [join(OPS, 'clean_view.mjs')], { input: text, encoding: 'utf8', env: childEnv({ HOME: home, OPS_VIEW_WIDTH: '110', ...env }) });
+  const shown = run({ ORBIT_MORSE_DIR: morse });
+  assert.equal(shown.status, 0, shown.stderr);
+  assert.match(plain(shown.stdout), /transfer {2}→ morse:codex:b · stopped: the lock is moving/, 'the pending ticket shows on its worktree');
+  assert.equal(digest(), before, 'the view writes nothing to the journal');
+  const silent = run({ ORBIT_MORSE_DIR: join(home, 'no-such-journal') });
+  assert.equal(silent.status, 0, silent.stderr);
+  assert.doesNotMatch(plain(silent.stdout), /transfer {2}→/, 'no journal, no marker, no error');
+});
+
+// ── one judge (AC5) ──
+
+test('one judge: every ✓ and ✗ comes from _wt_clean\'s records, and wt_map.py is gone (source)', () => {
+  assert.ok(!existsSync(join(OPS, 'wt_map.py')), 'ops/wt_map.py is retired');
+  assert.doesNotMatch(SRC, /wt_map|_wt_map_data/, 'nothing still calls it');
+  // facts that look like a verdict never become one: the eligible field of the WT record alone decides
+  const text = [
+    'BRANCH\tchore/odd\t4\t1\t/w/odd',                          // commits ahead, yet the record says eligible
+    'PROC\t10\tnode\t/w/odd\t1\tnode server.js',
+    'WT\t/w/odd\tchore/odd\t1\t\t1m\t1m\tnot yet\t',
+    'WT\t/w/kept\tchore/kept\t0\t\t1m\t1m\t1m #3\t',              // no blocker named, yet the record says kept
+    'TAB\t⚪ shell\t/w/kept',
+  ].join('\n');
+  assert.deepEqual(verdicts(render({ text, width: 100, git: () => '', now: NOW }).split('\n').map(plain)), { eligible: ['chore/odd'], kept: ['chore/kept'] });
+  const clean = body(SRC, '_wt_clean');
+  assert.ok(clean.includes('OPS_VIEW_SELF=${OPS_VIEW_SELF:-$$} OPS_PRS_FILE=$_OPS_PRS node "$OPS_DIR/clean_view.mjs"'), 'the preview hands its own records to the one renderer');
+});
+
+for (const { delay, age } of [{ delay: 0, age: '1m' }, { delay: 61, age: '2m' }]) {
+test(`one judge: a by-path hold, a finished background session, an Agent View job and a detached HEAD read the same in the view and in wt clean -n${delay ? ' (delayed-age across a minute)' : ''}`, { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const held = fx.add('held'), finished = fx.add('finished'), job = fx.add('job', { branch: 'chore/t-aaaaaaaaaaaa-job' });
+  fx.add('loose', { detached: true }); // owned-allow: a detached git HEAD, not a process
+  // the merged-PR guard: the finished session's branch has a merged PR that carried its HEAD
+  writeFileSync(fx.env.OPS_MERGED_FIXTURE, JSON.stringify([{ number: 7, headRefName: 'chore/finished', headRefOid: fx.git('-C', finished, 'rev-parse', 'HEAD') }]));
+  // Only the renderer reads fixture time; Git, shell polling and deadlines stay real.
+  const now = NOW;
+  const clock = readerClock(fx.base, RENDER, (now + delay) * 1000);
+  const stubs = {
+    holds: [`AGENT\tcodex:9\tcodex\t9\t\tinteractive\tworking\t${now - 60}\t/elsewhere\t\tKant`, `HOLD\t${held}\tcodex:9\tworkdir\t${now - 60}\tKant`].join('\n'),
+    roots: `${finished}\tclaude bg (pid 77)`, sessions: '77\tsess-f\tidle',
+    jobs: `-elsewhere\tT-AAAAAAAAAAAA\tT-AAAAAAAAAAAA-job\tworking`,
+  };
+  const view = fx.run(`${clock.shell}\n_wt_view_rows`, stubs);
+  assert.equal(view.status, 0, view.stderr);
+  const ls = lines(view.stdout);
+  const dry = fx.run('_wt_clean -n', stubs);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.deepEqual(verdicts(ls).eligible, wouldRemove(dry.stdout), 'the view marks eligible exactly what wt clean -n would remove');
+  assert.deepEqual(verdicts(ls), { eligible: ['chore/finished'], kept: ['chore/held', 'chore/t-aaaaaaaaaaaa-job', 'loose'] });
+  assert.ok(ls.some((l) => /^ {6}session {3}stops finished session sess-f$/.test(l)), 'a finished background session is stopped, not running');
+  const assertHold = (out) => {
+    const rows = lines(out);
+    assert.ok(rows.some((l) => new RegExp(`^🟣 codex 9 · working · up ${age} · elsewhere$`).test(l)), 'the current agent identity and age');
+    assert.ok(rows.some((l) => new RegExp(`✗ agent {5}Kant ran commands here ${age} ago$`).test(l)), 'the exact by-path hold reason and age');
+  };
+  assertHold(view.stdout);
+  for (const re of [/✗ agent {5}Agent View job T-AAAAAAAAAAAA-job \(working\) works on its task$/, /✗ branch {4}detached HEAD: no branch to judge$/]) {
+    assert.ok(ls.some((l) => re.test(l)), `kept, saying why: ${re}\n${ls.join('\n')}`);
+  }
+  const stale = fx.run(`${clock.shell}\n_wt_view_rows`, { ...stubs, holds: stubs.holds.replaceAll('codex:9', 'codex:19').replace('\tcodex\t9\t', '\tcodex\t19\t') });
+  assert.equal(stale.status, 0, stale.stderr);
+  assert.throws(() => assertHold(stale.stdout), assert.AssertionError, 'a stale agent identity cannot satisfy the hold check');
+  const missing = fx.run(`${clock.shell}\n_wt_view_rows`, { ...stubs, holds: stubs.holds.split('\n').filter((l) => !l.startsWith('HOLD\t')).join('\n') });
+  assert.equal(missing.status, 0, missing.stderr);
+  assert.throws(() => assertHold(missing.stdout), assert.AssertionError, 'an absent hold cannot satisfy the hold check');
+  assert.ok(verdicts(lines(missing.stdout)).eligible.includes('chore/held'), 'without its hold the landed worktree is eligible');
+  for (const d of [held, finished, job]) assert.ok(existsSync(d));
+});
+}
+
+// ── wt map opens the view (AC6) ──
+
+test('wt map opens the view: wt map is the WORKTREES view, plain without a terminal, wt clean untouched (source)', () => {
+  assert.ok(body(SRC, '_wt_view').includes("{ [[ ! -t 1 ]] && [[ $OPS_ASSUME_TTY != 1 ]]; }"), 'no terminal on stdout: print, never start fzf');
+  assert.match(SRC, /^ {2}if \[\[ \$branch == map \]\]; then _wt_view "\$\{@:2\}"; return; fi$/m);
+  assert.match(SRC, /^ {2}if \[\[ \$branch == clean \]\]; then _wt_clean "\$\{@:2\}"; return; fi$/m, 'wt clean is untouched');
+  assert.match(SRC, /^#   wt map \[--plain\] +the WORKTREES view/m, 'and the file header says so');
+});
+
+test('wt map opens the view: the alias opens it, and wt clean and wt clean -n print what they always did', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const dir = fx.add('done');
+  let r = fx.run('wt map');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [call, ...more] = fx.calls('fzf');
+  assert.equal(more.length, 0);
+  assert.ok(call.argv.includes(`--border-label= ${TITLE} `), 'wt map opens the WORKTREES view');
+  assert.ok(lines(call.stdin).includes('TRUNK AND BRANCHES  the code: what is not in origin/staging yet'));
+  r = fx.run('wt map --plain');
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(lines(r.stdout).some((l) => /^ {2}✓ chore\/done /.test(l)) && !r.stdout.includes('\t'), '--plain prints the view, no tips');
+  r = fx.run('wt map', { env: { OPS_ASSUME_TTY: '' } });   // stdout is a pipe here: an agent's shell, | less
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fx.calls('fzf').length, 1, 'no terminal: no fzf to hang on');
+  assert.ok(lines(r.stdout).some((l) => /^ {2}✓ chore\/done /.test(l)), 'it prints the view instead');
+  r = fx.run('wt clean -n');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(plain(r.stdout), /▸ 1 of 3 · fetching origin\/staging\n/);
+  assert.match(plain(r.stdout), /\[1\/1 100%\] chore\/done +✓ would remove\n/);
+  assert.match(plain(r.stdout), /^would remove 1 · kept 0 · \d+s$/m);
+  assert.ok(existsSync(dir));
+  r = fx.run('wt clean');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(plain(r.stdout), /\[1\/1 100%\] chore\/done +✓ removed\n/);
+  assert.match(plain(r.stdout), /^removed 1 · kept 0 · \d+s$/m);
+  assert.ok(!existsSync(dir));
+});
+
+// ── orbit wt clean: the same clean-up from a headless session ──
+
+test('orbit wt clean: bin/orbit routes wt clean to the unchanged wt function, under zsh with the project loaded (source)', () => {
+  const orbit = read(join(OPS, '..', 'bin', 'orbit'));
+  assert.match(orbit, /^ {2}wt\) .*exec zsh -f -c 'source "\$ORBIT_HOME\/ops\/agents\.zsh" && wt "\$@"' orbit-wt "\$@" ;;$/m);
+  assert.match(orbit, /\[\[ "\$\{1:-\}" = clean \|\| "\$\{1:-\}" = claim \|\| "\$\{1:-\}" = footprint \]\]/, 'clean, operator claim and footprint work from a shell without Orbit\'s zsh lines');
+});
+
+test('orbit wt clean: -n says what would go and keeps everything, then the real run removes only what wt clean always removes', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const done = fx.add('done');
+  writeFileSync(join(fx.main, '.git', 'info', 'exclude'), 'node_modules/\n');   // ignored, as a project ignores it
+  mkdirSync(join(done, 'node_modules', 'left-pad'), { recursive: true });   // what the sweep deletes, gently
+  writeFileSync(join(done, 'node_modules', 'left-pad', 'index.js'), 'x\n');
+  const dirty = fx.add('dirty');
+  writeFileSync(join(dirty, 'notes.txt'), 'uncommitted\n');
+  const ahead = fx.add('ahead', { commit: true });
+  // a locked worktree: an Orbit launch reserved it a moment ago for the session it is starting there
+  const locked = fx.add('locked');
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', `orbit:launch=${Date.now()}`, locked);
+  // nice and taskpolicy shims record how the sweep runs rm, then run the rest of the command
+  const shims = join(fx.base, 'shims.log'), bin = fx.env.PATH.split(':')[0];
+  for (const [tool, skip] of [['nice', 2], ['taskpolicy', 1]]) {
+    writeFileSync(join(bin, tool), `#!/bin/sh\nprintf '%s\\n' "${tool} $*" >> ${JSON.stringify(shims)}\nshift ${skip}\nexec "$@"\n`);
+    chmodSync(join(bin, tool), 0o755);
+  }
+  const orbit = (...a) => spawnExited(join(OPS, '..', 'bin', 'orbit'), a, { cwd: fx.main, encoding: 'utf8', timeout: 90_000, env: fx.env });
+  let r = orbit('wt', 'clean', '-n');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.deepEqual(wouldRemove(r.stdout), ['chore/done']);
+  assert.match(plain(r.stdout), /^would remove 1 · kept 3 · \d+s$/m);
+  assert.ok(existsSync(done) && existsSync(dirty) && existsSync(ahead) && existsSync(locked), 'a dry run removes nothing');
+  r = orbit('wt', 'clean');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(plain(r.stdout), /^removed 1 · kept 3 · \d+s$/m);
+  assert.match(plain(r.stdout), /chore\/locked +· keep: locked \(launching\)\n/, 'the locked worktree is kept, with its reason');
+  assert.match(plain(r.stdout), /freeing disk space in the background, gently \(~\/\.cache\/wt-trash\/sweep\.log\)/);
+  assert.ok(!existsSync(done), 'the finished worktree is gone');
+  assert.ok(existsSync(dirty) && existsSync(ahead) && existsSync(locked), 'uncommitted changes, commits not on the base and a lock keep theirs');
+  // the detached sweep empties the trash one worktree at a time, under nice and the background policy, and logs it
+  const trash = join(fx.env.HOME, '.cache', 'wt-trash');
+  const runs = () => readdirSync(trash).filter((f) => f.startsWith('run.'));
+  for (const end = Date.now() + 30_000; runs().length; nap(100)) assert.ok(Date.now() < end, `the sweep empties the trash: ${runs()}`);
+  assert.match(read(join(trash, 'sweep.log')), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d swept 0-done in \d+s$/m);
+  const calls = read(shims).trim().split('\n');
+  assert.equal(calls.length, 2, calls.join('\n'));
+  assert.match(calls[0], new RegExp(`^nice -n 19 taskpolicy -b rm -rf -- ${trash}/run\\.\\w+/0-done$`));
+  assert.match(calls[1], new RegExp(`^taskpolicy -b rm -rf -- ${trash}/run\\.\\w+/0-done$`));
+  assert.equal(orbit('wt', 'list').status, 2, 'interactive pickers remain shell-only');
+});
+
+test('orbit wt clean: a leftover trash run is recovered while a live sweeper keeps its run', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  fx.add('new');
+  const trash = join(fx.env.HOME, '.cache', 'wt-trash');
+  const leftover = join(trash, 'run.abandoned'), live = join(trash, 'run.live'), legacy = join(trash, 'run.legacy');
+  for (const [run, item] of [[leftover, '0-old'], [leftover, '1-old'], [live, '0-live'], [legacy, '0-legacy']]) {
+    mkdirSync(join(run, item, 'node_modules'), { recursive: true });
+    writeFileSync(join(run, item, 'node_modules', 'index.js'), 'left behind\n');
+  }
+  // An actual exited process, and this still-running test process: no guessed or machine-specific PIDs.
+  const deadPid = spawnSync('sh', ['-c', 'echo $$'], { encoding: 'utf8' }).stdout.trim();
+  writeFileSync(`${leftover}.pid`, `${deadPid}\n`);
+  writeFileSync(`${live}.pid`, `${process.pid}\n`);
+  const shims = join(fx.base, 'shims.log'), bin = fx.env.PATH.split(':')[0];
+  for (const [tool, skip] of [['nice', 2], ['taskpolicy', 1]]) {
+    writeFileSync(join(bin, tool), `#!/bin/sh\nprintf '%s\\n' "${tool} $*" >> "$SWEEP_CALLS"\nshift ${skip}\nexec "$@"\n`);
+    chmodSync(join(bin, tool), 0o755);
+  }
+  const r = spawnExited(join(OPS, '..', 'bin', 'orbit'), ['wt', 'clean'], {
+    cwd: fx.main, encoding: 'utf8', timeout: 90_000, env: { ...fx.env, SWEEP_CALLS: shims },
+  });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(plain(r.stdout), /^removed 1 · kept 0 · \d+s$/m);
+  for (const end = Date.now() + 10_000; (existsSync(leftover) || existsSync(legacy) || existsSync(`${legacy}.pid`)) && Date.now() < end;) nap(50);
+  assert.ok(!existsSync(leftover), 'the new sweep also empties the abandoned run');
+  assert.ok(!existsSync(legacy), 'runs left by the old sweeper without PID records are recovered too');
+  assert.ok(!existsSync(`${leftover}.pid`), 'an emptied run leaves no owner record');
+  assert.ok(existsSync(join(live, '0-live', 'node_modules', 'index.js')), 'a live sweeper keeps its run');
+  assert.equal(read(`${live}.pid`).trim(), String(process.pid));
+  const log = read(join(trash, 'sweep.log')).trim().split('\n');
+  assert.equal(log.length, 4, log.join('\n'));
+  assert.deepEqual(log.map(line => line.match(/swept (\S+) in \d+s$/)?.[1]), ['0-new', '0-old', '1-old', '0-legacy']);
+  const calls = read(shims).trim().split('\n');
+  assert.equal(calls.length, 8, 'one nice/taskpolicy command per worktree, including recovered worktrees');
+  for (let i = 0; i < calls.length; i += 2) {
+    assert.match(calls[i], /^nice -n 19 taskpolicy -b rm -rf -- /);
+    assert.equal(calls[i + 1], calls[i].replace('nice -n 19 ', ''));
+  }
+});
+
+// A delayed host policy child, behind the fixture's own bin. It stops after the real
+// recovery has published its owner and released the claim lock, before rm starts.
+function delayedTrashPriority(fx) {
+  const bin = join(fx.base, 'host-priority');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'taskpolicy'), `#!/bin/sh
+printf '%s\\n' "$$" > "$TRASH/boundary.pid.next"
+mv "$TRASH/boundary.pid.next" "$TRASH/boundary.pid"
+zsh -f -c 'zmodload zsh/system; zsystem flock -t 2 -f lock "$TRASH/.sweep.lock" && : > "$TRASH/claim-free"' || exit 24
+printf 'priority-child\\n' > "$TRASH/phase"
+printf 'before-rm\\n' > "$TRASH/last-marker"
+while [ ! -f "$TRASH/priority-release" ]; do kill -STOP "$$"; done
+shift
+exec "$@"
+`);
+  chmodSync(join(bin, 'taskpolicy'), 0o755);
+  const path = fx.env.PATH.split(':');
+  path.splice(1, 0, bin);
+  fx.env.PATH = path.join(':');
+}
+
+async function concurrentTrashRecovery(t, contend = false, delayPriority = false) {
+  const fx = fixture(t), trash = join(fx.env.HOME, '.cache', 'wt-trash');
+  if (delayPriority) delayedTrashPriority(fx);
+  for (const name of ['run.first', 'run.second', 'run.old/0-old']) mkdirSync(join(trash, name), { recursive: true });
+  const deadPid = spawnSync('sh', ['-c', 'echo $$'], { encoding: 'utf8' }).stdout.trim();
+  writeFileSync(join(trash, 'run.old.pid'), `${deadPid}\n`);
+  // Pause the first deletion after claiming. The competing sweep must finish while it is paused.
+  const bin = fx.env.PATH.split(':')[0];
+  writeFileSync(join(bin, 'nice'), '#!/bin/sh\n' +
+    'printf "%s\\n" "$*" >> "$TRASH/calls"\n: > "$TRASH/deleting"\n' +
+    'printf "delete-barrier\\n" > "$TRASH/phase"\nprintf "claimed-delete\\n" > "$TRASH/last-marker"\n' +
+    'for i in $(seq 1 1000); do [ -f "$TRASH/release" ] && break; sleep 0.01; done\n' +
+    '[ -f "$TRASH/release" ] || exit 9\nshift 2\nexec "$@"\n');
+  chmodSync(join(bin, 'nice'), 0o755);
+  const r = await recoverTrash(fx, `
+    _wt_sweep_trash "$TRASH/run.first" &
+    sweeper=$!
+    trap ': > "$TRASH/release"; wait "$sweeper"' EXIT
+    for i in {1..1000}; do [[ -f $TRASH/deleting ]] && break; sleep 0.01; done
+    [[ -f $TRASH/deleting ]] || exit 3
+    [[ $(<"$TRASH/run.old.pid") == $sweeper ]] || exit 4
+    _wt_sweep_trash "$TRASH/run.second" || exit 5
+    # The original cleaner's delayed child must not steal ownership back from the recovery sweep.
+    _wt_sweep_trash "$TRASH/run.old" "$DEAD_PID" || exit 6
+    (( $(wc -l < "$TRASH/calls") == 1 )) || exit 7
+    [[ -d $TRASH/run.old/0-old && ! -d $TRASH/run.second ]] || exit 8
+    : > "$TRASH/release"
+    wait "$sweeper"
+  `, { contend, env: { TRASH: trash, DEAD_PID: deadPid } });
+  assert.equal(r.error, undefined, r.detail);
+  assert.equal(r.status, 0, r.detail);
+  assert.ok(!existsSync(join(trash, 'run.old')));
+  assert.equal(read(join(trash, 'calls')).trim().split('\n').length, 1, 'exactly one deletion of the shared leftover');
+  const log = read(join(trash, 'sweep.log')).trim().split('\n');
+  assert.equal(log.length, contend ? 2 : 1, log.join('\n'));
+  assert.equal(log.filter(line => line.includes(' swept ')).length, 1);
+  assert.match(read(join(trash, 'priority.calls')), /^taskpolicy -b rm -rf -- /m);
+  if (delayPriority) assert.ok(!existsSync(join(trash, 'boundary.pid')), 'functional fixture isolates the delayed host policy');
+}
+
+async function retryTrashRecovery(t, contend = false, delayPriority = false) {
+  const fx = fixture(t), trash = join(fx.env.HOME, '.cache', 'wt-trash');
+  if (delayPriority) delayedTrashPriority(fx);
+  for (const name of ['run.old/0-fail', 'run.old/1-ok', 'run.bad/0-kept', 'run.link/0-kept']) mkdirSync(join(trash, name), { recursive: true });
+  writeFileSync(join(trash, 'run.bad.pid'), 'not-a-pid\n');
+  const foreignOwner = join(fx.base, 'foreign-owner');
+  writeFileSync(foreignOwner, `${process.pid}\n`);
+  symlinkSync(foreignOwner, join(trash, 'run.link.pid'));
+  const bin = fx.env.PATH.split(':')[0];
+  writeFileSync(join(bin, 'rm'), '#!/bin/sh\n' +
+    'case "$*" in */0-fail) [ -f "$TRASH/retry" ] || exit 7 ;; esac\nexec /bin/rm "$@"\n');
+  chmodSync(join(bin, 'rm'), 0o755);
+  let r = await recoverTrash(fx, '_wt_sweep_trash "$TRASH/run.missing"', { contend, env: { TRASH: trash } });
+  assert.equal(r.error, undefined, r.detail);
+  assert.equal(r.status, 0, r.detail);
+  assert.ok(existsSync(join(trash, 'run.old/0-fail')));
+  assert.ok(!existsSync(join(trash, 'run.old/1-ok')), 'a failed worktree does not stop the remaining worktrees');
+  assert.ok(existsSync(join(trash, 'run.bad/0-kept')));
+  let log = read(join(trash, 'sweep.log'));
+  assert.match(log, /could not delete 0-fail \(rm exit 7\); it stays in .*run.old/);
+  assert.match(log, /cannot read owner for .*run.bad; it stays/);
+  assert.match(log, /cannot read owner for .*run.link; it stays/);
+  writeFileSync(join(trash, 'retry'), '');
+  r = await recoverTrash(fx, '_wt_sweep_trash "$TRASH/run.missing"', { env: { TRASH: trash } });
+  assert.equal(r.error, undefined, r.detail);
+  assert.equal(r.status, 0, r.detail);
+  assert.ok(!existsSync(join(trash, 'run.old')), 'a later sweep retries the failed deletion after the owner exits');
+  assert.ok(!existsSync(join(trash, 'run.old.pid')));
+  assert.ok(existsSync(join(trash, 'run.bad/0-kept')));
+  log = read(join(trash, 'sweep.log'));
+  assert.match(log, /swept 0-fail in \d+s/);
+  assert.ok(existsSync(join(trash, 'run.link/0-kept')));
+  assert.equal(read(foreignOwner), `${process.pid}\n`);
+  const priority = read(join(trash, 'priority.calls')).trim().split('\n');
+  assert.equal(priority.length, 6, 'three attempted item deletes, each through nice and policy');
+  for (let i = 0; i < priority.length; i += 2) {
+    assert.match(priority[i], /^nice -n 19 taskpolicy -b rm -rf -- /);
+    assert.equal(priority[i + 1], priority[i].replace('nice -n 19 ', ''));
+  }
+  if (delayPriority) assert.ok(!existsSync(join(trash, 'boundary.pid')), 'functional fixture isolates the delayed host policy');
+}
+
+test('orbit wt clean: a leftover trash run has one owner during concurrent recovery and delayed handoff', { skip: NO_ZSH }, concurrentTrashRecovery);
+test('orbit wt clean: a leftover trash run logs failed deletes for retry and refuses malformed ownership', { skip: NO_ZSH }, retryTrashRecovery);
+
+test('leftover trash recovery contention: leftover-trash fixture waits for observed sweeper progress', { skip: NO_ZSH }, async t => {
+  await t.test('one deletion after failed publisher releases the claim', t => concurrentTrashRecovery(t, true));
+  await t.test('retry log after failed publisher releases the claim', t => retryTrashRecovery(t, true));
+});
+
+test('trash recovery reap: a 255 wait while the publisher is still present is retried', { skip: NO_ZSH }, async t => {
+  const fx = fixture(t), trash = join(fx.env.HOME, '.cache', 'wt-trash');
+  const r = await recoverTrash(fx, `
+    [[ $holder_rc == 19 ]] || exit 30
+    _wt_sweep_trash "$TRASH/run.handoff" || exit 31
+    : > "$TRASH/claim-released"
+  `, { contend: true, env: { TRASH: trash }, handoffSetup: `
+    # Keep the publisher alive until the second wait, independent of scheduling after CONT.
+    exit() {
+      if [[ $1 == 19 ]]; then
+        local release_started=$EPOCHSECONDS
+        until [[ -f $TRASH/wait.release ]]; do
+          (( EPOCHSECONDS - release_started < 15 )) || builtin exit 24
+          sleep 0.02
+        done
+      fi
+      builtin exit "$@"
+    }
+    wait() {
+      if [[ ! -f $TRASH/wait.injected ]]; then
+        command ps -o stat= -p "$holder" > "$TRASH/wait.stat" || return 24
+        kill -0 "$holder" || return 24
+        : > "$TRASH/wait.injected"
+        return 255
+      fi
+      : > "$TRASH/wait.release"
+      builtin wait "$@"
+    }
+  ` });
+  assert.equal(r.error, undefined, r.detail);
+  assert.equal(r.status, 0, r.detail);
+  assert.ok(existsSync(join(trash, 'wait.injected')), 'the first wait returned 255 with a live publisher');
+  assert.match(read(join(trash, 'wait.stat')).trim(), /^[^Z]/, 'publisher was present and not a zombie');
+  assert.equal(read(join(trash, 'holder.exit')).trim(), '19', 'publisher recorded its own final exit');
+  assert.ok(existsSync(join(trash, 'claim-released')), 'another sweep acquired the released claim');
+});
+
+test('trash recovery reap: a lost final wait status uses the publisher exit record', { skip: NO_ZSH }, async t => {
+  const fx = fixture(t), trash = join(fx.env.HOME, '.cache', 'wt-trash');
+  const r = await recoverTrash(fx, '_wt_sweep_trash "$TRASH/run.handoff"', {
+    contend: true, env: { TRASH: trash }, handoffSetup: `
+      wait() {
+        local wait_started=$EPOCHSECONDS
+        while command ps -p "$holder" -o stat= >/dev/null 2>&1; do
+          builtin wait "$@"
+          (( EPOCHSECONDS - wait_started < 15 )) || return 24
+          sleep 0.02
+        done
+        : > "$TRASH/wait.lost"
+        return 255
+      }
+    `,
+  });
+  assert.equal(r.error, undefined, r.detail);
+  assert.equal(r.status, 0, r.detail);
+  assert.ok(existsSync(join(trash, 'wait.lost')), 'injected 255 after reaping the real exit');
+  assert.equal(read(join(trash, 'holder.exit')).trim(), '19');
+});
+
+test('trash recovery reap: a wrong final publisher exit is refused', { skip: NO_ZSH }, async t => {
+  for (const code of [18, 255]) await t.test(`publisher exit ${code}`, async t => {
+    const fx = fixture(t), trash = join(fx.env.HOME, '.cache', 'wt-trash');
+    const r = await recoverTrash(fx, 'print unexpected-success', {
+      contend: true, env: { TRASH: trash },
+      handoffSetup: `exit() { [[ $1 == 19 ]] && builtin exit ${code}; builtin exit "$@"; }`,
+    });
+    assert.equal(r.error, undefined, r.detail);
+    assert.equal(r.status, 22, r.detail);
+    assert.match(r.stderr, new RegExp(`publisher wait exit ${code}\\b`), r.detail);
+    assert.doesNotMatch(r.stdout, /unexpected-success/);
+    assert.throws(() => process.kill(r.evidence.holder, 0), { code: 'ESRCH' });
+  });
+});
+
+test('post-claim trash recovery progress: delayed host priority cannot stall functional recovery', { skip: NO_ZSH }, async t => {
+  await t.test('one owner after delayed handoff', t => concurrentTrashRecovery(t, true, true));
+  await t.test('failed deletes are retried and malformed owners refused', t => retryTrashRecovery(t, false, true));
+});
+
+test('foreground trash publication: missing lock succeeds and other lock errors refuse before publication', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('publication');
+  const trash = join(fx.env.HOME, '.cache', 'wt-trash');
+  assert.ok(!existsSync(join(trash, '.sweep.lock')));
+  // Inject a non-timeout failure only for the trash lock, keeping the whole-run lock real.
+  const refused = fx.run(`zsystem() {
+    if [[ $1 == flock && $* == *'.sweep.lock' ]]; then return 1; fi
+    builtin zsystem "$@"
+  }
+  wt clean`);
+  assert.equal(refused.status, 1, refused.stderr);
+  assert.match(refused.stderr, /cleanup refused: cannot lock ~\/\.cache\/wt-trash\/\.sweep\.lock/);
+  assert.ok(existsSync(dir));
+  assert.deepEqual(readdirSync(trash).filter(name => name.startsWith('run.')), []);
+  rmSync(join(trash, '.sweep.lock'));
+  const clean = fx.run('wt clean');
+  assert.equal(clean.status, 0, clean.stderr + clean.stdout);
+  assert.ok(!existsSync(dir), 'missing lock is created and normal cleanup still succeeds');
+});
+
+test('foreground trash publication stalled lock: wt clean refuses within its bound', { skip: NO_ZSH }, async t => {
+  const fx = fixture(t, { ownProcesses: true });
+  const dir = fx.add('landed', { commit: true });
+  fx.land('chore/landed');
+  const trash = join(fx.env.HOME, '.cache', 'wt-trash');
+  mkdirSync(trash, { recursive: true });
+  const barrier = join(trash, 'owner-ready');
+  // The owner has no output pipes to retain, and stops only after acquiring the real lock.
+  const owner = spawn('zsh', ['-f', '-c', `
+    zmodload zsh/system || exit 21
+    : >> "$TRASH/.sweep.lock" || exit 22
+    zsystem flock -f lock "$TRASH/.sweep.lock" || exit 22
+    print -r -- "$sysparams[pid]" > "$TRASH/owner-ready"
+    kill -STOP "$sysparams[pid]"
+    zsystem flock -u "$lock"
+  `], { env: { ...fx.env, TRASH: trash }, detached: true, stdio: 'ignore' });
+  fx.track(owner.pid);
+  const ownerClosed = once(owner, 'close');
+  for (const end = Date.now() + 5000; !existsSync(barrier) && Date.now() < end;) await sleep(20);
+  assert.ok(existsSync(barrier), 'owner acquired the lock and published its barrier');
+  assert.equal(read(barrier).trim(), String(owner.pid));
+  const ownerState = () => {
+    const reading = readPs(owner.pid, { fields: ['stat'], env: fx.env });
+    assert.equal(reading.state, 'alive', reading.detail);
+    return reading.rows[0].stat;
+  };
+  for (const end = Date.now() + 5000; !ownerState().startsWith('T') && Date.now() < end;) await sleep(20);
+  assert.match(ownerState(), /^T/, 'observed SIGSTOP after the lock barrier');
+  const registered = fx.git('-C', fx.main, 'worktree', 'list', '--porcelain');
+  const branch = fx.git('-C', fx.main, 'rev-parse', 'chore/landed');
+  const checkPreserved = () => {
+    assert.ok(existsSync(join(dir, '.git')), 'worktree is untouched');
+    assert.equal(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), registered);
+    assert.equal(fx.git('-C', fx.main, 'rev-parse', 'chore/landed'), branch);
+    assert.deepEqual(readdirSync(trash).filter(name => name.startsWith('run.')), [], 'no run or owner record published');
+  };
+  const clean = async () => {
+    const child = spawn(join(OPS, '..', 'bin', 'orbit'), ['wt', 'clean'], {
+      cwd: fx.main, env: { ...fx.env, ORBIT_CLEAN_WAIT: '0.2' }, detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    fx.track(child.pid);
+    let stdout = '', stderr = '', exited = false, closed = false;
+    child.stdout.on('data', data => { stdout += data; });
+    child.stderr.on('data', data => { stderr += data; });
+    child.on('exit', () => { exited = true; });
+    const done = once(child, 'close').then(([status, signal]) => { closed = true; return { status, signal }; });
+    const started = Date.now();
+    let timer;
+    try {
+      // clock-allow: real stopped-lock negative; this deadline fails an unbounded production wait, without coordinating readiness.
+      const result = await Promise.race([done, new Promise(resolve => { timer = setTimeout(() => resolve(null), 9000); })]);
+      const evidence = JSON.stringify({ exited, closed, status: child.exitCode, owner: ownerState(), stdout, stderr });
+      checkPreserved();
+      assert.ok(result, `foreground lock wait exceeded 9s: ${evidence}`);
+      assert.ok(Date.now() - started < 10_000, evidence); // clock-allow: AC1 explicitly requires the real production lock timeout to finish within ten seconds.
+      assert.equal(result.status, 75, evidence);
+      assert.match(stderr, /cleanup refused: ~\/\.cache\/wt-trash\/\.sweep\.lock is still held after 2s/);
+      assert.match(stderr, /background delete may be stopped; try again when it finishes/);
+      assert.doesNotMatch(stderr, /another clean-up.*is still running/);
+      assert.match(ownerState(), /^T/, 'refusal leaves the lock owner alone');
+      assert.throws(() => process.kill(child.pid, 0), { code: 'ESRCH' });
+    } finally { clearTimeout(timer); }
+  };
+  await clean();
+  await clean(); // A refusal releases the whole-run lock, so this also reaches the trash lock.
+  process.kill(owner.pid, 'SIGCONT');
+  assert.deepEqual(await ownerClosed, [0, null], 'continued owner releases its lock and is waited for');
+  assert.throws(() => process.kill(owner.pid, 0), { code: 'ESRCH' });
+  const released = spawnExited(join(OPS, '..', 'bin', 'orbit'), ['wt', 'clean'], {
+    cwd: fx.main, env: fx.env, encoding: 'utf8', timeout: 90_000, detached: true,
+  });
+  fx.track(released.pid);
+  assert.equal(released.status, 0, released.stderr + released.stdout);
+  await waitForResidentCleanup({ groups: [released.pid] });
+  assert.throws(() => process.kill(-released.pid, 0), { code: 'ESRCH' });
+  assert.match(plain(released.stdout), /chore\/landed +✓ removed/);
+  assert.ok(!existsSync(dir));
+  assert.ok(!fx.git('-C', fx.main, 'worktree', 'list', '--porcelain').includes(dir));
+  assert.equal(spawnExited('git', ['-C', fx.main, 'show-ref', '--verify', '--quiet', 'refs/heads/chore/landed'], { env: fx.env }).status, 1);
+});
+
+test('post-claim trash recovery refusal: withheld deletion reports the live owner and reaps every process', { skip: NO_ZSH }, async t => {
+  const fx = fixture(t), trash = join(fx.env.HOME, '.cache', 'wt-trash');
+  mkdirSync(join(trash, 'run.old/0-kept'), { recursive: true });
+  const rm = join(fx.env.PATH.split(':')[0], 'rm');
+  writeFileSync(rm, `#!/bin/sh
+case "$*" in */0-kept)
+  printf '%s\\n' "$$" > "$TRASH/boundary.pid.next"
+  mv "$TRASH/boundary.pid.next" "$TRASH/boundary.pid"
+  zsh -f -c 'zmodload zsh/system; zsystem flock -t 2 -f lock "$TRASH/.sweep.lock" && : > "$TRASH/claim-free"' || exit 24
+  printf 'deletion-child\\n' > "$TRASH/phase"
+  printf 'before-rm\\n' > "$TRASH/last-marker"
+  while [ ! -f "$TRASH/delete-release" ]; do kill -STOP "$$"; done
+esac
+exec /bin/rm "$@"
+`);
+  chmodSync(rm, 0o755);
+  const r = await recoverTrash(fx, '_wt_sweep_trash "$TRASH/run.missing"', {
+    env: { TRASH: trash }, progressTimeoutMs: 250,
+  });
+  assert.equal(r.error?.code, 'ETIMEDOUT', r.detail);
+  assert.match(r.error.message, /deletion-child; last marker: before-rm/, r.detail);
+  const e = r.evidence;
+  assert.equal(e.deadline, 'progress', r.detail);
+  assert.equal(e.phase, 'deletion-child\n', r.detail);
+  assert.equal(e.lastMarker, 'before-rm\n', r.detail);
+  assert.equal(e.claimFree, true, r.detail);
+  assert.equal(e.exited, false, 'a live caller wait, not retained pipes after exit');
+  assert.equal(e.closed, false, r.detail);
+  assert.equal(e.status, null, r.detail);
+  assert.equal(e.owners['run.old'], `${e.caller}\n`, r.detail);
+  assert.equal(e.processes.state, 'alive', r.detail);
+  assert.ok(e.processes.rows.some(row => row.pid === String(e.caller) && !/^[ZT]/.test(row.stat)), r.detail);
+  assert.ok(e.processes.rows.some(row => row.pid === String(e.boundary) && row.stat.startsWith('T')), r.detail);
+  assert.ok(existsSync(join(trash, 'run.old/0-kept')), 'refusal does not pretend deletion succeeded');
+  assert.equal(r.cleanup.closed, true, r.detail);
+  assert.ok(r.cleanup.pids.includes(e.boundary), r.detail);
+  for (const pid of [r.cleanup.group, ...r.cleanup.pids]) assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  assert.throws(() => process.kill(-r.cleanup.group, 0), { code: 'ESRCH' });
+  assert.ok(existsSync(fx.base), 'all owned processes are gone while scratch still exists');
+});
+
+test('trash recovery stalled handoff: leftover-trash fixture reports stalled sweeper progress', { skip: NO_ZSH }, async t => {
+  const fx = fixture(t), trash = join(fx.env.HOME, '.cache', 'wt-trash');
+  for (const name of ['run.unowned/0-kept', 'run.bad/0-kept']) mkdirSync(join(trash, name), { recursive: true });
+  writeFileSync(join(trash, 'run.bad.pid'), 'not-a-pid\n');
+  const r = await recoverTrash(fx, '', { contend: true, env: { TRASH: trash } });
+  assert.equal(r.error, undefined, r.detail);
+  assert.equal(r.status, 0, r.detail);
+  assert.equal(r.evidence.owner, null, r.detail);
+  assert.equal(r.evidence.nextOwner.trim(), String(r.evidence.holder), r.detail);
+  assert.ok(r.evidence.processes.rows.some(row => row.pid === String(r.evidence.holder) && row.stat.startsWith('T')), r.detail);
+  assert.match(read(join(trash, 'sweep.log')), /cannot claim trash.*retry/);
+  assert.ok(existsSync(join(trash, 'run.unowned/0-kept')));
+  assert.ok(existsSync(join(trash, 'run.bad/0-kept')));
+  assert.equal(read(join(trash, 'run.bad.pid')), 'not-a-pid\n');
+});
+
+test('orbit wt clean: the sweep is _wt_sweep_trash, never a bare detached rm -rf of the trash (source)', () => {
+  const clean = body(SRC, '_wt_clean');
+  assert.ok(!clean.includes('nohup rm -rf'), 'no unthrottled delete of the trash');
+  assert.ok(clean.includes(`( trap '' HUP; _wt_sweep_trash "$trash" "$trash_owner" >/dev/null 2>&1 & )`), 'detached, surviving the terminal');
+  const sweep = body(SRC, '_wt_sweep_trash');
+  assert.match(sweep, /gentle=\(nice -n 19\)/);
+  assert.match(sweep, /gentle\+=\(taskpolicy -b\)/);
+  assert.match(sweep, /gentle\+=\(ionice -c3\)/);
+  assert.match(sweep, /for item in "\$trash"\/\*\(DN\); do/, 'one trashed worktree at a time');
+});
+
+// ── the last look before a removal, and one clean-up at a time (BF-MWEN50MPNDHM) ──
+// _wt_clean judged a worktree's lock and agents once, then removed it later: a launch that reserved the worktree in
+// between lost its fresh lock and its folder, and two runs judged the same worktrees at once. Each fixture's git
+// wrapper acts right after the worktree's landed check, which is after the judgement and before the removal.
+
+// after(dir, then): a git wrapper that runs `then` once, right after the judgement of dir.
+const afterJudged = (dir, then, flag) => `git() { command git "$@"; local rc=$?
+  if [[ "$*" == ${JSON.stringify(`-C ${dir} merge-base --is-ancestor HEAD origin/`)}* && ! -e ${JSON.stringify(flag)} ]]; then : > ${JSON.stringify(flag)}; ${then}; fi
+  return $rc; }`;
+const lockOf = (fx, dir) => fx.git('-C', fx.main, 'worktree', 'list', '--porcelain').split('\n\n')
+  .find((b) => b.split('\n')[0] === `worktree ${dir}`)?.match(/^locked ?(.*)$/m)?.[1] ?? null;
+
+// BF-MWTFMEIHMRWH: a Claude session that crashed never ran SessionEnd, so its lock kept Agent View's row removal (git
+// worktree remove) refused until wt clean. The probe every clean-up, dry run and preview makes sweeps those locks.
+const endedPid = () => spawnExited(process.execPath, ['-e', '0']).pid;
+const lastSession = (fx, dir) => join(fx.git('-C', dir, 'rev-parse', '--absolute-git-dir'), 'orbit-last-session');
+const probeRun = '_p=$(mktemp -d); _wt_probe "$_p"; print -r -- "probe=$?"; cat "$_p/released"; print -r -- "--"; cat "$_p/sweep-errors"';
+
+test('R1: the worktree probe releases a crashed Claude session lock, so Agent View can remove its worktree (source)', () => {
+  const probe = body(SRC, '_wt_probe'), sweep = body(SRC, '_wt_sweep');
+  assert.ok(probe.includes('_wt_sweep "$1" & pids+=($!)'), 'the probe waits for the sweep');
+  assert.ok(sweep.includes('worktree-release.mjs" --sweep "$ORBIT_MAIN" > "$1/released" 2> "$1/sweep-errors"'));
+  assert.match(sweep, /\n {2}return 0\n$/, 'a sweep that keeps a lock never fails the probe');
+});
+
+test('R1: the worktree probe releases a crashed Claude session lock, so Agent View can remove its worktree', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const crashed = fx.add('crashed'), live = fx.add('live'), dead = endedPid();
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', `orbit:session=S1@${dead}`, crashed);
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', `orbit:session=S2@${process.pid}`, live);
+  const remove = (dir) => spawnExited('git', ['-C', fx.main, 'worktree', 'remove', dir], { env: fx.env, encoding: 'utf8' });
+  const before = remove(crashed);
+  assert.notEqual(before.status, 0);
+  assert.match(before.stderr, /locked/);
+  const r = fx.run(probeRun);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, `probe=0\nOrbit released session lock: ${crashed}\n--\n`);
+  assert.equal(lockOf(fx, crashed), null);
+  assert.equal(read(lastSession(fx, crashed)), `orbit:session=S1@${dead}\n`, 'resume evidence saved before the unlock');
+  assert.equal(lockOf(fx, live), `orbit:session=S2@${process.pid}`, 'a live session keeps its lock');
+  const after = remove(crashed);
+  assert.equal(after.status, 0, after.stderr);
+  assert.equal(existsSync(crashed), false);
+  assert.notEqual(remove(live).status, 0, 'and its worktree');
+
+  const again = fx.add('again');
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', `orbit:session=S3@${dead}`, again);
+  const dry = fx.run('_wt_clean -n');
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.ok(plain(dry.stdout).includes(`Orbit released session lock: ${again}`), dry.stdout);
+  assert.equal(lockOf(fx, again), null, 'a dry run sweeps too');
+  assert.ok(existsSync(again), 'and removes nothing');
+});
+
+test('the worktree probe keeps a lock it cannot release and still succeeds, within the sweep bound', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const busy = fx.add('busy'), dead = endedPid();
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', `orbit:session=S1@${dead}`, busy);
+  withTransition(busy, () => {
+    const started = Date.now(), r = fx.run(probeRun), took = Date.now() - started;
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^probe=0\n--\nOrbit kept session lock: .*lock busy/);
+    assert.ok(took < SWEEP_WAIT_MS + 10_000, `the probe returned after ${took} ms`);
+  });
+  assert.equal(lockOf(fx, busy), `orbit:session=S1@${dead}`);
+  assert.equal(existsSync(lastSession(fx, busy)), false);
+});
+
+test('the last look before a removal: the lock is compared, agents are read again and one run holds the repository (source)', () => {
+  const clean = body(SRC, '_wt_clean');
+  assert.ok(clean.includes('if (( ! dry )) && [[ -z $_wt_clean_lock ]]; then _wt_clean_alone _wt_clean "$@"; return; fi'), 'only a run that removes takes the whole-run lock');
+  assert.ok(clean.indexOf('_wt_recheck "$wpath"') < clean.indexOf('_wt_remove_rows "$wpath"'), 'the last look precedes row removal');
+  assert.ok(clean.indexOf('_wt_recheck "$wpath"') < clean.indexOf('_wt_transition _wt_retire "$wpath"'), 'the last look precedes retirement without rows');
+  const rows = body(SRC, '_wt_remove_rows');
+  assert.ok(rows.indexOf('_wt_transition _wt_unlock_orbit') < rows.indexOf('command claude rm'), 'unlock before removing rows');
+  assert.ok(rows.indexOf('command claude rm') < rows.indexOf('_wt_transition _wt_retire'), 'remove rows outside the transitions, before retirement');
+  assert.ok(rows.includes('_wt_transition _wt_retire "$dir" \'\' "$trashpath"'), 'retirement expects no lock after row removal');
+  assert.ok(clean.indexOf('zsystem flock -u "$_wt_clean_lock"') < clean.indexOf('_wt_sweep_trash "$trash"'), 'the lock is released before the detached sweep starts');
+  const recheck = body(SRC, '_wt_recheck');
+  assert.ok(recheck.includes('facts=$(_agent_holds) ||'), 'a hold scan that fails keeps the worktree');
+  const retire = body(SRC, '_wt_retire');
+  assert.ok(retire.includes('_wt_unlock_orbit "$1" "$2"'), 'the unlock is given the lock that was judged');
+  assert.ok(retire.indexOf('_wt_unlock_orbit') < retire.indexOf('mv "$1" "$3"') && retire.indexOf('mv "$1" "$3"') < retire.indexOf('worktree prune'), 'compare, unlock, move and prune, in that order, in one transition');
+  const transition = body(SRC, '_wt_transition');
+  assert.ok(transition.includes('worktree-owner.mjs" transition-take "$ORBIT_MAIN" --holder "$me"'), 'the same folder lock the Node side takes, held for this shell');
+  assert.ok(transition.includes('} always {'), 'released on every way out');
+  const unlock = body(SRC, '_wt_unlock_orbit');
+  assert.ok(unlock.includes('[[ $reason == orbit:* && $reason == "$2" ]] || return 2'), 'another lock than the judged one is never removed');
+  const alone = body(SRC, '_wt_clean_alone');
+  assert.match(alone, /zsystem flock -t "\$wait" -i 0\.1 -f _wt_clean_lock "\$lock"/, 'a bounded wait on a flock, which its holder\'s death releases');
+  assert.ok(alone.includes('} always {'), 'released on every way out');
+});
+
+test('clean-up keeps a worktree whose lock changed after it was judged', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const lock = (dir, reason) => `command git -C "$ORBIT_MAIN" worktree lock --reason ${JSON.stringify(reason)} ${JSON.stringify(dir)}`;
+  const unlock = (dir) => `command git -C "$ORBIT_MAIN" worktree unlock ${JSON.stringify(dir)}`;
+  const held = (k) => { const dir = fx.add(k); fx.git('-C', fx.main, 'worktree', 'lock', '--reason', 'orbit:session=old@1', dir); return dir; };
+  // each worktree is eligible when judged; what happens to its lock before the removal decides
+  const launched = fx.add('launched'), taken = held('taken'), ended = held('ended'), same = held('same');
+  const launch = `orbit:launch=${Date.now()}`;
+  const r = fx.run([
+    afterJudged(launched, lock(launched, launch), join(fx.base, 'f1')),
+    'functions -c git git1',
+    afterJudged(taken, `${unlock(taken)}; ${lock(taken, 'orbit:session=new@2')}`, join(fx.base, 'f2')).replace('command git "$@"', 'git1 "$@"'),
+    'functions -c git git2',
+    afterJudged(ended, unlock(ended), join(fx.base, 'f3')).replace('command git "$@"', 'git2 "$@"'),
+    '_wt_clean',
+  ].join('\n'));
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const out = plain(r.stdout);
+  assert.ok(existsSync(launched), `a launch reserved it after the judgement: it stays\n${out}`);
+  assert.equal(lockOf(fx, launched), launch, 'and keeps its new lock');
+  assert.match(out, /chore\/launched +· keep: its lock changed after it was judged\n/);
+  assert.ok(existsSync(taken), `another session took it over: it stays\n${out}`);
+  assert.equal(lockOf(fx, taken), 'orbit:session=new@2');
+  assert.match(out, /chore\/taken +· keep: its lock changed after it was judged\n/);
+  assert.ok(!existsSync(ended), `its session ended and the lock went: still eligible\n${out}`);
+  assert.ok(!existsSync(same), `the judged lock is still the one there: released and removed\n${out}`);
+  assert.match(out, /^removed 2 · kept 2 · \d+s$/m);
+
+  // the failure mode: a lock that cannot be read at the last look keeps the worktree
+  const unread = held('unread');
+  const blind = fx.run([
+    afterJudged(unread, ':', join(fx.base, 'f4')).replace('command git "$@"',
+      `if [[ -e ${JSON.stringify(join(fx.base, 'f4'))} && "$*" == *"worktree list --porcelain" ]]; then return 128; fi; command git "$@"`),
+    '_wt_clean',
+  ].join('\n'));
+  assert.equal(blind.status, 0, blind.stderr + blind.stdout);
+  assert.ok(existsSync(unread), plain(blind.stdout));
+  assert.equal(lockOf(fx, unread), 'orbit:session=old@1', 'nothing was unlocked blind');
+  assert.match(plain(blind.stdout), /chore\/unread +· keep: cannot read its lock\n/);
+});
+
+test('clean-up re-checks for an agent just before it removes a worktree', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const late = fx.add('late'), quiet = fx.add('quiet'), idle = fx.add('idle');
+  writeFileSync(fx.env.OPS_MERGED_FIXTURE, JSON.stringify([{ number: 7, headRefName: 'chore/idle', headRefOid: fx.git('-C', idle, 'rev-parse', 'HEAD') }]));
+  // the idle session this run ends is in both readings; the agent in `late` only starts after the probe
+  const sitting = (dir, key, status) => [`AGENT\t${key}\t${key.split(':')[0]}\t${key.split(':')[1]}\t\tinteractive\t${status}\t${NOW - 60}\t${dir}\t\t`, `HOLD\t${dir}\t${key}\tfolder\t${NOW - 60}\t`];
+  const flag = join(fx.base, 'started');
+  const text = (lateHolds) => [
+    `_agent_holds() { print -r -- "$EARLY"; if [[ -e ${JSON.stringify(flag)} ]]; then ${lateHolds}; fi; return 0; }`,
+    afterJudged(late, ':', flag),
+    '_wt_clean',
+  ].join('\n');
+  const stubs = { roots: `${idle}\tclaude (pid 77)`, env: { EARLY: sitting(idle, 'claude:77', 'idle').join('\n'), LATE: sitting(late, 'codex:4242', 'working').join('\n') } };
+  const r = fx.run(text('print -r -- "$LATE"'), stubs);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const out = plain(r.stdout);
+  assert.ok(existsSync(late), `an agent started in it after the probe: it stays\n${out}`);
+  assert.match(out, /chore\/late +· keep: an agent started here after it was judged \(codex:4242\)\n/);
+  assert.ok(!existsSync(quiet), `nothing new in it: removed\n${out}`);
+  assert.ok(!existsSync(idle), `the idle session this run ended is no new agent: removed\n${out}`);
+  assert.match(out, /^removed 2 · kept 1 · \d+s$/m);
+
+  // the failure mode: a hold scan that fails at the last look keeps the worktree
+  rmSync(flag);
+  const blind = fx.run(text('return 1'), { env: { EARLY: '' } });
+  assert.equal(blind.status, 0, blind.stderr + blind.stdout);
+  assert.ok(existsSync(late), plain(blind.stdout));
+  assert.match(plain(blind.stdout), /chore\/late +· keep: cannot verify live agents\n/);
+});
+
+// Each subshell owns its deadline; parent timeouts cannot rescue it after SIGKILL.
+const gateWaitShell = bound => `
+  zmodload zsh/datetime
+  wait_gate() {
+    local file=$1
+    local -F deadline=$(( EPOCHREALTIME + ${bound} ))
+    while [[ ! -e $file && -d \${file:h} ]] && (( EPOCHREALTIME < deadline )); do sleep 0.05; done
+    [[ -e $file ]] || exit 1
+  }
+`;
+function cleanupRaceShell(out, again, bound = 100, releaseDead = true) {
+  return [
+    gateWaitShell(bound),
+    // a run started with GATE set stops at its fetch, holding the whole-run lock, until the gate file exists
+    'git() { if [[ -n $GATE && "$*" == *"fetch -q origin"* ]]; then : > "$GATE.in"; wait_gate "$GATE"; fi; command git "$@"; }',
+    'held() { ( GATE=$1.gate _wt_clean > "$1.out" 2>&1; print -r -- $? > "$1.rc" ) & print -r -- $! > "$1.pid"; wait_gate "$1.gate.in"; }',
+    `held ${JSON.stringify(out('first'))}; first=$!`,
+    // while the first run holds the repository: a dry run still reads, a second run gives up after its bounded wait
+    `_wt_clean -n > ${JSON.stringify(out('dry.out'))} 2>&1; print -r -- "dry=$?"`,
+    `ORBIT_CLEAN_WAIT=0.3 _wt_clean > ${JSON.stringify(out('refused.out'))} 2>&1; print -r -- "refused=$?"`,
+    // a second run that waits long enough runs once the first is done (it marks second.in as it asks for the lock)
+    `( zsystem() { [[ $1 == flock && $2 == -t ]] && : > ${JSON.stringify(out('second.in'))}; builtin zsystem "$@"; }; _wt_clean > ${JSON.stringify(out('second.out'))} 2>&1; print -r -- $? > ${JSON.stringify(out('second.rc'))} ) & second=$!`,
+    `wait_gate ${JSON.stringify(out('second.in'))}; : > ${JSON.stringify(out('first.gate'))}; wait $first $second`,
+    // a holder that dies releases the lock: nothing is left to reclaim
+    `git -C ${JSON.stringify(again)} reset -q --hard origin/staging`,
+    `held ${JSON.stringify(out('dead'))}; kill -KILL $!; wait $! 2>/dev/null`,
+    `ORBIT_CLEAN_WAIT=5 _wt_clean > ${JSON.stringify(out('after.out'))} 2>&1; print -r -- "after=$?"`,
+    releaseDead ? `: > ${JSON.stringify(out('dead.gate'))}` : '',
+  ].join('\n');
+}
+
+test('a gate accepts a present file at its deadline and refuses timeout or a removed folder', { skip: NO_ZSH }, t => {
+  const base = mkdtempSync(join(tmpdir(), 'ops-gate-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const file = join(base, 'gate');
+  writeFileSync(file, '');
+  const run = (file, bound) => spawnExited('zsh', ['-f', '-c',
+    gateWaitShell(bound) + `wait_gate ${JSON.stringify(file)}; print continued`], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(run(file, 0).stdout, 'continued\n', 'a file wins even at the deadline');
+  rmSync(file);
+  for (const result of [run(file, 0.1), run(join(base, 'gone', 'gate'), 100)]) {
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.stdout, '', 'an abandoned wait exits before running the clean-up');
+  }
+});
+
+test('a killed test leaves no waiting shell behind', { skip: NO_ZSH, timeout: 30_000 }, async t => {
+  const fx = fixture(t, { ownProcesses: true });
+  const track = fx.track;
+  const out = k => join(fx.base, k);
+  const child = fx.run(cleanupRaceShell(out, fx.main, 3), { launch: (cmd, args, opts) => {
+    const driver = `require('node:child_process').spawnSync(${JSON.stringify(cmd)}, ${JSON.stringify(args)}, ${JSON.stringify(opts)});`;
+    return spawn(process.execPath, ['-e', driver], { detached: true, stdio: 'ignore', env: fx.env });
+  } });
+  track(child.pid);
+  const gone = once(child, 'exit');
+  for (const deadline = Date.now() + 10_000; !existsSync(out('first.gate.in'));) {
+    assert.ok(Date.now() < deadline, 'the held clean-up reached its fetch gate');
+    await sleep(20);
+  }
+  child.kill('SIGKILL');
+  assert.deepEqual(await gone, [null, 'SIGKILL'], 'the test parent was killed while its shell was waiting');
+  rmSync(fx.base, { recursive: true, force: true, maxRetries: 3 });
+  await waitForExit(fx.base, { tries: 100, intervalMs: 80, what: 'orphaned gate shell' });
+});
+
+test('a killed holder leaves no orphaned git wrapper after the gate deadline', { skip: NO_ZSH, timeout: 30_000 }, async t => {
+  const fx = fixture(t, { ownProcesses: true }), out = k => join(fx.base, k);
+  const track = fx.track;
+  const again = fx.add('again');
+  const result = fx.run(cleanupRaceShell(out, again, 5, false), { launch: (cmd, args, opts) => {
+    const child = spawnExited(cmd, args, { ...opts, detached: true });
+    track(child.pid);
+    return child;
+  } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(!existsSync(out('dead.gate')), 'the killed holder is never released by the test');
+  await waitForExit(fx.base, { tries: 100, intervalMs: 80, what: 'killed holder git wrapper' });
+  assert.ok(existsSync(fx.base), 'the deadline works even while the fixture folder remains');
+});
+
+test('two clean-ups at once run one after the other', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const dir = fx.add('done'), again = fx.add('again');
+  fx.git('-C', again, 'commit', '-q', '--allow-empty', '-m', 'not landed yet');
+  const out = (k) => join(fx.base, k);
+  const r = fx.run(cleanupRaceShell(out, again));
+  const say = (k) => plain(read(out(k)));
+  assert.equal(r.stdout, 'dry=0\nrefused=75\nafter=0\n', r.stderr);
+  assert.deepEqual(wouldRemove(say('dry.out')), ['chore/done'], '-n takes no whole-run lock');
+  const holder = read(out('first.pid')).trim();
+  assert.match(say('refused.out'), new RegExp(`^cleanup refused: another clean-up of \\S+ is still running after 0\\.3s \\(pid ${holder}, since \\d\\d:\\d\\d:\\d\\d\\); try again when it finishes$`, 'm'), 'the refusal names the holder');
+  assert.doesNotMatch(say('refused.out'), /fetching|checking/, 'the refused run judged nothing');
+  assert.equal(read(out('first.rc')).trim(), '0', say('first.out'));
+  assert.match(say('first.out'), /chore\/done +✓ removed\n/);
+  assert.equal(read(out('second.rc')).trim(), '0', say('second.out'));
+  assert.match(say('second.out'), /checking 1 worktrees/, 'the second run judged only after the first had removed its worktree');
+  assert.match(say('second.out'), /^removed 0 · kept 1 · \d+s$/m);
+  assert.ok(!existsSync(out('dead.rc')), 'the killed holder never finished');
+  assert.match(say('after.out'), /chore\/again +✓ removed\n/);
+  assert.ok(!existsSync(dir) && !existsSync(again));
+});
+
+// ── one lock for every change of a worktree's lock (T-MWER8SVF7PY4) ──
+// Clean-up read a worktree's lock, then unlocked it and moved the folder: three commands, with nothing that a
+// reservation (worktree-owner.mjs reserve) waited on, so a launch that reserved in between reported success for a
+// worktree clean-up then trashed. Both sides now take the repository's transition lock (orbit-owner.lock).
+const OWNER = join(OPS, '..', 'plugin', 'lib', 'worktree-owner.mjs');
+
+test('a reservation and a clean-up never both win a worktree', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const raced = fx.add('raced');
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', 'orbit:session=old@1', raced);   // a finished session's lock
+  const out = (k) => join(fx.base, k);
+  // between clean-up's last read of the lock and its unlock, a launch reserves the worktree (taking it over, as
+  // _wt_take's retry does), and records what it was told
+  const r = fx.run([
+    `git() { if [[ "$*" == ${JSON.stringify(`-C ${fx.main} worktree unlock ${raced}`)} && ! -e ${JSON.stringify(out('raced.rc'))} ]]; then`,
+    `  node ${JSON.stringify(OWNER)} reserve ${JSON.stringify(raced)} --takeover > ${JSON.stringify(out('raced.out'))} 2>&1; print -r -- $? > ${JSON.stringify(out('raced.rc'))}`,
+    'fi; command git "$@"; }',
+    '_wt_clean',
+  ].join('\n'), { env: { ORBIT_OWNER_WAIT: '0.5' } });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const rc = read(out('raced.rc')).trim(), said = read(out('raced.out'));
+  assert.ok(!(rc === '0' && !existsSync(raced)), `the reservation reported success (${said.trim()}) for a worktree clean-up then removed\n${plain(r.stdout)}`);
+  assert.equal(rc, '1', `the reservation waited on clean-up's transition and was refused\n${said}`);
+  assert.match(said, /lock busy: \S+orbit-owner\.lock is held by pid \d+ for \d+s; retry/, 'the refusal names the holder and can be retried');
+  assert.ok(!existsSync(raced), 'clean-up, which held the transition, removed it');
+  assert.match(plain(r.stdout), /chore\/raced +✓ removed\n/);
+  const common = fx.git('-C', fx.main, 'rev-parse', '--path-format=absolute', '--git-common-dir');
+  assert.ok(!existsSync(join(common, 'orbit-owner.lock')), 'clean-up released the transition lock');
+
+  // the failure mode: a transition lock that cannot be taken (a live holder) refuses the reservation, and clean-up
+  // keeps the worktree, saying why
+  const blocked = fx.add('blocked');
+  mkdirSync(join(common, 'orbit-owner.lock'));
+  writeFileSync(join(common, 'orbit-owner.lock', 'holder.json'), JSON.stringify({ pid: process.pid, token: 'held', at: Date.now() }));
+  const refused = spawnExited(process.execPath, [OWNER, 'reserve', blocked], { encoding: 'utf8', env: { ...fx.env, ORBIT_OWNER_WAIT: '0.3' } });
+  assert.equal(refused.status, 1, refused.stdout);
+  assert.match(refused.stderr, new RegExp(`lock busy: \\S+ is held by pid ${process.pid} for \\d+s; retry`));
+  assert.equal(lockOf(fx, blocked), null, 'nothing was reserved');
+  const kept = fx.run('_wt_clean', { env: { ORBIT_OWNER_WAIT: '0.3' } });
+  assert.equal(kept.status, 0, kept.stderr + kept.stdout);
+  assert.ok(existsSync(blocked), plain(kept.stdout));
+  assert.match(plain(kept.stdout), new RegExp(`chore/blocked +· keep: cannot take the lock-transition lock \\(lock busy: \\S+ is held by pid ${process.pid} for \\d+s; retry\\)\\n`));
+  assert.ok(existsSync(join(common, 'orbit-owner.lock', 'holder.json')), "another holder's lock is never removed");
+  // a holder that died is taken over: the next clean-up removes the worktree and leaves no lock behind
+  const dead = spawnExited(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout;
+  writeFileSync(join(common, 'orbit-owner.lock', 'holder.json'), JSON.stringify({ pid: Number(dead), token: 'dead', at: Date.now() }));
+  const reclaimed = fx.run('_wt_clean', { env: { ORBIT_OWNER_WAIT: '0.3' } });
+  assert.equal(reclaimed.status, 0, reclaimed.stderr + reclaimed.stdout);
+  assert.match(plain(reclaimed.stdout), /chore\/blocked +✓ removed\n/);
+  assert.ok(!existsSync(blocked) && !existsSync(join(common, 'orbit-owner.lock')));
+});
+
+test('clean-up leaves a transfer lock alone', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const lockAs = (dir, reason) => { fx.git('-C', fx.main, 'worktree', 'lock', '--reason', reason, dir); return dir; };
+  const moving = lockAs(fx.add('moving'), 'orbit:transfer=TK1'), mine = lockAs(fx.add('mine'), 'orbit:session=old@1');
+  const gone = lockAs(fx.add('gone'), 'orbit:transfer=TK2');
+  rmSync(gone, { recursive: true });   // deleted by hand while it changes owner
+  const r = fx.run('_wt_clean');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const out = plain(r.stdout);
+  assert.ok(existsSync(moving), `a worktree changing owner stays\n${out}`);
+  assert.equal(lockOf(fx, moving), 'orbit:transfer=TK1', 'and keeps its transfer lock');
+  assert.match(out, /chore\/moving +· keep: locked \(a Morse transfer, ticket TK1\)\n/);
+  assert.equal(lockOf(fx, gone), 'orbit:transfer=TK2', 'a gone folder keeps its transfer registration');
+  assert.match(out, /chore\/gone +· gone already; kept: its lock is a Morse transfer's \(TK2\)\n/);
+  assert.ok(!existsSync(mine), `a session's own lock is released as before\n${out}`);
+  assert.match(out, /chore\/mine +✓ removed\n/);
+
+  // _wt_unlock_orbit itself refuses a transfer lock, in both forms, with its own status
+  const u = fx.run([
+    `_wt_unlock_orbit ${JSON.stringify(moving)}; print -r -- "plain=$?"`,
+    `_wt_unlock_orbit ${JSON.stringify(moving)} orbit:transfer=TK1; print -r -- "judged=$?"`,
+  ].join('\n'));
+  assert.equal(u.stdout, 'TK1\nplain=4\nTK1\njudged=4\n', u.stderr);
+  assert.equal(lockOf(fx, moving), 'orbit:transfer=TK1');
+});
+
+// ── the newWorktree contract (BF-MVSY10WTO40E, AC4) ──
+
+test('newWorktree contract: wt and dispatch cut through the project\'s newWorktree command with ORBIT_WORKTREE_INSTALL=lean and their ORBIT_WORKTREE_PURPOSE', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const log = join(fx.base, 'new-worktree.log');
+  writeFileSync(join(fx.main, 'scripts', 'new-worktree.sh'), '#!/bin/sh\n' +
+    `printf 'ORBIT_WORKTREE_INSTALL=%s ORBIT_WORKTREE_PURPOSE=%s args=%s\\n' "$ORBIT_WORKTREE_INSTALL" "$ORBIT_WORKTREE_PURPOSE" "$*" >> ${JSON.stringify(log)}\n` +
+    'dir=$1; shift\n[ "$1" = --no-track ] && shift\nexec git worktree add -q "$dir" "$@"\n');
+  chmodSync(join(fx.main, 'scripts', 'new-worktree.sh'), 0o755);
+  const r = fx.run([
+    'wt feat/contract || exit 1',
+    'print -r -- "PWD=$PWD"',
+    'print -r -- "LEAK=${ORBIT_WORKTREE_INSTALL-unset}/${ORBIT_WORKTREE_PURPOSE-unset}"',
+    '_bg_wt chore/dispatched >/dev/null || exit 1',
+  ].join('\n'));
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const wtDir = join(`${fx.main}-wt`, 'feat-contract');   // paths.worktrees' default, beside the main checkout
+  assert.match(r.stdout, new RegExp(`^PWD=${wtDir}$`, 'm'), 'wt opens the worktree it cut');
+  assert.match(r.stdout, /^LEAK=unset\/unset$/m, 'the hint goes to the command only, never into the shell');
+  assert.deepEqual(read(log).trim().split('\n'), [
+    `ORBIT_WORKTREE_INSTALL=lean ORBIT_WORKTREE_PURPOSE=wt args=${wtDir} --no-track -b feat/contract origin/staging`,
+    `ORBIT_WORKTREE_INSTALL=lean ORBIT_WORKTREE_PURPOSE=dispatch args=${fx.wt('chore-dispatched')} --no-track -b chore/dispatched origin/staging`,
+  ]);
+});
+
+test('newWorktree contract: every caller names its purpose, and mint and brainstorm pass theirs to the commands that cut their worktrees (source)', () => {
+  const calls = [...SRC.matchAll(/^(?!#).*\b_orbit_new_worktree (\S+) /gm)].map((m) => m[1]);
+  assert.deepEqual([...new Set(calls)].sort(), ['dispatch', 'resume', 'wt']);
+  assert.match(body(SRC, '_orbit_worktree_env'), /ORBIT_WORKTREE_INSTALL=lean ORBIT_WORKTREE_PURPOSE=\$purpose "\$@"/);
+  assert.match(body(SRC, '_wt_mint'), /_orbit_worktree_env mint _orbit_cmd mint /);
+  assert.match(body(SRC, '_wt_brainstorm'), /_orbit_worktree_env brainstorm node "\$OPS_DIR\/brainstorm\.mjs" backlog-wt /);
+});
+
+// ── keeps menu uplift (AC10) ──
+
+// Freeze only the pane reader's date +%s; its cache operations remain real.
+function worktreesCacheFixture(t, age) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ops-worktrees-cache-')));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const bin = join(dir, 'bin'), cache = join(dir, 'cache');
+  mkdirSync(bin); mkdirSync(cache);
+  writeFileSync(join(cache, 'started'), '1000\n');
+  writeFileSync(join(bin, 'date'), '#!/bin/sh\n[ "$1" = +%s ] || exit 1\nprintf "%s\\n" "$FIXTURE_NOW"\n');
+  chmodSync(join(bin, 'date'), 0o755);
+  const env = { ...withoutOrbitEnv(), HOME: dir, PATH: `${bin}:${process.env.PATH}`, // path-allow: git and zsh exercise the scratch worktree commands with provider stubs
+    FIXTURE_NOW: String(1000 + age), FZF_PREVIEW_LINES: '11', FZF_PREVIEW_COLUMNS: '60' };
+  return { cache, pane: () => {
+    const r = spawnExited('sh', [VIEW, 'pane', cache, '__worktrees__'], { cwd: dir, encoding: 'utf8', env });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    return r.stdout;
+  } };
+}
+
+for (const age of [4, 10]) test(`keeps menu uplift: the pane is read from the cache at controlled age ${age}s`, (t) => {
+  const { cache, pane } = worktreesCacheFixture(t, age);
+  assert.equal(plain(pane()), '\n'.repeat(4) + ' '.repeat(11)
+    + `⠙  building the WORKTREES preview  ${age}s\n\n`, 'missing pane: exact age, label, spinner and centering');
+  assert.ok(existsSync(join(cache, 'loading')));
+  writeFileSync(join(cache, '.__worktrees__.tmp'), 'UNFINISHED\n');
+  assert.equal(plain(pane()), '\n'.repeat(4) + ' '.repeat(11)
+    + `⠹  building the WORKTREES preview  ${age}s\n\n`, 'unfinished summary is not published');
+  rmSync(join(cache, 'started'));
+  assert.equal(plain(pane()), '\n'.repeat(4) + ' '.repeat(11)
+    + '⠸  building the WORKTREES preview  0s\n\n', 'missing start metadata falls back to exactly zero');
+  assert.ok(existsSync(join(cache, 'loading')));
+  writeFileSync(join(cache, 'pane.__worktrees__'), 'SUMMARY\n');
+  assert.equal(pane(), 'SUMMARY\n', 'then the built pane, as cached');
+  assert.ok(!existsSync(join(cache, 'loading')), 'published summary clears the loader');
+});
+
+test('keeps menu uplift: the summary is built in the cache and the clean key shows progress and the toast (source)', () => {
+  // The background local collection shares BACKLOG facts; cleanup judgement stays in the full view.
+  const collect = body(MENU, '_ops_local_collect');
+  assert.match(collect, /_backlog_pane "\$c"/);
+  assert.match(collect, /_ops_preview __worktrees__ "\$c" > "\$c\/pane\.__worktrees__"/);
+  assert.match(MENU, /^ {4}__worktrees__\)\n(?: {6}print .*\n)+ {6}_wt_facts --trunk \| node "\$OPS_DIR\/clean_view\.mjs" --band\n {6}print\n {6}if \[\[ -n \$2 \]\]; then node "\$OPS_DIR\/for_you\.mjs" worktrees "\$2"\n {6}else _wt_clean --summary; fi ;;/m);
+  // the clean key: CLEAN UP through _ops_run (phases, the activity log, the completion toast), then the reload
+  assert.match(body(SRC, '_wt_view_key'), /clean\) _ops_run 'CLEAN UP' _wt_clean ;;/);
+  assert.ok(body(SRC, '_wt_view').includes('execute($src; _wt_view_key clean)+$reload'), 'the toast finishes before fzf reloads');
+});
+
+test('keeps menu uplift: the menu builds the WORKTREES summary in the background, and the clean key prints its phases and toast', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const dir = fx.add('done');
+  const sum = fx.run('_ops_preview __worktrees__');
+  assert.equal(sum.status, 0, sum.stderr);
+  assert.match(plain(sum.stdout), /^ {2}trunk ━+● now/m, 'the trunk band');
+  assert.match(plain(sum.stdout), /^1 eligible now · 0 kept$/m);
+  assert.match(plain(sum.stdout), /^ {2}✓ chore\/done$/m);
+  const built = fx.run([
+    '_ops_cache_start; c=$_OPS_CACHE',
+    'for i in {1..160}; do [[ -f $c/pane.__worktrees__ ]] && break; sleep 0.25; done',
+    'print -r -- "PANE<<$(<$c/pane.__worktrees__)>>"; _ops_cache_stop',
+  ].join('\n'));
+  assert.equal(built.status, 0, built.stderr);
+  assert.match(plain(built.stdout), /PANE<<[\s\S]*trunk ━+● now[\s\S]*\/done · no agent in this folder[\s\S]*Enter opens WORKTREES; cleanup checks run there\.>>/m, built.stdout);
+  assert.doesNotMatch(plain(built.stdout), /eligible now/, 'cached local facts do not claim a cleanup judgement');
+  const r = fx.run('_wt_view_key clean');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const out = plain(r.stdout);
+  for (const p of ['▸ 1 of 3 · fetching origin/staging', '▸ 2 of 3 · looking for live agents', '▸ 3 of 3 · checking 1 worktrees']) assert.ok(out.includes(p), `${p}\n${out}`);
+  assert.match(out, /▌ ✓ CLEAN UP {2}removed 1, kept 0 · \d+s/, 'the completion toast');
+  assert.ok(!existsSync(dir));
+  assert.match(read(fx.env.OPS_ACTIVITY_LOG), /^■\t[^\t]+\tCLEAN UP\t0\t\d+\tremoved 1, kept 0\t[^\n]*$/m, 'and the activity log');
+});
+
+// ── preview ages survive a vanishing worktree (BF-MV8ZQSSLT7LF) ──
+// The view's rows (_wt_clean --preview) are still being computed when c runs CLEAN UP on the same worktrees:
+// the preview pipes into fzf, and its stderr is the terminal the clean then prints on. A worktree renamed into
+// the trash between _wt_times's HEAD read and a later git call printed git's "fatal: cannot change to", and the
+// merge lookup it emptied sent '' to _age, whose $(( EPOCHSECONDS - '' )) failed with "bad math expression".
+
+test('preview ages survive a vanishing worktree: _age prints - for an empty or non-numeric reading, and every git call in _wt_times is silent (source)', () => {
+  assert.match(body(SRC, '_age'), /^\s*\[\[ \$1 == <-> \]\] \|\| \{ print -r -- -; return; \}$/m, '_age guards its operand before the arithmetic');
+  const calls = body(SRC, '_wt_times').match(/git[^\n|;)]*-C "\$w"[^\n|;)]*/g);
+  assert.ok(calls.length >= 6, `the git calls of _wt_times: ${calls.length}`);
+  for (const call of calls) assert.match(call, /2>\/dev\/null/, `silent, so a worktree gone under the scan prints nothing: ${call}`);
+});
+
+test('preview ages survive a vanishing worktree: _wt_times prints - fields and nothing on stderr when the folder goes after its HEAD read or its merge check, and _age \'\' is -', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  // gone(k, after): _wt_times on a landed worktree whose folder is moved away right after the first git call
+  // matching `after`, as the clean key's rename-into-trash does while the view's preview is still scanning it
+  const gone = (k, after) => fx.run([
+    `git() { command git "$@"; local rc=$?; [[ "$*" == *${JSON.stringify(after)}* && -d $GONE ]] && mv "$GONE" "$GONE.trash"; return $rc; }`,
+    '_wt_times "$GONE"',
+  ].join('\n'), { env: { GONE: fx.add(k) } });
+  const cases = [
+    ['rev-parse HEAD', /^-\t-\t-$/, 'HEAD resolved, then every later reading failed: nothing is known'],
+    ['merge-base --is-ancestor', /^\d+m\t\d+m\t-$/, 'edited and commit were read; the merge lookup (first-parent list, then the ancestry path) found nothing'],
+  ];
+  cases.forEach(([after, fields, why], i) => {
+    const r = gone(`gone${i}`, after);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '', `gone after ${after}: no shell or git error`);
+    assert.match(r.stdout.trim(), fields, `gone after ${after}: ${why}\n${r.stdout}`);
+  });
+  const age = fx.run("_age ''; _age abc; _age 1.5; _age 0");
+  assert.equal(age.status, 0, age.stderr);
+  assert.equal(age.stderr, '', '_age never fails on what it is given');
+  assert.deepEqual(age.stdout.trim().split('\n').slice(0, 3), ['-', '-', '-'], 'empty or not a whole number: -');
+  assert.match(age.stdout.trim().split('\n')[3], /^\d+d$/, 'a reading stays an age');
+});
+
+test('preview ages read real file mtimes without requiring BSD stat on Ubuntu', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const wt = fx.add('portable-ages');
+  const r = fx.run([
+    // BSD stat flags are not a portable timestamp interface. Force their failure even on macOS.
+    'stat() { return 1; }',
+    '_wt_times "$WT"',
+    'print changed > "$WT/untracked"',
+    '_wt_times "$WT"',
+  ].join('\n'), { env: { WT: wt } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stderr, '');
+  for (const row of r.stdout.trim().split('\n')) assert.match(row, /^\d+m\t\d+m\tno own work$/);
+});

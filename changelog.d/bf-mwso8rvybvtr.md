@@ -1,0 +1,1 @@
+- Closing a terminal (SIGHUP) now cancels Einstein runs and Beam (Mirror) tab turns, ends their provider processes and settles their records and locks; Mirror skips reopening its interactive view on the closed terminal. This cleanup is automatic; keep the terminal open to continue a run.

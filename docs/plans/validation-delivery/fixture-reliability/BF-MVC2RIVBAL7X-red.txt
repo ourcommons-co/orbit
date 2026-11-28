@@ -1,0 +1,30 @@
+✖ load run wait notices: 130s boundary regression reports the holder immediately and only once each minute (2.150583ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 172.754167
+
+✖ failing tests:
+
+test at tests/ops-load.test.mjs:655:1
+✖ load run wait notices: 130s boundary regression reports the holder immediately and only once each minute (2.150583ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /pid 42, program, 12\ds, npm test/. Input:
+  
+  'Waiting for heavy slot: held by pid 42, program, 130s, npm test'
+  
+      at TestContext.<anonymous> (tests/ops-load.test.mjs:659:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Waiting for heavy slot: held by pid 42, program, 130s, npm test',
+    expected: /pid 42, program, 12\ds, npm test/,
+    operator: 'match',
+    diff: 'simple'
+  }

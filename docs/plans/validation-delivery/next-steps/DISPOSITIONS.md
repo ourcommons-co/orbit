@@ -1,0 +1,26 @@
+# Socrates (codex) on the next-steps plan: dispositions
+
+The [critique](SOCRATES.md) was one cross-provider turn by Codex through Orbit's Socrates wrapper. The plan's author
+runs on Claude. The turn ran on 2026-10-19 at 02:36 UTC, took 1.3 minutes and was read-only, with the review worktree
+as context. It reviewed the draft whose SHA-256 is `8a9418e565d09db3b279d9b3a9e3f1c8d6d61b2b0bd8bbb524db65b3eb237077`,
+snapshotted in the configured ideas directory under `validation-next-steps-2026-10-19/`. The critique's own SHA-256 is
+`c1a5cc2aaee06bae98aa44965579293c6450eb007fd9504fe7c3f1953e99c1ad`, and the reviewer profile is default.
+
+Every change below was made after the reviewed draft. These are dispositions, not a claim that the reviewer saw the
+revised text.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | The problem is real for Orbit's maintainers and program operators. It does not establish equivalent CI costs for adopting projects. | **Accepted.** The plan makes no claim about adopting projects, and none was added. |
+| 2 | This is already a backlog plan. BF-MV99IN272TUE and RS-MV6CIQ15LUIL exist. Amend existing tasks rather than minting an umbrella task. | **Accepted in part.** No umbrella task is minted. The existing D task is amended (unrouted) rather than duplicated. RS-MVEMUCUXKJ21 plans a program over existing tasks and adds no scope of its own; it exists so that phase 2 has an owner. RS-MV6CIQ15LUIL is weighed and not selected now: its nine controlled suites would load the machine its subject fails on. It is now the named fallback if the program's records refute the contention hypothesis (plan, "Hypotheses and decision points"). |
+| 3a | F cannot enforce the growth control it claims. It reads committed numbers, so a slower test with an unchanged snapshot passes. Specify refresh triggers or narrow the claim. | **Accepted.** F's claim is narrowed in the plan and in CH-MVEMUCMEA09S: its failing check governs refreshes. A required, non-failing advisory report (its AC2) and a documented refresh trigger (its AC3) make growth between refreshes visible. F is taken out of the chain, and the refresh the chain needs is split into CH-MVEN9TDHONJA. |
+| 3b | "Fails by construction" is too strong. Observations across changing revisions are not an invariant lower bound; "no observed configuration qualifies" is what the evidence supports. | **Accepted.** The plan (Not measured, Paths compared, readiness item 4, agent decisions) and RS-MVEMUCQO4FEG and RS-MVEMUCUXKJ21 now state the observation, and state "out of reach with macOS on pull requests" as the hypothesis RS-MVEMUCQO4FEG tests. "Not ready" stands on the report's three unmet preconditions alone. |
+| 3c | RS-MVEMUCQO4FEG wrongly says none of A3 to A5 changes macOS. A3 changes chain-isolation, which macOS runs. | **Accepted.** RS-MVEMUCQO4FEG now projects each option per platform. It says A4 and A5 change only the Ubuntu shards, while A3 also shortens macOS: tests/chain-isolation.test.mjs takes 69 to 82 s of macOS's per-file sum in the recorded runs (JSON `per_file_samples`). The plan's phase 3 text and open-work table say the same. |
+| 3d | "Zero operator attention" is an expectation. Attended throughput and operator response are unmeasured. | **Accepted.** The plan and RS-MVEMUCUXKJ21 now say that a program removes routine per-task dispatch, that flake stops, holds and routes still need the operator, and that the attention saved is an expectation. |
+| 4 | The prerequisite chain is long and rests on uncertain assumptions. The fixture-program task does not require the provenance fix the plan says must precede launch. | **Accepted.** RS-MVEMUCUXKJ21's AC1 now requires the draft to name its launch conditions: BF-MV99IN272TUE, CH-MVEN9TDHONJA and BF-MVEMUCI6SKGA DONE. Its check greps for them. A planning dependency was not chosen, because planning does not need the fix. The plan gains a "Hypotheses and decision points" table, and CH-MVEMUCE0J54R gains a decision point that stops the chain if A1 does not shorten the two files. |
+| 4b | The smallest useful increment is A1 plus D. Reassess from their results, and do not treat F as a reliability prerequisite. | **Accepted in substance.** The plan names A1 and D as the smallest increment, and A1's decision point is where the rest is reassessed. F is no longer a prerequisite of anything. Three other phase-1 items stay, each for its own stated reason, not as optimisation assumptions. BF-MVD9FJJZGLYK failed two of the last four failing local suites, and every later unit's suite is exposed to it. BF-MVEMUCI6SKGA is a correctness defect in reuse, a launch condition rather than a speed bet. T-MV72Z1BV9W7Q is a closure on existing evidence. |
+| 5 | The decision is justified in direction. Before endorsement, correct F's promise, encode the launch prerequisites, and replace certainty with explicit hypotheses and decision points. | **Accepted.** All three are done (rows 3a, 3b, 3d and 4). The not-ready readiness, no capacity spending and EN-MV9GSKJYWB8L staying BLOCKED are unchanged. |
+
+No finding is left unresolved, and none blocks landing the plan. The critique reviewed the plan, not the six minted
+tasks' later implementation. Each of those carries its own criteria, and the tasks that touch evidence trust or launch
+a program require their own cross-provider critique.

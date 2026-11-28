@@ -1,0 +1,3381 @@
+{
+  "$comment": "Named examples for docs/voyager/contracts.schema.json (docs/voyager/DESIGN.md, Contracts and Verification). layer \"schema\": the JSON Schema rejects it; layer \"semantic\": it passes the schema and the Voyager validator rejects it by the rule given (context supplies what the rule compares against). transitions: the state changes the records allow and refuse.",
+  "valid": [
+    {
+      "name": "document-spec",
+      "contract": "Document",
+      "expect": "valid",
+      "rule": "A label carries only portable fields: id, category, template and revision.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-0k3v9t2m8q4x7r1a",
+        "category": "spec",
+        "template": {
+          "name": "spec",
+          "version": 1,
+          "source": "voyager"
+        },
+        "revision": 3,
+        "title": "Tidepool sync conflict handling",
+        "created": "2026-10-06",
+        "updated": "2026-10-07"
+      }
+    },
+    {
+      "name": "document-minted-task",
+      "contract": "Document",
+      "expect": "valid",
+      "rule": "A minted task keeps its backlog id and format; the label names it as subject.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-9w8e7r6t5y4u3i2o",
+        "category": "minted-task",
+        "template": {
+          "name": "minted-task",
+          "version": 1,
+          "source": "voyager"
+        },
+        "revision": 1,
+        "title": "Add a keep-both conflict marker",
+        "created": "2026-10-06",
+        "updated": "2026-10-07",
+        "subject": {
+          "kind": "backlog-task",
+          "ref": "NF-FIXTURE000001"
+        }
+      }
+    },
+    {
+      "name": "document-program-plan-batch",
+      "contract": "Document",
+      "expect": "valid",
+      "rule": "A program-plan label requires a batch-plan or program subject; this example covers batch-plan.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-1a2b3c4d5e6f7g8h",
+        "category": "program-plan",
+        "template": {
+          "name": "program-plan",
+          "version": 1,
+          "source": "voyager"
+        },
+        "revision": 1,
+        "title": "Tidepool sync batch-plan",
+        "created": "2026-10-11",
+        "updated": "2026-10-11",
+        "subject": {
+          "kind": "batch-plan",
+          "ref": "batches/tidepool-sync-1/PLAN.md"
+        }
+      }
+    },
+    {
+      "name": "document-program-plan-program",
+      "contract": "Document",
+      "expect": "valid",
+      "rule": "A program-plan label requires a batch-plan or program subject; this example covers program.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-2b3c4d5e6f7g8h9i",
+        "category": "program-plan",
+        "template": {
+          "name": "program-plan",
+          "version": 1,
+          "source": "voyager"
+        },
+        "revision": 1,
+        "title": "Tidepool sync program",
+        "created": "2026-10-11",
+        "updated": "2026-10-11",
+        "subject": {
+          "kind": "program",
+          "ref": "batches/tidepool-sync/PROGRAM.md"
+        }
+      }
+    },
+    {
+      "name": "document-project-template",
+      "contract": "Document",
+      "expect": "valid",
+      "rule": "A project template names the Voyager template it extends.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-0k3v9t2m8q4x7r1a",
+        "category": "spec",
+        "template": {
+          "name": "spec-with-privacy",
+          "version": 2,
+          "source": "project",
+          "extends": "voyager:spec@1"
+        },
+        "revision": 3,
+        "title": "Tidepool sync conflict handling",
+        "created": "2026-10-06",
+        "updated": "2026-10-07"
+      }
+    },
+    {
+      "name": "document-with-debate-provenance",
+      "contract": "Document",
+      "expect": "valid",
+      "rule": "Debate leaves a short summary and dissent in the label; transcripts stay local.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-0k3v9t2m8q4x7r1a",
+        "category": "spec",
+        "template": {
+          "name": "spec",
+          "version": 1,
+          "source": "voyager"
+        },
+        "revision": 4,
+        "title": "Tidepool sync conflict handling",
+        "created": "2026-10-06",
+        "updated": "2026-10-07",
+        "debate": [
+          {
+            "result": "dr-9q2w4e6r8t1y3u5i",
+            "outcome": "resolved",
+            "summary": "Critique corrected the CRDT cost; keep-both stands.",
+            "dissent": "The critic still prefers CRDT for long offline periods."
+          }
+        ]
+      }
+    },
+    {
+      "name": "question-single-open",
+      "contract": "OperatorQuestion",
+      "expect": "valid",
+      "rule": "A required open question names the work it holds and has no resolution.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "open"
+      }
+    },
+    {
+      "name": "question-multiple-answered",
+      "contract": "OperatorQuestion",
+      "expect": "valid",
+      "rule": "An answered question carries the operator's resolution, bound to a revision and digest.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-platforms",
+        "required": false,
+        "prompt": "Which platforms should the first release support?",
+        "answer": {
+          "kind": "multiple",
+          "options": [
+            {
+              "id": "macos",
+              "label": "macOS"
+            },
+            {
+              "id": "linux",
+              "label": "Linux"
+            },
+            {
+              "id": "windows",
+              "label": "Windows"
+            }
+          ],
+          "min_choices": 1,
+          "max_choices": 2,
+          "allow_text": true
+        },
+        "asked_in_revision": 1,
+        "state": "answered",
+        "resolution": {
+          "by": "operator",
+          "via": "reader",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "choices": [
+            "macos",
+            "linux"
+          ],
+          "text": "Windows after the sync format settles."
+        }
+      }
+    },
+    {
+      "name": "question-text-deferred",
+      "contract": "OperatorQuestion",
+      "expect": "valid",
+      "rule": "Deferred is its own state with a reason; the work it holds stays held.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-retention",
+        "required": true,
+        "holds": [
+          "Rollout, phase 3"
+        ],
+        "prompt": "How long must deleted notes stay recoverable?",
+        "answer": {
+          "kind": "text",
+          "max_length": 300
+        },
+        "asked_in_revision": 2,
+        "state": "deferred",
+        "resolution": {
+          "by": "operator",
+          "via": "terminal",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "reason": "Waiting on the storage cost estimate."
+        }
+      }
+    },
+    {
+      "name": "question-rejected",
+      "contract": "OperatorQuestion",
+      "expect": "valid",
+      "rule": "Rejected is distinct from unanswered and needs a reason.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "rejected",
+        "resolution": {
+          "by": "operator",
+          "via": "reader",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "reason": "The premise is wrong: notes never sync offline."
+        }
+      }
+    },
+    {
+      "name": "question-withdrawn",
+      "contract": "OperatorQuestion",
+      "expect": "valid",
+      "rule": "The agent withdraws a question; it never answers one.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "withdrawn",
+        "withdrawal": {
+          "reason": "Superseded by q-conflict-policy-2 after the wording changed.",
+          "revision": 5
+        }
+      }
+    },
+    {
+      "name": "question-optional",
+      "contract": "OperatorQuestion",
+      "expect": "valid",
+      "rule": "An optional question holds nothing.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-naming",
+        "required": false,
+        "prompt": "Any preference for the marker's name?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "text",
+          "max_length": 120
+        },
+        "asked_in_revision": 2,
+        "state": "open"
+      }
+    },
+    {
+      "name": "session-linked",
+      "contract": "ReviewSession",
+      "expect": "valid",
+      "rule": "Writing the link creates a linked session and opens nothing.",
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-7h2k9m4p1q8w3e6r",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3
+        },
+        "agent": {
+          "tool": "claude",
+          "session_id": "session-fixture-1",
+          "terminal": {
+            "app": "ghostty",
+            "terminal_id": "term-11",
+            "window_id": "win-4",
+            "source": "launcher"
+          }
+        },
+        "presenter": "app",
+        "state": "linked",
+        "seq": 0,
+        "drafts": [],
+        "comments": [],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:00:00Z"
+      }
+    },
+    {
+      "name": "session-open-paired",
+      "contract": "ReviewSession",
+      "expect": "valid",
+      "rule": "An open app session records the prior layout it will restore and keeps drafts apart from comments.",
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-7h2k9m4p1q8w3e6r",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3,
+          "seen_revision": 3
+        },
+        "agent": {
+          "tool": "claude",
+          "session_id": "session-fixture-1",
+          "terminal": {
+            "app": "ghostty",
+            "terminal_id": "term-11",
+            "window_id": "win-4",
+            "source": "launcher"
+          }
+        },
+        "presenter": "app",
+        "state": "open",
+        "seq": 2,
+        "drafts": [
+          {
+            "question_id": "q-conflict-policy",
+            "decision": "answer",
+            "choices": [
+              "keep-both"
+            ],
+            "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "bound_revision": 3,
+            "saved_at": "2026-10-07T10:20:00Z"
+          }
+        ],
+        "comments": [
+          {
+            "id": "c-1",
+            "anchor": "risks",
+            "text": "The second risk reads as settled; is it?",
+            "at": "2026-10-07T10:20:00Z",
+            "bound_revision": 3
+          }
+        ],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:20:00Z",
+        "pairing": {
+          "ghostty_window_id": "win-4",
+          "display": "display-1",
+          "split": 0.5,
+          "side": "right",
+          "prior": {
+            "state": "maximized",
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 1512,
+              "h": 920
+            }
+          },
+          "applied": {
+            "x": 0,
+            "y": 25,
+            "w": 756,
+            "h": 920
+          }
+        }
+      }
+    },
+    {
+      "name": "session-submitted",
+      "contract": "ReviewSession",
+      "expect": "valid",
+      "rule": "Submit is the explicit completion: a frozen copy of the responses at a sequence number.",
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-7h2k9m4p1q8w3e6r",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3,
+          "seen_revision": 3
+        },
+        "agent": {
+          "tool": "claude",
+          "session_id": "session-fixture-1",
+          "terminal": {
+            "app": "ghostty",
+            "terminal_id": "term-11",
+            "window_id": "win-4",
+            "source": "launcher"
+          }
+        },
+        "presenter": "app",
+        "state": "submitted",
+        "seq": 3,
+        "drafts": [
+          {
+            "question_id": "q-conflict-policy",
+            "decision": "answer",
+            "choices": [
+              "keep-both"
+            ],
+            "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "bound_revision": 3,
+            "saved_at": "2026-10-07T10:20:00Z"
+          }
+        ],
+        "comments": [
+          {
+            "id": "c-1",
+            "anchor": "risks",
+            "text": "The second risk reads as settled; is it?",
+            "at": "2026-10-07T10:20:00Z",
+            "bound_revision": 3
+          }
+        ],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:40:00Z",
+        "pairing": {
+          "ghostty_window_id": "win-4",
+          "display": "display-1",
+          "split": 0.5,
+          "side": "right",
+          "prior": {
+            "state": "maximized",
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 1512,
+              "h": 920
+            }
+          },
+          "applied": {
+            "x": 0,
+            "y": 25,
+            "w": 756,
+            "h": 920
+          }
+        },
+        "submission": {
+          "at": "2026-10-07T10:40:00Z",
+          "seq": 3,
+          "responses": [
+            {
+              "question_id": "q-conflict-policy",
+              "decision": "answer",
+              "choices": [
+                "keep-both"
+              ],
+              "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+              "bound_revision": 3,
+              "saved_at": "2026-10-07T10:20:00Z"
+            }
+          ],
+          "include_comments": true
+        }
+      }
+    },
+    {
+      "name": "session-consumed",
+      "contract": "ReviewSession",
+      "expect": "valid",
+      "rule": "The agent records which responses it applied and which were stale.",
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-7h2k9m4p1q8w3e6r",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3,
+          "seen_revision": 3
+        },
+        "agent": {
+          "tool": "claude",
+          "session_id": "session-fixture-1",
+          "terminal": {
+            "app": "ghostty",
+            "terminal_id": "term-11",
+            "window_id": "win-4",
+            "source": "launcher"
+          }
+        },
+        "presenter": "app",
+        "state": "consumed",
+        "seq": 4,
+        "drafts": [
+          {
+            "question_id": "q-conflict-policy",
+            "decision": "answer",
+            "choices": [
+              "keep-both"
+            ],
+            "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "bound_revision": 3,
+            "saved_at": "2026-10-07T10:20:00Z"
+          }
+        ],
+        "comments": [
+          {
+            "id": "c-1",
+            "anchor": "risks",
+            "text": "The second risk reads as settled; is it?",
+            "at": "2026-10-07T10:20:00Z",
+            "bound_revision": 3
+          }
+        ],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:40:00Z",
+        "pairing": {
+          "ghostty_window_id": "win-4",
+          "display": "display-1",
+          "split": 0.5,
+          "side": "right",
+          "prior": {
+            "state": "maximized",
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 1512,
+              "h": 920
+            }
+          },
+          "applied": {
+            "x": 0,
+            "y": 25,
+            "w": 756,
+            "h": 920
+          }
+        },
+        "submission": {
+          "at": "2026-10-07T10:40:00Z",
+          "seq": 3,
+          "responses": [
+            {
+              "question_id": "q-conflict-policy",
+              "decision": "answer",
+              "choices": [
+                "keep-both"
+              ],
+              "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+              "bound_revision": 3,
+              "saved_at": "2026-10-07T10:20:00Z"
+            },
+            {
+              "question_id": "q-retention",
+              "decision": "answer",
+              "question_digest": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+              "bound_revision": 3,
+              "saved_at": "2026-10-07T10:20:00Z",
+              "text": "90 days"
+            }
+          ]
+        },
+        "consumption": {
+          "at": "2026-10-07T10:40:00Z",
+          "document_revision": 4,
+          "applied": [
+            "q-conflict-policy"
+          ],
+          "stale": [
+            "q-retention"
+          ]
+        }
+      }
+    },
+    {
+      "name": "session-browser",
+      "contract": "ReviewSession",
+      "expect": "valid",
+      "rule": "The browser fallback has no pairing.",
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-4f5g6h7j8k9l0z1x",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3
+        },
+        "agent": {
+          "tool": "codex"
+        },
+        "presenter": "browser",
+        "state": "open",
+        "seq": 1,
+        "drafts": [],
+        "comments": [],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:00:00Z"
+      }
+    },
+    {
+      "name": "debate-request-debate",
+      "contract": "DebateRequest",
+      "expect": "valid",
+      "rule": "A request names the decision, alternatives, why scrutiny could change it, and fixed limits.",
+      "data": {
+        "schema": "voyager.debate-request/1",
+        "id": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "content_sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+        },
+        "decision": {
+          "section": "Decisions",
+          "proposition": "Resolve conflicts by keeping both copies and marking the note.",
+          "alternatives": [
+            {
+              "id": "crdt",
+              "summary": "Merge edits with a CRDT per note."
+            },
+            {
+              "id": "lww",
+              "summary": "Last writer wins by device clock."
+            }
+          ],
+          "requirements": [
+            "No offline edit is lost",
+            "Sync works without a server-side merge"
+          ]
+        },
+        "trigger": {
+          "consequence": "The choice fixes the on-disk sync format for every client.",
+          "could_change_because": "The CRDT cost estimate rests on one benchmark the author has not reproduced.",
+          "facts_researched": [
+            "Read the current sync module and its tests",
+            "Measured note sizes in the fixture corpus"
+          ]
+        },
+        "mode": "debate",
+        "roles": {
+          "author": {
+            "provider": "claude"
+          },
+          "critic": {
+            "provider": "codex"
+          }
+        },
+        "limits": {
+          "max_rounds": 2,
+          "max_calls": 5,
+          "max_wall_seconds": 1200,
+          "max_cost_usd": 4
+        },
+        "depth": 0,
+        "created_at": "2026-10-07T10:00:00Z"
+      }
+    },
+    {
+      "name": "debate-request-critique",
+      "contract": "DebateRequest",
+      "expect": "valid",
+      "rule": "A single critique is one round of at most two calls.",
+      "data": {
+        "schema": "voyager.debate-request/1",
+        "id": "dq-3m6n9b2v5c8x1z4q",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "content_sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+        },
+        "decision": {
+          "section": "Decisions",
+          "proposition": "Resolve conflicts by keeping both copies and marking the note.",
+          "alternatives": [
+            {
+              "id": "crdt",
+              "summary": "Merge edits with a CRDT per note."
+            },
+            {
+              "id": "lww",
+              "summary": "Last writer wins by device clock."
+            }
+          ],
+          "requirements": [
+            "No offline edit is lost",
+            "Sync works without a server-side merge"
+          ]
+        },
+        "trigger": {
+          "consequence": "The choice fixes the on-disk sync format for every client.",
+          "could_change_because": "The CRDT cost estimate rests on one benchmark the author has not reproduced.",
+          "facts_researched": [
+            "Read the current sync module and its tests",
+            "Measured note sizes in the fixture corpus"
+          ]
+        },
+        "mode": "critique",
+        "roles": {
+          "author": {
+            "provider": "claude"
+          },
+          "critic": {
+            "provider": "codex"
+          }
+        },
+        "limits": {
+          "max_rounds": 1,
+          "max_calls": 2,
+          "max_wall_seconds": 600
+        },
+        "depth": 0,
+        "created_at": "2026-10-07T10:00:00Z"
+      }
+    },
+    {
+      "name": "debate-result-resolved",
+      "contract": "DebateResult",
+      "expect": "valid",
+      "rule": "Resolved carries findings with evidence and dispositions, and the author's reconciliation.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-9q2w4e6r8t1y3u5i",
+        "request": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "result_revision": 4
+        },
+        "usage": {
+          "rounds": 2,
+          "calls": 4,
+          "wall_seconds": 640,
+          "cost_usd": 1.85
+        },
+        "provenance": {
+          "providers": [
+            "claude",
+            "codex"
+          ],
+          "runner": "voyager-debate 1",
+          "transcripts": "/state/voyager/debates/dr-9q2w4e6r8t1y3u5i"
+        },
+        "finished_at": "2026-10-07T10:40:00Z",
+        "outcome": "resolved",
+        "findings": [
+          {
+            "id": "F1",
+            "round": 1,
+            "severity": "major",
+            "claim": "The CRDT cost figure counts tombstones twice.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "accepted",
+            "rationale": "Rechecked the benchmark; the corrected figure halves the cost."
+          },
+          {
+            "id": "F2",
+            "round": 2,
+            "severity": "minor",
+            "claim": "The marker text is ambiguous on mobile.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "rejected",
+            "rationale": "The marker is shown only in the desktop client this release."
+          }
+        ],
+        "reconciliation": {
+          "by": "author",
+          "requirements": [
+            {
+              "requirement": "No offline edit is lost",
+              "status": "preserved"
+            },
+            {
+              "requirement": "Sync works without a server-side merge",
+              "status": "preserved"
+            }
+          ],
+          "evidence_rechecked": true,
+          "premises_checked": [
+            "Clients may be offline for days",
+            "Notes are under 1 MB"
+          ]
+        }
+      }
+    },
+    {
+      "name": "debate-result-unresolved",
+      "contract": "DebateResult",
+      "expect": "valid",
+      "rule": "Unresolved keeps the material dissent; an intent question goes to the operator.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-9q2w4e6r8t1y3u5i",
+        "request": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "result_revision": 4
+        },
+        "usage": {
+          "rounds": 2,
+          "calls": 4,
+          "wall_seconds": 640,
+          "cost_usd": 1.85
+        },
+        "provenance": {
+          "providers": [
+            "claude",
+            "codex"
+          ],
+          "runner": "voyager-debate 1",
+          "transcripts": "/state/voyager/debates/dr-9q2w4e6r8t1y3u5i"
+        },
+        "finished_at": "2026-10-07T10:40:00Z",
+        "outcome": "unresolved",
+        "findings": [
+          {
+            "id": "F1",
+            "round": 1,
+            "severity": "major",
+            "claim": "The CRDT cost figure counts tombstones twice.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "operator-question",
+            "rationale": "Which loss is acceptable is the operator's call, not a technical one.",
+            "question": "q-conflict-policy"
+          }
+        ],
+        "reconciliation": {
+          "by": "author",
+          "requirements": [
+            {
+              "requirement": "No offline edit is lost",
+              "status": "preserved"
+            },
+            {
+              "requirement": "Sync works without a server-side merge",
+              "status": "preserved"
+            }
+          ],
+          "evidence_rechecked": true,
+          "premises_checked": [
+            "Clients may be offline for days",
+            "Notes are under 1 MB"
+          ]
+        },
+        "dissent": [
+          {
+            "finding": "F1",
+            "holder": "critic",
+            "position": "Keeping both copies defers the problem to every reader of the note."
+          }
+        ]
+      }
+    },
+    {
+      "name": "debate-result-capped",
+      "contract": "DebateResult",
+      "expect": "valid",
+      "rule": "Capped names the limit the runner enforced.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-9q2w4e6r8t1y3u5i",
+        "request": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "result_revision": 4
+        },
+        "usage": {
+          "rounds": 2,
+          "calls": 5,
+          "wall_seconds": 900
+        },
+        "provenance": {
+          "providers": [
+            "claude",
+            "codex"
+          ],
+          "runner": "voyager-debate 1",
+          "transcripts": "/state/voyager/debates/dr-9q2w4e6r8t1y3u5i"
+        },
+        "finished_at": "2026-10-07T10:40:00Z",
+        "outcome": "capped",
+        "limit_hit": "calls",
+        "findings": [
+          {
+            "id": "F1",
+            "round": 1,
+            "severity": "major",
+            "claim": "The CRDT cost figure counts tombstones twice.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "accepted",
+            "rationale": "Rechecked the benchmark; the corrected figure halves the cost."
+          }
+        ],
+        "reconciliation": {
+          "by": "author",
+          "requirements": [
+            {
+              "requirement": "No offline edit is lost",
+              "status": "preserved"
+            },
+            {
+              "requirement": "Sync works without a server-side merge",
+              "status": "preserved"
+            }
+          ],
+          "evidence_rechecked": true,
+          "premises_checked": [
+            "Clients may be offline for days",
+            "Notes are under 1 MB"
+          ]
+        }
+      }
+    },
+    {
+      "name": "debate-result-skipped",
+      "contract": "DebateResult",
+      "expect": "valid",
+      "rule": "A skip needs no request, makes no calls and says why.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-1a2s3d4f5g6h7j8k",
+        "request": null,
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3
+        },
+        "outcome": "skipped",
+        "skip_reason": "no-consequential-decision",
+        "usage": {
+          "rounds": 0,
+          "calls": 0,
+          "wall_seconds": 0
+        },
+        "finished_at": "2026-10-07T10:00:00Z"
+      }
+    },
+    {
+      "name": "debate-result-failed",
+      "contract": "DebateResult",
+      "expect": "valid",
+      "rule": "A failure names its stage; nothing invalid is archived.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-2z3x4c5v6b7n8m9l",
+        "request": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "result_revision": 4
+        },
+        "usage": {
+          "rounds": 1,
+          "calls": 1,
+          "wall_seconds": 120
+        },
+        "finished_at": "2026-10-07T10:40:00Z",
+        "outcome": "failed",
+        "failure": {
+          "stage": "output-validation",
+          "detail": "The critic reply was not a findings list; nothing was archived."
+        }
+      }
+    },
+    {
+      "name": "debate-result-unavailable",
+      "contract": "DebateResult",
+      "expect": "valid",
+      "rule": "A missing runner is a result, not a blocker.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-0p9o8i7u6y5t4r3e",
+        "request": "dq-3m6n9b2v5c8x1z4q",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3
+        },
+        "outcome": "unavailable",
+        "unavailable": {
+          "reason": "runner-missing",
+          "detail": "No debate runner is installed; the document proceeds without it."
+        },
+        "usage": {
+          "rounds": 0,
+          "calls": 0,
+          "wall_seconds": 0
+        },
+        "finished_at": "2026-10-07T10:00:00Z"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "program-plan-no-subject",
+      "contract": "Document",
+      "expect": "invalid",
+      "rule": "A program-plan label needs subject.kind to be batch-plan or program; an absent subject passes the schema but fails this semantic rule.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-3c4d5e6f7g8h9i0j",
+        "category": "program-plan",
+        "template": {
+          "name": "program-plan",
+          "version": 1,
+          "source": "voyager"
+        },
+        "revision": 1,
+        "title": "Tidepool sync batch-plan",
+        "created": "2026-10-11",
+        "updated": "2026-10-11"
+      },
+      "layer": "semantic"
+    },
+    {
+      "name": "document-local-path",
+      "contract": "Document",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Local paths never enter the portable label.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-0k3v9t2m8q4x7r1a",
+        "category": "spec",
+        "template": {
+          "name": "spec",
+          "version": 1,
+          "source": "voyager"
+        },
+        "revision": 3,
+        "title": "Tidepool sync conflict handling",
+        "created": "2026-10-06",
+        "updated": "2026-10-07",
+        "path": "/work/tidepool/docs/sync-conflicts.md"
+      }
+    },
+    {
+      "name": "document-session-id",
+      "contract": "Document",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Agent sessions never enter the portable label.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-0k3v9t2m8q4x7r1a",
+        "category": "spec",
+        "template": {
+          "name": "spec",
+          "version": 1,
+          "source": "voyager"
+        },
+        "revision": 3,
+        "title": "Tidepool sync conflict handling",
+        "created": "2026-10-06",
+        "updated": "2026-10-07",
+        "agent_session": "session-fixture-1"
+      }
+    },
+    {
+      "name": "document-unlisted-category",
+      "contract": "Document",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Only the eight allowlisted categories enroll.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-0k3v9t2m8q4x7r1a",
+        "category": "status-update",
+        "template": {
+          "name": "spec",
+          "version": 1,
+          "source": "voyager"
+        },
+        "revision": 3,
+        "title": "Tidepool sync conflict handling",
+        "created": "2026-10-06",
+        "updated": "2026-10-07"
+      }
+    },
+    {
+      "name": "document-unknown-major",
+      "contract": "Document",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "A version-1 reader refuses an unknown major version.",
+      "data": {
+        "schema": "voyager.document/2",
+        "id": "fd-0k3v9t2m8q4x7r1a",
+        "category": "spec",
+        "template": {
+          "name": "spec",
+          "version": 1,
+          "source": "voyager"
+        },
+        "revision": 3,
+        "title": "Tidepool sync conflict handling",
+        "created": "2026-10-06",
+        "updated": "2026-10-07"
+      }
+    },
+    {
+      "name": "document-project-template-no-base",
+      "contract": "Document",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "A project template must name what it extends.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-0k3v9t2m8q4x7r1a",
+        "category": "spec",
+        "template": {
+          "name": "spec-with-privacy",
+          "version": 1,
+          "source": "project"
+        },
+        "revision": 3,
+        "title": "Tidepool sync conflict handling",
+        "created": "2026-10-06",
+        "updated": "2026-10-07"
+      }
+    },
+    {
+      "name": "question-text-with-options",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Free text has no options.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "text",
+          "max_length": 100,
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "open"
+      }
+    },
+    {
+      "name": "question-single-one-option",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "A choice needs at least two options.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "open"
+      }
+    },
+    {
+      "name": "question-single-with-counts",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Single choice has no choice counts.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ],
+          "max_choices": 2
+        },
+        "asked_in_revision": 2,
+        "state": "open"
+      }
+    },
+    {
+      "name": "question-required-holds-nothing",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "A required question names what it holds.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "open"
+      }
+    },
+    {
+      "name": "question-answered-no-resolution",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Answered needs the operator's resolution.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "answered"
+      }
+    },
+    {
+      "name": "question-open-with-resolution",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Unanswered means no resolution.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "open",
+        "resolution": {
+          "by": "operator",
+          "via": "reader",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "choices": [
+            "newest"
+          ]
+        }
+      }
+    },
+    {
+      "name": "question-agent-answer",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Only the operator answers.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "answered",
+        "resolution": {
+          "by": "agent",
+          "via": "reader",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "choices": [
+            "newest"
+          ]
+        }
+      }
+    },
+    {
+      "name": "question-deferred-no-reason",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Deferred and rejected need a reason.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-retention",
+        "required": true,
+        "holds": [
+          "Rollout, phase 3"
+        ],
+        "prompt": "How long must deleted notes stay recoverable?",
+        "answer": {
+          "kind": "text",
+          "max_length": 300
+        },
+        "asked_in_revision": 2,
+        "state": "deferred",
+        "resolution": {
+          "by": "operator",
+          "via": "terminal",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        }
+      }
+    },
+    {
+      "name": "session-submitted-no-submission",
+      "contract": "ReviewSession",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Submitted means a frozen submission exists.",
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-7h2k9m4p1q8w3e6r",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3,
+          "seen_revision": 3
+        },
+        "agent": {
+          "tool": "claude",
+          "session_id": "session-fixture-1",
+          "terminal": {
+            "app": "ghostty",
+            "terminal_id": "term-11",
+            "window_id": "win-4",
+            "source": "launcher"
+          }
+        },
+        "presenter": "app",
+        "state": "submitted",
+        "seq": 2,
+        "drafts": [
+          {
+            "question_id": "q-conflict-policy",
+            "decision": "answer",
+            "choices": [
+              "keep-both"
+            ],
+            "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "bound_revision": 3,
+            "saved_at": "2026-10-07T10:20:00Z"
+          }
+        ],
+        "comments": [
+          {
+            "id": "c-1",
+            "anchor": "risks",
+            "text": "The second risk reads as settled; is it?",
+            "at": "2026-10-07T10:20:00Z",
+            "bound_revision": 3
+          }
+        ],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:20:00Z",
+        "pairing": {
+          "ghostty_window_id": "win-4",
+          "display": "display-1",
+          "split": 0.5,
+          "side": "right",
+          "prior": {
+            "state": "maximized",
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 1512,
+              "h": 920
+            }
+          },
+          "applied": {
+            "x": 0,
+            "y": 25,
+            "w": 756,
+            "h": 920
+          }
+        }
+      }
+    },
+    {
+      "name": "session-closed-with-submission",
+      "contract": "ReviewSession",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Closing a window is not submitting: a closed session has no submission.",
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-7h2k9m4p1q8w3e6r",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3,
+          "seen_revision": 3
+        },
+        "agent": {
+          "tool": "claude",
+          "session_id": "session-fixture-1",
+          "terminal": {
+            "app": "ghostty",
+            "terminal_id": "term-11",
+            "window_id": "win-4",
+            "source": "launcher"
+          }
+        },
+        "presenter": "app",
+        "state": "closed",
+        "seq": 3,
+        "drafts": [
+          {
+            "question_id": "q-conflict-policy",
+            "decision": "answer",
+            "choices": [
+              "keep-both"
+            ],
+            "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "bound_revision": 3,
+            "saved_at": "2026-10-07T10:20:00Z"
+          }
+        ],
+        "comments": [
+          {
+            "id": "c-1",
+            "anchor": "risks",
+            "text": "The second risk reads as settled; is it?",
+            "at": "2026-10-07T10:20:00Z",
+            "bound_revision": 3
+          }
+        ],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:40:00Z",
+        "pairing": {
+          "ghostty_window_id": "win-4",
+          "display": "display-1",
+          "split": 0.5,
+          "side": "right",
+          "prior": {
+            "state": "maximized",
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 1512,
+              "h": 920
+            }
+          },
+          "applied": {
+            "x": 0,
+            "y": 25,
+            "w": 756,
+            "h": 920
+          }
+        },
+        "submission": {
+          "at": "2026-10-07T10:40:00Z",
+          "seq": 3,
+          "responses": [
+            {
+              "question_id": "q-conflict-policy",
+              "decision": "answer",
+              "choices": [
+                "keep-both"
+              ],
+              "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+              "bound_revision": 3,
+              "saved_at": "2026-10-07T10:20:00Z"
+            }
+          ],
+          "include_comments": true
+        }
+      }
+    },
+    {
+      "name": "session-browser-paired",
+      "contract": "ReviewSession",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Only the app presenter pairs windows.",
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-7h2k9m4p1q8w3e6r",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3,
+          "seen_revision": 3
+        },
+        "agent": {
+          "tool": "claude",
+          "session_id": "session-fixture-1",
+          "terminal": {
+            "app": "ghostty",
+            "terminal_id": "term-11",
+            "window_id": "win-4",
+            "source": "launcher"
+          }
+        },
+        "presenter": "browser",
+        "state": "open",
+        "seq": 2,
+        "drafts": [
+          {
+            "question_id": "q-conflict-policy",
+            "decision": "answer",
+            "choices": [
+              "keep-both"
+            ],
+            "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "bound_revision": 3,
+            "saved_at": "2026-10-07T10:20:00Z"
+          }
+        ],
+        "comments": [
+          {
+            "id": "c-1",
+            "anchor": "risks",
+            "text": "The second risk reads as settled; is it?",
+            "at": "2026-10-07T10:20:00Z",
+            "bound_revision": 3
+          }
+        ],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:20:00Z",
+        "pairing": {
+          "ghostty_window_id": "win-4",
+          "display": "display-1",
+          "split": 0.5,
+          "side": "right",
+          "prior": {
+            "state": "maximized",
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 1512,
+              "h": 920
+            }
+          },
+          "applied": {
+            "x": 0,
+            "y": 25,
+            "w": 756,
+            "h": 920
+          }
+        }
+      }
+    },
+    {
+      "name": "session-split-out-of-range",
+      "contract": "ReviewSession",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "The split stays between 0.2 and 0.8.",
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-7h2k9m4p1q8w3e6r",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3,
+          "seen_revision": 3
+        },
+        "agent": {
+          "tool": "claude",
+          "session_id": "session-fixture-1",
+          "terminal": {
+            "app": "ghostty",
+            "terminal_id": "term-11",
+            "window_id": "win-4",
+            "source": "launcher"
+          }
+        },
+        "presenter": "app",
+        "state": "open",
+        "seq": 2,
+        "drafts": [
+          {
+            "question_id": "q-conflict-policy",
+            "decision": "answer",
+            "choices": [
+              "keep-both"
+            ],
+            "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "bound_revision": 3,
+            "saved_at": "2026-10-07T10:20:00Z"
+          }
+        ],
+        "comments": [
+          {
+            "id": "c-1",
+            "anchor": "risks",
+            "text": "The second risk reads as settled; is it?",
+            "at": "2026-10-07T10:20:00Z",
+            "bound_revision": 3
+          }
+        ],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:20:00Z",
+        "pairing": {
+          "ghostty_window_id": "win-4",
+          "display": "display-1",
+          "split": 0.9,
+          "side": "right",
+          "prior": {
+            "state": "maximized",
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 1512,
+              "h": 920
+            }
+          },
+          "applied": {
+            "x": 0,
+            "y": 25,
+            "w": 756,
+            "h": 920
+          }
+        }
+      }
+    },
+    {
+      "name": "session-comment-as-answer",
+      "contract": "ReviewSession",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "A comment cannot answer a question.",
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-7h2k9m4p1q8w3e6r",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3,
+          "seen_revision": 3
+        },
+        "agent": {
+          "tool": "claude",
+          "session_id": "session-fixture-1",
+          "terminal": {
+            "app": "ghostty",
+            "terminal_id": "term-11",
+            "window_id": "win-4",
+            "source": "launcher"
+          }
+        },
+        "presenter": "app",
+        "state": "open",
+        "seq": 2,
+        "drafts": [
+          {
+            "question_id": "q-conflict-policy",
+            "decision": "answer",
+            "choices": [
+              "keep-both"
+            ],
+            "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "bound_revision": 3,
+            "saved_at": "2026-10-07T10:20:00Z"
+          }
+        ],
+        "comments": [
+          {
+            "id": "c-1",
+            "text": "keep-both",
+            "at": "2026-10-07T10:20:00Z",
+            "bound_revision": 3,
+            "question_id": "q-conflict-policy"
+          }
+        ],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:20:00Z",
+        "pairing": {
+          "ghostty_window_id": "win-4",
+          "display": "display-1",
+          "split": 0.5,
+          "side": "right",
+          "prior": {
+            "state": "maximized",
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 1512,
+              "h": 920
+            }
+          },
+          "applied": {
+            "x": 0,
+            "y": 25,
+            "w": 756,
+            "h": 920
+          }
+        }
+      }
+    },
+    {
+      "name": "debate-request-four-rounds",
+      "contract": "DebateRequest",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Three rounds is the hard ceiling.",
+      "data": {
+        "schema": "voyager.debate-request/1",
+        "id": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "content_sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+        },
+        "decision": {
+          "section": "Decisions",
+          "proposition": "Resolve conflicts by keeping both copies and marking the note.",
+          "alternatives": [
+            {
+              "id": "crdt",
+              "summary": "Merge edits with a CRDT per note."
+            },
+            {
+              "id": "lww",
+              "summary": "Last writer wins by device clock."
+            }
+          ],
+          "requirements": [
+            "No offline edit is lost",
+            "Sync works without a server-side merge"
+          ]
+        },
+        "trigger": {
+          "consequence": "The choice fixes the on-disk sync format for every client.",
+          "could_change_because": "The CRDT cost estimate rests on one benchmark the author has not reproduced.",
+          "facts_researched": [
+            "Read the current sync module and its tests",
+            "Measured note sizes in the fixture corpus"
+          ]
+        },
+        "mode": "debate",
+        "roles": {
+          "author": {
+            "provider": "claude"
+          },
+          "critic": {
+            "provider": "codex"
+          }
+        },
+        "limits": {
+          "max_rounds": 4,
+          "max_calls": 5,
+          "max_wall_seconds": 1200,
+          "max_cost_usd": 4
+        },
+        "depth": 0,
+        "created_at": "2026-10-07T10:00:00Z"
+      }
+    },
+    {
+      "name": "debate-request-critique-two-rounds",
+      "contract": "DebateRequest",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "A critique is one round.",
+      "data": {
+        "schema": "voyager.debate-request/1",
+        "id": "dq-3m6n9b2v5c8x1z4q",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "content_sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+        },
+        "decision": {
+          "section": "Decisions",
+          "proposition": "Resolve conflicts by keeping both copies and marking the note.",
+          "alternatives": [
+            {
+              "id": "crdt",
+              "summary": "Merge edits with a CRDT per note."
+            },
+            {
+              "id": "lww",
+              "summary": "Last writer wins by device clock."
+            }
+          ],
+          "requirements": [
+            "No offline edit is lost",
+            "Sync works without a server-side merge"
+          ]
+        },
+        "trigger": {
+          "consequence": "The choice fixes the on-disk sync format for every client.",
+          "could_change_because": "The CRDT cost estimate rests on one benchmark the author has not reproduced.",
+          "facts_researched": [
+            "Read the current sync module and its tests",
+            "Measured note sizes in the fixture corpus"
+          ]
+        },
+        "mode": "critique",
+        "roles": {
+          "author": {
+            "provider": "claude"
+          },
+          "critic": {
+            "provider": "codex"
+          }
+        },
+        "limits": {
+          "max_rounds": 2,
+          "max_calls": 2,
+          "max_wall_seconds": 600
+        },
+        "depth": 0,
+        "created_at": "2026-10-07T10:00:00Z"
+      }
+    },
+    {
+      "name": "debate-request-nested",
+      "contract": "DebateRequest",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "A debate never starts a debate.",
+      "data": {
+        "schema": "voyager.debate-request/1",
+        "id": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "content_sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+        },
+        "decision": {
+          "section": "Decisions",
+          "proposition": "Resolve conflicts by keeping both copies and marking the note.",
+          "alternatives": [
+            {
+              "id": "crdt",
+              "summary": "Merge edits with a CRDT per note."
+            },
+            {
+              "id": "lww",
+              "summary": "Last writer wins by device clock."
+            }
+          ],
+          "requirements": [
+            "No offline edit is lost",
+            "Sync works without a server-side merge"
+          ]
+        },
+        "trigger": {
+          "consequence": "The choice fixes the on-disk sync format for every client.",
+          "could_change_because": "The CRDT cost estimate rests on one benchmark the author has not reproduced.",
+          "facts_researched": [
+            "Read the current sync module and its tests",
+            "Measured note sizes in the fixture corpus"
+          ]
+        },
+        "mode": "debate",
+        "roles": {
+          "author": {
+            "provider": "claude"
+          },
+          "critic": {
+            "provider": "codex"
+          }
+        },
+        "limits": {
+          "max_rounds": 2,
+          "max_calls": 5,
+          "max_wall_seconds": 1200,
+          "max_cost_usd": 4
+        },
+        "depth": 1,
+        "created_at": "2026-10-07T10:00:00Z"
+      }
+    },
+    {
+      "name": "debate-request-no-research",
+      "contract": "DebateRequest",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Missing facts are researched before debate is asked for.",
+      "data": {
+        "schema": "voyager.debate-request/1",
+        "id": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "content_sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+        },
+        "decision": {
+          "section": "Decisions",
+          "proposition": "Resolve conflicts by keeping both copies and marking the note.",
+          "alternatives": [
+            {
+              "id": "crdt",
+              "summary": "Merge edits with a CRDT per note."
+            },
+            {
+              "id": "lww",
+              "summary": "Last writer wins by device clock."
+            }
+          ],
+          "requirements": [
+            "No offline edit is lost",
+            "Sync works without a server-side merge"
+          ]
+        },
+        "trigger": {
+          "consequence": "The choice fixes the on-disk sync format for every client.",
+          "could_change_because": "The CRDT cost estimate rests on one benchmark the author has not reproduced.",
+          "facts_researched": []
+        },
+        "mode": "debate",
+        "roles": {
+          "author": {
+            "provider": "claude"
+          },
+          "critic": {
+            "provider": "codex"
+          }
+        },
+        "limits": {
+          "max_rounds": 2,
+          "max_calls": 5,
+          "max_wall_seconds": 1200,
+          "max_cost_usd": 4
+        },
+        "depth": 0,
+        "created_at": "2026-10-07T10:00:00Z"
+      }
+    },
+    {
+      "name": "debate-request-no-alternative",
+      "contract": "DebateRequest",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "A decision worth debating has an alternative.",
+      "data": {
+        "schema": "voyager.debate-request/1",
+        "id": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "content_sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+        },
+        "decision": {
+          "section": "Decisions",
+          "proposition": "Resolve conflicts by keeping both copies and marking the note.",
+          "alternatives": [],
+          "requirements": [
+            "No offline edit is lost",
+            "Sync works without a server-side merge"
+          ]
+        },
+        "trigger": {
+          "consequence": "The choice fixes the on-disk sync format for every client.",
+          "could_change_because": "The CRDT cost estimate rests on one benchmark the author has not reproduced.",
+          "facts_researched": [
+            "Read the current sync module and its tests",
+            "Measured note sizes in the fixture corpus"
+          ]
+        },
+        "mode": "debate",
+        "roles": {
+          "author": {
+            "provider": "claude"
+          },
+          "critic": {
+            "provider": "codex"
+          }
+        },
+        "limits": {
+          "max_rounds": 2,
+          "max_calls": 5,
+          "max_wall_seconds": 1200,
+          "max_cost_usd": 4
+        },
+        "depth": 0,
+        "created_at": "2026-10-07T10:00:00Z"
+      }
+    },
+    {
+      "name": "debate-result-skipped-with-calls",
+      "contract": "DebateResult",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "A skip makes no model calls.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-1a2s3d4f5g6h7j8k",
+        "request": null,
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3
+        },
+        "outcome": "skipped",
+        "skip_reason": "no-consequential-decision",
+        "usage": {
+          "rounds": 0,
+          "calls": 1,
+          "wall_seconds": 30
+        },
+        "finished_at": "2026-10-07T10:00:00Z"
+      }
+    },
+    {
+      "name": "debate-result-unresolved-no-dissent",
+      "contract": "DebateResult",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Unresolved keeps its dissent.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-9q2w4e6r8t1y3u5i",
+        "request": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "result_revision": 4
+        },
+        "usage": {
+          "rounds": 2,
+          "calls": 4,
+          "wall_seconds": 640,
+          "cost_usd": 1.85
+        },
+        "provenance": {
+          "providers": [
+            "claude",
+            "codex"
+          ],
+          "runner": "voyager-debate 1",
+          "transcripts": "/state/voyager/debates/dr-9q2w4e6r8t1y3u5i"
+        },
+        "finished_at": "2026-10-07T10:40:00Z",
+        "outcome": "unresolved",
+        "findings": [
+          {
+            "id": "F1",
+            "round": 1,
+            "severity": "major",
+            "claim": "The CRDT cost figure counts tombstones twice.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "operator-question",
+            "rationale": "Which loss is acceptable is the operator's call, not a technical one.",
+            "question": "q-conflict-policy"
+          }
+        ],
+        "reconciliation": {
+          "by": "author",
+          "requirements": [
+            {
+              "requirement": "No offline edit is lost",
+              "status": "preserved"
+            },
+            {
+              "requirement": "Sync works without a server-side merge",
+              "status": "preserved"
+            }
+          ],
+          "evidence_rechecked": true,
+          "premises_checked": [
+            "Clients may be offline for days",
+            "Notes are under 1 MB"
+          ]
+        }
+      }
+    },
+    {
+      "name": "debate-result-capped-no-limit",
+      "contract": "DebateResult",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Capped names the limit hit.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-9q2w4e6r8t1y3u5i",
+        "request": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "result_revision": 4
+        },
+        "usage": {
+          "rounds": 2,
+          "calls": 5,
+          "wall_seconds": 900
+        },
+        "provenance": {
+          "providers": [
+            "claude",
+            "codex"
+          ],
+          "runner": "voyager-debate 1",
+          "transcripts": "/state/voyager/debates/dr-9q2w4e6r8t1y3u5i"
+        },
+        "finished_at": "2026-10-07T10:40:00Z",
+        "outcome": "capped",
+        "findings": [
+          {
+            "id": "F1",
+            "round": 1,
+            "severity": "major",
+            "claim": "The CRDT cost figure counts tombstones twice.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "accepted",
+            "rationale": "Rechecked the benchmark; the corrected figure halves the cost."
+          }
+        ],
+        "reconciliation": {
+          "by": "author",
+          "requirements": [
+            {
+              "requirement": "No offline edit is lost",
+              "status": "preserved"
+            },
+            {
+              "requirement": "Sync works without a server-side merge",
+              "status": "preserved"
+            }
+          ],
+          "evidence_rechecked": true,
+          "premises_checked": [
+            "Clients may be offline for days",
+            "Notes are under 1 MB"
+          ]
+        }
+      }
+    },
+    {
+      "name": "debate-result-resolved-no-reconciliation",
+      "contract": "DebateResult",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Convergence alone is not a result: the author reconciles.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-9q2w4e6r8t1y3u5i",
+        "request": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "result_revision": 4
+        },
+        "usage": {
+          "rounds": 2,
+          "calls": 4,
+          "wall_seconds": 640,
+          "cost_usd": 1.85
+        },
+        "provenance": {
+          "providers": [
+            "claude",
+            "codex"
+          ],
+          "runner": "voyager-debate 1",
+          "transcripts": "/state/voyager/debates/dr-9q2w4e6r8t1y3u5i"
+        },
+        "finished_at": "2026-10-07T10:40:00Z",
+        "outcome": "resolved",
+        "findings": [
+          {
+            "id": "F1",
+            "round": 1,
+            "severity": "major",
+            "claim": "The CRDT cost figure counts tombstones twice.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "accepted",
+            "rationale": "Rechecked the benchmark; the corrected figure halves the cost."
+          },
+          {
+            "id": "F2",
+            "round": 2,
+            "severity": "minor",
+            "claim": "The marker text is ambiguous on mobile.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "rejected",
+            "rationale": "The marker is shown only in the desktop client this release."
+          }
+        ]
+      }
+    },
+    {
+      "name": "debate-result-raises-limits",
+      "contract": "DebateResult",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Nothing in a result can carry new limits.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-9q2w4e6r8t1y3u5i",
+        "request": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "result_revision": 4
+        },
+        "usage": {
+          "rounds": 2,
+          "calls": 4,
+          "wall_seconds": 640,
+          "cost_usd": 1.85
+        },
+        "provenance": {
+          "providers": [
+            "claude",
+            "codex"
+          ],
+          "runner": "voyager-debate 1",
+          "transcripts": "/state/voyager/debates/dr-9q2w4e6r8t1y3u5i"
+        },
+        "finished_at": "2026-10-07T10:40:00Z",
+        "outcome": "resolved",
+        "findings": [
+          {
+            "id": "F1",
+            "round": 1,
+            "severity": "major",
+            "claim": "The CRDT cost figure counts tombstones twice.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "accepted",
+            "rationale": "Rechecked the benchmark; the corrected figure halves the cost."
+          },
+          {
+            "id": "F2",
+            "round": 2,
+            "severity": "minor",
+            "claim": "The marker text is ambiguous on mobile.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "rejected",
+            "rationale": "The marker is shown only in the desktop client this release."
+          }
+        ],
+        "reconciliation": {
+          "by": "author",
+          "requirements": [
+            {
+              "requirement": "No offline edit is lost",
+              "status": "preserved"
+            },
+            {
+              "requirement": "Sync works without a server-side merge",
+              "status": "preserved"
+            }
+          ],
+          "evidence_rechecked": true,
+          "premises_checked": [
+            "Clients may be offline for days",
+            "Notes are under 1 MB"
+          ]
+        },
+        "limits": {
+          "max_rounds": 5
+        }
+      }
+    },
+    {
+      "name": "debate-result-finding-no-evidence",
+      "contract": "DebateResult",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "Every finding cites evidence, or says it is unverified.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-9q2w4e6r8t1y3u5i",
+        "request": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "result_revision": 4
+        },
+        "usage": {
+          "rounds": 2,
+          "calls": 4,
+          "wall_seconds": 640,
+          "cost_usd": 1.85
+        },
+        "provenance": {
+          "providers": [
+            "claude",
+            "codex"
+          ],
+          "runner": "voyager-debate 1",
+          "transcripts": "/state/voyager/debates/dr-9q2w4e6r8t1y3u5i"
+        },
+        "finished_at": "2026-10-07T10:40:00Z",
+        "outcome": "resolved",
+        "findings": [
+          {
+            "id": "F1",
+            "round": 1,
+            "severity": "major",
+            "claim": "The CRDT cost figure counts tombstones twice.",
+            "evidence": [],
+            "disposition": "accepted",
+            "rationale": "Rechecked the benchmark; the corrected figure halves the cost."
+          }
+        ],
+        "reconciliation": {
+          "by": "author",
+          "requirements": [
+            {
+              "requirement": "No offline edit is lost",
+              "status": "preserved"
+            },
+            {
+              "requirement": "Sync works without a server-side merge",
+              "status": "preserved"
+            }
+          ],
+          "evidence_rechecked": true,
+          "premises_checked": [
+            "Clients may be offline for days",
+            "Notes are under 1 MB"
+          ]
+        }
+      }
+    },
+    {
+      "name": "debate-result-dropped-silently",
+      "contract": "DebateResult",
+      "expect": "invalid",
+      "layer": "schema",
+      "rule": "A changed or dropped requirement says why.",
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-9q2w4e6r8t1y3u5i",
+        "request": "dq-5n8b2v6c1x9z4l7k",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "result_revision": 4
+        },
+        "usage": {
+          "rounds": 2,
+          "calls": 4,
+          "wall_seconds": 640,
+          "cost_usd": 1.85
+        },
+        "provenance": {
+          "providers": [
+            "claude",
+            "codex"
+          ],
+          "runner": "voyager-debate 1",
+          "transcripts": "/state/voyager/debates/dr-9q2w4e6r8t1y3u5i"
+        },
+        "finished_at": "2026-10-07T10:40:00Z",
+        "outcome": "resolved",
+        "findings": [
+          {
+            "id": "F1",
+            "round": 1,
+            "severity": "major",
+            "claim": "The CRDT cost figure counts tombstones twice.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "accepted",
+            "rationale": "Rechecked the benchmark; the corrected figure halves the cost."
+          },
+          {
+            "id": "F2",
+            "round": 2,
+            "severity": "minor",
+            "claim": "The marker text is ambiguous on mobile.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "rejected",
+            "rationale": "The marker is shown only in the desktop client this release."
+          }
+        ],
+        "reconciliation": {
+          "by": "author",
+          "requirements": [
+            {
+              "requirement": "No offline edit is lost",
+              "status": "dropped"
+            }
+          ],
+          "evidence_rechecked": true,
+          "premises_checked": [
+            "Clients may be offline for days",
+            "Notes are under 1 MB"
+          ]
+        }
+      }
+    },
+    {
+      "name": "question-single-two-choices",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "semantic",
+      "rule": "Single choice resolves to exactly one option.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "answered",
+        "resolution": {
+          "by": "operator",
+          "via": "reader",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "choices": [
+            "keep-both",
+            "newest"
+          ]
+        }
+      }
+    },
+    {
+      "name": "question-unknown-choice",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "semantic",
+      "rule": "Every choice is one of the question's option ids.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "answered",
+        "resolution": {
+          "by": "operator",
+          "via": "reader",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "choices": [
+            "merge"
+          ]
+        }
+      }
+    },
+    {
+      "name": "question-multiple-over-max",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "semantic",
+      "rule": "Multiple choice stays within min_choices and max_choices.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-platforms",
+        "required": false,
+        "prompt": "Which platforms should the first release support?",
+        "answer": {
+          "kind": "multiple",
+          "options": [
+            {
+              "id": "macos",
+              "label": "macOS"
+            },
+            {
+              "id": "linux",
+              "label": "Linux"
+            },
+            {
+              "id": "windows",
+              "label": "Windows"
+            }
+          ],
+          "min_choices": 1,
+          "max_choices": 2,
+          "allow_text": true
+        },
+        "asked_in_revision": 1,
+        "state": "answered",
+        "resolution": {
+          "by": "operator",
+          "via": "reader",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "choices": [
+            "macos",
+            "linux",
+            "windows"
+          ]
+        }
+      }
+    },
+    {
+      "name": "question-text-over-length",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "semantic",
+      "rule": "Free text stays within the question's max_length.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-retention",
+        "required": true,
+        "holds": [
+          "Rollout, phase 3"
+        ],
+        "prompt": "How long must deleted notes stay recoverable?",
+        "answer": {
+          "kind": "text",
+          "max_length": 300
+        },
+        "asked_in_revision": 2,
+        "state": "answered",
+        "resolution": {
+          "by": "operator",
+          "via": "reader",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      }
+    },
+    {
+      "name": "question-text-empty-answer",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "semantic",
+      "rule": "A free-text answer is not blank.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-retention",
+        "required": true,
+        "holds": [
+          "Rollout, phase 3"
+        ],
+        "prompt": "How long must deleted notes stay recoverable?",
+        "answer": {
+          "kind": "text",
+          "max_length": 300
+        },
+        "asked_in_revision": 2,
+        "state": "answered",
+        "resolution": {
+          "by": "operator",
+          "via": "reader",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "text": "   "
+        }
+      }
+    },
+    {
+      "name": "question-other-text-not-allowed",
+      "contract": "OperatorQuestion",
+      "expect": "invalid",
+      "layer": "semantic",
+      "rule": "A note with a choice needs allow_text.",
+      "data": {
+        "schema": "voyager.question/1",
+        "id": "q-conflict-policy",
+        "required": true,
+        "holds": [
+          "Implementation plan, step 2"
+        ],
+        "prompt": "When both devices edit the same note offline, which copy wins by default?",
+        "recommendation": "keep-both: no edit is lost, and the operator resolves it once.",
+        "answer": {
+          "kind": "single",
+          "options": [
+            {
+              "id": "keep-both",
+              "label": "Keep both copies"
+            },
+            {
+              "id": "newest",
+              "label": "Newest edit wins"
+            },
+            {
+              "id": "ask",
+              "label": "Ask on next open"
+            }
+          ]
+        },
+        "asked_in_revision": 2,
+        "state": "answered",
+        "resolution": {
+          "by": "operator",
+          "via": "reader",
+          "at": "2026-10-07T10:20:00Z",
+          "bound_revision": 3,
+          "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "choices": [
+            "newest"
+          ],
+          "text": "but only on desktop"
+        }
+      }
+    },
+    {
+      "name": "document-voyager-template-mismatch",
+      "contract": "Document",
+      "expect": "invalid",
+      "layer": "semantic",
+      "rule": "A Voyager template has the name of the document's category.",
+      "data": {
+        "schema": "voyager.document/1",
+        "id": "fd-0k3v9t2m8q4x7r1a",
+        "category": "spec",
+        "template": {
+          "name": "decision-record",
+          "version": 1,
+          "source": "voyager"
+        },
+        "revision": 3,
+        "title": "Tidepool sync conflict handling",
+        "created": "2026-10-06",
+        "updated": "2026-10-07"
+      }
+    },
+    {
+      "name": "response-stale-digest",
+      "contract": "ReviewSession",
+      "expect": "invalid",
+      "layer": "semantic",
+      "rule": "A response whose question digest no longer matches the question is stale: kept and shown, never applied.",
+      "context": {
+        "question_digests": {
+          "q-conflict-policy": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        }
+      },
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-7h2k9m4p1q8w3e6r",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3,
+          "seen_revision": 3
+        },
+        "agent": {
+          "tool": "claude",
+          "session_id": "session-fixture-1",
+          "terminal": {
+            "app": "ghostty",
+            "terminal_id": "term-11",
+            "window_id": "win-4",
+            "source": "launcher"
+          }
+        },
+        "presenter": "app",
+        "state": "submitted",
+        "seq": 3,
+        "drafts": [
+          {
+            "question_id": "q-conflict-policy",
+            "decision": "answer",
+            "choices": [
+              "keep-both"
+            ],
+            "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "bound_revision": 3,
+            "saved_at": "2026-10-07T10:20:00Z"
+          }
+        ],
+        "comments": [
+          {
+            "id": "c-1",
+            "anchor": "risks",
+            "text": "The second risk reads as settled; is it?",
+            "at": "2026-10-07T10:20:00Z",
+            "bound_revision": 3
+          }
+        ],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:40:00Z",
+        "pairing": {
+          "ghostty_window_id": "win-4",
+          "display": "display-1",
+          "split": 0.5,
+          "side": "right",
+          "prior": {
+            "state": "maximized",
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 1512,
+              "h": 920
+            }
+          },
+          "applied": {
+            "x": 0,
+            "y": 25,
+            "w": 756,
+            "h": 920
+          }
+        },
+        "submission": {
+          "at": "2026-10-07T10:40:00Z",
+          "seq": 3,
+          "responses": [
+            {
+              "question_id": "q-conflict-policy",
+              "decision": "answer",
+              "choices": [
+                "keep-both"
+              ],
+              "question_digest": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+              "bound_revision": 3,
+              "saved_at": "2026-10-07T10:20:00Z"
+            }
+          ],
+          "include_comments": true
+        }
+      }
+    },
+    {
+      "name": "session-applied-not-submitted",
+      "contract": "ReviewSession",
+      "expect": "invalid",
+      "layer": "semantic",
+      "rule": "The agent applies only responses that were submitted.",
+      "data": {
+        "schema": "voyager.review-session/1",
+        "id": "rs-7h2k9m4p1q8w3e6r",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "path": "/work/tidepool/docs/sync-conflicts.md",
+          "linked_revision": 3,
+          "seen_revision": 3
+        },
+        "agent": {
+          "tool": "claude",
+          "session_id": "session-fixture-1",
+          "terminal": {
+            "app": "ghostty",
+            "terminal_id": "term-11",
+            "window_id": "win-4",
+            "source": "launcher"
+          }
+        },
+        "presenter": "app",
+        "state": "consumed",
+        "seq": 4,
+        "drafts": [
+          {
+            "question_id": "q-conflict-policy",
+            "decision": "answer",
+            "choices": [
+              "keep-both"
+            ],
+            "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "bound_revision": 3,
+            "saved_at": "2026-10-07T10:20:00Z"
+          }
+        ],
+        "comments": [
+          {
+            "id": "c-1",
+            "anchor": "risks",
+            "text": "The second risk reads as settled; is it?",
+            "at": "2026-10-07T10:20:00Z",
+            "bound_revision": 3
+          }
+        ],
+        "created_at": "2026-10-07T10:00:00Z",
+        "updated_at": "2026-10-07T10:40:00Z",
+        "pairing": {
+          "ghostty_window_id": "win-4",
+          "display": "display-1",
+          "split": 0.5,
+          "side": "right",
+          "prior": {
+            "state": "maximized",
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 1512,
+              "h": 920
+            }
+          },
+          "applied": {
+            "x": 0,
+            "y": 25,
+            "w": 756,
+            "h": 920
+          }
+        },
+        "submission": {
+          "at": "2026-10-07T10:40:00Z",
+          "seq": 3,
+          "responses": [
+            {
+              "question_id": "q-conflict-policy",
+              "decision": "answer",
+              "choices": [
+                "keep-both"
+              ],
+              "question_digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+              "bound_revision": 3,
+              "saved_at": "2026-10-07T10:20:00Z"
+            },
+            {
+              "question_id": "q-retention",
+              "decision": "answer",
+              "question_digest": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+              "bound_revision": 3,
+              "saved_at": "2026-10-07T10:20:00Z",
+              "text": "90 days"
+            }
+          ]
+        },
+        "consumption": {
+          "at": "2026-10-07T10:40:00Z",
+          "document_revision": 4,
+          "applied": [
+            "q-platforms"
+          ],
+          "stale": [
+            "q-retention"
+          ]
+        }
+      }
+    },
+    {
+      "name": "debate-result-over-request-limits",
+      "contract": "DebateResult",
+      "expect": "invalid",
+      "layer": "semantic",
+      "rule": "Usage never exceeds the request's limits.",
+      "context": {
+        "request_limits": {
+          "max_rounds": 1,
+          "max_calls": 2,
+          "max_wall_seconds": 600
+        }
+      },
+      "data": {
+        "schema": "voyager.debate-result/1",
+        "id": "dr-9q2w4e6r8t1y3u5i",
+        "request": "dq-3m6n9b2v5c8x1z4q",
+        "document": {
+          "id": "fd-0k3v9t2m8q4x7r1a",
+          "revision": 3,
+          "result_revision": 4
+        },
+        "usage": {
+          "rounds": 2,
+          "calls": 4,
+          "wall_seconds": 640,
+          "cost_usd": 1.85
+        },
+        "provenance": {
+          "providers": [
+            "claude",
+            "codex"
+          ],
+          "runner": "voyager-debate 1",
+          "transcripts": "/state/voyager/debates/dr-9q2w4e6r8t1y3u5i"
+        },
+        "finished_at": "2026-10-07T10:40:00Z",
+        "outcome": "resolved",
+        "findings": [
+          {
+            "id": "F1",
+            "round": 1,
+            "severity": "major",
+            "claim": "The CRDT cost figure counts tombstones twice.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "accepted",
+            "rationale": "Rechecked the benchmark; the corrected figure halves the cost."
+          },
+          {
+            "id": "F2",
+            "round": 2,
+            "severity": "minor",
+            "claim": "The marker text is ambiguous on mobile.",
+            "evidence": [
+              {
+                "kind": "file",
+                "ref": "src/sync/bench.js:40"
+              }
+            ],
+            "disposition": "rejected",
+            "rationale": "The marker is shown only in the desktop client this release."
+          }
+        ],
+        "reconciliation": {
+          "by": "author",
+          "requirements": [
+            {
+              "requirement": "No offline edit is lost",
+              "status": "preserved"
+            },
+            {
+              "requirement": "Sync works without a server-side merge",
+              "status": "preserved"
+            }
+          ],
+          "evidence_rechecked": true,
+          "premises_checked": [
+            "Clients may be offline for days",
+            "Notes are under 1 MB"
+          ]
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "name": "question-answer-current",
+      "contract": "OperatorQuestion",
+      "from": "open",
+      "event": "consume-response(digest matches)",
+      "to": "answered",
+      "expect": "allowed",
+      "rule": "A submitted response for the current wording is applied."
+    },
+    {
+      "name": "question-answer-stale",
+      "contract": "OperatorQuestion",
+      "from": "open",
+      "event": "consume-response(digest differs)",
+      "to": "open",
+      "expect": "refused",
+      "rule": "A stale response is kept in the session and shown; the question stays open."
+    },
+    {
+      "name": "question-terminal-answer",
+      "contract": "OperatorQuestion",
+      "from": "open",
+      "event": "terminal-answer",
+      "to": "answered",
+      "expect": "allowed",
+      "rule": "A terminal answer is as good as a reader answer, via terminal."
+    },
+    {
+      "name": "question-reject",
+      "contract": "OperatorQuestion",
+      "from": "open",
+      "event": "consume-response(reject)",
+      "to": "rejected",
+      "expect": "allowed",
+      "rule": "Rejected is recorded with the operator's reason."
+    },
+    {
+      "name": "question-defer",
+      "contract": "OperatorQuestion",
+      "from": "open",
+      "event": "consume-response(defer)",
+      "to": "deferred",
+      "expect": "allowed",
+      "rule": "Deferred keeps the held work held."
+    },
+    {
+      "name": "question-reask-deferred",
+      "contract": "OperatorQuestion",
+      "from": "deferred",
+      "event": "agent-reask",
+      "to": "open",
+      "expect": "allowed",
+      "rule": "The agent may ask a deferred question again."
+    },
+    {
+      "name": "question-reword-answered",
+      "contract": "OperatorQuestion",
+      "from": "answered",
+      "event": "agent-reword",
+      "to": "answered",
+      "expect": "refused",
+      "rule": "An answer is never overwritten: a new question replaces it and the old one is withdrawn."
+    },
+    {
+      "name": "question-agent-answers",
+      "contract": "OperatorQuestion",
+      "from": "open",
+      "event": "agent-answer",
+      "to": "answered",
+      "expect": "refused",
+      "rule": "An agent or debate never answers an operator question."
+    },
+    {
+      "name": "question-withdrawn-final",
+      "contract": "OperatorQuestion",
+      "from": "withdrawn",
+      "event": "consume-response",
+      "to": "answered",
+      "expect": "refused",
+      "rule": "Withdrawn is final."
+    },
+    {
+      "name": "session-click",
+      "contract": "ReviewSession",
+      "from": "linked",
+      "event": "open-click",
+      "to": "open",
+      "expect": "allowed",
+      "rule": "A click opens or focuses the review window."
+    },
+    {
+      "name": "session-save-opens-nothing",
+      "contract": "ReviewSession",
+      "from": "linked",
+      "event": "document-saved",
+      "to": "linked",
+      "expect": "allowed",
+      "rule": "Saving or relabeling the document opens nothing."
+    },
+    {
+      "name": "session-submit",
+      "contract": "ReviewSession",
+      "from": "open",
+      "event": "submit",
+      "to": "submitted",
+      "expect": "allowed",
+      "rule": "Submit is the only completion event."
+    },
+    {
+      "name": "session-close-with-drafts",
+      "contract": "ReviewSession",
+      "from": "open",
+      "event": "window-close(drafts)",
+      "to": "abandoned",
+      "expect": "allowed",
+      "rule": "Closing keeps drafts and applies nothing."
+    },
+    {
+      "name": "session-close-clean",
+      "contract": "ReviewSession",
+      "from": "open",
+      "event": "window-close(no drafts)",
+      "to": "closed",
+      "expect": "allowed",
+      "rule": "Reading without answering ends as closed."
+    },
+    {
+      "name": "session-close-is-not-submit",
+      "contract": "ReviewSession",
+      "from": "open",
+      "event": "window-close",
+      "to": "submitted",
+      "expect": "refused",
+      "rule": "A close never submits."
+    },
+    {
+      "name": "session-reopen",
+      "contract": "ReviewSession",
+      "from": "abandoned",
+      "event": "open-click",
+      "to": "open",
+      "expect": "allowed",
+      "rule": "Reopening restores the drafts."
+    },
+    {
+      "name": "session-resubmit",
+      "contract": "ReviewSession",
+      "from": "submitted",
+      "event": "submit",
+      "to": "submitted",
+      "expect": "allowed",
+      "rule": "A later submit replaces the frozen copy at a higher sequence until it is consumed."
+    },
+    {
+      "name": "session-consume",
+      "contract": "ReviewSession",
+      "from": "submitted",
+      "event": "agent-consume",
+      "to": "consumed",
+      "expect": "allowed",
+      "rule": "The agent consumes a submission once, naming applied and stale responses."
+    },
+    {
+      "name": "session-consume-unsubmitted",
+      "contract": "ReviewSession",
+      "from": "open",
+      "event": "agent-consume",
+      "to": "consumed",
+      "expect": "refused",
+      "rule": "Drafts are never consumed."
+    },
+    {
+      "name": "session-checkbox-is-not-answer",
+      "contract": "ReviewSession",
+      "from": "open",
+      "event": "toggle-task-checkbox",
+      "to": "submitted",
+      "expect": "refused",
+      "rule": "Plan checkboxes are read-only in the reader and are not responses."
+    },
+    {
+      "name": "session-expire",
+      "contract": "ReviewSession",
+      "from": "abandoned",
+      "event": "ttl-elapsed",
+      "to": "expired",
+      "expect": "allowed",
+      "rule": "Abandoned drafts expire after the retention period; nothing is applied."
+    }
+  ]
+}

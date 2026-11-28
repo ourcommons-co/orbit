@@ -1,0 +1,1 @@
+- Routed Claude Code 2.1.309 OAuth children now confirm provider identity from correlated native credential context, allowing independently accepted results to release dependent work; missing evidence stays unknown. Keep routing inactive to opt out.

@@ -1,0 +1,1 @@
+- The dispatch picker adds **DeepSeek (via Codex), headless**, pinned to `pro-high`; `orbit dispatch <id> --headless --provider codex --profile flash-low` selects the lighter profile. Both retain activation, worker-home, build and paid-budget checks and refuse missing setup without fallback. To opt out after `orbit update`, choose another row or omit `--profile`.

@@ -1,0 +1,32 @@
+{
+  "lib/run-update-freeze.mjs": "tests/run-update-freeze.test.mjs",
+  "lib/run-update-freeze-cli.mjs": "tests/run-update-freeze.test.mjs",
+  "lib/activation-entry.mjs": "tests/run-update-freeze.test.mjs",
+  "lib/freeze.mjs": "tests/run-update-freeze.test.mjs",
+  "chain/run.mjs": "tests/run-update-freeze.test.mjs",
+  "chain/program.mjs": "tests/run-update-freeze.test.mjs",
+  "chain/held-process.mjs": "tests/run-update-freeze.test.mjs",
+  "chain/dry-agent.mjs": "tests/run-update-freeze.test.mjs",
+  "chain/start.mjs": "tests/run-update-freeze.test.mjs",
+  "chain/program-runtime.mjs": "tests/run-update-freeze.test.mjs",
+  "chain/claude-agent.mjs": "tests/run-update-freeze.test.mjs",
+  "chain/codex-agent.mjs": "tests/run-update-freeze.test.mjs",
+  "chain/mirror-agent.mjs": "tests/run-update-freeze.test.mjs",
+  "ops/dispatch_headless.mjs": "tests/run-update-freeze.test.mjs",
+  "ops/drain.mjs": "tests/run-update-freeze.test.mjs",
+  "lib/update-gate.mjs": "tests/run-update-freeze.test.mjs",
+  "tests/helpers/run-update-freeze-fixture.mjs": "tests/run-update-freeze.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/run-update-freeze.test.mjs",
+  "tests/helpers/drain-fixture.mjs": "tests/run-update-freeze.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/run-update-freeze.test.mjs",
+  "tests/helpers/owned-processes.mjs": [
+    "tests/run-update-freeze.test.mjs",
+    "tests/durable-plan-routing-continuity.test.mjs"
+  ],
+  "tests/helpers/probe.mjs": "tests/run-update-freeze.test.mjs",
+  "tests/helpers/pid-file.mjs": "tests/run-update-freeze.test.mjs",
+  "tests/helpers/project.mjs": "tests/run-update-freeze.test.mjs",
+  "chain/launch-agent.sh": "tests/run-update-freeze.test.mjs",
+  "chain/program-chain.mjs": "tests/run-update-freeze.test.mjs",
+  "plugin/lib/state.mjs": "tests/run-update-freeze.test.mjs"
+}

@@ -1,0 +1,4 @@
+{
+  "chain/harnesses.mjs": "tests/ops-backlog.test.mjs",
+  "ops/agent_labels.mjs": "tests/ops-backlog.test.mjs"
+}

@@ -1,0 +1,1487 @@
+[
+ {
+  "id": 39268647848,
+  "pr": null,
+  "head": "a6a8965d76016224d2a8f4af4b0f580a58005e83",
+  "event": "pull_request",
+  "created_at": "2026-10-19T14:24:23Z",
+  "attempts": 2,
+  "run_to_ci_ok_s": 897,
+  "detail": [
+   {
+    "attempt": 1,
+    "jobs": [
+     {
+      "name": "scope",
+      "id": 118114809440,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:24:27Z",
+      "completed_at": "2026-10-19T14:24:40Z",
+      "whole_s": 13,
+      "functional_s": null
+     },
+     {
+      "name": "test (ubuntu-latest, 1)",
+      "id": 118114953854,
+      "conclusion": "failure",
+      "started_at": "2026-10-19T14:24:43Z",
+      "completed_at": "2026-10-19T14:30:14Z",
+      "whole_s": 331,
+      "functional_s": 271,
+      "files": 36,
+      "serial_s": 268,
+      "longest": [
+       [
+        "ops-ui.test.mjs",
+        73.6
+       ],
+       [
+        "ops-tooling.test.mjs",
+        36.4
+       ],
+       [
+        "ci-workflow.test.mjs",
+        26
+       ],
+       [
+        "ops-load.test.mjs",
+        23.8
+       ],
+       [
+        "einstein.test.mjs",
+        23.3
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 2)",
+      "id": 118114953948,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:24:43Z",
+      "completed_at": "2026-10-19T14:30:37Z",
+      "whole_s": 354,
+      "functional_s": 331,
+      "files": 35,
+      "serial_s": 328,
+      "longest": [
+       [
+        "program.test.mjs",
+        113.5
+       ],
+       [
+        "ops-tokens.test.mjs",
+        48.4
+       ],
+       [
+        "backlog-cli.test.mjs",
+        27.9
+       ],
+       [
+        "program-check.test.mjs",
+        24.7
+       ],
+       [
+        "ops-program-watch.test.mjs",
+        21.2
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test-macos",
+      "id": 118114954024,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:24:46Z",
+      "completed_at": "2026-10-19T14:31:22Z",
+      "whole_s": 396,
+      "functional_s": 352,
+      "files": 107,
+      "serial_s": 1189,
+      "longest": [
+       [
+        "program.test.mjs",
+        142.8
+       ],
+       [
+        "ops-ui.test.mjs",
+        107.1
+       ],
+       [
+        "ops-tooling.test.mjs",
+        73.7
+       ],
+       [
+        "run.test.mjs",
+        68.4
+       ],
+       [
+        "chain-isolation.test.mjs",
+        65.2
+       ]
+      ]
+     },
+     {
+      "name": "test (ubuntu-latest, 3)",
+      "id": 118114954028,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:24:43Z",
+      "completed_at": "2026-10-19T14:28:57Z",
+      "whole_s": 254,
+      "functional_s": 216,
+      "files": 36,
+      "serial_s": 214,
+      "longest": [
+       [
+        "chain-isolation.test.mjs",
+        49.4
+       ],
+       [
+        "run.test.mjs",
+        41.9
+       ],
+       [
+        "design-map.test.mjs",
+        27.6
+       ],
+       [
+        "design-map-study.test.mjs",
+        15.7
+       ],
+       [
+        "ops-brainstorm.test.mjs",
+        14.8
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "reuse-verified",
+      "id": 118114955943,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T14:24:41Z",
+      "completed_at": "2026-10-19T14:24:41Z",
+      "whole_s": 0,
+      "functional_s": null
+     },
+     {
+      "name": "backlog",
+      "id": 118114956691,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T14:24:41Z",
+      "completed_at": "2026-10-19T14:24:41Z",
+      "whole_s": 0,
+      "functional_s": null
+     },
+     {
+      "name": "ci-ok",
+      "id": 118118480960,
+      "conclusion": "failure",
+      "started_at": "2026-10-19T14:31:27Z",
+      "completed_at": "2026-10-19T14:31:30Z",
+      "whole_s": 3,
+      "functional_s": null
+     }
+    ]
+   },
+   {
+    "attempt": 2,
+    "jobs": [
+     {
+      "name": "test (ubuntu-latest, 1)",
+      "id": 118118657204,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:31:48Z",
+      "completed_at": "2026-10-19T14:39:11Z",
+      "whole_s": 443,
+      "functional_s": 325,
+      "files": 36,
+      "serial_s": 322,
+      "longest": [
+       [
+        "ops-ui.test.mjs",
+        84.1
+       ],
+       [
+        "ops-tooling.test.mjs",
+        46.1
+       ],
+       [
+        "ci-workflow.test.mjs",
+        31.3
+       ],
+       [
+        "scan.test.mjs",
+        29.3
+       ],
+       [
+        "ops-load.test.mjs",
+        27.1
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 2)",
+      "id": 118118658709,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:24:43Z",
+      "completed_at": "2026-10-19T14:30:37Z",
+      "whole_s": 354,
+      "functional_s": 331,
+      "files": 35,
+      "serial_s": 328,
+      "longest": [
+       [
+        "program.test.mjs",
+        113.5
+       ],
+       [
+        "ops-tokens.test.mjs",
+        48.4
+       ],
+       [
+        "backlog-cli.test.mjs",
+        27.9
+       ],
+       [
+        "program-check.test.mjs",
+        24.7
+       ],
+       [
+        "ops-program-watch.test.mjs",
+        21.2
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 3)",
+      "id": 118118660432,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:24:43Z",
+      "completed_at": "2026-10-19T14:28:57Z",
+      "whole_s": 254,
+      "functional_s": 216,
+      "files": 36,
+      "serial_s": 214,
+      "longest": [
+       [
+        "chain-isolation.test.mjs",
+        49.4
+       ],
+       [
+        "run.test.mjs",
+        41.9
+       ],
+       [
+        "design-map.test.mjs",
+        27.6
+       ],
+       [
+        "design-map-study.test.mjs",
+        15.7
+       ],
+       [
+        "ops-brainstorm.test.mjs",
+        14.8
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test-macos",
+      "id": 118118708971,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:24:46Z",
+      "completed_at": "2026-10-19T14:31:22Z",
+      "whole_s": 396,
+      "functional_s": 352,
+      "files": 107,
+      "serial_s": 1189,
+      "longest": [
+       [
+        "program.test.mjs",
+        142.8
+       ],
+       [
+        "ops-ui.test.mjs",
+        107.1
+       ],
+       [
+        "ops-tooling.test.mjs",
+        73.7
+       ],
+       [
+        "run.test.mjs",
+        68.4
+       ],
+       [
+        "chain-isolation.test.mjs",
+        65.2
+       ]
+      ]
+     },
+     {
+      "name": "scope",
+      "id": 118118712707,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:24:27Z",
+      "completed_at": "2026-10-19T14:24:40Z",
+      "whole_s": 13,
+      "functional_s": null
+     },
+     {
+      "name": "reuse-verified",
+      "id": 118118725580,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T14:31:53Z",
+      "completed_at": "2026-10-19T14:24:41Z",
+      "whole_s": -432,
+      "functional_s": null
+     },
+     {
+      "name": "backlog",
+      "id": 118118744408,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T14:31:55Z",
+      "completed_at": "2026-10-19T14:24:41Z",
+      "whole_s": -434,
+      "functional_s": null
+     },
+     {
+      "name": "ci-ok",
+      "id": 118122571333,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:39:17Z",
+      "completed_at": "2026-10-19T14:39:20Z",
+      "whole_s": 3,
+      "functional_s": null
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 39272705714,
+  "pr": null,
+  "head": "49d8d8efeb0daa4e7646c7220870df4bd4dbe08b",
+  "event": "pull_request",
+  "created_at": "2026-10-19T14:51:20Z",
+  "attempts": 1,
+  "run_to_ci_ok_s": 444,
+  "detail": [
+   {
+    "attempt": 1,
+    "jobs": [
+     {
+      "name": "scope",
+      "id": 118128916370,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:51:23Z",
+      "completed_at": "2026-10-19T14:51:34Z",
+      "whole_s": 11,
+      "functional_s": null
+     },
+     {
+      "name": "test (ubuntu-latest, 2)",
+      "id": 118129029496,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:51:37Z",
+      "completed_at": "2026-10-19T14:56:42Z",
+      "whole_s": 305,
+      "functional_s": 276,
+      "files": 35,
+      "serial_s": 274,
+      "longest": [
+       [
+        "program.test.mjs",
+        90.7
+       ],
+       [
+        "ops-tokens.test.mjs",
+        48.1
+       ],
+       [
+        "backlog-cli.test.mjs",
+        22.4
+       ],
+       [
+        "program-check.test.mjs",
+        18.1
+       ],
+       [
+        "ops-program-watch.test.mjs",
+        17.8
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test-macos",
+      "id": 118129029788,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:51:39Z",
+      "completed_at": "2026-10-19T14:58:37Z",
+      "whole_s": 418,
+      "functional_s": 377,
+      "files": 107,
+      "serial_s": 1266,
+      "longest": [
+       [
+        "program.test.mjs",
+        156.4
+       ],
+       [
+        "ops-ui.test.mjs",
+        110.3
+       ],
+       [
+        "ops-tooling.test.mjs",
+        79.2
+       ],
+       [
+        "run.test.mjs",
+        76.5
+       ],
+       [
+        "chain-isolation.test.mjs",
+        68.6
+       ]
+      ]
+     },
+     {
+      "name": "test (ubuntu-latest, 1)",
+      "id": 118129029802,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:51:37Z",
+      "completed_at": "2026-10-19T14:57:03Z",
+      "whole_s": 326,
+      "functional_s": 263,
+      "files": 36,
+      "serial_s": 261,
+      "longest": [
+       [
+        "ops-ui.test.mjs",
+        73.6
+       ],
+       [
+        "ops-tooling.test.mjs",
+        35.6
+       ],
+       [
+        "ci-workflow.test.mjs",
+        24.2
+       ],
+       [
+        "einstein.test.mjs",
+        23.2
+       ],
+       [
+        "ops-load.test.mjs",
+        22.8
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 3)",
+      "id": 118129030137,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:51:37Z",
+      "completed_at": "2026-10-19T14:57:05Z",
+      "whole_s": 328,
+      "functional_s": 303,
+      "files": 36,
+      "serial_s": 299,
+      "longest": [
+       [
+        "chain-isolation.test.mjs",
+        66.5
+       ],
+       [
+        "run.test.mjs",
+        56.8
+       ],
+       [
+        "design-map.test.mjs",
+        40.5
+       ],
+       [
+        "ops-brainstorm.test.mjs",
+        23
+       ],
+       [
+        "design-map-study.test.mjs",
+        21.9
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "reuse-verified",
+      "id": 118129033062,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T14:51:35Z",
+      "completed_at": "2026-10-19T14:51:34Z",
+      "whole_s": -1,
+      "functional_s": null
+     },
+     {
+      "name": "backlog",
+      "id": 118129034442,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T14:51:35Z",
+      "completed_at": "2026-10-19T14:51:34Z",
+      "whole_s": -1,
+      "functional_s": null
+     },
+     {
+      "name": "ci-ok",
+      "id": 118132753420,
+      "conclusion": "success",
+      "started_at": "2026-10-19T14:58:40Z",
+      "completed_at": "2026-10-19T14:58:44Z",
+      "whole_s": 4,
+      "functional_s": null
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 39275670375,
+  "pr": null,
+  "head": "5e434f8cd61884c5367d53b6b196e0b2379756f3",
+  "event": "pull_request",
+  "created_at": "2026-10-19T15:11:07Z",
+  "attempts": 1,
+  "run_to_ci_ok_s": 430,
+  "detail": [
+   {
+    "attempt": 1,
+    "jobs": [
+     {
+      "name": "scope",
+      "id": 118139233531,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:11:10Z",
+      "completed_at": "2026-10-19T15:11:24Z",
+      "whole_s": 14,
+      "functional_s": null
+     },
+     {
+      "name": "test-macos",
+      "id": 118139392290,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:11:29Z",
+      "completed_at": "2026-10-19T15:18:11Z",
+      "whole_s": 402,
+      "functional_s": 357,
+      "files": 107,
+      "serial_s": 1203,
+      "longest": [
+       [
+        "program.test.mjs",
+        142.4
+       ],
+       [
+        "ops-ui.test.mjs",
+        109
+       ],
+       [
+        "ops-tooling.test.mjs",
+        78.5
+       ],
+       [
+        "chain-isolation.test.mjs",
+        69.4
+       ],
+       [
+        "run.test.mjs",
+        67.4
+       ]
+      ]
+     },
+     {
+      "name": "test (ubuntu-latest, 3)",
+      "id": 118139392574,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:11:27Z",
+      "completed_at": "2026-10-19T15:16:54Z",
+      "whole_s": 327,
+      "functional_s": 302,
+      "files": 36,
+      "serial_s": 299,
+      "longest": [
+       [
+        "chain-isolation.test.mjs",
+        66.5
+       ],
+       [
+        "run.test.mjs",
+        57.4
+       ],
+       [
+        "design-map.test.mjs",
+        40.5
+       ],
+       [
+        "ops-brainstorm.test.mjs",
+        23.2
+       ],
+       [
+        "design-map-study.test.mjs",
+        21.8
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 1)",
+      "id": 118139392588,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:11:27Z",
+      "completed_at": "2026-10-19T15:17:47Z",
+      "whole_s": 380,
+      "functional_s": 315,
+      "files": 36,
+      "serial_s": 311,
+      "longest": [
+       [
+        "ops-ui.test.mjs",
+        83.7
+       ],
+       [
+        "ops-tooling.test.mjs",
+        43.8
+       ],
+       [
+        "ci-workflow.test.mjs",
+        29.7
+       ],
+       [
+        "scan.test.mjs",
+        27.7
+       ],
+       [
+        "ops-load.test.mjs",
+        27.1
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 2)",
+      "id": 118139392755,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:11:27Z",
+      "completed_at": "2026-10-19T15:17:15Z",
+      "whole_s": 348,
+      "functional_s": 325,
+      "files": 35,
+      "serial_s": 321,
+      "longest": [
+       [
+        "program.test.mjs",
+        112.1
+       ],
+       [
+        "ops-tokens.test.mjs",
+        48.3
+       ],
+       [
+        "backlog-cli.test.mjs",
+        26.7
+       ],
+       [
+        "program-check.test.mjs",
+        22.6
+       ],
+       [
+        "ops-program-watch.test.mjs",
+        19.8
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "backlog",
+      "id": 118139394709,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T15:11:25Z",
+      "completed_at": "2026-10-19T15:11:25Z",
+      "whole_s": 0,
+      "functional_s": null
+     },
+     {
+      "name": "reuse-verified",
+      "id": 118139395438,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T15:11:25Z",
+      "completed_at": "2026-10-19T15:11:25Z",
+      "whole_s": 0,
+      "functional_s": null
+     },
+     {
+      "name": "ci-ok",
+      "id": 118143025482,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:18:13Z",
+      "completed_at": "2026-10-19T15:18:17Z",
+      "whole_s": 4,
+      "functional_s": null
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 39280507122,
+  "pr": null,
+  "head": "e12f5e39898b3251fa0fcb342c5af2a04a7dff2e",
+  "event": "pull_request",
+  "created_at": "2026-10-19T15:46:29Z",
+  "attempts": 1,
+  "run_to_ci_ok_s": 656,
+  "detail": [
+   {
+    "attempt": 1,
+    "jobs": [
+     {
+      "name": "scope",
+      "id": 118153552047,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:46:34Z",
+      "completed_at": "2026-10-19T15:50:29Z",
+      "whole_s": 235,
+      "functional_s": null
+     },
+     {
+      "name": "test (ubuntu-latest, 3)",
+      "id": 118154798139,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:50:31Z",
+      "completed_at": "2026-10-19T15:55:29Z",
+      "whole_s": 298,
+      "functional_s": 274,
+      "files": 36,
+      "serial_s": 270,
+      "longest": [
+       [
+        "chain-isolation.test.mjs",
+        60.1
+       ],
+       [
+        "run.test.mjs",
+        51.6
+       ],
+       [
+        "design-map.test.mjs",
+        35.8
+       ],
+       [
+        "design-map-study.test.mjs",
+        19.6
+       ],
+       [
+        "ops-brainstorm.test.mjs",
+        19.5
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 2)",
+      "id": 118154798242,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:50:55Z",
+      "completed_at": "2026-10-19T15:55:09Z",
+      "whole_s": 254,
+      "functional_s": 227,
+      "files": 35,
+      "serial_s": 225,
+      "longest": [
+       [
+        "program.test.mjs",
+        70.5
+       ],
+       [
+        "ops-tokens.test.mjs",
+        47.9
+       ],
+       [
+        "backlog-cli.test.mjs",
+        16.2
+       ],
+       [
+        "program-check.test.mjs",
+        14.9
+       ],
+       [
+        "install.test.mjs",
+        14.2
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 1)",
+      "id": 118154798271,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:50:56Z",
+      "completed_at": "2026-10-19T15:56:09Z",
+      "whole_s": 313,
+      "functional_s": 244,
+      "files": 36,
+      "serial_s": 242,
+      "longest": [
+       [
+        "ops-ui.test.mjs",
+        72
+       ],
+       [
+        "ops-tooling.test.mjs",
+        32
+       ],
+       [
+        "ci-workflow.test.mjs",
+        23.1
+       ],
+       [
+        "einstein.test.mjs",
+        22.6
+       ],
+       [
+        "ops-load.test.mjs",
+        21.8
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test-macos",
+      "id": 118154798713,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:51:13Z",
+      "completed_at": "2026-10-19T15:57:20Z",
+      "whole_s": 367,
+      "functional_s": 329,
+      "files": 107,
+      "serial_s": 1098,
+      "longest": [
+       [
+        "program.test.mjs",
+        135.9
+       ],
+       [
+        "ops-ui.test.mjs",
+        97.5
+       ],
+       [
+        "ops-tooling.test.mjs",
+        69.2
+       ],
+       [
+        "run.test.mjs",
+        63.4
+       ],
+       [
+        "chain-isolation.test.mjs",
+        62.7
+       ]
+      ]
+     },
+     {
+      "name": "ci-ok",
+      "id": 118157333502,
+      "conclusion": "success",
+      "started_at": "2026-10-19T15:57:22Z",
+      "completed_at": "2026-10-19T15:57:25Z",
+      "whole_s": 3,
+      "functional_s": null
+     },
+     {
+      "name": "reuse-verified",
+      "id": 118163287703,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T16:12:16Z",
+      "completed_at": "2026-10-19T15:50:29Z",
+      "whole_s": -1307,
+      "functional_s": null
+     },
+     {
+      "name": "backlog",
+      "id": 118164361826,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T16:14:34Z",
+      "completed_at": "2026-10-19T15:50:29Z",
+      "whole_s": -1445,
+      "functional_s": null
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 39287904042,
+  "pr": null,
+  "head": "0f1c08838d39d291445b167e557ae67d59697785",
+  "event": "pull_request",
+  "created_at": "2026-10-19T16:43:58Z",
+  "attempts": 1,
+  "run_to_ci_ok_s": 417,
+  "detail": [
+   {
+    "attempt": 1,
+    "jobs": [
+     {
+      "name": "scope",
+      "id": 118180475855,
+      "conclusion": "success",
+      "started_at": "2026-10-19T16:44:01Z",
+      "completed_at": "2026-10-19T16:44:13Z",
+      "whole_s": 12,
+      "functional_s": null
+     },
+     {
+      "name": "test (ubuntu-latest, 2)",
+      "id": 118180631231,
+      "conclusion": "success",
+      "started_at": "2026-10-19T16:44:15Z",
+      "completed_at": "2026-10-19T16:50:03Z",
+      "whole_s": 348,
+      "functional_s": 318,
+      "files": 35,
+      "serial_s": 315,
+      "longest": [
+       [
+        "program.test.mjs",
+        107.7
+       ],
+       [
+        "ops-tokens.test.mjs",
+        48.3
+       ],
+       [
+        "backlog-cli.test.mjs",
+        26.9
+       ],
+       [
+        "program-check.test.mjs",
+        22.1
+       ],
+       [
+        "ops-program-watch.test.mjs",
+        20.2
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 3)",
+      "id": 118180631349,
+      "conclusion": "success",
+      "started_at": "2026-10-19T16:44:15Z",
+      "completed_at": "2026-10-19T16:49:48Z",
+      "whole_s": 333,
+      "functional_s": 305,
+      "files": 36,
+      "serial_s": 302,
+      "longest": [
+       [
+        "chain-isolation.test.mjs",
+        66
+       ],
+       [
+        "run.test.mjs",
+        58
+       ],
+       [
+        "design-map.test.mjs",
+        40.9
+       ],
+       [
+        "ops-brainstorm.test.mjs",
+        23.5
+       ],
+       [
+        "design-map-study.test.mjs",
+        21.9
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test-macos",
+      "id": 118180631430,
+      "conclusion": "success",
+      "started_at": "2026-10-19T16:44:19Z",
+      "completed_at": "2026-10-19T16:50:47Z",
+      "whole_s": 388,
+      "functional_s": 353,
+      "files": 107,
+      "serial_s": 1176,
+      "longest": [
+       [
+        "program.test.mjs",
+        145.8
+       ],
+       [
+        "ops-ui.test.mjs",
+        103.8
+       ],
+       [
+        "ops-tooling.test.mjs",
+        75.2
+       ],
+       [
+        "run.test.mjs",
+        68.7
+       ],
+       [
+        "chain-isolation.test.mjs",
+        64.7
+       ]
+      ]
+     },
+     {
+      "name": "test (ubuntu-latest, 1)",
+      "id": 118180631661,
+      "conclusion": "success",
+      "started_at": "2026-10-19T16:44:16Z",
+      "completed_at": "2026-10-19T16:50:34Z",
+      "whole_s": 378,
+      "functional_s": 254,
+      "files": 36,
+      "serial_s": 252,
+      "longest": [
+       [
+        "ops-ui.test.mjs",
+        69.1
+       ],
+       [
+        "ops-tooling.test.mjs",
+        33.5
+       ],
+       [
+        "ci-workflow.test.mjs",
+        24.2
+       ],
+       [
+        "einstein.test.mjs",
+        23.2
+       ],
+       [
+        "ops-load.test.mjs",
+        22.4
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "backlog",
+      "id": 118180699175,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T16:44:19Z",
+      "completed_at": "2026-10-19T16:44:13Z",
+      "whole_s": -6,
+      "functional_s": null
+     },
+     {
+      "name": "reuse-verified",
+      "id": 118181152588,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T16:45:01Z",
+      "completed_at": "2026-10-19T16:44:13Z",
+      "whole_s": -48,
+      "functional_s": null
+     },
+     {
+      "name": "ci-ok",
+      "id": 118184309522,
+      "conclusion": "success",
+      "started_at": "2026-10-19T16:50:50Z",
+      "completed_at": "2026-10-19T16:50:55Z",
+      "whole_s": 5,
+      "functional_s": null
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 39290696206,
+  "pr": null,
+  "head": "653a610809d449fa3f9d11ec24beb413c2f254c0",
+  "event": "pull_request",
+  "created_at": "2026-10-19T17:02:25Z",
+  "attempts": 1,
+  "run_to_ci_ok_s": 453,
+  "detail": [
+   {
+    "attempt": 1,
+    "jobs": [
+     {
+      "name": "scope",
+      "id": 118190267467,
+      "conclusion": "success",
+      "started_at": "2026-10-19T17:02:28Z",
+      "completed_at": "2026-10-19T17:02:42Z",
+      "whole_s": 14,
+      "functional_s": null
+     },
+     {
+      "name": "test-macos",
+      "id": 118190406144,
+      "conclusion": "success",
+      "started_at": "2026-10-19T17:02:48Z",
+      "completed_at": "2026-10-19T17:09:51Z",
+      "whole_s": 423,
+      "functional_s": 382,
+      "files": 107,
+      "serial_s": 1284,
+      "longest": [
+       [
+        "program.test.mjs",
+        154.6
+       ],
+       [
+        "ops-ui.test.mjs",
+        113.9
+       ],
+       [
+        "ops-tooling.test.mjs",
+        82
+       ],
+       [
+        "run.test.mjs",
+        73.8
+       ],
+       [
+        "chain-isolation.test.mjs",
+        71.9
+       ]
+      ]
+     },
+     {
+      "name": "test (ubuntu-latest, 2)",
+      "id": 118190406229,
+      "conclusion": "success",
+      "started_at": "2026-10-19T17:02:45Z",
+      "completed_at": "2026-10-19T17:08:42Z",
+      "whole_s": 357,
+      "functional_s": 326,
+      "files": 35,
+      "serial_s": 323,
+      "longest": [
+       [
+        "program.test.mjs",
+        110.4
+       ],
+       [
+        "ops-tokens.test.mjs",
+        48.3
+       ],
+       [
+        "backlog-cli.test.mjs",
+        27.8
+       ],
+       [
+        "program-check.test.mjs",
+        23
+       ],
+       [
+        "ops-program-watch.test.mjs",
+        21.1
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 1)",
+      "id": 118190406315,
+      "conclusion": "success",
+      "started_at": "2026-10-19T17:02:45Z",
+      "completed_at": "2026-10-19T17:09:10Z",
+      "whole_s": 385,
+      "functional_s": 321,
+      "files": 36,
+      "serial_s": 318,
+      "longest": [
+       [
+        "ops-ui.test.mjs",
+        83.7
+       ],
+       [
+        "ops-tooling.test.mjs",
+        45
+       ],
+       [
+        "ci-workflow.test.mjs",
+        31.1
+       ],
+       [
+        "scan.test.mjs",
+        29.1
+       ],
+       [
+        "ops-load.test.mjs",
+        27.1
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 3)",
+      "id": 118190406469,
+      "conclusion": "success",
+      "started_at": "2026-10-19T17:02:45Z",
+      "completed_at": "2026-10-19T17:07:00Z",
+      "whole_s": 255,
+      "functional_s": 205,
+      "files": 36,
+      "serial_s": 203,
+      "longest": [
+       [
+        "chain-isolation.test.mjs",
+        47
+       ],
+       [
+        "run.test.mjs",
+        40.1
+       ],
+       [
+        "design-map.test.mjs",
+        26.5
+       ],
+       [
+        "design-map-study.test.mjs",
+        14.5
+       ],
+       [
+        "ops-brainstorm.test.mjs",
+        14.3
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "backlog",
+      "id": 118190408242,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T17:02:43Z",
+      "completed_at": "2026-10-19T17:02:43Z",
+      "whole_s": 0,
+      "functional_s": null
+     },
+     {
+      "name": "reuse-verified",
+      "id": 118190408880,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T17:02:43Z",
+      "completed_at": "2026-10-19T17:02:43Z",
+      "whole_s": 0,
+      "functional_s": null
+     },
+     {
+      "name": "ci-ok",
+      "id": 118193969940,
+      "conclusion": "success",
+      "started_at": "2026-10-19T17:09:55Z",
+      "completed_at": "2026-10-19T17:09:58Z",
+      "whole_s": 3,
+      "functional_s": null
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 39334954226,
+  "pr": null,
+  "head": "5b1b7518cd4cb09ec3d28b2f63a66d98d8eb879d",
+  "event": "pull_request",
+  "created_at": "2026-10-19T22:26:24Z",
+  "attempts": 1,
+  "run_to_ci_ok_s": 410,
+  "detail": [
+   {
+    "attempt": 1,
+    "jobs": [
+     {
+      "name": "scope",
+      "id": 118341998561,
+      "conclusion": "success",
+      "started_at": "2026-10-19T22:26:27Z",
+      "completed_at": "2026-10-19T22:26:40Z",
+      "whole_s": 13,
+      "functional_s": null
+     },
+     {
+      "name": "test (ubuntu-latest, 2)",
+      "id": 118342100465,
+      "conclusion": "success",
+      "started_at": "2026-10-19T22:26:42Z",
+      "completed_at": "2026-10-19T22:32:27Z",
+      "whole_s": 345,
+      "functional_s": 326,
+      "files": 35,
+      "serial_s": 323,
+      "longest": [
+       [
+        "program.test.mjs",
+        113.1
+       ],
+       [
+        "ops-tokens.test.mjs",
+        48.4
+       ],
+       [
+        "backlog-cli.test.mjs",
+        27
+       ],
+       [
+        "program-check.test.mjs",
+        23.4
+       ],
+       [
+        "ops-program-watch.test.mjs",
+        20.1
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 1)",
+      "id": 118342100484,
+      "conclusion": "success",
+      "started_at": "2026-10-19T22:26:42Z",
+      "completed_at": "2026-10-19T22:33:08Z",
+      "whole_s": 386,
+      "functional_s": 315,
+      "files": 36,
+      "serial_s": 311,
+      "longest": [
+       [
+        "ops-ui.test.mjs",
+        83.5
+       ],
+       [
+        "ops-tooling.test.mjs",
+        44
+       ],
+       [
+        "ci-workflow.test.mjs",
+        30
+       ],
+       [
+        "scan.test.mjs",
+        27.8
+       ],
+       [
+        "ops-load.test.mjs",
+        26.3
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test (ubuntu-latest, 3)",
+      "id": 118342100515,
+      "conclusion": "success",
+      "started_at": "2026-10-19T22:26:42Z",
+      "completed_at": "2026-10-19T22:32:05Z",
+      "whole_s": 323,
+      "functional_s": 300,
+      "files": 36,
+      "serial_s": 297,
+      "longest": [
+       [
+        "chain-isolation.test.mjs",
+        65.5
+       ],
+       [
+        "run.test.mjs",
+        57.2
+       ],
+       [
+        "design-map.test.mjs",
+        39.7
+       ],
+       [
+        "ops-brainstorm.test.mjs",
+        22.3
+       ],
+       [
+        "design-map-study.test.mjs",
+        21.6
+       ]
+      ],
+      "parallelism": 2
+     },
+     {
+      "name": "test-macos",
+      "id": 118342100524,
+      "conclusion": "success",
+      "started_at": "2026-10-19T22:26:45Z",
+      "completed_at": "2026-10-19T22:32:56Z",
+      "whole_s": 371,
+      "functional_s": 331,
+      "files": 107,
+      "serial_s": 1107,
+      "longest": [
+       [
+        "program.test.mjs",
+        139.7
+       ],
+       [
+        "ops-ui.test.mjs",
+        96.4
+       ],
+       [
+        "run.test.mjs",
+        67.6
+       ],
+       [
+        "ops-tooling.test.mjs",
+        66.5
+       ],
+       [
+        "chain-isolation.test.mjs",
+        62.2
+       ]
+      ]
+     },
+     {
+      "name": "reuse-verified",
+      "id": 118342102442,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T22:26:40Z",
+      "completed_at": "2026-10-19T22:26:40Z",
+      "whole_s": 0,
+      "functional_s": null
+     },
+     {
+      "name": "backlog",
+      "id": 118342103010,
+      "conclusion": "skipped",
+      "started_at": "2026-10-19T22:26:41Z",
+      "completed_at": "2026-10-19T22:26:40Z",
+      "whole_s": -1,
+      "functional_s": null
+     },
+     {
+      "name": "ci-ok",
+      "id": 118344695756,
+      "conclusion": "success",
+      "started_at": "2026-10-19T22:33:10Z",
+      "completed_at": "2026-10-19T22:33:14Z",
+      "whole_s": 4,
+      "functional_s": null
+     }
+    ]
+   }
+  ]
+ }
+]

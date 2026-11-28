@@ -1,0 +1,18 @@
+{
+  "chain/claude-agent.mjs": "tests/router-receipts.test.mjs",
+  "codex/orbit-notify.sh": "tests/router-receipts.test.mjs",
+  "lib/durable-plan-dispatch.mjs": "tests/router-receipts.test.mjs",
+  "lib/durable-plan-store.mjs": "tests/router-receipts.test.mjs",
+  "lib/router/launch-log.mjs": "tests/router-receipts.test.mjs",
+  "lib/router/profiles.mjs": "tests/router-receipts.test.mjs",
+  "lib/router/launch.mjs": "tests/router-receipts.test.mjs",
+  "lib/router/launch-site.mjs": "tests/router-receipts.test.mjs",
+  "ops/agents.zsh": "tests/router-receipts.test.mjs",
+  "ops/dispatch_headless.mjs": "tests/router-receipts.test.mjs",
+  "plugin/lib/session_record.py": "tests/router-receipts.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/router-receipts.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/router-receipts.test.mjs",
+  "tests/helpers/router-site.mjs": "tests/router-receipts.test.mjs",
+  "tests/helpers/provider-launch.mjs": "tests/router-receipts.test.mjs",
+  "tests/helpers/durable-plan-fixture.mjs": "tests/router-receipts.test.mjs"
+}

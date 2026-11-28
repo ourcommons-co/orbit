@@ -1,0 +1,56 @@
+┌───────────┬────────────────────┬─────────────────────┐
+│           │ easy to clear      │ hard to clear       │
+├───────────┼────────────────────┼─────────────────────┤
+│ major     │ T-MUV5SC56O328     │ T-MUV5TF88XFS5      │
+│ frees ≥ 5 │ build · frees 11   │ build · frees 6     │
+│           │ Prefix task ids    │ Add enforced        │
+│           │ with their work t… │ task-kind template… │
+│           │ ready to start     │ blocked on          │
+│           │                    │   T-MUV5SC56O328    │
+├───────────┼────────────────────┼─────────────────────┤
+│ minor     │ —                  │ T-MUV5TS985YMO      │
+│ frees < 5 │                    │ build · frees 3     │
+│           │                    │ Let a brainstorm    │
+│           │                    │ mint and edit back… │
+│           │                    │ blocked on          │
+│           │                    │   T-MUV5TF88XFS5    │
+└───────────┴────────────────────┴─────────────────────┘
+
+top-down flow: the ready tasks at the top, each under
+the deepest task it waits on
+┏┓ blocker · ┌┐ only waits · ╔╗ in a cycle · ▼ waits on
+  the box above · ↑ also waits on · ⟳ waits on, closing
+  a cycle
+
+┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUV5SC56O328       ┃
+┃ Prefix task ids with ┃
+┃ their work type      ┃
+┃ major·easy frees 11  ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛
+            │
+            │
+            ▼
+┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUV5TF88XFS5       ┃
+┃ Add enforced         ┃
+┃ task-kind templates… ┃
+┃ major·hard frees 6   ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛
+            │
+            │
+            ▼
+┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUV5TS985YMO       ┃
+┃ Let a brainstorm     ┃
+┃ mint and edit backl… ┃
+┃ minor·hard frees 3   ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛
+            │
+            │
+            ▼
+┌──────────────────────┐
+│ NF-MUW3YPSJPFTT      │
+│ Give Orbit's         │
+│ built-in backlog a…  │
+└──────────────────────┘

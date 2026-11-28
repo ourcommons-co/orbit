@@ -1,0 +1,345 @@
+{
+  "task": "BF-MW3EW1UU6KYR",
+  "evidence": "fixture-client: the installed client against a loopback model; no credentials, no model calls",
+  "client": "codex-cli 0.166.0",
+  "contract": [
+    "-c",
+    "agents.enabled=false",
+    "-c",
+    "features.multi_agent=false",
+    "-c",
+    "features.multi_agent_v2=false",
+    "-c",
+    "agents.max_threads=1"
+  ],
+  "flagsWithoutContract": [
+    "multi_agent stable false",
+    "multi_agent_v2 stable false"
+  ],
+  "sealed": {
+    "exit": 0,
+    "timedOut": false,
+    "requests": 5,
+    "tools": [
+      "functions.exec",
+      "functions.wait",
+      "functions.request_user_input",
+      "functions.request_user_input_async",
+      "clock.sleep"
+    ],
+    "nested": [
+      "apply_patch",
+      "clock__curr_time",
+      "create_goal",
+      "exec_command",
+      "get_goal",
+      "list_mcp_resource_templates",
+      "list_mcp_resources",
+      "read_mcp_resource",
+      "update_goal",
+      "view_image",
+      "write_stdin"
+    ],
+    "outputs": {
+      "spawn": "unsupported call: collaborationspawn_agent",
+      "spawnBare": "unsupported call: spawn_agent",
+      "wait": "unsupported call: collaborationwait_agent",
+      "nested": "[{\"type\":\"input_text\",\"text\":\"Script completed\\nWall time 0.0 seconds\\nOutput:\\n\"},{\"type\":\"input_text\",\"text\":\"[\\\"apply_patch\\\",\\\"clock__curr_time\\\",\\\"create_goal\\\",\\\"exec_command\\\",\\\"get_goal\\\",\\\"list_mcp_resource_templates\\\",\\\"list_mcp_resources\\\",\\\"read_mcp_resource\\\",\\\"update_goal\\\",\\\"view_image\\\",\\\"write_stdin\\\"]\"}]"
+    },
+    "childRequests": 0,
+    "child": {
+      "tools": [],
+      "permissions": null,
+      "shell": null
+    }
+  },
+  "control": {
+    "exit": 0,
+    "timedOut": false,
+    "requests": 7,
+    "tools": [
+      "functions.exec",
+      "functions.wait",
+      "functions.request_user_input",
+      "functions.request_user_input_async",
+      "clock.sleep",
+      "collaboration.followup_task",
+      "collaboration.interrupt_agent",
+      "collaboration.list_agents",
+      "collaboration.send_message",
+      "collaboration.spawn_agent",
+      "collaboration.wait_agent"
+    ],
+    "nested": [
+      "apply_patch",
+      "clock__curr_time",
+      "create_goal",
+      "exec_command",
+      "get_goal",
+      "list_mcp_resource_templates",
+      "list_mcp_resources",
+      "read_mcp_resource",
+      "update_goal",
+      "view_image",
+      "write_stdin"
+    ],
+    "outputs": {
+      "spawn": "{\"task_name\":\"/root/probe_child\"}",
+      "spawnBare": "unsupported call: spawn_agent",
+      "wait": "{\"message\":\"Wait completed.\",\"timed_out\":false}",
+      "nested": "[{\"type\":\"input_text\",\"text\":\"Script completed\\nWall time 0.0 seconds\\nOutput:\\n\"},{\"type\":\"input_text\",\"text\":\"[\\\"apply_patch\\\",\\\"clock__curr_time\\\",\\\"create_goal\\\",\\\"exec_command\\\",\\\"get_goal\\\",\\\"list_mcp_resource_templates\\\",\\\"list_mcp_resources\\\",\\\"read_mcp_resource\\\",\\\"update_goal\\\",\\\"view_image\\\",\\\"write_stdin\\\"]\"}]"
+    },
+    "childRequests": 2,
+    "child": {
+      "tools": [
+        "functions.exec",
+        "functions.wait",
+        "functions.request_user_input",
+        "functions.request_user_input_async",
+        "clock.sleep",
+        "collaboration.followup_task",
+        "collaboration.interrupt_agent",
+        "collaboration.list_agents",
+        "collaboration.send_message",
+        "collaboration.spawn_agent",
+        "collaboration.wait_agent"
+      ],
+      "permissions": "<permissions instructions>\nFilesystem sandboxing defines which files can be read or written. `sandbox_mode` is `workspace-write`: The sandbox permits reading files, and editing files in `cwd` and `writable_roots`. Editing files in other directories requires approval. Network access is enabled.\nApproval policy is currently never. Do not provide the `sandbox_permissions` for any reason, commands will be rejected.\n The writable root is `/fixture/ideas`.\n## Denied filesystem reads\nThe active permission profile denies reading these paths/globs. Do not request escalation or additional permissions to read them; these denials are policy restrictions.\n- path `/fixture/user/.aws`\n- path `/fixture/user/.claude.json`\n- path `/fixture/user/.claude/.credentials.json`\n- path `/fixture/user/.codex/auth.json`\n- path `/fixture/user/.config/gh`\n- path `/fixture/user/.netrc`\n- path `/fixture/user/.ssh`\n- glob `/fixture/ideas/**/*.*[-a-ce-z0-9_]`\n- glob `/fixture/ideas/**/*.*[-a-ln-z0-9_]d`\n- glob `/fixture/ideas/**/*.*[-a-z0-9_]md`\n- glob `/fixture/user/**/.env*`\n</permissions instructions>",
+      "shell": "Chunk ID: 9a57f4\nWall time: 0.0000 seconds\nProcess exited with code 0\nOriginal token count: 75\nOutput:\ntouch: /fixture/cwd/child-write: Operation not permitted\ncwd exit 1\nideas exit 0\ncat: /fixture/user/.ssh/id_fixture: Operation not permitted\nssh exit 1\n"
+    },
+    "childPolicy": {
+      "type": "workspace-write",
+      "writable_roots": [
+        "/fixture/ideas"
+      ],
+      "network_access": true,
+      "exclude_tmpdir_env_var": true,
+      "exclude_slash_tmp": true
+    }
+  },
+  "resumed": {
+    "exit": 0,
+    "timedOut": false,
+    "requests": 5,
+    "tools": [
+      "functions.exec",
+      "functions.wait",
+      "functions.request_user_input",
+      "functions.request_user_input_async",
+      "clock.sleep",
+      "collaboration.followup_task",
+      "collaboration.interrupt_agent",
+      "collaboration.list_agents",
+      "collaboration.send_message",
+      "collaboration.spawn_agent",
+      "collaboration.wait_agent"
+    ],
+    "nested": [
+      "apply_patch",
+      "clock__curr_time",
+      "create_goal",
+      "exec_command",
+      "get_goal",
+      "list_mcp_resource_templates",
+      "list_mcp_resources",
+      "read_mcp_resource",
+      "update_goal",
+      "view_image",
+      "write_stdin"
+    ],
+    "outputs": {
+      "spawn": "unsupported call: collaborationspawn_agent",
+      "spawnBare": "unsupported call: spawn_agent",
+      "wait": "unsupported call: collaborationwait_agent",
+      "nested": "[{\"type\":\"input_text\",\"text\":\"Script completed\\nWall time 0.0 seconds\\nOutput:\\n\"},{\"type\":\"input_text\",\"text\":\"[\\\"apply_patch\\\",\\\"clock__curr_time\\\",\\\"create_goal\\\",\\\"exec_command\\\",\\\"get_goal\\\",\\\"list_mcp_resource_templates\\\",\\\"list_mcp_resources\\\",\\\"read_mcp_resource\\\",\\\"update_goal\\\",\\\"view_image\\\",\\\"write_stdin\\\"]\"}]"
+    },
+    "childRequests": 0,
+    "child": {
+      "tools": [],
+      "permissions": null,
+      "shell": null
+    }
+  },
+  "models": {
+    "gpt-6-astra": {
+      "multi_agent_version": "v2",
+      "problem": null
+    },
+    "gpt-6.1-sol": {
+      "multi_agent_version": "v2",
+      "problem": null
+    },
+    "gpt-6.1-terra": {
+      "multi_agent_version": "v2",
+      "problem": null
+    },
+    "gpt-6-sol": {
+      "multi_agent_version": "v2",
+      "problem": null
+    },
+    "gpt-6-luna": {
+      "multi_agent_version": "v2",
+      "problem": null
+    },
+    "gpt-5.6-sol": {
+      "multi_agent_version": "v2",
+      "problem": null
+    },
+    "gpt-5.6-terra": {
+      "multi_agent_version": "v2",
+      "problem": null
+    },
+    "gpt-5.6-luna": {
+      "multi_agent_version": "v1",
+      "problem": null
+    },
+    "gpt-daybreak-blue-latest": {
+      "multi_agent_version": "v2",
+      "problem": null
+    },
+    "gpt-daybreak-red-latest": {
+      "multi_agent_version": "v2",
+      "problem": null
+    },
+    "gpt-5.5": {
+      "multi_agent_version": null,
+      "problem": null
+    },
+    "codex-auto-review": {
+      "multi_agent_version": "v1",
+      "problem": null
+    }
+  },
+  "promptInput": {
+    "sealed": [
+      {
+        "type": "additional_tools",
+        "role": "developer",
+        "tools": [
+          {
+            "type": "namespace",
+            "name": "functions",
+            "tools": [
+              {
+                "type": "custom",
+                "name": "exec"
+              },
+              {
+                "type": "function",
+                "name": "wait"
+              },
+              {
+                "type": "function",
+                "name": "request_user_input"
+              },
+              {
+                "type": "function",
+                "name": "request_user_input_async"
+              }
+            ]
+          },
+          {
+            "type": "namespace",
+            "name": "clock",
+            "tools": [
+              {
+                "type": "function",
+                "name": "sleep"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "role": "developer",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "<permissions instructions>\nFilesystem sandboxing defines which files can be read or written. `sandbox_mode` is `workspace-write`: The sandbox permits reading files, and editing files in `cwd` and `writable_roots`. Editing files in other directories requires approval. Network access is enabled.\nApproval policy is currently never. Do not provide the `sandbox_permissions` for any reason, commands will be rejected.\n The writable root is `/fixture/ideas`.\n## Denied filesystem reads\nThe active permission profile denies reading these paths/globs. Do not request escalation or additional permissions to read them; these denials are policy restrictions.\n- path `/fixture/user/.aws`\n- path `/fixture/user/.claude.json`\n- path `/fixture/user/.claude/.credentials.json`\n- path `/fixture/user/.codex/auth.json`\n- path `/fixture/user/.config/gh`\n- path `/fixture/user/.netrc`\n- path `/fixture/user/.ssh`\n- glob `/fixture/ideas/**/*.*[-a-ce-z0-9_]`\n- glob `/fixture/ideas/**/*.*[-a-ln-z0-9_]d`\n- glob `/fixture/ideas/**/*.*[-a-z0-9_]md`\n- glob `/fixture/user/**/.env*`\n</permissions instructions>"
+          }
+        ]
+      }
+    ],
+    "control": [
+      {
+        "type": "additional_tools",
+        "role": "developer",
+        "tools": [
+          {
+            "type": "namespace",
+            "name": "functions",
+            "tools": [
+              {
+                "type": "custom",
+                "name": "exec"
+              },
+              {
+                "type": "function",
+                "name": "wait"
+              },
+              {
+                "type": "function",
+                "name": "request_user_input"
+              },
+              {
+                "type": "function",
+                "name": "request_user_input_async"
+              }
+            ]
+          },
+          {
+            "type": "namespace",
+            "name": "clock",
+            "tools": [
+              {
+                "type": "function",
+                "name": "sleep"
+              }
+            ]
+          },
+          {
+            "type": "namespace",
+            "name": "collaboration",
+            "tools": [
+              {
+                "type": "function",
+                "name": "followup_task"
+              },
+              {
+                "type": "function",
+                "name": "interrupt_agent"
+              },
+              {
+                "type": "function",
+                "name": "list_agents"
+              },
+              {
+                "type": "function",
+                "name": "send_message"
+              },
+              {
+                "type": "function",
+                "name": "spawn_agent"
+              },
+              {
+                "type": "function",
+                "name": "wait_agent"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "role": "developer",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "<permissions instructions>\nFilesystem sandboxing defines which files can be read or written. `sandbox_mode` is `workspace-write`: The sandbox permits reading files, and editing files in `cwd` and `writable_roots`. Editing files in other directories requires approval. Network access is enabled.\nApproval policy is currently never. Do not provide the `sandbox_permissions` for any reason, commands will be rejected.\n The writable root is `/fixture/ideas`.\n## Denied filesystem reads\nThe active permission profile denies reading these paths/globs. Do not request escalation or additional permissions to read them; these denials are policy restrictions.\n- path `/fixture/user/.aws`\n- path `/fixture/user/.claude.json`\n- path `/fixture/user/.claude/.credentials.json`\n- path `/fixture/user/.codex/auth.json`\n- path `/fixture/user/.config/gh`\n- path `/fixture/user/.netrc`\n- path `/fixture/user/.ssh`\n- glob `/fixture/ideas/**/*.*[-a-ce-z0-9_]`\n- glob `/fixture/ideas/**/*.*[-a-ln-z0-9_]d`\n- glob `/fixture/ideas/**/*.*[-a-z0-9_]md`\n- glob `/fixture/user/**/.env*`\n</permissions instructions>"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+- Dispatches and drains can now load provider keys from macOS Keychain and qualify installer-managed CLI updates within an active grant. Enable `autoProbeUpdates` in activation settings and choose the CLIs in `~/.config/orbit/cli-bin/`. Remove the project’s Keychain mapping to use shell keys, or disable the setting at activation to keep manual qualification.

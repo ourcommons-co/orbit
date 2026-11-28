@@ -1,0 +1,383 @@
+✖ sibling producer: MINT work type retains raw mode after Node exits; selects BF (612.863916ms)
+✖ sibling producer: MINT work type retains raw mode after Node exits; Escape cancels (633.056916ms)
+✖ sibling producer: MINT work type retains raw mode after Node exits; producer error cancels (633.996875ms)
+✖ sibling producer: MEMORY topic retains raw mode after its Node producer exits and Escape returns (256.2855ms)
+✖ sibling producer: MEMORY missing snapshot reports its error and Escape takes no action (265.845584ms)
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; Escape (1119.071125ms)
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; Enter (861.680792ms)
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; q (841.0895ms)
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; left (832.745084ms)
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; resume (919.025958ms)
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; fresh resume (905.680583ms)
+✖ sibling producer: NOT LANDED opens its selected file and stays raw until Escape (834.085167ms)
+✖ sibling producer: NOT LANDED producer failure stays visible and Escape never resumes (598.767833ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 0
+ℹ fail 13
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7615.645333
+
+✖ failing tests:
+
+test at tests/ops-backlog.test.mjs:881:3
+✖ sibling producer: MINT work type retains raw mode after Node exits; selects BF (612.863916ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[0m\u001b[?25h\u001b[?7h\u001b[?2026l"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-backlog.test.mjs:885:15)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-backlog.test.mjs:881:3
+✖ sibling producer: MINT work type retains raw mode after Node exits; Escape cancels (633.056916ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[0m\u001b[?25h\u001b[?7h\u001b[?2026l"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-backlog.test.mjs:885:15)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-backlog.test.mjs:881:3
+✖ sibling producer: MINT work type retains raw mode after Node exits; producer error cancels (633.996875ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[0m\u001b[?25h\u001b[?7h\u001b[?2026lmint: Unknown option '--invalid-fixture-option'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"--invalid-fixture-option\"\n"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-backlog.test.mjs:885:15)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:2242:1
+✖ sibling producer: MEMORY topic retains raw mode after its Node producer exits and Escape returns (256.2855ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[?25l\u001b[0m\u001b[?7h\u001b[?2026l\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[?7h\u001b[?2026l"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-ui.test.mjs:2245:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:2251:1
+✖ sibling producer: MEMORY missing snapshot reports its error and Escape takes no action (265.845584ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[?25l\u001b[0m\u001b[?7h\u001b[?2026l\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[?7h\u001b[?2026lMEMORY: ENOENT: no such file or directory, open '/private/var/folders/w7/2v1cm7993gg839rdc815gv1m0000gn/T/orbit-open-view-kuUvNP/cache/snapshot.json'\n"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-ui.test.mjs:2253:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:2283:3
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; Escape (1119.071125ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[?25l\u001b[0m\u001b[?7h\u001b[?2026l\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[?7h\u001b[?2026l\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[?1000h\u001b[?1002h\u001b[?1006h\u001b[?2004h\u001b[29A\u001b[G\u001b[K\r\u001b[;38;2;59;66;97m\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2502 \u001b[119G \u2502\u001b[1B\r\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\u001b[8A\u001b[3G\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u001b[1B\u001b[3G\u001b[3G\u001b[0m                                                                                                                    \u001b[3G\u001b[1B\u001b[3G                                                                                                                    \u001b[3G\u001b[1B\u001b[3G                                                                                                                    \u001b[3G\u001b[1B\u001b[3G                                                                                                                    \u001b[3G\u001b[1B\u001b[3G                                                                                                                    \u001b[3G\u001b[1B\u001b[3G                                                                                                                    \u001b[3G\u001b[1B\u001b[3G                                                                                                                    \u001b[3G\u001b[6A\u001b[3G\u001b[3A\u001b[3G\u001b[;38;2;59;66;97m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u001b[19A\u001b[3G\u001b[;38;2;122;162;247m tasks not landed \u001b[1B\u001b[3G\u001b[3G\u001b[0m                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[1B\u001b[3G                                                                                                                     \u001b[3G\u001b[17A\u001b[3G\u001b[3G                                                                                                                     \u001b[3G  \u001b[;38;2;122;162;247mtask files on a branch or in a worktree, not on origin/main\u001b[19B\u001b[3G\u001b[0m                                                                                                                     \u001b[3G  \u001b[;38;2;86;95;137m\u2191\u2193 move \u00b7 r resume \u00b7 R fresh \u00b7 o open file \u00b7 esc q enter or \u2190 back\u001b[0m\u001b[?7h\u001b[?2026l"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-ui.test.mjs:2286:5)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:2283:3
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; Enter (861.680792ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[?25l\u001b[0m\u001b[?7h\u001b[?2026l\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[?7h\u001b[?2026l"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-ui.test.mjs:2286:5)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:2283:3
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; q (841.0895ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[?25l\u001b[0m\u001b[?7h\u001b[?2026l\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[?7h\u001b[?2026l"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-ui.test.mjs:2286:5)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:2283:3
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; left (832.745084ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[?25l\u001b[0m\u001b[?7h\u001b[?2026l\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[?7h\u001b[?2026l"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-ui.test.mjs:2286:5)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:2283:3
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; resume (919.025958ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[?25l\u001b[0m\u001b[?7h\u001b[?2026l\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[?7h\u001b[?2026l"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-ui.test.mjs:2286:5)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:2283:3
+✖ sibling producer: NOT LANDED retains raw mode after Node exits; fresh resume (905.680583ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[?25l\u001b[0m\u001b[?7h\u001b[?2026l\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[?7h\u001b[?2026l"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-ui.test.mjs:2286:5)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:2293:1
+✖ sibling producer: NOT LANDED opens its selected file and stays raw until Escape (834.085167ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[?25l\u001b[0m\u001b[?7h\u001b[?2026l\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[?7h\u001b[?2026l"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-ui.test.mjs:2295:3)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:2302:1
+✖ sibling producer: NOT LANDED producer failure stays visible and Escape never resumes (598.767833ms)
+  AssertionError [ERR_ASSERTION]: {"events": ["producer-started-before-raw"], "output": "\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[?25l\u001b[0m\u001b[?7h\u001b[?2026l\u001b[?1049h\u001b[?2026h\u001b[?7l\u001b[?25l\u001b[6n\u001b[?2004$p\u001b[6n\u001b[?7h\u001b[?2026lresume: cannot read origin/main in /private/var/folders/w7/2v1cm7993gg839rdc815gv1m0000gn/T/orbit-open-view-BV7RMw/missing (fetch it first)\n"}
+  Traceback (most recent call last):
+    File "<worktree>/tests/helpers/sibling-producer-pty.py", line 50, in <module>
+      assert raw_flags(), 'producer restored canonical/echo mode beneath fzf'
+             ~~~~~~~~~^^
+  AssertionError: producer restored canonical/echo mode beneath fzf
+
+
+  1 !== 0
+
+      at siblingPicker (file://<worktree>/tests/helpers/sibling-producer-fixture.mjs:47:10)
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-ui.test.mjs:2305:13)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

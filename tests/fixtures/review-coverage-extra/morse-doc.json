@@ -1,0 +1,32 @@
+{
+  "chain/harnesses.mjs": [
+    "tests/morse-doc.test.mjs"
+  ],
+  "docs/MORSE.md": [
+    "tests/morse-doc.test.mjs"
+  ],
+  "lib/morse/capabilities.mjs": [
+    "tests/morse-doc.test.mjs"
+  ],
+  "lib/morse/contracts.mjs": [
+    "tests/morse-doc.test.mjs"
+  ],
+  "lib/morse/grant.mjs": [
+    "tests/morse-doc.test.mjs"
+  ],
+  "lib/morse/host.mjs": [
+    "tests/morse-doc.test.mjs"
+  ],
+  "lib/morse/reasoning.mjs": [
+    "tests/morse-doc.test.mjs"
+  ],
+  "lib/morse/session.mjs": [
+    "tests/morse-doc.test.mjs"
+  ],
+  "lib/status.mjs": [
+    "tests/morse-doc.test.mjs"
+  ],
+  "ops/morse.mjs": [
+    "tests/morse-doc.test.mjs"
+  ]
+}

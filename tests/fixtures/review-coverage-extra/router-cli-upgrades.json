@@ -1,0 +1,4 @@
+{
+  "lib/router/check-upgrades.mjs": "tests/router-practical.test.mjs",
+  "lib/router/launch-site.mjs": "tests/router-cli-upgrades.test.mjs"
+}

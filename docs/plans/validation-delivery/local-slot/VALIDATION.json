@@ -1,0 +1,1244 @@
+{
+  "task": "EN-MV9FDO59O055",
+  "configuration": "manual bootstrap; installed slot inactive; original Linux/macOS CI",
+  "dispatch_proxy_utc": "2026-10-16T05:21:23.529Z",
+  "dispatch_proxy_source": "worktree session reservation timestamp, not a program unit-start event",
+  "local_full_suite_attempts": [
+    {
+      "command": "npm test",
+      "revision": "2b46a34dba50577e2098b56e3da594e882687863",
+      "tree": "708aa1c8451008a9d88febec61e900ef8f521b0b",
+      "platform": "Darwin arm64",
+      "node": "v26.3.0",
+      "start_utc": "2026-10-16T05:39:06.789228+00:00",
+      "preflight_test_roots": [],
+      "preflight_load": [
+        2.1142578125,
+        2.75537109375,
+        2.67578125
+      ],
+      "exit_code": 1,
+      "wall_seconds": 663.71,
+      "end_utc": "2026-10-16T05:50:10.500755+00:00",
+      "max_top_level_test_roots": 1,
+      "attempt": 1,
+      "tests": 2280,
+      "passed": 2279,
+      "failed": 1,
+      "node_test_duration_ms": 659140.810625,
+      "wall_observation_resolution_seconds": 10,
+      "log_sha256": "ccfded5c65251dbdcb7104c298de20658099d0af6c811b0c34e0c69520ef1cea",
+      "failure": "tests/templates.test.mjs: custom backlog briefs and bugfix dispatch retain the baseline apart from memory, role, found-work, lesson and decisions guidance",
+      "disposition": "Expected standalone brief changed; retain baseline hashes and normalize exactly one asserted suite-slot instruction, following existing intentional-guidance exceptions.",
+      "samples": [
+        {
+          "elapsed_s": 0.002,
+          "load1": 2.1142578125,
+          "top_level_test_roots": 0
+        },
+        {
+          "elapsed_s": 10.045,
+          "load1": 4.7900390625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 20.106,
+          "load1": 6.4267578125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 30.168,
+          "load1": 7.638671875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 40.248,
+          "load1": 9.0869140625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 50.331,
+          "load1": 9.6494140625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 60.383,
+          "load1": 10.12890625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 70.435,
+          "load1": 10.12109375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 80.492,
+          "load1": 10.23046875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 90.555,
+          "load1": 12.32763671875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 100.61,
+          "load1": 12.81201171875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 110.67,
+          "load1": 13.39111328125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 120.74,
+          "load1": 14.09912109375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 130.794,
+          "load1": 13.314453125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 140.873,
+          "load1": 13.861328125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 150.938,
+          "load1": 13.35693359375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 160.994,
+          "load1": 14.30712890625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 171.05,
+          "load1": 14.265625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 181.123,
+          "load1": 13.51025390625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 191.2,
+          "load1": 15.77587890625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 201.27,
+          "load1": 15.38720703125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 211.343,
+          "load1": 15.580078125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 221.42,
+          "load1": 17.45703125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 231.493,
+          "load1": 16.87744140625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 241.556,
+          "load1": 15.57958984375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 251.615,
+          "load1": 15.18896484375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 261.673,
+          "load1": 14.83935546875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 271.741,
+          "load1": 15.45947265625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 281.819,
+          "load1": 15.76318359375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 291.886,
+          "load1": 16.2666015625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 301.954,
+          "load1": 14.8544921875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 312.012,
+          "load1": 14.8828125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 322.054,
+          "load1": 13.52978515625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 332.106,
+          "load1": 12.1572265625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 342.155,
+          "load1": 11.30322265625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 352.21,
+          "load1": 10.57421875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 362.254,
+          "load1": 9.63671875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 372.305,
+          "load1": 8.7568359375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 382.354,
+          "load1": 7.791015625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 392.397,
+          "load1": 7.0478515625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 402.45,
+          "load1": 6.3388671875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 412.491,
+          "load1": 5.89892578125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 422.542,
+          "load1": 5.37255859375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 432.584,
+          "load1": 5.314453125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 442.632,
+          "load1": 4.80419921875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 452.681,
+          "load1": 4.69287109375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 462.731,
+          "load1": 4.6533203125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 472.78,
+          "load1": 4.39208984375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 482.834,
+          "load1": 4.10400390625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 492.875,
+          "load1": 3.853515625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 502.926,
+          "load1": 3.9560546875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 512.976,
+          "load1": 3.888671875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 523.019,
+          "load1": 3.81884765625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 533.064,
+          "load1": 4.16650390625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 543.111,
+          "load1": 4.06005859375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 553.161,
+          "load1": 4.05029296875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 563.215,
+          "load1": 3.80810546875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 573.266,
+          "load1": 3.9716796875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 583.32,
+          "load1": 4.22216796875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 593.375,
+          "load1": 3.97314453125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 603.425,
+          "load1": 4.0439453125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 613.469,
+          "load1": 3.72900390625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 623.521,
+          "load1": 3.623046875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 633.57,
+          "load1": 3.29296875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 643.618,
+          "load1": 3.32080078125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 653.66,
+          "load1": 3.04345703125,
+          "top_level_test_roots": 1
+        }
+      ]
+    },
+    {
+      "command": "npm test",
+      "revision": "6a0724496bdafb3304ebfd22f59f1d23d24a3dbc",
+      "tree": "53f1c1c94fd7b90c312c87fb678d8c863be5fe4d",
+      "platform": "Darwin arm64",
+      "node": "v26.3.0",
+      "start_utc": "2026-10-16T05:55:57.467489+00:00",
+      "preflight_test_roots": [],
+      "preflight_load": [
+        2.0205078125,
+        3.2314453125,
+        4.39208984375
+      ],
+      "exit_code": 0,
+      "wall_seconds": 689.082,
+      "end_utc": "2026-10-16T06:07:26.551051+00:00",
+      "max_top_level_test_roots": 1,
+      "attempt": 2,
+      "tests": 2280,
+      "passed": 2280,
+      "failed": 0,
+      "node_test_duration_ms": 688847.863417,
+      "log_sha256": "b124bb05ef54ec9932c2b1ecacf361765ba08d3a35c4282341f77db10112e410",
+      "process_sample_interval_seconds": 10,
+      "background_activity": "Existing interactive Ops shells and OS services; no competing full-suite root observed. No unrelated process terminated.",
+      "samples": [
+        {
+          "elapsed_s": 0.002,
+          "load1": 2.0205078125,
+          "top_level_test_roots": 0
+        },
+        {
+          "elapsed_s": 10.05,
+          "load1": 5.572265625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 20.117,
+          "load1": 7.86376953125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 30.169,
+          "load1": 12.8134765625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 40.23,
+          "load1": 16.68212890625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 50.288,
+          "load1": 20.634765625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 60.368,
+          "load1": 21.173828125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 70.429,
+          "load1": 21.03466796875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 80.491,
+          "load1": 21.0576171875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 90.555,
+          "load1": 20.29541015625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 100.627,
+          "load1": 23.96484375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 110.697,
+          "load1": 25.10986328125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 120.761,
+          "load1": 24.755859375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 130.822,
+          "load1": 22.50634765625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 140.869,
+          "load1": 21.34521484375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 150.967,
+          "load1": 22.4384765625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 161.018,
+          "load1": 21.57958984375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 171.07,
+          "load1": 20.68896484375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 181.128,
+          "load1": 20.63427734375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 191.181,
+          "load1": 22.4609375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 201.235,
+          "load1": 22.77099609375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 211.317,
+          "load1": 25.541015625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 221.378,
+          "load1": 26.14599609375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 231.433,
+          "load1": 25.08544921875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 241.48,
+          "load1": 24.60107421875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 251.529,
+          "load1": 23.04443359375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 261.581,
+          "load1": 23.0625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 271.636,
+          "load1": 23.68359375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 281.689,
+          "load1": 23.3505859375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 291.75,
+          "load1": 23.02001953125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 301.802,
+          "load1": 21.29296875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 311.847,
+          "load1": 19.3095703125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 321.892,
+          "load1": 17.890625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 331.933,
+          "load1": 16.208984375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 341.976,
+          "load1": 14.73193359375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 352.022,
+          "load1": 14.4970703125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 362.066,
+          "load1": 13.25732421875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 372.11,
+          "load1": 12.1279296875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 382.155,
+          "load1": 11.75244140625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 392.197,
+          "load1": 10.96044921875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 402.24,
+          "load1": 10.1298828125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 412.283,
+          "load1": 9.5009765625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 422.327,
+          "load1": 8.90771484375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 432.37,
+          "load1": 8.3994140625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 442.414,
+          "load1": 7.7900390625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 452.457,
+          "load1": 7.72265625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 462.499,
+          "load1": 7.16259765625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 472.542,
+          "load1": 6.81689453125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 482.586,
+          "load1": 6.22998046875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 492.631,
+          "load1": 5.9794921875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 502.675,
+          "load1": 5.37353515625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 512.719,
+          "load1": 5.0751953125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 522.76,
+          "load1": 5.00244140625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 532.804,
+          "load1": 4.927734375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 542.846,
+          "load1": 4.78466796875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 552.89,
+          "load1": 4.884765625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 562.933,
+          "load1": 4.5078125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 572.975,
+          "load1": 4.74951171875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 583.02,
+          "load1": 5.51806640625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 593.061,
+          "load1": 5.50537109375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 603.102,
+          "load1": 5.7412109375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 613.144,
+          "load1": 5.69384765625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 623.187,
+          "load1": 5.67333984375,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 633.23,
+          "load1": 5.64306640625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 643.273,
+          "load1": 5.39013671875,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 653.315,
+          "load1": 6.0986328125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 663.356,
+          "load1": 5.62158203125,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 673.399,
+          "load1": 5.50634765625,
+          "top_level_test_roots": 1
+        },
+        {
+          "elapsed_s": 683.44,
+          "load1": 4.88671875,
+          "top_level_test_roots": 1
+        }
+      ]
+    }
+  ],
+  "ci_attempts": [
+    {
+      "run_id": 38859645986,
+      "run_attempt": 1,
+      "head_sha": "1fb10e115df09545ac4635153877e32b7906e590",
+      "created_at": "2026-10-16T06:09:44Z",
+      "updated_at": "2026-10-16T06:21:47Z",
+      "conclusion": "failure",
+      "url": "actions/runs/38859645986",
+      "failure": "macOS: absolute nice >= 10 assertion; nice is relative to inherited priority. Production wrapper unchanged; correction verifies exact inherited+10 with Darwin/Linux ceilings.",
+      "jobs": [
+        {
+          "id": 116838785565,
+          "name": "scope",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-10-16T06:09:47Z",
+          "completed_at": "2026-10-16T06:09:53Z",
+          "html_url": "actions/runs/38859645986/job/116838785565",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-10-16T06:09:48Z",
+              "completed_at": "2026-10-16T06:09:48Z"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-10-16T06:09:48Z",
+              "completed_at": "2026-10-16T06:09:51Z"
+            },
+            {
+              "name": "is the change backlog-only",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-10-16T06:09:51Z",
+              "completed_at": "2026-10-16T06:09:51Z"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-10-16T06:09:51Z",
+              "completed_at": "2026-10-16T06:09:51Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-10-16T06:09:51Z",
+              "completed_at": "2026-10-16T06:09:51Z"
+            }
+          ]
+        },
+        {
+          "id": 116838826585,
+          "name": "test (ubuntu-latest, 2)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-10-16T06:09:55Z",
+          "completed_at": "2026-10-16T06:21:41Z",
+          "html_url": "actions/runs/38859645986/job/116838826585",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-10-16T06:09:56Z",
+              "completed_at": "2026-10-16T06:09:57Z"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-10-16T06:09:57Z",
+              "completed_at": "2026-10-16T06:09:58Z"
+            },
+            {
+              "name": "Run actions/setup-node@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-10-16T06:09:58Z",
+              "completed_at": "2026-10-16T06:09:59Z"
+            },
+            {
+              "name": "npm ci",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-10-16T06:09:59Z",
+              "completed_at": "2026-10-16T06:10:00Z"
+            },
+            {
+              "name": "install Linux encoder confinement runtime",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-10-16T06:10:00Z",
+              "completed_at": "2026-10-16T06:11:54Z"
+            },
+            {
+              "name": "scan for project-specific names and secrets",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 6,
+              "started_at": "2026-10-16T06:11:54Z",
+              "completed_at": "2026-10-16T06:11:54Z"
+            },
+            {
+              "name": "adopt a scratch repository",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 7,
+              "started_at": "2026-10-16T06:11:54Z",
+              "completed_at": "2026-10-16T06:11:54Z"
+            },
+            {
+              "name": "a change reaches every adopted project",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 8,
+              "started_at": "2026-10-16T06:11:54Z",
+              "completed_at": "2026-10-16T06:11:54Z"
+            },
+            {
+              "name": "Ubuntu functional shard",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9,
+              "started_at": "2026-10-16T06:11:54Z",
+              "completed_at": "2026-10-16T06:21:39Z"
+            },
+            {
+              "name": "macOS functional suite",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 10,
+              "started_at": "2026-10-16T06:21:39Z",
+              "completed_at": "2026-10-16T06:21:39Z"
+            },
+            {
+              "name": "token pane performance (isolated 500 ms budget)",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 11,
+              "started_at": "2026-10-16T06:21:39Z",
+              "completed_at": "2026-10-16T06:21:39Z"
+            },
+            {
+              "name": "backlog map performance (isolated 1000 ms budget)",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 12,
+              "started_at": "2026-10-16T06:21:39Z",
+              "completed_at": "2026-10-16T06:21:39Z"
+            },
+            {
+              "name": "Post Run actions/setup-node@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 23,
+              "started_at": "2026-10-16T06:21:39Z",
+              "completed_at": "2026-10-16T06:21:39Z"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 24,
+              "started_at": "2026-10-16T06:21:39Z",
+              "completed_at": "2026-10-16T06:21:40Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 25,
+              "started_at": "2026-10-16T06:21:40Z",
+              "completed_at": "2026-10-16T06:21:40Z"
+            }
+          ]
+        },
+        {
+          "id": 116838826592,
+          "name": "test (ubuntu-latest, 1)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-10-16T06:09:55Z",
+          "completed_at": "2026-10-16T06:19:39Z",
+          "html_url": "actions/runs/38859645986/job/116838826592",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-10-16T06:09:57Z",
+              "completed_at": "2026-10-16T06:09:59Z"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-10-16T06:09:59Z",
+              "completed_at": "2026-10-16T06:10:00Z"
+            },
+            {
+              "name": "Run actions/setup-node@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-10-16T06:10:00Z",
+              "completed_at": "2026-10-16T06:10:01Z"
+            },
+            {
+              "name": "npm ci",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-10-16T06:10:01Z",
+              "completed_at": "2026-10-16T06:10:02Z"
+            },
+            {
+              "name": "install Linux encoder confinement runtime",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-10-16T06:10:02Z",
+              "completed_at": "2026-10-16T06:11:46Z"
+            },
+            {
+              "name": "scan for project-specific names and secrets",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-10-16T06:11:46Z",
+              "completed_at": "2026-10-16T06:12:13Z"
+            },
+            {
+              "name": "adopt a scratch repository",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-10-16T06:12:13Z",
+              "completed_at": "2026-10-16T06:12:16Z"
+            },
+            {
+              "name": "a change reaches every adopted project",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 8,
+              "started_at": "2026-10-16T06:12:16Z",
+              "completed_at": "2026-10-16T06:12:18Z"
+            },
+            {
+              "name": "Ubuntu functional shard",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9,
+              "started_at": "2026-10-16T06:12:18Z",
+              "completed_at": "2026-10-16T06:19:34Z"
+            },
+            {
+              "name": "macOS functional suite",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 10,
+              "started_at": "2026-10-16T06:19:34Z",
+              "completed_at": "2026-10-16T06:19:34Z"
+            },
+            {
+              "name": "token pane performance (isolated 500 ms budget)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-10-16T06:19:34Z",
+              "completed_at": "2026-10-16T06:19:35Z"
+            },
+            {
+              "name": "backlog map performance (isolated 1000 ms budget)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 12,
+              "started_at": "2026-10-16T06:19:35Z",
+              "completed_at": "2026-10-16T06:19:35Z"
+            },
+            {
+              "name": "Post Run actions/setup-node@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 23,
+              "started_at": "2026-10-16T06:19:35Z",
+              "completed_at": "2026-10-16T06:19:36Z"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 24,
+              "started_at": "2026-10-16T06:19:36Z",
+              "completed_at": "2026-10-16T06:19:36Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 25,
+              "started_at": "2026-10-16T06:19:36Z",
+              "completed_at": "2026-10-16T06:19:36Z"
+            }
+          ]
+        },
+        {
+          "id": 116838826667,
+          "name": "test (macos-latest, all)",
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-10-16T06:09:58Z",
+          "completed_at": "2026-10-16T06:17:36Z",
+          "html_url": "actions/runs/38859645986/job/116838826667",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-10-16T06:09:59Z",
+              "completed_at": "2026-10-16T06:09:59Z"
+            },
+            {
+              "name": "Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-10-16T06:10:00Z",
+              "completed_at": "2026-10-16T06:10:01Z"
+            },
+            {
+              "name": "Run actions/setup-node@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-10-16T06:10:01Z",
+              "completed_at": "2026-10-16T06:10:02Z"
+            },
+            {
+              "name": "npm ci",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-10-16T06:10:02Z",
+              "completed_at": "2026-10-16T06:10:03Z"
+            },
+            {
+              "name": "install Linux encoder confinement runtime",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 5,
+              "started_at": "2026-10-16T06:10:03Z",
+              "completed_at": "2026-10-16T06:10:03Z"
+            },
+            {
+              "name": "scan for project-specific names and secrets",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-10-16T06:10:03Z",
+              "completed_at": "2026-10-16T06:10:18Z"
+            },
+            {
+              "name": "adopt a scratch repository",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-10-16T06:10:18Z",
+              "completed_at": "2026-10-16T06:10:28Z"
+            },
+            {
+              "name": "a change reaches every adopted project",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 8,
+              "started_at": "2026-10-16T06:10:28Z",
+              "completed_at": "2026-10-16T06:10:32Z"
+            },
+            {
+              "name": "Ubuntu functional shard",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 9,
+              "started_at": "2026-10-16T06:10:32Z",
+              "completed_at": "2026-10-16T06:10:32Z"
+            },
+            {
+              "name": "macOS functional suite",
+              "status": "completed",
+              "conclusion": "failure",
+              "number": 10,
+              "started_at": "2026-10-16T06:10:32Z",
+              "completed_at": "2026-10-16T06:17:33Z"
+            },
+            {
+              "name": "token pane performance (isolated 500 ms budget)",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 11,
+              "started_at": "2026-10-16T06:17:33Z",
+              "completed_at": "2026-10-16T06:17:33Z"
+            },
+            {
+              "name": "backlog map performance (isolated 1000 ms budget)",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 12,
+              "started_at": "2026-10-16T06:17:33Z",
+              "completed_at": "2026-10-16T06:17:33Z"
+            },
+            {
+              "name": "Post Run actions/setup-node@v4",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 23,
+              "started_at": "2026-10-16T06:17:33Z",
+              "completed_at": "2026-10-16T06:17:33Z"
+            },
+            {
+              "name": "Post Run actions/checkout@v4",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 24,
+              "started_at": "2026-10-16T06:17:33Z",
+              "completed_at": "2026-10-16T06:17:33Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 25,
+              "started_at": "2026-10-16T06:17:33Z",
+              "completed_at": "2026-10-16T06:17:34Z"
+            }
+          ]
+        },
+        {
+          "id": 116838828390,
+          "name": "backlog",
+          "status": "completed",
+          "conclusion": "skipped",
+          "started_at": "2026-10-16T06:09:54Z",
+          "completed_at": "2026-10-16T06:09:53Z",
+          "html_url": "actions/runs/38859645986/job/116838828390",
+          "steps": []
+        },
+        {
+          "id": 116842275891,
+          "name": "ci-ok",
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-10-16T06:21:43Z",
+          "completed_at": "2026-10-16T06:21:47Z",
+          "html_url": "actions/runs/38859645986/job/116842275891",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-10-16T06:21:44Z",
+              "completed_at": "2026-10-16T06:21:44Z"
+            },
+            {
+              "name": "require the selected CI path to succeed",
+              "status": "completed",
+              "conclusion": "failure",
+              "number": 2,
+              "started_at": "2026-10-16T06:21:44Z",
+              "completed_at": "2026-10-16T06:21:45Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-10-16T06:21:45Z",
+              "completed_at": "2026-10-16T06:21:45Z"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ci_evidence_location": "Pull request body and linked GitHub Actions run/job records, populated after publication; no platform gate changed."
+}

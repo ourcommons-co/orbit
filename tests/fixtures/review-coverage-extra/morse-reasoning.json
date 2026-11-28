@@ -1,0 +1,4 @@
+{
+  "tests/helpers/owned-processes.mjs": ["tests/morse-reasoning.test.mjs"],
+  "tests/helpers/probe.mjs": ["tests/morse-reasoning.test.mjs"]
+}

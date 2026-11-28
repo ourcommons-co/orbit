@@ -1,0 +1,6 @@
+{
+  "lib/backlog-state.mjs": ["tests/backlog-observer-startup.test.mjs"],
+  "tests/helpers/hermetic-env.mjs": ["tests/backlog-observer-startup.test.mjs"],
+  "tests/helpers/probe.mjs": ["tests/backlog-observer-startup.test.mjs"],
+  "tests/helpers/owned-processes.mjs": ["tests/backlog-observer-startup.test.mjs"]
+}

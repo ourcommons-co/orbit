@@ -1,0 +1,1 @@
+- `orbit update` makes `orbit drain` print `<task> no longer held: now <state>` on stderr once when a task's printed pre-launch hold clears, as it prints `hold cleared` for a load hold. The log, `states.json` and `--json` are unchanged; there is no opt-out.

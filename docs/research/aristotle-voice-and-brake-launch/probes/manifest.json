@@ -1,0 +1,132 @@
+[
+  {
+    "file": "fork/setup.mjs",
+    "originalSha256": "ee048b257f47b33a2b5b4cee6329c54848000da523a5104633bf4c46286f2321",
+    "sanitizedSha256": "f6e298ea9dc7e38e7b725dc4a619c8de0cec00610fa7ecce1ebc295660008c21"
+  },
+  {
+    "file": "fork/run.py",
+    "originalSha256": "22f07171fcecac4ead83a3e07fb22c1097e8cf8f879b40cea0c18a91f6bba922",
+    "sanitizedSha256": "3967f88419ba8aa35341e90245b8ef9ac799f4195b12bbda7be45de414472630"
+  },
+  {
+    "file": "fork/near.py",
+    "originalSha256": "314d75cc9e2515a66ea0db032d799f74e04b4c81d086091af46bddef896b6e1d",
+    "sanitizedSha256": "314d75cc9e2515a66ea0db032d799f74e04b4c81d086091af46bddef896b6e1d"
+  },
+  {
+    "file": "fork/capture-hook.py",
+    "originalSha256": "39335e99a453574a0bc60ff26068dc4f0dd2d335a8817e3f7468b1cd7d8cad35",
+    "sanitizedSha256": "39335e99a453574a0bc60ff26068dc4f0dd2d335a8817e3f7468b1cd7d8cad35"
+  },
+  {
+    "file": "fork/snapshot.py",
+    "originalSha256": "517f082163868762e6b6f332560d7b8b708e7ffc242132c5cdaa881e5296758f",
+    "sanitizedSha256": "716a42f116d8d9810ab11bcdb044257d809aa098a2f0a1f6fdfa5ec8b53fc283"
+  },
+  {
+    "file": "fork/child-settings.json",
+    "originalSha256": "a9008d93b3a1097799ec119a2e5632d37696f6461a1e4be51d87f114ecb4f208",
+    "sanitizedSha256": "f1068f69fd1070c68b15877ccc044850730a499673f45942210e6419ae9afd45"
+  },
+  {
+    "file": "fork/parent-settings.json",
+    "originalSha256": "0897daf7ad87d37c05dc3aa38995d5c4455fe02b0d8f82d565e394356552f904",
+    "sanitizedSha256": "6c6be1aa1fc0aecf0b760e5d2cb808bae3d27d1ddb4de785e4bed5b27ea2b539"
+  },
+  {
+    "file": "fork/fixture.json",
+    "originalSha256": "7fd56b239f7fd2e18360ca7104e33c6ccb8c67dea9f8e482ec3cdcaa3c311cbb",
+    "sanitizedSha256": "a552666a909623ce43f4287acc9ea35f9a8ae758c725bb0f50320987e2178d1b"
+  },
+  {
+    "file": "fork/validate.py",
+    "originalSha256": "5afe01988d2122f6a8a9a145bd587ddc77486d014bd06b3bcb31b2758adf2eb8",
+    "sanitizedSha256": "02836e981b3608750de6b47116d01a10e5370357d6015190d85949de290b2fef"
+  },
+  {
+    "file": "fork/holds.mjs",
+    "originalSha256": "773e669c2dc4e67cb58914c961f84ff499ec160f01fad10a4cba9f630902435c",
+    "sanitizedSha256": "b66a7095a2d2045ff608222c6e3bd8d636ba8ac61af3eebad4406aac11f7be6b"
+  },
+  {
+    "file": "fork/codex-holds.mjs",
+    "originalSha256": "af07ca23e43e7d34fb91a5c9a30abf802a7290606a653ede76482ef46cd64224",
+    "sanitizedSha256": "e998b2370a2b0f5653590c030b16babd9f7bffc05e652d561df00f5b376b7d55"
+  },
+  {
+    "file": "audio/probe.mjs",
+    "originalSha256": "424b52c75d4795b4313ce2ca95ad24c6f1eb3cb892fb8da0cb3a84d41c825305",
+    "sanitizedSha256": "73cb123be548c228ba45ed2dffd7c23906e3726a90b67fe72dea36f8054f3eea"
+  },
+  {
+    "file": "audio/followup.mjs",
+    "originalSha256": "3578b16e7c90be5bdd6f67b991737ac0fa741d5c27e688524f20d77fa86dc94e",
+    "sanitizedSha256": "0c7fc4120ee19e6bb8c3a311be7cc4355709cab8978c9f06bfa60c26d4ebfde8"
+  },
+  {
+    "file": "audio/playback-minimum.mjs",
+    "originalSha256": "bae99760b21a0196c0d5994977e912ee19e8a10591b951cfd3869bbe8a30d4f9",
+    "sanitizedSha256": "1be7fcb841e79ad37536fa0049bc8c5a72ae41fb9da83eadf81c06584ea7325e"
+  },
+  {
+    "file": "audio/synthesis-extra.mjs",
+    "originalSha256": "9f9984b6566b3bf9daaacc9bf4d113776da13fbbfadf5ff2e9a5e099c7db7872",
+    "sanitizedSha256": "224088f6a1613972b6731fd827149d6d3edd6c5d8a5a2e5f2e94810f32321e39"
+  },
+  {
+    "file": "audio/broker-probe.mjs",
+    "originalSha256": "e80ec87f4e009f86db77e21f1848960799fac20979e42b7635e9a08c889ce8f3",
+    "sanitizedSha256": "db694ab6b5317588cff5c5a1d2bc8200f73a9fa3cebcb4ffb0dd0c89f293e30a"
+  },
+  {
+    "file": "audio/aristotle-audio-playback.srt.json",
+    "originalSha256": "a33f16704148b557ec83b78b5916eece719bb8d116baaaf168a92f04927e304d",
+    "sanitizedSha256": "f8e03366e491454decd092e575f25a44197c6d314ab6d1c98594b159e6c04c13"
+  },
+  {
+    "file": "audio/playback-two.wrapped.txt",
+    "originalSha256": "901d1d81e4987415d6709e0a9b72b94bb673b3663e2768b2d0f91c3dc2d48756",
+    "sanitizedSha256": "db747409f6ab677c7da7c1b5741b3a20d3bebb3dee0b789165952e38ad60b348"
+  },
+  {
+    "file": "audio/playback-registrar-only.wrapped.txt",
+    "originalSha256": "5fd0395fd76d910a0d54d6b66172b13b518012de7a57279761c04dfb5c0a4e3f",
+    "sanitizedSha256": "4362823e57df2bbd18d8de9b07b226d234bc0279680c5a013267026b73bf5c34"
+  },
+  {
+    "file": "audio/playback-audiohald.wrapped.txt",
+    "originalSha256": "db45e30cbef5cc223c7de74373381b0b0d986c5a5cb323ecac1c1be180c2536f",
+    "sanitizedSha256": "ec7649893976972138e41ab4a1fcc3f165ac5a2e50a1536994a7ea01233a39fa"
+  },
+  {
+    "file": "audio/playback-pair-repeat.wrapped.txt",
+    "originalSha256": "4e1a0e6da1dc8bc83a9ca074245c051aadae8cca8bf6b56f3f81b82e2613cc97",
+    "sanitizedSha256": "4e9d27b56947aeb43c918ffa14fd420f2142549e1a422377fb6f50a23b917b28"
+  },
+  {
+    "file": "audio/write-sentinel-pair.wrapped.txt",
+    "originalSha256": "ecf6465c9be1f6025fddefdeeb2bca73c3e2f743c04553f4a12a72b37a951be8",
+    "sanitizedSha256": "13e4ca86abda39798532a170cab54b660fd1ad9948d7e173d5828bec33f3ed72"
+  },
+  {
+    "file": "audio/synthesis-8.wrapped.txt",
+    "originalSha256": "59024ca2c50d1bce95719f69208ac04eb4fe3c7dde202d299ca5afbead880ecb",
+    "sanitizedSha256": "e118e573a91d9545f8639b8bf3fe977dce91472cf164be7f2695cfccf8296250"
+  },
+  {
+    "file": "trigger/terminal-probe.cjs",
+    "originalSha256": "5c2c5595973cc171935a3236282336e09b3bbe969c3967b7c57a933ae339463a",
+    "sanitizedSha256": "d3bbc514bbdbf91941a509634c5eb2ab8c8a0fa2ac3251a00022833781f612e2"
+  },
+  {
+    "file": "trigger/terminal-events.jsonl",
+    "originalSha256": "74c57199d095256aa075db289e96a2a994787942217674cbad134d795d209760",
+    "sanitizedSha256": "74c57199d095256aa075db289e96a2a994787942217674cbad134d795d209760"
+  },
+  {
+    "file": "trigger/deck-spike.applescript",
+    "originalSha256": "43e8eecae599b12fceb4648058c61a2c4e1b290ffb6c6984a39b9b54c1c37f94",
+    "sanitizedSha256": "8110f55266e2f16af19a924e239af6bf16907259aba2a1abbf6573d427581a0e"
+  }
+]

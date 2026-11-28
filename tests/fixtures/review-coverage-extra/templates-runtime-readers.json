@@ -1,0 +1,8 @@
+{
+  "templates/kinds/bugfix.md": ["tests/backlog-lint.test.mjs", "tests/backlog-refresh.test.mjs"],
+  "templates/kinds/docs.md": ["tests/backlog-lint.test.mjs"],
+  "templates/kinds/feature.md": ["tests/acceptance-timeout.test.mjs", "tests/adopt.test.mjs", "tests/backlog-lint.test.mjs", "tests/ops-test-affected.test.mjs", "tests/orbit-backlog.test.mjs", "tests/ready.test.mjs"],
+  "templates/kinds/ops-view.md": ["tests/ops-backlog.test.mjs"],
+  "templates/kinds/refactor.md": ["tests/backlog-lint.test.mjs"],
+  "tests/fixtures/review-coverage-extra/templates-runtime-readers.json": ["tests/review-inventory.test.mjs", "tests/operator-docs.test.mjs", "tests/ops-test-affected.test.mjs", "tests/test-affected.test.mjs"]
+}

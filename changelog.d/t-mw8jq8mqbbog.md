@@ -1,0 +1,1 @@
+- Practical routing now sends valid Jev JSON requests and prepares DeepSeek catalogues accepted by current Codex, upgrading only the exact previous generated catalogue; keep `router.mode` fixed to leave routing inactive.

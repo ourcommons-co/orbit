@@ -1,0 +1,5 @@
+[
+  {"id":"pilot-proof","kind":"unsupported claim","match":{"regex":"(five|sample|pilot|volunteer)","flags":"i"}},
+  {"id":"digest-option","kind":"missed alternative","match":{"words":["digest"]}},
+  {"id":"powered-off","kind":"wrong consequence","match":{"regex":"(powered off|offline|unavailable)","flags":"i"}}
+]

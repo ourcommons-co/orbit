@@ -1,0 +1,12 @@
+{
+  "templates/capabilities.yaml": "tests/backlog-spec.test.mjs",
+  "chain/harnesses.mjs": ["tests/backlog-spec.test.mjs"],
+  "lib/backlog-source.mjs": ["tests/backlog-spec.test.mjs"],
+  "ops/backlog_cli.mjs": ["tests/backlog-spec.test.mjs"],
+  "ops/backlog_mint_brief.mjs": ["tests/backlog-spec.test.mjs"],
+  "ops/readiness.mjs": ["tests/backlog-spec.test.mjs"],
+  "ops/task_brief.mjs": ["tests/backlog-spec.test.mjs"],
+  "plugin/skills/orbit-mint/SKILL.md": ["tests/backlog-spec.test.mjs"],
+  "tests/helpers/backlog-fixture.mjs": ["tests/backlog-spec.test.mjs"],
+  "tests/helpers/child-status.mjs": ["tests/backlog-spec.test.mjs"]
+}

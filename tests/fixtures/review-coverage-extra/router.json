@@ -1,0 +1,88 @@
+{
+  "lib/router/controller.mjs": [
+    "tests/router-locks.test.mjs",
+    "tests/router-assignments.test.mjs",
+    "tests/router-data-boundary.test.mjs",
+    "tests/router-drift.test.mjs",
+    "tests/router-modes.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "lib/router/eligibility.mjs": [
+    "tests/router-locks.test.mjs",
+    "tests/router-acceptance.test.mjs",
+    "tests/router-launch-codex.test.mjs",
+    "tests/router-reservations.test.mjs",
+    "tests/router-fallback.test.mjs",
+    "tests/router-supervisor.test.mjs",
+    "tests/router-recovery.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "chain/harnesses.mjs": [
+    "tests/router-eligibility.test.mjs",
+    "tests/router-locks.test.mjs",
+    "tests/router-drift.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "ops/backlog_ledger.mjs": "tests/router-eligibility.test.mjs",
+  "tests/helpers/router-fixture.mjs": [
+    "tests/router-eligibility.test.mjs",
+    "tests/router-locks.test.mjs",
+    "tests/router-assignments.test.mjs",
+    "tests/router-data-boundary.test.mjs",
+    "tests/router-drift.test.mjs",
+    "tests/router-fallback.test.mjs",
+    "tests/router-modes.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "lib/router/assignments.mjs": "tests/router-assignments.test.mjs",
+  "lib/durable-plan.mjs": [
+    "tests/router-practical.test.mjs",
+    "tests/router-request.test.mjs",
+    "tests/router-assignments.test.mjs",
+    "tests/router-launch-claude.test.mjs"
+  ],
+  "lib/durable-plan-store.mjs": "tests/router-assignments.test.mjs",
+  "tests/helpers/durable-plan-fixture.mjs": [
+    "tests/router-assignments.test.mjs",
+    "tests/router-launch-claude.test.mjs"
+  ],
+  "lib/router/acceptance.mjs": "tests/router-acceptance.test.mjs",
+  "lib/router/data-boundary.mjs": [
+    "tests/router-data-boundary.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "lib/router/drift.mjs": "tests/router-drift.test.mjs",
+  "lib/router/launch.mjs": [
+    "tests/router-launch-claude.test.mjs",
+    "tests/router-launch-codex.test.mjs",
+    "tests/router-delegation-guard.test.mjs"
+  ],
+  "lib/router/delegation-guard.mjs": [
+    "tests/router-delegation-guard.test.mjs",
+    "tests/router-launch-claude.test.mjs",
+    "tests/router-child-guard.test.mjs"
+  ],
+  "lib/router/dispatch-keys.mjs": [
+    "tests/router-launch-codex.test.mjs",
+    "tests/router-recovery.test.mjs"
+  ],
+  "ops/dispatch_headless.mjs": [
+    "tests/router-launch-claude.test.mjs",
+    "tests/router-launch-codex.test.mjs"
+  ],
+  "tests/helpers/child-status.mjs": [
+    "tests/router-delegation-guard.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "lib/router/reservations.mjs": "tests/router-reservations.test.mjs",
+  "lib/router/episodes.mjs": "tests/router-episodes.test.mjs",
+  "lib/router/fallback.mjs": "tests/router-fallback.test.mjs",
+  "lib/router/supervisor.mjs": "tests/router-supervisor.test.mjs",
+  "plugin/lib/state.mjs": "tests/router-supervisor.test.mjs",
+  "lib/router/modes.mjs": "tests/router-modes.test.mjs",
+  "plugin/lib/config.mjs": [
+    "tests/router-modes.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "lib/router/recovery.mjs": "tests/router-recovery.test.mjs"
+}

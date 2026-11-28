@@ -1,0 +1,4 @@
+{
+  "tests/helpers/practical-router.mjs": "tests/router-dispatch-decision.test.mjs",
+  "ops/dispatch_headless.mjs": "tests/dispatch-headless.test.mjs"
+}

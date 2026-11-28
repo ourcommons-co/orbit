@@ -1,0 +1,18 @@
+{
+  "file_count": 21004,
+  "scope": "All regular source-map files except .venv-embeddings",
+  "before_sha256": "9c8f2a6d5bd035a64d43bf85450d298c059ce3ab42bc8cd27ccc68ca04562fc3",
+  "after_sha256": "52e2ab0d67c15218ecc9e31633ce156c61c7c659a94b1a3d4aa235dd5becfd62",
+  "changed_files": [
+    {
+      "path": "codex-runs/RS-MV82KBJH6R1B/exec.jsonl",
+      "before_sha256": "e30ac8f0df33a3e8de5e06c332d9509252ce47606422d2c7bced0ec080f11bfa",
+      "after_sha256": "c4e3f892c4ef09922ccf7883221417c8762e182dc22260ed1b0332255881a4dd",
+      "role": "The coordinating headless dispatcher appends this session transcript during execution; it is not retrieval input."
+    }
+  ],
+  "unchanged_file_count": 21003,
+  "unchanged_before_sha256": "9a8dca76773fdef698c346bd2278c68e5e77bb6631095cdea8671394b8d2410f",
+  "unchanged_after_sha256": "9a8dca76773fdef698c346bd2278c68e5e77bb6631095cdea8671394b8d2410f",
+  "checked_at": "2026-10-14T17:09:50.941Z"
+}

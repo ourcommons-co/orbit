@@ -1,0 +1,576 @@
+# Providers: Claude Code and Codex
+
+[Documentation index](README.md)
+
+Orbit launches two agent CLIs for every flow, Claude Code (`claude`) and Codex (`codex`), and two more for worker
+seats only. Reflection's Mirror (`mirror`) runs a backlog task dispatched to Beam (Mirror) and its resume, a headless
+dispatch, and a BATCH unit ([Mirror native adapter](#mirror-native-adapter) below). Google's Antigravity CLI (`agy`)
+runs a Gemini 4 profile in a headless dispatch or a BATCH unit ([Antigravity adapter](#antigravity-adapter) below). This page holds the facts about them that Orbit relies on, side by side,
+each with the version it was checked against. It does not copy the vendors' documentation: for anything else, start
+from the live indexes.
+
+| Provider | Checked against | Live documentation index |
+|---|---|---|
+| Claude Code | `2.1.306 (Claude Code)`, 2026-10-21 | https://code.claude.com/docs/llms.txt |
+| Codex | `codex-cli 0.163.0`, 2026-10-21 | https://learn.chatgpt.com/docs/llms.txt |
+| Mirror | `mirror 0.1.1`, 2026-10-30 | https://github.com/reflection-oss/mirror/blob/main/mirror-cli/README.md |
+| Antigravity | `agy 1.5.18` (observed in live runs), 2026-11-28 | https://antigravity.google/docs/cli/headless/ |
+
+A row checked against an older version says so; recheck it before relying on it after an upgrade. Every flag the
+launch table attributes to a file is checked by [tests/operator-docs.test.mjs](../tests/operator-docs.test.mjs):
+the flag must appear in that file, and the row's longest flag within 20 lines of the cited line. Move the line number
+when the launch moves.
+
+How a provider is chosen lives with the flow that chooses it: dispatch in
+[BACKLOG](OPS-MENU.md#backlog-the-backlog-in-six-lenses), units in [Unit providers](BATCH.md#unit-providers),
+program lanes in [Unit execution provider](PROGRAM.md#unit-execution-provider), reviewers in
+[SOCRATES.md](SOCRATES.md) and investigations in [EINSTEIN.md](EINSTEIN.md).
+
+## Launch sites
+
+| Site | Flow | Provider | Flags Orbit passes | Checked against |
+|---|---|---|---|---|
+| `lib/router/managed-child.mjs:130` | `orbit router child run` under a routed parent | both | Codex `exec` `--json` `-s` with the removal contract and dedicated home. Qualified writers edit an isolated checkout. Claude uses `-p` `--allowedTools` `--disallowedTools` for read-only work. | Claude Code 2.1.311, codex-cli 0.171.0 (CLI flags). Writer isolation and lease exercised with scratch fixtures. |
+| `chain/launch-agent.sh:267` | BATCH unit | Claude Code | `-p` `--session-id` `--model` `--dangerously-skip-permissions` `--max-budget-usd`; routed (router.mode, docs/ROUTER.md "Launch sites"): the adapter's model replaces the plan's, and its effort and guard settings follow the budget | Claude Code 2.1.306 |
+| `chain/codex-agent.mjs:37` | BATCH unit | Codex | `exec` `--json` `-s` `danger-full-access` `approval_policy="never"` `--model` `model_reasoning_effort` `model_provider` (only when the plan names `engine.model_provider`; docs/BATCH.md, "The open-weight door"); routed: the adapter's model, effort and removal contract replace the model and effort words | codex-cli 0.163.0 |
+| `ops/agents.zsh:2775` | Interactive `claude`, `codex` and `agy` (`_agent_launch`) | both | The operator's words, after yolo's (none when the words already choose a permission mode, a named permission profile included, or `ORBIT_INTERACTIVE_NO_YOLO` is set); routed (router.mode, from ORBIT_ROUTER_DECISION): the adapter's words first, unless the operator passed `-m` or `--model` | Claude Code 2.1.309, codex-cli 0.166.0 |
+| `chain/start.mjs:214` | BATCH supervisor (a terminal tab) | Claude Code | `--model` `--permission-mode` | Claude Code 2.1.307 |
+| `chain/program-start.mjs:140` | Program member-run supervisor | Claude Code | `-p` `--session-id` `--permission-mode` `bypassPermissions` `--dangerously-skip-permissions` `--max-budget-usd` | Claude Code 2.1.306 |
+| `chain/program-runtime.mjs:511` | Program boundary session | Claude Code | `--resume` `--session-id` `--model` `--dangerously-skip-permissions` `--max-budget-usd` | Claude Code 2.1.306 |
+| `chain/transports/run-dir.mjs:68` | `program ask` (a forked question turn) | Claude Code | `--resume` `--fork-session` `--session-id` `--output-format` `--max-budget-usd` `--tools` `--strict-mcp-config` `--mcp-config` `--disable-slash-commands` | Claude Code 2.1.306 |
+| `ops/brainstorm.mjs:352` | SEEDLING (brainstorm) | Claude Code | `--model` `--no-chrome` `--resume` `--session-id` `--dangerously-skip-permissions` `--settings` `--strict-mcp-config` `--mcp-config` `--disallowedTools` | Claude Code 2.1.306 |
+| `ops/brainstorm.mjs:440` | SEEDLING (brainstorm) | Codex | `default_permissions` `:read-only` `network.enabled=true` `approval_policy="never"` `model_reasoning_effort="high"` `shell_environment_policy.set.TMPDIR` `shell_environment_policy.set.TMPPREFIX` `shell_environment_policy.exclude` `tool_timeout_sec` `env_vars` `--disable` `CODEX_CONTRACT`; before the tab and again after routing, `debug prompt-input` (the policy check, which reads the permissions block's wording and refuses if it changes, and refuses sub-agent tools in its tool list); saved Codex resumes refuse because this diagnostic cannot inspect them | codex-cli 0.171.0 |
+| `ops/einstein.mjs:77` | EINSTEIN (on top of the seedling words) | Claude Code | `-p` `--output-format` `--permission-mode` `dontAsk` `--max-budget-usd` | Claude Code 2.1.306 |
+| `ops/einstein.mjs:82` | EINSTEIN (on top of the seedling words) | Codex | `exec` `--json` `-C` | codex-cli 0.163.0 |
+| `ops/brainstorm.mjs:375` | Aristotle restricted profile (host adds print/JSON framing in ops/aristotle.mjs) | Claude Code | `--restricted` `--permission-mode` `dontAsk` `--permission-prompts` `none` `--session-id` `--strict-mcp-config` | Claude Code 2.1.310; recorded qualification in docs/ARISTOTLE-SESSION.md, not a new live check |
+| `ops/brainstorm.mjs:383` | Aristotle restricted profile (fresh exec turn per host reply) | Codex | `exec` `--ignore-user-config` `--skip-git-repo-check` `approval_policy="never"` `agents.enabled=false` `project_doc_max_bytes=0` | codex-cli 0.163.0; recorded qualification in docs/ARISTOTLE-SESSION.md, not a new live check |
+| `ops/socrates.mjs:75` | Socrates critique | Claude Code | `-p` `--output-format` `--model` `--setting-sources` `--strict-mcp-config` `--no-session-persistence` `--no-chrome` `--json-schema` `--plugin-dir` `--settings` `--allowedTools` `--disallowedTools` | Claude Code 2.1.306 |
+| `ops/socrates.mjs:70` | Socrates critique | Codex | `exec` `--json` `--ephemeral` `--skip-git-repo-check` `-s` `read-only` `-C` `-m` `--output-schema` | codex-cli 0.169.0 |
+| `ops/design_map_study.mjs:434` | Design-map study arm (replaces the unit's permission words) | Claude Code | `--strict-mcp-config` `--settings` | Claude Code 2.1.308 |
+| `ops/design_map_study.mjs:438` | Design-map study arm (replaces the unit's permission words) | Codex | `network.enabled=true` `approval_policy="never"` | codex-cli 0.163.0 |
+| `ops/design_map_distill.mjs:235` | Design-map distillation | Claude Code | `-p` `--output-format` `--json-schema` `--model` `--setting-sources` `--strict-mcp-config` `--mcp-config` `--no-session-persistence` `--no-chrome` `--tools` | Claude Code 2.1.306 |
+| `ops/design_map_distill.mjs:244` | Project-map refresh, explicit `--provider codex` | Codex | `exec` `--json` `--output-schema` `-o` `--ignore-user-config` `--ignore-rules` `--skip-git-repo-check` `-s` `read-only` `approval_policy="never"` | codex-cli 0.163.0 |
+| `ops/agents.zsh:2068` | Dispatch from BACKLOG or `task` | Claude Code | `--bg` `-n` | Claude Code 2.1.306 |
+| `lib/mirror-adapter.mjs:405` | Dispatch from BACKLOG or `task mirror-tab`: Reflection by default (`REFLECTION_API_KEY`), the first turn, through `ops/mirror_dispatch.mjs run` | Mirror | `--no-update` `--api` `reflection` (dispatch default) or `openrouter` (explicit selection) `--model` `--approval-mode` `exec` `-` | mirror 0.1.1 |
+| `chain/antigravity-agent.mjs:2` | BATCH unit, one Google Gemini turn on the handover through the shared adapter | Antigravity | `agy -p` with the plan's elapsed-time cap as `--print-timeout` | agy 1.5.18 |
+| `chain/mirror-agent.mjs:36` | BATCH unit: Reflection (`REFLECTION_API_KEY`) or OpenRouter as selected by the plan, one unattended turn on the handover through the adapter (docs/BATCH.md, "Mirror workers") | Mirror | `--no-update` `--api` `--model` `--approval-mode` `auto` `--reasoning-effort` `exec` `-` | mirror 0.1.1 |
+| `ops/dispatch_headless.mjs:573` | Headless dispatch (`orbit dispatch --headless --provider mirror`): Reflection by default (`REFLECTION_API_KEY`), one unattended turn on the brief through the adapter | Mirror | `--no-update` `--api` `reflection` `--model` `--approval-mode` `exec` `-` | mirror 0.1.1 |
+| `lib/mirror-adapter.mjs:723` | The dispatch's interactive view, and NOT LANDED or WORKTREES resume (`ops/mirror_dispatch.mjs run --resume`) | Mirror | `--no-update` `--api` `reflection` or `openrouter` (recorded host) `--model` `--conversation-id` | mirror 0.1.1 |
+| `ops/dispatch_headless.mjs:143` | Headless dispatch (`orbit dispatch --headless`) | Claude Code | `-p` `--output-format` `stream-json` `--verbose` `--session-id` | Claude Code 2.1.306 |
+| `ops/dispatch_headless.mjs:148` | Headless dispatch (`orbit dispatch --headless`) | Codex | `exec` `--json` `--output-last-message` | codex-cli 0.163.0 |
+| `lib/morse/codex-client.mjs:62` | Headless dispatch under `morse.codex: app-server` (`monitorCodexServer` in ops/dispatch_headless.mjs): one managed turn through `runManagedTurn`, enrolled in Morse; on the observed build the thread config adds `features.default_mode_request_user_input`; `turn/interrupt` on SIGTERM, then stdin closed and SIGTERM to the child once the turn ends. Fresh unattended-launch evidence for this site is due at the next Router activation | Codex | `app-server` `thread/start` `model` `model_reasoning_effort` `approvalPolicy` `sandbox` `serviceName` `danger-full-access` | codex-cli 0.169.0 (protocol read from docs/research/morse-codex-app-server.md) |
+| `ops/stranded_resume.mjs:218` | NOT LANDED resume | both | `--resume` `resume` | Claude Code 2.1.306, codex-cli 0.163.0 |
+| `ops/agents.zsh:2256` | NOT LANDED / WORKTREES interactive Gemini resume (`_gemini_resume`), under the dedicated worker home, omitting `--dangerously-skip-permissions` | Antigravity | `--resume` | agy 1.5.18 |
+| `plugin/lib/autonomy.mjs:15` | Yolo's flags for interactive launches | both | `--dangerously-skip-permissions` `--dangerously-bypass-approvals-and-sandbox` | Claude Code 2.1.306, codex-cli 0.163.0 |
+| `plugin/lib/autonomy.mjs:15` | Yolo's flag for the unattended first turn of a Beam (Mirror) dispatch; never passed to the interactive view, which would save it as the operator's default | Mirror | `--approval-mode` `auto` | mirror 0.1.1 |
+| `lib/antigravity-adapter.mjs:230` | Headless dispatch (`orbit dispatch --headless --provider antigravity --profile <id>`): one unattended turn of a pinned Gemini 4 profile on `GEMINI_API_KEY` (`google`) or subscription login (`google-sub`), under the dedicated worker home, through `monitorAntigravity` in ops/dispatch_headless.mjs | Antigravity | `-p` `--output-format` `stream-json` `--model` `--effort` `--dangerously-skip-permissions` `--print-timeout` (only when given) | agy 1.5.18 |
+| `plugin/lib/autonomy.mjs:16` | Yolo's flag for an Antigravity dispatch: the pinned dispatch refuses before the worktree where yolo is off | Antigravity | `--dangerously-skip-permissions` | agy 1.5.18 |
+| `ops/agents.zsh:2593` | The `claude`, `codex` and `agy` shell wrappers: an operator's own permission flag suppresses yolo's | both | `--dangerously-skip-permissions` `--permission-mode` `--sandbox` `--ask-for-approval` `--full-auto` `--dangerously-bypass-approvals-and-sandbox` | Claude Code 2.1.306, codex-cli 0.163.0 |
+
+A Codex dispatch passes no flags of its own: `task codex` pretypes `codex <brief>` at the current prompt
+for the operator to submit; `task codex-tab` runs it in the new tab through `AGENT_RUN`
+(`ops/agents.zsh::_task_pick`). The wrapper adds yolo's flag. Outside yolo the BATCH
+supervisor passes `--permission-mode manual` (`SUPERVISOR_PERMISSION_MODE` in chain/start.mjs), the ask-before-acting
+mode under the name `claude --help` lists (Claude Code 2.1.307: acceptEdits, auto, bypassPermissions, manual,
+dontAsk, plan). Its config value is still `default`, which the permission-modes page uses in settings and hooks,
+but the help no longer lists `default` as a `--permission-mode` choice; in yolo the supervisor passes
+`bypassPermissions`.
+
+## Routing and caller coverage
+
+The flags table above identifies argv constructors and shared permission helpers. Callers can share
+those constructors while placing work differently. The source audit at
+`7376b532005b292321191aa8bfc310febbae5dd7` adds this routing crosswalk; the
+[launch study](research/launch-destinations-and-navigation.md#launch-inventory) records workspace,
+identity, root/helper ownership, discovery and recovery for each family.
+
+| Callers | Provider/mode | Route and source |
+|---|---|---|
+| BACKLOG/task fresh or continue | Claude background; Codex interactive; Mirror exec then interactive | `ops/agents.zsh::_task_pick`: Claude starts in assigned worktree (legacy exception in study); Codex/Mirror choose current shell or `_agent_tab`. |
+| WORKTREES / NOT LANDED resume or fresh | Claude/Codex resume; Mirror adapter resume | `ops/agents.zsh::_wt_view_action/_wt_resume`, `ops/stranded_resume.mjs`, `ops/mirror_dispatch.mjs`; new native tab after holder checks. |
+| Operator shell wrappers | Claude/Codex interactive or explicit background | `ops/agents.zsh::_agent_launch`; existing shell and caller cwd, with reservation/permission rules. Direct provider invocation is not universal Orbit routing. |
+| MINT, UNBLOCK, program planning, memory consolidation | Claude interactive | `_wt_mint`, `_backlog_unblock`, `_wt_program_plan`, `_ops_memory_consolidate` in `ops/agents.zsh`, `ops/backlog.zsh`, `ops/ops_menu.zsh`; `_agent_tab`. |
+| SEEDLING new/reopen, Einstein qualification | Claude/Codex scoped interactive | `ops/brainstorm.mjs::launch`, shell `_wt_brainstorm` and `ops/einstein.zsh::_ops_einstein_qualify`; shared read-only snapshot, separate writable artifacts, `_agent_tab`. |
+| Einstein manual/scheduled and Socrates review/eval | Claude/Codex bounded print/exec | `ops/einstein.mjs::agentTurn`, `ops/socrates.mjs::reviewTurn`; caller/run outputs. Einstein's manual runner can itself have a tab (`ops/einstein.zsh`). |
+| Aristotle chat/quiz/brake and qualification | Claude/Codex fresh restricted turns | `ops/aristotle.mjs::planSession/runAristotle`, `ops/aristotle_session.mjs::launchSession/probeSession`, `ops/brainstorm.mjs::aristotleProfile`; host in current shell or Ops tab, provider turns in neutral cwd. |
+| Aristotle inline control | No provider in bar; launches preceding row | `ops/aristotle_bar.mjs::openBar` validates parent terminal/session, creates native split; its `ghostty.tab` opens brake session tab. |
+| Headless dispatch | Claude/Codex/Mirror unattended | `_task_headless` → `ops/dispatch_headless.mjs`; detached monitor and run folder, no terminal required. |
+| BATCH supervisor and units, including PROGRAM members | Claude supervisors; Claude/Codex/Mirror units | `chain/start.mjs` native supervisor tab; `chain/program-start.mjs` headless member supervisor; `chain/launch-agent.sh` units. Fixed units start at main and the brief assigns creation/reuse of their unit worktree. Router-enabled task units prepare the declared unit worktree before deciding and start there. |
+| PROGRAM boundary and question fork | Claude headless boundary; Claude-only question helper | `chain/program-runtime.mjs`, `chain/transports/run-dir.mjs`; program workspace/logs and bounded fork response respectively. A fork is not worker re-entry. |
+| Design-map study and distillation/refresh | Claude/Codex unit override or bounded helper | `ops/design_map_study.mjs::launchExposure` changes an existing unit's argv; `ops/design_map_distill.mjs::invokeProvider` launches isolated transformation turns. |
+| Persistent deck roles | Ops, Claude Agent View and WORKTREES viewers | `ops/agent-deck.applescript::recoverDeck/createRole`; validated project role identities. The WORKTREES role is not itself a Codex task. |
+| Provider subagents, host daemons, timers, map/audio workers | Helpers/infrastructure | `ops/agent_holds.mjs` distinguishes roots/helpers/infrastructure. Provider children inherit provider scope; grouping is not worktree ownership. |
+
+The three native task-tab openers still use `new tab in front window`: `_agent_tab` in `ops/agents.zsh`,
+`ghosttyTab` in `chain/start.mjs`, and `ghostty.tab` in `ops/aristotle_bar.mjs`. Deck recovery already
+targets validated role identities. The study proposes routing improvements; none are shipped by this
+documentation change. Adopter-supplied commands and manual provider launches can have their own routes.
+
+## Side by side
+
+| Fact | Claude Code | Codex | Checked against |
+|---|---|---|---|
+| Project instructions | Reads `CLAUDE.md`; Orbit's imports `AGENTS.md` with `@AGENTS.md`. An `AGENTS.md` alone is read only when no `CLAUDE.md` is in the working directory or above it | Reads `AGENTS.override.md` or else `AGENTS.md` in each directory from the git root down to the working directory, after the one in `CODEX_HOME`; the total is capped by `project_doc_max_bytes` (32 KiB by default) | Claude Code memory docs and Codex AGENTS.md docs, 2026-10-21 |
+| Skills | From plugins and `.claude/skills`. Orbit's skills come with its plugin (`orbit@orbit`), including the shared `plugin/skills/orbit-mint` | From `.agents/skills` in the working directory, its parent inside a repository and the repository root, and `~/.agents/skills`. `install.sh` links `~/.agents/skills/orbit-mint` to the same `plugin/skills/orbit-mint`, Orbit's one Codex skill | Codex build-skills docs, 2026-10-21 |
+| Plugin commands | `/handoff`, `/unblock` and `/memory-consolidate` from `plugin/commands/` | None. Codex has plugins (`codex plugin`), but Orbit ships none | codex-cli 0.163.0 |
+| Hooks | `plugin/hooks/hooks.json` runs Orbit's guards in every session (see the next section) | None of Orbit's. Codex has its own hooks (`codex features list`: `hooks` stable), but Orbit installs none. `install.sh` sets up only the `notify` line (pointing at `~/.codex/orbit-notify.sh`), the skill link above and the operations block below | codex-cli 0.163.0 |
+| Yolo rules | `plugin/hooks/yolo-session.mjs` adds the rules `orbit yolo rules` prints at session start | Only the brief's pointer: "If `orbit yolo rules` prints rules, follow them" | codex-cli 0.163.0 |
+| Operations list | `plugin/hooks/operations-list.mjs` adds the list from `plugin/lib/operations.mjs` at session start, in a repository with `.orbit/config.json` | `install.sh` (step `codex-agents`) and `orbit update` write the same list into `~/.codex/AGENTS.md` as an Orbit-managed block between Orbit's markers (`lib/codex-agents.mjs`), headed "in a repository with `.orbit/config.json`"; the operator's own text in that file is kept byte for byte, and an `AGENTS.override.md` is reported manual, since Codex would ignore `AGENTS.md` | Codex AGENTS.md docs, 2026-10-21; `tests/operations-list.test.mjs`, `tests/install.test.mjs` |
+| Asking the operator | AskUserQuestion; in yolo `plugin/hooks/ask-guard.mjs` holds it to the tags and cap | Asks in prose; `request_user_input` only in Plan mode. A headless run of either cannot ask | codex-cli 0.159 (recorded in [OPS-MENU.md](OPS-MENU.md)) |
+| Budget cap | `--max-budget-usd` on every headless launch | No dollar, turn or time flag in `codex exec --help`. Orbit kills the process group at a time cap instead: `limits.agent_minutes` for units, `einstein.agentMinutes` for Einstein. Mirror: the same time cap for units; its dollars are capped at the selected hosted provider, unknown to Orbit (`metered-dollars`) | codex-cli 0.163.0, mirror 0.1.1 |
+| Cost | `total_cost_usd` from the CLI's JSON result | Tokens only; `cost_usd` is always `null`, never priced as Claude tokens | Claude Code 2.1.306, codex-cli 0.160.1 |
+| Session identity | Orbit chooses it: `--session-id <uuid>` | Codex assigns it: the `thread.started` JSONL event's `thread_id`, which Orbit then publishes ([Unit providers](BATCH.md#unit-providers)) | codex-cli 0.160.1 |
+| Resume | `claude --resume <id>` | `codex resume <id>` | Claude Code 2.1.306, codex-cli 0.163.0 |
+| Unit and dispatch sandbox | None: `--dangerously-skip-permissions` for units; dispatch runs under `~/.claude/settings.json` (Orbit merges `defaultMode: auto`) plus yolo's flag | Units: `-s danger-full-access` with `approval_policy="never"`. Dispatch runs under `~/.codex/config.toml`, which a fresh install writes with `danger-full-access` and `approval_policy = "on-request"` | Claude Code 2.1.306, codex-cli 0.163.0 |
+| Routed child delegation | `lib/router/launch.mjs` adds the fail-closed delegation guard (`lib/router/delegation-guard.mjs`) as a per-launch PreToolUse hook and caps depth at 2; a skill loads only when every file that could answer its name is readable and does not fork (docs/ROUTER.md, "Launch adapters", "Skills in a routed launch") | Every routed launch passes `-c agents.enabled=false`, `features.multi_agent=false`, `features.multi_agent_v2=false` and `agents.max_threads=1`; a writable worker runs under a dedicated `CODEX_HOME` | Claude Code 2.1.309, codex-cli 0.166.0 |
+| Codex project trust | Not applicable | In 0.171.0, writable `codex exec` launches (`workspace-write`, `danger-full-access` and yolo’s bypass) persisted no project trust under `$CODEX_HOME`. A missing entry stayed absent and an explicit `untrusted` entry survived, with or without `--ignore-user-config`. In 0.166.0 these launches wrote `trust_level = "trusted"` in `$CODEX_HOME/config.toml`, even over `untrusted`. BATCH and headless dispatch keep the guard in `lib/codex-trust.mjs` for that behaviour. It restores the launch directory’s table on exit only if it changed. Interactive launches use Codex’s own trust handling. [Probe matrix](research/model-routing-probes.md#codex-project-trust--2026-11-27) | codex-cli 0.171.0, 0.166.0 |
+| Read-only sandbox (SEEDLING, Einstein, Socrates) | Claude Code's sandbox through `--settings`, with deny rules and `--disallowedTools` | A permission profile extending `:read-only` (or `-s` `read-only` for a plain Socrates turn), approvals off. Detail and the observed `.md` wall: [SEEDLING](OPS-MENU.md#seedling-brainstorm-a-read-only-sandbox-for-idea-sessions) | Claude Code 2.1.296, codex-cli 0.160.1 |
+| MCP servers | `--strict-mcp-config` with an explicit `--mcp-config` | Reads its config; Orbit switches off every unexpected server with `-c` words, then checks `codex mcp list --json` and refuses a launch that would start one | codex-cli 0.160.1 |
+| Structured output | `--json-schema <schema>`, read from `structured_output` | `--output-schema <file>` | Claude Code 2.1.306, codex-cli 0.163.0 |
+| Worktree hold | The worktree-claim hook locks the worktree to `orbit:session=<id>@<pid>` | The shell reserves it as `orbit:session=codex:<ms>` before launch (`plugin/lib/worktree-owner.mjs`); `ops/agent_holds.mjs` finds the live process by its open rollouts | codex-cli 0.163.0 |
+| Knowledge pack ([PACKS.md](PACKS.md#delivery)) | `pack_delivery: hook`: SessionStart injects its Pinned rules; PreCompact writes the checkpoint | `pack_delivery: prose`: the brief and the managed AGENTS block ask for a re-read; Mirror, `prepend`: the pack starts its one turn | Claude Code 2.1.308: PreCompact, then SessionStart with source compact ([research/durable-plan.md](research/durable-plan.md)) |
+| Run inbox notices ([DRAIN.md](DRAIN.md#the-run-inbox)) | `delivery: hook`: PostToolUse, PostToolUseFailure and Stop give unread notices at the next turn boundary | `delivery: prose`: the brief asks for `orbit inbox read` at phase boundaries and before every push; Mirror, `none` | Claude Code 2.1.309 under `-p`: PostToolUse and Stop |
+| Claude-only roles | The BATCH and program supervisors, the program boundary session and `program ask` | Not available: asking an ended Codex unit returns `unavailable` | codex-cli 0.163.0 |
+| UI design tools ([UI-DESIGN.md](UI-DESIGN.md)) | Refero from the `refero@refero` plugin or the claude.ai synced plugin, signed in with `/mcp` or `claude mcp login refero`; Claude Design through the built-in `/design` and `/design-sync` skills in an attended session (2.1.265 or later), exports into the handoff folder | Refero from the `refero@refero` Codex plugin, signed in with `codex mcp login refero`; no Claude Design surface: it records and builds from an export placed in the handoff folder. `orbit ui-design preflight --provider codex` | Claude Code 2.1.310, codex-cli 0.163.0, 2026-10-26 |
+
+## Which guards cover a session
+
+[AGENTS.md](../AGENTS.md#what-stops-a-mistake) lists each guard and whether it covers a Codex session. They come in
+three kinds:
+
+- **The Claude plugin's hooks** (`plugin/hooks/hooks.json`): the installed-copy guard, the rule-bypass guard, the
+  worktree claim and isolation guards, the memory-index guard, the ask guard, the stop guard and Morse's hook. They run only in
+  Claude Code. A Codex, Mirror or Antigravity session has none of them, so it depends on its brief and AGENTS.md
+  for those rules; nothing gives Mirror or Antigravity parity with the plugin automatically.
+- **Git hooks** (`.githooks/pre-commit`, `.githooks/pre-push`, wired by `npm ci`): no commit in the installed copy
+  or on `main`, no push to `main`. Git runs them whichever agent commits, so they cover Codex, Mirror and Antigravity too.
+- **Refusals built into the commands** (`install.sh`, `orbit adopt`, `orbit update` and the others from a dev copy;
+  `orbit update` over local changes) and **GitHub's ruleset** on `main` (the required `ci-ok` check). These hold
+  for any caller.
+
+A Claude session **claims the worktree it starts in** at SessionStart when nobody holds it (no lock, or a
+launch reservation older than ten minutes), in yolo and outside it. A launcher outside Orbit's shell wrappers
+needs only to start the agent with its cwd inside that linked worktree; no reservation step is required.
+Live session locks, pid-less locks, foreign locks and Morse transfers remain protected from start-claims.
+Orbit's launch reservations still hold a tree between creation and startup. Codex and Mirror run no hooks
+and still need a launcher's lock; this automatic claim is Claude-only.
+
+In yolo, a session launched in a linked worktree does not create another with EnterWorktree by name. If the
+start claim fails and its tree remains unlocked, the write refusal says to stop and route to the operator,
+without creating another worktree or branch. Launchers can drop their EnterWorktree-on-refusal fallback once
+`orbit update` includes this change; keeping it gives conflicting advice if the backstop fires. An unlocked
+tree being used by a person or hookless agent is now claimable at Claude startup; protect such a tree with a
+holder's lock before launching Claude in it.
+
+## Browser and computer use in a headless dispatch
+
+Browser and computer use in a headless dispatch (`orbit dispatch --headless`, ops/dispatch_headless.mjs), per
+provider. Each statement is marked **observed**, with the runs or fixture it rests on, or **not verified**. The run
+records are the dev machine's `.orbit/dispatch/` folders from 2026-10-29 to 2026-11-26, re-read on 2026-11-27. They
+are evidence for the builds that made them, not a guarantee for a later one: recheck after an upgrade.
+
+- **claude**: no browser tool and no computer-use tool. **Observed** in 74 headless runs on Claude Code 2.1.308 to
+  2.1.311: the `tools` list of every `system` `init` event has no Claude in Chrome, computer-use or Playwright tool.
+  Their MCP servers were context7, design-map, a read-only database and claude.ai connectors. `providerArgs` passes
+  `-p` `--output-format` `stream-json` `--verbose` `--session-id`, and neither `--chrome` nor `--no-chrome`, so the
+  CLI's own default decides. That default is **not verified** on Claude Code 2.1.326, the build installed on
+  2026-11-27, which still lists both flags in `claude --help`.
+- **codex**: no browser or computer-use call. **Observed** in 163 headless runs (2026-10-29 to 2026-11-26): their
+  completed `mcp_tool_call` items went only to `design-map` and `codex_apps` (GitHub, Refero). Their other items were
+  commands, file changes, messages and web searches. Whether a run is offered the tools is **not verified**. Codex's
+  event stream lists no tools, and codex-cli 0.171.0's `codex features list` shows `computer_use`, `browser_use`,
+  `browser_use_external` and `in_app_browser` stable and on. Orbit's isolated Codex launches turn them off
+  (`CODEX_DISABLE` in ops/brainstorm.mjs). The headless dispatch does not: `providerArgs` passes `exec` `--json`
+  `--output-last-message` and no `--disable`. An unrouted run reads `~/.codex/config.toml`, so it loads any MCP
+  server declared there, a Playwright server included. A routed run's worker home
+  (`~/.orbit/router/workers/<provider>/config.toml`) declared none on 2026-11-27.
+- **mirror**: no browser tool and no computer-use tool, from the adapter's contract: `exec` loads no extensions, and
+  the isolated executor's allowlist is the seven workspace file and shell tools ([Mirror native
+  adapter](#mirror-native-adapter)). 5 recorded runs (2026-10-30) used no browser, but they kept no event stream, so
+  their tool lists are **not verified**.
+- **antigravity**: a browser tool is reported, and computer use is **not verified**. **Observed** in the fixtures
+  from live `agy 1.5.17` and `agy 1.5.18` runs: `init.tools` in tests/fixtures/antigravity/success.ndjson lists
+  `browser_click_element`. The fixtures trim that list, and no Orbit dispatch of agy is recorded. Whether the tool
+  drives a real browser in a headless run, and whether agy has a computer-use tool, are **not verified**.
+
+A task cannot keep itself off a worker that lacks a browser. Nothing that launches reads
+`spec.capabilities.required`, so `required: [browser]` keeps no worker off a task. Backlog lint and readiness only
+check that its ids are in templates/capabilities.yaml (ops/task-spec.mjs). `orbit drain --check` compiles them into
+an order that no launch reads (ops/plan_compile.mjs). The launch log records them as the run's `capability` tag
+(lib/router/launch-log.mjs). That catalogue also lists `browser` among the `tools` of the claude routes, which the
+headless runs above do not show. So dispatch a task that needs a browser to an attended session yourself: a
+headless worker does not refuse it.
+
+## Adding a provider
+
+A new provider is ready to launch when this page states, for it:
+
+1. The version checked, its date, and its live documentation index.
+2. Every launch site that can start it, with the file and line and the flags passed there, added to the launch
+   table so the test checks them.
+3. Its sandbox in each mode Orbit uses: unit and dispatch (full access, approvals off) and read-only (SEEDLING,
+   Einstein, Socrates), with the writable folders and denied credentials of the read-only one.
+4. What it lacks against Claude Code: a budget cap (and the time cap Orbit enforces instead), asking the operator,
+   hooks, plugin commands, cost reporting, resume. Each gap gets a row, never a silent default.
+5. How its session identity is assigned and published, and how its usage and context are read.
+6. Which AGENTS.md guards cover it, in the guard table's provider column.
+7. How it reads AGENTS.md and finds skills, so the repository's rules reach it.
+8. How yolo applies to it (the flag in `plugin/lib/autonomy.mjs`, or why none is needed), and how it asks a
+   question or why it cannot.
+9. Its row in the harness registry, chain/harnesses.mjs: how it is metered, whether it resumes, which guards
+   cover it, its sandbox translation and headroom reader by name, its model pattern, default model, effort values
+   and time cap. Plan-check, the program budget, headroom advice and the account fetch read the row; the run-log
+   `provider` fields accept its id once the row exists (tests/harnesses.test.mjs pins the rows).
+
+10. Its row in `MORSE_CAPABILITIES` (chain/harnesses.mjs): what Morse may rely on it for, per launch mode, with the
+   evidence for each capability, and its fallback (below, "Morse").
+
+## Morse
+
+What Morse, the project coordinator ([MORSE.md](MORSE.md)), relies on each harness for, per launch mode. `qualified`
+is Orbit's own mechanism and its test; `documented` is the provider's documentation, used only for a client version a
+probe recorded (`orbit morse probe` for Claude's answer, wake and pause and Codex app-server's capture, answer, pause, notice and wake, else `orbit morse qualify`; kept in `~/.config/orbit/morse-qualifications.json`); a blank cell is unsupported,
+and its fallback is the operator's route: the question stays in FOR YOU and the session asks as it always has. Read on
+2026-11-15; the Codex `app-server` row was read from codex-cli 0.169.0 (docs/research/morse-codex-app-server.md) on
+2026-11-17. No client version has been probed yet.
+
+| Harness, mode | Capture a question | Answer it and continue | Notice | Pause, prove writers stopped |
+| --- | --- | --- | --- | --- |
+| Claude, interactive | qualified: the Morse hook on AskUserQuestion (tests/morse-claude.test.mjs) | documented: PreToolUse `allow` with `updatedInput.answers` ([hooks](https://code.claude.com/docs/en/hooks#tools-that-require-user-interaction)) | qualified: the Morse hook at turn boundaries | documented: `orbit morse transfer release` |
+| Claude, headless (`-p`) | qualified: `orbit morse ask`, whose output is the answer (AskUserQuestion is not offered without a permission host) | qualified: the same command | qualified: the Morse hook, and the run inbox's | documented |
+| Codex, `exec` | qualified: `orbit morse ask` | qualified: the same command | qualified: `orbit morse inbox` by prose, and the run inbox's | |
+| Codex, `app-server` (`morse.codex`) | documented: `item/tool/requestUserInput`, correlated by thread, turn, item and request id, in Default mode only with the thread config `features.default_mode_request_user_input` (codex-cli 0.169.0; else `orbit morse ask`) | documented: the response `{ answers: { <id>: { answers: [...] } } }` while the request is pending, accepted by 0.169.0; Morse sends it only where answering is probed for the version, else the question is the operator's | documented: a new turn on the completed thread; wake by `thread/resume` | documented: `turn/interrupt` ends the turn as interrupted; the child is stopped and reaped before the run ends |
+| Codex, interactive tab | observed in FOR YOU only | | | |
+| Mirror, `exec` | | | | |
+| Mirror, ACP | documented: ACP client sessions ([Mirror CLI](https://github.com/reflection-oss/mirror/blob/main/mirror-cli/README.md)) | | | |
+
+Codex approval requests (`item/commandExecution/requestApproval`, `item/fileChange/requestApproval`,
+`item/permissions/requestApproval`) become permission questions that only the operator decides; Morse never sends a
+decision for them. Claude's `crossSessionInbound: accept` (`morse.inbound`) removes delivery holds for a launch Morse
+enrolls; it is recipient-wide, and a peer message still cannot approve a permission prompt
+([cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging)).
+
+### Codex project-map refresh isolation
+
+`ops/design_map_refresh.mjs` selects the provider explicitly; Claude remains the default. The Codex branch of
+`invokeProvider` in `ops/design_map_distill.mjs` runs in an empty temporary cwd, strips Orbit, chain and Claude
+session variables, ignores user configuration and execpolicy rules, and sets `project_doc_max_bytes=0`.
+Read-only sandboxing and `approval_policy="never"` are explicit. Apps, both multi-agent routes, shell execution,
+plugins, hooks, browser/computer use, image tools and web search are disabled. Ignoring user config prevents
+configured MCP servers from loading; authentication still uses the caller's normal Codex home. The final reply
+comes from a schema-constrained output file and is validated again before use. It does not use `--ephemeral`:
+Codex's persisted session quota evidence remains available to the fresh weekly gate.
+
+The caller bounds serial launches and the process-group timeout, reads Codex headroom before every turn, and
+keeps unreported dollar cost unknown. See [project refresh budgets and resume](DESIGN-MAP.md#keeping-the-project-map-current)
+for the 24-turn, 120000 ms per-turn and 600000 ms invocation ceilings and provider/model provenance rules.
+The launch follows the [official non-interactive CLI contract](https://learn.chatgpt.com/docs/non-interactive-mode).
+
+## Mirror native adapter
+
+Mirror (`mirror`, Reflection's coding agent) is the native harness for Beam through a hosted provider
+(NF-MVOJ06M8FWHS). Orbit connects to it at its boundaries through one shared module, `lib/mirror-adapter.mjs`:
+Mirror owns its toolset, conversation and inference; Orbit hands it a brief in a worktree, reads back what it prints
+and records, plans an interactive resume and ends a run within a bound. Orbit implements no inference and no tool
+loop. Three consumers are wired, all unattended worker seats: the Beam (Mirror) dispatch of a backlog task from
+BACKLOG or `task mirror-tab`, its NOT LANDED and WORKTREES resume and its closure's actuals, through
+`ops/mirror_dispatch.mjs` (EN-MVOJ0ANQA7FO; [OPS-MENU.md, "Beam (Mirror) dispatch"](OPS-MENU.md#beam-mirror-dispatch));
+headless dispatch, `orbit dispatch <id> --headless --provider mirror`, through `ops/dispatch_headless.mjs`, one
+unattended turn on the brief in the task worktree, recorded under `.orbit/dispatch/<run>/` and the Ops launch record
+(EN-MVOJ0ATHSDVY); and BATCH units, `engine.provider: mirror` with `engine.model: Beam-1.0-501B-A23B` and `engine.model_provider: reflection`, through
+`chain/mirror-agent.mjs` ([BATCH.md, "Mirror workers"](BATCH.md#unit-providers); EN-MVOJ0ATHSDVY). The harness
+registry (`chain/harnesses.mjs`) holds the `mirror` row: `metering: metered-dollars` (dollars capped at the hosted
+provider, unknown here, no allowance), a `model_pattern` that matches nothing so a model enters only by its row (the
+OpenRouter Beam slug has a Codex row and a Mirror row, looked up by harness; Reflection has its own Mirror row), `default_model: reflection/beam-1.0-501b-a23b` for existing BATCH plans,
+Mirror's own effort values, `time_limited`, no resume, no sandbox translation and no headroom reader, so the
+read-only seats and headroom refuse or skip it by that field. The run-log `provider` fields accept `mirror`, and a
+Mirror unit's launch records `model_provider`, `host` (the endpoint) and `cli_version`. The rest stays **proposed**:
+the seats listed at the end of this section.
+
+| Fact | Mirror | Checked against |
+|---|---|---|
+| Version checked | `mirror 0.1.1` (PyPI `reflection-mirror`, `uv tool install reflection-mirror`), 2026-10-30. The README documents no pinned-release install: `uv tool install reflection-mirror==0.1.1` reinstalls this one, and `MIRROR_SKIP_UPDATE=1` (or `--no-update`, which the adapter always passes) keeps it from updating itself | mirror 0.1.1 |
+| Sources | https://github.com/reflection-oss/mirror/blob/main/mirror-cli/README.md ("Noninteractive use", "Providers and models", "Conversations and context", "Configuration files", "Local data and safety"); https://developers.reflection.ai/coding-agents-quickstart ; the release's own `mirror/cli/main.py`, `noninteractive.py`, `onboarding.py`, `cli_store.py`, `models.py` and protocol descriptors, read from the installed package | mirror 0.1.1, 2026-10-30 |
+| The hosted routes | Ops and headless dispatch default to `--api reflection --model Beam-1.0-501B-A23B`, keyed by `REFLECTION_API_KEY`, endpoint `https://api.reflection.ai/openai/v1`. The native tool-using route was qualified by RS-MVUBTHCDWW48 (#960), recorded in [the native Mirror probe](research/model-intake-harnesses.md#native-mirror-probe-2026-10-30). OpenRouter remains selectable with `--api openrouter --model reflection/beam-1.0-501b-a23b` and `OPENROUTER_API_KEY`, endpoint `https://openrouter.ai/api/v1`, but is unqualified for tool-using Mirror turns. RS-MVU7LQEKURME (#941) found the Codex door's OpenRouter Responses bridge fails tool-result continuations; Mirror uses Chat Completions, whose OpenRouter route has not been qualified | mirror 0.1.1; RS-MVUBTHCDWW48 |
+| Endpoint protection | Reflection has no base-URL environment override: `models.base_env('reflection')` returns `None`; the worker's `REFLECTION_BASE_URL` is a constant, and `reflection_key` rejects custom URLs. Setting an environment variable with that name does not redirect Reflection. For Reflection the adapter passes `--api reflection`, and dispatch accepts no `--base-url` flag. OpenRouter honors `OPENROUTER_BASE_URL`, so the adapter refuses launches on OpenRouter when it is set | mirror 0.1.1 installed `mirror/cli/models.py`; [worker source](https://github.com/reflection-oss/mirror/blob/main/mirror-agent/src/providers/reflection.rs) |
+| Authentication | The selected provider's key must be in the launch environment (presence checked, value never logged or recorded); `exec` refuses `--api-key`. Orbit requires `REFLECTION_API_KEY` for Reflection even though Mirror can also use its own saved credential. No fallback to another host or key | mirror 0.1.1 (main._parse_args, models.key_env) |
+| Consent | `exec` runs only where the operator opened Mirror interactively once: `~/.mirror/config.json` must hold `usage_warning_acknowledged` and the resolved worktree in `trusted_directories`, else `mirror: open Mirror interactively in this directory...` (exit 1, captured 2026-10-30). The adapter reads that (`preflight`, `consentStatus`) and never writes it. Trust is per resolved directory, so a fresh worktree is untrusted until opened. Decided for dispatch (EN-MVOJ0ANQA7FO, an agent decision): `ops/mirror_dispatch.mjs` records trust for the task worktree on the operator's behalf, only for a linked worktree of the adopted repository and only once the operator has accepted the usage notice themselves (Orbit never acknowledges that); it says so in the tab and names the undo (remove the folder from `trusted_directories`). Any other folder is refused with "open mirror there yourself" | mirror 0.1.1 (onboarding.ensure_consent) |
+| Unattended launch | `exec -` with the brief on stdin (up to 8 MiB); Mirror prints `mirror: session <32 hex>` on stderr, the final answer on stdout and exits 0, or `mirror: <reason>` and exit 1, or 128+signal when interrupted. The adapter's outcome is `answered`, `failed` (with a kind: credentials, approval, consent, startup, limits, provider, other), `interrupted` or `unknown`; exit 0 without an answer is unknown, and an answered run is a completed turn, never task success. A BATCH unit logs that outcome as `agent-exited`; a headless dispatch writes it to `exit.json` | mirror 0.1.1 (noninteractive.run, _answer) |
+| Permissions | `--approval-mode auto` approves every tool call (full account access, no sandbox); `approve` is exec's default, where a tool call that needs approval fails the turn. Neither is a read-only sandbox. The explicit headless isolated executor below binds these tools to a writable VM. No Orbit plugin hook runs in a Mirror session; the git hooks hold, as the Codex column of the AGENTS.md guard table says | mirror 0.1.1; README "Local data and safety" |
+| Asking the operator | Not in `exec`: approvals fail and nothing prompts. Interactive Mirror asks in its own UI | mirror 0.1.1 (noninteractive._answer) |
+| Budget cap | None in dollars or minutes: `--max-iterations` caps model/tool loop turns only. A consumer keeps Orbit's own time cap and ends the process group through the adapter's `cancel` (SIGTERM, then SIGKILL within the bound): a BATCH unit's `limits.agent_minutes` (`agent-time-limit`, `budget: agent time limit`), a headless dispatch's SIGTERM. The dollar cap is the provider's: set a spend limit on the selected hosted provider account; Orbit meters the unit `metered-dollars`, cost unknown | mirror 0.1.1 |
+| Cost and usage | No cost anywhere; tokens only. `exec` prints no usage; per-request `Usage` records (prompt, completion, cached, cache-write tokens) sit as protobuf `AgentMessage` payloads in `~/.mirror/state.db` (`$MIRROR_STATE_DB` or `--database`), which `readSessionUsage` sums once per entry id into Orbit's four buckets; a record it cannot normalise leaves the total unknown | mirror 0.1.1 (agent_pb2, session_usage) |
+| Session identity | Mirror assigns it (a 32-hex conversation id) and prints it on stderr; Orbit cannot choose it. `~/.mirror/cli.db` (`$MIRROR_CLI_DB`), table `cli_user_messages`, records the conversation's directory and model; its logs are `~/.mirror/logs/<id>/stderr` | mirror 0.1.1 (cli_store) |
+| Resume | Interactive only: `--conversation-id <id>` in the recorded directory (`resumePlan` refuses another directory, model or provider, and an unknown id). `exec` refuses `--conversation-id` and `--continue` (exit 2, captured 2026-10-30), so an unattended resume is refused as unsupported. Mirror records no provider, so the resume needs the launch record the adapter returns | mirror 0.1.1 (main._parse_args, _resolve_conversation) |
+| Project instructions and skills | Reads `AGENTS.md` or `CLAUDE.md` from the repository root down to the working directory, preferring `AGENTS.md`, and `~/.mirror/AGENTS.md`; skills from `.agents/skills/`, `.claude/skills/`, `~/.mirror/skills/`, `~/.agents/skills/` and `~/.claude/skills/`, so Orbit's `AGENTS.md` and the `orbit-mint` skill `install.sh` links into `~/.agents/skills` reach it. Not checked by running a session | README "Project instructions", "Skills" |
+| MCP, web and memory | MCP servers come from `~/.mirror/mcp/<name>.json` (project-local MCP is not loaded); `exec` loads no extensions, so their tools are not expected in an unattended run, which is not verified against a configured server. Web tools appear only when `YOU_API_KEY`, `TAVILY_API_KEY` or `FIRECRAWL_API_KEY` is in the launch environment, which Orbit does not provision. Mirror's memory store (`~/.mirror/memory`, when the operator enabled it) is shared across its sessions. Mirror sends anonymous feature analytics unless `analytics: false` in its config | README "MCP connections", "Web search"; mirror 0.1.1 (main._worker_config) |
+| Model selection | Explicit `--model` always; the adapter refuses an empty or flag-shaped id. A dispatch (Ops or headless) selects `reflection` and `Beam-1.0-501B-A23B` explicitly (`BEAM` in `ops/mirror_dispatch.mjs`) and records both on the launch. A plan names the pair itself (`engine.model`, `engine.model_provider`) and plan-check checks it against the `mirror` model rows in chain/harnesses.mjs (EN-MVOJ0ATHSDVY) | mirror 0.1.1 |
+
+The adapter's command lines, paired with the module by the operator-docs test (the flags within 20 lines of the
+cited line) and with the fixture executable by [tests/mirror-adapter.test.mjs](../tests/mirror-adapter.test.mjs),
+which proves the exact argv, cwd, stdin and environment:
+
+| Site | Flow | Flags the adapter passes | Checked against |
+|---|---|---|---|
+| `lib/mirror-adapter.mjs:405` | Unattended launch (`launchPlan`, `launch`): the first turn of a Beam (Mirror) dispatch (`ops/mirror_dispatch.mjs run`), a headless dispatch (`ops/dispatch_headless.mjs`) and a BATCH unit (`chain/mirror-agent.mjs`) | `--no-update` `--api` `reflection` (dispatch default) or `openrouter` (explicit selection) `--model` `--approval-mode` `--reasoning-effort` `--max-iterations` `--database` `exec` `-` | mirror 0.1.1 |
+| `lib/mirror-adapter.mjs:723` | Interactive resume (`resumePlan`): the dispatch's interactive view after its first turn, and the NOT LANDED or WORKTREES resume (`ops/mirror_dispatch.mjs run --resume`) | `--no-update` `--api` `reflection` or `openrouter` (recorded host) `--model` `--conversation-id` | mirror 0.1.1 |
+
+What the module advertises (`CAPABILITIES`), and only that: an unverified capability is `false` whether the release
+lacks it or nobody has qualified it.
+
+| Capability | Supported | How |
+|---|---|---|
+| `interactive` | yes | `mirror --no-update --api openrouter --model <id>` in a terminal; the operator's welcome screen, 2026-10-29 |
+| `unattended` | yes | `exec -` with the brief on stdin, `--approval-mode auto` for tool calls |
+| `resume` | interactive | `--conversation-id` in the recorded directory; `exec` refuses it |
+| `activity` | session-records | each step in `state.db` as it happens (`readSessionActivitySync`): tool calls, reasoning, failures; `exec` prints none, and the log at `~/.mirror/logs/<id>/stderr` stays empty at the default level. Field shapes read from live 0.1.1 sessions on 2026-11-04, not from Mirror's documentation, so a Mirror upgrade rechecks them |
+| `usage` | session-records | per-request `Usage` in `state.db`; `exec` prints none |
+| `permissions` | approval-mode | `auto` or `approve`; no hooks, no read-only sandbox |
+| `session_identity` | native | Mirror assigns the id and prints `mirror: session <id>` |
+| `budget_cap` | no | `--max-iterations` only; Orbit's time cap stands in |
+| `cost_usd` | no | tokens only |
+| `structured_output` | no | no schema flag |
+| `ask_operator` | no | `exec` cannot prompt |
+| `isolated_executor` | explicit | Reflection on macOS arm64 with a pre-provisioned VM selected by UUID and creation time |
+| `read_only_sandbox` | no | the selected VM mounts its workspace read-write |
+| `acp` | no | `mirror acp` not qualified |
+
+### Headless isolated executor
+
+On Apple Silicon, the adapter can start a fresh Reflection worker for an existing Mirror VM. Use the macOS arm64 `reflection-mirror==0.1.1` wheel and its managed Microsandbox 0.7.7 runtime. Orbit checks the package version and the native worker, guest helper and runtime against their pinned digests. It passes the sandbox configuration through Mirror's AgentRPC worker interface. The host worker owns inference and receives the Reflection credential. Its tool allowlist contains only the seven workspace file and shell tools. [Mirror worker interface](https://github.com/reflection-oss/mirror/blob/9f32e3b0b568c5689ba60546d9bad88d52c48404/mirror-agent/docs/interfaces.md#agentrpc)
+
+1. Use a dedicated Mirror HOME and its default CLI and agent databases. Keep the installed wheel, Orbit, credentials and private files outside the sandbox clone. In that HOME's Mirror settings, set `sandbox.egress` to `[]` and `sandbox.image` to a supported OCI image pinned by SHA-256. On the qualified Mac the image was `docker.io/library/python@sha256:715a063709d47191add11cccf48b4de0cdf220302070ca78d10c249f721f1da6`.
+2. Use Mirror's interactive `/sandbox` setup to install the managed runtime, prepare the image and register a disposable workspace for this task. Accept Mirror's directory notice for the clone. Keep the VM running and the saved handle open. [Mirror sandbox setup](https://github.com/reflection-oss/mirror/blob/9f32e3b0b568c5689ba60546d9bad88d52c48404/mirror-cli/README.md#sandbox-workspaces)
+3. Inspect the provisioned VM in that same HOME. The `mirror.request` label and the literal `created_at` together identify one VM incarnation. Check the workspace mount against the intended clone before copying its identity.
+
+```sh
+runtime="$HOME/.mirror/sandbox-assets/microsandbox-0.7.7-darwin-aarch64"
+export MSB_HOME="$HOME/.mirror/msb" MSB_LIBKRUNFW_PATH="$runtime/libkrunfw.dylib"
+export MSB_CONFIG_PATH="$MSB_HOME/config.json"
+"$runtime/msb" sandbox list --format json
+"$runtime/msb" sandbox inspect "$vm_name" --format json |
+  jq '{mounts: .active_config.mounts, executor: (.config.labels["mirror.request"] + "@" + .created_at)}'
+```
+
+Pass that exact identity to `launchPlan({ ..., isolatedExecutor })` or to the adapter CLI. With the dedicated HOME and `REFLECTION_API_KEY` set, the following command checks readiness without submitting a turn. For an authorized turn, use `launch` in place of `preflight` and add `--model Beam-1.0-501B-A23B --reasoning-effort low --brief "$brief_file"`. A separately installed wheel can be selected with `--executable /path/to/venv/bin/mirror`.
+
+```sh
+node lib/mirror-adapter.mjs preflight --provider reflection \
+  --worktree "$clone" --isolated-executor "$executor"
+```
+
+The adapter matches the identity to the open CLI-store handle and inspects both the saved and active VM configurations. Both must deny ingress and egress, publish zero ports and mount only the requested clone and the read-only bundled guest helper. The worker checks again at startup. Orbit withholds the worker's RPC address from the headless client until a second inspection verifies the same incarnation. After that check the worker gate writes `orbit: verified isolated executor <UUID>@<created_at>` to `~/.mirror/logs/<session>/stderr`. Missing identities, stale handles, a stopped or replaced VM, and build or policy mismatches refuse before the client can submit the brief. An isolated launch record also refuses unrestricted interactive resume. Omit the selector to use the existing unrestricted launch. Dispatch and BATCH use their existing selection.
+
+**Offline Mac evidence, 2026-11-19.** On macOS 26.6.2 (25G83), session `4ac626e8bcb5479c89ec1c8e58df7d82` used the production adapter with a dummy key and external connections denied for the host launch. The native worker's startup configuration contained the requested VM UUID and the seven-tool allowlist. Its host process held the dummy key. Through that worker's AgentRPC `CallTool`, `read` returned the fixture from the mounted clone and reported ENOENT for an existing host-only file. The `bash` tool reported Linux, and the key was absent from its environment and all process environments it could read under `/proc`. Guest TCP to an unrelated IP on port 443 was refused and the Reflection hostname failed to resolve. Independent inspection found empty ingress and egress rule lists in the running VM. The strict host profile also denied the Python frontend’s loopback gRPC connection. The tool checks used a direct connection to that same worker. A separate diagnostic with a broader host profile delivered the brief and returned HTTP 401 for the dummy key. The production adapter also refused missing, unknown and stale identities. CI uses disposable process fixtures. [Spike and unrestricted controls](../backlog/rs-mwn3d3dx7o4o.md#native-observations-2026-11-19-utc)
+
+**Authenticated Mac evidence, 2026-11-19.** On this pinned configuration the production adapter verified the same VM for the dummy-key controls and the authenticated turn. The guest could read the fixture, could not see a host-only file or provider keys, and received ECONNREFUSED for an outbound TCP connection to an address the host could reach. In the live session Beam called `read` once and returned the fresh fixture value. Both assistant records identify Reflection `Beam-1.0-501B-A23B` at low effort. The one-turn grant is consumed. Mirror reported token usage only, and Orbit retained the USD 0 reservation. [Native controls and accounting](../backlog/rs-mwn3d3dx7o4o.md#authenticated-isolated-executor-2026-11-19-utc) · [Source receipt](research/mirror-isolated-executor-receipt.json)
+
+Evidence and its provenance. The fixture `mirror` in the test reproduces exec's printed contract from the release's
+source and from no-model runs captured on 2026-10-30 (the consent refusal, the missing-key refusal, exec's rejection
+of resume flags); the record fixtures use the release's own SQLite schema, and their `AgentMessage` payloads were
+encoded with its protobuf descriptors, so the decoder is checked against Mirror's encoding rather than a copy of
+itself. For that adapter fixture qualification, the real binary was run only in those refusing modes, under a temporary HOME, with no model call. None of
+this fixture evidence is real-model qualification. The separately authorized Reflection probe above supplies the tool-using evidence; a live trial still needs its own endpoint, spend cap and run authorisation.
+
+The dispatch consumer, what it proves and what it does not. `ops/mirror_dispatch.mjs` runs the brief as one `exec`
+turn (Mirror's interactive session takes no prompt from the command line; a positional argument selects `exec`),
+records the conversation id Mirror prints, then opens that conversation in the tab with `--conversation-id`; a resume
+opens the recorded conversation after the adapter checks it against Mirror's store, and a fresh start is a new
+`exec` turn on the task record. The launch record (`<main>/.orbit/mirror/<worktree>-<hash>/record.json`) holds the
+provider, model, worktree, conversation, pid and phase; the worktree's lock is `orbit:session=mirror:<ms>`; a
+closure reads the record (through `ORBIT_MIRROR_RECORD` in Mirror's environment, or the worktree's own record under
+that lock) and the agent store for `{ session, harness: mirror, model, usage }`. [tests/mirror-dispatch.test.mjs](../tests/mirror-dispatch.test.mjs)
+drives the real shell entry points and the backlog CLI against a fixture `mirror` that reproduces exec's printed
+contract and its store row; `claude` and `codex` on the same scratch PATH are asserted never to run. Not proven, and
+said so: that Mirror's tools inherit the launch environment (`ORBIT_MIRROR_RECORD` is a convenience; the worktree
+record under Mirror's lock is the fallback), any turn state for the tab title (none is shown), and anything about a
+real model turn. An exec turn outside yolo runs with `--approval-mode approve`, so the first tool call that needs
+approval ends it and the operator continues in the interactive view; in yolo the turn runs with `auto`.
+
+The worker consumers (EN-MVOJ0ATHSDVY), what they prove and what they do not. A BATCH unit runs in the main checkout
+like a Claude or Codex unit; `chain/mirror.mjs preflight` refuses the launch before anything is held when the
+executable, the key's presence, the hosted route or the operator's consent for that folder is missing, and the
+monitor publishes the native session, enforces the time cap and logs `agent-exited` and `agent-usage` from the store.
+Those events retain the model, hosted provider, endpoint and CLI version when the bounded version probe succeeds.
+A headless dispatch trusts the task worktree on the operator's behalf as the Ops dispatch does, runs one turn and
+never resumes it. Offline fixtures exercise both consumers, including automatic `beam-low` launches and prelaunch build refusals.
+The unrestricted root worker has real-model qualification on Mirror 0.1.1 and Reflection at low effort. The
+native session records confirm a tool result and its continuation. A new live turn needs its own authorization
+and spend bound. [tests/mirror-workers.test.mjs](../tests/mirror-workers.test.mjs) · [Router evidence and held boundaries](research/model-routing-probes.md#mirror-qualification)
+
+Capabilities not offered, each **proposed** until qualified on its own: a read-only Mirror for SEEDLING, Einstein,
+Socrates or the design-map refresh (the registry row has no sandbox translation, and each seat refuses `mirror`
+before launch); supervisor and boundary seats and `program ask` (Claude-only; a Mirror model is refused there);
+unattended resume (`exec` refuses `--conversation-id`, so a crashed unit is recovered with a fresh turn); a design-map
+study arm; `mirror acp`; structured output.
+
+## Antigravity adapter
+
+`lib/antigravity-adapter.mjs` is the boundary to Google's Antigravity CLI, the harness Orbit runs the Gemini 4 models
+through on a project's own Gemini API key (`google`) or a dedicated Google subscription worker (`google-sub`) (NF-MWWRKC0OCHUR). Antigravity owns its tools, conversation and inference;
+Orbit hands it one brief in a worktree and reads back the events it prints. Its registry row is the `antigravity`
+row in chain/harnesses.mjs: `metered-dollars`, git hooks plus Orbit's Antigravity plugin (`plugin/antigravity/orbit/`), no read-only sandbox, no account window, BATCH units
+([Antigravity workers](BATCH.md#antigravity-workers)), and model rows for the five slugs the Router pins (`gemini-4-hydrogen-low`, `gemini-4-hydrogen-xhigh`, `gemini-4-carbon-medium`, `gemini-4-neon-high` and `gemini-4-neon-xhigh`).
+
+**What the facts rest on.** The adapter was written from Google's documentation (https://antigravity.google/docs/cli/headless/,
+/docs/cli/reference/, /docs/install, /docs/cli/troubleshooting/), then checked by live runs of the installed `agy 1.5.17`
+on 2026-11-26 (T-MWWVV57PZYIT) and of `agy 1.5.18`, the checked release, on 2026-11-27 (T-MWXIG6T3TR3C) and 2026-11-28, each under a
+scratch worker home, on `gemini-4-hydrogen-low` and `gemini-4-neon-xhigh`. `AGY_CHECKED.facts` marks each fact `observed`:
+
+- `agy --version` prints the bare number (`1.5.18`) and, under a scratch HOME, writes nothing there. The first run of
+  a newly written `agy` takes longer: macOS checks the new executable (over 200 MB) before it starts, and 1.5.18's
+  first `--version` took 3.1 to 3.4 s, against well under a second once warm. Orbit's agy probes (preflight,
+  activation, the launch-time build check) wait up to 15 s (`VERSION_TIMEOUT_MS`, lib/harness-version.mjs); the 2 s
+  they had before read no build at all, so on 2026-11-26 activation reported `antigravity executable/build unavailable`
+  while `agy --version` printed 1.5.18. A probe that still times out says so, and running `agy --version` once by hand
+  clears it. The other harnesses are as slow on a first run (claude 2.1.326 4.3 s, codex 0.171.0 6.2 s, measured
+  2026-11-27), so every router build probe shares that bound (docs/ROUTER.md, "Launch sites").
+- `AGY_CLI_DISABLE_AUTO_UPDATE=true` holds the release: agy logs "Auto-update disabled via environment variable". With
+  `AGY_CLI_DISABLE_AUTO_UPDATE=1`, which Orbit passed until 1.5.18, or with the variable unset, every run that starts
+  a session spawns agy's background updater (`auto_updater.go`: "Spawned background update process"), which replaces
+  `~/.local/bin/agy` when Google has published a newer release. See **Holding the release** below.
+- The stream is compact NDJSON: `init` (`model`, `cwd`, `tools`, `permission_mode`), `step_update` (step types
+  `user_input`, `agent_response`, `tool`, `system_message`, `error_message`) and one `result` (`conversation_id`,
+  `status`, `response`, `error`, `usage`).
+- `--effort` beside a slug that names the same effort is accepted; a different one is refused by agy itself
+  ("--model gemini-4-hydrogen-low conflicts with --effort=high", exit 1), as the adapter refuses it first.
+- Usage: `input_tokens` is the uncached input; `cache_read_tokens` is a bucket of its own that can exceed it and that
+  `total_tokens` never counts; `total_tokens` is input + output, with thinking already inside output.
+- Without `--dangerously-skip-permissions`, `init` reports `request-review`, a command needing approval is refused,
+  and the run still exits 0 with `status: SUCCESS` and an empty response; the `result` lists them in `denied_actions`.
+  stderr says: "a tool required the "write_file" permission that headless mode cannot prompt for, so it was
+  auto-denied" (on 1.5.17 the refused tool was a command).
+- With `modelProvider: gemini` and no `GEMINI_API_KEY`, agy refuses to start (exit 1). Under a HOME with no settings
+  and no key, agy asks for its own login, waits 60 s and fails (`status: ERROR`, "authentication failed or timed out",
+  no tokens). On 1.5.17 this ran while a Google sign-in was cached on the operator's account, so a separate HOME does
+  keep the sign-in out of reach; on 1.5.18 no sign-in was cached (the operator had signed out), so that run shows the
+  login request, not a hidden sign-in.
+- A key whose billing account has a $0 prepay balance fails mid-turn with HTTP 402 ("Your prepayment credits are
+  depleted"), `status: ERROR`, exit 3: Google's prepay balance is a hard stop (observed on 1.5.17; a funded balance
+  cannot repeat it). On 1.5.18 a key the API rejects fails on the same path: HTTP 400 "API key not valid",
+  `status: ERROR`, exit 3, no tokens.
+- `gemini-4-neon-xhigh` with `--effort xhigh` answered a live `agy 1.5.18` turn on 2026-11-28, reporting
+  `input_tokens`, `output_tokens` (with `thinking_tokens` inside it), `cache_read_tokens` separately and
+  `total_tokens = input + output` ([neon-xhigh fixture](../tests/fixtures/antigravity/neon-xhigh-success.ndjson)).
+- Loading `plugin/antigravity/orbit/` via the worker home's `settings.json` (`plugins`) on `agy 1.5.18` (2026-11-28)
+  denied both a forbidden `.codex/rules/*.rules` prefix rule and a `.codex/hooks.json` `PreToolUse` exit-2 hook before
+  either command executed ([rule denial](../tests/fixtures/antigravity/codex-controls-rule.jsonl),
+  [hook denial](../tests/fixtures/antigravity/codex-controls-hook.jsonl)). `agy` still exited 0 with `status: SUCCESS`,
+  emitting a `step_update` tool error with `"tool call denied by pre-tool hook:"`; `readOutcome()` marks those turns
+  `failed` (`hook_denied`).
+
+Not checked: whether Google's bill matches Orbit's price estimate (chain/prices.json). The fixture streams in
+tests/fixtures/antigravity/ are the captured runs, trimmed of scratch paths. Activation still requires the operator's
+own `antigravity-profile` record on each machine ([ROUTER-ADOPTING.md](ROUTER-ADOPTING.md#adopting-gemini-in-a-project)).
+
+**Holding the release.** The adapter refuses every release but `AGY_CHECKED.version`, so an update takes every Gemini
+profile out until the new release is checked. On 2026-11-26 agy replaced 1.5.17 with 1.5.18 twelve minutes after
+the operator recorded Antigravity's G1, although `AGY_CHECKED.keep` then said `AGY_CLI_DISABLE_AUTO_UPDATE=1`. The
+operator's own interactive `agy` session, under their own HOME, ran the updater (its log: "Spawned background update
+process" at 06:55:31Z; the new `~/.local/bin/agy` is dated nine seconds later). That variable would not have stopped
+it: agy honours only `true`, and `=1` spawns the updater as an unset variable does. Orbit now passes
+`AGY_CLI_DISABLE_AUTO_UPDATE=true` on every launch and probe. The operator sets the same in the shell profile, so their
+own `agy` runs hold the release too:
+
+```bash
+export AGY_CLI_DISABLE_AUTO_UPDATE=true    # in ~/.zshrc (or the profile of whichever shell runs agy)
+```
+
+To move to a newer release on purpose, run `agy update` and requalify the adapter on it, as T-MWXIG6T3TR3C did for 1.5.18.
+
+**Launch.** `agy -p <brief> --output-format stream-json --model <slug> --effort <effort> --dangerously-skip-permissions`
+in the worktree, with HOME set to the dedicated google worker home, `GEMINI_API_KEY` as Orbit resolved it,
+`AGY_CLI_DISABLE_AUTO_UPDATE=true` to keep the checked release, and the effective `user.name` and `user.email`
+read by Git in the worktree. The worker's global Git config points at `/dev/null`. The slug carries its effort
+(`gemini-4-neon-high`); the adapter passes the same value as `--effort` and refuses a contradicting one. The brief
+travels in argv, so it is capped at 256 KiB.
+
+**Credentials and the worker home.** API-key mode (`google`) needs `{"modelProvider": "gemini"}` in
+`~/.gemini/antigravity-cli/settings.json` and `GEMINI_API_KEY`; the key alone has no effect, and `GOOGLE_API_KEY`
+and `.env` files are not read. Subscription mode (`google-sub`) uses a separate dedicated worker home
+(`~/.orbit/router/workers/google-sub`) with a Google sign-in under that home and no API key. Both homes register
+Orbit's Antigravity plugin (`plugin/antigravity/orbit/`) in `settings.json` (`plugins`). No flag names a home folder,
+so the worker home is the process's HOME:
+`orbit router provider-home --provider google [--home <dir>] [--check]` (or `--provider google-sub`) prepares the
+dedicated worker home, copies no credential and links no keychain into it, and refuses an existing different
+settings file and the operator's own HOME by any path. Google sign-in tokens live in the OS keychain (the macOS item
+`Antigravity CLI`), which a process under another HOME does not find (observed above). The
+preflight refuses, naming the fix: `agy` missing, not `1.5.18`, or its `--version` unanswered within 15 s; `GEMINI_API_KEY` unset (in API-key mode); `GOOGLE_GEMINI_BASE_URL`
+set (it would redirect the endpoint from https://generativelanguage.googleapis.com); `AGY_ADC_AUTH` set (it would
+sign in with application-default credentials); worker settings without `"modelProvider": "gemini"` (in API-key mode); and a worker
+home that is the operator's HOME or shares its `~/.gemini`.
+
+At launch the monitor resolves `ORBIT_ANTIGRAVITY_GITHUB_TOKEN` from the dispatch environment or the project's
+Keychain account. The worker and its child processes receive this one-repository fine-grained token as `GH_TOKEN`.
+Git calls `gh auth git-credential` for HTTPS on github.com. Standard github.com SSH origins are rewritten to
+HTTPS in process-local Git settings. The worker can push its branch and open its pull request without a stored
+login. See [Adopting Gemini in a project](ROUTER-ADOPTING.md#adopting-gemini-in-a-project).
+
+**Outcome.** A run is answered only when its `result` event says `SUCCESS` with a response, it exits 0, `init`
+reports `always-proceed`, stderr names no denied action and no `step_update` tool error records a pre-tool hook denial
+(`hook_denied`). agy exits 0, with `SUCCESS`, when it denies an action or a PreToolUse hook denies a tool call, so
+neither the exit code nor the status alone makes a run answered. A run agy refused before starting a session (no
+`init`) fails with agy's own error. A stream with no `result` is unknown; `CANCELED` or `INTERRUPTED` is interrupted;
+any other status fails. Usage comes from the `result` event in Orbit's four buckets: input, cache reads apart from
+it, output with thinking inside, `cache_creation` 0; a `total_tokens` that is neither input + output nor that plus
+thinking leaves usage unknown.
+
+**What it lacks against Claude Code**, each a gap rather than a default: no dollar or turn cap (Orbit's paid
+reservation and the google bound cap the spend in API-key mode, `--print-timeout` bounds time when given); no cost from the CLI
+(chain/antigravity.mjs prices tokens at Google's list rates in chain/prices.json, null when unknown); no way to ask
+the operator in a headless turn; no unattended resume (interactive resume opens `agy --resume <id>` in a new tab
+under the dedicated worker home without `--dangerously-skip-permissions`); no read-only mode; no Router children.
+Orbit's Antigravity plugin (`plugin/antigravity/orbit/`) provides `SessionStart`, `PreToolUse` and `PreInvocation`
+hooks for `.codex` project controls and installed-copy/rule-bypass guards in worker homes.
+Session identity is the `conversation_id` the stream names, recorded in run.json. Yolo applies through
+`plugin/lib/autonomy.mjs`'s `--dangerously-skip-permissions`, and the pinned dispatch refuses where yolo is off. The
+brief carries Orbit's rules; whether `agy` reads AGENTS.md itself is not checked. Morse's row
+(`MORSE_CAPABILITIES.antigravity`) covers `discover` and `evidence` only ([MORSE.md](MORSE.md#antigravity)).
+
+[tests/antigravity-adapter.test.mjs](../tests/antigravity-adapter.test.mjs) drives the adapter against a fixture
+`agy`; the pinned dispatch is in [tests/dispatch-headless.test.mjs](../tests/dispatch-headless.test.mjs). None of it
+is real-model qualification.
+
+### Project controls under Antigravity
+
+A repository with `.codex` project controls (`hooks.json`, `rules/*.rules`, `config.toml`) is enforced rather than
+blanket-refused when every control can be evaluated by Orbit's Antigravity plugin (`plugin/antigravity/orbit/`,
+backed by `lib/router/codex-controls.mjs`):
+
+- **Supported controls**: `.codex/rules/*.rules` `prefix_rule` entries with `decision = "forbidden"` or `"prompt"`
+  (both deny unattended execution before the shell runs), `.codex/hooks.json` `PreToolUse` command hooks (non-zero
+  exit or deny decision blocks execution), and supported `.codex/config.toml` keys. The plugin's `PreToolUse` hook
+  evaluates each shell command against these controls alongside Orbit's installed-copy and rule-bypass guards.
+- **Refused controls**: unsupported hook events (anything outside `PreToolUse`), malformed or untranslatable rule
+  files, unsupported `config.toml` settings, or a `.codex/agents/` directory are refused before cutting a worktree
+  (and shown in the dispatch chooser preview), because Antigravity cannot enforce them faithfully.
+- **Evidence**: live `agy 1.5.18` captures on 2026-11-28 proved both a forbidden `prefix_rule` and a `PreToolUse`
+  exit-2 hook stopped command execution before the marker file was written
+  ([rule fixture](../tests/fixtures/antigravity/codex-controls-rule.jsonl),
+  [hook fixture](../tests/fixtures/antigravity/codex-controls-hook.jsonl)), and `readOutcome()` marks those turns
+  `failed` (`hook_denied`). Covered by `tests/router-project-guards.test.mjs`, `tests/antigravity-adapter.test.mjs` and
+  `tests/dispatch-headless.test.mjs`.
+
+### Antigravity workspace mode
+
+Orbit refuses `workspace` before starting `agy`. In live headless runs on macOS arm64 on 2026-11-26,
+`agy 1.5.17` with `gemini-4-hydrogen-low` used a scratch Git repository, a separate worker HOME with
+`modelProvider: gemini`, and the project's API key. Each run used `--output-format stream-json`.
+
+| Candidate | Observed outcome |
+| --- | --- |
+| `--mode auto --sandbox` | stderr reported that auto was unavailable for this account. `init.permission_mode` was `request-review`. The first edit was auto-denied and the worktree file retained its original contents. [Stream](../tests/fixtures/antigravity/workspace-auto-fallback.ndjson) · [stderr](../tests/fixtures/antigravity/workspace-auto-fallback.stderr) |
+| `--sandbox` with `toolPermission: proceed-in-sandbox` and a single `permissions.allow` rule, `write_file(<absolute worktree>)` | The editor changed the worktree file, then soft-denied the sibling file edit. The sibling retained its original contents. The result listed the denied action and still reported `SUCCESS` with exit 0. [Stream](../tests/fixtures/antigravity/workspace-scoped-edit.ndjson) · [stderr](../tests/fixtures/antigravity/workspace-scoped-edit.stderr) |
+| Same settings, terminal tool | A shell command created a file in the run's temporary directory outside the worktree. The file was present after exit. The stream reported `proceed-in-sandbox`, `SUCCESS` and exit 0. Repeated on `agy 1.5.18` on 2026-11-27 (T-MWXIG6T3TR3C) with `TMPDIR` naming that directory: the same outcome. [Stream](../tests/fixtures/antigravity/workspace-terminal-tmp.ndjson) |
+| Same settings, terminal tool, a directory outside both the worktree and `TMPDIR` (`agy 1.5.18`) | The command needed the `unsandboxed` permission and was auto-denied. No file was created. The run still reported `SUCCESS` with exit 0 and listed the denied action. [Stream](../tests/fixtures/antigravity/workspace-terminal-outside.ndjson) · [stderr](../tests/fixtures/antigravity/workspace-terminal-outside.stderr) |
+
+Orbit's bounded small-task dispatch excludes external temporary directories from its writable roots.
+The observed terminal write rules out granting `workspace-write` to these profiles. Google documents
+temporary directories and build caches as writable in the CLI terminal sandbox. [Terminal sandbox](https://antigravity.google/docs/sandbox?tab=cli)
+
+SEEDLING, Einstein and Socrates require read-only execution. The successful worktree edit rules out using
+the scoped configuration for those seats, so `HARNESSES.antigravity.sandbox` stays `null`. Router children
+also need a qualified child boundary. Native children require Claude, and a managed writer requires an
+isolated, build-qualified Codex writer. Antigravity has neither a read-only child translation nor a qualified
+writer. [Router child checks](../lib/router/children.mjs)
+

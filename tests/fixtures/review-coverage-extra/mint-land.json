@@ -1,0 +1,17 @@
+{
+  "ops/mint_land.mjs": "tests/mint-land.test.mjs",
+  "ops/backlog_mint.mjs": "tests/mint-land.test.mjs",
+  "lib/backlog-land.mjs": [
+    "tests/mint-land.test.mjs",
+    "tests/seedling-land.test.mjs"
+  ],
+  "bin/orbit": "tests/mint-land.test.mjs",
+  ".orbit/config.json": "tests/ci-workflow.test.mjs",
+  "ops/backlog_cli.mjs": "tests/mint-land.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/mint-land.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/mint-land.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/mint-land.test.mjs",
+  "tests/helpers/owned-processes.mjs": "tests/mint-land.test.mjs",
+  "ops/stranded_tasks.mjs": "tests/mint-land.test.mjs",
+  "lib/design-map-pr.mjs": "tests/mint-land.test.mjs"
+}

@@ -1,0 +1,58 @@
+▶ phase progress: controlled 3s clock pins elapsed output and terminal spinner bytes
+  ✔ bash (569.321792ms)
+  ✔ zsh (574.883ms)
+✔ phase progress: controlled 3s clock pins elapsed output and terminal spinner bytes (1148.081083ms)
+▶ phase progress: controlled 10s clock pins elapsed output and terminal spinner bytes
+  ✖ bash (560.8225ms)
+  ✖ zsh (545.431458ms)
+✖ phase progress: controlled 10s clock pins elapsed output and terminal spinner bytes (1109.252542ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 3
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2420.128208
+
+✖ failing tests:
+
+test at tests/ops-ui.test.mjs:1468:44
+✖ bash (560.8225ms)
+  AssertionError [ERR_ASSERTION]: ["\u001b[K  \u001b[35m⠋\u001b[0m waiting on something  \u001b[2m10s\u001b[0m","\u001b[K  \u001b[35m⠙\u001b[0m waiting on something  \u001b[2m10s\u001b[0m"]
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1487:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at TestContext.test (node:internal/test_runner/test:394:20)
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1468:44)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:1468:44
+✖ zsh (545.431458ms)
+  AssertionError [ERR_ASSERTION]: ["\u001b[K  \u001b[35m⠋\u001b[0m waiting on something  \u001b[2m10s\u001b[0m","\u001b[K  \u001b[35m⠙\u001b[0m waiting on something  \u001b[2m10s\u001b[0m"]
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1487:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at TestContext.test (node:internal/test_runner/test:394:20)
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1468:44)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

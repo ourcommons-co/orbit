@@ -1,0 +1,8 @@
+{
+  "ops/design_map.mjs": "tests/design-map-jev-production.test.mjs",
+  "ops/design_map_jev.mjs": "tests/design-map-jev-production.test.mjs",
+  "ops/design_map_log.mjs": "tests/design-map-jev-production.test.mjs",
+  "ops/design_map_maps.mjs": "tests/design-map-jev-production.test.mjs",
+  "ops/design_map_mcp.mjs": "tests/design-map-jev-production.test.mjs",
+  "plugin/lib/config.mjs": "tests/design-map-jev-production.test.mjs"
+}

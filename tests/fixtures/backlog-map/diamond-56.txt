@@ -1,0 +1,53 @@
+┌───────────┬────────────────────┬─────────────────────┐
+│           │ easy to clear      │ hard to clear       │
+├───────────┼────────────────────┼─────────────────────┤
+│ major     │ T-MUV5KYG5H3L3     │ —                   │
+│ frees ≥ 5 │ build · frees 14   │                     │
+│           │ Map blockers by    │                     │
+│           │ impact and unbloc… │                     │
+│           │ ready to start     │                     │
+├───────────┼────────────────────┼─────────────────────┤
+│ minor     │ —                  │ T-MUV5RY7D8T3N      │
+│ frees < 5 │                    │ build · frees 3     │
+│           │                    │ Add /unblock: a     │
+│           │                    │ ranked Q&A that ge… │
+│           │                    │ blocked on          │
+│           │                    │   T-MUV5KYG5H3L3    │
+│           │                    │                     │
+│           │                    │ T-MUW1GN5X4RIQ      │
+│           │                    │ build · frees 3     │
+│           │                    │ Render the blocker  │
+│           │                    │ map as a quadrant…  │
+│           │                    │ blocked on          │
+│           │                    │   T-MUV5KYG5H3L3    │
+└───────────┴────────────────────┴─────────────────────┘
+
+top-down flow: the ready tasks at the top, each under
+the deepest task it waits on
+┏┓ blocker · ┌┐ only waits · ╔╗ in a cycle · ▼ waits on
+  the box above · ↑ also waits on · ⟳ waits on, closing
+  a cycle
+
+┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUV5KYG5H3L3       ┃
+┃ Map blockers by      ┃
+┃ impact and unblock…  ┃
+┃ major·easy frees 14  ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛
+            │
+            ├─────────────────────────┐
+            ▼                         ▼
+┏━━━━━━━━━━━━━━━━━━━━━━┓  ┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUV5RY7D8T3N       ┃  ┃ T-MUW1GN5X4RIQ       ┃
+┃ Add /unblock: a      ┃  ┃ Render the blocker   ┃
+┃ ranked Q&A that get… ┃  ┃ map as a quadrant t… ┃
+┃ minor·hard frees 3   ┃  ┃ minor·hard frees 3   ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛  ┗━━━━━━━━━━━━━━━━━━━━━━┛
+            │                         │
+            ├─────────────────────────┘
+            ▼
+┌──────────────────────┐
+│ EN-MUW22U84KBL5      │
+│ Warn on orbit update │
+│ when a project's ba… │
+└──────────────────────┘

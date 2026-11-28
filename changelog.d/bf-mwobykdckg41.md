@@ -1,0 +1,1 @@
+- `orbit update` makes Morse stop cancel an owned background launch even before it registers, so a paused startup cannot resume decisions after the CLI or panel acknowledges the stop. Start Morse again explicitly to run a replacement; there is no opt-out from honoring stop.

@@ -1,0 +1,5804 @@
+{
+  "version": 1,
+  "task": "RS-MVROX0P4GQBJ",
+  "judge_model": "claude-sonnet-5-5",
+  "seed": 20261028,
+  "rubric_sha256": "4c0e5de094a4f09aabee37d3d9fde62645038643deb640241a8465d1ff8179fa",
+  "rankings_sha256": "55fe9abcb70a8d635c6ecbdf38a18eee84e362c0d217787b86fecc5881f7e2bb",
+  "script_sha256": "e314274649ec5734f8490f7934f320fc2ca6c11739d882c576e5478e277e0a88",
+  "judged_at": "2026-10-28T10:12:38.184Z",
+  "cost_usd": 2.1884943,
+  "all_attempts_cost_usd": 2.1884943,
+  "queries": [
+    {
+      "id": "F001",
+      "query_sha256": "330400872f458ffaf1d5f6cd9f2633797ec42eb06ae8e91ac6e9a0fef5d13963",
+      "prompt_sha256": "121a1c0fb7e36f5451a9a3ed44553ad1c1633d83ce239b66bf6baefaefedb921",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH4C032518F0D20DDF3E7A-S1-OPS_UI_CODEX_WATCHER_READINESS_FLAKE",
+          "grade": 1
+        },
+        {
+          "code": "PH166D3F2E68D45512FFC1-S1-NO_COLOR_ENV_BREAKS_OPS_UI_TESTS",
+          "grade": 1
+        },
+        {
+          "code": "PH3B65EB2EA23D0C3D857C-S1-TEMP_HOME_STRIP_ORBIT_CHAIN",
+          "grade": 2
+        },
+        {
+          "code": "PH8065347A28641E440823-S1-VALIDATE_FOREIGN_BACKLOG_AT_READER",
+          "grade": 1
+        },
+        {
+          "code": "PH827C952189085FF9D417-S1-OPS_UI_STANDING_DECISION_KEPT",
+          "grade": 1
+        },
+        {
+          "code": "PH4A7DF50CE14EB2E02558-S1-NO_COLOR_ENV_INHERITED_FAILURES",
+          "grade": 1
+        },
+        {
+          "code": "PHFAB8ADA03979818C51B0-S1-PREVIEW_FIXTURE_ISOLATION",
+          "grade": 1
+        },
+        {
+          "code": "PHF9086CC6177B6D9A8E03-S1-INHERITED_ORBIT_ENV_VARS_MISROUTE_BACKLO",
+          "grade": 1
+        },
+        {
+          "code": "PH2D59DF4CFBC2DB60FF86-S1-STALE_ORBIT_EXPORTS_HID_OPS_ENTRIES",
+          "grade": 1
+        },
+        {
+          "code": "PH0C625E1EBCD69D02BF89-S1-INHERITED_CHAIN_ENV_ISOLATION",
+          "grade": 1
+        },
+        {
+          "code": "PHAF1EC93409066FEA26FE-S1-INHERITED_ENV_STALLS_REBASE_TEST",
+          "grade": 1
+        },
+        {
+          "code": "PH188056F47C699CAD1700-S1-STRIP_INHERITED_TEST_ENV",
+          "grade": 2
+        },
+        {
+          "code": "PHC303F66E558361AC3BE1-S1-INHERITED_NO_COLOR_BREAKS_ANSI_TESTS",
+          "grade": 1
+        },
+        {
+          "code": "PHE687726727D23558D1CB-S1-CHAIN_ENV_LEAK_GOTCHA",
+          "grade": 1
+        },
+        {
+          "code": "PHD9778C3957D075B757E6-S1-TEST_ENV_STRIP_INHERITED_VARS",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.033714,
+      "seconds": 7.134
+    },
+    {
+      "id": "F002",
+      "query_sha256": "d69ebf5df7e20a083c0e788c1d40497fb3ea493cab229b31bcae7ff582f8bd76",
+      "prompt_sha256": "13614e064f1f1e99d7fdc18b211178282492d96c58968b8a862e1e68287b64a7",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH715F799A459F149DBBD6-S1-BACKLOG_LINT_PASSES_ALL_TASK_FILES",
+          "grade": 1
+        },
+        {
+          "code": "PH14A8EA785AE287F6434F-S1-BACKLOG_LINT_BEFORE_PR",
+          "grade": 1
+        },
+        {
+          "code": "PH669FC762AC33A61DFD7D-S1-BACKLOG_LINT_PASSES_187_FILES",
+          "grade": 1
+        },
+        {
+          "code": "PHF4EA043533E69274FBA3-S1-KIND_RETROFIT_VALIDATES_BEFORE_WRITE",
+          "grade": 2
+        },
+        {
+          "code": "PHA045DC4CF313EFE79842-S1-BACKLOG_LINT_TASK_IDS_RESOLVE",
+          "grade": 0
+        },
+        {
+          "code": "PHA93E2460DBAAD1FEF9E4-S1-ROUTE_EDIT_REFUSES_UNSAFE_LAYOUT",
+          "grade": 2
+        },
+        {
+          "code": "PHC00F1F1050F4B9C68674-S1-BACKLOG_ONLY_CHANGE_RUNS_BACKLOG_LINT",
+          "grade": 1
+        },
+        {
+          "code": "PH7FBDB5A72F053422EA8F-S1-AC_EDIT_LINE_SCOPED_VERIFIED",
+          "grade": 2
+        },
+        {
+          "code": "PH68F50D2FB85261D8EF2F-S1-BACKLOG_CLI_NINE_TESTS",
+          "grade": 1
+        },
+        {
+          "code": "PH4BCD78F5763F17B1157F-S1-BACKLOG_CRITERIA_NEED_REAL_CHECK",
+          "grade": 1
+        },
+        {
+          "code": "PH93E8DA980555BFA336B4-S1-RUN_LOG_REFUSES_INVALID_EVENTS",
+          "grade": 0
+        },
+        {
+          "code": "PH7D31DCFA852B20020C45-S1-BACKLOG_LINT_CHECK",
+          "grade": 1
+        },
+        {
+          "code": "PH93B3A44BF5C25F15FAA6-S1-BACKLOG_LINT_COVERS_ALL_TASKS",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.027502,
+      "seconds": 4.218
+    },
+    {
+      "id": "F003",
+      "query_sha256": "de23b6680277bc54cbf38b3276414a294a9f21d8c6278bbf0fecf9e16f5a4835",
+      "prompt_sha256": "9c52eb50505bd0238fc7f2eeb12116e94ae04a816855e882cf43d0b35ceb41d5",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH98AA6062E67EC3E00C05-S1-OPS_PANE_SCROLL_RESET",
+          "grade": 2
+        },
+        {
+          "code": "PH3674B0E89ACF27E4AB5A-S1-UNCONDITIONAL_STATUS_RELOAD_RESET_SCROLL",
+          "grade": 2
+        },
+        {
+          "code": "PHE3B893EF6F4ED2A12E52-S1-SINGLE_CLEANUP_DEADLINE_RESIDENT_FIXTURE",
+          "grade": 1
+        },
+        {
+          "code": "PH0B46CE3FD6D71E30FACB-S1-FAKE_CLI_LAUNCHER_TESTS",
+          "grade": 1
+        },
+        {
+          "code": "PHFAB8ADA03979818C51B0-S1-CACHED_PREVIEW_AGE_UNDER_LOAD",
+          "grade": 0
+        },
+        {
+          "code": "PH0D8E4EEB1879EE0C8DB2-S1-FIXED_POLL_CLEANUP_MISSES_TERMINATION",
+          "grade": 1
+        },
+        {
+          "code": "PH3674B0E89ACF27E4AB5A-S1-CHANGE_PROBE_OVER_LONGER_TIMER",
+          "grade": 2
+        },
+        {
+          "code": "PHA26E1F24F87C0F0D38ED-S1-STATUS_VIEW_RELOADS_FULL_QUERY",
+          "grade": 2
+        },
+        {
+          "code": "PHEB17D9DE7AC2224932F3-S1-TEARDOWN_KEEPS_NORMAL_PATHS",
+          "grade": 1
+        },
+        {
+          "code": "PHBEAC8533B14AD8CD12B4-S1-NO_WIDENING_PTY_SPAWN_TIMEOUT",
+          "grade": 1
+        },
+        {
+          "code": "PHD5A09AF0D48C62DC2340-S1-TEST_LOCAL_CLOCK_OVER_TIMEOUTS",
+          "grade": 1
+        },
+        {
+          "code": "PH20CB41380F9A3E48DE29-S1-REGRESSION_NEEDS_REAL_PTY_ECHO",
+          "grade": 1
+        },
+        {
+          "code": "PHD481CAB61BB3779B6D24-S1-PTY_TIMEOUT_NOT_REPRODUCED",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.032374,
+      "seconds": 4.253
+    },
+    {
+      "id": "F004",
+      "query_sha256": "e9155c1edf8d4b37b67075b79dddedf85a2a4c75e6772df8fabb5e4c442e5119",
+      "prompt_sha256": "e2138c80007b7beead6850d1ffa5240a6a958574c0d6df13bce9877aa8b0b167",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH676F132C40208910FCDD-S1-FLAKY_FIXTURES_END_PROGRAM_RUN",
+          "grade": 2
+        },
+        {
+          "code": "PH60FE15AD9C4763578319-S1-KEEP_MAIN_MERGE_RUNS_UNCANCELLED",
+          "grade": 2
+        },
+        {
+          "code": "PH60FE15AD9C4763578319-S1-CANCELLED_BASE_RUN_STALLED_UNITS",
+          "grade": 1
+        },
+        {
+          "code": "PHD4F90B21A6FEBFAEA50D-S1-MERGE_GROUP_NO_CANCEL",
+          "grade": 2
+        },
+        {
+          "code": "PH6F1EBF693DC3EFFA392F-S1-DETACH_STDIN_RELAY_STDERR_PER_CALLER",
+          "grade": 2
+        },
+        {
+          "code": "PHCF10E258A2FDD6DF21BB-S1-ESCAPE_MINTED_TASK_PICKER_RACE",
+          "grade": 2
+        },
+        {
+          "code": "PH200A2233F15631AF1861-S1-VIEWER_KEYS_LOST_AFTER_PRODUCER_EXIT",
+          "grade": 2
+        },
+        {
+          "code": "PH6F1EBF693DC3EFFA392F-S1-SIBLING_CALLERS_FAIL_TERMIOS_ASSERTION",
+          "grade": 2
+        },
+        {
+          "code": "PHCF10E258A2FDD6DF21BB-S1-SIBLING_PRODUCERS_DETACH_STDIN",
+          "grade": 2
+        },
+        {
+          "code": "PH7BD11A9320EEDC4CDDEA-S1-MAIN_QUEUE_SERIALISED_INCIDENT",
+          "grade": 1
+        },
+        {
+          "code": "PH6F1EBF693DC3EFFA392F-S1-NODE_PRODUCER_RESTORES_TERMINAL_MODES",
+          "grade": 2
+        },
+        {
+          "code": "PH200A2233F15631AF1861-S1-ISOLATE_PRODUCER_STDIN_PIPE_STDERR",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.036148,
+      "seconds": 8.781
+    },
+    {
+      "id": "F005",
+      "query_sha256": "386c5ac6ba007e3cb063ec310ee1e2b5595bb8d21d37bae80590afa47c47bf11",
+      "prompt_sha256": "80100bae83fadbd1e208d5d1ebd2919a1e4464c16f3f9c0e2ad238cbaf2737c0",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH7F6292837C5AE45FBAC4-S1-CI_EVIDENCE_IN_PR_BODY",
+          "grade": 2
+        },
+        {
+          "code": "PH6ED090B777695CFEFCAC-S1-SUITE_GREEN_WAITS_FOR_FINAL_HEAD_CI",
+          "grade": 2
+        },
+        {
+          "code": "PHCF86BCBC8DC0C63A66E0-S1-PR_BODY_CI_EVIDENCE",
+          "grade": 2
+        },
+        {
+          "code": "PHCF86BCBC8DC0C63A66E0-S2-FINAL_HEAD_CI_OK_EVIDENCE",
+          "grade": 2
+        },
+        {
+          "code": "PH64AFA8C337A713235E50-S1-CI_EVIDENCE_RECORDS_FINAL_RUNS",
+          "grade": 2
+        },
+        {
+          "code": "PH8F5669AD9FF177C6F879-S1-PR_NAMES_CI_OK_RUN",
+          "grade": 2
+        },
+        {
+          "code": "PH81672FDEF1F6E67F4094-S1-LOCAL_GREEN_MARK_STAYS_UNSET",
+          "grade": 2
+        },
+        {
+          "code": "PH3C9DB0AD033D275CDCB2-S1-EVIDENCE_RECORD_PLACEMENT_PR_BODY",
+          "grade": 1
+        },
+        {
+          "code": "PHAD3837B8014EA1B285C0-S1-MAIN_SKIPPED_MATRIX_INHERITS_PR_EVIDENCE",
+          "grade": 1
+        },
+        {
+          "code": "PH7BE3A7982734BB2E438F-S1-CLOSURE_EVIDENCE_IN_PR_BODY",
+          "grade": 2
+        },
+        {
+          "code": "PH3C9DB0AD033D275CDCB2-S1-ACCEPTANCE_MARKS_ARE_ASSERTIONS",
+          "grade": 1
+        },
+        {
+          "code": "PH6DBE112F4C02004645A5-S1-PR_BODY_TIMESTAMP_DRIFT",
+          "grade": 1
+        },
+        {
+          "code": "PH8A1AED2995CE089190B7-S1-DEFER_QUALIFICATION_INSUFFICIENT_EVIDENC",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0242427,
+      "seconds": 6.143
+    },
+    {
+      "id": "F006",
+      "query_sha256": "213f9e972ca3aa2d23f3bef03aed7401f7c099cf0dc0510d410cca7e1ad8210a",
+      "prompt_sha256": "6ecd77e60e3cab219aedecc2350771b272ddaf08b83a3c17a095a94a2e90cf71",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH489FB74A8887DD8DFF56-S1-VARED_SILENT_EMPTY_MINT",
+          "grade": 1
+        },
+        {
+          "code": "PH68FFB145AFF8067A36D9-S1-CONSOLIDATE_WAITING_PAUSE_FOR_KEY",
+          "grade": 1
+        },
+        {
+          "code": "PHCF10E258A2FDD6DF21BB-S1-SIBLING_PRODUCERS_DETACH_STDIN",
+          "grade": 2
+        },
+        {
+          "code": "PHAAC5B4F3A74C59E5F6D6-S1-STUBS_HOOK_IN_AGENTS_ZSH",
+          "grade": 1
+        },
+        {
+          "code": "PH6F1EBF693DC3EFFA392F-S1-STUBBED_FZF_HIDES_RAW_MODE",
+          "grade": 2
+        },
+        {
+          "code": "PH882303D25C89E8C82A50-S1-OPS_RESOURCES_AGENTS_UNDOES_STUBS",
+          "grade": 1
+        },
+        {
+          "code": "PHA26E1F24F87C0F0D38ED-S1-CHANGE_PROBE_ON_TICK",
+          "grade": 2
+        },
+        {
+          "code": "PHCF10E258A2FDD6DF21BB-S1-OPS_PRODUCERS_TERMINAL_OWNERSHIP_INVARIA",
+          "grade": 2
+        },
+        {
+          "code": "PH200A2233F15631AF1861-S1-VIEWER_KEYS_LOST_AFTER_PRODUCER_EXIT",
+          "grade": 2
+        },
+        {
+          "code": "PHCF10E258A2FDD6DF21BB-S1-ESCAPE_MINTED_TASK_PICKER_RACE",
+          "grade": 2
+        },
+        {
+          "code": "PH6F1EBF693DC3EFFA392F-S1-NODE_PRODUCER_RESTORES_TERMINAL_MODES",
+          "grade": 2
+        },
+        {
+          "code": "PH79CD9860F3D09BEF6941-S1-SIBLING_PROMPTS_IGNORE_VARED_STATUS",
+          "grade": 0
+        },
+        {
+          "code": "PHA26E1F24F87C0F0D38ED-S1-STATUS_VIEW_RELOADS_FULL_QUERY",
+          "grade": 2
+        },
+        {
+          "code": "PH3674B0E89ACF27E4AB5A-S1-UNCONDITIONAL_STATUS_RELOAD_RESET_SCROLL",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.030746700000000002,
+      "seconds": 7.191
+    },
+    {
+      "id": "F007",
+      "query_sha256": "a51d57410eda01094df57098518c559187c4c18095ba48985e993e408bd78a9e",
+      "prompt_sha256": "cc50e0a51fcd135b4647ac569013aaf5a1a9d09b845e64d4488bb2eca24d25d2",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH4BCD78F5763F17B1157F-S1-BACKLOG_CRITERIA_NEED_REAL_CHECK",
+          "grade": 0
+        },
+        {
+          "code": "PH14A8EA785AE287F6434F-S1-BACKLOG_LINT_BEFORE_PR",
+          "grade": 1
+        },
+        {
+          "code": "PH7D408EC27D4C669A7BCC-S1-TASK_TYPE_FIELD_VALIDATED_BY_LINT",
+          "grade": 1
+        },
+        {
+          "code": "PH7FBDB5A72F053422EA8F-S1-AC_EDIT_LINE_SCOPED_VERIFIED",
+          "grade": 2
+        },
+        {
+          "code": "PHD79421DB0A75424379F7-S1-BACKLOG_CLI_ARCHIVES_TASKS",
+          "grade": 0
+        },
+        {
+          "code": "PH1794615EC71FFCC45A20-S1-REPAIR_SCRIPT_BREAKS_FOLDED_SCALARS",
+          "grade": 1
+        },
+        {
+          "code": "PH7D31DCFA852B20020C45-S1-BACKLOG_LINT_CHECK",
+          "grade": 1
+        },
+        {
+          "code": "PH5E073B2E11E5C0E1CBD8-S1-ORIGIN_OPTIONAL_LINT_VALIDATED",
+          "grade": 1
+        },
+        {
+          "code": "PHC00F1F1050F4B9C68674-S1-BACKLOG_ONLY_CHANGE_RUNS_BACKLOG_LINT",
+          "grade": 1
+        },
+        {
+          "code": "PH93FCE6E10C5348736D8D-S1-AC_COMMAND_AND_DONE_LINT",
+          "grade": 1
+        },
+        {
+          "code": "PHF4EA043533E69274FBA3-S1-KIND_RETROFIT_VALIDATES_BEFORE_WRITE",
+          "grade": 2
+        },
+        {
+          "code": "PHA93E2460DBAAD1FEF9E4-S1-ROUTE_EDIT_REFUSES_UNSAFE_LAYOUT",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.0225107,
+      "seconds": 5.475
+    },
+    {
+      "id": "F008",
+      "query_sha256": "6062f94aa04f2dce359dd7ce739cc07a287091f00095974de0f31f80a4bce8e7",
+      "prompt_sha256": "1c6d0653a9b89d22bf0a976e87a01a2ffa15b006f5aff82002e2cbca1b247f91",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH669FC762AC33A61DFD7D-S1-BACKLOG_LINT_PASSES_187_FILES",
+          "grade": 1
+        },
+        {
+          "code": "PH68F50D2FB85261D8EF2F-S1-BACKLOG_CLI_NINE_TESTS",
+          "grade": 1
+        },
+        {
+          "code": "PH93E8DA980555BFA336B4-S1-RUN_LOG_REFUSES_INVALID_EVENTS",
+          "grade": 0
+        },
+        {
+          "code": "PH14A8EA785AE287F6434F-S1-BACKLOG_LINT_BEFORE_PR",
+          "grade": 1
+        },
+        {
+          "code": "PHC00F1F1050F4B9C68674-S1-BACKLOG_ONLY_CHANGE_RUNS_BACKLOG_LINT",
+          "grade": 1
+        },
+        {
+          "code": "PHF4EA043533E69274FBA3-S1-KIND_RETROFIT_VALIDATES_BEFORE_WRITE",
+          "grade": 2
+        },
+        {
+          "code": "PH564677042B5392A45E80-S3-BLOCKED_STATUS_VS_DEPENDENCY_HOLDS",
+          "grade": 2
+        },
+        {
+          "code": "PH9AC1232A4D79C3764AC9-S1-BARE_VERIFIED_MAPPING_AND_STATUS_DEFAULT",
+          "grade": 0
+        },
+        {
+          "code": "PHA93E2460DBAAD1FEF9E4-S1-ROUTE_EDIT_REFUSES_UNSAFE_LAYOUT",
+          "grade": 2
+        },
+        {
+          "code": "PHB54F7E5DFA47809921B4-S1-KIND_RETROFIT_VIA_CLI",
+          "grade": 1
+        },
+        {
+          "code": "PH4BCD78F5763F17B1157F-S1-BACKLOG_CRITERIA_NEED_REAL_CHECK",
+          "grade": 1
+        },
+        {
+          "code": "PH7D31DCFA852B20020C45-S1-BACKLOG_LINT_CHECK",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0254287,
+      "seconds": 7.638
+    },
+    {
+      "id": "F009",
+      "query_sha256": "62f3fc3f86887bb5913952f9f6ff0268b1439047c715b20a9506092bec0e014a",
+      "prompt_sha256": "b3dc025c686bed0beb0e853e27332965cd8a86cd9f32acda436f0e47c29830c2",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PHAAC5B4F3A74C59E5F6D6-S1-RE_SOURCE_RESTORES_REAL_PROBE",
+          "grade": 1
+        },
+        {
+          "code": "PHCF10E258A2FDD6DF21BB-S1-OPS_PRODUCERS_TERMINAL_OWNERSHIP_INVARIA",
+          "grade": 2
+        },
+        {
+          "code": "PH882303D25C89E8C82A50-S1-OPS_RESOURCES_AGENTS_UNDOES_STUBS",
+          "grade": 1
+        },
+        {
+          "code": "PH11BC6C6BFA66506EAB97-S1-IDLE_SESSION_STALE_PATH_HOLD",
+          "grade": 0
+        },
+        {
+          "code": "PH68FFB145AFF8067A36D9-S1-CONSOLIDATE_WAITING_PAUSE_FOR_KEY",
+          "grade": 1
+        },
+        {
+          "code": "PHCF10E258A2FDD6DF21BB-S1-ESCAPE_MINTED_TASK_PICKER_RACE",
+          "grade": 2
+        },
+        {
+          "code": "PHAAC5B4F3A74C59E5F6D6-S1-STUBS_HOOK_IN_AGENTS_ZSH",
+          "grade": 1
+        },
+        {
+          "code": "PHA26E1F24F87C0F0D38ED-S1-CHANGE_PROBE_ON_TICK",
+          "grade": 2
+        },
+        {
+          "code": "PH3674B0E89ACF27E4AB5A-S1-CHANGE_PROBE_OVER_LONGER_TIMER",
+          "grade": 2
+        },
+        {
+          "code": "PH3674B0E89ACF27E4AB5A-S1-UNCONDITIONAL_STATUS_RELOAD_RESET_SCROLL",
+          "grade": 2
+        },
+        {
+          "code": "PH6F1EBF693DC3EFFA392F-S1-MINT_CANCEL_RUNS_MINT_COMMAND",
+          "grade": 2
+        },
+        {
+          "code": "PHA3245B7E1437E5AE8FC2-S1-IDLE_REFUSED_CALL_BLOCKED_DISPATCH",
+          "grade": 0
+        },
+        {
+          "code": "PH0281969362B2C7BF688B-S1-CTRL_KEYS_TRIGGER_ALT_BINDINGS",
+          "grade": 0
+        },
+        {
+          "code": "PH68FFB145AFF8067A36D9-S1-CTRL_C_ABORTS_FZF",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.030150700000000002,
+      "seconds": 6.771
+    },
+    {
+      "id": "F010",
+      "query_sha256": "bbc2e308aa75599c6f63f265bb602615cd034252669f5058f983b73d96df23bd",
+      "prompt_sha256": "86a4e6fd91c74ff703b53a689e4ec7279275ca3730f35bca2a8d740cbb24541f",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH1EF245C695D131E3BFF1-S1-CHAIN_ENV_LEAK_TEST_INCIDENT",
+          "grade": 0
+        },
+        {
+          "code": "PH913888ACA9BA60567976-S1-UNLISTED_DEFAULT_PERMISSION_PIN",
+          "grade": 0
+        },
+        {
+          "code": "PH3A1B06D70CFA6B254205-S1-LOAD_SLOT_HOLDER_KEPT_AFTER_EXIT",
+          "grade": 2
+        },
+        {
+          "code": "PH6E13FB167D455DD3D9F8-S1-OPS_LOG_VIEW_ONLY_RECENT_TAIL",
+          "grade": 0
+        },
+        {
+          "code": "PH8016FB826DBB19ADE17A-S1-SIDE_SUITES_OVERLOADED_CORES",
+          "grade": 2
+        },
+        {
+          "code": "PH4E0755B2BCEB3CCBD8C2-S1-GUTTER_TESTS_FIXTURE_AND_PTY",
+          "grade": 0
+        },
+        {
+          "code": "PHAAC5B4F3A74C59E5F6D6-S1-OPS_UI_RED_IS_FIX_ROUND",
+          "grade": 0
+        },
+        {
+          "code": "PH038E2C548378591EF09C-S1-WORKTREES_AGE_ASSERT_FAILS_AT_TEN_SECOND",
+          "grade": 1
+        },
+        {
+          "code": "PHDE391E17FBC34F7534C7-S1-REFUSED_DISPATCH_GREEN_CHECK",
+          "grade": 0
+        },
+        {
+          "code": "PH8DDED0BEB0DEE0D394F4-S1-LATE_DESCENDANT_RETAINED_HOLDER",
+          "grade": 2
+        },
+        {
+          "code": "PH512D14E53FA876A19D32-S1-OPS_UI_TIMING_UNDER_LOAD",
+          "grade": 1
+        },
+        {
+          "code": "PH522DAF79496BC56386F3-S1-EXTEND_HEADROOM_READERS_NOT_SENSOR",
+          "grade": 1
+        },
+        {
+          "code": "PH8D791AB406F1187BA7C0-S1-OPS_WATCH_STALL_UNDER_SUITE_LOAD",
+          "grade": 1
+        },
+        {
+          "code": "PHFCBE172C1FDC1E0C619F-S1-STATIC_SAFETY_CI_GATE",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.029890700000000003,
+      "seconds": 6.676
+    },
+    {
+      "id": "F011",
+      "query_sha256": "00b10744569d631037d37f0828385b15ec9bb2875ca108224a4706c69b9b3820",
+      "prompt_sha256": "958d279c670ffeef4cd3386465d13d99931dd64e235dc044b3c3565a0a30b6d2",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "RI-S009-VERSIONED_ASSET_URLS",
+          "grade": 1
+        },
+        {
+          "code": "RFC9110-8.8.2.2-CLIENT_STRONG_DEDUCTION_DATE_GAP",
+          "grade": 0
+        },
+        {
+          "code": "RFC9111-4-DISAMBIGUATE_WITH_FORWARDED_REQUEST",
+          "grade": 0
+        },
+        {
+          "code": "RFC5789-2-PATCH_INVALIDATE_CACHE",
+          "grade": 0
+        },
+        {
+          "code": "RFC9111-4-USE_MOST_RECENT_RESPONSE",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-13-RESOURCE_BASED_CONTRACTS_ADDITIVE",
+          "grade": 0
+        },
+        {
+          "code": "MDD-03-NETCONF_OPERATIONAL_ADVANTAGES",
+          "grade": 0
+        },
+        {
+          "code": "RFC5789-2-CACHED_PATCH_RESPONSE_NOT_FOR_OTHER_METH",
+          "grade": 0
+        },
+        {
+          "code": "DAI-05A-CANVAS_FOR_PERSISTENT_EDITABLE_OUTPUT",
+          "grade": 0
+        },
+        {
+          "code": "RFC8446-4.1.2-LEGACY_SESSION_ID_CACHED",
+          "grade": 0
+        },
+        {
+          "code": "RFC9111-4.1-PREFER_RECENT_VALID_VARY",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0187027,
+      "seconds": 3.709
+    },
+    {
+      "id": "F012",
+      "query_sha256": "bc488d2571c321f287a0038d40806a7514801d7798db6884c27d3ce13024ed94",
+      "prompt_sha256": "b4cfd66ad53c59ed679cdc4df162936071f935476319f355108a0f6972b1fa90",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PHE6DF5ADDFD5DA5E25FAA-S1-LAST_RESULT_HEADER_NOT_PERSISTED",
+          "grade": 1
+        },
+        {
+          "code": "PH2CB9DF12D60C65BBEC96-S1-MENU_AVAILABILITY_FROM_CAPABILITIES",
+          "grade": 0
+        },
+        {
+          "code": "PH502D731B2EB2E6CFC559-S1-OPS_PANE_CACHED_COMPACT_HEADROOM",
+          "grade": 2
+        },
+        {
+          "code": "PHA89FEFA56E8DFED5283E-S1-SINGLE_YOLO_STATUS_READ_PER_CACHE",
+          "grade": 2
+        },
+        {
+          "code": "PHF18C57FE15400C942315-S1-OPS_FAILURE_WAITS_FOR_KEY",
+          "grade": 0
+        },
+        {
+          "code": "PHE9CF2290FCE4051B31F1-S1-REFRESH_DOCS_NAME_GENERIC_PILES",
+          "grade": 0
+        },
+        {
+          "code": "PH3CB9AD54910D788223F6-S1-OPS_MENU_DOC_NAMES_VIEW_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "PH60F28FE800B178867F66-S1-UNBLOCK_ROW_LABEL_FROM_CACHE",
+          "grade": 2
+        },
+        {
+          "code": "PHA6EE6086E4FA6CE10CB8-S1-MENU_TICK_CACHE_ONLY_NO_NETWORK",
+          "grade": 2
+        },
+        {
+          "code": "PHE6DF5ADDFD5DA5E25FAA-S1-LAST_RESULT_COMPUTED_ON_OPEN_NO_POLL",
+          "grade": 2
+        },
+        {
+          "code": "PHDC24048CD0169EC402E6-S1-OPS_VIEW_READS_CACHE_ONLY",
+          "grade": 2
+        },
+        {
+          "code": "PH6E13FB167D455DD3D9F8-S1-ACTIVITY_VIEWER_DEDICATED_KEY",
+          "grade": 1
+        },
+        {
+          "code": "PHA26E1F24F87C0F0D38ED-S1-RELOAD_ON_NEW_ROWS_GENERATION",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.0279287,
+      "seconds": 7.819
+    },
+    {
+      "id": "F013",
+      "query_sha256": "2145ed7457215559a07b7fb691e2ce5954309387196e7c1667b5da8d003bc972",
+      "prompt_sha256": "832cee8ac6c03b802f1459c857366c7bae35a4d01cdec97b69b5257d5ff11284",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH9BF2721FC70ADB98318E-S1-PTY_TEARDOWN_EPERM_PID_REUSE",
+          "grade": 2
+        },
+        {
+          "code": "PH9CD79960C64340CBC161-S1-TEARDOWN_TOLERATES_GONE_GROUP",
+          "grade": 1
+        },
+        {
+          "code": "PH882303D25C89E8C82A50-S1-ZSHFIXTURE_ENOTEMPTY_ORPHANED_WRITER",
+          "grade": 1
+        },
+        {
+          "code": "PH882303D25C89E8C82A50-S1-END_WRITER_GROUP_NOT_RETRY_RM",
+          "grade": 1
+        },
+        {
+          "code": "PH4E5C87E72DFF89E1B6B6-S1-ZSHFIXTURE_ENOTEMPTY_ORPHAN_WRITER",
+          "grade": 1
+        },
+        {
+          "code": "PHF1746DC4FA45B0DB2A28-S1-OPS_UI_EPERM_TEARDOWN_INCIDENT",
+          "grade": 2
+        },
+        {
+          "code": "PH20CB41380F9A3E48DE29-S1-PTY_TEARDOWN_HANGS_ON_UNREAD_MASTER",
+          "grade": 1
+        },
+        {
+          "code": "PH20CB41380F9A3E48DE29-S1-KILL_GROUP_AND_POLL_OVER_BLOCKING_REAP",
+          "grade": 1
+        },
+        {
+          "code": "PH4E5C87E72DFF89E1B6B6-S1-FIXTURE_GROUP_KILL_TEARDOWN_ORDER",
+          "grade": 1
+        },
+        {
+          "code": "PH9CD79960C64340CBC161-S1-BACKGROUND_WRITER_ENOTEMPTY_MACOS",
+          "grade": 1
+        },
+        {
+          "code": "PH08700B39ECC680BDD44D-S1-STRANDED_ZSH_BLOCKS_FIXTURE_REMOVAL",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0311647,
+      "seconds": 8.649
+    },
+    {
+      "id": "F014",
+      "query_sha256": "46b5f2b44b39bb903666b2db212d7d876549b9e853248fde7b1e4c389738bde7",
+      "prompt_sha256": "14817d77058a7a2a2361adefe2e04582976ae51f30758802a211703a95ca3fc7",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "WELC-04-OBJECT_SEAM_REQUIRES_INJECTABLE_OBJECT",
+          "grade": 1
+        },
+        {
+          "code": "WELC-21-DUPLICATION_REMOVAL_SPEEDS_NEW_FEATURES",
+          "grade": 1
+        },
+        {
+          "code": "WELC-25B-INTRODUCE_INSTANCE_DELEGATOR",
+          "grade": 0
+        },
+        {
+          "code": "WELC-11-SIMPLIFY_SKETCHES_REMOVE_DUPLICATION",
+          "grade": 0
+        },
+        {
+          "code": "WELC-21-REMOVE_DUPLICATION_IN_SMALL_STEPS",
+          "grade": 1
+        },
+        {
+          "code": "REF-10B-CHECKED_EXCEPTION_GRADUAL_MIGRATION",
+          "grade": 0
+        },
+        {
+          "code": "REF-10B-UNCHECKED_EXCEPTION_CALLER_CHECKS",
+          "grade": 0
+        },
+        {
+          "code": "REF-10B-EXCEPTIONS_FOR_EXCEPTIONAL_ONLY",
+          "grade": 0
+        },
+        {
+          "code": "POSD-09-ELIMINATE_DUPLICATION_CAREFULLY",
+          "grade": 2
+        },
+        {
+          "code": "CLAG-05A-SENTINEL_ERROR_VALUES",
+          "grade": 0
+        },
+        {
+          "code": "CA-S002-SRP_ACCIDENTAL_DUPLICATION_SMELL",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-08-LOCAL_REASONING_AT_CALL_SITE",
+          "grade": 1
+        },
+        {
+          "code": "POSD-15-WRITE_COMMENTS_FIRST",
+          "grade": 0
+        },
+        {
+          "code": "WELC-08-SPROUT_WRAP_HAZARDS",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0218467,
+      "seconds": 5.555
+    },
+    {
+      "id": "F015",
+      "query_sha256": "cd35b206d788fb19c7096f066f3af7d1549317624981322be97a5cb51c857286",
+      "prompt_sha256": "4f35a67754ff3b4f60c9b138cb4b39dd78528c037dc33049f460070ede00e6f8",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "JCIP-04B-FUTURE_CACHE_POLLUTION",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-03-SLEEP_DELAY_RACE_SMELL",
+          "grade": 2
+        },
+        {
+          "code": "CLAG-09B-DEFER_TERMINAL_CLEANUP",
+          "grade": 1
+        },
+        {
+          "code": "DDIA-08A-RETRY_ABORTED_TRANSACTIONS_CAREFULLY",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-01A-TERMINATE_TEST_RESOURCES",
+          "grade": 1
+        },
+        {
+          "code": "DDIA-12B-IDEMPOTENCE_WITH_OFFSETS",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-04-CHAIN_ACTIONS_ARCHIVE_BEFORE_DELETE",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-13A-LOG_DERIVATION_IDEMPOTENT",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-04-LOG_ONLY_AFTER_SUCCESS",
+          "grade": 0
+        },
+        {
+          "code": "PP-04-CLEANUP_WITH_EXCEPTIONS_CORRECTLY",
+          "grade": 1
+        },
+        {
+          "code": "TF-02-LOG_SUSPECTED_DEAD_CODE",
+          "grade": 0
+        },
+        {
+          "code": "AAC-S008-BACKUP_BEFORE_DESTRUCTIVE_GENERATED_SCRI",
+          "grade": 0
+        },
+        {
+          "code": "AAEG-10B-BATCH_LEVEL_BACKOFF_CASCADING",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0199987,
+      "seconds": 5.476
+    },
+    {
+      "id": "F016",
+      "query_sha256": "f34b36a2e461ea52ffd8e753fc812d9d6aa89d8fd3a0242edd9be24dacfcb89c",
+      "prompt_sha256": "0626a14a31869f4123d9f53fb7be507b85b7b6aae29f705777478bc9b8001358",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "LLMF-13C-FUTURE_DATA_BEATS_EQUAL_PAST_DATA",
+          "grade": 0
+        },
+        {
+          "code": "AAPT-07-TEST_STRUCTURE_GWT_AAA_SEVT",
+          "grade": 1
+        },
+        {
+          "code": "AAC-S006-TEST_SETUP_TEARDOWN_STRUCTURE",
+          "grade": 1
+        },
+        {
+          "code": "REF-04-TEST_ISOLATION_FIXTURES",
+          "grade": 1
+        },
+        {
+          "code": "AALM-S001-CONTROL_NONDETERMINISM_FOR_REPRODUCIBILI",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-04-TEST_HELPER_WITH_CLEANUP",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-23-DISABLE_WITH_BUG_TAGS_AND_CLEANUP",
+          "grade": 0
+        },
+        {
+          "code": "KGLA-S016-EXPECT_NONDETERMINISTIC_EXTRACTION_VARIA",
+          "grade": 0
+        },
+        {
+          "code": "JCIP-12A-TEST_CHECKING_MUST_NOT_LIMIT_CONCURRENCY",
+          "grade": 1
+        },
+        {
+          "code": "REF-04-TEST_CODE_DUPLICATION_OK",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-23-RETRIES_FOR_INSTABILITY",
+          "grade": 1
+        },
+        {
+          "code": "WELC-25B-RESET_GLOBAL_STATE_BETWEEN_TESTS",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0203347,
+      "seconds": 10.88
+    },
+    {
+      "id": "F017",
+      "query_sha256": "3bf0297463d0f98c03660b650c99aea973883ae161bfa769b410c47e73f1d151",
+      "prompt_sha256": "0cc964d7672a10ca9ad313c20d78691bfd6f7201e8c7a5e55a43da15bf35f6ed",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH4E5C87E72DFF89E1B6B6-S1-ZSHFIXTURE_ENOTEMPTY_ORPHAN_WRITER",
+          "grade": 2
+        },
+        {
+          "code": "PHF1746DC4FA45B0DB2A28-S1-OPS_UI_EPERM_TEARDOWN_INCIDENT",
+          "grade": 1
+        },
+        {
+          "code": "PH9BF2721FC70ADB98318E-S1-PTY_TEARDOWN_EPERM_PID_REUSE",
+          "grade": 1
+        },
+        {
+          "code": "PH20CB41380F9A3E48DE29-S1-KILL_GROUP_AND_POLL_OVER_BLOCKING_REAP",
+          "grade": 1
+        },
+        {
+          "code": "PH882303D25C89E8C82A50-S1-ZSHFIXTURE_ENOTEMPTY_ORPHANED_WRITER",
+          "grade": 2
+        },
+        {
+          "code": "PH882303D25C89E8C82A50-S1-END_WRITER_GROUP_NOT_RETRY_RM",
+          "grade": 1
+        },
+        {
+          "code": "PH20CB41380F9A3E48DE29-S1-REGRESSION_NEEDS_REAL_PTY_ECHO",
+          "grade": 0
+        },
+        {
+          "code": "PH20CB41380F9A3E48DE29-S1-PTY_TEARDOWN_HANGS_ON_UNREAD_MASTER",
+          "grade": 1
+        },
+        {
+          "code": "PH4E5C87E72DFF89E1B6B6-S1-FIXTURE_GROUP_KILL_TEARDOWN_ORDER",
+          "grade": 1
+        },
+        {
+          "code": "PHBEAC8533B14AD8CD12B4-S1-MACOS_KILLED_PTY_SESSION_STAYS_EXITING",
+          "grade": 1
+        },
+        {
+          "code": "PH08700B39ECC680BDD44D-S1-STRANDED_ZSH_BLOCKS_FIXTURE_REMOVAL",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.0308767,
+      "seconds": 11.068
+    },
+    {
+      "id": "F018",
+      "query_sha256": "098d0365be970b42c86dfc3a179cb4f394b7e1d3e640893b65ff338a3b1e9480",
+      "prompt_sha256": "2aab80af6b64223edfc3018783f98e545ddcac272b5190a013f60086ff9f7e18",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "POSD-09-ELIMINATE_DUPLICATION_CAREFULLY",
+          "grade": 2
+        },
+        {
+          "code": "REF-13-REFACTOR_MIDDLE_GROUND",
+          "grade": 0
+        },
+        {
+          "code": "AAPW-08A-PYTORCH_REUSABLE_DATA_PREP",
+          "grade": 0
+        },
+        {
+          "code": "PP-05B-HAS_A_TRUMPS_IS_A",
+          "grade": 1
+        },
+        {
+          "code": "SAHP-05A-GATHER_COMMON_DOMAIN_COMPONENTS",
+          "grade": 1
+        },
+        {
+          "code": "FDSD-02B-REUSABLE_MODULES_VS_ROOT_MODULES",
+          "grade": 0
+        },
+        {
+          "code": "RCA-04-HOOKS_EXTRACT_SHARED_LOGIC",
+          "grade": 1
+        },
+        {
+          "code": "HFDP-04-SIMPLE_FACTORY_IDIOM",
+          "grade": 1
+        },
+        {
+          "code": "PP-05A-DESIGN_FOR_REUSE_NOT_REUSE_GOAL",
+          "grade": 1
+        },
+        {
+          "code": "WELC-11-SIMPLIFY_SKETCHES_REMOVE_DUPLICATION",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-08-LOCAL_REASONING_AT_CALL_SITE",
+          "grade": 1
+        },
+        {
+          "code": "HFDP-01-INTERFACES_LOSE_REUSE",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0203387,
+      "seconds": 8.421
+    },
+    {
+      "id": "F019",
+      "query_sha256": "2153289424f09096c2845d0e4014f643f4701e1033cd9cc4b15ee2ae171d76e6",
+      "prompt_sha256": "47891dd8bb2731a62e8e40eb0d816bf4915e42b77458e85b3ea391160cf0d7c5",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "CLAG-06A-TESTDATA_FIXTURES_FOR_TOOL_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "REF-04-TEST_CODE_DUPLICATION_OK",
+          "grade": 0
+        },
+        {
+          "code": "JCIP-12A-TEST_CHECKING_MUST_NOT_LIMIT_CONCURRENCY",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-13B-INTERACTION_TEST_STATE_CHANGING_ONLY",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-23-RETRIES_FOR_INSTABILITY",
+          "grade": 1
+        },
+        {
+          "code": "AAPT-07-TEST_STRUCTURE_GWT_AAA_SEVT",
+          "grade": 1
+        },
+        {
+          "code": "AALM-S001-CONTROL_NONDETERMINISM_FOR_REPRODUCIBILI",
+          "grade": 0
+        },
+        {
+          "code": "PLEP-05A-CROSS_PROMPT_CONSISTENCY",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-13C-FUTURE_DATA_BEATS_EQUAL_PAST_DATA",
+          "grade": 0
+        },
+        {
+          "code": "REF-04-TEST_ISOLATION_FIXTURES",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-23-RECORD_REPLAY_TRADEOFF",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0185947,
+      "seconds": 6.69
+    },
+    {
+      "id": "F020",
+      "query_sha256": "302717e184aab002dae2c1b203b780a92c67de4ac17afaf12316b94eb30fd496",
+      "prompt_sha256": "bf7f15471692f42590e1ac777938e41c1c080c5a9e9403bff3c2666f465cf68f",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "CLAG-03-DEFER_CLEANUP_AVOID_OS_EXIT",
+          "grade": 1
+        },
+        {
+          "code": "ASPH-S018-VULNERABILITY_BACKLOG_HYGIENE",
+          "grade": 0
+        },
+        {
+          "code": "RI-S004-STEADY_STATE_RECYCLE_ACCUMULATIONS",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-03-SLEEP_DELAY_RACE_SMELL",
+          "grade": 1
+        },
+        {
+          "code": "LEH-04C-FETCH_FAILURE_ISOLATION",
+          "grade": 0
+        },
+        {
+          "code": "RI-S001-CLOSE_CLEANUP_CAN_THROW",
+          "grade": 1
+        },
+        {
+          "code": "RI-S004-FAIL_FAST_VERIFY_BEFORE_WORK",
+          "grade": 1
+        },
+        {
+          "code": "PP-04-SUPERVISORS_LET_IT_CRASH",
+          "grade": 1
+        },
+        {
+          "code": "AAPM-S009-TIMEOUT_CANCELLATION_CLEANUP",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-04-CHAIN_ACTIONS_ARCHIVE_BEFORE_DELETE",
+          "grade": 2
+        },
+        {
+          "code": "FDSD-01A-TERMINATE_TEST_RESOURCES",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-09B-DEFER_TERMINAL_CLEANUP",
+          "grade": 0
+        },
+        {
+          "code": "PP-04-CLEANUP_WITH_EXCEPTIONS_CORRECTLY",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0203787,
+      "seconds": 4.784
+    },
+    {
+      "id": "F021",
+      "query_sha256": "87ea9b49af9c2420b86f03fca59386b2d3192803caf901222193ce0e193554e3",
+      "prompt_sha256": "e491a70a75cb59027dc4b4c7a3299bc576e592521ec2b04612d8b252200e1f5b",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "CLAG-04-WRITER_IN_CONFIG_FOR_LOGGING",
+          "grade": 0
+        },
+        {
+          "code": "CA-S007-ENFORCE_ARCHITECTURE_WITH_COMPILER",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-15B-RELEASE_CONTRACT_REGRESSION_CHECKS",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-06A-SKIP_TESTS_MISSING_TOOLS",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-23-CI_IS_ALERTING",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-21B-TESTS_GIVE_EVIDENCE_MINIMUM_VERSION_HIGH",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-03D-TEMPORAL_SPLIT_FAIL_LOUD",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-23-CI_DECIDES_WHICH_TESTS_WHEN",
+          "grade": 1
+        },
+        {
+          "code": "MDD-05A-CI_JOB_STAGES_FOR_SOT_DATA",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-01-TEST_WITH_IN_MEMORY_BUFFERS",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-13B-FAKE_PREFERRED_DOUBLE",
+          "grade": 1
+        },
+        {
+          "code": "DSSLM-S004-EXECUTE_GENERATED_CODE_VIA_CLI",
+          "grade": 2
+        },
+        {
+          "code": "AIST-S004-MOCKING_DEPTH_BALANCE",
+          "grade": 1
+        },
+        {
+          "code": "MDD-05B-USE_EXISTING_LINTERS",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0216187,
+      "seconds": 4.416
+    },
+    {
+      "id": "F022",
+      "query_sha256": "962fe5ff7d79f91ed019afefc889598fbeab5539c12d1a75079c088decff0aaf",
+      "prompt_sha256": "1112e4a20121d66ea90980f278bd2e7df5092899caf84c190090f15e7ae4599c",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "SDAE-22-SPECIFY_RETRY_RULES",
+          "grade": 0
+        },
+        {
+          "code": "BRAS-S024-INJECT_AGENT_FAILURES_IN_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-05B-CI_FLAGS_AND_APPLY_LOCK_WAIT",
+          "grade": 1
+        },
+        {
+          "code": "BVC-08A-TEST_FAILURE_MODES_AND_LOAD",
+          "grade": 0
+        },
+        {
+          "code": "ADP-16-FALLBACK_GRACEFUL_DEGRADATION",
+          "grade": 0
+        },
+        {
+          "code": "BAAA-12B-DEPENDENCY_ISOLATION_FALLBACK",
+          "grade": 0
+        },
+        {
+          "code": "BAAA-03B-RESILIENCE_SURFACE_DEPENDENCY_FAILURES",
+          "grade": 1
+        },
+        {
+          "code": "RI-S004-FAIL_FAST_VERIFY_BEFORE_WORK",
+          "grade": 2
+        },
+        {
+          "code": "AGR-02A-GRAPH_FAILURES_TRACEABLE",
+          "grade": 0
+        },
+        {
+          "code": "AAEG-10B-BATCH_LEVEL_BACKOFF_CASCADING",
+          "grade": 0
+        },
+        {
+          "code": "AAPM-S016-MONOLITH_FAULT_ISOLATION",
+          "grade": 0
+        },
+        {
+          "code": "EAIS-07-CIRCUIT_BREAKER_WITH_FALLBACK",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0201707,
+      "seconds": 6.155
+    },
+    {
+      "id": "F023",
+      "query_sha256": "933d4a46237482a0464602640cd90f66822371d2aba41c4268a2a0ba464dda85",
+      "prompt_sha256": "9419a5f87acf26a0e66ce288f6876925a1fc8be3da27cbbed8540c5702ed1219",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "SEAG-15-PREFER_INCREMENTAL_IN_PLACE",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-04A-USE_DEPENDENCY_MANAGER_NOT_COPY_PASTE",
+          "grade": 1
+        },
+        {
+          "code": "SAHP-01-GUARD_AGAINST_COMPONENT_CYCLES",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-09-CODE_IS_A_LIABILITY",
+          "grade": 1
+        },
+        {
+          "code": "CA-S006-REPLACE_CONDITIONAL_COMPILATION_WITH_BIN",
+          "grade": 0
+        },
+        {
+          "code": "BVC-09-PREFER_LIBRARY_OVER_REGENERATED_CODE",
+          "grade": 0
+        },
+        {
+          "code": "HFDP-03-NEW_CODE_NOT_CHANGED_CODE",
+          "grade": 0
+        },
+        {
+          "code": "WELC-19-GROW_TOWARD_BETTER_OO_DESIGN",
+          "grade": 0
+        },
+        {
+          "code": "AAPT-08-DEAD_CODE_USE_STATIC_TOOLS",
+          "grade": 0
+        },
+        {
+          "code": "WELC-25C-PUSH_DOWN_DEPENDENCY",
+          "grade": 0
+        },
+        {
+          "code": "WELC-23-CHECK_HIDDEN_BASE_METHOD",
+          "grade": 0
+        },
+        {
+          "code": "WELC-25C-PULL_UP_FEATURE",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-06A-BUILD_TIME_VS_RUNTIME_CONFIG",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0208027,
+      "seconds": 5.567
+    },
+    {
+      "id": "F024",
+      "query_sha256": "1261535b58924b5d7e33af6a9050fa322e1c39285726b51c45d8dccc17bc2278",
+      "prompt_sha256": "febaf7561beb9bc0027d20aec490abb35e1f5fbf6dd1334e1a9e77fe8ea6f1b5",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH43081F8F0DE0C77BB96F-S1-VERIFIER_REQUIRES_THIRD_UBUNTU_SHARD",
+          "grade": 2
+        },
+        {
+          "code": "PH70448A435ECCB103846A-S1-UBUNTU_DUPLICATE_ACCEPTANCE_SELECTION",
+          "grade": 2
+        },
+        {
+          "code": "PH6D195CC48F2A8B9D13DA-S1-UBUNTU_APPARMOR_BUBBLEWRAP_SETUP",
+          "grade": 2
+        },
+        {
+          "code": "PHE1F8EEB5D4450AE97926-S1-CI_OK_RUN_FIRST_ATTEMPT_PASS",
+          "grade": 1
+        },
+        {
+          "code": "PH1BD0227BF24431961E7D-S1-VERIFIER_REQUIRES_ALL_UBUNTU_SHARDS",
+          "grade": 2
+        },
+        {
+          "code": "PH1BD0227BF24431961E7D-S1-ACCEPTANCE_EVIDENCE_ON_SHARD_ONE",
+          "grade": 1
+        },
+        {
+          "code": "PH0FFE4AA33B2FC2153847-S1-HOSTED_CI_FOR_FULL_SUITE_ACCEPTANCE",
+          "grade": 0
+        },
+        {
+          "code": "PHCF86BCBC8DC0C63A66E0-S1-ACCEPTANCE_EVIDENCE_NON_GATING",
+          "grade": 1
+        },
+        {
+          "code": "PH8A44EC40700231D5F14F-S1-FINAL_REVISION_HOSTED_CI_BEFORE_MERGE",
+          "grade": 1
+        },
+        {
+          "code": "PH4A0B4E6FCDCB8A66A46D-S1-SHARD_ONE_RERUNS_TESTS",
+          "grade": 1
+        },
+        {
+          "code": "PH9E421340454122ADBAC4-S1-ACCEPTANCE_AUDIT_EXITS_ZERO",
+          "grade": 2
+        },
+        {
+          "code": "PHCE3458151797967FA64B-S1-AUDIT_STEP_EXITS_ZERO_ON_FAILURE",
+          "grade": 2
+        },
+        {
+          "code": "PHAD3837B8014EA1B285C0-S1-SHARD_TIMING_ROWS_COVER_TEST_FILES",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0266227,
+      "seconds": 5.387
+    },
+    {
+      "id": "F025",
+      "query_sha256": "af729ebb94e676e7f147cdb06058b14257d56dbc81d95789f808330cfb2ac6a8",
+      "prompt_sha256": "3b5bb9af680cd85defdbda437b1fe855805737f679c9a62ef98b0c5ae7c8dbfb",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "SAHP-13-RESOURCE_BASED_CONTRACTS_ADDITIVE",
+          "grade": 0
+        },
+        {
+          "code": "RFC9111-4.3-CACHE_VALIDATION_CONDITIONAL_REQUEST",
+          "grade": 0
+        },
+        {
+          "code": "RFC9111-4.1-PREFER_RECENT_VALID_VARY",
+          "grade": 0
+        },
+        {
+          "code": "HFDP-02-PUSH_VS_PULL_STATE",
+          "grade": 0
+        },
+        {
+          "code": "DAI-06A-INTERMEDIATE_OUTPUTS_PROVISIONAL",
+          "grade": 1
+        },
+        {
+          "code": "RFC9111-4.3.2-EVALUATE_IF_RANGE_PARTIAL",
+          "grade": 0
+        },
+        {
+          "code": "DAI-04-LATENCY_SELECTIVE_TECHNIQUES",
+          "grade": 0
+        },
+        {
+          "code": "UXAI-S005-AVOID_LARGE_OVERLAY_COPILOT",
+          "grade": 0
+        },
+        {
+          "code": "UXAI-S009-PREVIEW_GRAPH_FOR_TUNING_CHANGES",
+          "grade": 1
+        },
+        {
+          "code": "RFC8446-4.1.2-LEGACY_SESSION_ID_CACHED",
+          "grade": 0
+        },
+        {
+          "code": "RFC9110-12.5.3-PREFER_HIGHEST_QVALUE_CODING",
+          "grade": 0
+        },
+        {
+          "code": "RFC9111-4-DISAMBIGUATE_WITH_FORWARDED_REQUEST",
+          "grade": 0
+        },
+        {
+          "code": "MDD-03-NETCONF_OPERATIONAL_ADVANTAGES",
+          "grade": 0
+        },
+        {
+          "code": "RFC5789-2-CACHED_PATCH_RESPONSE_NOT_FOR_OTHER_METH",
+          "grade": 0
+        },
+        {
+          "code": "DSSLM-S008-PREFER_GGUF_OVER_GGML_FORMAT",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0214307,
+      "seconds": 4.457
+    },
+    {
+      "id": "F026",
+      "query_sha256": "901f1f4b7fea6c05cde82df20a165b6cf3de50868fc99bbaf6d84156dc804976",
+      "prompt_sha256": "491160b118360edcf77cbe174fa9da7825352ebdfa151cb71db925b220886a10",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH93FCE6E10C5348736D8D-S1-BACKLOG_READS_MARKS_FROM_WORKTREES",
+          "grade": 2
+        },
+        {
+          "code": "PH935F65D5890CE2581CCC-S1-FOR_ME_LENS_GROUP_ORDER",
+          "grade": 2
+        },
+        {
+          "code": "PH0FFE4AA33B2FC2153847-S1-PREVIEW_FIXTURE_STRIPS_INHERITED_ENV",
+          "grade": 1
+        },
+        {
+          "code": "PH564677042B5392A45E80-S2-ROUTE_CLASSES_PRODUCT_OPS_IRREVERSIBLE",
+          "grade": 1
+        },
+        {
+          "code": "PH7FBDB5A72F053422EA8F-S1-LIVE_SCAN_READS_WORKTREE_MARKS",
+          "grade": 2
+        },
+        {
+          "code": "PH564677042B5392A45E80-S3-BACKLOG_THREE_ROUTE_CLASSES",
+          "grade": 1
+        },
+        {
+          "code": "PH694B170F8F3FBF5FCF6F-S1-PREVIEW_FROM_ROWS_WITH_SHOW_FALLBACK",
+          "grade": 2
+        },
+        {
+          "code": "PH694B170F8F3FBF5FCF6F-S1-PREVIEW_LAYOUT_ORDER",
+          "grade": 1
+        },
+        {
+          "code": "PHF579B8DA6BD522C36519-S1-PREVIEW_CACHE_CLI_FALLBACK",
+          "grade": 2
+        },
+        {
+          "code": "PHA93E2460DBAAD1FEF9E4-S1-DECIDE_GROUP_PLACEMENT",
+          "grade": 2
+        },
+        {
+          "code": "PH46D75D814285490E25B7-S1-KEEP_CHANGE_ONLY_IF_COST_LATENCY_IMPROVE",
+          "grade": 0
+        },
+        {
+          "code": "PH669C0C08DD0EA7202FC8-S1-TASK_FILE_CHANGE_ONLY_BY_LIFECYCLE_OPS",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0238107,
+      "seconds": 4.762
+    },
+    {
+      "id": "F027",
+      "query_sha256": "405abbd5064b9ea3ef0646c8ed62daa3e8e06be48a7e1720544e15863da0bcc1",
+      "prompt_sha256": "ed2175db8681aa0fc8bca737d7f3ba33666c61add8187cf0a4ce937e0935b00b",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "RFC8446-4.2.8-KEYSHARE_SUBSET_ALLOWED",
+          "grade": 0
+        },
+        {
+          "code": "OKF-S001-MINIMAL_REQUIRED_EXTENSIBLE",
+          "grade": 0
+        },
+        {
+          "code": "REF-01-DELEGATE_TO_KEEP_PUBLIC_INTERFACE",
+          "grade": 1
+        },
+        {
+          "code": "RFC8446-4.2-PSK_LAST_IN_CLIENTHELLO",
+          "grade": 0
+        },
+        {
+          "code": "RFC8446-4.2-PSK_LAST_IN_CLIENTHELLO_2",
+          "grade": 0
+        },
+        {
+          "code": "ADP-15-INPUT_REQUIRED_MULTI_TURN",
+          "grade": 1
+        },
+        {
+          "code": "RFC7519-8-NESTED_JWT_SUPPORT_OPTIONAL",
+          "grade": 0
+        },
+        {
+          "code": "BAAA-03A-MODALITY_FLUIDITY_STATE",
+          "grade": 1
+        },
+        {
+          "code": "RFC8446-9.2-CLIENTHELLO_EXTENSION_CONFORMANCE",
+          "grade": 0
+        },
+        {
+          "code": "RFC8446-4.2.8-NO_DUPLICATE_GROUP_SHARES",
+          "grade": 0
+        },
+        {
+          "code": "PODS-25-CORE_INTERFACE_PRIMITIVES",
+          "grade": 0
+        },
+        {
+          "code": "REF-08B-RESTRICTED_FRIEND_HELPER",
+          "grade": 0
+        },
+        {
+          "code": "RFC8446-4.1.2-HRR_SAME_CLIENTHELLO",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0201667,
+      "seconds": 3.791
+    },
+    {
+      "id": "F028",
+      "query_sha256": "c5c404dff4c0a1734849c43a9ca46e076cc525384b3b733679ccf5969bd20b06",
+      "prompt_sha256": "416dedeb6dc086a84e717fe1a8f9e9ed102707fd30735ab6f058e3e168399dd7",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PHF579B8DA6BD522C36519-S1-HEADER_LENS_WRAP_INCIDENT",
+          "grade": 1
+        },
+        {
+          "code": "PHF6BD737A268CBD624FF3-S1-VIEWER_KEY_SOURCE_ASSERTION_OBSOLETE",
+          "grade": 2
+        },
+        {
+          "code": "PH7D31DCFA852B20020C45-S1-BACKLOG_LINT_CHECK",
+          "grade": 0
+        },
+        {
+          "code": "PH9DF82DA22A741555E394-S1-RESTORED_TASK_KEEPS_TODO_STATUS",
+          "grade": 0
+        },
+        {
+          "code": "PH17C960926171F9715A55-S1-SEEDLINGS_CTRL_O_VIEW_LISTS_KEEP_O",
+          "grade": 2
+        },
+        {
+          "code": "PHDF1D2FBFAB8E82A5AA2F-S1-UNTAGGED_TASKS_BREAK_DOWNSTREAM_CI",
+          "grade": 0
+        },
+        {
+          "code": "PH1AB378130745F4B8CE63-S1-ARCHIVED_TASK_BREAKS_DOCS_LINKS",
+          "grade": 0
+        },
+        {
+          "code": "PH0281969362B2C7BF688B-S1-CTRL_KEYS_TRIGGER_ALT_BINDINGS",
+          "grade": 1
+        },
+        {
+          "code": "PH93AAC970DDE50D5F2123-S1-ORIGIN_FILTER_VIA_FZF_TOKEN",
+          "grade": 1
+        },
+        {
+          "code": "PH0281969362B2C7BF688B-S1-ALT_ONLY_CHORDS_AND_EXECUTE_REDRAW",
+          "grade": 2
+        },
+        {
+          "code": "PH5794E05631364495FBC9-S1-BACKLOG_ONLY_CI_SKIPPED_TASK_READERS",
+          "grade": 0
+        },
+        {
+          "code": "PH869BE6885A85BE0848D8-S1-PICKER_DROPPED_TASK_BRIEF",
+          "grade": 0
+        },
+        {
+          "code": "PH68FFB145AFF8067A36D9-S1-OPTION_C_FIRED_FOUR_TIMES",
+          "grade": 1
+        },
+        {
+          "code": "PH0FC05CCAA609E18839B9-S1-UNBLOCK_INTAKE_SOURCES",
+          "grade": 0
+        },
+        {
+          "code": "PH17C960926171F9715A55-S1-BARE_LETTER_KEYS_FIRE_IN_FILTER_PICKERS",
+          "grade": 2
+        },
+        {
+          "code": "PH24971C351EF997696370-S1-ARCHIVED_TASK_BROKE_DOCS_LINKS",
+          "grade": 0
+        },
+        {
+          "code": "PH715F799A459F149DBBD6-S1-UNDO_ROUTE_AFTER_BLOCKER_MERGES",
+          "grade": 0
+        },
+        {
+          "code": "PH98AA6062E67EC3E00C05-S1-OPS_PANE_SCROLL_RESET",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0341707,
+      "seconds": 4.687
+    },
+    {
+      "id": "F029",
+      "query_sha256": "96d0c46dc01bebf436f2ba1f0f6e9070a06bc806dd60e7a4f3355bd425ef3a85",
+      "prompt_sha256": "bc22b48e0527697a66f127b0f3521f36a90892b3dce17e97a69e8900696bdd75",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "TF-13-USE_AUTOMATED_INLINING",
+          "grade": 0
+        },
+        {
+          "code": "AAC-S004-REFACTORING_DEFINED_AND_SEPARATED",
+          "grade": 1
+        },
+        {
+          "code": "REF-14-UNDO_ENABLES_EXPLORATORY_DESIGN",
+          "grade": 0
+        },
+        {
+          "code": "REF-14-BEHAVIOR_PRESERVATION_IS_APPROXIMATE",
+          "grade": 0
+        },
+        {
+          "code": "REF-09-REVERSE_CONDITIONS_FOR_GUARDS",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-09-CONSISTENCY_AIDS_TOOLING",
+          "grade": 1
+        },
+        {
+          "code": "WELC-23-PRESERVE_SIGNATURES",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-15-PREFER_INCREMENTAL_IN_PLACE",
+          "grade": 1
+        },
+        {
+          "code": "TF-01-MULTIPLE_RETURNS_ACCEPTABLE",
+          "grade": 1
+        },
+        {
+          "code": "TF-15-DESIGN_A_LITTLE_ALL_THE_TIME",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-16B-LARGE_SCALE_CHANGES_NEED_TRUNK",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0185707,
+      "seconds": 3.513
+    },
+    {
+      "id": "F030",
+      "query_sha256": "3d382ba769fa3712a9c1e24b1253bb154c8349e786beac004b926dc41781c21d",
+      "prompt_sha256": "d0035a7847bec62c53caa12748d426a4e15748b013cb017c5eea2b8ef8d1bea3",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "RI-S007-MIGRATORY_VIP_FAILOVER_HANDLING",
+          "grade": 0
+        },
+        {
+          "code": "JCIP-06-SHUTDOWNNOW_LIMITS",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-02-ERRORS_TO_STDERR_NONZERO_EXIT",
+          "grade": 1
+        },
+        {
+          "code": "MDD-04-NETWORK_IS_NOT_ITS_OWN_TRUTH",
+          "grade": 0
+        },
+        {
+          "code": "RI-S008-CLI_OVER_GUI_ADMIN",
+          "grade": 1
+        },
+        {
+          "code": "MDD-01-OUT_OF_BAND_CHANGES_UNDOCUMENTED",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-07B-SKIP_SCAN_UNRESOLVABLE_HOSTS",
+          "grade": 1
+        },
+        {
+          "code": "AAEG-09B-AUDIT_MUST_BE_REVERSIBLE",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-04-VALIDATE_DESTINATION_BEFORE_ACTING",
+          "grade": 1
+        },
+        {
+          "code": "PODS-03-REPLAY_LOG_ON_STARTUP",
+          "grade": 0
+        },
+        {
+          "code": "MDD-03-TEXT_DIFF_LIST_CONFIG_TRAP",
+          "grade": 0
+        },
+        {
+          "code": "PP-07B-BUILD_TEST_WINDOW",
+          "grade": 0
+        },
+        {
+          "code": "MSAD-12C-RETAIN_ALL_VERSIONS_BUILDS",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-01B-MANUAL_DEPLOYMENT_DOES_NOT_SCALE",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0206947,
+      "seconds": 5.507
+    },
+    {
+      "id": "F031",
+      "query_sha256": "9832a3f568252c1afe9c41fc52c709b93f4ef90d6d7cb0b9a25dcd4dae762ed5",
+      "prompt_sha256": "e1892d45288ab3ef5bea4170d7862fa506156980f1defdf30378013c16949574",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "WELC-02-TESTS_DETECT_CHANGE",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-08B-INTEGRATION_TESTS_BUILD_TAGS",
+          "grade": 1
+        },
+        {
+          "code": "ASPH-S012-DAST_IAST_IN_EXISTING_TEST_ENVIRONMENTS",
+          "grade": 0
+        },
+        {
+          "code": "WELC-25C-OVERRIDE_EXISTING_METHODS_FIRST",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-05B-WORKFLOW_LEVEL_REGRESSION_SUITE",
+          "grade": 0
+        },
+        {
+          "code": "BAAA-10A-FAILURES_AS_REGRESSION_TESTS",
+          "grade": 1
+        },
+        {
+          "code": "PP-02A-ORTHOGONALITY_TEST_VIA_UNIT_TESTS_AND_BU",
+          "grade": 0
+        },
+        {
+          "code": "WELC-13-CHARACTERIZATION_TESTS_RECORD_ACTUAL",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-04-BUILD_EXPECTED_VALUES_DYNAMICALLY",
+          "grade": 0
+        },
+        {
+          "code": "DSSLM-S004-NODEVISITOR_FRAMEWORK_STATIC_ANALYSIS",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-02-CLOSE_STDIN_PIPE_IN_TESTS",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.0189187,
+      "seconds": 3.779
+    },
+    {
+      "id": "F032",
+      "query_sha256": "73d774c8c9d2446689ea6d1c3f03682aa5614c05d39d9754fda308afb99441a2",
+      "prompt_sha256": "9ed834a00a6171b2c976bb4065fd09c0050f17ace5a5b28e7d12f1c31bb061eb",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "DDIA-05B-RPC_SERVERS_FIRST_COMPATIBILITY",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-13-STRICT_CONTRACT_TRADEOFFS",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-13-CONTRACTS_SPECTRUM_CHOOSE_DELIBERATELY",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-09A-TERMINAL_COLOR_CAPABILITY_ASSUMPTION",
+          "grade": 1
+        },
+        {
+          "code": "RFC9111-4.1-VARY_HEADER_MATCH_DEFINITION",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-01B-SERVICE_API_EVOLUTION_CONTRACTS",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-05B-LONG_LIVED_PUBLIC_API_VERSIONS",
+          "grade": 1
+        },
+        {
+          "code": "RI-S011-EXPLICIT_CONTEXT",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-05B-BROKER_SCHEMA_REGISTRY",
+          "grade": 0
+        },
+        {
+          "code": "REF-08B-RESTRICTED_FRIEND_HELPER",
+          "grade": 0
+        },
+        {
+          "code": "RFC3986-5.2.2-NON_STRICT_IGNORE_SAME_SCHEME",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-06B-SEMANTIC_VERSIONING_FOR_LIBRARIES",
+          "grade": 0
+        },
+        {
+          "code": "REF-01-DELEGATE_TO_KEEP_PUBLIC_INTERFACE",
+          "grade": 1
+        },
+        {
+          "code": "SAHP-13-RESOURCE_BASED_CONTRACTS_ADDITIVE",
+          "grade": 0
+        },
+        {
+          "code": "BRAS-S031-OPTIONAL_MULTIMODAL_FEEDBACK",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0218467,
+      "seconds": 4.428
+    },
+    {
+      "id": "F033",
+      "query_sha256": "cf776523584b10bcb0fee17eae4cba93ce8534cb7871c7c2938c8c09420cd4bb",
+      "prompt_sha256": "89d551967c69e3436af510fabb1bfb79458147ebf9ee61d0af61e5a1be465ea2",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "BRAS-S025-WHEN_EXPLICIT_GRAPH_ORCHESTRATION",
+          "grade": 0
+        },
+        {
+          "code": "RCA-03-REDUX_HIDDEN_VIEW_COUPLING",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-13A-LATE_FUSION_BRITTLENESS",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-12A-LOG_VS_QUEUE_SELECTION",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-21A-PREFER_SOURCE_CONTROL_OVER_DEPENDENCY",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-08-SHARED_LIBRARY_WHEN_TO_USE",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-08-ALIGN_WITH_EXTERNAL_CONVENTIONS",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-13-IMPLEMENTATION_CANNOT_REDUCE_SEMANTIC_CO",
+          "grade": 0
+        },
+        {
+          "code": "PLEP-09B-TEXT_ONLY_NER_LOSES_LAYOUT",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-08-LIBRARY_GRANULARITY_TRADEOFF",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-08-DUPLICATE_VERSUS_COUPLE_BY_STYLE",
+          "grade": 0
+        },
+        {
+          "code": "BAKG-S009-MULTIMODAL_RAG_STRATEGIES",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.019878700000000003,
+      "seconds": 3.502
+    },
+    {
+      "id": "F034",
+      "query_sha256": "98877c6436896f85402429f747bf8b8ba4ed98a23532bcaf6407496db19af535",
+      "prompt_sha256": "e69bade149b3735dde0b249abbac949c29f1e4697a5fd54dc7f96bf4c018180c",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "CLAG-07B-TEST_OUTPUT_PRODUCING_COMMANDS",
+          "grade": 2
+        },
+        {
+          "code": "UXAI-S010-TEST_WITH_LIVE_AI_OUTPUT",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-06A-MOCK_EXEC_VIA_FUNCTION_VARIABLE",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-07A-EXTRACT_ACTION_FUNCTIONS",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-04-BUILD_EXPECTED_VALUES_DYNAMICALLY",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-13B-FAKE_PREFERRED_DOUBLE",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-13B-PREFER_REAL_IMPLEMENTATIONS",
+          "grade": 2
+        },
+        {
+          "code": "CLAG-03-GOLDEN_FILES_TESTING",
+          "grade": 1
+        },
+        {
+          "code": "DSSLM-S004-RENDERED_OUTPUT_SIMILARITY",
+          "grade": 0
+        },
+        {
+          "code": "AIE-03A-FUNCTIONAL_CORRECTNESS_FIRST",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-23-RECORD_REPLAY_TRADEOFF",
+          "grade": 0
+        },
+        {
+          "code": "PP-03-PLAIN_TEXT_LEVERAGE_TESTING",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0193427,
+      "seconds": 4.402
+    },
+    {
+      "id": "F035",
+      "query_sha256": "5a6489c1df12cd76a07441cef15c88b51f18ef2746cb8c5917ed800c00929813",
+      "prompt_sha256": "22779d34a321dd8d49e71a4cb8b67e69a5d1b08e1f99bb9213d94edb1127347a",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH0BC73BF16B0578D99118-S1-REPEAT_CHECK_USES_FULL_LEDGER_READER",
+          "grade": 0
+        },
+        {
+          "code": "PHAC1456BD1BA863CB815E-S1-BATEST_MISSING_USE_NPM_TEST",
+          "grade": 0
+        },
+        {
+          "code": "PHA26E1F24F87C0F0D38ED-S1-PROBE_LAZY_IMPORTS_AND_TIMING",
+          "grade": 1
+        },
+        {
+          "code": "PH0C0BAD2DF95FBD7100A6-S1-RANKING_LOGIC_ONE_MODULE",
+          "grade": 0
+        },
+        {
+          "code": "PH65383F529C888165DAC1-S1-LEDGER_PURE_MODULE_DERIVED_VIEW",
+          "grade": 0
+        },
+        {
+          "code": "PH002C98729071570904F3-S1-FOREIGN_ENV_BACKLOG_LOOKUP",
+          "grade": 0
+        },
+        {
+          "code": "PH19C1FC346D39293DE946-S1-NOT_LANDED_ONLY_LISTS_GOTCHA",
+          "grade": 1
+        },
+        {
+          "code": "PHDF1D2FBFAB8E82A5AA2F-S1-UNTAGGED_TASKS_BREAK_DOWNSTREAM_CI",
+          "grade": 0
+        },
+        {
+          "code": "PH8C8F549C46757FDD377F-S1-OPS_RESOURCE_UNDOES_FIXTURE_STUBS",
+          "grade": 0
+        },
+        {
+          "code": "PH0A90B61CBD37BCB4BF43-S1-BACKLOG_LENS_LISTS_UNDISPATCHABLE",
+          "grade": 1
+        },
+        {
+          "code": "PH8065347A28641E440823-S1-FOREIGN_EXPORT_HID_MISSING_CONFIG",
+          "grade": 0
+        },
+        {
+          "code": "PH8AAE775DA6195662610E-S1-STALE_CLI_COPY_MINTS_BAD_TASKS",
+          "grade": 0
+        },
+        {
+          "code": "PH93FCE6E10C5348736D8D-S1-BACKLOG_READS_MARKS_FROM_WORKTREES",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0282587,
+      "seconds": 4.652
+    },
+    {
+      "id": "F036",
+      "query_sha256": "bbf838dea46ae9241255ec58605bde0ee64322605b7dacb6626ea2ad1c91e98e",
+      "prompt_sha256": "16c27d84556d05cfa9ffda9ec963d67d6a564f5d87691f7ed267f5fb4331fee4",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH5832C585D431F38316F1-S1-ACTION_RULE_WITH_TIME",
+          "grade": 1
+        },
+        {
+          "code": "PHB1E386FE5AC641AE1C4A-S1-KEEP_SGR_OUTPUT_BYTE_IDENTICAL",
+          "grade": 2
+        },
+        {
+          "code": "PHDE391E17FBC34F7534C7-S1-EXPLICIT_RESULT_OUTCOME_FIELD",
+          "grade": 0
+        },
+        {
+          "code": "PH5D68ADB0990F9699166D-S1-DEFER_CONFINED_ENCODER_BM25_FALLBACK",
+          "grade": 0
+        },
+        {
+          "code": "PHF6BD737A268CBD624FF3-S1-VIEWER_KEY_SOURCE_ASSERTION_OBSOLETE",
+          "grade": 0
+        },
+        {
+          "code": "PHAB0A5E1D68DE772DE617-S1-BRIEF_COMPAT_TESTS_PINNED_BY_HASH",
+          "grade": 0
+        },
+        {
+          "code": "PHB1E386FE5AC641AE1C4A-S1-COLOUR_ESCAPES_SCATTERED_ACROSS_SURFACES",
+          "grade": 2
+        },
+        {
+          "code": "PHC4A88BE10C9024E71E2A-S1-SHARED_LIST_CHANGE_INVALIDATES_GITHUB_RE",
+          "grade": 0
+        },
+        {
+          "code": "PH98AA6062E67EC3E00C05-S1-OPS_PANE_SCROLL_RESET",
+          "grade": 0
+        },
+        {
+          "code": "PH923AF062EE8329C45C6B-S1-EXACT_SELECTION_TEST_PINS_EXECUTORS",
+          "grade": 0
+        },
+        {
+          "code": "PH776962F7909B286FC31F-S1-STATUS_OUTPUT_VANISHES_BEFORE_INIT",
+          "grade": 0
+        },
+        {
+          "code": "PH4E0755B2BCEB3CCBD8C2-S1-ACTION_RULE_LINE_PER_ACTION",
+          "grade": 1
+        },
+        {
+          "code": "PHF18C57FE15400C942315-S1-OPS_HEADER_LAST_RESULT",
+          "grade": 0
+        },
+        {
+          "code": "PH748AA4E69DC74FB437CD-S1-OPS_CODEX_TITLE_NODE_STARTUP",
+          "grade": 0
+        },
+        {
+          "code": "PH0D42EB9383BDF36D2F16-S1-SHARED_PREDICATE_GUARD_SELECTOR",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0282227,
+      "seconds": 5.337
+    },
+    {
+      "id": "F037",
+      "query_sha256": "9b62563e325ad00005bcc84ed96df5ae2d19c50838d853ce624b105b5e8d2004",
+      "prompt_sha256": "a0e40452113a6c3e4ab74f0996dc2c03271ee1d460ce190e55bf0e4803aa7dc2",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "BVC-10-VERIFICATION_LOOP_CLOSES_GAP",
+          "grade": 1
+        },
+        {
+          "code": "BAAA-10A-FAILURES_AS_REGRESSION_TESTS",
+          "grade": 1
+        },
+        {
+          "code": "DSSLM-S004-EXECUTE_GENERATED_CODE_VIA_CLI",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-01-TEST_WITH_IN_MEMORY_BUFFERS",
+          "grade": 0
+        },
+        {
+          "code": "WELC-02-FINE_GRAINED_FAST_FEEDBACK",
+          "grade": 0
+        },
+        {
+          "code": "MSEC-S002-ROOT_CAUSE_OVER_SYMPTOM_PATCHING",
+          "grade": 0
+        },
+        {
+          "code": "AAC-S005-TESTS_BEFORE_REFACTORING",
+          "grade": 0
+        },
+        {
+          "code": "PP-07B-PROPERTY_TESTS_FIND_SURPRISES",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-02-INTEGRATION_TEST_BUILT_BINARY",
+          "grade": 2
+        },
+        {
+          "code": "POSD-19-WRITE_FAILING_TEST_BEFORE_BUGFIX",
+          "grade": 2
+        },
+        {
+          "code": "CLAG-02-SUBTESTS_FOR_DEPENDENT_STEPS",
+          "grade": 1
+        },
+        {
+          "code": "MSAD-12B-BUG_TRACKING_BATCH_RETEST",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-22-SMALL_CHANGES_CHEAPER_TESTING",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0206107,
+      "seconds": 4.606
+    },
+    {
+      "id": "F038",
+      "query_sha256": "fefe20348523057ff7585d0decfb20565b1f2fd455354399c0300af837b18577",
+      "prompt_sha256": "9ce2476dc80f28d99976d8df293d5c57b07d9949b45f61aab426e1b7ee100310",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "ADP-12-MULTI_SIGNAL_ERROR_DETECTION",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-02-ERRORS_TO_STDERR_NONZERO_EXIT",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-06B-HANDLE_SIGNALS_FOR_CLEAN_EXIT",
+          "grade": 0
+        },
+        {
+          "code": "POSD-10-EXCEPTION_HANDLERS_SPAWN_EXCEPTIONS",
+          "grade": 1
+        },
+        {
+          "code": "JCIP-04B-UNWRAP_EXECUTIONEXCEPTION_CAUSES",
+          "grade": 0
+        },
+        {
+          "code": "EAIS-07-ARCHITECTED_ERROR_HANDLING_AND_EXPLAINAB",
+          "grade": 0
+        },
+        {
+          "code": "ADP-12-THREE_STAGE_FAILURE_HANDLING",
+          "grade": 0
+        },
+        {
+          "code": "BAAA-12B-DEPENDENCY_ISOLATION_FALLBACK",
+          "grade": 0
+        },
+        {
+          "code": "BVC-06-HARDEN_ERROR_HANDLING_EDGE_CASES",
+          "grade": 1
+        },
+        {
+          "code": "BAKG-S019-RESILIENT_LLM_API_CALLS",
+          "grade": 0
+        },
+        {
+          "code": "DAI-06A-PAUSE_EDIT_AND_IN_FLOW_ERRORS",
+          "grade": 0
+        },
+        {
+          "code": "ADP-18-GRACEFUL_FAILURE_AND_HITL_ESCALATION",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-07B-SKIP_SCAN_UNRESOLVABLE_HOSTS",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0207987,
+      "seconds": 5.846
+    },
+    {
+      "id": "F039",
+      "query_sha256": "21cbdf5d9768e5833a1e3da08d78b44d2bc44cf2f86131e6fb7b4643179af921",
+      "prompt_sha256": "cea04c40a8d1c3bd2dfd48f20c521b3bb658754ac7f48274916b95edb19b7124",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "HFDP-12-DECORATOR_ADD_BEHAVIOR_WITHOUT_MODIFYING",
+          "grade": 0
+        },
+        {
+          "code": "REF-07-SUBCLASS_VS_WRAPPER_EXTENSION",
+          "grade": 0
+        },
+        {
+          "code": "WELC-06-TEMPORAL_COUPLING_SMELL",
+          "grade": 0
+        },
+        {
+          "code": "REF-09-GUARD_CLAUSES_FOR_SPECIAL_CASES",
+          "grade": 1
+        },
+        {
+          "code": "PP-05B-MIXINS_SHARE_FUNCTIONALITY",
+          "grade": 0
+        },
+        {
+          "code": "CA-S007-ABSTRACT_USE_CASE_SHARED_BASE",
+          "grade": 0
+        },
+        {
+          "code": "HFDP-01-INTERFACES_LOSE_REUSE",
+          "grade": 0
+        },
+        {
+          "code": "REF-09-REVERSE_CONDITIONS_FOR_GUARDS",
+          "grade": 1
+        },
+        {
+          "code": "PP-07A-REFACTORING_DEFINITION_DISCIPLINE",
+          "grade": 1
+        },
+        {
+          "code": "REF-01-DEFAULT_IN_SUPERCLASS_WHEN_MOSTLY_SHARED",
+          "grade": 0
+        },
+        {
+          "code": "REF-11-INTERFACE_VS_SUPERCLASS_DUPLICATION",
+          "grade": 0
+        },
+        {
+          "code": "TF-01-MULTIPLE_RETURNS_ACCEPTABLE",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0201707,
+      "seconds": 4.77
+    },
+    {
+      "id": "F040",
+      "query_sha256": "afb7a6b27177a8d8daa063f6b9767433cd635038a6f5620d63da7ca6303e4995",
+      "prompt_sha256": "773d44d7734e0fdf42007e3fef267d9d1c168a89a25a9b81a7b79c3bd4ebe004",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH6D195CC48F2A8B9D13DA-S1-VENV_INTERPRETER_ALIAS_MOUNT",
+          "grade": 0
+        },
+        {
+          "code": "PH7BE3A7982734BB2E438F-S1-IMPORT_TIME_REPO_ROOT_CACHING",
+          "grade": 1
+        },
+        {
+          "code": "PHE72B0C199E7AABB7438E-S1-NEW_MODULE_REVIEW_COVERAGE_GAP",
+          "grade": 0
+        },
+        {
+          "code": "PH90D9926911AAF9632912-S1-NO_CHAIN_ENV_HELPER_BEFORE_BRIEF_IMPORT",
+          "grade": 0
+        },
+        {
+          "code": "PH291CB9B6B21212FC4D85-S1-CHAIN_ENV_IMPORT_ORDER",
+          "grade": 0
+        },
+        {
+          "code": "PH03A2445116D864EFBF5D-S1-SCHEMA_FLAG_SPLITS_CODEX_ARGV",
+          "grade": 0
+        },
+        {
+          "code": "PH69BECE800BE1BECD4239-S1-NEW_OPS_MODULES_MISSING_REVIEW_MAP",
+          "grade": 0
+        },
+        {
+          "code": "PH1EF245C695D131E3BFF1-S1-CHAIN_IMPORT_BEFORE_ENV_CLEAR_GOTCHA",
+          "grade": 0
+        },
+        {
+          "code": "PHF165F93CDE64C4E69BEE-S1-GUARD_REFUSAL_OVERRIDES_LAUNCH_FAILED",
+          "grade": 0
+        },
+        {
+          "code": "PH1A57F4CB59891045B5A5-S1-PGREP_EXIT_THREE_MISREAD_AS_ABSENCE",
+          "grade": 0
+        },
+        {
+          "code": "PH4EA10E340B10F3A5A126-S1-REVIEW_INVENTORY_MISSING_NEW_OPS",
+          "grade": 0
+        },
+        {
+          "code": "PH6E13FB167D455DD3D9F8-S1-SHARED_LOG_UNATTRIBUTABLE_ACTIONS",
+          "grade": 0
+        },
+        {
+          "code": "PHA10893F0FFE374495FD3-S1-UNREGISTERED_OPS_MODULE_FAILS_R16",
+          "grade": 0
+        },
+        {
+          "code": "PH0B46CE3FD6D71E30FACB-S1-FAKE_CLI_LAUNCHER_TESTS",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0276307,
+      "seconds": 5.868
+    },
+    {
+      "id": "F041",
+      "query_sha256": "8de3517b6c7dfb6b9b62f04d4362043975398fa6519b0b7f30acb061599d4591",
+      "prompt_sha256": "f5c51f7cb162fc9f4e34ebd6644dfa5f6cf392b1688a1ec76e09efc1ef83d2ef",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH060277720342E6C2662E-S1-CLOSE_DUPLICATE_BASE_CI_TASK",
+          "grade": 0
+        },
+        {
+          "code": "PHE8E96C50723F70CC2034-S1-IDLE_MINT_REFRESH_STARTUP_RACE",
+          "grade": 0
+        },
+        {
+          "code": "PH2379D87320FD9411746F-S1-GHOSTTY_WINDOW_BOUNDS_GOTCHA",
+          "grade": 1
+        },
+        {
+          "code": "PHDE391E17FBC34F7534C7-S1-INTERRUPT_AND_IDLE_SHOWN_AS_DONE",
+          "grade": 2
+        },
+        {
+          "code": "PHDE391E17FBC34F7534C7-S1-NO_DONE_FROM_PROCESS_EVENTS",
+          "grade": 2
+        },
+        {
+          "code": "PHB91278CA8AE6B0A304CC-S1-LAUNCH_EXITS_ON_ANY_WINDOW",
+          "grade": 1
+        },
+        {
+          "code": "PHB8BE47BB697B1AF7AF9C-S1-TERMINAL_PROGRAM_IS_FINAL",
+          "grade": 0
+        },
+        {
+          "code": "PHCF10E258A2FDD6DF21BB-S1-ESCAPE_MINTED_TASK_PICKER_RACE",
+          "grade": 0
+        },
+        {
+          "code": "PHB91278CA8AE6B0A304CC-S1-TAB_TITLE_MUTATES_DURING_WORK",
+          "grade": 2
+        },
+        {
+          "code": "PHB91278CA8AE6B0A304CC-S1-DECK_IDENTITY_BY_PROJECT",
+          "grade": 2
+        },
+        {
+          "code": "PHE8E96C50723F70CC2034-S1-SEPARATE_IDLE_MINT_BUGFIX",
+          "grade": 0
+        },
+        {
+          "code": "PH91655D65F3CBC3A84E92-S1-DUPLICATE_RECORD_MARKED_DONE",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0263627,
+      "seconds": 7.476
+    },
+    {
+      "id": "F042",
+      "query_sha256": "137b70589a821d78d5166e9b85e52a4c0d6a19bea6369b50ced025bb6d50545c",
+      "prompt_sha256": "6bd5d0a54103a6665ae1ae3d7f483ce6f4c7112e44fc7db3544e574358e74cfb",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "POSD-05-SENSIBLE_DEFAULTS",
+          "grade": 1
+        },
+        {
+          "code": "DSSLM-S008-PREFER_GGUF_OVER_GGML_FORMAT",
+          "grade": 0
+        },
+        {
+          "code": "RFC8288-3.4.2-PREFER_STARRED_VALUE",
+          "grade": 0
+        },
+        {
+          "code": "RFC8446-4.2.1-CLIENT_USE_ONLY_EXTENSION_VERSION",
+          "grade": 0
+        },
+        {
+          "code": "RFC8288-3-SEND_LEGACY_TITLE_HREFLANG_FORMS",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-17-SEARCH_OVER_FILE_TREE_NAVIGATION",
+          "grade": 0
+        },
+        {
+          "code": "RFC3986-6.2.3-DEFAULT_AUTHORITY_EMPTY",
+          "grade": 0
+        },
+        {
+          "code": "UXAI-S005-SET_IT_AND_FORGET_IT_AI",
+          "grade": 0
+        },
+        {
+          "code": "RFC9110-5.6.3-OWS_SINGLE_SP_PREFERRED",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-01-FLAGS_ADD_OPTIONS_WITHOUT_BREAKING_DEFAU",
+          "grade": 2
+        },
+        {
+          "code": "RFC8288-3.4.1-PREFER_TITLE_STAR",
+          "grade": 0
+        },
+        {
+          "code": "RFC3986-6.2.3-EXPLICIT_HOST_WITH_USERINFO_PORT",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0191387,
+      "seconds": 9.447
+    },
+    {
+      "id": "F043",
+      "query_sha256": "613217dbfeb6449dc140b592c4fe1392d4464bd12744053104a1305985979805",
+      "prompt_sha256": "13db69677fd85f062a1624418d08a0e5a4a00d683c6146a79dc9fe9c6b9e3852",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "HFDP-10-STATE_TRANSITION_LOCATION",
+          "grade": 1
+        },
+        {
+          "code": "SAHP-04-COMPONENT_VS_FORK_DECISION_FACTORS",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-05A-ALIGN_AGENT_ROLES_WITH_HUMAN_ROLES",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-06A-EXPLICIT_TRUST_BOUNDARIES",
+          "grade": 0
+        },
+        {
+          "code": "BRAS-S025-EXPLICIT_GRAPH_VS_ROLE_BASED",
+          "grade": 0
+        },
+        {
+          "code": "RI-S012-URL_DUALISM_IDENTIFIER_AND_REFERENCE",
+          "grade": 0
+        },
+        {
+          "code": "AAPM-S016-CONTEXTUAL_STATE_SEMANTIC_MAPPER",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-13A-LATE_FUSION_BRITTLENESS",
+          "grade": 0
+        },
+        {
+          "code": "VDEA-04-GOVERNANCE_INSIDE_PIPELINE",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-08-DUPLICATE_VERSUS_COUPLE_BY_STYLE",
+          "grade": 0
+        },
+        {
+          "code": "BAAA-13-DEFINE_CONTEXT_FLOW_BOUNDARIES",
+          "grade": 0
+        },
+        {
+          "code": "TDAA-S002-ROLE_SPECIALIZED_ANNOTATION_AGENTS",
+          "grade": 0
+        },
+        {
+          "code": "SDI-04-PULL_MODEL_FOR_CONSUMERS",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.020498699999999998,
+      "seconds": 6.35
+    },
+    {
+      "id": "F044",
+      "query_sha256": "49fd82d27e942803b793e0b8904ea300bb485c3e56a65662381b20961fac73d4",
+      "prompt_sha256": "e7f0e7a923e090431cd3ecd35b60aa58a9c6dbd0fd95463965200136780b17aa",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "SEAG-13B-INTERACTION_TEST_STATE_CHANGING_ONLY",
+          "grade": 0
+        },
+        {
+          "code": "AIST-S004-MOCKING_DEPTH_BALANCE",
+          "grade": 1
+        },
+        {
+          "code": "BNR-S001-BENCHMARK_CONTAMINATION_WEAK_SIGNAL",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-04-TEST_HELPER_WITH_CLEANUP",
+          "grade": 2
+        },
+        {
+          "code": "JCIP-12A-TEST_CHECKING_MUST_NOT_LIMIT_CONCURRENCY",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-08B-TEST_FILE_SUFFIX",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-04-TESTDATA_DIRECTORY_FIXTURES",
+          "grade": 1
+        },
+        {
+          "code": "REF-04-TEST_ISOLATION_FIXTURES",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-08A-MOCK_API_UNIT_LIVE_INTEGRATION",
+          "grade": 1
+        },
+        {
+          "code": "AIST-S004-GENERATED_UNIT_TEST_ASSERTION_FOCUS",
+          "grade": 1
+        },
+        {
+          "code": "WELC-10-TEST_VIA_PUBLIC_METHODS_FIRST",
+          "grade": 2
+        },
+        {
+          "code": "SEAG-13B-REALISM_OVER_ISOLATION",
+          "grade": 2
+        },
+        {
+          "code": "AAC-S006-TEST_FAIL_ONE_REASON",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0200667,
+      "seconds": 4.358
+    },
+    {
+      "id": "F045",
+      "query_sha256": "5e06e083ba592560027693763738d070cebeb0201177e2d62a7525f38f71b2ad",
+      "prompt_sha256": "f2c93c79e5c2df96fe4949d91745396c80adb3a4e58530aee2a694b673c8548d",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH5E0F69AEC26CBA0E5520-S1-CLEAR_INHERITED_ROLES_AT_BOUNDARIES",
+          "grade": 0
+        },
+        {
+          "code": "PH748AA4E69DC74FB437CD-S1-OPS_CODEX_TITLE_NODE_STARTUP",
+          "grade": 0
+        },
+        {
+          "code": "PH77180348530641789B19-S1-RESUME_CONTEXT_SOURCE_ORDER",
+          "grade": 0
+        },
+        {
+          "code": "PH7953911B8A030BE3EA4E-S1-AGENT_DECK_IDENTIFIED_BY_OPS_TAB",
+          "grade": 2
+        },
+        {
+          "code": "PHD7D1A7C6D22CCC756A9B-S1-DECK_RESULT_SOURCES_PER_SURFACE",
+          "grade": 1
+        },
+        {
+          "code": "PH869BE6885A85BE0848D8-S1-OPERATOR_DOCS_COMMON_TASK_BEHAVIOR",
+          "grade": 0
+        },
+        {
+          "code": "PHAC4B1B1FA902A3737AB1-S1-RUNNER_WRITES_LIVE_STATUS_FILE",
+          "grade": 0
+        },
+        {
+          "code": "PH776962F7909B286FC31F-S1-STATUS_OUTPUT_VANISHES_BEFORE_INIT",
+          "grade": 0
+        },
+        {
+          "code": "PHB91278CA8AE6B0A304CC-S1-DECK_IDENTITY_BY_PROJECT",
+          "grade": 2
+        },
+        {
+          "code": "PHB91278CA8AE6B0A304CC-S1-TAB_TITLE_MUTATES_DURING_WORK",
+          "grade": 2
+        },
+        {
+          "code": "PH0FC05CCAA609E18839B9-S1-FOUND_CLUSTER_AFTER_RANKED_HOLDS",
+          "grade": 0
+        },
+        {
+          "code": "PHB91278CA8AE6B0A304CC-S1-LAUNCH_EXITS_ON_ANY_WINDOW",
+          "grade": 1
+        },
+        {
+          "code": "PH5E0F69AEC26CBA0E5520-S1-EXECUTION_LAUNCHERS_CLEAR_SCOPING_ROLE",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0271187,
+      "seconds": 5.386
+    },
+    {
+      "id": "F046",
+      "query_sha256": "cb69db28331a0455e07e30112c017596bc9dc00ca886d602d9a42d79c6736029",
+      "prompt_sha256": "6f99f518f9bd641c740d01e977f37ae5dfcc57e955cb2495edf506c8be7c9754",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "HFDP-06-COMMAND_PATTERN_CORE",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-13A-SEPARATE_APP_CODE_FROM_STATE",
+          "grade": 0
+        },
+        {
+          "code": "RI-S012-URL_DUALISM_IDENTIFIER_AND_REFERENCE",
+          "grade": 1
+        },
+        {
+          "code": "HFDP-05-SINGLETON_VS_GLOBAL_VARIABLE",
+          "grade": 0
+        },
+        {
+          "code": "AAEG-08A-THREE_LAYER_MEMORY_MODEL",
+          "grade": 0
+        },
+        {
+          "code": "UDGR-S016-CHOOSE_MEMORY_FRAMEWORK",
+          "grade": 0
+        },
+        {
+          "code": "POSD-02-DEPENDENCY_DEFINED_AND_MINIMIZED",
+          "grade": 1
+        },
+        {
+          "code": "PP-06-MESSAGING_AS_BLACKBOARD",
+          "grade": 0
+        },
+        {
+          "code": "AAPM-S017-GRAPH_VS_ROLE_VS_MANAGED_FRAMEWORKS",
+          "grade": 0
+        },
+        {
+          "code": "HFDP-06-DUMB_VS_SMART_COMMANDS",
+          "grade": 0
+        },
+        {
+          "code": "AGR-04A-IO_CACHE_PERSISTENT_LAYERS",
+          "grade": 0
+        },
+        {
+          "code": "BRAS-S025-EXPLICIT_GRAPH_VS_ROLE_BASED",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-04-COMPONENT_VS_FORK_DECISION_FACTORS",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0210107,
+      "seconds": 10.928
+    },
+    {
+      "id": "F047",
+      "query_sha256": "eaad2c94821acbef29ba4df65761d306812d7e0757fe4d3cbeb3eba626dc99f7",
+      "prompt_sha256": "2ce2ad06b22d510f89e5bfc7bddb26f4332a1da67b67cbb1f57a6df62f4ad8df",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "MDD-03-NETCONF_OPERATIONAL_ADVANTAGES",
+          "grade": 0
+        },
+        {
+          "code": "RFC9110-5.3-SEND_CONTROL_FIELDS_FIRST",
+          "grade": 0
+        },
+        {
+          "code": "RFC8446-9.3-OLDER_PARAMS_SUPPORT",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-09A-TERMINAL_COLOR_CAPABILITY_ASSUMPTION",
+          "grade": 1
+        },
+        {
+          "code": "MDD-05B-API_FALLBACK_FOR_UNSUPPORTED_AUTOMATION",
+          "grade": 0
+        },
+        {
+          "code": "UXAI-S007-MAINTENANCE_PAGES_AS_AGENTS",
+          "grade": 0
+        },
+        {
+          "code": "DAI-05A-DESIGN_FORWARD_ACTIONS",
+          "grade": 0
+        },
+        {
+          "code": "DSSLM-S008-PREFER_GGUF_OVER_GGML_FORMAT",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-13-RESOURCE_BASED_CONTRACTS_ADDITIVE",
+          "grade": 0
+        },
+        {
+          "code": "MSAD-11B-DIALOGUE_REVERSAL_CONFIRM_DELETION",
+          "grade": 0
+        },
+        {
+          "code": "RFC9112-9.8-CLIENT_INCOMPLETE_CLOSE_COMPLETION",
+          "grade": 0
+        },
+        {
+          "code": "DAI-04-PRESERVE_CONTEXT_CHECKPOINTS",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.020058700000000002,
+      "seconds": 8.064
+    },
+    {
+      "id": "F048",
+      "query_sha256": "7c98fb255e41e91a209ace1c82cdf454e1c33079f906da84ec829c303345b6a0",
+      "prompt_sha256": "a28fb655e7c49d8c17638a9efa96cd20e52f383559499b4a8f022dbe37201a33",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "AAEG-01-DETERMINISTIC_HARNESS_STOCHASTIC_POLICY",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-06A-TESTDATA_FIXTURES_FOR_TOOL_TESTS",
+          "grade": 1
+        },
+        {
+          "code": "BAAA-11B-SHADOW_HITL_LIMITS",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-08A-MOCK_API_UNIT_LIVE_INTEGRATION",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-08A-TEST_MUTATION_THEN_VERIFY",
+          "grade": 0
+        },
+        {
+          "code": "AAC-S006-TEST_SETUP_TEARDOWN_STRUCTURE",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-04-TEST_HELPER_WITH_CLEANUP",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-13B-REALISM_OVER_ISOLATION",
+          "grade": 1
+        },
+        {
+          "code": "REF-04-TEST_ISOLATION_FIXTURES",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-04-BUILD_EXPECTED_VALUES_DYNAMICALLY",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-14-SHRINK_SUT_AT_BOUNDARIES",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-04-TESTDATA_DIRECTORY_FIXTURES",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-13B-PREFER_REAL_IMPLEMENTATIONS",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.020470699999999998,
+      "seconds": 6.298
+    },
+    {
+      "id": "F049",
+      "query_sha256": "37dbb51c4d01baff17bc609ad9d7f174201032d311b9fd536e274a853c82eb47",
+      "prompt_sha256": "85cc8ec0fb7b5c2ffc1ce0a31c1eb8e3f58f7cbb5b4ea53a46d5dc4e4d8237d3",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH05FF29A66703AC1A41BA-S1-NO_COMPLETION_TIME_CEILINGS_IN_FUNCTIONA",
+          "grade": 1
+        },
+        {
+          "code": "PH1AB378130745F4B8CE63-S1-ARCHIVED_TASK_BREAKS_DOCS_LINKS",
+          "grade": 0
+        },
+        {
+          "code": "PH958AD6F99F0B6199F951-S1-BOUNDARY_SUBPROCESS_BROKE_PROCESS_COUNT",
+          "grade": 0
+        },
+        {
+          "code": "PHB6E145A290A2F58B80C4-S1-DEFAULT_CONCURRENCY_TIMING_FLAKE",
+          "grade": 1
+        },
+        {
+          "code": "PH24971C351EF997696370-S1-ARCHIVED_TASK_BROKE_DOCS_LINKS",
+          "grade": 0
+        },
+        {
+          "code": "PH8065347A28641E440823-S1-FOREIGN_EXPORT_HID_MISSING_CONFIG",
+          "grade": 0
+        },
+        {
+          "code": "PHE687726727D23558D1CB-S1-MAP_200_TASKS_UNDER_SECOND",
+          "grade": 1
+        },
+        {
+          "code": "PH05FF29A66703AC1A41BA-S1-HEADROOM_CACHE_FAILS_UNDER_HOST_LOAD",
+          "grade": 1
+        },
+        {
+          "code": "PH946C9AEC8F3F8DB1F2B4-S1-GATE_MAP_BUDGET_BEHIND_FLAG",
+          "grade": 2
+        },
+        {
+          "code": "PHC4658F8BD8D78F65B837-S1-DISPATCH_LOST_UNIT_TO_PARALLEL_LANDING",
+          "grade": 0
+        },
+        {
+          "code": "PHE3A300263B74BCEA0139-S1-CONCURRENT_RUN_FIXTURE_TIMING",
+          "grade": 1
+        },
+        {
+          "code": "PHB414713C488AADFB6B56-S1-MAP_BUDGET_FLAKY_UNDER_CONTENTION",
+          "grade": 2
+        },
+        {
+          "code": "PH581EFDC90FBC4A3E11DD-S1-SEQUENCING_CHECK_ZERO_VIOLATIONS",
+          "grade": 0
+        },
+        {
+          "code": "PH1B3C911F5A930C0D2C59-S1-BACKLOG_MAP_TIMING_FLAKE_DEFAULT_CONCURR",
+          "grade": 1
+        },
+        {
+          "code": "PHB8EA898F53067B36FB80-S1-BUILD_ELAPSED_CEILING_FLAKE",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0295267,
+      "seconds": 8.631
+    },
+    {
+      "id": "F050",
+      "query_sha256": "dbd25f5655ffb469645022f5228ec021028cc2331e6c239e2abd46696303f6ab",
+      "prompt_sha256": "fbde6b5bb85238edbddaa60e3e01af0a38c6983ef1806087482cf14c8f087287",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "WELC-25C-REPLACE_FUNCTION_WITH_FUNCTION_POINTER",
+          "grade": 0
+        },
+        {
+          "code": "REF-01-REPLACE_TEMP_WITH_QUERY",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-15-PREFER_INCREMENTAL_IN_PLACE",
+          "grade": 0
+        },
+        {
+          "code": "AAPW-06B-AI_REFACTOR_REDUNDANT_LOGIC",
+          "grade": 1
+        },
+        {
+          "code": "REF-06-EXPLAINING_VARIABLE_VS_EXTRACT",
+          "grade": 0
+        },
+        {
+          "code": "WELC-21-DUPLICATION_REMOVAL_SPEEDS_NEW_FEATURES",
+          "grade": 0
+        },
+        {
+          "code": "WELC-06-SPROUT_VS_WRAP_METHOD",
+          "grade": 0
+        },
+        {
+          "code": "WELC-09-NULL_OBJECT_ONLY_WHEN_SUCCESS_IRRELEVANT",
+          "grade": 0
+        },
+        {
+          "code": "WELC-21-REMOVE_DUPLICATION_IN_SMALL_STEPS",
+          "grade": 0
+        },
+        {
+          "code": "AAPT-08-DEAD_CODE_USE_STATIC_TOOLS",
+          "grade": 0
+        },
+        {
+          "code": "WELC-11-SIMPLIFY_SKETCHES_REMOVE_DUPLICATION",
+          "grade": 0
+        },
+        {
+          "code": "REF-06-SUBSTITUTE_ALGORITHM",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-07A-AVOID_BUILTIN_NAME_METHODS",
+          "grade": 0
+        },
+        {
+          "code": "REF-12-KEEP_JOB_WITH_MOST_CODE",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0210667,
+      "seconds": 8.625
+    },
+    {
+      "id": "F051",
+      "query_sha256": "1d4566642d40369a3bdf919145ded30bf4c853cdadbf999bed2d0c4acd5e2efa",
+      "prompt_sha256": "83a0ec39337d1945777eb695376b69d6f7a2922ce27564fa74c9275af4035160",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "LLMF-04C-LEXICAL_PROXIES_SMOKE_TESTS_ONLY",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-09C-DST_MACHINE_LEVEL_DETERMINISM",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-15B-RELEASE_CONTRACT_REGRESSION_CHECKS",
+          "grade": 1
+        },
+        {
+          "code": "AAEG-01-DETERMINISTIC_HARNESS_STOCHASTIC_POLICY",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-06A-MOCK_EXEC_VIA_FUNCTION_VARIABLE",
+          "grade": 2
+        },
+        {
+          "code": "AIST-S004-CONSISTENCY_ORACLE_REGRESSION",
+          "grade": 1
+        },
+        {
+          "code": "DDIA-09C-DST_TESTS_REAL_CODE",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-13B-REAL_VS_DOUBLE_FACTORS",
+          "grade": 2
+        },
+        {
+          "code": "JCIP-12A-DETERMINISTIC_TEST_TERMINATION",
+          "grade": 0
+        },
+        {
+          "code": "WELC-02-FINE_GRAINED_FAST_FEEDBACK",
+          "grade": 1
+        },
+        {
+          "code": "JCIP-12A-TEST_CHECKING_MUST_NOT_LIMIT_CONCURRENCY",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.019790699999999998,
+      "seconds": 4.207
+    },
+    {
+      "id": "F052",
+      "query_sha256": "b6ca79e878f452b803e397d4703cc5879f675b1dc0c20998e5e5bf0f66e7932b",
+      "prompt_sha256": "24e69036ac8fa7b96d730eb5802bfe03537c87f751b281fc0b7e00d41827b81a",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "AAEG-04-ENFORCE_COST_LATENCY_BUDGETS",
+          "grade": 1
+        },
+        {
+          "code": "AAEG-07-GRACEFUL_DEGRADATION_ON_BUDGET",
+          "grade": 0
+        },
+        {
+          "code": "ESF-09A-ERROR_BUDGET_DERIVED_PRIORITY",
+          "grade": 0
+        },
+        {
+          "code": "AAEG-06C-BUDGET_BOUND_REFUSAL",
+          "grade": 0
+        },
+        {
+          "code": "SRE2-S002-ERROR_BUDGET_DEFINITION_AND_USE",
+          "grade": 0
+        },
+        {
+          "code": "SRE2-S001-ERROR_BUDGET_AS_RISK_CEILING",
+          "grade": 0
+        },
+        {
+          "code": "ESF-10-ALLOW_NON_BUDGET_CONDITIONS",
+          "grade": 0
+        },
+        {
+          "code": "LEH-10A-TARGET_TRACKING_SCALING",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-10B-ERROR_BUDGET",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-02-ERRORS_TO_STDERR_NONZERO_EXIT",
+          "grade": 2
+        },
+        {
+          "code": "CLAG-06B-HANDLE_SIGNALS_FOR_CLEAN_EXIT",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-06A-PARSE_OUTPUT_WHEN_EXIT_CODE_LIES",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0199627,
+      "seconds": 4.512
+    },
+    {
+      "id": "F053",
+      "query_sha256": "89daa722b1ca59f2edf0305d3617a98c3b4e89fa2c0748709bf96face330bef7",
+      "prompt_sha256": "69361d9487d1f2bcf96d9f21eb6f9ceed1be6da1f5df4132bd9a286cc5d60cc7",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "WELC-25C-PUSH_DOWN_DEPENDENCY",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-13B-SEAMS_DEPENDENCY_INJECTION",
+          "grade": 1
+        },
+        {
+          "code": "BVC-07-ALIGN_COMPONENT_INTERFACES",
+          "grade": 0
+        },
+        {
+          "code": "TF-17-READING_ORDER_AND_SYMMETRY_LOOP",
+          "grade": 0
+        },
+        {
+          "code": "TF-06-COHESION_UNLOCKS_DECOUPLING",
+          "grade": 0
+        },
+        {
+          "code": "PP-07A-CLOSE_ENOUGH_ISNT",
+          "grade": 0
+        },
+        {
+          "code": "TF-06-DECOUPLE_COST_INEQUALITY",
+          "grade": 0
+        },
+        {
+          "code": "TF-05-NO_PERFECT_ORDER_USE_JUDGMENT",
+          "grade": 0
+        },
+        {
+          "code": "REF-15-TWO_HATS_KEEP_TODO_LIST",
+          "grade": 0
+        },
+        {
+          "code": "WELC-25C-REPLACE_FUNCTION_WITH_FUNCTION_POINTER",
+          "grade": 0
+        },
+        {
+          "code": "TF-12-WRAP_TEMPORAL_COUPLING_HELPER",
+          "grade": 0
+        },
+        {
+          "code": "RI-S002-CONCURRENCY_BREAKS_SUBSTITUTABILITY",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0200707,
+      "seconds": 3.385
+    },
+    {
+      "id": "F054",
+      "query_sha256": "8d8db84d66fcf0491ecebb279549bc6cd0504bb840ce4647f2043ede4e8fd3db",
+      "prompt_sha256": "84bacdaf8892551d9e8b8fa05fc14c82bbc4fce5c82d384688eb60defe6f1701",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "POSD-10-CRASH_ON_UNRECOVERABLE_ERRORS",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-06A-CONNECTION_WAITS_FIRST_SIGNAL",
+          "grade": 0
+        },
+        {
+          "code": "SRE2-S001-BLAMELESS_POSTMORTEM_MECHANISM",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-06B-START_READ_ONLY",
+          "grade": 0
+        },
+        {
+          "code": "SDAE-01-DEPLOYMENT_READINESS_CHECKS",
+          "grade": 1
+        },
+        {
+          "code": "SRE2-S002-OPERATIONAL_READINESS_DAY_ONE",
+          "grade": 1
+        },
+        {
+          "code": "AAEG-20-CHECKPOINT_RESUME_IDEMPOTENT_STEPS",
+          "grade": 0
+        },
+        {
+          "code": "RI-S001-CRACK_STOPPERS_AT_EVERY_LEVEL",
+          "grade": 1
+        },
+        {
+          "code": "AAPM-S009-DELAYED_ESCALATION_STRATEGY",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-16A-REPLACEMENT_MUST_BE_PRODUCTION_READY",
+          "grade": 0
+        },
+        {
+          "code": "RI-S006-FAST_CONTAINER_STARTUP",
+          "grade": 1
+        },
+        {
+          "code": "AAEG-10A-HITL_RESUME_REVALIDATION",
+          "grade": 0
+        },
+        {
+          "code": "PLEP-10C-GENERATOR_VERIFIER_SPLIT",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.020994699999999998,
+      "seconds": 3.774
+    },
+    {
+      "id": "F055",
+      "query_sha256": "1681bc237cfe076d1124f299ce823376ce56180fe0cd71461a9c9dc0e7e35069",
+      "prompt_sha256": "c3eeb47566c90d497b6bf8f7c05d495f6ea639aa49f9849f465c168cda37564c",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "RI-S010-SPLIT_CONTRACT_TESTS_PER_SIDE",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-14-SPEED_UP_LARGE_TESTS",
+          "grade": 2
+        },
+        {
+          "code": "JCIP-12A-BOUND_TEST_RUNTIME_WITH_TIMEOUT",
+          "grade": 1
+        },
+        {
+          "code": "JCIP-12A-TEST_BLOCKING_VIA_INTERRUPT",
+          "grade": 0
+        },
+        {
+          "code": "MSAD-12A-ALPHA_BETA_ACCEPTANCE_TESTING",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-09C-DST_SIMULATED_TIME_SPEEDUP",
+          "grade": 2
+        },
+        {
+          "code": "JCIP-12A-TEST_CHECKING_MUST_NOT_LIMIT_CONCURRENCY",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-09C-DST_CONTROL_ALL_NONDETERMINISM",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-14-SMALLEST_POSSIBLE_TEST_CHAINING",
+          "grade": 0
+        },
+        {
+          "code": "SDAE-17-INTEGRATION_TESTS_FOR_MULTI_COMPONENT",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-14-DRIVE_OUT_LARGE_TEST_FLAKINESS",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.019214699999999998,
+      "seconds": 9.84
+    },
+    {
+      "id": "F056",
+      "query_sha256": "f5262e56414d488d05b8cb2692c22e96fa1515c571dd282d6f831ed49b9eb473",
+      "prompt_sha256": "591685e5bc4cb3a06dad350257a4b1030b9716ddfa946abf78d2312498a445a4",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH48585D6E0E07DFE8463A-S1-CODEX_ENV_LEAK_FIXTURE_FAILURE",
+          "grade": 0
+        },
+        {
+          "code": "PH92FC285B9F4454E9B0DA-S1-GATE_FIXTURE_ON_WATCHER_ACK",
+          "grade": 2
+        },
+        {
+          "code": "PH748AA4E69DC74FB437CD-S1-EARLY_READINESS_CONSUMED_TITLE_BUDGET",
+          "grade": 1
+        },
+        {
+          "code": "PH748AA4E69DC74FB437CD-S1-READINESS_AFTER_DISCOVERY_SHELL_DOUBLES",
+          "grade": 1
+        },
+        {
+          "code": "PHE8E96C50723F70CC2034-S1-IDLE_MINT_REFRESH_STARTUP_RACE",
+          "grade": 0
+        },
+        {
+          "code": "PH4A7DF50CE14EB2E02558-S1-CODEX_READINESS_BUDGET_TIMEOUT",
+          "grade": 0
+        },
+        {
+          "code": "PH3D75C927234C22DB1CF4-S1-CODEX_FIRST_TITLE_MISSED_AFTER_READINESS",
+          "grade": 1
+        },
+        {
+          "code": "PH166D3F2E68D45512FFC1-S1-SHARED_BOUNDED_CODEX_READINESS_WAIT",
+          "grade": 0
+        },
+        {
+          "code": "PH92FC285B9F4454E9B0DA-S1-CLAUDE_LIVE_TAB_FIRST_TITLE_TIMEOUT",
+          "grade": 2
+        },
+        {
+          "code": "PH188056F47C699CAD1700-S1-ROLLOUT_WRITTEN_BEFORE_WATCHER_POLL",
+          "grade": 1
+        },
+        {
+          "code": "PH166D3F2E68D45512FFC1-S1-CODEX_WATCHER_READINESS_TIMEOUT_UNDER_LO",
+          "grade": 0
+        },
+        {
+          "code": "PH3D75C927234C22DB1CF4-S1-READINESS_AFTER_INITIAL_DISCOVERY",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0289867,
+      "seconds": 9.237
+    },
+    {
+      "id": "F057",
+      "query_sha256": "b9571d9c89869bfd6efdd65430e184c48dbe0f2996993fa23d97979d6de682e9",
+      "prompt_sha256": "76700ff2f1a0543d850f58975f306aac6bed5fb618ec37fb1e6e83e1e1e7db07",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "DDIA-09C-DST_SIMULATED_TIME_SPEEDUP",
+          "grade": 2
+        },
+        {
+          "code": "LLMF-08-DECOMPOSE_MULTIDOC_EVALUATION",
+          "grade": 0
+        },
+        {
+          "code": "BVC-02-SELF_CONSISTENCY_CHECK",
+          "grade": 0
+        },
+        {
+          "code": "PLEP-06B-DECODING_STABILITY_REPEAT_RUN_TESTING",
+          "grade": 0
+        },
+        {
+          "code": "CR-04-QUALITY_OVER_QUANTITY_AI_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-03D-DECISION_TIME_ADMISSIBLE_ARTIFACTS",
+          "grade": 0
+        },
+        {
+          "code": "RI-S010-CROSS_VERSION_ENTITY_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "JCIP-12A-TEST_CHECKING_MUST_NOT_LIMIT_CONCURRENCY",
+          "grade": 1
+        },
+        {
+          "code": "UXAI-S012-ROTATE_DESIGN_OPTIONS_ORDER",
+          "grade": 0
+        },
+        {
+          "code": "BRAS-S032-SHADOW_TESTING_CANDIDATE_MODELS",
+          "grade": 1
+        },
+        {
+          "code": "LLMF-13C-REMEDIES_UNVERIFIABLE_DEFAULT",
+          "grade": 0
+        },
+        {
+          "code": "UXAI-S011-RITE_VS_USABILITY_TEST",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0199067,
+      "seconds": 8.304
+    },
+    {
+      "id": "F058",
+      "query_sha256": "e6394629bb25add16e54b9604ff1c05639619c94b5639731834c0704e7e979e4",
+      "prompt_sha256": "7bdea358598996d7a2f44dfa9429aa0d4f113a529fffac7533a51695ef3dab59",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "AAPT-08-DEAD_CODE_USE_STATIC_TOOLS",
+          "grade": 0
+        },
+        {
+          "code": "WELC-06-SPROUT_VS_WRAP_METHOD",
+          "grade": 0
+        },
+        {
+          "code": "REF-08A-AVOID_SETTERS_IN_CONSTRUCTORS",
+          "grade": 0
+        },
+        {
+          "code": "SDAE-20-SAFE_REFACTORING_LOOP",
+          "grade": 1
+        },
+        {
+          "code": "WELC-11-SIMPLIFY_SKETCHES_REMOVE_DUPLICATION",
+          "grade": 0
+        },
+        {
+          "code": "REF-14-BEHAVIOR_PRESERVATION_IS_APPROXIMATE",
+          "grade": 1
+        },
+        {
+          "code": "REF-07-SUBCLASS_VS_WRAPPER_EXTENSION",
+          "grade": 0
+        },
+        {
+          "code": "REF-01-REPLACE_TEMP_WITH_QUERY",
+          "grade": 0
+        },
+        {
+          "code": "REF-07-MOVE_FIELD_BEFORE_METHOD",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-15-PREFER_INCREMENTAL_IN_PLACE",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-06A-BUILD_TIME_VS_RUNTIME_CONFIG",
+          "grade": 0
+        },
+        {
+          "code": "PP-07A-PROGRAM_DELIBERATELY",
+          "grade": 1
+        },
+        {
+          "code": "REF-06-EXPLAINING_VARIABLE_VS_EXTRACT",
+          "grade": 0
+        },
+        {
+          "code": "AALM-S037-CONFIGURABLE_LLM_FACTORY",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0213267,
+      "seconds": 9.126
+    },
+    {
+      "id": "F059",
+      "query_sha256": "ee6e09bbfcfdccb32832599cc9cd5a9ceb46421b813d50f08e6a85bc29005705",
+      "prompt_sha256": "6aac8ef42670958c04c2ce5797ac1c32dca761f75b4bf71921b959a322de8d5d",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "DDIA-13A-ASYNC_DERIVED_STATE_CONTAINS_FAULTS",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-03-DEFER_CLEANUP_AVOID_OS_EXIT",
+          "grade": 2
+        },
+        {
+          "code": "CLAG-03-SLEEP_DELAY_RACE_SMELL",
+          "grade": 1
+        },
+        {
+          "code": "BAAA-03B-PRESERVE_PROGRESS_ON_FAILURE",
+          "grade": 0
+        },
+        {
+          "code": "AAEG-01-FAILURE_MODE_LOOPED_REASONING",
+          "grade": 1
+        },
+        {
+          "code": "POSD-10-CRASH_ON_UNRECOVERABLE_ERRORS",
+          "grade": 1
+        },
+        {
+          "code": "HFSA-12-PREVENT_ANSWER_LOSS_PERSISTENT_QUEUE",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-09A-PERSISTENT_QUEUE_FIRE_AND_FORGET",
+          "grade": 0
+        },
+        {
+          "code": "PP-04-SUPERVISORS_LET_IT_CRASH",
+          "grade": 1
+        },
+        {
+          "code": "DDIA-06C-ASYNC_REPLICATION_FAILOVER_LOSS",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-03-FAULT_TOLERANCE_NEEDS_DEPLOYMENT_ISOLATI",
+          "grade": 0
+        },
+        {
+          "code": "AAPM-S006-RESTART_BACKOFF_AND_NO_BYPASS",
+          "grade": 1
+        },
+        {
+          "code": "RI-S001-CLOSE_CLEANUP_CAN_THROW",
+          "grade": 1
+        },
+        {
+          "code": "AAEG-10A-HITL_RESUME_REVALIDATION",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0220347,
+      "seconds": 14.703
+    },
+    {
+      "id": "F060",
+      "query_sha256": "26e5a15cdafe05c8f76137f6ecfb3c89bf724e1952107a3eed6a4ae8831dd215",
+      "prompt_sha256": "29ee5ee7192295f625b4ee6dc729766fea365ae963d712e205e91ff23878bed6",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH3B08BE5F3FC81469970D-S1-CLEAN_PREVIEW_STDERR_RACE",
+          "grade": 0
+        },
+        {
+          "code": "PH0511E39733006AE446A8-S1-REFRESH_BRANCH_NAMED_BY_DATE_REUSED",
+          "grade": 0
+        },
+        {
+          "code": "PH8E7DF347F89236ADEA99-S1-REFUSED_DISPATCH_LEAVES_UNTOUCHED_WORKTR",
+          "grade": 0
+        },
+        {
+          "code": "PH9843A3B448299793AF6E-S1-RECEIPT_SYMLINK_DOTDOT_NORMALIZATION",
+          "grade": 0
+        },
+        {
+          "code": "PH0D42EB9383BDF36D2F16-S1-INSTALLED_CLI_LAGS_MERGED_RULE",
+          "grade": 0
+        },
+        {
+          "code": "PH7EB4CB46016A1DD63688-S1-ONE_SHELL_UNIT_START",
+          "grade": 0
+        },
+        {
+          "code": "PHE2FB823277A155E525AC-S1-START_RECIPE_PAUSE_CONDITIONS",
+          "grade": 0
+        },
+        {
+          "code": "PH3A91DE0D22B3F57FF667-S1-REF_LOCK_RACE_LAUNCH_FAILURE",
+          "grade": 0
+        },
+        {
+          "code": "PH8F23D8E28F91518B20DA-S1-SEPARATE_RELEASE_LANDING",
+          "grade": 0
+        },
+        {
+          "code": "PH564677042B5392A45E80-S2-SAME_DAY_WORKTREE_REUSE_SKIPS_FETCH",
+          "grade": 0
+        },
+        {
+          "code": "PH869BE6885A85BE0848D8-S1-PICKER_DROPPED_TASK_BRIEF",
+          "grade": 1
+        },
+        {
+          "code": "PHE9CF2290FCE4051B31F1-S1-REFRESH_RUNS_IN_DATED_WORKTREE",
+          "grade": 0
+        },
+        {
+          "code": "PHF95FE7B19230DC6DDB40-S1-LAUNCH_LOCK_STUCK_AFTER_FAILED_DISPATCH",
+          "grade": 1
+        },
+        {
+          "code": "PH9843A3B448299793AF6E-S1-PLUGIN_REFRESH_GATES_CLAIM_HOOK",
+          "grade": 0
+        },
+        {
+          "code": "PH3A91DE0D22B3F57FF667-S1-SHARED_GIT_DIR_FETCH_RACE",
+          "grade": 0
+        },
+        {
+          "code": "PH77180348530641789B19-S1-RESUME_CONTEXT_SOURCE_ORDER",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0315747,
+      "seconds": 15.382
+    },
+    {
+      "id": "F061",
+      "query_sha256": "36158e7b66979334e2de32bb11125549a238ba67588321e0befc10c77c2cf6f3",
+      "prompt_sha256": "b3fc9891aa8d1749103b2ed319c2307aba9595203f508b8442f68ab5f2124d41",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PHB24EDEEB945FE147E153-S1-LINUX_SHORT_READ_ORDERING",
+          "grade": 1
+        },
+        {
+          "code": "PHC0FE5554922C1A9E5542-S1-PARTIAL_OPENED_LINE_READ_RACE",
+          "grade": 1
+        },
+        {
+          "code": "PH526A46021236FA2B2867-S1-TOKENS_ROW_REFRESH_DEFAULT_CONCURRENCY",
+          "grade": 2
+        },
+        {
+          "code": "PHBF876AD9EB80D81CD4A7-S1-STALE_MENU_OVERWRITE_AFTER_DELAYED_RENDE",
+          "grade": 2
+        },
+        {
+          "code": "PHEB17D9DE7AC2224932F3-S1-REAL_PTY_REGRESSION_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "PHEB17D9DE7AC2224932F3-S1-TEARDOWN_KEEPS_NORMAL_PATHS",
+          "grade": 0
+        },
+        {
+          "code": "PHC4F63BC5B0CBF73D97F2-S1-ECHO_UNREAD_CONTROL_FAILS_SHORT_READS",
+          "grade": 1
+        },
+        {
+          "code": "PHA49EB3D797E4CA70D35C-S1-HOSTED_FLAKES_BINDING_READINESS_GAP",
+          "grade": 1
+        },
+        {
+          "code": "PHC2C97534AF5934D6FD7C-S1-ABSOLUTE_TIME_KEYS_WRONG_PHASE",
+          "grade": 0
+        },
+        {
+          "code": "PH2B3D7AF693E83860EBB3-S1-TOKEN_WATCH_TIMING_GOTCHA",
+          "grade": 2
+        },
+        {
+          "code": "PH7EB4CB46016A1DD63688-S1-SUPERVISOR_KEEPS_REFRESH_OUT",
+          "grade": 0
+        },
+        {
+          "code": "PH4C26BFE9B2E668651B98-S1-KEEP_ORIGINAL_DEADLINE_NO_RESET",
+          "grade": 0
+        },
+        {
+          "code": "PH89922C2CF0E9B6762BFE-S1-READINESS_AS_TOOLING_STAGE_FEATURE",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.027894699999999998,
+      "seconds": 13.608
+    },
+    {
+      "id": "F062",
+      "query_sha256": "300811a6ddabaa5d327dca3ab7f73f1f38ccf3f8e0034a1c58b70d8b30287a86",
+      "prompt_sha256": "97443d44ba36c59eb67c1e86612f3a4e272c1fe1b62f6aaa419161525b3e2c24",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "LEH-04C-PUBLIC_PRIVATE_ERROR_WRAPPER",
+          "grade": 0
+        },
+        {
+          "code": "AAPM-S014-ADAPTIVE_RETRY_WITH_REASONING",
+          "grade": 1
+        },
+        {
+          "code": "PODS-16-BOUNDED_WAIT_FOR_VERSION",
+          "grade": 2
+        },
+        {
+          "code": "AGR-05B-BOUNDED_LOOPS_WITH_ESCALATION",
+          "grade": 1
+        },
+        {
+          "code": "ADP-12-HANDLING_STRATEGY_TOOLKIT",
+          "grade": 1
+        },
+        {
+          "code": "POSD-10-CRASH_ON_UNRECOVERABLE_ERRORS",
+          "grade": 1
+        },
+        {
+          "code": "AAEG-10B-ESCALATE_PERSISTENT_FAILURES_TO_HUMANS",
+          "grade": 0
+        },
+        {
+          "code": "POSD-10-EXCEPTION_HANDLERS_SPAWN_EXCEPTIONS",
+          "grade": 1
+        },
+        {
+          "code": "DDIA-12B-IDEMPOTENCE_WITH_OFFSETS",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-11A-TASK_LEVEL_RETRY_AND_SPOT_INSTANCES",
+          "grade": 0
+        },
+        {
+          "code": "AAEG-20-PERIODIC_REGROUNDING",
+          "grade": 0
+        },
+        {
+          "code": "PLEP-10C-BOUND_THE_REPAIR_LOOP",
+          "grade": 1
+        },
+        {
+          "code": "AAEG-20-CHECKPOINT_RESUME_IDEMPOTENT_STEPS",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0212107,
+      "seconds": 13.861
+    },
+    {
+      "id": "F063",
+      "query_sha256": "f1a7acbb7add0ddc838543ab1516b50f3545846de02df96749168ee9bcc17f90",
+      "prompt_sha256": "aba7f9f1ff632606d618398b82b2fcc25443f1828306eeb019a8cd9ea20469cf",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "BRAS-S032-SHADOW_TESTING_CANDIDATE_MODELS",
+          "grade": 0
+        },
+        {
+          "code": "AIE-03A-BENCHMARK_SATURATION",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-14-SPEED_UP_LARGE_TESTS",
+          "grade": 2
+        },
+        {
+          "code": "CR-04-QUALITY_OVER_QUANTITY_AI_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "BVC-02-SELF_CONSISTENCY_CHECK",
+          "grade": 0
+        },
+        {
+          "code": "RI-S010-CROSS_VERSION_ENTITY_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "PLEP-06B-DECODING_STABILITY_REPEAT_RUN_TESTING",
+          "grade": 0
+        },
+        {
+          "code": "JCIP-12A-TEST_CHECKING_MUST_NOT_LIMIT_CONCURRENCY",
+          "grade": 1
+        },
+        {
+          "code": "DDIA-09C-DST_CONTROL_ALL_NONDETERMINISM",
+          "grade": 2
+        },
+        {
+          "code": "SEAG-23-RECORD_REPLAY_TRADEOFF",
+          "grade": 0
+        },
+        {
+          "code": "UXAI-S011-RITE_VS_USABILITY_TEST",
+          "grade": 0
+        },
+        {
+          "code": "REF-04-TEST_CODE_DUPLICATION_OK",
+          "grade": 0
+        },
+        {
+          "code": "AAC-S006-TEST_SETUP_TEARDOWN_STRUCTURE",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0206427,
+      "seconds": 6.935
+    },
+    {
+      "id": "F064",
+      "query_sha256": "53fead6aebb5e3af0c6d61e2e0d9ebf5020bafff008885eac22458ea1e5a0bed",
+      "prompt_sha256": "14ce3d3cbb5388621f6a5e914dfa2be011f7dfebd6ed49cbe279923c2cbf0277",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "REF-09-REMOVE_CONTROL_FLAG",
+          "grade": 0
+        },
+        {
+          "code": "AALM-S037-CONFIGURABLE_LLM_FACTORY",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-09A-EXPLICIT_STATE_MACHINE_GUARDS",
+          "grade": 1
+        },
+        {
+          "code": "REF-15-BACKTRACK_DONT_DEBUG",
+          "grade": 1
+        },
+        {
+          "code": "REF-01-REPLACE_TEMP_WITH_QUERY",
+          "grade": 0
+        },
+        {
+          "code": "REF-15-STOP_WHEN_CONFIDENCE_LOST",
+          "grade": 0
+        },
+        {
+          "code": "WELC-14-PRETEND_PUBLIC_METHODS_NONVIRTUAL",
+          "grade": 0
+        },
+        {
+          "code": "HFDP-02-KEEP_SUBJECT_REFERENCE_TO_UNREGISTER",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-06A-BUILD_TIME_VS_RUNTIME_CONFIG",
+          "grade": 0
+        },
+        {
+          "code": "AAPT-08-DEAD_CODE_USE_STATIC_TOOLS",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-15-PREFER_INCREMENTAL_IN_PLACE",
+          "grade": 1
+        },
+        {
+          "code": "REF-08A-AVOID_SETTERS_IN_CONSTRUCTORS",
+          "grade": 0
+        },
+        {
+          "code": "SDAE-20-SAFE_REFACTORING_LOOP",
+          "grade": 1
+        },
+        {
+          "code": "WELC-19-GROW_TOWARD_BETTER_OO_DESIGN",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.021338700000000002,
+      "seconds": 4.104
+    },
+    {
+      "id": "F065",
+      "query_sha256": "03846d6f482a0c2085b8e86b51ab86c994eb3546485216a05990ba7232276022",
+      "prompt_sha256": "4ed3937ce45a37a60fa1f5b78ba553d45e0ba53a4eaaa4fe695543063c81d5aa",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH748AA4E69DC74FB437CD-S1-READINESS_AFTER_DISCOVERY_SHELL_DOUBLES",
+          "grade": 2
+        },
+        {
+          "code": "PH4C032518F0D20DDF3E7A-S1-OPS_UI_CODEX_WATCHER_READINESS_FLAKE",
+          "grade": 1
+        },
+        {
+          "code": "PH188056F47C699CAD1700-S1-ROLLOUT_WRITTEN_BEFORE_WATCHER_POLL",
+          "grade": 1
+        },
+        {
+          "code": "PH8F96B317760A7804B37A-S1-PROBE_SWAP_NOT_FIX",
+          "grade": 1
+        },
+        {
+          "code": "PH166D3F2E68D45512FFC1-S1-CODEX_WATCHER_READINESS_TIMEOUT_UNDER_LO",
+          "grade": 1
+        },
+        {
+          "code": "PH8E26E0A9B7FC59E378E8-S1-READINESS_SIGNAL_LSOF_SHIM",
+          "grade": 1
+        },
+        {
+          "code": "PH4A7DF50CE14EB2E02558-S1-CODEX_READINESS_BUDGET_TIMEOUT",
+          "grade": 1
+        },
+        {
+          "code": "PH748AA4E69DC74FB437CD-S1-EARLY_READINESS_CONSUMED_TITLE_BUDGET",
+          "grade": 2
+        },
+        {
+          "code": "PH188056F47C699CAD1700-S1-READINESS_SIGNAL_FIXTURE_SHIM",
+          "grade": 1
+        },
+        {
+          "code": "PH166D3F2E68D45512FFC1-S1-WATCHER_START_DELAY_ENV_REPRODUCES_READI",
+          "grade": 0
+        },
+        {
+          "code": "PH3D75C927234C22DB1CF4-S1-CODEX_FIRST_TITLE_MISSED_AFTER_READINESS",
+          "grade": 2
+        },
+        {
+          "code": "PH8E26E0A9B7FC59E378E8-S1-CODEX_WATCHER_ROLLOUT_RACE",
+          "grade": 1
+        },
+        {
+          "code": "PH3D75C927234C22DB1CF4-S1-SHELL_DOUBLES_AT_EXECUTABLE_BOUNDARY",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.0298867,
+      "seconds": 3.409
+    },
+    {
+      "id": "F066",
+      "query_sha256": "f054311c3527833cbeb2aa1cedd519cd4ebac98b7dcb44a5fbbd641884f75184",
+      "prompt_sha256": "365d4771b54049fe5e2c27711a3e40bd76ea4b2ebf669fb1af46aa8be5b37568",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "POSD-02-UNKNOWN_UNKNOWNS",
+          "grade": 0
+        },
+        {
+          "code": "WELC-02-LEGACY_CODE_DILEMMA",
+          "grade": 1
+        },
+        {
+          "code": "WELC-19-GROW_TOWARD_BETTER_OO_DESIGN",
+          "grade": 0
+        },
+        {
+          "code": "REF-15-STOP_WHEN_CONFIDENCE_LOST",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-15-PREFER_INCREMENTAL_IN_PLACE",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-04B-HARD_TO_TEST_SIGNALS_BAD_DESIGN",
+          "grade": 1
+        },
+        {
+          "code": "LLMF-05B-STRUCTURED_OUTPUTS_BEFORE_PROSE",
+          "grade": 0
+        },
+        {
+          "code": "WELC-25C-PUSH_DOWN_DEPENDENCY",
+          "grade": 0
+        },
+        {
+          "code": "REF-08A-AVOID_SETTERS_IN_CONSTRUCTORS",
+          "grade": 0
+        },
+        {
+          "code": "WELC-14-PRETEND_PUBLIC_METHODS_NONVIRTUAL",
+          "grade": 0
+        },
+        {
+          "code": "TF-14-COMMENT_DEFECTS_WHEN_FOUND",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.018874699999999998,
+      "seconds": 4.012
+    },
+    {
+      "id": "F067",
+      "query_sha256": "77d843a4383278d7386db80080f151efa679165eac91f92d733fff27058bf2b2",
+      "prompt_sha256": "e1bd55a8a26d0501bc7737adf614adda6d1544bb91204cdfad8c50669c50a47e",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "JCAP-S005-BOUNDED_QUEUE_BACKPRESSURE_CALLERRUNS",
+          "grade": 0
+        },
+        {
+          "code": "LEH-11D-PROXY_METRICS_WITHOUT_GROUND_TRUTH",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-10B-SERVICE_DISCOVERY_CACHING",
+          "grade": 1
+        },
+        {
+          "code": "JCAP-S007-SCATTER_GATHER_PARTIAL_RESULTS",
+          "grade": 0
+        },
+        {
+          "code": "AAPM-S016-MONOLITH_FAULT_ISOLATION",
+          "grade": 1
+        },
+        {
+          "code": "JCIP-05-PREFER_SCHEDULED_EXECUTOR_OVER_TIMER",
+          "grade": 0
+        },
+        {
+          "code": "JCIP-07-SATURATION_POLICIES",
+          "grade": 0
+        },
+        {
+          "code": "PP-04-SUPERVISORS_LET_IT_CRASH",
+          "grade": 1
+        },
+        {
+          "code": "PLEP-08B-TYPED_RECOVERY_STRATEGIES",
+          "grade": 1
+        },
+        {
+          "code": "RI-S011-TEMPORARY_FIXES_COST",
+          "grade": 0
+        },
+        {
+          "code": "POSD-10-CRASH_ON_UNRECOVERABLE_ERRORS",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-03-DEFER_CLEANUP_AVOID_OS_EXIT",
+          "grade": 1
+        },
+        {
+          "code": "RI-S004-LET_IT_CRASH_PRECONDITIONS",
+          "grade": 0
+        },
+        {
+          "code": "JCAP-S009-READINESS_HEALTH_CHECK_DEPENDENCIES",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.022854700000000002,
+      "seconds": 4.789
+    },
+    {
+      "id": "F068",
+      "query_sha256": "a1b227a884f013df90258eb4fb92bb2368f13d51888240d8d95cbb91b0c1a685",
+      "prompt_sha256": "4b679b70e27a1270fccd9d46ac69c8f971853247092a01db2b9bcd3bcbd4d1ae",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "SEAG-14-SPEED_UP_LARGE_TESTS",
+          "grade": 2
+        },
+        {
+          "code": "SEAG-21B-TESTS_GIVE_EVIDENCE_MINIMUM_VERSION_HIGH",
+          "grade": 0
+        },
+        {
+          "code": "CR-04-QUALITY_OVER_QUANTITY_AI_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "UXAI-S011-RITE_VS_USABILITY_TEST",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-13A-DAMP_OVER_DRY_TESTS",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-13B-PREFER_REAL_IMPLEMENTATIONS",
+          "grade": 0
+        },
+        {
+          "code": "JCIP-04B-STARTING_ENDING_GATE_TIMING",
+          "grade": 1
+        },
+        {
+          "code": "SDAE-01-PRODUCTION_THINKING_OVER_PROTOTYPE",
+          "grade": 0
+        },
+        {
+          "code": "AAC-S006-TEST_FAIL_ONE_REASON",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-23-PRESUBMIT_FAST_RELIABLE_ONLY",
+          "grade": 1
+        },
+        {
+          "code": "PLEP-05A-EVIDENCE_BY_EVALUATION_MOMENT",
+          "grade": 0
+        },
+        {
+          "code": "SDAE-10-EVERY_TASK_HAS_A_TEST",
+          "grade": 1
+        },
+        {
+          "code": "AIE-01B-EVALUATION_OPEN_ENDED_AND_ADAPTATION_SEN",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-08-DECOMPOSE_MULTIDOC_EVALUATION",
+          "grade": 0
+        },
+        {
+          "code": "MSAD-12A-PLAN_TESTING_FROM_ANALYSIS",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0219107,
+      "seconds": 5.451
+    },
+    {
+      "id": "F069",
+      "query_sha256": "510404fba406a5d1e0d8c1612b60f649e07b41bcedd3c9328896c471dae1be54",
+      "prompt_sha256": "dbc9d25a4db653750c8985f3d2638049eaaebe1bf3a5e5662435acfc232ca6d2",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "WELC-25C-OVERRIDE_EXISTING_METHODS_FIRST",
+          "grade": 0
+        },
+        {
+          "code": "AIST-S004-GENERATED_UNIT_TEST_ASSERTION_FOCUS",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-09C-DST_SIMULATED_TIME_SPEEDUP",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-13B-PREFER_REAL_IMPLEMENTATIONS",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-14-DRIVE_OUT_LARGE_TEST_FLAKINESS",
+          "grade": 2
+        },
+        {
+          "code": "SEAG-14-SPEED_UP_LARGE_TESTS",
+          "grade": 2
+        },
+        {
+          "code": "CLAG-02-TEMP_FILES_IN_PERSISTENCE_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "JCIP-12A-BOUND_TEST_RUNTIME_WITH_TIMEOUT",
+          "grade": 1
+        },
+        {
+          "code": "RI-S001-RUN_OWN_LONGEVITY_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "PP-04-DBC_COMPLEMENTS_TESTING",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-06A-HELPER_PROCESS_ENV_GUARD",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-06B-MOCK_TIMEOUT_SIMULATION",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-13B-INTERACTION_TEST_STATE_CHANGING_ONLY",
+          "grade": 0
+        },
+        {
+          "code": "DSSLM-S004-EXECUTE_GENERATED_CODE_VIA_CLI",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.020558700000000003,
+      "seconds": 3.394
+    },
+    {
+      "id": "F070",
+      "query_sha256": "3fea18f2e352dec28ef261fdd70065cb01cc9df4bdb8ee469f69f4ceb4f9bb2c",
+      "prompt_sha256": "6cac5c98b8c90974c2da85e8e15264a119251c74f111f6c9c88dc77f29d29902",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "AAEG-12B-STOP_CHECK_EVASION_TIMEOUTS",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-03-SLEEP_DELAY_RACE_SMELL",
+          "grade": 0
+        },
+        {
+          "code": "RI-S001-FIREWALL_IDLE_CONNECTION_DROP",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-03-DEFER_CLEANUP_AVOID_OS_EXIT",
+          "grade": 1
+        },
+        {
+          "code": "PP-04-CLEANUP_WITH_EXCEPTIONS_CORRECTLY",
+          "grade": 0
+        },
+        {
+          "code": "AAPM-S009-TIMEOUT_CANCELLATION_CLEANUP",
+          "grade": 1
+        },
+        {
+          "code": "JCAP-S003-TRYLOCK_TIMEOUT_RECOVERY",
+          "grade": 0
+        },
+        {
+          "code": "AAPM-S009-WATCHDOG_TIMEOUT_SUPERVISOR",
+          "grade": 1
+        },
+        {
+          "code": "DDIA-02A-METASTABLE_FAILURE_RETRY_STORM",
+          "grade": 0
+        },
+        {
+          "code": "PP-04-SUPERVISORS_LET_IT_CRASH",
+          "grade": 1
+        },
+        {
+          "code": "AAEG-10B-DEFAULT_AND_FLAG_ON_TIMEOUT",
+          "grade": 0
+        },
+        {
+          "code": "PODS-15-EXPIRE_IDLE_CLIENT_SESSIONS",
+          "grade": 0
+        },
+        {
+          "code": "AAEG-10B-WALL_TIME_MASTER_CONSTRAINT",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0211107,
+      "seconds": 6.667
+    },
+    {
+      "id": "F071",
+      "query_sha256": "4d03f36ea93e72e20b588d2e5c1cd87d3ed586fac05e922f7fb552e1589c3256",
+      "prompt_sha256": "8908f040085b1bd1f197b8e59ff46db018776b21a909eb9e3ab3587e3e069f9a",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "REF-14-CHEAP_REFACTORING_ENABLES_CLEANUP",
+          "grade": 0
+        },
+        {
+          "code": "PP-07A-CLOSE_ENOUGH_ISNT",
+          "grade": 0
+        },
+        {
+          "code": "POSD-10-ERRORS_CATCH_BUGS_OBJECTION",
+          "grade": 1
+        },
+        {
+          "code": "POSD-03-TACTICAL_PROGRAMMING_COMPLEXITY_SPIRAL",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-06A-DEFAULT_TIMEOUT_IN_CONSTRUCTOR",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-07A-AVOID_BUILTIN_NAME_METHODS",
+          "grade": 0
+        },
+        {
+          "code": "TF-03-ORGANIC_GROWTH_CAUSES_VARIATION",
+          "grade": 0
+        },
+        {
+          "code": "TF-12-USE_AUTOMATED_REFACTORING_EXTRACT",
+          "grade": 0
+        },
+        {
+          "code": "CA-S002-SRP_ACCIDENTAL_DUPLICATION_SMELL",
+          "grade": 1
+        },
+        {
+          "code": "TF-12-EXTRACT_CHANGE_INLINE_TECHNIQUE",
+          "grade": 1
+        },
+        {
+          "code": "REF-15-STOP_IF_SEMANTICS_UNPROVABLE",
+          "grade": 1
+        },
+        {
+          "code": "RI-S003-ENCAPSULATE_TIMEOUT_HANDLING",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0197387,
+      "seconds": 8.645
+    },
+    {
+      "id": "F072",
+      "query_sha256": "f166daaad5d01e412381c6a4bde2a5f3834847690a646a2ecbfb723c268bd807",
+      "prompt_sha256": "560149814aebb7bf57b2b32f7c691ff5ef2edd47a65cca1a940e242af33ec5d9",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH1BD0227BF24431961E7D-S1-ACCEPTANCE_EVIDENCE_ON_SHARD_ONE",
+          "grade": 0
+        },
+        {
+          "code": "PHC53966A246D5066E4AEE-S1-UNIT5_OPS_ROUTE_KEPT",
+          "grade": 0
+        },
+        {
+          "code": "PH99DAFC45E7734615DC20-S1-PID_TEARDOWN_LEAKS_CHILD_ON_FAILURE",
+          "grade": 2
+        },
+        {
+          "code": "PHBF876AD9EB80D81CD4A7-S1-SEPARATE_BUGFIX_FOR_IDLE_WATCHER",
+          "grade": 0
+        },
+        {
+          "code": "PH10A506ADA9AC563F14E6-S1-KEEP_INVESTIGATION_OPEN_WITHOUT_EVIDENCE",
+          "grade": 0
+        },
+        {
+          "code": "PHCF86BCBC8DC0C63A66E0-S1-ACCEPTANCE_EVIDENCE_NON_GATING",
+          "grade": 0
+        },
+        {
+          "code": "PHCE3458151797967FA64B-S1-AUDIT_STEP_EXITS_ZERO_ON_FAILURE",
+          "grade": 0
+        },
+        {
+          "code": "PH05FF29A66703AC1A41BA-S1-HEADROOM_CACHE_FAILS_UNDER_HOST_LOAD",
+          "grade": 0
+        },
+        {
+          "code": "PH470130A121B8BA1DE751-S1-FIXTURE_TIMEOUTS_UNDER_CONTENTION_INCIDE",
+          "grade": 1
+        },
+        {
+          "code": "PHA6EE6086E4FA6CE10CB8-S1-COMMAND_PROVIDER_TIMEOUT_KILLS_GROUP",
+          "grade": 1
+        },
+        {
+          "code": "PH466E03A866A327ABADE4-S1-EXTRA_SUITE_RUN_AFTER_TIMING_FAILURE",
+          "grade": 0
+        },
+        {
+          "code": "PHB8EA898F53067B36FB80-S1-BUILD_ELAPSED_CEILING_FLAKE",
+          "grade": 0
+        },
+        {
+          "code": "PH958AD6F99F0B6199F951-S1-BOUNDARY_SUBPROCESS_BROKE_PROCESS_COUNT",
+          "grade": 0
+        },
+        {
+          "code": "PH74B27209CB29AC22BD9E-S1-DELAYED_FAKE_GH_TIMEOUT_FLAKE",
+          "grade": 0
+        },
+        {
+          "code": "PH470130A121B8BA1DE751-S1-DESCENDANT_CLEANUP_ON_TIMEOUT_CONVENTION",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.0299187,
+      "seconds": 6.529
+    },
+    {
+      "id": "F073",
+      "query_sha256": "26530131bba9b61789f5c6db4d3512014d80eb831ad053d204129d1696cabb6b",
+      "prompt_sha256": "80bcd1688d1860c750e190e32c60d25b6b554ebdaacba1cea658d8d1d746c0c9",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "JCIP-12A-BOUND_TEST_RUNTIME_WITH_TIMEOUT",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-06A-HELPER_PROCESS_ENV_GUARD",
+          "grade": 2
+        },
+        {
+          "code": "DSSLM-S004-EXECUTE_GENERATED_CODE_VIA_CLI",
+          "grade": 1
+        },
+        {
+          "code": "AGR-07B-REGRESSION_SUITE_FROM_PRODUCTION",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-13B-REAL_VS_DOUBLE_FACTORS",
+          "grade": 1
+        },
+        {
+          "code": "REF-04-TEST_ISOLATION_FIXTURES",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-13B-PREFER_REAL_IMPLEMENTATIONS",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-04-TEST_HELPER_WITH_CLEANUP",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-06A-TESTDATA_FIXTURES_FOR_TOOL_TESTS",
+          "grade": 1
+        },
+        {
+          "code": "BAAA-10A-FAILURES_AS_REGRESSION_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-05A-SIMULATE_FAILURES_WITH_IOTEST",
+          "grade": 0
+        },
+        {
+          "code": "WELC-02-FINE_GRAINED_FAST_FEEDBACK",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-14-SPEED_UP_LARGE_TESTS",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0208187,
+      "seconds": 4.441
+    },
+    {
+      "id": "F074",
+      "query_sha256": "ba6eee8fc88f11c9493e47e626fe8f4ee1e9c36da6767189fdb10133cea04324",
+      "prompt_sha256": "a227ecc33773d77169d2a009591d7002863d7332b89d004bb6bb7843e699fcdb",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "POSD-09-JOIN_TO_SIMPLIFY_INTERFACE",
+          "grade": 0
+        },
+        {
+          "code": "RFC6749-6-REFRESH_SCOPE_OPTIONAL",
+          "grade": 1
+        },
+        {
+          "code": "REF-10B-CHECKED_VS_UNCHECKED_DECISION",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-01-FLAGS_ADD_OPTIONS_WITHOUT_BREAKING_DEFAU",
+          "grade": 2
+        },
+        {
+          "code": "POSD-05-SENSIBLE_DEFAULTS",
+          "grade": 1
+        },
+        {
+          "code": "RFC3986-6.2.3-DEFAULT_AUTHORITY_EMPTY",
+          "grade": 0
+        },
+        {
+          "code": "RI-S010-DEFEND_AGAINST_INPUT_COMBINATIONS",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-09A-CONFIG_CONSTRUCTOR_WITH_DEFAULTS",
+          "grade": 2
+        },
+        {
+          "code": "CA-S002-LSP_SUBSTITUTABILITY_CONTRACT",
+          "grade": 0
+        },
+        {
+          "code": "AIE-10B-COLLECT_FEEDBACK_NONINTRUSIVELY_THROUGHO",
+          "grade": 0
+        },
+        {
+          "code": "POSD-08-AVOID_PUNTING_EXCEPTIONS_AND_CONFIG",
+          "grade": 0
+        },
+        {
+          "code": "LEH-10A-DEFAULT_PAYLOAD_WITH_OVERRIDES",
+          "grade": 2
+        },
+        {
+          "code": "UXAI-S005-SET_IT_AND_FORGET_IT_AI",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.020002699999999998,
+      "seconds": 5.273
+    },
+    {
+      "id": "F075",
+      "query_sha256": "60e105d948f7d605555e80a13b44988532f1ba75d024d835bbd5fe559b44eaf8",
+      "prompt_sha256": "9c647b4e699401e9df0e1f10290f4bb19669a79332f3a50ffa5a7a0b7ac46edd",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "LLMF-07-ONE_GOVERNED_STACK_THREE_OFFICES",
+          "grade": 1
+        },
+        {
+          "code": "LLMF-10B-DEPLOYMENT_BOUNDARY_CRITERIA",
+          "grade": 0
+        },
+        {
+          "code": "REF-10A-HIDE_METHODS_MINIMUM_VISIBILITY",
+          "grade": 1
+        },
+        {
+          "code": "LLMF-07-SUPERVISOR_NO_EXECUTION_POLICY_GATE",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-11A-COMMON_EVIDENCE_MODEL_JURISDICTION_OVERL",
+          "grade": 0
+        },
+        {
+          "code": "SAHP-08-DUPLICATE_VERSUS_COUPLE_BY_STYLE",
+          "grade": 1
+        },
+        {
+          "code": "SAHP-04-COMPONENT_VS_FORK_DECISION_FACTORS",
+          "grade": 1
+        },
+        {
+          "code": "LLMF-14A-GATE_BEFORE_TOOLS_LOOP",
+          "grade": 1
+        },
+        {
+          "code": "SAHP-05A-DOMAIN_VS_INFRASTRUCTURE_FUNCTIONALITY",
+          "grade": 1
+        },
+        {
+          "code": "LLMF-11A-SEPARATE_REASONING_FROM_EXECUTION",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-13A-LATE_FUSION_BRITTLENESS",
+          "grade": 0
+        },
+        {
+          "code": "AALM-S002-ENGINE_AS_SHARED_SERVICE",
+          "grade": 1
+        },
+        {
+          "code": "LLMF-05A-GUARD_NO_BYPASS_ESCALATE_NOT_REPAIR",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0205627,
+      "seconds": 3.92
+    },
+    {
+      "id": "F076",
+      "query_sha256": "848af92c361bf8bad875747274cb64f1d91946735e02b3f0da8485e125a1556f",
+      "prompt_sha256": "93380946763af187599444a31da002ae7ea211fb84792f2aacdcde0eb67e3cea",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH70448A435ECCB103846A-S1-LOCAL_SUITE_GREEN_ONLY_FROM_CI",
+          "grade": 1
+        },
+        {
+          "code": "PHAF9610D9C1E86129DFA9-S1-AC5_PROVED_BY_CI_RUN",
+          "grade": 1
+        },
+        {
+          "code": "PH3C5B29F8572032290237-S1-SUITE_GREEN_FROM_FINAL_CI",
+          "grade": 1
+        },
+        {
+          "code": "PHEE4B25B9FAAFC0DED841-S1-CI_DISCHARGED_CRITERIA_LEFT_UNMARKED",
+          "grade": 1
+        },
+        {
+          "code": "PHE2FB823277A155E525AC-S1-SUITE_ACCEPTANCE_CLOSED_BY_FINAL_CI",
+          "grade": 1
+        },
+        {
+          "code": "PH5DE4B0B9FD70400B43C8-S1-CI_EVIDENCE_NOT_LOCAL_AC_MARK",
+          "grade": 1
+        },
+        {
+          "code": "PH0C08A0438B7D6DD95705-S1-FULL_SUITE_VARIANTS_RECORDED_UNCOVERED",
+          "grade": 2
+        },
+        {
+          "code": "PH63B7A382A93E2E41409B-S1-SUITE_GREEN_FROM_FINAL_HEAD_CI",
+          "grade": 1
+        },
+        {
+          "code": "PHE1F8EEB5D4450AE97926-S1-CI_OK_RUN_FIRST_ATTEMPT_PASS",
+          "grade": 1
+        },
+        {
+          "code": "PHC2A0A019D2B5483DD5C8-S1-SUITE_GREEN_VIA_CI_NOT_LOCAL",
+          "grade": 1
+        },
+        {
+          "code": "PH80232EDA9FA8A527F993-S1-CLOSURE_CITES_REQUIRED_CI_RUN",
+          "grade": 1
+        },
+        {
+          "code": "PHB536805F2668DC0A4913-S1-LOCAL_SUITE_GREEN_MARK_UNSET",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0261587,
+      "seconds": 7.191
+    },
+    {
+      "id": "F077",
+      "query_sha256": "800adf87bef01c779135c6064038fd38b0c6f90649606c4452231f5fefff2a8d",
+      "prompt_sha256": "0e707667789043838d456af934882d10675729a0369268e36efefe09a517f48d",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PHB8EA898F53067B36FB80-S1-BUILD_ELAPSED_CEILING_FLAKE",
+          "grade": 1
+        },
+        {
+          "code": "PH8AAE775DA6195662610E-S1-KIND_LINT_BREAKS_OLDER_TASKS",
+          "grade": 0
+        },
+        {
+          "code": "PH24971C351EF997696370-S1-ARCHIVED_TASK_BROKE_DOCS_LINKS",
+          "grade": 0
+        },
+        {
+          "code": "PH8AAE775DA6195662610E-S1-STALE_CLI_COPY_MINTS_BAD_TASKS",
+          "grade": 0
+        },
+        {
+          "code": "PHA042667589783FF11B63-S1-BACKLOG_CHANGE_LINT_COVERAGE",
+          "grade": 0
+        },
+        {
+          "code": "PH60A1706386BBE20BF810-S1-BACKLOG_EDIT_COUNTED_AS_FLAKE",
+          "grade": 0
+        },
+        {
+          "code": "PH1DD4B1770B6C3887F362-S1-BACKLOG_LINT_CLEAN_461_FILES",
+          "grade": 0
+        },
+        {
+          "code": "PHD3BD13616B270E0214E3-S1-KIND_LINT_FAILS_SILENTLY_AFTER_UPDATE",
+          "grade": 0
+        },
+        {
+          "code": "PH470130A121B8BA1DE751-S1-DESCENDANT_CLEANUP_ON_TIMEOUT_CONVENTION",
+          "grade": 2
+        },
+        {
+          "code": "PH8065347A28641E440823-S1-FOREIGN_EXPORT_HID_MISSING_CONFIG",
+          "grade": 0
+        },
+        {
+          "code": "PH2F7739A66C22977E83E5-S1-BACKLOG_LINT_PASSES_65_TASK_FILES",
+          "grade": 0
+        },
+        {
+          "code": "PHA6EE6086E4FA6CE10CB8-S1-COMMAND_PROVIDER_TIMEOUT_KILLS_GROUP",
+          "grade": 2
+        },
+        {
+          "code": "PH37D4916326379CA60DD4-S1-BACKLOG_FIX_MISREAD_AS_FLAKE",
+          "grade": 0
+        },
+        {
+          "code": "PHDF1D2FBFAB8E82A5AA2F-S1-UNTAGGED_TASKS_BREAK_DOWNSTREAM_CI",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0273667,
+      "seconds": 7.091
+    },
+    {
+      "id": "F078",
+      "query_sha256": "de4e471f95f78ee811134ee8280335016598c3c7934bb7f63cb8d0bb51c6ffa5",
+      "prompt_sha256": "a1015e4d234055801760588bc421532fadd3aee315649e7c007709387526b1a2",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "AAEG-10B-DEFAULT_AND_FLAG_ON_TIMEOUT",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-09A-ADAPTIVE_TIMEOUTS_MEASURED",
+          "grade": 0
+        },
+        {
+          "code": "RI-S001-FIREWALL_IDLE_CONNECTION_DROP",
+          "grade": 0
+        },
+        {
+          "code": "SDAE-22-SPECIFY_RETRY_RULES",
+          "grade": 1
+        },
+        {
+          "code": "DDIA-13B-END_TO_END_DUPLICATE_SUPPRESSION",
+          "grade": 0
+        },
+        {
+          "code": "EAIS-11-CORRELATE_REQUESTS_WITH_TRACING",
+          "grade": 0
+        },
+        {
+          "code": "AAEG-12B-STOP_CHECK_EVASION_TIMEOUTS",
+          "grade": 2
+        },
+        {
+          "code": "PODS-02-HEARTBEAT_ABSENCE_DETECTS_FAILURE",
+          "grade": 0
+        },
+        {
+          "code": "PODS-28-GOSSIP_FAILURE_DETECTION_APPROACHES",
+          "grade": 0
+        },
+        {
+          "code": "PODS-25-CORE_DUPLICATE_REQUEST_HANDLING",
+          "grade": 0
+        },
+        {
+          "code": "RI-S003-DELAYED_RETRIES",
+          "grade": 0
+        },
+        {
+          "code": "PLEP-05B-RETRY_BUDGET_PRIORITIZATION",
+          "grade": 0
+        },
+        {
+          "code": "AAPM-S007-HUMAN_ESCALATION_PATH",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0209307,
+      "seconds": 6.414
+    },
+    {
+      "id": "F079",
+      "query_sha256": "f60b4e172199a8baab086c9a85531cb07375070bc3dc237a37e531aa49c58572",
+      "prompt_sha256": "2a33a4ddced9376be3f3d1230ce917a5cff456ae545d34fff002884d6bc115cf",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "REF-10B-CHECKED_EXCEPTION_GRADUAL_MIGRATION",
+          "grade": 0
+        },
+        {
+          "code": "POSD-14-ONE_NAME_TWO_MEANINGS_BUG",
+          "grade": 0
+        },
+        {
+          "code": "WELC-11-SIMPLIFY_SKETCHES_REMOVE_DUPLICATION",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-08-LOCAL_REASONING_AT_CALL_SITE",
+          "grade": 1
+        },
+        {
+          "code": "TF-17-NEW_INTERFACE_CAUSES_FANOUT",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-06B-DEDICATED_SIGNAL_ERROR_VALUE",
+          "grade": 0
+        },
+        {
+          "code": "PP-05A-DONT_HOARD_STATE",
+          "grade": 0
+        },
+        {
+          "code": "PP-05A-INHERITANCE_IS_COUPLING",
+          "grade": 0
+        },
+        {
+          "code": "POSD-08-CHARACTER_ORIENTED_TEXT_INTERFACE",
+          "grade": 0
+        },
+        {
+          "code": "REF-10A-CONSTRUCTOR_TO_FACTORY_METHOD",
+          "grade": 0
+        },
+        {
+          "code": "PP-05B-INTERFACES_FOR_POLYMORPHISM",
+          "grade": 0
+        },
+        {
+          "code": "HFDP-01-FAVOR_COMPOSITION",
+          "grade": 1
+        },
+        {
+          "code": "PP-04-ASSERTIONS_ONLY_PARTIALLY_EMULATE_DBC",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0204747,
+      "seconds": 12.375
+    },
+    {
+      "id": "F080",
+      "query_sha256": "b93addc770ec0927dd2f0be88be9c02cfbe6df708ba3c03127c0c7a59c3a6378",
+      "prompt_sha256": "d60aee02ec0a37be29e1a715de9fb79ce4361983283af4d0b74b975b0d22bcec",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "CLAG-06B-MOCK_TIMEOUT_SIMULATION",
+          "grade": 1
+        },
+        {
+          "code": "DSSLM-S004-EXECUTE_GENERATED_CODE_VIA_CLI",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-09C-DST_CONTROL_ALL_NONDETERMINISM",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-13B-INTERACTION_TEST_STATE_CHANGING_ONLY",
+          "grade": 0
+        },
+        {
+          "code": "JCIP-12A-BOUND_TEST_RUNTIME_WITH_TIMEOUT",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-14-SPEED_UP_LARGE_TESTS",
+          "grade": 2
+        },
+        {
+          "code": "CLAG-06A-HELPER_PROCESS_ENV_GUARD",
+          "grade": 1
+        },
+        {
+          "code": "REF-09-INTRODUCE_ASSERTION",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-14-DRIVE_OUT_LARGE_TEST_FLAKINESS",
+          "grade": 2
+        },
+        {
+          "code": "WELC-02-FINE_GRAINED_FAST_FEEDBACK",
+          "grade": 0
+        },
+        {
+          "code": "AIST-S004-GENERATED_UNIT_TEST_ASSERTION_FOCUS",
+          "grade": 0
+        },
+        {
+          "code": "AAPW-09-BENCHMARK_OPTIMIZED_MODELS",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-09C-DST_SIMULATED_TIME_SPEEDUP",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.0206627,
+      "seconds": 4.035
+    },
+    {
+      "id": "F081",
+      "query_sha256": "5177293871cade92f63dd8ec88aa698fe2690c67d0feaaefd0bece9b4396574f",
+      "prompt_sha256": "053f9e09498e2de0b3336290f31f59bbe40018c3d21b5f940133db1352dbdcb9",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "RFC9111-4.2.2-HEURISTIC_EXPIRATION_PERMITTED",
+          "grade": 0
+        },
+        {
+          "code": "RFC6749-5.1-EXPIRES_IN_OMITTED_FALLBACK",
+          "grade": 0
+        },
+        {
+          "code": "DAI-02-CONTEXT_AWARE_DISCOVERY",
+          "grade": 0
+        },
+        {
+          "code": "REF-10A-EXPLICIT_METHODS_OVER_ENUM_PARAMETER",
+          "grade": 0
+        },
+        {
+          "code": "BAAS-S008-USER_CONTROL_AND_CONSENT",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-01-FLAGS_ADD_OPTIONS_WITHOUT_BREAKING_DEFAU",
+          "grade": 2
+        },
+        {
+          "code": "RI-S001-HTTP_CLIENT_DEFENSIVE_HANDLING",
+          "grade": 2
+        },
+        {
+          "code": "RFC6749-4.2.2-IMPLICIT_EXPIRES_IN_OMITTED_DOCUMENT",
+          "grade": 0
+        },
+        {
+          "code": "RFC9112-8-SERVER_ERROR_ON_INCOMPLETE_REQUEST",
+          "grade": 1
+        },
+        {
+          "code": "RFC6749-3.1-EMPTY_PARAMS_AS_OMITTED",
+          "grade": 0
+        },
+        {
+          "code": "POSD-06-GENERAL_API_LONGER_CALLERS_CLEARER",
+          "grade": 1
+        },
+        {
+          "code": "POSD-06-FALSE_ABSTRACTION_HIDES_NEEDED_DETAIL",
+          "grade": 1
+        },
+        {
+          "code": "RFC9111-4.2.2-NO_HEURISTICS_WITH_EXPLICIT_EXPIRY",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0198667,
+      "seconds": 8.291
+    },
+    {
+      "id": "F082",
+      "query_sha256": "1595b083fab56acecf7daea57282fbc5b819de7ed4223e40f0817454bce4bc17",
+      "prompt_sha256": "de7cca2b77063165e266b305b60179ac791ade1d558913251686d42618f204ce",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "CLAG-06A-LOCAL_BARE_GIT_TEST_HELPER",
+          "grade": 2
+        },
+        {
+          "code": "SEAG-13B-REALISM_OVER_ISOLATION",
+          "grade": 1
+        },
+        {
+          "code": "AGR-07B-REGRESSION_SUITE_FROM_PRODUCTION",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-13B-PREFER_REAL_IMPLEMENTATIONS",
+          "grade": 2
+        },
+        {
+          "code": "AAC-S006-TEST_SETUP_TEARDOWN_STRUCTURE",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-04-TEST_HELPER_WITH_CLEANUP",
+          "grade": 1
+        },
+        {
+          "code": "AAC-S006-STUB_DEPENDENCIES_IN_UNIT_TESTS",
+          "grade": 0
+        },
+        {
+          "code": "REF-04-TEST_ISOLATION_FIXTURES",
+          "grade": 0
+        },
+        {
+          "code": "AIST-S004-MOCKING_DEPTH_BALANCE",
+          "grade": 1
+        },
+        {
+          "code": "JCIP-12A-BOUND_TEST_RUNTIME_WITH_TIMEOUT",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-05A-SIMULATE_FAILURES_WITH_IOTEST",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-06B-MOCK_TIMEOUT_SIMULATION",
+          "grade": 2
+        },
+        {
+          "code": "CLAG-06A-HELPER_PROCESS_ENV_GUARD",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.0205827,
+      "seconds": 11.923
+    },
+    {
+      "id": "F083",
+      "query_sha256": "7ffebdb1fdf992a04be839ce61401539633462ca62c0eeeb8fb7493b8517ed21",
+      "prompt_sha256": "2e0ae4ccf611fdd417ab9d6ac3e723ef5717dc30ed2e1bc1c77519e9aca282a2",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "JCIP-05-EXECUTION_POLICY_DIMENSIONS",
+          "grade": 1
+        },
+        {
+          "code": "LLMF-05A-GUARD_NO_BYPASS_ESCALATE_NOT_REPAIR",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-07-SUPERVISOR_NO_EXECUTION_POLICY_GATE",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-11A-SEPARATE_REASONING_FROM_EXECUTION",
+          "grade": 0
+        },
+        {
+          "code": "AAEG-01-SEPARATE_POLICY_FROM_TOOL",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-06B-LOCAL_FIRST_DEFINITION",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-07C-REGISTRY_LIBRARY_VS_LOCAL_PROXY",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-08-CONSISTENCY_HIERARCHY_AND_LIMITS",
+          "grade": 1
+        },
+        {
+          "code": "RI-S010-DECOUPLE_SESSION_FROM_PROCESS",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-09B-HIERARCHICAL_RL_DECOMPOSITION",
+          "grade": 0
+        },
+        {
+          "code": "AAEG-10A-PIPELINE_ORCHESTRATOR_PATTERN",
+          "grade": 1
+        },
+        {
+          "code": "LLMF-14A-GATE_BEFORE_TOOLS_LOOP",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-14A-REASONER_OUTPUT_IS_PROPOSAL",
+          "grade": 0
+        },
+        {
+          "code": "RI-S011-SPLIT_BY_FAILURE_ISOLATION",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.021942700000000002,
+      "seconds": 8.019
+    },
+    {
+      "id": "F084",
+      "query_sha256": "f70f5b9d8377337dd2430f34f30f2f79fb632a9c6e2bc80f1e8fc15829a723f4",
+      "prompt_sha256": "9eedab9170f5840cfd7e651b7a1dda3b7f4f29ab8ddfd551cc59b14d8de563c5",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH7BE3A7982734BB2E438F-S1-TIMEOUT_TEST_RELIED_ON_SLOWNESS",
+          "grade": 2
+        },
+        {
+          "code": "PH1F01926F01ACAD8E9501-S1-PERSISTENT_PROVIDER_ERRORS_RETRY_LOOP",
+          "grade": 0
+        },
+        {
+          "code": "PH9FC5F14E9F63FE1C62B5-S1-GATE_STUDY_STALE_SNAPSHOT_CHECK",
+          "grade": 2
+        },
+        {
+          "code": "PHE9CF2290FCE4051B31F1-S1-REVERIFY_PICKS_BEFORE_APPLYING",
+          "grade": 1
+        },
+        {
+          "code": "PH7A809A2B246D7ECE515A-S1-RESTART_DOES_NOT_RESET_SPENT_BUDGET",
+          "grade": 0
+        },
+        {
+          "code": "PHE8E96C50723F70CC2034-S1-FIXTURE_SIDE_FIX_OVER_PRODUCTION_OR_TIME",
+          "grade": 1
+        },
+        {
+          "code": "PH0440911D693D54DC6171-S1-STALE_TIMING_SNAPSHOT_SKEW",
+          "grade": 1
+        },
+        {
+          "code": "PH748AA4E69DC74FB437CD-S1-KEEP_WAIT_BUDGETS_FIXED",
+          "grade": 1
+        },
+        {
+          "code": "PH0440911D693D54DC6171-S1-CEILING_CHANGES_AFTER_RECOMPUTE",
+          "grade": 1
+        },
+        {
+          "code": "PH1928B2BB0BFA816230D8-S1-SNAPSHOT_REFRESH_SCOPE_LIMITS",
+          "grade": 0
+        },
+        {
+          "code": "PH406A3B998D033DBAE535-S1-CRITERION_CHECK_SH_TIMEOUT",
+          "grade": 1
+        },
+        {
+          "code": "PH856B89B8B9825AE94FD3-S1-RECOMPUTE_ALL_CEILINGS_FROM_SNAPSHOT",
+          "grade": 1
+        },
+        {
+          "code": "PH4C26BFE9B2E668651B98-S1-KEEP_ORIGINAL_DEADLINE_NO_RESET",
+          "grade": 1
+        },
+        {
+          "code": "PHB414713C488AADFB6B56-S1-TIMING_FLAG_KEPT_OUT_OF_FUNCTIONAL_SUITE",
+          "grade": 0
+        },
+        {
+          "code": "PH0440911D693D54DC6171-S1-RECOMPUTE_ALL_CEILINGS_ON_REFRESH",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.035258700000000004,
+      "seconds": 19.459
+    },
+    {
+      "id": "F085",
+      "query_sha256": "71004618979def9dddbf57851dfebc6802994d94fa7177bb1d511a6c77c3b63c",
+      "prompt_sha256": "fe41235aba4d17db85d794024d573bf7ab5d7ec0e967ed9d5ecdd9b9f44e8d8d",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH0E981446116AC6C52C59-S1-SINGLE_MONOTONIC_CLEANUP_DEADLINE",
+          "grade": 1
+        },
+        {
+          "code": "PH4E5C87E72DFF89E1B6B6-S1-KILL_PROCESS_GROUP_NOT_RETRY_REMOVAL",
+          "grade": 1
+        },
+        {
+          "code": "PH20CB41380F9A3E48DE29-S1-KILL_GROUP_AND_POLL_OVER_BLOCKING_REAP",
+          "grade": 1
+        },
+        {
+          "code": "PH06B98B93626F0381EAB7-S1-MACOS_EPERM_GROUP_TEARDOWN",
+          "grade": 1
+        },
+        {
+          "code": "PH0D8E4EEB1879EE0C8DB2-S1-TEST_LOCAL_CLOCK_OVER_TIMEOUT_ENLARGEMEN",
+          "grade": 0
+        },
+        {
+          "code": "PH64AFA8C337A713235E50-S1-DRY_TIMEOUT_FIXTURE_OPTIMIZATION_FAILURE",
+          "grade": 1
+        },
+        {
+          "code": "PH8DDED0BEB0DEE0D394F4-S1-LATE_DESCENDANT_RETAINED_HOLDER",
+          "grade": 1
+        },
+        {
+          "code": "PHE3B893EF6F4ED2A12E52-S1-SINGLE_CLEANUP_DEADLINE_RESIDENT_FIXTURE",
+          "grade": 0
+        },
+        {
+          "code": "PH470130A121B8BA1DE751-S1-DESCENDANT_CLEANUP_ON_TIMEOUT_CONVENTION",
+          "grade": 2
+        },
+        {
+          "code": "PH0E981446116AC6C52C59-S1-CALLER_EXIT_BEFORE_CHILD_TERMINATION",
+          "grade": 0
+        },
+        {
+          "code": "PHA6EE6086E4FA6CE10CB8-S1-COMMAND_PROVIDER_TIMEOUT_KILLS_GROUP",
+          "grade": 2
+        },
+        {
+          "code": "PH7BE3A7982734BB2E438F-S1-TIMEOUT_TEST_RELIED_ON_SLOWNESS",
+          "grade": 1
+        },
+        {
+          "code": "PH05BD8D28DE8F319D91A0-S1-CONTROLLED_SIGNAL_RUNS_ISOLATED_ENV",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.027790699999999998,
+      "seconds": 6.762
+    },
+    {
+      "id": "F086",
+      "query_sha256": "bd025c8d786ef0a31ac709979f28dd416988476eb582e6359efb412bfdf602e4",
+      "prompt_sha256": "9531f3021058b759bc4395f95dc909c1bc1f462cf36e8548ce0b388c58502458",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PH06B98B93626F0381EAB7-S1-MACOS_EPERM_GROUP_TEARDOWN",
+          "grade": 1
+        },
+        {
+          "code": "PH8016FB826DBB19ADE17A-S1-PER_USER_CACHE_BAKERY_LOCK",
+          "grade": 1
+        },
+        {
+          "code": "PH9BF2721FC70ADB98318E-S1-PTY_TEARDOWN_EPERM_PID_REUSE",
+          "grade": 1
+        },
+        {
+          "code": "PH470130A121B8BA1DE751-S1-DESCENDANT_CLEANUP_ON_TIMEOUT_CONVENTION",
+          "grade": 1
+        },
+        {
+          "code": "PH20CB41380F9A3E48DE29-S1-KILL_GROUP_AND_POLL_OVER_BLOCKING_REAP",
+          "grade": 1
+        },
+        {
+          "code": "PH4E5C87E72DFF89E1B6B6-S1-BG_JOB_REPARENTED_ESCAPES_TREE_WALK",
+          "grade": 1
+        },
+        {
+          "code": "PH3F7C84936CC823838915-S1-REPROBE_WITH_PS_STATE_ONLY",
+          "grade": 1
+        },
+        {
+          "code": "PH0E981446116AC6C52C59-S1-SINGLE_MONOTONIC_CLEANUP_DEADLINE",
+          "grade": 0
+        },
+        {
+          "code": "PH9C74AD81441A8CE77994-S1-EPERM_REUSED_PID_FALSE_FAILURE",
+          "grade": 1
+        },
+        {
+          "code": "PH99DAFC45E7734615DC20-S1-PID_TEARDOWN_LEAKS_CHILD_ON_FAILURE",
+          "grade": 0
+        },
+        {
+          "code": "PHC0B8AB999EAED1E46A02-S1-KILL_RECHECKS_CANDIDATES_BEFORE_SIGNAL",
+          "grade": 2
+        },
+        {
+          "code": "PHA6EE6086E4FA6CE10CB8-S1-COMMAND_PROVIDER_TIMEOUT_KILLS_GROUP",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.026230700000000003,
+      "seconds": 5.294
+    },
+    {
+      "id": "F087",
+      "query_sha256": "99dd159a905fe7f161c0790aeab04cec50eaff1b5e7eb6bf07c752d47082970b",
+      "prompt_sha256": "afd34c2efdc2f6bd0d5b8c53263a3f6552370bdad7b0823d7228b83123476160",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "POSD-10-CRASH_ON_UNRECOVERABLE_ERRORS",
+          "grade": 0
+        },
+        {
+          "code": "PP-04-SUPERVISORS_LET_IT_CRASH",
+          "grade": 0
+        },
+        {
+          "code": "JCIP-08-LIVELOCK_POISON_MESSAGE",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-06B-HANDLE_SIGNALS_FOR_CLEAN_EXIT",
+          "grade": 0
+        },
+        {
+          "code": "AAPM-S009-TIMEOUT_CANCELLATION_CLEANUP",
+          "grade": 1
+        },
+        {
+          "code": "RI-S001-CLOSE_CLEANUP_CAN_THROW",
+          "grade": 0
+        },
+        {
+          "code": "BRAS-S014-EMBEDDING_DRIFT_REEMBED_CONSISTENTLY",
+          "grade": 0
+        },
+        {
+          "code": "SRE2-S002-RESTORATIVE_ACCOUNTABILITY",
+          "grade": 0
+        },
+        {
+          "code": "RI-S003-DELAYED_RETRIES",
+          "grade": 0
+        },
+        {
+          "code": "FDSD-03A-PROCESS_SUPERVISOR_AUTO_HEALING",
+          "grade": 0
+        },
+        {
+          "code": "RI-S012-HUMAN_DISASTER_SIMULATIONS",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-03-SLEEP_DELAY_RACE_SMELL",
+          "grade": 1
+        },
+        {
+          "code": "RI-S004-STEADY_STATE_RECYCLE_ACCUMULATIONS",
+          "grade": 0
+        },
+        {
+          "code": "GSD-S002-RECONNECT_OVER_CONNECTION_FAILOVER",
+          "grade": 0
+        },
+        {
+          "code": "RI-S004-LET_IT_CRASH_PRECONDITIONS",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0227747,
+      "seconds": 6.176
+    },
+    {
+      "id": "F088",
+      "query_sha256": "bdb8ddb46ffed04ca3b0d6cb1c31de47e49bfa00588334fdb7b76c0b43e7cd85",
+      "prompt_sha256": "dc82762efeaa879f0abc8e22b5dcce97e4b393cef7713e4c67e49a61f3f24ba2",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "CA-S002-SRP_ACCIDENTAL_DUPLICATION_SMELL",
+          "grade": 1
+        },
+        {
+          "code": "PP-04-DONT_CATCH_AND_RETHROW",
+          "grade": 1
+        },
+        {
+          "code": "HFDP-10-SEPARATE_STATE_VS_MERGE_DUPLICATE",
+          "grade": 0
+        },
+        {
+          "code": "POSD-10-ERRORS_CATCH_BUGS_OBJECTION",
+          "grade": 0
+        },
+        {
+          "code": "HFDP-12-OBSERVER_HELPER_DELEGATION",
+          "grade": 0
+        },
+        {
+          "code": "POSD-10-AGGREGATE_EXCEPTION_HANDLERS",
+          "grade": 1
+        },
+        {
+          "code": "REF-10B-CHECKED_EXCEPTION_GRADUAL_MIGRATION",
+          "grade": 0
+        },
+        {
+          "code": "POSD-10-EXCEPTIONS_DISPROPORTIONATE_COMPLEXITY",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-06B-DEDICATED_SIGNAL_ERROR_VALUE",
+          "grade": 1
+        },
+        {
+          "code": "RI-S003-ENCAPSULATE_TIMEOUT_HANDLING",
+          "grade": 2
+        },
+        {
+          "code": "WELC-11-SIMPLIFY_SKETCHES_REMOVE_DUPLICATION",
+          "grade": 0
+        },
+        {
+          "code": "POSD-10-MASKING_VS_AGGREGATION_PLACEMENT",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.019690700000000002,
+      "seconds": 5.816
+    },
+    {
+      "id": "F089",
+      "query_sha256": "85a33d96e0a101674b8cf45fed946a8dcec7b99f9e3c98e7babfd60471ff9860",
+      "prompt_sha256": "7a4b2ba49a2c8368d18f4d9cb2ffc435f14aab51740d1dfbe7b484887454d672",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "JCIP-12A-BOUND_TEST_RUNTIME_WITH_TIMEOUT",
+          "grade": 1
+        },
+        {
+          "code": "AALM-S001-CONTROL_NONDETERMINISM_FOR_REPRODUCIBILI",
+          "grade": 0
+        },
+        {
+          "code": "PLEP-05A-CROSS_PROMPT_CONSISTENCY",
+          "grade": 0
+        },
+        {
+          "code": "BAAA-11B-AB_TEST_AGENT_VARIANTS",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-06A-MOCK_EXEC_VIA_FUNCTION_VARIABLE",
+          "grade": 2
+        },
+        {
+          "code": "BVC-10-VERIFICATION_LOOP_CLOSES_GAP",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-09C-DST_TESTS_REAL_CODE",
+          "grade": 1
+        },
+        {
+          "code": "JCIP-12A-TEST_CHECKING_MUST_NOT_LIMIT_CONCURRENCY",
+          "grade": 1
+        },
+        {
+          "code": "BAAA-12B-CHAOS_ENGINEERING_AGENTS",
+          "grade": 1
+        },
+        {
+          "code": "SEAG-13B-STUBBING_APPROPRIATE_USE",
+          "grade": 2
+        },
+        {
+          "code": "JCIP-12A-LIVENESS_AND_PERFORMANCE_TEST_DIFFICULTY",
+          "grade": 2
+        },
+        {
+          "code": "LLMF-10A-FINANCIAL_EXPERIMENT_CONTROLS",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.0207587,
+      "seconds": 6.181
+    },
+    {
+      "id": "F090",
+      "query_sha256": "201fadf54a37839f7605969c0b80461d3522d150fc86d774fec880fca4dcf1a4",
+      "prompt_sha256": "b873247ba052396eeaff9c1cb8a7513653fcfa0de38890cd67a59c93650a829c",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "REF-10A-SAFE_SIGNATURE_CHANGE_DELEGATION",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-15-PREFER_INCREMENTAL_IN_PLACE",
+          "grade": 0
+        },
+        {
+          "code": "WELC-11-SIMPLIFY_SKETCHES_REMOVE_DUPLICATION",
+          "grade": 0
+        },
+        {
+          "code": "REF-11-DELEGATION_TO_INHERITANCE_RECURSION",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-22-PREVENT_BACKSLIDING_AFTER_LSC",
+          "grade": 0
+        },
+        {
+          "code": "WELC-21-DUPLICATION_REMOVAL_SPEEDS_NEW_FEATURES",
+          "grade": 0
+        },
+        {
+          "code": "POSD-19-PREFER_COMPOSITION_OVER_IMPL_INHERITANCE",
+          "grade": 0
+        },
+        {
+          "code": "TF-15-COMMENTS_VS_CODE_TRADEOFF",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-08-LOCAL_REASONING_AT_CALL_SITE",
+          "grade": 1
+        },
+        {
+          "code": "WELC-19-PREFER_NEW_FUNCTIONS_PROCEDURAL",
+          "grade": 0
+        },
+        {
+          "code": "WELC-19-GROW_TOWARD_BETTER_OO_DESIGN",
+          "grade": 0
+        },
+        {
+          "code": "AAPT-08-DEAD_CODE_USE_STATIC_TOOLS",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-07A-AVOID_BUILTIN_NAME_METHODS",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-09-CODE_IS_A_LIABILITY",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.0205147,
+      "seconds": 6.149
+    },
+    {
+      "id": "F091",
+      "query_sha256": "7ec0b91d1b857c2de0060055dec9e1c05ed7ff6e3be6a8384ea68723be7c7c94",
+      "prompt_sha256": "524632286f75dbc969d279ff2f5344c6a899ddcc1f88ea9cf27564e4d077c599",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "CLAG-06B-TEST_SIGNAL_HANDLING_SELF_KILL",
+          "grade": 2
+        },
+        {
+          "code": "SEAG-14-LARGE_TEST_COSTS",
+          "grade": 1
+        },
+        {
+          "code": "LLMF-10A-FINANCIAL_EXPERIMENT_CONTROLS",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-14-SHRINK_SUT_AT_BOUNDARIES",
+          "grade": 0
+        },
+        {
+          "code": "BAAA-02B-USER_FEEDBACK_SIGNALS",
+          "grade": 0
+        },
+        {
+          "code": "MSAD-12A-RETAIN_TEST_RESULTS_FOR_MAINTENANCE",
+          "grade": 0
+        },
+        {
+          "code": "SDAE-25-TEST_PLAN_BEYOND_HAPPY_PATH",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-13B-FAKE_PREFERRED_DOUBLE",
+          "grade": 1
+        },
+        {
+          "code": "AAC-S006-TEST_FAIL_ONE_REASON",
+          "grade": 0
+        },
+        {
+          "code": "AIST-S004-MOCKING_DEPTH_BALANCE",
+          "grade": 1
+        },
+        {
+          "code": "BAAA-02B-REAL_WORLD_TESTING_REVEALS_GAPS",
+          "grade": 0
+        },
+        {
+          "code": "ASPH-S009-WHITEBOX_FINDINGS_OVERSTATE_RISK",
+          "grade": 0
+        },
+        {
+          "code": "AIST-S005-ONTOLOGY_DRIVEN_TESTING_SCOPE",
+          "grade": 0
+        },
+        {
+          "code": "BNR-S001-BENCHMARK_CONTAMINATION_WEAK_SIGNAL",
+          "grade": 0
+        },
+        {
+          "code": "SEAG-13B-PREFER_REAL_IMPLEMENTATIONS",
+          "grade": 1
+        }
+      ],
+      "cost_usd": 0.0214387,
+      "seconds": 9.973
+    },
+    {
+      "id": "F092",
+      "query_sha256": "aed893988ca82a995c885db58ddb4418085cb881412c414173a0bcd25736e1d9",
+      "prompt_sha256": "1d695ee8ab41cd36d8b02736bb1fa566c24abd8822986fc3c8d726c5ed5a080f",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "AAEG-09B-SHELL_SNAPSHOT_AND_TEST_ROLLBACK",
+          "grade": 1
+        },
+        {
+          "code": "CLAG-03-SLEEP_DELAY_RACE_SMELL",
+          "grade": 1
+        },
+        {
+          "code": "RI-S004-LET_IT_CRASH_PRECONDITIONS",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-03-DEFER_CLEANUP_AVOID_OS_EXIT",
+          "grade": 0
+        },
+        {
+          "code": "AAPW-02B-GATE_AI_PIPELINES",
+          "grade": 0
+        },
+        {
+          "code": "PP-04-CLEANUP_WITH_EXCEPTIONS_CORRECTLY",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-06B-HANDLE_SIGNALS_FOR_CLEAN_EXIT",
+          "grade": 1
+        },
+        {
+          "code": "JCIP-06-SHUTDOWN_HOOK_RULES",
+          "grade": 0
+        },
+        {
+          "code": "CLAG-06A-PARSE_OUTPUT_WHEN_EXIT_CODE_LIES",
+          "grade": 0
+        },
+        {
+          "code": "LLMF-07-LIVE_PIPELINE_REQUIREMENTS",
+          "grade": 0
+        },
+        {
+          "code": "DDIA-10B-SERVICE_DISCOVERY_CACHING",
+          "grade": 0
+        },
+        {
+          "code": "PP-04-SUPERVISORS_LET_IT_CRASH",
+          "grade": 0
+        }
+      ],
+      "cost_usd": 0.020186700000000002,
+      "seconds": 10.141
+    },
+    {
+      "id": "F093",
+      "query_sha256": "9c16d8a49c1b9df8c337dedeb28268fcabedb8d6f11ed404dfcdee410b819586",
+      "prompt_sha256": "e0ec8d32738013593c55fc2efc2b992d614e5d8425454139640c651689b465d9",
+      "attempts": 1,
+      "grades": [
+        {
+          "code": "PHC4F63BC5B0CBF73D97F2-S1-ECHO_UNREAD_CONTROL_FAILS_SHORT_READS",
+          "grade": 1
+        },
+        {
+          "code": "PHCF10E258A2FDD6DF21BB-S1-FULL_SUITE_2532_PASSED",
+          "grade": 1
+        },
+        {
+          "code": "PHAA66FA2D6D93E2C210AE-S1-ZOMBIE_REPORTED_ALIVE_EXIT_ASSERTION",
+          "grade": 1
+        },
+        {
+          "code": "PHF1746DC4FA45B0DB2A28-S1-MACOS_EPERM_GROUP_REAPING_GOTCHA",
+          "grade": 2
+        },
+        {
+          "code": "PHEB17D9DE7AC2224932F3-S1-PTY_DEADLINE_MASTER_UNDRAINED",
+          "grade": 1
+        },
+        {
+          "code": "PH5DB647463606B69D97E9-S1-CANCELLED_WORKER_MUTATES_AFTER_SIGINT",
+          "grade": 0
+        },
+        {
+          "code": "PH3A1B06D70CFA6B254205-S1-LOAD_SLOT_HOLDER_KEPT_AFTER_EXIT",
+          "grade": 2
+        },
+        {
+          "code": "PH9CD79960C64340CBC161-S1-TEARDOWN_TOLERATES_GONE_GROUP",
+          "grade": 1
+        },
+        {
+          "code": "PHF1746DC4FA45B0DB2A28-S1-OPS_UI_EPERM_TEARDOWN_INCIDENT",
+          "grade": 2
+        },
+        {
+          "code": "PH09D7AA7F5D02C1484D21-S1-HANDSHAKE_OVER_TIMED_STUB_WINDOW",
+          "grade": 0
+        },
+        {
+          "code": "PHE2283E609D15A89FA32D-S1-ORBIT_SCRIPT_SHELLCHECK_WARNING_GATE",
+          "grade": 0
+        },
+        {
+          "code": "PH20CB41380F9A3E48DE29-S1-KILL_GROUP_AND_POLL_OVER_BLOCKING_REAP",
+          "grade": 1
+        },
+        {
+          "code": "PH0E981446116AC6C52C59-S1-CALLER_EXIT_BEFORE_CHILD_TERMINATION",
+          "grade": 2
+        },
+        {
+          "code": "PH882303D25C89E8C82A50-S1-ORPHANED_BACKGROUND_JOBS_ESCAPE_PGREP",
+          "grade": 1
+        },
+        {
+          "code": "PH09D7AA7F5D02C1484D21-S1-BOUNDED_DRAIN_OVER_FIXED_SLEEP",
+          "grade": 1
+        },
+        {
+          "code": "PH06B98B93626F0381EAB7-S1-MACOS_EPERM_ON_EXITING_GROUP",
+          "grade": 2
+        }
+      ],
+      "cost_usd": 0.032746700000000004,
+      "seconds": 12.923
+    }
+  ]
+}

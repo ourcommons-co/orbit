@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>name</key><string>Orbit · red is for input</string>
+  <key>settings</key><array>
+    <dict><key>settings</key><dict>
+      <key>foreground</key><string>#c0caf5</string>
+      <key>background</key><string>#1a1b26</string>
+      <key>selection</key><string>#292e42</string>
+    </dict></dict>
+    <dict><key>scope</key><string>comment</string><key>settings</key><dict><key>foreground</key><string>#737aa2</string></dict></dict>
+    <dict><key>scope</key><string>string, markup.inserted</string><key>settings</key><dict><key>foreground</key><string>#9ece6a</string></dict></dict>
+    <dict><key>scope</key><string>keyword, storage</string><key>settings</key><dict><key>foreground</key><string>#bb9af7</string></dict></dict>
+    <dict><key>scope</key><string>constant, markup.deleted, invalid</string><key>settings</key><dict><key>foreground</key><string>#ff9e64</string></dict></dict>
+    <dict><key>scope</key><string>entity.name, support, markup.heading.markdown</string><key>settings</key><dict><key>foreground</key><string>#7aa2f7</string></dict></dict>
+    <dict><key>scope</key><string>markup.inline.raw.string.markdown, markup.raw.inline.markdown, markup.underline.link.markdown</string><key>settings</key><dict><key>foreground</key><string>#7dcfff</string></dict></dict>
+    <dict><key>scope</key><string>markup.quote.markdown</string><key>settings</key><dict><key>foreground</key><string>#f7768e</string></dict></dict>
+  </array>
+</dict></plist>

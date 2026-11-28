@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "task": "EN-MW1TUJHQ8NK4",
+  "disposition": "parked",
+  "operator_decision_at": "2026-11-03T08:25:30.514Z",
+  "stages": {
+    "s3": {
+      "task": "T-MVVZKO245SHR",
+      "disposition": "completed-reviewed",
+      "answers": 200,
+      "judgments": 200,
+      "review_targets": 18,
+      "seeded_disagreements": 1,
+      "evidence": [
+        "s3",
+        "review"
+      ]
+    },
+    "s4": {
+      "task": "T-MVVZKO6P3UYO",
+      "after": "s3",
+      "disposition": "inconclusive",
+      "machine_gains": 2,
+      "machine_losses": 2,
+      "cards_correct": 56,
+      "sections_correct": 59,
+      "n": 60,
+      "gains": 3,
+      "losses": 0,
+      "p": 0.25,
+      "evidence": [
+        "s4"
+      ]
+    },
+    "s5": {
+      "task": "T-MVVZKOB7KTH7",
+      "after": "s4",
+      "disposition": "interrupted",
+      "backlog": "DEFERRED",
+      "historical_launch_exception": true,
+      "registered_n": 78,
+      "attempts": 8,
+      "accepted": 1,
+      "answers": 0,
+      "judgments": 0,
+      "complete": false,
+      "evidence": [
+        "s5",
+        "s5-interruption"
+      ]
+    },
+    "trials": {
+      "after": "s5",
+      "completes_s5": false,
+      "cases": 2,
+      "demonstrated_source_dependent_gains": 0,
+      "excluded_sections": 61,
+      "v2_card_only_cases": 2,
+      "evidence": [
+        "trial",
+        "trial2"
+      ]
+    },
+    "diagnostics": {
+      "after": "trials",
+      "completes_s5": false,
+      "new_scoring_requests": 12,
+      "reused_requests": 200,
+      "additive_examples_after_audit": 0,
+      "structured_descriptor_evaluated": false,
+      "sender_fully_verified": false,
+      "validated_cutoff": false,
+      "evidence": [
+        "diagnostic",
+        "resume",
+        "relationship"
+      ]
+    },
+    "park": {
+      "after": "diagnostics",
+      "s5_resumes": false,
+      "production_source_fetching": false,
+      "delivery_benefit_demonstrated": false,
+      "sources_never_help": false,
+      "targeted_consultation_plausible": true,
+      "evidence": [
+        "closeout"
+      ]
+    }
+  },
+  "selector": {
+    "scope": "research-only",
+    "cutoff": 0.5,
+    "calibrated_probability": false,
+    "production_default": false
+  },
+  "sources": [
+    {
+      "role": "s4",
+      "selected": "427f4caf41f8ad7dd11aeaac4128621e561bc65f",
+      "alternate": "e2838b96951b25958b79b88bb21ef9b2e1b80f43",
+      "equivalence": "same-research-delta-coverage-context-differs"
+    },
+    {
+      "role": "s5-registration",
+      "selected": "cc1307b4e318f4c30372858b4e264683baf70e6d",
+      "alternate": null,
+      "equivalence": "single-source"
+    },
+    {
+      "role": "s5-interruption",
+      "selected": "7c23aec6a0fd53e2a899660160bc8447c94fd385",
+      "alternate": null,
+      "equivalence": "single-source"
+    },
+    {
+      "role": "selector",
+      "selected": "3764a55472df1df1a241ae54f39349bfd82d59a3",
+      "alternate": "0ba6aaac6109c1f6cb3a4769586753ec72e56027",
+      "equivalence": "identical-stable-patch-id"
+    }
+  ],
+  "costs": "unknown-components-remain-unknown",
+  "cleanup": {
+    "authorization": "pending-named-operator-decision",
+    "removed": 0,
+    "original_s3": "retain",
+    "evidence": "retain"
+  },
+  "evidence": [
+    {
+      "id": "s3",
+      "sha256": "04504872e85aa61df307422004f4454506dce8daccd7289c00037870cdba2236"
+    },
+    {
+      "id": "review",
+      "sha256": "3c9978e854d999c911dc488d79b3fd5c560c61ed0572309bfd3351bdf37edd4a"
+    },
+    {
+      "id": "s4",
+      "sha256": "fb9154bc5988595df205f32c8d1153f974424f5fa6acf0d5b0bf09679edb6e51"
+    },
+    {
+      "id": "s5",
+      "sha256": "51f7205fa26882a951d10a3d1a7d5c2c096d01a8501edf8baab3192959b23180"
+    },
+    {
+      "id": "s5-interruption",
+      "sha256": "c77b835a70e3758ec0b47ecbd24af12056f78de4a00c37a417c982b5a6488ca3"
+    },
+    {
+      "id": "trial",
+      "sha256": "503e79e33d79b625670af5f86f08b7e87f45db81c4c7bdc6c65082e6d26f6af9"
+    },
+    {
+      "id": "trial2",
+      "sha256": "d62f10b9747849854663b76c7cd41ad2f2ba923a95746a21a60a31830b2f93b1"
+    },
+    {
+      "id": "diagnostic",
+      "sha256": "2153d7744da261beadffd738bc51d2f742f5c8d568b79f0f9369ed9df591b688"
+    },
+    {
+      "id": "resume",
+      "sha256": "5d08b380f444bf04e6e7c486294c7bac772037737e58b9526288b3929716cf7c"
+    },
+    {
+      "id": "relationship",
+      "sha256": "ba324a12a46674c3a42c1fcec8eeb5c3a2cfd62c3bacc235de9d3c0466cb6b7c"
+    },
+    {
+      "id": "closeout",
+      "sha256": "8befe8de3448eaff40238d5fe90cc4a1850d8192f17884d98e50b9e657001f5f"
+    }
+  ]
+}

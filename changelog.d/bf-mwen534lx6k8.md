@@ -1,0 +1,1 @@
+- After the next `orbit update`, clean-up keeps the merged pull request list per repository for a minute across shells, so a pull request merged in the last minute may not count yet. There is nothing to opt out of.

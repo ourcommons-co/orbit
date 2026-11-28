@@ -1,0 +1,205 @@
+{
+  "docs/research/aristotle-voice-and-brake-launch.md": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/audio-profile-results.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/bench-kokoro.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/bench-playback.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/bench-say.py": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/codex-corrected-metadata.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/codex-metadata.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/codex-role-messages.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/codex-token-usage.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/fork-integrity.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/fork-results.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/fork-validation.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/fork-verdicts.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/kokoro-cached-control.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/kokoro.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/measured-dependencies.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/measured-model-files.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/playback.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/README.md": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/aristotle-audio-playback.srt.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/broker-probe.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/followup.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/playback-audiohald.wrapped.txt": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/playback-minimum.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/playback-pair-repeat.wrapped.txt": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/playback-registrar-only.wrapped.txt": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/playback-two.wrapped.txt": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/probe.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/synthesis-8.wrapped.txt": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/synthesis-extra.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/audio/write-sentinel-pair.wrapped.txt": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/fork/capture-hook.py": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/fork/child-settings.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/fork/codex-holds.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/fork/fixture.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/fork/holds.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/fork/near.py": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/fork/parent-settings.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/fork/run.py": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/fork/setup.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/fork/snapshot.py": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/fork/validate.py": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/manifest.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/payloads.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/trigger/deck-spike.applescript": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/trigger/terminal-events.jsonl": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/probes/trigger/terminal-probe.cjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/samples.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/say.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/aristotle-voice-and-brake-launch/trigger.json": [
+    "tests/aristotle-research.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "ops/agent-deck.applescript": "tests/operator-docs.test.mjs",
+  "ops/seedling.mjs": "tests/operator-docs.test.mjs",
+  "plugin/hooks/handoff-load.mjs": "tests/operator-docs.test.mjs"
+}

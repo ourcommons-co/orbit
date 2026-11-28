@@ -1,0 +1,23 @@
+▶ phase progress: cancellation stops the command and cleans the animator even when the parent is delayed
+  ✔ /bin/bash SIGINT (1436.236333ms)
+  ✔ /bin/bash SIGTERM (1313.571041ms)
+  ✔ zsh SIGINT (1460.442417ms)
+  ✔ zsh SIGTERM (1309.166917ms)
+✔ phase progress: cancellation stops the command and cleans the animator even when the parent is delayed (5520.911541ms)
+▶ phase progress: controlled 3s clock pins elapsed output and terminal spinner bytes
+  ✔ bash (566.69225ms)
+  ✔ zsh (567.947708ms)
+✔ phase progress: controlled 3s clock pins elapsed output and terminal spinner bytes (1137.369ms)
+▶ phase progress: controlled 10s clock pins elapsed output and terminal spinner bytes
+  ✔ bash (581.541667ms)
+  ✔ zsh (562.609667ms)
+✔ phase progress: controlled 10s clock pins elapsed output and terminal spinner bytes (1146.166709ms)
+✔ phase progress: PULL and CLEAN UP share the phase, count and spinner helpers (2.222208ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7978.568083

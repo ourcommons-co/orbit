@@ -1,0 +1,98 @@
+┌───────────┬────────────────────┬─────────────────────┐
+│           │ easy to clear      │ hard to clear       │
+├───────────┼────────────────────┼─────────────────────┤
+│ major     │ T-MUVYS2RONGP4     │ —                   │
+│ frees ≥ 5 │ build · frees 11   │                     │
+│           │ Isolate the chain  │                     │
+│           │ tests from a chai… │                     │
+│           │ ready to start     │                     │
+│           │                    │                     │
+│           │ T-MUV6RM3U8A0T     │                     │
+│           │ pick_option ·      │                     │
+│           │ frees 7            │                     │
+│           │ Consolidate the    │                     │
+│           │ operator journey…  │                     │
+│           │ ready to start     │                     │
+├───────────┼────────────────────┼─────────────────────┤
+│ minor     │ T-MUW5P4R00001     │ —                   │
+│ frees < 5 │ build · frees 3    │                     │
+│           │ Chain test part 1  │                     │
+│           │ blocked on         │                     │
+│           │   T-MUVYS2RONGP4   │                     │
+│           │                    │                     │
+│           │ T-MUW5P4R00002     │                     │
+│           │ build · frees 3    │                     │
+│           │ Chain test part 2  │                     │
+│           │ blocked on         │                     │
+│           │   T-MUVYS2RONGP4   │                     │
+│           │                    │                     │
+│           │ T-MUW5P4R00003     │                     │
+│           │ build · frees 3    │                     │
+│           │ Chain test part 3  │                     │
+│           │ blocked on         │                     │
+│           │   T-MUVYS2RONGP4   │                     │
+│           │                    │                     │
+│           │ T-MUW5P4R00004     │                     │
+│           │ build · frees 3    │                     │
+│           │ Chain test part 4  │                     │
+│           │ blocked on         │                     │
+│           │   T-MUVYS2RONGP4   │                     │
+└───────────┴────────────────────┴─────────────────────┘
+
+top-down flow: the ready tasks at the top, each under
+the deepest task it waits on
+┏┓ blocker · ┌┐ only waits · ╔╗ in a cycle · ▼ waits on
+  the box above · ↑ also waits on · ⟳ waits on, closing
+  a cycle
+
+┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUVYS2RONGP4       ┃
+┃ Isolate the chain    ┃
+┃ tests from a chain…  ┃
+┃ major·easy frees 11  ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛
+            │
+            ├─────────────────────────┐
+            ▼                         ▼
+┏━━━━━━━━━━━━━━━━━━━━━━┓  ┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUW5P4R00001       ┃  ┃ T-MUW5P4R00002       ┃
+┃ Chain test part 1    ┃  ┃ Chain test part 2    ┃
+┃ minor·easy frees 3   ┃  ┃ minor·easy frees 3   ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛  ┗━━━━━━━━━━━━━━━━━━━━━━┛
+
+┏━━━━━━━━━━━━━━━━━━━━━━┓  ┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUW5P4R00003       ┃  ┃ T-MUW5P4R00004       ┃
+┃ Chain test part 3    ┃  ┃ Chain test part 4    ┃
+┃ minor·easy frees 3   ┃  ┃ minor·easy frees 3   ┃
+┃ ↑ T-MUVYS2RONGP4     ┃  ┃ ↑ T-MUVYS2RONGP4     ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛  ┗━━━━━━━━━━━━━━━━━━━━━━┛
+            │                         │
+            ├─────────────────────────┘
+            ▼
+┌──────────────────────┐
+│ T-MUW5P4R0JOIN       │
+│ Run the chain suite  │
+│ on both runners      │
+│ ↑ T-MUW5P4R00001,    │
+│   T-MUW5P4R00002     │
+└──────────────────────┘
+
+┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUV6RM3U8A0T       ┃
+┃ Consolidate the      ┃
+┃ operator journey an… ┃
+┃ major·easy frees 7   ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛
+            │
+            │
+            ▼
+┌──────────────────────┐
+│ 7 waiting tasks      │
+│ BF-MUW5L0AF0003      │
+│ NF-MUW5L0AF0006      │
+│ T-MUW5L0AF0001       │
+│ T-MUW5L0AF0002       │
+│ T-MUW5L0AF0004       │
+│ T-MUW5L0AF0005       │
+│ T-MUW5L0AF0007       │
+└──────────────────────┘

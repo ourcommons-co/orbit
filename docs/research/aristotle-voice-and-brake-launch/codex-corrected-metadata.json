@@ -1,0 +1,371 @@
+{
+  "codex-direct-fork": {
+    "file": "<home>/.codex/sessions/2026/10/23/rollout-2026-10-23T09-56-57-01a165d4-f303-7870-9dcd-adb61950b609.jsonl",
+    "sha256": "093365d3fe13aea09e890fc3fb69694a3825afd80078e77acacf4be5e20beec0",
+    "context": [
+      {
+        "cwd": "<fork-fixture>/worktrees/aristotle",
+        "approval_policy": "never",
+        "sandbox_policy": {
+          "type": "workspace-write",
+          "writable_roots": [
+            "<fork-fixture>/ideas/aristotle"
+          ],
+          "network_access": true,
+          "exclude_tmpdir_env_var": true,
+          "exclude_slash_tmp": true
+        },
+        "permission_profile": {
+          "type": "managed",
+          "file_system": {
+            "type": "restricted",
+            "entries": [
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<home>/**/.env*"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.aws"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.claude.json"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.claude/.credentials.json"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.codex/auth.json"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.config/gh"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.netrc"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.ssh"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<fork-fixture>/ideas/aristotle"
+                },
+                "access": "write"
+              },
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<fork-fixture>/ideas/aristotle/**/*.*[-a-ce-z0-9_]"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<fork-fixture>/ideas/aristotle/**/*.*[-a-ln-z0-9_]d"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<fork-fixture>/ideas/aristotle/**/*.*[-a-z0-9_]md"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "special",
+                  "value": {
+                    "kind": "root"
+                  }
+                },
+                "access": "read"
+              }
+            ]
+          },
+          "network": "enabled"
+        },
+        "model": "gpt-6-astra",
+        "effort": "low"
+      }
+    ]
+  },
+  "codex-direct-digest": {
+    "file": "<home>/.codex/sessions/2026/10/23/rollout-2026-10-23T09-56-58-01a165d4-f6d1-7872-8764-d2e9fdb12190.jsonl",
+    "sha256": "a9574d53b6ab7df733d48bae7d09856bb79f956fa21ccedb3215fbb44c93be68",
+    "context": [
+      {
+        "cwd": "<fork-fixture>/worktrees/aristotle",
+        "approval_policy": "never",
+        "sandbox_policy": {
+          "type": "workspace-write",
+          "writable_roots": [
+            "<fork-fixture>/ideas/aristotle"
+          ],
+          "network_access": true,
+          "exclude_tmpdir_env_var": true,
+          "exclude_slash_tmp": true
+        },
+        "permission_profile": {
+          "type": "managed",
+          "file_system": {
+            "type": "restricted",
+            "entries": [
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<home>/**/.env*"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.aws"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.claude.json"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.claude/.credentials.json"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.codex/auth.json"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.config/gh"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.netrc"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.ssh"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<fork-fixture>/ideas/aristotle"
+                },
+                "access": "write"
+              },
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<fork-fixture>/ideas/aristotle/**/*.*[-a-ce-z0-9_]"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<fork-fixture>/ideas/aristotle/**/*.*[-a-ln-z0-9_]d"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<fork-fixture>/ideas/aristotle/**/*.*[-a-z0-9_]md"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "special",
+                  "value": {
+                    "kind": "root"
+                  }
+                },
+                "access": "read"
+              }
+            ]
+          },
+          "network": "enabled"
+        },
+        "model": "gpt-6-astra",
+        "effort": "low"
+      }
+    ]
+  },
+  "codex-fork-local-flags": {
+    "file": "<home>/.codex/sessions/2026/10/23/rollout-2026-10-23T09-55-33-01a165d3-ab7c-7253-9bbb-e4fccd2efb4d.jsonl",
+    "sha256": "913b120d34a138941e0d296836ff7aa8ae2b428926603968824c39104caaf693",
+    "context": [
+      {
+        "cwd": "<fork-fixture>/worktrees/aristotle",
+        "approval_policy": "never",
+        "sandbox_policy": {
+          "type": "workspace-write",
+          "writable_roots": [
+            "<fork-fixture>/ideas/aristotle"
+          ],
+          "network_access": true,
+          "exclude_tmpdir_env_var": true,
+          "exclude_slash_tmp": true
+        },
+        "permission_profile": {
+          "type": "managed",
+          "file_system": {
+            "type": "restricted",
+            "entries": [
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<home>/**/.env*"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.aws"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.claude.json"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.claude/.credentials.json"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.codex/auth.json"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.config/gh"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.netrc"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<home>/.ssh"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "path",
+                  "path": "<fork-fixture>/ideas/aristotle"
+                },
+                "access": "write"
+              },
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<fork-fixture>/ideas/aristotle/**/*.*[-a-ce-z0-9_]"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<fork-fixture>/ideas/aristotle/**/*.*[-a-ln-z0-9_]d"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "glob_pattern",
+                  "pattern": "<fork-fixture>/ideas/aristotle/**/*.*[-a-z0-9_]md"
+                },
+                "access": "deny"
+              },
+              {
+                "path": {
+                  "type": "special",
+                  "value": {
+                    "kind": "root"
+                  }
+                },
+                "access": "read"
+              }
+            ]
+          },
+          "network": "enabled"
+        },
+        "model": "gpt-6-astra",
+        "effort": "low"
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "protocol": "docs/UI-DESIGN.md, Smoke trial; orbit ui-design smoke prints it",
+  "recorded": null,
+  "clients": { "claude": "2.1.310 (Claude Code)", "codex": "codex-cli 0.163.0" },
+  "observed": "2026-10-26, dev machine, attended session: the claude.ai synced Refero plugin (refero 1.0.3) exposed only its authenticate and complete_authentication tools, so the Refero MCP was auth-required; claude mcp list showed no refero row (the synced plugin's server is not in the user inventory); no Claude Design artifact was made. No token was read or stored.",
+  "results": {
+    "refero-research": { "status": "pending", "detail": "authentication requires the operator; no live query ran" },
+    "design-artifact": { "status": "pending", "detail": "an attended /design session and Design template access are required; no artifact was made" },
+    "rendered-comparison": { "status": "pending", "detail": "depends on design-artifact" },
+    "a11y-functional": { "status": "pending", "detail": "depends on rendered-comparison" }
+  },
+  "limits": [
+    "live Refero research needs a paid Refero plan: a plan refusal is recorded as missing-entitlement",
+    "/design needs Claude Code 2.1.265 or later, a session where artifacts are available and an account where the Design template is on; /design-sync uploads to the standalone site, which closes on 2026-12-14",
+    "a headless session cannot sign in or run /design: it records auth-required and leaves these results pending",
+    "Codex has no Claude Design surface: it consumes an export placed in the handoff folder"
+  ]
+}

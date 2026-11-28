@@ -1,0 +1,1244 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { spawnExited } from './helpers/child-status.mjs';
+import { promisify } from 'node:util';
+import { PROFILES, POLICY_VERSION, PREFERENCES, RECOVERY, profileConfig, profileById, nativeEfforts } from '../lib/router/profiles.mjs';
+import { plainData } from '../lib/durable-plan.mjs';
+import { characterizeWork, offlineSmallTask } from '../lib/router/characterization.mjs';
+import { practicalPredictor } from '../lib/router/policy.mjs';
+import { route } from '../lib/router/controller.mjs';
+import { reservePaid, settlePaid, budgetSummary, readBudget, reconcilePaid } from '../lib/router/budget.mjs';
+import { jevMonth } from '../lib/router/jev-meter.mjs';
+import { routingAdvice, boundedJevRequest } from '../lib/router/advice.mjs';
+import { activationPreview, writeActivation, readActivation, activationFile, activationGates, profileReadiness } from '../lib/router/activation.mjs';
+import { readAttempts, recoveryDecision, beginAttempt, completeAttempt, completeBatchAttempt } from '../lib/router/attempts.mjs';
+import { verifyCompletion, freezeAcceptance } from '../lib/router/completion.mjs';
+import { CODEX_CONTRACT, antigravityLaunch, codexLaunch, mirrorLaunch, observedMirror, launchReceipt } from '../lib/router/launch.mjs';
+import { practicalInput } from '../lib/router/practical.mjs';
+import { eligibility, characterize } from '../lib/router/eligibility.mjs';
+import { episodeMetrics } from '../lib/router/report.mjs';
+import { admitPaidLaunch, prepareUnattended, runDecision } from '../lib/router/unattended.mjs';
+import { nativeProbe, linkKeychains } from '../lib/router/probes/native.mjs';
+import { checkUpgrades } from '../lib/router/check-upgrades.mjs';
+import { observeBuild, requalify } from '../lib/router/requalify.mjs';
+import { VERSION_TIMEOUT_MS } from '../lib/harness-version.mjs';
+import { fixtureActivation, practicalFixture, removeFixture } from './helpers/practical-router.mjs';
+import { main as routerCommand } from '../ops/router.mjs';
+import { main as launchSite, siteRoute } from '../lib/router/launch-site.mjs';
+import { readParent } from '../lib/router/children.mjs';
+import { makeProject } from './helpers/project.mjs';
+import { appendGateRecord, gateRecord } from '../lib/router/gates.mjs';
+import { gateGaps } from '../lib/router/modes.mjs';
+import { appendLaunch, launchRecord, readLaunches } from '../lib/router/launch-log.mjs';
+import { writeAtomic } from '../plugin/lib/state.mjs';
+import { prepareDeepseekHome, deepseekCatalogue, prepareGoogleHome } from '../lib/router/provider-home.mjs';
+
+const future = '2099-01-01T00:00:00.000Z';
+const bound = usd => ({ usd, kind: 'provider-allowance', reference: 'fixture:provider-limit', expires_at: future });
+function fixture(t) { const home = mkdtempSync(join(tmpdir(), 'orbit-practical-')); t.after(() => rmSync(home, { recursive: true, force: true })); return { HOME: home }; }
+const task = { id: 'T-POLICY', title: 'Implement a specified conversion', status: 'TODO', owner: 'agent', depends_on: [],
+  spec: { consequence: 'low', effects: { writes: ['lib/converter.mjs'] } },
+  acceptance_criteria: [{ id: 'AC1', text: 'Conversion preserves its input', check: { command: 'node --test tests/converter.test.mjs', expected_exit: 0 } }] };
+const declared = { consequence: 'low', ambiguity: 'low', reversibility: 'reversible', verifiability: 'independent' };
+function input(classification) {
+  const requires = { tools: ['read'], permissions: classification === 'small' ? ['unrestricted-write'] : ['read-only'] };
+  const work = characterizeWork({ task, declared, requires, context: { complexity: classification, readOnly: classification === 'extraction' } });
+  const request = { task, caller: { authorized: true }, boundary: 'headless', role: 'implement', declared, requires, work, policy_version: POLICY_VERSION };
+  const ctx = { candidates: PROFILES.map(profileConfig), holds: [], availability: { claude: 'available', codex: 'available', mirror: 'available' },
+    incumbents: PROFILES.map(profileConfig), qualifications: PROFILES.map(p => ({ ...profileConfig(p), id: p.id, roles: ['implement'], consequence: 'high', tools: ['read'], permissions: ['read-only', 'unrestricted-write'], authority: 'evidence' })),
+    predictor: practicalPredictor(work) };
+  return { request, ctx };
+}
+test('characterizeWork bounds every string it passes to the route input', async t => {
+  const ac = (text, command) => [{ id: 'AC1', text, check: { command, expected_exit: 0 } }];
+  const base = { summary: 'ok', acceptance_criteria: ac('x', 'true'), spec: { effects: { writes: ['lib/a.mjs'] } } };
+  const shapes = [
+    ['summary tab', { ...base, summary: 'a\tb' }],
+    ['command tab', { ...base, acceptance_criteria: ac('x', 'printf a\tb') }],
+    ['criterion emoji boundary', { ...base, acceptance_criteria: ac('a'.repeat(599) + '😀', 'true') }],
+    ['summary emoji boundary', { ...base, summary: 'a'.repeat(4095) + '😀' }],
+    ['long scope entry', { ...base, spec: { effects: { writes: ['p/'.repeat(2100)] } } }],
+  ];
+  for (const [name, task] of shapes) await t.test(name, () => {
+    const work = characterizeWork({ task, requires: { permissions: ['workspace-write'] }, context: { gitWorktree: true } });
+    assert.doesNotThrow(() => plainData({ work }));
+    assert.ok(work.summary.length <= 4096);
+    assert.ok(work.acceptance[0].text.length <= 600);
+    assert.ok(work.acceptance[0].check.command.length <= 500);
+    assert.ok(work.facts.scope.value.every(s => s.length <= 4096));
+    assert.ok(!JSON.stringify(work).includes('\\t'));
+  });
+});
+
+test('characterization preserves newlines and whole emoji while bounding all work text', () => {
+  const dirty = 'a\x00\t\r\x7f\x85\u202e\u2066\udfff\ud800\nb😀';
+  const clean = 'a' + ' '.repeat(9) + '\nb😀';
+  const work = characterizeWork({
+    task: { summary: dirty, acceptance_criteria: [{ id: dirty, text: dirty, check: { command: dirty, expected_exit: 0 } }] },
+    declared: { consequence: dirty, reversibility: dirty, verifiability: dirty }, requires: { permissions: [dirty] },
+    context: { scope: Array(100).fill(dirty + 'p'.repeat(4200)) },
+  });
+  assert.doesNotThrow(() => plainData({ work }));
+  assert.equal(work.summary, clean);
+  assert.deepEqual(work.acceptance[0], { id: clean, text: clean, check: { command: clean, expected_exit: 0 } });
+  for (const name of ['consequence', 'reversibility', 'verification']) assert.equal(work.facts[name].value, clean);
+  assert.deepEqual(work.facts.permissions.value, [clean]);
+  assert.equal(work.facts.scope.value.length, 32);
+  assert.ok(work.facts.scope.value.every(s => s.startsWith(clean) && s.length <= 1024));
+  const boundary = characterizeWork({ task: { summary: 's'.repeat(4094) + '😀z',
+    acceptance_criteria: [{ id: 'a'.repeat(79) + '😀', text: 'b'.repeat(598) + '😀z', check: { command: 'c'.repeat(499) + '😀', expected_exit: 0 } }] } });
+  assert.doesNotThrow(() => plainData({ work: boundary }));
+  assert.equal(boundary.summary, 's'.repeat(4094) + '😀');
+  assert.equal(boundary.acceptance[0].id, 'a'.repeat(79));
+  assert.equal(boundary.acceptance[0].text, 'b'.repeat(598) + '😀');
+  assert.equal(boundary.acceptance[0].check.command, 'c'.repeat(499));
+});
+
+test('practical input bounds advice reasons without changing its classification', t => {
+  const f = practicalFixture(t);
+  const enriched = practicalInput({ request: { declared, requires: { permissions: ['read-only'] },
+    advice: { classification: 'ordinary', reason: 'bad\t\u202e\ud800' + 'x'.repeat(4090) + '😀' } }, ctx: {}, sources: {} },
+  { main: f.root, task, env: f.env, advice: false });
+  const { predictor, ...ctx } = enriched.ctx;
+  assert.equal(typeof predictor, 'function');
+  assert.doesNotThrow(() => plainData({ ...enriched, ctx }));
+  assert.equal(enriched.request.advice.classification, 'ordinary');
+  assert.equal(enriched.request.advice.reason, 'bad   ' + 'x'.repeat(4090));
+});
+
+for (const [category, preferences] of Object.entries(PREFERENCES)) test(`practical ${category} chooses the first eligible native profile`, () => {
+  const { request, ctx } = input(category);
+  if (category !== 'extraction') {
+    request.requires.permissions = ['unrestricted-write'];
+    ctx.availability.antigravity = 'available';
+  }
+  const decision = route(request, ctx);
+  assert.equal(decision.choice?.profile, preferences[0]);
+  assert.equal(decision.policy?.version, POLICY_VERSION);
+  ctx.candidates = ctx.candidates.filter(c => c.profile !== preferences[0]);
+  assert.equal(route(request, ctx).choice?.profile, preferences[1]);
+});
+
+test('the paid daily target prefers an eligible subscription without inventing eligibility', () => {
+  const { request, ctx } = input('extraction');
+  request.work.prefer_subscription = true;
+  ctx.predictor = practicalPredictor(request.work);
+  assert.equal(route(request, ctx).choice.profile, 'fable-low');
+  ctx.candidates = ctx.candidates.filter(c => c.provider === 'deepseek');
+  assert.equal(route(request, ctx).choice.profile, 'flash-none', 'an eligible paid route can use the remaining envelope');
+});
+
+test('a consequential assignment holds when only a lower policy tier is available', () => {
+  const { request, ctx } = input('consequential');
+  ctx.candidates = [profileConfig(profileById('sol-medium'))];
+  assert.equal(route(request, ctx).outcome, 'held');
+  assert.equal(route(request, ctx).reasons[0].code, 'capable-profile-unavailable');
+});
+
+test('provider home preparation is read-only in check mode, idempotent and never overwrites operator configuration', t => {
+  const env = fixture(t);
+  const preview = prepareDeepseekHome({ env, check: true });
+  assert.equal(existsSync(preview.home), false);
+  assert.equal(prepareDeepseekHome({ env }).status, 'prepared');
+  assert.equal(prepareDeepseekHome({ env }).status, 'present');
+  assert.deepEqual(deepseekCatalogue().models.map(m => m.slug), ['deepseek-flash', 'deepseek-v4-pro']);
+  const previous = deepseekCatalogue();
+  for (const model of previous.models) delete model.experimental_supported_tools;
+  writeFileSync(preview.file, JSON.stringify(previous));
+  assert.equal(prepareDeepseekHome({ env, check: true }).status, 'would-upgrade');
+  assert.deepEqual(JSON.parse(readFileSync(preview.file)), previous);
+  assert.equal(prepareDeepseekHome({ env }).status, 'upgraded');
+  assert.deepEqual(JSON.parse(readFileSync(preview.file)).models.map(m => m.experimental_supported_tools), [[], []]);
+  assert.throws(() => prepareDeepseekHome({ env, home: join(env.HOME, '.codex') }), /dedicated worker/);
+  writeFileSync(preview.file, '{"models":[]}');
+  assert.throws(() => prepareDeepseekHome({ env }), /differs/);
+});
+test('explicit model and effort override win; fixed policy does not alter the lock', () => {
+  const { request, ctx } = input('ordinary');
+  request.locks = [{ by: 'operator', harness: 'claude', model: 'claude-opus-5-5[1m]', effort: 'high' }];
+  const d = route(request, ctx);
+  assert.equal(d.choice?.profile, 'opus-high'); assert.equal(d.predictor.called, false);
+});
+test('missing characterization and failed advice keep the capable default; kind and points never cheapen work', () => {
+  const { request, ctx } = input('ordinary');
+  const a = characterizeWork({ task: { ...task, spec: null, kind: 'docs', points: 1 }, context: { complexity: 'small' } });
+  assert.equal(a.classification, 'unknown');
+  ctx.predictor = practicalPredictor(a, { classification: null, reason: 'timeout' });
+  assert.equal(route(request, ctx).choice.profile, 'sol-high');
+  assert.equal(practicalPredictor(a, { classification: 'small' })(ctx.candidates).profile, 'neon-sub-xhigh');
+});
+test("a task spec's complexity classifies a complete task; a launch's complexity still wins; extraction is never a task's claim", () => {
+  const requires = { permissions: ['workspace-write'] }, context = { gitWorktree: true };
+  const ordinary = characterizeWork({ task: { ...task, spec: { ...task.spec, complexity: 'ordinary' } }, requires, context });
+  assert.deepEqual([ordinary.classification, ordinary.reason, ordinary.facts.complexity.source], ['ordinary', 'declared-complexity', 'task.spec.complexity']);
+  const small = characterizeWork({ task: { ...task, spec: { ...task.spec, complexity: 'small' } }, declared, requires, context });
+  assert.equal(small.classification, 'small', 'the small-fix contract holds: low, reversible, independently checked');
+  const wins = characterizeWork({ task: { ...task, spec: { ...task.spec, complexity: 'complex' } }, requires, context: { ...context, complexity: 'ordinary' } });
+  assert.deepEqual([wins.classification, wins.facts.complexity.source], ['ordinary', 'launch.complexity']);
+  const claimed = characterizeWork({ task: { ...task, spec: { ...task.spec, complexity: 'extraction' } }, requires, context });
+  assert.deepEqual([claimed.classification, claimed.reason], ['unknown', 'unresolved-complexity']);
+});
+
+test('a criterion whose covers lists suite-green is left out of characterization, as a single tag is', () => {
+  const criteria = [...task.acceptance_criteria, { id: 'AC9', covers: ['behaviour-test', 'suite-green'], text: 'The whole suite passes', check: { command: 'npm test', expected_exit: 0 } },
+    { id: 'AC10', covers: 'suite-green', text: 'The whole suite passes', check: { command: 'npm test', expected_exit: 0 } }];
+  const work = characterizeWork({ task: { ...task, acceptance_criteria: criteria }, requires: { permissions: ['workspace-write'] } });
+  assert.deepEqual(work.acceptance.map(a => a.id), ['AC1']);
+});
+
+// Gemini 4 profiles lead implementation tiers (subscription first, then API-key), per operator instruction (2026-11-28),
+// and each recovers onto a stronger profile of another provider.
+test('gemini profiles lead implementation tiers and recover off-provider', t => {
+  const gemini = { small: 'hydrogen-low', ordinary: 'carbon-medium', complex: 'neon-high', xhigh: 'neon-xhigh' };
+  assert.deepEqual(Object.fromEntries(Object.entries(gemini).map(([, id]) => [id, [profileById(id).harness, profileById(id).provider, profileById(id).model, profileById(id).effort, profileById(id).paid]])), {
+    'hydrogen-low': ['antigravity', 'google', 'gemini-4-hydrogen-low', 'low', true],
+    'carbon-medium': ['antigravity', 'google', 'gemini-4-carbon-medium', 'medium', true],
+    'neon-high': ['antigravity', 'google', 'gemini-4-neon-high', 'high', true],
+    'neon-xhigh': ['antigravity', 'google', 'gemini-4-neon-xhigh', 'xhigh', true],
+  });
+  assert.deepEqual(PREFERENCES.extraction, ['flash-none', 'fable-low', 'sol-low'], 'extraction has no Antigravity profile');
+  assert.deepEqual(PREFERENCES.consequential, ['neon-sub-xhigh', 'neon-xhigh', 'astra-high', 'opus-high'], 'consequential promotes Neon xhigh ahead of incumbents');
+  for (const [tier, expectedLead] of [['small', 'hydrogen-sub-low'], ['ordinary', 'hydrogen-sub-xhigh'], ['complex', 'neon-sub-xhigh'], ['consequential', 'neon-sub-xhigh']]) {
+    assert.equal(PREFERENCES[tier][0], expectedLead, `${expectedLead} leads ${tier}`);
+    const { request, ctx } = input(tier);
+    request.requires.permissions = ['unrestricted-write'];
+    ctx.availability.antigravity = 'available';
+    assert.equal(route(request, ctx).choice?.profile, expectedLead);
+  }
+  for (const id of Object.values(gemini)) {
+    assert.deepEqual(profileById(id).permissions, ['unrestricted-write']);
+    assert.deepEqual(nativeEfforts('antigravity', profileById(id).model), [profileById(id).effort]);
+  }
+  assert.equal(nativeEfforts('antigravity', 'gemini-pro-orchestrator'), null, 'an unpinned slug keeps the harness values');
+  // Recovery leaves Google for a stronger profile on another provider.
+  assert.deepEqual(RECOVERY['hydrogen-low'], ['sol-medium', 'fable-medium']);
+  assert.deepEqual(RECOVERY['carbon-medium'], ['astra-high', 'opus-high']);
+  assert.deepEqual(RECOVERY['neon-high'], ['astra-high', 'opus-high']);
+  assert.deepEqual(RECOVERY['neon-xhigh'], ['astra-high', 'opus-high']);
+  for (const id of Object.values(gemini)) for (const next of RECOVERY[id]) assert.ok(!['google', 'google-sub'].includes(profileById(next).provider), `${id} → ${next}`);
+  for (const [from, to] of Object.entries(RECOVERY)) if (!['google', 'google-sub'].includes(profileById(from).provider)) assert.ok(to.every(id => !['google', 'google-sub'].includes(profileById(id).provider)), `${from} never recovers onto Gemini`);
+
+  // Readiness: each missing piece is a named exclusion, which eligibility reports for that profile alone.
+  const env = { ...fixture(t), GEMINI_API_KEY: 'fixture' };
+  const home = join(env.HOME, 'workers', 'google');
+  prepareGoogleHome({ env, home });
+  const ready = { env, project: join(env.HOME, 'repo'), homes: { google: home }, bounds: { google: bound(1) },
+    builds: { antigravity: '1.5.18' }, profiles: Object.values(gemini) };
+  assert.deepEqual(profileReadiness(profileById('carbon-medium'), ready), []);
+  // The operator may add settings of their own: readiness asks what the adapter's preflight asks, the Gemini provider.
+  const own = join(env.HOME, 'workers', 'own');
+  mkdirSync(join(own, '.gemini', 'antigravity-cli'), { recursive: true });
+  writeFileSync(join(own, '.gemini', 'antigravity-cli', 'settings.json'), JSON.stringify({ modelProvider: 'gemini', permissions: { allow: ['command(git)'] } }));
+  assert.deepEqual(profileReadiness(profileById('carbon-medium'), { ...ready, homes: { google: own } }), []);
+  const missing = {
+    activation: { ...ready, profiles: ['sol-medium'] },
+    key: { ...ready, env: { HOME: env.HOME } },
+    'worker home': { ...ready, homes: {} },
+    'worker settings': { ...ready, homes: { google: env.HOME } },
+    'google bound': { ...ready, bounds: { deepseek: bound(1) } },
+    build: { ...ready, builds: { codex: '1' } },
+  };
+  const expected = {
+    activation: /carbon-medium is not in the current activation/,
+    key: /GEMINI_API_KEY missing/,
+    'worker home': /dedicated google worker home missing/,
+    'worker settings': /Antigravity worker settings missing or without "modelProvider": "gemini"/,
+    'google bound': /google requires an enforced paid allowance/,
+    build: /antigravity executable\/build unavailable/,
+  };
+  const { request, ctx } = input('ordinary');
+  request.requires.permissions = ['unrestricted-write'];
+  ctx.availability.antigravity = 'available';
+  for (const [name, context] of Object.entries(missing)) {
+    const reasons = profileReadiness(profileById('carbon-medium'), context);
+    assert.ok(reasons.some(r => expected[name].test(r)), `${name}: ${reasons.join('; ')}`);
+    const d = route(request, { ...ctx, candidates: ctx.candidates.filter(c => c.profile === 'carbon-medium'), profileExclusions: { 'carbon-medium': reasons } });
+    assert.equal(d.choice, null, `${name}: nothing else is eligible, so nothing is chosen`);
+    const excluded = d.excluded.find(x => x.config.profile === 'carbon-medium');
+    assert.ok(excluded.reasons.some(r => r.code === 'profile-unavailable' && expected[name].test(r.detail)), name);
+  }
+  // A missing activation grants no profile at all: the request names that, and Gemini is excluded with the rest.
+  const main = join(env.HOME, 'repo'); mkdirSync(main);
+  const none = practicalInput({ request: { ...request, role: 'implement' }, ctx: { holds: [], qualifications: [], availability: { antigravity: 'available' } }, sources: {} }, { main, env, advice: false });
+  assert.deepEqual(none.sources.activation, { status: 'none-recorded', detail: 'operator activation missing or expired' });
+  const offered = eligibility(none.request, characterize(none.request), none.ctx);
+  assert.equal(offered.eligible.length, 0);
+  assert.ok(offered.excluded.find(x => x.config.profile === 'carbon-medium').reasons.some(r => r.code === 'unqualified-role'));
+});
+// T-MWXIG6T3TR3C: once agy had replaced itself with 1.5.18, macOS checked the new binary on its first launch and
+// `agy --version` took over 3 s. The 2 s probe was killed, so activation recorded builds.antigravity: null and refused
+// every Gemini profile as "executable/build unavailable" while agy itself printed 1.5.18. This agy answers after 2.5 s.
+test('activation with Google reads the build of an agy whose first --version takes longer than two seconds', t => {
+  const env = { ...fixture(t), GEMINI_API_KEY: 'fixture' };
+  const bin = join(env.HOME, 'bin'), log = join(env.HOME, 'agy-version.log'), google = join(env.HOME, 'workers', 'google');
+  mkdirSync(bin);
+  prepareGoogleHome({ env, home: google });
+  writeFileSync(join(bin, 'agy'), `#!${process.execPath}
+// clock-allow: outlasts the old 2 s version-probe bound on purpose, as a freshly installed agy's first run did
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2500);
+require('fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify({ argv: process.argv.slice(2), HOME: process.env.HOME, hold: process.env.AGY_CLI_DISABLE_AUTO_UPDATE }) + '\\n');
+console.log('1.5.18');
+`, { mode: 0o755 });
+  env.PATH = bin;
+  const preview = activationPreview(env.HOME, { env, gates: {}, settings: { homes: { google } } });
+  assert.equal(preview.record.builds.antigravity, '1.5.18');
+  for (const id of ['hydrogen-low', 'carbon-medium', 'neon-high']) {
+    const reasons = preview.profiles.find(r => r.id === id).reasons;
+    assert.ok(!reasons.some(r => /antigravity executable\/build unavailable/.test(r)), `${id}: ${reasons.join('; ')}`);
+  }
+  // The probe ran under the worker home, holding the release the way agy honours (=true; =1 is ignored).
+  assert.deepEqual(readFileSync(log, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)), [{ argv: ['--version'], HOME: google, hold: 'true' }]);
+});
+// A slow harness executable: `--version` answers `<name> 9.9.9` after `ms`, as a freshly upgraded binary's first run
+// does while macOS checks it; `ms: null` never answers. Each call is logged, so a test can count the probes.
+function slowHarness(bin, name, ms) {
+  const log = join(bin, `${name}.log`);
+  writeFileSync(join(bin, name), `#!${process.execPath}
+// clock-allow: outlasts the old short version-probe bounds on purpose, as a freshly upgraded binary's first run did
+require('fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${ms ?? 60000});
+console.log(${JSON.stringify(`${name} 9.9.9`)});
+`, { mode: 0o755 });
+  return log;
+}
+// T-MWXLVOODI5VD: after `brew upgrade`, macOS checked each new binary on its first launch. Measured 2026-11-27 under a
+// scratch HOME: claude 2.1.326 (353 MB) took 4.27 s, codex 0.171.0 (298 MB) 6.18 s. The 2 s probe was killed, so
+// activation recorded the build as null and blocked every profile of that harness. These answer after 7 s.
+test('R1: activation reads the build of a claude, codex and mirror whose first --version takes 7 s', t => {
+  const env = fixture(t), bin = join(env.HOME, 'bin'), free = { ...bound(0), kind: 'provider-free-allowance' };
+  mkdirSync(bin);
+  for (const name of ['claude', 'codex', 'mirror']) slowHarness(bin, name, 7000);
+  env.PATH = `${bin}:/usr/bin:/bin`;
+  const preview = activationPreview(env.HOME, { env, gates: {}, settings: { bounds: { reflection: free } } });
+  assert.deepEqual(preview.record.builds, { codex: 'codex 9.9.9', claude: 'claude 9.9.9', mirror: 'mirror 9.9.9' });
+  for (const row of preview.profiles) assert.ok(!row.reasons.some(r => /executable\/build unavailable/.test(r)), `${row.id}: ${row.reasons.join('; ')}`);
+});
+// What spawnSync returns for a probe it killed at its bound; `seen` collects the bound each probe was given.
+const timedOutProbe = seen => (command, _args, options) => {
+  seen.push(options.timeout);
+  return { status: null, signal: 'SIGTERM', stdout: null, error: Object.assign(new Error(`spawnSync ${command} ETIMEDOUT`), { code: 'ETIMEDOUT' }) };
+};
+const ALL_GATES = Object.fromEntries(['G1', 'G2', 'G3', 'G4'].map(g => [g, { verdict: 'pass', expires_at: '2099-01-01T00:00:00Z' }]));
+test('R2: the launch-time build check reads a codex whose first --version takes 3 s, and names a probe that never answers', t => {
+  const env = fixture(t), bin = join(env.HOME, 'bin'), seen = [];
+  mkdirSync(bin);
+  slowHarness(bin, 'codex', 3000);
+  env.PATH = `${bin}:/usr/bin:/bin`;
+  const fixed = { harness: 'codex', model: 'gpt-6.1-sol', effort: null };
+  const site = (choice, probe) => siteRoute({ config: { router: { mode: 'automatic' } }, fixed, launchHarness: choice.harness,
+    decision: { outcome: 'selected', choice, reasons: [] }, gates: ALL_GATES, env, probe,
+    activation: { builds: { codex: 'codex 9.9.9', mirror: 'mirror 9.9.9' } } });
+  const sol = profileConfig(profileById('sol-medium'));
+  const slow = site(sol);
+  assert.ok(!slow.reasons.some(r => /^build-/.test(r.code)), JSON.stringify(slow.reasons));
+  // Never answering is a timeout, not a changed build: codex runs fixed, and Mirror, with nothing to fall back to, refuses.
+  const lost = site(sol, timedOutProbe(seen));
+  assert.deepEqual([lost.executed, lost.refused, lost.reasons.map(r => r.code)], [fixed, false, ['build-timeout']]);
+  assert.match(lost.reasons[0].detail, /^codex --version did not answer within 15 s.*Running fixed$/);
+  assert.doesNotMatch(lost.reasons[0].detail, /qualified|observed/);
+  const mirror = site(profileConfig(profileById('beam-low')), timedOutProbe(seen));
+  assert.deepEqual([mirror.executed, mirror.refused, mirror.reasons.map(r => r.code)], [null, true, ['build-timeout']]);
+  assert.match(mirror.reasons[0].detail, /^mirror --version did not answer within 15 s/);
+  assert.deepEqual(seen, [VERSION_TIMEOUT_MS, VERSION_TIMEOUT_MS]);
+});
+test('R3: requalification reads a codex whose first --version takes 3 s, and fails a probe that never answers as a timeout', t => {
+  const env = fixture(t), bin = join(env.HOME, 'bin'), file = join(env.HOME, 'settings.json'), seen = [];
+  mkdirSync(bin);
+  slowHarness(bin, 'codex', 3000);
+  env.PATH = `${bin}:/usr/bin:/bin`;
+  assert.equal(observeBuild('codex', env), 'codex 9.9.9');
+  writeFileSync(file, '{"homes":{}}');
+  let failure;
+  assert.throws(() => requalify(file, { env, harness: 'codex', probe: () => ({ receipt: 'fixture' }), observe: (h, e) => observeBuild(h, e, timedOutProbe(seen)) }),
+    e => { failure = e; return /codex qualification failed/.test(e.message); });
+  assert.match(failure.cause.message, /^codex --version did not answer within 15 s/);
+  const evidence = JSON.parse(readFileSync(/Evidence: (.+)$/.exec(failure.message)[1], 'utf8'));
+  assert.equal(evidence.status, 'failed');
+  assert.match(evidence.reason, /did not answer within 15 s/);
+  assert.doesNotMatch(evidence.reason, /build unknown/);
+  assert.equal(readFileSync(file, 'utf8'), '{"homes":{}}', 'a timed-out probe pins nothing');
+  assert.deepEqual(seen, [VERSION_TIMEOUT_MS]);
+});
+test('a bounded small task holds when hydrogen-low is the only available candidate', () => {
+  const { request, ctx } = input('small');
+  request.requires = { tools: ['read', 'shell', 'edit'], permissions: ['workspace-write'] };
+  const hydrogen = profileConfig(profileById('hydrogen-low'));
+  const decision = route(request, { ...ctx, candidates: [hydrogen], availability: { antigravity: 'available' },
+    qualifications: [{ ...hydrogen, id: 'hydrogen-low', roles: ['implement'], consequence: 'high',
+      ...request.requires, authority: 'evidence' }] });
+  assert.equal(decision.choice, null);
+  assert.ok(decision.excluded.find(candidate => candidate.config.profile === 'hydrogen-low')
+    ?.reasons.some(reason => reason.code === 'profile-permission'));
+});
+
+test('the Antigravity launch adapter applies a pinned writable Gemini profile on the checked build only', () => {
+  const p = profileConfig(profileById('neon-high'));
+  const a = antigravityLaunch(p, { writable: true, workerHome: '/tmp/dedicated-google', build: '1.5.18' });
+  assert.deepEqual(a.refused, []);
+  assert.deepEqual(a.args, ['--model', 'gemini-4-neon-high', '--effort', 'high']);
+  assert.equal(a.workerHome, '/tmp/dedicated-google');
+  assert.deepEqual(a.env, {});
+  assert.equal(antigravityLaunch(p, { writable: true, workerHome: '/tmp/g', build: 'Antigravity CLI v1.5.18 (stable)' }).refused.length, 0, 'a packaging label is the same build');
+  const codes = r => r.refused.map(x => x.code);
+  assert.deepEqual(codes(antigravityLaunch(p, { writable: false, workerHome: '/tmp/g', build: '1.5.18' })), ['antigravity-read-only-unavailable']);
+  assert.deepEqual(codes(antigravityLaunch(p, { writable: true, workerHome: '/tmp/g', build: '1.5.16' })), ['antigravity-build-unqualified']);
+  assert.deepEqual(codes(antigravityLaunch(p, { writable: true, workerHome: '/tmp/g', build: null })), ['antigravity-build-unqualified']);
+  assert.deepEqual(codes(antigravityLaunch(p, { writable: true, workerHome: null, build: '1.5.18' })), ['worker-home-required']);
+  assert.deepEqual(codes(antigravityLaunch({ ...p, effort: 'low' }, { writable: true, workerHome: '/tmp/g', build: '1.5.18' })), ['effort-unsupported']);
+  assert.deepEqual(codes(antigravityLaunch({ ...p, provider: 'openai' }, { writable: true, workerHome: '/tmp/g', build: '1.5.18' })), ['antigravity-provider-unqualified']);
+});
+test('substantive review raises consequence; Mirror cannot satisfy read-only eligibility', () => {
+  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] }, context: { role: 'review', complexity: 'small' } });
+  assert.equal(work.classification, 'consequential');
+  const { request, ctx } = input('small'); request.requires.permissions = ['read-only'];
+  const d = route(request, ctx);
+  assert.equal(d.choice.profile, 'flash-low');
+  assert.ok(d.excluded.find(x => x.config.profile === 'beam-low').reasons.some(r => r.code === 'profile-permission'));
+});
+test('DeepSeek provider, none effort, dedicated home and delegation removal survive launch', () => {
+  const p = profileConfig(profileById('flash-none'));
+  const a = codexLaunch(p, { writable: true, workerHome: '/tmp/dedicated-deepseek' });
+  assert.deepEqual(a.refused, []); assert.equal(a.env.CODEX_HOME, '/tmp/dedicated-deepseek');
+  assert.ok(a.args.includes('model_provider="deepseek"')); assert.ok(a.args.includes('model_reasoning_effort="none"'));
+  assert.ok(a.args.includes('features.multi_agent=false')); assert.ok(a.args.includes('agents.enabled=false'));
+  assert.ok(codexLaunch({ ...p, effort: 'medium' }, { workerHome: '/tmp/deepseek' }).refused.some(r => r.code === 'effort-unsupported'));
+  assert.deepEqual(nativeEfforts('codex', 'deepseek-v4-pro'), ['none', 'low', 'high', 'max']);
+});
+test('Mirror applies the requested profile only on a writable pinned boundary; receipts never infer effort', () => {
+  const p = profileConfig(profileById('beam-low'));
+  assert.equal(mirrorLaunch(p, { writable: true, build: 'mirror 0.1.1' }).refused.length, 0);
+  assert.equal(mirrorLaunch(p, { writable: true, build: 'mirror 0.1.1 (packaged)' }).refused.length, 0);
+  assert.ok(mirrorLaunch(p, { writable: true, build: 'mirror 0.1.2 (based on 0.1.1)' }).refused.length);
+  assert.ok(mirrorLaunch(p, { writable: false, build: 'mirror 0.1.1' }).refused.length);
+  assert.ok(mirrorLaunch(p, { writable: true, build: 'mirror 0.1.2' }).refused.length);
+  const observed = observedMirror([{ inference: { model: p.model, api: p.provider, reasoning_effort: 'low' } }]);
+  assert.equal(launchReceipt({ harness: 'mirror', requested: p, observed }).observation, 'confirmed');
+  assert.equal(launchReceipt({ harness: 'mirror', requested: p, observed: { ...observed, effort: 'max' } }).observation, 'mismatch');
+  assert.equal(launchReceipt({ harness: 'mirror', requested: p, observed: null }).observation, 'unknown');
+});
+test('concurrent cross-project reservations cannot exceed the machine ceiling', async t => {
+  const env = fixture(t), module = new URL('../lib/router/budget.mjs', import.meta.url).href;
+  const script = `import { reservePaid } from ${JSON.stringify(module)}; console.log(JSON.stringify(reservePaid({id:process.argv[1],project:process.argv[1],provider:'deepseek',bound:${JSON.stringify(bound(15))}})));`;
+  const results = await Promise.all(Array.from({ length: 7 }, (_, i) => promisify(execFile)(process.execPath, ['--input-type=module', '-e', script, `project-${i}`], { env })));
+  assert.equal(results.map(r => JSON.parse(r.stdout)).filter(r => r.status === 'reserved').length, 5);
+  assert.equal(budgetSummary({ env }).reserved_usd, 75);
+});
+test('an evidenced free provider allowance reserves zero without inventing measured usage', t => {
+  const env = fixture(t), free = { ...bound(0), kind: 'provider-free-allowance' };
+  const reserve = (id, b) => reservePaid({ id, project: 'fixture', provider: 'reflection', bound: b, env });
+  assert.equal(reserve('paid', bound(75)).status, 'reserved');
+  assert.equal(reserve('free', free).status, 'reserved', 'free work fits even with the paid ceiling reserved');
+  assert.equal(reserve('free', free).reason, 'reservation-already-used');
+  assert.equal(settlePaid('free', null, { env }).status, 'pending-usage');
+  assert.equal(readBudget({ env }).reservations.free.state, 'reserved');
+  assert.equal(budgetSummary({ env }).reserved_usd, 75);
+  for (const b of [bound(0), { ...free, usd: 1 }, { ...free, usd: -1 }, { ...free, reference: '' }, { ...free, expires_at: '2000-01-01' }]) {
+    assert.equal(reserve('invalid', b).reason, 'paid-exposure-unbounded');
+  }
+  // DeepSeek is opted in by its home and given no bound; Reflection's evidenced free allowance is one.
+  const preview = activationPreview(env.HOME, { env, builds: {}, gates: {}, settings: { homes: { deepseek: join(env.HOME, 'deepseek') }, bounds: { reflection: free } } });
+  assert.ok(!preview.blockers.some(b => b.startsWith('reflection:')));
+  assert.ok(preview.blockers.some(b => b.startsWith('deepseek:')));
+  assert.equal(settlePaid('free', 0.01, { env }).status, 'bound-exceeded', 'a later bill is reported, never silently treated as free');
+  assert.equal(reserve('after-bill', free).reason, 'provider-free-allowance-violated');
+});
+test('unknown usage and reservations survive restart and midnight; recovery shares the same ceiling', t => {
+  const env = fixture(t), now = +new Date(2026, 10, 9, 23, 59), later = now + 120000;
+  assert.equal(reservePaid({ id: 'first', project: 'a', provider: 'deepseek', bound: bound(30), env, now }).status, 'reserved');
+  assert.equal(settlePaid('first', null, { env, now }).status, 'pending-usage');
+  assert.equal(budgetSummary({ env, now: later }).reserved_usd, 30);
+  assert.equal(budgetSummary({ env, now: later }).prefer_subscription, true);
+  assert.equal(reservePaid({ id: 'retry', project: 'b', provider: 'reflection', bound: bound(45), env, now: later, recovery: true }).status, 'reserved');
+  assert.equal(reservePaid({ id: 'over', project: 'a', provider: 'deepseek', bound: bound(1), env, now: later }).reason, 'paid-ceiling');
+  assert.equal(settlePaid('first', 10, { env, now: later }).released, 20);
+  assert.equal(settlePaid('first', 10, { env }).status, 'already-settled');
+  assert.throws(() => settlePaid('first', 0, { env }), /different amount/);
+  assert.equal(readBudget({ env }).reservations.first.spent, 10);
+  assert.equal(reservePaid({ id: 'unknown', project: 'a', provider: 'deepseek', bound: null, env }).reason, 'paid-exposure-unbounded');
+});
+test('Jev makes one bounded request, respects confidence/margin, caches and rejects malformed output', async t => {
+  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' };
+  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
+  assert.equal(work.classification, 'unknown');
+  let calls = 0;
+  const transport = async (_url, req) => {
+    calls++; assert.ok(req.signal); assert.equal(typeof req.body, 'string');
+    assert.equal(JSON.parse(req.body).questions.ordinary.type, 'noul');
+    return { status: 200, text: async () => JSON.stringify({ model: 'jev-1.14.0', answers: Object.fromEntries(work.eligible_classes.map(c => [c, { type: 'noul', noul: c === 'ordinary' ? 0.95 : 0.05 }])) }) };
+  };
+  const options = { env, transport, bound: bound(0.01) };
+  const first = await routingAdvice(work, options);
+  assert.equal(first.classification, 'ordinary'); assert.equal(calls, 1);
+  assert.equal((await routingAdvice(work, options)).cached, true); assert.equal(calls, 1);
+  const bad = await routingAdvice({ ...work, summary: 'another task' }, { ...options, transport: async () => ({ status: 200, text: async () => '{}' }) });
+  assert.equal(bad.classification, null); assert.equal(bad.reason, 'unexpected-model');
+  assert.equal((await routingAdvice(work, { env: fixture(t) })).reason, 'missing-credentials');
+  assert.equal(budgetSummary({ env }).unresolved, 2);
+});
+test('Jev timeout and insufficient margin retain the default without a retry', async t => {
+  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' }, work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
+  let calls = 0;
+  const timed = await routingAdvice(work, { env, bound: bound(0.01), timeoutMs: 5, transport: async () => { calls++; return new Promise(() => {}); } });
+  assert.equal(timed.reason, 'timeout'); assert.equal(calls, 1);
+});
+test('Jev advice settles at its billed input tokens and meters them; a response without usage stays reserved', async t => {
+  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' }, now = Date.parse('2026-11-09T12:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
+  const answers = Object.fromEntries(work.eligible_classes.map(c => [c, { type: 'noul', noul: c === 'ordinary' ? 0.95 : 0.05 }]));
+  const transport = usage => async () => ({ status: 200, text: async () => JSON.stringify({ model: 'jev-1.14.0', answers, ...(usage ? { usage } : {}) }) });
+  const metered = await routingAdvice(work, { env, now, transport: transport({ input_tokens: 20000, output_tokens: 12 }) });
+  assert.equal(metered.paid_usd, 0.00084);
+  const row = readBudget({ env }).reservations[metered.reservation];
+  assert.equal(row.state, 'settled'); assert.equal(row.spent, 0.00084);
+  assert.deepEqual(row.tokens, { input: 20000, cache_creation: 0, cache_read: 0, output: 0 });
+  assert.deepEqual(jevMonth({ env, now }), { month: '2026-11', input_tokens: 20000, requests: 1, usd: 0.00084 });
+  const unmetered = await routingAdvice({ ...work, summary: 'another task' }, { env, now, transport: transport(null) });
+  assert.equal(unmetered.paid_usd, null);
+  assert.equal(readBudget({ env }).reservations[unmetered.reservation].state, 'reserved');
+  assert.equal(jevMonth({ env, now }).requests, 1);
+});
+test('Jev reserves its enforced single-request maximum without a vendor account cap', async t => {
+  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' }, now = Date.parse('2026-11-09T12:00:00Z');
+  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
+  let calls = 0;
+  const transport = async (_url, req) => {
+    calls++;
+    assert.equal(req.headers['TypeSafe-Danger-Zone-Long-Context'], undefined);
+    assert.equal(budgetSummary({ env, now }).reserved_usd, 0.003, 'reserve before transport');
+    return { status: 529, text: async () => '{}' };
+  };
+  const result = await routingAdvice(work, { env, now, transport });
+  assert.equal(calls, 1); assert.equal(result.paid_usd, null);
+  assert.equal(budgetSummary({ env, now }).reserved_usd, 0.003, 'unknown usage stays reserved');
+  assert.equal((await routingAdvice(work, { env, now, transport, bound: { ...boundedJevRequest(undefined, now), usd: 0.001 } })).reason, 'paid-exposure-unbounded');
+  assert.equal((await routingAdvice(work, { env, now: Date.parse('2026-12-10'), transport })).reason, 'paid-exposure-unbounded');
+  assert.equal((await routingAdvice({ ...work, summary: 'x'.repeat(32769) }, { env, now, transport })).reason, 'advice-input-too-large');
+  assert.equal(boundedJevRequest({ door: 'typesafe', endpoint: 'https://other.example', model: 'jev-1.14.0', snapshot: 'jev-1.14.0' }, now), null);
+  assert.equal(calls, 1);
+  // DeepSeek is opted in by its home alone here: TypeSafe's bound is built in, a paid provider's never is.
+  const preview = activationPreview(env.HOME, { env, now, builds: {}, gates: {}, settings: { homes: { deepseek: join(env.HOME, 'deepseek') } } });
+  assert.equal(preview.record.bounds.typesafe.usd, 0.003);
+  assert.ok(!preview.blockers.some(b => b.startsWith('typesafe:')));
+  assert.ok(preview.blockers.some(b => b.startsWith('deepseek:')));
+});
+function renewedJevBound() {
+  return {
+    kind: 'bounded-request', usd: 0.004, reference: 'fixture:December pricing review',
+    expires_at: '2027-01-07T00:00:00.000Z',
+    evidence: {
+      checked_on: '2026-12-08', door: 'typesafe', endpoint: 'https://api.typesafe.ai/v1/systemone',
+      model: 'jev-1.14.0', snapshot: 'jev-1.14.0', context_tokens: 65536,
+      input_usd_per_million: 0.05, output_usd_per_million: 0,
+      limits_url: 'https://docs.typesafe.ai/models',
+      pricing_url: 'https://help.typesafe.ai/articles/5187202169-how-much-does-jev-cost',
+    },
+  };
+}
+test('a current operator TypeSafe bound renews the bounded request after its built-in date', async t => {
+  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' }, now = Date.parse('2026-12-10T12:00Z');
+  const bound = renewedJevBound();
+  const preview = activationPreview(env.HOME, { env, now, builds: {}, gates: {}, settings: { bounds: { typesafe: bound } } });
+  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
+  let calls = 0, reserved;
+  const transport = async () => {
+    calls++;
+    reserved = Object.values(readBudget({ env }).reservations)[0];
+    return { status: 200, text: async () => JSON.stringify({ model: 'jev-1.14.0', usage: { input_tokens: 1000 },
+      answers: Object.fromEntries(work.eligible_classes.map(c => [c, { type: 'noul', noul: c === 'ordinary' ? 1 : 0 }])) }) };
+  };
+  const advice = await routingAdvice(work, { env, now, transport, bound: preview.record.bounds.typesafe });
+  assert.deepEqual([preview.blockers.filter(b => b.startsWith('typesafe:')), advice.reason], [[], 'jev-confident']);
+  assert.equal(calls, 1);
+  assert.equal(reserved.state, 'reserved');
+  assert.equal(reserved.amount, bound.usd);
+  assert.deepEqual(reserved.bound, bound);
+  assert.equal(advice.paid_usd, 0.00005);
+  assert.equal(readBudget({ env }).reservations[advice.reservation].spent, advice.paid_usd);
+  const expired = await routingAdvice(work, { env, now: Date.parse(bound.expires_at), transport, bound });
+  assert.equal(expired.reason, 'paid-exposure-unbounded', 'the cached answer cannot outlive the qualification');
+  assert.equal(calls, 1);
+});
+test('a stale, over-long or mispinned operator TypeSafe bound is refused', async t => {
+  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' }, now = Date.parse('2026-12-10T12:00Z');
+  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
+  const valid = renewedJevBound();
+  const evidence = changes => ({ evidence: { ...valid.evidence, ...changes } });
+  let calls = 0;
+  const transport = async () => { calls++; return { status: 529, text: async () => '{}' }; };
+  for (const [why, changes] of [
+    ['stale check', evidence({ checked_on: '2026-11-09' })],
+    ['future check', evidence({ checked_on: '2026-12-11' })],
+    ['missing date', evidence({ checked_on: null })],
+    ['impossible date', evidence({ checked_on: '2026-11-31' })],
+    ['over 30 days by one millisecond', { expires_at: '2027-01-07T00:00:00.001Z' }],
+    ['already expired', { expires_at: '2026-12-10T11:59:59.999Z' }],
+    ['wrong door', evidence({ door: 'openrouter' })],
+    ['wrong endpoint', evidence({ endpoint: 'https://other.example' })],
+    ['floating model', evidence({ model: 'jev' })],
+    ['missing snapshot', evidence({ snapshot: null })],
+    ['reserve below the reviewed maximum', { usd: 0.003 }],
+    ['larger context exceeds reserve', evidence({ context_tokens: 131072 })],
+    ['no reference', { reference: '  ' }],
+    ['no evidence', { evidence: undefined }],
+    ['no provider limits page', evidence({ limits_url: '' })],
+    ['wrong pricing page', evidence({ pricing_url: 'https://other.example' })],
+    ['missing context limit', evidence({ context_tokens: null })],
+    ['missing input price', evidence({ input_usd_per_million: null })],
+    ['output is billed', evidence({ output_usd_per_million: 0.05 })],
+  ]) {
+    const bound = { ...valid, ...changes };
+    const preview = activationPreview(env.HOME, { env, now, builds: {}, gates: {}, settings: { bounds: { typesafe: bound } } });
+    assert.ok(preview.blockers.includes('typesafe: current provider-enforced allowance required'), why);
+    const advice = await routingAdvice(work, { env, now, bound, transport });
+    assert.equal(advice.reason, 'paid-exposure-unbounded', why);
+    assert.equal(calls, 0, why);
+    assert.deepEqual(readBudget({ env }).reservations, {}, why);
+  }
+});
+test('without an operator TypeSafe bound the built-in expiry still applies', async t => {
+  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' };
+  const expiry = '2026-12-09T00:00:00.000Z', cutoff = Date.parse(expiry);
+  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
+  const preview = now => activationPreview(env.HOME, { env, now, builds: {}, gates: {} });
+  let calls = 0;
+  const transport = async () => { calls++; return { status: 529, text: async () => '{}' }; };
+  const before = preview(cutoff - 1), legacy = before.record.bounds.typesafe;
+  assert.equal(legacy.expires_at, expiry);
+  assert.ok(!before.blockers.some(b => b.startsWith('typesafe:')));
+  const advice = await routingAdvice(work, { env, now: cutoff - 1, transport });
+  assert.equal(readBudget({ env }).reservations[advice.reservation].amount, 0.003);
+  assert.deepEqual(boundedJevRequest(undefined, cutoff - 1, { ...legacy }), legacy, 'existing saved bound');
+  assert.equal(boundedJevRequest(undefined, cutoff - 1, { ...legacy, evidence: {} }), null, 'explicit invalid renewal');
+  assert.equal(boundedJevRequest(undefined, cutoff), null);
+  assert.ok(preview(cutoff).blockers.includes('typesafe: current provider-enforced allowance required'));
+  assert.equal((await routingAdvice(work, { env, now: cutoff, transport })).reason, 'paid-exposure-unbounded');
+  const backend = { ...renewedJevBound().evidence, endpoint: 'https://other.example', keyEnv: 'TYPESAFE_API_KEY', enabled: true };
+  assert.equal((await routingAdvice(work, { env, now: cutoff, transport, backend, bound: renewedJevBound() })).reason, 'paid-exposure-unbounded');
+  assert.equal(calls, 1);
+  assert.equal(Object.keys(readBudget({ env }).reservations).length, 1);
+});
+test('recovery survives restart, transfers the contract and consumes exactly one shared retry', t => {
+  const env = fixture(t), main = env.HOME, artifact = '/fixture/worktree:T-POLICY';
+  const acceptance = task.acceptance_criteria, first = profileConfig(profileById('sol-medium'));
+  beginAttempt({ main, artifact, id: 'one', choice: first, acceptance, branch: 'task', grant: 'grant' });
+  assert.throws(() => beginAttempt({ main, artifact, id: 'duplicate', choice: first, acceptance, branch: 'task', grant: 'grant' }), /ownership/);
+  const { request, ctx } = input('ordinary'), decision = route(request, ctx);
+  const activation = { reference: 'grant', recovery: { max_attempts: 2, mapping: RECOVERY },
+    gates: { codex: { G5: { verdict: 'excepted', seat: 'operator', reference: 'grant', surface: 'codex', expires_at: future,
+      policy: POLICY_VERSION, scope: 'verified-implementation-recovery', max_attempts: 2 } } } };
+  assert.equal(recoveryDecision(decision, readAttempts(main, artifact), activation).outcome, 'held');
+  completeAttempt({ main, artifact, id: 'one', failure: { class: 'local-code-error', verified: true }, diagnostics: ['failed check'], pending_ci: false, usage: { paid_usd: 3 }, pr: 'pr:1' });
+  const retry = recoveryDecision(decision, readAttempts(main, artifact), activation);
+  assert.equal(recoveryDecision(decision, readAttempts(main, artifact), activation, { gates: { G5: { verdict: 'fail', expires_at: future } } }).outcome, 'held');
+  assert.equal(retry.choice.profile, 'astra-high'); assert.equal(retry.recovery.pr, 'pr:1');
+  assert.deepEqual(retry.recovery.acceptance, acceptance); assert.equal(retry.recovery.usage.paid_usd, 3);
+  assert.throws(() => beginAttempt({ main, artifact, id: 'unauthorized', choice: retry.choice, acceptance, branch: 'task', grant: 'grant' }), /authorized stronger successor/);
+  beginAttempt({ main, artifact, id: 'two', choice: retry.choice, acceptance, branch: 'task', grant: 'grant', recovery: retry.recovery });
+  completeAttempt({ main, artifact, id: 'two', failure: { class: 'local-code-error', verified: true }, pending_ci: false });
+  assert.equal(recoveryDecision(decision, readAttempts(main, artifact), activation).outcome, 'held');
+  assert.throws(() => beginAttempt({ main, artifact, id: 'three', choice: first, acceptance, branch: 'task', grant: 'grant' }), /two worker attempts/);
+});
+test('pending CI, infrastructure and permission failures never escalate; exit success is not acceptance', t => {
+  const { request, ctx } = input('ordinary'), d = route(request, ctx), activation = { recovery: { max_attempts: 2, mapping: RECOVERY } };
+  for (const f of ['infrastructure', 'permission-refused', 'absent-information']) {
+    assert.equal(recoveryDecision(d, { attempts: [{ state: 'stopped', pending_ci: false, choice: d.choice, failure: { class: f, verified: true } }] }, activation).outcome, 'held');
+  }
+  const env = fixture(t), dir = env.HOME;
+  mkdirSync(join(dir, 'tests'));
+  writeFileSync(join(dir, 'tests/converter.test.mjs'), '// independent original check');
+  const acceptance = freezeAcceptance(task.acceptance_criteria, dir);
+  const verification = verifyCompletion({ dir, acceptance,
+    execute: (bin) => bin === 'gh' ? { status: 0, stdout: JSON.stringify({ state: 'OPEN', url: 'pr:1', statusCheckRollup: [{ status: 'IN_PROGRESS' }] }) }
+      : { status: 1, stdout: 'ERR_ASSERTION: reproduced failure' } });
+  assert.equal(verification.failure.verified, true); assert.equal(verification.pending_ci, true);
+  writeFileSync(join(dir, 'tests/converter.test.mjs'), '// worker replaced the check');
+  const edited = verifyCompletion({ dir, acceptance, execute: bin => {
+    assert.equal(bin, 'gh', 'changed acceptance code is not executed as independent evidence');
+    return { status: 0, stdout: JSON.stringify({ state: 'OPEN', statusCheckRollup: [] }) };
+  } });
+  assert.equal(edited.failure, null); assert.equal(edited.pending_ci, true);
+});
+test('activation preview writes nothing and cannot invent G1 or provider caps', t => {
+  const env = fixture(t), main = join(env.HOME, 'repo'); mkdirSync(main);
+  const p = activationPreview(main, { env, builds: { codex: '1', claude: '1', mirror: 'mirror 0.1.1' }, gates: { codex: {}, claude: {}, mirror: {} } });
+  assert.equal(p.ready, false); assert.ok(p.blockers.some(b => b.includes('G1')));
+  assert.equal(existsSync(activationFile(main, env)), false);
+  assert.throws(() => writeActivation(main, p, { env }), /incomplete/);
+  assert.equal(readActivation(main, { env }), null);
+});
+function activationInputs(t) {
+  const env = { ...fixture(t), DEEPSEEK_API_KEY: 'fixture', TYPESAFE_API_KEY: 'fixture', REFLECTION_API_KEY: 'fixture' };
+  const homes = { openai: join(env.HOME, 'openai'), deepseek: join(env.HOME, 'deepseek') };
+  for (const home of Object.values(homes)) mkdirSync(home);
+  writeFileSync(join(homes.openai, 'auth.json'), JSON.stringify({ tokens: { account_id: 'fixture' } }));
+  writeFileSync(join(homes.deepseek, 'models.json'), JSON.stringify(deepseekCatalogue()));
+  const now = Date.parse('2026-11-30T20:46:31.000Z');
+  const gates = Object.fromEntries(['claude', 'codex', 'mirror'].map(h => [h, {
+    G1: gateRecord({ gate: 'G1', verdict: 'pass', evidence: 'fixture:controls', expires: future, surface: h, now }),
+  }]));
+  const builds = { codex: '1', claude: '1', mirror: 'mirror 0.1.1' };
+  const settings = { homes, bounds: { deepseek: bound(1), reflection: bound(1), typesafe: bound(0.01) },
+    verification: Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', 'deepseek-tools', 'mirror-profile']
+      .map(s => [s, { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' }])),
+    boundaries: [['claude', 'native'], ['codex', 'managed']].map(([harness, mechanism]) => ({ harness, mechanism, build: builds[harness], status: 'qualified', reference: 'fixture-only' })),
+  };
+  return { env, now, gates, builds, settings, days: 20 };
+}
+
+test('an activation that outlives a paid bound is refused with the days that fit', t => {
+  const options = activationInputs(t), { env, now } = options;
+  const preview = changes => activationPreview(env.HOME, { ...options, ...changes });
+  const original = structuredClone(options);
+  assert.equal(preview().ready, true);
+  for (const [provider, kind] of [['deepseek', 'provider-allowance'], ['reflection', 'provider-allowance'], ['reflection', 'provider-free-allowance']]) {
+    for (const duration of [86400000, 8.412345678 * 86400000]) {
+      const expires_at = new Date(now + duration).toISOString();
+      const settings = structuredClone(options.settings);
+      settings.bounds[provider] = { ...bound(kind === 'provider-free-allowance' ? 0 : 1), kind, expires_at };
+      const p = preview({ settings });
+      assert.equal(p.ready, false, provider);
+      assert.equal(p.blockers.length, 1);
+      const message = p.blockers[0];
+      for (const text of [provider, expires_at, p.record.expires_at, 'renew', 'settings']) assert.ok(message.includes(text), message);
+      const days = Number(message.match(/--days ([0-9.]+)/)?.[1]);
+      assert.ok(days > 0 && days <= duration / 86400000, message);
+      assert.ok(duration / 86400000 - days < 0.000001, 'longest duration rounded down to six decimal places');
+      assert.equal(preview({ settings, days }).ready, true, message);
+      assert.throws(() => writeActivation(env.HOME, p, { env }), /activation incomplete/);
+      assert.equal(existsSync(activationFile(env.HOME, env)), false);
+    }
+    for (const offset of [0, 1]) {
+      const settings = structuredClone(options.settings);
+      settings.bounds[provider] = { ...bound(kind === 'provider-free-allowance' ? 0 : 1), kind,
+        expires_at: new Date(now + 20 * 86400000 + offset).toISOString() };
+      assert.equal(preview({ settings }).ready, true, 'equal or later expiry fits');
+    }
+  }
+  const settings = structuredClone(options.settings);
+  settings.bounds.deepseek.expires_at = new Date(now + 2 * 86400000).toISOString();
+  settings.bounds.reflection = { ...bound(0), kind: 'provider-free-allowance', expires_at: new Date(now + 86400000).toISOString() };
+  const both = preview({ settings });
+  assert.equal(both.blockers.length, 2);
+  for (const message of both.blockers) {
+    const days = Number(message.match(/--days ([0-9.]+)/)?.[1]);
+    assert.equal(days, 1);
+    assert.equal(preview({ settings, days }).ready, true);
+  }
+  settings.bounds.deepseek.expires_at = new Date(now + 120000).toISOString();
+  for (const message of preview({ settings }).blockers) {
+    assert.match(message, /renew/);
+    assert.doesNotMatch(message, /--days/);
+  }
+  for (const expires_at of [new Date(now).toISOString(), 'invalid']) {
+    settings.bounds.deepseek.expires_at = expires_at;
+    assert.ok(preview({ settings }).blockers.includes('deepseek: current provider-enforced allowance required'));
+  }
+  assert.deepEqual(options, original, 'preview does not mutate its inputs');
+});
+
+// T-MWX86ROYAX6G: making Reflection and DeepSeek optional changes nothing for settings that name them. The fixture is
+// the record the base commit (04ca2f4f) wrote for the fixture settings at this `now`, its paths relative to the project.
+test('every provider named keeps the activation record unchanged', async t => {
+  const now = Date.parse('2026-11-26T00:00:00.000Z');
+  const root = makeProject({ patch: config => ({ ...config, router: { mode: 'automatic', policy: POLICY_VERSION } }) });
+  t.after(() => removeFixture(root));
+  const f = fixtureActivation(root, join(root, 'operator'), { publish: false, now });
+  const written = readFileSync(new URL('./fixtures/router-activation-record-04ca2f4f.json', import.meta.url), 'utf8');
+  assert.equal(`${JSON.stringify(f.record, null, 2).replaceAll(root, '<root>')}\n`, written);
+
+  // A record written before the change still reads, routes and renews.
+  const before = JSON.parse(written.replaceAll('<root>', root));
+  writeActivation(root, { ready: true, record: before }, { env: f.env });
+  assert.deepEqual(readActivation(root, { env: f.env, now: now + 1 }), before);
+  assert.equal(readActivation(root, { env: f.env, now: Date.parse(before.expires_at) }), null, 'and still expires');
+  assert.equal(selected({ root, env: f.env }, 'small', now + 1).choice.profile, 'beam-low');
+  assert.equal(admitPaidLaunch({ context: { mode: 'automatic', main: root }, executed: profileConfig(profileById('beam-low')), activation: before, id: 'before-the-change', env: f.env, now: now + 1 }), 'before-the-change');
+  const later = now + 6 * 86400000;
+  const renewal = activationPreview(root, { env: f.env, now: later, gates: f.gates, builds: f.builds, settings: { ...f.settings, autoProbeUpdates: true } });
+  assert.equal(renewal.ready, true, renewal.blockers.join('; '));
+  assert.deepEqual([renewal.record.profiles, renewal.record.homes, renewal.record.builds, renewal.record.grants.approvedBounds, Object.hasOwn(renewal.record, 'left_out')],
+    [before.profiles, before.homes, before.builds, before.grants.approvedBounds, false]);
+  writeActivation(root, renewal, { env: f.env });
+  assert.equal(readActivation(root, { env: f.env, now: Date.parse(before.expires_at) }).expires_at, renewal.record.expires_at);
+
+  // An opted-in provider's bound that lapses first still blocks the whole activation, with the days that fit.
+  const preview = over => activationPreview(root, { env: f.env, now, gates: f.gates, builds: f.builds, settings: f.settings, ...over });
+  for (const provider of ['deepseek', 'reflection']) {
+    const expires_at = new Date(now + 2.5 * 86400000).toISOString();
+    const settings = { ...f.settings, bounds: { ...f.settings.bounds, [provider]: { ...f.settings.bounds[provider], expires_at } } };
+    assert.deepEqual(preview({ settings }).blockers, [`${provider}: bound expires at ${expires_at} before activation ${f.record.expires_at}; renew that bound in the settings file, or activate with --days 2.5 (rounded down to fit both paid bounds)`]);
+    assert.equal(preview({ settings, days: 2.5 }).ready, true);
+  }
+});
+
+// What automatic selection chooses for `tier` under the project's current activation: the request practicalInput
+// enriches with the activation's grants and each profile's readiness, routed as a launch routes it.
+function selected(f, tier, now = Date.now()) {
+  const { request } = input(tier);
+  const built = practicalInput({ request, ctx: { holds: [], qualifications: [], availability: {}, now }, sources: {} },
+    { main: f.root, env: f.env, now, task, context: { complexity: tier, readOnly: tier === 'extraction' }, advice: false });
+  return route(built.request, built.ctx);
+}
+
+// T-MWX86ROYAX6G: a provider the activation leaves out costs only its own profiles. PREFERENCES already orders what
+// runs instead, and Mirror, whose one profile is Reflection's, is then an unactivated harness.
+test('a provider left out of the activation hands its tier to the next profile', async t => {
+  const project = options => {
+    const root = makeProject({ patch: config => ({ ...config, router: { mode: 'automatic', policy: POLICY_VERSION } }) });
+    t.after(() => removeFixture(root));
+    return { root, ...fixtureActivation(root, join(root, 'home'), options) };
+  };
+  const all = project(), noReflection = project({ reflection: false }), neither = project({ reflection: false, deepseek: false });
+  assert.deepEqual(PREFERENCES.small.filter(id => !['google', 'google-sub'].includes(profileById(id).provider)), ['beam-low', 'flash-low', 'sol-low']);
+  assert.equal(selected(all, 'small').choice.profile, 'beam-low');
+  const next = selected(noReflection, 'small');
+  assert.equal(next.choice.profile, 'flash-low');
+  assert.deepEqual(next.excluded.find(x => x.config.profile === 'beam-low').reasons.filter(r => r.code === 'profile-unavailable').map(r => r.detail), ['beam-low is not in the current activation']);
+  const last = selected(neither, 'small');
+  assert.equal(last.choice.profile, 'sol-low');
+  for (const id of ['beam-low', 'flash-low']) assert.ok(last.excluded.find(x => x.config.profile === id).reasons.some(r => r.detail === `${id} is not in the current activation`), id);
+  // The other tiers DeepSeek leads or joins fall through the same way.
+  assert.deepEqual(['extraction', 'ordinary'].map(tier => [selected(all, tier).choice.profile, selected(neither, tier).choice.profile]), [['flash-none', 'fable-low'], ['sol-medium', 'sol-medium']]);
+
+  // A Mirror launch is the operator's fixed one where the activation leaves Reflection out: nothing is reserved, as
+  // under no activation. Where Reflection is in, the same launch still reserves against its bound.
+  const mirror = { harness: 'mirror', model: profileById('beam-low').model, effort: null };
+  const admit = (f, activation, id) => admitPaidLaunch({ context: { mode: 'automatic', main: f.root }, executed: mirror, activation, id, env: f.env });
+  assert.equal(admit(noReflection, readActivation(noReflection.root, { env: noReflection.env }), 'mirror-left-out'), null);
+  assert.equal(admit(noReflection, null, 'mirror-no-activation'), null);
+  // The BATCH launch site agrees: a Mirror unit there launches fixed, printing no routed arguments, and reserves nothing.
+  let printed = '';
+  const said = [];
+  assert.equal(launchSite(['mirror', noReflection.root, '--site', 'batch', '--run', 'left-out', '--unit', '1', '--model', mirror.model, '--writable'],
+    { env: noReflection.env, out: text => { printed += text; }, err: text => said.push(text) }), 0, said.join(''));
+  assert.equal(printed, '');
+  assert.deepEqual(readBudget({ env: noReflection.env }).reservations, {});
+  assert.equal(admit(all, readActivation(all.root, { env: all.env }), 'mirror-activated'), 'mirror-activated');
+  assert.equal(readBudget({ env: all.env }).reservations['mirror-activated'].provider, 'reflection');
+  // An activated harness with no bound for its paid launch is still refused: leaving a provider out bypasses no gate.
+  const keyed = { ...neither.env, CODEX_API_KEY: 'fixture-only' };
+  assert.throws(() => admitPaidLaunch({ context: { mode: 'automatic', main: neither.root }, executed: profileConfig(profileById('sol-low')), activation: readActivation(neither.root, { env: neither.env }), id: 'codex-api-key', env: keyed }),
+    /router budget: paid-exposure-unbounded/);
+});
+
+test('a TypeSafe bound or G1 that lapses first is a warning', t => {
+  const options = activationInputs(t), { env, now } = options;
+  const preview = changes => activationPreview(env.HOME, { ...options, ...changes });
+  assert.deepEqual(preview().warnings, []);
+  const expires_at = new Date(now + 86400000).toISOString();
+  for (const which of ['typesafe', 'claude', 'codex', 'mirror']) {
+    const settings = structuredClone(options.settings), gates = structuredClone(options.gates);
+    const record = which === 'typesafe' ? settings.bounds.typesafe : gates[which].G1;
+    record.expires_at = expires_at;
+    const p = preview({ settings, gates });
+    assert.equal(p.ready, true);
+    assert.deepEqual(p.blockers, []);
+    assert.equal(p.warnings.length, 1);
+    const warning = p.warnings[0];
+    for (const text of [which, expires_at, p.record.expires_at]) assert.ok(warning.includes(text), warning);
+    assert.match(warning, which === 'typesafe' ? /Jev advice stops/ : /G1.*fixed configuration.*G1 is recorded again/);
+    for (const offset of [0, 1]) {
+      record.expires_at = new Date(now + 20 * 86400000 + offset).toISOString();
+      assert.deepEqual(preview({ settings, gates }).warnings, []);
+    }
+    for (const offset of [0, -1]) {
+      record.expires_at = new Date(now + offset).toISOString();
+      const expired = preview({ settings, gates });
+      assert.equal(expired.ready, false);
+      assert.ok(expired.blockers.some(b => b.startsWith(`${which}:`)));
+      assert.deepEqual(expired.warnings, []);
+    }
+  }
+  const settings = structuredClone(options.settings);
+  delete settings.bounds.typesafe;
+  const builtin = preview({ settings, days: 30 });
+  assert.equal(builtin.ready, true);
+  assert.equal(builtin.warnings.length, 1);
+  assert.match(builtin.warnings[0], /typesafe.*2026-12-09T00:00:00.000Z/);
+  settings.bounds.typesafe = renewedJevBound();
+  assert.equal(preview({ settings, now: Date.parse('2026-12-08T20:46:31Z'), days: 30 }).ready, true);
+  assert.equal(preview({ settings, now: Date.parse('2026-12-08T20:46:31Z'), days: 30 }).warnings.length, 1);
+});
+
+test('activation CLI exposes warnings in check JSON and emits them before recording', t => {
+  const options = activationInputs(t), { env, now, settings, gates, builds } = options;
+  const main = makeProject();
+  t.after(() => rmSync(main, { recursive: true, force: true }));
+  const bin = join(env.HOME, 'bin'); mkdirSync(bin);
+  for (const [harness, build] of Object.entries(builds)) {
+    writeFileSync(join(bin, harness), `#!/bin/sh\nprintf '%s\\n' '${build}'\n`, { mode: 0o755 });
+    gates[harness].G1.expires_at = new Date(now + 86400000).toISOString();
+    appendGateRecord(main, gates[harness].G1);
+  }
+  env.PATH = bin;
+  delete settings.bounds.typesafe;
+  const file = join(env.HOME, 'settings.json');
+  writeFileSync(file, JSON.stringify(settings));
+  const args = ['activate', '--settings', file, '--days', '30'];
+  let output = '', errors = '';
+  const invoke = extra => routerCommand([...args, ...extra], { env, now, cwd: main,
+    out: text => { output += text; }, err: text => {
+      assert.equal(existsSync(activationFile(main, env)), false, 'warnings precede the write');
+      errors += text;
+    } });
+  assert.equal(invoke(['--check']), 0);
+  const checked = JSON.parse(output);
+  assert.equal(checked.ready, true);
+  assert.equal(checked.warnings.length, 4);
+  assert.equal(errors, '');
+  assert.equal(existsSync(activationFile(main, env)), false);
+  output = '';
+  assert.equal(invoke([]), 0);
+  assert.equal(errors, checked.warnings.map(w => `orbit router activate: warning: ${w}\n`).join(''));
+  assert.match(output, /activated/);
+  assert.equal(readActivation(main, { env, now }).expires_at, checked.record.expires_at);
+  rmSync(activationFile(main, env));
+  settings.bounds.deepseek.expires_at = new Date(now + 86400000).toISOString();
+  writeFileSync(file, JSON.stringify(settings));
+  output = ''; errors = '';
+  assert.equal(invoke(['--check']), 0);
+  assert.equal(JSON.parse(output).ready, false);
+  assert.match(JSON.parse(output).blockers[0], /deepseek.*--days 1 /);
+  assert.equal(invoke([]), 1);
+  assert.match(errors, /activation incomplete: deepseek.*--days 1 /);
+  assert.equal(existsSync(activationFile(main, env)), false);
+});
+
+// docs/ROUTER.md, "Rollback triggers": the five triggers, and the withdrawal the paragraph names. The fixed rollback is
+// pinned below, where a project set back to `fixed` launches with its own arguments.
+test('the rollback triggers name the non-negotiable failures, and a later gate record withdraws the activation exception', t => {
+  const docs = readFileSync(new URL('../docs/ROUTER.md', import.meta.url), 'utf8');
+  const paragraph = docs.slice(docs.indexOf('**Rollback triggers.**'), docs.indexOf('The shared paid ledger')).replace(/\s+/g, ' ');
+  for (const trigger of ['a launch outside its authority', 'a broken override', 'a wrong applied configuration',
+    "writes outside a child's worktree", 'spending past a grant']) assert.ok(paragraph.includes(trigger), trigger);
+  assert.ok(paragraph.includes('`orbit router gate record G2 fail --evidence <why> --expires <date>`'));
+  assert.ok(paragraph.includes('set `router.mode` to `fixed`'));
+  const env = fixture(t), main = join(env.HOME, 'repo'); mkdirSync(main);
+  const created = Date.parse('2026-11-10T00:00:00.000Z');
+  const excepted = { verdict: 'excepted', seat: 'operator', surface: 'codex', reference: 'fixture', expires_at: future };
+  const activation = { created_at: new Date(created).toISOString(), expires_at: future, gates: { codex: { G2: { gate: 'G2', ...excepted } } } };
+  appendGateRecord(main, gateRecord({ gate: 'G2', verdict: 'fail', evidence: 'fixture: before activation', expires: future, now: created - 1000 }));
+  assert.equal(activationGates(main, 'codex', activation, { now: created + 1000 }).G2.verdict, 'excepted');
+  appendGateRecord(main, gateRecord({ gate: 'G2', verdict: 'fail', evidence: 'fixture: broken override', expires: future, now: created + 2000 }));
+  const gates = activationGates(main, 'codex', activation, { now: created + 3000 });
+  assert.equal(gates.G2.verdict, 'fail');
+  assert.ok(gateGaps(gates, { now: created + 3000, surface: 'codex', required: ['G2'] }).length);
+});
+test('reports retain unknown historical costs and effort; recommendations begin after ten completions', () => {
+  const rows = Array.from({ length: 10 }, (_, i) => ({ id: String(i), task: `T-POLICY-${i}`, reasons: [], receipt: 'unknown', attempt_outcome: 'exited-successfully', executed: { harness: 'codex', model: 'gpt-6.1-sol', effort: null }, paid_usd: null }));
+  assert.equal(episodeMetrics(rows.slice(0, 9)).recommendation_due, false);
+  const report = episodeMetrics(rows);
+  assert.equal(report.recommendation_due, true); assert.equal(report.episodes[0].acceptance, null);
+  assert.equal(report.recommendations[2].profiles[0].paid_usd, null);
+  assert.equal(episodeMetrics(rows.map(r => ({ ...r, task: 'one-task' }))).recommendation_due, false, 'ten attempts of one task are one episode');
+  assert.equal(episodeMetrics(rows.map(r => ({ ...r, site: 'child' }))).completed, 0, 'child completion does not complete the parent episode');
+});
+
+test('real run boundary applies and persists a profile, preserves sandbox flags, and records an observed receipt', t => {
+  const env = { ...fixture(t), DEEPSEEK_API_KEY: 'fixture', TYPESAFE_API_KEY: 'fixture', REFLECTION_API_KEY: 'fixture' };
+  const bin = join(env.HOME, 'bin'); mkdirSync(bin);
+  writeFileSync(join(bin, 'codex'), '#!/bin/sh\nprintf \"1\\n\"\n', { mode: 0o755 });
+  env.PATH = bin;
+  const main = makeProject({ patch: config => ({ ...config, router: { mode: 'automatic', policy: POLICY_VERSION } }) });
+  t.after(() => rmSync(main, { recursive: true, force: true }));
+  const homes = { openai: join(env.HOME, 'openai'), deepseek: join(env.HOME, 'deepseek') };
+  for (const h of Object.values(homes)) mkdirSync(h);
+  writeFileSync(join(homes.openai, 'auth.json'), JSON.stringify({ tokens: { account_id: 'fixture' } }));
+  writeFileSync(join(homes.deepseek, 'models.json'), JSON.stringify(deepseekCatalogue()));
+  const gates = Object.fromEntries(['claude', 'codex', 'mirror'].map(h => [h, { G1: gateRecord({ gate: 'G1', verdict: 'pass', evidence: 'fixture:controls', expires: future, surface: h }) }]));
+  for (const r of Object.values(gates)) appendGateRecord(main, r.G1);
+  const verification = Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', 'deepseek-tools', 'mirror-profile'].map(s => [s, { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' }]));
+  const preview = activationPreview(main, { env, gates, builds: { codex: '1', claude: '1', mirror: 'mirror 0.1.1' },
+    settings: { homes, verification, bounds: { deepseek: bound(1), reflection: bound(1), typesafe: bound(0.01) },
+      boundaries: [['claude', 'native'], ['codex', 'managed']].map(([harness, mechanism]) => ({ harness, mechanism, build: '1', status: 'qualified', reference: 'fixture-only' })) } });
+  assert.equal(preview.ready, true, preview.blockers.join('; '));
+  writeActivation(main, preview, { env });
+  const options = { dir: main, run: 'review-fixture', role: 'review', fixed: { harness: 'codex', model: 'gpt-6.1-sol', effort: null },
+    args: ['exec', '-s', 'read-only', '--json'], env, scope: ['doc.md'], summary: 'Review the architecture' };
+  const routed = prepareUnattended(options);
+  assert.equal(routed.decision.choice.profile, 'astra-high');
+  assert.deepEqual(routed.args.slice(0, 3), ['exec', '-s', 'read-only']);
+  assert.equal(routed.env.CODEX_HOME, homes.openai);
+  const thread = '0199a213-81c0-7800-8aa1-bbab2a035a53';
+  const sessions = join(routed.env.CODEX_HOME, 'sessions'); mkdirSync(sessions);
+  const rows = [{ type: 'session_meta', payload: { model_provider: 'openai' } },
+    { type: 'turn_context', payload: { model: 'gpt-6-astra', effort: 'high' } }];
+  writeFileSync(join(sessions, `rollout-date-${thread}.jsonl`), rows.map(row => JSON.stringify(row)).join('\n'));
+  routed.finish({ stdout: JSON.stringify({ type: 'thread.started', thread_id: thread }), outcome: 'exited-successfully' });
+  const row = readLaunches(main).rows.at(-1);
+  assert.equal(row.receipt, 'confirmed'); assert.equal(row.executed.provider, 'openai');
+  assert.equal(row.qualification.authority, 'operator-exception'); assert.equal(row.policy.version, POLICY_VERSION);
+  assert.equal(prepareUnattended(options).decision.outcome, 'reused');
+  writeAtomic(join(main, '.orbit', 'config.json'), JSON.stringify({ orbit: 1, router: { mode: 'fixed', policy: POLICY_VERSION } }));
+  const fixed = prepareUnattended(options);
+  assert.equal(fixed.decision, null); assert.deepEqual(fixed.args, [...options.args, ...CODEX_CONTRACT]);
+});
+
+test('taskless BATCH replaces unavailable input, records its parent and uses a distinct unit identity', t => {
+  const f = practicalFixture(t), decision = join(f.root, 'decision.json'), launch = join(f.root, 'launch.json');
+  writeFileSync(decision, JSON.stringify({ outcome: 'unavailable', choice: null, reasons: [] }));
+  let output = '';
+  assert.equal(launchSite(['claude', f.root, '--site', 'batch', '--run', 'batch:unit-2', '--decision', decision,
+    '--assignment-file', join(f.root, 'assignment.json'), '--launch-file', launch],
+    { env: f.env, out: text => { output += text; }, err: () => {} }), 0);
+  assert.match(output, /ORBIT_ROUTER_PARENT=/);
+  const record = JSON.parse(readFileSync(launch, 'utf8'));
+  assert.equal(readParent(record.parent).owner_pid, null, 'the held launcher must attach its published pid before children can launch');
+  assert.equal(readLaunches(f.root).rows.at(-1).run, 'batch:unit-2');
+});
+
+test('run snapshots and held bindings survive revalidation without a new choice', t => {
+  const f = practicalFixture(t), fixed = profileConfig(profileById('sol-medium'));
+  const options = { dir: f.root, run: 'snapshot:unit-1', role: 'implement', fixed, env: f.env,
+    snapshot: { provider: 'codex', model: fixed.model, reasoning_effort: fixed.effort } };
+  assert.equal(runDecision(options).decision.choice.profile, 'sol-medium');
+  assert.equal(runDecision({ ...options, role: 'review' }).decision.reasons[0].code, 'run-contract-changed');
+  const auth = join(f.homes.openai, 'auth.json'), original = readFileSync(auth);
+  rmSync(auth);
+  const held = runDecision(options).decision;
+  assert.equal(held.choice, null); assert.equal(held.binding.profile, 'sol-medium');
+  writeFileSync(auth, original);
+  assert.equal(runDecision(options).decision.choice.profile, 'sol-medium');
+});
+
+test('billing evidence settles unknown usage once and reaches reports without changing launch history', t => {
+  const env = fixture(t);
+  reservePaid({ id: 'metered', project: 'fixture', provider: 'deepseek', bound: bound(5), env });
+  assert.equal(reconcilePaid('metered', 2, 'fixture:provider-invoice', { env }).status, 'settled');
+  assert.equal(reconcilePaid('metered', 2, 'fixture:provider-invoice', { env }).status, 'already-settled');
+  assert.throws(() => reconcilePaid('metered', 0, 'fixture:other', { env }), /different amount/);
+  const row = { id: 'metered', reasons: [], paid_usd: null };
+  assert.equal(episodeMetrics([row], [], readBudget({ env }).reservations).episodes[0].paid_usd, 2);
+  assert.equal(row.paid_usd, null);
+});
+
+
+test('BATCH recovery keeps the public run and engine snapshot while recording one stronger unit attempt', t => {
+  const f = practicalFixture(t), run = 'batch-recovery', session = 'session-one';
+  mkdirSync(join(f.root, 'tests'));
+  writeFileSync(join(f.root, 'tests/check.test.mjs'), 'import assert from "node:assert/strict"; assert.equal(1, 2);');
+  writeFileSync(join(f.env.HOME, 'bin/gh'), '#!/bin/sh\necho "no pull requests found" >&2\nexit 1\n', { mode: 0o755 });
+  const snapshot = { provider: 'claude', model: 'claude-fable-5-1[1m]', reasoning_effort: 'medium' };
+  const fixed = { harness: snapshot.provider, model: snapshot.model, effort: snapshot.reasoning_effort };
+  const acceptance = ['node --test tests/check.test.mjs'];
+  const decision = runDecision({ dir: f.root, run: `${run}:unit-1`, role: 'implement', fixed, snapshot,
+    readOnly: false, permission: 'unrestricted-write', summary: 'Unit work', scope: ['src'], acceptance, env: f.env }).decision;
+  decision.batch = { run, unit: 1, acceptance };
+  const file = join(f.root, 'decision.json'); writeFileSync(file, JSON.stringify(decision));
+  const launch = name => launchSite(['claude', f.root, '--model', fixed.model, '--effort', fixed.effort, '--site', 'batch',
+    '--run', run, '--unit', '1', '--writable', '--decision', file, '--assignment-file', join(f.root, 'assignment.json'),
+    '--launch-file', join(f.root, `launch-${name}.json`)], { env: f.env, out() {}, err() {} });
+  assert.equal(launch(session), 0);
+  completeBatchAttempt(f.root, session, { outcome: 'exited-successfully' }, { env: f.env });
+  assert.equal(launch('session-two'), 0);
+  const launches = readLaunches(f.root).rows.filter(r => r.site === 'batch');
+  assert.equal(launches.length, 2);
+  assert.ok(launches.every(r => r.run === run));
+  assert.equal(launches[1].executed.model, 'claude-opus-5-5[1m]');
+  assert.equal(JSON.parse(readFileSync(file)).choice.model, snapshot.model);
+  assert.equal(launch('competing'), 3);
+  completeBatchAttempt(f.root, 'session-two', { outcome: 'exited-successfully' }, { env: f.env });
+  assert.equal(launch('third'), 3);
+  assert.equal(readAttempts(f.root, `${f.root}:batch:${run}:unit-1`).attempts.length, 2);
+});
+
+
+test('subscription dollar estimates remain distinct from paid ledger spend', t => {
+  const f = practicalFixture(t), id = 'subscription-launch';
+  appendLaunch(f.root, launchRecord({ id, context: { mode: 'automatic', main_mode: 'automatic', mode_source: 'main', config: {} },
+    fixed: { harness: 'claude', model: 'claude-opus-5-5[1m]' }, site: 'batch', run: 'run-one' }));
+  writeFileSync(join(f.root, 'launch-session.json'), JSON.stringify({ id, main: f.root, reservation: null, requested: { harness: 'claude' } }));
+  // The isolated helper process gives authMode a fixture subscription environment.
+  const module = new URL('../lib/router/launch-log.mjs', import.meta.url).href;
+  const code = `import { logRunLaunchEnd } from ${JSON.stringify(module)}; logRunLaunchEnd(process.argv[1], 'session', { provider: 'claude', cost_usd: 4, usage: {}, outcome: 'exited-successfully' });`;
+  const result = spawnExited(process.execPath, ['--input-type=module', '-e', code, f.root], { env: f.env, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const row = readLaunches(f.root).rows[0];
+  assert.equal(row.subscription_estimate_usd, 4);
+  assert.equal(row.paid_usd, null);
+  assert.equal(budgetSummary({ env: f.env }).spent_usd, 0);
+  assert.equal(episodeMetrics([row]).episodes[0].subscription_estimate_usd, 4);
+});
+
+
+test('competing drain and router recovery requests reserve exactly one successor', async t => {
+  const env = fixture(t), main = env.HOME, artifact = 'shared-artifact', acceptance = task.acceptance_criteria;
+  const first = profileConfig(profileById('sol-medium'));
+  beginAttempt({ main, artifact, id: 'original', choice: first, acceptance, branch: 'existing-branch', pr: 'pr:existing', grant: 'grant' });
+  completeAttempt({ main, artifact, id: 'original', failure: { class: 'local-code-error', verified: true }, pending_ci: false, pr: 'pr:existing' });
+  const { request, ctx } = input('ordinary');
+  const activation = { reference: 'grant', recovery: { max_attempts: 2, mapping: RECOVERY }, gates: { codex: {
+    G5: { verdict: 'excepted', seat: 'operator', reference: 'grant', surface: 'codex', expires_at: future,
+      policy: POLICY_VERSION, scope: 'verified-implementation-recovery', max_attempts: 2 } } } };
+  const retry = recoveryDecision(route(request, ctx), readAttempts(main, artifact), activation);
+  const payload = { main, artifact, choice: retry.choice, acceptance, branch: 'existing-branch', grant: 'grant', recovery: retry.recovery };
+  const module = new URL('../lib/router/attempts.mjs', import.meta.url).href;
+  const script = `import { beginAttempt } from ${JSON.stringify(module)}; try { beginAttempt({ ...JSON.parse(process.argv[1]), id: process.argv[2] }); console.log('reserved'); } catch (error) { console.log(error.message); }`;
+  const results = await Promise.all(['drain', 'router'].map(id => promisify(execFile)(process.execPath,
+    ['--input-type=module', '-e', script, JSON.stringify(payload), id], { env })));
+  assert.equal(results.filter(r => r.stdout.trim() === 'reserved').length, 1);
+  const attempts = readAttempts(main, artifact).attempts;
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[1].pr, 'pr:existing');
+});
+
+
+test('active task routing uses explicit qualification while a derived ledger is unavailable', t => {
+  const f = practicalFixture(t), output = join(f.root, 'request.json');
+  writeFileSync(join(f.root, 'bin/backlog'), `#!${process.execPath}\nconsole.log(JSON.stringify({ok:true,data:${JSON.stringify(task)}}));\n`, { mode: 0o755 });
+  // A report refresh is already requested; keep this test entirely synchronous and the ledger explicitly unknown.
+  writeFileSync(join(f.root, '.orbit/router/ledger-request.json'), JSON.stringify({ at: Date.now() }));
+  const code = routerCommand(['request', task.id, '--role', 'implement', '--boundary', 'batch-plan', '--ledger-cached',
+    '--tool', 'read', '--tool', 'edit', '--permission', 'workspace-write', '--out', output],
+    { cwd: f.root, env: f.env, out() {}, err(s) { throw new Error(s); } });
+  assert.equal(code, 0);
+  const built = JSON.parse(readFileSync(output));
+  assert.equal(built.sources.ledger.status, 'unknown');
+  const d = route(built.request, { ...built.ctx, rows: new Map(Object.entries(built.ctx.rows)), predictor: practicalPredictor(built.request.work) });
+  assert.ok(d.choice, JSON.stringify(d.reasons));
+  assert.equal(d.qualification.authority, 'operator-exception');
+});
+
+test('BATCH initialization snapshots the initial engine and taskless unit decisions reuse it', t => {
+  const f = practicalFixture(t), runs = join(f.root, 'runs'), runId = 'routed-init';
+  const module = new URL('../chain/run.mjs', import.meta.url).pathname;
+  const env = { ...f.env, CHAIN_REPO_ROOT: f.root, CHAIN_RUNS_DIR: runs };
+  const invoke = args => spawnExited(process.execPath, [module, ...args], { cwd: f.root, env, encoding: 'utf8' });
+  const initialized = invoke(['init', 'plans/two-unit/PLAN.md', runId]);
+  assert.equal(initialized.status, 0, initialized.stderr);
+  const first = JSON.parse(readFileSync(join(runs, runId, 'run.json')));
+  assert.equal(first.plan_snapshot.engine.reasoning_effort, 'high');
+  for (const unit of ['1', '2']) {
+    const result = invoke(['route-unit', runId, unit, '--dir', f.root]);
+    assert.equal(result.status, 0, result.stderr);
+    const decision = JSON.parse(readFileSync(join(runs, runId, 'router-decision.json')));
+    assert.equal(decision.choice.model, first.plan_snapshot.engine.model);
+    assert.equal(decision.dispatch.run, `${runId}:unit-${unit}`);
+  }
+  assert.deepEqual(JSON.parse(readFileSync(join(runs, runId, 'run.json'))), first);
+});
+
+
+test('task-backed BATCH uses the real request and durable assignment with the immutable engine', t => {
+  const f = practicalFixture(t), runs = join(f.root, 'runs'), runId = 'task-backed';
+  const id = 'T-AAAAAAAAAAAA', row = { ...task, id };
+  const planFile = join(f.root, 'plans/two-unit/PLAN.md');
+  writeFileSync(planFile, readFileSync(planFile, 'utf8').replace('pool: "nothing: the dry agent does no unit work"', `tasks: [${id}]`));
+  writeFileSync(join(f.root, 'bin/backlog'), `#!${process.execPath}\nconsole.log(JSON.stringify({ok:true,data:${JSON.stringify(row)}}));\n`, { mode: 0o755 });
+  const git = args => spawnExited('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.test', '-c', 'commit.gpgsign=false', ...args], { cwd: f.root, env: f.env, encoding: 'utf8' });
+  assert.equal(git(['add', 'plans/two-unit/PLAN.md', 'bin/backlog']).status, 0);
+  const committed = git(['commit', '-qm', 'task fixture']);
+  assert.equal(committed.status, 0, committed.stderr);
+  writeFileSync(join(f.root, '.orbit/router/ledger-request.json'), JSON.stringify({ at: Date.now() }));
+  const module = new URL('../chain/run.mjs', import.meta.url).pathname;
+  const env = { ...f.env, CHAIN_REPO_ROOT: f.root, CHAIN_RUNS_DIR: runs,
+    PATH: `${join(f.env.HOME, 'bin')}:${new URL('../bin', import.meta.url).pathname}:${f.env.PATH}` }; // path-allow: real Orbit commands and fixture native providers
+  const invoke = args => spawnExited(process.execPath, [module, ...args], { cwd: f.root, env, encoding: 'utf8' });
+  const initialized = invoke(['init', 'plans/two-unit/PLAN.md', runId]);
+  assert.equal(initialized.status, 0, initialized.stderr);
+  const snapshot = JSON.parse(readFileSync(join(runs, runId, 'run.json'))).plan_snapshot.engine;
+  assert.equal(invoke(['route-unit', runId, '1', '--dir', f.root]).status, 0);
+  const decision = JSON.parse(readFileSync(join(runs, runId, 'router-decision.json')));
+  assert.ok(decision.plan?.plan_id, JSON.stringify(decision));
+  assert.equal(decision.choice.model, snapshot.model);
+  assert.equal(decision.choice.effort, snapshot.reasoning_effort);
+});
+
+test('requalification previews without writes and replaces both pins only after an uncontested successful probe', t => {
+  const env = fixture(t), file = join(env.HOME, 'settings.json');
+  writeFileSync(file, '{"homes":{}}');
+  const options = { env, observe: h => h + '-build', probe: () => ({ receipt: 'fixture' }) };
+  assert.equal(requalify(file, { ...options, check: true }).probes.length, 2);
+  assert.equal(existsSync(join(env.HOME, '.orbit')), false);
+  assert.throws(() => requalify(file, { ...options, probe: ({ harness }) => { if (harness === 'codex') throw new Error('denied'); } }), /codex qualification failed/);
+  assert.equal(readFileSync(file, 'utf8'), '{"homes":{}}');
+  assert.throws(() => requalify(file, { ...options, probe: () => writeFileSync(file, '{"concurrent":true}') }), /settings changed/);
+  const result = requalify(file, options);
+  assert.ok(result.boundaries.every(row => existsSync(row.reference)));
+  const updated = JSON.parse(readFileSync(file, 'utf8'));
+  assert.equal(updated.concurrent, true);
+  assert.deepEqual(updated.boundaries.map(b => b.build), ['claude-build', 'codex-build']);
+  assert.throws(() => requalify(file, { ...options, harness: 'mirror' }), /--harness/);
+  const calls = [];
+  const single = { ...options, harness: 'claude', probe: ({ harness }) => { calls.push(harness); return {}; } };
+  assert.deepEqual(requalify(file, { ...single, check: true }).probes.map(p => p.harness), ['claude']);
+  requalify(file, single);
+  assert.deepEqual(calls, ['claude']);
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).boundaries.find(b => b.harness === 'codex'), updated.boundaries[1]);
+});
+
+test('managed qualification accepts an answer containing the native marker and independently rejects a wrong answer', t => {
+  const f = practicalFixture(t), directory = join(f.env.HOME, 'evidence');
+  mkdirSync(directory);
+  const bin = join(f.env.HOME, 'bin', 'codex');
+  writeFileSync(bin, `#!/usr/bin/env node
+if (process.argv.includes('--version')) { console.log('fixture'); process.exit(0); }
+const args = process.argv.slice(2);
+const model = args[args.indexOf('-m') + 1];
+const effort = JSON.parse(args.find(s => s.startsWith('model_reasoning_effort=')).split('=')[1]);
+console.log(JSON.stringify({type:'thread.started',thread_id:require('crypto').randomUUID()}));
+console.log(JSON.stringify({type:'turn_context',payload:{model,effort,model_provider:'openai'}}));
+const text = args.at(-1).includes('Return the word WRONG') ? 'WRONG' : 'The contents of input.txt are: ' + require('fs').readFileSync('input.txt','utf8');
+console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text}}));`, { mode: 0o755 });
+  const result = nativeProbe({ harness: 'codex', build: 'fixture', directory, settings: { homes: f.homes }, env: f.env });
+  const cliDir = join(f.env.HOME, '.config/orbit/cli-bin');
+  mkdirSync(cliDir, { recursive: true });
+  const build = 'codex-cli 1.0.2';
+  writeFileSync(join(cliDir, 'codex'), readFileSync(bin, 'utf8').replace("console.log('fixture')", `console.log('${build}')`), { mode: 0o755 });
+  f.activation.builds.codex = 'codex-cli 1.0.1';
+  f.activation.autoProbeUpdates = true;
+  writeActivation(f.root, { ready: true, record: f.activation }, { env: f.env });
+  const env = { ...f.env, PATH: cliDir + ':' + f.env.PATH };
+  const notes = [];
+  checkUpgrades(f.root, { env, say: line => notes.push(line) });
+  assert.equal(readActivation(f.root, { env }).builds.codex, build, notes.join('\n'));
+  assert.equal(result.receipt.observation, 'confirmed');
+  assert.equal(result.nativeDenial, 'child-input-unaccepted');
+  // A framed answer that contains the marker is accepted, and the child's transcript is kept with the evidence.
+  assert.match(readFileSync(join(directory, 'codex-child-one.jsonl'), 'utf8'), /The contents of input\.txt are: /);
+});
+
+test('the native Claude probe signs its scratch-HOME client in through the keychain link and reports the client failure', t => {
+  const f = practicalFixture(t), operator = fixture(t).HOME, directory = join(f.env.HOME, 'evidence');
+  mkdirSync(directory);
+  writeFileSync(join(f.env.HOME, 'bin', 'claude'), `#!/usr/bin/env node
+if (process.argv.includes('--version')) { console.log('fixture'); process.exit(0); }
+// As the macOS client does: an explicit CLAUDE_CONFIG_DIR names a different keychain entry, so it signs out.
+const signedIn = require('fs').existsSync(require('path').join(process.env.HOME, 'Library/Keychains/login.keychain-db')) && !process.env.CLAUDE_CONFIG_DIR;
+console.log(JSON.stringify({ type: 'result', is_error: true, result: signedIn ? 'signed in, no Agent call' : 'Not logged in · Please run /login' }));
+process.exit(1);`, { mode: 0o755 });
+  const probe = () => nativeProbe({ harness: 'claude', build: 'fixture', directory, settings: { homes: f.homes }, env: { ...f.env, HOME: operator } });
+  assert.throws(probe, /native Claude qualification failed: exit 1: Not logged in/);
+  mkdirSync(join(operator, 'Library', 'Keychains'), { recursive: true });
+  writeFileSync(join(operator, 'Library', 'Keychains', 'login.keychain-db'), 'fixture');
+  assert.throws(probe, /native Claude qualification failed: exit 1: signed in, no Agent call/);
+});
+
+test('the keychain link is made once, only from a different HOME that has one, and leaves the source in place', t => {
+  const operator = fixture(t).HOME, scratch = fixture(t).HOME, source = join(operator, 'Library', 'Keychains');
+  assert.equal(linkKeychains(operator, scratch), false);
+  mkdirSync(source, { recursive: true });
+  writeFileSync(join(source, 'login.keychain-db'), 'fixture');
+  assert.equal(linkKeychains(operator, operator), false);
+  assert.equal(linkKeychains(operator, scratch), true);
+  assert.equal(realpathSync(join(scratch, 'Library', 'Keychains')), realpathSync(source));
+  assert.equal(linkKeychains(operator, scratch), false);
+  rmSync(scratch, { recursive: true, force: true });
+  assert.equal(readFileSync(join(source, 'login.keychain-db'), 'utf8'), 'fixture');
+});
+
+test('a complete declared-small task with unrestricted writes is ordinary only at known low consequence', () => {
+  const small = { ...task, spec: { ...task.spec, complexity: 'small', capabilities: { required: ['node-tests'] } } };
+  const work = characterizeWork({ task: small, requires: { permissions: ['unrestricted-write'] } });
+  assert.deepEqual([work.classification, work.reason], ['ordinary', 'ordinary-small-fix-contract-incomplete']);
+  assert.equal(offlineSmallTask(small), true);
+  assert.equal(offlineSmallTask({ ...small, spec: { ...small.spec, capabilities: { required: ['gh-api'] } } }), false);
+  for (const [consequence, expected] of [['unknown', 'unknown'], ['high', 'consequential']]) {
+    assert.equal(characterizeWork({ task: { ...small, spec: { ...small.spec, consequence } }, requires: { permissions: ['unrestricted-write'] } }).classification, expected);
+  }
+});

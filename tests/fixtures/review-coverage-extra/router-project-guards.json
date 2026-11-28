@@ -1,0 +1,5 @@
+{
+  "lib/router/launch-site.mjs": "tests/router-project-guards.test.mjs",
+  "tests/helpers/hermetic-env.mjs": "tests/router-project-guards.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/router-project-guards.test.mjs"
+}

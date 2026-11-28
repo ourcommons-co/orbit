@@ -1,0 +1,116 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
+import { parse, stringify } from 'yaml';
+import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
+import { hermeticGit } from './helpers/hermetic-git.mjs';
+import { KINDS, TEMPLATES } from '../ops/templates.mjs';
+import { mintBrief } from '../ops/backlog_mint_brief.mjs';
+import { TYPES } from '../ops/backlog_cli.mjs';
+import { spawnExited } from './helpers/child-status.mjs';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const SKILL = join(ROOT, 'plugin/skills/orbit-mint/SKILL.md');
+const readSkill = () => {
+  assert.ok(existsSync(SKILL), 'the shared orbit-mint skill exists');
+  const text = readFileSync(SKILL, 'utf8');
+  const front = /^---\n([\s\S]*?)\n---\n/.exec(text); // safety-allow: regular-expression match, no child process
+  assert.ok(front, 'portable YAML frontmatter');
+  return { front: parse(front[1]), body: text.slice(front[0].length).trim() };
+};
+
+test('orbit-mint has portable frontmatter and request-specific discovery text', () => {
+  const { front, body } = readSkill();
+  assert.deepEqual(Object.keys(front).sort(), ['description', 'name']);
+  assert.equal(front.name, 'orbit-mint');
+  assert.equal(front.name, basename(resolve(SKILL, '..')));
+  assert.ok(front.description.length > 0 && front.description.length <= 1024);
+  for (const request of [/mint/i, /task/i, /found work/i, /seedling/i]) assert.match(front.description, request);
+  assert.match(body, /orbit backlog new/);
+  assert.match(body, /orbit backlog lint/);
+  assert.doesNotMatch(body, /ops\//);
+});
+
+test('every Orbit path and kind template named by the skill resolves', () => {
+  const { body } = readSkill();
+  const paths = [...body.matchAll(/`([^`]*\/[^`]*)`/g)].map(m => m[1]);
+  assert.ok(paths.includes('$ORBIT_HOME/templates/kinds/<kind>.md'));
+  for (const path of paths) {
+    assert.ok(path.startsWith('$ORBIT_HOME/'), `path has an explicit Orbit root: ${path}`);
+    const relative = path.slice('$ORBIT_HOME/'.length);
+    for (const expanded of relative.includes('<kind>') ? KINDS.map(k => relative.replace('<kind>', k)) : [relative]) {
+      assert.ok(existsSync(join(ROOT, expanded)), `skill reference exists: ${expanded}`);
+    }
+  }
+});
+
+test('skill kind and type guidance matches the canonical registries', () => {
+  const { body } = readSkill();
+  assert.ok(body.includes(`one of ${KINDS.join(', ')}, and set \`kind:\``));
+  assert.ok(body.includes(Object.entries(TYPES).map(([code, label]) => `${code} ${label}`).join(', ')));
+});
+
+test('Claude exposes the canonical skill and MINT renders that same authoring body', () => {
+  const marketplace = JSON.parse(readFileSync(join(ROOT, '.claude-plugin/marketplace.json'), 'utf8'));
+  const plugin = marketplace.plugins.find(p => p.name === 'orbit');
+  assert.equal(realpathSync(join(ROOT, plugin.source, 'skills/orbit-mint/SKILL.md')), realpathSync(SKILL));
+  const { body } = readSkill();
+  const brief = mintBrief({ id: 'T-ABCDEFGHIJKL', branch: 'chore/mint-x', worktree: '/fixture', title: 'X' }, {});
+  assert.ok(brief.includes(body), 'the brief uses the shared body, without a second authored copy');
+  assert.match(brief, /orbit-mint/);
+  assert.match(brief, /landing consent/);
+});
+
+test('skill commands run in an adopted scratch project and its criteria cover every kind', t => {
+  const { body } = readSkill();
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-skill-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home'), cwd = join(base, 'project with spaces');
+  mkdirSync(home); mkdirSync(cwd);
+  const env = { ...Object.fromEntries(Object.entries(withoutOrbitEnv()).filter(([k]) => !k.startsWith('CHAIN_'))),
+    HOME: home, GIT_CONFIG_GLOBAL: join(home, '.gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
+  const run = (cmd, args) => {
+    const r = spawnExited(cmd, args, { cwd, env, encoding: 'utf8' });
+    assert.equal(r.status, 0, `${cmd} ${args.join(' ')}\n${r.stdout}${r.stderr}`);
+    return r.stdout.trim();
+  };
+  run('git', ['init', '-q', '-b', 'main']); hermeticGit(cwd);
+  adoptFixture(cwd, { adapter: false, chain: false, extra: {
+    backlog: { dir: 'backlog', cli: 'bin/backlog', operator: 'operator' }, commands: {},
+  } });
+  mkdirSync(join(cwd, 'bin'));
+  writeFileSync(join(cwd, 'bin/backlog'), '#!/bin/sh\nexec "$TEST_NODE" "$TEST_BACKLOG" "$@"\n', { mode: 0o755 });
+  Object.assign(env, { TEST_NODE: process.execPath, TEST_BACKLOG: join(ROOT, 'ops/backlog_cli.mjs') });
+  const orbit = (...args) => run(join(ROOT, 'bin/orbit'), args);
+  // Each command mentioned by the skill has an actual invocation here; adding one requires proof.
+  const commands = new Set([...body.matchAll(/`(orbit [^`]+)`/g)].map(m => m[1]));
+  assert.deepEqual([...commands].sort(), ['orbit backlog lint', 'orbit backlog lint --run-checks <id>', 'orbit backlog list', 'orbit backlog new "<title>"',
+    'orbit backlog ready <id>', 'orbit config get backlog.dir', 'orbit memory inbox-add', 'orbit yolo rules'].sort());
+  assert.equal(orbit('config', 'get', 'backlog.dir'), 'backlog');
+  orbit('yolo', 'rules');
+  orbit('memory', 'inbox-add', '--help');
+  orbit('backlog', 'list');
+  let strengthTask;
+  for (const kind of KINDS) {
+    const [id, file] = orbit('backlog', 'new', `Fixture ${kind}`).split('\t');
+    strengthTask = id;
+    assert.match(id, /^T-[A-Z0-9]{12}$/);
+    const path = join(cwd, file);
+    const original = readFileSync(path, 'utf8');
+    const front = /^---\n([\s\S]*?)\n---/.exec(original); // safety-allow: regular-expression match, no child process
+    const fm = parse(front[1]);
+    fm.kind = kind; fm.points = 2;
+    fm.acceptance_criteria = TEMPLATES[kind].required.map(({ tag, text }, i) => ({
+      id: `AC${i + 1}`, covers: tag, text,
+      check: { command: 'node --test tests/fixture.test.mjs', expected_exit: 0 },
+    }));
+    assert.deepEqual(fm.origin, { by: 'operator' });
+    writeFileSync(path, `---\n${stringify(fm)}---\n\nA concrete fixture summary.\n`);
+  }
+  assert.match(orbit('backlog', 'list'), /Fixture feature/);
+  assert.match(orbit('backlog', 'ready', strengthTask), /ready to dispatch/);
+  orbit('backlog', 'lint');
+  orbit('backlog', 'lint', '--run-checks', strengthTask);
+});

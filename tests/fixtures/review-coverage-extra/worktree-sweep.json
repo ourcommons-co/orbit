@@ -1,0 +1,3 @@
+{
+  "plugin/lib/worktree-owner.mjs": "tests/ops-worktrees.test.mjs"
+}

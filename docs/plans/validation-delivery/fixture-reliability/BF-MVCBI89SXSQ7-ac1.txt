@@ -1,0 +1,12 @@
+✔ resident death is bounded and falls back once (605.858125ms)
+✔ resident malformed is bounded and falls back once (537.928625ms)
+✔ resident timeout is bounded and falls back once (536.708041ms)
+✔ resident missing startup acknowledgement reports only the watchdog failure (10941.419791ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12741.888416

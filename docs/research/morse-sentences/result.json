@@ -1,0 +1,152 @@
+{
+ "version": 1,
+ "opened": "2026-11-24T23:14:07.077Z",
+ "verdict": "pass",
+ "counts": {
+  "impacts": 49,
+  "hard": 72,
+  "stops": 0,
+  "unanswered": 0
+ },
+ "thresholds": {
+  "jev": 0.82,
+  "haiku": 0.8
+ },
+ "spend": {
+  "jev": 0.010122840000000001,
+  "jev_swapped": 0.010122840000000001,
+  "haiku": 0.29462386000000007
+ },
+ "fit": {
+  "jev": {
+   "threshold": 0.82,
+   "impacts": 48,
+   "found": 46,
+   "recall": 0.9583333333333334,
+   "recall_wilson": [
+    0.860243,
+    0.988498
+   ],
+   "hard": 73,
+   "told_hard": 11,
+   "false_tells": 0.1506849315068493,
+   "false_tells_wilson": [
+    0.086277,
+    0.250019
+   ],
+   "elsewhere": {
+    "of": 47,
+    "told": 0
+   },
+   "alters_not_impact": {
+    "of": 0,
+    "told": 0
+   },
+   "correct": 155,
+   "projected": 0.6420650095602294,
+   "projected_worst": 0.5194882164713722,
+   "projected_at_0_10": 0.4140567200986437,
+   "cost_per_correct": 0.00003265432258064516
+  },
+  "haiku": {
+   "threshold": 0.8,
+   "impacts": 48,
+   "found": 47,
+   "recall": 0.9791666666666666,
+   "recall_wilson": [
+    0.891008,
+    0.996313
+   ],
+   "hard": 73,
+   "told_hard": 11,
+   "false_tells": 0.1506849315068493,
+   "false_tells_wilson": [
+    0.086277,
+    0.250019
+   ],
+   "elsewhere": {
+    "of": 47,
+    "told": 0
+   },
+   "alters_not_impact": {
+    "of": 0,
+    "told": 0
+   },
+   "correct": 156,
+   "projected": 0.6469922685272487,
+   "projected_worst": 0.5248541441500516,
+   "projected_at_0_10": 0.41928388121715754,
+   "cost_per_correct": 0.0009443072435897438
+  },
+  "control": {
+   "real": 0.9409234947940245,
+   "swapped": 0.6428248076052513
+  }
+ },
+ "held": {
+  "jev": {
+   "threshold": 0.82,
+   "impacts": 49,
+   "found": 46,
+   "recall": 0.9387755102040817,
+   "recall_wilson": [
+    0.834795,
+    0.97896
+   ],
+   "hard": 72,
+   "told_hard": 2,
+   "false_tells": 0.027777777777777776,
+   "false_tells_wilson": [
+    0.007651,
+    0.095742
+   ],
+   "elsewhere": {
+    "of": 47,
+    "told": 0
+   },
+   "alters_not_impact": {
+    "of": 0,
+    "told": 0
+   },
+   "correct": 163,
+   "projected": 0.9050529139961246,
+   "projected_worst": 0.7344371583214367,
+   "projected_at_0_10": 0.7896995708154507,
+   "cost_per_correct": 0.000031051656441717795
+  },
+  "haiku": {
+   "threshold": 0.8,
+   "impacts": 49,
+   "found": 47,
+   "recall": 0.9591836734693877,
+   "recall_wilson": [
+    0.86287,
+    0.988734
+   ],
+   "hard": 72,
+   "told_hard": 19,
+   "false_tells": 0.2638888888888889,
+   "false_tells_wilson": [
+    0.175938,
+    0.375759
+   ],
+   "elsewhere": {
+    "of": 47,
+    "told": 0
+   },
+   "alters_not_impact": {
+    "of": 0,
+    "told": 0
+   },
+   "correct": 147,
+   "projected": 0.5062216963812166,
+   "projected_worst": 0.41859790866914076,
+   "projected_at_0_10": 0.287681713848508,
+   "cost_per_correct": 0.0010021219727891159
+  },
+  "control": {
+   "real": 0.9767994567677682,
+   "swapped": 0.632752376641014
+  }
+ }
+}

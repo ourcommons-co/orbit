@@ -1,0 +1,1 @@
+- Ops PULL now waits for the shared launch lock before fast-forwarding and rechecks the checkout after waiting, preventing races with dispatch and BATCH. Fetch remains outside the lock; a busy lock is reported after the existing two-minute wait and is never stolen. This safety fix has no opt-out.

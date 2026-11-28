@@ -1,0 +1,349 @@
+# Shaping Socrates
+
+[Documentation index](README.md)
+
+Socrates gives one read-only critique turn on a Markdown idea or repository document. A named profile supplies
+context on every run: the method, worked examples, skills, references and model. This does **not** retrain model
+weights. The default profile preserves the existing five-question review.
+
+```sh
+node ops/socrates.mjs --reviewer codex --file <document.md> --context <checkout> --profile careful
+node ops/socrates.mjs profiles --context <checkout>
+node ops/socrates.mjs profiles --context <checkout> --json
+```
+
+`--deny-credentials` also denies the reviewer's read tools the login files a seedling's shell cannot read; the
+seedling's authenticated review (`ops/socrates_mcp.mjs`, docs/OPS-MENU.md) always passes it.
+
+`review_once.mjs` remains an alias, accepting the same flags. `--profile` overrides `socrates.defaultProfile`, which
+defaults to `default`. A profile's `provider` supplies the reviewer when `--reviewer` is omitted; an explicit
+`--reviewer` wins. With neither, specify a reviewer. Profile `model` overrides the model for that invocation;
+without it Claude retains `brainstorm.model` (default `opus`), and Codex retains its CLI model configuration.
+
+Profiles normally live at `<main checkout>/.orbit/socrates/<name>/`. Create your own by copying
+`templates/socrates/default/` into that location and editing the files. A project profile named `default` overrides
+the shipped one. Only the missing `default` folder falls back to Orbit's template; a missing named profile is an
+error. Names contain letters, digits, `_` and `-`, beginning with a letter or digit. Missing files and directories
+mean empty parts; a partial or empty profile is valid. Invalid JSON, unknown settings, special files and symlinks
+inside a profile are refused before the reviewer runs.
+
+```text
+careful/
+  practices.md
+  examples/
+    existing-feature.md
+    unsupported-claim.md
+  corpus/
+    reference.md
+  skills/                    # a Claude plugin folder (see below)
+    skills/
+      evidence/
+        SKILL.md
+  profile.json
+```
+
+- `practices.md` sets the critique's method, questions and tone. Replace the default questions or add specific
+  evidence standards. Read-only instructions and the boundary treating the note as data remain in the wrapper.
+- `examples/*.md` are worked examples: put a source excerpt beside the critique you want Socrates to give.
+  Files load in sorted path order, with filename headings, up to `maxExampleChars` characters (including headings
+  and separators). The last example can be truncated; use a larger cap to include it whole. The default cap is
+  12,000; zero omits all examples from the prompt. Nested examples and non-Markdown files are hashed but not attached.
+- `corpus/` holds reference documents the reviewer can read on demand. Its path is named in the prompt; it is
+  not pasted wholesale. An explicit `corpusDir` in `profile.json` takes precedence over this local folder.
+  Providing a corpus does not guarantee the reviewer reads every document.
+- `skills/` is a trusted, operator-authored Claude plugin directory, containing a nested `skills/<skill>/SKILL.md`
+  tree and an optional `.claude-plugin/plugin.json` manifest. Use it for critique procedures, with no write tools. Orbit rejects hooks, servers, agents, custom manifest
+  integrations and skill frontmatter that permits executable tools; manifests may contain descriptive metadata only.
+- `profile.json` chooses the provider/model, the project's read-only MCP servers, the example cap, and an optional external corpus:
+
+```json
+{
+  "provider": "claude",
+  "model": "opus",
+  "mcpServers": ["references"],
+  "maxExampleChars": 12000,
+  "corpusDir": "~/design-map"
+}
+```
+
+`corpusDir` references an existing directory using an absolute path or `~/...`, like `socrates.profilesDir`.
+Orbit expands `~/` before naming the reference directory in the prompt and passing it as `--add-dir` to either
+reviewer. Its files are read on demand, without copying them into the profile. Invalid paths, missing directories
+and file paths are refused before review. The ban on symlinks inside the profile still applies.
+
+Every key is optional. `provider` is `claude` or `codex`; `model` is a nonempty CLI model identifier;
+`mcpServers` is a list of names under the project's `brainstorm.mcpServers`. Every named server must itself refuse
+writes, exactly as for a brainstorm. Its `deny` list must name every write tool. Use full Claude names such as
+`mcp__references__update_document` or bare names such as `update_document`; Orbit supplies the provider's spelling.
+Codex requires exact tool names, with letters, digits, `_` and `-`, rather than permission argument patterns.
+An explicit empty list enables no servers. If this key is absent, Codex retains `brainstorm.reviewerServers`;
+Claude retains its existing no-server default. Unknown server names are refused.
+
+| Part | Claude | Codex |
+| --- | --- | --- |
+| Practices | `--append-system-prompt-file` | Prompt text |
+| Worked examples | Bounded `<worked-examples>` in prompt | Same |
+| Corpus | `--add-dir` and reference path in prompt | Same, keeping `-s read-only` and the read-only config override |
+| Skills | `--plugin-dir`; `Skill` added to the built-in tool list | Skipped: there is no matching per-run Claude plugin flag |
+| MCP servers | `--mcp-config`, `--strict-mcp-config`, server allow rules and write-tool denies | Per-run `-c mcp_servers.<name>` definitions with `disabled_tools`; unexpected servers disabled and effective transports checked |
+| Model | `--model` | `-m` |
+
+Codex keeps approval `never`, ephemeral execution and the existing app/browser/subagent feature disables.
+Claude keeps only `Read,Grep,Glob` built-in tools, adding `Skill` for a profile plugin, empty setting sources,
+strict MCP config and no persisted session. Profile material is trusted operator input; the reviewed note is data.
+Orbit validates skills-only plugins and disables hooks for a profile plugin with
+`--settings {"disableAllHooks":true}`, since hooks can act outside model tool restrictions.
+The reviewer still writes no critique itself: the wrapper writes its final Markdown output atomically.
+
+Every output header names the profile, its SHA-256, and skipped parts (or `none`). The hash covers **all** regular
+files beneath the profile, including raw bytes of JSON, corpus, skills, unused files and examples beyond the cap.
+Relative paths are sorted and each path/content pair is framed by its UTF-8 path byte length and content byte length
+before hashing. Changing a path or byte changes the hash; moving an identical folder does not. Empty directories
+are not files and do not contribute. For an external `corpusDir`, the path in `profile.json` is hashed, but the
+referenced directory and its contents are not: an intake can change the corpus without changing the profile hash.
+The hash identifies the profile material, not the external corpus snapshot, repository snapshot,
+resolved external MCP data, CLI version or an explicit reviewer override. The output also names the actual reviewer.
+Listings return `name`, `hash`, and `parts`, without printing confidential file contents. The wrapper rechecks the hash before writing an output and refuses a profile that changed during the review.
+Keep an experiment's profile fixed until it finishes, since the CLI reads practices and references on demand.
+
+Keep confidential or client material outside Git by setting `socrates.profilesDir` in `.orbit/config.json` to an
+absolute private directory or `~/...`. Only the directory setting need be committed; the examples and corpus stay
+private. The default is project-local so public profile changes can be reviewed and versioned. Private storage
+prevents a Git commit, **not** provider disclosure: practices and examples are sent to the selected model service,
+and references may be read and sent too. Choose material suitable for that provider.
+
+CLI mappings were checked against installed help and the official
+[Claude CLI reference](https://code.claude.com/docs/en/cli-reference) and
+[Codex configuration reference](https://developers.openai.com/codex/config-reference).
+The [open-weight research](research/socrates-open-weight.md) defers local providers and adapter training until
+paired evaluation earns adoption; those are not profile capabilities today.
+
+## Review with the design map
+
+Render a profile into the configured `socrates.profilesDir` (by default `.orbit/socrates` in the main checkout),
+then critique by its name. Run these commands from the project's main checkout; when `socrates.profilesDir`
+is private, replace `.orbit/socrates/design` with that directory followed by `/design`. Orbit's shell
+sets `ORBIT_HOME` to its installed checkout; outside that shell, replace `$ORBIT_HOME` with that checkout path:
+
+```sh
+orbit design-map render profile --out .orbit/socrates/design
+node "$ORBIT_HOME/ops/socrates.mjs" --reviewer codex --file docs/proposal.md --context . --profile design
+```
+
+The renderer uses the project's `designMap.dir`, or `--dir <map-folder>`, as the absolute `corpusDir` in
+`profile.json`. It sets `maxExampleChars` to 12,000 and leaves provider and model unset. Choose the reviewer
+when invoking Socrates, or edit the generated metadata to pin it. Use a fresh output directory: rendering
+refuses an existing profile so stale examples cannot survive a refresh.
+
+`--domain <domain>` filters the entries before selection. `--max <n>` limits review questions and their
+anti-pattern examples, defaulting to 40; zero emits no questions or examples while retaining the corpus reference.
+Entries use the same static ranking as [directive snippets](DESIGN-MAP.md#directive-snippets): stated confidence,
+then distinct citing-book count descending, then code ascending. Questions stay in rank order. The full map
+remains available on demand even when the questions are filtered or bounded. For reproducible experiments,
+record the map hash separately and keep its contents fixed during the review.
+
+## Compare profiles with planted flaws
+
+An eval runs each profile once over every note in a fixture set, then counts known flaws using deterministic
+matches. Copy `templates/socrates/eval/` to an experiment directory to start with three generic notes covering
+false premises, unsupported claims, missed alternatives, wrong consequences and existing duplicates.
+
+```sh
+node ops/socrates.mjs eval --set <experiment-dir> --profile default --profile careful --reviewer claude --context <checkout>
+node ops/socrates.mjs eval --set <experiment-dir> --profile careful --profile strict --context <checkout> --json
+```
+
+Supply one or more distinct `--profile` names. A profile's provider selects its reviewer; `--reviewer` overrides
+all profiles and is required when any profile has no provider (including the shipped default). Model, practices,
+examples, corpus, skills and read-only MCP settings follow the usual profile rules. Turns run serially. Fix profile
+contents for the whole experiment: edits during any turn refuse the report. Eval writes the comparison report without overwriting ordinary Socrates critique files, and creates temporary
+worktrees only when the set names historical context commits.
+
+A retrospective note needs a **context commit**: against today's checkout its first finding may simply be
+“already built”, displacing the design critique. Optionally add `eval-manifest.json` beside the notes, mapping
+note filenames (including `.md`) to Git commits:
+
+```json
+{"n01.md": "a1b2c3d"}
+```
+
+Every named revision is resolved to a commit before review starts. Each pinned note is read against a detached
+worktree at that commit, inside a temporary directory; notes absent from the manifest use `--context` as before.
+The existing checkout and branch are unchanged. Temporary worktrees are removed after success or reviewer failure;
+checkout hooks are disabled for these temporary copies. If cleanup fails, eval reports the failure and retains the
+location for inspection. The report records each resolved `context_commit` (JSON `null` for an unpinned note).
+Profiles and provider configuration still come from the current context, so the method stays fixed across historical
+notes. The manifest is a separate object; flaws sidecars remain arrays, including empty arrays for sound notes.
+
+To build a set from real notes, copy suitable Markdown notes into a flat directory.
+Use opaque filenames matching `n<digits>.md`, such as `n01.md` and `n02.md`; other names are refused before
+review. Assign numbers independently of flaw/control status. Names like `f01.md`, `s01.md`, `offline.md` or
+`n01-flawed.md` disclose labels or subject matter and are refused. The starter set already uses opaque names. Remove identifying or sensitive
+material before sending it to the provider. Deliberately insert claims whose flaws you can explain: an unsupported
+estimate, a premise contradicted by the note, an ignored alternative, a consequence that does not follow, or a
+proposal duplicating a feature already present. Give every `n01.md` a `n01.md.flaws.json` sidecar, containing
+an array like this:
+
+```json
+[
+  {"id":"connection-premise","kind":"false premise","match":{"words":["offline","network"]}},
+  {"id":"cache-alternative","kind":"missed alternative","match":{"regex":"local\\s+cache","flags":"i"}}
+]
+```
+
+An empty array (`[]`) marks a sound note: nothing is planted, and every finding a profile makes on it is reported as a
+false accusation. Put sound notes in every set meant to compare profiles, or a profile that accuses everything scores
+perfect recall. IDs are nonempty and unique within each note. The five allowed `kind` values are `false premise`, `unsupported claim`,
+`missed alternative`, `wrong consequence` and `existing duplicate`. A `words` match requires every listed word in
+one finding, with case-insensitive whole-word matching. Words begin with a letter and can contain letters, digits,
+`_` and `-`; use a regex for phrases or variants. A `regex` uses JavaScript regular-expression syntax, defaults to
+case-insensitive matching, and accepts optional `i`, `m`, `s`, `u` flags. Explicit `"flags":""` is case-sensitive.
+Empty/malformed matches, duplicate IDs, missing/orphan sidecars, symlinked notes/sidecars and a set without flaws
+files are refused before any model turn. Keep only paired input notes in the set root; reports live in `results/`.
+
+Reviewers return a JSON object containing a `findings` array of concrete strings. Eval enforces its envelope through
+Claude `--json-schema` (reading `structured_output`) or Codex `--output-schema`, so a profile's prose-format
+instructions cannot select the response envelope. See the [Claude CLI reference](https://code.claude.com/docs/en/cli-reference)
+and [Codex schema tests](https://github.com/openai/codex/blob/main/codex-rs/exec/tests/suite/output_schema.rs).
+The evaluator never asks another model to grade them.
+A planted flaw counts once if any finding matches; multiple findings can match the same flaw, and one finding can
+match multiple flaws. Matching never combines separate findings. Sidecar answers are not included in prompts,
+and reviewers are instructed not to inspect sidecars, the private source manifest, adjudication artifacts or prior results. This is not an isolated blind benchmark:
+a reviewer with checkout access could still read them. Keep the set away from profile examples/corpus too.
+
+Every successful run writes `<set>/results/<UTC-date-and-time>-<profiles>.md`. Text output prints its path;
+`--json` prints the same report data with `path`, per-profile hashes and scores, per-note matches/misses, all findings,
+unmatched findings, and the sound-note count with each profile's false accusations on them. Timestamped reports keep earlier experiments. A reviewer failure or malformed response
+aborts without publishing a partial comparison.
+
+Read `found/planted` as planted-flaw recall and the false accusations on sound notes as its counterweight: a profile is
+better only when it finds more of what is planted without accusing sound notes more. Inspect matched finding text,
+missed flaw IDs and unmatched findings: an unmatched finding on a flawed note could be a useful new concern, an
+incidental observation or a false alarm. The report records
+actual reviewers/models, profile SHA-256 values and skipped parts. It totals provider-reported token usage and
+provider-reported USD cost; missing usage is `null`, and missing cost on any turn makes the profile's cost
+`unavailable` (`null` in JSON). Codex normally reports tokens without a dollar price; Orbit does not invent a price
+or treat that as free. Per-note usage and cost remain available for inspection.
+
+Matching is a coarse signal for the operator's judgment, not a verdict. Keywords can reward a passing mention or
+miss a paraphrase; inspect the critiques and refine matchers before interpreting a difference as an improvement.
+The profile hash does not identify the repository snapshot, external references or provider version; control those
+inputs when comparing runs. No evaluation automatically adopts a profile or changes any backlog task.
+
+### Profiles from a design map
+
+`orbit design-map render profile --out .orbit/socrates/map` creates a provider-neutral profile from map directives,
+checks and anti-patterns. Use `--domain concurrency` to select a domain. Choose an output folder that does not
+already exist. See [Design maps](DESIGN-MAP.md) for the format and commands.
+
+### Operator judgments
+
+The matcher's recall is a coarse signal. Under each note the report leaves `judgment: ` blank for every finding;
+allowed values are `matched`, `adjacent`, `useful`, `incidental`, and `wrong`. Record adjacent findings when comparing
+profiles: a critique can identify a relevant mechanism without using the answer key's matching words. Each profile
+also has a blank `Review minutes: ` line for the operator's review effort. No model fills these fields.
+
+`--json` keeps `findings` as strings and adds `judgments: [{"finding": 1, "judgment": ""}, ...]` to each note,
+using one-based finding numbers, plus `review_minutes: ""` per profile. Judgment fields are blank for sound and
+flawed notes alike; their presence does not change the deterministic scores or the frozen sidecars.
+
+
+### Blinded adjudication and scoring
+
+Before running either profile, put a private `source-manifest.json` beside the set directory (or beside
+`freeze.json` when using `--freeze`). Its `notes` map must cover every note exactly once, with an explicit
+`sound` boolean matching the sidecar and a nonempty `check` for each flawed note:
+
+```json
+{
+  "notes": {
+    "n01.md": {"sound": false, "check": "Retrying must have a finite bound."},
+    "n02.md": {"sound": true, "rationale": "The proposal already bounds retries."}
+  }
+}
+```
+
+Other provenance fields may record source codes, authoring history and sound-note rationales; they are not
+copied into sheets. The manifest is optional for matcher-only runs, but required for adjudication. Eval's
+`--json` output includes `frozen_inputs`: the exact note text read before review, its sound status and its
+check. Keep that JSON private. Adjudication reads those snapshots, never today's note or manifest files;
+older run JSON without snapshots must be rerun with the private manifest before it can be adjudicated.
+
+```sh
+node ops/socrates.mjs eval --set experiment/set --profile plain --profile map --json > experiment/run.json
+node ops/socrates.mjs eval adjudicate --run experiment/run.json --out experiment/adjudication
+node ops/socrates.mjs eval score --labels experiment/adjudication/labels.json --key experiment/adjudication/key.json
+```
+
+`--out` must be a new directory under an existing parent. It contains:
+
+- `sheets/n01.json`, etc.: one sheet per note, including notes with no findings. Each has the frozen note,
+  its check (or `sound: true`), and every profile's findings shuffled together under independent random UUIDs.
+  Identical findings remain separate observations. Sheets contain no profile, provider, model, matcher scores
+  or other provenance metadata. Original note/check/finding text is preserved: identity disclosed inside that
+  prose cannot be removed automatically without changing the evidence.
+- `key.json`: the private UUID-to-profile/note/finding-index mapping, outside `sheets/`.
+- `labels.json`: an object mapping every UUID to an empty string, in sheet order. Give the judge only this
+  file and `sheets/`; withhold the key and run JSON until judgments are complete.
+
+Replace each empty label with `supported`, `adjacent`, `unsupported` or `irrelevant`. These are the
+registered adjudication labels, distinct from the older report's optional `judgment` annotations.
+`score` returns JSON and refuses missing, extra or invalid labels and duplicate key IDs. It reports per profile:
+flawed-note count, flawed notes with at least one supported finding, label counts overall and separately for
+flawed/sound notes, raw sound-note findings and adjudicated unsupported sound-note findings. Adjacent findings
+never count as supported, several supported findings on one flawed note count once, and supported sound-note
+findings do not contribute to recall.
+
+`paired` compares each later profile with the **first requested profile**: `gains` are flawed notes supported
+only by that profile, `losses` only by the baseline, and `net_gain` is gains minus losses. Matcher scores stay
+separate. A machine judge's labels remain provisional where the protocol calls for operator adjudication;
+the scorer calculates the supplied judgments and makes no adoption decision.
+
+Check headroom when designing the set: a plain critic near the ceiling leaves no headroom to show a profile's
+gain. If the baseline already catches 18 of 20 flawed notes, a required net gain of three is impossible.
+Use appropriately challenging flaws in a new registration; do not change the set after seeing results.
+
+### Verify a registered freeze
+
+Use `--freeze experiment/freeze.json` to check the registered inputs before review and before and after
+**each profile**. The directory containing `freeze.json` is the experiment root; the set must be below it.
+Both `<set>/eval-manifest.json` (use `{}` for unpinned contexts) and `source-manifest.json` at the experiment
+root are required. With `--study`, the source manifest must also stay beneath the study's `private/` folder;
+put the freeze there so both critics remain denied its answers. A registration has this shape (replace the placeholder digest with the actual hash):
+
+```json
+{
+  "version": 1,
+  "algorithm": "sha256-length-framed-v1",
+  "files": [
+    "set/eval-manifest.json",
+    "set/n01.md",
+    "set/n01.md.flaws.json",
+    "set/n02.md",
+    "set/n02.md.flaws.json",
+    "source-manifest.json"
+  ],
+  "sha256": "<64 lowercase hexadecimal characters>"
+}
+```
+
+Register the digest before exposure. `files` must contain exactly all notes, their sidecars, the eval manifest
+and the source manifest, sorted by UTF-8 path bytes. Paths are experiment-relative with `/` separators.
+For each file, feed the following directly into one SHA-256 stream, with decimal UTF-8 byte lengths and no
+extra delimiter or newline: `pathByteLength:pathBytesfileByteLength:fileBytes`. Lengths count bytes, not
+characters. Hash raw contents, including whitespace, rather than parsed/reformatted JSON or per-file digests.
+This is the [registered measurement format](research/design-map-measurement.md#prospective-held-out-eval).
+`freeze.json`, `SHA256SUMS` and mutable results are excluded from the aggregate. Archive per-file hashes as
+`SHA256SUMS` if the protocol requires them; eval verifies the aggregate and exact file coverage.
+
+```sh
+node ops/socrates.mjs eval --set experiment/set --freeze experiment/freeze.json --profile plain --profile map --json > experiment/run.json
+```
+
+Wrong framing, missing inputs, unexpected note/sidecar files, symlinks, any changed input or a replaced
+registration refuse the comparison. A mismatch before review exits 64; one detected during review exits 1
+without publishing a report. The successful run JSON records the verified registration in `freeze`.
+The flag verifies a registration; it never regenerates a digest to accept changed inputs. Keep profiles and
+external corpus snapshots fixed separately, as the aggregate identifies eval inputs only. Without `--freeze`,
+no registered aggregate is checked. As with any boundary check, a change restored between checks is not detected;
+use immutable files and reviewer read isolation for a registered study.

@@ -1,0 +1,1 @@
+- Runs, live program commands and drains now hold machine-wide `update` freezes, including surviving worker groups, so automatic UPDATE waits until they end; `pull` is unaffected. To update sooner, stop the work or use the existing explicit UPDATE press override.

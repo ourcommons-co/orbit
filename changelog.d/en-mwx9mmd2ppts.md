@@ -1,0 +1,1 @@
+- `orbit update` makes the Morse host reuse custom backlog CLI rows until the backlog folder or main HEAD changes, with a five-minute refresh bound and retry after failures. Run `orbit morse schedule` to request a fresh read immediately.

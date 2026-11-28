@@ -1,0 +1,1 @@
+- The PROGRAMS pane keeps its reading while no run is live and every program has ended, and looks again when a run or program file changes and at least once a minute. With a live run or an open program it reads every 3 seconds, as before. There is no opt-out.

@@ -1,0 +1,44 @@
+Fix: enter on the MORSE row does nothing / drops out of Ops.
+
+Cause: ops() calls `morse_action=$(_ops_morse_menu)`. Inside $(…) stdout is a pipe, so
+_ops_morse_menu's guard `[[ ! -t 1 && $OPS_ASSUME_TTY != 1 ]]` is always true: it never opens
+fzf and instead prints all six action rows. morse_action becomes six lines, no case arm
+matches, and the loop tears the menu down and rebuilds it (_ops_cache_stop / _ops_cache_start).
+The console and panel also run from the shell's cwd, not $ORBIT_MAIN as respond does.
+
+Change: enter opens the console directly (the proposal in Morse Ops Panel.dc.html, 1b), from
+the main checkout. The picker's other actions move into the console; until then the picker
+stays reachable on the row's p key, with the tty guard fixed to test the terminal, not stdout.
+
+--- a/ops/ops_menu.zsh
++++ b/ops/ops_menu.zsh
+@@ _ops_morse_open() {
+-  _ops_morse_focus || ORBIT_MORSE_DISCOVERY="$_OPS_CACHE/backlog/live.json" node "$OPS_DIR/morse.mjs" console
++  _ops_morse_focus || (cd "$ORBIT_MAIN" && ORBIT_MORSE_DISCOVERY="$_OPS_CACHE/backlog/live.json" node "$OPS_DIR/morse.mjs" console)
+ }
+@@ _ops_morse_menu() {
+   local out
+-  if [[ ! -t 1 && $OPS_ASSUME_TTY != 1 ]] || ! command -v fzf >/dev/null; then _ops_morse_actions; return 0; fi
++  # Called inside $(…): stdout is the capture pipe, so the terminal check is on stdin and /dev/tty.
++  if { [[ ! -t 0 ]] || [[ ! -w /dev/tty ]]; } && [[ $OPS_ASSUME_TTY != 1 ]] || ! command -v fzf >/dev/null; then _ops_morse_actions; return 0; fi
+@@ ops() {
+-      __morse__)   # open: the console (its split, else here full height); panel: the panel; grant, run, stop and status are pretyped for the operator to submit
+-        morse_action=$(_ops_morse_menu)
+-        case $morse_action in
+-          open) _ops_morse_open ;;
+-          panel) ORBIT_MORSE_DISCOVERY="$_OPS_CACHE/backlog/live.json" node "$OPS_DIR/morse.mjs" ;;
+-          status|grant|run|stop) print -z -- "$(_ops_morse_command "$morse_action")"; _ops_terminal; return 0 ;;
+-        esac ;;
++      __morse__)   # enter: the console (its split, else here full height), from the main checkout
++        _ops_morse_open ;;
++      __morse_actions__)   # the old picker, kept for status, grant, run and stop until the console has them
++        morse_action=$(_ops_morse_menu)
++        case $morse_action in
++          open) _ops_morse_open ;;
++          panel) (cd "$ORBIT_MAIN" && ORBIT_MORSE_DISCOVERY="$_OPS_CACHE/backlog/live.json" node "$OPS_DIR/morse.mjs") ;;
++          status|grant|run|stop) print -z -- "$(_ops_morse_command "$morse_action")"; _ops_terminal; return 0 ;;
++        esac ;;
+
+Tests to update: tests/ops-morse.test.mjs (the MORSE row's enter now opens the console; the
+picker rows are unchanged). The __morse_actions__ id needs a p binding on the MORSE row
+(ops/pretype.mjs table) or can be dropped once the console carries start/stop/grant.

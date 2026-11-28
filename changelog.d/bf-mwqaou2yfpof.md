@@ -1,0 +1,1 @@
+- The next `orbit update` makes `orbit plan route --input` name an absent file instead of reporting an untrusted path; exit 2, no writes and bounded trust checks remain unchanged. No configuration or opt-out is needed.

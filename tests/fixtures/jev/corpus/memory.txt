@@ -1,0 +1,54 @@
+## Options
+
+The preference for Orbit-managed reuse can be honored by owning a **lesson contract and access route**;
+it does not require Orbit to replace native stores or learn model weights. Options below concern future
+commissioning, not changes made by this task.
+
+| Option | Value and ownership | Costs, coexistence and uncertainties | Relative effort |
+| --- | --- | --- | --- |
+| A. Keep native stores plus current Orbit index/topics | Existing capture, local evidence and operator review remain. Required guidance stays in repository docs/guards. No demonstrated recurring problem warrants more. | Does not promise shared loading in Codex or background Claude. Separate clones and native stores can diverge. Existing maintenance is still useful; enabling a native feature is a separate operator choice. | **Smallest**: no implementation or migration; ordinary existing review cost. |
+| B. Thin Orbit-managed shared access, retaining files | Resolve one explicit per-project lesson root and expose the same verified index/topic snapshot to both engines. Use the existing inbox/proposal/swap workflow for shared lessons. Add a launcher/brief adapter only where demonstrated necessary. | Needs host/mode tests, clear scope, resolver behavior for native overrides, and actual read verification. Native-generated state remains engine-owned; avoid two writers to a native index or a blind two-way mirror. Recheck native import first. | **Small** for a read-only experiment; **medium** for supported launchers, ownership and compatibility. No database required. |
+| C. Richer usage tracking and dream review | Track stable lesson revisions, task exposures, accesses, declared application and scored outcomes; review verified friction or stale evidence on demand before any schedule. | Cross-engine instrumentation, privacy/retention, unbiased task scoring, extra model passes and ongoing quota cost. Counts can reinforce popular errors and punish rare safeguards. Native telemetry is incomplete for this purpose. No evidence yet that these costs repay themselves. | **Large** relative to B; continuous operation adds recurring cost even if storage stays Markdown/JSON. |
+
+For B, the smallest candidate follow-up is a read-only memory pointer/summary in the common task brief,
+resolved from the main checkout, with an explicit instruction to inspect relevant verified topics. It would
+cover the demonstrated dispatch asymmetry without inventing another consolidation command. That still needs
+validation in **both** engines and background/interactive modes; availability of a path alone is not success.
+Manually supplying identical isolated fixture files is enough to test the premise first. [L2, L4, L6]
+
+Any commissioned shared layer should satisfy these design constraints:
+
+- **Project and general lessons:** default to a per-project root. Promote only verified, context-independent
+  lessons to an explicitly selected general set; record origin and exclusions. Do not automatically pool
+  every project or equate identical Git remotes with permission to synchronize private evidence.
+- **Native coexistence:** choose one authority for shared lesson files; let each engine keep its private
+  generated store. Prefer read-only projections/pointers to copying lessons into two mutable native indexes.
+  Track exported revision and supersession so an old native copy cannot silently override current guidance.
+- **Conflicting/concurrent writers:** the current inbox gate/upsert serializes rows, not topic-body edits.
+  Begin with one owner for a topic revision or separate proposed revisions plus expected-hash checks.
+  Never resolve contradictory advice merely by newest timestamp or last writer. Review scope and evidence.
+- **Provenance and authority:** if metadata becomes necessary, add a small versioned schema for lesson ID,
+  project scope, evidence reference, observed/verified dates, applicable code/version, source authority,
+  supersedes/status and uncertainty. Preserve originals and an audit trail; a proposed schema is not a
+  migration. Pilot optional fields before any live conversion and keep old readers working.
+- **Rare important lessons:** retain low-frequency, high-consequence guidance based on validity and stakes;
+  prefer a guard/test for an invariant. Age or low reads can request verification, not automatic deletion.
+  Cite both the observed mistake and the successful recovery when available.
+- **Costs and swap:** budget extraction, review and evaluation separately; token and tool counts matter even
+  without a service bill. The operator-only swap remains unchanged unless a later explicit operator decision
+  changes it. Neither an agent review nor a memory-derived permission grants authority to swap.
+
+For C, distinguish review outputs by the problem found:
+
+| Verified finding | Appropriate output |
+| --- | --- |
+| Duplicate pointer, bad hook, outdated scoped observation | Memory maintenance proposal with evidence and supersession |
+| Repeated successful procedure requiring several steps | A candidate skill, tested on another representative task |
+| Repeated rediscovery of a stable repository fact | Repository documentation, linked from the relevant workflow |
+| A required invariant repeatedly violated despite receipt | Test or guard, with a workflow fix if the instruction was unclear |
+| Recurring manual work with a verified common cause | Feature opportunity with incident evidence and expected benefit |
+| Rare but still valid lesson, or no corroborated recurrence | Keep it or do nothing; no automatic backlog minting |
+
+Dream review should not manufacture work from seldom-read notes. Verification reads, consolidation reads,
+index maintenance and evaluation setup are excluded from task-use popularity. Finding the same incident in
+several copied transcripts is not recurring friction. [L6; design implications of E14–E24]

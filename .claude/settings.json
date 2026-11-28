@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(orbit chain run:*)",
+      "Bash(orbit chain launch:*)",
+      "Bash(orbit chain context-pct:*)",
+      "Bash(orbit chain plan-check:*)",
+      "Bash(orbit chain ready:*)",
+      "Bash(orbit config:*)",
+      "Bash(ops/backlog_cli.mjs list:*)",
+      "Bash(ops/backlog_cli.mjs show:*)",
+      "Bash(ops/backlog_cli.mjs blockers:*)",
+      "Bash(ops/backlog_cli.mjs lint:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh run list:*)",
+      "Bash(git log:*)",
+      "Bash(git status:*)",
+      "Bash(ls:*)",
+      "Bash(tail:*)"
+    ]
+  }
+}

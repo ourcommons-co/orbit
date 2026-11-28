@@ -1,0 +1,16 @@
+{
+  "ops/style.sh": "tests/ops-contrast.test.mjs",
+  "ops/style.mjs": "tests/ops-contrast.test.mjs",
+  "ops/activity.mjs": "tests/ops-contrast.test.mjs",
+  "ops/fzf_style.sh": "tests/ops-contrast.test.mjs",
+  "ops/progress.sh": "tests/ops-contrast.test.mjs",
+  "ops/markdown_view.mjs": "tests/ops-contrast.test.mjs",
+  "ops/backlog_view.mjs": "tests/ops-contrast.test.mjs",
+  "ops/clean_view.mjs": "tests/ops-contrast.test.mjs",
+  "ops/chain_watch.mjs": "tests/ops-contrast.test.mjs",
+  "ops/program_watch.mjs": "tests/ops-contrast.test.mjs",
+  "ops/einstein_view.mjs": "tests/ops-contrast.test.mjs",
+  "ops/load.mjs": "tests/ops-contrast.test.mjs",
+  "ops/tokens.mjs": "tests/ops-contrast.test.mjs",
+  "ops/preview_scroll.mjs": "tests/ops-contrast.test.mjs"
+}

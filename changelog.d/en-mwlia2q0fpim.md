@@ -1,0 +1,1 @@
+- `orbit update` makes the Ops pickers' key hints clickable: a click on a footer hint does what its key does (a hint that only describes, such as `↑↓ move`, does nothing), and a click on a lens name in BACKLOG's lens bar switches to it. Nothing else changes and no opt-out is needed; keys work as before, and a terminal without mouse reporting simply ignores clicks.

@@ -1,0 +1,4 @@
+{
+  "docs/research/dispatched-refusal-evidence.md": "tests/operator-docs.test.mjs",
+  "ops/task_actuals.mjs": "tests/operator-docs.test.mjs"
+}

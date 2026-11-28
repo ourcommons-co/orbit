@@ -1,0 +1,10 @@
+{
+  "ops/design_map.mjs": "tests/design-map-depth-source.test.mjs",
+  "ops/design_map_segment.mjs": [
+    "tests/design-map-depth-source.test.mjs",
+    "tests/design-map-depth-section-index.test.mjs"
+  ],
+  "ops/design_map_jev.mjs": "tests/design-map-depth-section-index.test.mjs",
+  "docs/research/design-map-depth/extract.mjs": "tests/design-map-depth-section-index.test.mjs",
+  "docs/research/design-map-depth/section-index.mjs": "tests/design-map-depth-source.test.mjs"
+}

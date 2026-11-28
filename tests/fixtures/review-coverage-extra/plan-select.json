@@ -1,0 +1,10 @@
+{
+  "ops/drain.mjs": "tests/plan-select.test.mjs",
+  "chain/harnesses.mjs": "tests/plan-select.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/plan-select.test.mjs",
+  "tests/helpers/drain-fixture.mjs": "tests/plan-select.test.mjs",
+  "tests/fixtures/drain/orbit-stub.mjs": "tests/plan-select.test.mjs",
+  "tests/fixtures/drain/gh-stub.mjs": "tests/plan-select.test.mjs",
+  "tests/fixtures/drain/agent-stub.mjs": "tests/plan-select.test.mjs",
+  "tests/fixtures/drain/drain-select-fault.mjs": "tests/plan-select.test.mjs"
+}

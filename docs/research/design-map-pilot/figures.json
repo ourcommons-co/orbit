@@ -1,0 +1,325 @@
+{
+ "book": "Patterns of Distributed Systems (Markdown conversion of the EPUB, images beside it)",
+ "links": 203,
+ "image_files": 202,
+ "skipped_front_matter": 3,
+ "candidates": 200,
+ "described": 200,
+ "decorative_by_model": 0,
+ "missing": 0,
+ "model": "sonnet (Claude CLI, headless, one Read per image)",
+ "batches": 26,
+ "images_per_process": 8,
+ "dry_run": "6 images on sonnet, USD 0.068, 105 s",
+ "cost_usd_from_usage": 2.2,
+ "cap_usd": 5,
+ "output": "<book>.described.md beside the original in the sources folder: after each kept image link, a paragraph starting Figure, described: (what it shows; components and relations; pattern or failure; how the text uses it)",
+ "sample": {
+  "seed": 20261014,
+  "n": 20,
+  "of": 200,
+  "judgments": "accurate-adds | accurate-only | wrong (operator, in the pull request review)",
+  "items": [
+   {
+    "n": 1,
+    "image": "media/graphics/f018-01.jpg",
+    "line": 551,
+    "chapter": "Chapter 2. Overview of the Patterns",
+    "description": {
+     "image": "media/graphics/f018-01.jpg",
+     "decorative": false,
+     "shows": "A sequence diagram of a second updater completing the transfer from the log, as a recovery or follow-on step.",
+     "components_and_relations": "Lifelines are log, bos.json, pnq.json and updater2. The updater2 reads the log, sends 'increase 40' to pnq.json, and then tells the log to mark complete. Nothing is sent to bos.json in this fragment.",
+     "pattern_or_failure": "It shows log-driven recovery and replay. The log is a linear record from which the remaining work can be determined and finished, and the entry is then marked complete.",
+     "how_the_text_uses_it": "The text uses the log's ordered sequence of changes to argue that a known prior state plus the log determines the resulting state. This is valuable for resilience and also for replication, because nodes that replay the same entries end up identical."
+    },
+    "judgment": null
+   },
+   {
+    "n": 2,
+    "image": "media/graphics/f040-01.jpg",
+    "line": 669,
+    "chapter": "Chapter 2. Overview of the Patterns",
+    "description": {
+     "image": "media/graphics/f040-01.jpg",
+     "decorative": false,
+     "shows": "A sequence diagram of the election after Neptune fails, and the resulting node state table below it.",
+     "components_and_relations": "Lifelines for Jupiter, Saturn and Neptune; Neptune is marked with a fire icon (failed). Jupiter and Saturn exchange an election, Jupiter becomes leader at gen 2, asks Saturn for uncommitted entries and gets B1, then replicates B1, A1, A2 at gen 2. Jupiter updates its high-water mark to 3, starts accepting updates, executes A1 and A2, and sends a heartbeat carrying hwm 3, after which Saturn updates its mark to 3 and executes A1 and A2. The table beneath shows Jupiter and Saturn at gen 2, hwm 3, log B1 A1 A2, while Neptune remains at gen 1, hwm 2, log B1 A1 A2 A3.",
+     "pattern_or_failure": "Illustrates leader election with a new generation, the new leader collecting uncommitted entries and committing those that reached quorum, and followers learning the high-water mark through heartbeats.",
+     "how_the_text_uses_it": "The text walks through this exact sequence: the election, Jupiter accepting that A2 reached quorum and setting its mark to 3, and Saturn catching up on the heartbeat."
+    },
+    "judgment": null
+   },
+   {
+    "n": 3,
+    "image": "media/graphics/f0266-01.jpg",
+    "line": 5769,
+    "chapter": "Chapter 21. Two Phase Commit",
+    "description": {
+     "image": "media/graphics/f0266-01.jpg",
+     "decorative": false,
+     "shows": "Two sequence diagrams showing Alice's read phase of a booking transaction. The first goes to Blue, which stores truck availability. The second goes to Green, which stores backhoe availability.",
+     "components_and_relations": "In each diagram Alice calls maybeBeginTxn with txnId=1 on herself. She then sends get(txnId=1, key) to the server, for truck_booking_on_monday at Blue and backhoe_booking_on_monday at Green. The server acquires a READ lock on that key for the transaction and returns the value to Alice. Notes say which server stores which booking availability.",
+     "pattern_or_failure": "Shows the start of a transaction in Two-Phase Commit. Reads take locks on the keys, here read locks, on the servers that own the data.",
+     "how_the_text_uses_it": "It illustrates the first step of the booking scenario, where Alice checks whether Blue's truck and Green's backhoe are free by reading the two keys. The text then moves on to reserving both resources atomically."
+    },
+    "judgment": null
+   },
+   {
+    "n": 4,
+    "image": "media/graphics/f116-02.jpg",
+    "line": 1702,
+    "chapter": "Chapter 8. Paxos",
+    "description": {
+     "image": "media/graphics/f116-02.jpg",
+     "decorative": false,
+     "shows": "A table (Table 8.8) of node state after Athens accepts \"elanor\" at generation [2,a].",
+     "components_and_relations": "Athens's accepted value changes from \"alice\" to \"elanor\". Delphi and Ephesus still hold \"elanor\", Byzantium holds \"alice\" and Cyrene holds none. Promised generations are 2,a for Athens, Cyrene and Delphi, 1,a for Byzantium and 1,e for Ephesus.",
+     "pattern_or_failure": "A value is chosen once a quorum of acceptors holds it, even before any proposer knows this. Here Athens, Delphi and Ephesus hold \"elanor\", which is three of five.",
+     "how_the_text_uses_it": "The text uses it to show that \"elanor\" is chosen but unknown to anyone. Athens then crashes before sending more accepts, and the remaining nodes must discover the value through the protocol."
+    },
+    "judgment": null
+   },
+   {
+    "n": 5,
+    "image": "media/graphics/f008-01.jpg",
+    "line": 415,
+    "chapter": "Chapter 1. Why Distribute?",
+    "description": {
+     "image": "media/graphics/f008-01.jpg",
+     "decorative": false,
+     "shows": "A line chart of system throughput against the number of users. Throughput stays flat and then falls as users increase.",
+     "components_and_relations": "The x-axis is the number of users, from 0 to 3000. The y-axis is throughput, from 0 to 100. Throughput is 100 at 0 users and still 100 at about 500 users. It then drops steadily to roughly 83 at 1000, 68 at 1500, 50 at 2000 and about 37 at 3000.",
+     "pattern_or_failure": "It shows the effect of resource saturation and queuing. Once demand passes what the disk, network, CPU and memory can handle, requests queue and total throughput degrades instead of holding steady.",
+     "how_the_text_uses_it": "The text uses the curve to show why a single server cannot keep serving more users. It then argues for partitioning the work across several servers, so that each one handles about 500 requests, which is the point where throughput starts to fall."
+    },
+    "judgment": null
+   },
+   {
+    "n": 6,
+    "image": "media/graphics/f0216-01.jpg",
+    "line": 4106,
+    "chapter": "Chapter 18. Version Vector",
+    "description": {
+     "image": "media/graphics/f0216-01.jpg",
+     "decorative": false,
+     "shows": "The same two-client scenario as the previous figure, now with version vectors keyed by client ID, so that both writes succeed.",
+     "components_and_relations": "Pink and orange each call getVersion(\"name\") on the Server and get \"{}\". Pink calls putAsPrimary(\"name\",\"Alice\",\"{}\"), and the server stores Alice at {pink:1}. Orange then calls putAsPrimary(\"name\",\"Bob\",\"{}\"), and the server keeps both values as siblings: Alice at {pink:1} and Bob at {orange:1}. No error is returned.",
+     "pattern_or_failure": "Client-ID-based version vectors. Each client increments its own counter, so concurrent writes become sibling values instead of failing.",
+     "how_the_text_uses_it": "It shows how the earlier failing scenario behaves with client IDs. The text then raises the downside of vector size growing with the number of clients (sibling explosion) and introduces dotted version vectors."
+    },
+    "judgment": null
+   },
+   {
+    "n": 7,
+    "image": "media/graphics/f0328-01.jpg",
+    "line": 7195,
+    "chapter": "Chapter 26. Lease",
+    "description": {
+     "image": "media/graphics/f0328-01.jpg",
+     "decorative": false,
+     "shows": "A diagram of leader failure with leases in a Consistent Core. The old leader has crashed and a new leader is resetting leases.",
+     "components_and_relations": "The old Leader box is marked with a Crash burst. A new Leader has a self-loop labelled ResetLeases and an Active Leases table where lease 1 has leaseExpiration of nanoTime plus 10000. The Follower keeps its replicated log with Lease(Id=1). The Client is shown with no active connection.",
+     "pattern_or_failure": "Lease handling on leader failover. The new leader rebuilds its lease tracking and restarts every known lease's time to live from its own clock, so a lease that was about to expire is extended.",
+     "how_the_text_uses_it": "It illustrates the refreshLeases code, where the new leader refreshes all leases it knows about. The text says the extension is harmless because it gives clients time to reconnect to the new leader and continue their lease."
+    },
+    "judgment": null
+   },
+   {
+    "n": 8,
+    "image": "media/graphics/f021-01.jpg",
+    "line": 575,
+    "chapter": "Chapter 2. Overview of the Patterns",
+    "description": {
+     "image": "media/graphics/f021-01.jpg",
+     "decorative": false,
+     "shows": "A sequence diagram of the leader Neptune failing partway through replicating Bob's update. The replication to Saturn is lost, and Neptune then drops off the network.",
+     "components_and_relations": "Bob sends B1 (40-BOS-PNQ) to Neptune. Neptune's replication message to Saturn ends in an X, meaning it did not arrive. The replication to Jupiter succeeds and Jupiter replies OK. Neptune sends OK to Bob but is marked with an X and a 'loses connection' note. Two notes show the resulting state: Saturn has Boston 50 and Jupiter has Boston 10.",
+     "pattern_or_failure": "Partial replication when the leader fails leaves followers with different data. Jupiter and Saturn are cut off from their leader.",
+     "how_the_text_uses_it": "The text uses it to set up the failure case and ask how the followers will notice and recover. That leads into heartbeats and leader election."
+    },
+    "judgment": null
+   },
+   {
+    "n": 9,
+    "image": "media/graphics/f0197-01.jpg",
+    "line": 3567,
+    "chapter": "Chapter 17. Versioned Value",
+    "description": {
+     "image": "media/graphics/f0197-01.jpg",
+     "decorative": false,
+     "shows": "Three small tables of stored versions of one key, each with a read request pointing at it with a different readAt version.",
+     "components_and_relations": "Each table has a header row of key1, key2, key3 and key5 and a value row of val1, val2, val3 and val5. The first arrow, Get key readAt 2, points at the key2 column. The second, readAt 7, points at the last column, key5. The third, readAt 4, points at key3.",
+     "pattern_or_failure": "Versioned Value lookup: a read at a given version returns the entry with the nearest version at or below it.",
+     "how_the_text_uses_it": "The text gives an example with versions 1, 2, 3 and 5 stored. It shows that the version a client reads at picks the nearest matching version, as the floorEntry code just before does. Version 4 therefore returns version 3, and version 7 returns version 5."
+    },
+    "judgment": null
+   },
+   {
+    "n": 10,
+    "image": "media/graphics/f117-02.jpg",
+    "line": 1716,
+    "chapter": "Chapter 8. Paxos",
+    "description": {
+     "image": "media/graphics/f117-02.jpg",
+     "decorative": false,
+     "shows": "A table (Table 8.9) of node state after Cyrene's prepare phase at generation [3,c].",
+     "components_and_relations": "Byzantium, Cyrene and Delphi now promise 3,c. Athens still shows 2,a and Ephesus 1,e. Accepted values are unchanged: Athens, Delphi and Ephesus hold \"elanor\", Byzantium holds \"alice\" and Cyrene holds none.",
+     "pattern_or_failure": "The promised generation rises again for the nodes that answered Cyrene. The accepted values are still those from before, and \"elanor\" is still held by a quorum.",
+     "how_the_text_uses_it": "The text uses it to record the state before Cyrene's accept requests go out. It supports the argument that any quorum must include a node holding \"elanor\"."
+    },
+    "judgment": null
+   },
+   {
+    "n": 11,
+    "image": "media/graphics/f0224-01.jpg",
+    "line": 4299,
+    "chapter": "Chapter 19. Fixed Partitions",
+    "description": {
+     "image": "media/graphics/f0224-01.jpg",
+     "decorative": false,
+     "shows": "A sequence diagram of a client writing a key by looking up the partition table and sending the request to the right node.",
+     "components_and_relations": "Lifelines are User, Client, ConsistentCore, athens, byzantium and cyrene. The client calls getPartitionTable on the core and gets a reply. When the user calls put(\"name\", \"MicroServices\"), the client runs findPartition, which returns 1. It resolves the node address for that partition and sends put(1, \"name\", \"Microservices\") to athens. athens stores the entry in Partition1. The partition table note shows athens holding P1, P4, P7. The byzantium entry shows P22, which looks like a typo for P2.",
+     "pattern_or_failure": "Client-side routing of a key to a partition, then to a node, using the coordinator's partition table.",
+     "how_the_text_uses_it": "It follows the sentence saying the client uses the partition table to map a key to a cluster node. It illustrates that flow end to end."
+    },
+    "judgment": null
+   },
+   {
+    "n": 12,
+    "image": "media/graphics/f010-01.jpg",
+    "line": 445,
+    "chapter": "Chapter 1. Why Distribute?",
+    "description": {
+     "image": "media/graphics/f010-01.jpg",
+     "decorative": false,
+     "shows": "The same two-tier architecture as before, now under a crowd of users, annotated to show where its assumptions fail.",
+     "components_and_relations": "A large cluster of user icons sends requests to the three app servers, which all connect to the single database and its read replica. Red text lists the broken assumptions: the database can no longer answer queries in a few milliseconds, and it cannot handle the number of connections, which equals the connection pool per app server times the number of app servers. A small table shows 1 instance at 50 connections per instance giving 50 total, 5 instances giving 50 (as drawn), and 100 instances giving 5000 with question marks. Red boxes show response times above 500ms for the app layer and above 100ms for the database, and the SLA label now has question marks.",
+     "pattern_or_failure": "It shows the failure of a single database as a bottleneck. Adding app servers multiplies database connections, and the database's physical limits push response times past the SLA.",
+     "how_the_text_uses_it": "The text uses it to show that the simple architecture breaks down because of the limits of the four fundamental resources. This sets up the need to partition the system."
+    },
+    "judgment": null
+   },
+   {
+    "n": 13,
+    "image": "media/graphics/f0283-01.jpg",
+    "line": 6173,
+    "chapter": "Chapter 22. Lamport Clock",
+    "description": {
+     "image": "media/graphics/f0283-01.jpg",
+     "decorative": false,
+     "shows": "A client writing to two leader-follower groups, each responsible for different keys, with the Lamport clock kept by each group's leader.",
+     "components_and_relations": "A Client sends write(name, Alice) to leader Blue and write(title, Microservices) to leader Green. Blue has clock = 2 and stores name@2 with value Alice. Its followers Pink and Orange also show clock = 2. Green has clock = 4 and stores title@4. Its followers Brown and Black show clock = 4.",
+     "pattern_or_failure": "Lamport Clock applied per leader-follower group. Each group's leader owns and advances the clock, and followers share its value. Different groups can have different clock values.",
+     "how_the_text_uses_it": "The text says the same technique works when the client talks to leaders of groups that each own specific keys. The leader maintains the Lamport Clock instance and updates it as in the earlier example."
+    },
+    "judgment": null
+   },
+   {
+    "n": 14,
+    "image": "media/graphics/f0354-01.jpg",
+    "line": 8039,
+    "chapter": "Chapter 29. Emergent Leader",
+    "description": {
+     "image": "media/graphics/f0354-01.jpg",
+     "decorative": false,
+     "shows": "A sequence diagram of byzantium joining the cluster via the seed athens, then both exchanging heartbeats.",
+     "components_and_relations": "Two lifelines, byzantium and athens, with a note that the seed is athens. Byzantium sends join. Athens updates its membership to athens (age 1) and byzantium (age 2), version 2, and returns that list in a dashed response. Byzantium then holds the same membership at version 2. After that, heartbeat arrows go in both directions between byzantium and athens.",
+     "pattern_or_failure": "Illustrates the join handshake through a seed node, where the joiner receives the full membership list and ages are assigned in join order. It then moves to all-to-all heartbeating.",
+     "how_the_text_uses_it": "The text describes byzantium sending a join request, athens adding it to the list and responding. Once byzantium has the response, it starts accepting requests and heartbeating with athens."
+    },
+    "judgment": null
+   },
+   {
+    "n": 15,
+    "image": "media/graphics/f115-02.jpg",
+    "line": 1692,
+    "chapter": "Chapter 8. Paxos",
+    "description": {
+     "image": "media/graphics/f115-02.jpg",
+     "decorative": false,
+     "shows": "A table (Table 8.7) of node state after Athens's second prepare round.",
+     "components_and_relations": "Athens, Cyrene and Delphi now show promised generation 2,a. Byzantium still has 1,a and Ephesus still has 1,e. Accepted values are unchanged: Athens and Byzantium hold \"alice\", Cyrene holds none, and Delphi and Ephesus hold \"elanor\".",
+     "pattern_or_failure": "Acceptors raise their promised generation when they promise to a higher-numbered proposer. Accepted values are kept until a new accept replaces them.",
+     "how_the_text_uses_it": "The text uses it to show the promises updating to [2,a] in the nodes that answered. It leads into Athens choosing \"elanor\", which has the higher accepted generation, as the value to propose."
+    },
+    "judgment": null
+   },
+   {
+    "n": 16,
+    "image": "media/graphics/f0282-01.jpg",
+    "line": 6169,
+    "chapter": "Chapter 22. Lamport Clock",
+    "description": {
+     "image": "media/graphics/f0282-01.jpg",
+     "decorative": false,
+     "shows": "A sequence diagram of a client writing to two servers, Blue and Green, while carrying a Lamport clock value that it updates after each response.",
+     "components_and_relations": "Three lifelines: Client, Blue and Green, each with clock notes. The client, at clock 1, writes name=Alice to Blue with clock=1. Blue increments its clock to 2, stores the key as name@2 and replies writtenAt 2. The client updates its clock to 2 and writes title=Microservices to Green with clock=2. Green's clock was 1, so it increments to 3, stores title@3, and replies writtenAt 3, after which the client's clock becomes 3.",
+     "pattern_or_failure": "Lamport Clock: the client passes the latest timestamp it has seen to each server. The second write therefore gets a higher timestamp than the first, even though the two servers' clocks were independent.",
+     "how_the_text_uses_it": "It follows the code example in which the client updates its clock from each server's writtenAt value and asserts that the second timestamp is greater than the first. It illustrates the resulting sequence of requests."
+    },
+    "judgment": null
+   },
+   {
+    "n": 17,
+    "image": "media/graphics/f0269-01.jpg",
+    "line": 5801,
+    "chapter": "Chapter 21. Two Phase Commit",
+    "description": {
+     "image": "media/graphics/f0269-01.jpg",
+     "decorative": false,
+     "shows": "Two sequence diagrams of Alice and Bob each sending put requests for the same keys. The first goes to Blue for the truck booking and the second to Green for the backhoe booking.",
+     "components_and_relations": "Alice's put with txnId=1 carries her name and Bob's put with txnId=2 carries his name. Each server answers with addPendingOperation for each request and returns an acknowledgement. The writes are held as pending operations, not applied. Both transactions now have pending writes for the same keys.",
+     "pattern_or_failure": "Shows buffered writes before commit in a transaction. The values sit in temporary storage until the prepare phase, which sets up the conflict.",
+     "how_the_text_uses_it": "The text uses it for the step where Alice and Bob see the bookings are free and reserve them, and the servers keep the put requests in temporary storage. The next paragraph describes what happens at commit."
+    },
+    "judgment": null
+   },
+   {
+    "n": 18,
+    "image": "media/graphics/f057-01.jpg",
+    "line": 791,
+    "chapter": "Chapter 2. Overview of the Patterns",
+    "description": {
+     "image": "media/graphics/f057-01.jpg",
+     "decorative": false,
+     "shows": "A partition replicated across three nodes: Jupiter, Neptune and Saturn. Jupiter holds partition P1, marked with a crown as the leader, and Neptune and Saturn hold P1Replica1 and P1Replica2.",
+     "components_and_relations": "Each node is a box containing a small table with the same entries, boston 50 and newyork 20. Lines connect Jupiter to Neptune, Neptune to Saturn, and Jupiter to Saturn, so the three copies are all linked to each other.",
+     "pattern_or_failure": "Replicating a partition for resilience, with one leader copy and follower replicas kept in sync, in the style of Replicated Log.",
+     "how_the_text_uses_it": "The text says a node failure makes its partitions unavailable, so each partition is replicated with the same replication patterns used for unpartitioned data. It then notes that three or five replicas balance fault tolerance against quorum cost."
+    },
+    "judgment": null
+   },
+   {
+    "n": 19,
+    "image": "media/graphics/f075-01.jpg",
+    "line": 893,
+    "chapter": "Chapter 2. Overview of the Patterns",
+    "description": {
+     "image": "media/graphics/f075-01.jpg",
+     "decorative": false,
+     "shows": "How a node registers and keeps its lease in a Consistent Core, as a sequence diagram. Jupiter sends register(\"Jupiter\") to the Leader, inside a ConsistentCore box that also holds Follower1 and Follower2.",
+     "components_and_relations": "The Leader calls registerLease for Jupiter with timeToLive=5s and replicates that call to both followers. Notes show each of the three nodes with a table whose row has name Jupiter and timeToLive 5s. Later Jupiter sends a heart-shaped dashed message to the Leader, and the Leader calls refreshLease(\"Jupiter\"). The table afterwards still shows Jupiter with 5s.",
+     "pattern_or_failure": "Lease plus HeartBeat. Registration creates a replicated lease, and periodic heartbeats renew it.",
+     "how_the_text_uses_it": "The text uses it to show a data cluster node registering for membership and failure detection, with its lease renewed by heartbeats. It is the normal case that comes before the failure case in the next figure."
+    },
+    "judgment": null
+   },
+   {
+    "n": 20,
+    "image": "media/graphics/f139-01.jpg",
+    "line": 2212,
+    "chapter": "Chapter 9. Replicated Log",
+    "description": {
+     "image": "media/graphics/f139-01.jpg",
+     "decorative": false,
+     "shows": "A sequence diagram of the old leader ephesus rejoining the cluster. It shows athens, byzantium, cyrene and ephesus.",
+     "components_and_relations": "Athens is Leader at generation 3, and byzantium and cyrene are Followers at generation 3. Ephesus is still Leader at generation 1. Ephesus sends appendEntries to cyrene, and cyrene sends back a reject. Ephesus's note afterward shows it as a Follower at generation 3.",
+     "pattern_or_failure": "Generation Clock. A node at a higher generation rejects requests from a stale leader, and the stale leader steps down on seeing the newer generation.",
+     "how_the_text_uses_it": "The text uses it to show that a leader that was partitioned away cannot disrupt the cluster when it returns. The rejection carries the new term, so ephesus becomes a follower."
+    },
+    "judgment": null
+   }
+  ]
+ }
+}

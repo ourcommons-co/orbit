@@ -1,0 +1,245 @@
+{
+  "authorship": "Hand-selected and transcribed by the implementation session before retrieval; ten entries, three query types each.",
+  "items": [
+    {
+      "id": "known-1-code",
+      "kind": "code",
+      "target": "AALM-S001-BUILD_RAG_FROM_FIRST_PRINCIPLES",
+      "book": "ai-agents-and-applications-with-langchain-langgraph-and-mcp",
+      "chapter": "about this book",
+      "question": "AALM-S001-BUILD_RAG_FROM_FIRST_PRINCIPLES"
+    },
+    {
+      "id": "known-1-book",
+      "kind": "book",
+      "target": "AALM-S001-BUILD_RAG_FROM_FIRST_PRINCIPLES",
+      "book": "ai-agents-and-applications-with-langchain-langgraph-and-mcp",
+      "chapter": "about this book",
+      "question": "ai-agents-and-applications-with-langchain-langgraph-and-mcp"
+    },
+    {
+      "id": "known-1-chapter",
+      "kind": "chapter",
+      "target": "AALM-S001-BUILD_RAG_FROM_FIRST_PRINCIPLES",
+      "book": "ai-agents-and-applications-with-langchain-langgraph-and-mcp",
+      "chapter": "about this book",
+      "question": "ai-agents-and-applications-with-langchain-langgraph-and-mcp about this book"
+    },
+    {
+      "id": "known-2-code",
+      "kind": "code",
+      "target": "ADP-01-ASSIGN_ROLE_PER_STEP",
+      "book": "agentic-design-patterns",
+      "chapter": "Chapter 1: Prompt Chaining",
+      "question": "ADP-01-ASSIGN_ROLE_PER_STEP"
+    },
+    {
+      "id": "known-2-book",
+      "kind": "book",
+      "target": "ADP-01-ASSIGN_ROLE_PER_STEP",
+      "book": "agentic-design-patterns",
+      "chapter": "Chapter 1: Prompt Chaining",
+      "question": "agentic-design-patterns"
+    },
+    {
+      "id": "known-2-chapter",
+      "kind": "chapter",
+      "target": "ADP-01-ASSIGN_ROLE_PER_STEP",
+      "book": "agentic-design-patterns",
+      "chapter": "Chapter 1: Prompt Chaining",
+      "question": "agentic-design-patterns Chapter 1: Prompt Chaining"
+    },
+    {
+      "id": "known-3-code",
+      "kind": "code",
+      "target": "AIE-01A-AGENTS_PLAN_AND_USE_TOOLS",
+      "book": "ai-engineering",
+      "chapter": "Chapter 1: Introduction to Building AI Applications with Foundation Models",
+      "question": "AIE-01A-AGENTS_PLAN_AND_USE_TOOLS"
+    },
+    {
+      "id": "known-3-book",
+      "kind": "book",
+      "target": "AIE-01A-AGENTS_PLAN_AND_USE_TOOLS",
+      "book": "ai-engineering",
+      "chapter": "Chapter 1: Introduction to Building AI Applications with Foundation Models",
+      "question": "ai-engineering"
+    },
+    {
+      "id": "known-3-chapter",
+      "kind": "chapter",
+      "target": "AIE-01A-AGENTS_PLAN_AND_USE_TOOLS",
+      "book": "ai-engineering",
+      "chapter": "Chapter 1: Introduction to Building AI Applications with Foundation Models",
+      "question": "ai-engineering Chapter 1: Introduction to Building AI Applications with Foundation Models"
+    },
+    {
+      "id": "known-4-code",
+      "kind": "code",
+      "target": "ASPH-S001-APPSEC_DEFINITION_NO_SILVER_BULLET",
+      "book": "application-security-program-handbook",
+      "chapter": "window 1",
+      "question": "ASPH-S001-APPSEC_DEFINITION_NO_SILVER_BULLET"
+    },
+    {
+      "id": "known-4-book",
+      "kind": "book",
+      "target": "ASPH-S001-APPSEC_DEFINITION_NO_SILVER_BULLET",
+      "book": "application-security-program-handbook",
+      "chapter": "window 1",
+      "question": "application-security-program-handbook"
+    },
+    {
+      "id": "known-4-chapter",
+      "kind": "chapter",
+      "target": "ASPH-S001-APPSEC_DEFINITION_NO_SILVER_BULLET",
+      "book": "application-security-program-handbook",
+      "chapter": "window 1",
+      "question": "application-security-program-handbook window 1"
+    },
+    {
+      "id": "known-5-code",
+      "kind": "code",
+      "target": "BAAA-01-AGENCY_IS_DECISION_MAKING",
+      "book": "building-applications-with-ai-agents",
+      "chapter": "Chapter 1: Introduction to Agents",
+      "question": "BAAA-01-AGENCY_IS_DECISION_MAKING"
+    },
+    {
+      "id": "known-5-book",
+      "kind": "book",
+      "target": "BAAA-01-AGENCY_IS_DECISION_MAKING",
+      "book": "building-applications-with-ai-agents",
+      "chapter": "Chapter 1: Introduction to Agents",
+      "question": "building-applications-with-ai-agents"
+    },
+    {
+      "id": "known-5-chapter",
+      "kind": "chapter",
+      "target": "BAAA-01-AGENCY_IS_DECISION_MAKING",
+      "book": "building-applications-with-ai-agents",
+      "chapter": "Chapter 1: Introduction to Agents",
+      "question": "building-applications-with-ai-agents Chapter 1: Introduction to Agents"
+    },
+    {
+      "id": "known-6-code",
+      "kind": "code",
+      "target": "BAAS-S001-AGENCY_DECISIONAL_AUTHORITY",
+      "book": "building-agentic-ai-systems",
+      "chapter": "window 1",
+      "question": "BAAS-S001-AGENCY_DECISIONAL_AUTHORITY"
+    },
+    {
+      "id": "known-6-book",
+      "kind": "book",
+      "target": "BAAS-S001-AGENCY_DECISIONAL_AUTHORITY",
+      "book": "building-agentic-ai-systems",
+      "chapter": "window 1",
+      "question": "building-agentic-ai-systems"
+    },
+    {
+      "id": "known-6-chapter",
+      "kind": "chapter",
+      "target": "BAAS-S001-AGENCY_DECISIONAL_AUTHORITY",
+      "book": "building-agentic-ai-systems",
+      "chapter": "window 1",
+      "question": "building-agentic-ai-systems window 1"
+    },
+    {
+      "id": "known-7-code",
+      "kind": "code",
+      "target": "BRAS-S001-CANONICAL_CODE_OVER_PRINTED_SNIPPETS",
+      "book": "building-reliable-ai-systems",
+      "chapter": "about this book",
+      "question": "BRAS-S001-CANONICAL_CODE_OVER_PRINTED_SNIPPETS"
+    },
+    {
+      "id": "known-7-book",
+      "kind": "book",
+      "target": "BRAS-S001-CANONICAL_CODE_OVER_PRINTED_SNIPPETS",
+      "book": "building-reliable-ai-systems",
+      "chapter": "about this book",
+      "question": "building-reliable-ai-systems"
+    },
+    {
+      "id": "known-7-chapter",
+      "kind": "chapter",
+      "target": "BRAS-S001-CANONICAL_CODE_OVER_PRINTED_SNIPPETS",
+      "book": "building-reliable-ai-systems",
+      "chapter": "about this book",
+      "question": "building-reliable-ai-systems about this book"
+    },
+    {
+      "id": "known-8-code",
+      "kind": "code",
+      "target": "CA-S001-ARCHITECTURE_MINIMIZES_EFFORT",
+      "book": "clean-architecture",
+      "chapter": "INTRODUCTION",
+      "question": "CA-S001-ARCHITECTURE_MINIMIZES_EFFORT"
+    },
+    {
+      "id": "known-8-book",
+      "kind": "book",
+      "target": "CA-S001-ARCHITECTURE_MINIMIZES_EFFORT",
+      "book": "clean-architecture",
+      "chapter": "INTRODUCTION",
+      "question": "clean-architecture"
+    },
+    {
+      "id": "known-8-chapter",
+      "kind": "chapter",
+      "target": "CA-S001-ARCHITECTURE_MINIMIZES_EFFORT",
+      "book": "clean-architecture",
+      "chapter": "INTRODUCTION",
+      "question": "clean-architecture INTRODUCTION"
+    },
+    {
+      "id": "known-9-code",
+      "kind": "code",
+      "target": "CLAG-01-ACCEPT_IO_READER_FOR_INPUT",
+      "book": "command-line-applications-in-go",
+      "chapter": "Chapter 1: Your First Command-Line",
+      "question": "CLAG-01-ACCEPT_IO_READER_FOR_INPUT"
+    },
+    {
+      "id": "known-9-book",
+      "kind": "book",
+      "target": "CLAG-01-ACCEPT_IO_READER_FOR_INPUT",
+      "book": "command-line-applications-in-go",
+      "chapter": "Chapter 1: Your First Command-Line",
+      "question": "command-line-applications-in-go"
+    },
+    {
+      "id": "known-9-chapter",
+      "kind": "chapter",
+      "target": "CLAG-01-ACCEPT_IO_READER_FOR_INPUT",
+      "book": "command-line-applications-in-go",
+      "chapter": "Chapter 1: Your First Command-Line",
+      "question": "command-line-applications-in-go Chapter 1: Your First Command-Line"
+    },
+    {
+      "id": "known-10-code",
+      "kind": "code",
+      "target": "DAI-01-ADAPT_INTERFACE_TO_INTENT_CATEGORY",
+      "book": "designing-ai-interfaces",
+      "chapter": "Chapter 1: Understanding Large Language Models",
+      "question": "DAI-01-ADAPT_INTERFACE_TO_INTENT_CATEGORY"
+    },
+    {
+      "id": "known-10-book",
+      "kind": "book",
+      "target": "DAI-01-ADAPT_INTERFACE_TO_INTENT_CATEGORY",
+      "book": "designing-ai-interfaces",
+      "chapter": "Chapter 1: Understanding Large Language Models",
+      "question": "designing-ai-interfaces"
+    },
+    {
+      "id": "known-10-chapter",
+      "kind": "chapter",
+      "target": "DAI-01-ADAPT_INTERFACE_TO_INTENT_CATEGORY",
+      "book": "designing-ai-interfaces",
+      "chapter": "Chapter 1: Understanding Large Language Models",
+      "question": "designing-ai-interfaces Chapter 1: Understanding Large Language Models"
+    }
+  ]
+}

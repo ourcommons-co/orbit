@@ -1,0 +1,6 @@
+{
+  "chain/program_brief.mjs": ["tests/ops-tooling.test.mjs", "tests/templates.test.mjs"],
+  "lib/design-map-brief.mjs": "tests/program-brief.test.mjs",
+  "ops/design_map.mjs": "tests/program-brief.test.mjs",
+  "ops/design_map_embeddings.mjs": "tests/program-brief.test.mjs"
+}

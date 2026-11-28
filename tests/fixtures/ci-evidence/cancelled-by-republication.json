@@ -1,0 +1,424 @@
+[
+  {
+    "id": 39369371794,
+    "event": "pull_request",
+    "head_branch": "feat/p7-fixtures-unit-4",
+    "head_sha": "c6920a1973d2255e774b94286c5984782ac76056",
+    "created_at": "2026-10-20T04:24:06Z",
+    "status": "completed",
+    "conclusion": "success",
+    "run_attempt": 1,
+    "pull_requests": [],
+    "pr": 458,
+    "detail": [
+      {
+        "attempt": 1,
+        "head_sha": "c6920a1973d2255e774b94286c5984782ac76056",
+        "conclusion": "success",
+        "jobs": [
+          {
+            "id": 118453721560,
+            "name": "scope",
+            "status": "completed",
+            "conclusion": "success",
+            "head_sha": "c6920a1973d2255e774b94286c5984782ac76056",
+            "created_at": "2026-10-20T04:24:51Z",
+            "started_at": "2026-10-20T04:24:53Z",
+            "completed_at": "2026-10-20T04:25:02Z",
+            "steps": [
+              {
+                "name": "Post Run actions/checkout@v4",
+                "number": 14,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:25:00Z",
+                "completed_at": "2026-10-20T04:25:01Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 15,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:25:01Z",
+                "completed_at": "2026-10-20T04:25:01Z"
+              }
+            ]
+          },
+          {
+            "id": 118453773608,
+            "name": "test-macos",
+            "status": "completed",
+            "conclusion": "success",
+            "head_sha": "c6920a1973d2255e774b94286c5984782ac76056",
+            "created_at": "2026-10-20T04:25:02Z",
+            "started_at": "2026-10-20T04:25:07Z",
+            "completed_at": "2026-10-20T04:31:13Z",
+            "steps": [
+              {
+                "name": "Post Run actions/checkout@v4",
+                "number": 20,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:31:10Z",
+                "completed_at": "2026-10-20T04:31:10Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 21,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:31:10Z",
+                "completed_at": "2026-10-20T04:31:11Z"
+              }
+            ]
+          },
+          {
+            "id": 118453773621,
+            "name": "test (ubuntu-latest, 2)",
+            "status": "completed",
+            "conclusion": "success",
+            "head_sha": "c6920a1973d2255e774b94286c5984782ac76056",
+            "created_at": "2026-10-20T04:25:02Z",
+            "started_at": "2026-10-20T04:25:04Z",
+            "completed_at": "2026-10-20T04:29:40Z",
+            "steps": [
+              {
+                "name": "Post Run actions/checkout@v4",
+                "number": 28,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:29:38Z",
+                "completed_at": "2026-10-20T04:29:38Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 29,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:29:38Z",
+                "completed_at": "2026-10-20T04:29:38Z"
+              }
+            ]
+          },
+          {
+            "id": 118453773671,
+            "name": "test (ubuntu-latest, 3)",
+            "status": "completed",
+            "conclusion": "success",
+            "head_sha": "c6920a1973d2255e774b94286c5984782ac76056",
+            "created_at": "2026-10-20T04:25:02Z",
+            "started_at": "2026-10-20T04:25:04Z",
+            "completed_at": "2026-10-20T04:30:00Z",
+            "steps": [
+              {
+                "name": "Post Run actions/checkout@v4",
+                "number": 28,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:29:57Z",
+                "completed_at": "2026-10-20T04:29:57Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 29,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:29:57Z",
+                "completed_at": "2026-10-20T04:29:57Z"
+              }
+            ]
+          },
+          {
+            "id": 118453773693,
+            "name": "test (ubuntu-latest, 1)",
+            "status": "completed",
+            "conclusion": "success",
+            "head_sha": "c6920a1973d2255e774b94286c5984782ac76056",
+            "created_at": "2026-10-20T04:25:02Z",
+            "started_at": "2026-10-20T04:25:04Z",
+            "completed_at": "2026-10-20T04:30:38Z",
+            "steps": [
+              {
+                "name": "Post Run actions/checkout@v4",
+                "number": 28,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:30:36Z",
+                "completed_at": "2026-10-20T04:30:36Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 29,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:30:36Z",
+                "completed_at": "2026-10-20T04:30:36Z"
+              }
+            ]
+          },
+          {
+            "id": 118453774622,
+            "name": "backlog",
+            "status": "completed",
+            "conclusion": "skipped",
+            "head_sha": "c6920a1973d2255e774b94286c5984782ac76056",
+            "created_at": "2026-10-20T04:25:02Z",
+            "started_at": "2026-10-20T04:25:02Z",
+            "completed_at": "2026-10-20T04:25:02Z",
+            "steps": []
+          },
+          {
+            "id": 118453775318,
+            "name": "reuse-verified",
+            "status": "completed",
+            "conclusion": "skipped",
+            "head_sha": "c6920a1973d2255e774b94286c5984782ac76056",
+            "created_at": "2026-10-20T04:25:03Z",
+            "started_at": "2026-10-20T04:25:03Z",
+            "completed_at": "2026-10-20T04:25:02Z",
+            "steps": []
+          },
+          {
+            "id": 118455494500,
+            "name": "ci-ok",
+            "status": "completed",
+            "conclusion": "success",
+            "head_sha": "c6920a1973d2255e774b94286c5984782ac76056",
+            "created_at": "2026-10-20T04:31:14Z",
+            "started_at": "2026-10-20T04:31:16Z",
+            "completed_at": "2026-10-20T04:31:19Z",
+            "steps": [
+              {
+                "name": "require the selected CI path to succeed",
+                "number": 2,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:31:17Z",
+                "completed_at": "2026-10-20T04:31:17Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 3,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:31:17Z",
+                "completed_at": "2026-10-20T04:31:17Z"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 39369271316,
+    "event": "pull_request",
+    "head_branch": "feat/p7-fixtures-unit-4",
+    "head_sha": "dbd6118679c911f33c2f4d6f196ebdab8b1e049a",
+    "created_at": "2026-10-20T04:22:56Z",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "run_attempt": 1,
+    "pull_requests": [],
+    "pr": 458,
+    "detail": [
+      {
+        "attempt": 1,
+        "head_sha": "dbd6118679c911f33c2f4d6f196ebdab8b1e049a",
+        "conclusion": "failure",
+        "jobs": [
+          {
+            "id": 118453197124,
+            "name": "scope",
+            "status": "completed",
+            "conclusion": "success",
+            "head_sha": "dbd6118679c911f33c2f4d6f196ebdab8b1e049a",
+            "created_at": "2026-10-20T04:22:57Z",
+            "started_at": "2026-10-20T04:22:59Z",
+            "completed_at": "2026-10-20T04:23:10Z",
+            "steps": [
+              {
+                "name": "Post Run actions/checkout@v4",
+                "number": 14,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:23:07Z",
+                "completed_at": "2026-10-20T04:23:07Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 15,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:23:07Z",
+                "completed_at": "2026-10-20T04:23:07Z"
+              }
+            ]
+          },
+          {
+            "id": 118453255317,
+            "name": "test (ubuntu-latest, 2)",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "head_sha": "dbd6118679c911f33c2f4d6f196ebdab8b1e049a",
+            "created_at": "2026-10-20T04:23:10Z",
+            "started_at": "2026-10-20T04:23:11Z",
+            "completed_at": "2026-10-20T04:24:41Z",
+            "steps": [
+              {
+                "name": "Post Run actions/checkout@v4",
+                "number": 28,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:24:39Z",
+                "completed_at": "2026-10-20T04:24:40Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 29,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:24:40Z",
+                "completed_at": "2026-10-20T04:24:40Z"
+              }
+            ]
+          },
+          {
+            "id": 118453255318,
+            "name": "test (ubuntu-latest, 3)",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "head_sha": "dbd6118679c911f33c2f4d6f196ebdab8b1e049a",
+            "created_at": "2026-10-20T04:23:10Z",
+            "started_at": "2026-10-20T04:23:12Z",
+            "completed_at": "2026-10-20T04:24:43Z",
+            "steps": [
+              {
+                "name": "Post Run actions/checkout@v4",
+                "number": 28,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:24:40Z",
+                "completed_at": "2026-10-20T04:24:41Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 29,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:24:41Z",
+                "completed_at": "2026-10-20T04:24:41Z"
+              }
+            ]
+          },
+          {
+            "id": 118453255383,
+            "name": "test-macos",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "head_sha": "dbd6118679c911f33c2f4d6f196ebdab8b1e049a",
+            "created_at": "2026-10-20T04:23:10Z",
+            "started_at": "2026-10-20T04:23:15Z",
+            "completed_at": "2026-10-20T04:24:46Z",
+            "steps": [
+              {
+                "name": "Post Run actions/checkout@v4",
+                "number": 20,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:24:42Z",
+                "completed_at": "2026-10-20T04:24:43Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 21,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:24:43Z",
+                "completed_at": "2026-10-20T04:24:44Z"
+              }
+            ]
+          },
+          {
+            "id": 118453255401,
+            "name": "test (ubuntu-latest, 1)",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "head_sha": "dbd6118679c911f33c2f4d6f196ebdab8b1e049a",
+            "created_at": "2026-10-20T04:23:10Z",
+            "started_at": "2026-10-20T04:23:12Z",
+            "completed_at": "2026-10-20T04:24:45Z",
+            "steps": [
+              {
+                "name": "Post Run actions/checkout@v4",
+                "number": 28,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:24:41Z",
+                "completed_at": "2026-10-20T04:24:41Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 29,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:24:41Z",
+                "completed_at": "2026-10-20T04:24:41Z"
+              }
+            ]
+          },
+          {
+            "id": 118453256680,
+            "name": "reuse-verified",
+            "status": "completed",
+            "conclusion": "skipped",
+            "head_sha": "dbd6118679c911f33c2f4d6f196ebdab8b1e049a",
+            "created_at": "2026-10-20T04:23:10Z",
+            "started_at": "2026-10-20T04:23:10Z",
+            "completed_at": "2026-10-20T04:23:10Z",
+            "steps": []
+          },
+          {
+            "id": 118453256923,
+            "name": "backlog",
+            "status": "completed",
+            "conclusion": "skipped",
+            "head_sha": "dbd6118679c911f33c2f4d6f196ebdab8b1e049a",
+            "created_at": "2026-10-20T04:23:10Z",
+            "started_at": "2026-10-20T04:23:10Z",
+            "completed_at": "2026-10-20T04:23:10Z",
+            "steps": []
+          },
+          {
+            "id": 118453695249,
+            "name": "ci-ok",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_sha": "dbd6118679c911f33c2f4d6f196ebdab8b1e049a",
+            "created_at": "2026-10-20T04:24:46Z",
+            "started_at": "2026-10-20T04:24:48Z",
+            "completed_at": "2026-10-20T04:24:50Z",
+            "steps": [
+              {
+                "name": "require the selected CI path to succeed",
+                "number": 2,
+                "status": "completed",
+                "conclusion": "failure",
+                "started_at": "2026-10-20T04:24:48Z",
+                "completed_at": "2026-10-20T04:24:49Z"
+              },
+              {
+                "name": "Complete job",
+                "number": 3,
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-20T04:24:49Z",
+                "completed_at": "2026-10-20T04:24:49Z"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

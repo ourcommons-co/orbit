@@ -1,0 +1,108 @@
+01-parent-baseline
+✔ program status change probe prints a reload only when the program or a run log changed (2396.975792ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2594.995917
+Observed stopped processes: 0
+Same-process measurements: {"pid":31604,"wallMs":14.774667,"cpuMs":15.25}
+{"pid":31764,"wallMs":15.056041,"cpuMs":15.621}
+{"pid":31813,"wallMs":15.042875,"cpuMs":15.541}
+{"pid":31874,"wallMs":15.577167,"cpuMs":16.106}
+{"pid":31935,"wallMs":15.434125,"cpuMs":15.948}
+{"pid":31997,"wallMs":15.77325,"cpuMs":16.334}
+{"pid":32058,"wallMs":15.158292,"cpuMs":15.659}
+{"pid":32096,"wallMs":15.405875,"cpuMs":15.896}
+{"pid":32218,"wallMs":15.645167,"cpuMs":16.075}
+{"pid":32219,"wallMs":14.953792,"cpuMs":15.49}
+{"pid":32282,"wallMs":14.282292,"cpuMs":14.739}
+
+
+02-parent-suspended
+✖ program status change probe prints a reload only when the program or a run log changed (4761.708167ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4953.42125
+
+✖ failing tests:
+
+test at tests/ops-program-watch.test.mjs:836:1
+✖ program status change probe prints a reload only when the program or a run log changed (4761.708167ms)
+  AssertionError [ERR_ASSERTION]: the probe CLI took 305.3354589999999 ms, node alone 59.743165999999746 ms
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-program-watch.test.mjs:877:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+Observed stopped processes: 11
+Same-process measurements: {"pid":35173,"wallMs":267.704167,"cpuMs":41.754}
+{"pid":35310,"wallMs":247.163792,"cpuMs":36.651}
+{"pid":35360,"wallMs":248.752792,"cpuMs":31.809}
+{"pid":35533,"wallMs":247.772042,"cpuMs":32.62}
+{"pid":35809,"wallMs":249.46875,"cpuMs":33.695}
+{"pid":35954,"wallMs":252.950417,"cpuMs":32.141}
+{"pid":36064,"wallMs":253.852917,"cpuMs":44.417}
+{"pid":36098,"wallMs":248.156792,"cpuMs":39.964}
+{"pid":36252,"wallMs":257.032833,"cpuMs":49.452}
+{"pid":36254,"wallMs":244.062667,"cpuMs":30.509}
+{"pid":36350,"wallMs":244.411458,"cpuMs":34.807}
+
+
+03-regression-red
+✖ program change-probe own cost excludes a controlled non-execution interval (T-MV9BHCOQA6VR) (1133.207041ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1359.391458
+
+✖ failing tests:
+
+test at tests/ops-program-watch.test.mjs:837:1
+✖ program change-probe own cost excludes a controlled non-execution interval (T-MV9BHCOQA6VR) (1133.207041ms)
+  AssertionError [ERR_ASSERTION]: probe own cost 235.43254100000001 ms; elapsed 296.059208 ms
+      at TestContext.<anonymous> (file://<worktree>/tests/ops-program-watch.test.mjs:851:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+04-regression-green
+✔ program change-probe own cost excludes a controlled non-execution interval (T-MV9BHCOQA6VR) (323.953ms)
+ℹ controlled pause: CPU 43.084 ms; elapsed 255.99987499999997 ms; bootstrap 39.601084 ms; parent 316.85754199999997 ms
+✔ program change-probe cost rejects real startup work above 50 ms (162.11825ms)
+✔ program change-probe cost retains CLI errors and refuses missing measurement (150.812375ms)
+✔ program status change probe prints a reload only when the program or a run log changed (1868.564291ms)
+ℹ probe CPU 14.285 ms; elapsed 13.692792000000004 ms; bootstrap 37.6885 ms; parent 72.53425000000016 ms; in-process CPU 0.526 ms
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2711.23025

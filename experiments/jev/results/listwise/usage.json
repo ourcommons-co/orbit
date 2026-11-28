@@ -1,0 +1,179 @@
+{
+ "version": 1,
+ "source": "Claude Code task notifications for each listwise subagent (total tokens, tool uses, wall duration). The harness reports one total per subagent, not an input/output split or cache buckets.",
+ "billing": "subscription (Claude Code plan); no per-token cash charge",
+ "runs": [
+  {
+   "partition": "development",
+   "family": "cache",
+   "candidate_order": "lexical",
+   "subagent_tokens": 52880,
+   "tool_uses": 2,
+   "duration_ms": 53447
+  },
+  {
+   "partition": "development",
+   "family": "memory",
+   "candidate_order": "lexical",
+   "subagent_tokens": 54733,
+   "tool_uses": 2,
+   "duration_ms": 61954
+  },
+  {
+   "partition": "development",
+   "family": "templates",
+   "candidate_order": "lexical",
+   "subagent_tokens": 54265,
+   "tool_uses": 2,
+   "duration_ms": 64531
+  },
+  {
+   "partition": "development",
+   "family": "brainstorm",
+   "candidate_order": "lexical",
+   "subagent_tokens": 78649,
+   "tool_uses": 3,
+   "duration_ms": 117756
+  },
+  {
+   "partition": "held-out",
+   "family": "usage",
+   "candidate_order": "lexical",
+   "subagent_tokens": 52272,
+   "tool_uses": 3,
+   "duration_ms": 46364
+  },
+  {
+   "partition": "held-out",
+   "family": "usage",
+   "candidate_order": "reversed",
+   "subagent_tokens": 53289,
+   "tool_uses": 2,
+   "duration_ms": 58634
+  },
+  {
+   "partition": "held-out",
+   "family": "messages",
+   "candidate_order": "lexical",
+   "subagent_tokens": 55724,
+   "tool_uses": 3,
+   "duration_ms": 54990
+  },
+  {
+   "partition": "held-out",
+   "family": "routes",
+   "candidate_order": "lexical",
+   "subagent_tokens": 52130,
+   "tool_uses": 2,
+   "duration_ms": 38848
+  },
+  {
+   "partition": "held-out",
+   "family": "quota",
+   "candidate_order": "lexical",
+   "subagent_tokens": 52442,
+   "tool_uses": 2,
+   "duration_ms": 48479
+  },
+  {
+   "partition": "held-out",
+   "family": "quota",
+   "candidate_order": "reversed",
+   "subagent_tokens": 52892,
+   "tool_uses": 2,
+   "duration_ms": 49115
+  },
+  {
+   "partition": "held-out",
+   "family": "messages",
+   "candidate_order": "reversed",
+   "subagent_tokens": 54558,
+   "tool_uses": 2,
+   "duration_ms": 66982
+  },
+  {
+   "partition": "held-out",
+   "family": "resume",
+   "candidate_order": "lexical",
+   "subagent_tokens": 53736,
+   "tool_uses": 2,
+   "duration_ms": 66732
+  },
+  {
+   "partition": "held-out",
+   "family": "resume",
+   "candidate_order": "reversed",
+   "subagent_tokens": 53721,
+   "tool_uses": 2,
+   "duration_ms": 67291
+  },
+  {
+   "partition": "held-out",
+   "family": "collision",
+   "candidate_order": "lexical",
+   "subagent_tokens": 53472,
+   "tool_uses": 2,
+   "duration_ms": 53473
+  },
+  {
+   "partition": "held-out",
+   "family": "routes",
+   "candidate_order": "reversed",
+   "subagent_tokens": 74371,
+   "tool_uses": 3,
+   "duration_ms": 69893
+  },
+  {
+   "partition": "held-out",
+   "family": "menu",
+   "candidate_order": "lexical",
+   "subagent_tokens": 55096,
+   "tool_uses": 2,
+   "duration_ms": 61685
+  },
+  {
+   "partition": "held-out",
+   "family": "menu",
+   "candidate_order": "reversed",
+   "subagent_tokens": 55888,
+   "tool_uses": 2,
+   "duration_ms": 75326
+  },
+  {
+   "partition": "held-out",
+   "family": "delivery",
+   "candidate_order": "lexical",
+   "subagent_tokens": 55884,
+   "tool_uses": 2,
+   "duration_ms": 71142
+  },
+  {
+   "partition": "held-out",
+   "family": "collision",
+   "candidate_order": "reversed",
+   "subagent_tokens": 77743,
+   "tool_uses": 3,
+   "duration_ms": 95355
+  },
+  {
+   "partition": "held-out",
+   "family": "delivery",
+   "candidate_order": "reversed",
+   "subagent_tokens": 58740,
+   "tool_uses": 3,
+   "duration_ms": 81092
+  }
+ ],
+ "totals": {
+  "subagent_runs": 20,
+  "subagent_tokens": 1152485,
+  "tool_uses": 46,
+  "model_requests_upper_bound": 66,
+  "model_requests_basis": "one model turn per tool use plus a final turn; harness-internal retries unobservable",
+  "api_equivalent_basis": "Estimate, not a charge. Low: every token at the Haiku 4.5 input price (USD 1/MTok). High: adds the output premium (USD 4/MTok more) on at most 4,000 output tokens per run (each output file is about 3 KB). The harness gives no input/output/cache split; cache reads would lower it.",
+  "api_equivalent_usd_estimate": [
+   1.1525,
+   1.4725
+  ]
+ }
+}

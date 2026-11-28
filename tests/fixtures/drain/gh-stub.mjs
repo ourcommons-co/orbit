@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+// The drain tests' stand-in for `gh`: `gh pr list` over the pull requests the agent stub and the tests wrote to
+// <base>/prs/<number>.json, filtered by --state (open, merged, all) and --head. <base>/gh-fail makes every call fail,
+// as a logged-out gh does. pr create records the submitted body; gh-create-fail fails only publication.
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const base = process.env.DRAIN_STUB, argv = process.argv.slice(2);
+const opt = (name) => { const i = argv.indexOf(name); return i === -1 ? null : argv[i + 1]; };
+if (existsSync(join(base, 'gh-fail'))) { console.error('gh: not logged in'); process.exit(1); }
+if (argv[0] === 'pr' && argv[1] === 'create') {
+  const body = readFileSync(opt('--body-file') === '-' ? 0 : opt('--body-file'), 'utf8');
+  appendFileSync(join(base, 'pr-create.jsonl'), `${JSON.stringify({ args: argv, body, cwd: process.cwd() })}\n`);
+  if (existsSync(join(base, 'gh-create-fail'))) { console.error('gh: publication refused'); process.exit(1); }
+  const pr = { number: 900, url: 'https://example.invalid/project/pull/900', state: 'OPEN',
+    headRefName: opt('--head'), baseRefName: opt('--base'), title: opt('--title'), body };
+  mkdirSync(join(base, 'prs'), { recursive: true });
+  writeFileSync(join(base, 'prs', '900.json'), JSON.stringify(pr));
+  console.log(pr.url);
+  process.exit(0);
+}
+if (argv[0] !== 'pr' || argv[1] !== 'list') { console.error(`gh stub: unsupported: ${argv.join(' ')}`); process.exit(1); }
+const dir = join(base, 'prs'), state = (opt('--state') ?? 'open').toUpperCase(), head = opt('--head');
+const all = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8'))) : [];
+console.log(JSON.stringify(all.filter((p) => (state === 'ALL' || p.state === state) && (!head || p.headRefName === head))));

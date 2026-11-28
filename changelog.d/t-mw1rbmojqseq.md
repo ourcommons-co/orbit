@@ -1,0 +1,1 @@
+- `orbit update` now serialises activation with run starts, journals phases, checks real commands and restores last-good on failure; `orbit update --rollback` restores the checkout and dependencies but cannot undo plugin or adopter writes. Preview without activation with `--check`; there is no opt-out from the safety gate.

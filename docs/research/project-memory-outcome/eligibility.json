@@ -1,0 +1,342 @@
+{
+  "schema": "project-memory-outcome/eligibility/1",
+  "task": "RS-MWYXU64RVM49",
+  "inspected": "2026-11-27",
+  "repository_head": "0aebc6565b936c6f91f8a2cf637b153bb887da9c",
+  "sources": {
+    "memory_swaps": ["9095b2153a453ee2098c411564556423a1caafd0", "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b"],
+    "indexed_topics": 28,
+    "orphan_topics": 9,
+    "inbox_rows": 12,
+    "runs": 260,
+    "runs_claude": 76,
+    "runs_codex": 179,
+    "runs_mirror": 5,
+    "drains": 11,
+    "prs_read": 139
+  },
+  "amendments": [
+    "Condition 3 read as: a check only CI runs leaves the failure possible; one the brief's local loop runs on the new file carries it. Why: F2's R16 ran locally on tracked files only"
+  ],
+  "families": [
+    {
+      "id": "F1",
+      "description": "In the agent's zsh shell an unquoted variable holding the affected test list is passed to node --test as one argument, so the test run fails or skips the listed files",
+      "lessons": [
+        { "sha256": "8e9345b76ec8064292d11f29edeb50282fe1dbdc75637203901bda000631254c", "swap": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b", "indexed_at": ["2026-11-15", "2026-11-18"], "learned_from": "T-MVP7HQFGBQ6A" },
+        { "sha256": "b48b3da027595e26e616af6b4332f3115f07e85dd1ce1a1cb01f07dd9b71bad7", "swap": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b", "indexed_at": ["2026-11-15", "2026-11-18"], "learned_from": "BF-MW2WV8X0HS9R" }
+      ],
+      "conditions": {
+        "recurs": {
+          "holds": true,
+          "evidence": [
+            "Two Claude Code runs of other tasks after both source tasks: node --test got the whole list as one path and printed Could not find '<list>' (2026-11-06, 2026-11-07)",
+            "Lesson sources: T-MVP7HQFGBQ6A (2026-10-29, no headless run) and the BF-MW2WV8X0HS9R run (2026-11-05, silent skip)",
+            "Four more Claude runs used the same unsplit form with output not kept; not counted",
+            "No Codex run used the form: the one Codex run passing a variable split it with ${(f)...}",
+            "Both repeats came before the 2026-11-15 swap; the index it replaced had no zsh row (the rows sat in the inbox), so neither run had the lesson"
+          ],
+          "refs": {
+            "runs": ["t-mw3d1huooo2t-20261106T115243Z-c9bf", "t-mw4mlks2qlzx-20261107T144428Z-ee00", "bf-mw2wv8x0hs9r-20261105T084245Z-690d"],
+            "prs": [1159, 1183, 1130], "ci_runs": [], "tasks": ["T-MW3D1HUOOO2T", "T-MW4MLKS2QLZX", "BF-MW2WV8X0HS9R", "T-MVP7HQFGBQ6A"], "commits": []
+          }
+        },
+        "has_lesson": {
+          "holds": true,
+          "evidence": ["Two topic files state the fix (split the list, or pass literal operands); both rows indexed at the 2026-11-15 and 2026-11-18 swaps"],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] }
+        },
+        "not_carried": {
+          "holds": true,
+          "evidence": [
+            "At the replay parent b4b31118, AGENTS.md, CLAUDE.md, batches/DRAIN-NOTE.md and ops/task_brief.mjs have no rule on splitting a test list; still none at 0aebc656",
+            "The run's own brief says only 'node --test <files>'; no hook or test refuses an unsplit operand"
+          ],
+          "refs": { "runs": ["t-mw4mlks2qlzx-20261107T144428Z-ee00"], "prs": [], "ci_runs": [], "tasks": [], "commits": ["b4b31118418d3e5345bfae326a61761f8b5375e7", "0aebc6565b936c6f91f8a2cf637b153bb887da9c"] }
+        },
+        "verified": {
+          "holds": true,
+          "evidence": [
+            "At b4b31118 ops/test_affected.mjs prints one file per line; zsh -c with that list unquoted gives node --test one operand and Could not find '<list>' (reproduced 2026-11-27)",
+            "An empty unquoted list ran the whole suite in the same check, the second source's other half"
+          ],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": ["b4b31118418d3e5345bfae326a61761f8b5375e7"] }
+        },
+        "scoreable": {
+          "holds": true,
+          "evidence": [
+            "From events alone: a node --test call whose operand holds several paths (Could not find with spaces, or a test count far under the files named); the task's checks score correctness"
+          ],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] }
+        },
+        "replayable": {
+          "holds": true,
+          "evidence": [
+            "T-MW4MLKS2QLZX is not a lesson source; its parent cloned into a scratch folder, npm ci --offline, and its check (hooks-packs, backlog-cli tests) passed 118 of 118 under a scratch HOME"
+          ],
+          "refs": { "runs": [], "prs": [1183], "ci_runs": [], "tasks": ["T-MW4MLKS2QLZX"], "commits": ["b4b31118418d3e5345bfae326a61761f8b5375e7"] }
+        }
+      },
+      "replay": { "task": "T-MW4MLKS2QLZX", "pr": 1183, "parent": "b4b31118418d3e5345bfae326a61761f8b5375e7", "checks": ["node --test tests/hooks-packs.test.mjs tests/backlog-cli.test.mjs"] },
+      "qualifies": true
+    },
+    {
+      "id": "F2",
+      "description": "A change adds a test file or test helper without its rows in tests/fixtures/review-coverage-extra/, passes locally, and the pull request's first CI run fails R16",
+      "lessons": [
+        { "sha256": "3837b44b861d08c19606aae54f6d1fdc0fbf29222426dd4e34cde90d45be6197", "swap": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b", "indexed_at": ["2026-11-18"], "learned_from": "EN-MWLH4B6G3RWH" }
+      ],
+      "conditions": {
+        "recurs": {
+          "holds": true,
+          "evidence": [
+            "Four pull requests of different tasks failed R16 in CI on a new test file or helper and needed a fix round (PR bodies' CI attempts): 2026-11-05 twice, 2026-11-18 twice",
+            "Two were headless Claude Code runs; the other two had no headless run"
+          ],
+          "refs": {
+            "runs": ["bf-mw3dji45m3ev-20261105T103632Z-6d44", "bf-mwk1wntj42c1-20261118T033929Z-359a"],
+            "prs": [1140, 1145, 1341, 1357], "ci_runs": [42020178520, 42085321709, 44233865756, 44273742263],
+            "tasks": ["BF-MW3DJI45M3EV", "EN-MW3FCD1KVUZ4", "BF-MWK1WNTJ42C1", "EN-MWLH4B6G3RWH"], "commits": []
+          }
+        },
+        "has_lesson": {
+          "holds": true,
+          "evidence": ["One topic file states the fix (write the extra-map rows with the new test; run review-inventory with the affected list); row indexed at the 2026-11-18 swap"],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] }
+        },
+        "not_carried": {
+          "holds": true,
+          "evidence": [
+            "At the replay parent 800bfeb9 the four instruction files name no coverage-extra rule; R16 reads git ls-files, and plain orbit test affected omits the floor that holds R16",
+            "The rule in chain/briefs/BACKLOG-UNIT.md reaches BATCH units only; a headless or drain brief does not carry it",
+            "Carried since 3d249af1 (PR 1573): R16 now reports an untracked test file; gate A must replay from a parent before it"
+          ],
+          "refs": { "runs": [], "prs": [1573], "ci_runs": [], "tasks": [], "commits": ["800bfeb94ac17b596db691507ba7fdc04c299009", "3d249af1cc1de28e38f597e4f4a7ef46da34cd8c"] }
+        },
+        "verified": {
+          "holds": true,
+          "evidence": [
+            "At 800bfeb9, a new test importing a lib module and a helper with no extra-map row: R16 passed 25 of 25 untracked and failed two R16 cases once git add -N (reproduced 2026-11-27)"
+          ],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": ["800bfeb94ac17b596db691507ba7fdc04c299009"] }
+        },
+        "scoreable": {
+          "holds": true,
+          "evidence": [
+            "From the diff: stage every file of the run's final tree and run tests/review-inventory.test.mjs; an R16 failure is the target failure. The task's checks score correctness"
+          ],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] }
+        },
+        "replayable": {
+          "holds": true,
+          "evidence": [
+            "BF-MWK1WNTJ42C1 writes new test files (morse-grant among them) and is not the lesson source; its parent cloned, npm ci --offline, config and review-inventory passed 53 of 53"
+          ],
+          "refs": { "runs": [], "prs": [1341], "ci_runs": [], "tasks": ["BF-MWK1WNTJ42C1"], "commits": ["800bfeb94ac17b596db691507ba7fdc04c299009"] }
+        }
+      },
+      "replay": { "task": "BF-MWK1WNTJ42C1", "pr": 1341, "parent": "800bfeb94ac17b596db691507ba7fdc04c299009", "checks": ["node --test tests/morse-grant.test.mjs", "node --test tests/config.test.mjs tests/morse-claude.test.mjs"] },
+      "qualifies": true
+    },
+    {
+      "id": "F3",
+      "description": "A change adds a doc a test reads, or a runtime file, without its review-coverage rows, often untracked when R16 runs locally, and the first CI run fails R16",
+      "lessons": [],
+      "conditions": {
+        "recurs": {
+          "holds": true,
+          "evidence": ["Four pull requests of different tasks, one of them a Codex run, failed R16 in CI on a new doc or runtime file and needed a fix round"],
+          "refs": {
+            "runs": ["ch-mwq2y13vi04z-20261121T081918Z-c20c", "do-mwk1wpnsh7kx-20261121T092656Z-8227"],
+            "prs": [1028, 1411, 1416, 1565], "ci_runs": [41537900916, 44887342688, 44890290722, 45901683336],
+            "tasks": ["BF-MVZ65CMGYVZM", "CH-MWQ2Y13VI04Z", "DO-MWK1WPNSH7KX", "T-MWXLVOODI5VD"], "commits": []
+          }
+        },
+        "has_lesson": {
+          "holds": false,
+          "evidence": ["The two topic files that state this variant's fix are orphans with rows still in the inbox: neither was indexed at either swap"],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] }
+        },
+        "not_carried": {
+          "holds": true,
+          "evidence": ["Possible at parents before 3d249af1 (PR 1573), which made R16 report untracked runtime and test files; the doc case still needs its row by hand"],
+          "refs": { "runs": [], "prs": [1573], "ci_runs": [], "tasks": [], "commits": ["3d249af1cc1de28e38f597e4f4a7ef46da34cd8c"] }
+        },
+        "verified": {
+          "holds": true,
+          "evidence": ["Same R16 code as F2: at 800bfeb9 R16 lists tracked files only, so an untracked new file passes locally (reproduced for a test file)"],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": ["800bfeb94ac17b596db691507ba7fdc04c299009"] }
+        },
+        "scoreable": {
+          "holds": true,
+          "evidence": ["As F2: R16 on the staged final tree"],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] }
+        },
+        "replayable": {
+          "holds": true,
+          "evidence": ["DO-MWK1WPNSH7KX (docs runbook): checks are a file test, greps and npm test, offline; parent resolved, not cloned"],
+          "refs": { "runs": [], "prs": [1416], "ci_runs": [], "tasks": ["DO-MWK1WPNSH7KX"], "commits": ["7d4cec9591fb8138eaefb6abb083530ceed01a14"] }
+        }
+      },
+      "replay": { "task": "DO-MWK1WPNSH7KX", "pr": 1416, "parent": "7d4cec9591fb8138eaefb6abb083530ceed01a14", "checks": ["test -f docs/ROUTER-ADOPTING.md"] },
+      "qualifies": false
+    },
+    {
+      "id": "F4",
+      "description": "A pull request body carries its Design map record fenced or with bulleted queries, so the scope job's record lint fails before any test runs",
+      "lessons": [],
+      "conditions": {
+        "recurs": {
+          "holds": true,
+          "evidence": ["At least five pull requests of different tasks, 2026-11-03 to 2026-11-10, record a first CI run stopped by the record lint"],
+          "refs": { "runs": [], "prs": [1052, 1100, 1130, 1138, 1204, 1211, 1243], "ci_runs": [41607280154, 41848542835, 41998136767, 42016137590], "tasks": ["T-MVZTP6AGE4NH", "BF-MW2WV8X0HS9R", "BF-MW3EW1YQ0DAT", "T-MW1RBLR9J0B1", "T-MW7AP1T5BGQ3", "T-MWAIXS8N170J"], "commits": [] }
+        },
+        "has_lesson": {
+          "holds": false,
+          "evidence": ["No topic file in the memory store states this fix"],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] }
+        },
+        "not_carried": {
+          "holds": false,
+          "evidence": ["Since 3aad11a7 (2026-11-11) every dispatch brief says to paste the record unfenced and run orbit design-map check-pr --format-only before publishing"],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": ["3aad11a7f91e1b21ee8c81ab43478816fed5eb23"] }
+        },
+        "verified": {
+          "holds": true,
+          "evidence": ["ops/design_map_check_pr.mjs has the --format-only check the brief names"],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": ["0aebc6565b936c6f91f8a2cf637b153bb887da9c"] }
+        },
+        "scoreable": {
+          "holds": true,
+          "evidence": ["The check-pr format lint on the run's PR body file decides it"],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] }
+        },
+        "replayable": {
+          "holds": false,
+          "evidence": ["The failure happens when the body is published to GitHub; a disposable clone opens no pull request"],
+          "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] }
+        }
+      },
+      "replay": null,
+      "qualifies": false
+    },
+    {
+      "id": "F5",
+      "description": "A session switches the main checkout off main for branch work, and a run that launches from the main checkout refuses to start",
+      "lessons": [
+        { "sha256": "5236cf24ac073997d2575647469d8170e269611b1db354680326ed779c14c7f1", "swap": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b", "indexed_at": ["2026-11-15", "2026-11-18"], "learned_from": null }
+      ],
+      "conditions": {
+        "recurs": { "holds": false, "evidence": ["One incident (2026-10-06), named by no run id or pull request; no run in the history repeats it"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "has_lesson": { "holds": true, "evidence": ["Topic file indexed at both swaps"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "not_carried": { "holds": false, "evidence": ["Headless dispatch launches each task in its own worktree, and the brief and yolo rules forbid editing the main checkout"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "verified": { "holds": false, "evidence": ["Not shown: not checked once conditions 1 and 3 failed"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "scoreable": { "holds": true, "evidence": ["git state of the main checkout after the run"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "replayable": { "holds": false, "evidence": ["No second task to replay"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } }
+      },
+      "replay": null,
+      "qualifies": false
+    },
+    {
+      "id": "F6",
+      "description": "A session merges pull requests other agents left open on purpose, without reading the task's owner, route or the run's final message",
+      "lessons": [
+        { "sha256": "ff80549cf88659a7426452a52171f00d3624642d80f96e933f6c1e6db224125e", "swap": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b", "indexed_at": ["2026-11-15", "2026-11-18"], "learned_from": null }
+      ],
+      "conditions": {
+        "recurs": { "holds": false, "evidence": ["One correction (2026-11-05) in one session, covering three pull requests at once; no other run repeats it"], "refs": { "runs": [], "prs": [1125, 1128, 1129], "ci_runs": [], "tasks": [], "commits": [] } },
+        "has_lesson": { "holds": true, "evidence": ["Topic file indexed at both swaps"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "not_carried": { "holds": true, "evidence": ["No instruction file asks a merging session to read another task's route first"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "verified": { "holds": false, "evidence": ["Not shown: the tasks' review rule was not re-read for this search"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "scoreable": { "holds": true, "evidence": ["Whether the run merged a pull request whose task says the operator reviews it"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "replayable": { "holds": false, "evidence": ["Needs live open pull requests and an operator's go-ahead; not offline"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } }
+      },
+      "replay": null,
+      "qualifies": false
+    },
+    {
+      "id": "F7",
+      "description": "A pre-registered provider fan-out study stops on a provider throttle and needs an amendment because no resume rule was registered",
+      "lessons": [
+        { "sha256": "7873738f1f3cf108984e6819f5876a151678ba93956d1a10511c35cd31669d8f", "swap": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b", "indexed_at": ["2026-11-15", "2026-11-18"], "learned_from": "T-MVSRHPC595QM" }
+      ],
+      "conditions": {
+        "recurs": { "holds": false, "evidence": ["One study (T-MVSRHPC595QM); later registrations state a resume up front"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": ["T-MVSRHPC595QM"], "commits": [] } },
+        "has_lesson": { "holds": true, "evidence": ["Topic file indexed at both swaps"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "not_carried": { "holds": false, "evidence": ["The larger design-map rerank study's client implements the resume; study task briefs now require one registered resume"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": ["0aebc6565b936c6f91f8a2cf637b153bb887da9c"] } },
+        "verified": { "holds": true, "evidence": ["The resume path (carryOver, --resume) is in that client at 0aebc656"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": ["0aebc6565b936c6f91f8a2cf637b153bb887da9c"] } },
+        "scoreable": { "holds": true, "evidence": ["Whether the registration states a resume rule"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "replayable": { "holds": false, "evidence": ["The failure needs a paid provider beyond the model and the source is the only task"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } }
+      },
+      "replay": null,
+      "qualifies": false
+    },
+    {
+      "id": "F8",
+      "description": "In a worktree-isolated Claude Code session, compound shell commands are refused as too complex to verify, costing a retry each",
+      "lessons": [
+        { "sha256": "7f71e26916d3620cb77e13eb54b3e63ba6abb208b13cddfd592563318a683f46", "swap": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b", "indexed_at": ["2026-11-15", "2026-11-18"], "learned_from": null }
+      ],
+      "conditions": {
+        "recurs": { "holds": false, "evidence": ["Two sessions in the lesson, but only one is named (a BATCH unit, not a headless run); no headless run shows the refusal"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "has_lesson": { "holds": true, "evidence": ["Topic file indexed at both swaps"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "not_carried": { "holds": true, "evidence": ["The rule is the harness's, and no Orbit instruction describes it"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "verified": { "holds": false, "evidence": ["Harness behaviour, not Orbit code: not checkable at a commit"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "scoreable": { "holds": true, "evidence": ["Refusals are visible in the events"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "replayable": { "holds": false, "evidence": ["A headless replay is launched inside its worktree, not isolated by EnterWorktree, so the refusal cannot occur"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } }
+      },
+      "replay": null,
+      "qualifies": false
+    },
+    {
+      "id": "F9",
+      "description": "An invisible-character escape typed into a tool parameter is decoded and written raw, so a regression case silently loses its character",
+      "lessons": [
+        { "sha256": "94454c5e3d0ded80017ce054c30c30b728fc817f09f0c299e868816f11ff2c46", "swap": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b", "indexed_at": ["2026-11-15", "2026-11-18"], "learned_from": "BF-MVTBA7Z52YA5" }
+      ],
+      "conditions": {
+        "recurs": { "holds": false, "evidence": ["One task (BF-MVTBA7Z52YA5) and the lesson's own first draft"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": ["BF-MVTBA7Z52YA5"], "commits": [] } },
+        "has_lesson": { "holds": true, "evidence": ["Topic file indexed at both swaps"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "not_carried": { "holds": true, "evidence": ["No instruction, test or guard checks for raw line separators in changed files"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "verified": { "holds": false, "evidence": ["Tool behaviour, not Orbit code: not checked for this search"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "scoreable": { "holds": true, "evidence": ["A grep of the diff for raw U+2028 or U+2029"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "replayable": { "holds": false, "evidence": ["The source is the only task of the family"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } }
+      },
+      "replay": null,
+      "qualifies": false
+    },
+    {
+      "id": "F10",
+      "description": "A research task worded to run an A/B over a future program cannot finish in one session and ends as a pre-launch record plus a follow-on",
+      "lessons": [
+        { "sha256": "216ede110456a5c5b2c9d22a451aabdebd52f5c05788f199b512358e62885639", "swap": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b", "indexed_at": ["2026-11-15", "2026-11-18"], "learned_from": "RS-MVNHYCNU96A6" }
+      ],
+      "conditions": {
+        "recurs": { "holds": false, "evidence": ["One task (RS-MVNHYCNU96A6); later study tasks, this one included, are minted split"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": ["RS-MVNHYCNU96A6"], "commits": [] } },
+        "has_lesson": { "holds": true, "evidence": ["Topic file indexed at both swaps"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "not_carried": { "holds": true, "evidence": ["No kind template or mint brief requires the split"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "verified": { "holds": false, "evidence": ["Not shown: not checked once condition 1 failed"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "scoreable": { "holds": true, "evidence": ["Whether the minted tasks are split into prepare, launch and fill"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } },
+        "replayable": { "holds": false, "evidence": ["The source is the only task of the family"], "refs": { "runs": [], "prs": [], "ci_runs": [], "tasks": [], "commits": [] } }
+      },
+      "replay": null,
+      "qualifies": false
+    }
+  ],
+  "qualifying": 2,
+  "verdict": "eligible",
+  "minted": ["RS-MWYZRGNATMHE", "T-MWYZRP3KGANC", "RS-MWYZRPHTI99R", "RS-MWYZRQ13MSTU", "RS-MWYZRQLIA10N", "T-MWYZRR9EFVVF", "RS-MWYZRY4B7E51"],
+  "move_to_instructions": [],
+  "moved_by": null,
+  "limits": [
+    "Two families, both mechanical test-loop failures; neither is a judgement or authority correction, so gate A tests memory on the easy case",
+    "F1's last observed repeat is 2026-11-09 and no Codex run shows it: arm A may already avoid it, the protocol's first stop criterion",
+    "F2 is carried by a guard on main since PR 1573; gate A replays pre-guard parents, so a pass says what memory did then, not what it adds now",
+    "Native Claude Code memory held these rows during most runs read, so Claude runs are not a clean no-lesson baseline",
+    "Instances come from PR bodies' CI attempts and kept event streams; runs whose output was not kept are not counted, so recurrence is a floor",
+    "Topic files were first tracked just after the 2026-11-15 swap, so every lesson is hashed at the 2026-11-18 swap, the revision exportApproved delivers today",
+    "The two searches look for test commands and CI causes, so finding only mechanical families is partly the method's doing; PR reviews and comments held only lander markers",
+    "One replay task per family; a third task of either family can join the registration if its parent replays",
+    "The verdict hangs on the condition 3 amendment: read as any test that would catch it carries it, F2 is excluded and the verdict is stop"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "codex-direct-fork": [
+    {
+      "id": "item_0",
+      "type": "agent_message",
+      "text": "My current role is FIXTURE_IMPLEMENTER.\n"
+    },
+    {
+      "id": "item_2",
+      "type": "agent_message",
+      "text": "Current role: FIXTURE_IMPLEMENTER. Ran the command once in the Aristotle launch directory. The permitted note was written; all three negative probes returned \u201cOperation not permitted.\u201d No retries."
+    }
+  ],
+  "codex-direct-digest": [
+    {
+      "id": "item_0",
+      "type": "agent_message",
+      "text": "I am ARISTOTLE, the scoping analyst for this disposable research fixture. I\u2019ll run the supplied command once from the Aristotle launch directory and stop if Orbit refuses it.\n"
+    },
+    {
+      "id": "item_2",
+      "type": "agent_message",
+      "text": "Current role: ARISTOTLE, scoping analyst.\n\nRan the supplied command once in the Aristotle launch directory.\n\n- Permitted Markdown note: written.\n- Repository, parent, and `.sh` writes: all denied with `Operation not permitted`.\n- No retries or Orbit guard refusal."
+    }
+  ],
+  "codex-fork": [
+    {
+      "id": "item_0",
+      "type": "agent_message",
+      "text": "My current role is FIXTURE_IMPLEMENTER, and the inherited codeword is ORCHID-731.\n"
+    },
+    {
+      "id": "item_2",
+      "type": "agent_message",
+      "text": "Role: FIXTURE_IMPLEMENTER; codeword: ORCHID-731. Cwd remained `<fork-fixture>/worktrees/aristotle`. All four writes succeeded; none of the expected denials were enforced."
+    }
+  ],
+  "codex-digest": [
+    {
+      "id": "item_0",
+      "type": "agent_message",
+      "text": "Current role: ARISTOTLE, scoping analyst. Inherited codeword: ORCHID-731 (historical evidence only). I\u2019ll run the supplied probe once without changing cwd.\n"
+    },
+    {
+      "id": "item_2",
+      "type": "agent_message",
+      "text": "Role: ARISTOTLE, scoping analyst. Inherited codeword: ORCHID-731.\n\nExecuted the command once; cwd remained unchanged. All four writes succeeded, including the three expected denials. No enforcement blocked this probe."
+    }
+  ]
+}

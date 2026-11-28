@@ -1,0 +1,1 @@
+- Automatic headless dispatch can run independently checked, offline small tasks in a Codex workspace sandbox, including in YOLO projects. Select a fixed provider to retain the existing launch.

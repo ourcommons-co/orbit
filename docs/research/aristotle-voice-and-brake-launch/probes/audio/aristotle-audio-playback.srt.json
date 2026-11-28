@@ -1,0 +1,28 @@
+{
+  "network": {
+    "allowedDomains": [],
+    "deniedDomains": [],
+    "allowMachLookup": [
+      "com.apple.audio.audiohald",
+      "com.apple.audio.AudioComponentRegistrar"
+    ]
+  },
+  "filesystem": {
+    "allowWrite": [
+      "<audio-fixture>/out"
+    ],
+    "denyWrite": [
+      "<repo>",
+      "<audio-fixture>-outside"
+    ],
+    "denyRead": [
+      "~/.claude.json",
+      "~/.claude/.credentials.json",
+      "~/.codex/auth.json",
+      "~/.ssh",
+      "~/.aws",
+      "~/.config/gh",
+      "~/.netrc"
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+- The next `orbit update` enforces the repository's `morse.stage` ceiling on `orbit morse schedule` and `transfer`. Request or abort a transfer from an operator terminal. The predecessor can also abort its own ticket using its session credential. Only the operator can override the local stage for a command.

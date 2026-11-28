@@ -1,0 +1,4 @@
+{
+  "docs/DRAIN.md": "tests/operator-docs.test.mjs",
+  "chain/program.mjs": "tests/operator-docs.test.mjs"
+}

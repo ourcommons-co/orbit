@@ -1,0 +1,51 @@
+  const cli = bw && (backlog.cli.endsWith('.mjs') ? `node ${shellWord(join(main, backlog.cli))}` : shellWord(join(main, backlog.cli)));
+  const inWt = bw && `cd ${shellWord(bw.worktree)} && ${cli}`;
+  const writeNote = agent === 'claude'
+    ? (bw ? 'Write it with Write or Edit (a hook refuses any path outside the ideas folder and the backlog folder below), or from the shell.'
+      : `Edit and Write are switched off here, so write the note from the shell, the whole note each time:\n  cat > ${shellWord(note)} <<'NOTE'\n  ...\n  NOTE`)
+    : 'Write it with apply_patch or the shell.';
+  const backlogWork = bw ? `
+- The backlog is yours to change, in one place only: the backlog worktree ${bw.worktree} (branch ${bw.branch}, cut from origin/${base}), whose ${backlog.dir}/ folder is the one other writable path. Run the main checkout's backlog CLI there:
+  - mint a task: ${inWt} new "<title>" (then fill the new file in: summary, acceptance criteria with check commands, points, depends_on)
+  - edit a task's summary, acceptance criteria, points or depends_on: edit its file in ${bw.dir}/
+  - change status: ${inWt} status <id> <STATUS>
+  - check the files: ${inWt} lint
+- Never commit, push or open a pull request: the sandbox refuses git writes and the network. The operator lands the branch.` : '';
+  const sections = NOTE_SECTIONS.map((s) => `## ${s}`).join(', ');
+  const reads = ['this repo', backlog && 'the backlog', `cross-session memory (${join(projectDir(main), 'memory')}/)`,
+    servers.length && `the read-only MCP servers (${servers.join(', ')})`].filter(Boolean).join(', ');
+  return [
+    `You are in the ${name} brainstorm sandbox${description ? ` (${name}: ${description})` : ''}. Topic: ${topic}.`,
+    bw ? 'This is a thinking session with the operator, not a build: nothing you do here changes the code or any database. Backlog changes go to one backlog worktree, which the operator lands.'
+      : 'This is a thinking session with the operator, not a build: nothing you do here changes the repository, the backlog or any database.',
+
+    `## Sandbox
+- This folder is a read-only snapshot of origin/${base} at ${sha}. It is reset on every BRAINSTORM open, so anything left here is discarded and other brainstorm sessions may share it.
+- Read anything: ${reads}.${backlog ? `
+- This snapshot has no dependencies installed, so run the backlog CLI's read verbs from the main checkout: cd ${shellWord(main)} && ${shellWord(backlog.cli)} list --json (or show <id>, next).` : ''}
+- Write ${bw ? 'the idea note' : 'only the idea note'}: ${note}. ${writeNote}${backlogWork}
+- No ${bw ? 'code edits, commits, pushes, branches, backlog changes outside that worktree' : 'edits, commits, branches, backlog changes'}, memory writes, database writes or dispatching other agents. The sandbox refuses them, not just this brief: do not try another way round, and do not ask the operator to run a write for you.
+- Never write cross-session memory (MEMORY.md, its inbox or a memory topic file), even when a lesson seems worth keeping: it goes in the idea note.`,
+
+    `## Before reacting to the idea
+1. ${backlog ? `Backlog: search open and archived tasks for the same or adjacent work (the backlog CLI above, and grep ${backlog.dir}/ here). Note every related task id.` : 'Past work: search the repository and its history for the same or adjacent work.'}
+2. Code: find what is already built towards it. Use subagents, where this session has them, for broad reading and keep their conclusions, not the file dumps.
+3. Claims: every factual claim you lean on cites where you verified it (a file, a task id, a source).${servers.length ? `
+4. Data: ask the read-only MCP servers (${servers.join(', ')}) when real data would settle a question.` : ''}`,
+
+    `## How to work
+- One question at a time. Challenge the idea: say when it is weak, already exists, or conflicts with a past decision, and name the decision.
+- Separate what you verified (cite the file, task id or source) from what you assume.
+- Flag early when it touches schema, pricing, legal or compliance.
+- Size by relative effort, never time.
+- The superpowers brainstorming skill is fine for its questions, not its ending: here you never write a design doc, spec or plan into the repo and never commit. The idea note is the only output.`,
+
+    `## The idea note
+Keep exactly one idea note for this session at ${note}. If it already exists (the same topic earlier today), read it first and continue it. Create it early and keep it current as the conversation moves, so it stands on its own for anyone who missed the session. Start it with "# ${topic}", then these sections in order: ${sections}.
+- Idea: the idea in a few sentences.
+- Who it is for: which user or role, and the problem it solves for them.
+- Verdict: parked, rejected or ready, then why in a line or two.
+- What already exists: code, tasks, decisions and data you found, each with where you found it.
+- Related task ids: every task id you saw that touches it, open or archived, one line each on how.
+- Open questions: what is still undecided, and who decides.
+- Second opinion: the outcome of a second opinion, or "none".`,

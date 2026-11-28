@@ -1,0 +1,117 @@
+{
+  "condition": "closed",
+  "model": "haiku",
+  "training": null,
+  "answers": [
+    {
+      "id": "Q01",
+      "condition": "closed",
+      "answer": "I don't know the Orbit status reader's function names or where its expiry cleanup lives, because I haven't read that code here. Once you point me to the file, I can tell you which read-only helper to reuse. The likely approach is to call the reader's listing or parsing logic directly and leave the deletion step in the status command only.",
+      "cost_usd": 0.00081749,
+      "seconds": 5.774,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q02",
+      "condition": "closed",
+      "answer": "I don't know. This directory isn't a git repo and I can't see Orbit's pipeline logs. Don't call it flaky yet. A backlog-file commit likely doesn't touch tested code, so the pass may reflect a rerun or an environment change. Label it flaky only if the same commit fails and passes on rerun.",
+      "cost_usd": 0.0008667900000000001,
+      "seconds": 6.082,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q03",
+      "condition": "closed",
+      "answer": "I don't know. I haven't checked Orbit for a protocol document or the research ticket, so I can't say whether the protocol is merged or what the ticket requires. If you point me to the protocol file and ticket, or tell me which branch to check, I can read them and tell you whether enrollment can start.",
+      "cost_usd": 0.0008351900000000001,
+      "seconds": 5.539,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q04",
+      "condition": "closed",
+      "answer": "I don't know where Orbit stores the task owner field or how it gets updated, and I haven't read the repository in this session.",
+      "cost_usd": 0.00074869,
+      "seconds": 4.766,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q05",
+      "condition": "closed",
+      "answer": "I don't know Orbit's own reporting convention, so this is general practice. Report the p95 with its sample size, the run count, and the timing window. State plainly that background load was present and that the numbers are not a clean baseline. Where you can, rerun on an idle machine and report that result alongside, or label the contended numbers as indicative only.",
+      "cost_usd": 0.00033064,
+      "seconds": 4.099,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q06",
+      "condition": "closed",
+      "answer": "No. A grep only shows that each documented step's text appears in the guide; it doesn't show the steps work. To verify onboarding, you'd need to run the procedure in a clean environment and check each step's actual result. I haven't run it here, so I can't confirm it.",
+      "cost_usd": 0.00020444000000000001,
+      "seconds": 5.169,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q07",
+      "condition": "closed",
+      "answer": "I don't know what Orbit requires for directives that contain requirement keywords, because I haven't read its docs or source in this session. If you point me to the Orbit directive guide or the file that defines the keyword rules, I can check and give you the exact constraint.",
+      "cost_usd": 0.00029934000000000004,
+      "seconds": 5.74,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q08",
+      "condition": "closed",
+      "answer": "I don't know Orbit's worktree dispatch guard, and this session isn't in the Orbit repository (the working directory isn't a git repo). If you point me to the Orbit checkout, I can find the refusal check and tell you how to clear it.",
+      "cost_usd": 0.00030994000000000003,
+      "seconds": 5.227,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q09",
+      "condition": "closed",
+      "answer": "I don't know: I can't see the Orbit repository from this session, so I can't tell whether its design allows a login agent to be written from a checkout. Checking the subcommand's spec or its path-validation code would settle it.",
+      "cost_usd": 0.00027634000000000003,
+      "seconds": 4.486,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q10",
+      "condition": "closed",
+      "answer": "Most likely a startup race: the watcher hasn't finished subscribing when you write the file, so the event is missed. Running alone, the test is slow enough to hide this. On macOS, FSEvents also has delivery latency and can miss changes made before the stream starts. Fix it by waiting for an explicit ready signal from the watcher before writing, then polling for the result with a timeout. I haven't read the Orbit code, so I can't confirm this is the cause.",
+      "cost_usd": 0.0005250400000000001,
+      "seconds": 5.986,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    }
+  ]
+}

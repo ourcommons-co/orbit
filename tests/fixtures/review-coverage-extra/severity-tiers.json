@@ -1,0 +1,8 @@
+{
+  ".orbit/config.json": "tests/severity-tiers.test.mjs",
+  "docs/ROUTER.md": "tests/severity-tiers.test.mjs",
+  "plugin/lib/config.mjs": "tests/severity-tiers.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/severity-tiers.test.mjs",
+  "tests/helpers/hermetic-env.mjs": "tests/severity-tiers.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/severity-tiers.test.mjs"
+}

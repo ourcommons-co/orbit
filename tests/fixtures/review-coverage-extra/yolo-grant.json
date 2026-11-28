@@ -1,0 +1,6 @@
+{
+  "chain/ready.mjs": ["tests/yolo-grant.test.mjs", "tests/program-spec.test.mjs"],
+  "chain/start.mjs": ["tests/yolo-grant.test.mjs", "tests/program-spec.test.mjs"],
+  "chain/program-start.mjs": "tests/yolo-grant.test.mjs",
+  "chain/program-ready.mjs": "tests/yolo-grant.test.mjs"
+}

@@ -1,0 +1,1 @@
+- After the next `orbit update`, a Claude session releases its worktree's lock when it ends, so Agent View can delete its row; resume keeps the exact saved conversation. There is no opt-out short of disabling the plugin.

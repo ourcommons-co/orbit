@@ -1,0 +1,7 @@
+{
+  "lib/morse/capabilities.mjs": ["tests/dispatch-headless.test.mjs", "tests/morse-codex.test.mjs"],
+  "lib/morse/store.mjs": ["tests/dispatch-headless.test.mjs"],
+  "tests/helpers/child-status.mjs": ["tests/morse-codex.test.mjs"],
+  "tests/helpers/hermetic-git.mjs": ["tests/morse-codex.test.mjs"],
+  "tests/helpers/morse.mjs": ["tests/dispatch-headless.test.mjs"]
+}

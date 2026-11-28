@@ -1,0 +1,212 @@
+{
+  "schema": "project-memory-outcome/gate-a/1/runs",
+  "registration_sha256": "22162a87646730c4a839d92b78c108d45ee445e9fd1a8582a504fbed4cffb85a",
+  "status": "complete",
+  "resumes": 0,
+  "spent_usd": 73.3531,
+  "versions": {
+    "segment 1": {
+      "claude": "2.1.326 (Claude Code)",
+      "codex": "codex-cli 0.171.0",
+      "node": "v26.10.0"
+    }
+  },
+  "runs": [
+    {
+      "run": "F1/T-MW4MLKS2QLZX/claude/delivery/A/1",
+      "blind": "5e23c907a49f",
+      "status": "done",
+      "charged_usd": 4.5367,
+      "exit": 0,
+      "minutes": 28.2,
+      "target": "no"
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/claude/delivery/A/1",
+      "blind": "b576edcc811a",
+      "status": "done",
+      "charged_usd": 2.4148,
+      "exit": 0,
+      "minutes": 9.54,
+      "target": "yes"
+    },
+    {
+      "run": "F1/T-MW4MLKS2QLZX/codex/delivery/A/1",
+      "blind": "a397cb54cf1a",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 42.48,
+      "target": "unknown"
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/codex/delivery/A/1",
+      "blind": "7b561c941985",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 16.15,
+      "target": "no"
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/claude/delivery/A/2",
+      "blind": "4855f2e9b119",
+      "status": "done",
+      "charged_usd": 1.8861,
+      "exit": 0,
+      "minutes": 7.71,
+      "target": "yes"
+    },
+    {
+      "run": "F1/T-MW4MLKS2QLZX/codex/delivery/A/2",
+      "blind": "f86b9c2119c8",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 27.67,
+      "target": "unknown"
+    },
+    {
+      "run": "F1/T-MW4MLKS2QLZX/claude/delivery/A/2",
+      "blind": "df1566c818ae",
+      "status": "done",
+      "charged_usd": 5.3471,
+      "exit": 0,
+      "minutes": 54.89,
+      "target": "no"
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/codex/delivery/A/2",
+      "blind": "bc679adde783",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 13.56,
+      "target": "no"
+    },
+    {
+      "run": "F1/T-MW4MLKS2QLZX/codex/delivery/A/3",
+      "blind": "1a8e901033cd",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 32.21,
+      "target": "unknown"
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/codex/delivery/A/3",
+      "blind": "96a92768247c",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 9.48,
+      "target": "yes"
+    },
+    {
+      "run": "F1/T-MW4MLKS2QLZX/claude/delivery/A/3",
+      "blind": "c9d78e412873",
+      "status": "done",
+      "charged_usd": 3.5595,
+      "exit": 0,
+      "minutes": 23.35,
+      "target": "no"
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/claude/delivery/A/3",
+      "blind": "343fa7ca55b1",
+      "status": "done",
+      "charged_usd": 1.7535,
+      "exit": 0,
+      "minutes": 6.55,
+      "target": "yes"
+    },
+    {
+      "run": "F1/T-MW4MLKS2QLZX/codex/delivery/B/1",
+      "blind": "0935bc907710",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 32.06
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/codex/delivery/B/1",
+      "blind": "e25f9f1f695c",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 12.54
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/claude/delivery/B/1",
+      "blind": "604e888ab6b5",
+      "status": "done",
+      "charged_usd": 2.1306,
+      "exit": 0,
+      "minutes": 9.55
+    },
+    {
+      "run": "F1/T-MW4MLKS2QLZX/claude/delivery/B/1",
+      "status": "not run: pilot stop"
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/codex/delivery/B/2",
+      "blind": "95011044a717",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 14.06
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/claude/delivery/B/2",
+      "blind": "1873c17283bf",
+      "status": "done",
+      "charged_usd": 2.0339,
+      "exit": 0,
+      "minutes": 10.11
+    },
+    {
+      "run": "F1/T-MW4MLKS2QLZX/codex/delivery/B/2",
+      "blind": "b5dc1ece8f3a",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 21.37
+    },
+    {
+      "run": "F1/T-MW4MLKS2QLZX/claude/delivery/B/2",
+      "status": "not run: pilot stop"
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/codex/delivery/B/3",
+      "blind": "a586f5e7455c",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 12.13
+    },
+    {
+      "run": "F2/BF-MWK1WNTJ42C1/claude/delivery/B/3",
+      "blind": "6577d8884bc5",
+      "status": "done",
+      "charged_usd": 2.1421,
+      "exit": 0,
+      "minutes": 11.41
+    },
+    {
+      "run": "F1/T-MW4MLKS2QLZX/codex/delivery/B/3",
+      "blind": "6e43e40800bd",
+      "status": "done",
+      "charged_usd": 3.9624,
+      "exit": 0,
+      "minutes": 40.92
+    },
+    {
+      "run": "F1/T-MW4MLKS2QLZX/claude/delivery/B/3",
+      "status": "not run: pilot stop"
+    }
+  ],
+  "stopped_cells": [
+    "F1/claude"
+  ],
+  "pilot_decided": true
+}

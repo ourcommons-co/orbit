@@ -1,0 +1,1 @@
+- After the next `orbit update`, BACKLOG names `agy` sessions Antigravity, and `orbit drain --provider antigravity` exits before starting. Use Claude, Codex or Mirror for a drain. To run a Gemini task, use `orbit dispatch <task-id> --headless --provider antigravity --profile <gemini-profile>`.

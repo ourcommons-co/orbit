@@ -1,0 +1,1 @@
+- After the next `orbit update`, dispatch continues a task's existing worktree even when only its commits name the task, and a live Agent View job whose project is unknown keeps its worktree. There is nothing to opt out of.

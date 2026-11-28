@@ -1,0 +1,59 @@
+name: version
+run-name: version for full run ${{ github.event.workflow_run.id }}
+# Tags a main commit YYYY.MM.DD-N (UTC) once the full macOS suite has passed on it, twice a day or on request, and its
+# push run passed too: docs/OPS-MENU.md, "Orbit's versions". A workflow of its own, not a job in test.yml: the green-base gates read that run's conclusion, so a failed
+# tag there would read as a red main and stall every unit. It runs main's own script on the commit's facts and never
+# executes the tagged commit.
+on:
+  workflow_run:
+    workflows: [test]
+    types: [completed]
+    branches: [main]
+# One at a time, so two runs cannot read the same counter. A pending run a newer one replaces leaves that commit untagged.
+concurrency:
+  group: version-tag
+  cancel-in-progress: false
+jobs:
+  tag:
+    timeout-minutes: 5
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the counter reads every tag; the order check reads main's history
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: cut the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          jobs=$(mktemp)
+          push_jobs=$(mktemp)
+          push_record=$(mktemp)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" > "$jobs"
+          # A scheduled run holds macOS alone; Linux is the commit's own push run. A commit with no such run proves nothing.
+          push_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?event=push&head_sha=$COMMIT&per_page=100" \
+            --jq '[.workflow_runs[] | select(.head_branch == "main")] | sort_by(.created_at) | last | .id // empty')
+          if [ -n "$push_run" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$push_run" > "$push_record"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$push_run/jobs?filter=latest&per_page=100" > "$push_jobs"
+          else
+            echo '{}' > "$push_record"
+            echo '{"jobs":[]}' > "$push_jobs"
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node ops/version.mjs cut --commit "$COMMIT" --run-id "$RUN_ID" --jobs "$jobs" --push-jobs "$push_jobs" --push-run "$push_record"

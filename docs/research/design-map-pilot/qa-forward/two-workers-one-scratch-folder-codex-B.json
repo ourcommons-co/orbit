@@ -1,0 +1,58 @@
+{
+ "idea": "two-workers-one-scratch-folder",
+ "provider": "codex",
+ "condition": "B",
+ "seconds": 34.9,
+ "usage": {
+  "input_tokens": 53500,
+  "cached_input_tokens": 23680,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 823,
+  "reasoning_output_tokens": 104
+ },
+ "cost_usd": null,
+ "questions": [
+  {
+   "question": "How will each worker identify its current job and attempt, and verify that its scratch path belongs to this invocation rather than a previous run?",
+   "why": "This establishes how a worker distinguishes its own files from leftovers or another worker\u2019s files."
+  },
+  {
+   "question": "Must both workers use the same files, or can each attempt have its own subfolder with ownership recorded before writing and checked before deletion?",
+   "why": "The shared-folder proposal needs an explicit rule preventing one worker\u2019s conversion or cleanup from damaging another\u2019s work."
+  },
+  {
+   "question": "What explicit event proves a download, conversion or upload is complete, and how will waiting stop if that event never arrives?",
+   "why": "File existence or elapsed time alone would leave partial output and slow operations ambiguous."
+  },
+  {
+   "question": "What should workers and the health page do when reading the folder or checking a worker fails: report unknown, retry within a limit, or take another action?",
+   "why": "An unsuccessful check must be distinguishable from confirmed absence before it drives cleanup or recovery."
+  },
+  {
+   "question": "After an operator resets a job, what prevents the original worker, if merely paused, from resuming and uploading, deleting files or marking the job done?",
+   "why": "Recovery needs a way to reject actions from an attempt whose ownership has been revoked."
+  },
+  {
+   "question": "Is taking the next job a single atomic claim, or can both workers read the same queued job before either marks it in progress?",
+   "why": "This determines whether adding a worker can cause duplicate execution at the queue boundary."
+  },
+  {
+   "question": "If an upload succeeds but the worker crashes before marking the job done, how will a reset and retry recognize the existing result?",
+   "why": "The proposed completion rule leaves a crash window that needs durable evidence or a repeat-safe upload."
+  },
+  {
+   "question": "What shared disk, CPU, memory and upload limits must two workers respect, and what should pause or stop when a limit is reached?",
+   "why": "Concurrency needs resource and retry bounds to avoid turning a queue backlog into resource exhaustion."
+  },
+  {
+   "question": "Should the health page use the same ownership record as job claiming and recovery, and what would scratch-folder contents actually prove about a worker\u2019s current activity?",
+   "why": "This tests whether the page reports authoritative job state or merely the presence of files."
+  },
+  {
+   "question": "What measured bottleneck motivates a second worker, and what improvement in end-to-end throughput or queue wait would justify it on representative imports?",
+   "why": "A baseline and success threshold establish whether the added coordination complexity solves the operator\u2019s actual problem."
+  }
+ ],
+ "error": null,
+ "pointer_in_brief": true
+}

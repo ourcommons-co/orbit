@@ -1,0 +1,1491 @@
+[
+  {
+    "found": "plugin/lib/launch-lock.mjs maps only to tests/start.test.mjs, but chain/launch.mjs runs its lockedCommand in every test that executes the wrapper (run, ready, program, program-dry-launch, chain-usage, design-map-study, chain-isolation), so a launch-lock change can pass the affected selection and fail those in CI.",
+    "decision": "covered",
+    "task": "T-MVHYZZDWNKQQ",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVHYZZDWNKQQ is DONE and fixed it.",
+    "sources": [
+      "batches/p10-affected-loop/CURSOR.md:42"
+    ]
+  },
+  {
+    "found": "tests/operator-docs.test.mjs asserts the text of test files (tests/program.test.mjs, tests/ready.test.mjs, tests/ops-chain-watch.test.mjs, tests/config.test.mjs, tests/scan.test.mjs), but a change to one selects only itself, so renaming a pinned test name fails operator-docs first in CI.",
+    "decision": "covered",
+    "task": "T-MVHZZVVCI9F5",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVHZZVVCI9F5 is DONE and fixed it.",
+    "sources": [
+      "batches/p10-affected-loop/CURSOR.md:43"
+    ]
+  },
+  {
+    "found": "tests/operator-docs.test.mjs's \"nothing under chain/ styles it\" test walks every chain/**/*.mjs with readdirSync, a path the literal guard cannot see, so an escape added to an unrowed chain module fails it first in CI.",
+    "decision": "covered",
+    "task": "T-MVHZZW3LYFCV",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVHZZW3LYFCV is DONE and fixed it.",
+    "sources": [
+      "batches/p10-affected-loop/CURSOR.md:44"
+    ]
+  },
+  {
+    "found": "chain/briefs/AGENT.md's one-shell start runs `git worktree add \"$WORKTREE\" -b \"$BRANCH\"`, whose command text names neither the literal path nor the branch, so plugin/hooks/worktree-claim.mjs does not lock the new worktree and in yolo the rule-bypass guard refuses every edit in it until the agent enters it with EnterWorktree (path).",
+    "decision": "covered",
+    "task": "T-MVHZZWBQU840",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVHZZWBQU840 is DONE and fixed it.",
+    "sources": [
+      "batches/p10-affected-loop/CURSOR.md:45"
+    ]
+  },
+  {
+    "found": "the agent brief's step 2 (`git worktree add` from the main checkout) leaves the worktree unclaimed under the plugin's rule-bypass guard, which blocks every Write and Edit there until the agent returns the shell to the main checkout and calls EnterWorktree with the worktree path; the brief could say so (memory lesson batch-unit-worktree-claim). Mint none (the plan's grant).",
+    "decision": "covered",
+    "task": "T-MVHZZWBQU840",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVHZZWBQU840 is DONE and fixed it.",
+    "sources": [
+      "batches/p11-routing/CURSOR.md:15"
+    ]
+  },
+  {
+    "found": "chain/briefs/AGENT.md's one-shell start recipe says nothing about the worktree-claim hook needing the worktree path in the command text; the unit 2 boundary ruled it covered by T-MVHZZWBQU840 (stage affected-loop-2, unit 5); no mint.",
+    "decision": "covered",
+    "task": "T-MVHZZWBQU840",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVHZZWBQU840 is DONE and fixed it.",
+    "sources": [
+      "batches/p11-throughput/CURSOR.md:41"
+    ]
+  },
+  {
+    "found": "tests/jev-retrieval.test.mjs reads the text of every tracked file to keep the jev prototype unreferenced, but no map row selects it for a change outside the experiment, so a row or line spelling its path anywhere passes `orbit test affected` and fails first in CI (PR #530's first run).",
+    "decision": "covered",
+    "task": "T-MVHZZWJZPAE1",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVHZZWJZPAE1 is DONE and fixed it.",
+    "sources": [
+      "batches/p10-affected-loop/CURSOR.md:46"
+    ]
+  },
+  {
+    "found": "tests/operator-docs.test.mjs checks the links and anchors of every docs/**/*.md and README.md through a readdirSync walk, so editing a heading or link in a doc no test reads by path selects nothing locally and a broken anchor fails first in CI; a row per walked doc would make every new doc fail the guard instead, so it wants a reader rule or a config-named docs test.",
+    "decision": "covered",
+    "task": "T-MVI0VH8PMW1S",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVI0VH8PMW1S is DONE and fixed it.",
+    "sources": [
+      "batches/p10-affected-loop/CURSOR.md:47"
+    ]
+  },
+  {
+    "found": "the R16 doc guard lives in tests/review-inventory.test.mjs, which a changed test file does not select, so a test that starts reading a doc without a row passes `orbit test affected` and fails first in CI unless the unit runs review-inventory (every p10 unit's plan checks do).",
+    "decision": "covered",
+    "task": "T-MVI0VHGSIXUN",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVI0VHGSIXUN is DONE and fixed it.",
+    "sources": [
+      "batches/p10-affected-loop/CURSOR.md:48"
+    ]
+  },
+  {
+    "found": "tests/ops-ui.test.mjs's PTY teardown probe (sessionAbsent) still counts a PID or group id reused by another process of the same user as the surviving session (kill answers success, and ps shows this uid), so on a busy machine that reuse fails the test after waitSessionAbsent's 2 s; matching the session's command (its marker) would close it.",
+    "decision": "covered",
+    "task": "T-MVI1H7UM0BMM",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVI1H7UM0BMM is DONE and fixed it.",
+    "sources": [
+      "batches/p10-affected-loop/CURSOR.md:49"
+    ]
+  },
+  {
+    "found": "zshFixture stubs five live-agent probes but not _agent_holds, so _wt_clean's _wt_probe (the menu's clean-up pane builds it) still runs the real ops/agent_holds.mjs on the fixture's main checkout under every ops test; adding it to the OPS_TEST_STUBS file would close it.",
+    "decision": "covered",
+    "task": "T-MVI2SJI3UX20",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVI2SJI3UX20 is DONE and fixed it.",
+    "sources": [
+      "batches/p10-affected-loop/CURSOR.md:50"
+    ]
+  },
+  {
+    "found": "the single tests/fixtures/review-coverage-extra.json is frozen only for orbit test affected copies older than the extra-map directory; once every installed copy is past this unit's merge, delete it with its R16 frozen-copy test, its row and the coverageMaps entry in tests/operator-docs.test.mjs.",
+    "decision": "covered",
+    "task": "T-MVI3JWIGDX6E",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVI3JWIGDX6E is open and tracks it.",
+    "sources": [
+      "batches/p10-affected-loop/CURSOR.md:51"
+    ]
+  },
+  {
+    "found": "a new file in tests/fixtures/review-coverage-extra/ selects tests/review-inventory.test.mjs and tests/operator-docs.test.mjs (which read every extra map) only if its pull request adds a row for that file, so a malformed new file can pass orbit test affected and fail first in CI; a reader rule for the directory would close it.",
+    "decision": "covered",
+    "task": "T-MVI3JWQZ7FET",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVI3JWQZ7FET is DONE and fixed it.",
+    "sources": [
+      "batches/p10-affected-loop/CURSOR.md:52"
+    ]
+  },
+  {
+    "found": "chain/launch.mjs coverage omits tests/launch-agent.test.mjs, tests/program-check.test.mjs and tests/program-state.test.mjs despite measured wrapper execution; minted T-MVIHGGWJV3OV under program slot 8, independent follow-up.",
+    "decision": "covered",
+    "task": "T-MVIHGGWJV3OV",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVIHGGWJV3OV is DONE and fixed it.",
+    "sources": [
+      "batches/p11-affected-loop/CURSOR.md:12"
+    ]
+  },
+  {
+    "found": "`actualsOf`'s first_pass test-failure match uses `first_unit === unit`, but a program health line's `first_unit` is the lane's restart unit (the real log for 2026-10-20-1-fixtures-0-1 names 3 for a failure at unit 2), so such a failure never clears first_pass; the new outcome/refusals readers match by run_id and the run's last started unit instead. Mint none (the plan's grant): a later unit or /unblock may mint it.",
+    "decision": "covered",
+    "task": "T-MVICZO3ZWZCK",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVICZO3ZWZCK is DONE and fixed it.",
+    "sources": [
+      "batches/p11-routing/CURSOR.md:8"
+    ]
+  },
+  {
+    "found": "`orbit test affected` did not list tests/static-safety.test.mjs for a new ops module, so its two regex `exec` calls without a `safety-allow` comment passed every local run and failed CI's first attempt (run 39654423656); a test that scans every source should be in the affected list whenever a runtime file is added. Mint none (the plan's grant).",
+    "decision": "covered",
+    "task": "T-MVIH59CAZTX8",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVIH59CAZTX8 is DONE and fixed it.",
+    "sources": [
+      "batches/p11-routing/CURSOR.md:35"
+    ]
+  },
+  {
+    "found": "tests/ops-load.test.mjs:472 `load run final caller retains ownership when release cannot read the process table` timed out on the macOS runner with an unrelated diff (run 39607617411 attempt 1, job 119251391400); the unit 2 boundary ruled it minted as a bugfix task under a program mint slot (decision 16, 2026-10-21T13:42:47Z) beside BF-MVFC51PRDC2J and BF-MVHBIAXJUL0X. Not minted by the unit: the plan's authorisation.mint is none.",
+    "decision": "covered",
+    "task": "T-MVI5X8OOE3AN",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVI5X8OOE3AN is DONE and fixed it.",
+    "sources": [
+      "batches/p11-throughput/CURSOR.md:40"
+    ]
+  },
+  {
+    "found": "the worktree-claim hook (plugin/hooks/worktree-claim.mjs) claims a `git worktree add` worktree only when the Bash call succeeds; the unit 3 boundary minted it under program mint slot 2 as a hook task (decision 42). Not minted by the unit.",
+    "decision": "covered",
+    "task": "T-MVI8KFKHNEDC",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVI8KFKHNEDC is DONE and fixed it.",
+    "sources": [
+      "batches/p11-throughput/CURSOR.md:43"
+    ]
+  },
+  {
+    "found": "a found+minted unit-end's `boundary-pending` reason reads `found` (handoverReason's key order found, routed, minted in chain/run.mjs) while the deferral is decided on the unit-end's content, so the reason no longer names the trigger that launched the session; harmless, a one-line reorder of the keys to routed, minted, found with its docs row. Not minted: the plan's authorisation.mint is none.",
+    "decision": "covered",
+    "task": "T-MVIAADD8LA9H",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVIAADD8LA9H is DONE and fixed it.",
+    "sources": [
+      "batches/p11-throughput/CURSOR.md:45"
+    ]
+  },
+  {
+    "found": "`stageClean` (chain/program-model.mjs) ignores conflict `health` events, so a stage whose lanes' pull requests conflicted can still end `clean: true` and earn back at stage-end the lane the conflict halved; docs/PROGRAM.md section 3 says such a stage ends unclean. Not minted: the plan's authorisation.mint is none.",
+    "decision": "covered",
+    "task": "T-MVIBO5MM77QI",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVIBO5MM77QI is DONE and fixed it.",
+    "sources": [
+      "batches/p11-throughput/CURSOR.md:47"
+    ]
+  },
+  {
+    "found": "`orbit chain base-verdict --base main --json` printed status green with a nonzero exit on unit 5's first start shell (run 39626922545, via tree) and exit 0 seconds later, as unit 4 saw; the agent brief's recipe reads that as a failed base check and pauses the start. Not minted: the plan's authorisation.mint is none.",
+    "decision": "covered",
+    "task": "T-MVIBO5UDCNG2",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVIBO5UDCNG2 is open and tracks it.",
+    "sources": [
+      "batches/p11-throughput/CURSOR.md:48"
+    ]
+  },
+  {
+    "found": "T-MVKXJZQ2138Y, standing-grant-only changes also miss batch-briefs; minted separately under program slot 8, outside this unit's fix.",
+    "decision": "covered",
+    "task": "T-MVKXJZQ2138Y",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVKXJZQ2138Y is DONE and fixed it.",
+    "sources": [
+      "batches/p12-affected-loop/CURSOR.md:11"
+    ]
+  },
+  {
+    "found": "T-MVKYS8COSVC5, the existing chain-module rule misses chain/.mjs although operator-docs reads it; minted under program slot 9, outside unit 3 and blocking no remaining task.",
+    "decision": "covered",
+    "task": "T-MVKYS8COSVC5",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVKYS8COSVC5 is DONE and fixed it.",
+    "sources": [
+      "batches/p12-affected-loop/CURSOR.md:12"
+    ]
+  },
+  {
+    "found": "Known BF-MVKGNJKJHR6O reproduced in affected tests: inherited ORBIT_MAIN makes tests/ops-ui.test.mjs stranded-tasks fixture return no tasks; final verification clears ORBIT_MAIN for tests only.",
+    "decision": "covered",
+    "task": "BF-MVKGNJKJHR6O",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVKGNJKJHR6O is DONE and fixed it.",
+    "sources": [
+      "batches/p12-bf-chain/CURSOR.md:15"
+    ]
+  },
+  {
+    "found": "NOT LANDED fixture inherits foreign ORBIT_MAIN and returns no stranded tasks; isolated named test fails with the launcher identity and passes with ORBIT_MAIN unset; minted BF-MVKGNJKJHR6O (program slot 4).",
+    "decision": "covered",
+    "task": "BF-MVKGNJKJHR6O",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVKGNJKJHR6O is DONE and fixed it.",
+    "sources": [
+      "batches/p12-bf-ops/CURSOR.md:19"
+    ]
+  },
+  {
+    "found": "Existing BF-MVKGNJKJHR6O reproduces in the affected ops-ui fixture under inherited foreign ORBIT_MAIN; the isolated check passes with env -u ORBIT_MAIN. No duplicate minted.",
+    "decision": "covered",
+    "task": "BF-MVKGNJKJHR6O",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVKGNJKJHR6O is DONE and fixed it.",
+    "sources": [
+      "batches/p12-bf-seedling/CURSOR.md:15"
+    ]
+  },
+  {
+    "found": "Known BF-MVKGNJKJHR6O: inherited ORBIT_MAIN makes the NOT LANDED fixture return no stranded tasks; reproduced on unchanged parent source and passes with only ORBIT_MAIN unset.",
+    "decision": "covered",
+    "task": "BF-MVKGNJKJHR6O",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVKGNJKJHR6O is DONE and fixed it.",
+    "sources": [
+      "batches/p12-fixtures/CURSOR.md:11"
+    ]
+  },
+  {
+    "found": "Reproduced existing BF-MVKGNJKJHR6O: the stranded-task fixture inherits foreign ORBIT_MAIN; run local affected tests with env -u ORBIT_MAIN. No duplicate mint.",
+    "decision": "covered",
+    "task": "BF-MVKGNJKJHR6O",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVKGNJKJHR6O is DONE and fixed it.",
+    "sources": [
+      "batches/p12-ops-docs/CURSOR.md:13"
+    ]
+  },
+  {
+    "found": "tests/ops-ui.test.mjs `stranded tasks: every task file on a branch or in a worktree but not on origin/staging` fails locally when the session exports ORBIT_BASE=main (and other ORBIT_* vars); it passes with them unset, so the fixture env does not isolate the caller's Orbit env.",
+    "decision": "covered",
+    "task": "BF-MVKGNJKJHR6O",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVKGNJKJHR6O is DONE and fixed it.",
+    "sources": [
+      "batches/p12-ops-features/CURSOR.md:9"
+    ]
+  },
+  {
+    "found": "Queue-ejection crash branches still precede quota recognition (chain/run.mjs:814,857): a Codex repair ending with a usage-limit turn.failed returns second-crash in a fixture; capacity handling is fixed here, but quota is outside this unit. Plan mint:none leaves this for intake.",
+    "decision": "covered",
+    "task": "T-MVKWCNE3KLOQ",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVKWCNE3KLOQ is DONE and fixed it.",
+    "sources": [
+      "batches/p12-bf-chain/CURSOR.md:16"
+    ]
+  },
+  {
+    "found": "ops/style.sh still selects styling from NO_COLOR alone and emits SGR for piped stdout; shell parity needs separate scope.",
+    "decision": "covered",
+    "task": "T-MVKBJ48KMOHE",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVKBJ48KMOHE is DONE and fixed it.",
+    "sources": [
+      "batches/p12-bf-ops/CURSOR.md:16"
+    ]
+  },
+  {
+    "found": "ACTIVITY's activity.mjs row stream restores canonical/echo beneath fzf; controlled reproduction at ops/ops_menu.zsh:691; minted T-MVKEMZVU3KWT (program slot 2).",
+    "decision": "covered",
+    "task": "T-MVKEMZVU3KWT",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVKEMZVU3KWT is DONE and fixed it.",
+    "sources": [
+      "batches/p12-bf-ops/CURSOR.md:17"
+    ]
+  },
+  {
+    "found": "UNBLOCK --dry-run with an explicit local repository retains foreign ORBIT_WT and previews the other project's worktree root (ops/unblock_view.mjs:106); minted T-MVKFJWNQJ2H4 (program slot 3).",
+    "decision": "covered",
+    "task": "T-MVKFJWNQJ2H4",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVKFJWNQJ2H4 is DONE and fixed it.",
+    "sources": [
+      "batches/p12-bf-ops/CURSOR.md:18"
+    ]
+  },
+  {
+    "found": "Codex seedling AGENT records have no topic name, so a live untouched backlog tree cannot acquire the name-based seedling cleanup hold. Minted BF-MVKLF9YBPIA4 (program slot 6); no blocking claim.",
+    "decision": "covered",
+    "task": "BF-MVKLF9YBPIA4",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVKLF9YBPIA4 is DONE and fixed it.",
+    "sources": [
+      "batches/p12-bf-seedling/CURSOR.md:14"
+    ]
+  },
+  {
+    "found": "The configured live map has 32 PROCEDURE directives rejected by the current RFC label validator; an operator corpus repair is needed before a future retrieval comparison. Minted T-MVM8EKSDADNQ, routed ops, program slot 14.",
+    "decision": "covered",
+    "task": "T-MVM8EKSDADNQ",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVM8EKSDADNQ is DONE and fixed it.",
+    "sources": [
+      "batches/p12-design-map/CURSOR.md:17"
+    ]
+  },
+  {
+    "found": "chain/briefs/AGENT.md has no path for a unit whose every task drops at refresh (no PR to carry its cursor, so unit 2 logged unit-end with pr null and its drop is recorded only in unit 3's cursor).",
+    "decision": "covered",
+    "task": "T-MVMHTTQI4RG8",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVMHTTQI4RG8 is DONE and fixed it.",
+    "sources": [
+      "batches/p12-ops-features/CURSOR.md:15"
+    ]
+  },
+  {
+    "found": "a live boundary session can show as `stalled: boundary gone`, because `pidAlive` (chain/run.mjs) allows 2 s between the lease time and the process start while the real gap is about 60 s (named, unminted, in T-MVIS4RQR05C7's body).",
+    "decision": "covered",
+    "task": "T-MVMHTTHM2JNQ",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVMHTTHM2JNQ is DONE and fixed it.",
+    "sources": [
+      "batches/p12-ops-features/CURSOR.md:62"
+    ]
+  },
+  {
+    "found": "BF-MVLD6IKXOC7C (program mint slot 10): chain/program-model.mjs metrics still attributes test-failure by restart first_unit; a controlled run ending at unit 2 with health restart 3 reports first_pass_share 1 for two accepted units instead of 0.5. Separate from corrected task actuals; no remaining task is blocked.",
+    "decision": "covered",
+    "task": "BF-MVLD6IKXOC7C",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVLD6IKXOC7C is DONE and fixed it.",
+    "sources": [
+      "batches/p12-program-runtime/CURSOR.md:14"
+    ]
+  },
+  {
+    "found": "BF-MVLHWQVF83I6 (program mint slot 11): nested chain-isolation failed in the unchanged blank CLI-version fixture with ENOENT version-calls at tests/run.test.mjs:425; isolated repeat passes. Hypothesis: bounded probe expires before fake Node CLI startup records argv. Nonblocking; controlled regression and fixture hardening are separate work.",
+    "decision": "covered",
+    "task": "BF-MVLHWQVF83I6",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVLHWQVF83I6 is DONE and fixed it.",
+    "sources": [
+      "batches/p12-program-runtime/CURSOR.md:18"
+    ]
+  },
+  {
+    "found": "BF-MVLIG1Q261YW (program mint slot 12): hosted macOS CI failed the unchanged delayed MERGED-write MINT fixture before its first title (source ready, 0 titles); investigate separately without widening waits. Separate from the version-probe and ORBIT_MAIN findings.",
+    "decision": "covered",
+    "task": "BF-MVLIG1Q261YW",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVLIG1Q261YW is DONE and fixed it.",
+    "sources": [
+      "batches/p12-program-runtime/CURSOR.md:19"
+    ]
+  },
+  {
+    "found": "F1 tests/env-isolation.test.mjs, a static rule that every child env spawned from tests/ is built by a helper stripping CHAIN_*, ORBIT_*, NO_COLOR, CHAIN_PROVIDER and CI; convert or allow-list the 25 files spreading process.env; closes BF-MVKGNJKJHR6O (R1).",
+    "decision": "covered",
+    "task": "T-MVNF9LN4DL0Q",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVNF9LN4DL0Q is open and tracks it.",
+    "sources": [
+      "batches/p12-project-map/CURSOR.md:22"
+    ]
+  },
+  {
+    "found": "F2 tests/no-clock-coordination.test.mjs, no literal sleep as coordination and no real elapsed-time assertion outside ORBIT_PERF_CHECK; convert the seven files with literal waits of 500 ms or more (R4).",
+    "decision": "covered",
+    "task": "T-MVNF9LUWJEBU",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVNF9LUWJEBU is open and tracks it.",
+    "sources": [
+      "batches/p12-project-map/CURSOR.md:23"
+    ]
+  },
+  {
+    "found": "F3 tests/helpers/owned-processes.mjs and a static rule that every spawning test tracks and reaps its process groups before rmSync, lifting ops-ui's fx.track pattern into a helper (R3).",
+    "decision": "covered",
+    "task": "T-MVNF9M2SDENI",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVNF9M2SDENI is open and tracks it.",
+    "sources": [
+      "batches/p12-project-map/CURSOR.md:24"
+    ]
+  },
+  {
+    "found": "F4 tests/helpers/probe.mjs, one tri-state process probe under LC_ALL=C plus an atomic publish helper, with a static rule against raw pgrep in tests (R5).",
+    "decision": "covered",
+    "task": "T-MVNF9MAJRL1D",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVNF9MAJRL1D is DONE and fixed it.",
+    "sources": [
+      "batches/p12-project-map/CURSOR.md:25"
+    ]
+  },
+  {
+    "found": "F5 a static rule that fixture git init and git clone in tests set maintenance off and clone without hardlinks (R2).",
+    "decision": "covered",
+    "task": "T-MVNF9MICCBND",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVNF9MICCBND is open and tracks it.",
+    "sources": [
+      "batches/p12-project-map/CURSOR.md:26"
+    ]
+  },
+  {
+    "found": "F6 ops/backlog_cli.mjs run-checks treats kill EPERM on a timed-out check's process as already gone (reaped or reused pid); it failed tests/backlog-lint.test.mjs:84 once in the nine measured suites.",
+    "decision": "covered",
+    "task": "T-MVNF9MQ53O29",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVNF9MQ53O29 is DONE and fixed it.",
+    "sources": [
+      "batches/p12-project-map/CURSOR.md:27"
+    ]
+  },
+  {
+    "found": "a .orbit/config.json-only change selects only tests/batch-briefs.test.mjs, though tests/program-pm-practice.test.mjs:42-44 also reads the repository's config (chain.standingGrant.file) and the grant it names; the other tests that read the repository's own config were not surveyed.",
+    "decision": "covered",
+    "task": "BF-MVR6JA8UFKQ1",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVR6JA8UFKQ1 is open and tracks it.",
+    "sources": [
+      "batches/p13-affected-loop/CURSOR.md:47"
+    ]
+  },
+  {
+    "found": "R16's doc-read guard (tests/review-inventory.test.mjs, unroutedDocReads) sees only quoted paths under docs/, chain/briefs/ or a top-level *.md, so a test that reads a file through a config key (chain.standingGrant.file, chain.programGrant.file under batches/) needs its row by hand; a guard resolving those keys would have caught T-MVKXJZQ2138Y and BF-MVK4JI81658D.",
+    "decision": "covered",
+    "task": "BF-MVR6JA8UFKQ1",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVR6JA8UFKQ1 is open and tracks it.",
+    "sources": [
+      "batches/p13-affected-loop/CURSOR.md:48"
+    ]
+  },
+  {
+    "found": "tests/design-map-dev.test.mjs imports docs/research/design-map-dev/evaluate.mjs, which imports ops/design_map_embeddings.mjs, ops/design_map_vectors.mjs, ops/design_map_resident.mjs and ops/design_map_rerank.mjs (evaluate.mjs:9-12); a change to any of the four does not select the dev-set test (only ops/design_map.mjs and lib/design-map-search-row.mjs have rows for it).",
+    "decision": "covered",
+    "task": "BF-MVR6JAC6G7VE",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVR6JAC6G7VE is open and tracks it.",
+    "sources": [
+      "batches/p13-affected-loop/CURSOR.md:49"
+    ]
+  },
+  {
+    "found": "a templates/kinds/<kind>.md-only change does not select tests/orbit-skills.test.mjs, which mints a task of every kind with that kind's required tags (TEMPLATES[kind].required, tests/orbit-skills.test.mjs:104) and runs `orbit backlog lint` on it.",
+    "decision": "covered",
+    "task": "BF-MVR6JAFCZHOW",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVR6JAFCZHOW is open and tracks it.",
+    "sources": [
+      "batches/p13-affected-loop/CURSOR.md:50"
+    ]
+  },
+  {
+    "found": "an ops/task_brief.mjs-only change selects none of the seven other tests that spawn it: tests/yolo-briefs.test.mjs:21, tests/batch-briefs.test.mjs:111, tests/design-map-brief.test.mjs:97, tests/design-map-study.test.mjs:669, tests/design-map.test.mjs:2516, tests/backlog-cli.test.mjs:1430 and tests/templates.test.mjs:162.",
+    "decision": "covered",
+    "task": "BF-MVR6JAFCZHOW",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVR6JAFCZHOW is open and tracks it.",
+    "sources": [
+      "batches/p13-affected-loop/CURSOR.md:51"
+    ]
+  },
+  {
+    "found": "tests/program-pm-practice.test.mjs pins chain/run.mjs and chain/start.mjs code by regex, but the coverage maps name it only for docs/research/program-pm-practice.md, so `orbit test affected` skips it when either file changes (PR #809's first CI run failed on it).",
+    "decision": "covered",
+    "task": "BF-MVR13ELFL3MI",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVR13ELFL3MI is open and tracks it.",
+    "sources": [
+      "batches/p13-chain-fixes/CURSOR.md:92"
+    ]
+  },
+  {
+    "found": "a backlog check command can name a test file that does not exist and still pass: `node --test` (Node 26) skips a missing path when another argument matches and exits 0, so T-MVKWCNE3KLOQ AC2's tests/usage-limit.test.mjs (never in git history) ran nothing, and backlog lint does not flag it.",
+    "decision": "covered",
+    "task": "BF-MVR13EOVH409",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVR13EOVH409 is open and tracks it.",
+    "sources": [
+      "batches/p13-chain-fixes/CURSOR.md:94"
+    ]
+  },
+  {
+    "found": "A re-run of the test workflow (`gh run rerun`) keeps the run's original pull_request event payload, so after correcting a PR body's design-map record the scope job still lints the old body; the brief and docs/DESIGN-MAP.md do not say so (PR #811 needed a close and reopen to republish the same head).",
+    "decision": "covered",
+    "task": "DO-MVR13ES5NCCV",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): DO-MVR13ES5NCCV is open and tracks it.",
+    "sources": [
+      "batches/p13-chain-fixes/CURSOR.md:95"
+    ]
+  },
+  {
+    "found": "in a worktree-isolated Claude session the plugin's isolation guard refuses chain/briefs/BACKLOG-UNIT.md step 2's literal `node \"$ORBIT_HOME/ops/task_brief.mjs\" <id> --design-map \"$PWD\"` and `node --test $(orbit test affected)` (a computed operand to node), so the agent must type the paths out; neither brief says so (unit 4 lost two turns to it).",
+    "decision": "covered",
+    "task": "DO-MVR13EVHXGX7",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): DO-MVR13EVHXGX7 is open and tracks it.",
+    "sources": [
+      "batches/p13-chain-fixes/CURSOR.md:96"
+    ]
+  },
+  {
+    "found": "ops/agent_holds.mjs `liveChains` lists `<main>/.orbit/chain` through `listDir` (line 222), which catches every readdirSync failure as no runs, and skips an unreadable run log: the pattern T-MVQBS29NWSAF removed from batch_claims.mjs, though there it only loses the nesting of unit agents under their supervisor in the agents view (holds are unaffected).",
+    "decision": "covered",
+    "task": "BF-MVR13EYWQXTI",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVR13EYWQXTI is open and tracks it.",
+    "sources": [
+      "batches/p13-chain-fixes/CURSOR.md:98"
+    ]
+  },
+  {
+    "found": "tests/backlog-refresh.test.mjs `project(t)` keeps the caller's CHAIN_RUN_ID, CHAIN_UNIT and CHAIN_SESSION_ID (withoutOrbitEnv strips only ORBIT_*), so inside a batch agent a fixture `backlog done` looks the agent's run up under the fixture's CHAIN_RUNS_DIR (unit 7's parent-commit `--pick` case failed on `lstat <fixture runs>/2026-10-27-1-chain-fixes-0-1`); tests/helpers/backlog-fixture.mjs:19 already strips CHAIN_* for this reason.",
+    "decision": "covered",
+    "task": "BF-MVR13F2C3DO7",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVR13F2C3DO7 is open and tracks it.",
+    "sources": [
+      "batches/p13-chain-fixes/CURSOR.md:99"
+    ]
+  },
+  {
+    "found": "tests/aristotle-speech.test.mjs:43 fakes the backlog CLI as a `#!/usr/bin/env node` script that must start and print within ops/aristotle_listening.mjs:14's 2 s deadline, or `taskTitles` returns {} and the 'Make tea' assertion fails: the assumption BF-MVLHWQVF83I6 removed from the CLI-version fixture (a sh fake would hold).",
+    "decision": "covered",
+    "task": "BF-MVR13F69G18V",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVR13F69G18V is open and tracks it.",
+    "sources": [
+      "batches/p13-chain-fixes/CURSOR.md:100"
+    ]
+  },
+  {
+    "found": "OPS_GIT_COLOR (ops/style.sh:15-16) is still `always` unless NO_COLOR, so _wt_preview and _ops_preview __pull__ write git colour to an unforced pipe while their style roles are now plain; deciding it from OPS_COLOR is out of T-MVKBJ48KMOHE's scope.",
+    "decision": "covered",
+    "task": "BF-MVRMU9S32943",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVRMU9S32943 is open and tracks it.",
+    "sources": [
+      "batches/p13-ops-fixes/CURSOR.md:15"
+    ]
+  },
+  {
+    "found": "the worktree-isolation hook refuses this unit's AC1 check inline (`env -u ... sh -c '. ./ops/style.sh; ...'` inside `$(...)`), so a unit agent can run such a criterion check only from a script file in its worktree.",
+    "decision": "covered",
+    "task": "DO-MVRMU9V7O1RD",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): DO-MVRMU9V7O1RD is open and tracks it.",
+    "sources": [
+      "batches/p13-ops-fixes/CURSOR.md:16"
+    ]
+  },
+  {
+    "found": "tests/ops-ui.test.mjs 'pull row flashes ... a re-check while open finds new commits' reads menu.gen without the menu lock right after menu.flash appears, while _ops_menu_state rewrites menu.gen non-atomically just after menu.flash (ops/ops_menu.zsh:347-349); Ubuntu shard 2 read it empty in run 40595200833 (tests/ops-ui.test.mjs:1469).",
+    "decision": "covered",
+    "task": "BF-MVRMU9YGISC2",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVRMU9YGISC2 is open and tracks it.",
+    "sources": [
+      "batches/p13-ops-fixes/CURSOR.md:17"
+    ]
+  },
+  {
+    "found": "MEMORY's proposal viewer pipes `_ops_memory_proposal` (its `node markdown_view.mjs`, ops/ops_menu.zsh:1102) into ops_fzf (ops/ops_menu.zsh:1109) with terminal stdin, the same producer/raw-mode race T-MVKEMZVU3KWT fixed for ACTIVITY; stderr is already /dev/null.",
+    "decision": "covered",
+    "task": "BF-MVRMUA1PVTPB",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVRMUA1PVTPB is open and tracks it.",
+    "sources": [
+      "batches/p13-ops-fixes/CURSOR.md:18"
+    ]
+  },
+  {
+    "found": "tests/helpers/help-pty.py drives a real fzf help picker (tests/ops-help.test.mjs:174) on its own unregistered pty.fork session, so a process fzf starts in another group (preview, execute-silent) has no owner that outlives the driver; same structure as BF-MVOOB8PGIOLP, not observed failing.",
+    "decision": "covered",
+    "task": "BF-MVRMUA5IV34F",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVRMUA5IV34F is open and tracks it.",
+    "sources": [
+      "batches/p13-ops-fixes/CURSOR.md:19"
+    ]
+  },
+  {
+    "found": "tests/helpers/help-pty.py spends one 25 s start-relative deadline across every key step (line 20), the shared-budget shape T-MVOB8MOJ54IP fixed in backlog-view-pty.py; not observed failing; minted as T-MVRLS1M9YVW2.",
+    "decision": "covered",
+    "task": "T-MVRLS1M9YVW2",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVRLS1M9YVW2 is open and tracks it.",
+    "sources": [
+      "batches/p13-ops-fixes/CURSOR.md:20"
+    ]
+  },
+  {
+    "found": "Fully isolated npm test passed 1669/1670; existing launcher fixture at tests/run.test.mjs:230 got pgrep status 3 rather than 1. The isolated case then passed; full verification was still pending at the original handover.",
+    "decision": "covered",
+    "task": "T-MV46V1SL0M3S",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MV46V1SL0M3S is DONE and fixed it.",
+    "sources": [
+      "batches/p3-socrates-einstein-2/CURSOR.md:16"
+    ]
+  },
+  {
+    "found": "Existing T-MV46V1SL0M3S recurred in the full suite: launcher guard fixture pgrep returned 3 instead of 1; investigation remains with that task.",
+    "decision": "covered",
+    "task": "T-MV46V1SL0M3S",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MV46V1SL0M3S is DONE and fixed it.",
+    "sources": [
+      "batches/p5-accept-widen/CURSOR.md:15"
+    ]
+  },
+  {
+    "found": "NF-MV64MQQ8N2H1, authenticated in-seedling review without exposing credentials, minted under program slot 20; shell children cannot read default reviewer login files. No blocking claim against AC2, which specifies the brief instruction.",
+    "decision": "covered",
+    "task": "NF-MV64MQQ8N2H1",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): NF-MV64MQQ8N2H1 is DONE and fixed it.",
+    "sources": [
+      "batches/p3-socrates-einstein-2/CURSOR.md:17"
+    ]
+  },
+  {
+    "found": "Existing BF-MV4TRZX0YARL covers checkout-path-sensitive program brief length; this unit tightened the brief for the current cap and leaves that task unchanged.",
+    "decision": "covered",
+    "task": "BF-MV4TRZX0YARL",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV4TRZX0YARL is DONE and fixed it.",
+    "sources": [
+      "batches/p3-socrates-einstein-2/CURSOR.md:18"
+    ]
+  },
+  {
+    "found": "Existing BF-MV4Z6C15JNX9 covers the unchanged TOKENS watcher stall seen in the second and third local full runs: tests/ops-tooling.test.mjs:1323 kept its menu row at 86% after the rollout reached 97%; the isolated case passed 1/1. No duplicate mint or watcher/test change.",
+    "decision": "covered",
+    "task": "BF-MV4Z6C15JNX9",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV4Z6C15JNX9 is DONE and fixed it.",
+    "sources": [
+      "batches/p3-socrates-einstein-2/CURSOR.md:19"
+    ]
+  },
+  {
+    "found": "Unit 4 recovery reproduced BF-MV4Z6C15JNX9's unchanged TOKENS row-refresh stall at default concurrency; the isolated case passed. No duplicate mint or watcher/assertion change.",
+    "decision": "covered",
+    "task": "BF-MV4Z6C15JNX9",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV4Z6C15JNX9 is DONE and fixed it.",
+    "sources": [
+      "batches/p3-socrates-einstein-2/CURSOR.md:21"
+    ]
+  },
+  {
+    "found": "Unit 7 reproduced existing BF-MV4Z6C15JNX9: normal-concurrency npm test passed 1691/1692, with the unchanged TOKENS row stuck at 86% after a 97% rollout (tests/ops-tooling.test.mjs:1323); isolated recheck passed 1/1. No duplicate mint or runtime/assertion change.",
+    "decision": "covered",
+    "task": "BF-MV4Z6C15JNX9",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV4Z6C15JNX9 is DONE and fixed it.",
+    "sources": [
+      "batches/p3-socrates-einstein-2/CURSOR.md:24"
+    ]
+  },
+  {
+    "found": "Unit 7 also observed a sibling cache-publication failure for BF-MV4Z6C15JNX9: the PROGRAMS working row reverted to its default label while batch.count remained 1 1 (tests/ops-tooling.test.mjs:1023); local full run 1691/1692, isolated recheck passed 1/1. No duplicate mint or runtime/assertion change.",
+    "decision": "covered",
+    "task": "BF-MV4Z6C15JNX9",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV4Z6C15JNX9 is DONE and fixed it.",
+    "sources": [
+      "batches/p3-socrates-einstein-2/CURSOR.md:26"
+    ]
+  },
+  {
+    "found": "TOKENS row stayed at 86% after writing 97% under full-suite load (tests/ops-tooling.test.mjs:1323); isolated case passed; already BF-MV4Z6C15JNX9, unit 5.",
+    "decision": "covered",
+    "task": "BF-MV4Z6C15JNX9",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV4Z6C15JNX9 is DONE and fixed it.",
+    "sources": [
+      "batches/p4-fixtures/CURSOR.md:20"
+    ]
+  },
+  {
+    "found": "BF-MV6A8E55ZZS4, minted under program slot 22: macOS CI run 38354443350 returned go without a directive in the unchanged member pending-boundary test (tests/run.test.mjs:838); full serial suite and isolated rerun passed. Investigate member/program log-read consistency; no runtime or assertion change.",
+    "decision": "covered",
+    "task": "BF-MV6A8E55ZZS4",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV6A8E55ZZS4 is DONE and fixed it.",
+    "sources": [
+      "batches/p3-socrates-einstein-2/CURSOR.md:20"
+    ]
+  },
+  {
+    "found": "BF-MV6LQO9HM6GW, minted under program slot 25: full npm test passed 1691/1692 but the Codex live-tab watcher initialized then published no first title (tests/ops-ui.test.mjs:378,422); isolated recheck passed 1/1. Distinct from BF-MV3YEARP2C7F's pre-readiness timeout; no runtime/assertion change.",
+    "decision": "covered",
+    "task": "BF-MV6LQO9HM6GW",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV6LQO9HM6GW is DONE and fixed it.",
+    "sources": [
+      "batches/p3-socrates-einstein-2/CURSOR.md:25"
+    ]
+  },
+  {
+    "found": "BF-MV6RBJ33CDX5 — investigate missed live tab/PROGRAMS fixture observations under suite contention; minted using slot 27, reproduced in unit 2's full suite.",
+    "decision": "covered",
+    "task": "BF-MV6LQO9HM6GW",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV6LQO9HM6GW is DONE and fixed it.",
+    "sources": [
+      "batches/p3-socrates-einstein-3/CURSOR.md:14"
+    ]
+  },
+  {
+    "found": "Codex live-tab first title repeatedly timed out after readiness (tests/ops-ui.test.mjs:378,422); isolated check passed; already BF-MV6LQO9HM6GW, unit 4; final AC2 blocker.",
+    "decision": "covered",
+    "task": "BF-MV6LQO9HM6GW",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV6LQO9HM6GW is DONE and fixed it.",
+    "sources": [
+      "batches/p4-fixtures/CURSOR.md:23"
+    ]
+  },
+  {
+    "found": "Loaded suite reobserved Codex first-title timeouts in original/delayed cases after readiness; owned by BF-MV6LQO9HM6GW, unit 4; isolated recheck passed.",
+    "decision": "covered",
+    "task": "BF-MV6LQO9HM6GW",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV6LQO9HM6GW is DONE and fixed it.",
+    "sources": [
+      "batches/p4-fixtures/CURSOR.md:24"
+    ]
+  },
+  {
+    "found": "BF-MV6QHIXCVRWQ — isolate context/token tests from inherited provider/color settings; minted using program slot 26.",
+    "decision": "covered",
+    "task": "BF-MV3UXFSPDEY4",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV3UXFSPDEY4 is DONE and fixed it.",
+    "sources": [
+      "batches/p3-socrates-einstein-3/CURSOR.md:13"
+    ]
+  },
+  {
+    "found": "Claude live-tab fixture intermittently publishes no first title under full-suite load (tests/ops-ui.test.mjs:378,397); now minted by program boundary as BF-MV71BQ2ZS5FG, outside this run; reobserved in unit 2.",
+    "decision": "covered",
+    "task": "BF-MV71BQ2ZS5FG",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV71BQ2ZS5FG is DONE and fixed it.",
+    "sources": [
+      "batches/p4-fixtures/CURSOR.md:19"
+    ]
+  },
+  {
+    "found": "Install cancellation fixture mutates before loaded parent sends SIGINT (tests/install.test.mjs:371,389; hypothesis); isolated case passed; minted T-MV72Z1BV9W7Q, program slot 2, outside this run.",
+    "decision": "covered",
+    "task": "T-MV72Z1BV9W7Q",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MV72Z1BV9W7Q is DONE and fixed it.",
+    "sources": [
+      "batches/p4-fixtures/CURSOR.md:21"
+    ]
+  },
+  {
+    "found": "Real-fzf BACKLOG viewer PTY timed out at 10 seconds (tests/ops-ui.test.mjs:1837,1861), header rendered but no Opened or STILL_OPEN; isolated case passed; minted T-MV73DGN4B35J, program slot 3, outside this run.",
+    "decision": "covered",
+    "task": "T-MV73DGN4B35J",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MV73DGN4B35J is DONE and fixed it.",
+    "sources": [
+      "batches/p4-fixtures/CURSOR.md:22"
+    ]
+  },
+  {
+    "found": "Loaded suite reobserved phase-progress zsh SIGINT mutation at ops-ui:1134; BF-MV5HTLZP288V AC1 owns Bash/zsh cases, unit 6; all four isolated cases passed.",
+    "decision": "covered",
+    "task": "BF-MV5HTLZP288V",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV5HTLZP288V is DONE and fixed it.",
+    "sources": [
+      "batches/p4-fixtures/CURSOR.md:25"
+    ]
+  },
+  {
+    "found": "Inherited NO_COLOR=1 produces the 11 known ops-ui color failures; already BF-MV5ALKJGR946, unit 10; ordinary CI color mode was used for this unit.",
+    "decision": "covered",
+    "task": "BF-MV5ALKJGR946",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MV5ALKJGR946 is DONE and fixed it.",
+    "sources": [
+      "batches/p4-fixtures/CURSOR.md:26"
+    ]
+  },
+  {
+    "found": "ops-codex 0.159.3 still starts Node for title delivery after its lsof readiness marker (tests/ops-codex.test.mjs:108,142); a 5000 ms helper-startup delay fails first title with the correct TERM-7 working request in the trace; normal sibling file passes; loaded suite 1 failed, suite 2 and CI passed; program refused mint slot while stopping.",
+    "decision": "covered",
+    "task": "T-MVG44YUNBBCO",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVG44YUNBBCO is DONE and fixed it.",
+    "sources": [
+      "batches/p4-fixtures/CURSOR.md:27"
+    ]
+  },
+  {
+    "found": "Minted T-MVG44YUNBBCO (slot 5): the unowned Codex rollout test failed at :135/:142 with no first title; a controlled 5500 ms osascript startup delay reproduces it after readiness; blocks unit-2 AC2.",
+    "decision": "covered",
+    "task": "T-MVG44YUNBBCO",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVG44YUNBBCO is DONE and fixed it.",
+    "sources": [
+      "batches/p7-fixtures/CURSOR.md:25"
+    ]
+  },
+  {
+    "found": "Existing T-MV9BHCOQA6VR recurred in the full suite: probe CLI 137.929459 ms minus bare node 71.913 ms exceeded 50 ms; the unchanged isolated case passed.",
+    "decision": "covered",
+    "task": "T-MV9BHCOQA6VR",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MV9BHCOQA6VR is DONE and fixed it.",
+    "sources": [
+      "batches/p5-accept-widen/CURSOR.md:14"
+    ]
+  },
+  {
+    "found": "Existing T-MV9BHCOQA6VR recurred in unit 6: probe CLI 207.067583 ms minus bare node 65.755875 ms exceeded 50 ms; the unchanged isolated case passed 1/1. Full suite: 2254 passed, 1 known failure, no skips; boundary directive permits CI to decide. No mint.",
+    "decision": "covered",
+    "task": "T-MV9BHCOQA6VR",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MV9BHCOQA6VR is DONE and fixed it.",
+    "sources": [
+      "batches/p5-accept-widen/CURSOR.md:18"
+    ]
+  },
+  {
+    "found": "T-MV9BHCOQA6VR — Investigate Program status change-probe CLI timing failure under concurrent suite load; program mint slot 5.",
+    "decision": "covered",
+    "task": "T-MV9BHCOQA6VR",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MV9BHCOQA6VR is DONE and fixed it.",
+    "sources": [
+      "batches/p5-pipeline/CURSOR.md:20"
+    ]
+  },
+  {
+    "found": "Minted T-MVG3L1RLO06J (slot 2): sibling ASCII pgrep probes still inherit a multibyte locale, and the existing launcher || true path maps other inspection errors to guard=none; callers and exact refs are in the task.",
+    "decision": "covered",
+    "task": "T-MVG3L1RLO06J",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVG3L1RLO06J is DONE and fixed it.",
+    "sources": [
+      "batches/p7-fixtures/CURSOR.md:22"
+    ]
+  },
+  {
+    "found": "Minted T-MVG3L1VVIZOK (slot 3): an existing empty load-history lock blocks every sample append while load check JSON still says fit and exits 0; recording status and safe recovery guidance need separate work.",
+    "decision": "covered",
+    "task": "T-MVG3L1VVIZOK",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVG3L1VVIZOK is DONE and fixed it.",
+    "sources": [
+      "batches/p7-fixtures/CURSOR.md:23"
+    ]
+  },
+  {
+    "found": "Existing T-MVG3L1VVIZOK recurred in unit 8: the real load-history lock prevents required suite samples; load check still reports fit/exit 0 and the recorded reading is absent from history. Operator-authorised cache recovery is required before unit 8's full-suite evidence can be collected.",
+    "decision": "covered",
+    "task": "T-MVG3L1VVIZOK",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVG3L1VVIZOK is DONE and fixed it.",
+    "sources": [
+      "batches/p7-fixtures/CURSOR.md:27"
+    ]
+  },
+  {
+    "found": "Minted T-MVG44YQFNNVZ (slot 4): the unowned handoff clipboard-copy test failed at :98 with ENOENT copied.txt after 3084.629 ms; a delayed helper reproduces missing copy while save succeeds; blocks unit-2 AC2.",
+    "decision": "covered",
+    "task": "T-MVG44YQFNNVZ",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVG44YQFNNVZ is open and tracks it.",
+    "sources": [
+      "batches/p7-fixtures/CURSOR.md:24"
+    ]
+  },
+  {
+    "found": "Minted T-MVG580GJALGW (slot 7): the persistent-viewer test assumes its two-second viewer lifetime outlasts the parent's next assertion; a controlled 2500 ms pause after CLI return reproduces true !== false in tests/ops-open-file.test.mjs. The separate task preserves real detach behavior through a controlled lifetime and cleanup.",
+    "decision": "covered",
+    "task": "T-MVG580GJALGW",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): T-MVG580GJALGW is DONE and fixed it.",
+    "sources": [
+      "batches/p7-fixtures/CURSOR.md:26"
+    ]
+  },
+  {
+    "found": "Minted BF-MVGBTJ7MX432 (slot 8): a controlled UNBLOCK producer error restores canonical/echo beneath real fzf at ops/ops_menu.zsh:785; remaining TOKENS/LOAD/PROGRAMS/configured Node MERGE QUEUE streams need separate caller reproductions. No remaining unit depends on this work.",
+    "decision": "covered",
+    "task": "BF-MVGBTJ7MX432",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MVGBTJ7MX432 is DONE and fixed it.",
+    "sources": [
+      "batches/p7-fixtures/CURSOR.md:29"
+    ]
+  },
+  {
+    "found": "tests/program.test.mjs reads the ambient CHAIN_* environment: 9 tests fail inside a batch agent session, 187/187 pass with the variables unset",
+    "decision": "covered",
+    "task": "BF-MUZFXCGZSR2F",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MUZFXCGZSR2F is DONE and fixed it.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:49"
+    ]
+  },
+  {
+    "found": "tests/program.test.mjs reads inherited CHAIN_PROGRAM_SESSION_ID/CHAIN_PROGRAM_LEASE: in a program member session 10 lease/settlement tests fail and the suite takes ~38 min instead of ~3; isolate it",
+    "decision": "covered",
+    "task": "BF-MUZFXCGZSR2F",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MUZFXCGZSR2F is DONE and fixed it.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:61"
+    ]
+  },
+  {
+    "found": "no question or answer event logged by any run yet; candidate: count answers by via and outcome in program status",
+    "decision": "covered",
+    "task": "EN-MUZFXDNNBUHD",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): EN-MUZFXDNNBUHD is DONE and fixed it.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:49"
+    ]
+  },
+  {
+    "found": "docs task template could label heading-only criteria so their substance is visibly a review item",
+    "decision": "covered",
+    "task": "EN-MUZFXE4Y5PMF",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): EN-MUZFXE4Y5PMF is DONE and fixed it.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:61"
+    ]
+  },
+  {
+    "found": "program admission reads CI headroom cached-only with no age bound (chain/program.mjs:283, chain/headroom.mjs:181): a reading GitHub had contradicted since about 02:57 held admission until 03:34",
+    "decision": "covered",
+    "task": "BF-MUZFXD8FC0IW",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MUZFXD8FC0IW is DONE and fixed it.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:73"
+    ]
+  },
+  {
+    "found": "member-run supervisors end without supervisor-stop: each run settles a $5 allowance (observed about $0.40), logs a launch-failed retry, and idles up to hang_minutes after handover-ready (BF-MUZ3K8GI8I0Z covers only the views)",
+    "decision": "covered",
+    "task": "BF-MUZFXCV0UCXG",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): BF-MUZFXCV0UCXG is DONE and fixed it.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:73"
+    ]
+  },
+  {
+    "found": "Operator decision: program intake policy A (fixed scope plus intake report) or B (bounded intake at triggered re-plans, needs a grant term), docs/research/program-intake-policy.md Policy options; operator decision; do not mint an implementation task",
+    "decision": "covered",
+    "task": "EN-MV3G8P5G3HS2",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): EN-MV3G8P5G3HS2 is DONE and fixed it.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:96"
+    ]
+  },
+  {
+    "found": "Pointer follow-up: point every criteria- and test-writing brief at the kind templates (5 pt feature, owner agent, tooling stage of its own; docs/research/template-guidance-reuse.md, Recommendation)",
+    "decision": "covered",
+    "task": "EN-MV3FHHFWML4D",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): EN-MV3FHHFWML4D is DONE and fixed it.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:108"
+    ]
+  },
+  {
+    "found": "readiness follow-up: pure readiness(row) beside handOut, DROP on unattended paths (3 pt feature, tooling stage)",
+    "decision": "covered",
+    "task": "NF-MV3FHHK85F9K",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): NF-MV3FHHK85F9K is DONE and fixed it.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:120"
+    ]
+  },
+  {
+    "found": "~1 pt docs task: Voyager program-plan per subject (batch-plan, program) with semantic rule, examples, plan-check/program-check fixture test, and a docs-kind sentence on proposed claims",
+    "decision": "covered",
+    "task": "DO-MV3FHHOIOJHG",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed covered (bulk review): DO-MV3FHHOIOJHG is DONE and fixed it.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:132"
+    ]
+  },
+  {
+    "found": "`done` in a unit's branch writes `actuals` before the pull request exists, so a task an agent closes carries no `pr`, `ci_attempts`, `first_pass` or `outcome` (this run's units 1 to 3 read `pr ?`, `outcome ?` in the ledger); only a program's `unit-accepted` re-close with `--run --unit` would fill them, and nothing runs one. Mint none (the plan's grant).",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): done writes actuals before the PR exists, but PROGRAM.md tells the stage-end session to re-close with done --run --unit, and that run's archived tasks carry pr, ci_attempts and outcome.",
+    "sources": [
+      "batches/p11-routing/CURSOR.md:34"
+    ]
+  },
+  {
+    "found": "the brief's 16000-character content pin left 9 characters on the planning entry after unit 2; unit 3 fitted its text by the unit 2 boundary's ruling (decision 28) and left 27; unit 4 raised the pin to 16400 by the unit 3 boundary's ruling (decision 42). Not minted: the plan's authorisation.mint is none.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): a record of the unit's own brief content-pin change (16000 to 16400); no work in it.",
+    "sources": [
+      "batches/p11-throughput/CURSOR.md:42"
+    ]
+  },
+  {
+    "found": "after unit 4 the brief's planning entry is 16398 of the 16400 pin, 2 characters of slack; the next brief change needs a boundary ruling on the pin (decision 42 allows at most 16500). Not minted: the plan's authorisation.mint is none.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): a status note on the 16400 pin; the test enforces it and later brief edits fit under it.",
+    "sources": [
+      "batches/p11-throughput/CURSOR.md:44"
+    ]
+  },
+  {
+    "found": "docs/PROVIDERS.md pins chain/program-runtime.mjs's boundary launch flags by line number (tests/operator-docs.test.mjs, within 20 lines), so any edit above that line moves the pin; unit 4 moved it from 437 to 473. Not minted: the plan's authorisation.mint is none.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): deliberate: the line-number pin's failure message says to move it, and chain.json maps program-runtime.mjs to operator-docs, so drift fails locally.",
+    "sources": [
+      "batches/p11-throughput/CURSOR.md:46"
+    ]
+  },
+  {
+    "found": "Sibling ops/load_state.mjs:20 defaults root from process.env.CHAIN_REPO_ROOT || process.env.ORBIT_MAIN || process.cwd(); an explicit root already wins. No defect reproduced or new task minted; runtime unchanged.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): no defect: ops/load_state.mjs already lets an explicit root win; nothing reproduced.",
+    "sources": [
+      "batches/p12-bf-chain/CURSOR.md:17"
+    ]
+  },
+  {
+    "found": "The read audit exposed operator-docs.test.mjs following an unnamed task link from docs/AGENT-REFERENCE.md; covered here by including that test in the shared integrity list, without a new task.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): fixed in the unit itself: operator-docs is in BACKLOG_INTEGRITY_TESTS (chain/base-verdict.mjs, #619).",
+    "sources": [
+      "batches/p12-bf-chain/CURSOR.md:18"
+    ]
+  },
+  {
+    "found": "Full CI exposed static-safety repository discovery and design-map-retrieval fixture-derived task paths; both are covered by the shared integrity list, without new tasks.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): fixed in the unit itself: static-safety and design-map-retrieval are in BACKLOG_INTEGRITY_TESTS.",
+    "sources": [
+      "batches/p12-bf-chain/CURSOR.md:19"
+    ]
+  },
+  {
+    "found": "AC1 required npm run test:memory-guard but package.json had no script; unit 5 adds that one entry outside the declared chain lane surfaces. No sibling owns package.json in this stage; the stage boundary must evaluate the surface mismatch.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): one-off surface note: package.json now has test:memory-guard and the stage boundary already ruled on it.",
+    "sources": [
+      "batches/p12-bf-chain/CURSOR.md:20"
+    ]
+  },
+  {
+    "found": "BF-MVNDHDIGBEV5 asked for a plan-time rule that a unit adding a config key says so in its pull request's first paragraph; not minted, since the runtime now reads past an unknown top-level key with an update warning, so whether the rule is still worth having is the operator's call.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): the runtime now reads past an unknown top-level config key with a warning (dc052695, #814), so the plan-time rule has lost its purpose.",
+    "sources": [
+      "batches/p13-chain-fixes/CURSOR.md:97"
+    ]
+  },
+  {
+    "found": "in a worktree-isolated Claude session the plugin's isolation guard refuses `shellcheck -s sh <file>` (it reads the `sh` operand as a shell that might run git); `shellcheck -S warning <file>` reads the dialect from the shebang and passes, so drop `-s sh`.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): no Orbit file names shellcheck -s sh; AGENTS.md and chain/briefs/BACKLOG-UNIT.md already say shellcheck -S warning.",
+    "sources": [
+      "batches/p13-chain-fixes/CURSOR.md:101"
+    ]
+  },
+  {
+    "found": "Existing context, terminal-colour and Ops menu tests inherit CHAIN_*/NO_COLOR from a Codex shell; CHAIN_RUNS_DIR points menu fixtures at the live run (tests/context-pct.test.mjs:46, tests/ops-tokens.test.mjs:404, ops/ops_menu.zsh:150). Verification removes these variables for test subprocesses only, matching tests/helpers/no-chain-env.mjs; no test or runtime code changed.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): fixed: context-pct pins CHAIN_PROVIDER (BF-MV3UXFSPDEY4), ops-tokens uses ansi-env (BF-MV4W0O4DCB86), no-chain-env drops CHAIN_RUNS_DIR; any remainder is T-MVNF9LN4DL0Q.",
+    "sources": [
+      "batches/p3-socrates-einstein-2/CURSOR.md:15"
+    ]
+  },
+  {
+    "found": "Unit 6: AC1 leaves Codex budgetUsd enforcement unspecified; codex exec --max-budget-usd 5 --help exits 2. A time/token cap or advisory budget changes the monetary promise. NF-MV3GIZXE2PNQ is routed product/premise, still unfinished.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): resolved: Codex Einstein runs take an agentMinutes cap, not budgetUsd (ops/einstein.mjs).",
+    "sources": [
+      "batches/p3-socrates-einstein-2/CURSOR.md:23"
+    ]
+  },
+  {
+    "found": "shared opener fixture rejected action words in checkout paths; corrected its action-boundary assertions and added regressions in this PR as a suite prerequisite.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): one-off record: the unit fixed the opener fixture and added regressions in its own PR.",
+    "sources": [
+      "batches/p5-accept-widen/CURSOR.md:13"
+    ]
+  },
+  {
+    "found": "Under BATCH, tests/base-verdict.test.mjs `the reader uses the configured integration branch when --base is omitted` inherits CHAIN_REPO_ROOT; chain/base-verdict.mjs:263 overrides its scratch trunk config with main (assertion main !== trunk). Removing only CHAIN_REPO_ROOT makes the named test pass; source fix is outside this unit.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): fixed by 05ebd217 (prefer the supplied repository for the configured base).",
+    "sources": [
+      "batches/p7-fixtures/CURSOR.md:21"
+    ]
+  },
+  {
+    "found": "intermittent npm test failure recurred once in four runs (name not captured)",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): one-off unnamed flake with no test name; test reliability is owned by the R1-R5 guard tasks.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:17"
+    ]
+  },
+  {
+    "found": "tests/program-check.test.mjs widening ask_usd_per_question hits dry-timeout locally when inherited ORBIT_*/CLAUDE* session variables reach it; CI unaffected",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): moot since 24f7a235: the widening tests run in-process with no CLI dry run; the inherited-env class is T-MVNF9LN4DL0Q.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:96"
+    ]
+  },
+  {
+    "found": "chain/program_brief.mjs:2 says the boundary launcher shares the brief; chain/program-runtime.mjs:284 launches the boundary on PROGRAM.md alone",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): fixed by a87d1a34: chain/program_brief.mjs:2 now says the boundary launcher reads the Markdown brief directly.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:108"
+    ]
+  },
+  {
+    "found": "EN-MUZ4ALB2RK16 has no acceptance criteria yet is actionable",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): EN-MUZ4ALB2RK16 now has acceptance criteria and is DONE; readiness flags rows without criteria.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:120"
+    ]
+  },
+  {
+    "found": "DO-MUXJEOBM19FY archived checks grep docs/folio/, renamed by 89ef72c; they now exit 2",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): fixed by 877c3d8d: the archived checks grep docs/voyager/.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:132"
+    ]
+  },
+  {
+    "found": "yolo spec status line still says nothing is built",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): fixed by aa1514b9: the yolo spec now reads Status: built.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:132"
+    ]
+  },
+  {
+    "found": "BF-MVNDHDIGBEV5 asked for a plan-time rule that a unit adding a config key says so in its pull request's first paragraph; not minted, since the runtime now reads past an unknown top-level key with an update warning, so whether the rule is still worth having is the operator's call",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): repeats p13-chain-fixes CURSOR.md:97: the runtime now reads past an unknown top-level config key with a warning, so the plan-time rule has lost its purpose.",
+    "sources": [
+      ".orbit/programs/2026-10-27-1/log.jsonl:33"
+    ]
+  },
+  {
+    "found": "In a worktree-isolated Claude session the plugin isolation guard refuses shellcheck when its -s flag names the POSIX shell, reading that operand as a shell whose commands it cannot verify; plain shellcheck -S warning on the file reads the dialect from the shebang and passes, so drop the -s flag.",
+    "decision": "decline",
+    "date": "2026-10-28",
+    "reason": "Operator confirmed decline (bulk review): repeats p13-chain-fixes CURSOR.md:101: no Orbit file names shellcheck -s sh; AGENTS.md and BACKLOG-UNIT.md already say shellcheck -S warning.",
+    "sources": [
+      ".orbit/programs/2026-10-27-1/log.jsonl:52"
+    ]
+  },
+  {
+    "found": "chain/briefs/AGENT.md section 2 step 3 keeps a fallback for an installed engine that predates `unit-dropped` (an accepted empty `unit-start` ends the unit the old way); once every machine's installed copy has T-MVMHTTQI4RG8's engine, that sentence and its pin in tests/batch-briefs.test.mjs can go.",
+    "decision": "mint",
+    "task": "CH-MVRU3BNCMZEH",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint, BLOCKED until every machine has run orbit update past T-MVMHTTQI4RG8 (landed 2026-10-28).",
+    "sources": [
+      "batches/p13-chain-fixes/CURSOR.md:93",
+      ".orbit/programs/2026-10-27-1/log.jsonl:51"
+    ]
+  },
+  {
+    "found": "docs/research/project-knowledge-value.md says lexical retrieval missed the source \"three times in four\" (Results and Decision); its own record is 26 of 40, 65 percent.",
+    "decision": "mint",
+    "task": "DO-MVRU3BQL6UMO",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint one docs task correcting all three research reports.",
+    "sources": [
+      "batches/p14-research-audit/CURSOR.md:24"
+    ]
+  },
+  {
+    "found": "docs/research/design-map-pilot.md says each rejected pair's one-sentence reason is in design-map-pilot/eval-manifest.json; the committed manifest has no reason or causal field.",
+    "decision": "mint",
+    "task": "DO-MVRU3BQL6UMO",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint one docs task correcting all three research reports.",
+    "sources": [
+      "batches/p14-research-audit/CURSOR.md:25"
+    ]
+  },
+  {
+    "found": "docs/research/design-map-build-batch4.md's ten-query retrieval spot check has no committed query or result file, so it cannot be re-run or checked.",
+    "decision": "mint",
+    "task": "DO-MVRU3BQL6UMO",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint one docs task correcting all three research reports.",
+    "sources": [
+      "batches/p14-research-audit/CURSOR.md:26"
+    ]
+  },
+  {
+    "found": "docs/research/project-knowledge-value.md says lexical retrieval missed the source \"three times in four\"; its own record is 26 of 40, 65 percent.",
+    "decision": "mint",
+    "task": "DO-MVRU3BQL6UMO",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint one docs task correcting all three research reports.",
+    "sources": [
+      ".orbit/programs/2026-10-27-1/log.jsonl:180"
+    ]
+  },
+  {
+    "found": "docs/research/design-map-pilot.md says each rejected pair's reason is in eval-manifest.json; the committed manifest has no reason field.",
+    "decision": "mint",
+    "task": "DO-MVRU3BQL6UMO",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint one docs task correcting all three research reports.",
+    "sources": [
+      ".orbit/programs/2026-10-27-1/log.jsonl:180"
+    ]
+  },
+  {
+    "found": "design-map-build-batch4.md's ten-query spot check has no committed query or result file.",
+    "decision": "mint",
+    "task": "DO-MVRU3BQL6UMO",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint one docs task correcting all three research reports.",
+    "sources": [
+      ".orbit/programs/2026-10-27-1/log.jsonl:180"
+    ]
+  },
+  {
+    "found": "raw `ps` probes in tests read a failed or empty reading as a state without LC_ALL=C (program-dry-launch stub state, acceptance-evidence /bin/ps reaping checks, refresh-check-timeout, acceptance-timeout, ops-tokens, ops-ui psRows, dispatch-headless): give tests/helpers/probe.mjs a ps reading and extend the R5 rule to raw ps.",
+    "decision": "mint",
+    "task": "BF-MVRU3BTRVF7N",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint as two R5 bugfix tasks; this one covers raw ps probes.",
+    "sources": [
+      "batches/p14-test-guards/CURSOR.md:12"
+    ]
+  },
+  {
+    "found": "Raw ps probes in tests read a failed or empty reading as a state without LC_ALL=C (program-dry-launch stub state, acceptance-evidence /bin/ps reaping checks, refresh-check-timeout, acceptance-timeout, ops-tokens, ops-ui psRows, dispatch-headless): give tests/helpers/probe.mjs a ps reading and extend the R5 rule to raw ps.",
+    "decision": "mint",
+    "task": "BF-MVRU3BTRVF7N",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint as two R5 bugfix tasks; this one covers raw ps probes.",
+    "sources": [
+      ".orbit/programs/2026-10-27-1/log.jsonl:179"
+    ]
+  },
+  {
+    "found": "R5's existsSync-then-parse half has no static rule yet: a test may still parse a file another process writes before it is whole.",
+    "decision": "mint",
+    "task": "BF-MVRU3BWX0TC5",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint as two R5 bugfix tasks; this one covers existsSync-then-parse.",
+    "sources": [
+      "batches/p14-test-guards/CURSOR.md:13",
+      ".orbit/programs/2026-10-27-1/log.jsonl:179"
+    ]
+  },
+  {
+    "found": "draft tag for the BACKLOG Ready lens (1 pt ops-view)",
+    "decision": "mint",
+    "task": "EN-MVRUA1RRAF8T",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint as a 1-point ops-view task.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:120"
+    ]
+  },
+  {
+    "found": "an invalid expected_exit makes a task unclosable by REFRESH (ops/backlog_refresh.mjs:117-120); whether lint checks expected_exit is the operator call",
+    "decision": "mint",
+    "task": "BF-MVRUA1UY3XNE",
+    "date": "2026-10-28",
+    "reason": "Operator decision: mint; lint rejects an expected_exit that is not an integer from 0 to 255.",
+    "sources": [
+      ".orbit/programs/2026-10-08-1/log.jsonl:120"
+    ]
+  },
+  {
+    "found": "the billing budgets answer is paginated (`has_next_page`) and only its first page is read, so an Actions budget on a later page reads as no budget and never blocks.",
+    "decision": "covered",
+    "task": "T-MW2AL9ESA57W",
+    "date": "2026-11-26",
+    "reason": "Operator decision: covered by T-MW2AL9ESA57W, which reads every page of the billing budgets answer.",
+    "sources": [
+      "batches/p15-ci-capacity/CURSOR.md:10"
+    ]
+  },
+  {
+    "found": "the two `real PTY HOME startup` cases in tests/ops-home.test.mjs time out at 25 s on this macOS machine, also on an untouched export of origin/main at ae30f82b; they pass on CI's macOS job.",
+    "decision": "covered",
+    "task": "T-MW2AL9NSKO6T",
+    "date": "2026-11-26",
+    "reason": "Operator decision: covered by T-MW2AL9NSKO6T, the open investigation of the real PTY HOME startup timeouts on macOS.",
+    "sources": [
+      "batches/p15-ci-capacity/CURSOR.md:11"
+    ]
+  },
+  {
+    "found": "`orbit test affected` omits tests/env-isolation.test.mjs for a changed test file, so a rule that scans every file under tests/ first fails in CI.",
+    "decision": "covered",
+    "task": "T-MW1HX4QKAQR4",
+    "date": "2026-11-26",
+    "reason": "Operator decision: covered by T-MW1HX4QKAQR4, which makes orbit test affected select the env-isolation scanner for any changed test file.",
+    "sources": [
+      "batches/p15-ci-capacity/CURSOR.md:12"
+    ]
+  },
+  {
+    "found": "rule-bypass-guard refuses `gh pr merge --auto` until `ci-ok` is reported, and `ci-ok` is reported only after its needed jobs finish, so yolo rule 4's \"queue the merge at once\" cannot be followed on this repository.",
+    "decision": "covered",
+    "task": "T-MW2ALA3B5DYA",
+    "date": "2026-11-26",
+    "reason": "Operator decision: covered by T-MW2ALA3B5DYA, which lets gh pr merge --auto through the rule-bypass guard while a required check has not reported.",
+    "sources": [
+      "batches/p15-ci-capacity/CURSOR.md:13"
+    ]
+  },
+  {
+    "found": "`ops/task_brief.mjs` renders its `## Design map` example inside a code fence; copying the fence makes `ops/design_map_check_pr.mjs` read no verdict entries and fails `scope` in CI.",
+    "decision": "covered",
+    "task": "T-MW2ALAIIIM2N",
+    "date": "2026-11-26",
+    "reason": "Operator decision: covered by T-MW2ALAIIIM2N, which makes a pull request's design-map record hard to get wrong and cheap to correct.",
+    "sources": [
+      "batches/p15-ci-capacity/CURSOR.md:14"
+    ]
+  },
+  {
+    "found": "the `test` workflow does not run on a PR body edit and a re-run replays the old event, so correcting the design-map record costs a new commit and a full CI run.",
+    "decision": "covered",
+    "task": "T-MW2ALAIIIM2N",
+    "date": "2026-11-26",
+    "reason": "Operator decision: covered by T-MW2ALAIIIM2N, which makes correcting the design-map record cheap, without a new commit and full CI run.",
+    "sources": [
+      "batches/p15-ci-capacity/CURSOR.md:15"
+    ]
+  },
+  {
+    "found": "a hosted macOS runner that is never acquired fails `ci-ok` with no fallback on pull requests, so a GitHub capacity shortage stops every Orbit landing while `macos` is required on them.",
+    "decision": "covered",
+    "task": "T-MW2ALAY8L8FG",
+    "date": "2026-11-26",
+    "reason": "Operator decision: covered by T-MW2ALAY8L8FG, which keeps pull requests landing when GitHub cannot acquire a hosted macOS runner.",
+    "sources": [
+      "batches/p15-ci-capacity/CURSOR.md:16"
+    ]
+  },
+  {
+    "found": "the observer's event loop stalls up to about 2.1 s per fresh round on 47 worktrees (18 of 278 pings over 100 ms, median 15 ms, measured from a separate process), so a ping is not always answered within 100 ms on a real repository; suspected synchronous JSON work in lib/backlog-index.mjs reconcile and the observer's reply, not yet profiled.",
+    "decision": "covered",
+    "task": "T-MW22UH220H30",
+    "date": "2026-11-26",
+    "reason": "Operator decision: covered by T-MW22UH220H30, which keeps a fresh backlog reconcile inside its deadline and off the observer's event loop.",
+    "sources": [
+      "batches/p15-dispatch-path/CURSOR.md:14"
+    ]
+  },
+  {
+    "found": "a plan or handover asking for a by-hand observer measurement under a temporary HOME cannot be met from a worktree-isolated Claude session, whose isolation check refuses setting HOME on a command; T-MW1AQK9G3J2E's measurement stayed with the operator for this reason.",
+    "decision": "decline",
+    "date": "2026-11-26",
+    "reason": "Operator decision: decline. The refusal is Claude Code's worktree isolation rule, not Orbit's, and Orbit does not work around it; the blocked measurement was later made under T-MW22UH220H30.",
+    "sources": [
+      "batches/p15-dispatch-path/CURSOR.md:15"
+    ]
+  },
+  {
+    "found": "on 47 worktrees a verifying reconcile from an empty in-process index exceeded its 5 s deadline (fresh verification deadline exceeded, 5078 ms) and later rounds took a median 3135 ms, so narrowing the reply removes the transfer but leaves the reconcile close to the deadline as worktrees grow; lib/backlog-index.mjs not changed.",
+    "decision": "covered",
+    "task": "T-MW22UH220H30",
+    "date": "2026-11-26",
+    "reason": "Operator decision: covered by T-MW22UH220H30, which keeps a fresh backlog reconcile inside its deadline on a repository with many worktrees.",
+    "sources": [
+      "batches/p15-dispatch-path/CURSOR.md:16"
+    ]
+  },
+  {
+    "found": "`_backlog_guard` in ops/backlog.zsh runs the guard command with stderr discarded, so a guard that cannot run (a failed authoritative ledger read, say) still says only \"the double-dispatch guard could not run; retry once the scan works\"; same pattern as T-MW1AQK47VS1Z, one step later.",
+    "decision": "covered",
+    "task": "BF-MW24RPSAM9D2",
+    "date": "2026-11-26",
+    "reason": "Operator decision: covered by BF-MW24RPSAM9D2, which names the cause when the double-dispatch guard cannot run.",
+    "sources": [
+      "batches/p15-dispatch-path/CURSOR.md:17"
+    ]
+  },
+  {
+    "found": "`_backlog_pane` in ops/backlog.zsh prints \"Backlog snapshot unavailable; waiting for a local refresh.\" with the scan's and the ledger's errors discarded, so the Ops menu pane cannot say why either; `<cache>/live.error` now holds the scan's half.",
+    "decision": "covered",
+    "task": "BF-MW24RPSAM9D2",
+    "date": "2026-11-26",
+    "reason": "Operator decision: covered by BF-MW24RPSAM9D2, which names the cause when the Ops menu's backlog pane has no snapshot.",
+    "sources": [
+      "batches/p15-dispatch-path/CURSOR.md:18"
+    ]
+  }
+]

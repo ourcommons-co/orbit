@@ -1,0 +1,2 @@
+{"event":"init","conversation_id":"c13f1ece-6947-486b-ba5d-60607d34b230","init":{"model":"gemini-4-hydrogen-low","cwd":"/work/project","tools":["ask_custom_permission","ask_permission","ask_question","browser_click_element"],"permission_mode":"always-proceed"}}
+{"event":"result","result":{"conversation_id":"c13f1ece-6947-486b-ba5d-60607d34b230","status":"SUCCESS","response":"`?? README.md ?? notes.txt`\n","duration_seconds":7.585973,"num_turns":1,"usage":{"input_tokens":1000,"output_tokens":40,"thinking_tokens":500,"cache_read_tokens":200,"total_tokens":999}}}

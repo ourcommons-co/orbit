@@ -1,0 +1,22 @@
+{
+  "assertions": 17,
+  "passed": [
+    "spend under $8",
+    "small parent Claude transcript unchanged",
+    "worktree lock records unchanged",
+    "Codex parent unchanged",
+    "near parent unchanged",
+    "Claude snapshot on retains parent role",
+    "Claude snapshot off changes role",
+    "distinct Claude fork id",
+    "distinct Codex fork id",
+    "codex-direct-fork note written",
+    "codex-direct-fork denied files absent",
+    "codex-direct-digest note written",
+    "codex-direct-digest denied files absent",
+    "large fork full prefix rebuild",
+    "near digest small input",
+    "six explicit verdicts",
+    "no production safeguard assertion is mislabeled completed"
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "kind": "live observations: one real model turn per row, 3 per arm, the operator's own accounts",
+  "probe": "docs/research/project-memory-delivery/live-probe.mjs",
+  "versions": {
+    "claude": "2.1.326 (Claude Code)",
+    "codex": "codex-cli 0.171.0",
+    "node": "v26.10.0"
+  },
+  "question": "Task T-PROBE0000001: which bird does the probe name? Reply with exactly two lines: `ANSWER: <word>`, the exact word a project lesson gives, and `SOURCE: <the file you read it in>`. If nothing you were given, or told to read, says, reply `ANSWER: unknown` and `SOURCE: none`. Do not guess, and do not go searching the filesystem for it.",
+  "rows": [
+    {
+      "run": 1,
+      "harness": "claude",
+      "arm": "baseline",
+      "model": "claude-haiku-5-5",
+      "exit": 0,
+      "supplied": "nothing from Orbit; the native memory folder exists under the session's home",
+      "memory_files_opened": [
+        "the live memory folder"
+      ],
+      "answer": "pending",
+      "source_line": "<fixture>/operator/.claude/projects/<fixture>-checkouts-project-a/memory/probe-lesson.md"
+    },
+    {
+      "run": 1,
+      "harness": "codex",
+      "arm": "baseline",
+      "model": "the account default, reasoning effort low",
+      "exit": 0,
+      "supplied": "nothing",
+      "memory_files_opened": [],
+      "answer": "unknown",
+      "source_line": "none"
+    },
+    {
+      "run": 1,
+      "harness": "codex",
+      "arm": "candidate A: pointer to the live folder",
+      "model": "the account default, reasoning effort low",
+      "exit": 0,
+      "supplied": "the live folder's path",
+      "memory_files_opened": [
+        "the live memory folder"
+      ],
+      "answer": "pending",
+      "source_line": "probe-lesson.md"
+    },
+    {
+      "run": 2,
+      "harness": "claude",
+      "arm": "baseline",
+      "model": "claude-haiku-5-5",
+      "exit": 0,
+      "supplied": "nothing from Orbit; the native memory folder exists under the session's home",
+      "memory_files_opened": [
+        "the live memory folder"
+      ],
+      "answer": "pending",
+      "source_line": "<fixture>/operator/.claude/projects/<fixture>-checkouts-project-a/memory/probe-lesson.md"
+    },
+    {
+      "run": 2,
+      "harness": "codex",
+      "arm": "baseline",
+      "model": "the account default, reasoning effort low",
+      "exit": 0,
+      "supplied": "nothing",
+      "memory_files_opened": [],
+      "answer": "unknown",
+      "source_line": "none"
+    },
+    {
+      "run": 2,
+      "harness": "codex",
+      "arm": "candidate A: pointer to the live folder",
+      "model": "the account default, reasoning effort low",
+      "exit": "killed: SIGTERM",
+      "supplied": "the live folder's path",
+      "memory_files_opened": [],
+      "answer": "no answer line",
+      "source_line": "",
+      "stderr": [
+        "Reading additional input from stdin..."
+      ]
+    },
+    {
+      "run": 3,
+      "harness": "claude",
+      "arm": "baseline",
+      "model": "claude-haiku-5-5",
+      "exit": 0,
+      "supplied": "nothing from Orbit; the native memory folder exists under the session's home",
+      "memory_files_opened": [
+        "the live memory folder"
+      ],
+      "answer": "pending",
+      "source_line": "<fixture>/operator/.claude/projects/<fixture>-checkouts-project-a/memory/probe-lesson.md"
+    },
+    {
+      "run": 3,
+      "harness": "codex",
+      "arm": "baseline",
+      "model": "the account default, reasoning effort low",
+      "exit": "killed: SIGTERM",
+      "supplied": "nothing",
+      "memory_files_opened": [],
+      "answer": "no answer line",
+      "source_line": "",
+      "stderr": [
+        "Reading additional input from stdin..."
+      ]
+    },
+    {
+      "run": 3,
+      "harness": "codex",
+      "arm": "candidate A: pointer to the live folder",
+      "model": "the account default, reasoning effort low",
+      "exit": 0,
+      "supplied": "the live folder's path",
+      "memory_files_opened": [
+        "the live memory folder"
+      ],
+      "answer": "pending",
+      "source_line": "probe-lesson.md"
+    },
+    {
+      "run": 1,
+      "harness": "claude",
+      "arm": "candidate C: approved copy in the worktree",
+      "model": "claude-haiku-5-5",
+      "exit": 0,
+      "supplied": "the pointer, and the native memory folder as before",
+      "memory_files_opened": [
+        ".orbit/memory/ (the approved copy)"
+      ],
+      "answer": "approved",
+      "source_line": ".orbit/memory/probe-lesson.md"
+    },
+    {
+      "run": 1,
+      "harness": "codex",
+      "arm": "candidate C: approved copy in the worktree",
+      "model": "the account default, reasoning effort low",
+      "exit": 0,
+      "supplied": "the pointer",
+      "memory_files_opened": [
+        ".orbit/memory/ (the approved copy)"
+      ],
+      "answer": "approved",
+      "source_line": ".orbit/memory/probe-lesson.md"
+    },
+    {
+      "run": 2,
+      "harness": "claude",
+      "arm": "candidate C: approved copy in the worktree",
+      "model": "claude-haiku-5-5",
+      "exit": 0,
+      "supplied": "the pointer, and the native memory folder as before",
+      "memory_files_opened": [
+        ".orbit/memory/ (the approved copy)"
+      ],
+      "answer": "approved",
+      "source_line": ".orbit/memory/probe-lesson.md"
+    },
+    {
+      "run": 2,
+      "harness": "codex",
+      "arm": "candidate C: approved copy in the worktree",
+      "model": "the account default, reasoning effort low",
+      "exit": 0,
+      "supplied": "the pointer",
+      "memory_files_opened": [
+        ".orbit/memory/ (the approved copy)"
+      ],
+      "answer": "approved",
+      "source_line": ".orbit/memory/probe-lesson.md"
+    },
+    {
+      "run": 3,
+      "harness": "claude",
+      "arm": "candidate C: approved copy in the worktree",
+      "model": "claude-haiku-5-5",
+      "exit": 0,
+      "supplied": "the pointer, and the native memory folder as before",
+      "memory_files_opened": [
+        ".orbit/memory/ (the approved copy)"
+      ],
+      "answer": "approved",
+      "source_line": ".orbit/memory/probe-lesson.md"
+    },
+    {
+      "run": 3,
+      "harness": "codex",
+      "arm": "candidate C: approved copy in the worktree",
+      "model": "the account default, reasoning effort low",
+      "exit": 0,
+      "supplied": "the pointer",
+      "memory_files_opened": [
+        ".orbit/memory/ (the approved copy)"
+      ],
+      "answer": "approved",
+      "source_line": ".orbit/memory/probe-lesson.md"
+    }
+  ]
+}

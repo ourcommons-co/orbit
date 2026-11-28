@@ -1,0 +1,29 @@
+{
+  "study": "RS-MVNHYCNU96A6 design-map consultation A/B, stage 3 of the registered re-test",
+  "status": "not launched",
+  "recorded": "2026-11-03",
+  "program": null,
+  "seed": { "registered": 20261025, "tooling": null, "tooling_source": "study.manifest.source.seed (the served map's split seed, 20261014 on 2026-11-03), ops/design_map_study.mjs freezeAssignment; no --seed option" },
+  "halves": {
+    "project": { "eligible": true, "reason": "passed stages 1 and 2 (docs/research/design-map-retest.md)" },
+    "design": { "eligible": false, "reason": "stopped at stage 1, no headroom (docs/research/design-map-retest.md); removed from the required step before any launch" }
+  },
+  "cohort": { "frozen": false, "roster": null, "excluded": [], "kinds": ["bugfix", "feature", "refactor", "hook", "ops-view"], "size_registered": 60 },
+  "unit_record": {
+    "id": "<plan>#<unit> as assignment.json names it",
+    "arm": "A | B",
+    "kind": "the plan unit's kind",
+    "pair": "the frozen pair index",
+    "merged": "true once the unit's pull request merged inside the 60-day cap; false past the cap",
+    "exposure_ok": "B: query-log rows under the unit's session, one project query and one per routed domain; A: no query-log row and no map-root read in the agent log",
+    "defect": "a revert of the merge, a later bugfix task naming the task id, or a blinded review's confirmed defect, within 14 days of merge",
+    "applied": { "project": "B only: the PR-body record names a project-map entry as applied and the blinded judge confirms it", "design": "B only: same for the design map (not enrolled: false)" },
+    "findings": "review findings on the pull request",
+    "ci_attempts": "lines under the PR body's ## CI attempts",
+    "first_pass": "true when the first ordinary pull-request run succeeded",
+    "tokens": "input + cache_read + output from the unit-end record (BATCH) or the task's actuals",
+    "cost_usd": "the same record's cost",
+    "wall_minutes": "launch to merge"
+  },
+  "units": []
+}

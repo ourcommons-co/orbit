@@ -1,0 +1,11 @@
+{
+  "plugin/lib/config.mjs": ["tests/backlog-integrity.test.mjs", "tests/ci-workflow.test.mjs", "tests/chain-turnaround.test.mjs"],
+  "plugin/lib/design-map-domains.mjs": ["tests/design-map-brief.test.mjs", "tests/design-map.test.mjs", "tests/backlog-integrity.test.mjs", "tests/ci-workflow.test.mjs", "tests/chain-turnaround.test.mjs"],
+  "lib/design-map-search-row.mjs": ["tests/design-map-mcp.test.mjs", "tests/design-map-dev.test.mjs"],
+  "ops/design_map.mjs": "tests/design-map-dev.test.mjs",
+  "ops/design_map_embeddings.mjs": "tests/design-map-dev.test.mjs",
+  "ops/design_map_vectors.mjs": "tests/design-map-dev.test.mjs",
+  "ops/design_map_resident.mjs": "tests/design-map-dev.test.mjs",
+  "ops/design_map_rerank.mjs": "tests/design-map-dev.test.mjs",
+  "docs/research/design-map-dev/evaluate.mjs": "tests/test-affected.test.mjs"
+}

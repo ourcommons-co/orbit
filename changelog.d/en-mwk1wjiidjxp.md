@@ -1,0 +1,1 @@
+- `orbit update` adds `morse.codex` (`exec` or `app-server`): with `app-server` in a project that enables Morse, `orbit dispatch --headless --provider codex` runs Orbit's managed `codex app-server` client, whose questions become Morse questions. The default stays `exec`, so nothing changes unless you set it; remove the key to opt out.

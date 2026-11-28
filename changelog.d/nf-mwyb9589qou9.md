@@ -1,0 +1,1 @@
+- `orbit update` adds `orbit mint --from <draft>` to publish a finished task through local lint, readiness and configured `backlog.preflight` checks, with a dry run and resumable attempts; omit the command to keep the existing mint flow. Seedling landing now honours `landing.authority: lander`.

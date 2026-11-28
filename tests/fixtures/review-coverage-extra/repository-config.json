@@ -1,0 +1,4 @@
+{
+  ".orbit/config.json": ["tests/backlog-cli.test.mjs", "tests/config.test.mjs", "tests/design-map-brief.test.mjs", "tests/design-map-setup.test.mjs", "tests/program-brief.test.mjs", "tests/program-check.test.mjs", "tests/program-pm-practice.test.mjs", "tests/review-inventory.test.mjs", "tests/test-affected.test.mjs"],
+  "batches/STANDING-GRANT.md": "tests/test-affected.test.mjs"
+}

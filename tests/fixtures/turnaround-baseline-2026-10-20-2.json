@@ -1,0 +1,220 @@
+{
+  "run_id": "2026-10-20-2-ci-levers-0-1",
+  "program": "2026-10-20-2",
+  "source": "Task EN-MVHE446NTQ2U baseline table, read 2026-10-21; whole-second marks, rounded five-transition means.",
+  "units": [
+    {
+      "unit": 1,
+      "next_unit": 2,
+      "pr": 477,
+      "marks": {
+        "ci_ok": "2026-10-20T11:42:19Z",
+        "unit_end": "2026-10-20T11:43:24Z",
+        "agent_launched": "2026-10-20T11:44:07Z",
+        "agent_start": "2026-10-20T11:44:38Z",
+        "unit_start": "2026-10-20T11:45:31Z",
+        "handover_ready": "2026-10-20T11:43:34Z",
+        "agent_usage": "2026-10-20T11:43:41Z",
+        "unit_accepted": "2026-10-20T11:43:52.331Z",
+        "handover_complete": "2026-10-20T11:44:40Z",
+        "backlog_refreshed": "2026-10-20T11:45:30Z",
+        "run_ended": "unknown"
+      },
+      "seconds": {
+        "A": 65,
+        "B": 43,
+        "C": 31,
+        "D": 53,
+        "total": 192,
+        "end_to_handover": 10,
+        "handover_to_usage": 7,
+        "usage_to_accepted": 11,
+        "accepted_to_launch": 15,
+        "start_to_ack": 2,
+        "ack_to_backlog": 50,
+        "backlog_to_unit": 1,
+        "end_to_run_ended": "unknown"
+      }
+    },
+    {
+      "unit": 2,
+      "next_unit": 3,
+      "pr": 478,
+      "marks": {
+        "ci_ok": "2026-10-20T11:59:44Z",
+        "unit_end": "2026-10-20T12:02:21Z",
+        "agent_launched": "2026-10-20T12:03:22Z",
+        "agent_start": "2026-10-20T12:03:49Z",
+        "unit_start": "2026-10-20T12:05:08Z",
+        "handover_ready": "2026-10-20T12:02:51Z",
+        "agent_usage": "2026-10-20T12:03:03Z",
+        "unit_accepted": "2026-10-20T12:03:10.695Z",
+        "handover_complete": "2026-10-20T12:03:53Z",
+        "backlog_refreshed": "2026-10-20T12:05:08Z",
+        "run_ended": "unknown"
+      },
+      "seconds": {
+        "A": 157,
+        "B": 61,
+        "C": 27,
+        "D": 79,
+        "total": 324,
+        "end_to_handover": 30,
+        "handover_to_usage": 12,
+        "usage_to_accepted": 7,
+        "accepted_to_launch": 12,
+        "start_to_ack": 4,
+        "ack_to_backlog": 75,
+        "backlog_to_unit": 0,
+        "end_to_run_ended": "unknown"
+      }
+    },
+    {
+      "unit": 3,
+      "next_unit": 4,
+      "pr": 479,
+      "marks": {
+        "ci_ok": "2026-10-20T12:20:19Z",
+        "unit_end": "2026-10-20T12:22:09Z",
+        "agent_launched": "2026-10-20T12:22:57Z",
+        "agent_start": "2026-10-20T12:23:18Z",
+        "unit_start": "2026-10-20T12:24:11Z",
+        "handover_ready": "2026-10-20T12:22:25Z",
+        "agent_usage": "2026-10-20T12:22:37Z",
+        "unit_accepted": "2026-10-20T12:22:45.694Z",
+        "handover_complete": "2026-10-20T12:23:23Z",
+        "backlog_refreshed": "2026-10-20T12:24:11Z",
+        "run_ended": "unknown"
+      },
+      "seconds": {
+        "A": 110,
+        "B": 48,
+        "C": 21,
+        "D": 53,
+        "total": 232,
+        "end_to_handover": 16,
+        "handover_to_usage": 12,
+        "usage_to_accepted": 8,
+        "accepted_to_launch": 12,
+        "start_to_ack": 5,
+        "ack_to_backlog": 48,
+        "backlog_to_unit": 0,
+        "end_to_run_ended": "unknown"
+      }
+    },
+    {
+      "unit": 4,
+      "next_unit": 5,
+      "pr": 480,
+      "marks": {
+        "ci_ok": "2026-10-20T12:35:53Z",
+        "unit_end": "2026-10-20T12:37:26Z",
+        "agent_launched": "2026-10-20T12:38:16Z",
+        "agent_start": "2026-10-20T12:38:41Z",
+        "unit_start": "2026-10-20T12:39:26Z",
+        "handover_ready": "2026-10-20T12:37:42Z",
+        "agent_usage": "2026-10-20T12:37:54Z",
+        "unit_accepted": "2026-10-20T12:38:03.132Z",
+        "handover_complete": "2026-10-20T12:38:46Z",
+        "backlog_refreshed": "2026-10-20T12:39:26Z",
+        "run_ended": "unknown"
+      },
+      "seconds": {
+        "A": 93,
+        "B": 50,
+        "C": 25,
+        "D": 45,
+        "total": 213,
+        "end_to_handover": 16,
+        "handover_to_usage": 12,
+        "usage_to_accepted": 9,
+        "accepted_to_launch": 13,
+        "start_to_ack": 5,
+        "ack_to_backlog": 40,
+        "backlog_to_unit": 0,
+        "end_to_run_ended": "unknown"
+      }
+    },
+    {
+      "unit": 5,
+      "next_unit": 6,
+      "pr": 481,
+      "marks": {
+        "ci_ok": "2026-10-20T12:59:14Z",
+        "unit_end": "2026-10-20T13:01:03Z",
+        "agent_launched": "2026-10-20T13:02:21Z",
+        "agent_start": "2026-10-20T13:02:44Z",
+        "unit_start": "2026-10-20T13:03:43Z",
+        "handover_ready": "2026-10-20T13:01:47Z",
+        "agent_usage": "2026-10-20T13:01:57Z",
+        "unit_accepted": "2026-10-20T13:02:08.622Z",
+        "handover_complete": "2026-10-20T13:02:52Z",
+        "backlog_refreshed": "2026-10-20T13:03:43Z",
+        "run_ended": "unknown"
+      },
+      "seconds": {
+        "A": 109,
+        "B": 78,
+        "C": 23,
+        "D": 59,
+        "total": 269,
+        "end_to_handover": 44,
+        "handover_to_usage": 10,
+        "usage_to_accepted": 11,
+        "accepted_to_launch": 13,
+        "start_to_ack": 8,
+        "ack_to_backlog": 51,
+        "backlog_to_unit": 0,
+        "end_to_run_ended": "unknown"
+      }
+    },
+    {
+      "unit": 6,
+      "next_unit": null,
+      "pr": 482,
+      "marks": {
+        "ci_ok": "2026-10-20T13:25:49Z",
+        "unit_end": "2026-10-20T13:27:45Z",
+        "agent_launched": "unknown",
+        "agent_start": "unknown",
+        "unit_start": "unknown",
+        "handover_ready": "unknown",
+        "agent_usage": "2026-10-20T13:28:32Z",
+        "unit_accepted": "2026-10-20T13:28:42.762Z",
+        "handover_complete": "unknown",
+        "backlog_refreshed": "unknown",
+        "run_ended": "2026-10-20T13:28:42.762Z"
+      },
+      "seconds": {
+        "A": 116,
+        "B": "unknown",
+        "C": "unknown",
+        "D": "unknown",
+        "total": "unknown",
+        "end_to_handover": "unknown",
+        "handover_to_usage": "unknown",
+        "usage_to_accepted": 10,
+        "accepted_to_launch": "unknown",
+        "start_to_ack": "unknown",
+        "ack_to_backlog": "unknown",
+        "backlog_to_unit": "unknown",
+        "end_to_run_ended": 57
+      }
+    }
+  ],
+  "means": {
+    "A": 107,
+    "B": 56,
+    "C": 25,
+    "D": 58,
+    "total": 246,
+    "end_to_handover": 23,
+    "handover_to_usage": 11,
+    "usage_to_accepted": 9,
+    "accepted_to_launch": 13,
+    "start_to_ack": 5,
+    "ack_to_backlog": 53,
+    "backlog_to_unit": 0,
+    "end_to_run_ended": 57
+  }
+}

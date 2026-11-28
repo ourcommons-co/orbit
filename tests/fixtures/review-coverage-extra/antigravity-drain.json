@@ -1,0 +1,24 @@
+{
+  "lib/router/activation.mjs": [
+    "tests/drain-prelaunch.test.mjs",
+    "tests/drain-stop.test.mjs"
+  ],
+  "lib/router/budget.mjs": "tests/drain-stop.test.mjs",
+  "lib/router/profiles.mjs": [
+    "tests/drain-prelaunch.test.mjs",
+    "tests/drain-stop.test.mjs",
+    "tests/drain.test.mjs"
+  ],
+  "ops/dispatch_headless.mjs": "tests/drain.test.mjs",
+  "ops/router_dispatch_choice.mjs": "tests/dispatch-headless.test.mjs",
+  "plugin/lib/autonomy.mjs": [
+    "tests/drain-prelaunch.test.mjs",
+    "tests/drain-stop.test.mjs",
+    "tests/drain.test.mjs"
+  ],
+  "tests/helpers/practical-router.mjs": [
+    "tests/drain-prelaunch.test.mjs",
+    "tests/drain-stop.test.mjs",
+    "tests/drain.test.mjs"
+  ]
+}

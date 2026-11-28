@@ -1,0 +1,1 @@
+- `orbit update` makes bounded JSON inputs to Router and plan commands refuse group- or world-writable files, while keeping readable 0644 inputs valid and the Router's missing-dispatch diagnostic explicit. Remove shared write permission with `chmod go-w <file>`; there is no opt-out from the trust check.

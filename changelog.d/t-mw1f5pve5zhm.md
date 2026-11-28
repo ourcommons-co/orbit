@@ -1,0 +1,1 @@
+- After `orbit update`, backlog snapshots report a local deletion only when the missing task existed at the worktree's merge base. Worktrees that predate a mint stop reporting that task as deleted. This correction applies automatically.

@@ -1,0 +1,57 @@
+{
+ "note": "n16.md",
+ "task": "NF-MUW7E2Q7RX8Y",
+ "bug": "BF-MUYWRCBO3U2R",
+ "condition": "B",
+ "seconds": 77.5,
+ "usage": {
+  "input_tokens": 163704,
+  "cached_input_tokens": 117120,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 1614,
+  "reasoning_output_tokens": 364
+ },
+ "questions": [
+  {
+   "question": "What must identify the project, program and session at each Ops or boundary entry, and how should the launcher reject inherited identity from a different run?",
+   "why": "A boundary launched by a supervisor must not accidentally act under the ending run's identity."
+  },
+  {
+   "question": "When an Ops planner and multiple boundary triggers overlap, who owns the program files, worktree and state directory, and where is that ownership registered so writes and cleanup respect it?",
+   "why": "The task needs an explicit concurrency contract that prevents competing plans and cleanup of another live session's resources."
+  },
+  {
+   "question": "What durable event makes each boundary ready for processing, including a mint PR landing, and what freshness limits and retry caps should code enforce while waiting?",
+   "why": "The stated boundary types need reliable detection that tolerates slow runs without indefinite polling or decisions from stale observations."
+  },
+  {
+   "question": "If checking a process, run, grant or PR fails, what named unknown state should result, and what permits processing to resume?",
+   "why": "A failed probe must not be mistaken for a dead session, an ended run or permission to dispatch."
+  },
+  {
+   "question": "What rejects actions from a previous boundary owner after recovery, and which grant, stage and task-ownership checks must be repeated atomically when dispatching or publishing a re-plan?",
+   "why": "A paused session or changing backlog must not bypass ownership, dispatch twice or modify a stage that has just started."
+  },
+  {
+   "question": "What must be recorded before launching a session, dispatching a run or minting a task, and how should recovery reconcile a crash between that record and the effect?",
+   "why": "The program must recover without losing a boundary, repeating work or resetting its unattended-mint accounting."
+  },
+  {
+   "question": "Beyond the grant's mint cap, what limits apply to boundary sessions, protocol questions, recovery attempts and shared provider or GitHub calls, and what work is held first when limits are reached?",
+   "why": "Found-work feedback and concurrent lanes can exhaust shared allowances even when each individual run stays within its budget."
+  },
+  {
+   "question": "Which task IDs are the three prerequisites, and which prerequisite owns the authoritative rules for dispatch eligibility, grant enforcement, immutable stages and lane holds?",
+   "why": "The brief, commands and views need to reuse those decisions rather than implement conflicting versions or leave dependencies implicit."
+  },
+  {
+   "question": "Which brief requirements must be demonstrated through executable scenarios, and who judges planning quality and treating agent content as data where text-presence checks cannot prove behavior?",
+   "why": "Finding the right headings in PROGRAM.md does not prove safe re-planning, lane-specific blocking or resistance to instructions embedded in handovers."
+  },
+  {
+   "question": "What end-to-end improvement should gate acceptance\u2014such as accepted tasks per dollar or fewer operator interventions\u2014and what baseline, independently selected workloads and overhead ceiling should we use?",
+   "why": "Automatically reaching a second stage proves functionality but does not establish that the program improves delivery enough to justify its coordination cost."
+  }
+ ],
+ "error": null
+}

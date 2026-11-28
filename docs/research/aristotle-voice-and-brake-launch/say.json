@@ -1,0 +1,228 @@
+{
+  "voice": "Ava (Premium)",
+  "python": "3.15.0",
+  "runs": [
+    {
+      "sample": "engine-options",
+      "temperature": "first",
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/usr/bin/say",
+        "-v",
+        "Ava (Premium)",
+        "--file-format=WAVE",
+        "--data-format=LEI16",
+        "-o",
+        "<research>/ava-measured/engine-options-first.wav",
+        "-f",
+        "<research>/ava-measured/engine-options.txt"
+      ],
+      "firstPcmMs": 1156.1893750913441,
+      "elapsedMs": 2992.541833082214,
+      "durationSeconds": 95.67383219954648,
+      "rtf": 0.03127858228612274,
+      "clientCpuPercent": 41.10218231212303,
+      "clientAndSpeechServiceCpuPercent": 52.79792524646679,
+      "clientPeakRssBytes": 30359552,
+      "observedServicesPeakRssBytes": 71057408,
+      "processes": {
+        "6133": {
+          "rss": 69877760,
+          "cpu": 134.09,
+          "name": "SiriAUSP"
+        },
+        "37627": {
+          "rss": 0,
+          "cpu": 0.0,
+          "name": "<defunct>"
+        }
+      }
+    },
+    {
+      "sample": "engine-options",
+      "temperature": "warm-service",
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/usr/bin/say",
+        "-v",
+        "Ava (Premium)",
+        "--file-format=WAVE",
+        "--data-format=LEI16",
+        "-o",
+        "<research>/ava-measured/engine-options-warm-service.wav",
+        "-f",
+        "<research>/ava-measured/engine-options.txt"
+      ],
+      "firstPcmMs": 989.6119160111994,
+      "elapsedMs": 2708.050374989398,
+      "durationSeconds": 95.67383219954648,
+      "rtf": 0.028305026700939807,
+      "clientCpuPercent": 46.89720736841803,
+      "clientAndSpeechServiceCpuPercent": 55.75967175300131,
+      "clientPeakRssBytes": 30343168,
+      "observedServicesPeakRssBytes": 71073792,
+      "processes": {
+        "6133": {
+          "rss": 69894144,
+          "cpu": 134.33,
+          "name": "SiriAUSP"
+        },
+        "39195": {
+          "rss": 0,
+          "cpu": 0.0,
+          "name": "<defunct>"
+        }
+      }
+    },
+    {
+      "sample": "fork-safeguards",
+      "temperature": "first",
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/usr/bin/say",
+        "-v",
+        "Ava (Premium)",
+        "--file-format=WAVE",
+        "--data-format=LEI16",
+        "-o",
+        "<research>/ava-measured/fork-safeguards-first.wav",
+        "-f",
+        "<research>/ava-measured/fork-safeguards.txt"
+      ],
+      "firstPcmMs": 1010.957624996081,
+      "elapsedMs": 3069.3297499092296,
+      "durationSeconds": 116.59092970521542,
+      "rtf": 0.026325630627267657,
+      "clientCpuPercent": 45.612564112454926,
+      "clientAndSpeechServiceCpuPercent": 56.36409708181972,
+      "clientPeakRssBytes": 30441472,
+      "observedServicesPeakRssBytes": 71090176,
+      "processes": {
+        "6133": {
+          "rss": 69910528,
+          "cpu": 134.68,
+          "name": "SiriAUSP"
+        },
+        "39826": {
+          "rss": 1179648,
+          "cpu": 0.0,
+          "name": "time"
+        }
+      }
+    },
+    {
+      "sample": "fork-safeguards",
+      "temperature": "warm-service",
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/usr/bin/say",
+        "-v",
+        "Ava (Premium)",
+        "--file-format=WAVE",
+        "--data-format=LEI16",
+        "-o",
+        "<research>/ava-measured/fork-safeguards-warm-service.wav",
+        "-f",
+        "<research>/ava-measured/fork-safeguards.txt"
+      ],
+      "firstPcmMs": 1071.0479170084,
+      "elapsedMs": 3953.8772080559283,
+      "durationSeconds": 116.59092970521542,
+      "rtf": 0.03391239111012133,
+      "clientCpuPercent": 37.68452892174196,
+      "clientAndSpeechServiceCpuPercent": 49.06576248871144,
+      "clientPeakRssBytes": 30179328,
+      "observedServicesPeakRssBytes": 71155712,
+      "processes": {
+        "6133": {
+          "rss": 70615040,
+          "cpu": 135.15,
+          "name": "SiriAUSP"
+        },
+        "41627": {
+          "rss": 0,
+          "cpu": 0.0,
+          "name": "<defunct>"
+        }
+      }
+    },
+    {
+      "sample": "sandbox-profile",
+      "temperature": "first",
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/usr/bin/say",
+        "-v",
+        "Ava (Premium)",
+        "--file-format=WAVE",
+        "--data-format=LEI16",
+        "-o",
+        "<research>/ava-measured/sandbox-profile-first.wav",
+        "-f",
+        "<research>/ava-measured/sandbox-profile.txt"
+      ],
+      "firstPcmMs": 921.5400000102818,
+      "elapsedMs": 3348.189542070031,
+      "durationSeconds": 129.95850340136053,
+      "rtf": 0.02576352800654812,
+      "clientCpuPercent": 50.17637080848575,
+      "clientAndSpeechServiceCpuPercent": 60.62978139358678,
+      "clientPeakRssBytes": 30539776,
+      "observedServicesPeakRssBytes": 71843840,
+      "processes": {
+        "6133": {
+          "rss": 70664192,
+          "cpu": 135.5,
+          "name": "SiriAUSP"
+        },
+        "44053": {
+          "rss": 1179648,
+          "cpu": 0.0,
+          "name": "time"
+        }
+      }
+    },
+    {
+      "sample": "sandbox-profile",
+      "temperature": "warm-service",
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/usr/bin/say",
+        "-v",
+        "Ava (Premium)",
+        "--file-format=WAVE",
+        "--data-format=LEI16",
+        "-o",
+        "<research>/ava-measured/sandbox-profile-warm-service.wav",
+        "-f",
+        "<research>/ava-measured/sandbox-profile.txt"
+      ],
+      "firstPcmMs": 988.1160000804812,
+      "elapsedMs": 3184.83699997887,
+      "durationSeconds": 129.95850340136053,
+      "rtf": 0.02450656876328362,
+      "clientCpuPercent": 48.98209861322102,
+      "clientAndSpeechServiceCpuPercent": 59.65768420841032,
+      "clientPeakRssBytes": 30474240,
+      "observedServicesPeakRssBytes": 71876608,
+      "processes": {
+        "6133": {
+          "rss": 70696960,
+          "cpu": 135.84,
+          "name": "SiriAUSP"
+        },
+        "45404": {
+          "rss": 1179648,
+          "cpu": 0.0,
+          "name": "time"
+        }
+      }
+    }
+  ]
+}

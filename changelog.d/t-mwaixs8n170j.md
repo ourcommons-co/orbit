@@ -1,0 +1,1 @@
+- `orbit update` fixes routed Claude BACKLOG launches rejecting their own worktree reservation and suppresses a false decision-write warning at manual policy boundaries. Other launchers' reservations remain protected; set `router.mode` to `fixed` to opt out of routing.

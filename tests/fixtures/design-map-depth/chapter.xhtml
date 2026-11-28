@@ -1,0 +1,8 @@
+<html><head><script>discard this</script></head><body>
+<h1>Queue safety</h1><h2>Retry boundaries</h2><h3>Tokens</h3><h4>Durability</h4><h5>Ordering</h5><h6>Check</h6>
+<p>Use a <code>token</code>.</p><ul><li>stable tokens</li><li>durable effects</li></ul>
+<ol><li>persist first</li><li>send next</li></ol>
+<table><tr><th>State</th><th>Action</th></tr><tr><td>ready</td><td>send</td></tr></table>
+<pre><code>    send()
+
+    wait()</code></pre></body></html>

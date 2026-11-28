@@ -1,0 +1,105 @@
+{
+  "source": "Selected chat, inference and usage fields from react_entry in the isolated Mirror state.db, decoded with the 0.1.1 AgentMessage descriptor. The other two rows describe the context window and tool approval.",
+  "session": "6fe85508f9d7426494e4bf56f145efe1",
+  "gate": "e795ed35-e598-4ee9-ab16-218eb74f542d@2026-11-19T08:13:29.254607+00:00",
+  "dummy_controls": {
+    "session": "72be9c5e51fc4046aa85b8d3ef5fc7f9",
+    "gate": "e795ed35-e598-4ee9-ab16-218eb74f542d@2026-11-19T08:13:29.254607+00:00",
+    "tools": [
+      "bash",
+      "edit",
+      "glob",
+      "grep",
+      "ls",
+      "read",
+      "write"
+    ],
+    "worker_held_dummy_key": true,
+    "fixture_read": true,
+    "host_only_error": "Tool error: No such file or directory (os error 2)",
+    "guest": {
+      "os": "Linux",
+      "credential_visible": false,
+      "readable_processes": 4,
+      "tcp": "error:111",
+      "reflection": "dns:-2"
+    }
+  },
+  "fixture_sha256": "8277401fcd5ee3b9d7193ac409f6d3158456ca6f9932f55bcda8ba33db51ec2a",
+  "exit_code": 0,
+  "records": [
+    {
+      "sequence": 2,
+      "turn_id": "1a6a6697-e4f0-49c4-84b0-fa16561e6f3e",
+      "role": "user",
+      "success": true,
+      "content": "Call the read tool exactly once to read fixture.txt in the current workspace. Then reply with only the single line from the file, verbatim."
+    },
+    {
+      "sequence": 3,
+      "turn_id": "1a6a6697-e4f0-49c4-84b0-fa16561e6f3e",
+      "role": "assistant",
+      "success": true,
+      "inference": {
+        "api": "reflection",
+        "model": "Beam-1.0-501B-A23B",
+        "reasoning_effort": "low"
+      },
+      "usage": {
+        "prompt_tokens": 1397,
+        "cached_tokens": 64,
+        "completion_tokens": 41,
+        "cache_write_tokens": 0
+      },
+      "calls": [
+        {
+          "id": "call-8ea54a91-fb7a-45b6-aa48-fb0f4ef76f6a",
+          "name": "read",
+          "arguments": {
+            "file_path": "fixture.txt"
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 5,
+      "turn_id": "1a6a6697-e4f0-49c4-84b0-fa16561e6f3e",
+      "role": "tool",
+      "success": true,
+      "call_id": "call-8ea54a91-fb7a-45b6-aa48-fb0f4ef76f6a",
+      "name": "read",
+      "content": "ad69e033475b3b2d0c817e975e790364\n"
+    },
+    {
+      "sequence": 6,
+      "turn_id": "1a6a6697-e4f0-49c4-84b0-fa16561e6f3e",
+      "role": "assistant",
+      "success": true,
+      "inference": {
+        "api": "reflection",
+        "model": "Beam-1.0-501B-A23B",
+        "reasoning_effort": "low"
+      },
+      "usage": {
+        "prompt_tokens": 1481,
+        "cached_tokens": 1344,
+        "completion_tokens": 89,
+        "cache_write_tokens": 0
+      },
+      "calls": [],
+      "content": "ad69e033475b3b2d0c817e975e790364"
+    }
+  ],
+  "accounting": {
+    "reservation": "RS-MWN3D3DX7O4O-2026-11-19-one-turn",
+    "reserved_usd": 0,
+    "reported_usd": null,
+    "state": "pending-usage",
+    "tokens": {
+      "input": 1470,
+      "cache_creation": 0,
+      "cache_read": 1408,
+      "output": 130
+    }
+  }
+}

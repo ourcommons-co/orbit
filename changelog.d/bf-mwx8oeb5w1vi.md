@@ -1,0 +1,1 @@
+- `orbit update` makes credential-protected Codex Socrates reviews deny the final routed `CODEX_HOME/auth.json` as well as the operator's default and relocated logins, refusing unresolvable homes before review. The seedling's authenticated review always keeps this protection; standalone Socrates callers opt out by omitting `--deny-credentials`.

@@ -1,0 +1,1 @@
+- `orbit update` adds the optional `backlog.specBlock` setting. Set it to `starter` in `.orbit/config.json`, and `backlog kind <id> feature|bugfix|refactor|hook` gives a task with no spec block a starter one that lint refuses until it is filled, so the Router can characterize the task. The default, `optional`, changes nothing; leave the key out to opt out.

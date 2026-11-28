@@ -1,0 +1,1 @@
+- After the next `orbit update`, where a project sets `landing.authority: lander`, the rule-bypass guard refuses `orbit land unhold` (and `node ops/land.mjs unhold`) in a Claude session: releasing a held batch is the operator's, from a terminal or with `!`. Projects without `landing.authority: lander` are unchanged; there is no opt-out under it.

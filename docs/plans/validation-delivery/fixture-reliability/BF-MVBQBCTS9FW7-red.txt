@@ -1,0 +1,78 @@
+✖ wt clean keeps a landed worktree a live agent works in by path, and the preview lists every blocker (2760.48825ms)
+✖ one judge: a by-path hold, a finished background session, an Agent View job and a detached HEAD read the same in the view and in wt clean -n (3324.403458ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3462.370166
+
+✖ failing tests:
+
+test at tests/ops-tooling.test.mjs:654:1
+✖ wt clean keeps a landed worktree a live agent works in by path, and the preview lists every blocker (2760.48825ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /✗ agent {5}Kant ran commands here 1m ago$/. Input:
+
+  '   ✗ agent     Kant ran commands here 2m ago'
+
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-tooling.test.mjs:682:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '   ✗ agent     Kant ran commands here 2m ago',
+    expected: /✗ agent {5}Kant ran commands here 1m ago$/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests/ops-worktrees.test.mjs:605:1
+✖ one judge: a by-path hold, a finished background session, an Agent View job and a detached HEAD read the same in the view and in wt clean -n (3324.403458ms)
+  AssertionError [ERR_ASSERTION]: kept, saying why: /✗ agent {5}Kant ran commands here 1m ago$/
+  Clean up removes every worktree whose work has landed and that nothing holds: all its commits in
+  origin/staging, nothing uncommitted, not locked, nothing nested inside, no live agent working there, and
+  no agent mid-turn working there by path (an orchestrator's sub-agents, a session that cds in). Its branch
+  goes too. A finished session sitting there is ended first, only once a merged PR carried the branch.
+  ✗ keeps a worktree, ! only warns, open tabs and shells never block. In the view: c clean now, n dry run.
+  From a shell: wt clean, wt clean -n
+
+  TRUNK AND BRANCHES  the code: what is not in origin/staging yet
+    trunk ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━● now  07215bc · fixture
+          no branch has unlanded work
+    main checkout (staging) at now
+
+  ELIGIBLE NOW (1)                                                               EDITED  COMMIT  MERGED
+    ✓ chore/finished                                                                 0m      0m  no own work
+        session   stops finished session sess-f
+
+  KEPT (3)                                                                       EDITED  COMMIT  MERGED
+  🟣 codex 9 · working · up 2m · elsewhere
+  │    subagents Kant
+  └─ chore/held                                                                      0m      0m  no own work
+     ✗ agent     Kant ran commands here 2m ago
+
+  ⚪ no live agent
+  ├─ loose (detached)                                                                0m      0m  no own work
+  │  ✗ branch    detached HEAD: no branch to judge
+  └─ chore/t-aaaaaaaaaaaa-job                                                        0m      0m  no own work
+       tasks     T-AAAAAAAAAAAA
+     ✗ agent     Agent View job T-AAAAAAAAAAAA-job (working) works on its task
+
+  1 eligible · 3 kept: 1 under 1 agent, 2 under no live agent
+
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-worktrees.test.mjs:627:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

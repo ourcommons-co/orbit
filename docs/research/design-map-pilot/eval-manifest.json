@@ -1,0 +1,828 @@
+{
+ "built_at_commit": "11795d64e4b598560262ecad3b799068c84908c5",
+ "rule_flawed": "bugfix record naming a non-BF task id in its body; the task note at its mint commit",
+ "rule_sound": "DONE non-BF task, closed 48h+ before the freeze, named in no bugfix record; seeded shuffle 20261014",
+ "entry_bug_ids_excluded": [
+  "BF-MUYXRBTQ5DO9",
+  "BF-MUZFXCGZSR2F",
+  "BF-MUZFXCV0UCXG",
+  "BF-MUZFXD8FC0IW",
+  "BF-MV3FHH31U321",
+  "BF-MV3V41DJK1ZV",
+  "BF-MV3X4U6U59H7",
+  "BF-MV5XYH2A7U8P",
+  "BF-MV5XYMOPTC68",
+  "BF-MV66MYOAB4XK"
+ ],
+ "dropped_for_entry_overlap": [],
+ "notes": [
+  {
+   "note": "n01.md",
+   "kind": "flawed",
+   "task": "EN-MV3GIZSVRK3O",
+   "task_title": "Socrates: rename the second opinion and review_once to Socrates",
+   "mint_commit": "7d12c5a6612aab97127ac417cbd31231aafc8744",
+   "bug": "BF-MV3J578AFR93",
+   "bug_title": "review_once refuses when a Codex plugin registers an MCP server: disable plugin servers too",
+   "flaws_author": "codex",
+   "bytes": 4142
+  },
+  {
+   "note": "n02.md",
+   "kind": "sound",
+   "task": "RS-MUW7E0VR154Q",
+   "task_title": "Research agent-to-agent transports for the program layer's typed protocol",
+   "mint_commit": "f2f82d0a674c2cc6e95012c94e6c6b17cee1e6b3",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 5335
+  },
+  {
+   "note": "n03.md",
+   "kind": "sound",
+   "task": "RS-MUY1K1B03Y5Y",
+   "task_title": "Evaluate Jev retrieval against the complete Orbit research workflow",
+   "mint_commit": "f4f7fadbfe1e23036068ce2736942e44f5e0df0b",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 6365
+  },
+  {
+   "note": "n04.md",
+   "kind": "flawed",
+   "task": "AR-MUW7E24G3OEG",
+   "task_title": "Add the program file format, its state dir and orbit chain program status and next",
+   "mint_commit": "f2f82d0a674c2cc6e95012c94e6c6b17cee1e6b3",
+   "bug": "BF-MUW7DNER6ZD4",
+   "bug_title": "Count an in-plan dependency as satisfiable in the fire-time pre-flight",
+   "flaws_author": "codex",
+   "bytes": 7623
+  },
+  {
+   "note": "n05.md",
+   "kind": "flawed",
+   "task": "T-MUVZAARE8429",
+   "task_title": "Track acceptance-criterion progress on the task's branch and show it in BACKLOG",
+   "mint_commit": "ad4231ea41ccb040bb2c662f4975d3b7bfa06618",
+   "bug": "BF-MUW7DNER6ZD4",
+   "bug_title": "Count an in-plan dependency as satisfiable in the fire-time pre-flight",
+   "flaws_author": "codex",
+   "bytes": 3782
+  },
+  {
+   "note": "n06.md",
+   "kind": "flawed",
+   "task": "T-MUVZAAOTUCQ5",
+   "task_title": "Make the BACKLOG preview easy to read, and open a task's full view on enter",
+   "mint_commit": "ad4231ea41ccb040bb2c662f4975d3b7bfa06618",
+   "bug": "BF-MUW7DNER6ZD4",
+   "bug_title": "Count an in-plan dependency as satisfiable in the fire-time pre-flight",
+   "flaws_author": "codex",
+   "bytes": 5127
+  },
+  {
+   "note": "n07.md",
+   "kind": "flawed",
+   "task": "EN-MV3G8OWFKNEZ",
+   "task_title": "Require considered options with reasons in every yolo agent decision",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV5ILF35PXD3",
+   "bug_title": "Let a test-failure retry start while the unit's own pull request is open",
+   "flaws_author": "codex",
+   "bytes": 2147
+  },
+  {
+   "note": "n08.md",
+   "kind": "sound",
+   "task": "EN-MUXKKWN33GG3",
+   "task_title": "Fetch Claude and Codex plan limits from their accounts and steer dispatch toward the model with room",
+   "mint_commit": "9d6a452d98b2cd52d897b33ec382049f7ea41d59",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 6134
+  },
+  {
+   "note": "n09.md",
+   "kind": "flawed",
+   "task": "EN-MUXHGC0OJ7ZQ",
+   "task_title": "Give Ops action output a timestamp gutter, dim child output and a rule per action",
+   "mint_commit": "23e23a964329b74622ca21f2f64df4e25d10c53d",
+   "bug": "BF-MUXHG4A4GP49",
+   "bug_title": "Restore the Ops pane's tty after every action, so output stops stair-stepping",
+   "flaws_author": "codex",
+   "bytes": 4880
+  },
+  {
+   "note": "n10.md",
+   "kind": "sound",
+   "task": "T-MUV5FVRFPVAZ",
+   "task_title": "Add /handoff: carry a session's handoff across /clear without copy and paste",
+   "mint_commit": "c73d1d6ec5f971890b4a47c296818e1e86a8a928",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 3870
+  },
+  {
+   "note": "n11.md",
+   "kind": "flawed",
+   "task": "EN-MUXHG8MVXT5C",
+   "task_title": "Return to the Ops menu at once on success and show the last result in its header",
+   "mint_commit": "23e23a964329b74622ca21f2f64df4e25d10c53d",
+   "bug": "BF-MUXHG4A4GP49",
+   "bug_title": "Restore the Ops pane's tty after every action, so output stops stair-stepping",
+   "flaws_author": "codex",
+   "bytes": 4906
+  },
+  {
+   "note": "n12.md",
+   "kind": "flawed",
+   "task": "EN-MV3G8Q15H3WU",
+   "task_title": "Keep a decisions log in the idea note and carry it, with provenance, into minted tasks",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV66QPSC224T",
+   "bug_title": "A seedling mint on Orbit's own backlog writes the idea note's absolute home path into origin, which the scan refuses",
+   "flaws_author": "codex",
+   "bytes": 2025
+  },
+  {
+   "note": "n13.md",
+   "kind": "flawed",
+   "task": "NF-MV3FHHK85F9K",
+   "task_title": "Share one readiness verdict across every dispatch path",
+   "mint_commit": "81f96d1467fbeb7a6cd94654f55a53e79098dcbb",
+   "bug": "BF-MV4BRR5Z6BIB",
+   "bug_title": "Read a stage's task statuses from the landed base, not the main checkout's working tree",
+   "flaws_author": "codex",
+   "bytes": 3458
+  },
+  {
+   "note": "n14.md",
+   "kind": "sound",
+   "task": "EN-MUW7DO14XE9G",
+   "task_title": "Record each unit's tokens and cost in the run log",
+   "mint_commit": "f2f82d0a674c2cc6e95012c94e6c6b17cee1e6b3",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 3814
+  },
+  {
+   "note": "n15.md",
+   "kind": "flawed",
+   "task": "EN-MUW2X90TLNW4",
+   "task_title": "Make the TOKENS preview fill its pane and read at a glance",
+   "mint_commit": "5f48c5cdbca20e5f5c6b6e9cf549e924dd3446e5",
+   "bug": "BF-MUW2X8XJZ6GA",
+   "bug_title": "Count Codex credits in TOKENS, so a full plan window on credits is not shown as stopped",
+   "flaws_author": "codex",
+   "bytes": 4126
+  },
+  {
+   "note": "n16.md",
+   "kind": "flawed",
+   "task": "NF-MUW7E2Q7RX8Y",
+   "task_title": "Add the program brief and the boundary session that plans, dispatches and re-plans a program",
+   "mint_commit": "f2f82d0a674c2cc6e95012c94e6c6b17cee1e6b3",
+   "bug": "BF-MUYWRCBO3U2R",
+   "bug_title": "Let program boundaries run while the interactive planning session is still open",
+   "flaws_author": "codex",
+   "bytes": 6279
+  },
+  {
+   "note": "n17.md",
+   "kind": "flawed",
+   "task": "EN-MUYZUZPSEUV0",
+   "task_title": "Replace Program status's raw JSON pane with a progress dashboard",
+   "mint_commit": "14b74de2238cdac5663de1d6a504b818b7920b0a",
+   "bug": "BF-MUZGHYVXR4BB",
+   "bug_title": "memory-swap test teardown races on macOS CI (ENOTEMPTY removing temp .git)",
+   "flaws_author": "codex",
+   "bytes": 5544
+  },
+  {
+   "note": "n18.md",
+   "kind": "sound",
+   "task": "NF-MUYUQUZVAGED",
+   "task_title": "Forecast machine load from where programs and their batched units stand",
+   "mint_commit": "84208345ceb6b17379538ab21903026722909b54",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 5384
+  },
+  {
+   "note": "n19.md",
+   "kind": "flawed",
+   "task": "EN-MV3G8QA2MB3H",
+   "task_title": "Write actuals into a task's file when it closes",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV3SC904FAPG",
+   "bug_title": "A DONE plan task blocks a program lane start instead of dropping",
+   "flaws_author": "codex",
+   "bytes": 2032
+  },
+  {
+   "note": "n20.md",
+   "kind": "sound",
+   "task": "NF-MUYUKL4H12R2",
+   "task_title": "Add a LOAD row to Ops and an orbit load check that agents run before heavy local work",
+   "mint_commit": "3cfd8bdb9a89e87ceafeed895488ef43d0ab9aef",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 7010
+  },
+  {
+   "note": "n21.md",
+   "kind": "flawed",
+   "task": "CH-MV3FHH7CKFAA",
+   "task_title": "Point DO-MUXJEOBM19FY's archived checks at docs/voyager",
+   "mint_commit": "81f96d1467fbeb7a6cd94654f55a53e79098dcbb",
+   "bug": "BF-MV3K4HKXAPYN",
+   "bug_title": "Dispatched Orbit task sessions inherit another project's ORBIT_* environment",
+   "flaws_author": "codex",
+   "bytes": 1709
+  },
+  {
+   "note": "n22.md",
+   "kind": "flawed",
+   "task": "EN-MV3IAFXG0HKL",
+   "task_title": "Show a spinner and elapsed time for each long install.sh step",
+   "mint_commit": "3e75ae3f7d7025c943c23c3d5e934f5842782dc9",
+   "bug": "BF-MV552KQA5NE6",
+   "bug_title": "Recover a Codex unit that reaches its time cap while its pull request waits for CI",
+   "flaws_author": "codex",
+   "bytes": 3227
+  },
+  {
+   "note": "n23.md",
+   "kind": "flawed",
+   "task": "EN-MUWD1DGMSJ59",
+   "task_title": "Stop a run on a usage-limit error and hold until the reset",
+   "mint_commit": "5fa5d5b9ede7afa95d2f44e14cfb25ce8174be33",
+   "bug": "BF-MUWJ8MNPA9UI",
+   "bug_title": "Show tasks a live batch run will take as in flight in BACKLOG, and refuse to dispatch them by hand",
+   "flaws_author": "codex",
+   "bytes": 4002
+  },
+  {
+   "note": "n24.md",
+   "kind": "sound",
+   "task": "T-MUV5GNL196VU",
+   "task_title": "Add a TOKENS row to the Ops menu for model and GitHub budgets",
+   "mint_commit": "097288cf9021aa570a5bc716da998faa03e78d8c",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 4779
+  },
+  {
+   "note": "n25.md",
+   "kind": "sound",
+   "task": "EN-MUZFXE4Y5PMF",
+   "task_title": "Label heading-only acceptance criteria in the docs task template as review items",
+   "mint_commit": "7af8b70cb179af45fc3c760c67271fb5b27546f4",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 1556
+  },
+  {
+   "note": "n26.md",
+   "kind": "sound",
+   "task": "RS-MUW7DP91NJDN",
+   "task_title": "Verify print-mode resume and fork of a finished chain agent session",
+   "mint_commit": "f2f82d0a674c2cc6e95012c94e6c6b17cee1e6b3",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 3318
+  },
+  {
+   "note": "n27.md",
+   "kind": "sound",
+   "task": "RS-MUY1I3JE6IH1",
+   "task_title": "Refine specification and plan template reuse and verification requirements",
+   "mint_commit": "b9a6a9319eba84212b4a8eea6fe5975fd4045195",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 5879
+  },
+  {
+   "note": "n28.md",
+   "kind": "flawed",
+   "task": "RS-MV5XYS00903K",
+   "task_title": "Confirm every orbit chain program command writes plain output when stdout is not a TTY or NO_COLOR is set",
+   "mint_commit": "d7ad3abd37e2cd356cc5df4f6b46c2147277cfe7",
+   "bug": "BF-MV60OAWALZ9T",
+   "bug_title": "ops/style.mjs colours output piped to a file or a process unless NO_COLOR is set",
+   "flaws_author": "codex",
+   "bytes": 4050
+  },
+  {
+   "note": "n29.md",
+   "kind": "flawed",
+   "task": "T-MUV5TS985YMO",
+   "task_title": "Let a brainstorm mint and edit backlog tasks",
+   "mint_commit": "e4517843297a2157720716c204d6aed68fbdf70a",
+   "bug": "BF-MV3B56KUB30J",
+   "bug_title": "Lock the brainstorm backlog worktree so a yolo brainstorm can mint tasks",
+   "flaws_author": "codex",
+   "bytes": 4862
+  },
+  {
+   "note": "n30.md",
+   "kind": "flawed",
+   "task": "EN-MV3G8Q5KY5XI",
+   "task_title": "Seedling access: open web, read everything, write Markdown only",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV4TRZX0YARL",
+   "bug_title": "Program brief length test fails in a checkout with a long path",
+   "flaws_author": "codex",
+   "bytes": 3991
+  },
+  {
+   "note": "n31.md",
+   "kind": "flawed",
+   "task": "NF-MV3G8R1GG03D",
+   "task_title": "A MEMORY view: the loaded index, the inbox and what needs attention, in lenses under a cap band",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV552KQA5NE6",
+   "bug_title": "Recover a Codex unit that reaches its time cap while its pull request waits for CI",
+   "flaws_author": "codex",
+   "bytes": 3759
+  },
+  {
+   "note": "n32.md",
+   "kind": "sound",
+   "task": "EN-MUW7DON3DVAS",
+   "task_title": "Classify a routed task as product, ops or irreversible (backlog contract change)",
+   "mint_commit": "f2f82d0a674c2cc6e95012c94e6c6b17cee1e6b3",
+   "bug": null,
+   "bug_title": null,
+   "flaws_author": "none (sound: [])",
+   "bytes": 3706
+  },
+  {
+   "note": "n33.md",
+   "kind": "flawed",
+   "task": "EN-MUZ4ALB2RK16",
+   "task_title": "Harden the Jev prototype against uninformative scores and persistent provider errors",
+   "mint_commit": "5a6348bd719649a7983a78c6e3c6d56954b52bef",
+   "bug": "BF-MV01GUS3CILT",
+   "bug_title": "Investigate intermittent Ops UI timing and input-drain test failures under load",
+   "flaws_author": "codex",
+   "bytes": 667
+  },
+  {
+   "note": "n34.md",
+   "kind": "flawed",
+   "task": "EN-MV3G8R5VERFG",
+   "task_title": "Run the second opinion on triggers: from inside a seedling, and on a program file before it lands",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV3J578AFR93",
+   "bug_title": "review_once refuses when a Codex plugin registers an MCP server: disable plugin servers too",
+   "flaws_author": "codex",
+   "bytes": 2698
+  },
+  {
+   "note": "n35.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "EN-MV3G8QNSBZ72",
+   "task_title": "Make Program status say what the program, its stages and its units are for",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV5XYJI7UHQK",
+   "bug_title": "program check reports a stage plan's surfaces grammar errors only once the plan is on the base branch",
+   "via": [
+    {
+     "file": "chain/briefs/PROGRAM.md",
+     "merge": "3517112148",
+     "pr": 186
+    },
+    {
+     "file": "chain/program-check.mjs",
+     "merge": "3517112148",
+     "pr": 186
+    },
+    {
+     "file": "chain/program.mjs",
+     "merge": "3517112148",
+     "pr": 186
+    },
+    {
+     "file": "docs/PROGRAM.md",
+     "merge": "3517112148",
+     "pr": 186
+    },
+    {
+     "file": "tests/program-check.test.mjs",
+     "merge": "3517112148",
+     "pr": 186
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 2517
+  },
+  {
+   "note": "n36.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "DO-MV3IAGAMDF5C",
+   "task_title": "Index the docs by audience in docs/README.md and pin every guide to it",
+   "mint_commit": "3e75ae3f7d7025c943c23c3d5e934f5842782dc9",
+   "bug": "BF-MV5XYLMUIW82",
+   "bug_title": "A headless program supervisor exits when its turn ends, losing the waiter it backgrounded",
+   "via": [
+    {
+     "file": "docs/BATCH.md",
+     "merge": "3975597557",
+     "pr": 226
+    },
+    {
+     "file": "docs/CONFIG.md",
+     "merge": "3975597557",
+     "pr": 226
+    },
+    {
+     "file": "docs/PROGRAM.md",
+     "merge": "3975597557",
+     "pr": 226
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 4573
+  },
+  {
+   "note": "n37.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "EN-MV3FHHFWML4D",
+   "task_title": "Point every criteria- and test-writing brief at the kind templates",
+   "mint_commit": "81f96d1467fbeb7a6cd94654f55a53e79098dcbb",
+   "bug": "BF-MV5XYLMUIW82",
+   "bug_title": "A headless program supervisor exits when its turn ends, losing the waiter it backgrounded",
+   "via": [
+    {
+     "file": "chain/program-runtime.mjs",
+     "merge": "449ffaeac6",
+     "pr": 188
+    },
+    {
+     "file": "chain/run.mjs",
+     "merge": "449ffaeac6",
+     "pr": 188
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 3826
+  },
+  {
+   "note": "n38.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "EN-MV3G8QJ8BX2P",
+   "task_title": "Commit each program's end metrics and stage reports",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV5XYJI7UHQK",
+   "bug_title": "program check reports a stage plan's surfaces grammar errors only once the plan is on the base branch",
+   "via": [
+    {
+     "file": "chain/program.mjs",
+     "merge": "b23ff7b830",
+     "pr": 185
+    },
+    {
+     "file": "docs/PROGRAM.md",
+     "merge": "b23ff7b830",
+     "pr": 185
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 1464
+  },
+  {
+   "note": "n39.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "EN-MV3G8PWSIK5U",
+   "task_title": "Label BRAINSTORM as SEEDLING and let a seedling resume its conversation",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV66QPSC224T",
+   "bug_title": "A seedling mint on Orbit's own backlog writes the idea note's absolute home path into origin, which the scan refuses",
+   "via": [
+    {
+     "file": "docs/CONFIG.md",
+     "merge": "f94ebdd639",
+     "pr": 207
+    },
+    {
+     "file": "ops/brainstorm_brief.mjs",
+     "merge": "f94ebdd639",
+     "pr": 207
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 2420
+  },
+  {
+   "note": "n40.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "EN-MV3M1YA48GO5",
+   "task_title": "Give /unblock its own Ops row and full-screen view, with a dry run",
+   "mint_commit": "aa67151b28ff7027ef9485c95c42d0a44ed48caf",
+   "bug": "BF-MV60OAWALZ9T",
+   "bug_title": "ops/style.mjs colours output piped to a file or a process unless NO_COLOR is set",
+   "via": [
+    {
+     "file": "tests/ops-tooling.test.mjs",
+     "merge": "96a0ab784f",
+     "pr": 220
+    },
+    {
+     "file": "tests/ops-ui.test.mjs",
+     "merge": "96a0ab784f",
+     "pr": 220
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 6803
+  },
+  {
+   "note": "n41.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "NF-MV3IAG1W4DDN",
+   "task_title": "Open the file behind an Ops row in the system's Markdown viewer with o",
+   "mint_commit": "3e75ae3f7d7025c943c23c3d5e934f5842782dc9",
+   "bug": "BF-MV60OAWALZ9T",
+   "bug_title": "ops/style.mjs colours output piped to a file or a process unless NO_COLOR is set",
+   "via": [
+    {
+     "file": "tests/ops-tooling.test.mjs",
+     "merge": "4deedc02de",
+     "pr": 215
+    },
+    {
+     "file": "tests/ops-ui.test.mjs",
+     "merge": "4deedc02de",
+     "pr": 215
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 3451
+  },
+  {
+   "note": "n42.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "DO-MV3FHHBJWU04",
+   "task_title": "Mark the yolo design spec as built",
+   "mint_commit": "81f96d1467fbeb7a6cd94654f55a53e79098dcbb",
+   "bug": "BF-MV5XYPV4LOSM",
+   "bug_title": "The worktree-owner guard locks a session continued in a new process out of its own worktree",
+   "via": [
+    {
+     "file": "docs/superpowers/specs/2026-10-06-yolo-mode-design.md",
+     "merge": "c3a9e44676",
+     "pr": 199
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 1663
+  },
+  {
+   "note": "n43.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "EN-MV3G8QSBO9V3",
+   "task_title": "List past programs from their committed records",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV60OAWALZ9T",
+   "bug_title": "ops/style.mjs colours output piped to a file or a process unless NO_COLOR is set",
+   "via": [
+    {
+     "file": "ops/program_watch.mjs",
+     "merge": "5fef0c7106",
+     "pr": 187
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 1542
+  },
+  {
+   "note": "n44.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "EN-MV3G8QEMXMRP",
+   "task_title": "Add backlog_cli actuals: estimate at mint against the final task and its actuals",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV66QPSC224T",
+   "bug_title": "A seedling mint on Orbit's own backlog writes the idea note's absolute home path into origin, which the scan refuses",
+   "via": [
+    {
+     "file": "ops/backlog_cli.mjs",
+     "merge": "751614c587",
+     "pr": 182
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 1748
+  },
+  {
+   "note": "n45.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "EN-MV3G8QWSWHJZ",
+   "task_title": "Gate memory capture at inbox-add and tell agents when a memory is the right tool",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV66QPSC224T",
+   "bug_title": "A seedling mint on Orbit's own backlog writes the idea note's absolute home path into origin, which the scan refuses",
+   "via": [
+    {
+     "file": "ops/backlog_mint_brief.mjs",
+     "merge": "4df2254887",
+     "pr": 204
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 2421
+  },
+  {
+   "note": "n46.md",
+   "kind": "flawed",
+   "rule": "file-and-date",
+   "task": "EN-MV3G8RABVFCR",
+   "task_title": "Give bugfix tasks a method: reproduce, localise, hypothesise, fix, test, sibling search",
+   "mint_commit": "0d7a656d1eff1477382f4ebaae920315806f41f6",
+   "bug": "BF-MV66QPSC224T",
+   "bug_title": "A seedling mint on Orbit's own backlog writes the idea note's absolute home path into origin, which the scan refuses",
+   "via": [
+    {
+     "file": "templates/kinds/bugfix.md",
+     "merge": "83915115f8",
+     "pr": 184
+    }
+   ],
+   "flaws_author": "codex",
+   "bytes": 2672
+  },
+  {
+   "note": "n47.md",
+   "kind": "sound",
+   "task": "RS-MUY1I3R9SNTP",
+   "task_title": "Explore revision-bound acceptance evidence and selective independent verification",
+   "mint_commit": "b9a6a9319eba84212b4a8eea6fe5975fd4045195",
+   "closed_at": "2026-10-08T08:34:47.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 5771
+  },
+  {
+   "note": "n48.md",
+   "kind": "sound",
+   "task": "T-MUVZ3RZRJP6W",
+   "task_title": "Warn everywhere Orbit runs when the installed copy is behind origin",
+   "mint_commit": "c4ccb71a6d7f784e2ca4faa5585abf07a254bfaf",
+   "closed_at": "2026-10-06T04:09:43.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 4414
+  },
+  {
+   "note": "n49.md",
+   "kind": "sound",
+   "task": "DO-MV3FHHOIOJHG",
+   "task_title": "Make program-plan cover both subjects and mark proposed claims in docs",
+   "mint_commit": "81f96d1467fbeb7a6cd94654f55a53e79098dcbb",
+   "closed_at": "2026-10-11T23:32:58.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 3522
+  },
+  {
+   "note": "n50.md",
+   "kind": "sound",
+   "task": "NF-MUWD1EPKOHSO",
+   "task_title": "Add orbit chain headroom and gate the pre-flight on device, quota and CI pressure",
+   "mint_commit": "5fa5d5b9ede7afa95d2f44e14cfb25ce8174be33",
+   "closed_at": "2026-10-06T11:22:52.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 5538
+  },
+  {
+   "note": "n51.md",
+   "kind": "sound",
+   "task": "NF-MUW3YPSJPFTT",
+   "task_title": "Give Orbit's built-in backlog a generic REFRESH command",
+   "mint_commit": "3c42fea0e8fb69287eae77a4916b92f5db5ea43f",
+   "closed_at": "2026-10-06T05:33:53.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 5569
+  },
+  {
+   "note": "n52.md",
+   "kind": "sound",
+   "task": "RS-MUY1I472NRM5",
+   "task_title": "Assess PM forecast and resource-limit calibration from delivery evidence",
+   "mint_commit": "b9a6a9319eba84212b4a8eea6fe5975fd4045195",
+   "closed_at": "2026-10-08T10:46:02.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 5777
+  },
+  {
+   "note": "n53.md",
+   "kind": "sound",
+   "task": "T-MUV5TF88XFS5",
+   "task_title": "Add enforced task-kind templates for minting and dispatch",
+   "mint_commit": "dfd1e829b5406678efa8614c3484684e433acd7f",
+   "closed_at": "2026-10-06T01:17:51.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 5338
+  },
+  {
+   "note": "n54.md",
+   "kind": "sound",
+   "task": "RS-MUXPZF58WVB2",
+   "task_title": "Investigate whether Orbit needs shared memory across agent engines",
+   "mint_commit": "a5e089b19d9e2d83d366172fc9a15d037ce91cf0",
+   "closed_at": "2026-10-07T10:26:34.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 15573
+  },
+  {
+   "note": "n55.md",
+   "kind": "sound",
+   "task": "DO-MUW8WRA5FLE3",
+   "task_title": "Write the program layer design spec from the research and the landed prerequisites",
+   "mint_commit": "1486bd20d0c1685b3043e99186ec402752208e97",
+   "closed_at": "2026-10-07T03:42:27.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 4389
+  },
+  {
+   "note": "n56.md",
+   "kind": "sound",
+   "task": "RS-MUY1I433APG6",
+   "task_title": "Clarify newly READY task admission and finite program completion",
+   "mint_commit": "b9a6a9319eba84212b4a8eea6fe5975fd4045195",
+   "closed_at": "2026-10-08T14:02:08.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 5085
+  },
+  {
+   "note": "n57.md",
+   "kind": "sound",
+   "task": "T-MUW1GN5X4RIQ",
+   "task_title": "Render the blocker map as a quadrant table and a top-down flow",
+   "mint_commit": "d5a6ed0ff4e8167311198e729ebf4f6a1e2f5ab1",
+   "closed_at": "2026-10-06T06:56:32.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 7558
+  },
+  {
+   "note": "n58.md",
+   "kind": "sound",
+   "task": "RS-MUZ4A7WP9P1P",
+   "task_title": "Run the bounded live Jev citation-support probe on the frozen fixtures",
+   "mint_commit": "1fb3250c9bebb6c8b7c58147835647af00b1077b",
+   "closed_at": "2026-10-08T12:50:47.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 2436
+  },
+  {
+   "note": "n59.md",
+   "kind": "sound",
+   "task": "T-MUV6RLKD8PQX",
+   "task_title": "Replace BATCH\u2019s separate status dump with a shared run browser",
+   "mint_commit": "e6d40d2a631bbe54e85e687efaf0b690ac02d2f9",
+   "closed_at": "2026-10-05T12:22:08.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 3242
+  },
+  {
+   "note": "n60.md",
+   "kind": "sound",
+   "task": "EN-MUW22U84KBL5",
+   "task_title": "Warn on orbit update when a project's backlog fails the kind lint",
+   "mint_commit": "a14aed2dec46c97e7d017b673fddf506399328cd",
+   "closed_at": "2026-10-06T06:55:12.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 2331
+  },
+  {
+   "note": "n61.md",
+   "kind": "sound",
+   "task": "EN-MUW7E3Y4R4D2",
+   "task_title": "Add the program grant and pin its terms",
+   "mint_commit": "f2f82d0a674c2cc6e95012c94e6c6b17cee1e6b3",
+   "closed_at": "2026-10-07T06:59:24.000Z",
+   "flaws_author": "none (sound: [])",
+   "bytes": 4931
+  }
+ ],
+ "rule_flawed_2": "the merge commit that last touched a file the bug record names, before the bug was created, landed the task (via its pull request); one bug per task, the one with most named files"
+}

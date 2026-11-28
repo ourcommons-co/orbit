@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+// orbit maintain: one opt-in, machine-wide maintenance tick (docs/OPS-MENU.md, "orbit maintain: automatic PULL").
+// Each tick runs Ops PULL's own automatic path (_ops_pull --automatic: the automatic freeze gate, the clean and
+// on-base checks, the fetch, then the launch.lock recheck and fast-forward) for every opted-in project, and records
+// what changed or why it refused in the Ops activity log. A tick that changes nothing, and a refusal already
+// recorded, write nothing; a refusal that outlasts the long-block limit is recorded once more as a long block.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { devCopyStep } from '../lib/adopt.mjs';
+import { LONG_BLOCK_MS } from '../lib/freeze.mjs';
+import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
+import { withLock, writeAtomic } from '../plugin/lib/state.mjs';
+import { appendActivity } from './activity.mjs';
+import { installSchedule, ORBIT, readScheduleState } from './einstein_schedule.mjs';
+
+export const LABEL = 'org.orbit.maintain';
+export const CADENCE = 'quarter-hourly';
+const UP_TO_DATE = 'already up to date';
+
+export function maintainPaths(env = process.env, home = env.HOME || homedir()) {
+  const dir = join(env.XDG_CONFIG_HOME || join(home, '.config'), 'orbit', 'maintain');
+  return { dir, schedule: join(dir, 'schedule.json'), projects: join(dir, 'projects.json'), outcomes: join(dir, 'outcomes.json'),
+    lock: join(dir, 'state.lock'), activity: env.OPS_ACTIVITY_LOG || join(home, '.cache', 'ops', 'activity.log') };
+}
+
+// Missing is empty; anything else unreadable stops the tick rather than guessing which projects opted in.
+function readJson(file, check, what) {
+  if (!existsSync(file)) return null;
+  const value = JSON.parse(readFileSync(file, 'utf8'));
+  if (value?.version !== 1 || !check(value)) throw new Error(`invalid ${what}: ${file}`);
+  return value;
+}
+const readProjects = p => readJson(p.projects, v => Array.isArray(v.projects) && v.projects.every(x => typeof x === 'string'), 'maintenance projects')?.projects ?? [];
+const readOutcomes = p => readJson(p.outcomes, v => v.projects && typeof v.projects === 'object', 'maintenance outcomes')?.projects ?? {};
+const writeProjects = (p, projects) => writeAtomic(p.projects, `${JSON.stringify({ version: 1, projects }, null, 2)}\n`);
+
+/** Ops' activity-log record (ops_menu.zsh _ops_run): a start line, the output and an end line, one action id. */
+function record(file, { label, rc, seconds, result, output, project, main }) {
+  const stamp = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${d.toTimeString().slice(0, 8)}`;
+  const plain = s => String(s).replace(/[\t\r\n]/g, ' ');
+  const id = `maintain.${process.pid}.${Date.now().toString(36)}`, now = new Date(), name = plain(project), at = plain(main);
+  const lines = output.split('\n').filter(Boolean).map(line => `│\t${id}\t${line}`);
+  appendActivity(file, [`▶\t${stamp(new Date(now - seconds * 1000))}\t${label}\t${id}\t${name}\t${at}`, ...lines,
+    `■\t${stamp(now)}\t${label}\t${rc}\t${seconds}\t${plain(result)}\t\t${id}\t${name}\t${at}`].join('\n') + '\n', { rotate: true });
+}
+
+const head = (main, env) => spawnSync('git', ['-C', main, 'rev-parse', 'HEAD'], { env, encoding: 'utf8' }).stdout?.trim() || null;
+
+/** PULL's automatic path in the project's own environment, with no terminal to prompt on. */
+async function pullOne(main, env) {
+  const scratch = mkdtempSync(join(tmpdir(), 'orbit-maintain-')), resultFile = join(scratch, 'result');
+  // Each project loads its own ORBIT_* facts from its config; inherited ones may name another project.
+  const childEnv = Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith('ORBIT_') && !k.startsWith('CHAIN_')));
+  Object.assign(childEnv, { ORBIT_HOME: ORBIT, ORBIT_MAIN: main, OPS_RESULT_FILE: resultFile, OPS_PROGRESS_TTY: '/dev/null' });
+  const t0 = Date.now();
+  try {
+    // detached: a new session with no controlling terminal, so the stale index-lock question is never asked.
+    const child = spawn('zsh', ['-f', '-c', 'source "$1/ops/agents.zsh" && _ops_pull --automatic', 'orbit-maintain', ORBIT],
+      { cwd: main, env: childEnv, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '';
+    child.stdout.on('data', c => { output += c; });
+    child.stderr.on('data', c => { output += c; });
+    const rc = await new Promise(done => { child.once('error', e => { output += `${e.message}\n`; done(127); }); child.once('close', code => done(code ?? 1)); });
+    const written = existsSync(resultFile) ? readFileSync(resultFile, 'utf8').trim() : '';
+    const result = written.includes('\t') ? written.slice(written.indexOf('\t') + 1) : written;
+    return { rc, result: result || (rc ? `not pulled: exit ${rc}` : 'done'), output, seconds: Math.floor((Date.now() - t0) / 1000) };
+  } finally { rmSync(scratch, { recursive: true, force: true }); }
+}
+
+export async function tick({ env = process.env, now = Date.now, limitMs = LONG_BLOCK_MS } = {}) {
+  const p = maintainPaths(env);
+  if (!readScheduleState(p.schedule, 'maintenance schedule')) return { opted_in: false, projects: [] };
+  const rows = [];
+  for (const main of readProjects(p)) {
+    const before = head(main, env);
+    const run = existsSync(join(main, '.orbit', 'config.json')) ? await pullOne(main, env)
+      : { rc: 1, result: 'not pulled: the project is gone or no longer adopted', output: '', seconds: 0 };
+    const pulled = run.rc === 0 && run.result !== UP_TO_DATE;
+    const row = { main, rc: run.rc, result: run.result, moved: before !== head(main, env), recorded: null };
+    // The outcome store is read and written under one short lock; the pull itself ran outside it.
+    withLock(p.lock, () => {
+      const outcomes = readOutcomes(p), last = outcomes[main];
+      if (run.rc === 0) {
+        delete outcomes[main];
+        if (pulled) row.recorded = 'pulled';
+      } else if (last?.result !== run.result) {
+        outcomes[main] = { result: run.result, since: new Date(now()).toISOString(), noticed: false };
+        row.recorded = 'refused';
+      } else if (!last.noticed && now() - Date.parse(last.since) > limitMs) {
+        last.noticed = true;
+        row.recorded = 'long-block';
+      }
+      if (row.recorded) {
+        const hours = last ? Math.floor((now() - Date.parse(last.since)) / 3600000) : 0;
+        record(p.activity, { label: 'PULL (automatic)', rc: run.rc, seconds: run.seconds, output: run.output, project: basename(main), main,
+          result: row.recorded === 'long-block' ? `long block (${hours}h): ${run.result}` : run.result });
+      }
+      if ((row.recorded && row.recorded !== 'pulled') || (run.rc === 0 && last)) writeAtomic(p.outcomes, `${JSON.stringify({ version: 1, projects: outcomes }, null, 2)}\n`);
+    });
+    rows.push(row);
+  }
+  return { opted_in: true, projects: rows };
+}
+
+function schedule(cadence, { check, env, platform }) {
+  const p = maintainPaths(env), home = env.HOME || homedir();
+  const variables = { PATH: env.PATH, ...(env.XDG_CONFIG_HOME ? { XDG_CONFIG_HOME: env.XDG_CONFIG_HOME } : {}) };
+  // Linux shares Einstein's crontab lock: both rewrite the one user crontab.
+  return installSchedule({ cadence, check, label: LABEL, marker: ` # orbit-maintain:${LABEL}`, args: ['maintain', '--tick'],
+    workingDirectory: home, home, variables, stateFile: p.schedule,
+    lockFile: platform === 'linux' ? join(home, '.cache', 'orbit', 'einstein-crontab.lock') : join(p.dir, 'schedule.lock') }, { env, platform });
+}
+
+const USAGE = 'usage: orbit maintain on [--project <dir>] [--check] | off [--project <dir> | --machine] [--check] | status [--json] | --tick [--json]';
+
+export async function main(argv = process.argv.slice(2), { env = process.env, platform = process.platform } = {}) {
+  let o, verb, rest;
+  try {
+    ({ values: o, positionals: [verb, ...rest] } = parseArgs({ args: argv, allowPositionals: true, options: {
+      tick: { type: 'boolean' }, project: { type: 'string' }, machine: { type: 'boolean' }, check: { type: 'boolean' }, json: { type: 'boolean' } } }));
+    if (rest.length || (o.tick ? verb : !['on', 'off', 'status'].includes(verb)) || (o.machine && (o.project || verb !== 'off'))
+      || (o.project && !['on', 'off'].includes(verb)) || (o.check && !['on', 'off'].includes(verb))) throw new Error('bad arguments');
+  } catch { console.error(USAGE); return 64; }
+  const home = env.HOME || homedir(), p = maintainPaths(env);
+  try {
+    if (!o.check && verb !== 'status') {
+      const refused = devCopyStep({ env, home, orbit: ORBIT });
+      if (refused) { console.error(`maintain: ${refused.detail}`); return 1; }
+    }
+    if (o.tick) {
+      const result = await tick({ env });
+      if (o.json) console.log(JSON.stringify(result, null, 2));
+      else if (!result.opted_in) console.log('maintain: this machine has not opted in (orbit maintain on); nothing to do');
+      else for (const r of result.projects) console.log(`${r.main}: ${r.result}`);
+      return 0;
+    }
+    if (verb === 'status') {
+      const state = readScheduleState(p.schedule, 'maintenance schedule');
+      const result = { opted_in: !!state, cadence: state?.cadence ?? null, projects: readProjects(p), refusals: readOutcomes(p) };
+      if (o.json) console.log(JSON.stringify(result, null, 2));
+      else {
+        console.log(state ? `maintenance tick: on, ${state.cadence}` : 'maintenance tick: off');
+        for (const m of result.projects) console.log(`  ${m}${result.refusals[m] ? `: ${result.refusals[m].result} since ${result.refusals[m].since}` : ''}`);
+      }
+      return 0;
+    }
+    if (!['darwin', 'linux'].includes(platform)) throw new Error('the maintenance tick requires macOS or Linux');
+    const project = o.machine ? null : mainCheckout(resolve(o.project ?? process.cwd()));
+    if (!o.machine && !project) throw new Error('run inside a git project, or give --project <dir> or --machine');
+    const listed = readProjects(p);
+    if (verb === 'on') {
+      loadProject(project);   // refuses a project that has not adopted Orbit
+      const projects = listed.includes(project) ? listed : [...listed, project];
+      const result = schedule(CADENCE, { check: o.check, env, platform });
+      if (!o.check) withLock(p.lock, () => writeProjects(p, [...new Set([...readProjects(p), project])]));
+      console.log(JSON.stringify({ ...result, projects }));
+      return 0;
+    }
+    const projects = o.machine ? [] : listed.filter(m => m !== project);
+    const result = projects.length ? { cadence: CADENCE, check: !!o.check } : schedule('off', { check: o.check, env, platform });
+    if (!o.check) withLock(p.lock, () => {
+      if (projects.length) writeProjects(p, readProjects(p).filter(m => m !== project));
+      else { rmSync(p.projects, { force: true }); rmSync(p.outcomes, { force: true }); }
+    });
+    console.log(JSON.stringify({ ...result, projects }));
+    return 0;
+  } catch (e) { console.error(`maintain: ${e.message}`); return 1; }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();

@@ -1,0 +1,3464 @@
+{
+  "schema": "orbit.jev.hardening/1",
+  "task": "EN-MUZ4ALB2RK16",
+  "provenance": "Offline replay of existing recorded responses and scripted faults. No new inference or cash charge; post-study recipe comparison, not a fresh held-out quality estimate.",
+  "sources": {
+    "manifest_sha256": "853fc64e8cccc9aafa17cbf08453ba4c2a9df52cd95c5710e2d03a5b92bca0b7",
+    "retrieval_sha256": "0f59cfb8028570b07adece5a78c58bf83b654fc1e8951c62fc26a55331e1fd1c",
+    "historical_bundle_sha256": "86ad27b6c7140f0b0a6b241708707b1c4761e9760bae2959ea1a66755596edd5",
+    "evaluation_sha256": "0847e326e60bbe77d11f2143d578b77ffad0255cc47b94010f42150bbb0265c1",
+    "prices_sha256": "3ab59f3c506fa3cbcfb8fc90a769183c11d2b9ede41d6159fe599cf9fa15c5e0",
+    "model": "jev-1.13.0",
+    "rubric_sha256": "3a55ca71867dafb4580fe558b2aa5c3cad95483ab7e6a544be693a38f230495d"
+  },
+  "recipes": [
+    {
+      "version": "prior-work-rerank/1",
+      "tie_break": "section-id",
+      "no_information": null,
+      "consecutive_failure_limit": null,
+      "sha256": "a331a698feae6760571d48f2b2b0c25e91dd94e879b6a6b997aca7ccdf923af3"
+    },
+    {
+      "version": "prior-work-rerank/2",
+      "tie_break": "lexical-rank",
+      "no_information": "identical-relevance",
+      "consecutive_failure_limit": 4,
+      "sha256": "4a33dddfce9b9fb277fda5c799e898d3f2065b74205e10950c43d49bb392ec25"
+    }
+  ],
+  "partitions": {
+    "development": {
+      "case_ids": [
+        "cache-1",
+        "cache-2",
+        "cache-3",
+        "cache-4",
+        "cache-5",
+        "memory-1",
+        "memory-2",
+        "memory-3",
+        "memory-4",
+        "memory-5",
+        "templates-1",
+        "templates-2",
+        "templates-3",
+        "templates-4",
+        "templates-5",
+        "brainstorm-1",
+        "brainstorm-2",
+        "brainstorm-3",
+        "brainstorm-4",
+        "brainstorm-5"
+      ],
+      "recipes": {
+        "prior-work-rerank/1": {
+          "recorded/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 19,
+              "total": 19,
+              "value": 1,
+              "wilson_95": [
+                0.831821,
+                1
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 20,
+            "lexical_order_preserved": 0,
+            "fallback_reasons": {},
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": null,
+            "failure_stop": null
+          },
+          "missing-credentials/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "missing-credentials": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": {
+              "requests": 0,
+              "tokens": 0,
+              "usd": 0,
+              "measured_requests": 0,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "missing-credentials/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "missing-credentials": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": {
+              "requests": 0,
+              "tokens": 0,
+              "usd": 0,
+              "measured_requests": 0,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "unauthorized/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "unauthorized": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "401": 1
+            },
+            "budget": {
+              "requests": 1,
+              "tokens": 6071,
+              "usd": 0.000254982,
+              "measured_requests": 0,
+              "unmeasured_requests": 1,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "unauthorized/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "unauthorized": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "401": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 10101,
+              "usd": 0.000424242,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "rate-limited/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "rate-limited": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 1,
+            "requests_succeeded": 0,
+            "statuses": {
+              "429": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 12142,
+              "usd": 0.000509964,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "rate-limited/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "rate-limited": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "429": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 20202,
+              "usd": 0.000848484,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "server-error/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "http-500": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 794,
+            "retries": 397,
+            "requests_succeeded": 0,
+            "statuses": {
+              "500": 794
+            },
+            "budget": {
+              "requests": 794,
+              "tokens": 3396192,
+              "usd": 0.14264006400000012,
+              "measured_requests": 0,
+              "unmeasured_requests": 794,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "server-error/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "http-500": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 794,
+            "retries": 397,
+            "requests_succeeded": 0,
+            "statuses": {
+              "500": 794
+            },
+            "budget": {
+              "requests": 794,
+              "tokens": 3396192,
+              "usd": 0.14264006400000012,
+              "measured_requests": 0,
+              "unmeasured_requests": 794,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "malformed-response/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "malformed-response": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 397,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 397
+            },
+            "budget": {
+              "requests": 397,
+              "tokens": 1698096,
+              "usd": 0.07132003199999996,
+              "measured_requests": 0,
+              "unmeasured_requests": 397,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "malformed-response/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "malformed-response": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 397,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 397
+            },
+            "budget": {
+              "requests": 397,
+              "tokens": 1698096,
+              "usd": 0.07132003199999996,
+              "measured_requests": 0,
+              "unmeasured_requests": 397,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "unexpected-model/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "unexpected-model": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 1
+            },
+            "budget": {
+              "requests": 1,
+              "tokens": 6071,
+              "usd": 0.000254982,
+              "measured_requests": 0,
+              "unmeasured_requests": 1,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "unexpected-model/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "unexpected-model": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 10101,
+              "usd": 0.000424242,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "timeout/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "timeout": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 794,
+            "retries": 397,
+            "requests_succeeded": 0,
+            "statuses": {
+              "timeout": 794
+            },
+            "budget": {
+              "requests": 794,
+              "tokens": 3396192,
+              "usd": 0.14264006400000012,
+              "measured_requests": 0,
+              "unmeasured_requests": 794,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "timeout/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "timeout": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 794,
+            "retries": 397,
+            "requests_succeeded": 0,
+            "statuses": {
+              "timeout": 794
+            },
+            "budget": {
+              "requests": 794,
+              "tokens": 3396192,
+              "usd": 0.14264006400000012,
+              "measured_requests": 0,
+              "unmeasured_requests": 794,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "partial/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "http-500": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 545,
+            "retries": 148,
+            "requests_succeeded": 249,
+            "statuses": {
+              "200": 249,
+              "500": 296
+            },
+            "budget": {
+              "requests": 545,
+              "tokens": 1690612,
+              "usd": 0.0710057039999999,
+              "measured_requests": 249,
+              "unmeasured_requests": 296,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "partial/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "http-500": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 545,
+            "retries": 148,
+            "requests_succeeded": 249,
+            "statuses": {
+              "200": 249,
+              "500": 296
+            },
+            "budget": {
+              "requests": 545,
+              "tokens": 1690612,
+              "usd": 0.07100570399999992,
+              "measured_requests": 249,
+              "unmeasured_requests": 296,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "uninformative-scores/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 7,
+              "total": 19,
+              "value": 0.368421,
+              "wilson_95": [
+                0.191495,
+                0.589605
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 2
+            },
+            "cases_reranked": 20,
+            "lexical_order_preserved": 0,
+            "fallback_reasons": {},
+            "absence_claims": 0,
+            "requests_attempted": 397,
+            "retries": 0,
+            "requests_succeeded": 397,
+            "statuses": {
+              "200": 397
+            },
+            "budget": {
+              "requests": 397,
+              "tokens": 397000,
+              "usd": 0.016673999999999984,
+              "measured_requests": 397,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "uninformative-scores/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 7,
+              "total": 19,
+              "value": 0.368421,
+              "wilson_95": [
+                0.191495,
+                0.589605
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 2
+            },
+            "cases_reranked": 20,
+            "lexical_order_preserved": 0,
+            "fallback_reasons": {},
+            "absence_claims": 0,
+            "requests_attempted": 397,
+            "retries": 0,
+            "requests_succeeded": 397,
+            "statuses": {
+              "200": 397
+            },
+            "budget": {
+              "requests": 397,
+              "tokens": 397000,
+              "usd": 0.016673999999999984,
+              "measured_requests": 397,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          }
+        },
+        "prior-work-rerank/2": {
+          "recorded/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 19,
+              "total": 19,
+              "value": 1,
+              "wilson_95": [
+                0.831821,
+                1
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 20,
+            "lexical_order_preserved": 0,
+            "fallback_reasons": {},
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": null,
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 0,
+              "peak": 0,
+              "trigger": null,
+              "stopped": null
+            }
+          },
+          "missing-credentials/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "missing-credentials": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": {
+              "requests": 0,
+              "tokens": 0,
+              "usd": 0,
+              "measured_requests": 0,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 0,
+              "peak": 0,
+              "trigger": null,
+              "stopped": null
+            }
+          },
+          "missing-credentials/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "missing-credentials": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": {
+              "requests": 0,
+              "tokens": 0,
+              "usd": 0,
+              "measured_requests": 0,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 0,
+              "peak": 0,
+              "trigger": null,
+              "stopped": null
+            }
+          },
+          "unauthorized/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "unauthorized": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "401": 1
+            },
+            "budget": {
+              "requests": 1,
+              "tokens": 6071,
+              "usd": 0.000254982,
+              "measured_requests": 0,
+              "unmeasured_requests": 1,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 1,
+              "peak": 1,
+              "trigger": null,
+              "stopped": "unauthorized"
+            }
+          },
+          "unauthorized/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "unauthorized": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "401": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 10101,
+              "usd": 0.000424242,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 2,
+              "peak": 2,
+              "trigger": null,
+              "stopped": "unauthorized"
+            }
+          },
+          "rate-limited/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "rate-limited": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 1,
+            "requests_succeeded": 0,
+            "statuses": {
+              "429": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 12142,
+              "usd": 0.000509964,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 2,
+              "peak": 2,
+              "trigger": null,
+              "stopped": "rate-limited"
+            }
+          },
+          "rate-limited/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "rate-limited": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "429": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 20202,
+              "usd": 0.000848484,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": null,
+              "stopped": "rate-limited"
+            }
+          },
+          "server-error/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "http-500,consecutive-failures": 1,
+              "consecutive-failures": 19
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "500": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 20202,
+              "usd": 0.000848484,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "http-500",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "server-error/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "http-500,consecutive-failures": 1,
+              "consecutive-failures": 19
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "500": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 20202,
+              "usd": 0.000848484,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "http-500",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "malformed-response/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "malformed-response,consecutive-failures": 1,
+              "consecutive-failures": 19
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 26714,
+              "usd": 0.0011219880000000002,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "malformed-response",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "malformed-response/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "malformed-response,consecutive-failures": 1,
+              "consecutive-failures": 19
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 26714,
+              "usd": 0.0011219880000000002,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "malformed-response",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "unexpected-model/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "unexpected-model": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 1
+            },
+            "budget": {
+              "requests": 1,
+              "tokens": 6071,
+              "usd": 0.000254982,
+              "measured_requests": 0,
+              "unmeasured_requests": 1,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 1,
+              "peak": 1,
+              "trigger": null,
+              "stopped": "unexpected-model"
+            }
+          },
+          "unexpected-model/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "unexpected-model": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 10101,
+              "usd": 0.000424242,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 2,
+              "peak": 2,
+              "trigger": null,
+              "stopped": "unexpected-model"
+            }
+          },
+          "timeout/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "timeout,consecutive-failures": 1,
+              "consecutive-failures": 19
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "timeout": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 20202,
+              "usd": 0.000848484,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "timeout",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "timeout/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "timeout,consecutive-failures": 1,
+              "consecutive-failures": 19
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "timeout": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 20202,
+              "usd": 0.000848484,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "timeout",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "partial/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "http-500,consecutive-failures": 1,
+              "consecutive-failures": 19
+            },
+            "absence_claims": 0,
+            "requests_attempted": 6,
+            "retries": 2,
+            "requests_succeeded": 2,
+            "statuses": {
+              "200": 2,
+              "500": 4
+            },
+            "budget": {
+              "requests": 6,
+              "tokens": 35226,
+              "usd": 0.0014794920000000002,
+              "measured_requests": 2,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "http-500",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "partial/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "http-500,consecutive-failures": 1,
+              "consecutive-failures": 19
+            },
+            "absence_claims": 0,
+            "requests_attempted": 6,
+            "retries": 2,
+            "requests_succeeded": 2,
+            "statuses": {
+              "200": 2,
+              "500": 4
+            },
+            "budget": {
+              "requests": 6,
+              "tokens": 35226,
+              "usd": 0.001479492,
+              "measured_requests": 2,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "http-500",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "uninformative-scores/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "no-ranking-information": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 397,
+            "retries": 0,
+            "requests_succeeded": 397,
+            "statuses": {
+              "200": 397
+            },
+            "budget": {
+              "requests": 397,
+              "tokens": 397000,
+              "usd": 0.016673999999999984,
+              "measured_requests": 397,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 0,
+              "peak": 0,
+              "trigger": null,
+              "stopped": null
+            }
+          },
+          "uninformative-scores/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 17,
+              "total": 19,
+              "value": 0.894737,
+              "wilson_95": [
+                0.686059,
+                0.970641
+              ]
+            },
+            "critical_contrary": {
+              "total": 4,
+              "missed_from_top_5": 1
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 20,
+            "fallback_reasons": {
+              "no-ranking-information": 20
+            },
+            "absence_claims": 0,
+            "requests_attempted": 397,
+            "retries": 0,
+            "requests_succeeded": 397,
+            "statuses": {
+              "200": 397
+            },
+            "budget": {
+              "requests": 397,
+              "tokens": 397000,
+              "usd": 0.016673999999999984,
+              "measured_requests": 397,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 0,
+              "peak": 0,
+              "trigger": null,
+              "stopped": null
+            }
+          }
+        }
+      }
+    },
+    "held-out": {
+      "case_ids": [
+        "usage-1",
+        "usage-2",
+        "usage-3",
+        "usage-4",
+        "usage-5",
+        "messages-1",
+        "messages-2",
+        "messages-3",
+        "messages-4",
+        "messages-5",
+        "resume-1",
+        "resume-2",
+        "resume-3",
+        "resume-4",
+        "resume-5",
+        "quota-1",
+        "quota-2",
+        "quota-3",
+        "quota-4",
+        "quota-5",
+        "routes-1",
+        "routes-2",
+        "routes-3",
+        "routes-4",
+        "routes-5",
+        "collision-1",
+        "collision-2",
+        "collision-3",
+        "collision-4",
+        "collision-5",
+        "menu-1",
+        "menu-2",
+        "menu-3",
+        "menu-4",
+        "menu-5",
+        "delivery-1",
+        "delivery-2",
+        "delivery-3",
+        "delivery-4",
+        "delivery-5"
+      ],
+      "recipes": {
+        "prior-work-rerank/1": {
+          "recorded/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 40,
+              "total": 40,
+              "value": 1,
+              "wilson_95": [
+                0.912378,
+                1
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 40,
+            "lexical_order_preserved": 0,
+            "fallback_reasons": {},
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": null,
+            "failure_stop": null
+          },
+          "missing-credentials/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "missing-credentials": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": {
+              "requests": 0,
+              "tokens": 0,
+              "usd": 0,
+              "measured_requests": 0,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "missing-credentials/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "missing-credentials": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": {
+              "requests": 0,
+              "tokens": 0,
+              "usd": 0,
+              "measured_requests": 0,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "unauthorized/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "unauthorized": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "401": 1
+            },
+            "budget": {
+              "requests": 1,
+              "tokens": 3643,
+              "usd": 0.000153006,
+              "measured_requests": 0,
+              "unmeasured_requests": 1,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "unauthorized/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "unauthorized": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "401": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 8837,
+              "usd": 0.000371154,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "rate-limited/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "rate-limited": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 1,
+            "requests_succeeded": 0,
+            "statuses": {
+              "429": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 7286,
+              "usd": 0.000306012,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "rate-limited/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "rate-limited": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "429": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 17674,
+              "usd": 0.000742308,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "server-error/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "http-500": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1550,
+            "retries": 775,
+            "requests_succeeded": 0,
+            "statuses": {
+              "500": 1550
+            },
+            "budget": {
+              "requests": 1550,
+              "tokens": 6801648,
+              "usd": 0.2856692159999999,
+              "measured_requests": 0,
+              "unmeasured_requests": 1550,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "server-error/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "http-500": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1550,
+            "retries": 775,
+            "requests_succeeded": 0,
+            "statuses": {
+              "500": 1550
+            },
+            "budget": {
+              "requests": 1550,
+              "tokens": 6801648,
+              "usd": 0.2856692159999999,
+              "measured_requests": 0,
+              "unmeasured_requests": 1550,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "malformed-response/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "malformed-response": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 775,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 775
+            },
+            "budget": {
+              "requests": 775,
+              "tokens": 3400824,
+              "usd": 0.14283460799999995,
+              "measured_requests": 0,
+              "unmeasured_requests": 775,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "malformed-response/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "malformed-response": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 775,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 775
+            },
+            "budget": {
+              "requests": 775,
+              "tokens": 3400824,
+              "usd": 0.14283460799999995,
+              "measured_requests": 0,
+              "unmeasured_requests": 775,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "unexpected-model/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "unexpected-model": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 1
+            },
+            "budget": {
+              "requests": 1,
+              "tokens": 3643,
+              "usd": 0.000153006,
+              "measured_requests": 0,
+              "unmeasured_requests": 1,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "unexpected-model/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "unexpected-model": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 8837,
+              "usd": 0.000371154,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "timeout/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "timeout": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1550,
+            "retries": 775,
+            "requests_succeeded": 0,
+            "statuses": {
+              "timeout": 1550
+            },
+            "budget": {
+              "requests": 1550,
+              "tokens": 6801648,
+              "usd": 0.2856692159999999,
+              "measured_requests": 0,
+              "unmeasured_requests": 1550,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "timeout/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "timeout": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1550,
+            "retries": 775,
+            "requests_succeeded": 0,
+            "statuses": {
+              "timeout": 1550
+            },
+            "budget": {
+              "requests": 1550,
+              "tokens": 6801648,
+              "usd": 0.2856692159999999,
+              "measured_requests": 0,
+              "unmeasured_requests": 1550,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "partial/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "http-500": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1083,
+            "retries": 308,
+            "requests_succeeded": 467,
+            "statuses": {
+              "200": 467,
+              "500": 616
+            },
+            "budget": {
+              "requests": 1083,
+              "tokens": 3544264,
+              "usd": 0.148859088,
+              "measured_requests": 467,
+              "unmeasured_requests": 616,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "partial/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "http-500": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1083,
+            "retries": 308,
+            "requests_succeeded": 467,
+            "statuses": {
+              "200": 467,
+              "500": 616
+            },
+            "budget": {
+              "requests": 1083,
+              "tokens": 3544264,
+              "usd": 0.14885908799999997,
+              "measured_requests": 467,
+              "unmeasured_requests": 616,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "uninformative-scores/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 3,
+              "total": 40,
+              "value": 0.075,
+              "wilson_95": [
+                0.025836,
+                0.198642
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 9
+            },
+            "cases_reranked": 40,
+            "lexical_order_preserved": 0,
+            "fallback_reasons": {},
+            "absence_claims": 0,
+            "requests_attempted": 775,
+            "retries": 0,
+            "requests_succeeded": 775,
+            "statuses": {
+              "200": 775
+            },
+            "budget": {
+              "requests": 775,
+              "tokens": 775000,
+              "usd": 0.03254999999999994,
+              "measured_requests": 775,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          },
+          "uninformative-scores/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 3,
+              "total": 40,
+              "value": 0.075,
+              "wilson_95": [
+                0.025836,
+                0.198642
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 9
+            },
+            "cases_reranked": 40,
+            "lexical_order_preserved": 0,
+            "fallback_reasons": {},
+            "absence_claims": 0,
+            "requests_attempted": 775,
+            "retries": 0,
+            "requests_succeeded": 775,
+            "statuses": {
+              "200": 775
+            },
+            "budget": {
+              "requests": 775,
+              "tokens": 775000,
+              "usd": 0.03254999999999994,
+              "measured_requests": 775,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": null
+          }
+        },
+        "prior-work-rerank/2": {
+          "recorded/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 40,
+              "total": 40,
+              "value": 1,
+              "wilson_95": [
+                0.912378,
+                1
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 40,
+            "lexical_order_preserved": 0,
+            "fallback_reasons": {},
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": null,
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 0,
+              "peak": 0,
+              "trigger": null,
+              "stopped": null
+            }
+          },
+          "missing-credentials/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "missing-credentials": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": {
+              "requests": 0,
+              "tokens": 0,
+              "usd": 0,
+              "measured_requests": 0,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 0,
+              "peak": 0,
+              "trigger": null,
+              "stopped": null
+            }
+          },
+          "missing-credentials/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "missing-credentials": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 0,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {},
+            "budget": {
+              "requests": 0,
+              "tokens": 0,
+              "usd": 0,
+              "measured_requests": 0,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 0,
+              "peak": 0,
+              "trigger": null,
+              "stopped": null
+            }
+          },
+          "unauthorized/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "unauthorized": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "401": 1
+            },
+            "budget": {
+              "requests": 1,
+              "tokens": 3643,
+              "usd": 0.000153006,
+              "measured_requests": 0,
+              "unmeasured_requests": 1,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 1,
+              "peak": 1,
+              "trigger": null,
+              "stopped": "unauthorized"
+            }
+          },
+          "unauthorized/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "unauthorized": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "401": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 8837,
+              "usd": 0.000371154,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 2,
+              "peak": 2,
+              "trigger": null,
+              "stopped": "unauthorized"
+            }
+          },
+          "rate-limited/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "rate-limited": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 1,
+            "requests_succeeded": 0,
+            "statuses": {
+              "429": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 7286,
+              "usd": 0.000306012,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 2,
+              "peak": 2,
+              "trigger": null,
+              "stopped": "rate-limited"
+            }
+          },
+          "rate-limited/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "rate-limited": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "429": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 17674,
+              "usd": 0.000742308,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": null,
+              "stopped": "rate-limited"
+            }
+          },
+          "server-error/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "http-500,consecutive-failures": 1,
+              "consecutive-failures": 39
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "500": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 17674,
+              "usd": 0.000742308,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "http-500",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "server-error/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "http-500,consecutive-failures": 1,
+              "consecutive-failures": 39
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "500": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 17674,
+              "usd": 0.000742308,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "http-500",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "malformed-response/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "malformed-response,consecutive-failures": 1,
+              "consecutive-failures": 39
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 16986,
+              "usd": 0.0007134120000000001,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "malformed-response",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "malformed-response/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "malformed-response,consecutive-failures": 1,
+              "consecutive-failures": 39
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 16986,
+              "usd": 0.0007134120000000001,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "malformed-response",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "unexpected-model/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "unexpected-model": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 1,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 1
+            },
+            "budget": {
+              "requests": 1,
+              "tokens": 3643,
+              "usd": 0.000153006,
+              "measured_requests": 0,
+              "unmeasured_requests": 1,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 1,
+              "peak": 1,
+              "trigger": null,
+              "stopped": "unexpected-model"
+            }
+          },
+          "unexpected-model/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "unexpected-model": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 2,
+            "retries": 0,
+            "requests_succeeded": 0,
+            "statuses": {
+              "200": 2
+            },
+            "budget": {
+              "requests": 2,
+              "tokens": 8837,
+              "usd": 0.000371154,
+              "measured_requests": 0,
+              "unmeasured_requests": 2,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 2,
+              "peak": 2,
+              "trigger": null,
+              "stopped": "unexpected-model"
+            }
+          },
+          "timeout/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "timeout,consecutive-failures": 1,
+              "consecutive-failures": 39
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "timeout": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 17674,
+              "usd": 0.000742308,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "timeout",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "timeout/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "timeout,consecutive-failures": 1,
+              "consecutive-failures": 39
+            },
+            "absence_claims": 0,
+            "requests_attempted": 4,
+            "retries": 2,
+            "requests_succeeded": 0,
+            "statuses": {
+              "timeout": 4
+            },
+            "budget": {
+              "requests": 4,
+              "tokens": 17674,
+              "usd": 0.000742308,
+              "measured_requests": 0,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "timeout",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "partial/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "http-500,consecutive-failures": 1,
+              "consecutive-failures": 39
+            },
+            "absence_claims": 0,
+            "requests_attempted": 11,
+            "retries": 2,
+            "requests_succeeded": 7,
+            "statuses": {
+              "200": 7,
+              "500": 4
+            },
+            "budget": {
+              "requests": 11,
+              "tokens": 39298,
+              "usd": 0.0016505159999999999,
+              "measured_requests": 7,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 4,
+              "peak": 4,
+              "trigger": "http-500",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "partial/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "http-500,consecutive-failures": 1,
+              "consecutive-failures": 39
+            },
+            "absence_claims": 0,
+            "requests_attempted": 12,
+            "retries": 2,
+            "requests_succeeded": 8,
+            "statuses": {
+              "200": 8,
+              "500": 4
+            },
+            "budget": {
+              "requests": 12,
+              "tokens": 40298,
+              "usd": 0.0016925160000000002,
+              "measured_requests": 8,
+              "unmeasured_requests": 4,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 0,
+              "peak": 4,
+              "trigger": "http-500",
+              "stopped": "consecutive-failures"
+            }
+          },
+          "uninformative-scores/workers-1": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "no-ranking-information": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 775,
+            "retries": 0,
+            "requests_succeeded": 775,
+            "statuses": {
+              "200": 775
+            },
+            "budget": {
+              "requests": 775,
+              "tokens": 775000,
+              "usd": 0.03254999999999994,
+              "measured_requests": 775,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 0,
+              "peak": 0,
+              "trigger": null,
+              "stopped": null
+            }
+          },
+          "uninformative-scores/workers-2": {
+            "evidence_recall_at_5": {
+              "hits": 34,
+              "total": 40,
+              "value": 0.85,
+              "wilson_95": [
+                0.709277,
+                0.929388
+              ]
+            },
+            "critical_contrary": {
+              "total": 11,
+              "missed_from_top_5": 0
+            },
+            "cases_reranked": 0,
+            "lexical_order_preserved": 40,
+            "fallback_reasons": {
+              "no-ranking-information": 40
+            },
+            "absence_claims": 0,
+            "requests_attempted": 775,
+            "retries": 0,
+            "requests_succeeded": 775,
+            "statuses": {
+              "200": 775
+            },
+            "budget": {
+              "requests": 775,
+              "tokens": 775000,
+              "usd": 0.03254999999999994,
+              "measured_requests": 775,
+              "unmeasured_requests": 0,
+              "refused": 0,
+              "underestimated": 0,
+              "ceilings": {
+                "requests": 2000,
+                "input_tokens": 100000000,
+                "usd": 5
+              }
+            },
+            "failure_stop": {
+              "limit": 4,
+              "consecutive": 0,
+              "peak": 0,
+              "trigger": null,
+              "stopped": null
+            }
+          }
+        }
+      }
+    }
+  }
+}

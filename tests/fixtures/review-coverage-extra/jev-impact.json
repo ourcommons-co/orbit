@@ -1,0 +1,17 @@
+{
+  "experiments/jev/impact/label.mjs": "tests/jev-impact.test.mjs",
+  "experiments/jev/impact/pairs.mjs": "tests/jev-impact.test.mjs",
+  "experiments/jev/impact/request.mjs": "tests/jev-impact.test.mjs",
+  "experiments/jev/impact/sentences.mjs": "tests/jev-impact.test.mjs",
+  "experiments/jev/impact/sentences-score.mjs": "tests/jev-impact.test.mjs",
+  "lib/backlog-source.mjs": "tests/jev-impact.test.mjs",
+  "lib/gates/systemone-client.mjs": "tests/jev-impact.test.mjs",
+  "lib/ui-design.mjs": "tests/jev-impact.test.mjs",
+  "ops/activity.mjs": "tests/jev-impact.test.mjs",
+  "ops/design_map_distill.mjs": "tests/jev-impact.test.mjs",
+  "ops/design_map_execution.mjs": "tests/jev-impact.test.mjs",
+  "ops/plan_compile.mjs": "tests/jev-impact.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/jev-impact.test.mjs",
+  "tests/helpers/hermetic-env.mjs": "tests/jev-impact.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/jev-impact.test.mjs"
+}

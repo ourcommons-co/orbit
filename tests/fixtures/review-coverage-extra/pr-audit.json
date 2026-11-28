@@ -1,0 +1,6 @@
+{
+  "ops/land_cost.mjs": ["tests/pr-audit.test.mjs"],
+  "tests/helpers/child-status.mjs": ["tests/pr-audit.test.mjs"],
+  "tests/helpers/hermetic-git.mjs": ["tests/pr-audit.test.mjs"],
+  "tests/helpers/ops-fixture.mjs": ["tests/pr-audit.test.mjs"]
+}

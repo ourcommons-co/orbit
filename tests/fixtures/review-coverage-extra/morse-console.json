@@ -1,0 +1,63 @@
+{
+  "docs/MORSE.md": [
+    "tests/morse-console.test.mjs"
+  ],
+  "docs/OPS-MENU.md": [
+    "tests/morse-console.test.mjs"
+  ],
+  "lib/morse/attention.mjs": [
+    "tests/for-you-preview.test.mjs",
+    "tests/morse-console.test.mjs"
+  ],
+  "lib/morse/broker.mjs": [
+    "tests/for-you-preview.test.mjs",
+    "tests/morse-console.test.mjs"
+  ],
+  "lib/morse/discussion.mjs": [
+    "tests/morse-console.test.mjs"
+  ],
+  "lib/morse/grant.mjs": [
+    "tests/for-you-preview.test.mjs",
+    "tests/morse-console.test.mjs"
+  ],
+  "lib/morse/guidance.mjs": [
+    "tests/morse-console.test.mjs"
+  ],
+  "lib/morse/host.mjs": [
+    "tests/for-you-preview.test.mjs",
+    "tests/morse-console.test.mjs"
+  ],
+  "lib/morse/store.mjs": [
+    "tests/for-you-preview.test.mjs",
+    "tests/morse-console.test.mjs"
+  ],
+  "ops/morse.mjs": [
+    "tests/morse-console.test.mjs"
+  ],
+  "ops/morse_console.mjs": [
+    "tests/morse-console.test.mjs",
+    "tests/ops-ui.test.mjs"
+  ],
+  "ops/morse_home.mjs": [
+    "tests/for-you-preview.test.mjs",
+    "tests/morse-console.test.mjs"
+  ],
+  "ops/morse_panel.mjs": [
+    "tests/morse-console.test.mjs"
+  ],
+  "ops/morse_sessions.mjs": [
+    "tests/morse-console.test.mjs"
+  ],
+  "ops/ops_menu.zsh": [
+    "tests/ops-ui.test.mjs"
+  ],
+  "tests/helpers/child-status.mjs": [
+    "tests/morse-console.test.mjs"
+  ],
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/morse-console.test.mjs"
+  ],
+  "tests/helpers/pty-run.mjs": [
+    "tests/morse-console.test.mjs"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "tests/fixtures/drain/agent-stub.mjs": "tests/test-process-leak.test.mjs",
+  "tests/helpers/drain-fixture.mjs": "tests/test-process-leak.test.mjs",
+  "tests/helpers/test-owner.mjs": [
+    "tests/test-process-leak.test.mjs",
+    "tests/run-update-freeze.test.mjs"
+  ],
+  "tests/run-update-freeze.test.mjs": "tests/test-process-leak.test.mjs",
+  "tests/helpers/owned-processes.mjs": "tests/test-process-leak.test.mjs",
+  "tests/helpers/probe.mjs": "tests/test-process-leak.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/test-process-leak.test.mjs",
+  "tests/helpers/hermetic-env.mjs": "tests/test-process-leak.test.mjs"
+}

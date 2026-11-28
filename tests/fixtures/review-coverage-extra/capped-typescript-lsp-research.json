@@ -1,0 +1,9 @@
+{
+  "docs/research/capped-typescript-lsp.md": "tests/operator-docs.test.mjs",
+  "claude/settings.json": "tests/operator-docs.test.mjs",
+  "docs/research/capped-typescript-lsp/result-ts6-1536.json": "tests/operator-docs.test.mjs",
+  "docs/research/capped-typescript-lsp/result-ts6-2048.json": "tests/operator-docs.test.mjs",
+  "docs/research/capped-typescript-lsp/result-ts6-3072.json": "tests/operator-docs.test.mjs",
+  "docs/research/capped-typescript-lsp/result-ts6-unset.json": "tests/operator-docs.test.mjs",
+  "docs/research/capped-typescript-lsp/result-ts7-native.json": "tests/operator-docs.test.mjs"
+}

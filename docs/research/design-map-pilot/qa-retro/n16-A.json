@@ -1,0 +1,45 @@
+{
+ "note": "n16.md",
+ "task": "NF-MUW7E2Q7RX8Y",
+ "bug": "BF-MUYWRCBO3U2R",
+ "condition": "A",
+ "seconds": 55.1,
+ "usage": {
+  "input_tokens": 23351,
+  "cached_input_tokens": 0,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 1112,
+  "reasoning_output_tokens": 764
+ },
+ "questions": [
+  {
+   "question": "Which brainstorm or seedling note contains the decisions this task must preserve, and are any decisions newer than RS-MUW7E096YMB7?",
+   "why": "The task needs the authoritative decisions so its criteria do not reopen settled choices."
+  },
+  {
+   "question": "What goal and constraints should guide the initial program plan, and how does the operator specify which backlog work belongs in it?",
+   "why": "Surveying the backlog needs a clear selection boundary and a definition of success."
+  },
+  {
+   "question": "What must the operator see at the single approval step, and should that approval immediately start the first stage?",
+   "why": "This defines the observable handoff from planning to authorized execution."
+  },
+  {
+   "question": "What defines a lane, and can you give an example of a product question that should block one lane while another continues?",
+   "why": "The task needs a concrete example proving that questions block only affected work."
+  },
+  {
+   "question": "When found work competes with already planned but unstarted work, what should determine whether it takes priority, waits, or stays outside the program?",
+   "why": "The feedback loop needs a scheduling policy that preserves the operator\u2019s intended scope."
+  },
+  {
+   "question": "If another boundary occurs while the strong-model session is still replanning, should it incorporate that event before dispatch or process it in a subsequent session?",
+   "why": "This determines how concurrent boundary events affect planning and prevents stale or duplicate dispatch."
+  },
+  {
+   "question": "When no work can be dispatched, how should the program distinguish completion, waiting for an external event, and needing an operator product decision?",
+   "why": "These outcomes need distinct stopping and resumption behavior so the program neither ends prematurely nor runs indefinitely."
+  }
+ ],
+ "error": null
+}

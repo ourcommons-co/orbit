@@ -1,0 +1,4 @@
+{
+  "docs/research/ci-push-retest.md": ["tests/operator-docs.test.mjs"],
+  "docs/research/ci-push-retest.json": ["tests/operator-docs.test.mjs"]
+}

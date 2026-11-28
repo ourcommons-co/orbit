@@ -1,0 +1,1 @@
+- The next `orbit update` adds `orbit morse settle <action-id> applied|failed`. FOR YOU shows the ID of each failed, uncertain or escalated action. Use it to record what happened and clear the action, or leave it listed for later.

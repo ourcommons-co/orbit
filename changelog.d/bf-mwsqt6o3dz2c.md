@@ -1,0 +1,1 @@
+- Morse pickers and reading views now ignore whole terminal replies, including replies split across reads, and drop input queued before their first screen. Keyboard and mouse controls stay the same; no configuration change is needed.

@@ -1,0 +1,123 @@
+{
+  "scope": "Existing ordinary hosted runs recorded by PR #429; no runs made to measure. One three-shard observation, not a causal estimate.",
+  "source": "PR #429 Measured section, checked against gh run view for each run ID with --json databaseId,headSha,createdAt,conclusion,event,jobs,url.",
+  "configuration_revision": "a2600108f75921dcc2542f140f3c3141010015c2",
+  "runs": [
+    {
+      "run_id": 39210119207,
+      "head_sha": "f3b5f27991137d2127f42fa90e73549e2e0f1c26",
+      "event": "pull_request",
+      "conclusion": "success",
+      "created_at": "2026-10-19T06:28:31Z",
+      "ci_ok_completed_at": "2026-10-19T06:39:52Z",
+      "run_to_ci_ok_s": 681,
+      "ubuntu_shards": 2,
+      "jobs": [
+        {
+          "name": "test (ubuntu-latest, 1)",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Ubuntu functional shard",
+              "startedAt": "2026-10-19T06:29:59Z",
+              "completedAt": "2026-10-19T06:39:43Z",
+              "conclusion": "success"
+            },
+            {
+              "name": "acceptance evidence",
+              "startedAt": "2026-10-19T06:39:43Z",
+              "completedAt": "2026-10-19T06:39:43Z",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "name": "test (ubuntu-latest, 2)",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Ubuntu functional shard",
+              "startedAt": "2026-10-19T06:29:10Z",
+              "completedAt": "2026-10-19T06:37:25Z",
+              "conclusion": "success"
+            },
+            {
+              "name": "acceptance evidence",
+              "startedAt": "2026-10-19T06:37:25Z",
+              "completedAt": "2026-10-19T06:37:25Z",
+              "conclusion": "skipped"
+            }
+          ]
+        }
+      ],
+      "macos_conclusion": "success"
+    },
+    {
+      "run_id": 39217699345,
+      "head_sha": "e3530e18fd585e42b7188c7368b4c26866952260",
+      "event": "pull_request",
+      "conclusion": "success",
+      "created_at": "2026-10-19T07:42:18Z",
+      "ci_ok_completed_at": "2026-10-19T07:50:14Z",
+      "run_to_ci_ok_s": 476,
+      "ubuntu_shards": 3,
+      "jobs": [
+        {
+          "name": "test (ubuntu-latest, 1)",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Ubuntu functional shard",
+              "startedAt": "2026-10-19T07:43:41Z",
+              "completedAt": "2026-10-19T07:49:36Z",
+              "conclusion": "success"
+            },
+            {
+              "name": "acceptance evidence",
+              "startedAt": "2026-10-19T07:49:36Z",
+              "completedAt": "2026-10-19T07:50:02Z",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "name": "test (ubuntu-latest, 2)",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Ubuntu functional shard",
+              "startedAt": "2026-10-19T07:42:55Z",
+              "completedAt": "2026-10-19T07:49:23Z",
+              "conclusion": "success"
+            },
+            {
+              "name": "acceptance evidence",
+              "startedAt": "2026-10-19T07:49:23Z",
+              "completedAt": "2026-10-19T07:49:23Z",
+              "conclusion": "skipped"
+            }
+          ]
+        },
+        {
+          "name": "test (ubuntu-latest, 3)",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Ubuntu functional shard",
+              "startedAt": "2026-10-19T07:42:57Z",
+              "completedAt": "2026-10-19T07:47:52Z",
+              "conclusion": "success"
+            },
+            {
+              "name": "acceptance evidence",
+              "startedAt": "2026-10-19T07:47:52Z",
+              "completedAt": "2026-10-19T07:47:52Z",
+              "conclusion": "skipped"
+            }
+          ]
+        }
+      ],
+      "macos_conclusion": "success"
+    }
+  ]
+}

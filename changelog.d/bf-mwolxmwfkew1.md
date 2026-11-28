@@ -1,0 +1,1 @@
+- The next `orbit update` lets a Morse release or pause probe blocked only by a short-lived process, such as a status-line refresh, go through after a wait of up to two seconds and a fresh process check. Processes still present or newly started remain counted. To opt out of a handover, run `orbit morse transfer abort <ticket>`.

@@ -1,0 +1,7 @@
+{
+  "chain/launch-agent.sh": "tests/chain-launch.test.mjs",
+  "chain/codex-agent.mjs": "tests/chain-launch.test.mjs",
+  "chain/dry-agent.mjs": "tests/chain-launch.test.mjs",
+  "chain/run.mjs": "tests/chain-launch.test.mjs",
+  "bin/orbit": "tests/chain-turnaround.test.mjs"
+}

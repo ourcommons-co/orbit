@@ -1,0 +1,1 @@
+- After the next `orbit update`, Orbit's Antigravity adapter expects `agy` 1.5.17 (it refused anything but 1.5.16) and reads agy's usage as a live run showed it: cache reads are counted apart from input, so a successful Gemini run settles its paid reservation instead of holding it as unknown. A project that has not opted in to Gemini sees no change.

@@ -1,0 +1,23 @@
+{
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/backlog-state.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "tests/helpers/hermetic-env.mjs": [
+    "tests/backlog-state.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "lib/backlog-source.mjs": [
+    "tests/backlog-cli.test.mjs",
+    "tests/backlog-state.test.mjs"
+  ],
+  "lib/backlog-state.mjs": [
+    "tests/ops-backlog.test.mjs",
+    "tests/backlog-refresh.test.mjs"
+  ],
+  "ops/backlog_state.mjs": [
+    "tests/ops-backlog.test.mjs",
+    "tests/backlog-refresh.test.mjs",
+    "tests/ops-latency.test.mjs"
+  ]
+}

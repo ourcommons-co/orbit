@@ -1,0 +1,4 @@
+{
+  "lib/router/activation.mjs": "tests/router-report.test.mjs",
+  "tests/helpers/practical-router.mjs": "tests/router-report.test.mjs"
+}

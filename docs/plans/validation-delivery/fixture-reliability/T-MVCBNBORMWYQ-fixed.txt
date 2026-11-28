@@ -1,0 +1,21 @@
+✔ sibling producer: MINT work type retains raw mode after Node exits; selects BF (1058.5905ms)
+✔ sibling producer: MINT work type retains raw mode after Node exits; Escape cancels (1145.593125ms)
+✔ sibling producer: MINT work type retains raw mode after Node exits; producer error cancels (1185.261667ms)
+✔ sibling producer: MEMORY topic retains raw mode after its Node producer exits and Escape returns (832.437458ms)
+✔ sibling producer: MEMORY missing snapshot reports its error and Escape takes no action (802.247208ms)
+✔ sibling producer: NOT LANDED retains raw mode after Node exits; Escape (1120.286833ms)
+✔ sibling producer: NOT LANDED retains raw mode after Node exits; Enter (1021.406667ms)
+✔ sibling producer: NOT LANDED retains raw mode after Node exits; q (1037.644459ms)
+✔ sibling producer: NOT LANDED retains raw mode after Node exits; left (1068.020334ms)
+✔ sibling producer: NOT LANDED retains raw mode after Node exits; resume (1051.997625ms)
+✔ sibling producer: NOT LANDED retains raw mode after Node exits; fresh resume (1038.034292ms)
+✔ sibling producer: NOT LANDED opens its selected file and stays raw until Escape (1496.122208ms)
+✔ sibling producer: NOT LANDED producer failure stays visible and Escape never resumes (1178.348792ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10830.671583

@@ -1,0 +1,1 @@
+- `orbit drain` and `orbit land` now record a clean end when their terminal tab closes (SIGHUP), writing the drain report and releasing the lander lease. Closing the tab still stops the loop; use `nohup` or a process supervisor to keep it running.

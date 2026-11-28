@@ -1,0 +1,41 @@
+{
+  "docs/CONFIG.md": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "docs/MORSE.md": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "lib/morse/broker.mjs": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "lib/morse/contracts.mjs": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "lib/morse/host.mjs": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "lib/morse/store.mjs": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "ops/agents.zsh": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "ops/backlog_cli.mjs": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "ops/morse.mjs": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "ops/morse_mint.mjs": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "ops/morse_panel.mjs": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/morse-mint-proposal.test.mjs"
+  ],
+  "tests/helpers/ops-fixture.mjs": [
+    "tests/morse-mint-proposal.test.mjs"
+  ]
+}

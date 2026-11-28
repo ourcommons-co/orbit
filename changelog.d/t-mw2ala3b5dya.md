@@ -1,0 +1,1 @@
+- The next `orbit update` lets the rule-bypass guard allow `gh pr merge --auto` before required checks report when the base branch's rules require a named check; absent or unreadable rules still refuse it. To opt out, omit `--auto`, wait for checks, and merge directly.

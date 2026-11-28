@@ -1,0 +1,9 @@
+.DS_Store
+*.orbit-tmp*
+node_modules
+.orbit/*
+!.orbit/config.json
+.claude/worktrees/
+__pycache__/
+acceptance-evidence.json
+.playwright-mcp/

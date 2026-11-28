@@ -1,0 +1,581 @@
+name: test
+# No paths filter: a workflow it skipped would leave a required check pending and block the merge. The jobs gate
+# themselves below instead.
+on:
+  push:
+    branches: [main, 'land/**']
+  pull_request:
+  merge_group:   # a merge queue, once the repository enables one, runs the same checks on each group
+  # The full macOS suite, about twelve hours apart; `scope` skips it on a tip that already has a green one.
+  schedule:
+    - cron: '17 3 * * *'
+    - cron: '17 15 * * *'
+  workflow_dispatch:
+# A new run on a pull request cancels the one still going there (a fix pushed on top). No other event does.
+# On main the group is the merge commit, so every merge keeps its own run and none queues behind the run before it:
+# the next unit's green-base gate reads the run on the merge commit, a later merge (a program's boundary pull request
+# lands minutes after a unit's) must not cancel it, and a run that waited behind the previous merge's cost the next
+# unit about ten minutes. In a merge queue, cancelling a group's run would eject its pull request, and a land/** run is
+# the verdict on the tree a lander is about to fast-forward. A full macOS run has its own group, so a main push never
+# waits behind one; a second one waits, then skips on the tip the first turned green. The budget this sets is in
+# docs/BATCH.md, "CI concurrency budget".
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'macos-full' || github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  # Scope records the PR checkout tree and uses the reader's proof judge on a push: a green run on this exact commit
+  # first, then the tested tree. Missing proof selects the full matrix. The tip-bound switch also disables backlog skipping.
+  # Every job's condition reads its outputs and ci-ok needs those jobs, so it cannot fold into ci-ok as reuse-verified did.
+  scope:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read   # the lint step reads the pull request's current body (T-MW2ALAIIIM2N)
+    outputs:
+      backlog_only: ${{ steps.scope.outputs.backlog_only }}
+      changed_files: ${{ steps.scope.outputs.changed_files }}
+      proven: ${{ steps.scope.outputs.proven }}
+      proven_via: ${{ steps.scope.outputs.proven_via }}
+      proof: ${{ steps.scope.outputs.proof }}
+      fall_open: ${{ steps.prescreen.outputs.fall_open }}
+      prescreen_tests: ${{ steps.prescreen.outputs.tests }}
+      macos_full: ${{ steps.macos-full.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      # The body as it is now, not as the event carried it: after an edit, a re-run of this run accepts the
+      # correction, with no new commit and no close and reopen (T-MW2ALAIIIM2N). Only the edit workflow reads the payload.
+      - name: lint design-map PR record
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node ops/design_map_check_pr.mjs --pr "$PR_NUMBER" --format-only
+      # The first parent of the checked-out merge is the base this pull request lands on.
+      - name: refuse direct edits to CHANGELOG.md [Unreleased]
+        if: github.event_name == 'pull_request'
+        run: node ops/changelog.mjs check --base HEAD^1
+      # Base and head are the checked-out merge's own parents: the event's base can name an older main than the one
+      # GitHub merged onto, and the reader rebuilds the tree from the recorded pair. A head that is not the event's
+      # fails the reader's head check. A checkout that is not a two-parent merge records nothing, so main runs in full.
+      - name: record tested tree
+        if: github.event_name == 'pull_request'
+        env:
+          RUN_ID: ${{ github.run_id }}
+          WRITER_ATTEMPT: ${{ github.run_attempt }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { rmSync, writeFileSync } from 'node:fs';
+          const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+          rmSync('tested-tree.json', { force: true });
+          const [, base, head, ...more] = git('rev-list', '--parents', '-n', '1', 'HEAD').split(' ');
+          if (!head || more.length) { console.log('::warning::checkout is not a two-parent merge; no tested-tree record'); process.exit(0); }
+          const record = { schema: 'tested-tree/1', run_id: Number(process.env.RUN_ID), writer_attempt: Number(process.env.WRITER_ATTEMPT),
+            head_sha: head, base_sha: base, merge_sha: process.env.MERGE_SHA,
+            tested_tree: git('rev-parse', 'HEAD^{tree}'), workflow_blob: git('rev-parse', 'HEAD:.github/workflows/test.yml') };
+          const json = JSON.stringify(record);
+          writeFileSync('tested-tree.json', json + '\n');
+          console.log(json);
+          NODE
+      - name: upload tested tree
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-tree
+          path: tested-tree.json
+          overwrite: true
+      - id: scope
+        name: classify backlog-only or verified reuse
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          only=false
+          proven=false
+          via=none
+          proof='{"proven":false,"reason":"not a push","fallback":"matrix"}'
+          reuse=$(node chain/base-verdict.mjs reuse-switch --tip HEAD) || reuse=false
+          files=''
+          if [ "$reuse" = true ]; then
+            if [ "$EVENT" = pull_request ]; then
+              # --no-renames: a rename lists its old path too, so a move into backlog/ is not backlog-only
+              files=$(git diff --name-only --no-renames "$BASE...$HEAD") || files=''
+            elif [ "$EVENT" = push ] && [ -n "$SHA" ] && case "$REF" in refs/heads/land/*) true ;; *) false ;; esac; then
+              # A lander's batch (T-MWBJ858KUJXC): the push that creates land/<id> has an all-zero before, so what the batch adds
+              # is its tip against the merge base with the default branch, read from the full-depth checkout's remote ref.
+              # --no-renames as above. An unreadable merge base leaves files empty, and the matrix runs.
+              files=$(git diff --name-only --no-renames "origin/$DEFAULT_BRANCH...$SHA" 2>/dev/null) || files=''
+            elif [ "$EVENT" = push ] && [ -n "$BEFORE" ] && [ -n "$SHA" ] && ! printf '%s\n' "$BEFORE" | grep -Eq '^0+$'; then
+              files=$(git diff --name-only --no-renames "$BEFORE" "$SHA" 2>/dev/null) || files=''
+            fi
+            # backlog/ alone, and no suite test names a changed task file (BF-MVF5W26G1LBN); unreadable stays false
+            if [ -n "$files" ]; then only=$(printf '%s\n' "$files" | node chain/base-verdict.mjs backlog-only --tip HEAD) || only=false; fi
+            # Any push: a fast-forward landing has no second parent, and its exact commit is what proves it.
+            if [ "$only" = false ] && [ "$EVENT" = push ]; then
+              proof=$(node chain/base-verdict.mjs proof --tip HEAD) || proof='{"proven":false,"reason":"proof command failed","fallback":"matrix"}'
+              # The full proof, raw facts included, goes to this log; only the compact proof travels, since Linux limits
+              # a single environment string to 128 KiB (BF-MVFEMGJCLAEA). A compact proof too large still falls back.
+              printf 'reuse proof with its raw facts:\n%s\n' "$proof"
+              proof=$(printf '%s' "$proof" | node chain/base-verdict.mjs transport) || proof='{"proven":false,"reason":"unreadable proof","fallback":"matrix"}'
+              verdict=$(printf '%s' "$proof" | node --input-type=module -e 'let s=""; for await (const c of process.stdin) s+=c; const p = JSON.parse(s); console.log(p.proven === true ? `true ${p.via}` : "false none")') || verdict='false none'
+              proven=${verdict% *}
+              via=${verdict#* }
+            fi
+          fi
+          echo "backlog-only: $only; proven: $proven via $via; ci.reuse: $reuse"
+          printf '%s\n' "$proof"
+          # Carry exactly the classification's list, never a second diff. Bound the output below the environment
+          # transport limit; an oversized or missing list becomes [] and the backlog job scans the whole checkout.
+          changed=$(printf '%s' "$files" | node --input-type=module -e 'let s=""; for await (const c of process.stdin) s+=c; const json=JSON.stringify(s.split("\n").filter(Boolean)); console.log(Buffer.byteLength(json) <= 65536 ? json : "[]")') || changed='[]'
+          {
+            echo "backlog_only=$only"
+            echo "changed_files=$changed"
+            echo "proven=$proven"
+            echo "proven_via=$via"
+            echo "proof=$proof"
+          } >> "$GITHUB_OUTPUT"
+      # Selected here because the matrix's own condition reads the answer. An unmapped runtime file, a selection that
+      # fails or an output that never arrives falls open to the full Linux matrix.
+      - id: prescreen
+        name: select the pull request's pre-screen
+        if: github.event_name == 'pull_request'
+        shell: bash # pipefail preserves the selection's exit through tee
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if ! node ops/test_affected.mjs prescreen --base "$BASE_REF" | tee -a "$GITHUB_OUTPUT"; then
+            echo fall_open=true | tee -a "$GITHUB_OUTPUT"
+          fi
+      # Only a read that names a green test-macos-full on this exact commit skips the suite; anything else runs it.
+      - id: macos-full
+        name: ask whether this tip already has a green full macOS run
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          OWNED_RUNNER: ${{ vars.CI_MACOS_RUNNER }}
+        run: |
+          # An owned runner runs only code already on main (docs/BATCH.md, "Switching on an owned macOS runner"): a
+          # request on any other ref is unreviewed code, so the job is skipped and ci-ok wants it skipped.
+          if [ "$EVENT" = workflow_dispatch ] && [ -n "$OWNED_RUNNER" ] && [ "$REF" != refs/heads/main ]; then
+            echo "::notice title=full macOS run skipped::CI_MACOS_RUNNER names an owned runner, which runs only code already on main, and this request is on $REF. Dispatch it on main."
+            echo "needed=false" | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          needed=true
+          root="repos/$GITHUB_REPOSITORY/actions"
+          if runs=$(gh api "$root/workflows/test.yml/runs?head_sha=$SHA&per_page=100" \
+            | jq -r '.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | .id'); then
+            for run in $runs; do
+              if gh api "$root/runs/$run/jobs?filter=latest&per_page=100" \
+                | jq -e 'any(.jobs[]; .name == "test-macos-full" and .conclusion == "success")' >/dev/null; then
+                echo "run $run already passed the full macOS suite on $SHA"
+                needed=false
+                break
+              fi
+            done
+          else
+            echo "::warning title=full macOS run::could not read this tip's earlier runs, so the suite runs"
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+  backlog:
+    timeout-minutes: 10
+    needs: scope
+    if: needs.scope.outputs.backlog_only == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # decision lint exempts exact lines already committed before its rollout
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      - name: backlog lint
+        run: node ops/backlog_cli.mjs lint
+      - name: generality and secret scan
+        # Scan the changed files with the same per-file scanner: the base already passed the full scan, and a
+        # scanner/denylist change cannot be backlog-only. Missing or empty lists fall back to the whole checkout.
+        # An existing hit on main is not reported here; the push that brought it and the next non-backlog PR catch
+        # it with the full scan. The matrix, pre-screen and pinned-tip base proof keep their whole-repository scan.
+        env:
+          CHANGED_FILES: ${{ needs.scope.outputs.changed_files }}
+        run: |
+          printf '%s' "$CHANGED_FILES" > "$RUNNER_TEMP/backlog-scan-files.json"
+          ORBIT_SCAN_FILES="$RUNNER_TEMP/backlog-scan-files.json" node --test tests/scan.test.mjs
+      - name: doc-to-task integrity
+        run: |
+          node --input-type=module -e 'import { BACKLOG_INTEGRITY_TESTS } from "./chain/base-verdict.mjs"; import { spawnSync } from "node:child_process"; const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", ...BACKLOG_INTEGRITY_TESTS], { stdio: "inherit" }); process.exit(r.status ?? 1);'
+  # A pull request's Linux gate: the files `orbit test affected` selects, every changed test file and the floor
+  # (PRESCREEN_FLOOR in ops/test_affected.mjs) on one runner. It is not full-suite evidence: chain/base-verdict.mjs
+  # requires the three shards, so the push run on the merge commit runs them.
+  prescreen:
+    timeout-minutes: 25
+    needs: scope
+    if: github.event_name == 'pull_request' && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.fall_open == 'false'
+    # Pinned: ubuntu-latest moved to 26.04 on 2026-11-10, whose apparmor-profiles drops bwrap-userns-restrict.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # decision lint exempts exact lines already committed before its rollout
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      - name: install Linux encoder confinement runtime
+        run: |
+          sudo apt-get update
+          # Avoid needrestart's unrelated php-fpm restart timeout after the apparmor upgrade.
+          sudo env NEEDRESTART_SUSPEND=1 apt-get install -y bubblewrap python3-venv apparmor-profiles shellcheck zsh ripgrep
+          # Ubuntu restricts capabilities inside unprivileged user namespaces.
+          # The packaged profile permits bwrap setup, then denies child capabilities.
+          sudo apparmor_parser -r /usr/share/apparmor/extra-profiles/bwrap-userns-restrict
+          # Task-supplied acceptance checks use rg; fail setup if it is unavailable.
+          rg --version
+      - name: selected tests and the floor
+        env:
+          TESTS: ${{ needs.scope.outputs.prescreen_tests }}
+        # No shell sees a file name. A list that does not parse throws; an empty one the shard runner refuses.
+        run: |
+          node -e 'const r = require("node:child_process").spawnSync(process.execPath, ["tests/helpers/ci-shard.mjs", "1/1", ...JSON.parse(process.env.TESTS)], { stdio: "inherit" }); process.exit(r.status ?? 1);'
+  test:
+    # Shards run 18-24 minutes; 30 left no room for acceptance evidence on a slow runner (#1242, run 42936119339).
+    timeout-minutes: 45
+    name: test (${{ matrix.os }}, ${{ matrix.shard }})
+    needs: scope
+    if: (github.event_name == 'push' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.scope.outputs.fall_open != 'false')) && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # CH-MVEUZHEKMQSH: greedily assign measured longest files to the lightest of three shards.
+        # Retain per-file timings to compare predictions with actual runner durations.
+        include:
+          - os: ubuntu-latest
+            runner: ubuntu-24.04
+            shard: 1
+            total: 3
+          - os: ubuntu-latest
+            runner: ubuntu-24.04
+            shard: 2
+            total: 3
+          - os: ubuntu-latest
+            runner: ubuntu-24.04
+            shard: 3
+            total: 3
+    # os names the job (required checks and the lander read it); runner pins the image, as the pre-screen does.
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the propagation test pushes this history to a scratch remote
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      - name: install Linux encoder confinement runtime
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          # Avoid needrestart's unrelated php-fpm restart timeout after the apparmor upgrade.
+          sudo env NEEDRESTART_SUSPEND=1 apt-get install -y bubblewrap python3-venv apparmor-profiles shellcheck zsh ripgrep
+          # Ubuntu restricts capabilities inside unprivileged user namespaces.
+          # The packaged profile permits bwrap setup, then denies child capabilities.
+          sudo apparmor_parser -r /usr/share/apparmor/extra-profiles/bwrap-userns-restrict
+          # Task-supplied acceptance checks use rg; fail setup if it is unavailable.
+          rg --version
+      # Run budgets before tests/audits: a timed-out test can leave detached PTY workers alive.
+      # A completed suite command alone does not prove the runner is free of its descendants.
+      - name: token pane performance (isolated 500 ms budget)
+        if: matrix.shard == 1
+        env:
+          ORBIT_PERF_CHECK: '1'
+        run: node --test --test-name-pattern='building the pane' tests/ops-tokens.test.mjs
+      - name: backlog map performance (isolated 1000 ms budget)
+        if: matrix.shard == 1
+        env:
+          ORBIT_PERF_CHECK: '1'
+        run: node --test --test-name-pattern='map runs in well under a second' tests/backlog-cli.test.mjs
+      # static-safety.test.mjs discovers every tracked shell script; all three Ubuntu shards have
+      # shellcheck and zsh so the PR gate parses the zsh layer too.
+      # Ubuntu keeps named acceptance steps; the full macOS run has these files inside its functional suite.
+      # Isolated performance budgets run on Ubuntu shard 1 and in the full macOS run; only the Ubuntu suite is sharded.
+      # The acceptance checks, as steps of their own so a run names them: Orbit holds nothing project-specific or
+      # secret; a scratch repository adopts Orbit with one command plus its config; a change committed in Orbit
+      # reaches two adopted projects after `orbit update`.
+      - name: scan for project-specific names and secrets
+        if: matrix.shard == 1
+        run: |-
+          node --test tests/scan.test.mjs
+      - name: adopt a scratch repository
+        if: matrix.shard == 1
+        run: node --test tests/adopt.test.mjs
+      - name: a change reaches every adopted project
+        if: matrix.shard == 1
+        run: node --test tests/propagation.test.mjs
+      - name: Ubuntu functional shard
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash # pipefail preserves the test runner's exit through tee
+        run: |
+          files=()
+          for file in tests/*.test.mjs; do
+            case "$file" in
+              tests/scan.test.mjs|tests/adopt.test.mjs|tests/propagation.test.mjs) ;; # named steps above
+              *) files+=("$file") ;;
+            esac
+          done
+          node tests/helpers/ci-shard.mjs ${{ matrix.shard }}/${{ matrix.total }} "${files[@]}" | tee ci-timings.log
+      # The acceptance-evidence audit (docs/BATCH.md, "Acceptance evidence"): after the suite, run each task this
+      # change closes through its criterion checks and upload the record, bound to the revision checked out. The
+      # full suite is not run again: a full-suite criterion names this job's shard and the ci-ok aggregate as its
+      # dependency. A failing criterion is a run warning and a row, never a job failure (nothing gates on the
+      # record until twenty units have been measured); the script's own failure (exit 2) fails the step, and no
+      # continue-on-error or if: failure() hides it. A pull request audits its base..head; a push to main, the
+      # merge commit against its first parent.
+      - name: acceptance evidence
+        if: matrix.shard == 1
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          SHA: ${{ github.sha }}
+          SHARD: ${{ matrix.shard }}/${{ matrix.total }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base=$BASE; head=$HEAD; else base=$(git rev-parse "$SHA^1"); head=$SHA; fi
+          node ops/acceptance_evidence.mjs --base "$base" --head "$head" --out acceptance-evidence.json \
+            --suite-command 'npm test' --suite-job test --suite-shard "$SHARD" --suite-aggregate ci-ok
+      - name: upload acceptance evidence
+        if: matrix.shard == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-evidence
+          path: acceptance-evidence.json
+      # Advisory only: compare this shard's live rows with the committed snapshot.
+      # Even a broken report or summary write cannot change the job/ci-ok result.
+      - name: suite timing advisory
+        if: always() && matrix.os == 'ubuntu-latest' && matrix.shard == 1
+        continue-on-error: true
+        run: node tests/helpers/ci-timings-budget.mjs report ci-timings.log >> "$GITHUB_STEP_SUMMARY"
+  # The landing trees' macOS check: the files tests/fixtures/darwin-tests.json lists (docs/REVIEW.md). Off since
+  # 2026-11-11 (CH-MWBIV9JIE0RZ): MACOS_ON_LANDING in ci-ok is 'false' and this condition is false with it, so a push to
+  # main or land/** and a merge group pass ci-ok on scope and the three Ubuntu shards. macOS evidence is the full suite
+  # on the schedule and on request, which every version tag still needs (.github/workflows/version.yml). To put the
+  # subset back on every landing tree, set MACOS_ON_LANDING 'true' and delete the leading 'false && ' from this condition
+  # (tests/ci-macos-placement.test.mjs pins both placements). Pull requests run no macOS in either. With a custom
+  # CI_MACOS_RUNNER the subset runs nowhere, whatever the flags say: a pull request, a land/** push and a merge group are
+  # code nobody has merged, and ci-ok (MACOS_OWNED) then wants the job skipped. Leave MACOS_ON_LANDING 'false' with an
+  # owned runner, since chain/base-verdict.mjs cannot see the variable.
+  test-macos-subset:
+    timeout-minutes: 15
+    needs: scope
+    if: false && ((github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha' && vars.CI_MACOS_RUNNER == '')
+    # An unset variable selects hosted macOS; an offline custom label does not fall back automatically.
+    runs-on: ${{ vars.CI_MACOS_RUNNER || 'macos-latest' }}
+    steps:
+      - name: require a macOS runner
+        shell: bash
+        run: |
+          test "$RUNNER_OS" = macOS
+          test "$(uname -s)" = Darwin
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the propagation test pushes this history to a scratch remote
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      # No shell sees a file name. A list that does not parse throws; an empty one the shard runner refuses.
+      - name: Darwin subset
+        run: |
+          node -e 'const { readFileSync } = require("node:fs"); const files = Object.keys(JSON.parse(readFileSync("tests/fixtures/darwin-tests.json", "utf8"))); const r = require("node:child_process").spawnSync(process.execPath, ["tests/helpers/ci-shard.mjs", "1/1", ...files], { stdio: "inherit" }); process.exit(r.status ?? 1);'
+  # The whole suite on macOS, twice a day and on request. A failure in a file outside the subset's list is the signal to
+  # add that file (docs/REVIEW.md).
+  test-macos-full:
+    timeout-minutes: 30
+    needs: scope
+    # With a custom CI_MACOS_RUNNER a request runs only on main; the schedule always runs on the default branch.
+    if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (vars.CI_MACOS_RUNNER == '' || github.ref == 'refs/heads/main'))) && needs.scope.outputs.macos_full == 'true'
+    # An unset variable selects hosted macOS; an offline custom label does not fall back automatically.
+    runs-on: ${{ vars.CI_MACOS_RUNNER || 'macos-latest' }}
+    steps:
+      - name: require a macOS runner
+        shell: bash
+        run: |
+          test "$RUNNER_OS" = macOS
+          test "$(uname -s)" = Darwin
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the propagation test pushes this history to a scratch remote
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      # Run budgets before tests/audits: a timed-out test can leave detached PTY workers alive.
+      # A completed suite command alone does not prove the runner is free of its descendants.
+      - name: token pane performance (isolated 500 ms budget)
+        env:
+          ORBIT_PERF_CHECK: '1'
+        run: node --test --test-name-pattern='building the pane' tests/ops-tokens.test.mjs
+      - name: backlog map performance (isolated 1000 ms budget)
+        env:
+          ORBIT_PERF_CHECK: '1'
+        run: node --test --test-name-pattern='map runs in well under a second' tests/backlog-cli.test.mjs
+      # The complete glob includes scan, adopt and propagation, with no duplicate named acceptance steps.
+      - name: macOS functional suite
+        run: |
+          node -e 'const parallelism = require("node:os").availableParallelism(); console.log("# CI_MACOS " + JSON.stringify({ parallelism, test_concurrency: Math.max(1, parallelism - 1) }));'
+          node --import ./tests/helpers/backlog-read-audit.mjs --test --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tests/helpers/ci-timings.mjs --test-reporter-destination=stdout tests/*.test.mjs
+  # A matrix dependency waits for every entry. Always report one verdict, including when scope or a shard fails.
+  # Exactly one path succeeds: backlog, verified reuse (of an exact-SHA run, or of a tested tree), the pull-request
+  # pre-screen, the matrix, or a scheduled full macOS run. A pull request takes the matrix only when its selection fell
+  # open. Unexpected skips fail. With MACOS_ON_LANDING true, a tested tree and the matrix need the Darwin subset too on
+  # a push or in a merge group; with it false the subset must be skipped there. Any other value fails every run.
+  # In the rollback placement (MACOS_ON_PR true), a hosted macOS runner GitHub never acquired stands in for macOS on a pull
+  # request alone, with a warning.
+  ci-ok:
+    needs: [scope, backlog, prescreen, test, test-macos-subset, test-macos-full]
+    timeout-minutes: 5
+    if: always()
+    runs-on: ubuntu-latest
+    # Read the macOS job's record and annotations. No step checks out the pull request, so its code never holds this token.
+    permissions:
+      actions: read
+      checks: read
+    steps:
+      - name: require the selected CI path to succeed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MACOS_ON_PR: 'false' # placement rollback changes only this flag and test-macos-subset.if
+          # Whether a push to main or land/** and a merge group run the Darwin subset. Its reversal is this value and
+          # test-macos-subset.if; chain/base-verdict.mjs reads it from the judged commit's copy of this file.
+          MACOS_ON_LANDING: 'false'
+          # Whether CI_MACOS_RUNNER names an owned runner. It runs no subset, so every placement wants that job skipped.
+          MACOS_OWNED: ${{ vars.CI_MACOS_RUNNER != '' }}
+          EVENT: ${{ github.event_name }}
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          BACKLOG_ONLY: ${{ needs.scope.outputs.backlog_only }}
+          BACKLOG_RESULT: ${{ needs.backlog.result }}
+          PROVEN: ${{ needs.scope.outputs.proven }}
+          PROVEN_VIA: ${{ needs.scope.outputs.proven_via }}
+          FALL_OPEN: ${{ needs.scope.outputs.fall_open }}
+          PRESCREEN_RESULT: ${{ needs.prescreen.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          MACOS_RESULT: ${{ needs.test-macos-subset.result }}
+          MACOS_FULL: ${{ needs.scope.outputs.macos_full }}
+          MACOS_FULL_RESULT: ${{ needs.test-macos-full.result }}
+        run: |
+          # A job GitHub gave up placing ends abandoned or cancelled, as a person's or a newer push's cancellation can. Only
+          # its record (no runner, no steps) and failure annotation tell them apart. Anything else keeps macOS required,
+          # an unreadable answer included. Three reads, since the annotation can trail the job's end.
+          macos_never_acquired() {
+            local job try
+            for try in 1 2 3; do
+              if job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+                  | jq -er '[.jobs[] | select(.name == "test-macos-subset")] | select(length == 1) | .[0] | select(.conclusion == "cancelled" and (.runner_id // 0) == 0 and (.steps | length) == 0) | .id') \
+                && gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations?per_page=100" \
+                  | jq -e 'any(.[]; .annotation_level == "failure" and (.message | startswith("The job was not acquired by Runner of type hosted")))' >/dev/null; then
+                return 0
+              fi
+              [ "$try" = 3 ] || sleep 15
+            done
+            echo "test-macos-subset ended $MACOS_RESULT, and GitHub does not report a hosted runner that was never acquired: macOS stays required"
+            return 1
+          }
+          # The Darwin subset on a landing tree (a push or a merge group): required in the MACOS_ON_LANDING placement, and
+          # otherwise never started, so anything but a skip is a job this placement does not know.
+          landing_macos() {
+            if [ "$MACOS_ON_LANDING" = true ] && [ "${MACOS_OWNED:-false}" != true ]; then [ "$MACOS_RESULT" = success ]; else [ "$MACOS_RESULT" = skipped ]; fi
+          }
+          echo "scope=$SCOPE_RESULT backlog_only=$BACKLOG_ONLY proven=$PROVEN via=$PROVEN_VIA backlog=$BACKLOG_RESULT fall_open=$FALL_OPEN prescreen=$PRESCREEN_RESULT test=$TEST_RESULT macos=$MACOS_RESULT macos_on_landing=$MACOS_ON_LANDING macos_full=$MACOS_FULL macos_full_result=$MACOS_FULL_RESULT event=$EVENT"
+          case "$MACOS_ON_PR" in true|false) ;; *) echo "MACOS_ON_PR is '$MACOS_ON_PR', not true or false"; exit 1 ;; esac
+          case "$MACOS_ON_LANDING" in true|false) ;; *) echo "MACOS_ON_LANDING is '$MACOS_ON_LANDING', not true or false"; exit 1 ;; esac
+          case "${MACOS_OWNED:-false}" in true|false) ;; *) echo "MACOS_OWNED is '$MACOS_OWNED', not true or false"; exit 1 ;; esac
+          [ "$SCOPE_RESULT" = success ]
+          case "$EVENT" in
+            pull_request|push|merge_group) [ "$MACOS_FULL_RESULT" = skipped ] ;;
+            schedule|workflow_dispatch)
+              # The suite ran because scope asked for it, or was skipped because scope read a green run on this tip.
+              case "$MACOS_FULL" in
+                true) [ "$MACOS_FULL_RESULT" = success ] ;;
+                false) [ "$MACOS_FULL_RESULT" = skipped ] ;;
+                *) exit 1 ;;
+              esac
+              [ "$PRESCREEN_RESULT" = skipped ]
+              [ "$BACKLOG_RESULT" = skipped ]
+              [ "$TEST_RESULT" = skipped ]
+              [ "$MACOS_RESULT" = skipped ]
+              exit 0
+              ;;
+            *) exit 1 ;;
+          esac
+          if [ "$BACKLOG_ONLY" = true ] && [ "$PROVEN" = false ]; then
+            [ "$EVENT" != merge_group ]
+            [ "$MACOS_RESULT" = skipped ]
+            [ "$PRESCREEN_RESULT" = skipped ]
+            [ "$BACKLOG_RESULT" = success ] && [ "$TEST_RESULT" = skipped ]
+          elif [ "$BACKLOG_ONLY" = false ] && [ "$PROVEN" = true ]; then
+            [ "$EVENT" = push ]
+            # Scope names how it proved the push; anything else is a scope it cannot have written.
+            case "$PROVEN_VIA" in sha|tree|tree-backlog) ;; *) echo "proven via '$PROVEN_VIA' is no way scope proves a push"; exit 1 ;; esac
+            # The proving run already passed this exact commit; a tested tree's own macOS was a pull request's.
+            if [ "$PROVEN_VIA" = sha ] || [ "$MACOS_ON_PR" = true ]; then [ "$MACOS_RESULT" = skipped ]; else landing_macos; fi
+            [ "$PRESCREEN_RESULT" = skipped ]
+            [ "$BACKLOG_RESULT" = skipped ] && [ "$TEST_RESULT" = skipped ]
+          elif [ "$BACKLOG_ONLY" = false ] && [ "$PROVEN" = false ]; then
+            if [ "$EVENT" = pull_request ] && [ "$FALL_OPEN" = false ]; then
+              linux=$PRESCREEN_RESULT
+              [ "$TEST_RESULT" = skipped ]
+            else
+              linux=$TEST_RESULT
+              [ "$PRESCREEN_RESULT" = skipped ]
+            fi
+            if [ "$EVENT" = pull_request ] && { [ "$MACOS_ON_PR" = false ] || [ "${MACOS_OWNED:-false}" = true ]; }; then
+              [ "$MACOS_RESULT" = skipped ]
+            elif [ "$EVENT" = pull_request ] && [ "$linux" = success ] \
+              && { [ "$MACOS_RESULT" = abandoned ] || [ "$MACOS_RESULT" = cancelled ]; } && macos_never_acquired; then
+              echo "::warning title=macOS did not run::GitHub never acquired a hosted macOS runner for test-macos-subset, so ci-ok passes on Ubuntu alone. The push run on the merge commit runs macOS."
+            elif [ "$EVENT" = pull_request ]; then
+              [ "$MACOS_RESULT" = success ]
+            else
+              landing_macos
+            fi
+            [ "$linux" = success ] && [ "$BACKLOG_RESULT" = skipped ]
+          else
+            exit 1
+          fi
+      # A job of its own until it folded here. It runs only after the verdict above passed, and its name is the marker
+      # chain/base-verdict.mjs reads from this job's steps. The whole proof and the proving run stay on the run's page.
+      - name: reuse-verified
+        if: needs.scope.outputs.proven == 'true'
+        env:
+          PROOF: ${{ needs.scope.outputs.proof }}
+        run: |
+          printf '%s\n' "$PROOF"
+          printf '%s' "$PROOF" | jq -r '"### Reuse verified\n\nRun \(.run) proves this push (via \(.via)).\n\n\(.reason)"' >> "$GITHUB_STEP_SUMMARY"

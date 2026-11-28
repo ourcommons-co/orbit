@@ -1,0 +1,14 @@
+{
+  "ops/agents.zsh": "tests/brainstorm-codex-walls.test.mjs",
+  "ops/brainstorm.mjs": "tests/brainstorm-codex-walls.test.mjs",
+  "plugin/lib/autonomy.mjs": "tests/brainstorm-codex-walls.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/brainstorm-codex-walls.test.mjs",
+  "tests/helpers/codex-policy-stub.mjs": ["tests/brainstorm-codex-walls.test.mjs", "tests/ops-brainstorm.test.mjs"],
+  "tests/helpers/codex-loopback.mjs": ["tests/brainstorm-codex-walls.test.mjs"],
+  "tests/fixtures/codex-seedling-subagent.json": ["tests/brainstorm-codex-walls.test.mjs"],
+  "lib/router/launch.mjs": ["tests/brainstorm-codex-walls.test.mjs"],
+  "tests/helpers/hermetic-env.mjs": "tests/brainstorm-codex-walls.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/brainstorm-codex-walls.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/brainstorm-codex-walls.test.mjs",
+  "tests/helpers/router-site.mjs": "tests/brainstorm-codex-walls.test.mjs"
+}

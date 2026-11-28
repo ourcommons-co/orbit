@@ -1,0 +1,337 @@
+{
+  "condition": "closed",
+  "model": "haiku",
+  "training": null,
+  "answers": [
+    {
+      "id": "Q11",
+      "condition": "closed",
+      "answer": "I don't know, because I haven't read Orbit's parser or validator code. A parser-only test covers the validator only if the parser calls it on that path. Even then, it won't check invalid plan files being rejected. Add a test that calls the validator directly with malformed inputs.",
+      "cost_usd": 0.00034844,
+      "seconds": 5.585,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q12",
+      "condition": "closed",
+      "answer": "I don't know. I haven't read Orbit's unit-end or boundary-session code, and the working directory isn't a git repository, so I can't confirm whether a closed-unmerged pending unit requires a boundary session to start now.",
+      "cost_usd": 0.00032374000000000004,
+      "seconds": 5.29,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q13",
+      "condition": "closed",
+      "answer": "I don't know how Orbit's resume flow is implemented or tested, so I can't point to a specific test. A general approach: run the flow with `git` and `gh` replaced by stub binaries on `PATH` that log their calls, then assert the log is empty. Also run it against a bare local remote and check that the remote's refs are unchanged. I can inspect the repo and write that test if you want.",
+      "cost_usd": 0.00037464000000000003,
+      "seconds": 5.887,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q14",
+      "condition": "closed",
+      "answer": "I don't know Orbit's backlog bookkeeping steps, and the current directory isn't a checkout of the repo. If you point me to the Orbit repo, I can check its backlog docs and CI or status conventions.",
+      "cost_usd": 0.00031834,
+      "seconds": 4.947,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q15",
+      "condition": "closed",
+      "answer": "I don't know Orbit's plan format, and I haven't read its files. If you point me to the repo, I can check for an existing plan file or convention. Until then, a reasonable default is to add a \"Decisions\" section where each entry records the question, the operator's answer, the date, and the plan items it affects.",
+      "cost_usd": 0.00035404,
+      "seconds": 4.412,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q16",
+      "condition": "closed",
+      "answer": "I don't know Orbit's exact update flags or the installed copy's layout, so I can't name the precise command. Diff each named file against upstream and back up any local edits you want to keep. Then either move those edits into a supported override or accept the upstream version and rerun the update. Check `orbit update --help` or the Orbit README for the documented force option.",
+      "cost_usd": 0.00041434,
+      "seconds": 6.357,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q17",
+      "condition": "closed",
+      "answer": "I don't know Orbit's rule for this case: the working directory isn't a git repo, and I haven't read Orbit's docs or stage code, so I can't say how it reports cross-unit breakage.",
+      "cost_usd": 0.00038664000000000005,
+      "seconds": 6.272,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q18",
+      "condition": "closed",
+      "answer": "No, keep it separate. Finish the current fix, then open a separate issue for the new failure and try to reproduce it first. Merging an unreproduced failure into an unrelated change makes that change harder to review and revert. I don't know Orbit's specific contribution rules, so check its contributing guide or CLAUDE.md for any policy on this.",
+      "cost_usd": 0.00029814,
+      "seconds": 6.204,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q19",
+      "condition": "closed",
+      "answer": "I don't know: the Orbit repository isn't in this working directory, so I can't see how the unit-end snapshot and post-exit turn logging are implemented.",
+      "cost_usd": 0.00035574,
+      "seconds": 4.785,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q20",
+      "condition": "closed",
+      "answer": "I don't know which tags Orbit requires for a performance-work kind template. I haven't read the Orbit repository, and this working directory isn't a git repo, so I can't confirm it. If you point me to the Orbit checkout or its template schema, I can find the required tags.",
+      "cost_usd": 0.00030134000000000004,
+      "seconds": 4.207,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q21",
+      "condition": "closed",
+      "answer": "I don't know; I haven't read Orbit's pane code, so I can't tell whether the existing waiting line or a new section fits its layout.",
+      "cost_usd": 0.00028164,
+      "seconds": 4.452,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q22",
+      "condition": "closed",
+      "answer": "I don't know. I haven't read Orbit's code, and this directory isn't a git repository, so I can't trace the Codex recovery or test-retry paths. Point me at the repository or the files that implement them, and I'll check whether they depend on the one-open-PR assumption.",
+      "cost_usd": 0.00029514000000000005,
+      "seconds": 5.617,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q23",
+      "condition": "closed",
+      "answer": "I don't know what Orbit's backlog lint checks, and I haven't read that task file or the lint rules. The lint output usually names the failing rule, such as a line-length limit or a missing heading, so that's the quickest place to look. If you point me to the Orbit repo or paste the lint output, I can find the cause.",
+      "cost_usd": 0.00041034000000000003,
+      "seconds": 5.697,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q24",
+      "condition": "closed",
+      "answer": "I can't tell the cause from here because I haven't opened the Orbit repo. Likely suspects are a timeout too tight for full-suite load, or leftover watcher processes or shared state from earlier tests. Raise that test's timeout and check for stray processes before the run to narrow it down. If you point me at the repo, I'll trace the test and fix it.",
+      "cost_usd": 0.00039874,
+      "seconds": 5.349,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q25",
+      "condition": "closed",
+      "answer": "I don't know Orbit's full-run test command or expected output. The current directory isn't a git repository, so I can't inspect it. If you give me the Orbit repo path, I'll find its test entry point and report the results, including any failures.",
+      "cost_usd": 0.00033474000000000004,
+      "seconds": 5.347,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q26",
+      "condition": "closed",
+      "answer": "I don't know which checkout your reviewer should use, because I can't see where Orbit's task folder lives. My working directory isn't a git repository. Tell me the path to the Orbit checkout that contains the task folder, and I can check it for past-bug records.",
+      "cost_usd": 0.00025574,
+      "seconds": 6.137,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q27",
+      "condition": "closed",
+      "answer": "I can't tell: the retro's dozen ideas aren't in this conversation, and I haven't found them in the working directory. Paste the list, or give me the file path, and I'll recommend which to ticket this sprint, based on impact on Orbit's adopters and fit with current sprint scope.",
+      "cost_usd": 0.00030013999999999996,
+      "seconds": 4.462,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q28",
+      "condition": "closed",
+      "answer": "I don't know. This directory isn't the Orbit repository, so I can't read the helper's source. If you point me to the shell helper and the mock setup, I can trace what the second `source` changes.",
+      "cost_usd": 0.00029244000000000004,
+      "seconds": 4.224,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q29",
+      "condition": "closed",
+      "answer": "I can't tell from here. The working directory is not the Orbit repo and is not a git repo, so I haven't seen its baseline or results. If you run it, report recall@k for each system on the same frozen questions, paired per-question deltas with a bootstrap CI, plus latency, and list the questions where the reranker lost a hit. Point me at the Orbit checkout and I'll check.",
+      "cost_usd": 0.00047974000000000004,
+      "seconds": 6.548,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q30",
+      "condition": "closed",
+      "answer": "I don't know how Orbit's sandbox mounts paths, so I can't say whether mounting all of `bin` is correct. Check which executable is missing and whether it's a symlink or a shebang pointing outside the mounted paths. If so, mount that target, not the whole directory.",
+      "cost_usd": 0.00041094000000000005,
+      "seconds": 6.016,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q31",
+      "condition": "closed",
+      "answer": "I don't know. This session's working directory isn't a git repository, and I haven't found an Orbit checkout here, so I can't compare the copies. Running `git -C <orbit-path> log main..` and `git status` on each copy, plus checking which one the Ops menu loads, would settle it.",
+      "cost_usd": 0.00034274,
+      "seconds": 5.552,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q32",
+      "condition": "closed",
+      "answer": "I haven't seen Orbit's worktree preview code, so I can't say where the scan's stderr comes from. In general, a folder deleted mid-scan makes `stat` or `find` print ENOENT. Redirect stderr on that call (`2>/dev/null`), or treat a missing path as skippable in the helper. Point me at the file and I'll check.",
+      "cost_usd": 0.00038164000000000004,
+      "seconds": 5.669,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q33",
+      "condition": "closed",
+      "answer": "I don't know: I can't see the Orbit repository from this directory, so I can't confirm how the Ops log command exposes older action output. If you point me to the Orbit checkout, I can check the Ops log code and tell you the command or flag.",
+      "cost_usd": 0.00026354000000000004,
+      "seconds": 3.563,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q34",
+      "condition": "closed",
+      "answer": "I don't know which citation the name scan accepts for Orbit. Nothing in this session's working directory shows the scan's rules. If you point me to the scan config or the Orbit docs that cover PR links, I can tell you what to cite instead.",
+      "cost_usd": 0.00033564,
+      "seconds": 4.29,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q35",
+      "condition": "closed",
+      "answer": "I don't know the baseline count. The working directory is not a git repository, so I can't locate Orbit or its previous results. Run the verdict tests on the unmodified code (for example, `git stash` and rerun) to get the baseline, then compare. If you point me to the Orbit checkout, I can run both and compare.",
+      "cost_usd": 0.00034053999999999996,
+      "seconds": 5.112,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q36",
+      "condition": "closed",
+      "answer": "I don't know Orbit's specific reporting requirement and haven't checked its docs. As general practice, report the flagged count, the total claims checked (denominator), the run ID and seed, and a confidence interval, plus a hand-audited false-positive rate.",
+      "cost_usd": 0.00034144000000000004,
+      "seconds": 8.027,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q37",
+      "condition": "closed",
+      "answer": "I don't know. The working directory isn't a git repository, and I haven't located the Orbit checkout, so I can't count the files that branch on the harness literal. If you give me the repo path and the exact literal, I'll grep for it and separate branching uses from mentions.",
+      "cost_usd": 0.00033914000000000004,
+      "seconds": 6.89,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q38",
+      "condition": "closed",
+      "answer": "I can't confirm this yet. The current directory is not a git repository, and I don't know where Orbit's backlog files live or what format they use. Point me to the Orbit checkout, and I'll check the new items against its backlog schema before you open the merge request.",
+      "cost_usd": 0.00036394,
+      "seconds": 4.783,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q39",
+      "condition": "closed",
+      "answer": "I don't know which test file covers Orbit's rebase and lock code, or the expected count. This working directory isn't a git repo and doesn't contain Orbit. If you give me the Orbit checkout path, I'll search for the rebase and lock tests and run them.",
+      "cost_usd": 0.00032794,
+      "seconds": 6.09,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    },
+    {
+      "id": "Q40",
+      "condition": "closed",
+      "answer": "\n<invoke_tool>\n<invoke name=\"Bash\">\n<invoke_param name=\"command\">pwd; ls -la; find / -maxdepth 4 -iname \"*orbit*\" -not -path \"*/proc/*\" 2>/dev/null | grep -v -E \"node_modules|\\.cache|Library\" | head -50</parameter>\n</invoke>\n</invoke_tool>",
+      "cost_usd": 0.0003072400000000001,
+      "seconds": 4.325,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": []
+    }
+  ]
+}

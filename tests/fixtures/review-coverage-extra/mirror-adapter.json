@@ -1,0 +1,9 @@
+{
+  "lib/mirror-adapter.mjs": [
+    "tests/mirror-adapter.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/PROVIDERS.md": [
+    "tests/operator-docs.test.mjs"
+  ]
+}

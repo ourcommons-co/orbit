@@ -1,0 +1,8 @@
+{
+  "docs/research/design-map-brief-gate.md": ["tests/jev-design-map-brief-gate.test.mjs", "tests/ops-test-affected.test.mjs"],
+  "docs/OPS-MENU.md": "tests/ops-test-affected.test.mjs",
+  "docs/superpowers/plans/2026-10-28-brief-gate.md": "tests/ops-test-affected.test.mjs",
+  "docs/research/design-map-brief-gate/inputs.json": "tests/jev-design-map-brief-gate.test.mjs",
+  "experiments/jev/replay/design-map-brief-gate.json": "tests/jev-design-map-brief-gate.test.mjs",
+  "experiments/jev/results/design-map-brief-gate.json": "tests/jev-design-map-brief-gate.test.mjs"
+}

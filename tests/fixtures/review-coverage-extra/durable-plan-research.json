@@ -1,0 +1,8 @@
+{
+  "docs/research/durable-plan.md": "tests/operator-docs.test.mjs",
+  "claude/statusline-throttled.sh": "tests/operator-docs.test.mjs",
+  "lib/backlog-state.mjs": "tests/operator-docs.test.mjs",
+  "lib/harness-observations.mjs": "tests/operator-docs.test.mjs",
+  "ops/backlog_observer.mjs": "tests/operator-docs.test.mjs",
+  "plugin/scripts/handoff-save.mjs": "tests/operator-docs.test.mjs"
+}

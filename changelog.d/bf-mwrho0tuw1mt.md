@@ -1,0 +1,1 @@
+- After `orbit update`, `orbit config get router.mode` prints the main checkout's Router mode (default `fixed`), and `orbit config get router.policy` prints its configured policy. Leave the policy unset to opt out of the practical policy.

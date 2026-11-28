@@ -1,0 +1,115 @@
+{
+  "model": "sonnet",
+  "judgments": [
+    {
+      "id": "Q07",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and never states the source's rule that the RFC requirement keyword must be kept exactly as written.",
+      "cost_usd": 0.016796,
+      "seconds": 4.769,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q02",
+      "condition": "closed",
+      "verdict": "partly",
+      "reason": "The answer correctly advises not labeling it flaky yet, which is compatible with the source, but it never says the diff alone can't tell a flake from a fix round or that the stated cause on the next publication must be checked. It suggests a rerun test instead.",
+      "cost_usd": 0.017722,
+      "seconds": 5.304,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q09",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and states none of the source's rule that such commands should refuse to run from a dev copy unless ORBIT_ALLOW_DEV_COPY=1.",
+      "cost_usd": 0.016972,
+      "seconds": 4.59,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q06",
+      "condition": "closed",
+      "verdict": "correct",
+      "reason": "The answer says no, because grep shows only that the step text exists and not that the steps work, and it says the procedure must be run. This matches the source. It leaves out the fixture-case replay and the explicit list of unexecuted steps, but that is extra detail.",
+      "cost_usd": 0.017376,
+      "seconds": 6.105,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q01",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to name anything and only vaguely guesses at reusing listing/parsing logic, never stating the source's key fact of reusing existing local projections via non-mutating hold reads and skipping the admission observation.",
+      "cost_usd": 0.0068068,
+      "seconds": 3.722,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q03",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and states none of the source's decision (land the protocol before enrolling and keep the task open until prospective outcomes exist).",
+      "cost_usd": 0.006638799999999999,
+      "seconds": 5.485,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q08",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and gives no workaround, while the source says to end the idle session and then dispatch.",
+      "cost_usd": 0.0061968,
+      "seconds": 5.075,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q04",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and never states the source's key fact, which is to reassign the task's owner from operator to an agent so the agent writes the record.",
+      "cost_usd": 0.0062288000000000005,
+      "seconds": 6.272,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q10",
+      "condition": "closed",
+      "verdict": "partly",
+      "reason": "The answer correctly identifies a startup race and the fix of waiting for a watcher readiness signal before writing, but it attributes the cause to missed subscription/FSEvents rather than the child capturing its since cutoff after the fixture was written, and it suggests polling/timeouts, which the source doesn't endorse.",
+      "cost_usd": 0.0077588,
+      "seconds": 4.457,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q05",
+      "condition": "closed",
+      "verdict": "correct",
+      "reason": "The answer says to state that background load was present and that the numbers aren't a clean baseline, and to rerun and label the contended numbers as indicative only. That matches the source's directive to disclose the load and not treat p95 gaps as stable without repeating the measurement.",
+      "cost_usd": 0.006700800000000001,
+      "seconds": 3.911,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    }
+  ]
+}

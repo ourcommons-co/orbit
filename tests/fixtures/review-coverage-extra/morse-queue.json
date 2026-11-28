@@ -1,0 +1,41 @@
+{
+  "docs/MORSE.md": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "lib/morse/broker.mjs": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "lib/morse/contracts.mjs": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "lib/morse/discussion.mjs": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "lib/morse/grant.mjs": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "lib/morse/guidance.mjs": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "lib/morse/host.mjs": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "lib/morse/store.mjs": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "lib/morse/turns.mjs": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "ops/morse.mjs": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "ops/morse_panel.mjs": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/morse-queue.test.mjs"
+  ],
+  "tests/helpers/ops-fixture.mjs": [
+    "tests/morse-queue.test.mjs"
+  ]
+}

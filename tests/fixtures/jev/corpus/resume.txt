@@ -1,0 +1,31 @@
+## Verdict
+
+**Can the program question an ended agent's session?** Yes. On 2.1.285, `claude -p --resume <id>` continues a
+print-mode session after its process has exited, with the whole transcript: the resumed and forked calls all
+recalled a fact that existed only in the agent's final reply. One call, one turn, the answer in `.result`.
+
+**Must it fork?** Yes. Without `--fork-session` the question and answer are appended to the agent's transcript
+(its size and hash changed), which makes the asker a second writer on the agent's session and changes the record
+of what the agent did. With `--fork-session` the agent's transcript was byte-identical after every fork, each fork
+got its own transcript, and `--session-id` with `--fork-session` lets the caller choose the fork's id up front.
+Forking does not lift the other half of the rule: a fork still reads the agent's transcript, so the agent's process
+must have exited first.
+
+**What does one question cost?** Against a 25k-token context on `sonnet`: about $0.006 when the prefix is cached,
+which on this version is for an hour after the last call that touched it (6.5 minutes did not expire it); about
+$0.065 cold (90 minutes idle), almost all of it the cache write of the agent's context. The cost scales with the
+agent's context: a cold question to a 300k-token agent writes 300k tokens to cache, about $1.20 at these rates.
+Read the cost of a question as the difference in `total_cost_usd`, or price `usage`; `total_cost_usd` alone overstates
+it by the whole agent's run.
+
+**What breaks?**
+- SessionStart hooks run again on every resume and every fork, so the project's guard starts again, under the
+  fork's id, not the agent's. An `ask` command has to stop it the way the launcher does, matched by the fork's id,
+  which it can know before launch by passing `--session-id` with `--fork-session`.
+- `total_cost_usd` is cumulative over the continued transcript; a cost log that reads it as the cost of the call
+  is wrong.
+- `--max-budget-usd` counts the inherited cost too: a cap set for the question alone is already spent by the
+  agent's own run, and the question fails with `error_max_budget_usd`. The cap has to be the agent's spend plus
+  the question's.
+- Context from SessionStart hooks (user, project and plugin) is injected into the resumed session and can leak into
+  the answer, as a plugin's notice did in call 6.

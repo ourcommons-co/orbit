@@ -1,0 +1,12 @@
+{
+  "docs/research/design-map-rfc-citation-ranges/audit.mjs": ["tests/design-map-rfc-citation-ranges.test.mjs", "tests/operator-docs.test.mjs", "tests/static-safety.test.mjs"],
+  "docs/research/design-map-rfc-citation-ranges/changes.json": "tests/design-map-rfc-citation-ranges.test.mjs",
+  "docs/research/design-map-rfc-citation-ranges/evidence.json": "tests/design-map-rfc-citation-ranges.test.mjs",
+  "docs/research/design-map-rfc-citation-ranges.md": ["tests/design-map-rfc-citation-ranges.test.mjs", "tests/operator-docs.test.mjs", "tests/operator-help.test.mjs"],
+  "docs/research/design-map-rfc-procedure-repair/changes.json": "tests/design-map-rfc-citation-ranges.test.mjs",
+  "docs/research/design-map-rfc-procedure-repair/evidence.json": "tests/design-map-rfc-citation-ranges.test.mjs",
+  "docs/research/design-map-rfc-procedure-repair/inventory.json": "tests/design-map-rfc-citation-ranges.test.mjs",
+  "docs/research/design-map-rfc-value/freeze.mjs": "tests/design-map-rfc-citation-ranges.test.mjs",
+  "ops/design_map.mjs": "tests/design-map-rfc-citation-ranges.test.mjs",
+  "ops/design_map_sources.mjs": "tests/design-map-rfc-citation-ranges.test.mjs"
+}

@@ -1,0 +1,3444 @@
+{
+  "v": 1,
+  "window": {
+    "days": 8,
+    "start": "2026-11-13T10:07:12.560Z",
+    "end": "2026-11-21T10:07:12.560Z",
+    "first_launch": "2026-11-13T10:44:42.425Z",
+    "last_launch": "2026-11-21T10:01:28.414Z"
+  },
+  "provenance": {
+    "commands": [
+      "orbit router report --since 7 --fresh --json",
+      "orbit router report --since 8 --json"
+    ],
+    "source_revision": "83f0f7927f45d1ba608f51f229317e87cace1800",
+    "launch_files": [
+      ".orbit/router/launches.jsonl"
+    ],
+    "automatic_first_launch": "2026-11-09T22:38:51.090Z",
+    "raw_log_rows": 188,
+    "ledger_as_of": "2026-11-21T10:02:13.027Z",
+    "ledger_head": "83f0f7927f45d1ba608f51f229317e87cace1800",
+    "ledger_source": "cli",
+    "ledger_skipped": []
+  },
+  "report": {
+    "generated_at": "2026-11-21T10:07:12.560Z",
+    "mode": {
+      "main": "automatic",
+      "source": "main"
+    },
+    "state": "on",
+    "coverage": {
+      "log": "read",
+      "unreadable_lines": 0,
+      "ledger": {
+        "status": "read",
+        "as_of": "2026-11-21T10:02:13.027Z",
+        "why": null
+      }
+    },
+    "models": [
+      {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "launches": 24,
+        "by_outcome": {
+          "fixed": 0,
+          "shadowed": 0,
+          "routed": 19,
+          "kept-default": 5,
+          "held": 0,
+          "refused": 0,
+          "error": 0
+        },
+        "receipts": {
+          "confirmed": 0,
+          "mismatch": 0,
+          "unknown": 24
+        },
+        "share": 0.2696629213483146,
+        "first_pass": null,
+        "rework": null,
+        "cost_per_task": 4.131877105263158,
+        "n": {
+          "launches": 24,
+          "ledger": 19,
+          "cost": 19,
+          "first_pass": 0,
+          "rework": 0
+        }
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.2-astra",
+        "launches": 13,
+        "by_outcome": {
+          "fixed": 0,
+          "shadowed": 0,
+          "routed": 0,
+          "kept-default": 12,
+          "held": 0,
+          "refused": 1,
+          "error": 0
+        },
+        "receipts": {
+          "confirmed": 0,
+          "mismatch": 0,
+          "unknown": 13
+        },
+        "share": 0.14606741573033707,
+        "first_pass": null,
+        "rework": null,
+        "cost_per_task": null,
+        "n": {
+          "launches": 13,
+          "ledger": 12,
+          "cost": 0,
+          "first_pass": 0,
+          "rework": 0
+        }
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "launches": 10,
+        "by_outcome": {
+          "fixed": 0,
+          "shadowed": 0,
+          "routed": 8,
+          "kept-default": 2,
+          "held": 0,
+          "refused": 0,
+          "error": 0
+        },
+        "receipts": {
+          "confirmed": 5,
+          "mismatch": 0,
+          "unknown": 5
+        },
+        "share": 0.11235955056179775,
+        "first_pass": null,
+        "rework": null,
+        "cost_per_task": null,
+        "n": {
+          "launches": 10,
+          "ledger": 7,
+          "cost": 0,
+          "first_pass": 0,
+          "rework": 0
+        }
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "launches": 8,
+        "by_outcome": {
+          "fixed": 0,
+          "shadowed": 0,
+          "routed": 7,
+          "kept-default": 1,
+          "held": 0,
+          "refused": 0,
+          "error": 0
+        },
+        "receipts": {
+          "confirmed": 6,
+          "mismatch": 0,
+          "unknown": 2
+        },
+        "share": 0.0898876404494382,
+        "first_pass": null,
+        "rework": null,
+        "cost_per_task": null,
+        "n": {
+          "launches": 8,
+          "ledger": 6,
+          "cost": 0,
+          "first_pass": 0,
+          "rework": 0
+        }
+      },
+      {
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "launches": 5,
+        "by_outcome": {
+          "fixed": 0,
+          "shadowed": 0,
+          "routed": 5,
+          "kept-default": 0,
+          "held": 0,
+          "refused": 0,
+          "error": 0
+        },
+        "receipts": {
+          "confirmed": 0,
+          "mismatch": 0,
+          "unknown": 5
+        },
+        "share": 0.056179775280898875,
+        "first_pass": null,
+        "rework": null,
+        "cost_per_task": 5.6775725999999995,
+        "n": {
+          "launches": 5,
+          "ledger": 5,
+          "cost": 5,
+          "first_pass": 0,
+          "rework": 0
+        }
+      },
+      {
+        "harness": "claude",
+        "model": "claude-fable-5-2",
+        "launches": 3,
+        "by_outcome": {
+          "fixed": 0,
+          "shadowed": 0,
+          "routed": 0,
+          "kept-default": 3,
+          "held": 0,
+          "refused": 0,
+          "error": 0
+        },
+        "receipts": {
+          "confirmed": 0,
+          "mismatch": 0,
+          "unknown": 3
+        },
+        "share": 0.033707865168539325,
+        "first_pass": null,
+        "rework": null,
+        "cost_per_task": 9.0806045,
+        "n": {
+          "launches": 3,
+          "ledger": 2,
+          "cost": 2,
+          "first_pass": 0,
+          "rework": 0
+        }
+      },
+      {
+        "harness": "codex",
+        "model": "opus",
+        "launches": 1,
+        "by_outcome": {
+          "fixed": 0,
+          "shadowed": 0,
+          "routed": 0,
+          "kept-default": 1,
+          "held": 0,
+          "refused": 0,
+          "error": 0
+        },
+        "receipts": {
+          "confirmed": 0,
+          "mismatch": 0,
+          "unknown": 1
+        },
+        "share": 0.011235955056179775,
+        "first_pass": null,
+        "rework": null,
+        "cost_per_task": null,
+        "n": {
+          "launches": 1,
+          "ledger": 0,
+          "cost": 0,
+          "first_pass": 0,
+          "rework": 0
+        }
+      }
+    ]
+  },
+  "launches": [
+    {
+      "id": "61b9af15-193a-4390-a68c-e18e71e13e8c",
+      "at": "2026-11-13T10:44:42.425Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "c96a38d0-c1af-4c7a-af78-a13aa63e44c5",
+      "at": "2026-11-13T11:24:34.359Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "30acc22e-fc62-4011-a5fd-2bb90112ef82",
+      "at": "2026-11-14T09:06:33.788Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "1b811ad1-9a62-40b8-b1cd-c3516cad06f1",
+      "at": "2026-11-14T09:07:10.349Z",
+      "site": "interactive",
+      "task": "T-MW22UH220H30",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "42f6fd7a-5950-4c30-8b8d-535f0c6dd187",
+      "at": "2026-11-15T08:41:00.765Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "bfeb5163-4825-4eb4-9537-6a2b0f5b72e6",
+      "at": "2026-11-15T09:48:38.207Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "f0bc0f8e-0a9e-4b4e-957b-1668e6738f6f",
+      "at": "2026-11-16T00:50:45.492Z",
+      "site": "unattended",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": "opus",
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "d80bb22c-2259-44a8-835c-751fb129491c",
+      "at": "2026-11-16T00:50:46.173Z",
+      "site": "unattended",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": "opus",
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "provider": "openai",
+        "profile": "astra-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "failed"
+    },
+    {
+      "id": "4bc0ca11-080f-4505-a14f-5f6730f409c4",
+      "at": "2026-11-16T02:13:43.003Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "efbc2895-4263-4453-9478-d4e42c2135bf",
+      "at": "2026-11-16T02:14:41.599Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "bf510444-7781-4d9b-b469-f123c658c17d",
+      "at": "2026-11-16T02:31:44.160Z",
+      "site": "interactive",
+      "task": "T-MWIJUIRWORYB",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "e8128fad-f3d0-4e68-b1b7-e3af01db0aea",
+      "at": "2026-11-16T02:42:52.038Z",
+      "site": "interactive",
+      "task": "T-MWIJUH1SR9BO",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "90396db5-bfad-43c0-9b3f-7ebb0d7c05da",
+      "at": "2026-11-16T03:26:46.282Z",
+      "site": "unattended",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": "opus",
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "3cd2b305-2511-4ce2-80a1-9c633ebbef1c",
+      "at": "2026-11-16T09:05:44.808Z",
+      "site": "headless",
+      "task": "T-MW7AN7WUE5RD",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "medium",
+        "provider": "openai",
+        "profile": "sol-medium"
+      },
+      "outcome": "routed",
+      "receipt": "confirmed",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "8232130d-c27e-4d28-a8e0-08db6c7c8eeb",
+      "at": "2026-11-16T10:05:05.425Z",
+      "site": "headless",
+      "task": "EN-MW1D2UJ41PWU",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "medium",
+        "provider": "openai",
+        "profile": "sol-medium"
+      },
+      "outcome": "routed",
+      "receipt": "confirmed",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "0908eaba-73a5-4b03-b693-1cdfe8d166d2",
+      "at": "2026-11-16T10:54:38.996Z",
+      "site": "headless",
+      "task": "T-MW8NR4KFLLLC",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "medium",
+        "provider": "openai",
+        "profile": "sol-medium"
+      },
+      "outcome": "routed",
+      "receipt": "confirmed",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "307b2e11-aba3-4dc5-8c6b-a9f02e1c7523",
+      "at": "2026-11-16T22:48:22.987Z",
+      "site": "headless",
+      "task": "T-MWIJUHJ8YQ76",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "provider": "openai",
+        "profile": "astra-high"
+      },
+      "outcome": "routed",
+      "receipt": "confirmed",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "449b155b-b265-414a-8a51-8cd43d23ffc9",
+      "at": "2026-11-17T02:00:44.807Z",
+      "site": "unattended",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": "opus",
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "25607f27-b839-48af-9ed9-62fe28ede34e",
+      "at": "2026-11-17T02:00:46.420Z",
+      "site": "unattended",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": "opus",
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "provider": "openai",
+        "profile": "astra-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "failed"
+    },
+    {
+      "id": "3c7030de-cb7a-46f2-bf9a-b1a1a9400393",
+      "at": "2026-11-17T05:11:51.759Z",
+      "site": "headless",
+      "task": "BF-MWK1WHVLQ2HI",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "provider": "openai",
+        "profile": "astra-high"
+      },
+      "outcome": "routed",
+      "receipt": "confirmed",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "6643d0a9-c7d8-4c53-85e6-31247b0dc7bf",
+      "at": "2026-11-17T05:14:17.350Z",
+      "site": "headless",
+      "task": "RS-MWK1WJ70SVTX",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "high",
+        "provider": "openai",
+        "profile": "sol-high"
+      },
+      "outcome": "routed",
+      "receipt": "confirmed",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "32f221c3-702c-417c-be32-1c0ede8d7300",
+      "at": "2026-11-17T05:16:03.270Z",
+      "site": "headless",
+      "task": "EN-MWK1WMXQ8VI0",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "provider": "openai",
+        "profile": "astra-high"
+      },
+      "outcome": "routed",
+      "receipt": "confirmed",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "a7e504f7-461c-4e7a-8bba-4de4b7eb842e",
+      "at": "2026-11-17T06:53:34.020Z",
+      "site": "headless",
+      "task": "BF-MWK1WI5BV220",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "2753c588-30ed-476f-8cfe-f6eb7bb58dca",
+      "at": "2026-11-17T07:00:54.484Z",
+      "site": "interactive",
+      "task": "CH-MW2S3MET7AS1",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted",
+        "router-parent"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "e7c01280-6fea-4519-bfe4-9570b63c8430",
+      "at": "2026-11-17T07:24:23.065Z",
+      "site": "headless",
+      "task": "EN-MWK1WIG2P3TI",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "ea1645c6-a378-4377-9ef9-daf51c6f3bb0",
+      "at": "2026-11-17T07:25:19.038Z",
+      "site": "interactive",
+      "task": "EN-MW2S3KTM8J06",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted",
+        "router-parent"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "a14c8702-eeee-479d-8e21-5014db724393",
+      "at": "2026-11-17T08:20:59.611Z",
+      "site": "headless",
+      "task": "EN-MWK1WISW1QQ3",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "9485996e-0aae-4e72-9df7-12a717144de9",
+      "at": "2026-11-17T08:24:51.160Z",
+      "site": "headless",
+      "task": "T-MW8JQAKLWJ1P",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "no-decision"
+      ],
+      "recovery": null,
+      "attempt_outcome": "failed"
+    },
+    {
+      "id": "e1d6756a-b3d0-4c81-acb0-d029c8a0b887",
+      "at": "2026-11-17T08:28:43.249Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "404179f3-1528-4516-b9f2-b38f5061bf9b",
+      "at": "2026-11-17T08:52:35.716Z",
+      "site": "unattended",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": "opus",
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "54e9889f-783b-4a99-bcdd-a65e7cbeac92",
+      "at": "2026-11-17T08:52:37.650Z",
+      "site": "unattended",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": "opus",
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "provider": "openai",
+        "profile": "astra-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "failed"
+    },
+    {
+      "id": "854dc954-4018-4150-be9b-259283c377fb",
+      "at": "2026-11-17T09:13:39.598Z",
+      "site": "headless",
+      "task": "EN-MWK1WJIIDJXP",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "e81101ae-4bca-4017-99bd-9f3bee5cc0d0",
+      "at": "2026-11-17T09:59:14.344Z",
+      "site": "interactive",
+      "task": "T-MWKHH02TUUCN",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted",
+        "router-parent"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "5162d1ef-8f0f-4718-8339-d4ca1ba1aa0d",
+      "at": "2026-11-17T21:50:09.313Z",
+      "site": "headless",
+      "task": "EN-MWK1WJSTM602",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "b4910c1e-c9d6-4a9c-824d-8982d64a0690",
+      "at": "2026-11-18T00:06:56.938Z",
+      "site": "headless",
+      "task": "T-MWER8SVF7PY4",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "c4cb4d3d-3cb9-4c0d-9dd8-f93e1c063134",
+      "at": "2026-11-18T01:11:44.785Z",
+      "site": "headless",
+      "task": "EN-MWK1WL0D7XVX",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "effort": "medium",
+        "provider": "anthropic",
+        "profile": "fable-medium"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "34111319-ac65-45b3-9857-c7edae5ac45f",
+      "at": "2026-11-18T02:11:01.074Z",
+      "site": "headless",
+      "task": "EN-MWK1WMD4O20O",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "effort": "medium",
+        "provider": "anthropic",
+        "profile": "fable-medium"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "c88efdc0-b966-43c1-982a-f29a0ab03a38",
+      "at": "2026-11-18T02:47:40.421Z",
+      "site": "headless",
+      "task": "RS-MVZTE3LGFNRJ",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "93a488e0-dfe0-425f-9b41-a43ef491f023",
+      "at": "2026-11-18T03:22:13.103Z",
+      "site": "headless",
+      "task": "BF-MWK1WKDY0LW4",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "231b0443-1409-424a-b4dc-5a364841df80",
+      "at": "2026-11-18T03:39:29.932Z",
+      "site": "headless",
+      "task": "BF-MWK1WNTJ42C1",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "effort": "medium",
+        "provider": "anthropic",
+        "profile": "fable-medium"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "0c09f6e8-ad6b-432d-8414-c5374f764204",
+      "at": "2026-11-18T04:17:46.963Z",
+      "site": "headless",
+      "task": "EN-MWK1WK3VX0R0",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "2c7fad4f-23c4-4868-aca7-5a511f70b890",
+      "at": "2026-11-18T04:42:24.378Z",
+      "site": "headless",
+      "task": "EN-MWK1WLPM7XWZ",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "2b7dd8c6-7ea6-4e70-99a0-e5bb47b5b56e",
+      "at": "2026-11-18T05:31:23.316Z",
+      "site": "headless",
+      "task": "EN-MWK1WNFZTTPD",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "7cd6d53a-7c2e-4baf-a5b5-4be9e08f0219",
+      "at": "2026-11-18T06:03:08.481Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "8c9ad2bb-f242-4cde-902b-04dbda5777db",
+      "at": "2026-11-18T06:08:02.844Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "fe9e1bae-7114-4e3d-bed4-f3bb31d22540",
+      "at": "2026-11-18T06:18:12.935Z",
+      "site": "headless",
+      "task": "EN-MWK1WO8GA1P1",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "3c9f9934-52f2-42fc-9aa7-2b0ee4cec017",
+      "at": "2026-11-18T06:58:53.899Z",
+      "site": "headless",
+      "task": "DO-MWK1WOU5S1OX",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "4e76c553-4a03-4d9c-a8db-30544be4125a",
+      "at": "2026-11-18T07:02:20.216Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "e05e0981-9ce7-4d7d-9842-fb3bcc0af3c1",
+      "at": "2026-11-18T07:18:54.054Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "e239b953-bcb5-471c-b00a-dec1e527ca5b",
+      "at": "2026-11-18T07:19:08.590Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "6dfd1539-dd58-4b3a-b392-de66b8d4eb32",
+      "at": "2026-11-18T07:41:31.218Z",
+      "site": "headless",
+      "task": "EN-MWL92PYHU6X2",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "96128d9b-f975-4e53-bcd3-ffb394f6bed1",
+      "at": "2026-11-18T08:13:30.686Z",
+      "site": "headless",
+      "task": "T-MWLME9Q0TN9F",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "effort": "medium",
+        "provider": "anthropic",
+        "profile": "fable-medium"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "449e8d2b-f2dd-43d1-bdd7-34e67da175a6",
+      "at": "2026-11-18T09:48:21.254Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "c9234804-6160-433b-8713-9298c5c73a90",
+      "at": "2026-11-18T09:48:30.004Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "950d220e-537f-4725-ae88-dfabab53b3a7",
+      "at": "2026-11-18T09:49:11.657Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "c21c60e4-4d0e-4d18-b85f-8126feaf3c3c",
+      "at": "2026-11-18T10:14:39.522Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "766b718b-a3b1-435e-a26e-da77cd6dfa73",
+      "at": "2026-11-18T10:33:01.170Z",
+      "site": "interactive",
+      "task": "BF-MWK1WQDT69YX",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted",
+        "router-parent"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "1e7c125e-ea2e-4717-85b1-38e9f0159fc7",
+      "at": "2026-11-18T11:03:47.840Z",
+      "site": "interactive",
+      "task": "T-MWLPQQB5XIQV",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted",
+        "router-parent"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "678f4eab-93c0-47e2-91ff-8f44340d0c8f",
+      "at": "2026-11-19T02:21:38.087Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "5a436641-b06e-4b53-8e32-ff716115be09",
+      "at": "2026-11-19T02:24:10.235Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "4204c136-5a5a-4c33-b931-8951f498476c",
+      "at": "2026-11-19T03:45:49.019Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "a926678e-fce4-467f-bd57-c76d091b6804",
+      "at": "2026-11-19T03:53:41.281Z",
+      "site": "interactive",
+      "task": "BF-MWMX8E8GZ2BP",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted",
+        "router-parent"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "a71b4b31-6341-4905-9138-f428f7276d47",
+      "at": "2026-11-19T04:56:34.253Z",
+      "site": "unattended",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": "opus",
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "provider": "anthropic",
+        "profile": "opus-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "75f1ef94-6b7d-4b6a-83e4-a9c1996616b8",
+      "at": "2026-11-19T04:57:49.391Z",
+      "site": "unattended",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": "opus",
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "opus",
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "build-unqualified"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "092cae6c-043c-452a-a172-7e7275b53c43",
+      "at": "2026-11-19T04:58:18.191Z",
+      "site": "unattended",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": "claude-fable-5-2",
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-fable-5-2",
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "operator-model"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "0768b383-cb7a-4fe8-bb14-68182ebf1495",
+      "at": "2026-11-19T04:59:58.851Z",
+      "site": "headless",
+      "task": "T-MWLSMRIA5VR4",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": null,
+      "outcome": "refused",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-refused",
+        "competing-work"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "4c7c768d-8f64-4e24-8451-43f5a3b10362",
+      "at": "2026-11-19T05:57:34.377Z",
+      "site": "interactive",
+      "task": "EN-MWN3FXL7WKB5",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted",
+        "router-parent"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "3e3a7679-13cb-4b64-955b-7452d9ccd2b2",
+      "at": "2026-11-19T08:07:20.681Z",
+      "site": "headless",
+      "task": "RS-MWN3D3DX7O4O",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "no-decision"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "4cb0940c-f3d0-4ccf-9f70-c85f93bf081f",
+      "at": "2026-11-19T10:19:54.458Z",
+      "site": "headless",
+      "task": "T-MWLSIY4OZLO2",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "no-decision"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "a8e92107-418d-45e6-a31b-72be343aeeeb",
+      "at": "2026-11-19T10:24:38.854Z",
+      "site": "headless",
+      "task": "T-MWLSMRIA5VR4",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "build-unqualified"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "c2a4c26d-f569-4d8d-93e4-ac78cad20503",
+      "at": "2026-11-19T11:09:54.997Z",
+      "site": "headless",
+      "task": "BF-MWN0PQPBD62A",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "build-unqualified"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "c3802f05-8f2e-4e5e-9eec-69f522f5702a",
+      "at": "2026-11-19T12:04:52.281Z",
+      "site": "headless",
+      "task": "EN-MWN35JZA9IJY",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "no-decision"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "1e9a7305-30a6-475b-ba0c-44aa2e42cf21",
+      "at": "2026-11-19T12:38:10.628Z",
+      "site": "headless",
+      "task": "BF-MWN35RU17M49",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "no-decision"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "1d51ad01-3093-4d61-831a-b61a645ec88a",
+      "at": "2026-11-19T12:57:38.581Z",
+      "site": "headless",
+      "task": "EN-MWN35T0VC0OC",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "no-decision"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "0037c273-4907-4fcc-b381-8f85df1ca952",
+      "at": "2026-11-19T13:00:14.441Z",
+      "site": "headless",
+      "task": "BF-MWN4V8NY4RJP",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "no-decision"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "f3ea9578-a5ce-445c-b4d2-5133778a8b97",
+      "at": "2026-11-19T13:36:03.516Z",
+      "site": "headless",
+      "task": "EN-MWN35XWZIH4K",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "no-decision"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "c0254611-a960-475a-b125-a132bada4c69",
+      "at": "2026-11-20T01:53:52.454Z",
+      "site": "headless",
+      "task": "BF-MWNFX5O4QDLP",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "no-decision"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "991dc0fe-a7f9-48a3-8b94-a6c1b9deaa25",
+      "at": "2026-11-20T02:31:37.678Z",
+      "site": "interactive",
+      "task": "BF-MWN35WPNJW5U",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted",
+        "router-parent"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "b2902782-a3a1-425b-b30b-e89d30d5805c",
+      "at": "2026-11-21T07:19:43.052Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "f8a311c4-4a5e-49e4-88d9-c23ac0df6927",
+      "at": "2026-11-21T07:19:47.786Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "2ba27cb3-6bd9-4758-b7d8-9c844247a45c",
+      "at": "2026-11-21T08:18:47.459Z",
+      "site": "headless",
+      "task": "BF-MWQ2Y1GMR9DA",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "effort": "medium",
+        "provider": "anthropic",
+        "profile": "fable-medium"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "0ccf1b82-49c8-4610-8eb5-aae56705c055",
+      "at": "2026-11-21T08:19:18.828Z",
+      "site": "headless",
+      "task": "CH-MWQ2Y13VI04Z",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "no-decision"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "fd8419a3-7e7b-4e78-872c-9dc6125683d6",
+      "at": "2026-11-21T09:02:02.018Z",
+      "site": "interactive",
+      "task": null,
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "claude",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "manual-unrouted"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "c15d61a9-225e-4161-9a70-0201ded5623b",
+      "at": "2026-11-21T09:05:21.033Z",
+      "site": "headless",
+      "task": "T-MWKFJK3FB731",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "provider": "openai",
+        "profile": "astra-high"
+      },
+      "outcome": "routed",
+      "receipt": "confirmed",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "9923baa5-120b-4e37-bc3b-09552034ee2f",
+      "at": "2026-11-21T09:21:07.758Z",
+      "site": "headless",
+      "task": "BF-MWOCD5PE7MDU",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "medium",
+        "provider": "openai",
+        "profile": "sol-medium"
+      },
+      "outcome": "routed",
+      "receipt": "confirmed",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "834dacb1-a4b2-454b-85e5-81e5ed3ce124",
+      "at": "2026-11-21T09:26:56.544Z",
+      "site": "headless",
+      "task": "DO-MWK1WPNSH7KX",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "high",
+        "provider": "openai",
+        "profile": "sol-high"
+      },
+      "outcome": "routed",
+      "receipt": "confirmed",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "d1cd75a2-7920-4d3a-b79b-ab157fc7f5d9",
+      "at": "2026-11-21T09:36:59.102Z",
+      "site": "headless",
+      "task": "BF-MW33DDAQJSC8",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "provider": "openai",
+        "profile": "astra-high"
+      },
+      "outcome": "routed",
+      "receipt": "confirmed",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": "exited-successfully"
+    },
+    {
+      "id": "7a4ebaf2-71a1-4283-bf1d-a3e090b92680",
+      "at": "2026-11-21T09:59:55.789Z",
+      "site": "headless",
+      "task": "BF-MWN35Z30QPNW",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "outcome": "kept-default",
+      "receipt": "unknown",
+      "reasons": [
+        "no-decision"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    },
+    {
+      "id": "31f43f3d-2621-468a-9c01-659e645bdc6e",
+      "at": "2026-11-21T10:01:28.414Z",
+      "site": "headless",
+      "task": "RS-MWK1WPZ9N7WA",
+      "mode": "automatic",
+      "main_mode": "automatic",
+      "fixed": {
+        "harness": "codex",
+        "model": null,
+        "effort": null
+      },
+      "executed": {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "high",
+        "provider": "openai",
+        "profile": "sol-high"
+      },
+      "outcome": "routed",
+      "receipt": "unknown",
+      "reasons": [
+        "automatic-by-exception"
+      ],
+      "recovery": null,
+      "attempt_outcome": null
+    }
+  ],
+  "ledger_rows": [
+    {
+      "id": "BF-MW33DDAQJSC8",
+      "harness": "codex",
+      "model": "gpt-6-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1417,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWK1WHVLQ2HI",
+      "harness": "codex",
+      "model": "gpt-6-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1314,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWK1WI5BV220",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1315,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 2.694373,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWK1WKDY0LW4",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1339,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 1.057981,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWK1WNTJ42C1",
+      "harness": "claude",
+      "model": "claude-fable-5-1",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1341,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 6.354666,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWK1WQDT69YX",
+      "harness": "codex",
+      "model": "gpt-6.1-sol",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1360,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWMX8E8GZ2BP",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1382,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWN0PQPBD62A",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1395,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWN35RU17M49",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1397,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWN35WPNJW5U",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1403,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 1.764852,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWN4V8NY4RJP",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1399,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWNFX5O4QDLP",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1401,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "BF-MWQ2Y1GMR9DA",
+      "harness": "claude",
+      "model": "claude-fable-5-1",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1410,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 4.318189,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "CH-MW2S3MET7AS1",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1316,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 1.427115,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "CH-MWQ2Y13VI04Z",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1411,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 3.355234,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "DO-MWK1WOU5S1OX",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1354,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 2.380168,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "DO-MWK1WPNSH7KX",
+      "harness": "codex",
+      "model": "gpt-6.1-sol",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1416,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MW1D2UJ41PWU",
+      "harness": "codex",
+      "model": "gpt-6.1-sol",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1306,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MW2S3KTM8J06",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1318,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 3.153139,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWK1WIG2P3TI",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1317,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 3.873493,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWK1WISW1QQ3",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1320,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 4.065028,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWK1WJIIDJXP",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1322,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 7.15261,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWK1WJSTM602",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1332,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 6.687184,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWK1WK3VX0R0",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1342,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 3.363023,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWK1WL0D7XVX",
+      "harness": "claude",
+      "model": "claude-fable-5-1",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1335,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 4.720336,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWK1WLPM7XWZ",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1343,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 5.279148,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWK1WMD4O20O",
+      "harness": "claude",
+      "model": "claude-fable-5-1",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1338,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 9.68423,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWK1WMXQ8VI0",
+      "harness": "codex",
+      "model": "gpt-6-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1312,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWK1WNFZTTPD",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1347,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 4.000976,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWK1WO8GA1P1",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1350,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 3.199961,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWL92PYHU6X2",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1355,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 4.431784,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWN35JZA9IJY",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1396,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWN35T0VC0OC",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1398,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWN35XWZIH4K",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1400,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "EN-MWN3FXL7WKB5",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1388,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "RS-MVZTE3LGFNRJ",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1340,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 6.89282,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "RS-MWK1WJ70SVTX",
+      "harness": "codex",
+      "model": "gpt-6.1-sol",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1313,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "RS-MWN3D3DX7O4O",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1391,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MW22UH220H30",
+      "harness": "claude",
+      "model": "claude-fable-5-2",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1284,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 12.729851,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MW7AN7WUE5RD",
+      "harness": "codex",
+      "model": "gpt-6.1-sol",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1305,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MW8NR4KFLLLC",
+      "harness": "codex",
+      "model": "gpt-6.1-sol",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1307,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MWER8SVF7PY4",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1334,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 4.95171,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MWIJUH1SR9BO",
+      "harness": "codex",
+      "model": "gpt-6-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1296,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MWIJUHJ8YQ76",
+      "harness": "codex",
+      "model": "gpt-6-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1309,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MWIJUIRWORYB",
+      "harness": "codex",
+      "model": "gpt-6-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1295,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MWKFJK3FB731",
+      "harness": "codex",
+      "model": "gpt-6-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1414,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MWKHH02TUUCN",
+      "harness": "claude",
+      "model": "claude-opus-5-5",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1325,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 8.775066,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MWLME9Q0TN9F",
+      "harness": "claude",
+      "model": "claude-fable-5-1",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1356,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 3.310442,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MWLPQQB5XIQV",
+      "harness": "claude",
+      "model": "claude-fable-5-2",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1380,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": 5.431358,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MWLSIY4OZLO2",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1393,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    },
+    {
+      "id": "T-MWLSMRIA5VR4",
+      "harness": "codex",
+      "model": "gpt-6.2-astra",
+      "outcome": null,
+      "outcome_source": "landed",
+      "pr": 1392,
+      "first_pass": null,
+      "ci_attempts": null,
+      "refusals": null,
+      "cost_usd": null,
+      "objective_outcome": {
+        "status": "unknown",
+        "defects": []
+      }
+    }
+  ],
+  "totals": {
+    "total": 89,
+    "by_outcome": {
+      "fixed": 0,
+      "shadowed": 0,
+      "routed": 39,
+      "kept-default": 49,
+      "held": 0,
+      "refused": 1,
+      "error": 0
+    },
+    "by_site": {
+      "interactive": 34,
+      "batch": 0,
+      "headless": 45,
+      "unattended": 10
+    },
+    "by_harness": {
+      "claude": 44,
+      "codex": 45,
+      "mirror": 0,
+      "antigravity": 0
+    },
+    "model_unknown": 25,
+    "ran_lower": 0,
+    "receipts": {
+      "confirmed": 11,
+      "mismatch": 0,
+      "unknown": 78
+    },
+    "kept_default_by_reason": {
+      "unexplained": 10,
+      "manual-unrouted": 24,
+      "no-decision": 11,
+      "build-unqualified": 3,
+      "operator-model": 1
+    }
+  },
+  "cohorts": {
+    "routed": {
+      "launches": 39,
+      "tasks": 31,
+      "ledger_tasks": 29,
+      "landed_tasks": 29,
+      "known_cost_tasks": 19,
+      "known_cost_sum_usd": 88.418122,
+      "known_cost_per_landed_task_usd": 4.653585368421052,
+      "accepted_tasks": 0,
+      "first_pass_n": 0,
+      "first_pass": null,
+      "recovery_attempts": 0,
+      "process_exited_successfully": 35,
+      "process_failed": 3,
+      "process_end_unknown": 1,
+      "sites": {
+        "unattended": 8,
+        "headless": 31
+      }
+    },
+    "kept-default": {
+      "launches": 49,
+      "tasks": 24,
+      "ledger_tasks": 22,
+      "landed_tasks": 22,
+      "known_cost_tasks": 7,
+      "known_cost_sum_usd": 36.636615000000006,
+      "known_cost_per_landed_task_usd": 5.233802142857144,
+      "accepted_tasks": 0,
+      "first_pass_n": 0,
+      "first_pass": null,
+      "recovery_attempts": 0,
+      "process_exited_successfully": 13,
+      "process_failed": 1,
+      "process_end_unknown": 35,
+      "sites": {
+        "interactive": 34,
+        "headless": 13,
+        "unattended": 2
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+- On Claude Code 2.1.328, the Router can confirm native OAuth child receipts from matching transcript evidence. Use a fixed launch to opt out of automatic routing.

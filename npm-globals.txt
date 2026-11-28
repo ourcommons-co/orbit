@@ -1,0 +1,8 @@
+# npm global packages Orbit installs, one per line: <package> <command it provides>.
+# A package is skipped when its command is already on PATH, however it got there.
+@anthropic-ai/claude-code claude
+@openai/codex codex
+@upstash/context7-mcp context7-mcp
+ccusage ccusage
+pnpm pnpm
+vercel vercel

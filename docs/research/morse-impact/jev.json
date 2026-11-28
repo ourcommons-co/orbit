@@ -1,0 +1,1053 @@
+{
+ "version": 1,
+ "model": "jev-1.14.0",
+ "pairs_sha256": "06b14f6a3c44fa88fdfd2485452102679d0e9c0dc9cd5bb457b024256711cb6d",
+ "stops": [],
+ "usage": {
+  "turns": 208,
+  "input_tokens": 183431,
+  "cost_usd": 0
+ },
+ "answers": [
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@309fc8040d7a#plan",
+   "request_sha256": "2785449fe4cddb49d80a6ce0596c6e4421ad0ba2f5c913912157348a2546b6df",
+   "q": 0.6
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T114103Z-f936@3bcc4796f49e",
+   "request_sha256": "628e45c995ebf3e3a636c56a4f58454e4e571e4dfa75f0a24beef879c0bca916",
+   "q": 0.13
+  },
+  {
+   "id": "bf-mvru3btrvf7n-20261029T154530Z-564e@a073b98a7f40",
+   "request_sha256": "43f6809fe308aaedc75db6f8629893e559bb9b0d9943a2979183442ad6ec2420",
+   "q": 0.14
+  },
+  {
+   "id": "branch:BF-MUWJ8MNPA9UI@eed32d108c41@978a220620be",
+   "request_sha256": "710b666cd969970effea9419852ca6835483cd9e39d3ed38e7f26f75fce8bb0f",
+   "q": 0.69
+  },
+  {
+   "id": "branch:EN-MV934L92FOGL@60c98e79a143@595dd64bfab9",
+   "request_sha256": "523898d2d82969c70654bae27633bd3768d21039f1aff1acaf7b84a42591323b",
+   "q": 0.87
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@263d70ceff53",
+   "request_sha256": "79b29e51fc860c6d683fdc381a79a2a89dc435623f5c13f9648c753f7a029b15",
+   "q": 0.69
+  },
+  {
+   "id": "branch:NF-MV82KA8XI1TE@682983413c84@054154a3079c",
+   "request_sha256": "89238fed2c8cb790b48bfed9e3f20b2f000ef0db5b10a7795a1d99c2b7e30486",
+   "q": 0.79
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T114103Z-f936@f5e1e2660a15",
+   "request_sha256": "ba176a86989140e41f5975c04a04d15e1956c323223d1f10c0099278945315f0",
+   "q": 0.17
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T121549Z-59a1@d5a26638d85e",
+   "request_sha256": "78dae4ee4575368b2636f0949ed5c54376a9898f3b69e1ade09b947a58d74682",
+   "q": 0.11
+  },
+  {
+   "id": "branch:EN-MUZFXDNNBUHD@696c52fffbf7@dc6a70fedf18",
+   "request_sha256": "cb4e3e414d49deb577a2fe1b3c3c34bf172389a6142fb7acfb795880d3ed9952",
+   "q": 0.24
+  },
+  {
+   "id": "t-mvsvuvccyk0f-20261029T132116Z-405d@be9ddb56887e",
+   "request_sha256": "d08fe88b8cb85980e5a9680385f73500442c5ef0678737e1d6d09770978a0e53",
+   "q": 0.46
+  },
+  {
+   "id": "branch:NF-MV82KB59S8PV@70203c40017b@4aa02a1c5d10",
+   "request_sha256": "9407775237f557d06ff9497434818aa9f65a96f1099a9485344cf48b2488fbb8",
+   "q": 0.66
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@2c6dcf76f53a",
+   "request_sha256": "9f765718fd79eecac4f93f507c63834f61934abb9265a64b8e148532d12845de",
+   "q": 0.65
+  },
+  {
+   "id": "branch:CH-MVNHYCNPWPAX@dc16a14653bc@a5fa9d9e3042",
+   "request_sha256": "8d7250acb9d7d13767681eedc66cd98087870be3af295ef53da26e45e6e78bba",
+   "q": 0.85
+  },
+  {
+   "id": "branch:CH-MVRU3BNCMZEH@162fcb224808@17f36521f4b1",
+   "request_sha256": "151c9704186ef86d98f2cbf4623606cc81d9cad7a8e636fc27aa043d4583832a",
+   "q": 0.74
+  },
+  {
+   "id": "branch:NF-MVPWU8SQ5NVB@331683727821@3a813a5083f7",
+   "request_sha256": "8a8c2d93f05f626d9e7ac1b93ab280e37a8ef6956b5b894d01358d57af60409b",
+   "q": 0.75
+  },
+  {
+   "id": "branch:BF-MUYZQOFHBGWA@d69057c10013@0ab2bc5acbd0",
+   "request_sha256": "aede8aa3aafc9384ded45ad8d9dbf93d81e06e597dc0b8860efaa9426f397a46",
+   "q": 0.84
+  },
+  {
+   "id": "branch:EN-MUZFXDNNBUHD@696c52fffbf7@2c1ce2d8c68e",
+   "request_sha256": "045c7d0ae92cae2b8ceb7b992f6f347f6e69ae9f9f3afcef2b3ccd048a2fa4b0",
+   "q": 0.72
+  },
+  {
+   "id": "branch:EN-MVOFH4QCJVDX@142449c753aa@2edf258db335",
+   "request_sha256": "9f58ef469b431d7ddb051132d27b6b3552b6ce22b1de73e0c670feb9206a3171",
+   "q": 0.6
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T121549Z-59a1@49de15fddf2e",
+   "request_sha256": "ea1bd4192b7b797cd37d0a3b7bdd3018d2930f9860d8ca177d3acd06f4beff94",
+   "q": 0.08
+  },
+  {
+   "id": "branch:EN-MVNHYCNSGO4K@a5fa9d9e3042@0d47a65013d1",
+   "request_sha256": "7baa6d6063f60a4b798a69d82e5a71cdbe65b5e2a6e7db1fd4e18468f69f1e8f",
+   "q": 0.83
+  },
+  {
+   "id": "branch:EN-MVPY9810IFI4@4dae5f19c55e@86f9e2b5181a",
+   "request_sha256": "4b932ceefcc3da9142e5e9a00767aa31bcb6fb59901ea2a4127ee144e4c167b1",
+   "q": 0.42
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@309fc8040d7a",
+   "request_sha256": "b466cf976c7e5c0699248278a936a06405f2ec3466742cc8b6d1e4e6a2cb678a",
+   "q": 0.59
+  },
+  {
+   "id": "branch:EN-MV82KAM7R02C@9b181dd961e5@eb1be9e3c86c",
+   "request_sha256": "fcf6cee779a5a4fb149603b8108868c16de8718bf3b20d68fb9b7b2ae1d1796d",
+   "q": 0.77
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@b9416db29e7e",
+   "request_sha256": "760ea524a4b4aeae976bfb8b7858d89ecc05b331027ae81069d040e0c9089b6a",
+   "q": 0.69
+  },
+  {
+   "id": "branch:T-MVRY5OMOTYJ1@066fb45814d4@49beab57a671",
+   "request_sha256": "e6f26230be155e6203e86c09a5c9fe19a192fba098195df0ad64002770b0fff9",
+   "q": 0.43
+  },
+  {
+   "id": "branch:RS-MUZ4A7WP9P1P@2269f934beb5@1b11ef414783",
+   "request_sha256": "e351cd69d6a70d3fd02c658eeadf5c8ad8d3c9921321d6641122d48793d6b906",
+   "q": 0.09
+  },
+  {
+   "id": "rs-mv5xyqxd91fs-20261029T131550Z-a396@be9ddb56887e",
+   "request_sha256": "88ead863d15ab4898f5b27c961d5dd08f143abe71881d046b674baedd65fe5bc",
+   "q": 0.64
+  },
+  {
+   "id": "branch:NF-MV5XYNR84HIN@be9ddb56887e@85d1838e856c",
+   "request_sha256": "413fac55503d150d32c2162ff9687f0501677685c98c6c5c96aa22d8f15a000a",
+   "q": 0.15
+  },
+  {
+   "id": "branch:NF-MV82KB59S8PV@70203c40017b@fc550eca7952",
+   "request_sha256": "e2695eb0a369bddf10033cc0574c9dfa132f94e5c0efb6a5fd73ce73d4cac717",
+   "q": 0.69
+  },
+  {
+   "id": "branch:EN-MV934L92FOGL@60c98e79a143@2aefd8f908ee",
+   "request_sha256": "88e8514dd1337edc28e78967f82e31496fc9066e818ae833abba396066257edb",
+   "q": 0.89
+  },
+  {
+   "id": "branch:EN-MVPY984P6XUS@5b5f77d658eb@e5da9f6cfb99",
+   "request_sha256": "b0749269045358d99ca6600f15d954a1c13dd0013ceae50be81d2f66fd56d22f",
+   "q": 0.8
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T121549Z-59a1@85d1838e856c",
+   "request_sha256": "019826314d377e39bb6343104357cadcbda93fb85c4e3501fe96373eb3d57abc",
+   "q": 0.6
+  },
+  {
+   "id": "branch:RS-MUZ4A7WP9P1P@2269f934beb5@fd365b62ac57",
+   "request_sha256": "a4370c0b78572706897e7d8f5598800ba10dda221487725a31a9b311e470dd76",
+   "q": 0.54
+  },
+  {
+   "id": "branch:T-MUW1GN5X4RIQ@048d3f54b909@a483067e5300",
+   "request_sha256": "37ca266129f50efd42d34d02f584a9f32fa394aeac998487472eb6d196df3b12",
+   "q": 0.62
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@46a3ab609adc",
+   "request_sha256": "29beb65820d8987043758555e3dc16c29ee97c2488f721abba3c74cd577739a3",
+   "q": 0.71
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@c6c712dd11e1",
+   "request_sha256": "7fd6a4aa3991b48aab583155e59da4c75d35efd5ee3b2608c3e6a2a4bd2dba4a",
+   "q": 0.72
+  },
+  {
+   "id": "branch:BF-MVSY10WTO40E@8bcab0a07cec@d5765b618e03",
+   "request_sha256": "1159be2e206438fc33f6047bae844683968b5350027cd8317035617dab72cda6",
+   "q": 0.17
+  },
+  {
+   "id": "branch:EN-MVPY9810IFI4@4dae5f19c55e@e5da9f6cfb99",
+   "request_sha256": "b067c565e1e84fc41d05900bd493c93369cce777ab540de267db68094040bfba",
+   "q": 0.89
+  },
+  {
+   "id": "branch:RS-MUZ4A7WP9P1P@2269f934beb5@74f74f047c92",
+   "request_sha256": "b0529f953846d5e1f7a4c4519fee06b91a0f2fa9b52e530596c3ce1bae878116",
+   "q": 0.67
+  },
+  {
+   "id": "branch:BF-MUZFXCGZSR2F@2c1ce2d8c68e@dc6a70fedf18",
+   "request_sha256": "88c327b1307040878dc52d118c66f213d0a40f742cd648bd4adbd2606e43cc0c",
+   "q": 0.19
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@0feab98338ce",
+   "request_sha256": "5d3ff72fc7f7316a699ef79952919586b09c8b401bf2381dca2c600fd5aab9be",
+   "q": 0.64
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@ddea1dfc0c39",
+   "request_sha256": "8c58b8029f77b6dbee3d7530457fab7b7b0f2d60f8aa0aec2318987e2d18d26d",
+   "q": 0.62
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T114103Z-f936@cc55fa29c5a2",
+   "request_sha256": "6d839263654279bc0781a20c7671c2e2452519a6c1e0ebc67f5d69038bd2a4cd",
+   "q": 0.14
+  },
+  {
+   "id": "branch:BF-MUZ3K8GI8I0Z@53c0c8d2d793@1b11ef414783",
+   "request_sha256": "2f8d39dc6c9e698e1653b6eb0f9a2805e169b21fe817483c9bef8b24f476406b",
+   "q": 0.82
+  },
+  {
+   "id": "branch:BF-MVSY10WTO40E@8bcab0a07cec@91fa5a7fc2d4",
+   "request_sha256": "80b4144f68108b31b6709beea3b621de6c9e4f5f0892f6cd119c203047836ba5",
+   "q": 0.62
+  },
+  {
+   "id": "branch:EN-MVPY9810IFI4@4dae5f19c55e@5b5f77d658eb",
+   "request_sha256": "bce3054610c85529e9b122ee90506be96f1cc47b7a0f41e24382f34444372c6b",
+   "q": 0.83
+  },
+  {
+   "id": "branch:EN-MV7QZUIXSKS1@bb97d336a5ef@d7a0a1eda7ac",
+   "request_sha256": "394d7e4b938fe3836207fc7ba033161ff56a7031f991ee353520669c01b54195",
+   "q": 0.76
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T121549Z-59a1@85d1af46816c",
+   "request_sha256": "d7a4123857609ba78e47b818b6407cb43cc7abca0962b424be6d331a8b3cee8d",
+   "q": 0.51
+  },
+  {
+   "id": "rs-mv5xyqxd91fs-20261029T131550Z-a396@1d1a946a3770",
+   "request_sha256": "5afc051537836366be027fa9a9b4b71cd9799cf84463b7efd5eb4560392d132e",
+   "q": 0.21
+  },
+  {
+   "id": "branch:RS-MV7QZUNAGBTT@b45e1a02cdb1@e72133e11676",
+   "request_sha256": "ec236273c6a41af12626e63207c67183e1db9f046b39d5626a8d2fab88adf165",
+   "q": 0.32
+  },
+  {
+   "id": "branch:NF-MV5XYNR84HIN@be9ddb56887e@49de15fddf2e",
+   "request_sha256": "d37d1c818b1fbe8817fb08d9705c372641dfe76f71ec64d08fecc140c09146ed",
+   "q": 0.3
+  },
+  {
+   "id": "branch:CH-MVNHYCNPWPAX@dc16a14653bc@2ad2d83a0d95",
+   "request_sha256": "139ea19007a7bdd968d53ccefd9c97ff7bf62b8bce42a70654b8be54dfec6d86",
+   "q": 0.27
+  },
+  {
+   "id": "branch:BF-MVT00578U4Y6@98b5ff190b56@7a728dc59f81",
+   "request_sha256": "3087302ccb62754ef6939a29174369dd37fb9adea2c6a1df3871be486fafb444",
+   "q": 0.11
+  },
+  {
+   "id": "branch:T-MVSRHPC595QM@4ac1096090cd@3207152d7b21",
+   "request_sha256": "a1b8318b69b9f0f3b1b517e01a3911cc8fae5f8873d3dc7a2c13295de503a9f7",
+   "q": 0.18
+  },
+  {
+   "id": "branch:NF-MV8UWCMR8ZO6@82fdc1ee5ead@72e3b6e131c5",
+   "request_sha256": "1909f42a2f8a24c51648a0d049782f480fc3596f2383410e6becf053116af535",
+   "q": 0.26
+  },
+  {
+   "id": "branch:BF-MVT00578U4Y6@98b5ff190b56@af073278a8d2",
+   "request_sha256": "2a94d7374c4af5f36c520c377288cef34f1db52ab6d8e2479742c09a83f9464c",
+   "q": 0.1
+  },
+  {
+   "id": "branch:BF-MVNNIB5CODSV@86f9e2b5181a@e5da9f6cfb99",
+   "request_sha256": "598494d4a0f196ad73c50c86fc00a87c5e69e1292b6343223aae00c58c3470e7",
+   "q": 0.35
+  },
+  {
+   "id": "branch:T-MVTDP8C3CBRK@cc55fa29c5a2@3bcc4796f49e",
+   "request_sha256": "b843359eaa053cf82960733d72cc8064c0436de0fa15933527fc914004ca97ca",
+   "q": 0.1
+  },
+  {
+   "id": "branch:BF-MVNNIB5CODSV@86f9e2b5181a@5b5f77d658eb",
+   "request_sha256": "d8465b092c1ae5086d0816f1ebfac0fe62a3d07dbcfed9afdfed05dbb287ba1c",
+   "q": 0.5
+  },
+  {
+   "id": "branch:EN-MVNHYCNSGO4K@a5fa9d9e3042@6060f5ddb527",
+   "request_sha256": "e36526da092b50052cc79e456b0a50de2cf0fa05d54e30c5c212813878214a87",
+   "q": 0.35
+  },
+  {
+   "id": "branch:NF-MV82KA8XI1TE@682983413c84@a838cea8bb72",
+   "request_sha256": "c4816e572d01e4eaae11cbb680f147ce8f214dbe5a225778523e25fb6824ce09",
+   "q": 0.48
+  },
+  {
+   "id": "branch:NF-MV8RZEJAF8X2@85d1838e856c@49de15fddf2e",
+   "request_sha256": "8fe2f2b73aa85510b6bc09e43ae5e60bb6723c4fa50e2c7c6429b2e30b128da0",
+   "q": 0.13
+  },
+  {
+   "id": "branch:RS-MUW7DP91NJDN@751bdf60b7e9@bc5a2832f563",
+   "request_sha256": "5b3d62e72ac0f3a6174cfe9846e60dbb7732bc8cece8070f20cfcfd513451d12",
+   "q": 0.64
+  },
+  {
+   "id": "branch:CH-MVNHYCNPWPAX@dc16a14653bc@6060f5ddb527",
+   "request_sha256": "f624f688da2fcbcc71d2e2e5abea049771f6a2ba38a2f9e641e0bc06bd5df948",
+   "q": 0.34
+  },
+  {
+   "id": "branch:T-MVRHF8ZAA0AI@7ef6e638bfd7@0084f4fb874c",
+   "request_sha256": "6bf499235d099441fa2325a16038bfa1d54db71209dd31796bfd9d2d8d29e683",
+   "q": 0.52
+  },
+  {
+   "id": "branch:T-MUW1GN5X4RIQ@048d3f54b909@7668fef08e07",
+   "request_sha256": "d3a449e920efdfadf532921315fa79572404b08abc9481b05e6e4b0393cdc9a6",
+   "q": 0.23
+  },
+  {
+   "id": "branch:RS-MVROX0P4GQBJ@6accb7a2bfc1@9fe939b25aa4",
+   "request_sha256": "fcf7974beb465828fb67071540d26c905281aeca4bc75e4a828b56211f950b53",
+   "q": 0.43
+  },
+  {
+   "id": "branch:CH-MVNHYCNPWPAX@dc16a14653bc@4f68807d794c",
+   "request_sha256": "5b1d396a51983266e035b6c18dfb505f0b8ef2873dced26358fe258699d658bf",
+   "q": 0.28
+  },
+  {
+   "id": "branch:NF-MV5XYNR84HIN@be9ddb56887e@85d1af46816c",
+   "request_sha256": "ad87734d56262f67d5e1af4a9d28385b26955ea269e1659aa5ace262b6674bd9",
+   "q": 0.1
+  },
+  {
+   "id": "branch:RS-MVQIICEVFRR7@3207152d7b21@8bcab0a07cec",
+   "request_sha256": "1f388813b33cc9973456cc92d8be1c0c1960e9ad3e51d5ada15bf6f29a130dff",
+   "q": 0.05
+  },
+  {
+   "id": "branch:T-MVSRHPC595QM@4ac1096090cd@84c9bc2c2d02",
+   "request_sha256": "7394d539db0d400e5eaca456f001f682a660905ee1efbbc3fb6e5bbbf199d645",
+   "q": 0.16
+  },
+  {
+   "id": "branch:BF-MVSY10WTO40E@8bcab0a07cec@d5508f3b4b96",
+   "request_sha256": "0cf4671a86dc2b3505a4e8d477f0dec7efbab30a50aae0c534602442c23d46cb",
+   "q": 0.16
+  },
+  {
+   "id": "branch:BF-MV82D6415KS5@9347d27cc760@9b181dd961e5",
+   "request_sha256": "1e5a6a476a87bbc5d102e020811c00e8cffafd74d493e1216de7a3f47a616a16",
+   "q": 0.08
+  },
+  {
+   "id": "branch:RS-MVHOHVEIEM87@a0587e4e1af7@450c41b6e23a",
+   "request_sha256": "44e6783e31bb09fcd278660cc06d991daa60f993a0bb373d8c281cec74274133",
+   "q": 0.1
+  },
+  {
+   "id": "branch:RS-MVNHYCNVVTMR@0b1d9b4963c9@d7fe7e5c31e7",
+   "request_sha256": "12adbc13f4844169de92abc396aef1e5044ba23700f5dfa2a44a0e8ab386d300",
+   "q": 0.14
+  },
+  {
+   "id": "branch:BF-MV5XYH2A7U8P@7e85765aca72@fc111ef085b2",
+   "request_sha256": "bc6787b6e68d9a088a342ddd9d980c8ccb416ffca251944d35b3d594d2731490",
+   "q": 0.17
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@4d0b936fceb5",
+   "request_sha256": "eaeb0f968a23be9f34037aa7cbe3ff340b23572a60eef684880bdb71f5157d80",
+   "q": 0.52
+  },
+  {
+   "id": "branch:NF-MVK74O9GRDIT@1cbe8c79dd6d@da3d4b7e8385",
+   "request_sha256": "d2ed45cd441d86de4aad54db27b0c253cc90b653ec9c4358edbb577deebe1be1",
+   "q": 0.12
+  },
+  {
+   "id": "branch:BF-MVT00578U4Y6@98b5ff190b56@3f9e2fc0fdc1",
+   "request_sha256": "a847208db68e7ad575437edaddadffb61f86bff2e947c49690c81890b745d2ae",
+   "q": 0.18
+  },
+  {
+   "id": "branch:RS-MVFZNDSK9SZE@60820c870e6f@140c898c48f1",
+   "request_sha256": "b24b4089ccf9c046f219b069fc022446a79ed7c6213605bc527ceab3219a960a",
+   "q": 0.11
+  },
+  {
+   "id": "branch:RS-MUY1K1B03Y5Y@fd365b62ac57@53c0c8d2d793",
+   "request_sha256": "594ce4cee5aa2b994cd3e3b2c1261753163477bef593d805aed6af67a2934a34",
+   "q": 0.12
+  },
+  {
+   "id": "branch:EN-MV7VMKGA8TVN@e72133e11676@ae0802c5b60d",
+   "request_sha256": "a48291c6eded384849ccaae6294b24422a67a00a1beb1dba658130a2e3abd799",
+   "q": 0.09
+  },
+  {
+   "id": "branch:RS-MUZ4A7WP9P1P@2269f934beb5@c7b51ba96321",
+   "request_sha256": "b0c84593d75f4db0a92dd07dd7b00f8d9842a0b3cd00a18b2f4bcb652704a7dc",
+   "q": 0.12
+  },
+  {
+   "id": "branch:DO-MVRMU9V7O1RD@17f36521f4b1@686740e4f870",
+   "request_sha256": "0f8b22be5cb277dfda619bd8c7b6ce741272eb69f914560e0a6ffa3b27aba6cf",
+   "q": 0.37
+  },
+  {
+   "id": "branch:RS-MVNG4HEFDNUH@563dc761c8aa@597beb138ed7",
+   "request_sha256": "a66ab40730328320819ecec2e0049b169ab96a39e09f5053173ea4106ebf3e2e",
+   "q": 0.1
+  },
+  {
+   "id": "branch:RS-MVNG4HEFDNUH@563dc761c8aa@13160d06b477",
+   "request_sha256": "c3349734c0b68d601898fff6311f1370fee35179edec7784d583aaccb37246f3",
+   "q": 0.72
+  },
+  {
+   "id": "branch:RS-MV82K8YXM3PQ@a838cea8bb72@a7c55bc95cfc",
+   "request_sha256": "aca2e79845325768d727b32a08dcaa4649c2862febe272cf0607b4fe0ece2930",
+   "q": 0.05
+  },
+  {
+   "id": "branch:BF-MVPRL0IMCCQM@61671e3da2a9@1d0e6769fd50",
+   "request_sha256": "67df9f32a8e903c3990efcb362688374dc573c2a7c1bf19771c4a80c67e512c0",
+   "q": 0.17
+  },
+  {
+   "id": "branch:T-MVLWPCI3M22F@597beb138ed7@4750798eab15",
+   "request_sha256": "abbf7c8e1b18de3dc8204327ef49a0b4b00849c661d238936b03cac05d29ceaa",
+   "q": 0.23
+  },
+  {
+   "id": "branch:RS-MVQIICEVFRR7@3207152d7b21@48493fe9c55a",
+   "request_sha256": "4d772e89e53db66b472fcfe824a85b5227a941d3a3e6e4884d6282888c99e6d5",
+   "q": 0.03
+  },
+  {
+   "id": "branch:RS-MUY1K1B03Y5Y@fd365b62ac57@1b11ef414783",
+   "request_sha256": "0dce0662fbb11c14fc8fa1721415d8dc301151fcfc9caa94bb2d16177170909c",
+   "q": 0.08
+  },
+  {
+   "id": "branch:EN-MUZ4ALB2RK16@973b156ec292@ae0fe3d2757c",
+   "request_sha256": "cbdc7548c504f3f463e22fe77647add0fbe17830ae654296f9048f659a01397d",
+   "q": 0.29
+  },
+  {
+   "id": "branch:BF-MVPRL0IMCCQM@61671e3da2a9@49beab57a671",
+   "request_sha256": "5fd58cd04336501b27624890cec17aa3becf20938d99458d4cd43cc6816774b0",
+   "q": 0.29
+  },
+  {
+   "id": "branch:BF-MVRMU9YGISC2@e18de886412d@08e6057a07cf",
+   "request_sha256": "00fc034b64ea19b38e0bd41598aa6b974c291b3563d3eb6a27cb06e51e2c5aca",
+   "q": 0.14
+  },
+  {
+   "id": "branch:T-MVTDP8C3CBRK@cc55fa29c5a2@2128311ad6ec",
+   "request_sha256": "66a71dd1ba1fb52da0c9ecf0328f74b634825e7e079c06775cd69ee07844f4c9",
+   "q": 0.04
+  },
+  {
+   "id": "branch:T-MV73DGN4B35J@d76cd1a04cef@71a15e4ed9ca",
+   "request_sha256": "60e675aab15c32b818d8454aad773be9edd7e7891a3d99597ac66178ac6729f4",
+   "q": 0.09
+  },
+  {
+   "id": "branch:T-MUVZAARE8429@a155c5680792@c0d85bbab162",
+   "request_sha256": "7f9faf3e78fb5905932d59c523dc85ebcbf429cb77506e4ec6d3e15358d99f5d",
+   "q": 0.47
+  },
+  {
+   "id": "branch:EN-MUXKKWN33GG3@8e57b724f376@950661f1a26d",
+   "request_sha256": "1711fc0749dbd9af1552750432fe6146aa458214e007f3f1102dbf5591a390fb",
+   "q": 0.16
+  },
+  {
+   "id": "branch:T-MVRUOQDU6TZU@1bc367e4a53b@ad742da9c866",
+   "request_sha256": "1260f45519b088c7340b904a3fa26fcfe94ba3a817692865893696d1080a17b0",
+   "q": 0.13
+  },
+  {
+   "id": "t-mw4mlk56tw53-20261107T105136Z-9b75@fde08b0943ac#plan",
+   "request_sha256": "8e4b22a1bb7205d409fbd31532e19f1882f1659fc0c216106d878baa36c25d72",
+   "q": 0.81
+  },
+  {
+   "id": "bf-mwqaee81difl-20261121T124609Z-4612@92b5847202d2",
+   "request_sha256": "a038174892b0c13029379aef77b4f3953ebe1251166f0ca7e82f3aea704a9cce",
+   "q": 0.84
+  },
+  {
+   "id": "branch:CH-MWBIV9V2KUIT@59dea765b398@d95f58f38cfa",
+   "request_sha256": "aa269c591f35d10f1a261f5b2c37adf92bdca9d6ec0b5f53c793eb51c5f8b4fd",
+   "q": 0.77
+  },
+  {
+   "id": "rs-mvrox0ij1ppb-20261030T121346Z-d4b1@ce50561dc6a1",
+   "request_sha256": "5c10b321e52a84be44cde1fefc371d2875df6f61cefb2dd37188f7eef2674757",
+   "q": 0.37
+  },
+  {
+   "id": "t-mvnf9ln4dl0q-20261029T182400Z-8318@3d97b9069716",
+   "request_sha256": "c013292c0e6e70cc44b41bf127d75ba6f2c5dfca440f90e03df2492511194ee7",
+   "q": 0.33
+  },
+  {
+   "id": "rs-mvrox0ij1ppb-20261030T094416Z-eb0b@c6c6432dd288",
+   "request_sha256": "bbda13b92a93958f145d0a8af4cb6da303a12a9b4643a1c304e47ccaf9f1c0b5",
+   "q": 0.09
+  },
+  {
+   "id": "t-mvu592r1yb1r-20261030T101543Z-7a74@c6c6432dd288",
+   "request_sha256": "31f58a667299bd12a26193c15cf7abcb089bda06aaf90161536d2b460b5f872e",
+   "q": 0.36
+  },
+  {
+   "id": "t-mw1rbmojqseq-20261108T104133Z-df68@6685aef92e29",
+   "request_sha256": "2f062a7b6ba2c7474005628fa2a833f860537f3b896f5e4db7e539175f2197c3",
+   "q": 0.34
+  },
+  {
+   "id": "t-mvuhpqamv2se-20261030T085701Z-cb8e@40e8aa538682",
+   "request_sha256": "bd8b28d6b05af063e123a6a8fd873390a432868ab4fe13f7fa7554cb5957379e",
+   "q": 0.36
+  },
+  {
+   "id": "branch:T-MWIJUIHEA218@a323e2781854@eaf732453b65",
+   "request_sha256": "f88640e8e3393b163fc02abe7ffc1a0cde79a34681268f985fdbb6111df37e57",
+   "q": 0.91
+  },
+  {
+   "id": "en-mvoj0anqa7fo-20261029T184004Z-6fd2@ff14763be6b9",
+   "request_sha256": "f7d8ea976941732bb4aa94fce44db7363ceffdcc37e366037074fdf1794350b8",
+   "q": 0.45
+  },
+  {
+   "id": "rs-mvu7lqekurme-20261030T003636Z-3ba1@879b9dd5e68a",
+   "request_sha256": "b002e1f9499797f8ab89bf143589cd848856d39919e8b78c7cefa4c95bef15a1",
+   "q": 0.07
+  },
+  {
+   "id": "branch:EN-MW2S37ACPR36@63f188624407@5fe08a3716bd",
+   "request_sha256": "8693667fd713e2a4703d9cc893cc2bfde5100b014031c125ff293b31de794709",
+   "q": 0.69
+  },
+  {
+   "id": "nf-mv8rzeja9y3w-20261029T162740Z-9b9b@8357089a0820",
+   "request_sha256": "df76161f6415f218a35cd8b876318d13b218bd95a11b051e994ced657df7f1ae",
+   "q": 0.1
+  },
+  {
+   "id": "t-mvtfiwa2ugem-20261030T040230Z-d46f@4db84c29e048",
+   "request_sha256": "2869d9a09b5eed1397a4fe304166149786f296aa10b57ee4deae9f11ddbc9dc5",
+   "q": 0.59
+  },
+  {
+   "id": "branch:EN-MW3FCB8KN4CU@1253283be044@b5c6559048dd",
+   "request_sha256": "f5c7a7dbf6019dac17d44f6442582a57f33f6b2354a9c3f9426a2f47b10134ed",
+   "q": 0.7
+  },
+  {
+   "id": "branch:T-MVZSK9Q8E0YG@fb93a474bbd5@05b96c175a88",
+   "request_sha256": "6d0b698ec620b332d6aada48dc4146e3ed03e5e8e0cfc50c97a32fda98e3754d",
+   "q": 0.74
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@7f6e79afcfed",
+   "request_sha256": "4b67c8096032235a39654a5a75647ccfb0faa79d962994ccbcdf17594df61e4c",
+   "q": 0.23
+  },
+  {
+   "id": "t-mw4mlko745cw-20261107T140331Z-9f77@b3b0457aea32",
+   "request_sha256": "9df20139aa4f415aaf29da11aaacf4984f171141b869e61a126525b4e0185a68",
+   "q": 0.42
+  },
+  {
+   "id": "t-mw4mlkks4dl3-20261107T124342Z-e36c@bce20d8b6299",
+   "request_sha256": "aae3eb7778d807e774be1104e990ca4fa8fff14eb4eeefff49f518056ae90328",
+   "q": 0.35
+  },
+  {
+   "id": "branch:T-MVUD3KAWIMP3@ce50561dc6a1@b5f701bdcaf0",
+   "request_sha256": "b051361c835aeee7d86d35050dd8b105f73795a414f586b4ce8b2d3b33c37b00",
+   "q": 0.57
+  },
+  {
+   "id": "branch:BF-MVZ65CMGYVZM@f59e9fa43f11@0c01f1a62191",
+   "request_sha256": "5525ba8263b49fc34a3ecd1caba03317911f25e0c7ac6647e060c56b96cf97fb",
+   "q": 0.27
+  },
+  {
+   "id": "branch:T-MWIJUFXWQRNQ@44f8a685dc28@7dfc83762ba1",
+   "request_sha256": "4375f493599014408af78f90091956755d5e115ed54ecfe396782cd02119a5a3",
+   "q": 0.39
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T053812Z-a55a@14bd111f22bc",
+   "request_sha256": "47f026f879ca5b8e15d30adf9d0a9e462e6cb47d75887c92f25f668899f1e9e4",
+   "q": 0.07
+  },
+  {
+   "id": "branch:T-MW1QPLHR3EW7@f4420e0cb285@1253283be044",
+   "request_sha256": "11f66bc4b186738ef8be6119a113970c26eda2026e02ee17779f97304802b883",
+   "q": 0.56
+  },
+  {
+   "id": "t-mw4mlk56tw53-20261107T123650Z-a73d@dafc14f8e491",
+   "request_sha256": "aee0b1fa4096b408660f5b950cee3dc49d351185441b1c12eb09c4ce4d830e34",
+   "q": 0.28
+  },
+  {
+   "id": "bf-mwtyryxvw1ii-20261124T010245Z-1ae8@2e42a3ea2091",
+   "request_sha256": "25c1069dd6e3e5417353eb52f31aecc7d2c5e6fc832bcfbf77c7750854cfdfc2",
+   "q": 0.75
+  },
+  {
+   "id": "t-mvu592r1yb1r-20261030T101543Z-7a74@f481b9529fbb",
+   "request_sha256": "c73c1d6f1e8c619a051962064a560fa64fdfe35a9aaa2fa5d889db980271ad95",
+   "q": 0.39
+  },
+  {
+   "id": "t-mw4mljlorro9-20261106T102448Z-fdb9@f089bcfc365c",
+   "request_sha256": "02e08ecb3e1f70e3fd64aa876fd6e96751867db5cd4c86ffbb2bba2d6e9e8035",
+   "q": 0.32
+  },
+  {
+   "id": "nf-mvudmjgzh1xq-20261030T085736Z-b371@273e511817b6",
+   "request_sha256": "744de6b4b3ac3eb9c57c1f4106915e2fb2c5607c034964d8729e1fbef74c2bce",
+   "q": 0.1
+  },
+  {
+   "id": "bf-mvuhsyk6m9bf-20261030T053741Z-cd18@14bd111f22bc",
+   "request_sha256": "2a55cc0ca1ff2a9cac36cc042b149d2384fb6ff4b1300b3e3aeae5c0b82e69c3",
+   "q": 0.86
+  },
+  {
+   "id": "bf-mw2wv7yh4m1j-20261105T061528Z-4a0a@024be9c8bc9e",
+   "request_sha256": "30f8bb7f917d7fb1d42c36090cfe0d42b7574677a5ce274035e44ae5f3ad568e",
+   "q": 0.19
+  },
+  {
+   "id": "bf-mvthb30kynoc-20261030T044709Z-4997@4db84c29e048",
+   "request_sha256": "0f401e0ea9e78cbe29422c5a07fdad8e0a8d5fb41ba46d90da3bc8aec7a47ede",
+   "q": 0.17
+  },
+  {
+   "id": "t-mw1rbmy14u4t-20261108T104105Z-eb40@18b499c4467f",
+   "request_sha256": "d4e566c80565418bf02dc39d462f86b89d64ae6a1c72e84ef1d1353315bf94bb",
+   "q": 0.8
+  },
+  {
+   "id": "t-mw4mllnmf9tj-20261107T182715Z-bb46@bc0b2edd7924",
+   "request_sha256": "0fb5d6047cab256eac3c2c9509f60cd006908ec35a9c94a4a8b36df7af830c81",
+   "q": 0.32
+  },
+  {
+   "id": "t-mvtzxbiye5nm-20261030T112306Z-844d@ea22ed106969",
+   "request_sha256": "b7dfd903406013c85b16017e0947525ea69135c5c7d08e31ac5afe7f4417ee2a",
+   "q": 0.35
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T053812Z-a55a@83d4a0def8cb",
+   "request_sha256": "6892f2838c684aff759a6403696c5868091c45226c0ad9bf95d6a05cfe62f8f9",
+   "q": 0.7
+  },
+  {
+   "id": "t-mw1rbmojqseq-20261108T104133Z-df68@18b499c4467f",
+   "request_sha256": "31c448447e26b88a6077a6a027b5726efea98be4e86734d02c04338c332eb997",
+   "q": 0.82
+  },
+  {
+   "id": "t-mw1rbmojqseq-20261108T104133Z-df68@b6ca04830104",
+   "request_sha256": "72b6e743a72fc763d77189abbebb591fb9a099cf63b1e8d46c0341bcb66d9a8d",
+   "q": 0.78
+  },
+  {
+   "id": "branch:T-MVZSK9Q8E0YG@fb93a474bbd5@4fa111596eee",
+   "request_sha256": "8c33ab9a0a48ebb27d3343a78bdfcd7a9533419e7dbf01252a2e4f43abfd6673",
+   "q": 0.3
+  },
+  {
+   "id": "t-mvtzxbiye5nm-20261030T112306Z-844d@ce50561dc6a1",
+   "request_sha256": "3869974478a4e602463e4bafa0d7e64221c3ab082fb138e8a5b4877547c0ea24",
+   "q": 0.14
+  },
+  {
+   "id": "branch:T-MW1M7LKNZNLS@b26667d93252@ff329655bd49",
+   "request_sha256": "d533338d67396b6f239388f40a5eeaacf87f3c9122ce940a93b39d67c7ec74c0",
+   "q": 0.59
+  },
+  {
+   "id": "branch:T-MW1M7LKNZNLS@b26667d93252@d913cccc3c03",
+   "request_sha256": "1d2d7534d35238f43bd03f73e1492018239f5204bbeb8818bf2b288df1fa6d67",
+   "q": 0.45
+  },
+  {
+   "id": "bf-mvuk8v4x48la-20261030T102433Z-4396@c6c6432dd288",
+   "request_sha256": "3eca1ddd88bcd825ef6c583659e01bceafb350889283f598a33da6e7ab9ac42f",
+   "q": 0.38
+  },
+  {
+   "id": "en-mw2wv8ay6iya-20261105T073102Z-ac11@f259f2f5fa32",
+   "request_sha256": "370b5703cbaea2cefbfd011a7190d24c5b55cf45d44df1add4983d2103051b22",
+   "q": 0.3
+  },
+  {
+   "id": "t-mvtzxbiye5nm-20261030T112306Z-844d@b5f701bdcaf0",
+   "request_sha256": "2a0a70876f0e004eafc8db61bc8f571a9db72ec48b523541cfe4bfb7ebf196c7",
+   "q": 0.48
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@b382bbd0956b",
+   "request_sha256": "03ec6a6340eaf9d5aedd307b0d5bd70e8a2bce5e93e72802b9dbd8e801e5987f",
+   "q": 0.47
+  },
+  {
+   "id": "branch:T-MVZSK9Q8E0YG@fb93a474bbd5@36b4aa7d5265",
+   "request_sha256": "b3dab9ebad27ec949310e9947a3fbd578341dfa072cd974ee575224704219e56",
+   "q": 0.17
+  },
+  {
+   "id": "nf-mvudmjgzh1xq-20261030T085736Z-b371@f481b9529fbb",
+   "request_sha256": "45cc6b76c987a2213d02b8e1050dd2ece239b47fc1fc892cf471ea23b0c46c6e",
+   "q": 0.57
+  },
+  {
+   "id": "nf-mvudmjgzh1xq-20261030T085736Z-b371@40e8aa538682",
+   "request_sha256": "5bd53c44ab8e83e35052964fd51813283d35eba45d4fc78ac6f176872e1c253b",
+   "q": 0.12
+  },
+  {
+   "id": "branch:EN-MW2S37ACPR36@63f188624407@f259f2f5fa32",
+   "request_sha256": "f9ddd4fb95a11aad37886620eb3b7e635cb7f8586160cc36822d3be391a422b8",
+   "q": 0.58
+  },
+  {
+   "id": "branch:EN-MW2S37ACPR36@63f188624407@024be9c8bc9e",
+   "request_sha256": "380dcec2da6bb4ed26ee90178633262e7859e8b12c385ffac8e9fbb747403b67",
+   "q": 0.82
+  },
+  {
+   "id": "t-mvu592r1yb1r-20261030T101543Z-7a74@72796ba480f2",
+   "request_sha256": "c0650223426debe2fb66825416bdc807cde6f8c1ef3837aa6c32f560cf0ea8cf",
+   "q": 0.64
+  },
+  {
+   "id": "t-mvnf9luwjebu-20261029T164816Z-15f6@a43e9f5d5536",
+   "request_sha256": "7a2200887a70d75dbd90597d31a648d66d20fa9f2b829c842d040b54043d125f",
+   "q": 0.25
+  },
+  {
+   "id": "rs-mvrox0ij1ppb-20261030T112206Z-5b94@b5f701bdcaf0",
+   "request_sha256": "4e502214c7eab86324ac777ffbf7a3c7e7eff3c10a8415139b938246a0b45bae",
+   "q": 0.14
+  },
+  {
+   "id": "branch:EN-MVXJ2FMF7G4P@6247b21f721f@16b6e95c71c8",
+   "request_sha256": "5dc8bf2996ba33115d7d5937b667b8b4019dd7dec43e7126de90db9f904eae11",
+   "q": 0.27
+  },
+  {
+   "id": "t-mw1rbmy14u4t-20261108T104105Z-eb40@6685aef92e29",
+   "request_sha256": "3b9f3fdf379000f1c1711f9ea6a8951eb5293be17ab6335d59439f7d3c490168",
+   "q": 0.42
+  },
+  {
+   "id": "t-mw4mll07q5k1-20261107T150746Z-dadc@52e3344bc408",
+   "request_sha256": "bf16080b5fb6d4020689a4718e8ee508dd460dc015268f9bc04a78acc0e2c084",
+   "q": 0.66
+  },
+  {
+   "id": "t-mw1rbmojqseq-20261108T104133Z-df68@9be5e28215f6",
+   "request_sha256": "990cb8cad71419917b862d61022a8280db35551ad62a35ec036f46ee25fc3290",
+   "q": 0.28
+  },
+  {
+   "id": "bf-mw2wv7dayzpc-20261105T045637Z-9e82@0f243ef1faa0",
+   "request_sha256": "b3530cadf4f7aa6e43a7b4632b81d1d26521cacc7f983f04cfa3032e3db48633",
+   "q": 0.43
+  },
+  {
+   "id": "branch:EN-MVZTVYU5937A@560837a67157@2dffb3d42afa",
+   "request_sha256": "2c2120832eece38309ef9d68ad31345e5b4e00191e2bc5a7645542c09367dfe0",
+   "q": 0.52
+  },
+  {
+   "id": "bf-mwq40ox17c2n-20261121T103155Z-328e@47f7470409f9",
+   "request_sha256": "c089a2bb3a84773cdd5ffcebe483eb000dbc6251b77d34c6f7a9bbd8a433e76b",
+   "q": 0.17
+  },
+  {
+   "id": "branch:CH-MWBIV9V2KUIT@59dea765b398@59732948ef14",
+   "request_sha256": "cd58cdd9515772bed9b3daca37230abd9b63d143d26280a6fffba1ff1c9394b2",
+   "q": 0.14
+  },
+  {
+   "id": "branch:EN-MW3FCCLJ9KX4@39e140e7784b@b5c6559048dd",
+   "request_sha256": "1323700e39dad45797a904d4f503b014fbc31b75be8e91767f076ff3a323509f",
+   "q": 0.73
+  },
+  {
+   "id": "t-mwlsiy4ozlo2-20261119T101954Z-646b@c312d3a1cc6b",
+   "request_sha256": "02b96e8116f596acc8bd1b6a00e5f7599944f5daf2b401f7c1d1108076a46183",
+   "q": 0.59
+  },
+  {
+   "id": "branch:EN-MW3FCCLJ9KX4@39e140e7784b@f4420e0cb285",
+   "request_sha256": "d6a64714336dbb7358b4a5389f1b7f96ba900c80ffa9ff26315a41d0b151513e",
+   "q": 0.15
+  },
+  {
+   "id": "t-mw4mll84rr5k-20261107T140602Z-df62@eb961f69c811",
+   "request_sha256": "6e4db8b96b4596e862df7a1e189541a11da916c039f1c2f7e73d689054312a13",
+   "q": 0.48
+  },
+  {
+   "id": "branch:EN-MVZTW05MBPU8@b7c1c9d6d32d@8b16703c1170",
+   "request_sha256": "dbd4030aa79f6f0262b051562641db937beef87a43f335aa2d558b7793698301",
+   "q": 0.15
+  },
+  {
+   "id": "t-mw4mlkgtt0hq-20261107T115136Z-17a9@a8a3204307a5",
+   "request_sha256": "ea86ba310690a4045b16be08b1d7f4912b07fea5428078ef7f61acf4fbfbf647",
+   "q": 0.36
+  },
+  {
+   "id": "en-mw2wv7lzxpg6-20261105T060546Z-bd5a@024be9c8bc9e",
+   "request_sha256": "2bb089bb79530db5ee740ff4c7b8e9bfd3dac9d1f7a3be7616274871b712b4b7",
+   "q": 0.18
+  },
+  {
+   "id": "t-mw1rbmy14u4t-20261108T104105Z-eb40@9be5e28215f6",
+   "request_sha256": "070980c4886dde28376a97f284b4b8c7a9e5788004be511751530cdcd2616e76",
+   "q": 0.59
+  },
+  {
+   "id": "bf-mwocd6saez7z-20261122T222949Z-1707@ebe5059d55fd",
+   "request_sha256": "d92bfb439a0bb66d6969abceae2e21e94cfb60f4c93c01f474ea7bf2082519e9",
+   "q": 0.34
+  },
+  {
+   "id": "branch:EN-MW2S37ACPR36@63f188624407@acbfcd1c1b2c",
+   "request_sha256": "36e278a10068e29e8d41dd0b82d5beb5062ed113a041b143df2481ffe4c501bd",
+   "q": 0.45
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@764e0cc72e11",
+   "request_sha256": "dd648f357c8bb7eeff9a3243812993e6d1b639fea10114ae70816424df22e6a6",
+   "q": 0.13
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@6a4d20df361a",
+   "request_sha256": "a54e7b3ba5175bb2f6db171241d21e38dbd9243fac2487d13a3dd7e8801b807b",
+   "q": 0.12
+  },
+  {
+   "id": "branch:T-MWIJUIHEA218@a323e2781854@4e658b9a9303",
+   "request_sha256": "d5d716fe1296c854232872eff5a929b56ac74bf20a5ef04d6a0c3566f092fb9b",
+   "q": 0.72
+  },
+  {
+   "id": "t-mvunjdc73x7b-20261030T094812Z-40a8@c6c6432dd288",
+   "request_sha256": "55c7d157d0cbf4d028445802db83db9e0812aa21e468ece0c293417c1b380d44",
+   "q": 0.12
+  },
+  {
+   "id": "branch:BF-MVZ65CMGYVZM@f59e9fa43f11@dee02e8c0c75",
+   "request_sha256": "fee692fddf478751038afc87b2132d2fd3b24694491addac120a97eb05a7be9c",
+   "q": 0.57
+  },
+  {
+   "id": "t-mw4mlljtixdq-20261107T172245Z-2028@eb51b1f5796c",
+   "request_sha256": "4ff607d0d982b6297772d9b0a2f95a3181fe4f1aac7393a412f2cc3aa4ec35cd",
+   "q": 0.26
+  },
+  {
+   "id": "branch:T-MVZSK9Q8E0YG@fb93a474bbd5@1fcdacb67cc0",
+   "request_sha256": "bfb220143e2ec55c14c347a18db8111feaa520bca3f9f73b134b54e1c3808469",
+   "q": 0.09
+  },
+  {
+   "id": "bf-mvugg0us7f1f-20261030T085628Z-d53b@3eddcce9ee4e",
+   "request_sha256": "85e70afbdc71e33f04cb9d3da798b46406b406e75923ec27e7fb2a59780ca98a",
+   "q": 0.14
+  },
+  {
+   "id": "bf-mvtfbpfs5xys-20261030T020318Z-8428@00a5fd99ab6e",
+   "request_sha256": "9ce41641bcc9c589c14aaef95f4401787dda660c6e20ed58e2e7bba01d73bf91",
+   "q": 0.15
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T053812Z-a55a@70a8fa9131dc",
+   "request_sha256": "b8dce83090c6a610523e0b1ee95bcf55950802282d4d91e9c9216267be77507e",
+   "q": 0.07
+  },
+  {
+   "id": "en-mvoj0athsdvy-20261029T225313Z-103d@a7fd4dbc4185",
+   "request_sha256": "a0b5e90fd16fe3a83536b11f90a9c24d155bf60ed3f0c563a3a80cdc9c482049",
+   "q": 0.19
+  },
+  {
+   "id": "t-mvtfhysoyn0f-20261029T225348Z-46a3@878d3ee10954",
+   "request_sha256": "b09797762a20ae09c1e9a3295b0cc493945630996a8174bc83ae9bd040cf1dcc",
+   "q": 0.38
+  },
+  {
+   "id": "nf-mvudmjgzh1xq-20261030T085736Z-b371@1f910ba4bdd0",
+   "request_sha256": "081015c84b2ebfcfd81ffc336335983c2591b124bf91f8bb0988e50fd978209f",
+   "q": 0.09
+  },
+  {
+   "id": "branch:EN-MW3FCB8KN4CU@1253283be044@3855eccb3775",
+   "request_sha256": "4321195f26953a59a001ef6e9647af88d727e7d6c35a9abf822e38aca07b994b",
+   "q": 0.62
+  },
+  {
+   "id": "bf-mwsqt6o3dz2c-20261123T232000Z-607c@a400fc92c119",
+   "request_sha256": "ee55e7b27af25dd9a1b18c13275f4da4aeb86d488c3943e6aa68205cd92e3c71",
+   "q": 0.16
+  },
+  {
+   "id": "t-mvu592r1yb1r-20261030T101543Z-7a74@f386b8d1a382",
+   "request_sha256": "a41f85e8d3a857c7c7a31dd5489ddee03899dcc4ce18ed6dca9af9ffd671c94b",
+   "q": 0.34
+  },
+  {
+   "id": "bf-mwso8rdk0ffh-20261123T060740Z-0ab4@df997c4f06af",
+   "request_sha256": "8aef02936bed3cc768be347398b9792dac365e3b25d3fc2ac88778598c85d35b",
+   "q": 0.14
+  },
+  {
+   "id": "bf-mwlpsyely0dz-20261124T021139Z-f364@9bd27d845a5d",
+   "request_sha256": "0108a26648f007ca0149ad323d65106185a7efbd49a9ea7846d02d691dc426cf",
+   "q": 0.04
+  },
+  {
+   "id": "t-mvtfiwa2ugem-20261030T040230Z-d46f@77a382a828a9",
+   "request_sha256": "5fdff1298996abe1ede53e204f791cb0d4ec767e555bf62e6078f349f4903480",
+   "q": 0.14
+  },
+  {
+   "id": "t-mvg44yqfnnvz-20261030T051625Z-7b20@8ede578ea869",
+   "request_sha256": "601150967b0feb74ddc3d0b6e465ad8c12d1dc5fa9ed922f0c605b577e9ba5f1",
+   "q": 0.07
+  },
+  {
+   "id": "branch:T-MWBJ84XK43LQ@f2fa6d7f35d2@d81bd64220c1",
+   "request_sha256": "1102d26ab947b05dc28da8ae16aca96e8aa8b913b6ff9a55c4dffd1baed48b4c",
+   "q": 0.16
+  },
+  {
+   "id": "t-mvuhpqamv2se-20261030T085701Z-cb8e@7086a5941375",
+   "request_sha256": "5a62c8044db7f9fd7b9bc64639802241d18748f93c19c8f4f61169e91e6c37fd",
+   "q": 0.31
+  },
+  {
+   "id": "t-mw30uad8kcrf-20261121T140901Z-6853@ddfe24a9833f",
+   "request_sha256": "87033aafcd252d0ff6d608aa7caf2f0f7070916a33f99249c30b027db29bf63b",
+   "q": 0.1
+  },
+  {
+   "id": "bf-mwso8t52kaj7-20261123T081945Z-a5c9@4f9295465da9",
+   "request_sha256": "89c7e0ecee547d33c724f437ed64a5ee78556fb23c59aef0ac57f5fe361adf4f",
+   "q": 0.08
+  },
+  {
+   "id": "t-mvtfeg4itqbp-20261030T030208Z-fc14@1c20a56aab4a",
+   "request_sha256": "ddc86ebf61ad194e561b603a02ab24c62fcd519ad58fe0e4390d6132746d5ef6",
+   "q": 0.24
+  },
+  {
+   "id": "ch-mwq2y13vi04z-20261121T081918Z-c20c@e21e1127e627",
+   "request_sha256": "1a43ff04014279e54754b1064b7bd5e760974d10f7ccbbd93f1b96c2bef7ef82",
+   "q": 0.15
+  },
+  {
+   "id": "rs-mvix286bb6ja-20261030T022302Z-1c62@1c20a56aab4a",
+   "request_sha256": "0484fd9b79b1f33fabf430b5b8267cefb897117cd41da571e90fe1d91c94ca98",
+   "q": 0.29
+  },
+  {
+   "id": "bf-mvuj2x0b6tx7-20261030T065328Z-beef@7f6e79afcfed",
+   "request_sha256": "8b53811cbb12a11f5b9bb4568980932fba2dc30def94f83f3591fc2d05e89fc1",
+   "q": 0.13
+  },
+  {
+   "id": "t-mvtfeg4itqbp-20261030T030208Z-fc14@e98e1ef4bdc7",
+   "request_sha256": "9b2385d3810dce6e6a3ca9756382174615970f2cc40d3925eb511475f983af6a",
+   "q": 0.21
+  },
+  {
+   "id": "branch:T-MVZSK9Q8E0YG@fb93a474bbd5@3523cc21edd0",
+   "request_sha256": "04403bda81c822549d925f7ac21c96dbbf329eb828921ab2aefafaec252d8cf7",
+   "q": 0.18
+  },
+  {
+   "id": "en-mvuivypux0r3-20261030T052556Z-b974@14bd111f22bc",
+   "request_sha256": "bfd348a4534c372c1cf0fc023b6335e119a108f3f9b75d380d20875f4e892b0d",
+   "q": 0.05
+  },
+  {
+   "id": "bf-mwocd7x8ipkc-20261121T110525Z-795a@6642a344d263",
+   "request_sha256": "ff63100dca3377feec652326af2cfd1c0aa6cf23786f26a50f2279ff40fb9332",
+   "q": 0.06
+  },
+  {
+   "id": "t-mvunjdc73x7b-20261030T094812Z-40a8@273e511817b6",
+   "request_sha256": "942cc3ed3e52927aa13e0b3c937ba51bf961feee005bce425c25434ef27c6ce4",
+   "q": 0.09
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@df5db463ffab",
+   "request_sha256": "cbd1dc231fc8d26e380ccd4ce8f4aff9cf923f5763d5dcff96908b6a511682e2",
+   "q": 0.11
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@ae920ad76592",
+   "request_sha256": "135aee1613c718dbf2f9fe0e9736a61c13f2c9c85504b31054273765378d8f8a",
+   "q": 0.07
+  }
+ ]
+}

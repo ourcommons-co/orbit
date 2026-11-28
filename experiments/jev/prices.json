@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "currency": "USD",
+  "models": [
+    {
+      "model": "jev-1.13.0",
+      "input_usd_per_mtok": 0.042,
+      "output_usd_per_mtok": 0,
+      "as_of": "2026-10-08",
+      "source": "Revalidated 2026-10-08 at https://docs.typesafe.ai/models: jev-1.13.0 costs USD 0.042 per million input tokens (USD 42 per billion); output tokens are free. Revalidate before any later live run."
+    },
+    {
+      "model": "typesafe/jev-1.14",
+      "input_usd_per_mtok": 0.042,
+      "output_usd_per_mtok": 0,
+      "as_of": "2026-10-28",
+      "source": "Read 2026-10-28 at https://openrouter.ai/api/v1/models/typesafe/jev-1.14/endpoints: one endpoint, TypeSafe typesafe/jev-1.14-20261014, prompt USD 0.000000042 per token (USD 0.042 per million input tokens), completion 0. Revalidate before any later live run."
+    }
+  ]
+}

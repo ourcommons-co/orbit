@@ -1,0 +1,1 @@
+- The next `orbit update` lets an activation settings file renew the TypeSafe bounded request with fresh pricing and context-limit evidence. Leaving the settings unchanged keeps today's behaviour, including the built-in 2026-12-09 expiry.

@@ -1,0 +1,1 @@
+- Adds `orbit design-map library-sections <library dir> --map <map dir>` to copy an existing canonical library's whole sections into a map locally, with git exclusions and tracked-path refusal. After updating, run it on each machine and enable `designMap.sections` for MCP search; omit the command or leave the setting off to keep card-only retrieval. No book text is uploaded.

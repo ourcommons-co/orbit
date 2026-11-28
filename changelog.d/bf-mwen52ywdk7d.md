@@ -1,0 +1,1 @@
+- The next `orbit update` lets a yolo session use plain `git worktree remove <path>` after unlocking its own worktree in an earlier guarded call. Later locks clear that permission; force removal and other work remain refused. To opt out, turn yolo off with `orbit yolo off`.

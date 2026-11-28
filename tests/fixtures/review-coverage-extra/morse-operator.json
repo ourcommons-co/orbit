@@ -1,0 +1,90 @@
+{
+  "lib/morse/answers.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/discussion.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/evidence.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/guidance.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/process.mjs": [
+    "tests/morse-operator.test.mjs",
+    "tests/morse-credential.test.mjs"
+  ],
+  "lib/morse/review.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/service.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/settings.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/turns.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "ops/morse_panel.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "ops/morse_terminal.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/attention.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/broker.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/claude.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/host.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/grant.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/reasoning.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/store.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/session.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/morse/triage.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "ops/morse.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "docs/MORSE.md": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "templates/morse/egm/comprehension.md": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "templates/morse/egm/design_critic.md": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "templates/morse/egm/implementation_readiness.md": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "lib/router/report.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "ops/markdown_view.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "tests/helpers/hermetic-env.mjs": [
+    "tests/morse-operator.test.mjs"
+  ],
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/morse-operator.test.mjs"
+  ]
+}

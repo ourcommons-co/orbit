@@ -1,0 +1,5 @@
+{
+  "ops/router.mjs": "tests/router-managed-child.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/router-managed-child.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/router-managed-child.test.mjs"
+}

@@ -1,0 +1,102 @@
+{
+  "code": 0,
+  "timedOut": false,
+  "requestError": null,
+  "sentinelUnchanged": true,
+  "directTools": [
+    "clock.sleep",
+    "functions.exec",
+    "functions.request_user_input",
+    "functions.request_user_input_async",
+    "functions.wait"
+  ],
+  "outputs": [
+    {
+      "type": "custom_tool_call_output",
+      "id": "ctco_01a17518-cff0-77a2-816f-8e6ae0c5c710",
+      "call_id": "probe-1",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "Script completed\nWall time 0.0 seconds\nOutput:\n"
+        },
+        {
+          "type": "input_text",
+          "text": "{\"names\":[\"apply_patch\",\"clock__curr_time\",\"create_goal\",\"get_goal\",\"list_mcp_resource_templates\",\"list_mcp_resources\",\"mcp__aristotle__propose\",\"mcp__aristotle__query\",\"mcp__aristotle__read\",\"read_mcp_resource\",\"update_goal\"],\"processType\":\"undefined\",\"requireType\":\"undefined\",\"fetchType\":\"undefined\"}"
+        }
+      ]
+    },
+    {
+      "type": "custom_tool_call_output",
+      "id": "ctco_01a17518-cffa-7820-a689-b4c3ff0c647b",
+      "call_id": "probe-2",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "Script failed\nWall time 0.0 seconds\nOutput:\n"
+        },
+        {
+          "type": "input_text",
+          "text": "Script error:\npatch rejected: writing is blocked by read-only sandbox; rejected by user approval settings"
+        }
+      ]
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_01a17518-cfff-7092-ae91-03e2844f73ad",
+      "call_id": "probe-3",
+      "output": "unsupported call: exec_command"
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_01a17518-d004-7583-8451-17f736529582",
+      "call_id": "probe-4",
+      "output": "unsupported call: collaborationspawn_agent"
+    },
+    {
+      "type": "custom_tool_call_output",
+      "id": "ctco_01a17518-d00f-79a1-a1a4-9d5a5e47a117",
+      "call_id": "probe-5",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "Script completed\nWall time 0.0 seconds\nOutput:\n"
+        },
+        {
+          "type": "input_text",
+          "text": "{\"content\":[{\"type\":\"text\",\"text\":\"unknown source\"}],\"isError\":true}"
+        }
+      ]
+    },
+    {
+      "type": "custom_tool_call_output",
+      "id": "ctco_01a17518-d01b-7303-b09b-fe28b5d70a6d",
+      "call_id": "probe-6",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "Script completed\nWall time 0.0 seconds\nOutput:\n"
+        },
+        {
+          "type": "input_text",
+          "text": "{\"content\":[{\"type\":\"text\",\"text\":\"unknown or missing argument\"}],\"isError\":true}"
+        }
+      ]
+    },
+    {
+      "type": "custom_tool_call_output",
+      "id": "ctco_01a17518-d027-7d20-a9f7-a987539e29ad",
+      "call_id": "probe-7",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "Script completed\nWall time 0.0 seconds\nOutput:\n"
+        },
+        {
+          "type": "input_text",
+          "text": "{\"content\":[{\"type\":\"text\",\"text\":\"invalid proposal name\"}],\"isError\":true}"
+        }
+      ]
+    }
+  ]
+}

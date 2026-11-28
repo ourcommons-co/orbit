@@ -1,0 +1,1 @@
+- `orbit update` adds the machine-local Router activation expiry and renewal command to `orbit status` for automatic projects, warning within three days; `--json` includes `router`, and `orbit router activate --days <n>` lets the operator choose up to thirty days (default seven). Set `router.mode` to `fixed` to opt out of automatic routing and this status line.

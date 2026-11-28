@@ -1,0 +1,31 @@
+{
+  "verified_date": "2026-10-15",
+  "tooling_commit": "f6c4b611bc064324899387db797ed1ef01099ea0",
+  "held_out_digest_format": "SHA-256 of UTF-8 JSON.stringify(sorted held_out codes)",
+  "study_source": {
+    "map_hash": "c34191b6b33fa16885daa3615d9503ffaaa2c799fa4037e249160c9925213b1c",
+    "split_hash": "c34191b6b33fa16885daa3615d9503ffaaa2c799fa4037e249160c9925213b1c",
+    "entries": 10991,
+    "seed": 20261014,
+    "held_out_pct": 10,
+    "held_out_entries": 1099,
+    "held_out_codes_sha256": "09bbaaaa548ef8c1ff4be9954ba92cdd3e0d7fec37b27ffce2b1814542295c50",
+    "eligible_training_entries": 9892,
+    "expected_training_entry_hash": "d810ac4286427636bace2c92af6fadad28572843fec91e80b78899d615275d32",
+    "lint_faults": 0,
+    "seeded_membership_verified": true
+  },
+  "configured_live_map": {
+    "map_hash": "fa05ef3342cc4df6f6f9d298007b722359b3d69566dbf519b3b5255e642d4754",
+    "split_hash": "fa05ef3342cc4df6f6f9d298007b722359b3d69566dbf519b3b5255e642d4754",
+    "entries": 13059,
+    "seed": 20261014,
+    "held_out_pct": 10,
+    "held_out_entries": 1305,
+    "held_out_codes_sha256": "b2b99f4760b6362c06cd0e037e9d7d5501f92d49e4ecf084a24157cdddf84a86",
+    "eligible_training_entries": 11754,
+    "expected_training_entry_hash": "53b1b0e0f331be08a6e00dc0ba52f9d1e49ee404e73797fafae8e4b72bc50379",
+    "lint_faults": 0,
+    "seeded_membership_verified": true
+  }
+}

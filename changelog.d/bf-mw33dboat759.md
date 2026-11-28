@@ -1,0 +1,1 @@
+- After `orbit update`, malformed automatic Router decisions name `decision-unreadable` on stderr, and BATCH distinguishes resolver errors from routing refusals. Launch outcomes stay the same; set `router.mode` to `fixed` to ignore decision files.

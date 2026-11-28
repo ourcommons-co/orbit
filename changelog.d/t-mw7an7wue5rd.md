@@ -1,0 +1,1 @@
+- Backlog actuals and routing ledger reports now read committed task history in immediate `archive/` subfolders, restoring mint estimates and final scope. The next `orbit update` enables this correction automatically; keep task files directly in the backlog or flat archive to avoid using nested history.

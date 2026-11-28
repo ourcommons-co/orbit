@@ -1,0 +1,1 @@
+- The task dispatch chooser adds “Let Orbit decide” with a model recommendation and launches routed headless work when selected. Choose an existing agent row to retain interactive dispatch; opening the chooser makes no paid advice call.

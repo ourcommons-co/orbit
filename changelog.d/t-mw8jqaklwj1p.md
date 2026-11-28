@@ -1,0 +1,1 @@
+- Practical routing can reserve a verified USD0.003 maximum for one pinned TypeSafe Jev request without an account spending cap; oversized advice falls back and the price qualification expires on 2026-12-09. Keep routing inactive to opt out.

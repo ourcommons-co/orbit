@@ -1,0 +1,82 @@
+⟳ CYCLE  T-MUV6RLHEOLBT → T-MUV6RLKD8PQX
+         → T-MUV6RLN440EX → T-MUV6RLHEOLBT
+  none of these can start: one depends_on must be broken
+
+┌───────────┬────────────────────┬─────────────────────┐
+│           │ easy to clear      │ hard to clear       │
+├───────────┼────────────────────┼─────────────────────┤
+│ major     │ —                  │ —                   │
+│ frees ≥ 5 │                    │                     │
+├───────────┼────────────────────┼─────────────────────┤
+│ minor     │ T-MUV6RLPVTLJG     │ —                   │
+│ frees < 5 │ build · frees 0    │                     │
+│           │ Give every backlog │                     │
+│           │ dispatch the same… │                     │
+│           │ ready to start     │                     │
+├───────────┼────────────────────┴─────────────────────┤
+│ cycle     │ T-MUV6RLHEOLBT                           │
+│ stuck     │ build · frees 5                          │
+│           │ Remove unavailable actions from the      │
+│           │ default Ops menu                         │
+│           │ in a cycle                               │
+│           │                                          │
+│           │ T-MUV6RLKD8PQX                           │
+│           │ build · frees 5                          │
+│           │ Replace BATCH’s separate status dump     │
+│           │ with a shared run browser                │
+│           │ in a cycle                               │
+│           │                                          │
+│           │ T-MUV6RLN440EX                           │
+│           │ build · frees 5                          │
+│           │ Resume stranded work from NOT LANDED     │
+│           │ in a cycle                               │
+└───────────┴──────────────────────────────────────────┘
+
+top-down flow: the ready tasks at the top, each under
+the deepest task it waits on
+┏┓ blocker · ┌┐ only waits · ╔╗ in a cycle · ▼ waits on
+  the box above · ↑ also waits on · ⟳ waits on, closing
+  a cycle
+
+┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUV6RLPVTLJG       ┃
+┃ Give every backlog   ┃
+┃ dispatch the same t… ┃
+┃ minor·easy frees 0   ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛
+            │
+            │
+            ▼
+╔══════════════════════╗
+║ T-MUV6RLHEOLBT       ║
+║ Remove unavailable   ║
+║ actions from the de… ║
+║ cycle frees 5        ║
+║ ⟳ T-MUV6RLN440EX     ║
+╚══════════════════════╝
+            │
+            │
+            ▼
+╔══════════════════════╗
+║ T-MUV6RLKD8PQX       ║
+║ Replace BATCH’s      ║
+║ separate status dum… ║
+║ cycle frees 5        ║
+╚══════════════════════╝
+            │
+            │
+            ▼
+╔══════════════════════╗
+║ T-MUV6RLN440EX       ║
+║ Resume stranded work ║
+║ from NOT LANDED      ║
+║ cycle frees 5        ║
+╚══════════════════════╝
+            │
+            │
+            ▼
+┌──────────────────────┐
+│ BF-MUW2X8XJZ6GA      │
+│ Count Codex credits  │
+│ in TOKENS, so a ful… │
+└──────────────────────┘

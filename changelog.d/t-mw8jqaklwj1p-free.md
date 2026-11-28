@@ -1,0 +1,1 @@
+- Routing accepts an explicitly evidenced, expiring free provider allowance without inventing a positive spending cap; it still reserves each launch and keeps unknown usage unknown. Omit the free allowance to keep that provider held.

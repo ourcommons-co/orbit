@@ -1,0 +1,1 @@
+- TOKENS and HOME now show DeepSeek credit, Beam/Jev local router spend and unknown usage, plus shared paid-budget bars. DeepSeek balance reads use the existing credentials and refresh interval; set `planFetchMinutes: 0` in the machine tokens config to disable account fetching. No routing activation is required.

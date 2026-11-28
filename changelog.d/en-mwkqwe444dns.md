@@ -1,0 +1,1 @@
+- The TOKENS pane keeps each Claude Code transcript's counts in a new file, `~/.cache/orbit/tokens-usage.json`, by the transcript's size and modification time, so a poll reads only the transcripts written since the last one. The totals shown are unchanged. There is no opt-out; deleting the file makes the next poll read every transcript once.

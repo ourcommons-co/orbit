@@ -1,0 +1,223 @@
+{
+  "fixture": "docs/research/project-memory-delivery/fixture.test.mjs",
+  "kind": "fixture observations: a stand-in reader, no model and no sandbox",
+  "pointer_bytes": 449,
+  "rows": [
+    {
+      "arm": "baseline: the brief Orbit hands the session",
+      "session": "claude, drain, linked worktree",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: the brief Orbit hands the session",
+      "session": "codex, drain, linked worktree",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: the brief Orbit hands the session",
+      "session": "mirror, drain, linked worktree",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: the brief Orbit hands the session",
+      "session": "claude, manual dispatch to a terminal, linked worktree",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: the brief Orbit hands the session",
+      "session": "codex, manual dispatch to a terminal, linked worktree",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: the brief Orbit hands the session",
+      "session": "mirror, manual dispatch to a terminal, linked worktree",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: the brief Orbit hands the session",
+      "session": "claude, manual headless dispatch, linked worktree",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: the brief Orbit hands the session",
+      "session": "codex, manual headless dispatch, linked worktree",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: the brief Orbit hands the session",
+      "session": "mirror, manual headless dispatch, linked worktree",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: the brief Orbit hands the session",
+      "session": "antigravity, manual headless dispatch, linked worktree",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: SEEDLING brief",
+      "session": "codex, read-only brainstorm, main checkout",
+      "pointer": "live",
+      "read": "index and lesson",
+      "revision": "unknown: the live file",
+      "answer": "approved"
+    },
+    {
+      "arm": "baseline: native Claude index",
+      "session": "main checkout, operator home",
+      "pointer": "native index",
+      "read": "index and lesson",
+      "revision": "unknown: the live file",
+      "answer": "approved"
+    },
+    {
+      "arm": "baseline: native Claude index",
+      "session": "linked worktree, operator home",
+      "pointer": "native index",
+      "read": "index and lesson",
+      "revision": "unknown: the live file",
+      "answer": "approved"
+    },
+    {
+      "arm": "baseline: native Claude index",
+      "session": "fresh clone, operator home",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: native Claude index",
+      "session": "linked worktree, second device",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: native Claude index",
+      "session": "linked worktree, worker home",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "baseline: native Claude index",
+      "session": "project B main checkout, operator home",
+      "pointer": "native index",
+      "read": "index and lesson",
+      "revision": "unknown: the live file",
+      "answer": "other project"
+    },
+    {
+      "arm": "candidate A: pointer to the live folder",
+      "session": "codex, drain, linked worktree",
+      "pointer": "live",
+      "read": "index and lesson",
+      "revision": "unknown: the live file",
+      "answer": "approved"
+    },
+    {
+      "arm": "candidate A: pointer to the live folder",
+      "session": "codex, drain, confined to the worktree",
+      "pointer": "live",
+      "read": "refused: outside the worktree",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "candidate B: pointer pinned to the approved revision",
+      "session": "codex, drain, linked worktree",
+      "pointer": "pinned",
+      "read": "index and lesson",
+      "revision": "approved",
+      "answer": "approved"
+    },
+    {
+      "arm": "candidate B: pointer pinned to the approved revision",
+      "session": "codex, drain, confined to the worktree",
+      "pointer": "pinned",
+      "read": "refused: git outside the worktree",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "candidate C: approved copy in the worktree",
+      "session": "codex, drain, linked worktree",
+      "pointer": "copy",
+      "read": "index and lesson",
+      "revision": "approved",
+      "answer": "approved"
+    },
+    {
+      "arm": "candidate C: approved copy in the worktree",
+      "session": "codex, drain, confined to the worktree",
+      "pointer": "copy",
+      "read": "index and lesson",
+      "revision": "approved",
+      "answer": "approved"
+    },
+    {
+      "arm": "candidate C: approved copy in the worktree",
+      "session": "mirror, drain, one turn, confined",
+      "pointer": "copy",
+      "read": "index and lesson",
+      "revision": "approved",
+      "answer": "approved"
+    },
+    {
+      "arm": "candidate C: approved copy in the worktree",
+      "session": "antigravity, manual headless dispatch, one turn, worker home, confined",
+      "pointer": "copy",
+      "read": "index and lesson",
+      "revision": "approved",
+      "answer": "approved"
+    },
+    {
+      "arm": "candidate C: approved copy in the worktree",
+      "session": "codex, custom project brief, no pointer",
+      "pointer": "none",
+      "read": "nothing",
+      "revision": "none",
+      "answer": "none"
+    },
+    {
+      "arm": "candidate C: approved copy in the worktree",
+      "session": "codex, custom project brief, generic pointer in the managed instructions",
+      "pointer": "copy",
+      "read": "index and lesson",
+      "revision": "approved",
+      "answer": "approved"
+    }
+  ]
+}

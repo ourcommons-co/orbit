@@ -1,0 +1,14 @@
+{
+  "ops/router_dispatch_choice.mjs": "tests/router-dispatch-choice.test.mjs",
+  "ops/router.mjs": "tests/router-dispatch-choice.test.mjs",
+  "ops/agents.zsh": "tests/router-dispatch-choice.test.mjs",
+  "lib/router/report-cache.mjs": "tests/router-dispatch-choice.test.mjs",
+  "tests/helpers/practical-router.mjs": ["tests/router-dispatch-choice.test.mjs", "tests/router-request.test.mjs"],
+  "tests/helpers/backlog-zsh-fixture.mjs": "tests/router-dispatch-choice.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/router-dispatch-choice.test.mjs",
+  "lib/router/controller.mjs": "tests/router-dispatch-choice.test.mjs",
+  "lib/router/activation.mjs": "tests/router-dispatch-choice.test.mjs",
+  "lib/router/gates.mjs": "tests/router-dispatch-choice.test.mjs",
+  "lib/router/profiles.mjs": "tests/router-dispatch-choice.test.mjs",
+  "plugin/lib/autonomy.mjs": "tests/router-dispatch-choice.test.mjs"
+}

@@ -1,0 +1,1435 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "study_id": {
+          "type": "string"
+        },
+        "baseline_sha": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "checkpoint",
+            "complete"
+          ]
+        },
+        "swaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "recorded_at": {
+                "type": "string"
+              },
+              "decision": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "recorded_at",
+              "decision"
+            ]
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source_id": {
+                "type": "string"
+              },
+              "original_path": {
+                "type": "string"
+              },
+              "supplied_original_path": {
+                "type": "string"
+              },
+              "original_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "converted_path": {
+                "type": "string"
+              },
+              "converted_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "prefix": {
+                "type": "string"
+              },
+              "book": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "in_map": {
+                "type": "boolean"
+              },
+              "converter": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "arguments": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "version",
+                  "arguments"
+                ]
+              },
+              "edition": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "publication_date": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "date_evidence": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "ranges": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      "note": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ranges",
+                      "sha256",
+                      "note",
+                      "path"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "earliest_procedure_date": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "era": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "recent",
+                      "classic"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "domains": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "conversion_review": {
+                "enum": [
+                  "pending",
+                  "reviewed",
+                  "limited"
+                ]
+              },
+              "generated": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "by": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "by",
+                  "at"
+                ]
+              },
+              "verified": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "by": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "by",
+                    "at"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "source_id",
+              "original_path",
+              "supplied_original_path",
+              "original_sha256",
+              "converted_path",
+              "converted_sha256",
+              "prefix",
+              "book",
+              "in_map",
+              "converter",
+              "edition",
+              "publication_date",
+              "date_evidence",
+              "earliest_procedure_date",
+              "era",
+              "domains",
+              "conversion_review",
+              "generated",
+              "verified"
+            ]
+          }
+        },
+        "candidate_frame": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "schema_version",
+        "study_id",
+        "baseline_sha",
+        "status",
+        "swaps",
+        "sources"
+      ]
+    },
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "card_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "citation_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "original_citation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "book": {
+              "type": "string"
+            },
+            "file": {
+              "type": "string"
+            },
+            "chapter": {
+              "type": "string"
+            },
+            "section": {
+              "type": "string"
+            },
+            "prefix": {
+              "type": "string"
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "segment": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "book",
+            "file",
+            "chapter",
+            "section",
+            "lines"
+          ]
+        },
+        "extractor_version": {
+          "enum": [
+            "heading-lexical/1",
+            "heading-lexical/A1"
+          ]
+        },
+        "match_method": {
+          "enum": [
+            "heading-lexical",
+            "chapter-window",
+            "ambiguous-resolved-by-window"
+          ]
+        },
+        "status": {
+          "enum": [
+            "anchored",
+            "unanchored",
+            "oversize"
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "missing-heading",
+                "ambiguous-heading",
+                "chapter-only",
+                "low-overlap",
+                "oversize",
+                "source-outside-library"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "heading_path": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cited_lines": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "matched_terms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "window_range": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ranges": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "section_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "card_sha256",
+        "source_id",
+        "citation_index",
+        "original_citation",
+        "extractor_version",
+        "match_method",
+        "status",
+        "reason",
+        "heading_path",
+        "cited_lines",
+        "score",
+        "matched_terms",
+        "window_range",
+        "ranges",
+        "section_sha256"
+      ]
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "type": "string"
+        },
+        "section_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "heading_path": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ranges": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "section_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "eligible": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "oversize"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "source_id",
+        "section_id",
+        "heading_path",
+        "ranges",
+        "section_sha256",
+        "eligible",
+        "reason"
+      ]
+    },
+    "rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_id_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "candidates": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "anchored": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "reason_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "missing-heading": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "ambiguous-heading": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chapter-only": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "low-overlap": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "oversize": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "source-outside-library": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "missing-citations": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "resolved_by_window": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "source_id_hash",
+        "candidates",
+        "anchored",
+        "rate",
+        "reason_counts",
+        "passed"
+      ]
+    },
+    "public": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "extractor_version": {
+          "enum": [
+            "heading-lexical/1",
+            "heading-lexical/A1"
+          ]
+        },
+        "extractor_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_freeze_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "library_freeze_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "books": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "probes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "domains": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "baseline_pending": {
+          "type": "boolean"
+        },
+        "verdict": {
+          "enum": [
+            "checkpoint",
+            "feasible",
+            "infeasible"
+          ]
+        },
+        "rates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source_id_hash": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "candidates": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "anchored": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rate": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "reason_counts": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "missing-heading": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ambiguous-heading": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "chapter-only": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "low-overlap": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "oversize": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "source-outside-library": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "missing-citations": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "resolved_by_window": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "source_id_hash",
+              "candidates",
+              "anchored",
+              "rate",
+              "reason_counts",
+              "passed"
+            ]
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "extractor_version",
+        "extractor_sha256",
+        "source_freeze_sha256",
+        "library_freeze_sha256",
+        "manifest_sha256",
+        "books",
+        "probes",
+        "domains",
+        "baseline_pending",
+        "verdict",
+        "rates"
+      ]
+    },
+    "preflight_public": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "artifact": {
+          "const": "outline-preflight"
+        },
+        "version": {
+          "const": "canonical-outline-upper-bound/1"
+        },
+        "input_freeze_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "result_freeze_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "verdict": {
+          "enum": [
+            "blocked",
+            "incomplete"
+          ]
+        },
+        "substitution_attempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "remaining_disproven_study_sources": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source_id_hash": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "role": {
+                "enum": [
+                  "study",
+                  "probe",
+                  "reserve"
+                ]
+              },
+              "denominator": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "possible": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "upper_bound": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "verdict": {
+                "enum": [
+                  "unassessed",
+                  "not-disproven",
+                  "cannot-pass-heading-gate"
+                ]
+              }
+            },
+            "required": [
+              "source_id_hash",
+              "role",
+              "denominator",
+              "possible",
+              "upper_bound",
+              "verdict"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "schema_version",
+        "artifact",
+        "version",
+        "input_freeze_sha256",
+        "result_freeze_sha256",
+        "verdict",
+        "substitution_attempts",
+        "remaining_disproven_study_sources",
+        "rates"
+      ]
+    },
+    "g1_stop_public": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "artifact": {
+          "const": "canonical-g1-stop"
+        },
+        "version": {
+          "const": "canonical-heading-coverage/G1"
+        },
+        "rule_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "freeze_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "predecessor_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "verdict": {
+          "const": "stopped-faithfulness-preflight"
+        },
+        "heading_evaluation": {
+          "const": "not-run"
+        },
+        "rates": {
+          "type": "array",
+          "minItems": 14,
+          "maxItems": 14,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source_id_hash": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "role": {
+                "enum": [
+                  "study",
+                  "probe",
+                  "reserve"
+                ]
+              },
+              "heading": {
+                "const": "not-run"
+              },
+              "character": {
+                "const": "not-run"
+              },
+              "block": {
+                "enum": [
+                  "not-run",
+                  "failed-diagnostic"
+                ]
+              },
+              "size": {
+                "const": "not-run"
+              },
+              "packet": {
+                "const": "not-built"
+              }
+            },
+            "required": [
+              "source_id_hash",
+              "role",
+              "heading",
+              "character",
+              "block",
+              "size",
+              "packet"
+            ]
+          }
+        },
+        "failure_count": {
+          "const": 1
+        },
+        "section_index": {
+          "const": "not-built"
+        },
+        "probe_index": {
+          "const": "not-built"
+        }
+      },
+      "required": [
+        "schema_version",
+        "artifact",
+        "version",
+        "rule_sha256",
+        "freeze_sha256",
+        "predecessor_sha256",
+        "verdict",
+        "heading_evaluation",
+        "rates",
+        "failure_count",
+        "section_index",
+        "probe_index"
+      ]
+    },
+    "f1_stop_public": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "artifact": {
+          "const": "canonical-f1-stop"
+        },
+        "version": {
+          "const": "canonical-fidelity/F1"
+        },
+        "heading_rule_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "fidelity_rule_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "input_freeze_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "freeze_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "verdict": {
+          "const": "stopped-heading-failure"
+        },
+        "section_index": {
+          "const": "not-built"
+        },
+        "probe_index": {
+          "const": "not-built"
+        },
+        "rates": {
+          "type": "array",
+          "minItems": 14,
+          "maxItems": 14,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source_id_hash": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "role": {
+                "enum": [
+                  "study",
+                  "probe",
+                  "reserve"
+                ]
+              },
+              "patches": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "heading": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "denominator": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "matched": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "excluded": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "coverage": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "passed": {
+                        "const": false
+                      }
+                    },
+                    "required": [
+                      "denominator",
+                      "matched",
+                      "excluded",
+                      "coverage",
+                      "passed"
+                    ]
+                  }
+                ]
+              },
+              "character": {
+                "const": "not-run"
+              },
+              "block": {
+                "const": "not-run"
+              },
+              "size": {
+                "const": "not-run"
+              },
+              "packet": {
+                "const": "not-built"
+              }
+            },
+            "required": [
+              "source_id_hash",
+              "role",
+              "patches",
+              "heading",
+              "character",
+              "block",
+              "size",
+              "packet"
+            ]
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "artifact",
+        "version",
+        "heading_rule_sha256",
+        "fidelity_rule_sha256",
+        "input_freeze_sha256",
+        "freeze_sha256",
+        "verdict",
+        "section_index",
+        "probe_index",
+        "rates"
+      ]
+    },
+    "g2_public": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "artifact",
+        "version",
+        "freeze_sha256",
+        "rule_sha256",
+        "verdict",
+        "completion",
+        "study_sections",
+        "probe_sections",
+        "rates"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 2
+        },
+        "artifact": {
+          "const": "canonical-g2-evaluation"
+        },
+        "version": {
+          "const": "canonical-heading-coverage/G2"
+        },
+        "freeze_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "rule_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "verdict": {
+          "enum": [
+            "infeasible",
+            "gates-passed"
+          ]
+        },
+        "completion": {
+          "const": "pending"
+        },
+        "study_sections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "probe_sections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rates": {
+          "type": "array",
+          "minItems": 14,
+          "maxItems": 15,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_id_hash",
+              "role",
+              "active_study",
+              "heading",
+              "character",
+              "block",
+              "size",
+              "patches",
+              "sections",
+              "packet",
+              "passed"
+            ],
+            "properties": {
+              "source_id_hash": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "role": {
+                "enum": [
+                  "study",
+                  "probe",
+                  "reserve",
+                  "probe-fallback"
+                ]
+              },
+              "active_study": {
+                "type": "boolean"
+              },
+              "heading": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "references",
+                  "denominator",
+                  "matched",
+                  "excluded",
+                  "dangling",
+                  "coverage",
+                  "passed"
+                ],
+                "properties": {
+                  "references": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "denominator": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "matched": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "excluded": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "dangling": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "coverage": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "passed": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "character": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "denominator",
+                  "represented",
+                  "coverage",
+                  "passed"
+                ],
+                "properties": {
+                  "denominator": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "represented": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "coverage": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "passed": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "block": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "assessed",
+                  "failures",
+                  "passed"
+                ],
+                "properties": {
+                  "assessed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "failures": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "passed": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "size": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "assessed",
+                  "exceptions",
+                  "failures",
+                  "passed"
+                ],
+                "properties": {
+                  "assessed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "exceptions": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "failures": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "passed": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "patches": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sections": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "packet": {
+                "type": "boolean"
+              },
+              "passed": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "s2_author_draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason",
+        "scenario",
+        "decision_request",
+        "key",
+        "acceptable_alternatives",
+        "difficulty",
+        "procedure_type",
+        "facts"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "draft",
+            "reject"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "scenario": {
+          "type": "string"
+        },
+        "decision_request": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "acceptable_alternatives": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "difficulty": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "procedure_type": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "proposition",
+              "kind",
+              "required",
+              "support_quote",
+              "acceptable_equivalents"
+            ],
+            "properties": {
+              "proposition": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "step",
+                  "prerequisite",
+                  "exception"
+                ]
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "support_quote": {
+                "type": "string"
+              },
+              "acceptable_equivalents": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

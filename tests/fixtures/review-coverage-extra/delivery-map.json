@@ -1,0 +1,14 @@
+{
+  "ops/delivery_map.mjs": "tests/delivery-map.test.mjs",
+  "ops/backlog_cli.mjs": "tests/delivery-map.test.mjs",
+  "backlog/README.md": "tests/delivery-map.test.mjs",
+  "docs/plans/durable-agent-plans.md": "tests/durable-plan-initiative-docs.test.mjs",
+  "docs/research/durable-plan.md": "tests/operator-docs.test.mjs",
+  "docs/plans/model-routing.md": "tests/operator-docs.test.mjs",
+  "docs/research/model-routing-probes.md": "tests/operator-docs.test.mjs",
+  "tests/helpers/backlog-fixture.mjs": "tests/delivery-map.test.mjs",
+  "tests/helpers/child-status.mjs": [
+    "tests/delivery-map.test.mjs",
+    "tests/router-rules.test.mjs"
+  ]
+}

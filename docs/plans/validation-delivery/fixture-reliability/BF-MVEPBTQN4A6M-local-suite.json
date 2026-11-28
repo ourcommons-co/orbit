@@ -1,0 +1,211 @@
+{
+  "command": "orbit load run --priority program -- env -u NO_COLOR -u CHAIN_REPO_ROOT npm test",
+  "revision": "2ac9a74ae9d5a5bc23a5b13f25b1f303474d8811",
+  "status_at_launch": "",
+  "pre": {
+    "reading": {
+      "at": 1792474405997,
+      "memory": {
+        "level": 1,
+        "name": "normal",
+        "reclaimable_pages": 271351,
+        "page_size": 16384,
+        "source": "kern.memorystatus_vm_pressure_level"
+      },
+      "cpu_idle_pct": 72,
+      "gpu": {
+        "utilization_pct": 1,
+        "devices": [
+          {
+            "utilization_pct": 1
+          }
+        ],
+        "source": "ioreg"
+      },
+      "processes": {
+        "count": 445,
+        "limit": 2666
+      },
+      "cpu_cores": 8,
+      "cpu_sample_pct": 97,
+      "cpu_load1": 2.26
+    },
+    "verdict": "fit",
+    "refusals": [],
+    "unreadable": [],
+    "load": {
+      "level": "warn",
+      "resource": "git-maintenance",
+      "block": [],
+      "warn": [
+        {
+          "code": "git-maintenance",
+          "detail": "Automatic git maintenance is enabled or unset in the main checkout (<home>/orbit-dev/.git). Disable it with: git --git-dir '<home>/orbit-dev/.git' config maintenance.auto false; git --git-dir '<home>/orbit-dev/.git' config gc.auto 0"
+        }
+      ]
+    },
+    "history_verification": {
+      "before_count": 55625,
+      "after_count": 55626,
+      "at": 1792474405997,
+      "appended": true,
+      "sample": {
+        "at": 1792474405997,
+        "memory": {
+          "level": 1,
+          "name": "normal",
+          "reclaimable_pages": 271351,
+          "page_size": 16384,
+          "source": "kern.memorystatus_vm_pressure_level"
+        },
+        "cpu_idle_pct": 72,
+        "gpu": {
+          "utilization_pct": 1,
+          "devices": [
+            {
+              "utilization_pct": 1
+            }
+          ],
+          "source": "ioreg"
+        },
+        "processes": {
+          "count": 445,
+          "limit": 2666
+        },
+        "cpu_cores": 8,
+        "cpu_sample_pct": 97,
+        "cpu_load1": 2.26,
+        "attribution": "process-tree",
+        "units": [
+          {
+            "id": "fdf9a71db98fe7d9/2026-10-20-1-fixtures-0-2/7",
+            "run": "2026-10-20-1-fixtures-0-2",
+            "unit": 7,
+            "plan_unit": "pty-teardown-drain",
+            "kind": "bugfix",
+            "running": true,
+            "pid": 9642,
+            "launched_at": "2026-10-20T05:24:25Z",
+            "started_at": 1792473954000,
+            "load": {
+              "memory_bytes": 861421568,
+              "cpu_cores": 0.45199999999999996,
+              "processes": 8
+            }
+          }
+        ],
+        "untracked": {
+          "memory_bytes": 8320057344,
+          "cpu_cores": 0.15100000000000002,
+          "processes": 437
+        },
+        "state_errors": []
+      }
+    }
+  },
+  "start_utc": "2026-10-20T05:33:26.720Z",
+  "end_utc": "2026-10-20T05:42:16.897Z",
+  "exit": 0,
+  "signal": null,
+  "post": {
+    "reading": {
+      "at": 1792474937472,
+      "memory": {
+        "level": 1,
+        "name": "normal",
+        "reclaimable_pages": 222509,
+        "page_size": 16384,
+        "source": "kern.memorystatus_vm_pressure_level"
+      },
+      "cpu_idle_pct": 61,
+      "gpu": {
+        "utilization_pct": 0,
+        "devices": [
+          {
+            "utilization_pct": 0
+          }
+        ],
+        "source": "ioreg"
+      },
+      "processes": {
+        "count": 454,
+        "limit": 2666
+      },
+      "cpu_cores": 8,
+      "cpu_sample_pct": 91,
+      "cpu_load1": 3.15
+    },
+    "verdict": "fit",
+    "refusals": [],
+    "unreadable": [],
+    "load": {
+      "level": "warn",
+      "resource": "git-maintenance",
+      "block": [],
+      "warn": [
+        {
+          "code": "git-maintenance",
+          "detail": "Automatic git maintenance is enabled or unset in the main checkout (<home>/orbit-dev/.git). Disable it with: git --git-dir '<home>/orbit-dev/.git' config maintenance.auto false; git --git-dir '<home>/orbit-dev/.git' config gc.auto 0"
+        }
+      ]
+    },
+    "history_verification": {
+      "before_count": 55651,
+      "after_count": 55652,
+      "at": 1792474937472,
+      "appended": true,
+      "sample": {
+        "at": 1792474937472,
+        "memory": {
+          "level": 1,
+          "name": "normal",
+          "reclaimable_pages": 222509,
+          "page_size": 16384,
+          "source": "kern.memorystatus_vm_pressure_level"
+        },
+        "cpu_idle_pct": 61,
+        "gpu": {
+          "utilization_pct": 0,
+          "devices": [
+            {
+              "utilization_pct": 0
+            }
+          ],
+          "source": "ioreg"
+        },
+        "processes": {
+          "count": 454,
+          "limit": 2666
+        },
+        "cpu_cores": 8,
+        "cpu_sample_pct": 91,
+        "cpu_load1": 3.15,
+        "attribution": "process-tree",
+        "units": [
+          {
+            "id": "fdf9a71db98fe7d9/2026-10-20-1-fixtures-0-2/7",
+            "run": "2026-10-20-1-fixtures-0-2",
+            "unit": 7,
+            "plan_unit": "pty-teardown-drain",
+            "kind": "bugfix",
+            "running": true,
+            "pid": 9642,
+            "launched_at": "2026-10-20T05:24:25Z",
+            "started_at": 1792473954000,
+            "load": {
+              "memory_bytes": 672104448,
+              "cpu_cores": 0.627,
+              "processes": 8
+            }
+          }
+        ],
+        "untracked": {
+          "memory_bytes": 7137099776,
+          "cpu_cores": 0.10800000000000001,
+          "processes": 446
+        },
+        "state_errors": []
+      }
+    }
+  }
+}

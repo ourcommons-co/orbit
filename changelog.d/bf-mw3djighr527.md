@@ -1,0 +1,1 @@
+- `orbit update` makes Codex seedlings recheck their policy after routing, denies relocated Codex logins, accepts symlinked ideas folders and spaced permission flags, and refuses saved Codex resumes whose policy cannot be inspected. Reopen with the launch command's `--fresh` to keep the note and start a checked new session; these security checks have no opt-out.

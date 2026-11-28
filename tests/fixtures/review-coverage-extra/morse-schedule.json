@@ -1,0 +1,20 @@
+{
+  "lib/morse/schedule.mjs": [
+    "tests/morse-schedule.test.mjs"
+  ],
+  "lib/morse/store.mjs": [
+    "tests/morse-schedule.test.mjs"
+  ],
+  "ops/morse.mjs": [
+    "tests/morse-schedule.test.mjs"
+  ],
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/morse-schedule.test.mjs"
+  ],
+  "tests/helpers/ops-fixture.mjs": [
+    "tests/morse-schedule.test.mjs"
+  ],
+  "lib/morse/host.mjs": [
+    "tests/morse-schedule.test.mjs"
+  ]
+}

@@ -1,0 +1,1 @@
+- New `orbit maintain`: an opt-in tick that fast-forwards each opted-in project's main checkout every 15 minutes through PULL's automatic path (freezes, clean and on-base checks, launch.lock), recording pulls and refusals in Ops activity; a pull runs the project's post-merge hook. Nothing changes until `orbit maintain on`; `orbit maintain off --machine` removes it.

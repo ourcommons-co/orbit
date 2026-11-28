@@ -1,0 +1,1 @@
+- Task readiness can require spec blocks for open feature, bugfix, refactor and hook tasks: adopters opt in with `backlog.requireSpec: true` in `.orbit/config.json`. Orbit enables it for its own backlog; set `false` to restore warning-only readiness. Starter creation remains controlled separately by `backlog.specBlock`.

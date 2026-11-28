@@ -1,0 +1,7 @@
+{
+  "ops/program_claims.mjs": ["tests/program-boundary.test.mjs", "tests/dispatch-headless.test.mjs"],
+  "ops/agents.zsh": "tests/autonomy-flags.test.mjs",
+  "ops/backlog_view.mjs": "tests/ops-worktrees.test.mjs",
+  "chain/program-claims.mjs": "tests/program-boundary.test.mjs",
+  "chain/ready.mjs": "tests/program-boundary.test.mjs"
+}

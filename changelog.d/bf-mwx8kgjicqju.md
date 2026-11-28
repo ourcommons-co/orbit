@@ -1,0 +1,1 @@
+- `orbit update` makes Router child and dispatch metadata fail earlier with a named field when it violates durable text bounds; valid identifiers remain unchanged. There is no validation bypass: correct the reported metadata before retrying.

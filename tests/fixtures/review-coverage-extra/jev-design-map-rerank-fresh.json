@@ -1,0 +1,37 @@
+{
+  "docs/research/design-map-jev-rerank-fresh.md": [
+    "tests/jev-design-map-rerank-fresh.test.mjs",
+    "tests/ops-test-affected.test.mjs"
+  ],
+  "docs/research/design-map-jev-rerank-fresh/candidates.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-jev-rerank-fresh/candidates.json": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-jev-rerank-fresh/judge.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-jev-rerank-fresh/judgments-jev.json": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-jev-rerank-fresh/metrics.mjs": [
+    "tests/jev-design-map-rerank-fresh.test.mjs",
+    "tests/ops-test-affected.test.mjs"
+  ],
+  "docs/research/design-map-retrieval-fresh/metrics.mjs": [
+    "tests/jev-design-map-rerank-fresh.test.mjs",
+    "tests/ops-test-affected.test.mjs"
+  ],
+  "docs/research/design-map-retrieval-fresh/rank.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-retrieval-fresh/judge.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-retrieval-fresh/queries.json": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-retrieval-fresh/rankings.json": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-retrieval-fresh/judgments.json": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-combined/measure.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-dev/compare-rerank-inputs.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "experiments/jev/design-map-rerank-fresh.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "experiments/jev/results/design-map-rerank-fresh.json": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "experiments/jev/replay/design-map-rerank-fresh.json": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "ops/design_map.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "ops/design_map_confined.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "ops/design_map_embeddings.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "ops/design_map_maps.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "ops/design_map_rerank.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "ops/design_map_resident.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "ops/design_map_vectors.mjs": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-dev/queries.json": "tests/jev-design-map-rerank-fresh.test.mjs",
+  "docs/research/design-map-retrieval/queries.json": "tests/jev-design-map-rerank-fresh.test.mjs"
+}

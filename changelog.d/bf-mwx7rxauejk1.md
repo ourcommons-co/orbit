@@ -1,0 +1,1 @@
+- The next `orbit update` makes Router task summaries, criteria, scope and diagnostic text safe for the durable handoff: controls become spaces, truncation preserves Unicode characters, and remaining text refusals name the field and limit. Automatic routing can be disabled with `router.mode: fixed` in the project's configuration; durable validation remains strict.

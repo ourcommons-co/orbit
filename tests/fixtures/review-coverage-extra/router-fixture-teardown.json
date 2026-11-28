@@ -1,0 +1,4 @@
+{
+  "tests/helpers/owned-processes.mjs": "tests/router-managed-child.test.mjs",
+  "tests/helpers/probe.mjs": "tests/router-managed-child.test.mjs"
+}

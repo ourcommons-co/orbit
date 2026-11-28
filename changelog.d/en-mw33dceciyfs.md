@@ -1,0 +1,1 @@
+- After `orbit update`, routed interactive, BATCH and headless launches report the model, provider and effort the harness applied when native evidence is available. Headless stage receipts use the same evidence. Set `router.mode` to `fixed` to keep launches on the configured defaults.

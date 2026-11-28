@@ -1,0 +1,6 @@
+{
+  "ops/design_map_distill.mjs": "tests/design-map-project.test.mjs",
+  "ops/design_map_execution.mjs": ["tests/design-map-dev.test.mjs", "tests/operator-docs.test.mjs"],
+  "ops/design_map_refresh.mjs": "tests/operator-docs.test.mjs",
+  "chain/headroom.mjs": ["tests/design-map-dev.test.mjs", "tests/design-map-project.test.mjs"]
+}

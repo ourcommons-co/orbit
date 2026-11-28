@@ -1,0 +1,1 @@
+- The next `orbit update` adds `orbit chain briefs-report --units` to link brief versions to local unit handovers, agent logs and PRs, with trace fields also in `--json`; omit `--units` to keep the existing table. Paths stay local and are never persisted.

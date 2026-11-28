@@ -1,0 +1,52 @@
+{
+  "lib/durable-plan.mjs": [
+    "tests/durable-plan-store.test.mjs",
+    "tests/durable-plan-cli.test.mjs"
+  ],
+  "lib/durable-plan-store.mjs": "tests/durable-plan-store.test.mjs",
+  "ops/plan.mjs": [
+    "tests/durable-plan-cli.test.mjs",
+    "tests/durable-plan-claude-capability.test.mjs"
+  ],
+  "bin/orbit": "tests/durable-plan-cli.test.mjs",
+  "lib/operator-help.mjs": [
+    "tests/durable-plan-docs.test.mjs",
+    "tests/durable-plan-claude-capability.test.mjs"
+  ],
+  "docs/DURABLE-PLAN.md": [
+    "tests/durable-plan-docs.test.mjs",
+    "tests/operator-docs.test.mjs",
+    "tests/durable-plan-claude-capability.test.mjs"
+  ],
+  "docs/README.md": "tests/durable-plan-docs.test.mjs",
+  "CHANGELOG.md": "tests/durable-plan-docs.test.mjs",
+  "tests/helpers/durable-plan-fixture.mjs": [
+    "tests/durable-plan-claude-capability.test.mjs",
+    "tests/durable-plan-claude-restore.test.mjs",
+    "tests/durable-plan-claude.test.mjs",
+    "tests/durable-plan-cli.test.mjs",
+    "tests/durable-plan-docs.test.mjs",
+    "tests/durable-plan-store.test.mjs"
+  ],
+  "tests/helpers/child-status.mjs": [
+    "tests/durable-plan-claude.test.mjs",
+    "tests/durable-plan-cli.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "docs/superpowers/specs/2026-11-02-model-routing-design.md": "tests/durable-plan-docs.test.mjs",
+  "lib/durable-plan-claude.mjs": [
+    "tests/durable-plan-claude.test.mjs",
+    "tests/durable-plan-claude-restore.test.mjs",
+    "tests/durable-plan-claude-capability.test.mjs"
+  ],
+  "plugin/hooks/durable-plan.mjs": [
+    "tests/durable-plan-claude.test.mjs",
+    "tests/durable-plan-claude-restore.test.mjs",
+    "tests/durable-plan-claude-capability.test.mjs"
+  ],
+  "tests/helpers/durable-plan-claude-fixture.mjs": [
+    "tests/durable-plan-claude.test.mjs",
+    "tests/durable-plan-claude-restore.test.mjs",
+    "tests/durable-plan-claude-capability.test.mjs"
+  ]
+}

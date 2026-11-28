@@ -1,0 +1,145 @@
+{
+  "task": "RS-MVUBTHCDWW48",
+  "observed_date": "2026-10-30",
+  "mirror_version": "0.1.1",
+  "provenance": "Selected fields from all seven react_entry AgentMessage records, decoded read-only with the installed Mirror protobuf; context-window and approval payloads omitted. No HTTP interception.",
+  "workspace": "an operator-trusted probe folder",
+  "endpoint": "https://api.reflection.ai/openai/v1",
+  "credential_env": "REFLECTION_API_KEY",
+  "invocation": [
+    "mirror",
+    "exec",
+    "--no-update",
+    "--api",
+    "reflection",
+    "--model",
+    "Beam-1.0-501B-A23B",
+    "--approval-mode",
+    "auto",
+    "--reasoning-effort",
+    "low",
+    "--max-iterations",
+    "2",
+    "--max-tokens",
+    "512",
+    "Call the shell tool exactly once with the command `printf READY`. Do not read files or call any other tool. After receiving the shell result, reply with exactly READY and stop."
+  ],
+  "exit_code": 0,
+  "stdout": "READY\n",
+  "stderr": "mirror: session 56858ba1068b4d3b90ab129f09768500\n",
+  "elapsed_seconds": 3.459,
+  "config_unchanged": true,
+  "probe_folder_entry_count_after": 0,
+  "records": [
+    {
+      "sequence": 1,
+      "type": "context_window"
+    },
+    {
+      "sequence": 2,
+      "type": "chat",
+      "chat": {
+        "user": {
+          "content": "Call the shell tool exactly once with the command `printf READY`. Do not read files or call any other tool. After receiving the shell result, reply with exactly READY and stop."
+        },
+        "success": true
+      },
+      "turn_id": "9ccd12a4-9369-49b2-9f4f-03871fa8ca11"
+    },
+    {
+      "sequence": 3,
+      "type": "chat",
+      "chat": {
+        "assistant": {
+          "tool_calls": [
+            {
+              "id": "call-1e252e23-7c33-4a83-89f3-467e550753e6",
+              "type": "function",
+              "function": {
+                "name": "bash",
+                "arguments": "{\"command\": \"printf READY\"}"
+              }
+            }
+          ],
+          "reasoning_content": "The user wants me to call the shell tool exactly once with `printf READY`, then reply READY."
+        },
+        "usage": {
+          "prompt_tokens": "5090",
+          "completion_tokens": "42",
+          "cached_tokens": "64"
+        },
+        "success": true
+      },
+      "inference": {
+        "model": "Beam-1.0-501B-A23B",
+        "api": "reflection",
+        "base_url": "",
+        "reasoning_effort": "low"
+      },
+      "turn_id": "9ccd12a4-9369-49b2-9f4f-03871fa8ca11"
+    },
+    {
+      "sequence": 4,
+      "type": "tool_approval"
+    },
+    {
+      "sequence": 5,
+      "type": "tool_approval"
+    },
+    {
+      "sequence": 6,
+      "type": "chat",
+      "chat": {
+        "tool": {
+          "tool_call_id": "call-1e252e23-7c33-4a83-89f3-467e550753e6",
+          "content": "READY\n[Completed in 0.0s]",
+          "name": "bash"
+        },
+        "display": "printf READY",
+        "success": true
+      },
+      "turn_id": "9ccd12a4-9369-49b2-9f4f-03871fa8ca11"
+    },
+    {
+      "sequence": 7,
+      "type": "chat",
+      "chat": {
+        "assistant": {
+          "content": "READY",
+          "reasoning_content": "The shell returned READY. Now reply exactly READY and stop."
+        },
+        "usage": {
+          "prompt_tokens": "5154",
+          "completion_tokens": "23",
+          "cached_tokens": "5056"
+        },
+        "success": true
+      },
+      "inference": {
+        "model": "Beam-1.0-501B-A23B",
+        "api": "reflection",
+        "base_url": "",
+        "reasoning_effort": "low"
+      },
+      "turn_id": "9ccd12a4-9369-49b2-9f4f-03871fa8ca11"
+    }
+  ],
+  "usage": {
+    "turns": 1,
+    "completed_model_requests": 2,
+    "shell_tool_calls": 1,
+    "prompt_tokens": 10244,
+    "cached_tokens": 5120,
+    "completion_tokens": 65,
+    "http_attempt_count": null,
+    "reported_cost_usd": null
+  },
+  "budget": {
+    "turn_limit": 3,
+    "limit_usd": 1,
+    "spend_usd": 0,
+    "basis": "Reflection public beta access is free, subject to daily usage limits; published policy read 2026-10-30, not an account invoice or a Mirror cost measurement.",
+    "source": "https://reflection.ai/legal/beta-pricing-information"
+  },
+  "verdict": "The native route runs a tool-using Beam turn."
+}

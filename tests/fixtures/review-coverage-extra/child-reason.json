@@ -1,0 +1,10 @@
+{
+  "ops/backlog_cli.mjs": "tests/child-reason.test.mjs",
+  "ops/found.mjs": "tests/child-reason.test.mjs",
+  "ops/unblock.mjs": "tests/child-reason.test.mjs",
+  "ops/design_map_embeddings.mjs": "tests/child-reason.test.mjs",
+  "ops/design_map_rerank.mjs": "tests/child-reason.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/child-reason.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/child-reason.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/child-reason.test.mjs"
+}

@@ -1,0 +1,58 @@
+{
+ "idea": "retry-queue-for-failed-webhooks",
+ "provider": "codex",
+ "condition": "B",
+ "seconds": 40.2,
+ "usage": {
+  "input_tokens": 56306,
+  "cached_input_tokens": 24832,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 1001,
+  "reasoning_output_tokens": 213
+ },
+ "cost_usd": null,
+ "questions": [
+  {
+   "question": "How will each worker verify that it is using the intended environment, database and customer destination before delivering anything?",
+   "why": "Running beside the web server does not establish how a separately started worker validates its configuration and customer boundaries."
+  },
+  {
+   "question": "How will workers atomically claim deliveries and record ownership so that only the current owner can retry, reschedule or delete a row?",
+   "why": "The proposed shared table needs an explicit ownership rule covering concurrent workers and cleanup."
+  },
+  {
+   "question": "Does \u201cevery minute\u201d mean checking for deliveries whose next-attempt time has arrived, and what should happen when an attempt runs longer than a minute or reaches the one-day cutoff?",
+   "why": "Retry readiness, attempt timeouts and expiry need separate rules that still hold when processing is slow."
+  },
+  {
+   "question": "How should we distinguish a confirmed rejection from an unknown outcome, such as a timeout after the customer may have accepted the event or a failed database read?",
+   "why": "An unknown outcome needs an explicit policy rather than silently being treated as a definite failure or success."
+  },
+  {
+   "question": "If a worker pauses, its delivery is reassigned, and it resumes, what prevents it from sending or deleting work now owned by another worker?",
+   "why": "Ownership expiry alone leaves the behavior of a returning worker unresolved."
+  },
+  {
+   "question": "What delivery guarantee do customers need across crashes before a failed delivery is saved and after an endpoint accepts it but before its row is deleted?",
+   "why": "This determines whether delivery intent must be recorded with the original event and whether customers need stable event IDs for deduplication."
+  },
+  {
+   "question": "What global and per-customer limits should govern retries, database connections and stored backlog, including rate-limit responses and deliveries still failing after a day?",
+   "why": "Adding workers needs bounded resource use, customer fairness and a defined route for exhausted retries."
+  },
+  {
+   "question": "What shared definition of delivery status should the worker and dashboard use, and what evidence should support retain after successful rows are deleted?",
+   "why": "The dashboard needs consistent status rules and enough history to explain what happened to a reported delivery."
+  },
+  {
+   "question": "Which observable outcomes must tests prove when workers race, crash, lose database access or receive an ambiguous endpoint response?",
+   "why": "These checks would demonstrate recovery and ownership behavior rather than merely showing that retries run."
+  },
+  {
+   "question": "What measured improvement would justify the new table, worker process and dashboard: fewer lost events, faster recovery or fewer support tickets, against what current baseline?",
+   "why": "A workflow-level target lets us judge the proposal's benefit against its operational cost and the cost of leaving delivery unchanged."
+  }
+ ],
+ "error": null,
+ "pointer_in_brief": true
+}

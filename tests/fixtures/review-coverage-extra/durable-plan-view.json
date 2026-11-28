@@ -1,0 +1,38 @@
+{
+  "CHANGELOG.md": "tests/durable-plan-view-docs.test.mjs",
+  "docs/DURABLE-PLAN.md": "tests/durable-plan-view-docs.test.mjs",
+  "docs/OPS-MENU.md": [
+    "tests/durable-plan-tab.test.mjs",
+    "tests/durable-plan-view-docs.test.mjs"
+  ],
+  "docs/plans/durable-agent-plans.md": "tests/durable-plan-view-docs.test.mjs",
+  "lib/durable-plan-observations.mjs": "tests/durable-plan-observations.test.mjs",
+  "lib/durable-plan.mjs": "tests/durable-plan-observations.test.mjs",
+  "lib/operator-help.mjs": "tests/durable-plan-view-docs.test.mjs",
+  "lib/router/supervisor.mjs": "tests/durable-plan-view.test.mjs",
+  "ops/backlog_state.mjs": [
+    "tests/durable-plan-observations.test.mjs",
+    "tests/durable-plan-tab.test.mjs"
+  ],
+  "ops/durable_plan_view.mjs": [
+    "tests/durable-plan-observations.test.mjs",
+    "tests/durable-plan-view.test.mjs"
+  ],
+  "ops/markdown_view.mjs": "tests/durable-plan-view.test.mjs",
+  "tests/helpers/backlog-zsh-fixture.mjs": "tests/durable-plan-tab.test.mjs",
+  "tests/helpers/child-status.mjs": [
+    "tests/durable-plan-observations.test.mjs",
+    "tests/durable-plan-tab.test.mjs",
+    "tests/durable-plan-view.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "tests/helpers/durable-plan-fixture.mjs": [
+    "tests/durable-plan-observations.test.mjs",
+    "tests/durable-plan-tab.test.mjs",
+    "tests/durable-plan-view.test.mjs"
+  ],
+  "tests/helpers/hermetic-env.mjs": [
+    "tests/durable-plan-tab.test.mjs",
+    "tests/router-rules.test.mjs"
+  ]
+}

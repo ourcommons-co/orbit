@@ -1,0 +1,5 @@
+- `orbit update` lets BACKLOG's Ready lens mark several tasks and dispatch them from one review.
+  - Marking: Tab marks a row and moves on; Shift-Tab still steps through the lenses. Ctrl-A marks every row, and a click marks the row it lands on.
+  - Dispatching: Ctrl-D with marks shows the review. It is a chord rather than `d`, because typed letters filter the list. It lists what starts now under the drain grant's worker ceiling, what waits for a slot (not launched now) and what is refused, with the reason.
+  - Confirming launches each task that can start through the usual headless dispatch, under the shared admission. Escape launches nothing.
+  - Only in the Ready lens does Tab mark rather than step lenses. There is no opt-out; without marks, Ctrl-D and Tab behave as before.

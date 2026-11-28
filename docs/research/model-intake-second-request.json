@@ -1,0 +1,1032 @@
+{
+  "schema": "beam-second-request-probe/1",
+  "date": "2026-10-30",
+  "codex_version": "0.165.0",
+  "model": "reflection/beam-1.0-501b-a23b",
+  "endpoint": "https://openrouter.ai/api/v1/responses",
+  "prompt": "Run exactly one exec_command tool call with command `printf READY`, then reply with exactly READY. Do not read files or call any other tool.",
+  "capture": "Private loopback relay forwarded request bodies with only max_output_tokens=256 added; no authentication headers retained. Excerpts omit instructions, tool schemas, machine paths and account fields. SHA-256 values identify the complete captured JSON before excerpting.",
+  "budget": {
+    "limit_usd": 1,
+    "max_requests": 24,
+    "max_request_bytes": 80000,
+    "max_output_tokens": 256,
+    "max_input_usd_per_million": 0.4,
+    "max_output_usd_per_million": 1.2,
+    "reserved_ceiling_usd": 0.7753728,
+    "actual_request_count": 20,
+    "actual_count_ceiling_usd": 0.646144,
+    "reported_cost_usd": 0.00842552,
+    "reported_input_tokens": 47332,
+    "reported_output_tokens": 330,
+    "failed_requests_usage": "not returned; included in conservative ceiling"
+  },
+  "baseline_request_shape": {
+    "keys": [
+      "model",
+      "stream",
+      "input",
+      "tools",
+      "tool_choice",
+      "parallel_tool_calls",
+      "reasoning",
+      "store",
+      "include",
+      "prompt_cache_key",
+      "client_metadata",
+      "max_output_tokens"
+    ],
+    "stream": true,
+    "store": false,
+    "tool_choice": "auto",
+    "parallel_tool_calls": true,
+    "tool_count": 9,
+    "input_prefix_roles": [
+      "developer",
+      "developer",
+      "user",
+      "user"
+    ],
+    "reasoning": {
+      "summary": "auto"
+    },
+    "include": [
+      "reasoning.encrypted_content"
+    ]
+  },
+  "requests": [
+    {
+      "number": 1,
+      "label": "baseline-first",
+      "request": {
+        "bytes": 39700,
+        "sha256": "59f931718c503ddd91d49dfcfd7e8c229c761bd647f5f3f632c409d9cc1ade18",
+        "non_input_sha256": "55069091ebe70ba3605e0991cc7ca6d234ef5f331035e44b412d980d35038035",
+        "message_prefix_sha256": "cd1b446f07f67511688eee861e4f2bfb94b8dc001a3992941bdbbad5c9afc1b9",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.completed",
+        "generation_id": "gen-1793320707-kTvVvGtx4QtVQXbmZ3QZ",
+        "error": null,
+        "output_types": [
+          "reasoning",
+          "function_call"
+        ],
+        "usage": {
+          "input_tokens": 7887,
+          "input_tokens_details": {
+            "cached_tokens": 32
+          },
+          "output_tokens": 50,
+          "output_tokens_details": {
+            "reasoning_tokens": 27
+          },
+          "total_tokens": 7937,
+          "cost": 0.00320328,
+          "cost_details": {
+            "upstream_inference_cost": 0.00320328,
+            "upstream_inference_input_cost": 0.00314328,
+            "upstream_inference_output_cost": 6e-05
+          }
+        },
+        "function_calls": [
+          {
+            "name": "exec_command",
+            "arguments": "{\"cmd\":\"printf READY\"}"
+          }
+        ]
+      }
+    },
+    {
+      "number": 2,
+      "label": "baseline-second",
+      "request": {
+        "bytes": 40380,
+        "sha256": "3b4fb5ecad24f4b210d2f03cec0e1012afa7d04d036b62cfc8379bb95fcdd49d",
+        "non_input_sha256": "55069091ebe70ba3605e0991cc7ca6d234ef5f331035e44b412d980d35038035",
+        "message_prefix_sha256": "cd1b446f07f67511688eee861e4f2bfb94b8dc001a3992941bdbbad5c9afc1b9",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256,
+        "replayed_items": [
+          {
+            "type": "reasoning",
+            "id": "rs_tmp_s4rbdttcny",
+            "summary": [],
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "The user wants me to run exactly one exec_command with command `printf READY`, then reply with exactly READY. Let me do that."
+              }
+            ],
+            "encrypted_content": null
+          },
+          {
+            "type": "function_call",
+            "status": "completed",
+            "id": "fc_tmp_72bqwtobr9f",
+            "name": "exec_command",
+            "arguments": "{\"cmd\":\"printf READY\"}",
+            "call_id": "call_1fb3081e0ec4436093edaa4e"
+          },
+          {
+            "type": "function_call_output",
+            "id": "fco_01a18a3e-6d0d-7151-a22b-e6ab680bdbcf",
+            "call_id": "call_1fb3081e0ec4436093edaa4e",
+            "output": "Chunk ID: ef89ef\nWall time: 0.0000 seconds\nProcess exited with code 0\nOriginal token count: 2\nOutput:\nREADY"
+          }
+        ]
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.failed",
+        "generation_id": "gen-1793320709-FsSTMIIbzwauQM7OrnEq",
+        "error": {
+          "code": "invalid_prompt",
+          "message": "Model call failed: invalid request (400)"
+        },
+        "output_types": [],
+        "usage": null
+      }
+    },
+    {
+      "number": 3,
+      "label": "no-reasoning",
+      "request": {
+        "bytes": 40123,
+        "sha256": "2809cc5e8fbeb5ca0ca7cd4579ac4673af7f6c9457aa6cd1549de36bc560f087",
+        "non_input_sha256": "55069091ebe70ba3605e0991cc7ca6d234ef5f331035e44b412d980d35038035",
+        "message_prefix_sha256": "cd1b446f07f67511688eee861e4f2bfb94b8dc001a3992941bdbbad5c9afc1b9",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256,
+        "replayed_items": [
+          {
+            "type": "function_call",
+            "status": "completed",
+            "id": "fc_tmp_72bqwtobr9f",
+            "name": "exec_command",
+            "arguments": "{\"cmd\":\"printf READY\"}",
+            "call_id": "call_1fb3081e0ec4436093edaa4e"
+          },
+          {
+            "type": "function_call_output",
+            "id": "fco_01a18a3e-6d0d-7151-a22b-e6ab680bdbcf",
+            "call_id": "call_1fb3081e0ec4436093edaa4e",
+            "output": "Chunk ID: ef89ef\nWall time: 0.0000 seconds\nProcess exited with code 0\nOriginal token count: 2\nOutput:\nREADY"
+          }
+        ],
+        "only_change_from_request_2": {
+          "remove_input_types": [
+            "reasoning"
+          ]
+        }
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.failed",
+        "generation_id": "gen-1793320734-eVa7mh6NDcpirjNGl2k3",
+        "error": {
+          "code": "invalid_prompt",
+          "message": "Model call failed: invalid request (400)"
+        },
+        "output_types": [],
+        "usage": null
+      }
+    },
+    {
+      "number": 4,
+      "label": "no-output",
+      "request": {
+        "bytes": 40134,
+        "sha256": "4aeaac009202c7d384b959f854625dfdb8471c7257a937af2e2e9ddd917544b7",
+        "non_input_sha256": "55069091ebe70ba3605e0991cc7ca6d234ef5f331035e44b412d980d35038035",
+        "message_prefix_sha256": "cd1b446f07f67511688eee861e4f2bfb94b8dc001a3992941bdbbad5c9afc1b9",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256,
+        "replayed_items": [
+          {
+            "type": "reasoning",
+            "id": "rs_tmp_s4rbdttcny",
+            "summary": [],
+            "content": [
+              {
+                "type": "reasoning_text",
+                "text": "The user wants me to run exactly one exec_command with command `printf READY`, then reply with exactly READY. Let me do that."
+              }
+            ],
+            "encrypted_content": null
+          },
+          {
+            "type": "function_call",
+            "status": "completed",
+            "id": "fc_tmp_72bqwtobr9f",
+            "name": "exec_command",
+            "arguments": "{\"cmd\":\"printf READY\"}",
+            "call_id": "call_1fb3081e0ec4436093edaa4e"
+          }
+        ],
+        "only_change_from_request_2": {
+          "remove_input_types": [
+            "function_call_output"
+          ]
+        }
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.completed",
+        "generation_id": "gen-1793320747-vb5HRurJmvy82uke2bYY",
+        "error": null,
+        "output_types": [
+          "reasoning",
+          "function_call"
+        ],
+        "usage": {
+          "input_tokens": 7892,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens": 56,
+          "output_tokens_details": {
+            "reasoning_tokens": 39
+          },
+          "total_tokens": 7948,
+          "cost": 0.002029,
+          "cost_details": {
+            "upstream_inference_cost": 0.002029,
+            "upstream_inference_input_cost": 0.001973,
+            "upstream_inference_output_cost": 5.6e-05
+          }
+        },
+        "function_calls": [
+          {
+            "name": "exec_command",
+            "arguments": "{\"cmd\": \"printf READY\"}"
+          }
+        ]
+      }
+    },
+    {
+      "number": 5,
+      "label": "no-both",
+      "request": {
+        "bytes": 39877,
+        "sha256": "ddd8ebbec846f8e494bf7cd3aa17f8d34ee5a46fd1bf1ec2bc992f0494351a1b",
+        "non_input_sha256": "55069091ebe70ba3605e0991cc7ca6d234ef5f331035e44b412d980d35038035",
+        "message_prefix_sha256": "cd1b446f07f67511688eee861e4f2bfb94b8dc001a3992941bdbbad5c9afc1b9",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "function_call"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256,
+        "replayed_items": [
+          {
+            "type": "function_call",
+            "status": "completed",
+            "id": "fc_tmp_72bqwtobr9f",
+            "name": "exec_command",
+            "arguments": "{\"cmd\":\"printf READY\"}",
+            "call_id": "call_1fb3081e0ec4436093edaa4e"
+          }
+        ],
+        "only_change_from_request_2": {
+          "remove_input_types": [
+            "reasoning",
+            "function_call_output"
+          ]
+        }
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.completed",
+        "generation_id": "gen-1793320749-Q4T3ia4JJkvs0yLSTeIv",
+        "error": null,
+        "output_types": [
+          "reasoning",
+          "function_call"
+        ],
+        "usage": {
+          "input_tokens": 7892,
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens": 56,
+          "output_tokens_details": {
+            "reasoning_tokens": 39
+          },
+          "total_tokens": 7948,
+          "cost": 0.002029,
+          "cost_details": {
+            "upstream_inference_cost": 0.002029,
+            "upstream_inference_input_cost": 0.001973,
+            "upstream_inference_output_cost": 5.6e-05
+          }
+        },
+        "function_calls": [
+          {
+            "name": "exec_command",
+            "arguments": "{\"cmd\": \"printf READY\"}"
+          }
+        ]
+      }
+    },
+    {
+      "number": 6,
+      "label": "no-output-id",
+      "request": {
+        "bytes": 40332,
+        "sha256": "007b6faa644aea7e882ca2562bd7a13b7e7ca66390d5f060d82679f3013bbebf",
+        "non_input_sha256": "55069091ebe70ba3605e0991cc7ca6d234ef5f331035e44b412d980d35038035",
+        "message_prefix_sha256": "cd1b446f07f67511688eee861e4f2bfb94b8dc001a3992941bdbbad5c9afc1b9",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.failed",
+        "generation_id": "gen-1793320762-v73jx6JpKMjtErHk4ExA",
+        "error": {
+          "code": "invalid_prompt",
+          "message": "Model call failed: invalid request (400)"
+        },
+        "output_types": [],
+        "usage": null
+      }
+    },
+    {
+      "number": 7,
+      "label": "no-call-ids",
+      "request": {
+        "bytes": 40306,
+        "sha256": "44e4f605b961faaac48c10239036053785ad2d74fb0ad92c3bff4868cad61d77",
+        "non_input_sha256": "55069091ebe70ba3605e0991cc7ca6d234ef5f331035e44b412d980d35038035",
+        "message_prefix_sha256": "cd1b446f07f67511688eee861e4f2bfb94b8dc001a3992941bdbbad5c9afc1b9",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.failed",
+        "generation_id": "gen-1793320774-C674kvtelrolCwIF3evj",
+        "error": {
+          "code": "invalid_prompt",
+          "message": "Model call failed: invalid request (400)"
+        },
+        "output_types": [],
+        "usage": null
+      }
+    },
+    {
+      "number": 8,
+      "label": "unchanged",
+      "request": {
+        "bytes": 40380,
+        "sha256": "3b4fb5ecad24f4b210d2f03cec0e1012afa7d04d036b62cfc8379bb95fcdd49d",
+        "non_input_sha256": "55069091ebe70ba3605e0991cc7ca6d234ef5f331035e44b412d980d35038035",
+        "message_prefix_sha256": "cd1b446f07f67511688eee861e4f2bfb94b8dc001a3992941bdbbad5c9afc1b9",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256,
+        "only_change_from_request_2": {
+          "remove_input_types": []
+        }
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.failed",
+        "generation_id": "gen-1793320785-EgK1Ig4f6nnHCwGnC8ZH",
+        "error": {
+          "code": "invalid_prompt",
+          "message": "Model call failed: invalid request (400)"
+        },
+        "output_types": [],
+        "usage": null
+      }
+    },
+    {
+      "number": 9,
+      "label": "summary-none-first",
+      "request": {
+        "bytes": 39684,
+        "sha256": "81f865b459472a03337408a693c2da5bad72080dd61ba83c4ccbc8a363530b41",
+        "non_input_sha256": "9680bef074a29dd54d9c4c9ccc1de81aa239f72d973ab9df4b15b32cbe81ef57",
+        "message_prefix_sha256": "9711c21a532c68f0553b545b7fcf237b76e37144b302a7115987cd51ef108bc2",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message"
+        ],
+        "reasoning": {},
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.completed",
+        "generation_id": "gen-1793320799-l6Wsu8WyRoRpnOlJbODs",
+        "error": null,
+        "output_types": [
+          "reasoning",
+          "function_call"
+        ],
+        "usage": {
+          "input_tokens": 7887,
+          "input_tokens_details": {
+            "cached_tokens": 7872
+          },
+          "output_tokens": 56,
+          "output_tokens_details": {
+            "reasoning_tokens": 33
+          },
+          "total_tokens": 7943,
+          "cost": 0.00038808,
+          "cost_details": {
+            "upstream_inference_cost": 0.00038808,
+            "upstream_inference_input_cost": 0.00032088,
+            "upstream_inference_output_cost": 6.72e-05
+          }
+        },
+        "function_calls": [
+          {
+            "name": "exec_command",
+            "arguments": "{\"cmd\":\"printf READY\"}"
+          }
+        ]
+      }
+    },
+    {
+      "number": 10,
+      "label": "summary-none-second",
+      "request": {
+        "bytes": 40391,
+        "sha256": "8c42c277420a4fe1653bfc14a2a011f4e51c8c50232d958f2d62c7e1bf236575",
+        "non_input_sha256": "9680bef074a29dd54d9c4c9ccc1de81aa239f72d973ab9df4b15b32cbe81ef57",
+        "message_prefix_sha256": "9711c21a532c68f0553b545b7fcf237b76e37144b302a7115987cd51ef108bc2",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {},
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.failed",
+        "generation_id": "gen-1793320800-FnSvtpiak0v8g8C2thSP",
+        "error": {
+          "code": "invalid_prompt",
+          "message": "Model call failed: invalid request (400)"
+        },
+        "output_types": [],
+        "usage": null
+      }
+    },
+    {
+      "number": 11,
+      "label": "metadata-off-first",
+      "request": {
+        "bytes": 39700,
+        "sha256": "816ecf4253c148b224452b44ffc83ca33da984d7cf5d85d38be32e486bf0f68c",
+        "non_input_sha256": "336b13f3a436e746922981a7f8142a7e809b2310a1c6fa68e5eded0bc0ceec53",
+        "message_prefix_sha256": "efc5155c5a80126b879c6f8de21142f1f349a21339091c701af471faf6d0eab7",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.completed",
+        "generation_id": "gen-1793320813-a6SeETIrMK7noH1mUhXs",
+        "error": null,
+        "output_types": [
+          "reasoning",
+          "function_call"
+        ],
+        "usage": {
+          "input_tokens": 7887,
+          "input_tokens_details": {
+            "cached_tokens": 7872
+          },
+          "output_tokens": 55,
+          "output_tokens_details": {
+            "reasoning_tokens": 32
+          },
+          "total_tokens": 7942,
+          "cost": 0.00038688,
+          "cost_details": {
+            "upstream_inference_cost": 0.00038688,
+            "upstream_inference_input_cost": 0.00032088,
+            "upstream_inference_output_cost": 6.6e-05
+          }
+        },
+        "function_calls": [
+          {
+            "name": "exec_command",
+            "arguments": "{\"cmd\":\"printf READY\"}"
+          }
+        ]
+      }
+    },
+    {
+      "number": 12,
+      "label": "metadata-off-second",
+      "request": {
+        "bytes": 40409,
+        "sha256": "13c3caab0564cdf3150bdd9ed04084f5736c44223de48c9f1ee8ebd9d52c24da",
+        "non_input_sha256": "336b13f3a436e746922981a7f8142a7e809b2310a1c6fa68e5eded0bc0ceec53",
+        "message_prefix_sha256": "efc5155c5a80126b879c6f8de21142f1f349a21339091c701af471faf6d0eab7",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.failed",
+        "generation_id": "gen-1793320817-TBRc1wvvBjITVf4dUklm",
+        "error": {
+          "code": "invalid_prompt",
+          "message": "Model call failed: invalid request (400)"
+        },
+        "output_types": [],
+        "usage": null
+      }
+    },
+    {
+      "number": 13,
+      "label": "effort-none-first",
+      "request": {
+        "bytes": 39746,
+        "sha256": "9e5e4cbfe9dd737a23c50b49847b383f318bceda35c7b4b8cd9c1eff2e74bdaa",
+        "non_input_sha256": "a33db2a7fa8c3e81958b8b4d452b7df02efdad49211f913a6a9a040cfff9feb2",
+        "message_prefix_sha256": "7aabeb39bf729f013281d69db661640e47fc508dce8b93c37291494cfcb20876",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message"
+        ],
+        "reasoning": {
+          "effort": "none",
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 400,
+        "body_excerpt": {
+          "error": {
+            "code": 400,
+            "message": "Model call failed: invalid request (400)"
+          }
+        }
+      }
+    },
+    {
+      "number": 14,
+      "label": "no-call-status",
+      "request": {
+        "bytes": 40359,
+        "sha256": "179c5f5f13775b151bf313f492837fb1ed0ddd4e6bb49cdd570e9e312ade7bca",
+        "non_input_sha256": "55069091ebe70ba3605e0991cc7ca6d234ef5f331035e44b412d980d35038035",
+        "message_prefix_sha256": "cd1b446f07f67511688eee861e4f2bfb94b8dc001a3992941bdbbad5c9afc1b9",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.failed",
+        "generation_id": "gen-1793320839-sp1Utd1LUc5kYzwdaFdc",
+        "error": {
+          "code": "invalid_prompt",
+          "message": "Model call failed: invalid request (400)"
+        },
+        "output_types": [],
+        "usage": null
+      }
+    },
+    {
+      "number": 15,
+      "label": "no-all-ids",
+      "request": {
+        "bytes": 40089,
+        "sha256": "86a3ad0f605e4f9f2a974f68dae4783595c6095d786ba70b65bd3ae2021a518e",
+        "non_input_sha256": "55069091ebe70ba3605e0991cc7ca6d234ef5f331035e44b412d980d35038035",
+        "message_prefix_sha256": "2d6dc0e9a6694aaff01ddc716fecba1c58cc9c8bef8309b82d16ceb66d2def85",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.failed",
+        "generation_id": "gen-1793320851-97kR92TXP4lSh92IFKbv",
+        "error": {
+          "code": "invalid_prompt",
+          "message": "Model call failed: invalid request (400)"
+        },
+        "output_types": [],
+        "usage": null
+      }
+    },
+    {
+      "number": 16,
+      "label": "tiny-pair",
+      "request": {
+        "bytes": 470,
+        "sha256": "a85050f0fdef832513052a50024800fa40c670028424b7b341f840ccd7b9b40d",
+        "non_input_sha256": "569e00d54a880c7d6f705141b85de9b4ec69f2f975b1134e3fba67f114053156",
+        "message_prefix_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "stream": true,
+        "input_types": [
+          "message",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": null,
+        "include": [],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 400,
+        "body_excerpt": {
+          "error": {
+            "code": 400,
+            "message": "Provider returned error",
+            "metadata": {
+              "provider_name": "CoreWeave",
+              "raw": "{\"message\":\"The assistant turn at messages[1] is missing its reasoning. Dropping reasoning from earlier turns degrades this model's output. Send it back in 'reasoning_content', or set allow_missing_thinking=true to skip this check.\",\"type\":\"Bad Request\",\"code\":400}"
+            }
+          }
+        }
+      }
+    },
+    {
+      "number": 17,
+      "label": "nonstream",
+      "request": {
+        "bytes": 40381,
+        "sha256": "afcc1810501a78c473d20ad0f8fc7167c1b87654f03d618f54a1b68259321984",
+        "non_input_sha256": "1cebeb32946a81db3d9547b488bec71a31626a80006223744a22adb45285cb28",
+        "message_prefix_sha256": "cd1b446f07f67511688eee861e4f2bfb94b8dc001a3992941bdbbad5c9afc1b9",
+        "stream": false,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 400,
+        "body_excerpt": {
+          "error": {
+            "code": 400,
+            "message": "Model call failed: invalid request (400)"
+          }
+        }
+      }
+    },
+    {
+      "number": 18,
+      "label": "reasoning-in-summary",
+      "request": {
+        "bytes": 40538,
+        "sha256": "31d3116d572ac04165fa38c04ec2015ecd00e735ae3a932645e5199c7d0d3b44",
+        "non_input_sha256": "55069091ebe70ba3605e0991cc7ca6d234ef5f331035e44b412d980d35038035",
+        "message_prefix_sha256": "cd1b446f07f67511688eee861e4f2bfb94b8dc001a3992941bdbbad5c9afc1b9",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {
+          "summary": "auto"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.failed",
+        "generation_id": "gen-1793320912-yxwvGmuDbxeWHVvgBvTf",
+        "error": {
+          "code": "invalid_prompt",
+          "message": "Model call failed: invalid request (400)"
+        },
+        "output_types": [],
+        "usage": null
+      }
+    },
+    {
+      "number": 19,
+      "label": "summary-detailed-first",
+      "request": {
+        "bytes": 39704,
+        "sha256": "be6095beade21afca8f26eaf086682fd8a9a01ca7e6b78e3cb1b352ce082ead7",
+        "non_input_sha256": "d2ee277a4e0f582ec4112399da861312d9ca30a453d8f472b4ed1a70ec6b394c",
+        "message_prefix_sha256": "73c983726855818b9fcfe901fa9a1501c3be7221686ec052978b7f6b8d39fdf5",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message"
+        ],
+        "reasoning": {
+          "summary": "detailed"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.completed",
+        "generation_id": "gen-1793320924-jN4W0fpZiOAzeKjaatuK",
+        "error": null,
+        "output_types": [
+          "reasoning",
+          "function_call"
+        ],
+        "usage": {
+          "input_tokens": 7887,
+          "input_tokens_details": {
+            "cached_tokens": 7872
+          },
+          "output_tokens": 57,
+          "output_tokens_details": {
+            "reasoning_tokens": 34
+          },
+          "total_tokens": 7944,
+          "cost": 0.00038928,
+          "cost_details": {
+            "upstream_inference_cost": 0.00038928,
+            "upstream_inference_input_cost": 0.00032088,
+            "upstream_inference_output_cost": 6.84e-05
+          }
+        },
+        "function_calls": [
+          {
+            "name": "exec_command",
+            "arguments": "{\"cmd\":\"printf READY\"}"
+          }
+        ]
+      }
+    },
+    {
+      "number": 20,
+      "label": "summary-detailed-second",
+      "request": {
+        "bytes": 40415,
+        "sha256": "b306a10ca6d263923b2c81378da4e9c233c9bd5d43bd3d02acb142af691dad5d",
+        "non_input_sha256": "d2ee277a4e0f582ec4112399da861312d9ca30a453d8f472b4ed1a70ec6b394c",
+        "message_prefix_sha256": "73c983726855818b9fcfe901fa9a1501c3be7221686ec052978b7f6b8d39fdf5",
+        "stream": true,
+        "input_types": [
+          "message",
+          "message",
+          "message",
+          "message",
+          "reasoning",
+          "function_call",
+          "function_call_output"
+        ],
+        "reasoning": {
+          "summary": "detailed"
+        },
+        "include": [
+          "reasoning.encrypted_content"
+        ],
+        "max_output_tokens": 256
+      },
+      "response": {
+        "http_status": 200,
+        "event": "response.failed",
+        "generation_id": "gen-1793320925-ebTVSWcaYlZBiJ50vJPq",
+        "error": {
+          "code": "invalid_prompt",
+          "message": "Model call failed: invalid request (400)"
+        },
+        "output_types": [],
+        "usage": null
+      }
+    }
+  ],
+  "local_only": [
+    {
+      "setting": "model_providers.openrouter.wire_api=\"chat\"",
+      "exit": 1,
+      "error": "`wire_api = \"chat\"` is no longer supported.",
+      "inference_requests": 0
+    }
+  ],
+  "cli_observations": {
+    "baseline": "one command_execution exit 0 with READY, followed by turn.failed; codex exec exit 1",
+    "metadata-off": "`model_supports_reasoning_summaries` is ignored.",
+    "summary-none": "reasoning={} still replays reasoning and function_call_output",
+    "summary-detailed": "reasoning={summary:detailed}; second request still fails",
+    "effort-none": "first request returns HTTP 400; no tool executes"
+  },
+  "unbilled_requests": [
+    "GET https://openrouter.ai/api/v1/models/reflection/beam-1.0-501b-a23b/endpoints (public pricing and limits)"
+  ]
+}

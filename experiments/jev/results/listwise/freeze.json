@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "frozen_at": "2026-10-08T05:37:50.507Z",
+  "prompt_version": "prior-work-listwise/1",
+  "prompt_sha256": "f8a0886f35762b18ba8204edb59b307a5470f2530e32ad713ff494f7e290baf4",
+  "policy": "sort the lexical top 20 by listwise relevance (0-100) descending, ties by section ID in code-point order; a case with any missing, extra or invalid score keeps lexical order; top 5 delivered",
+  "tuning": "none: the development run was valid for every case and no prompt, policy or threshold changed after it",
+  "development_inputs_sha256": {
+    "cache": "a860e51d98f771e61acc067fb36560e6fa659bfd231a8c4a37af6bc4087ad37c",
+    "memory": "f81e63e399e7102c9874c993c7dc307793e89ff9f650350fc3a5b5e9a18fc28c",
+    "templates": "9d5c216f4a063f953dd9d288e63e8b97e8770223434761225b3778ca0f4fffd7",
+    "brainstorm": "78cc4a1a36d7a5bbee4faf4e89ac1eb245a61cffabcb2337ac41df49f5f8ad08"
+  },
+  "held_out_inputs_built": false
+}

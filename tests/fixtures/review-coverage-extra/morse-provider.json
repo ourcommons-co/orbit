@@ -1,0 +1,3 @@
+{
+  "lib/morse/settings.mjs": ["tests/morse-admission.test.mjs", "tests/morse-claude.test.mjs"]
+}

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Morse console states: busy, blocked, stopped</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;800&amp;display=swap">
+<style>
+body{margin:0;background:#0d0e14}
+a{color:#7dcfff}a:hover{color:#c0caf5}
+.ln{white-space:pre;overflow:hidden;height:19px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 520px; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 19px; font-weight: 500; color: #c0caf5">
+
+  <!-- BUSY: messages queue behind the question turn -->
+  <div style="background: #1a1b26; border: 1px solid #3b4261; padding: 8px 12px; display: flex; flex-direction: column">
+    <div class="ln" style="color: #bb9af7; font-weight: 800">BUSY · queued, never refused</div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln">📨 <span style="color: #7aa2f7; font-weight: 800">MORSE</span><span style="color: #737aa2"> · </span><span style="color: #9ece6a">●</span> <span style="color: #a9b1d6">running</span><span style="color: #737aa2"> · </span><span style="color: #bb9af7">⠿ considering</span></div>
+    <div class="ln"> </div>
+    <div class="ln"><span style="color: #7aa2f7; font-weight: 800">NOW</span></div>
+    <div class="ln">  <span style="color: #bb9af7">⠿ question · BF-MWK1WKDY0LW4 · 0:21</span></div>
+    <div class="ln"> </div>
+    <div class="ln"><span style="color: #7aa2f7; font-weight: 800">UP NEXT</span><span style="color: #737aa2">  questions run first</span></div>
+    <div class="ln">  <span style="color: #ff9e64">1</span> question · codex · EN-MWK1WJ</div>
+    <div class="ln">  <span style="color: #bb9af7">2</span> <span style="color: #a9b1d6">you · “Why did Morse send T-MWA9…”</span></div>
+    <div class="ln">  <span style="color: #bb9af7">3</span> <span style="color: #a9b1d6">you · “Summarise today’s launches”</span></div>
+    <div style="flex: 1"></div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln" style="color: #bb9af7">⏸ 2 queued · yours run after worker questions</div>
+    <div style="display: flex; align-items: center; gap: 8px; border: 1px solid #7dcfff; padding: 0 10px; height: 32px; margin: 4px 0">
+      <span style="color: #7dcfff; font-weight: 800">›</span><span style="color: #737aa2">type to queue another</span>
+    </div>
+    <div class="ln" style="color: #737aa2">enter queue · ↑ edit last · x cancel · esc back</div>
+  </div>
+
+  <!-- BLOCKED: the budget or grant stops inference; answering still works -->
+  <div style="background: #1a1b26; border: 1px solid #3b4261; padding: 8px 12px; display: flex; flex-direction: column">
+    <div class="ln" style="color: #ff9e64; font-weight: 800">BLOCKED · talking off, answering on</div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln">📨 <span style="color: #7aa2f7; font-weight: 800">MORSE</span><span style="color: #737aa2"> · </span><span style="color: #9ece6a">●</span> <span style="color: #a9b1d6">running</span><span style="color: #737aa2"> · </span><span style="color: #f7768e">20/20 turns</span></div>
+    <div class="ln"> </div>
+    <div class="ln"><span style="color: #7aa2f7; font-weight: 800">NOW</span></div>
+    <div class="ln">  <span style="color: #f7768e">▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌▌</span><span style="color: #737aa2">  turns · resets 13:14</span></div>
+    <div class="ln">  <span style="color: #ff9e64">?</span> <span style="color: #a9b1d6">cost unknown for 1 turn today</span></div>
+    <div class="ln"> </div>
+    <div class="ln"><span style="color: #7aa2f7; font-weight: 800">NEEDS YOU</span><span style="color: #737aa2">  still answerable</span></div>
+    <div class="ln">  <span style="color: #ff9e64">✋</span> codex · T-MW1Q · parser?</div>
+    <div class="ln">    <span style="color: #9ece6a">↩</span> <span style="color: #a9b1d6">suggestion kept from earlier: yaml</span></div>
+    <div style="flex: 1"></div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln"><span style="color: #737aa2">· </span><span style="color: #a9b1d6">20 reasoning turns in the last hour:</span></div>
+    <div class="ln" style="color: #a9b1d6">  the limit is 20. Talking resumes at 13:14.</div>
+    <div class="ln" style="color: #737aa2">enter answer · g guidance · e raise limit (yours)</div>
+  </div>
+
+  <!-- STOPPED: every waiting question is handed back -->
+  <div style="background: #1a1b26; border: 1px solid #3b4261; padding: 8px 12px; display: flex; flex-direction: column">
+    <div class="ln" style="color: #a9b1d6; font-weight: 800">STOPPED · everything handed back</div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln">📨 <span style="color: #7aa2f7; font-weight: 800">MORSE</span><span style="color: #737aa2"> · </span><span style="color: #737aa2">○</span> <span style="color: #a9b1d6">stopped</span><span style="color: #737aa2"> · 3 need you</span></div>
+    <div class="ln" style="color: #737aa2">   stopped by the operator at 12:02</div>
+    <div class="ln"> </div>
+    <div class="ln"><span style="color: #7aa2f7; font-weight: 800">NEEDS YOU</span><span style="color: #737aa2">  3 · all yours now</span></div>
+    <div class="ln">  <span style="color: #ff9e64">✋</span> codex · T-MW1Q · parser?</div>
+    <div class="ln">  <span style="color: #ff9e64">✋</span> claude · EN-MWK1 · force-push?</div>
+    <div class="ln">  <span style="color: #ff9e64">✋</span> codex · EN-MWK1WJ · which worktree?</div>
+    <div class="ln"> </div>
+    <div class="ln" style="color: #a9b1d6">  workers, worktrees and records are kept</div>
+    <div style="flex: 1"></div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln" style="color: #7dcfff">› talk still works: it reads records, needs no host</div>
+    <div class="ln" style="color: #7dcfff">  s start Morse · reviews the grant first</div>
+    <div class="ln" style="color: #737aa2">enter answer · t talk · s start · esc back</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":520}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

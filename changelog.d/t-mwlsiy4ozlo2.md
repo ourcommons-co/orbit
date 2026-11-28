@@ -1,0 +1,1 @@
+- `orbit update --check` and updates that move the checkout name running Morse hosts to restart, even with a stale or missing heartbeat. Hosts started on this version record why they stopped on a newer journal or checkpoint. Restart with `orbit morse start` after a version stop. Set `morse.enabled: false` to opt out of Morse for a project.

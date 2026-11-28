@@ -1,0 +1,21 @@
+{
+  "docs/research/design-map-depth/confirmation.mjs": "tests/design-map-depth-confirmation.test.mjs",
+  "lib/mirror-adapter.mjs": "tests/design-map-depth-confirmation.test.mjs",
+  "docs/research/design-map-depth/extract.mjs": "tests/design-map-depth-confirmation.test.mjs",
+  "docs/research/design-map-depth/library.mjs": "tests/design-map-depth-confirmation.test.mjs",
+  "docs/research/design-map-depth/sample.mjs": "tests/design-map-depth-confirmation.test.mjs",
+  "docs/research/design-map-depth/author.mjs": "tests/design-map-depth-confirmation.test.mjs",
+  "docs/research/design-map-depth/beam.mjs": "tests/design-map-depth-confirmation.test.mjs",
+  "ops/design_map.mjs": "tests/design-map-depth-confirmation.test.mjs",
+  "ops/design_map_segment.mjs": "tests/design-map-depth-confirmation.test.mjs",
+  "docs/research/design-map-depth/confirmation-checkpoint.mjs": [
+    "tests/design-map-depth-confirmation.test.mjs",
+    "tests/design-map-depth-source.test.mjs",
+    "tests/design-map-depth-substitution.test.mjs",
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/confirmation-registration.md": "tests/design-map-depth-confirmation.test.mjs",
+  "docs/research/design-map-depth/public/confirmation.json": "tests/design-map-depth-confirmation.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/design-map-depth-confirmation.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/design-map-depth-confirmation.test.mjs"
+}

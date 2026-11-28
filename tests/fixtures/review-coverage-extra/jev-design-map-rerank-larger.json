@@ -1,0 +1,36 @@
+{
+  "docs/research/design-map-jev-rerank-larger.md": [
+    "tests/jev-design-map-rerank-larger.test.mjs",
+    "tests/ops-test-affected.test.mjs"
+  ],
+  "docs/research/design-map-jev-rerank-larger/set.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-jev-rerank-larger/candidates.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-jev-rerank-larger/judge.mjs": [
+    "tests/jev-design-map-rerank-larger.test.mjs",
+    "tests/ops-test-affected.test.mjs"
+  ],
+  "docs/research/design-map-jev-rerank-larger/metrics.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-retrieval-fresh/metrics.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-retrieval-fresh/rank.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-retrieval-fresh/judge.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-retrieval-fresh/queries.json": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-jev-rerank-fresh/judge.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "experiments/jev/design-map-rerank-fresh.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "experiments/jev/design-map-rerank-larger.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "plugin/lib/generality.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-combined/measure.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-dev/compare-rerank-inputs.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "ops/design_map.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "ops/design_map_confined.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "ops/design_map_embeddings.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "ops/design_map_rerank.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "ops/design_map_resident.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "ops/design_map_vectors.mjs": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-jev-rerank-larger/queries.json": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-jev-rerank-larger/candidates.json": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-jev-rerank-larger/judgments.json": "tests/jev-design-map-rerank-larger.test.mjs",
+  "experiments/jev/results/design-map-rerank-larger.json": "tests/jev-design-map-rerank-larger.test.mjs",
+  "experiments/jev/replay/design-map-rerank-larger.json": "tests/jev-design-map-rerank-larger.test.mjs",
+  "docs/research/design-map-retrieval-fresh/judgments.json": "tests/jev-design-map-rerank-larger.test.mjs",
+  "ops/design_map_distill.mjs": "tests/jev-design-map-rerank-larger.test.mjs"
+}

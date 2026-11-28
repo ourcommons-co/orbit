@@ -1,0 +1,133 @@
+14-head-observe
+✔ load run serialises concurrent callers across directories, prioritises queued programs, and lowers side niceness (2098.398292ms)
+ℹ side niceness 10, inherited 0
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2305.961167
+
+15-parent-observe
+✔ load run serialises concurrent callers across directories, prioritises queued programs, and lowers side niceness (1890.063125ms)
+ℹ side niceness 10, inherited 0
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2081.159
+
+16-parent-hold-unlink
+✔ load run serialises concurrent callers across directories, prioritises queued programs, and lowers side niceness (2197.450916ms)
+ℹ side niceness 10, inherited 0
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2394.910792
+
+17-head-hold-unlink
+✔ load run serialises concurrent callers across directories, prioritises queued programs, and lowers side niceness (2122.227625ms)
+ℹ side niceness 10, inherited 0
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2317.897917
+
+18-parent-late-group
+✔ load run serialises concurrent callers across directories, prioritises queued programs, and lowers side niceness (2019.872958ms)
+ℹ side niceness 10, inherited 0
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2230.4855
+
+19-head-late-group
+✔ load run serialises concurrent callers across directories, prioritises queued programs, and lowers side niceness (2102.9895ms)
+ℹ side niceness 10, inherited 0
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2297.464708
+
+20-parent-late-group
+✖ load run serialises concurrent callers across directories, prioritises queued programs, and lowers side niceness (1935.942417ms)
+ℹ side niceness 10, inherited 0
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2130.447791
+
+✖ failing tests:
+
+test at .probe-holder-diagnostics/case.test.mjs:100:1
+✖ load run serialises concurrent callers across directories, prioritises queued programs, and lowers side niceness (1935.942417ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<diagnostics>/case.test.mjs:128:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+21-head-late-group
+✖ load run serialises concurrent callers across directories, prioritises queued programs, and lowers side niceness (1917.431458ms)
+ℹ side niceness 10, inherited 0
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2115.014167
+
+✖ failing tests:
+
+test at .probe-holder-diagnostics/case.test.mjs:100:1
+✖ load run serialises concurrent callers across directories, prioritises queued programs, and lowers side niceness (1917.431458ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file://<diagnostics>/case.test.mjs:128:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

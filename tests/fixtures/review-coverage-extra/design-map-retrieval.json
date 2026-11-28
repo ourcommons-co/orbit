@@ -1,0 +1,6 @@
+{
+  "ops/design_map.mjs": "tests/design-map-retrieval.test.mjs",
+  "ops/design_map_embeddings.mjs": "tests/design-map-retrieval.test.mjs",
+  "ops/design_map_rerank.mjs": "tests/design-map-retrieval.test.mjs",
+  "ops/design_map_vectors.mjs": "tests/design-map-retrieval.test.mjs"
+}

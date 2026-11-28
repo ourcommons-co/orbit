@@ -1,0 +1,1 @@
+- The next `orbit update` clarifies headless workers' Run inbox briefs: use `status` for notes nobody has to answer; with Morse on, `help` and `clarify` open questions whose answers return as inbox notices. With Morse off, nobody answers during the run. There is nothing to opt out of.

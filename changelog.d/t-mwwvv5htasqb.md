@@ -1,0 +1,1 @@
+- BATCH plans can select `engine.provider: antigravity` with a registered Gemini model and `model_provider: google`. Each unit runs one timed turn and records its estimated cost when usage is available. Keep your current plan engine to opt out.

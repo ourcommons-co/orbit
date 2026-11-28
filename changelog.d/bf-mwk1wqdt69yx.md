@@ -1,0 +1,1 @@
+- Socrates now builds and validates Codex MCP overrides in the worker home selected by routing, preventing `invalid transport` when the operator and worker configs differ. To keep the operator home, use a fixed router mode or a profile with an explicit model.

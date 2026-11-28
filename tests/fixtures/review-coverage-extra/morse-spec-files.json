@@ -1,0 +1,22 @@
+{
+  "docs/MORSE.md": [
+    "tests/morse-triage.test.mjs"
+  ],
+  "lib/morse/broker.mjs": [
+    "tests/morse-triage.test.mjs"
+  ],
+  "lib/morse/contracts.mjs": [
+    "tests/morse-grant.test.mjs",
+    "tests/morse-triage.test.mjs"
+  ],
+  "lib/morse/grant.mjs": [
+    "tests/morse-triage.test.mjs"
+  ],
+  "lib/morse/store.mjs": [
+    "tests/morse-grant.test.mjs",
+    "tests/morse-triage.test.mjs"
+  ],
+  "tests/helpers/hermetic-env.mjs": [
+    "tests/morse-reasoning.test.mjs"
+  ]
+}

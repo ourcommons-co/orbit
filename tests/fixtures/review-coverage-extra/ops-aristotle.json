@@ -1,0 +1,12 @@
+{
+  "ops/ops_menu.zsh": "tests/ops-aristotle.test.mjs",
+  "ops/ops_view.sh": "tests/ops-aristotle.test.mjs",
+  "ops/menu_sections.mjs": "tests/ops-aristotle.test.mjs",
+  "ops/menu_state.mjs": "tests/ops-aristotle.test.mjs",
+  "ops/aristotle_view.mjs": "tests/ops-ui.test.mjs",
+  "ops/aristotle_brief.mjs": "tests/ops-aristotle.test.mjs",
+  "ops/markdown_view.mjs": "tests/ops-aristotle.test.mjs",
+  "plugin/lib/config.mjs": "tests/ops-aristotle.test.mjs",
+  "plugin/lib/paths.mjs": "tests/ops-aristotle.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/ops-aristotle.test.mjs"
+}

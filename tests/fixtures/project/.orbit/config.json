@@ -1,0 +1,20 @@
+{
+  "$comment": "The test fixture project: copied into a temporary git repository by tests/helpers/project.mjs.",
+  "orbit": 1,
+  "name": "fixture",
+  "description": "a fixture project for Orbit's own tests",
+  "branches": { "base": "staging", "protected": ["main", "staging"], "prefixes": ["fix", "chore", "feat", "feature", "docs", "schema"] },
+  "backlog": { "dir": "backlog", "cli": "bin/backlog", "operator": "operator" },
+  "chain": {
+    "plans": "plans",
+    "briefs": { "agent": "briefs/AGENT-BRIEF.md", "supervisor": "briefs/SUPERVISOR-BRIEF.md", "backlogUnit": "briefs/BACKLOG-UNIT-BRIEF.md" },
+    "standingGrant": {
+      "file": "plans/STANDING-GRANT.md",
+      "terms": {
+        "exactly": { "authorisation.merge": "coordinator", "authorisation.migrations": "none", "authorisation.mint": "none" },
+        "atMost": { "limits.budget_usd_per_agent": 60, "handover.pct": 60, "limits.ack_timeout_minutes": 10, "limits.hang_minutes": 45, "limits.unit_cap": 8, "limits.wall_clock_hours": 24 }
+      }
+    },
+    "supervisorModel": "opus"
+  }
+}

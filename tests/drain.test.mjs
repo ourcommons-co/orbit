@@ -1,0 +1,679 @@
+// orbit drain <EN-id> (T-MW1M7LR0RHTS, docs/DRAIN.md): the loop that dispatches an initiative's ready tasks headless.
+// Each test runs ops/drain.mjs as a child process over the scratch project of tests/helpers/drain-fixture.mjs: a real
+// backlog on a real repository with an origin, and stubs on PATH for the three process boundaries the loop crosses
+// (`orbit dispatch` and `orbit load check`, `gh`). No session is launched. The assertions read what the loop printed
+// and wrote (its exit code, report.json, attempts.jsonl, log.jsonl), and the backlog the stub agents landed.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { classify, foundWork, launchOrder, parseDrain } from '../ops/drain.mjs';
+import { GEMINI_PROFILES } from '../ops/dispatch_headless.mjs';
+import { POLICY_VERSION } from '../lib/router/profiles.mjs';
+import { switchFile } from '../plugin/lib/autonomy.mjs';
+import { fixtureActivation } from './helpers/practical-router.mjs';
+import { drainProject, outcomes } from './helpers/drain-fixture.mjs';
+import { hermeticGit } from './helpers/hermetic-git.mjs';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
+const tasksOf = (p) => p.attempts().map((a) => p.key(a.task));
+const report = (r) => JSON.parse(r.stdout);
+
+test('launch order: a task never starts before its dependency lands, and the most-unblocking task goes first, then mint order', async (t) => {
+  // Mint order is x, a, b, c. a holds up b and (through b) c, so it goes before x, which was minted first.
+  const p = drainProject(t, { tasks: [{ key: 'x' }, { key: 'a' }, { key: 'b', deps: ['a'] }, { key: 'c', deps: ['b'] }] });
+
+  const check = await p.drain(['--check', '--json']);
+  assert.equal(check.status, 0, check.stderr);
+  const plan = report(check);
+  assert.deepEqual(plan.launch.map(p.key), ['a', 'x'], 'the next tick would launch a, then x');
+  assert.deepEqual(Object.fromEntries(plan.tasks.map((s) => [p.key(s.id), s.state])), { x: 'free', a: 'free', b: 'waiting', c: 'waiting' });
+  assert.equal(existsSync(p.dir), false, '--check writes nothing');
+
+  const r = await p.drain(['--workers', '1', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(tasksOf(p), ['a', 'b', 'x', 'c'], 'one worker: a, then b (it holds up c), then x and c in mint order');
+  const out = report(r);
+  assert.deepEqual(outcomes(p, out), { landed: ['a', 'b', 'c', 'x'], blocked: [], failed: [], pending: [] });
+  assert.equal(out.complete, true);
+  assert.equal(out.ended_by, 'drained');
+
+  // The state folder: what the drain is, and one row per launch with its task, run folder and outcome.
+  const meta = p.json('drain.json');
+  assert.equal(meta.initiative, p.en);
+  assert.match(meta.grant_sha256, /^[0-9a-f]{64}$/);
+  assert.deepEqual(meta.limits, { workers: 1, provider: 'claude', budget_usd: null, wall_clock_hours: null, hard: false });
+  assert.ok(meta.ticks >= 4 && Date.parse(meta.last_tick) >= Date.parse(meta.started), 'the heartbeat moved with the loop');
+  assert.ok(Date.parse(meta.started) <= Date.parse(meta.ended));
+  for (const a of p.attempts()) {
+    assert.equal(a.outcome, 'landed');
+    assert.equal(a.attempt, 1);
+    assert.ok(existsSync(join(a.run_dir, 'exit.json')), 'the row names the run folder');
+  }
+  assert.deepEqual(p.json('report.json').landed.map((x) => x.id).sort(), out.landed.map((x) => x.id).sort(), 'report.json holds what was printed');
+  assert.match(readFileSync(join(p.dir, 'REPORT.md'), 'utf8'), /Complete: every task in scope landed\./);
+});
+
+test('a launch that ran unrouted under automatic routing is said and reported', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'build' }, { key: 'decision' }] });
+  const build = { code: 'build-unqualified', detail: 'codex qualified 0.170.0, observed 0.171.0. Running fixed. Run orbit router requalify --settings <file>' };
+  const decision = { code: 'no-decision', detail: 'the decision input was unavailable; the fixed configuration runs' };
+  p.plan({ build: [{ routing: { reasons: [build] } }], decision: [{ routing: { reasons: [decision] } }] });
+  const r = await p.drain(['--workers', '1', '--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const launches = report(r).unrouted_launches;
+  assert.equal(launches.length, 2);
+  for (const [key, reason] of [['build', build], ['decision', decision]]) {
+    const a = p.attempts().find(a => a.task === p.ids[key]);
+    const finding = launches.find(l => l.task === a.task);
+    assert.equal(finding.run, a.run);
+    assert.equal(finding.outcome, 'kept-default');
+    assert.deepEqual(finding.reasons, [reason]);
+    const lines = r.stderr.split('\n').filter(l => l.includes('unrouted under automatic routing') && l.includes(a.run));
+    assert.equal(lines.length, 1, r.stderr);
+    assert.ok(lines[0].includes(a.task) && lines[0].includes(reason.detail));
+    assert.equal(p.log('unrouted-launch').filter(l => l.run === a.run).length, 1);
+  }
+  assert.match(launches.find(l => l.task === p.ids.build).action, /operator.*orbit router requalify --settings <file>.*their terminal/);
+  const md = readFileSync(join(p.dir, 'REPORT.md'), 'utf8');
+  assert.match(md, /## Unrouted launches \(2\)/);
+  for (const l of launches) {
+    assert.ok(md.includes(l.task) && md.includes(l.run) && md.includes(l.reasons[0].detail));
+  }
+  assert.ok(md.includes(launches.find(l => l.action).action));
+  assert.deepEqual(p.json('report.json').unrouted_launches, launches);
+  // A later sitting rebuilds the report from the drain log, without repeating the launch notice.
+  const resumed = await p.drain(['--json']);
+  assert.equal(resumed.status, 0, resumed.stderr);
+  assert.deepEqual(report(resumed).unrouted_launches, launches);
+  assert.doesNotMatch(resumed.stderr, /unrouted under automatic routing/);
+});
+
+test('routed, fixed and unreadable launches are not called unrouted', async (t) => {
+  for (const [name, step] of Object.entries({
+    routed: { routing: { routed: true, reasons: [{ code: 'automatic-by-exception', detail: 'operator exception' }] } },
+    fixed: { routing: { mode: 'fixed' } },
+    shadow: { routing: { mode: 'shadow' } },
+    missing: {},
+    unreadable: { unreadableLaunch: true },
+  })) {
+    await t.test(name, async t => {
+      const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'after', deps: ['a'] }] });
+      p.plan({ a: [step] });
+      const r = await p.drain(['--json']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(outcomes(p, report(r)).landed, ['a', 'after'], 'the loop carries on');
+      assert.deepEqual(report(r).unrouted_launches, []);
+      assert.deepEqual(p.log('unrouted-launch'), []);
+      assert.doesNotMatch(r.stderr, /unrouted under automatic routing/);
+      assert.match(readFileSync(join(p.dir, 'REPORT.md'), 'utf8'), /## Unrouted launches \(0\)\n\nNone\./);
+      const faults = r.stderr.split('\n').filter(l => l.includes('launch record unreadable:'));
+      assert.equal(faults.length, name === 'unreadable' ? 1 : 0, r.stderr);
+      if (name === 'unreadable') assert.match(faults[0], /launches\.jsonl:1: unreadable launch line/);
+    });
+  }
+});
+
+test('the concurrency cap: never more live runs than --workers, the default 2', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'b' }, { key: 'c' }] });
+  p.plan({ a: [{ hold: 'release' }], b: [{ hold: 'release' }], c: [{ hold: 'release' }] });
+  const loop = p.start(['--json']);
+  await p.until(() => p.attempts().filter((a) => a.outcome === 'live').length === 2, 'two live runs');
+  await p.ticks();   // the loop looked again, with both workers busy
+  assert.deepEqual(tasksOf(p), ['a', 'b'], 'the third task waits for a worker');
+  p.put('release');
+  const r = await loop.done;
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(outcomes(p, report(r)).landed, ['a', 'b', 'c']);
+  const rows = p.attempts();
+  for (const a of rows) {
+    const live = rows.filter((o) => Date.parse(o.at) <= Date.parse(a.at) && Date.parse(a.at) < Date.parse(o.ended)).length;
+    assert.ok(live <= 2, `${live} runs were live when ${p.key(a.task)} was launched`);
+  }
+});
+
+// Both runs are released at once, so one lands while the other is live and rebasing. That once failed it now and then
+// (BF-MW3NA8H44RDG): the loop's git status in the live worktree held its index.lock and broke the agent's rebase, and
+// a stub fetch lost the shared origin/<base> ref lock to another. The lock itself is tests/inbox.test.mjs's "takes no git lock".
+test('launch spacing: two launches in one tick are 5 s apart', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'b' }] });
+  p.plan({ a: [{ hold: 'release' }], b: [{ hold: 'release' }] });
+  const loop = p.start(['--json'], { ORBIT_DRAIN_SPACING_SECONDS: undefined });
+  await p.until(() => p.attempts().filter((a) => a.outcome === 'live').length === 2, 'both launches', 20_000);
+  const [first, second] = p.attempts();
+  assert.ok(Date.parse(second.at) - Date.parse(first.at) >= 5000, `the launches were ${Date.parse(second.at) - Date.parse(first.at)} ms apart`);
+  p.put('release');
+  const r = await loop.done;
+  assert.equal(r.status, 0, `${r.stderr}\n` + p.attempts().map((a) => { try { return readFileSync(join(a.run_dir, 'final.md'), 'utf8'); } catch { return '-'; } }).join('\n'));
+});
+
+test('resume after a kill: the same command picks the drain up; landed and live tasks are not relaunched', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'b' }, { key: 'c', deps: ['b'] }] });
+  p.plan({ b: [{ hold: 'release' }] });
+  const first = p.start(['--json']);
+  await p.until(() => p.attempts().some((a) => p.key(a.task) === 'a' && a.outcome === 'landed') && p.attempts().some((a) => p.key(a.task) === 'b' && a.outcome === 'live'), 'a landed and b live');
+  first.child.kill('SIGKILL');
+  assert.equal((await first.done).signal, 'SIGKILL');
+  assert.equal(existsSync(join(p.dir, 'report.json')), false, 'a killed loop wrote no report');
+  const started = p.json('drain.json').started;
+
+  const second = p.start(['--json']);
+  await p.until(() => p.log('resume').length === 1, 'the resume');
+  await p.ticks();   // the resumed loop looked again, with b still live
+  assert.deepEqual(tasksOf(p), ['b', 'a'], 'neither the landed task nor the live one is launched again');
+  p.put('release');
+  const r = await second.done;
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(tasksOf(p), ['b', 'a', 'c'], 'one launch each, across both loops');
+  assert.deepEqual(outcomes(p, report(r)).landed, ['a', 'b', 'c']);
+  const meta = p.json('drain.json');
+  assert.equal(meta.started, started, 'the drain keeps its start');
+  assert.equal(meta.resumed.length, 1);
+});
+
+test('the single retry and the route: a run that ends without landing is continued once in its worktree, then the task is failed', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'twice' }, { key: 'once' }, { key: 'after', deps: ['twice'] }] });
+  p.plan({ twice: [{ land: false, exit: 1 }, { land: false, exit: 1 }], once: [{ land: false, final: 'CI was red on the docs test' }, {}] });
+  const r = await p.drain(['--json']);
+  assert.equal(r.status, 1, 'a drain with a failed task is not complete');
+  const out = report(r);
+  assert.deepEqual(outcomes(p, out), { landed: ['once'], blocked: ['after'], failed: ['twice'], pending: [] });
+  assert.equal(out.complete, false);
+
+  const rows = (k) => p.attempts().filter((a) => p.key(a.task) === k);
+  assert.deepEqual(rows('twice').map((a) => [a.attempt, a.outcome]), [[1, 'ended'], [2, 'ended']], 'two attempts, no third');
+  assert.equal(rows('twice')[1].worktree, rows('twice')[0].worktree, 'the continuation runs in the first run\'s worktree');
+  assert.deepEqual(rows('once').map((a) => [a.attempt, a.outcome]), [[1, 'ended'], [2, 'landed']]);
+  // What the continuation was told: the first run's folder and final message, kept in the drain's own state folder.
+  const note = readFileSync(join(p.dir, 'notes', `${p.ids.once.toLowerCase()}-2.md`), 'utf8');
+  assert.match(note, /ended without landing/);
+  assert.ok(note.includes(rows('once')[0].run_dir));
+  assert.match(note, /> CI was red on the docs test/);
+
+  const failed = out.failed[0];
+  assert.equal(failed.route.class, 'ops');
+  assert.deepEqual(failed.run_folders, rows('twice').map((a) => a.run_dir), 'the route names both run folders');
+  assert.ok(failed.route.command.startsWith(`orbit backlog route ${p.ids.twice} ops --detail `));
+  // The task that waits on the failed one is named blocked on it, not ended on silently.
+  assert.deepEqual(out.blocked[0].reasons.map((x) => x.code), ['unmet_dependencies']);
+  assert.match(out.blocked[0].reasons[0].detail, new RegExp(`${p.ids.twice} TODO: failed in this drain`));
+
+  // The same command again: the failed task stays failed and is not launched a third time.
+  const again = await p.drain(['--json']);
+  assert.equal(again.status, 1);
+  assert.equal(rows('twice').length, 2);
+  assert.deepEqual(outcomes(p, report(again)).failed, ['twice']);
+});
+
+test('a kill between the launch and its attempt row: the resumed loop finds the run the dispatch left and does not launch again', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.plan({ a: [{ killDrain: true, hold: 'release', routing: { reasons: [{ code: 'build-unqualified', detail: 'changed build' }] } }] });
+  const killed = await p.drain(['--json']);
+  assert.equal(killed.signal, 'SIGKILL', 'the loop died once the run existed');
+  assert.deepEqual(p.attempts().map((a) => [a.outcome, a.run]), [['launching', null]], 'the row was written before the dispatch, and never settled');
+
+  const loop = p.start(['--json']);
+  await p.until(() => p.attempts()[0]?.outcome === 'live', 'the row to find its run');
+  const row = p.attempts()[0];
+  assert.ok(existsSync(join(row.run_dir, 'run.json')));
+  assert.equal(JSON.parse(readFileSync(join(row.run_dir, 'run.json'), 'utf8')).task, p.ids.a);
+  p.put('release');
+  const r = await loop.done;
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(p.attempts().map((a) => [a.attempt, a.outcome]), [[1, 'landed']], 'still one launch');
+  assert.deepEqual(outcomes(p, report(r)).landed, ['a']);
+  assert.equal(report(r).unrouted_launches.length, 1);
+  assert.equal(report(r).unrouted_launches[0].run, row.run);
+  assert.deepEqual(report(r).unrouted_launches[0].reasons, [{ code: 'build-unqualified', detail: null }]);
+  assert.match(r.stderr, /operator.*orbit router requalify --settings <file>.*their terminal/);
+  assert.equal(p.log('unrouted-launch').length, 1);
+});
+
+test('an existing worktree: one the drain did not launch holds its task; the drain\'s own ended run is continued there', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'own' }, { key: 'held' }] });
+  // Somebody else's work on `held`: a worktree on a branch that names it, with a commit the base lacks.
+  const foreign = join(p.main, '.claude', 'worktrees', `feat-${p.ids.held.toLowerCase()}-by-hand`);
+  p.git('-C', p.main, 'worktree', 'add', '-q', foreign, '-b', `feat/${p.ids.held.toLowerCase()}-by-hand`, `origin/${p.config.branches.base}`);
+  writeFileSync(join(foreign, 'by-hand.txt'), 'work in progress\n');
+  p.git('-C', foreign, 'add', '-A'); p.git('-C', foreign, 'commit', '-q', '-m', 'work in progress');
+  p.plan({ own: [{ land: false }, {}] });
+
+  const r = await p.drain(['--json']);
+  assert.equal(r.status, 1);
+  const out = report(r);
+  assert.deepEqual(outcomes(p, out), { landed: ['own'], blocked: ['held'], failed: [], pending: [] });
+  assert.deepEqual(tasksOf(p), ['own', 'own'], 'the held task is never launched');
+  assert.deepEqual(out.blocked[0].reasons.map((x) => x.code), ['held']);
+  assert.ok(out.blocked[0].reasons[0].detail.includes(foreign), 'the reason names the worktree');
+  assert.match(out.blocked[0].reasons[0].detail, /1 commit\(s\) not on staging/);
+  // The drain's own task was in the same state (a worktree with commits the base lacks) and was continued in it.
+  const [first, second] = p.attempts();
+  assert.equal(second.worktree, first.worktree);
+  assert.deepEqual(p.calls().map((c) => c.continued), [false, true], 'the second dispatch found the worktree');
+});
+
+test('an open pull request is waited on and never relaunched; it lands, and the task that waits on it starts', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'b', deps: ['a'] }] });
+  p.plan({ a: [{ land: false, pr: 'open' }] });
+  const loop = p.start(['--json']);
+  await p.until(() => p.attempts()[0]?.outcome === 'ended', 'a\'s run to end');
+  await p.ticks();   // the loop looked again, with the run ended and the pull request open
+  assert.deepEqual(tasksOf(p), ['a'], 'no continuation while its pull request is open');
+  p.mergePr('a');
+  const r = await loop.done;
+  assert.equal(r.status, 0, r.stderr);
+  const out = report(r);
+  assert.deepEqual(tasksOf(p), ['a', 'b'], 'one launch of a');
+  assert.deepEqual(outcomes(p, out).landed, ['a', 'b']);
+  const a = out.landed.find((x) => x.id === p.ids.a);
+  assert.equal(a.pr.state, 'MERGED');
+  assert.equal(a.merged, true, 'landed is DONE on the base and merged by gh');
+});
+
+test('a pull request still open after the wait, or pull requests that cannot be read, block the task with that reason', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'b', deps: ['a'] }] });
+  p.plan({ a: [{ land: false, pr: 'open' }] });
+  const r = await p.drain(['--json'], { ORBIT_DRAIN_PR_WAIT_MINUTES: '0.01' });
+  assert.equal(r.status, 1);
+  const out = report(r);
+  assert.deepEqual(outcomes(p, out), { landed: [], blocked: ['a', 'b'], failed: [], pending: [] });
+  assert.deepEqual(tasksOf(p), ['a'], 'never relaunched');
+  const a = out.blocked.find((x) => x.id === p.ids.a);
+  assert.deepEqual(a.reasons.map((x) => x.code), ['open_pull_request']);
+  assert.match(a.reasons[0].detail, /pull request #\d+ is open .* after its run ended: it needs the operator/);
+  assert.equal(a.pr.state, 'OPEN');
+
+  // gh stops answering while the run is live: whether a pull request is open is unknown, so no continuation is
+  // started over it.
+  const q = drainProject(t, { tasks: [{ key: 'a' }] });
+  q.plan({ a: [{ land: false, hold: 'release' }] });
+  const loop = q.start(['--json'], { ORBIT_DRAIN_PR_WAIT_MINUTES: '0.01' });
+  await q.until(() => q.attempts()[0]?.outcome === 'live', 'the launch');
+  q.put('gh-fail'); q.put('release');
+  const s = await loop.done;
+  assert.equal(s.status, 1);
+  assert.deepEqual(q.attempts().map((x) => x.attempt), [1]);
+  assert.match(report(s).blocked[0].reasons[0].detail, /its pull requests could not be read \(gh: not logged in\)/);
+});
+
+// BF-MWQBKRR9BC0O: a worker under landing.authority agents pinned its pull request for a lander that was not running,
+// and the drain read it as an ordinary open pull request for the whole wait.
+test('a member whose pull request is pinned while no lander runs is reported pinned_no_lander', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'b', deps: ['a'] }] });
+  p.plan({ a: [{ land: false, pr: 'pinned' }] });
+  const r = await p.drain(['--json'], { ORBIT_DRAIN_PR_WAIT_MINUTES: '0.01' });
+  assert.equal(r.status, 1);
+  const out = report(r);
+  assert.deepEqual(outcomes(p, out), { landed: [], blocked: ['a', 'b'], failed: [], pending: [] });
+  assert.deepEqual(tasksOf(p), ['a'], 'never relaunched');
+  const a = out.blocked.find((x) => x.id === p.ids.a), b = out.blocked.find((x) => x.id === p.ids.b);
+  assert.deepEqual(a.reasons.map((x) => x.code), ['pinned_no_lander']);
+  assert.match(a.reasons[0].detail, /pull request #\d+ is labelled ready-to-land for a lander that is not running \(landing\.authority agents\): it waits for a lander or the operator/);
+  assert.match(b.reasons[0].detail, new RegExp(`${p.ids.a} TODO: blocked in this drain \\(pinned_no_lander\\)`));
+  const md = readFileSync(join(p.dir, 'REPORT.md'), 'utf8');
+  assert.match(md, new RegExp(`- ${p.ids.a} .*: pinned_no_lander: pull request #\\d+ is labelled ready-to-land`));
+  assert.deepEqual(p.log('pinned_no_lander').map((e) => [e.task, e.attempt]), [[p.ids.a, 1]]);
+
+  // The rule over hand-built rows: from the first tick after the run ends, under agents or with no lander running;
+  // a running lander under lander authority is waited on as any open pull request is.
+  const rows = [row('T-AAAAAAAAAAAA')];
+  const pinned = { number: 7, branch: 'feat/t-aaaaaaaaaaaa', labels: ['ready-to-land'], head: 'abc123' };
+  const at = (landing, labels = pinned.labels) => judge(rows, { attempts: ended('T-AAAAAAAAAAAA'), now: Date.parse('2026-11-05T00:11:00Z'), landing,
+    prs: { error: null, open: () => [{ ...pinned, labels }] } }).get('T-AAAAAAAAAAAA');
+  for (const landing of [{ authority: 'agents', running: false }, { authority: null, running: false }, { authority: 'lander', running: false }]) {
+    const s = at(landing);
+    assert.equal(s.state, 'waiting-pr', JSON.stringify(landing));
+    assert.deepEqual(s.reasons.map((x) => x.code), ['pinned_no_lander'], JSON.stringify(landing));
+  }
+  assert.match(at({ authority: 'lander', running: false }).reasons[0].detail, /landing\.authority lander, no lander running/);
+  assert.deepEqual(at({ authority: 'lander', running: true }).reasons.map((x) => x.code), ['open_pull_request'], 'a running lander has it');
+  assert.deepEqual(at({ authority: 'agents', running: false }, []).reasons.map((x) => x.code), ['open_pull_request'], 'not pinned: an ordinary open pull request');
+});
+
+test('the drain logs a pull request pinned for a lander that is not running once', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'b', deps: ['a'] }] });
+  p.plan({ a: [{ land: false, pr: 'pinned' }] });
+  const loop = p.start(['--json']);
+  await p.until(() => p.attempts()[0]?.outcome === 'ended', 'a\'s run to end');
+  await p.until(() => p.log('pinned_no_lander').length, 'the pinned_no_lander event');
+  await p.ticks();   // several more ticks with the pull request still pinned
+  const events = p.log('pinned_no_lander');
+  assert.equal(events.length, 1, 'once per attempt, not every tick');
+  assert.equal(events[0].task, p.ids.a);
+  assert.ok(Number.isInteger(events[0].pr), 'the pull request number');
+  assert.match(events[0].head, /^[0-9a-f]{40}$/, 'the pinned head');
+  p.mergePr('a');
+  const r = await loop.done;
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(outcomes(p, report(r)).landed, ['a', 'b'], 'merged by the operator, the drain carries on');
+  const lines = r.stderr.split('\n').filter((l) => /pinned_no_lander|ready-to-land/.test(l));
+  assert.equal(lines.length, 1, r.stderr);
+  assert.match(lines[0], new RegExp(`${p.ids.a} pull request #${events[0].pr} is labelled ready-to-land at ${events[0].head.slice(0, 12)} .*it waits for a lander or the operator`));
+});
+
+test('unknown is never free: with the pull requests unreadable nothing is launched, and the loop says what it could not read', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.put('gh-fail');
+  const r = await p.drain(['--json']);
+  assert.equal(r.status, 1);
+  assert.deepEqual(p.attempts(), [], 'an open pull request may hold the task: it is not launched on a guess');
+  const [blocked] = report(r).blocked;
+  assert.deepEqual(blocked.reasons.map((x) => x.code), ['held']);
+  assert.match(blocked.reasons[0].detail, /the open pull requests could not be read \(gh: not logged in\)/);
+  assert.deepEqual(p.log('unsure').map((e) => e.detail), [['open pull requests: gh: not logged in']]);
+});
+
+test('a refused dispatch is not an attempt: the task is tried again, and blocked with the refusal after three in a row', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'held' }, { key: 'late' }] });
+  const refusal = { refuse: 'it is already in flight: a live agent holds it' };
+  p.plan({ held: [refusal, refusal, refusal], late: [refusal, {}] });
+  const r = await p.drain(['--json']);
+  assert.equal(r.status, 1);
+  const out = report(r);
+  assert.deepEqual(outcomes(p, out), { landed: ['late'], blocked: ['held'], failed: [], pending: [] });
+  assert.deepEqual(out.blocked[0].reasons.map((x) => x.code), ['dispatch_refused']);
+  assert.match(out.blocked[0].reasons[0].detail, /3 times in a row: .*a live agent holds it/);
+  assert.equal(out.blocked[0].attempts, 0, 'a refusal started no run');
+  const late = p.attempts().filter((a) => p.key(a.task) === 'late');
+  assert.deepEqual(late.map((a) => [a.outcome, a.attempt]), [['refused', 1], ['landed', 1]], 'the launch after a refusal is still the first attempt');
+});
+
+test('drain refuses antigravity without a profile', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  const r = await p.drain(['--provider', 'antigravity']);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /--provider antigravity requires --profile/);
+  for (const id of GEMINI_PROFILES) assert.ok(r.stderr.includes(id), `refusal names ${id}`);
+  assert.equal(existsSync(p.dir), false);
+  assert.deepEqual(p.calls(), []);
+  assert.match(parseDrain([p.en, '--provider', 'antigravity', '--profile', 'bogus']).error, /--profile must be one of/);
+  for (const provider of ['claude', 'codex', 'mirror', 'auto']) {
+    const parsed = parseDrain([p.en, '--provider', provider]);
+    assert.equal(parsed.limits.provider, provider);
+    assert.equal(Object.hasOwn(parsed.limits, 'profile'), false);
+    assert.match(parseDrain([p.en, '--provider', provider, '--profile', 'neon-xhigh']).error, /only supported with --provider antigravity/);
+  }
+});
+
+test('a drain with --provider antigravity --profile carries the profile to each dispatch', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  for (const id of GEMINI_PROFILES) {
+    const parsed = parseDrain([p.en, '--provider', 'antigravity', '--profile', id]);
+    assert.equal(parsed.limits.provider, 'antigravity');
+    assert.equal(parsed.limits.profile, id);
+  }
+  const cfgPath = join(p.main, '.orbit', 'config.json');
+  writeFileSync(cfgPath, JSON.stringify({ ...JSON.parse(readFileSync(cfgPath, 'utf8')), router: { mode: 'automatic', policy: POLICY_VERSION }, yolo: { migrations: 'none' } }, null, 2));
+  p.git('-C', p.main, 'add', '.orbit/config.json');
+  p.git('-C', p.main, 'commit', '-qm', 'enable router');
+  p.git('-C', p.main, 'push', '-q', 'origin', 'HEAD');
+  const act = fixtureActivation(p.main, p.env.HOME, { google: true });
+  const yolo = switchFile(act.env);
+  mkdirSync(dirname(yolo), { recursive: true });
+  writeFileSync(yolo, JSON.stringify({ [p.main]: { since: '2026-11-28' } }));
+  const r = await p.drain(['--provider', 'antigravity', '--profile', 'neon-xhigh', '--json'], { ...act.env, PATH: `${join(p.base, 'stub-bin')}:${act.env.PATH}` });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(p.json('drain.json').limits.provider, 'antigravity');
+  assert.equal(p.json('drain.json').limits.profile, 'neon-xhigh');
+  assert.equal(p.calls()[0].provider, 'antigravity');
+  assert.equal(p.calls()[0].profile, 'neon-xhigh');
+  assert.equal(p.attempts()[0].profile, 'neon-xhigh');
+  assert.equal(p.log('launched')[0].profile, 'neon-xhigh');
+});
+
+test('refuses to start, writing nothing: no grant, a worker count outside it, an unknown initiative, a member in neither folder', async (t) => {
+  const none = drainProject(t, { tasks: [{ key: 'a' }], grant: false });
+  let r = await none.drain(['--json']);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /names no drain grant \(drain\.grant\.file\)/);
+  assert.equal(existsSync(none.dir), false);
+  assert.deepEqual(none.calls(), [], 'nothing is dispatched without the grant');
+
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  r = await p.drain(['--workers', '3']);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /--workers 3 is outside the grant \(docs\/DRAIN-GRANT\.md: at most 2\)/);
+  r = await p.start([]).done;   // the fixture's own initiative, to prove the project itself is fine
+  assert.equal(r.status, 0, r.stderr);
+  const unknown = await p.start([], {}, 'EN-000000000000').done;
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /no task EN-000000000000 in the backlog or its archive/);
+  assert.equal(existsSync(join(p.main, '.orbit', 'drain', 'en-000000000000')), false);
+
+  const gone = drainProject(t, { tasks: [{ key: 'a' }], missing: ['T-ZZZZZZZZZZZZ'] });
+  r = await gone.drain(['--json']);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /delivery map names T-ZZZZZZZZZZZZ, in neither the backlog folder nor its archive/);
+  assert.equal(existsSync(gone.dir), false);
+  assert.deepEqual(gone.calls(), []);
+});
+
+test('a second loop of a drain that is still running refuses', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.plan({ a: [{ hold: 'release' }] });
+  const loop = p.start(['--json']);
+  await p.until(() => p.attempts()[0]?.outcome === 'live', 'the first loop to launch');
+  const second = await p.drain(['--json']);
+  assert.equal(second.status, 2);
+  assert.match(second.stderr, /is already running \(pid \d+\)/);
+  p.put('release');
+  assert.equal((await loop.done).status, 0);
+});
+
+test('SIGINT during the initial base fetch unwinds both startup locks before any dispatch', async t => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  writeFileSync(join(p.base, 'stub-bin', 'git'), [
+    '#!/bin/sh', 'case " $* " in *" fetch "*)',
+    '  touch "$DRAIN_STUB/in-fetch"',
+    '  while [ -d "$DRAIN_STUB" ] && [ ! -f "$DRAIN_STUB/resume-fetch" ]; do sleep 0.05; done',
+    ';; esac',
+    'PATH=${PATH#*:} exec git "$@"', '',
+  ].join('\n'), { mode: 0o755 });
+  const loop = p.start(['--json']);
+  const locks = [join(p.env.HOME, '.local/state/orbit/update/activation.lock'), join(p.main, '.orbit/chain/launch.lock')];
+  try {
+    await p.until(() => existsSync(join(p.base, 'in-fetch')), 'startup fetch to hold both locks');
+    assert.ok(locks.every(file => existsSync(file)));
+    assert.ok(loop.child.kill('SIGINT'));
+  } finally {
+    p.put('resume-fetch');
+  }
+  const result = await loop.done;
+  assert.match(result.stderr, /interrupted/);
+  assert.deepEqual(locks.map(file => existsSync(file)), [false, false]);
+  assert.deepEqual(p.calls(), []);
+});
+
+// ── what a drain's end starts: the loop runs for real, its background spawn is recorded and never run ──
+
+test('a drain that ends with the refresh schedule on starts the scheduled project-map refresh, logged to drain-end.log', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.refreshSchedule();
+  const r = await p.recording(['--json']).done;
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(report(r).ended_by, 'drained');
+  const [start, ...more] = p.spawned();
+  assert.deepEqual(more, [], 'one start');
+  assert.equal(start.bin, process.execPath);
+  assert.deepEqual(start.args.slice(1), ['refresh', '--class', 'project', '--scheduled', '--trigger', 'drain-end']);
+  assert.ok(existsSync(start.args[0]), 'the script it starts exists');
+  assert.equal(start.cwd, p.main);
+  assert.equal(start.detached, true, 'it outlives the loop, so it never holds the end up');
+  assert.match(readFileSync(p.endLog, 'utf8'), new RegExp(`drain ${p.en.toLowerCase()} ended \\(drained\\): starting the scheduled project-map refresh`));
+});
+
+test('a drain that ends with the refresh schedule off starts nothing', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  const r = await p.recording(['--json']).done;
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(p.spawned(), []);
+  assert.equal(existsSync(p.endLog), false);
+});
+
+test('a signal starts no refresh, schedule on: a signal is the restart path', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.refreshSchedule();
+  p.plan({ a: [{ hold: 'release' }] });
+  const loop = p.recording(['--json']);
+  await p.until(() => p.attempts()[0]?.outcome === 'live', 'the launch');
+  loop.child.kill('SIGTERM');
+  const r = await loop.done;
+  p.put('release');
+  assert.equal(report(r).ended_by, 'signal');
+  assert.deepEqual(p.spawned(), []);
+  assert.equal(existsSync(p.endLog), false);
+  // The released agent outlives the signalled loop and commits in its worktree: wait for it to end, or the fixture's
+  // teardown races its writes (ENOTEMPTY removing the worktree).
+  const run = p.attempts().find((a) => a.run_dir)?.run_dir;
+  await p.until(() => run && existsSync(join(run, 'exit.json')), 'the released agent to end');
+});
+
+test('a closed terminal (SIGHUP) ends the loop with its report', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.refreshSchedule();
+  p.plan({ a: [{ hold: 'release' }] });
+  const loop = p.recording(['--json']);
+  await p.until(() => p.attempts()[0]?.outcome === 'live', 'the launch');
+  loop.child.kill('SIGHUP');
+  const r = await loop.done;
+  p.put('release');
+  const run = p.attempts().find((a) => a.run_dir)?.run_dir;
+  await p.until(() => run && existsSync(join(run, 'exit.json')), 'the released agent to end');
+  assert.equal(report(r).ended_by, 'signal');
+  assert.equal(r.status, 1, 'the held task is still pending');
+  assert.equal(p.json('report.json').ended_by, 'signal');
+  assert.match(readFileSync(join(p.dir, 'REPORT.md'), 'utf8'), /signal/);
+  const meta = p.json('drain.json');
+  assert.equal(meta.pid, null);
+  assert.ok(meta.ended);
+  assert.equal(meta.ended_by, 'signal');
+  assert.equal(p.log().at(-1).event, 'end');
+  assert.deepEqual(tasksOf(p), ['a'], 'no further launch');
+  assert.deepEqual(p.spawned(), []);
+  assert.equal(existsSync(p.endLog), false);
+});
+
+test('every end but a signal starts it: STOP, and an initiative that left the base', async (t) => {
+  const stopped = drainProject(t, { tasks: [{ key: 'a' }] });
+  stopped.refreshSchedule();
+  stopped.plan({ a: [{ hold: 'release' }] });
+  const first = stopped.recording(['--json']);
+  await stopped.until(() => stopped.attempts()[0]?.outcome === 'live', 'the launch');
+  writeFileSync(join(stopped.dir, 'STOP'), '');
+  stopped.put('release');
+  const s = await first.done;
+  assert.equal(report(s).ended_by, 'stop');
+  assert.equal(stopped.spawned().length, 1);
+  assert.match(readFileSync(stopped.endLog, 'utf8'), /ended \(stop\)/);
+
+  const gone = drainProject(t, { tasks: [{ key: 'a' }] });
+  gone.refreshSchedule();
+  gone.plan({ a: [{ hold: 'release' }] });
+  const loop = gone.recording(['--json']);
+  await gone.until(() => gone.attempts()[0]?.outcome === 'live', 'the launch');
+  // From a clone of its own: the loop is syncing the main checkout.
+  const clone = join(gone.base, 'elsewhere');
+  gone.git('clone', '-q', '--no-hardlinks', gone.git('-C', gone.main, 'remote', 'get-url', 'origin').trim(), clone); hermeticGit(clone);
+  gone.git('-C', clone, 'rm', '-q', join('backlog', `${gone.en.toLowerCase()}.md`));
+  gone.git('-C', clone, 'commit', '-q', '-m', 'the initiative leaves the base');
+  gone.git('-C', clone, 'push', '-q', 'origin', `HEAD:${gone.config.branches.base}`);
+  const r = await loop.done;
+  gone.put('release');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /is no longer in the backlog or its archive/);
+  assert.equal(gone.spawned().length, 1);
+  assert.match(readFileSync(gone.endLog, 'utf8'), /ended \(initiative-missing\)/);
+  // Both released agents outlive their loops and commit in worktrees sharing main's .git: wait for each to end, or the
+  // fixture's teardown races their writes (ENOTEMPTY removing main/.git/objects).
+  for (const p of [stopped, gone]) {
+    const run = p.attempts().find((a) => a.run_dir)?.run_dir;
+    await p.until(() => run && existsSync(join(run, 'exit.json')), 'the released agent to end');
+  }
+});
+
+test('a refresh that cannot start never costs the drain its end: the report stands and the loop says so', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.refreshSchedule();
+  const r = await p.recording(['--json'], { DRAIN_SPAWN_FAILS: 'no such file' }).done;
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(report(r).complete, true);
+  assert.equal(p.json('report.json').ended_by, 'drained');
+  assert.match(r.stderr, /project-map refresh not started: no such file/);
+});
+
+test('an unreadable refresh schedule counts as off: nothing starts and the drain ends as it would', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.refreshSchedule('{ not json');
+  const r = await p.recording(['--json']).done;
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(p.spawned(), []);
+  assert.equal(existsSync(p.endLog), false);
+  assert.doesNotMatch(r.stderr, /refresh not started/, 'off, not a failed start');
+});
+
+// ── the rules, over hand-built rows in the shape the ledger gives ──
+
+const row = (id, extra = {}) => ({ id, status: 'TODO', owner: 'agent', depends_on: [], kind: 'docs',
+  acceptance_criteria: [{ id: 'AC1', covers: 'docs-accurate', check: { command: 'true' } }, { id: 'AC2', covers: 'suite-green', check: { command: 'true' } }], ...extra });
+const judge = (rows, opts = {}) => {
+  const statusOf = (id) => rows.find((r) => r.id === id)?.status ?? null;
+  return classify({ scope: { members: opts.members ?? rows.map((r) => r.id), folded: [] }, rows, statusOf, ...opts });
+};
+const ended = (task, n = 1) => Array.from({ length: n }, (_, i) => ({ task, attempt: i + 1, outcome: 'ended', at: '2026-11-05T00:00:00Z', ended: '2026-11-05T00:10:00Z' }));
+
+test('classify: a merged pull request whose task is still open is blocked for the operator, never continued', () => {
+  const rows = [row('T-AAAAAAAAAAAA')];
+  const states = judge(rows, { attempts: ended('T-AAAAAAAAAAAA'), merged: () => ({ number: 7, state: 'MERGED' }) });
+  assert.equal(states.get('T-AAAAAAAAAAAA').state, 'blocked');
+  assert.deepEqual(states.get('T-AAAAAAAAAAAA').reasons.map((r) => r.code), ['merged_not_closed']);
+});
+
+test('classify: an open pull request the open list missed still holds its task, and a row left at launching counts as a run', () => {
+  const rows = [row('T-AAAAAAAAAAAA'), row('T-BBBBBBBBBBBB')];
+  const now = Date.parse('2026-11-05T00:20:00Z');
+  const states = judge(rows, { now, attempts: [...ended('T-AAAAAAAAAAAA'), { task: 'T-BBBBBBBBBBBB', attempt: 1, outcome: 'launching', at: '2026-11-05T00:19:00Z' }],
+    merged: (id) => (id === 'T-AAAAAAAAAAAA' ? { number: 9, state: 'OPEN' } : null) });
+  assert.equal(states.get('T-AAAAAAAAAAAA').state, 'waiting-pr', 'its own branch\'s pull request is open: never a continuation');
+  assert.equal(states.get('T-BBBBBBBBBBBB').state, 'running', 'the dispatch of a killed loop may still start its run');
+});
+
+test('classify: a continuation is refused when the base now holds the task back; in_progress and held are what an attempt leaves', () => {
+  const attempts = ended('T-AAAAAAAAAAAA');
+  assert.equal(judge([row('T-AAAAAAAAAAAA', { status: 'IN_PROGRESS' })], { attempts }).get('T-AAAAAAAAAAAA').state, 'retry', 'IN_PROGRESS does not stop the continuation');
+  const routed = judge([row('T-AAAAAAAAAAAA', { owner: 'operator' })], { attempts }).get('T-AAAAAAAAAAAA');
+  assert.equal(routed.state, 'blocked');
+  assert.deepEqual(routed.reasons.map((r) => r.code), ['owned_by_operator'], 'its agent routed it: the operator has it');
+  assert.equal(judge([row('T-AAAAAAAAAAAA', { status: 'IN_PROGRESS' })]).get('T-AAAAAAAAAAAA').state, 'blocked', 'never launched by this drain: the hand-out rule refuses it');
+});
+
+test('classify: tasks that wait only on each other are blocked, not waited on for ever', () => {
+  const rows = [row('T-AAAAAAAAAAAA', { depends_on: ['T-BBBBBBBBBBBB'] }), row('T-BBBBBBBBBBBB', { depends_on: ['T-AAAAAAAAAAAA'] })];
+  const states = judge(rows);
+  assert.deepEqual([...states.values()].map((s) => s.state), ['blocked', 'blocked']);
+  assert.match(states.get('T-AAAAAAAAAAAA').reasons[0].detail, /T-BBBBBBBBBBBB TODO: blocked in this drain/);
+});
+
+test('launchOrder counts every open task that waits on one, in scope or not, and falls back to mint order', () => {
+  // Ids sort by mint time after the dash: 000A before 000B before 000C, whatever the type code.
+  const rows = [row('T-000A00000000'), row('BF-000B00000000'), row('T-000C00000000', { depends_on: ['BF-000B00000000'] })];
+  const states = judge(rows, { members: ['T-000A00000000', 'BF-000B00000000'] });
+  assert.deepEqual(launchOrder(states, rows), ['BF-000B00000000', 'T-000A00000000'], 'the later mint holds up a task outside the scope');
+  assert.deepEqual(launchOrder(judge(rows.slice(0, 2)), rows.slice(0, 2)), ['T-000A00000000', 'BF-000B00000000']);
+});
+
+test('foundWork reads the lines under a Found work heading and nothing after the next heading', () => {
+  assert.deepEqual(foundWork('## Summary\nx\n\n## Found work\n- T-AAAAAAAAAAAA: a follow-up\n- a note\n\n## Lesson\nLesson: none\n'), ['T-AAAAAAAAAAAA: a follow-up', 'a note']);
+  assert.deepEqual(foundWork('## Found work\nNone.\n'), []);
+  assert.deepEqual(foundWork('no such section'), []);
+});
+
+test("Orbit's own drain grant: the config names it, and its worker ceiling is the one the file states", () => {
+  const config = JSON.parse(readFileSync(join(ROOT, '.orbit', 'config.json'), 'utf8'));
+  assert.equal(config.drain.grant.file, 'batches/DRAIN-GRANT.md');
+  const text = readFileSync(join(ROOT, config.drain.grant.file), 'utf8');
+  assert.equal(config.drain.grant.terms.atMost.workers, 2);
+  assert.match(text, /at most 2 workers/);
+  assert.match(text, /2026-11-04-1/, 'the grant cites the plan the operator approved');
+  assert.ok(existsSync(join(ROOT, config.drain.note)), 'the note every drain dispatch carries');
+});

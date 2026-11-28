@@ -1,0 +1,8 @@
+{
+  "lib/harness-observations.mjs": ["tests/harness-observations.test.mjs", "tests/backlog-state.test.mjs", "tests/ops-tooling-agent-holds.test.mjs"],
+  "ops/agent_holds.mjs": ["tests/harness-observations.test.mjs"],
+  "ops/backlog_view.mjs": ["tests/ops-tooling-agent-holds.test.mjs"],
+  "ops/tab_status.mjs": ["tests/harness-observations.test.mjs", "tests/tab-speech.test.mjs"],
+  "tests/helpers/shared-state-benchmark.mjs": "tests/backlog-state.test.mjs",
+  "tests/helpers/latency-backlog-fixture.mjs": "tests/backlog-state.test.mjs"
+}

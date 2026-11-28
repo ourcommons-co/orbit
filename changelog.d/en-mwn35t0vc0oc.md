@@ -1,0 +1,1 @@
+- After `orbit update`, `orbit morse start --provider codex` or `--provider claude` saves the worker harness on this machine. Set `morse.provider` for a project-wide default. With neither set, Morse continues to launch Claude workers.

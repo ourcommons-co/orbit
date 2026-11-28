@@ -1,0 +1,45 @@
+{
+  "ops/land.mjs": [
+    "tests/land-path.test.mjs"
+  ],
+  "plugin/lib/config.mjs": [
+    "tests/land-path.test.mjs"
+  ],
+  "lib/gates/decide.mjs": [
+    "tests/land-path.test.mjs"
+  ],
+  "tests/fixtures/land/gh-stub.mjs": [
+    "tests/land-shadow.test.mjs"
+  ],
+  "tests/fixtures/land/gh-land-stub.mjs": [
+    "tests/land-path.test.mjs"
+  ],
+  "docs/LAND.md": [
+    "tests/land-shadow.test.mjs"
+  ],
+  "tests/helpers/backlog-fixture.mjs": [
+    "tests/land-path.test.mjs",
+    "tests/land-shadow.test.mjs",
+    "tests/land-cost.test.mjs"
+  ],
+  "tests/helpers/child-status.mjs": [
+    "tests/land-shadow.test.mjs",
+    "tests/land-path.test.mjs"
+  ],
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/land-shadow.test.mjs"
+  ],
+  "tests/helpers/ops-fixture.mjs": [
+    "tests/land-shadow.test.mjs",
+    "tests/land-path.test.mjs"
+  ],
+  "ops/tokens.mjs": [
+    "tests/land-path.test.mjs"
+  ],
+  "ops/land_cost.mjs": [
+    "tests/land-cost.test.mjs"
+  ],
+  "docs/REVIEW.md": [
+    "tests/land-shadow.test.mjs"
+  ]
+}

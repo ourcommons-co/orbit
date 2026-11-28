@@ -1,0 +1,31 @@
+# p8-ci-levers cursor
+
+- Run: 2026-10-20-2-ci-levers-0-1
+- Last unit: 6, timing-refresh.
+- CH-MVGJES6CDW07: closed and merged in #477; final-head ci-ok run 39416048317 succeeded.
+- CH-MVFUHYDFAKQ8: closed and merged in #478; final-head ci-ok run 39418033060 succeeded.
+- CH-MVFUHYHNNFCR: closed and merged in #479; final-head ci-ok run 39420621635 succeeded.
+- CH-MVFUHYUBL1CI: closed and merged in #480; final-head ci-ok run 39422631726 succeeded.
+- CH-MVFUHYQ30XDT: closed and merged in #481; final-head ci-ok run 39425672285 attempt 1 succeeded on 0b51ddc3be5fb0c6a57f217bd1ddf7858e7c36a4, discharging unit 5's conditional closure.
+- CH-MVGKI0G4ST0U: timing refresh implemented; proposed closure is conditional on final-head ci-ok and merge, recorded in the unit PR body.
+- Ubuntu retains named scan/adopt/propagation steps on shard 1; every functional shard explicitly excludes those three files before partitioning.
+- macOS drops the named acceptance steps and runs the complete functional glob once. Both isolated performance budgets remain unchanged.
+- The workflow guard checks named plus functional suite coverage exactly once, including a new unmeasured file; budget reruns are outside the count.
+- Shard 1 starts with 78000 ms of named-step overhead from ordinary unit-2 PR run 39418033060, job 118611813253, attempt 1: one observation of the new selection.
+- The separate ci-timings.json shard1_overhead key holds its steps and provenance. Unit 6 must retain it unchanged; source, duration_ms and ceilings are unchanged by unit 3.
+- Partition duration_ms remains functional-only. CI_SHARD also prints overhead_ms and predicted_total_ms; empty shards skip Node's automatic test discovery.
+- The macOS functional step first prints # CI_MACOS with parallelism and test_concurrency (Node's default, max(1, parallelism - 1)); its existing suite files and flags are unchanged. Its first job's actual line and job id are recorded in the unit PR body.
+- Timing refreshes retain the named-only Ubuntu acceptance files' existing duration rows and identify them in the PR body; docs/BATCH.md records this.
+- No ops/ changes or installed-copy update is needed: orbit test affected reads the worktree coverage map.
+- The program suite now has state/CLI (program-state.test.mjs), boundary/playbook (program-boundary.test.mjs), and retained dry-run/readiness/intake/intervention (program.test.mjs) groups, with shared program-test-fixture.mjs setup.
+- Each split file passes alone (130/105/75); their union preserves all 310 TAP names and 860 assertion-bearing source lines. The complete program*.test.mjs check passed 519/519.
+- Runtime coverage mappings and current PROGRAM/OPS-MENU/REVIEW references follow the moved tests; the documented plain-output pin keeps its original path.
+- Unit 6 uses unit 5's designated first successful ordinary final-head source run 39425672285 attempt 1; checkout logs on all three Ubuntu jobs name tested merge 305255d4e2718489667886d473e09ea4cc930149.
+- Source jobs 118637589560/118637589615/118637589687 supplied 36 unique functional timing rows each. The snapshot now covers all 111 current test files, including ci-evidence, ops-test-affected and both new program split files.
+- The named-only scan/adopt/propagation rows retain their prior exact values. Every ceiling is recomputed with the unchanged landed-C3 calibration and a fresh reason; shard1_overhead remains unchanged at 78000 ms.
+- Refreshed predicted functional seconds are 247.953/325.955/325.958; combined with the retained overhead they are 325.953/325.955/325.958. Source functional-step observations were 194/347/368 seconds; source shard-1 overhead was 141 seconds, recorded as an observation only.
+- Unit 6 changes the snapshot, its task closure, this cursor and the gate study's historical snapshot check, pinned to #438 after first CI exposed its stale live-file source check. Workflow, helpers, package.json and test assertions are unchanged. No runtime-saving claim or measurement-only run is made.
+- Next: stage-end program boundary; no implementation units remain after unit 6's green CI and merge.
+- Remaining: unit 6's final-head CI and merge are tracked in its PR body and run log; no further task or dependency refresh is needed.
+- Dropped: none.
+- Found: none

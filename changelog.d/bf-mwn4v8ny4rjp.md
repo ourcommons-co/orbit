@@ -1,0 +1,1 @@
+- After the next `orbit update`, a Claude pause probe or Morse transfer release can proceed when only the paused client's MCP servers, keep-awake helper, or the check's own `lsof` were blocking it. A refusal names the remaining processes by PID and command. Both checks still require matching worktree snapshots.

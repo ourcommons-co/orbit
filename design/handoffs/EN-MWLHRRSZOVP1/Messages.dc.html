@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Morse MESSAGES view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;800&amp;display=swap">
+<style>
+body{margin:0;background:#0d0e14}
+a{color:#7dcfff}a:hover{color:#c0caf5}
+.ln{white-space:pre;overflow:hidden;height:19px}
+</style>
+</helmet>
+<div style="width: 1040px; height: 520px; box-sizing: border-box; background: #1a1b26; padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 19px; font-weight: 500; color: #c0caf5; display: flex; flex-direction: column">
+  <div class="ln" style="display: flex"><span>📨 <span style="color: #7aa2f7; font-weight: 800">MORSE</span><span style="color: #737aa2"> · </span><span style="color: #7aa2f7; font-weight: 800">MESSAGES</span><span style="color: #737aa2"> · read only · 214 today · log 3.1 MB of 32 MB</span></span><span style="flex: 1"></span><span style="color: #737aa2">filter: all sessions · all tasks</span></div>
+  <div class="ln" style="color: #3b4261">────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────</div>
+
+  <div style="flex: 1; display: flex; min-height: 0">
+    <!-- list -->
+    <div style="width: 600px; flex: none; display: flex; flex-direction: column; border-right: 1px solid #3b4261; padding-right: 12px">
+      <div class="ln" style="color: #737aa2">  time   from            to              kind      task</div>
+      <div class="ln"><span style="color: #737aa2">  12:49  </span><span style="color: #bb9af7">codex:0a3f     </span><span style="color: #737aa2">→ </span><span style="color: #a9b1d6">morse          </span><span style="color: #ff9e64">ask      </span>T-MW1Q</div>
+      <div class="ln" style="background: #292e42"><span style="color: #7dcfff">▶ 12:47  </span><span style="color: #bb9af7">morse          </span><span style="color: #737aa2">→ </span><span style="color: #a9b1d6">claude:7c21    </span><span style="color: #9ece6a">answer   </span>BF-MWK1WNTJ</div>
+      <div class="ln"><span style="color: #737aa2">  12:46  </span><span style="color: #e0af68">claude:7c21    </span><span style="color: #737aa2">→ </span><span style="color: #a9b1d6">morse          </span><span style="color: #ff9e64">ask      </span>BF-MWK1WNTJ</div>
+      <div class="ln"><span style="color: #737aa2">  12:44  </span><span style="color: #e0af68">claude:7c21    </span><span style="color: #737aa2">→ </span><span style="color: #bb9af7">codex:0a3f     </span><span style="color: #a9b1d6">message  </span>EN-MWK1WJ</div>
+      <div class="ln"><span style="color: #737aa2">  12:40  </span><span style="color: #bb9af7">codex:0a3f     </span><span style="color: #737aa2">→ </span><span style="color: #a9b1d6">morse          </span><span style="color: #737aa2">status   </span>T-MW1Q</div>
+      <div class="ln"><span style="color: #737aa2">  12:38  </span><span style="color: #bb9af7">codex:9e02     </span><span style="color: #737aa2">→ </span><span style="color: #a9b1d6">morse          </span><span style="color: #737aa2">enrol    </span>EN-MWK1WJ</div>
+      <div class="ln"><span style="color: #737aa2">  12:31  </span><span style="color: #a9b1d6">operator       </span><span style="color: #737aa2">→ </span><span style="color: #e0af68">claude:7c21    </span><span style="color: #9ece6a">answer   </span>EN-MWK1</div>
+      <div class="ln"><span style="color: #737aa2">  12:22  </span><span style="color: #e0af68">claude:7c21    </span><span style="color: #737aa2">→ </span><span style="color: #a9b1d6">morse          </span><span style="color: #737aa2">report   </span>EN-MWK1</div>
+      <div class="ln"><span style="color: #737aa2">  12:05  </span><span style="color: #bb9af7">codex:0a3f     </span><span style="color: #737aa2">→ </span><span style="color: #a9b1d6">morse          </span><span style="color: #f7768e">✗ failed </span>T-MW1Q</div>
+      <div style="flex: 1"></div>
+      <div class="ln" style="color: #737aa2">  older than the live journal: pgdn reads the message log</div>
+    </div>
+
+    <!-- detail -->
+    <div style="flex: 1; min-width: 0; padding-left: 14px; display: flex; flex-direction: column">
+      <div class="ln"><span style="color: #7aa2f7; font-weight: 800">ANSWER</span><span style="color: #737aa2"> · 12:47:10 · m-5f1c…</span></div>
+      <div class="ln"><span style="color: #7aa2f7">from    </span> <span style="color: #bb9af7">morse</span> <span style="color: #737aa2">(stamped by the broker)</span></div>
+      <div class="ln"><span style="color: #7aa2f7">to      </span> <span style="color: #e0af68">morse:claude:7c21…</span> <span style="color: #737aa2">· incarnation 3</span></div>
+      <div class="ln"><span style="color: #7aa2f7">task    </span> BF-MWK1WNTJ42C1</div>
+      <div class="ln"><span style="color: #7aa2f7">answers </span> q-3b9e… · Which fixture folder?</div>
+      <div class="ln"> </div>
+      <div class="ln"><span style="color: #7aa2f7; font-weight: 800">BODY</span><span style="color: #737aa2"> · 41 bytes of 4 KB</span></div>
+      <div style="white-space: pre-wrap; padding-left: 9ch; color: #c0caf5">tests/fixtures/morse</div>
+      <div class="ln"> </div>
+      <div class="ln"><span style="color: #7aa2f7; font-weight: 800">WHY</span></div>
+      <div style="white-space: pre-wrap; padding-left: 9ch; color: #a9b1d6">Every other Morse test keeps its fixtures there.</div>
+      <div class="ln"> </div>
+      <div class="ln"><span style="color: #7aa2f7; font-weight: 800">RECEIPTS</span></div>
+      <div class="ln">  <span style="color: #9ece6a">● asked ─ ● suggested ─ ● decided ─ ● delivered ─ ● applied</span></div>
+      <div class="ln" style="color: #737aa2">  delivered 12:47:12 via hook · applied 12:47:13</div>
+      <div style="flex: 1"></div>
+    </div>
+  </div>
+
+  <div class="ln" style="color: #3b4261">────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────</div>
+  <div class="ln" style="color: #737aa2">↑↓ move · / filter · f session · k task · pgdn older · y copy body · esc back</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":520}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

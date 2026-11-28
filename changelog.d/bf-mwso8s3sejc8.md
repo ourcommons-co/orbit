@@ -1,0 +1,1 @@
+- `orbit update` makes Morse's operator commands identify an active enrolled session's shell through its kept credential even without its token. Use an operator terminal outside that session for operator commands; this attribution check has no opt-out.

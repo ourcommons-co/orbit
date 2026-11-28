@@ -1,0 +1,788 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { chmodSync, mkdtempSync, realpathSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, renameSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { BacklogIndex, repositoryIdentity, staleReason } from '../lib/backlog-index.mjs';
+import { parseTask, projectRows } from '../lib/backlog-source.mjs';
+import { hermeticGit } from './helpers/hermetic-git.mjs';
+import { hermeticEnv } from './helpers/hermetic-env.mjs';
+const ROOT = resolve(import.meta.dirname, '..');
+const ID = 'T-AAAAAAAAAAAA', OTHER = 'T-BBBBBBBBBBBB';
+function task(id = ID, { done = false, status = 'TODO', depends = [] } = {}) {
+  return `---\nid: ${id}\ntitle: Example\nstatus: ${status}\ndepends_on: ${JSON.stringify(depends)}\nacceptance_criteria:\n  - id: one\n    done: ${done}\n---\nExample summary\n`;
+}
+function fixture(t) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-state-test-'))), main = join(root, 'repo'); mkdirSync(main);
+  const git = (...args) => execFileSync('git', ['-C', main, ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], env: hermeticEnv({ GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' }) }).trim();
+  git('init', '-b', 'main'); hermeticGit(main); git('config', 'user.email', 'fixture@example.test'); git('config', 'user.name', 'Fixture');
+  mkdirSync(join(main, 'backlog')); mkdirSync(join(main, '.orbit'));
+  const config = { dir: 'backlog', cli: 'backlog' };
+  writeFileSync(join(main, 'backlog-cli'), '#!/bin/sh\n# backlog_cli.mjs\nexit 99\n', { mode: 0o755 }); config.cli = 'backlog-cli';
+  writeFileSync(join(main, '.orbit/config.json'), JSON.stringify({ orbit: 1, name: 'fixture', branches: { base: 'main', protected: ['main'] }, backlog: config }));
+  const file = join(main, 'backlog/t-aaaaaaaaaaaa.md'); writeFileSync(file, task());
+  writeFileSync(join(main, 'backlog/t-bbbbbbbbbbbb.md'), task(OTHER, { depends: [ID] }));
+  git('add', '.'); git('commit', '-qm', 'initial'); git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return { root, main, file, config, git, desc: async () => ({ main, config, common: await repositoryIdentity(main), base: 'refs/remotes/origin/main' }) };
+}
+test('35 worktrees share parsing; unchanged reconciliation reads no content; one edit parses one record', async t => {
+  const f = fixture(t);
+  for (let i = 0; i < 34; i++) f.git('worktree', 'add', '-qb', `task-${i}`, join(f.root, `wt-${i}`));
+  const index = new BacklogIndex(null), desc = await f.desc();
+  const first = await index.reconcile(desc);
+  assert.equal(first.worktrees.length, 35); assert.equal(index.stats.parses, 2);
+  const stats = { ...index.stats };
+  await index.reconcile(desc);
+  assert.equal(index.stats.parses, stats.parses); assert.equal(index.stats.reads, stats.reads);
+  writeFileSync(join(f.root, 'wt-2/backlog/t-aaaaaaaaaaaa.md'), task(ID, { done: true, status: 'DONE' }));
+  const next = await index.reconcile(desc, { paths: new Set([join(f.root, 'wt-2')]) });
+  assert.equal(index.stats.parses, stats.parses + 1); assert.equal(index.stats.reads, stats.reads + 1);
+  assert.equal(next.observations[0].delivery, 'completed-unlanded');
+  assert.ok(!next.ledger.actionable.includes(OTHER));
+});
+test('atomic saves, malformed writes, archive moves, deletions and conflicting observations retain provenance', async t => {
+  const f = fixture(t); f.git('worktree', 'add', '-qb', 'second', join(f.root, 'second'));
+  const index = new BacklogIndex(null), desc = await f.desc(); await index.reconcile(desc);
+  writeFileSync(`${f.file}.tmp`, task(ID, { done: true })); renameSync(`${f.file}.tmp`, f.file);
+  let value = await index.reconcile(desc); const old = value.observations[0];
+  writeFileSync(f.file, '---\nid: [');
+  value = await index.reconcile(desc);
+  assert.equal(value.state, 'stale'); assert.equal(value.observations[0].row.acceptance_criteria[0].done, true);
+  assert.equal(value.observations[0].verifiedAt, old.verifiedAt);
+  writeFileSync(f.file, task(ID, { status: 'DONE', done: true }));
+  writeFileSync(join(f.root, 'second/backlog/t-aaaaaaaaaaaa.md'), task(ID, { status: 'IN_PROGRESS' }));
+  mkdirSync(join(f.main, 'backlog/archive')); renameSync(f.file, join(f.main, 'backlog/archive/t-aaaaaaaaaaaa.md'));
+  value = await index.reconcile(desc);
+  assert.equal(value.state, 'fresh'); assert.equal(value.observations.filter(o => o.task === ID).length, 2);
+  assert.equal(value.observations.find(o => o.worktree === f.main).delivery, 'completed-unlanded');
+  // An unreadable archive must not erase its records while the active directory remains readable.
+  renameSync(join(f.main, 'backlog/archive'), join(f.main, 'backlog/held-archive'));
+  writeFileSync(join(f.main, 'backlog/archive'), 'not a directory');
+  value = await index.reconcile(desc);
+  assert.equal(value.state, 'stale');
+  assert.equal(value.observations.find(o => o.task === ID && o.worktree === f.main).row.status, 'DONE');
+  rmSync(join(f.main, 'backlog/archive'));
+  renameSync(join(f.main, 'backlog/held-archive'), join(f.main, 'backlog/archive'));
+  rmSync(join(f.root, 'second/backlog/t-aaaaaaaaaaaa.md'));
+  value = await index.reconcile(desc);
+  assert.equal(index.sources.get(`${desc.common}\0${join(f.root, 'second')}`).rows.some(r => r.id === ID), false);
+});
+test('a task minted after a worktree branched is not its local deletion', async t => {
+  const f = fixture(t), early = join(f.root, 'early'), later = join(f.root, 'later');
+  f.git('worktree', 'add', '-qb', 'early', early);
+  const minted = 'T-CCCCCCCCCCCC', file = 'backlog/t-cccccccccccc.md';
+  writeFileSync(join(f.main, file), task(minted));
+  f.git('add', file); f.git('commit', '-qm', 'mint'); f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  f.git('worktree', 'add', '-qb', 'later', later);
+  rmSync(join(later, file));
+  const index = new BacklogIndex(null), desc = await f.desc();
+  const snapshot = await index.reconcile(desc);
+  assert.equal(snapshot.state, 'fresh');
+  assert.deepEqual(snapshot.observations.filter(o => o.task === minted && o.delivery === 'local-deletion').map(o => o.worktree), [later]);
+
+  f.git('-C', early, 'merge', '--ff-only', 'main');
+  rmSync(join(early, file));
+  const caughtUp = await index.reconcile(desc);
+  assert.deepEqual(caughtUp.observations.filter(o => o.task === minted && o.delivery === 'local-deletion').map(o => o.worktree).sort(), [early, later]);
+});
+test('a failed ancestor tree read is retried, and an unchanged worktree reuses its task history', async t => {
+  const f = fixture(t), branch = join(f.root, 'branch'), desc = await f.desc();
+  const ancestor = f.git('rev-parse', 'HEAD');
+  f.git('worktree', 'add', '-qb', 'branch', branch);
+  f.git('-C', branch, 'rm', 'backlog/t-aaaaaaaaaaaa.md');
+  f.git('-C', branch, 'commit', '-qm', 'delete inherited task');
+  mkdirSync(join(f.main, 'backlog/archive'));
+  f.git('mv', 'backlog/t-aaaaaaaaaaaa.md', 'backlog/archive/t-aaaaaaaaaaaa.md');
+  f.git('commit', '-qm', 'archive on base'); f.git('update-ref', desc.base, 'HEAD');
+
+  const index = new BacklogIndex(null), command = index.command.bind(index), history = [];
+  let fail = true;
+  index.command = (common, args, options) => {
+    if (args[0] === 'merge-base') history.push(args[0]);
+    if (args[0] === 'ls-tree' && args.includes(ancestor)) {
+      history.push(args[0]);
+      if (fail) throw new Error('cannot read ancestor tree');
+    }
+    return command(common, args, options);
+  };
+  const fresh = () => index.reconcile(desc, { verify: true, timeout: 5000 });
+  await assert.rejects(fresh(), /cannot read ancestor tree/);
+  assert.equal(index.snapshots.size, 0);
+  fail = false;
+  const deletions = async () => (await fresh()).observations.filter(o => o.delivery === 'local-deletion').map(o => [o.worktree, o.task]);
+  assert.deepEqual(await deletions(), [[branch, ID]]);
+  assert.deepEqual(history, ['merge-base', 'ls-tree', 'merge-base', 'ls-tree']);
+  history.length = 0;
+  index.prune();
+  assert.deepEqual(await deletions(), [[branch, ID]]);
+  assert.deepEqual(history, []);
+});
+test('only committed launch base completion unblocks dependencies; new local tasks remain unlanded', async t => {
+  const f = fixture(t), index = new BacklogIndex(null), desc = await f.desc();
+  writeFileSync(f.file, task(ID, { status: 'DONE', done: true }));
+  writeFileSync(join(f.main, 'backlog/t-cccccccccccc.md'), task('T-CCCCCCCCCCCC'));
+  let value = await index.reconcile(desc);
+  assert.equal(value.observations.find(o => o.task === 'T-CCCCCCCCCCCC').delivery, 'unlanded-new');
+  assert.ok(!value.ledger.actionable.includes(OTHER));
+  f.git('add', '.'); f.git('commit', '-qm', 'completion');
+  value = await index.reconcile(desc); assert.ok(!value.ledger.actionable.includes(OTHER));
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  value = await index.reconcile(desc); assert.ok(value.ledger.actionable.includes(OTHER));
+  assert.equal(value.observations.length, 0);
+});
+test('SQLite restart reuses content and publishes complete generations; clones remain separate', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const f = fixture(t), path = join(f.root, 'index.sqlite'), desc = await f.desc();
+  f.git('worktree', 'add', '-qb', 'second', join(f.root, 'second'));
+  const other = fixture(t), otherDesc = await other.desc();
+  assert.notEqual(otherDesc.common, desc.common);
+  let db = new DatabaseSync(path), index = new BacklogIndex(db);
+  const first = await index.reconcile(desc);
+  await index.reconcile(otherDesc);
+  const keys = [...index.sources.keys()].sort();
+  assert.equal(keys.length, 5, 'two bases and three worktrees have distinct source keys');
+  db.close();
+  db = new DatabaseSync(path); index = new BacklogIndex(db); t.after(() => db.close());
+  assert.deepEqual([...index.sources.keys()].sort(), keys, 'restart preserves complete NUL-separated source keys');
+  const second = await index.reconcile(desc);
+  await index.reconcile(otherDesc);
+  assert.equal(second.generation, first.generation + 1); assert.equal(index.stats.reads, 0); assert.equal(index.stats.parses, 0);
+});
+// T-MW22UH220H30: a source's rows are compared by their parsed record and stored as file names, never serialised whole.
+test('stored sources hold no row text; a restart rebuilds the rows, and reads a source again when a parsed record is gone', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const f = fixture(t), path = join(f.root, 'index.sqlite'), second = join(f.root, 'second'), desc = await f.desc();
+  f.git('worktree', 'add', '-qb', 'second', second);
+  // Other text, the same row: a comment in the front matter is no observation, as when whole rows were compared.
+  writeFileSync(join(second, 'backlog/t-aaaaaaaaaaaa.md'), task().replace('title: Example\n', 'title: Example\n# a comment\n'));
+  let db = new DatabaseSync(path), index = new BacklogIndex(db);
+  const first = await index.reconcile(desc, { verify: true, timeout: 5000 });
+  assert.equal(first.state, 'fresh'); assert.deepEqual(first.observations, []);
+  const sources = JSON.stringify([...index.sources.values()]);
+  const stored = db.prepare('SELECT body FROM sources').all();
+  assert.equal(stored.length, 3);
+  for (const { body } of stored) assert.ok(!body.includes('Example summary'), 'a stored source names its rows\' files and holds no row');
+  db.close();
+  db = new DatabaseSync(path); index = new BacklogIndex(db);
+  assert.equal(JSON.stringify([...index.sources.values()]), sources, 'a restart rebuilds each source as it was');
+  // An unchanged round keeps each source's changedAt, and a task edited in one worktree moves only that source's.
+  const changed = id => index.sources.get(`${desc.common}\0${id}`).changedAt, before = [changed(f.main), changed(second)];
+  await index.reconcile(desc);
+  assert.deepEqual([changed(f.main), changed(second)], before); assert.equal(index.stats.reads, 0);
+  writeFileSync(join(second, 'backlog/t-aaaaaaaaaaaa.md'), task(ID, { done: true, status: 'DONE' }));
+  const edited = await index.reconcile(desc);
+  assert.equal(changed(f.main), before[0]); assert.ok(changed(second) >= edited.publishedAt - 5000 && changed(second) !== before[1]);
+  assert.deepEqual(edited.observations.map(o => [o.worktree, o.task, o.delivery]), [[second, ID, 'completed-unlanded']]);
+  // The parsed record of a stored row lost: that source is not loaded half-built, and the next reconcile reads its files.
+  const lost = index.sources.get(`${desc.common}\0${f.main}`).entries['backlog/t-bbbbbbbbbbbb.md'].key;
+  db.prepare('DELETE FROM parsed WHERE hash = ?').run(lost); db.close();
+  db = new DatabaseSync(path); index = new BacklogIndex(db); t.after(() => db.close());
+  assert.deepEqual([...index.sources.keys()], [], 'the base and both worktrees held the lost record');
+  const again = await index.reconcile(desc, { verify: true, timeout: 5000 });
+  assert.equal(again.state, 'fresh'); assert.deepEqual(again.landed.map(r => r.id), [ID, OTHER]);
+  assert.equal(index.stats.reads, 4, 'both worktrees\' two tasks are read again'); assert.equal(index.stats.parses, 1, 'only the lost record is parsed');
+});
+test('observer concurrent startup and subscribers share a collector; direct writes arrive through watchers', async t => {
+  const f = fixture(t), home = join(f.root, 'home'); mkdirSync(home);
+  const env = hermeticEnv({ HOME: home });
+  const run = command => new Promise((res, rej) => {
+    const child = spawn(process.execPath, [join(ROOT, 'ops/backlog_state.mjs'), command, '--json', '--repo', f.main], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = ''; child.stdout.on('data', b => out += b); child.stderr.on('data', b => err += b);
+    child.on('exit', code => code ? rej(new Error(err)) : res(JSON.parse(out))); child.on('error', rej);
+  });
+  const values = await Promise.all([run('snapshot'), run('snapshot'), run('snapshot')]);
+  const owner = values[0].owner; t.after(() => { try { process.kill(owner.pid, 'SIGTERM'); } catch {} });
+  assert.ok(values.every(v => v.owner.token === owner.token));
+  const child = spawn(process.execPath, [join(ROOT, 'ops/backlog_state.mjs'), 'watch', '--json', '--repo', f.main], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  t.after(() => child.kill());
+  await new Promise((res, rej) => {
+    let buffer = '', edited = false;
+    const timer = setTimeout(() => rej(new Error('watch update missing')), 10000);
+    child.stdout.on('data', b => {
+      buffer += b;
+      while (buffer.includes('\n')) {
+        const at = buffer.indexOf('\n'), v = JSON.parse(buffer.slice(0, at)); buffer = buffer.slice(at + 1);
+        if (!edited) { edited = true; writeFileSync(f.file, task(ID, { done: true })); }
+        else if (v.observations.some(o => o.task === ID && o.row.acceptance_criteria[0].done)) { clearTimeout(timer); res(); }
+      }
+    });
+  });
+  const status = await run('status'); assert.equal(status.owner.token, owner.token); assert.equal(status.diagnostics.subscribers, 1);
+});
+test('shared harness requests reuse one collection and isolate repository observations', async t => {
+  const f = fixture(t), other = fixture(t), home = join(f.root, 'home'); mkdirSync(home);
+  const sessions = join(f.root, 'sessions'), projects = join(f.root, 'projects'), project = join(projects, 'fixture');
+  mkdirSync(sessions); mkdirSync(project, { recursive: true });
+  const procs = join(f.root, 'processes.json'), started = Math.floor(Date.now() / 1000);
+  writeFileSync(procs, JSON.stringify([{ pid: 900001, ppid: 1, started, cwd: f.main, args: 'claude' }, { pid: 900002, ppid: 1, started, cwd: other.main, args: 'mirror exec' }]));
+  writeFileSync(join(sessions, '900001.json'), JSON.stringify({ pid: 900001, startedAt: Date.now(), sessionId: 'fixture-session', status: 'busy' }));
+  writeFileSync(join(project, 'fixture-session.jsonl'), JSON.stringify({ message: { model: 'fixture-model', content: [] } }) + '\n');
+  const env = hermeticEnv({ HOME: home, OPS_PROCS: procs, OPS_CLAUDE_SESSIONS: sessions, OPS_CLAUDE_PROJECTS: projects });
+  const run = (repo, script = null) => new Promise((res, rej) => {
+    const source = script ?? `import { harnessSnapshot, request } from ${JSON.stringify(join(ROOT, 'lib/backlog-state.mjs'))}; console.log(JSON.stringify({value:await harnessSnapshot(process.argv[1]),owner:(await request({command:'ping'})).owner}));`;
+    const child = spawn(process.execPath, ['--input-type=module', '-e', source, repo], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '', error = ''; child.stdout.on('data', b => output += b); child.stderr.on('data', b => error += b);
+    child.on('error', rej); child.on('exit', code => code ? rej(new Error(error)) : res(JSON.parse(output)));
+  });
+  const first = await run(f.main); t.after(() => { try { process.kill(first.owner.pid, 'SIGTERM'); } catch {} });
+  const second = await run(f.main), third = await run(other.main);
+  assert.equal(first.value.state, 'fresh', first.value.error);
+  assert.equal(second.value.diagnostics.collections, first.value.diagnostics.collections);
+  assert.equal(third.value.diagnostics.discoveries, 1);
+  assert.equal(first.value.observations.filter(a => a.harness === 'claude').length, 1);
+  assert.equal(first.value.observations.some(a => a.harness === 'mirror'), false);
+  assert.equal(third.value.observations.some(a => a.harness === 'claude'), false);
+  assert.equal(third.value.observations.find(a => a.harness === 'mirror').activity, 'unknown');
+  // Nobody subscribes: the observer collects when asked, never between requests.
+  // The wait is the observer's own timer: three pushes to a plan subscriber are at least two of its two-second periods.
+  const waited = `import { harnessSnapshot, planSnapshot, request } from ${JSON.stringify(join(ROOT, 'lib/backlog-state.mjs'))}; const stop = new AbortController(); let pushes = 0;
+    await new Promise(done => planSnapshot(process.argv[1], { signal: stop.signal, onSnapshot: () => { if (++pushes === 3) done(); } }).catch(() => {})); stop.abort();
+    console.log(JSON.stringify({value:await harnessSnapshot(process.argv[1]),owner:(await request({command:'ping'})).owner}));`;
+  const later = await run(f.main, waited);
+  assert.equal(later.value.diagnostics.collections, third.value.diagnostics.collections + 1, 'one collection for the one request, none on the timer');
+});
+test('fresh verification rejects a task changing after its source was read', async t => {
+  const f = fixture(t), index = new BacklogIndex(null), desc = await f.desc();
+  const original = index.fileSource.bind(index);
+  index.fileSource = async (...args) => { const result = await original(...args); writeFileSync(f.file, task(ID, { done: true })); return result; };
+  await assert.rejects(index.reconcile(desc, { verify: true, timeout: 5000 }), { message: `task source changed during fresh verification: ${f.file} changed while the backlog was read; run it again` });
+  assert.equal(index.snapshots.size, 0, 'no partial generation published');
+  index.fileSource = original;
+  assert.equal((await index.reconcile(desc, { verify: true, timeout: 5000 })).state, 'fresh', 'run again with nothing writing, it answers');
+});
+// T-MVZSK9Q8E0YG, part A: every refusal of a fresh read names its cause and a next step that the code makes true.
+test('a deadline says to run it again, and the observer\'s index parses nothing twice', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const f = fixture(t), desc = await f.desc(), db = new DatabaseSync(join(f.root, 'index.sqlite')); t.after(() => db.close());
+  let clock = 0;
+  const index = new BacklogIndex(db, { now: () => clock }), read = index.fileSource.bind(index);
+  // The deadline passes once the worktree is read: its tasks are parsed and no generation is published.
+  index.fileSource = async (...args) => { const result = await read(...args); clock = 1e6; return result; };
+  await assert.rejects(index.reconcile(desc, { verify: true, timeout: 5000 }), { message: 'index deadline exceeded: reading the task files took too long; run it again: the observer kept what it parsed' });
+  assert.equal(index.snapshots.size, 0);
+  const { parses, reads } = index.stats;
+  index.fileSource = read;
+  assert.equal((await index.reconcile(desc, { verify: true, timeout: 5000 })).state, 'fresh');
+  assert.equal(index.stats.parses, parses, 'the second run parses nothing again'); assert.equal(index.stats.reads, reads + 2, 'it reads the files again');
+  // Without a database nothing outlives the process, and the message claims nothing: here the deadline passes at verification.
+  let revisions = 0;
+  const direct = new BacklogIndex(null, { now: () => clock }), command = direct.command.bind(direct);
+  direct.command = (common, args, options) => { if (args[0] === 'rev-parse' && ++revisions === 2) clock += 1e6; return command(common, args, options); };
+  await assert.rejects(direct.reconcile(desc, { verify: true, timeout: 5000 }), { message: 'fresh verification deadline exceeded: checking the task files again took too long; run it again' });
+});
+test('a path missing at fresh verification is told apart: a change while reading, a task folder gone, a worktree folder gone', async t => {
+  const f = fixture(t), second = join(f.root, 'second'), folder = join(second, 'backlog'), desc = await f.desc();
+  f.git('worktree', 'add', '-qb', 'second', second);
+  const fresh = index => index.reconcile(desc, { verify: true, timeout: 5000 });
+  // act runs once every source is read and before any is verified.
+  const midRead = act => {
+    const index = new BacklogIndex(null), read = index.fileSource.bind(index);
+    index.fileSource = async (common, wt, ...rest) => { const result = await read(common, wt, ...rest); if (wt.path === second) act(); return result; };
+    return index;
+  };
+  const changed = (what, path) => ({ message: `${what} changed during fresh verification: ${path} changed while the backlog was read; run it again` });
+  const indexed = new BacklogIndex(null);
+  assert.equal((await fresh(indexed)).state, 'fresh');
+  // One task removed while reading: its folder's stamp moved.
+  await assert.rejects(fresh(midRead(() => rmSync(join(folder, 't-bbbbbbbbbbbb.md')))), changed('task directory', folder));
+  // The same after the folder's stamp was checked: the first clock read of the verification removes it.
+  let armed = false, lists = 0;
+  const late = new BacklogIndex(null, { now: () => { if (armed) { armed = false; rmSync(join(folder, 't-aaaaaaaaaaaa.md')); } return Date.now(); } }), command = late.command.bind(late);
+  late.command = (common, args, options) => { if (args[0] === 'worktree' && ++lists === 2) armed = true; return command(common, args, options); };
+  await assert.rejects(fresh(late), changed('task source', join(folder, 't-aaaaaaaaaaaa.md')));
+  assert.equal((await fresh(new BacklogIndex(null))).state, 'fresh', 'run again, the change is read');
+  // The task folder removed while reading, then missing for an index that holds its tasks: no second run gets past that.
+  await assert.rejects(fresh(midRead(() => rmSync(folder, { recursive: true }))), changed('task directory', folder));
+  const lost = { message: `task folder ${folder} of worktree ${second} is gone: restore it, or run \`orbit backlog-state rebuild\` in the main checkout to index the worktree without it` };
+  await assert.rejects(fresh(indexed), lost); await assert.rejects(fresh(indexed), lost);
+  f.git('-C', second, 'checkout', '--', 'backlog');
+  assert.equal((await fresh(indexed)).state, 'fresh', 'restored, it answers');
+  // The worktree's folder removed while reading, then missing: Git lists it until it is pruned, and its record stays.
+  const prune = { message: `worktree ${second} is registered but its folder is gone: run \`git worktree prune\` in the main checkout` };
+  await assert.rejects(fresh(midRead(() => rmSync(second, { recursive: true }))), prune);
+  await assert.rejects(fresh(indexed), prune); await assert.rejects(fresh(indexed), prune);
+  assert.ok(indexed.snapshots.get(desc.common).worktrees.some(w => w.path === second), 'the last generation keeps the worktree');
+  f.git('worktree', 'prune');
+  const pruned = await fresh(indexed);
+  assert.equal(pruned.state, 'fresh'); assert.deepEqual(pruned.worktrees.map(w => w.path), [f.main]);
+});
+test('a stale fresh refusal names its sources and unwatched paths on one line, the first few of many', async t => {
+  const { snapshot, statePaths } = await import('../lib/backlog-state.mjs');
+  const stale = (n, errors) => ({ id: `/r/.git\0/w/${n}`, worktree: `/w/${n}`, state: 'stale', errors });
+  const sources = [{ id: '/r/.git\0base', state: 'unavailable', errors: ['Command failed: git rev-parse\nfatal: Needed a single revision\n'] },
+    { id: '/r/.git\0/w/0', worktree: '/w/0', state: 'fresh', errors: [] }, stale(1, ['a', 'b', 'c', 'd']), stale(2, ['e']), stale(3, ['f']), stale(4, ['g'])];
+  const named = 'base is unavailable (Command failed: git rev-parse fatal: Needed a single revision); worktree /w/1 is stale (a; b; and 2 more); worktree /w/2 is stale (e); and 2 more: correct what each names, then run it again';
+  const unwatched = 'the observer cannot watch /w/1/backlog (EMFILE: too many open files, watch): it tries each watch again on its next read, so run it again';
+  const watchErrors = { '/w/1/backlog': 'EMFILE: too many open files, watch' };
+  assert.equal(staleReason({ sources }), `fresh backlog state unavailable: ${named}`);
+  assert.equal(staleReason({ sources: sources.slice(1, 2), watchErrors }), `fresh backlog state unavailable: ${unwatched}`);
+  assert.equal(staleReason({ sources, watchErrors }), `fresh backlog state unavailable: ${named}; ${unwatched}`);
+  assert.equal(staleReason({ sources: [{ worktree: '/w/5', state: 'stale' }] }), 'fresh backlog state unavailable: worktree /w/5 is stale: correct what each names, then run it again', 'a source that recorded no error is still named');
+  assert.equal(staleReason({ sources: sources.slice(1, 2) }), 'fresh backlog state unavailable', 'nothing to name leaves no dangling colon');
+  // The read without an observer refuses the same way, and answers once the named file is corrected.
+  const f = fixture(t), home = process.env.HOME; process.env.HOME = join(f.root, 'home');
+  const sockets = dirname(statePaths().socket);
+  t.after(() => { process.env.HOME = home; rmSync(sockets, { recursive: true, force: true }); });
+  const configFile = join(f.main, '.orbit/config.json'), config = JSON.parse(readFileSync(configFile, 'utf8'));
+  config.backlog.liveIndex = { enabled: false }; writeFileSync(configFile, JSON.stringify(config));
+  const refused = source => e => { assert.match(e.message, new RegExp(`^fresh backlog state unavailable: ${source} \\([^)\\n]+\\): correct what each names, then run it again$`)); return true; };
+  writeFileSync(f.file, '---\nid: [');
+  await assert.rejects(snapshot(f.main, { fresh: true }), refused(`worktree ${f.main} is unavailable`));
+  writeFileSync(f.file, task());
+  assert.equal((await snapshot(f.main, { fresh: true })).state, 'fresh');
+  // A base that cannot be read is named as the base, with Git's own error on the same line.
+  const head = f.git('rev-parse', 'HEAD');
+  f.git('update-ref', '-d', 'refs/remotes/origin/main');
+  await assert.rejects(snapshot(f.main, { fresh: true }), refused('base is unavailable'));
+  f.git('update-ref', 'refs/remotes/origin/main', head);
+  assert.equal((await snapshot(f.main, { fresh: true })).state, 'fresh');
+});
+test('a live worktree that lost its task folder is refused until the index is rebuilt, and keeps its record', async t => {
+  const f = fixture(t), home = join(f.root, 'home'), second = join(f.root, 'second'); mkdirSync(home);
+  f.git('worktree', 'add', '-qb', 'second', second);
+  const { request, snapshot, statePaths } = await import('../lib/backlog-state.mjs');
+  const previous = process.env.HOME; process.env.HOME = home;
+  const sockets = dirname(statePaths().socket);
+  t.after(() => { process.env.HOME = previous; });
+  const observer = spawn(process.execPath, [join(ROOT, 'ops/backlog_observer.mjs')], { env: hermeticEnv({ HOME: home }), stdio: 'ignore' });
+  t.after(async () => { const ended = new Promise(res => observer.once('exit', res)); observer.kill(); await ended; rmSync(sockets, { recursive: true, force: true }); });
+  for (let i = 0; ; i++) {
+    try { await request({ command: 'ping' }, { timeout: 500 }); break; }
+    catch (e) { if (i >= 250) throw e; await new Promise(res => setTimeout(res, 20)); }
+  }
+  assert.equal((await snapshot(f.main, { fresh: true })).state, 'fresh');
+  rmSync(join(second, 'backlog'), { recursive: true });
+  await assert.rejects(snapshot(f.main, { fresh: true }), { message: `task folder ${join(second, 'backlog')} of worktree ${second} is gone: restore it, or run \`orbit backlog-state rebuild\` in the main checkout to index the worktree without it` });
+  assert.equal((await snapshot(f.main, { command: 'rebuild' })).state, 'fresh');
+  const rebuilt = await snapshot(f.main, { fresh: true, reply: 'associations' });
+  assert.equal(rebuilt.state, 'fresh'); assert.equal(rebuilt.owner.pid, observer.pid);
+  assert.deepEqual(rebuilt.worktrees.map(w => [w.path, w.branch]), [[f.main, 'main'], [second, 'second']]);
+  // The observer names a task it cannot parse, whether new or already indexed, and answers once each is corrected.
+  const refused = { message: new RegExp(`^fresh backlog state unavailable: worktree ${f.main} is stale \\(backlog/t-[ac]{12}\\.md: [^)\\n]+\\): correct what each names, then run it again$`) };
+  const added = join(f.main, 'backlog/t-cccccccccccc.md');
+  writeFileSync(added, '---\nid: [');
+  await assert.rejects(snapshot(f.main, { fresh: true }), refused);
+  rmSync(added); writeFileSync(f.file, '---\nid: [');
+  await assert.rejects(snapshot(f.main, { fresh: true }), refused); await assert.rejects(snapshot(f.main, { fresh: true }), refused);
+  writeFileSync(f.file, task());
+  assert.equal((await snapshot(f.main, { fresh: true })).state, 'fresh');
+});
+// BF-MW2WV7YH4M1J: a seedling's sandbox refuses every write under ~/.cache, chmod of the state directory first.
+function associations(f, home, nodeArgs = []) {
+  return new Promise((res, rej) => {
+    const child = spawn(process.execPath, [...nodeArgs, join(ROOT, 'ops/backlog_state.mjs'), 'associations', '--repo', f.main, '--fresh'], { env: hermeticEnv({ HOME: home }), cwd: f.main, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '', stderr = ''; child.stdout.on('data', b => stdout += b); child.stderr.on('data', b => stderr += b);
+    child.on('error', rej); child.on('exit', status => res({ status, stdout, stderr }));
+  });
+}
+function assertFreshAssociations(f, r) {
+  assert.equal(r.status, 0, r.stderr); assert.equal(r.stderr, '');
+  assert.ok(r.stdout.split('\n').includes(`WT\t${join(f.root, 'wt-a')}\ttask-a\t`), r.stdout);
+  assert.ok(r.stdout.split('\n').includes('BR\ttask-a'), r.stdout);
+}
+test('R: associations --fresh answers from a fresh read when the cache folder cannot be created', { skip: process.getuid() === 0 }, async t => {
+  const f = fixture(t), home = join(f.root, 'home'), cache = join(home, '.cache');
+  f.git('worktree', 'add', '-qb', 'task-a', join(f.root, 'wt-a'));
+  mkdirSync(cache, { recursive: true }); chmodSync(cache, 0o500);
+  try { assertFreshAssociations(f, await associations(f, home)); } finally { chmodSync(cache, 0o700); }
+});
+test('R: associations --fresh answers from a fresh read when chmod of the cache folder is refused, as in a seedling', async t => {
+  const f = fixture(t), home = join(f.root, 'home');
+  f.git('worktree', 'add', '-qb', 'task-a', join(f.root, 'wt-a'));
+  mkdirSync(join(home, '.cache/orbit/backlog-state'), { recursive: true });
+  const refuse = join(f.root, 'refuse-chmod.mjs');
+  writeFileSync(refuse, `import fs from 'node:fs';import { syncBuiltinESMExports } from 'node:module';\nfs.chmodSync=path=>{throw Object.assign(new Error("EPERM: operation not permitted, chmod '"+path+"'"),{code:'EPERM'});};syncBuiltinESMExports();\n`);
+  assertFreshAssociations(f, await associations(f, home, ['--import', refuse]));
+});
+test('backlog-state plan answers when its state folder refuses a write', async t => {
+  const f = fixture(t), home = join(f.root, 'home');
+  mkdirSync(join(home, '.cache/orbit/backlog-state'), { recursive: true });
+  const refuse = join(f.root, 'refuse-state.mjs');
+  writeFileSync(refuse, `import fs from 'node:fs';import { syncBuiltinESMExports } from 'node:module';
+fs.chmodSync=()=>{throw Object.assign(new Error('state write refused'),{code:'EPERM'});};syncBuiltinESMExports();`);
+  const run = args => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--import', refuse, join(ROOT, 'ops/backlog_state.mjs'), ...args, '--json', '--repo', f.main],
+      { env: hermeticEnv({ HOME: home, OPS_PROCS: join(f.root, 'procs.json') }), stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '';
+    child.stdout.on('data', b => stdout += b); child.stderr.on('data', b => stderr += b);
+    child.on('error', reject); child.on('exit', status => resolve({ status, stdout, stderr }));
+  });
+  writeFileSync(join(f.root, 'procs.json'), '[]');
+  const r = await run(['plan']);
+  assert.equal(r.status, 0, r.stderr);
+  const value = JSON.parse(r.stdout);
+  assert.equal(value.indexed, false); assert.match(value.monitoring, /bounded on-demand/);
+  assert.equal(value.state, 'fresh'); assert.equal(value.plans[0].worktree, f.main);
+  assert.equal(value.plans[0].state, 'none');
+  const record = value.plans[0].record;
+  mkdirSync(join(record, '..'), { recursive: true }); writeFileSync(record, '{', { mode: 0o600 });
+  const damaged = await run(['plan']); assert.equal(damaged.status, 0, damaged.stderr);
+  assert.equal(JSON.parse(damaged.stdout).state, 'stale');
+  assert.equal(JSON.parse(damaged.stdout).plans[0].state, 'unavailable');
+  const harness = await run(['snapshot', '--harness']);
+  assert.equal(harness.status, 0, harness.stderr);
+  assert.equal(JSON.parse(harness.stdout).harness.state, 'fresh');
+  assert.equal(JSON.parse(harness.stdout).harness.indexed, false);
+  const watch = await run(['plan', '--watch']);
+  assert.equal(watch.status, 1); assert.match(watch.stderr, /monitoring unavailable.*unwritable state/);
+});
+test('a cache folder that is not private is still refused: only a refused write falls back', async t => {
+  const f = fixture(t), home = join(f.root, 'home'), elsewhere = join(f.root, 'elsewhere');
+  mkdirSync(join(home, '.cache/orbit'), { recursive: true }); mkdirSync(elsewhere);
+  symlinkSync(elsewhere, join(home, '.cache/orbit/backlog-state'));
+  const r = await associations(f, home);
+  assert.equal(r.status, 1); assert.match(r.stderr, /must be owned by this user/);
+});
+test('damaged derived storage and obsolete ownership recover; notification claims and opt-out are shared', async t => {
+  const f = fixture(t), home = join(f.root, 'home'), dir = join(home, '.cache/orbit/backlog-state');
+  mkdirSync(join(dir, 'owner'), { recursive: true });
+  writeFileSync(join(dir, 'owner/owner.json'), JSON.stringify({ pid: process.pid, start: 'obsolete process identity', token: 'obsolete' }));
+  writeFileSync(join(dir, 'index.sqlite'), 'damaged derived state');
+  const run = (source, args = []) => new Promise((res, rej) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', source, ...args], { env: hermeticEnv({ HOME: home }), stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = ''; child.stdout.on('data', b => out += b); child.stderr.on('data', b => err += b);
+    child.on('error', rej); child.on('exit', code => code ? rej(new Error(err)) : res(JSON.parse(out)));
+  });
+  const prefix = `import { snapshot, request } from ${JSON.stringify(join(ROOT, 'lib/backlog-state.mjs'))};`;
+  const value = await run(`${prefix} console.log(JSON.stringify(await snapshot(process.argv[1], { task: '${ID}' })));`, [f.main]);
+  t.after(() => { try { process.kill(value.owner.pid, 'SIGTERM'); } catch {} });
+  assert.equal(value.state, 'fresh'); assert.notEqual(value.owner.token, 'obsolete');
+  assert.deepEqual(value.landed.map(r => r.id), [ID]);
+  assert.equal(readFileSync(join(dir, 'index.sqlite.damaged'), 'utf8'), 'damaged derived state');
+  const claims = await run(`${prefix} console.log(JSON.stringify(await Promise.all([request({command:'cue',key:'transition'}),request({command:'cue',key:'transition'})])));`);
+  assert.deepEqual(claims.map(c => c.claimed).sort(), [false, true]);
+  const configFile = join(f.main, '.orbit/config.json'), config = JSON.parse(readFileSync(configFile, 'utf8'));
+  config.backlog.liveIndex = { enabled: false }; writeFileSync(configFile, JSON.stringify(config));
+  const direct = await run(`${prefix} console.log(JSON.stringify(await snapshot(process.argv[1])));`, [f.main]);
+  assert.equal(direct.indexed, false); assert.match(direct.monitoring, /bounded on-demand/);
+});
+test('the reply reader splits lines across chunks and searches only the newest chunk, however long the reply', async () => {
+  const { lineReader } = await import('../lib/backlog-state.mjs');
+  const lines = [], push = lineReader(line => { lines.push(line); });
+  for (const chunk of ['one', '-two\nthree\n\nfo', 'ur', '\n', 'unfinished']) push(chunk);
+  assert.deepEqual(lines, ['one-two', 'three', '', 'four']);
+  const stopped = []; lineReader(line => { stopped.push(line); return false; })('a\nb\n');
+  assert.deepEqual(stopped, ['a'], 'a reader that returns false takes nothing more from the chunk');
+  // A long reply arrives in thousands of chunks: rescanning what has arrived costs more than a fresh request's deadline.
+  const chunk = 'x'.repeat(1024), real = String.prototype.indexOf; let longest = 0, whole = null;
+  const big = lineReader(line => { whole = line; });
+  String.prototype.indexOf = function (...args) { longest = Math.max(longest, this.length); return real.apply(this, args); };
+  try { for (let i = 0; i < 2000; i++) big(chunk); big('\n'); } finally { String.prototype.indexOf = real; }
+  assert.equal(whole.length, 2000 * 1024);
+  assert.equal(longest, 1024, 'the newline search never looks past the newest chunk');
+});
+test('a busy observer still answers a fresh request; one that never answers still refuses it', async t => {
+  const f = fixture(t), { createServer } = await import('node:net');
+  const { snapshot, statePaths } = await import('../lib/backlog-state.mjs');
+  const home = process.env.HOME; process.env.HOME = join(f.root, 'home');
+  t.after(() => { process.env.HOME = home; });
+  const paths = statePaths(), seen = [];
+  let server;
+  const stop = () => new Promise(res => { server.closeAllConnections?.(); server.close(() => res()); });
+  t.after(() => stop());
+  const observe = delays => new Promise(res => {
+    const server = createServer(socket => {
+      socket.on('error', () => {});
+      socket.once('data', chunk => {
+        const m = JSON.parse(String(chunk).split('\n')[0]), delay = delays[m.command]; seen.push(m.command);
+        if (delay !== null) setTimeout(() => { if (!socket.destroyed) socket.write(JSON.stringify(m.command === 'ping' ? { owner: {} } : { state: 'fresh', worktrees: [] }) + '\n'); }, delay);
+      });
+    });
+    server.listen(paths.socket, () => res(server));
+  });
+  // An observer that outlived an update queues pings behind a reconcile: 1.5 s is past the ping's timeout, 6 s past the old fresh deadline.
+  server = await observe({ ping: 1500, snapshot: 6000 });
+  assert.equal((await snapshot(f.main, { fresh: true })).state, 'fresh');
+  assert.deepEqual(seen, ['ping', 'snapshot'], 'a slow ping neither fails the request nor starts a second observer');
+  await stop();
+  server = await observe({ ping: null, snapshot: null });
+  await assert.rejects(snapshot(f.main, { fresh: true }), { code: 'ETIMEDOUT', message: 'backlog-state unavailable: request deadline exceeded: the backlog observer gave no reply within 10 s, so it is busy or stuck; run it again' }, 'silence is never read as a fresh answer');
+});
+test('a ping is answered during a reconcile and a departed client costs no reconcile', async t => {
+  const f = fixture(t), other = fixture(t), home = join(f.root, 'home'), bin = join(f.root, 'bin'); mkdirSync(home); mkdirSync(bin);
+  const { connect } = await import('node:net'), { request, statePaths } = await import('../lib/backlog-state.mjs');
+  const previous = process.env.HOME; process.env.HOME = home;
+  t.after(() => { process.env.HOME = previous; });
+  // Every git the observer runs is logged and waits at the gate, so a reconcile holds the queue for as long as the test says.
+  const gate = join(f.root, 'gate'), log = join(f.root, 'git.log'), real = execFileSync('which', ['git'], { encoding: 'utf8', env: hermeticEnv() }).trim();
+  writeFileSync(join(bin, 'git'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\ndeadline=$(( $(date +%s) + 70 ))\nwhile [ -e '${gate}' ] && [ -d '${f.root}' ] && [ \"$(date +%s)\" -lt \"$deadline\" ]; do sleep 0.02; done\n[ -d '${f.root}' ] && [ ! -e '${gate}' ] || exit 1\nexec '${real}' "$@"\n`, { mode: 0o755 });
+  const observer = spawn(process.execPath, [join(ROOT, 'ops/backlog_observer.mjs')], { env: hermeticEnv({ HOME: home, PATH: `${bin}:/usr/bin:/bin` }), stdio: 'ignore' });
+  t.after(() => { rmSync(gate, { force: true }); observer.kill(); });
+  const gitLog = () => { try { return readFileSync(log, 'utf8'); } catch { return ''; } };
+  const pause = ms => new Promise(res => setTimeout(res, ms));
+  const until = async (ready, what) => {
+    for (let i = 0; i < 500; i++) { try { if (await ready()) return; } catch { /* not yet */ } await pause(20); }
+    throw new Error(`timed out waiting for ${what}`);
+  };
+  await until(() => request({ command: 'ping' }, { timeout: 500 }), 'the observer to start');
+  const desc = await f.desc(), otherDesc = await other.desc();
+  writeFileSync(gate, '');
+  const held = request({ command: 'snapshot', descriptor: desc, fresh: true }, { timeout: 20000 });
+  await until(() => gitLog().includes(desc.common), 'the reconcile to hold the queue');
+  // The fastest of three: a queued ping never answers while the gate is shut, and a loaded machine can delay one.
+  const times = [];
+  for (let i = 0; i < 3; i++) {
+    const start = performance.now(), reply = await request({ command: 'ping' }, { timeout: 2000 });
+    times.push(performance.now() - start);
+    assert.equal(reply.owner.pid, observer.pid, 'the ping is answered by the process serving requests');
+  }
+  assert.ok(Math.min(...times) < 100, `ping took ${times.join(', ')} ms during a reconcile`);
+  const depart = message => new Promise(res => {
+    const socket = connect(statePaths().socket); socket.on('error', () => {});
+    socket.on('connect', () => socket.write(JSON.stringify(message) + '\n', () => { socket.destroy(); res(); }));
+  });
+  await depart({ command: 'snapshot', descriptor: otherDesc, fresh: true });
+  await depart({ command: 'cue', key: 'departed' });
+  // Round trips through the observer's event loop, not a sleep: it has seen both disconnects before the queue moves.
+  for (let i = 0; i < 5; i++) await request({ command: 'ping' }, { timeout: 2000 });
+  rmSync(gate);
+  assert.equal((await held).state, 'fresh', 'the client that stayed gets its reply');
+  // The queue is serial, so this reply means both departed requests have had their turn.
+  assert.equal((await request({ command: 'cue', key: 'departed' }, { timeout: 20000 })).claimed, false, 'what a departed client asked to change still changes');
+  assert.ok(!gitLog().includes(otherDesc.common), 'a departed client costs no reconcile');
+  assert.equal((await request({ command: 'snapshot', descriptor: otherDesc, fresh: true }, { timeout: 20000 })).state, 'fresh');
+  assert.ok(gitLog().includes(otherDesc.common), 'the same request from a client still there does reconcile');
+});
+const associationsOutput = (repo, env) => new Promise((res, rej) => {
+  const child = spawn(process.execPath, [join(ROOT, 'ops/backlog_state.mjs'), 'associations', '--fresh', '--repo', repo], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '', err = ''; child.stdout.on('data', b => out += b); child.stderr.on('data', b => err += b);
+  child.on('error', rej); child.on('exit', code => code ? rej(new Error(err)) : res(out));
+});
+test('associations asks the observer for a narrow reply', async t => {
+  const f = fixture(t), home = join(f.root, 'home'), bin = join(f.root, 'bin'), second = join(f.root, 'second'); mkdirSync(home); mkdirSync(bin);
+  f.git('worktree', 'add', '-qb', 'second', second);
+  const { request, snapshot } = await import('../lib/backlog-state.mjs');
+  const previous = process.env.HOME; process.env.HOME = home;
+  t.after(() => { process.env.HOME = previous; });
+  // The history read comes after the sources are read and before they are verified: an armed shim edits a task there, once.
+  const armed = join(f.root, 'armed'), real = execFileSync('which', ['git'], { encoding: 'utf8', env: hermeticEnv() }).trim();
+  writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase "$*" in *'log --format'*) if [ -e '${armed}' ]; then rm '${armed}'; printf '\\n' >> '${f.file}'; fi ;; esac\nexec '${real}' "$@"\n`, { mode: 0o755 });
+  const env = hermeticEnv({ HOME: home, PATH: `${bin}:/usr/bin:/bin` });
+  const observer = spawn(process.execPath, [join(ROOT, 'ops/backlog_observer.mjs')], { env, stdio: 'ignore' });
+  t.after(() => observer.kill());
+  for (let i = 0; ; i++) {
+    try { await request({ command: 'ping' }, { timeout: 500 }); break; }
+    catch (e) { if (i >= 250) throw e; await new Promise(res => setTimeout(res, 20)); }
+  }
+  writeFileSync(armed, '');
+  await assert.rejects(snapshot(f.main, { fresh: true }), /changed during fresh verification/, 'a task snapshot keeps task-file verification');
+  const narrow = await snapshot(f.main, { fresh: true, reply: 'associations' });
+  assert.equal(narrow.state, 'fresh');
+  assert.equal(narrow.owner.pid, observer.pid);
+  assert.deepEqual(narrow.worktrees.map(w => [w.path, w.branch]), [[f.main, 'main'], [second, 'second']]);
+  assert.deepEqual(narrow.branches, ['main', 'second']);
+  for (const field of ['landed', 'ledger', 'observations', 'sources', 'harness']) assert.equal(narrow[field], undefined, `${field} stays out of the reply`);
+  assert.ok(Array.isArray((await snapshot(f.main, { fresh: true })).landed), 'a request that does not narrow still gets the whole snapshot');
+  writeFileSync(join(second, 'backlog/t-aaaaaaaaaaaa.md'), '---\nid: [');
+  assert.equal((await snapshot(f.main, { fresh: true, reply: 'associations' })).state, 'fresh', 'malformed task records do not erase Git holds');
+  await assert.rejects(snapshot(f.main, { fresh: true }), /fresh backlog state unavailable.*second.*stale/);
+  assert.equal(await associationsOutput(f.main, env), `WT\t${second}\tsecond\t\nBR\tmain\nBR\tsecond\n`);
+});
+// Count actual task-file I/O in the observer, including verification stats, rather than elapsed time.
+async function associationObserver(t, f, { count = false, refuseHead = null } = {}) {
+  const home = join(f.root, 'association-home'), preload = join(f.root, 'association-seam.mjs'), log = join(f.root, 'task-io.log');
+  mkdirSync(home); writeFileSync(log, '');
+  writeFileSync(preload, `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
+    ${count ? `for (const name of ['readFile', 'lstat', 'stat']) {
+      const original = fs.promises[name];
+      fs.promises[name] = function(path, ...args) {
+        if (/\\/backlog\\/(?:archive\\/)?[a-z]{1,3}-[a-z0-9]{12}\\.md$/i.test(String(path))) fs.appendFileSync(${JSON.stringify(log)}, name + '\\n');
+        return original.call(this, path, ...args);
+      };
+    }` : ''}
+    syncBuiltinESMExports();`);
+  const extra = {};
+  if (refuseHead) {
+    const bin = join(f.root, 'association-bin'); mkdirSync(bin);
+    const real = execFileSync('which', ['git'], { encoding: 'utf8', env: hermeticEnv() }).trim();
+    writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase "$*" in *'${refuseHead}'*) echo 'cannot read git state' >&2; exit 1 ;; esac\nexec '${real}' "$@"\n`, { mode: 0o755 });
+    extra.PATH = `${bin}:/usr/bin:/bin`;
+  }
+  const { request, snapshot } = await import('../lib/backlog-state.mjs');
+  const previous = process.env.HOME; process.env.HOME = home;
+  t.after(() => { process.env.HOME = previous; });
+  let observer;
+  const start = async () => {
+    observer = spawn(process.execPath, ['--import', preload, join(ROOT, 'ops/backlog_observer.mjs')], { env: hermeticEnv({ HOME: home, ...extra }), stdio: 'ignore' });
+    for (let i = 0; ; i++) {
+      try { await request({ command: 'ping' }, { timeout: 500 }); break; }
+      catch (e) { if (i >= 250) throw e; await new Promise(res => setTimeout(res, 20)); }
+    }
+  };
+  const stop = async () => {
+    if (observer.exitCode !== null || observer.signalCode !== null) return;
+    const ended = new Promise(res => observer.once('exit', res)); observer.kill(); await ended;
+  };
+  t.after(stop); await start();
+  return {
+    start, stop,
+    fresh: () => snapshot(f.main, { fresh: true, reply: 'associations' }),
+    count: () => readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
+    reset: () => writeFileSync(log, ''),
+  };
+}
+test('a fresh association request does not grow with worktrees times task files', async t => {
+  const f = fixture(t);
+  for (let i = 2; i < 40; i++) {
+    const id = `T-${String(i).padStart(12, '0')}`;
+    writeFileSync(join(f.main, 'backlog', `${id.toLowerCase()}.md`), task(id));
+  }
+  f.git('add', 'backlog'); f.git('commit', '-qm', 'forty task files'); f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const expected = [[f.main, 'main', []]];
+  const add = i => {
+    const path = join(f.root, `association-${i}`), branch = `association-${i}`, id = `T-${String(i).padStart(12, '0')}`;
+    f.git('worktree', 'add', '-qb', branch, path);
+    f.git('-C', path, 'commit', '--allow-empty', '-qm', `work on ${id}`);
+    expected.push([path, branch, [id]]);
+  };
+  add(1);
+  const observer = await associationObserver(t, f, { count: true });
+  const check = value => {
+    assert.equal(value.state, 'fresh');
+    assert.deepEqual(value.worktrees.map(w => [w.path, w.branch, w.tasks]), expected);
+    assert.ok(value.worktrees.every(w => /^[a-f0-9]{40}$/.test(w.head)));
+  };
+  check(await observer.fresh()); const two = observer.count();
+  assert.equal(two, 0, 'associations read Git metadata only');
+  await observer.stop();
+  for (let i = 2; i < 8; i++) add(i);
+  observer.reset(); await observer.start(); check(await observer.fresh()); const eight = observer.count();
+  assert.equal(eight, two, 'task-file reads and stats must not multiply with worktrees');
+  observer.reset(); check(await observer.fresh());
+  assert.equal(observer.count(), two, 'a warm observer has the same bound');
+});
+// T-MW22UH220H30: 48 worktrees of the same 64 large tasks, about 8 MB of task text in each, so serialising every
+// worktree's rows costs seconds and reading them does not. Neither test writes to the fixture, so both share it.
+const many = { cleanups: [] };
+after(() => { for (const cleanup of many.cleanups) cleanup(); });
+function manyWorktrees() {
+  if (many.fixture) return many.fixture;
+  const f = fixture({ after: cleanup => many.cleanups.push(cleanup) });
+  const body = 'Run `orbit "check" --path C:\\tmp`, then read\tits table.\n'.repeat(2400);
+  f.taskBytes = 0;
+  for (let i = 0; i < 64; i++) {
+    const id = `T-${String(i).padStart(12, '0')}`, text = `---\nid: ${id}\ntitle: Example ${i}\nstatus: TODO\n---\n${body}`;
+    writeFileSync(join(f.main, 'backlog', `${id.toLowerCase()}.md`), text); f.taskBytes += text.length;
+  }
+  f.git('add', 'backlog'); f.git('commit', '-qm', 'large tasks'); f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  for (let i = 0; i < 47; i++) f.git('worktree', 'add', '-qb', `many-${i}`, join(f.root, `many-${i}`));
+  return many.fixture = f;
+}
+// The real observer on an empty index, in its own home. serialised() is the length of every JSON text it has written.
+async function manyObserver(t, f, name) {
+  const home = join(f.root, name), preload = join(home, 'serialised-seam.mjs'), log = join(home, 'serialised.log');
+  mkdirSync(home); writeFileSync(log, '0');
+  writeFileSync(preload, `import { writeFileSync } from 'node:fs';
+    const stringify = JSON.stringify; let length = 0;
+    JSON.stringify = function(...args) {
+      const text = stringify.apply(this, args);
+      if (typeof text === 'string') writeFileSync(${JSON.stringify(log)}, String(length += text.length));
+      return text;
+    };`);
+  const { request, snapshot, statePaths } = await import('../lib/backlog-state.mjs');
+  const previous = process.env.HOME; process.env.HOME = home;
+  const sockets = dirname(statePaths().socket);
+  const observer = spawn(process.execPath, ['--import', preload, join(ROOT, 'ops/backlog_observer.mjs')], { env: hermeticEnv({ HOME: home }), stdio: 'ignore' });
+  // Killed outright: on macOS an observer that closes its watchers on the way out takes a minute over this many.
+  t.after(async () => { process.env.HOME = previous; const ended = new Promise(res => observer.once('exit', res)); observer.kill('SIGKILL'); await ended; rmSync(sockets, { recursive: true, force: true }); });
+  for (let i = 0; ; i++) {
+    try { await request({ command: 'ping' }, { timeout: 500 }); break; }
+    catch (e) { if (i >= 250) throw e; await new Promise(res => setTimeout(res, 20)); }
+  }
+  return { observer, request, snapshot, serialised: () => Number(readFileSync(log, 'utf8')) };
+}
+test('a fresh reconcile on many worktrees stays inside its deadline', async t => {
+  const f = manyWorktrees(), o = await manyObserver(t, f, 'deadline-home');
+  const start = performance.now(), value = await o.snapshot(f.main, { fresh: true }), elapsed = performance.now() - start;
+  assert.equal(value.state, 'fresh'); assert.equal(value.owner.pid, o.observer.pid);
+  assert.equal(value.worktrees.length, 48); assert.equal(value.landed.length, 66); assert.deepEqual(value.observations, []);
+  // What keeps it inside five seconds on any machine: it serialises the tasks a few times over (the generation it
+  // stores, the parsed records, this reply), never once for each worktree. The bound is a quarter of the worktrees.
+  const serialised = o.serialised();
+  t.diagnostic(`fresh reconcile of 48 worktrees from an empty index: ${Math.round(elapsed)} ms, serialising ${(serialised / f.taskBytes).toFixed(1)} times one worktree's task text`);
+  assert.ok(serialised < 12 * f.taskBytes, `the observer serialised ${serialised} characters, ${(serialised / f.taskBytes).toFixed(1)} times one worktree's ${f.taskBytes} of task text`);
+});
+test('a ping stays quick during a fresh reconcile on many worktrees', async t => {
+  const f = manyWorktrees(), o = await manyObserver(t, f, 'ping-home');
+  // One task of the reply, so this process has nothing to parse while it times the pings.
+  let settled = false;
+  const reconcile = o.snapshot(f.main, { fresh: true, task: ID }).finally(() => { settled = true; });
+  reconcile.catch(() => {});
+  const times = [];
+  while (!settled) {
+    const start = performance.now(), reply = await o.request({ command: 'ping' }, { timeout: 20000 });
+    times.push(performance.now() - start);
+    assert.equal(reply.owner.pid, o.observer.pid);
+    await new Promise(res => setTimeout(res, 10));
+  }
+  assert.equal((await reconcile).state, 'fresh');
+  // A stall is one synchronous step of the reconcile: it lasted seconds when that step serialised every worktree's
+  // rows, and lasts as long as storing one generation otherwise. The bound is three times what a loaded machine measured.
+  const slowest = Math.max(...times);
+  t.diagnostic(`${times.length} pings during a fresh reconcile of 48 worktrees: slowest ${Math.round(slowest)} ms`);
+  assert.ok(slowest < 1500, `a ping took ${Math.round(slowest)} ms during a fresh reconcile (${times.length} pings)`);
+});
+test('a fresh association request still refuses when a worktree cannot be read', async t => {
+  const f = fixture(t), second = join(f.root, 'unreadable');
+  f.git('worktree', 'add', '-qb', 'second', second);
+  f.git('-C', second, 'commit', '--allow-empty', '-qm', `work on ${ID}`);
+  const head = f.git('-C', second, 'rev-parse', 'HEAD');
+  const observer = await associationObserver(t, f, { refuseHead: head });
+  await assert.rejects(observer.fresh(), error => {
+    assert.ok(error.message.includes(second), `refusal must name the worktree: ${error.message}`);
+    assert.match(error.message, /cannot read git state/);
+    return true;
+  });
+});
+test('fresh associations refuse damaged Git metadata even after caching the holds', async t => {
+  const f = fixture(t), second = join(f.root, 'second'), index = new BacklogIndex(null), desc = await f.desc();
+  f.git('worktree', 'add', '-qb', 'second', second);
+  f.git('-C', second, 'commit', '--allow-empty', '-qm', `work on ${ID}`);
+  f.git('-C', second, 'checkout', '--detach');
+  assert.deepEqual((await index.freshAssociations(desc)).worktrees.find(w => w.path === second).tasks, [ID]);
+  const dotgit = join(second, '.git'), original = readFileSync(dotgit, 'utf8');
+  writeFileSync(dotgit, 'broken metadata');
+  await assert.rejects(index.freshAssociations(desc), e => e.message.includes(second) && /invalid .git file/.test(e.message));
+  writeFileSync(dotgit, original);
+  const head = join(original.trim().slice(8), 'HEAD'), revision = readFileSync(head, 'utf8');
+  writeFileSync(head, '0'.repeat(40) + '\n');
+  await assert.rejects(index.freshAssociations(desc), e => e.message.includes(second) && /cannot read Git state/.test(e.message));
+  writeFileSync(head, revision);
+  assert.deepEqual((await index.freshAssociations(desc)).worktrees.find(w => w.path === second).tasks, [ID]);
+  assert.equal(index.snapshots.size, 0, 'Git verification never publishes a verified task snapshot');
+});
+test('fresh associations refuse Git state changing during collection and bound Git work', async t => {
+  const f = fixture(t), second = join(f.root, 'second'), desc = await f.desc();
+  f.git('worktree', 'add', '-qb', 'second', second);
+  const index = new BacklogIndex(null), command = index.command.bind(index);
+  index.command = async (common, args, options) => {
+    const result = await command(common, args, options);
+    if (args[0] === 'for-each-ref') f.git('-C', second, 'commit', '--allow-empty', '-qm', `work on ${ID}`);
+    return result;
+  };
+  await assert.rejects(index.freshAssociations(desc), /Git source changed during fresh verification/);
+  let clock = 0;
+  const bounded = new BacklogIndex(null, { now: () => clock }), run = bounded.command.bind(bounded);
+  bounded.command = async (...args) => { const result = await run(...args); clock += 6000; return result; };
+  await assert.rejects(bounded.freshAssociations(desc), /fresh association deadline exceeded/);
+});
+test('associations still reads an observer from before the narrow reply', async t => {
+  const f = fixture(t), home = join(f.root, 'home'); mkdirSync(home);
+  const { createServer } = await import('node:net'), { statePaths } = await import('../lib/backlog-state.mjs');
+  const previous = process.env.HOME; process.env.HOME = home;
+  t.after(() => { process.env.HOME = previous; });
+  const seen = [], server = createServer(socket => {
+    socket.on('error', () => {});
+    socket.once('data', chunk => {
+      const m = JSON.parse(String(chunk).split('\n')[0]); seen.push(m);
+      // Such an observer ignores a field it does not know and sends everything.
+      socket.write(JSON.stringify(m.command === 'ping' ? { owner: {} } : { state: 'fresh', landed: [{ id: ID }], ledger: { rows: [] }, observations: [], worktrees: [{ path: f.main, branch: 'main', tasks: [] }, { path: '/elsewhere/wt', branch: 'task', tasks: [ID] }], branches: ['main', 'task'] }) + '\n');
+    });
+  });
+  await new Promise(res => server.listen(statePaths().socket, res));
+  t.after(() => { server.closeAllConnections?.(); server.close(); });
+  assert.equal(await associationsOutput(f.main, hermeticEnv({ HOME: home })), `WT\t/elsewhere/wt\ttask\t${ID}\nBR\tmain\nBR\ttask\n`);
+  assert.equal(seen.at(-1).reply, 'associations');
+});

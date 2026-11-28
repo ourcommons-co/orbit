@@ -1,0 +1,154 @@
+▶ phase progress: controlled 3s clock pins elapsed output and terminal spinner bytes
+  ✖ bash (546.404959ms)
+  ✖ zsh (548.201625ms)
+✖ phase progress: controlled 3s clock pins elapsed output and terminal spinner bytes (1097.171916ms)
+▶ phase progress: controlled 10s clock pins elapsed output and terminal spinner bytes
+  ✖ bash (545.973542ms)
+  ✖ zsh (545.811417ms)
+✖ phase progress: controlled 10s clock pins elapsed output and terminal spinner bytes (1093.84625ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 0
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2381.595209
+
+✖ failing tests:
+
+test at tests/ops-ui.test.mjs:1468:44
+✖ bash (546.404959ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^ {2}✓ waiting on something {2}[012]s\nok rc=0$/m. Input:
+
+  '\n' +
+    '▸ 2 of 3 · fetching origin/staging\n' +
+    '[ 3/31   9%] chore/x\n' +
+    '[31/31 100%] chore/y\n' +
+    '  ✓ waiting on something  3s\n' +
+    'ok rc=0\n' +
+    '  ✗ a failing step  exit 3 · 3s\n' +
+    'boom\n' +
+    'fail rc=3\n' +
+    '  ✓ a parsed step  3s\n' +
+    'note\n' +
+    '  ✓ stdin passes  3s\n'
+
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1479:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at TestContext.test (node:internal/test_runner/test:394:20)
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1468:44)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n▸ 2 of 3 · fetching origin/staging\n[ 3/31   9%] chore/x\n[31/31 100%] chore/y\n  ✓ waiting on something  3s\nok rc=0\n  ✗ a failing step  exit 3 · 3s\nboom\nfail rc=3\n  ✓ a parsed step  3s\nnote\n  ✓ stdin passes  3s\n',
+    expected: /^ {2}✓ waiting on something {2}[012]s\nok rc=0$/m,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:1468:44
+✖ zsh (548.201625ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^ {2}✓ waiting on something {2}[012]s\nok rc=0$/m. Input:
+
+  '\n' +
+    '▸ 2 of 3 · fetching origin/staging\n' +
+    '[ 3/31   9%] chore/x\n' +
+    '[31/31 100%] chore/y\n' +
+    '  ✓ waiting on something  3s\n' +
+    'ok rc=0\n' +
+    '  ✗ a failing step  exit 3 · 3s\n' +
+    'boom\n' +
+    'fail rc=3\n' +
+    '  ✓ a parsed step  3s\n' +
+    'note\n' +
+    '  ✓ stdin passes  3s\n'
+
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1479:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at TestContext.test (node:internal/test_runner/test:394:20)
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1468:44)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n▸ 2 of 3 · fetching origin/staging\n[ 3/31   9%] chore/x\n[31/31 100%] chore/y\n  ✓ waiting on something  3s\nok rc=0\n  ✗ a failing step  exit 3 · 3s\nboom\nfail rc=3\n  ✓ a parsed step  3s\nnote\n  ✓ stdin passes  3s\n',
+    expected: /^ {2}✓ waiting on something {2}[012]s\nok rc=0$/m,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:1468:44
+✖ bash (545.973542ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^ {2}✓ waiting on something {2}[012]s\nok rc=0$/m. Input:
+
+  '\n' +
+    '▸ 2 of 3 · fetching origin/staging\n' +
+    '[ 3/31   9%] chore/x\n' +
+    '[31/31 100%] chore/y\n' +
+    '  ✓ waiting on something  10s\n' +
+    'ok rc=0\n' +
+    '  ✗ a failing step  exit 3 · 10s\n' +
+    'boom\n' +
+    'fail rc=3\n' +
+    '  ✓ a parsed step  10s\n' +
+    'note\n' +
+    '  ✓ stdin passes  10s\n'
+
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1479:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at TestContext.test (node:internal/test_runner/test:394:20)
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1468:44)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n▸ 2 of 3 · fetching origin/staging\n[ 3/31   9%] chore/x\n[31/31 100%] chore/y\n  ✓ waiting on something  10s\nok rc=0\n  ✗ a failing step  exit 3 · 10s\nboom\nfail rc=3\n  ✓ a parsed step  10s\nnote\n  ✓ stdin passes  10s\n',
+    expected: /^ {2}✓ waiting on something {2}[012]s\nok rc=0$/m,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests/ops-ui.test.mjs:1468:44
+✖ zsh (545.811417ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^ {2}✓ waiting on something {2}[012]s\nok rc=0$/m. Input:
+
+  '\n' +
+    '▸ 2 of 3 · fetching origin/staging\n' +
+    '[ 3/31   9%] chore/x\n' +
+    '[31/31 100%] chore/y\n' +
+    '  ✓ waiting on something  10s\n' +
+    'ok rc=0\n' +
+    '  ✗ a failing step  exit 3 · 10s\n' +
+    'boom\n' +
+    'fail rc=3\n' +
+    '  ✓ a parsed step  10s\n' +
+    'note\n' +
+    '  ✓ stdin passes  10s\n'
+
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1479:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at TestContext.test (node:internal/test_runner/test:394:20)
+      at TestContext.<anonymous> (file://<unit-worktree>/tests/ops-ui.test.mjs:1468:44)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n▸ 2 of 3 · fetching origin/staging\n[ 3/31   9%] chore/x\n[31/31 100%] chore/y\n  ✓ waiting on something  10s\nok rc=0\n  ✗ a failing step  exit 3 · 10s\nboom\nfail rc=3\n  ✓ a parsed step  10s\nnote\n  ✓ stdin passes  10s\n',
+    expected: /^ {2}✓ waiting on something {2}[012]s\nok rc=0$/m,
+    operator: 'match',
+    diff: 'simple'
+  }

@@ -1,0 +1,103 @@
+{
+  "chain/harnesses.mjs": [
+    "tests/operator-docs.test.mjs",
+    "tests/mirror-workers.test.mjs"
+  ],
+  "ops/dispatch_headless.mjs": [
+    "tests/operator-docs.test.mjs",
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/mirror-agent.mjs": [
+    "tests/operator-docs.test.mjs",
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/mirror.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/launch-agent.sh": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/run.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/plan-check.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/headroom.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/program-model.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/usage.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/context-pct.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/codex.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "ops/backlog_cli.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "ops/design_map_execution.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "ops/brainstorm.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "ops/einstein.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "ops/socrates.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "ops/agents.zsh": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "ops/task_brief.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "ops/mirror_dispatch.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "lib/mirror-adapter.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "lib/operator-help.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "bin/orbit": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "docs/BATCH.md": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "docs/PROVIDERS.md": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "tests/helpers/mirror-fixture.mjs": [
+    "tests/mirror-adapter.test.mjs",
+    "tests/mirror-workers.test.mjs"
+  ],
+  "tests/helpers/provider-launch.mjs": [
+    "tests/run.test.mjs",
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/start.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/program-start.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "chain/program-runtime.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "ops/backlog_ledger.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ],
+  "ops/task_actuals.mjs": [
+    "tests/mirror-workers.test.mjs"
+  ]
+}

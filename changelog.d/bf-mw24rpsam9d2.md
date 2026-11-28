@@ -1,0 +1,1 @@
+- `orbit update` makes backlog guard refusals and unavailable Ops backlog snapshots show the failing command's cause. Dispatch remains refused when the guard cannot run; no configuration change or opt-out is needed.

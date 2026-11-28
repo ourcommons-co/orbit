@@ -1,0 +1,9 @@
+{
+  "docs/research/design-map-rfc-value.md": "tests/design-map-rfc-value.test.mjs",
+  "docs/research/design-map-rfc-value/evaluate.mjs": "tests/design-map-rfc-value.test.mjs",
+  "docs/research/design-map-rfc-value/freeze.mjs": "tests/design-map-rfc-value.test.mjs",
+  "docs/research/design-map-rfc-value/pilot.mjs": "tests/design-map-rfc-value.test.mjs",
+  "docs/research/design-map-rfc-value/questions.json": "tests/design-map-rfc-value.test.mjs",
+  "docs/research/design-map-rfc-value/results.json": "tests/design-map-rfc-value.test.mjs",
+  "ops/brainstorm.mjs": "tests/design-map-rfc-value.test.mjs"
+}

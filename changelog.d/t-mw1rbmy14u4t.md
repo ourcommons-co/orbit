@@ -1,0 +1,1 @@
+- After the next `orbit update`, `orbit freeze` records scoped, expiring stops for PULL, UPDATE and REFRESH, with holder-bound agent stops and long-block notices. Operator PULL freezes also stop dispatch. Freezes are opt-in; let an expiry or holder end one, or use the documented owner lift or logged operator override.

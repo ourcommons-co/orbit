@@ -1,0 +1,62 @@
+{
+  "orbit": 1,
+  "name": "orbit",
+  "description": "Orbit itself: the agent toolkit (shell layer, Ops menu, BATCH chain engine, Claude plugin) other projects adopt",
+  "branches": { "base": "main", "protected": ["main"] },
+  "backlog": { "dir": "backlog", "cli": "ops/backlog_cli.mjs", "operator": "operator", "specBlock": "starter", "requireSpec": true, "generalityScan": true,
+    "preflight": [
+      {
+        "name": "doc-to-task integrity",
+        "run": "node --input-type=module -e 'import { BACKLOG_INTEGRITY_TESTS } from \"./chain/base-verdict.mjs\"; import { spawnSync } from \"node:child_process\"; const r = spawnSync(process.execPath, [\"--test\", \"--test-reporter=tap\", ...BACKLOG_INTEGRITY_TESTS], { stdio: \"inherit\" }); process.exit(r.status ?? 1);'",
+        "deps": true
+      }
+    ] },
+  "projectMap": { "dir": "~/orbit-project-map-live" },
+  "designMap": { "sections": true, "requirePrRecord": true, "dir": "~/orbit-design-map-live", "log": ".orbit/design-map-queries.jsonl", "embed": { "model": "intfloat/e5-base-v2" }, "rerank": { "model": "cross-encoder/ms-marco-MiniLM-L-6-v2", "jev": true } },
+  "router": {
+    "mode": "automatic",
+    "policy": "orbit-best-guess-v1",
+    "severity": {
+      "high": [
+        ".githooks/**", "plugin/hooks/**", "plugin/lib/rule-guard.mjs", "plugin/lib/installed.mjs", ".claude/settings.json",
+        ".github/workflows/**", "ops/test_affected.mjs", "ops/land*.mjs", "lib/gates/**", "ops/gates.mjs",
+        "lib/router/**", "ops/router*.mjs", ".orbit/config.json"
+      ],
+      "medium": [
+        "install.sh", "bootstrap.sh", "bin/orbit", "lib/orbit.mjs", "lib/adopt.mjs", "ops/update.mjs", "lib/update-*.mjs",
+        "lib/versions.mjs", "ops/version.mjs", "ops/freeze.mjs", "lib/freeze.mjs", "lib/run-update-freeze*.mjs",
+        "ops/maintain.mjs", "plugin/lib/config.mjs"
+      ]
+    }
+  },
+  "landing": { "authority": "agents", "direct": "when-idle" },
+  "yolo": { "migrations": "none" },
+  "drain": { "grant": { "file": "batches/DRAIN-GRANT.md", "terms": { "atMost": { "workers": 2 } } }, "note": "batches/DRAIN-NOTE.md" },
+  "morse": { "enabled": true, "stage": "transfer" },
+  "commands": {
+    "mint": "node ops/backlog_mint.mjs",
+    "mintBrief": "node ops/backlog_mint_brief.mjs",
+    "refresh": "node ops/backlog_refresh.mjs",
+    "refreshSummary": "node ops/backlog_refresh.mjs --summary"
+  },
+  "chain": {
+    "plans": "batches",
+    "briefs": { "agent": "chain/briefs/AGENT.md", "supervisor": "chain/briefs/SUPERVISOR.md", "backlogUnit": "chain/briefs/BACKLOG-UNIT.md", "program": "chain/briefs/PROGRAM.md" },
+    "standingGrant": {
+      "file": "batches/STANDING-GRANT.md",
+      "terms": {
+        "exactly": { "authorisation.merge": "lander", "authorisation.migrations": "none", "authorisation.mint": "none" },
+        "atMost": { "limits.budget_usd_per_agent": 50, "limits.unit_cap": 10, "limits.wall_clock_hours": 24, "handover.pct": 60, "limits.ack_timeout_minutes": 10, "limits.hang_minutes": 60 }
+      }
+    },
+    "programGrant": {
+      "file": "batches/PROGRAM-GRANT.md",
+      "terms": {
+        "atMost": { "limits.lanes": 2, "limits.budget_usd": 1200, "limits.supervisor_usd": 5, "limits.boundary_usd": 10, "limits.wall_clock_hours": 240, "limits.replan_cycles_per_stage": 2, "limits.unattended_mints": 50, "limits.ask_usd_per_question": 1 },
+        "atLeast": { "limits.replan_cooldown_units": 1 }
+      }
+    },
+    "supervisorModel": "opus",
+    "headroom": { "macosConcurrency": 50 }
+  }
+}

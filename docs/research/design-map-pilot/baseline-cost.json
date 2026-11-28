@@ -1,0 +1,55 @@
+{
+ "summary": {
+  "causal_flawed_notes": 3,
+  "bugs_with_a_logged_fix_unit": 0,
+  "bugfix_cycle_minutes_total": 0,
+  "bugfix_cycle_minutes_median": null,
+  "bugfix_output_tokens_total": 0,
+  "baseline": {
+   "accepted_units": 61,
+   "median_cycle_minutes": 43.5,
+   "units_named_by_a_later_bug": "12 of 50 with a known task (7 of 40 accepted logged units)",
+   "found_per_logged_unit": 0.64,
+   "first_pass_by_attempts": 0.8,
+   "ci_attempts_per_pr": 1.2
+  }
+ },
+ "rows": [
+  {
+   "note": "n12.md",
+   "task": "EN-MV3G8Q15H3WU",
+   "bug": "BF-MV66QPSC224T",
+   "bug_title": "A seedling mint on Orbit's own backlog writes the idea note's absolute home path into origin, which the scan refuses",
+   "bugfix_units_logged": 0,
+   "bugfix_cycle_minutes": [],
+   "bugfix_output_tokens": [],
+   "bugfix_ci_attempts": [],
+   "bugfix_landed": false,
+   "origin_task_units": 1
+  },
+  {
+   "note": "n16.md",
+   "task": "NF-MUW7E2Q7RX8Y",
+   "bug": "BF-MUYWRCBO3U2R",
+   "bug_title": "Let program boundaries run while the interactive planning session is still open",
+   "bugfix_units_logged": 0,
+   "bugfix_cycle_minutes": [],
+   "bugfix_output_tokens": [],
+   "bugfix_ci_attempts": [],
+   "bugfix_landed": false,
+   "origin_task_units": 0
+  },
+  {
+   "note": "n29.md",
+   "task": "T-MUV5TS985YMO",
+   "bug": "BF-MV3B56KUB30J",
+   "bug_title": "Lock the brainstorm backlog worktree so a yolo brainstorm can mint tasks",
+   "bugfix_units_logged": 0,
+   "bugfix_cycle_minutes": [],
+   "bugfix_output_tokens": [],
+   "bugfix_ci_attempts": [],
+   "bugfix_landed": false,
+   "origin_task_units": 0
+  }
+ ]
+}

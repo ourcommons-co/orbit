@@ -1,0 +1,1 @@
+- After `orbit update`, BACKLOG's **Let Orbit decide** names the harness and blocking gate in the chooser and shows the recorded evidence above it. To choose a harness yourself, select its row.

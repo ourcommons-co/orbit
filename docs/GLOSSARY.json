@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "note": "Reviewed for the Ops menu v2 handoff. Section locations and deck recovery describe the target design; the help task integrates this data.",
+  "terms": [
+    {
+      "term": "HOME",
+      "where": "Ops · first item · key 1",
+      "short": "The default project overview",
+      "text": "HOME is always the first Ops destination, selected on a fresh open even without alerts. Key 1 returns to HOME without running an action; Enter keeps the overview open in Ops. FOR YOU attention rows follow HOME when needed. Keys 2–4 still reach WORK, MAINTAIN and CONFIG. Live refresh preserves your current selection."
+    },
+    {
+      "term": "PULL",
+      "where": "Ops · MAINTAIN",
+      "short": "Fast-forward the configured base branch from origin",
+      "text": "Fetch origin and fast-forward the project’s clean main checkout to its configured base branch. The row flashes while it is only behind. Local changes or commits can prevent a fast-forward. This does not update Orbit itself."
+    },
+    {
+      "term": "WORKTREES",
+      "where": "Ops · MAINTAIN",
+      "short": "Map worktrees and remove finished ones",
+      "text": "Map worktrees and their live agents. Enter on an agent row locates its terminal; cleanup is a separate action with its own preview and checks."
+    },
+    {
+      "term": "SEEDLING",
+      "where": "Ops · WORK",
+      "short": "Explore ideas in a restricted brainstorm session",
+      "text": "Explore an idea in a sandboxed session; the preview describes its current permissions. It can save an idea note and, when configured, mint tasks in its assigned backlog worktree. The host handles their landing under the session’s rules. It does not implement the idea."
+    },
+    {
+      "term": "MINT",
+      "where": "Ops · WORK",
+      "short": "Turn an idea into a backlog task",
+      "text": "Turn an idea into a backlog task in a fresh worktree from the configured origin base. An interview writes its scope and acceptance criteria. Landing follows the session’s approval rules; outside YOLO, the interview asks for landing consent."
+    },
+    {
+      "term": "BACKLOG",
+      "where": "Ops · WORK",
+      "short": "Dispatch tasks and see what's in flight",
+      "text": "Browse ready, for me, in flight, blocked, map and all. Enter opens a task’s full view; d there selects an agent for dispatchable work: Claude in the background or Codex in a worktree tab. In-flight work is continued or its holder identified."
+    },
+    {
+      "term": "REFRESH",
+      "where": "Ops · MAINTAIN",
+      "short": "Re-check stale backlog rows",
+      "text": "Run the project’s configured backlog refresh. With Orbit’s built-in backlog, review closable and unblockable rows, confirm the changes, and land a backlog-only pull request."
+    },
+    {
+      "term": "TERMINAL",
+      "where": "Ops · CONFIG",
+      "short": "The Ops pane's own shell",
+      "text": "The Ops pane's own shell. esc from the menu goes here."
+    },
+    {
+      "term": "PROGRAMS",
+      "where": "Ops · WORK",
+      "short": "Plan and track multi-stage work",
+      "text": "Plan and track multi-stage work. Stages start batch runs in lanes under a recorded program grant. Inspect status, runs and holds that need the operator."
+    },
+    {
+      "term": "DRAIN",
+      "where": "Ops · WORK / FOR YOU when a drain needs you / orbit drain",
+      "short": "Work through an initiative unattended",
+      "text": "Dispatch an initiative's tasks headless as each becomes free, up to the recorded grant's workers, until nothing is left. Start, watch, stop and read the report from Ops; STOP lets live runs finish."
+    },
+    {
+      "term": "BATCH",
+      "where": "PROGRAMS · chain",
+      "short": "Supervised run of units, one agent each",
+      "text": "A supervised run of backlog units, one agent per unit, inside a recorded grant: budget, unit cap and wall-clock limit."
+    },
+    {
+      "term": "MERGE QUEUE",
+      "where": "Ops · MAINTAIN / FOR YOU when attention is needed",
+      "short": "Pull requests waiting to land",
+      "text": "Inspect the project’s merge status and advisory: ready, busy, wait, fix, stale, unknown or stop. Stop means PR flow is halted. The project defines the rules behind each level."
+    },
+    {
+      "term": "MEMORY",
+      "where": "Ops · MAINTAIN / FOR YOU at the inbox trigger",
+      "short": "Consolidate the agents' shared memory",
+      "text": "The agents' shared memory. When the inbox reaches its trigger, consolidate: review the proposed index, then swap it in."
+    },
+    {
+      "term": "DIAGRAMS",
+      "where": "Ops · MAINTAIN",
+      "short": "Architecture diagrams, checked against the code",
+      "text": "The project's architecture diagrams, each built from its rules file by the project's own command, with no model. The badge is the last check: fresh, stale, or could not be checked. Enter opens one in the browser; c checks them now."
+    },
+    {
+      "term": "TOKENS",
+      "where": "Ops · CONFIG",
+      "short": "Model and GitHub budget headroom",
+      "text": "Model and GitHub budgets: the provider nearest its limit and how near. Amber at warn, red at stop."
+    },
+    {
+      "term": "LOAD",
+      "where": "Ops · CONFIG",
+      "short": "What agents and tests are using",
+      "text": "Machine load: what the running agents and test runs are using right now."
+    },
+    {
+      "term": "KEEP AWAKE",
+      "where": "Ops · CONFIG · beside LOAD; status in HOME",
+      "short": "Control Orbit’s macOS idle-sleep assertion",
+      "text": "Enter opens explicit On / Off / Back choices. Initially Off. On prevents idle system sleep on battery and AC, allows screen sleep and uses more power. It belongs to this host and OS user across all projects, survives Ops and terminal closure, and ends on Off or restart. HOME shows observed Off, Starting, On, Stopping, Failed, Unknown or Unsupported. Failed/Unknown need inspection or an explicit retry; they never mean On. Off releases only Orbit’s assertion. Explicit sleep and closed-lid operation are not covered."
+    },
+    {
+      "term": "UNBLOCK",
+      "where": "Ops · WORK / /unblock",
+      "short": "Rank and clear what blocks the backlog",
+      "text": "Rank the holds that block backlog work, inspect a dry run, or start an unblock session. That session collects decisions and proposes task changes under its current landing rules."
+    },
+    {
+      "term": "EINSTEIN",
+      "where": "Ops · WORK",
+      "short": "Investigate problems and propose work for qualification",
+      "text": "Run or inspect sandboxed investigations, on demand or on a configured schedule. Einstein proposes problems rather than implementing fixes; the operator qualifies proposals before they become backlog tasks."
+    },
+    {
+      "term": "NOT LANDED",
+      "where": "Ops · MAINTAIN when tasks are stranded",
+      "short": "Tasks stranded on unmerged branches",
+      "text": "Find task changes on local or remote branches and worktrees that have not reached the configured base, including uncommitted changes. Inspect or resume them; the menu row appears only when the scan finds some."
+    },
+    {
+      "term": "YOLO",
+      "where": "Ops · CONFIG",
+      "short": "Let agents land work without asking",
+      "text": "Use the repository’s recorded authorization for agent decisions, pushes, pull requests and merges when checks pass, within its migration ceiling. Repository guards still apply. When off, agents follow the ordinary approval rules."
+    },
+    {
+      "term": "SOCRATES",
+      "where": "docs/SOCRATES.md",
+      "short": "One-turn critiques from named practices",
+      "text": "One-turn critiques shaped by named practices, examples, skills and reference profiles."
+    },
+    {
+      "term": "ARISTOTLE",
+      "where": "Ops · WORK",
+      "short": "The read-only teaching session, orbit aristotle",
+      "text": "Preview the saved learner profile, then choose Claude or Codex to open orbit aristotle in a new tab. It teaches the repository from its record: a baseline quiz on the first session, then a chat, over the restricted session host and optional local voice worker. The command also supports a fresh session fed the digest of a brake. See docs/ARISTOTLE.md for qualification and voice setup."
+    },
+    {
+      "term": "MORSE",
+      "where": "Ops · WORK",
+      "short": "Questions, conversation and connected sessions",
+      "text": "Open the project coordinator to answer worker questions, discuss the project, record guidance and follow activity. Start reviews local settings and a grant; closing the panel leaves the background host running. Morse cannot approve permissions."
+    },
+    {
+      "term": "Agent Deck",
+      "where": "the window",
+      "short": "Orbit's three-tab Ghostty window",
+      "text": "The project’s Ghostty window with 🟢 Ops, 🟠 Claude and 🟣 Codex tabs, tinted by role. In the v2 design, launch repairs missing role tabs and returns to Ops; additional agent tabs follow the three role tabs."
+    },
+    {
+      "term": "wt",
+      "where": "any shell",
+      "short": "Pick or create a worktree",
+      "text": "Pick or create a worktree. In the Codex tab, picking one pre-types codex."
+    },
+    {
+      "term": "task",
+      "where": "any shell",
+      "short": "Pick a task and dispatch an agent",
+      "text": "Pick a backlog task, then dispatch Claude in the background or open it for Codex."
+    },
+    {
+      "term": "orbit adopt",
+      "where": "shell",
+      "short": "Bring a repository onto Orbit",
+      "text": "Register a repository with a committed .orbit/config.json and apply its Orbit setup. --default selects it as Agent Deck’s project. Run this from the project repository using the installed Orbit command."
+    },
+    {
+      "term": "orbit update",
+      "where": "shell",
+      "short": "Update Orbit and re-apply projects",
+      "text": "Fast-forward the installed Orbit, refresh the Claude plugin and re-apply every adopted project."
+    },
+    {
+      "term": "orbit deck",
+      "where": "shell",
+      "short": "Build and open Agent Deck",
+      "text": "Compile Agent Deck for the default project; --open also launches it."
+    },
+    {
+      "term": "/handoff",
+      "where": "Claude",
+      "short": "Save a session for a fresh one",
+      "text": "Save context for a fresh Claude session. After /clear, the handoff loader can restore that context once; exact-session resume is a separate path."
+    },
+    {
+      "term": "/memory-consolidate",
+      "where": "Claude",
+      "short": "Propose a smaller memory index",
+      "text": "Propose a smaller memory index for you to review and swap."
+    },
+    {
+      "term": "UPDATE",
+      "where": "Ops · MAINTAIN when installed Orbit is behind",
+      "short": "Update installed Orbit and reapply adopted projects",
+      "text": "Run orbit update to fast-forward the installed Orbit copy, refresh the Claude plugin and reapply adopted projects. Local changes or commits in that copy refuse the update and point to recovery instructions. ROLL BACK Orbit, beside it, asks first and then runs orbit update --to the eligible version before the installed one."
+    }
+  ]
+}

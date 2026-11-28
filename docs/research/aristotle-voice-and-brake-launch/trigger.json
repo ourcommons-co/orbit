@@ -1,0 +1,20 @@
+{
+  "ghostty": "1.3.1",
+  "macos": "26.3 (25D125)",
+  "node": "26.3.0",
+  "normalRows": 43,
+  "topRowsAfterResize": 39,
+  "bottomRowsAfterResize": 3,
+  "columns": 186,
+  "resizeAction": "resize_split:down,10000",
+  "mouseCoordinatesPixels": [
+    20,
+    20
+  ],
+  "mousePressHex": "1b5b3c303b323b314d",
+  "mouseReleaseHex": "1b5b3c303b323b316d",
+  "reopen": "same IDs and three rows",
+  "recompileAndReopen": "same IDs and three rows",
+  "newDeckAfterWindowLoss": "source-reviewed only; creates three tabs with no bar restore",
+  "uiContinuation": "Computer Use refused Ghostty access for safety reasons; automated UI work stopped"
+}

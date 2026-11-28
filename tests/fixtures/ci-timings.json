@@ -1,0 +1,2026 @@
+{
+  "source": {
+    "run_id": 43003215548,
+    "commit": "94c44c38f1ff920f516ac7972349bf67099a3104",
+    "tested_merge_commit": "94c44c38f1ff920f516ac7972349bf67099a3104",
+    "date": "2026-11-11",
+    "platform": "ubuntu-latest",
+    "unit": "milliseconds"
+  },
+  "duration_ms": {
+    "tests/acceptance-evidence.test.mjs": 22102.846488,
+    "tests/acceptance-timeout.test.mjs": 46774.788559,
+    "tests/activity-safety.test.mjs": 327.489904,
+    "tests/adopt.test.mjs": 9000,
+    "tests/agent-deck-recovery.test.mjs": 17015.882317,
+    "tests/agent-deck.test.mjs": 91.79935,
+    "tests/agent-tab-glyphs.test.mjs": 3766.995329,
+    "tests/aristotle-bar.test.mjs": 5173.458529,
+    "tests/aristotle-brief.test.mjs": 88.673811,
+    "tests/aristotle-research.test.mjs": 96.251612,
+    "tests/aristotle-session.test.mjs": 1609.151927,
+    "tests/aristotle-speech.test.mjs": 2528.032637,
+    "tests/aristotle-worker.test.mjs": 202.12026,
+    "tests/aristotle.test.mjs": 19634.008859,
+    "tests/autonomy-flags.test.mjs": 6765.786329,
+    "tests/autonomy.test.mjs": 636.116873,
+    "tests/backlog-cli.test.mjs": 91044.386486,
+    "tests/backlog-close-in-place.test.mjs": 5614.106942,
+    "tests/backlog-detached-holds.test.mjs": 1134.706017,
+    "tests/backlog-integrity.test.mjs": 3568.28047,
+    "tests/backlog-landings.test.mjs": 531.852071,
+    "tests/backlog-ledger.test.mjs": 48.796141,
+    "tests/backlog-lint.test.mjs": 23963.569406,
+    "tests/backlog-map-performance.test.mjs": 1270.482207,
+    "tests/backlog-map-render.test.mjs": 3956.713331,
+    "tests/backlog-map.test.mjs": 21.2341,
+    "tests/backlog-refresh-apply-resume.test.mjs": 22375.650658,
+    "tests/backlog-refresh-fresh-scan.test.mjs": 16212.189439,
+    "tests/backlog-refresh-reasons.test.mjs": 13523.452745,
+    "tests/backlog-refresh.test.mjs": 58732.720824,
+    "tests/backlog-spec.test.mjs": 2180.268093,
+    "tests/backlog-state.test.mjs": 23639.317501,
+    "tests/base-verdict-backlog-tip.test.mjs": 1003.123111,
+    "tests/base-verdict.test.mjs": 23183.488603,
+    "tests/batch-briefs.test.mjs": 819.276408,
+    "tests/bootstrap.test.mjs": 5204.186074,
+    "tests/brainstorm-brief.test.mjs": 662.38893,
+    "tests/brainstorm-codex-walls.test.mjs": 5031.029672,
+    "tests/brainstorm-github-read.test.mjs": 3577.697535,
+    "tests/brand.test.mjs": 921.849152,
+    "tests/chain-env-isolation.test.mjs": 72.911106,
+    "tests/chain-isolation.test.mjs": 176995.003851,
+    "tests/chain-launch.test.mjs": 9680.479687,
+    "tests/chain-turnaround.test.mjs": 657.938553,
+    "tests/chain-usage.test.mjs": 5680.8072,
+    "tests/changelog-fragments.test.mjs": 1568.380658,
+    "tests/child-status.test.mjs": 352.366519,
+    "tests/ci-acceptance-tools.test.mjs": 2013.315346,
+    "tests/ci-evidence.test.mjs": 5735.378492,
+    "tests/ci-macos-placement.test.mjs": 1394.207104,
+    "tests/ci-prescreen.test.mjs": 3017.4109,
+    "tests/ci-reuse-sha.test.mjs": 1952.006921,
+    "tests/ci-timings-budget.test.mjs": 773.244982,
+    "tests/ci-workflow.test.mjs": 23795.727551,
+    "tests/close-in-place-consumers.test.mjs": 1964.255511,
+    "tests/codex-notify.test.mjs": 552.35865,
+    "tests/codex-trust-write.test.mjs": 490.63447,
+    "tests/colour-rule.test.mjs": 718.740619,
+    "tests/config.test.mjs": 2028.24345,
+    "tests/context-pct-env.test.mjs": 434.446242,
+    "tests/context-pct.test.mjs": 323.348748,
+    "tests/delivery-map.test.mjs": 2305.797741,
+    "tests/design-map-assemble.test.mjs": 7656.592017,
+    "tests/design-map-brief-retrieval.test.mjs": 52.49221,
+    "tests/design-map-brief.test.mjs": 13417.415587,
+    "tests/design-map-check-pr.test.mjs": 2750.878785,
+    "tests/design-map-combined.test.mjs": 1052.966164,
+    "tests/design-map-dedup.test.mjs": 3883.730735,
+    "tests/design-map-depth-analysis.test.mjs": 3943.469827,
+    "tests/design-map-depth-audit.test.mjs": 1127.674026,
+    "tests/design-map-depth-beam.test.mjs": 161.735815,
+    "tests/design-map-depth-confirmation.test.mjs": 247.299684,
+    "tests/design-map-depth-corpus.test.mjs": 1049.109356,
+    "tests/design-map-depth-final.test.mjs": 43.152505,
+    "tests/design-map-depth-freeze.test.mjs": 222.392766,
+    "tests/design-map-depth-recovery.test.mjs": 5919.675137,
+    "tests/design-map-depth-run.test.mjs": 6159.173569,
+    "tests/design-map-depth-section-index.test.mjs": 73.711056,
+    "tests/design-map-depth-selection.test.mjs": 28.179519,
+    "tests/design-map-depth-source.test.mjs": 9335.339363,
+    "tests/design-map-depth-substitution.test.mjs": 417.18241,
+    "tests/design-map-dev.test.mjs": 33794.820685,
+    "tests/design-map-eval.test.mjs": 6956.775178,
+    "tests/design-map-faithfulness.test.mjs": 294.268014,
+    "tests/design-map-jev-production.test.mjs": 6869.960549,
+    "tests/design-map-jev-proxy.test.mjs": 3161.223325,
+    "tests/design-map-library-sections.test.mjs": 2967.924672,
+    "tests/design-map-mcp.test.mjs": 93186.600419,
+    "tests/design-map-project.test.mjs": 64332.584357,
+    "tests/design-map-repair.test.mjs": 2045.48476,
+    "tests/design-map-retrieval-fresh.test.mjs": 44.991894,
+    "tests/design-map-retrieval.test.mjs": 479.020503,
+    "tests/design-map-rfc-citation-ranges.test.mjs": 123.274859,
+    "tests/design-map-rfc-procedure-repair.test.mjs": 602.973361,
+    "tests/design-map-rfc-value.test.mjs": 200.58546,
+    "tests/design-map-setup.test.mjs": 44198.548323,
+    "tests/design-map-study.test.mjs": 41154.448751,
+    "tests/design-map-ui-spec-coverage.test.mjs": 119.669649,
+    "tests/design-map-ui-spec-intake.test.mjs": 120.406009,
+    "tests/design-map.test.mjs": 113944.634382,
+    "tests/diagrams.test.mjs": 360.688791,
+    "tests/dispatch-evidence.test.mjs": 3640.723627,
+    "tests/dispatch-headless.test.mjs": 43212.536209,
+    "tests/dispatch-review.test.mjs": 1503.997491,
+    "tests/drain-prelaunch.test.mjs": 24171.894459,
+    "tests/drain-report-back.test.mjs": 14999.081807,
+    "tests/drain-routes.test.mjs": 16991.868768,
+    "tests/drain-scope.test.mjs": 14121.908929,
+    "tests/drain-stop.test.mjs": 19823.240426,
+    "tests/drain-view.test.mjs": 7509.848155,
+    "tests/drain.test.mjs": 55376.207939,
+    "tests/durable-plan-claude-capability.test.mjs": 4240.243475,
+    "tests/durable-plan-claude-restore.test.mjs": 13747.08511,
+    "tests/durable-plan-claude.test.mjs": 10976.872947,
+    "tests/durable-plan-cli.test.mjs": 5343.443027,
+    "tests/durable-plan-codex-capability.test.mjs": 7463.797222,
+    "tests/durable-plan-codex.test.mjs": 17251.605079,
+    "tests/durable-plan-docs.test.mjs": 152.401776,
+    "tests/durable-plan-fence.test.mjs": 7930.949254,
+    "tests/durable-plan-initiative-docs.test.mjs": 13.210524,
+    "tests/durable-plan-initiative.test.mjs": 3226.101763,
+    "tests/durable-plan-observations.test.mjs": 2544.291905,
+    "tests/durable-plan-provider-docs.test.mjs": 178.579008,
+    "tests/durable-plan-routing-continuity.test.mjs": 2438.488505,
+    "tests/durable-plan-store.test.mjs": 3273.663716,
+    "tests/durable-plan-tab.test.mjs": 7538.081221,
+    "tests/durable-plan-view-docs.test.mjs": 10.805399,
+    "tests/durable-plan-view.test.mjs": 656.465369,
+    "tests/einstein-brief.test.mjs": 108.792626,
+    "tests/einstein-scan.test.mjs": 3104.195253,
+    "tests/einstein-schedule.test.mjs": 11840.931058,
+    "tests/einstein.test.mjs": 28287.215761,
+    "tests/env-isolation.test.mjs": 181.683794,
+    "tests/for-you-preview.test.mjs": 2440.569972,
+    "tests/for-you.test.mjs": 11044.187231,
+    "tests/found-reconcile.test.mjs": 16314.10547,
+    "tests/freeze.test.mjs": 6114.420445,
+    "tests/gates-check.test.mjs": 4367.772769,
+    "tests/gates-registry.test.mjs": 68.19201,
+    "tests/handoff-delivery.test.mjs": 995.050503,
+    "tests/handoff-diagnostics.test.mjs": 3432.932192,
+    "tests/handoff-docs.test.mjs": 348.183005,
+    "tests/handoff.test.mjs": 4336.980397,
+    "tests/harness-observations.test.mjs": 22.036996,
+    "tests/harnesses.test.mjs": 294.593599,
+    "tests/headroom.test.mjs": 1429.421958,
+    "tests/hooks-packs.test.mjs": 3470.015046,
+    "tests/hooks.test.mjs": 6456.145883,
+    "tests/inbox.test.mjs": 17768.4963,
+    "tests/install.test.mjs": 35341.374497,
+    "tests/installed-behind.test.mjs": 6355.20033,
+    "tests/installed-copy.test.mjs": 3099.031518,
+    "tests/jev-citations-live.test.mjs": 200.26239,
+    "tests/jev-citations.test.mjs": 1378.414375,
+    "tests/jev-client.test.mjs": 7227.697249,
+    "tests/jev-design-map-brief-gate.test.mjs": 262.164192,
+    "tests/jev-design-map-rerank-fresh.test.mjs": 1036.53295,
+    "tests/jev-design-map-rerank-larger.test.mjs": 2105.23323,
+    "tests/jev-design-map-rerank.test.mjs": 974.464626,
+    "tests/jev-evaluation.test.mjs": 1292.505697,
+    "tests/jev-fixtures.test.mjs": 481.847452,
+    "tests/jev-meter.test.mjs": 22.50324,
+    "tests/jev-results.test.mjs": 7284.567875,
+    "tests/jev-retrieval.test.mjs": 5647.322683,
+    "tests/keep-awake.test.mjs": 12977.688073,
+    "tests/land-cost.test.mjs": 155.931024,
+    "tests/land-path.test.mjs": 32204.699819,
+    "tests/land-shadow.test.mjs": 7440.41962,
+    "tests/launch-agent.test.mjs": 6003.812595,
+    "tests/load-forecast.test.mjs": 7302.545715,
+    "tests/machine-hygiene.test.mjs": 203.534435,
+    "tests/maintain-tick.test.mjs": 9348.616791,
+    "tests/memory-inbox-add.test.mjs": 7805.173676,
+    "tests/memory-index-lint.test.mjs": 1110.560428,
+    "tests/memory-init.test.mjs": 383.638189,
+    "tests/memory-swap.test.mjs": 5052.242886,
+    "tests/memory-workflow-contract.test.mjs": 41.586778,
+    "tests/mint-sibling-pty-teardown.test.mjs": 10.330969,
+    "tests/mirror-adapter.test.mjs": 1457.129292,
+    "tests/mirror-dispatch.test.mjs": 21833.292365,
+    "tests/mirror-progress.test.mjs": 62.741504,
+    "tests/mirror-workers.test.mjs": 69747.620903,
+    "tests/no-clock-coordination.test.mjs": 627.833553,
+    "tests/open-view-processes.test.mjs": 676.589654,
+    "tests/open-view-teardown.test.mjs": 15760.367938,
+    "tests/operations-list.test.mjs": 10.523778,
+    "tests/operations-routing-stdin.test.mjs": 562.329869,
+    "tests/operator-docs.test.mjs": 2890.277117,
+    "tests/operator-help.test.mjs": 2024.065769,
+    "tests/ops-aristotle.test.mjs": 867.083035,
+    "tests/ops-backlog.test.mjs": 52913.629217,
+    "tests/ops-brainstorm.test.mjs": 52850.31883,
+    "tests/ops-chain-env.test.mjs": 1691.514362,
+    "tests/ops-chain-watch.test.mjs": 11151.620054,
+    "tests/ops-codex.test.mjs": 27767.215112,
+    "tests/ops-contrast.test.mjs": 4485.471077,
+    "tests/ops-einstein.test.mjs": 5837.878629,
+    "tests/ops-help.test.mjs": 1959.322743,
+    "tests/ops-home.test.mjs": 1448.55259,
+    "tests/ops-keep-awake.test.mjs": 4825.835426,
+    "tests/ops-latency.test.mjs": 43249.836152,
+    "tests/ops-load.test.mjs": 37606.218388,
+    "tests/ops-markdown.test.mjs": 366.71134,
+    "tests/ops-memory-view.test.mjs": 19594.298602,
+    "tests/ops-menu-pty-teardown.test.mjs": 48912.196575,
+    "tests/ops-menu-sections.test.mjs": 2284.99324,
+    "tests/ops-open-file.test.mjs": 5918.256281,
+    "tests/ops-program-refresh.test.mjs": 37.232382,
+    "tests/ops-program-watch.test.mjs": 35809.429836,
+    "tests/ops-pull-launch-lock.test.mjs": 1849.832436,
+    "tests/ops-stdin-import.test.mjs": 2347.149955,
+    "tests/ops-stdin-siblings.test.mjs": 12127.784196,
+    "tests/ops-test-affected.test.mjs": 62552.024482,
+    "tests/ops-tokens.test.mjs": 49533.1312,
+    "tests/ops-tooling-agent-holds.test.mjs": 1875.4252,
+    "tests/ops-tooling.test.mjs": 84205.513421,
+    "tests/ops-ui.test.mjs": 196416.829037,
+    "tests/ops-worktrees.test.mjs": 42395.719043,
+    "tests/orbit-backlog.test.mjs": 12037.619085,
+    "tests/orbit-skills.test.mjs": 2972.960273,
+    "tests/orbit-status.test.mjs": 7781.011416,
+    "tests/orbit-versions.test.mjs": 3285.994044,
+    "tests/owned-processes.test.mjs": 230.911361,
+    "tests/packs.test.mjs": 66.107652,
+    "tests/path-safety.test.mjs": 29.222692,
+    "tests/pid-file.test.mjs": 13.965526,
+    "tests/plan-check.test.mjs": 3147.1121,
+    "tests/plan-compile.test.mjs": 4820.385534,
+    "tests/plan-limits.test.mjs": 1260.341417,
+    "tests/plan-select.test.mjs": 8127.947346,
+    "tests/playbook.test.mjs": 77.644196,
+    "tests/probe.test.mjs": 1850.751591,
+    "tests/program-boundary.test.mjs": 33064.891667,
+    "tests/program-brief.test.mjs": 1926.521673,
+    "tests/program-check.test.mjs": 25176.697118,
+    "tests/program-dry-launch.test.mjs": 37119.808635,
+    "tests/program-pm-practice.test.mjs": 13.751949,
+    "tests/program-pty-teardown.test.mjs": 30.57064,
+    "tests/program-records.test.mjs": 944.686458,
+    "tests/program-report-cost.test.mjs": 3143.005698,
+    "tests/program-runtime.test.mjs": 15533.748019,
+    "tests/program-spec.test.mjs": 20.004372,
+    "tests/program-state.test.mjs": 49651.447419,
+    "tests/program.test.mjs": 156696.497742,
+    "tests/project-map-faithfulness.test.mjs": 45.657257,
+    "tests/propagation.test.mjs": 7000,
+    "tests/proxy-fetch.test.mjs": 2479.933416,
+    "tests/pty-run-teardown.test.mjs": 7960.771684,
+    "tests/push-target.test.mjs": 41.573193,
+    "tests/readiness.test.mjs": 29.339929,
+    "tests/ready.test.mjs": 4093.323661,
+    "tests/refresh-check-timeout.test.mjs": 51255.926075,
+    "tests/resume-research.test.mjs": 11.761053,
+    "tests/review-chain.test.mjs": 995.290049,
+    "tests/review-inventory.test.mjs": 3711.723183,
+    "tests/router-acceptance.test.mjs": 14.913792,
+    "tests/router-assignments.test.mjs": 1105.122922,
+    "tests/router-child-guard.test.mjs": 1548.316241,
+    "tests/router-child-request.test.mjs": 8153.116416,
+    "tests/router-d5.test.mjs": 3389.526928,
+    "tests/router-data-boundary.test.mjs": 11.32874,
+    "tests/router-delegation-guard.test.mjs": 2011.770816,
+    "tests/router-dispatch-choice.test.mjs": 1630.035533,
+    "tests/router-dispatch-decision.test.mjs": 38168.135394,
+    "tests/router-drift.test.mjs": 11.029227,
+    "tests/router-eligibility.test.mjs": 22.315681,
+    "tests/router-episodes.test.mjs": 8.721277,
+    "tests/router-fallback.test.mjs": 2025.792919,
+    "tests/router-gate-exceptions.test.mjs": 94602.822877,
+    "tests/router-gates.test.mjs": 38731.040626,
+    "tests/router-grants.test.mjs": 58112.811943,
+    "tests/router-launch-claude.test.mjs": 22.371149,
+    "tests/router-launch-codex.test.mjs": 15.911249,
+    "tests/router-launch-ledger.test.mjs": 1832.001479,
+    "tests/router-launch-log.test.mjs": 13872.424265,
+    "tests/router-launch-record.test.mjs": 5855.65508,
+    "tests/router-launch-sites.test.mjs": 20961.152265,
+    "tests/router-locks.test.mjs": 12.605377,
+    "tests/router-managed-child.test.mjs": 609.025316,
+    "tests/router-modes.test.mjs": 34.773988,
+    "tests/router-practical.test.mjs": 3551.680383,
+    "tests/router-recovery.test.mjs": 12.469533,
+    "tests/router-report.test.mjs": 7496.25027,
+    "tests/router-request.test.mjs": 21266.731613,
+    "tests/router-reservations.test.mjs": 9.941736,
+    "tests/router-rules.test.mjs": 556.108831,
+    "tests/router-supervisor.test.mjs": 829.021714,
+    "tests/router-usage.test.mjs": 57.657301,
+    "tests/rule-guard.test.mjs": 5268.784234,
+    "tests/run-update-freeze.test.mjs": 19573.755674,
+    "tests/run.test.mjs": 161800.414458,
+    "tests/scan-read-errors.test.mjs": 2152.573627,
+    "tests/scan.test.mjs": 141000,
+    "tests/seedling-land.test.mjs": 43411.341449,
+    "tests/session-record.test.mjs": 347.312096,
+    "tests/session-rollup.test.mjs": 218.837249,
+    "tests/severity-tiers.test.mjs": 12949.931756,
+    "tests/socrates-eval.test.mjs": 17502.359525,
+    "tests/socrates-profile.test.mjs": 8729.133729,
+    "tests/socrates.test.mjs": 3113.630597,
+    "tests/start.test.mjs": 11547.399155,
+    "tests/state-safety.test.mjs": 4467.379057,
+    "tests/static-safety.test.mjs": 4511.888764,
+    "tests/tab-speech.test.mjs": 5838.687195,
+    "tests/templates.test.mjs": 3028.350149,
+    "tests/test-affected.test.mjs": 82511.523956,
+    "tests/turnaround.test.mjs": 1459.704832,
+    "tests/ui-design-flow.test.mjs": 3016.991586,
+    "tests/unblock.test.mjs": 53294.203354,
+    "tests/update-safety.test.mjs": 23960.769572,
+    "tests/update-tags.test.mjs": 20740.743067,
+    "tests/voyager-design.test.mjs": 341.4991,
+    "tests/watcher-ready.test.mjs": 175.44548,
+    "tests/worktree-claim.test.mjs": 11302.125959,
+    "tests/worktree-footprint.test.mjs": 698.315109,
+    "tests/worktree-owner.test.mjs": 1397.307644,
+    "tests/yolo-briefs.test.mjs": 5420.700321,
+    "tests/yolo-grant.test.mjs": 191.381107,
+    "tests/yolo-hooks.test.mjs": 2814.059754,
+    "tests/yolo-report.test.mjs": 813.362493,
+    "tests/yolo.test.mjs": 467.03689
+  },
+  "ceilings": {
+    "version": 1,
+    "reason": "Refresh by `node tests/helpers/ci-timings-budget.mjs refresh` from push run 43003215548 (attempt 1, head 94c44c38f1ff920f516ac7972349bf67099a3104), all 3 Ubuntu shards: 321 files, 4088.3 s serial sum (previous snapshot: run 42217018439, 275 files, 3293.3 s). Named-only scan, adopt and propagation rows from the same run's step timestamps (141.0 s, 9.0 s, 7.0 s; one-second resolution). Dropped deleted files: none. Current files this run did not measure: 0. Every ceiling recomputed from this snapshot with the unchanged calibration; files over their previous ceiling: tests/adopt.test.mjs, tests/aristotle-bar.test.mjs, tests/backlog-cli.test.mjs, tests/backlog-close-in-place.test.mjs, tests/codex-trust-write.test.mjs, tests/delivery-map.test.mjs, tests/design-map-brief-retrieval.test.mjs, tests/design-map-check-pr.test.mjs, tests/design-map-depth-final.test.mjs, tests/design-map-retrieval-fresh.test.mjs, tests/dispatch-evidence.test.mjs, tests/dispatch-headless.test.mjs, tests/dispatch-review.test.mjs, tests/drain-scope.test.mjs, tests/drain-stop.test.mjs, tests/drain-view.test.mjs, tests/drain.test.mjs, tests/durable-plan-claude-capability.test.mjs, tests/durable-plan-codex-capability.test.mjs, tests/durable-plan-routing-continuity.test.mjs, tests/durable-plan-view.test.mjs, tests/einstein-schedule.test.mjs, tests/for-you-preview.test.mjs, tests/found-reconcile.test.mjs, tests/installed-copy.test.mjs, tests/ops-stdin-siblings.test.mjs, tests/orbit-backlog.test.mjs, tests/path-safety.test.mjs, tests/program-pty-teardown.test.mjs, tests/router-delegation-guard.test.mjs, tests/router-dispatch-decision.test.mjs, tests/router-launch-claude.test.mjs, tests/unblock.test.mjs; serial sum within the previous ceiling. shard1_overhead unchanged.",
+    "measured_source": {
+      "run_id": 43003215548,
+      "commit": "94c44c38f1ff920f516ac7972349bf67099a3104",
+      "tested_merge_commit": "94c44c38f1ff920f516ac7972349bf67099a3104",
+      "date": "2026-11-11",
+      "platform": "ubuntu-latest",
+      "unit": "milliseconds"
+    },
+    "calibration": {
+      "observed_min_total_ms": 976400,
+      "observed_max_total_ms": 1344300,
+      "derivation": "Landed-C3 ordinary Ubuntu runs (#405/#407/#409/#411/#413) span 976.4–1344.3 s; docs/research/validation-after-optimisation.md, Execution remains dominant. Use (max−min)/min = 367.9/976.4 = 0.3767922982384269 for total, per-file and advisory shard margins. Round each added margin up to a whole millisecond. This observed cross-revision envelope includes runner noise and suite changes; it is not a confidence interval or a measured per-file distribution."
+    },
+    "serial_total": {
+      "snapshot_ms": 4088347.6776780034,
+      "margin_ms": 1540458,
+      "ceiling_ms": 5628805.677678004
+    },
+    "per_file": {
+      "tests/acceptance-evidence.test.mjs": {
+        "snapshot_ms": 22102.846488,
+        "margin_ms": 8329,
+        "ceiling_ms": 30431.846488
+      },
+      "tests/acceptance-timeout.test.mjs": {
+        "snapshot_ms": 46774.788559,
+        "margin_ms": 17625,
+        "ceiling_ms": 64399.788559
+      },
+      "tests/activity-safety.test.mjs": {
+        "snapshot_ms": 327.489904,
+        "margin_ms": 124,
+        "ceiling_ms": 451.489904
+      },
+      "tests/adopt.test.mjs": {
+        "snapshot_ms": 9000,
+        "margin_ms": 3392,
+        "ceiling_ms": 12392
+      },
+      "tests/agent-deck-recovery.test.mjs": {
+        "snapshot_ms": 17015.882317,
+        "margin_ms": 6412,
+        "ceiling_ms": 23427.882317
+      },
+      "tests/agent-deck.test.mjs": {
+        "snapshot_ms": 91.79935,
+        "margin_ms": 35,
+        "ceiling_ms": 126.79935
+      },
+      "tests/agent-tab-glyphs.test.mjs": {
+        "snapshot_ms": 3766.995329,
+        "margin_ms": 1420,
+        "ceiling_ms": 5186.995328999999
+      },
+      "tests/aristotle-bar.test.mjs": {
+        "snapshot_ms": 5173.458529,
+        "margin_ms": 1950,
+        "ceiling_ms": 7123.458529
+      },
+      "tests/aristotle-brief.test.mjs": {
+        "snapshot_ms": 88.673811,
+        "margin_ms": 34,
+        "ceiling_ms": 122.673811
+      },
+      "tests/aristotle-research.test.mjs": {
+        "snapshot_ms": 96.251612,
+        "margin_ms": 37,
+        "ceiling_ms": 133.251612
+      },
+      "tests/aristotle-session.test.mjs": {
+        "snapshot_ms": 1609.151927,
+        "margin_ms": 607,
+        "ceiling_ms": 2216.151927
+      },
+      "tests/aristotle-speech.test.mjs": {
+        "snapshot_ms": 2528.032637,
+        "margin_ms": 953,
+        "ceiling_ms": 3481.032637
+      },
+      "tests/aristotle-worker.test.mjs": {
+        "snapshot_ms": 202.12026,
+        "margin_ms": 77,
+        "ceiling_ms": 279.12026000000003
+      },
+      "tests/aristotle.test.mjs": {
+        "snapshot_ms": 19634.008859,
+        "margin_ms": 7398,
+        "ceiling_ms": 27032.008859
+      },
+      "tests/autonomy-flags.test.mjs": {
+        "snapshot_ms": 6765.786329,
+        "margin_ms": 2550,
+        "ceiling_ms": 9315.786328999999
+      },
+      "tests/autonomy.test.mjs": {
+        "snapshot_ms": 636.116873,
+        "margin_ms": 240,
+        "ceiling_ms": 876.116873
+      },
+      "tests/backlog-cli.test.mjs": {
+        "snapshot_ms": 91044.386486,
+        "margin_ms": 34305,
+        "ceiling_ms": 125349.386486
+      },
+      "tests/backlog-close-in-place.test.mjs": {
+        "snapshot_ms": 5614.106942,
+        "margin_ms": 2116,
+        "ceiling_ms": 7730.106942
+      },
+      "tests/backlog-detached-holds.test.mjs": {
+        "snapshot_ms": 1134.706017,
+        "margin_ms": 428,
+        "ceiling_ms": 1562.706017
+      },
+      "tests/backlog-integrity.test.mjs": {
+        "snapshot_ms": 3568.28047,
+        "margin_ms": 1345,
+        "ceiling_ms": 4913.28047
+      },
+      "tests/backlog-landings.test.mjs": {
+        "snapshot_ms": 531.852071,
+        "margin_ms": 201,
+        "ceiling_ms": 732.852071
+      },
+      "tests/backlog-ledger.test.mjs": {
+        "snapshot_ms": 48.796141,
+        "margin_ms": 19,
+        "ceiling_ms": 67.796141
+      },
+      "tests/backlog-lint.test.mjs": {
+        "snapshot_ms": 23963.569406,
+        "margin_ms": 9030,
+        "ceiling_ms": 32993.569405999995
+      },
+      "tests/backlog-map-performance.test.mjs": {
+        "snapshot_ms": 1270.482207,
+        "margin_ms": 479,
+        "ceiling_ms": 1749.482207
+      },
+      "tests/backlog-map-render.test.mjs": {
+        "snapshot_ms": 3956.713331,
+        "margin_ms": 1491,
+        "ceiling_ms": 5447.713331
+      },
+      "tests/backlog-map.test.mjs": {
+        "snapshot_ms": 21.2341,
+        "margin_ms": 9,
+        "ceiling_ms": 30.2341
+      },
+      "tests/backlog-refresh-apply-resume.test.mjs": {
+        "snapshot_ms": 22375.650658,
+        "margin_ms": 8431,
+        "ceiling_ms": 30806.650658
+      },
+      "tests/backlog-refresh-fresh-scan.test.mjs": {
+        "snapshot_ms": 16212.189439,
+        "margin_ms": 6109,
+        "ceiling_ms": 22321.189439
+      },
+      "tests/backlog-refresh-reasons.test.mjs": {
+        "snapshot_ms": 13523.452745,
+        "margin_ms": 5096,
+        "ceiling_ms": 18619.452745000002
+      },
+      "tests/backlog-refresh.test.mjs": {
+        "snapshot_ms": 58732.720824,
+        "margin_ms": 22131,
+        "ceiling_ms": 80863.720824
+      },
+      "tests/backlog-spec.test.mjs": {
+        "snapshot_ms": 2180.268093,
+        "margin_ms": 822,
+        "ceiling_ms": 3002.268093
+      },
+      "tests/backlog-state.test.mjs": {
+        "snapshot_ms": 23639.317501,
+        "margin_ms": 8908,
+        "ceiling_ms": 32547.317501
+      },
+      "tests/base-verdict-backlog-tip.test.mjs": {
+        "snapshot_ms": 1003.123111,
+        "margin_ms": 378,
+        "ceiling_ms": 1381.1231109999999
+      },
+      "tests/base-verdict.test.mjs": {
+        "snapshot_ms": 23183.488603,
+        "margin_ms": 8736,
+        "ceiling_ms": 31919.488603
+      },
+      "tests/batch-briefs.test.mjs": {
+        "snapshot_ms": 819.276408,
+        "margin_ms": 309,
+        "ceiling_ms": 1128.276408
+      },
+      "tests/bootstrap.test.mjs": {
+        "snapshot_ms": 5204.186074,
+        "margin_ms": 1961,
+        "ceiling_ms": 7165.186074
+      },
+      "tests/brainstorm-brief.test.mjs": {
+        "snapshot_ms": 662.38893,
+        "margin_ms": 250,
+        "ceiling_ms": 912.38893
+      },
+      "tests/brainstorm-codex-walls.test.mjs": {
+        "snapshot_ms": 5031.029672,
+        "margin_ms": 1896,
+        "ceiling_ms": 6927.029672
+      },
+      "tests/brainstorm-github-read.test.mjs": {
+        "snapshot_ms": 3577.697535,
+        "margin_ms": 1349,
+        "ceiling_ms": 4926.697534999999
+      },
+      "tests/brand.test.mjs": {
+        "snapshot_ms": 921.849152,
+        "margin_ms": 348,
+        "ceiling_ms": 1269.849152
+      },
+      "tests/chain-env-isolation.test.mjs": {
+        "snapshot_ms": 72.911106,
+        "margin_ms": 28,
+        "ceiling_ms": 100.911106
+      },
+      "tests/chain-isolation.test.mjs": {
+        "snapshot_ms": 176995.003851,
+        "margin_ms": 66691,
+        "ceiling_ms": 243686.003851
+      },
+      "tests/chain-launch.test.mjs": {
+        "snapshot_ms": 9680.479687,
+        "margin_ms": 3648,
+        "ceiling_ms": 13328.479687
+      },
+      "tests/chain-turnaround.test.mjs": {
+        "snapshot_ms": 657.938553,
+        "margin_ms": 248,
+        "ceiling_ms": 905.938553
+      },
+      "tests/chain-usage.test.mjs": {
+        "snapshot_ms": 5680.8072,
+        "margin_ms": 2141,
+        "ceiling_ms": 7821.8072
+      },
+      "tests/changelog-fragments.test.mjs": {
+        "snapshot_ms": 1568.380658,
+        "margin_ms": 591,
+        "ceiling_ms": 2159.380658
+      },
+      "tests/child-status.test.mjs": {
+        "snapshot_ms": 352.366519,
+        "margin_ms": 133,
+        "ceiling_ms": 485.366519
+      },
+      "tests/ci-acceptance-tools.test.mjs": {
+        "snapshot_ms": 2013.315346,
+        "margin_ms": 759,
+        "ceiling_ms": 2772.3153460000003
+      },
+      "tests/ci-evidence.test.mjs": {
+        "snapshot_ms": 5735.378492,
+        "margin_ms": 2162,
+        "ceiling_ms": 7897.378492
+      },
+      "tests/ci-macos-placement.test.mjs": {
+        "snapshot_ms": 1394.207104,
+        "margin_ms": 526,
+        "ceiling_ms": 1920.207104
+      },
+      "tests/ci-prescreen.test.mjs": {
+        "snapshot_ms": 3017.4109,
+        "margin_ms": 1137,
+        "ceiling_ms": 4154.4109
+      },
+      "tests/ci-reuse-sha.test.mjs": {
+        "snapshot_ms": 1952.006921,
+        "margin_ms": 736,
+        "ceiling_ms": 2688.006921
+      },
+      "tests/ci-timings-budget.test.mjs": {
+        "snapshot_ms": 773.244982,
+        "margin_ms": 292,
+        "ceiling_ms": 1065.2449820000002
+      },
+      "tests/ci-workflow.test.mjs": {
+        "snapshot_ms": 23795.727551,
+        "margin_ms": 8967,
+        "ceiling_ms": 32762.727551
+      },
+      "tests/close-in-place-consumers.test.mjs": {
+        "snapshot_ms": 1964.255511,
+        "margin_ms": 741,
+        "ceiling_ms": 2705.2555110000003
+      },
+      "tests/codex-notify.test.mjs": {
+        "snapshot_ms": 552.35865,
+        "margin_ms": 209,
+        "ceiling_ms": 761.35865
+      },
+      "tests/codex-trust-write.test.mjs": {
+        "snapshot_ms": 490.63447,
+        "margin_ms": 185,
+        "ceiling_ms": 675.63447
+      },
+      "tests/colour-rule.test.mjs": {
+        "snapshot_ms": 718.740619,
+        "margin_ms": 271,
+        "ceiling_ms": 989.740619
+      },
+      "tests/config.test.mjs": {
+        "snapshot_ms": 2028.24345,
+        "margin_ms": 765,
+        "ceiling_ms": 2793.24345
+      },
+      "tests/context-pct-env.test.mjs": {
+        "snapshot_ms": 434.446242,
+        "margin_ms": 164,
+        "ceiling_ms": 598.446242
+      },
+      "tests/context-pct.test.mjs": {
+        "snapshot_ms": 323.348748,
+        "margin_ms": 122,
+        "ceiling_ms": 445.348748
+      },
+      "tests/delivery-map.test.mjs": {
+        "snapshot_ms": 2305.797741,
+        "margin_ms": 869,
+        "ceiling_ms": 3174.797741
+      },
+      "tests/design-map-assemble.test.mjs": {
+        "snapshot_ms": 7656.592017,
+        "margin_ms": 2885,
+        "ceiling_ms": 10541.592016999999
+      },
+      "tests/design-map-brief-retrieval.test.mjs": {
+        "snapshot_ms": 52.49221,
+        "margin_ms": 20,
+        "ceiling_ms": 72.49221
+      },
+      "tests/design-map-brief.test.mjs": {
+        "snapshot_ms": 13417.415587,
+        "margin_ms": 5056,
+        "ceiling_ms": 18473.415587
+      },
+      "tests/design-map-check-pr.test.mjs": {
+        "snapshot_ms": 2750.878785,
+        "margin_ms": 1037,
+        "ceiling_ms": 3787.878785
+      },
+      "tests/design-map-combined.test.mjs": {
+        "snapshot_ms": 1052.966164,
+        "margin_ms": 397,
+        "ceiling_ms": 1449.966164
+      },
+      "tests/design-map-dedup.test.mjs": {
+        "snapshot_ms": 3883.730735,
+        "margin_ms": 1464,
+        "ceiling_ms": 5347.730735
+      },
+      "tests/design-map-depth-analysis.test.mjs": {
+        "snapshot_ms": 3943.469827,
+        "margin_ms": 1486,
+        "ceiling_ms": 5429.469827
+      },
+      "tests/design-map-depth-audit.test.mjs": {
+        "snapshot_ms": 1127.674026,
+        "margin_ms": 425,
+        "ceiling_ms": 1552.674026
+      },
+      "tests/design-map-depth-beam.test.mjs": {
+        "snapshot_ms": 161.735815,
+        "margin_ms": 61,
+        "ceiling_ms": 222.735815
+      },
+      "tests/design-map-depth-confirmation.test.mjs": {
+        "snapshot_ms": 247.299684,
+        "margin_ms": 94,
+        "ceiling_ms": 341.299684
+      },
+      "tests/design-map-depth-corpus.test.mjs": {
+        "snapshot_ms": 1049.109356,
+        "margin_ms": 396,
+        "ceiling_ms": 1445.109356
+      },
+      "tests/design-map-depth-final.test.mjs": {
+        "snapshot_ms": 43.152505,
+        "margin_ms": 17,
+        "ceiling_ms": 60.152505
+      },
+      "tests/design-map-depth-freeze.test.mjs": {
+        "snapshot_ms": 222.392766,
+        "margin_ms": 84,
+        "ceiling_ms": 306.392766
+      },
+      "tests/design-map-depth-recovery.test.mjs": {
+        "snapshot_ms": 5919.675137,
+        "margin_ms": 2231,
+        "ceiling_ms": 8150.675137
+      },
+      "tests/design-map-depth-run.test.mjs": {
+        "snapshot_ms": 6159.173569,
+        "margin_ms": 2321,
+        "ceiling_ms": 8480.173568999999
+      },
+      "tests/design-map-depth-section-index.test.mjs": {
+        "snapshot_ms": 73.711056,
+        "margin_ms": 28,
+        "ceiling_ms": 101.711056
+      },
+      "tests/design-map-depth-selection.test.mjs": {
+        "snapshot_ms": 28.179519,
+        "margin_ms": 11,
+        "ceiling_ms": 39.179519
+      },
+      "tests/design-map-depth-source.test.mjs": {
+        "snapshot_ms": 9335.339363,
+        "margin_ms": 3518,
+        "ceiling_ms": 12853.339363
+      },
+      "tests/design-map-depth-substitution.test.mjs": {
+        "snapshot_ms": 417.18241,
+        "margin_ms": 158,
+        "ceiling_ms": 575.18241
+      },
+      "tests/design-map-dev.test.mjs": {
+        "snapshot_ms": 33794.820685,
+        "margin_ms": 12734,
+        "ceiling_ms": 46528.820685
+      },
+      "tests/design-map-eval.test.mjs": {
+        "snapshot_ms": 6956.775178,
+        "margin_ms": 2622,
+        "ceiling_ms": 9578.775178
+      },
+      "tests/design-map-faithfulness.test.mjs": {
+        "snapshot_ms": 294.268014,
+        "margin_ms": 111,
+        "ceiling_ms": 405.268014
+      },
+      "tests/design-map-jev-production.test.mjs": {
+        "snapshot_ms": 6869.960549,
+        "margin_ms": 2589,
+        "ceiling_ms": 9458.960549
+      },
+      "tests/design-map-jev-proxy.test.mjs": {
+        "snapshot_ms": 3161.223325,
+        "margin_ms": 1192,
+        "ceiling_ms": 4353.223325
+      },
+      "tests/design-map-library-sections.test.mjs": {
+        "snapshot_ms": 2967.924672,
+        "margin_ms": 1119,
+        "ceiling_ms": 4086.924672
+      },
+      "tests/design-map-mcp.test.mjs": {
+        "snapshot_ms": 93186.600419,
+        "margin_ms": 35112,
+        "ceiling_ms": 128298.600419
+      },
+      "tests/design-map-project.test.mjs": {
+        "snapshot_ms": 64332.584357,
+        "margin_ms": 24241,
+        "ceiling_ms": 88573.584357
+      },
+      "tests/design-map-repair.test.mjs": {
+        "snapshot_ms": 2045.48476,
+        "margin_ms": 771,
+        "ceiling_ms": 2816.4847600000003
+      },
+      "tests/design-map-retrieval-fresh.test.mjs": {
+        "snapshot_ms": 44.991894,
+        "margin_ms": 17,
+        "ceiling_ms": 61.991894
+      },
+      "tests/design-map-retrieval.test.mjs": {
+        "snapshot_ms": 479.020503,
+        "margin_ms": 181,
+        "ceiling_ms": 660.020503
+      },
+      "tests/design-map-rfc-citation-ranges.test.mjs": {
+        "snapshot_ms": 123.274859,
+        "margin_ms": 47,
+        "ceiling_ms": 170.274859
+      },
+      "tests/design-map-rfc-procedure-repair.test.mjs": {
+        "snapshot_ms": 602.973361,
+        "margin_ms": 228,
+        "ceiling_ms": 830.973361
+      },
+      "tests/design-map-rfc-value.test.mjs": {
+        "snapshot_ms": 200.58546,
+        "margin_ms": 76,
+        "ceiling_ms": 276.58546
+      },
+      "tests/design-map-setup.test.mjs": {
+        "snapshot_ms": 44198.548323,
+        "margin_ms": 16654,
+        "ceiling_ms": 60852.548323
+      },
+      "tests/design-map-study.test.mjs": {
+        "snapshot_ms": 41154.448751,
+        "margin_ms": 15507,
+        "ceiling_ms": 56661.448751
+      },
+      "tests/design-map-ui-spec-coverage.test.mjs": {
+        "snapshot_ms": 119.669649,
+        "margin_ms": 46,
+        "ceiling_ms": 165.669649
+      },
+      "tests/design-map-ui-spec-intake.test.mjs": {
+        "snapshot_ms": 120.406009,
+        "margin_ms": 46,
+        "ceiling_ms": 166.40600899999998
+      },
+      "tests/design-map.test.mjs": {
+        "snapshot_ms": 113944.634382,
+        "margin_ms": 42934,
+        "ceiling_ms": 156878.63438200002
+      },
+      "tests/diagrams.test.mjs": {
+        "snapshot_ms": 360.688791,
+        "margin_ms": 136,
+        "ceiling_ms": 496.688791
+      },
+      "tests/dispatch-evidence.test.mjs": {
+        "snapshot_ms": 3640.723627,
+        "margin_ms": 1372,
+        "ceiling_ms": 5012.723626999999
+      },
+      "tests/dispatch-headless.test.mjs": {
+        "snapshot_ms": 43212.536209,
+        "margin_ms": 16283,
+        "ceiling_ms": 59495.536209
+      },
+      "tests/dispatch-review.test.mjs": {
+        "snapshot_ms": 1503.997491,
+        "margin_ms": 567,
+        "ceiling_ms": 2070.997491
+      },
+      "tests/drain-prelaunch.test.mjs": {
+        "snapshot_ms": 24171.894459,
+        "margin_ms": 9108,
+        "ceiling_ms": 33279.894459
+      },
+      "tests/drain-report-back.test.mjs": {
+        "snapshot_ms": 14999.081807,
+        "margin_ms": 5652,
+        "ceiling_ms": 20651.081807000002
+      },
+      "tests/drain-routes.test.mjs": {
+        "snapshot_ms": 16991.868768,
+        "margin_ms": 6403,
+        "ceiling_ms": 23394.868768
+      },
+      "tests/drain-scope.test.mjs": {
+        "snapshot_ms": 14121.908929,
+        "margin_ms": 5322,
+        "ceiling_ms": 19443.908928999997
+      },
+      "tests/drain-stop.test.mjs": {
+        "snapshot_ms": 19823.240426,
+        "margin_ms": 7470,
+        "ceiling_ms": 27293.240426
+      },
+      "tests/drain-view.test.mjs": {
+        "snapshot_ms": 7509.848155,
+        "margin_ms": 2830,
+        "ceiling_ms": 10339.848155
+      },
+      "tests/drain.test.mjs": {
+        "snapshot_ms": 55376.207939,
+        "margin_ms": 20866,
+        "ceiling_ms": 76242.207939
+      },
+      "tests/durable-plan-claude-capability.test.mjs": {
+        "snapshot_ms": 4240.243475,
+        "margin_ms": 1598,
+        "ceiling_ms": 5838.243475
+      },
+      "tests/durable-plan-claude-restore.test.mjs": {
+        "snapshot_ms": 13747.08511,
+        "margin_ms": 5180,
+        "ceiling_ms": 18927.08511
+      },
+      "tests/durable-plan-claude.test.mjs": {
+        "snapshot_ms": 10976.872947,
+        "margin_ms": 4137,
+        "ceiling_ms": 15113.872947
+      },
+      "tests/durable-plan-cli.test.mjs": {
+        "snapshot_ms": 5343.443027,
+        "margin_ms": 2014,
+        "ceiling_ms": 7357.443027
+      },
+      "tests/durable-plan-codex-capability.test.mjs": {
+        "snapshot_ms": 7463.797222,
+        "margin_ms": 2813,
+        "ceiling_ms": 10276.797222000001
+      },
+      "tests/durable-plan-codex.test.mjs": {
+        "snapshot_ms": 17251.605079,
+        "margin_ms": 6501,
+        "ceiling_ms": 23752.605079
+      },
+      "tests/durable-plan-docs.test.mjs": {
+        "snapshot_ms": 152.401776,
+        "margin_ms": 58,
+        "ceiling_ms": 210.401776
+      },
+      "tests/durable-plan-fence.test.mjs": {
+        "snapshot_ms": 7930.949254,
+        "margin_ms": 2989,
+        "ceiling_ms": 10919.949254
+      },
+      "tests/durable-plan-initiative-docs.test.mjs": {
+        "snapshot_ms": 13.210524,
+        "margin_ms": 5,
+        "ceiling_ms": 18.210524
+      },
+      "tests/durable-plan-initiative.test.mjs": {
+        "snapshot_ms": 3226.101763,
+        "margin_ms": 1216,
+        "ceiling_ms": 4442.101763000001
+      },
+      "tests/durable-plan-observations.test.mjs": {
+        "snapshot_ms": 2544.291905,
+        "margin_ms": 959,
+        "ceiling_ms": 3503.291905
+      },
+      "tests/durable-plan-provider-docs.test.mjs": {
+        "snapshot_ms": 178.579008,
+        "margin_ms": 68,
+        "ceiling_ms": 246.579008
+      },
+      "tests/durable-plan-routing-continuity.test.mjs": {
+        "snapshot_ms": 2438.488505,
+        "margin_ms": 919,
+        "ceiling_ms": 3357.488505
+      },
+      "tests/durable-plan-store.test.mjs": {
+        "snapshot_ms": 3273.663716,
+        "margin_ms": 1234,
+        "ceiling_ms": 4507.663716
+      },
+      "tests/durable-plan-tab.test.mjs": {
+        "snapshot_ms": 7538.081221,
+        "margin_ms": 2841,
+        "ceiling_ms": 10379.081221
+      },
+      "tests/durable-plan-view-docs.test.mjs": {
+        "snapshot_ms": 10.805399,
+        "margin_ms": 5,
+        "ceiling_ms": 15.805399
+      },
+      "tests/durable-plan-view.test.mjs": {
+        "snapshot_ms": 656.465369,
+        "margin_ms": 248,
+        "ceiling_ms": 904.465369
+      },
+      "tests/einstein-brief.test.mjs": {
+        "snapshot_ms": 108.792626,
+        "margin_ms": 41,
+        "ceiling_ms": 149.79262599999998
+      },
+      "tests/einstein-scan.test.mjs": {
+        "snapshot_ms": 3104.195253,
+        "margin_ms": 1170,
+        "ceiling_ms": 4274.195253
+      },
+      "tests/einstein-schedule.test.mjs": {
+        "snapshot_ms": 11840.931058,
+        "margin_ms": 4462,
+        "ceiling_ms": 16302.931058
+      },
+      "tests/einstein.test.mjs": {
+        "snapshot_ms": 28287.215761,
+        "margin_ms": 10659,
+        "ceiling_ms": 38946.215761
+      },
+      "tests/env-isolation.test.mjs": {
+        "snapshot_ms": 181.683794,
+        "margin_ms": 69,
+        "ceiling_ms": 250.683794
+      },
+      "tests/for-you-preview.test.mjs": {
+        "snapshot_ms": 2440.569972,
+        "margin_ms": 920,
+        "ceiling_ms": 3360.569972
+      },
+      "tests/for-you.test.mjs": {
+        "snapshot_ms": 11044.187231,
+        "margin_ms": 4162,
+        "ceiling_ms": 15206.187231
+      },
+      "tests/found-reconcile.test.mjs": {
+        "snapshot_ms": 16314.10547,
+        "margin_ms": 6148,
+        "ceiling_ms": 22462.105470000002
+      },
+      "tests/freeze.test.mjs": {
+        "snapshot_ms": 6114.420445,
+        "margin_ms": 2304,
+        "ceiling_ms": 8418.420445
+      },
+      "tests/gates-check.test.mjs": {
+        "snapshot_ms": 4367.772769,
+        "margin_ms": 1646,
+        "ceiling_ms": 6013.772769
+      },
+      "tests/gates-registry.test.mjs": {
+        "snapshot_ms": 68.19201,
+        "margin_ms": 26,
+        "ceiling_ms": 94.19201
+      },
+      "tests/handoff-delivery.test.mjs": {
+        "snapshot_ms": 995.050503,
+        "margin_ms": 375,
+        "ceiling_ms": 1370.050503
+      },
+      "tests/handoff-diagnostics.test.mjs": {
+        "snapshot_ms": 3432.932192,
+        "margin_ms": 1294,
+        "ceiling_ms": 4726.932192
+      },
+      "tests/handoff-docs.test.mjs": {
+        "snapshot_ms": 348.183005,
+        "margin_ms": 132,
+        "ceiling_ms": 480.183005
+      },
+      "tests/handoff.test.mjs": {
+        "snapshot_ms": 4336.980397,
+        "margin_ms": 1635,
+        "ceiling_ms": 5971.980397
+      },
+      "tests/harness-observations.test.mjs": {
+        "snapshot_ms": 22.036996,
+        "margin_ms": 9,
+        "ceiling_ms": 31.036996
+      },
+      "tests/harnesses.test.mjs": {
+        "snapshot_ms": 294.593599,
+        "margin_ms": 112,
+        "ceiling_ms": 406.593599
+      },
+      "tests/headroom.test.mjs": {
+        "snapshot_ms": 1429.421958,
+        "margin_ms": 539,
+        "ceiling_ms": 1968.421958
+      },
+      "tests/hooks-packs.test.mjs": {
+        "snapshot_ms": 3470.015046,
+        "margin_ms": 1308,
+        "ceiling_ms": 4778.015046
+      },
+      "tests/hooks.test.mjs": {
+        "snapshot_ms": 6456.145883,
+        "margin_ms": 2433,
+        "ceiling_ms": 8889.145883000001
+      },
+      "tests/inbox.test.mjs": {
+        "snapshot_ms": 17768.4963,
+        "margin_ms": 6696,
+        "ceiling_ms": 24464.4963
+      },
+      "tests/install.test.mjs": {
+        "snapshot_ms": 35341.374497,
+        "margin_ms": 13317,
+        "ceiling_ms": 48658.374497
+      },
+      "tests/installed-behind.test.mjs": {
+        "snapshot_ms": 6355.20033,
+        "margin_ms": 2395,
+        "ceiling_ms": 8750.20033
+      },
+      "tests/installed-copy.test.mjs": {
+        "snapshot_ms": 3099.031518,
+        "margin_ms": 1168,
+        "ceiling_ms": 4267.031518
+      },
+      "tests/jev-citations-live.test.mjs": {
+        "snapshot_ms": 200.26239,
+        "margin_ms": 76,
+        "ceiling_ms": 276.26239
+      },
+      "tests/jev-citations.test.mjs": {
+        "snapshot_ms": 1378.414375,
+        "margin_ms": 520,
+        "ceiling_ms": 1898.414375
+      },
+      "tests/jev-client.test.mjs": {
+        "snapshot_ms": 7227.697249,
+        "margin_ms": 2724,
+        "ceiling_ms": 9951.697249
+      },
+      "tests/jev-design-map-brief-gate.test.mjs": {
+        "snapshot_ms": 262.164192,
+        "margin_ms": 99,
+        "ceiling_ms": 361.164192
+      },
+      "tests/jev-design-map-rerank-fresh.test.mjs": {
+        "snapshot_ms": 1036.53295,
+        "margin_ms": 391,
+        "ceiling_ms": 1427.53295
+      },
+      "tests/jev-design-map-rerank-larger.test.mjs": {
+        "snapshot_ms": 2105.23323,
+        "margin_ms": 794,
+        "ceiling_ms": 2899.23323
+      },
+      "tests/jev-design-map-rerank.test.mjs": {
+        "snapshot_ms": 974.464626,
+        "margin_ms": 368,
+        "ceiling_ms": 1342.464626
+      },
+      "tests/jev-evaluation.test.mjs": {
+        "snapshot_ms": 1292.505697,
+        "margin_ms": 488,
+        "ceiling_ms": 1780.505697
+      },
+      "tests/jev-fixtures.test.mjs": {
+        "snapshot_ms": 481.847452,
+        "margin_ms": 182,
+        "ceiling_ms": 663.847452
+      },
+      "tests/jev-meter.test.mjs": {
+        "snapshot_ms": 22.50324,
+        "margin_ms": 9,
+        "ceiling_ms": 31.50324
+      },
+      "tests/jev-results.test.mjs": {
+        "snapshot_ms": 7284.567875,
+        "margin_ms": 2745,
+        "ceiling_ms": 10029.567875
+      },
+      "tests/jev-retrieval.test.mjs": {
+        "snapshot_ms": 5647.322683,
+        "margin_ms": 2128,
+        "ceiling_ms": 7775.322683
+      },
+      "tests/keep-awake.test.mjs": {
+        "snapshot_ms": 12977.688073,
+        "margin_ms": 4890,
+        "ceiling_ms": 17867.688072999998
+      },
+      "tests/land-cost.test.mjs": {
+        "snapshot_ms": 155.931024,
+        "margin_ms": 59,
+        "ceiling_ms": 214.931024
+      },
+      "tests/land-path.test.mjs": {
+        "snapshot_ms": 32204.699819,
+        "margin_ms": 12135,
+        "ceiling_ms": 44339.699819
+      },
+      "tests/land-shadow.test.mjs": {
+        "snapshot_ms": 7440.41962,
+        "margin_ms": 2804,
+        "ceiling_ms": 10244.41962
+      },
+      "tests/launch-agent.test.mjs": {
+        "snapshot_ms": 6003.812595,
+        "margin_ms": 2263,
+        "ceiling_ms": 8266.812595
+      },
+      "tests/load-forecast.test.mjs": {
+        "snapshot_ms": 7302.545715,
+        "margin_ms": 2752,
+        "ceiling_ms": 10054.545715
+      },
+      "tests/machine-hygiene.test.mjs": {
+        "snapshot_ms": 203.534435,
+        "margin_ms": 77,
+        "ceiling_ms": 280.53443500000003
+      },
+      "tests/maintain-tick.test.mjs": {
+        "snapshot_ms": 9348.616791,
+        "margin_ms": 3523,
+        "ceiling_ms": 12871.616791
+      },
+      "tests/memory-inbox-add.test.mjs": {
+        "snapshot_ms": 7805.173676,
+        "margin_ms": 2941,
+        "ceiling_ms": 10746.173676
+      },
+      "tests/memory-index-lint.test.mjs": {
+        "snapshot_ms": 1110.560428,
+        "margin_ms": 419,
+        "ceiling_ms": 1529.560428
+      },
+      "tests/memory-init.test.mjs": {
+        "snapshot_ms": 383.638189,
+        "margin_ms": 145,
+        "ceiling_ms": 528.638189
+      },
+      "tests/memory-swap.test.mjs": {
+        "snapshot_ms": 5052.242886,
+        "margin_ms": 1904,
+        "ceiling_ms": 6956.242886
+      },
+      "tests/memory-workflow-contract.test.mjs": {
+        "snapshot_ms": 41.586778,
+        "margin_ms": 16,
+        "ceiling_ms": 57.586778
+      },
+      "tests/mint-sibling-pty-teardown.test.mjs": {
+        "snapshot_ms": 10.330969,
+        "margin_ms": 4,
+        "ceiling_ms": 14.330969
+      },
+      "tests/mirror-adapter.test.mjs": {
+        "snapshot_ms": 1457.129292,
+        "margin_ms": 550,
+        "ceiling_ms": 2007.129292
+      },
+      "tests/mirror-dispatch.test.mjs": {
+        "snapshot_ms": 21833.292365,
+        "margin_ms": 8227,
+        "ceiling_ms": 30060.292365
+      },
+      "tests/mirror-progress.test.mjs": {
+        "snapshot_ms": 62.741504,
+        "margin_ms": 24,
+        "ceiling_ms": 86.74150399999999
+      },
+      "tests/mirror-workers.test.mjs": {
+        "snapshot_ms": 69747.620903,
+        "margin_ms": 26281,
+        "ceiling_ms": 96028.620903
+      },
+      "tests/no-clock-coordination.test.mjs": {
+        "snapshot_ms": 627.833553,
+        "margin_ms": 237,
+        "ceiling_ms": 864.833553
+      },
+      "tests/open-view-processes.test.mjs": {
+        "snapshot_ms": 676.589654,
+        "margin_ms": 255,
+        "ceiling_ms": 931.589654
+      },
+      "tests/open-view-teardown.test.mjs": {
+        "snapshot_ms": 15760.367938,
+        "margin_ms": 5939,
+        "ceiling_ms": 21699.367938
+      },
+      "tests/operations-list.test.mjs": {
+        "snapshot_ms": 10.523778,
+        "margin_ms": 4,
+        "ceiling_ms": 14.523778
+      },
+      "tests/operations-routing-stdin.test.mjs": {
+        "snapshot_ms": 562.329869,
+        "margin_ms": 212,
+        "ceiling_ms": 774.329869
+      },
+      "tests/operator-docs.test.mjs": {
+        "snapshot_ms": 2890.277117,
+        "margin_ms": 1090,
+        "ceiling_ms": 3980.277117
+      },
+      "tests/operator-help.test.mjs": {
+        "snapshot_ms": 2024.065769,
+        "margin_ms": 763,
+        "ceiling_ms": 2787.065769
+      },
+      "tests/ops-aristotle.test.mjs": {
+        "snapshot_ms": 867.083035,
+        "margin_ms": 327,
+        "ceiling_ms": 1194.083035
+      },
+      "tests/ops-backlog.test.mjs": {
+        "snapshot_ms": 52913.629217,
+        "margin_ms": 19938,
+        "ceiling_ms": 72851.62921700001
+      },
+      "tests/ops-brainstorm.test.mjs": {
+        "snapshot_ms": 52850.31883,
+        "margin_ms": 19914,
+        "ceiling_ms": 72764.31883
+      },
+      "tests/ops-chain-env.test.mjs": {
+        "snapshot_ms": 1691.514362,
+        "margin_ms": 638,
+        "ceiling_ms": 2329.514362
+      },
+      "tests/ops-chain-watch.test.mjs": {
+        "snapshot_ms": 11151.620054,
+        "margin_ms": 4202,
+        "ceiling_ms": 15353.620054
+      },
+      "tests/ops-codex.test.mjs": {
+        "snapshot_ms": 27767.215112,
+        "margin_ms": 10463,
+        "ceiling_ms": 38230.215112000005
+      },
+      "tests/ops-contrast.test.mjs": {
+        "snapshot_ms": 4485.471077,
+        "margin_ms": 1691,
+        "ceiling_ms": 6176.471077
+      },
+      "tests/ops-einstein.test.mjs": {
+        "snapshot_ms": 5837.878629,
+        "margin_ms": 2200,
+        "ceiling_ms": 8037.878629
+      },
+      "tests/ops-help.test.mjs": {
+        "snapshot_ms": 1959.322743,
+        "margin_ms": 739,
+        "ceiling_ms": 2698.3227429999997
+      },
+      "tests/ops-home.test.mjs": {
+        "snapshot_ms": 1448.55259,
+        "margin_ms": 546,
+        "ceiling_ms": 1994.55259
+      },
+      "tests/ops-keep-awake.test.mjs": {
+        "snapshot_ms": 4825.835426,
+        "margin_ms": 1819,
+        "ceiling_ms": 6644.835426
+      },
+      "tests/ops-latency.test.mjs": {
+        "snapshot_ms": 43249.836152,
+        "margin_ms": 16297,
+        "ceiling_ms": 59546.836152
+      },
+      "tests/ops-load.test.mjs": {
+        "snapshot_ms": 37606.218388,
+        "margin_ms": 14170,
+        "ceiling_ms": 51776.218388
+      },
+      "tests/ops-markdown.test.mjs": {
+        "snapshot_ms": 366.71134,
+        "margin_ms": 139,
+        "ceiling_ms": 505.71134
+      },
+      "tests/ops-memory-view.test.mjs": {
+        "snapshot_ms": 19594.298602,
+        "margin_ms": 7383,
+        "ceiling_ms": 26977.298602
+      },
+      "tests/ops-menu-pty-teardown.test.mjs": {
+        "snapshot_ms": 48912.196575,
+        "margin_ms": 18430,
+        "ceiling_ms": 67342.19657500001
+      },
+      "tests/ops-menu-sections.test.mjs": {
+        "snapshot_ms": 2284.99324,
+        "margin_ms": 861,
+        "ceiling_ms": 3145.99324
+      },
+      "tests/ops-open-file.test.mjs": {
+        "snapshot_ms": 5918.256281,
+        "margin_ms": 2230,
+        "ceiling_ms": 8148.256281
+      },
+      "tests/ops-program-refresh.test.mjs": {
+        "snapshot_ms": 37.232382,
+        "margin_ms": 15,
+        "ceiling_ms": 52.232382
+      },
+      "tests/ops-program-watch.test.mjs": {
+        "snapshot_ms": 35809.429836,
+        "margin_ms": 13493,
+        "ceiling_ms": 49302.429836
+      },
+      "tests/ops-pull-launch-lock.test.mjs": {
+        "snapshot_ms": 1849.832436,
+        "margin_ms": 698,
+        "ceiling_ms": 2547.8324359999997
+      },
+      "tests/ops-stdin-import.test.mjs": {
+        "snapshot_ms": 2347.149955,
+        "margin_ms": 885,
+        "ceiling_ms": 3232.149955
+      },
+      "tests/ops-stdin-siblings.test.mjs": {
+        "snapshot_ms": 12127.784196,
+        "margin_ms": 4570,
+        "ceiling_ms": 16697.784196
+      },
+      "tests/ops-test-affected.test.mjs": {
+        "snapshot_ms": 62552.024482,
+        "margin_ms": 23570,
+        "ceiling_ms": 86122.02448200001
+      },
+      "tests/ops-tokens.test.mjs": {
+        "snapshot_ms": 49533.1312,
+        "margin_ms": 18664,
+        "ceiling_ms": 68197.1312
+      },
+      "tests/ops-tooling-agent-holds.test.mjs": {
+        "snapshot_ms": 1875.4252,
+        "margin_ms": 707,
+        "ceiling_ms": 2582.4251999999997
+      },
+      "tests/ops-tooling.test.mjs": {
+        "snapshot_ms": 84205.513421,
+        "margin_ms": 31728,
+        "ceiling_ms": 115933.513421
+      },
+      "tests/ops-ui.test.mjs": {
+        "snapshot_ms": 196416.829037,
+        "margin_ms": 74009,
+        "ceiling_ms": 270425.82903699996
+      },
+      "tests/ops-worktrees.test.mjs": {
+        "snapshot_ms": 42395.719043,
+        "margin_ms": 15975,
+        "ceiling_ms": 58370.719043
+      },
+      "tests/orbit-backlog.test.mjs": {
+        "snapshot_ms": 12037.619085,
+        "margin_ms": 4536,
+        "ceiling_ms": 16573.619085
+      },
+      "tests/orbit-skills.test.mjs": {
+        "snapshot_ms": 2972.960273,
+        "margin_ms": 1121,
+        "ceiling_ms": 4093.960273
+      },
+      "tests/orbit-status.test.mjs": {
+        "snapshot_ms": 7781.011416,
+        "margin_ms": 2932,
+        "ceiling_ms": 10713.011416000001
+      },
+      "tests/orbit-versions.test.mjs": {
+        "snapshot_ms": 3285.994044,
+        "margin_ms": 1239,
+        "ceiling_ms": 4524.994044
+      },
+      "tests/owned-processes.test.mjs": {
+        "snapshot_ms": 230.911361,
+        "margin_ms": 88,
+        "ceiling_ms": 318.911361
+      },
+      "tests/packs.test.mjs": {
+        "snapshot_ms": 66.107652,
+        "margin_ms": 25,
+        "ceiling_ms": 91.107652
+      },
+      "tests/path-safety.test.mjs": {
+        "snapshot_ms": 29.222692,
+        "margin_ms": 12,
+        "ceiling_ms": 41.222691999999995
+      },
+      "tests/pid-file.test.mjs": {
+        "snapshot_ms": 13.965526,
+        "margin_ms": 6,
+        "ceiling_ms": 19.965526
+      },
+      "tests/plan-check.test.mjs": {
+        "snapshot_ms": 3147.1121,
+        "margin_ms": 1186,
+        "ceiling_ms": 4333.1121
+      },
+      "tests/plan-compile.test.mjs": {
+        "snapshot_ms": 4820.385534,
+        "margin_ms": 1817,
+        "ceiling_ms": 6637.385534
+      },
+      "tests/plan-limits.test.mjs": {
+        "snapshot_ms": 1260.341417,
+        "margin_ms": 475,
+        "ceiling_ms": 1735.341417
+      },
+      "tests/plan-select.test.mjs": {
+        "snapshot_ms": 8127.947346,
+        "margin_ms": 3063,
+        "ceiling_ms": 11190.947346
+      },
+      "tests/playbook.test.mjs": {
+        "snapshot_ms": 77.644196,
+        "margin_ms": 30,
+        "ceiling_ms": 107.644196
+      },
+      "tests/probe.test.mjs": {
+        "snapshot_ms": 1850.751591,
+        "margin_ms": 698,
+        "ceiling_ms": 2548.751591
+      },
+      "tests/program-boundary.test.mjs": {
+        "snapshot_ms": 33064.891667,
+        "margin_ms": 12459,
+        "ceiling_ms": 45523.891667
+      },
+      "tests/program-brief.test.mjs": {
+        "snapshot_ms": 1926.521673,
+        "margin_ms": 726,
+        "ceiling_ms": 2652.521673
+      },
+      "tests/program-check.test.mjs": {
+        "snapshot_ms": 25176.697118,
+        "margin_ms": 9487,
+        "ceiling_ms": 34663.697118
+      },
+      "tests/program-dry-launch.test.mjs": {
+        "snapshot_ms": 37119.808635,
+        "margin_ms": 13987,
+        "ceiling_ms": 51106.808635
+      },
+      "tests/program-pm-practice.test.mjs": {
+        "snapshot_ms": 13.751949,
+        "margin_ms": 6,
+        "ceiling_ms": 19.751949
+      },
+      "tests/program-pty-teardown.test.mjs": {
+        "snapshot_ms": 30.57064,
+        "margin_ms": 12,
+        "ceiling_ms": 42.57064
+      },
+      "tests/program-records.test.mjs": {
+        "snapshot_ms": 944.686458,
+        "margin_ms": 356,
+        "ceiling_ms": 1300.6864580000001
+      },
+      "tests/program-report-cost.test.mjs": {
+        "snapshot_ms": 3143.005698,
+        "margin_ms": 1185,
+        "ceiling_ms": 4328.005698
+      },
+      "tests/program-runtime.test.mjs": {
+        "snapshot_ms": 15533.748019,
+        "margin_ms": 5853,
+        "ceiling_ms": 21386.748019
+      },
+      "tests/program-spec.test.mjs": {
+        "snapshot_ms": 20.004372,
+        "margin_ms": 8,
+        "ceiling_ms": 28.004372
+      },
+      "tests/program-state.test.mjs": {
+        "snapshot_ms": 49651.447419,
+        "margin_ms": 18709,
+        "ceiling_ms": 68360.447419
+      },
+      "tests/program.test.mjs": {
+        "snapshot_ms": 156696.497742,
+        "margin_ms": 59043,
+        "ceiling_ms": 215739.497742
+      },
+      "tests/project-map-faithfulness.test.mjs": {
+        "snapshot_ms": 45.657257,
+        "margin_ms": 18,
+        "ceiling_ms": 63.657257
+      },
+      "tests/propagation.test.mjs": {
+        "snapshot_ms": 7000,
+        "margin_ms": 2638,
+        "ceiling_ms": 9638
+      },
+      "tests/proxy-fetch.test.mjs": {
+        "snapshot_ms": 2479.933416,
+        "margin_ms": 935,
+        "ceiling_ms": 3414.933416
+      },
+      "tests/pty-run-teardown.test.mjs": {
+        "snapshot_ms": 7960.771684,
+        "margin_ms": 3000,
+        "ceiling_ms": 10960.771684
+      },
+      "tests/push-target.test.mjs": {
+        "snapshot_ms": 41.573193,
+        "margin_ms": 16,
+        "ceiling_ms": 57.573193
+      },
+      "tests/readiness.test.mjs": {
+        "snapshot_ms": 29.339929,
+        "margin_ms": 12,
+        "ceiling_ms": 41.339929
+      },
+      "tests/ready.test.mjs": {
+        "snapshot_ms": 4093.323661,
+        "margin_ms": 1543,
+        "ceiling_ms": 5636.323661
+      },
+      "tests/refresh-check-timeout.test.mjs": {
+        "snapshot_ms": 51255.926075,
+        "margin_ms": 19313,
+        "ceiling_ms": 70568.926075
+      },
+      "tests/resume-research.test.mjs": {
+        "snapshot_ms": 11.761053,
+        "margin_ms": 5,
+        "ceiling_ms": 16.761053
+      },
+      "tests/review-chain.test.mjs": {
+        "snapshot_ms": 995.290049,
+        "margin_ms": 376,
+        "ceiling_ms": 1371.290049
+      },
+      "tests/review-inventory.test.mjs": {
+        "snapshot_ms": 3711.723183,
+        "margin_ms": 1399,
+        "ceiling_ms": 5110.723183
+      },
+      "tests/router-acceptance.test.mjs": {
+        "snapshot_ms": 14.913792,
+        "margin_ms": 6,
+        "ceiling_ms": 20.913792
+      },
+      "tests/router-assignments.test.mjs": {
+        "snapshot_ms": 1105.122922,
+        "margin_ms": 417,
+        "ceiling_ms": 1522.122922
+      },
+      "tests/router-child-guard.test.mjs": {
+        "snapshot_ms": 1548.316241,
+        "margin_ms": 584,
+        "ceiling_ms": 2132.316241
+      },
+      "tests/router-child-request.test.mjs": {
+        "snapshot_ms": 8153.116416,
+        "margin_ms": 3073,
+        "ceiling_ms": 11226.116416
+      },
+      "tests/router-d5.test.mjs": {
+        "snapshot_ms": 3389.526928,
+        "margin_ms": 1278,
+        "ceiling_ms": 4667.526928
+      },
+      "tests/router-data-boundary.test.mjs": {
+        "snapshot_ms": 11.32874,
+        "margin_ms": 5,
+        "ceiling_ms": 16.32874
+      },
+      "tests/router-delegation-guard.test.mjs": {
+        "snapshot_ms": 2011.770816,
+        "margin_ms": 759,
+        "ceiling_ms": 2770.770816
+      },
+      "tests/router-dispatch-choice.test.mjs": {
+        "snapshot_ms": 1630.035533,
+        "margin_ms": 615,
+        "ceiling_ms": 2245.035533
+      },
+      "tests/router-dispatch-decision.test.mjs": {
+        "snapshot_ms": 38168.135394,
+        "margin_ms": 14382,
+        "ceiling_ms": 52550.135394
+      },
+      "tests/router-drift.test.mjs": {
+        "snapshot_ms": 11.029227,
+        "margin_ms": 5,
+        "ceiling_ms": 16.029227
+      },
+      "tests/router-eligibility.test.mjs": {
+        "snapshot_ms": 22.315681,
+        "margin_ms": 9,
+        "ceiling_ms": 31.315681
+      },
+      "tests/router-episodes.test.mjs": {
+        "snapshot_ms": 8.721277,
+        "margin_ms": 4,
+        "ceiling_ms": 12.721277
+      },
+      "tests/router-fallback.test.mjs": {
+        "snapshot_ms": 2025.792919,
+        "margin_ms": 764,
+        "ceiling_ms": 2789.792919
+      },
+      "tests/router-gate-exceptions.test.mjs": {
+        "snapshot_ms": 94602.822877,
+        "margin_ms": 35646,
+        "ceiling_ms": 130248.822877
+      },
+      "tests/router-gates.test.mjs": {
+        "snapshot_ms": 38731.040626,
+        "margin_ms": 14594,
+        "ceiling_ms": 53325.040626
+      },
+      "tests/router-grants.test.mjs": {
+        "snapshot_ms": 58112.811943,
+        "margin_ms": 21897,
+        "ceiling_ms": 80009.81194300001
+      },
+      "tests/router-launch-claude.test.mjs": {
+        "snapshot_ms": 22.371149,
+        "margin_ms": 9,
+        "ceiling_ms": 31.371149
+      },
+      "tests/router-launch-codex.test.mjs": {
+        "snapshot_ms": 15.911249,
+        "margin_ms": 6,
+        "ceiling_ms": 21.911248999999998
+      },
+      "tests/router-launch-ledger.test.mjs": {
+        "snapshot_ms": 1832.001479,
+        "margin_ms": 691,
+        "ceiling_ms": 2523.001479
+      },
+      "tests/router-launch-log.test.mjs": {
+        "snapshot_ms": 13872.424265,
+        "margin_ms": 5228,
+        "ceiling_ms": 19100.424265
+      },
+      "tests/router-launch-record.test.mjs": {
+        "snapshot_ms": 5855.65508,
+        "margin_ms": 2207,
+        "ceiling_ms": 8062.65508
+      },
+      "tests/router-launch-sites.test.mjs": {
+        "snapshot_ms": 20961.152265,
+        "margin_ms": 7899,
+        "ceiling_ms": 28860.152265
+      },
+      "tests/router-locks.test.mjs": {
+        "snapshot_ms": 12.605377,
+        "margin_ms": 5,
+        "ceiling_ms": 17.605377
+      },
+      "tests/router-managed-child.test.mjs": {
+        "snapshot_ms": 609.025316,
+        "margin_ms": 230,
+        "ceiling_ms": 839.025316
+      },
+      "tests/router-modes.test.mjs": {
+        "snapshot_ms": 34.773988,
+        "margin_ms": 14,
+        "ceiling_ms": 48.773988
+      },
+      "tests/router-practical.test.mjs": {
+        "snapshot_ms": 3551.680383,
+        "margin_ms": 1339,
+        "ceiling_ms": 4890.680383
+      },
+      "tests/router-recovery.test.mjs": {
+        "snapshot_ms": 12.469533,
+        "margin_ms": 5,
+        "ceiling_ms": 17.469533
+      },
+      "tests/router-report.test.mjs": {
+        "snapshot_ms": 7496.25027,
+        "margin_ms": 2825,
+        "ceiling_ms": 10321.25027
+      },
+      "tests/router-request.test.mjs": {
+        "snapshot_ms": 21266.731613,
+        "margin_ms": 8014,
+        "ceiling_ms": 29280.731613
+      },
+      "tests/router-reservations.test.mjs": {
+        "snapshot_ms": 9.941736,
+        "margin_ms": 4,
+        "ceiling_ms": 13.941736
+      },
+      "tests/router-rules.test.mjs": {
+        "snapshot_ms": 556.108831,
+        "margin_ms": 210,
+        "ceiling_ms": 766.108831
+      },
+      "tests/router-supervisor.test.mjs": {
+        "snapshot_ms": 829.021714,
+        "margin_ms": 313,
+        "ceiling_ms": 1142.021714
+      },
+      "tests/router-usage.test.mjs": {
+        "snapshot_ms": 57.657301,
+        "margin_ms": 22,
+        "ceiling_ms": 79.65730099999999
+      },
+      "tests/rule-guard.test.mjs": {
+        "snapshot_ms": 5268.784234,
+        "margin_ms": 1986,
+        "ceiling_ms": 7254.784234
+      },
+      "tests/run-update-freeze.test.mjs": {
+        "snapshot_ms": 19573.755674,
+        "margin_ms": 7376,
+        "ceiling_ms": 26949.755674
+      },
+      "tests/run.test.mjs": {
+        "snapshot_ms": 161800.414458,
+        "margin_ms": 60966,
+        "ceiling_ms": 222766.414458
+      },
+      "tests/scan-read-errors.test.mjs": {
+        "snapshot_ms": 2152.573627,
+        "margin_ms": 812,
+        "ceiling_ms": 2964.573627
+      },
+      "tests/scan.test.mjs": {
+        "snapshot_ms": 141000,
+        "margin_ms": 53128,
+        "ceiling_ms": 194128
+      },
+      "tests/seedling-land.test.mjs": {
+        "snapshot_ms": 43411.341449,
+        "margin_ms": 16358,
+        "ceiling_ms": 59769.341449
+      },
+      "tests/session-record.test.mjs": {
+        "snapshot_ms": 347.312096,
+        "margin_ms": 131,
+        "ceiling_ms": 478.312096
+      },
+      "tests/session-rollup.test.mjs": {
+        "snapshot_ms": 218.837249,
+        "margin_ms": 83,
+        "ceiling_ms": 301.83724900000004
+      },
+      "tests/severity-tiers.test.mjs": {
+        "snapshot_ms": 12949.931756,
+        "margin_ms": 4880,
+        "ceiling_ms": 17829.931755999998
+      },
+      "tests/socrates-eval.test.mjs": {
+        "snapshot_ms": 17502.359525,
+        "margin_ms": 6595,
+        "ceiling_ms": 24097.359525
+      },
+      "tests/socrates-profile.test.mjs": {
+        "snapshot_ms": 8729.133729,
+        "margin_ms": 3290,
+        "ceiling_ms": 12019.133729
+      },
+      "tests/socrates.test.mjs": {
+        "snapshot_ms": 3113.630597,
+        "margin_ms": 1174,
+        "ceiling_ms": 4287.630596999999
+      },
+      "tests/start.test.mjs": {
+        "snapshot_ms": 11547.399155,
+        "margin_ms": 4351,
+        "ceiling_ms": 15898.399155
+      },
+      "tests/state-safety.test.mjs": {
+        "snapshot_ms": 4467.379057,
+        "margin_ms": 1684,
+        "ceiling_ms": 6151.379057
+      },
+      "tests/static-safety.test.mjs": {
+        "snapshot_ms": 4511.888764,
+        "margin_ms": 1701,
+        "ceiling_ms": 6212.888764
+      },
+      "tests/tab-speech.test.mjs": {
+        "snapshot_ms": 5838.687195,
+        "margin_ms": 2200,
+        "ceiling_ms": 8038.687195
+      },
+      "tests/templates.test.mjs": {
+        "snapshot_ms": 3028.350149,
+        "margin_ms": 1142,
+        "ceiling_ms": 4170.350149
+      },
+      "tests/test-affected.test.mjs": {
+        "snapshot_ms": 82511.523956,
+        "margin_ms": 31090,
+        "ceiling_ms": 113601.523956
+      },
+      "tests/turnaround.test.mjs": {
+        "snapshot_ms": 1459.704832,
+        "margin_ms": 551,
+        "ceiling_ms": 2010.704832
+      },
+      "tests/ui-design-flow.test.mjs": {
+        "snapshot_ms": 3016.991586,
+        "margin_ms": 1137,
+        "ceiling_ms": 4153.991586
+      },
+      "tests/unblock.test.mjs": {
+        "snapshot_ms": 53294.203354,
+        "margin_ms": 20081,
+        "ceiling_ms": 73375.203354
+      },
+      "tests/update-safety.test.mjs": {
+        "snapshot_ms": 23960.769572,
+        "margin_ms": 9029,
+        "ceiling_ms": 32989.769572000005
+      },
+      "tests/update-tags.test.mjs": {
+        "snapshot_ms": 20740.743067,
+        "margin_ms": 7815,
+        "ceiling_ms": 28555.743067
+      },
+      "tests/voyager-design.test.mjs": {
+        "snapshot_ms": 341.4991,
+        "margin_ms": 129,
+        "ceiling_ms": 470.4991
+      },
+      "tests/watcher-ready.test.mjs": {
+        "snapshot_ms": 175.44548,
+        "margin_ms": 67,
+        "ceiling_ms": 242.44548
+      },
+      "tests/worktree-claim.test.mjs": {
+        "snapshot_ms": 11302.125959,
+        "margin_ms": 4259,
+        "ceiling_ms": 15561.125959
+      },
+      "tests/worktree-footprint.test.mjs": {
+        "snapshot_ms": 698.315109,
+        "margin_ms": 264,
+        "ceiling_ms": 962.315109
+      },
+      "tests/worktree-owner.test.mjs": {
+        "snapshot_ms": 1397.307644,
+        "margin_ms": 527,
+        "ceiling_ms": 1924.307644
+      },
+      "tests/yolo-briefs.test.mjs": {
+        "snapshot_ms": 5420.700321,
+        "margin_ms": 2043,
+        "ceiling_ms": 7463.700321
+      },
+      "tests/yolo-grant.test.mjs": {
+        "snapshot_ms": 191.381107,
+        "margin_ms": 73,
+        "ceiling_ms": 264.381107
+      },
+      "tests/yolo-hooks.test.mjs": {
+        "snapshot_ms": 2814.059754,
+        "margin_ms": 1061,
+        "ceiling_ms": 3875.059754
+      },
+      "tests/yolo-report.test.mjs": {
+        "snapshot_ms": 813.362493,
+        "margin_ms": 307,
+        "ceiling_ms": 1120.362493
+      },
+      "tests/yolo.test.mjs": {
+        "snapshot_ms": 467.03689,
+        "margin_ms": 176,
+        "ceiling_ms": 643.0368900000001
+      }
+    }
+  },
+  "shard1_overhead": {
+    "duration_ms": 78000,
+    "derivation": "Arithmetic mean of shard-1-only named step wall times, including the acceptance evidence upload and advisory. One observation from unit 2's ordinary PR run after scan/adopt/propagation moved out of functional selection. Shared setup and teardown are excluded; API step timestamps have one-second resolution. This estimate is not a stable latency distribution.",
+    "observations": [
+      {
+        "run_id": 39418033060,
+        "job_id": 118611813253,
+        "attempt": 1,
+        "event": "pull_request",
+        "head_sha": "711e643e7f377f8a3682eb1a27361f60e8776366",
+        "duration_ms": 78000,
+        "steps": [
+          {
+            "name": "scan for project-specific names and secrets",
+            "started_at": "2026-10-20T11:52:43Z",
+            "completed_at": "2026-10-20T11:53:19Z",
+            "duration_ms": 36000
+          },
+          {
+            "name": "adopt a scratch repository",
+            "started_at": "2026-10-20T11:53:19Z",
+            "completed_at": "2026-10-20T11:53:23Z",
+            "duration_ms": 4000
+          },
+          {
+            "name": "a change reaches every adopted project",
+            "started_at": "2026-10-20T11:53:23Z",
+            "completed_at": "2026-10-20T11:53:26Z",
+            "duration_ms": 3000
+          },
+          {
+            "name": "acceptance evidence",
+            "started_at": "2026-10-20T11:59:00Z",
+            "completed_at": "2026-10-20T11:59:32Z",
+            "duration_ms": 32000
+          },
+          {
+            "name": "upload acceptance evidence",
+            "started_at": "2026-10-20T11:59:32Z",
+            "completed_at": "2026-10-20T11:59:34Z",
+            "duration_ms": 2000
+          },
+          {
+            "name": "token pane performance (isolated 500 ms budget)",
+            "started_at": "2026-10-20T11:59:34Z",
+            "completed_at": "2026-10-20T11:59:34Z",
+            "duration_ms": 0
+          },
+          {
+            "name": "backlog map performance (isolated 1000 ms budget)",
+            "started_at": "2026-10-20T11:59:34Z",
+            "completed_at": "2026-10-20T11:59:35Z",
+            "duration_ms": 1000
+          },
+          {
+            "name": "suite timing advisory",
+            "started_at": "2026-10-20T11:59:35Z",
+            "completed_at": "2026-10-20T11:59:35Z",
+            "duration_ms": 0
+          }
+        ]
+      }
+    ]
+  }
+}

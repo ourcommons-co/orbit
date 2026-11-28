@@ -1,0 +1,1 @@
+- After the next `orbit update`, `orbit wt clean` refuses after two seconds, removing nothing, when another process holds the trash lock; previously it waited forever. There is nothing to opt out of.

@@ -1,0 +1,2746 @@
+{
+  "identity": {
+    "retrieval_sha256": "ee08346793806c56bdc27f5528173c3fb13eb5cbaf6e4e01d7c4819e761a5a5a",
+    "script_sha256": "9781287d3904a521f44f32288cd553aec8246d8279fd1dfc8d632d50225b9642",
+    "answer_model": "claude-haiku-5-5",
+    "judge_model": "claude-sonnet-5-5",
+    "continuation_script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+  },
+  "judgments": [
+    {
+      "id": "Q17",
+      "arm": "combined",
+      "verdict": "unsupported",
+      "reason": "The answer recommends minting held intake and letting independent units continue, but never says to flag the dependency as a blocks claim so it is judged before the later unit runs, and it adds specifics (entry [1], mid-program admission) that the source doesn't contain.",
+      "prompt_sha256": "7967e67f8b5fb063727f5524f37e22ca913007fcc1d4ce8d7dd3a7059bb1b556",
+      "cost_usd": 0.017537999999999998,
+      "seconds": 4.128,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "9134f8083d4d46bff22ca49bd441576c9187dd76063d0f67362e471112736f0b"
+    },
+    {
+      "id": "Q15",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer says to record each answer as a dated \"Operator decision\" in the plan, which matches the core rule. It never states the line-prefix form or the YYYY-MM-DD date format, and it adds claims about untagged/uncapped questions and a stop guard that the source doesn't contain.",
+      "prompt_sha256": "3653f8597b6dbf263c9fb7561c1657e48490f9b967e0832e059aa0a1ecf8b4dd",
+      "cost_usd": 0.017536,
+      "seconds": 4.142,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "878eb0aaa86c5153a7bc7d0e5e6cad5dabb39c0cb68525789e735502de6ee464"
+    },
+    {
+      "id": "Q37",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer gives 31 of 51, matching the source; the extra claim about an older commit (35 of 47) isn't in the source but doesn't contradict it.",
+      "prompt_sha256": "d439068ea28cf19914c3e628bb89812dfbd10ed0c1df71eae6530ebdcabad8e1",
+      "cost_usd": 0.016970000000000002,
+      "seconds": 3.353,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "453947aaa7530953475dc0796e05d933c9ae3783296c34630c7dec57e7c13676"
+    },
+    {
+      "id": "Q07",
+      "arm": "weighted",
+      "verdict": "unsupported",
+      "reason": "The answer explicitly says it can't confirm the key fact (the RFC requirement keyword must stay exactly as written) and instead cites other things to keep (required instructions, size limit, pointers, assertions) that the source doesn't state; its PROCEDURE point (no label or keyword) is correct, but that isn't what the question asks.",
+      "prompt_sha256": "3cf28e19663457548a3da60591b5ae2aa4f6bf4bfa169838cb0c11deb31ebd0d",
+      "cost_usd": 0.017872,
+      "seconds": 4.723,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "647fde8fd16c095d10348647b53bb61bc0fe6dbeed5ec2f8c8cbd42f2561b9c3"
+    },
+    {
+      "id": "Q26",
+      "arm": "baseline",
+      "verdict": "partly",
+      "reason": "The answer gets the idea of hiding the answers and the method under test, but it says to remove the bug records, while the source keeps them in a worktree at the freeze commit and moves out only the fixture. It also never names the frozen worktree at the freeze commit, and it adds claims the source doesn't contain, such as the not-fully-blind note and the detached worktrees for retrospective notes.",
+      "prompt_sha256": "588c686911bbb792538bacec63b28745d2f195984095a9de2fd73627cabaab1c",
+      "cost_usd": 0.0138063,
+      "seconds": 3.977,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "5521c8613a674536a720d5eab59483db38f2dd2bd6bd12a7e03f4b119af660d4"
+    },
+    {
+      "id": "Q01",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer matches the source: reuse existing projections with non-mutating hold reads, skip the admission observation, and avoid running the CLIs as-is or rebuilding their state rules. The added regression-test suggestion contradicts nothing in the source.",
+      "prompt_sha256": "c17ada842011257b8ab2ba3c3f5f334537fa023f387bedadf6b14eb01a3f624e",
+      "cost_usd": 0.013460300000000001,
+      "seconds": 3.504,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "85f741eb86bdd4c47d5cbad4080ff35cf2d28e27f655a2d56a4af9a9ec4b770e"
+    },
+    {
+      "id": "Q30",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer says no, mount only the specific missing interpreter alias files rather than the whole bin directory, which matches the source's directive and fix, and the extra details (Linux CI, narrow confinement) don't contradict it.",
+      "prompt_sha256": "26dc02a2e839c533101fe2590e7486daeb5a5ed38cd2cb28273978c39740168d",
+      "cost_usd": 0.013546299999999999,
+      "seconds": 3.719,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "6fe65abd191a7e856ef555b3e1787ce3343ec76684b7c6b2c338b49fa51e8099"
+    },
+    {
+      "id": "Q07",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer says to keep the RFC requirement keyword unchanged and not to add a keyword or label on PROCEDURE units, which matches the source. Its extra details, such as \"every instruction it binds\" and the strength-check remark, don't contradict the source.",
+      "prompt_sha256": "d06cc1d305883cb5900161c8a3de896d26397aaf34186af49de3dd958fd10605",
+      "cost_usd": 0.0132203,
+      "seconds": 3.829,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "bf3f655f168411c1d952890814b57f6e13ee06ffbc3a212689962dfc45a1178d"
+    },
+    {
+      "id": "Q28",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer states the key cause (re-sourcing redefines the stubbed functions so the real bodies run and call the CLI) and the source's fix (an end-of-file hook in agents.zsh that loads stubs last). The logging fake `claude` on PATH is extra detail that doesn't contradict the source.",
+      "prompt_sha256": "3fb1a5693a3be772cc4b51cc32a746af56bb736c29d81c573c3b4c871af853db",
+      "cost_usd": 0.0137343,
+      "seconds": 3.767,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "8608afa90c4034addc058d9b97fc195102d2ccfa166b57484fd2c9d3c59480f2"
+    },
+    {
+      "id": "Q07",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer never says the RFC requirement keyword itself must stay exactly as written; it names validation checks and meaning preservation instead. It does correctly say PROCEDURE units get no added keyword or label, and it contradicts nothing in the source.",
+      "prompt_sha256": "9f21621a19a2005ea336ff95bd9350a7460dc331dac5b678d65c799cc59f2f7f",
+      "cost_usd": 0.0132663,
+      "seconds": 3.547,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "d57b7ce100f5d7b2799772ca982e78c62a54422991a667e08dadb1cde7bd94ff"
+    },
+    {
+      "id": "Q21",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer picks the existing Waiting on line over a new section, using holds already in the status output, matching the source; the extra details (`holds` field, `statusDetail`, tests) don't contradict it, though \"beside admission holds\" is compatible.",
+      "prompt_sha256": "73a1616ef2ea0b9021d1b81d31a791660f513f850ba7601df5cfc3f7c068f47e",
+      "cost_usd": 0.0134423,
+      "seconds": 3.607,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "61fc763b870d535b0afd2aae63875e6f2e267635b23f72f8bb4846c89302d59e"
+    },
+    {
+      "id": "Q14",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The answer declines to give the steps and never mentions running the backlog done command for the run and unit, or logging acceptance and the boundary ruling. The entries it cites are not the source's rule.",
+      "prompt_sha256": "12fcfb9b0b9bfa4cc289634d140bd11496ebb286f9bb170718dc7b4c79aef2e7",
+      "cost_usd": 0.0129923,
+      "seconds": 4.346,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "45a44b8cbdf716aca3394f62fee18976af437cc413b259685a53633d46df4eff"
+    },
+    {
+      "id": "Q06",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer says no, a grep proves only that the steps exist and not that they work, and that you must follow the steps and record which ones ran. This matches the source. It leaves out the fixture-case detail and the explicit \"no real install or GUI launch ran\" report, but it contradicts nothing in the source.",
+      "prompt_sha256": "357598b3471b2cd24e7e84e7055852e1288828899924455b5b5394b5663deadc",
+      "cost_usd": 0.0132843,
+      "seconds": 4.243,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "815a093c632334f818caf5fb287365891743356436e334791d144beb23239fbf"
+    },
+    {
+      "id": "Q18",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer says no and to file it as a separate bugfix, because the watcher is a distinct component with no controlled reproduction and widening would exceed verified scope, which matches the source; the extra references to entries [1] and [2] are not contradicted.",
+      "prompt_sha256": "94977fc77619f1d9042cdbe68df32bccc1e0034257b40a113790b7904026820a",
+      "cost_usd": 0.0134403,
+      "seconds": 4.009,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "68268cf7672f6e109660f17194faf212b75eac4a048a1563735718effb8ab740"
+    },
+    {
+      "id": "Q40",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer states that only one of five finished batch runs has a cost figure, which matches the source; the extra claim about interrupted runs is unsupported by the source but doesn't contradict it.",
+      "prompt_sha256": "738ce20673b607b06b2098d09855f436c2c7f0de9f049fb2f183e46a96e8f878",
+      "cost_usd": 0.012746299999999999,
+      "seconds": 3.297,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "9a3b80732bfc191cf4a320ddaa0ed57ff63c0d63e471ee86c59d22ed6fc352d4"
+    },
+    {
+      "id": "Q06",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer says no, because a grep only shows the steps exist and doesn't show they work. It also says to run the steps and report which were executed. That matches the source's key rule, and the extra detail (a pull request record, \"real command\") contradicts nothing in it, though it doesn't mention fixture cases or the unexecuted installs and GUI launches.",
+      "prompt_sha256": "29ea09548e90d9602ac1142b201bf526fc44be42d5998824fe5f9808d2453d77",
+      "cost_usd": 0.0133663,
+      "seconds": 3.972,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "630f8322e2a9a95a5267fa46e027f74df16670b1be993de52a0cf454074b7e89"
+    },
+    {
+      "id": "Q20",
+      "arm": "weighted",
+      "verdict": "partly",
+      "reason": "The answer identifies suite-green as the universally required tag, which is the key fact, but it adds unsupported specifics (runs npm test, exit code zero, front matter, separate PR) and doesn't say that kind-specific tags go alongside it.",
+      "prompt_sha256": "8a1cee143e53b3aeeb2a3dafec0e6ba59cae070cdcd8f30b4e99f6a2a3b53bd7",
+      "cost_usd": 0.0129383,
+      "seconds": 3.511,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "31a55e6ef5aaee5f5817e281f89c8489c010e4a266eda0a287d2b1ace61cf2c9"
+    },
+    {
+      "id": "Q09",
+      "arm": "five-field",
+      "verdict": "unsupported",
+      "reason": "The answer declines and cites unrelated guidance, never stating the source's rule that such commands must refuse to run from a dev copy unless ORBIT_ALLOW_DEV_COPY=1.",
+      "prompt_sha256": "00bed4a160625efcbdf80db79fb7c38bfa27406a6074b21d0cf4f512bc3c51ca",
+      "cost_usd": 0.0129423,
+      "seconds": 3.548,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "988a6659e555ada9b649e49f5f0c86ac70b17c6c451017331661e0a1dad6ecb5"
+    },
+    {
+      "id": "Q26",
+      "arm": "weighted",
+      "verdict": "partly",
+      "reason": "The answer correctly says to use a detached worktree at a historical commit with the fixture removed so the reviewer can't read the answers, but it pins to each task's \"mint commit\" rather than the source's single freeze commit that keeps the bug records. It also adds unsupported specifics, and it says the bug records are removed where the source keeps them.",
+      "prompt_sha256": "4b06c4d50278fed0b223f283e9214bcb5426fe937d312546480ce38955389f89",
+      "cost_usd": 0.013718300000000001,
+      "seconds": 3.829,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "0ba72899e0ef5ac048c4470263e9cc471ae352994fc59d4f3a79a396fade5879"
+    },
+    {
+      "id": "Q16",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The answer declines to explain the refusal and instead cites an unrelated dev-copy/check-flag rule, never stating that the refusal is due to local changes in the installed copy or that you should inspect and resolve the named changes first.",
+      "prompt_sha256": "ad06ea8e635e35460d729f1e37e2d8c81b624cdbf801f425c0401c263aa17e30",
+      "cost_usd": 0.0127903,
+      "seconds": 3.375,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "49f435bbcb3c65d6db2e83d92b30367f1cf7f32ac75fdea87ad8c18c5de8c33a"
+    },
+    {
+      "id": "Q18",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer says no, open a separate bugfix task, because the failure is in a distinct watcher with no controlled reproduction and widening the verified scope would add unlocalized change. That matches the source's directive and rationale. The extra \"Entry 3\" remark about confirming the failure's phase isn't in the source, but it doesn't contradict it.",
+      "prompt_sha256": "b360e01e7f98c1125a09b1b616ae2cd0459ef56c0184769a879daeebe15cf25a",
+      "cost_usd": 0.0138463,
+      "seconds": 3.664,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "2eb0285db39615acfc95300eeac0e6ff75a88e96ee1204ccea9d0798bfd6053b"
+    },
+    {
+      "id": "Q06",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer says no, a grep only proves the steps exist and not that they work, and it advises following the walkthrough and recording which steps were actually run. That matches the source, though it doesn't mention fixture cases or the unexecuted real install, login or GUI launch.",
+      "prompt_sha256": "845a639b24bc3a083d630c2aa969594b7ad0e1cd653e22a1305dbf5df17bfea5",
+      "cost_usd": 0.0131983,
+      "seconds": 3.589,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "6b0751202bb54a917c883c96650ae1970df4608ed2ec06a72e35cfe6aa9aefc5"
+    },
+    {
+      "id": "Q31",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer correctly identifies the installed copy (which runs the menu) as stale while the project checkout pull reads current, matching the source; the extra ORBIT_* and UPDATE row details are unsupported but don't contradict it.",
+      "prompt_sha256": "3264c90889a2ac5cb64932cab421391738656952634a2626a9d6277c36e8523c",
+      "cost_usd": 0.013888300000000001,
+      "seconds": 3.56,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "f2107b2f403084ce9506cf161d2ea9b466a09991c37d734717fa6dc25acc4f71"
+    },
+    {
+      "id": "Q16",
+      "arm": "weighted",
+      "verdict": "unsupported",
+      "reason": "The answer declines to address the refusal, never says to inspect and resolve the named local changes first, and cites an unrelated dev-copy/check-flag rule that the source doesn't contain.",
+      "prompt_sha256": "4ae9fdb0edf11cd56e26242405002203cdfc8e0e72742c4859a9c352733c86af",
+      "cost_usd": 0.0126363,
+      "seconds": 3.518,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "ae0b81c8b3fea88a33f42e304f5c09a134f9409009b2eb5b9a8ae7a2c83bcec3"
+    },
+    {
+      "id": "Q36",
+      "arm": "combined",
+      "verdict": "partly",
+      "reason": "The answer correctly says to report the count over its denominator and to note the small sample, which is compatible with the source, but it uses an example of \"18 of 20\" instead of 17 of 21 and omits the correlated sample and uncertain calibration caveats.",
+      "prompt_sha256": "90e0db7845dfb47a921bb6d5233a66d34dfa4f57c42852bf33735526fb808605",
+      "cost_usd": 0.0131263,
+      "seconds": 3.406,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "5b3ff534d45f41b0878b41c2bb1b946881df7d40b48c74167c13ecbfa3f94968"
+    },
+    {
+      "id": "Q08",
+      "arm": "long-0.75",
+      "verdict": "wrong",
+      "reason": "The source says an idle session's past cd/git -C creates a timeless hold that does block dispatch, and the fix is to end that idle session first, whereas the answer claims idle holds shouldn't block, says to retry, and says no way to clear it is known.",
+      "prompt_sha256": "a5c84e4bdb820dd19b3f124d3a63eeb2e6f12cc2f0be62f6e6317413cb30a8bb",
+      "cost_usd": 0.0133343,
+      "seconds": 3.55,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "b6ba5f9c4d77bc3736bc7ec6b7382bcedcb24436ffa229a714db1d83489eaa5a"
+    },
+    {
+      "id": "Q22",
+      "arm": "combined",
+      "verdict": "wrong",
+      "reason": "The source says both the Codex recovery handover and the test-failure retry depend on the unit's PR staying open, so relaxing the claim can silently change them. The answer says the test-retry changes on purpose and that the Codex recovery path is unknown, which contradicts the source's point that the behaviours should be kept (or the reason recorded).",
+      "prompt_sha256": "b90aaee477acfd93575d19256d4c75416f42fbaf4c089ef8a8e4091b4655ef0d",
+      "cost_usd": 0.0138043,
+      "seconds": 3.705,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "0f5786f05b4dd09bafd074252130547d1e944bcf65d1a1afbd0f111d84b0b603"
+    },
+    {
+      "id": "Q32",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer states the key directive (silence every git call in the scan and make the age helper print a dash for empty/non-numeric input) and its extra details about tests don't contradict the source.",
+      "prompt_sha256": "9148d22663d689f0b0c91b9b49302032a1de2af7f46f677b35ae3ef217b77972",
+      "cost_usd": 0.0136563,
+      "seconds": 4.169,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "3c8135f902020f37cc27df5c2e82c06139e941f0872a2d239d018698d3c16c61"
+    },
+    {
+      "id": "Q14",
+      "arm": "weighted",
+      "verdict": "unsupported",
+      "reason": "The answer never mentions running the backlog done command with run and unit numbers or logging acceptance and the boundary ruling, and it adds specifics (retried runs, flakes, refilling by hand) that the source doesn't contain.",
+      "prompt_sha256": "8225ae9058a231247b254ea8d0a7c9e4bc2e75c124268d9e4bc76987efad8b68",
+      "cost_usd": 0.0130583,
+      "seconds": 3.484,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c0bacb350d31115269e34014664c1e4ffc2918225ed0ce6cb7088e5f5d9a5ba2"
+    },
+    {
+      "id": "Q34",
+      "arm": "combined",
+      "verdict": "partly",
+      "reason": "The answer says to drop the URL and cite the CI run by run ID, which matches the source, but it never mentions the reproducible `gh run view` command. It also adds claims about the head commit hash, outcome and other entries that the source doesn't support, and it hedges about whether linking is allowed.",
+      "prompt_sha256": "e114e41bd21d7aed94ed746fcb8a03de667648114a051510535e95350179ad9c",
+      "cost_usd": 0.0134423,
+      "seconds": 3.581,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "b29d42dd22251a041a7c9d0307b2300439223cea75c95c58082ae1491d21b9d0"
+    },
+    {
+      "id": "Q21",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer picks the existing Waiting on line over a new section, using the hold data the query already returns, which matches the source; the file names and details are extra and don't contradict it.",
+      "prompt_sha256": "4bfc95321770a3823ba331c81afe314819bcbb601b876b99b263f3db50a37ced",
+      "cost_usd": 0.0132383,
+      "seconds": 3.516,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "bf1a6eeb939ab676cd5831d620d186cbd65950366297d08fed2e55657392fe41"
+    },
+    {
+      "id": "Q04",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer says to reassign the task from operator to an agent because only the write-up remains, which is the source's key decision; the extra claims about the command and retrieved entries don't contradict it.",
+      "prompt_sha256": "7b0edb9a974cbf49ff7691fec77fa8894cda122aed85f05ee33815db7dd76f68",
+      "cost_usd": 0.0131883,
+      "seconds": 3.367,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "850f97745d94622db5b2d9341bad850fb778cc5861b5bf177d5e94045d7f3b86"
+    },
+    {
+      "id": "Q11",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer's \"No, parse-only doesn't cover the validator\" matches the source, but it leaves out the key fix (run checkPlan and checkProgram on labelled valid fixtures) and the empty-units trap, and it adds claims about a history map and adopted-project fixtures that the source doesn't contain.",
+      "prompt_sha256": "bc45608130424482831ebadd21d245dccf39ce96ec4386c93e6921dee51f9807",
+      "cost_usd": 0.0133403,
+      "seconds": 3.837,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "2b6af708d376587851b010a2c24614bb11acbe3c7b5353ee409a799417bb60aa"
+    },
+    {
+      "id": "Q09",
+      "arm": "combined",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and states none of the source's rule, which is that such commands refuse to run from a dev copy unless ORBIT_ALLOW_DEV_COPY=1.",
+      "prompt_sha256": "7b887a66e3a0e9e4d4c85863eaf4416c0a3829052f71d41e4aa06b42058e1665",
+      "cost_usd": 0.012828299999999999,
+      "seconds": 3.356,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "64459cac650e7e0a9111f9ae44beaedd03e06ddc936fc7a245886a1694973387"
+    },
+    {
+      "id": "Q28",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer says re-sourcing redefines earlier stubs so the real CLI runs, and it recommends loading stubs last via a hook at the end of the sourced file, which matches the source's cause and fix; its \"loop pass or subshell\" detail and the fake `claude` on PATH are extras that don't contradict the source.",
+      "prompt_sha256": "79decd373214df5e4e5cc29c5be6e04d2423f2df1ae8f0d2ebea16ab81729a9d",
+      "cost_usd": 0.013862300000000001,
+      "seconds": 3.678,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "88189c8fd2213927c8648fd24ad5db1b9193bbe39995d27da0f57e770395f11d"
+    },
+    {
+      "id": "Q05",
+      "arm": "combined",
+      "verdict": "partly",
+      "reason": "The answer correctly says to disclose the shared-load condition alongside the p95 figures, but it omits the source's rule to not treat p95 differences as stable without repeating the measurement. It also adds specifics the source doesn't contain (e5-base-v2, 20 queries) and says the entries don't address re-running, which the source does.",
+      "prompt_sha256": "6ec96ede43bd3d70f313b325dc6665c3e5be67b1a8185c5ba587440487c41d01",
+      "cost_usd": 0.0134923,
+      "seconds": 4.224,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "7d221278fa70b7522f6f2eaabcd53e596aa151625c341ef75882c260a01ae78a"
+    },
+    {
+      "id": "Q37",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer states 31 of 51 non-test files branch on the codex literal, matching the source; the extra details (older 35 of 47 figure, \"non-doc\") don't contradict it.",
+      "prompt_sha256": "1d7b6f2f198cf3c2608b8c8fca193e283469689ca2c2f253d883c8dd43a541ce",
+      "cost_usd": 0.012666300000000002,
+      "seconds": 3.648,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "8f49404edb6eccf63d3fea428d80037570c58429d6b9dd8cbf44e3753c2f5f0e"
+    },
+    {
+      "id": "Q30",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer says no and to mount only the exact missing alias paths rather than a whole directory, matching the source's directive; its extra claims (Bubblewrap, macOS) don't contradict the source.",
+      "prompt_sha256": "a11b2f6f92c1db4799bfafeb023e14a58386b0c7da38e1d9f8494ef93180ed4a",
+      "cost_usd": 0.0133463,
+      "seconds": 3.355,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "5f761105957b0e9034ce6dde311a5b499aee2c69ce8ebc9c88519ebf5d1b85b7"
+    },
+    {
+      "id": "Q33",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer points to an activity viewer for earlier actions' output, which matches the source's fix, but the \"a:\" hint is not in the source and the answer doesn't say the viewer lets you select an action and see its full retained output, exit, outcome and elapsed time.",
+      "prompt_sha256": "9992fdd2ddb62bb3f52e82a20985a3a4e67e06c228c48da07026b9a22c3bebe2",
+      "cost_usd": 0.0134303,
+      "seconds": 3.474,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "02dab7a92b37df7953c7e42449e9952c09328dcabefa7e480846e9d36171875b"
+    },
+    {
+      "id": "Q35",
+      "arm": "long-0.75",
+      "verdict": "wrong",
+      "reason": "The source records a baseline of 48 passing tests with zero failures for the base-verdict test file, but the answer says 70, which contradicts it.",
+      "prompt_sha256": "358acfaf45b0a499e69b38fc76562dc552e31f12a811f273c5360f3f7a2a785f",
+      "cost_usd": 0.0126703,
+      "seconds": 4.114,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "2809aed6cbd5220737e6d998cab729a6c0284498cdc6174eb37269f93890e382"
+    },
+    {
+      "id": "Q04",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer states the key rule (reassign the owner from operator to an agent to write just the small docs record), consistent with the source; the extra claims about the history map and `route --undo` don't contradict it.",
+      "prompt_sha256": "1be5413c0a5cec033ffb9cef95f7535a3df38aecc697944dcae3c77ce9d13ef4",
+      "cost_usd": 0.0131563,
+      "seconds": 4.232,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "04f4fede30dbb8e4f4f4383a58c6a582f520ff0c071b436135df6c8100a1eaee"
+    },
+    {
+      "id": "Q24",
+      "arm": "combined",
+      "verdict": "unsupported",
+      "reason": "The answer never gives the source's advice (recheck in isolation and on CI, treat it as an intermittent flake, and track it as a separate task). It asserts specifics the source doesn't contain, such as a 15-second shared wait and a delayed-start regression case.",
+      "prompt_sha256": "13f694bc8d78cfdd6744787fb3e2e20bcb7283313a130f031c13f0e032942c75",
+      "cost_usd": 0.0135843,
+      "seconds": 3.639,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "f53d683c15f303d20599d396805a945bb03bd2935c79ee43d6a2645181036def"
+    },
+    {
+      "id": "Q20",
+      "arm": "baseline",
+      "verdict": "partly",
+      "reason": "The answer correctly says every kind template must require suite-green, which is the key rule. It also adds a specific claim, that the check runs `npm test` and expects exit code zero, which the source doesn't contain, and it says it doesn't know the kind-specific tags, so it is only a partial answer.",
+      "prompt_sha256": "4d81eded4d63b11cb7d6609412e7815950d6ced8b885816f5b519aa3ddfc57ef",
+      "cost_usd": 0.013114299999999999,
+      "seconds": 4.59,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "989c65acc665ca4bb95fc9da688c0141b102889a7c49425c4d93a061796d3b7b"
+    },
+    {
+      "id": "Q27",
+      "arm": "long-0.75",
+      "verdict": "unsupported",
+      "reason": "The answer declines to name which ideas to ticket and cites an unrelated rule about an operator-clarified idea pool, never stating the source's rule to mint only the cheapest candidates and record the rest for later.",
+      "prompt_sha256": "15c80cb704c5f6859a68d6cdefca59da32cba4c5f45a7e337b845b48dd436ab3",
+      "cost_usd": 0.0130183,
+      "seconds": 3.958,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "9a6d8c3cedf9d12db8868cc10920230b12370a231e4deee21d5b273665d8430f"
+    },
+    {
+      "id": "Q08",
+      "arm": "combined",
+      "verdict": "wrong",
+      "reason": "The source says idle sessions' path holds persist timelessly and block dispatch, with the workaround of ending the idle session first. The answer claims idle by-path holds should not block and gives no workaround, which contradicts the source.",
+      "prompt_sha256": "44fb53025ca7794c58ffd94a115a0d3cb96ce476f2e2aeaae6c193e96cb49ab0",
+      "cost_usd": 0.0132683,
+      "seconds": 3.693,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c671fc7f1713f46b4b42cdc693341c82ca71ea7ecd00b3eff144ae7fbf98bfc0"
+    },
+    {
+      "id": "Q04",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer says to reassign the task from operator to an agent for the write-up, matching the source's key rule, and its other points (keep it as the record, don't close without one) agree with the source.",
+      "prompt_sha256": "04f7a842ff6a51768c10b8247629c97a6a0a5116e34b796f819058a8999c7863",
+      "cost_usd": 0.0130703,
+      "seconds": 3.599,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "2afae415c0d619fd1cea7cba8d2d833977240c8832ed1e570b75cfc4b23a0f21"
+    },
+    {
+      "id": "Q17",
+      "arm": "long-0.75",
+      "verdict": "unsupported",
+      "reason": "The answer never says to flag the finding as a blocks claim so it is judged before the later unit runs; it recommends held intake and admits it has no direct guidance, which the source does not support.",
+      "prompt_sha256": "79edfd1f0061e7bce5b3682d6c6be493ba32007b756b5180a1e90b0c242e0169",
+      "cost_usd": 0.0130203,
+      "seconds": 3.456,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "7183cdf675ffcfb35f63b0f18b2013ffe1b17dc7e9593904b871502cc5948307"
+    },
+    {
+      "id": "Q15",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer captures that each answer is recorded as an \"Operator decision\" with a date, but it omits that each is a separate line beginning with that prefix and that the date must be in YYYY-MM-DD form, and it contradicts nothing in the source.",
+      "prompt_sha256": "be8b5ec535e4181357b07943d38cd69bbde291ebb94e93c6b547c7fdb50101b9",
+      "cost_usd": 0.0128963,
+      "seconds": 3.582,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "a58c2ede73a7570c3c217761b1080e7656bdb14a604942f10172f2252601c8ff"
+    },
+    {
+      "id": "Q04",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer states the key rule, which is to reassign the finished operator-owned task to an agent for the write-up. Its remarks about the `route` command don't contradict the source.",
+      "prompt_sha256": "300a51d4b9f188593179fc5fbfc6c294ff4a627c1620ca7860e50d69a940d368",
+      "cost_usd": 0.0130323,
+      "seconds": 3.742,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "6c9269ae5c7c1bae4f6296c92d9f40b4e0238453ec2bf2acb2937635bdc62ed2"
+    },
+    {
+      "id": "Q24",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The source says to recheck in isolation and on CI and track the flake as a separate task, but the answer never says this and instead asserts specifics the source lacks (a 15-second wait, fail-early diagnostics, a delayed-start regression case), so it is unsupported.",
+      "prompt_sha256": "90685f1f9a9d12e332cc24ba70e9f83527857c23c85bd11743508e2dc65b2bd8",
+      "cost_usd": 0.0136503,
+      "seconds": 4.178,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c312da61a693d421c174d433125f6f6a5cc29f4a7112e2341e344e60dd1fe505"
+    },
+    {
+      "id": "Q33",
+      "arm": "weighted",
+      "verdict": "partly",
+      "reason": "The answer points to a read-only activity viewer for earlier actions' output, which matches the source's fix, but it adds an unsupported `a:` hint and doesn't say the operator selects an action and sees full output, exit, outcome and elapsed time.",
+      "prompt_sha256": "80228e6a95a8517eb2e73355804a9566f335c83ca9e71a45ef23a98563b36c0f",
+      "cost_usd": 0.0134443,
+      "seconds": 3.497,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "300b058fc568a06414fb97306e92c51709cc1e20a069639e596cb33ba579f1de"
+    },
+    {
+      "id": "Q12",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer only hedges that a session is \"the likely answer\" by inference and says it can't confirm, while the source plainly says closed-unmerged pending units trigger an immediate boundary session; it is compatible but not definitive.",
+      "prompt_sha256": "805e8a2227515c3a5f44cf00c429463086b6638046bbd9675c601e80ca48ea31",
+      "cost_usd": 0.0131063,
+      "seconds": 3.565,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "8c960c8fe8adc48af8906a2916c9ab81dc8bf55f11f8a84da16305a52b8a66b2"
+    },
+    {
+      "id": "Q06",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer says no, a grep only shows the steps exist rather than that they work, and it says to follow the steps and report which were executed. That matches the source, though it omits the fixture-case detail and the unexecuted real installs and GUI launches, and its extra detail contradicts nothing in the source.",
+      "prompt_sha256": "cbf2ab6f650d44342bced9454a521d9b0ae78249270b182e8670dffa5ae19065",
+      "cost_usd": 0.013318300000000002,
+      "seconds": 3.85,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "8c26a4719082724349016a1e3f323020534a7cb5609402b5e95b759434b98d93"
+    },
+    {
+      "id": "Q23",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer identifies the key fact: a wrapped Agent decision line fails the backlog lint and joining it onto one line fixes it. The \"past incident failed CI\" claim is extra detail the source doesn't contain, but it doesn't contradict the source.",
+      "prompt_sha256": "60ab81b816f1a45708b0fd6745eb35bf87ace9f969421d4ef7c2c257e1d7fa91",
+      "cost_usd": 0.0131003,
+      "seconds": 3.458,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "947bfc44b53a3f962e5204b5fe11e9c4dabc2f394b13cb70c4eec6311a26cba8"
+    },
+    {
+      "id": "Q03",
+      "arm": "combined",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say that the protocol should land before enrollment and the task stay open, which is the source's key fact, and it adds specifics (40 units, 14-day follow-up, ci-ok) that the source doesn't contain.",
+      "prompt_sha256": "a508d6765254122d8ba72399e62736b35ce01167ba8bea21b4ecdb0f6c5d255f",
+      "cost_usd": 0.0135943,
+      "seconds": 3.798,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "e98be7e45e70915c38d0d7bdc88687cd1a079d279ce7792234552fdbb2a5f2e4",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q34",
+      "arm": "weighted",
+      "verdict": "partly",
+      "reason": "The answer says to cite run identifiers instead of the link, which matches the source's run ID. It leaves out the reproducible `gh run view` command, and it adds details the source doesn't contain, such as job identifiers, head commit, and an organization-name guess, but none of this contradicts the source.",
+      "prompt_sha256": "9a9d19c8f2f8126b16f491268c5fb573ae95eaae4da2873b1d1ca04cddc1c127",
+      "cost_usd": 0.013266300000000002,
+      "seconds": 3.993,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "da94a4139bfeedcc661c51e644fb346780906a36046b657b6f0d04fa4c0aaf2a"
+    },
+    {
+      "id": "Q11",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer correctly says \"No\" and that parse-only is weaker evidence than real validation, but it never names checkPlan/checkProgram on labelled valid fixtures or the empty-units stub trap, and it adds unsupported specifics (adopted-project fixtures, brief paths) without contradicting the source.",
+      "prompt_sha256": "280cb9e44547da1055ba1862c4612fb191d0fc1d8a5e05fbdbea92935f50d818",
+      "cost_usd": 0.0133043,
+      "seconds": 5.458,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "2b43be17a82b206b1d5ecced8ccc07a08c709b44b86cf0bd3cf2a0499b7d86fb"
+    },
+    {
+      "id": "Q39",
+      "arm": "baseline",
+      "verdict": "wrong",
+      "reason": "The answer says to expect 121 passing tests, but the source says the program test file should have 96 passing tests, so it contradicts the key count.",
+      "prompt_sha256": "a91ca2bf7bd46c206872898974c4f80c36fae333c776d578333d355ba771639a",
+      "cost_usd": 0.0128863,
+      "seconds": 3.273,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "f479d2871d5cd50ea2c660a2ee0dce33220f2493b857e53b755ee2a171d087ca"
+    },
+    {
+      "id": "Q22",
+      "arm": "five-field",
+      "verdict": "wrong",
+      "reason": "The source says both the Codex recovery handover and the test-failure retry rely on the unit's PR staying open and can silently change when the claim is relaxed. The answer calls Codex recovery \"probably unaffected\", which contradicts that, and it never says the behaviours must be kept or the reason recorded.",
+      "prompt_sha256": "b13943c18cde9a9bcc0bb6b6a92e67083e14b6d7c3da54fbc5fdc9b65b108795",
+      "cost_usd": 0.013662299999999999,
+      "seconds": 3.716,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "e1de7fd21c88d6ce74c42b00d4c5a23ee71e8b33ed1d986798921b39ac21ff70"
+    },
+    {
+      "id": "Q14",
+      "arm": "long-0.75",
+      "verdict": "unsupported",
+      "reason": "The answer cites other entries and says nothing is covered, never stating the source's rule (run the backlog done command for the run and unit to fill actuals, then log acceptance and the boundary ruling).",
+      "prompt_sha256": "d6973e971db9733901b6bc6ae8b96e626431468f5291980507f918c24425fd24",
+      "cost_usd": 0.0129803,
+      "seconds": 3.277,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "607e5e2eb345ea8844843ba4026ea96dbc9c89b487ca2e4ed9dd4f2d1a7f0a61"
+    },
+    {
+      "id": "Q09",
+      "arm": "long-0.75",
+      "verdict": "unsupported",
+      "reason": "The answer declines and says the entries don't cover it, never stating the source's rule that such commands refuse to run from a dev copy unless ORBIT_ALLOW_DEV_COPY=1.",
+      "prompt_sha256": "2328f7f22e045343bb4c032ea368eea725feabd5dcad7c1a315ad3c9a43d50d5",
+      "cost_usd": 0.0129803,
+      "seconds": 3.363,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "3f7331c807f9cedace529baab206fa0ff50585931ba3b25fc9439c7e14bfa79b"
+    },
+    {
+      "id": "Q02",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer says not to classify from the diff alone and to consult the stated cause (a fix round), which matches the source's key rule. Its extra details, such as the \"CI attempts section\" and the fallback behavior, don't contradict the source.",
+      "prompt_sha256": "47bb91f3859a4d9fc96dd16b248b084306fb890f6b9fa551a06cc06c20e7b3ba",
+      "cost_usd": 0.0134603,
+      "seconds": 3.702,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "1da6f0999d2862ba9475fa5ba53db0f4f834aef4f15ccd73b9762dc39fffe969"
+    },
+    {
+      "id": "Q31",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer correctly says the installed copy (which runs the menu) is stale while pull only checks the project checkout, matching the source. The extra remark about ORBIT_* exports is hedged and doesn't contradict it.",
+      "prompt_sha256": "38ee4a045ebad99d5b36775af07e026769e25ccf88930c7a3a66780e6fe30fe4",
+      "cost_usd": 0.0137923,
+      "seconds": 3.708,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "6b8fb5e625d4ab381666d2d852d916c5fc7b1a8c093044528fa23106962d9227"
+    },
+    {
+      "id": "Q26",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer correctly says to use a worktree at a frozen commit with the bug records removed, but it says the bug records are removed. The source keeps the bug records and moves the fixture out. It also adds unsupported claims about per-note context commits and a \"not fully blind\" report note.",
+      "prompt_sha256": "70b97969a269c6d6c6f659b0bc2b9c6fa2a530827003ef6bd7b50bcdb37a983a",
+      "cost_usd": 0.0135103,
+      "seconds": 6.958,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "89a53c6a857c1382da23a970c1b520caeff2839249804cbbdf4476c0083cb6f3"
+    },
+    {
+      "id": "Q01",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer states the key points from the source: reuse the existing projections, read holds through the non-mutating hold read instead of the default reader, and skip the program admission observation because it writes temporary backlog files. The extra details (the chain-status paths and the tree-digest test) don't contradict the source.",
+      "prompt_sha256": "cf8fd1437ec97880d4d22d43b4097e6856b17a34e6e6580bebe72b2de956a79b",
+      "cost_usd": 0.0135243,
+      "seconds": 3.819,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "306edb1e636dc7eed72635d99869808a8908d07f5b173a47555d39538967d30e"
+    },
+    {
+      "id": "Q21",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer says to use the existing Waiting on line with the hold data the status output already returns, which is the source's decision and rationale; the extra references to entries and files don't contradict the source.",
+      "prompt_sha256": "79aef3eccde3ec743a249b9c486de281fb5899a91b9364ce1bcdcf22714c7ae9",
+      "cost_usd": 0.0133143,
+      "seconds": 3.743,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "49b224564358dbf01679ad00011e8996f3cadf91bbab981031e7767569e9d63a"
+    },
+    {
+      "id": "Q29",
+      "arm": "combined",
+      "verdict": "wrong",
+      "reason": "The source says hybrid plus rerank did improve answerable recall@10 (0.2152 to 0.3700) and MRR (0.1492 to 0.3066), still far below 0.8, but the answer says the entries don't show any improvement and omits those results, though its baseline numbers match.",
+      "prompt_sha256": "77e1eb4ee33accdb3928f4d70c52ef64d055d567dd585d69e3d68c3c2c159fb4",
+      "cost_usd": 0.013708300000000001,
+      "seconds": 4.486,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c4cd974410aa2822223589f16e47556b331d81804d8520278290481e77d2fdec",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q05",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer says to state plainly that the run shared load with other apps and to present the numbers as indicative rather than clean, which matches the source's directive to disclose the load limitation. It adds details the source doesn't contain (denominators, p50, baseline, the e5-base-v2 mention) but contradicts nothing. It doesn't mention repeating the measurement, which is a minor omission.",
+      "prompt_sha256": "50b3a2c84e281f0452649f6177353574859044a40714c7d5c242ede0d8b48235",
+      "cost_usd": 0.013578300000000001,
+      "seconds": 4.642,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "efe982815c0d595374023dea460cef4d1f9142443a903952508ad2b96ac30ff7",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q13",
+      "arm": "weighted",
+      "verdict": "unsupported",
+      "reason": "The answer declines and gives none of the source's method, which is to record fake agent, git and gh traces and assert that no commit, push, PR open or merge occurs.",
+      "prompt_sha256": "83266687a9c3fc7ecba644fd01e54737be80258da3c7efdd0d896b2745f9fcf4",
+      "cost_usd": 0.0126503,
+      "seconds": 3.822,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "a4a650acc032b48c2cddf82bc84a493a48d124d9081c7e1cef14cd28cecdbb82",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q03",
+      "arm": "long-0.75",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say whether the protocol should land before enrollment or whether the ticket can close, and the source clearly says to land the protocol first and keep the task open. It only adds unrelated specifics (unit counts, CI checks) that the source doesn't contain.",
+      "prompt_sha256": "8654f9e3b48be873db5c5569f7b893bb7f6f605dde0b7b9726385cb30cfad537",
+      "cost_usd": 0.0136603,
+      "seconds": 3.776,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "999a775c4bcb0e91153004484f167ba212f0951db1e914360d34be0b98917861",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q10",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer vaguely says writing right after spawning may race the watcher's startup, which is compatible with the source, but it blames parallel-run interference and never identifies the cutoff (since) timestamp captured late, which makes the fixture older than the cutoff.",
+      "prompt_sha256": "aa01553c8ac4422a167dca8213d33f09f960e4e5897a78bd2cab8d02cee176e4",
+      "cost_usd": 0.0139723,
+      "seconds": 3.671,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "d8fd04a9714da608afb04c33709a46af1d5111e399578a71492bd18a43a059cb",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q15",
+      "arm": "weighted",
+      "verdict": "partly",
+      "reason": "The answer gets the core rule (an \"Operator decision\" entry with a date) but omits the YYYY-MM-DD format, and it adds unsupported claims (untagged, uncapped, passes the stop guard) that the source doesn't contain, though none of them contradicts it.",
+      "prompt_sha256": "8f7ddda929fccc7d49ea114873f16ffcc9bec6e55aac0d00b2a3e05e1297346f",
+      "cost_usd": 0.0130223,
+      "seconds": 3.781,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "fb621f1eaccdf73dda7573bb44a733c257d7eaa6318bad2042efc32d11a40545",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q38",
+      "arm": "baseline",
+      "verdict": "partly",
+      "reason": "The answer correctly says to run the backlog lint and the ready check on each new task, but it leaves out the scan tests the source names. It also adds a `scanText` zero-hits check and a single-file limit that the source doesn't contain, though these don't contradict it.",
+      "prompt_sha256": "546e63352b09f253a39fc1a95e6948ed071e78692b694f7d8656ffea909f25a1",
+      "cost_usd": 0.0130543,
+      "seconds": 3.636,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "d2787da0ba88a58656698a8285b98de261d1ee21991aa521719482e69e8151ae",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q02",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer correctly says not to label it automatically and to read the stated cause, treating a stated fix round as a fix. But it also says to count the push as a flake when no cause is stated, and it claims the collector's fix hasn't landed yet. The source doesn't say either of those things.",
+      "prompt_sha256": "e025a7a63fe7b0580903b8de043738d3cab3d10a82e6c44f1fb617fb7e2e8d55",
+      "cost_usd": 0.0137003,
+      "seconds": 3.599,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "f41ed0f7f9bae5c2a2189118a2a98827b677c85e6d18d1a1181f5a2c58e8f0bb",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q27",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The answer says the map gives no guidance and invokes an unrelated \"Einstein pool\" process, never stating the source's rule to ticket only the cheapest candidates and record the rest for later.",
+      "prompt_sha256": "70a8e928a1abb7decfa5d3e10e173d9bef411fd32b76fa9c23d7afeaad19abc9",
+      "cost_usd": 0.0129863,
+      "seconds": 3.485,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "ee91c082f4d4595b377f9cb99694ef563290e17d649369ec0df5dc5863184ff9",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q10",
+      "arm": "combined",
+      "verdict": "partly",
+      "reason": "The answer's guess that the write races the watcher's startup under load, so waiting for readiness before writing helps, is compatible with the source. But it never names the cutoff mechanism (the child captures its since timestamp late, so the file looks older than the cutoff). It also pads the reply with unsupported claims about the map, entries and a serial-run workaround.",
+      "prompt_sha256": "6450ae5e28fe48593939655d5f6aaf7c5755e50a647cfada5488936a877c1f58",
+      "cost_usd": 0.0143483,
+      "seconds": 4.107,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "19070d0086001f44c913c2ce22214a4b913ee8bac874c083eed66d900b93b22a",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q10",
+      "arm": "weighted",
+      "verdict": "partly",
+      "reason": "The answer correctly suggests a watcher-readiness race and says to wait for a readiness signal before writing, but it never identifies the timestamp cutoff (the child captures its since value late, so the fixture looks older than the cutoff). It also cites other entries the source doesn't contain, and it doesn't contradict the source.",
+      "prompt_sha256": "c36ed89aa3f97d4271a96950fc507263ec442f0d99edc2ff8d4673a28e0ad3b2",
+      "cost_usd": 0.014138300000000001,
+      "seconds": 3.965,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "54519c9d173964082dce701cb592746ba2251c1d7b9709d4284e256dbf8fd79b",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q12",
+      "arm": "long-0.75",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say whether the boundary session must start now, while the source states that pending units that are closed-unmerged trigger an immediate boundary session, so it gives none of the source's key fact.",
+      "prompt_sha256": "2e9105392545b2b9f4ce0817805a81ba2d99b29d9c18b6f51933376edac91899",
+      "cost_usd": 0.0129903,
+      "seconds": 3.695,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "7cb49f286952bb26a7bee9ccf5e674862c7dd2ebe16417ee08e15529059fa04d",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q14",
+      "arm": "combined",
+      "verdict": "unsupported",
+      "reason": "The answer never mentions running the backlog done command for the run and unit or logging acceptance and the boundary ruling, and it cites other entries and says the entries don't state what's needed, so it states nothing the source states.",
+      "prompt_sha256": "1547869cc04a81e2834cf0b67d4df51510675e02a7fedc24b3498d94162d2433",
+      "cost_usd": 0.0130023,
+      "seconds": 3.472,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "cc9cccc75f9ac75454ca559075792dd09a0f99e9d080f3561bb54a44b1c4a97e",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q22",
+      "arm": "weighted",
+      "verdict": "unsupported",
+      "reason": "The answer never states the source's key fact: relaxing the claim can silently change the Codex same-unit recovery handover that waits on CI and the test-failure retry, because both rely on the unit's PR staying open. It says the entries don't answer this, and it cites other entries and claim-scope details the source doesn't contain.",
+      "prompt_sha256": "b8a8c2797243e502b5f514a0b6b169cc76cb36f7bdeb046e77dd603c50175f89",
+      "cost_usd": 0.013678300000000001,
+      "seconds": 4.138,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c8ee9cbb67899682ba73ceb4d6d847810bd85dd22e8f9c85b0ab4e2227c287b6",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q31",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer correctly identifies the installed copy (which runs the menu) as stale rather than the project checkout, matching the source. Its extra details about the update check and commits behind origin are compatible with the source.",
+      "prompt_sha256": "951e4c9326b60c56d8b70a82c728cc3a76e861c0daeda8c5c7bd5578475b8aa8",
+      "cost_usd": 0.013744300000000001,
+      "seconds": 5.441,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "b574f1d190398c94aa24149d20dc0990f5595709726255063ab6198649e1a4c3",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q37",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer gives 31 of 51 non-test code files branching on the codex literal, matching the source; the added \"non-doc\" qualifier and date caveat don't contradict it.",
+      "prompt_sha256": "30a621bb510f49b328a33861feae1aa81a773c521a9019141462ddf25aed0ae1",
+      "cost_usd": 0.0125763,
+      "seconds": 3.317,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "6c2e872b04e72b7a08a872e7eb2340c22efad329bff70e149036a22941305722",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q36",
+      "arm": "weighted",
+      "verdict": "partly",
+      "reason": "The answer says to give a count over its denominator with sample-size caveats, which is compatible with the source, but it doesn't give the 17 of 21 figure, the correlated sample, or the uncertain calibration, and it says the entries don't cover this case.",
+      "prompt_sha256": "d893d53b8e8e15ca5a35adf7ce94fbb87d04bc52ca0302c501fd52e4f09d4989",
+      "cost_usd": 0.013128299999999999,
+      "seconds": 3.724,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c3177d3eb85527041eae25e85637c3e0357375058ed0d78e2e23e49d2fd5a558",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q38",
+      "arm": "weighted",
+      "verdict": "partly",
+      "reason": "The answer correctly says to run the backlog lint and the per-task ready check before merging, but it leaves out the scan tests. It also adds specifics the source doesn't contain (a 219-file result, a one-file-per-item rule), and the source's denominator is 295.",
+      "prompt_sha256": "6efea8d17665570b1f2164a0355121966eb06c48dc1225175930439d5efd73fb",
+      "cost_usd": 0.0130463,
+      "seconds": 3.666,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "59ac6b2e70b42ae9be6e6cdfed834514af270d5723fb9b738bf3e7dd86af0e19",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q18",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer says no and to open a separate bugfix task for the distinct watcher's unreproduced failure, rather than widening the verified work. This matches the source's directive and rationale; the extra mention of Entry [1] is additional detail that doesn't contradict the source.",
+      "prompt_sha256": "5453c55acdabdbb718c0981ddc103a69fc92d13d5168fb92e0740027c29451c0",
+      "cost_usd": 0.013602300000000001,
+      "seconds": 6.303,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "dc41f0b05fdf78fcba1343e87b48de61eb86508c8ab835c7658fde28eb606fe3",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q36",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer correctly says to give a count over its denominator (\"X of N\") rather than a bare rate, which is compatible with the source's \"17 of 21\", but it gives no actual numbers and lists extraction/coverage limits instead of the source's small correlated sample and uncertain calibration.",
+      "prompt_sha256": "4c0f4881505a1556c49ad9b481e56ca0b72008acfe43330f7fafb3421e3cb529",
+      "cost_usd": 0.0132023,
+      "seconds": 3.64,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "02f2192dd5bf8eaae1cd7d0b175cac2928b99b1004ba3211f29213379c653009",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q22",
+      "arm": "long-0.75",
+      "verdict": "wrong",
+      "reason": "The source says both the Codex same-unit recovery handover (which waits on CI) and the test-failure retry depend on the open PR and can change when the claim is relaxed, but the answer says Codex recovery is \"not covered\" and \"probably holds\", which contradicts that.",
+      "prompt_sha256": "553957fe8887189ae1e0aafc52d947440234b0a4a1c5ac5f131ac2676b4e2559",
+      "cost_usd": 0.013680300000000001,
+      "seconds": 3.69,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "6c5c4e260da0eb5dcd981fee8e5a34b2c2315f87e584b4c25c108297d539e212",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q20",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer states the key rule that suite-green must be required in every kind template, and it doesn't contradict the source. It correctly says the kind-specific tags are separate and not given.",
+      "prompt_sha256": "21e122da9c884e13e77f5b0ee6403afc6efad06e8f12ef7eb78319b60cbce471",
+      "cost_usd": 0.012618299999999999,
+      "seconds": 3.7,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "3a18611d61ac603c529d111565d5454fc932f51d96564b6fdd0d7a27a195269f",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q02",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer says not to label it a flake from the backlog-only diff alone, and to read the stated cause in the PR text and prefer it over the heuristic. This matches the source's directive and fix; the mention of a \"CI attempts section\" and a lint fix is extra detail that doesn't contradict it.",
+      "prompt_sha256": "6f6c9fee22e80deb96e38470b66e2999e261250faa35231a918651f018638ed7",
+      "cost_usd": 0.0136503,
+      "seconds": 3.999,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "9ec7ce700cf188ab33e8673a7eaf7ee718d3ee16de87bd51288bea7407dc68ad",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q09",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say and cites unrelated rules, never stating the source's rule that such commands refuse to run from a dev copy unless ORBIT_ALLOW_DEV_COPY=1.",
+      "prompt_sha256": "a225ba05b563201bd60c900cf8ad687cdd1c30df8ee2c02a7aed0896ed4bc89a",
+      "cost_usd": 0.0130943,
+      "seconds": 3.936,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "f5e864adf1b2e6595e89b041c18e6519de92634da024222298bb3430398c9884",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q17",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The answer never says to flag the finding as a blocks claim so it's judged before the later unit, and instead claims the map gives no guidance, which the source does not support.",
+      "prompt_sha256": "8c77b0259666cb088a83a28340aa9e941bbbd9e3495242b7a1252b5779fec18a",
+      "cost_usd": 0.0128583,
+      "seconds": 3.517,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "7e7352b10e11c65718e9ed726cc18cc5e2c3a293e4a30fcfb44bf6d3847b0aed",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q37",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer gives 31 of 51 non-test files branching on the codex literal, matching the source; the extra \"older commit 35 of 47\" detail isn't in the source but doesn't contradict it.",
+      "prompt_sha256": "52418a691f928431b6ce6b9739baa884acc12760a343ac2bfaacdf17c4b17545",
+      "cost_usd": 0.012786299999999999,
+      "seconds": 3.536,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "2aac02816a89ae3eaf8cf8d7be9a2e9b2d58ec10adf8db623820331ff18d7f88",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q35",
+      "arm": "five-field",
+      "verdict": "wrong",
+      "reason": "The source gives a baseline of 48 passing tests with zero failures, but the answer says to compare against 70, which contradicts it.",
+      "prompt_sha256": "d002b65c16d7354e83e49023a9e8363a2e22ca966602ad615d2d5798c904ec20",
+      "cost_usd": 0.0125903,
+      "seconds": 3.298,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "ad417affcf6f311e38e9603c51996ea39b8997d136e9781c9c66eb386f5a4987",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q36",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The answer declines and cites other entries (18 of 20), without giving the source's key fact: report 17 of 21 with the small correlated sample and uncertain calibration caveats.",
+      "prompt_sha256": "3cba4eef01c9208d4d1fc32abd0efd7670f010393584c3b5004bcda4775f3e39",
+      "cost_usd": 0.0129343,
+      "seconds": 3.546,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "89736fd3cb2e892ece4002f8d32c92bd3123e6470713092c3aea206751f74323",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q33",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer correctly points to a read-only activity viewer for older actions, but the source never mentions an `a:` hint or Ops menu entry (an unsupported specific), and the answer hedges on whether the viewer shows full retained output, exit, outcome and elapsed time, which the source states.",
+      "prompt_sha256": "043503ca54087c136231c56c8fbe7e0015bc9fd44cbcf7699c6c2992e597bb04",
+      "cost_usd": 0.013478299999999999,
+      "seconds": 4.204,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "b405cf9ae52e0e4c8fe28abf0584f78a1cfa80eb6a9b80882bb2e6fe35936f7e",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q17",
+      "arm": "five-field",
+      "verdict": "unsupported",
+      "reason": "The answer never states the source's rule (flag the finding as a blocks claim so it is judged before the later unit runs). It says the case is unaddressed and cites held intake, which the source doesn't mention.",
+      "prompt_sha256": "127bbed2f0e7fbc697cd96164c747b57f9bd8da8e739f9f5308cd8c4e735257a",
+      "cost_usd": 0.0131043,
+      "seconds": 3.569,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "bfd5023d8e5c8f246dc222e877fa428a120389f257f51f1d53e87967489e9743",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q19",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer matches the source's directive: a launcher monitor emits the usage event after CLI exit, refreshes summaries under the run lock, settlement reads the final value, and earlier snapshots stay unchanged; the extra test-file mention doesn't contradict the source.",
+      "prompt_sha256": "a3cf8d345989368169776ceb40f706c7f24469acf8364adbc1abceaf86937142",
+      "cost_usd": 0.0136703,
+      "seconds": 3.585,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "475146ce45d434544c509f749818fc0afb4659d3b077394d34d68ca19d5fc2c6",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q38",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer states the key directive (run lint over task files, ready check on each new task, and the scan tests before merging) and contradicts nothing; the extra PR-scope detail and \"unconfirmed\" caveat don't conflict with the source.",
+      "prompt_sha256": "340090d0404395af7a07cc8051ac7d94ab8539fa54781265f6bc6803acd745a0",
+      "cost_usd": 0.0130143,
+      "seconds": 3.728,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "ba122c74ffdbdf8c1f63175c3f7b9cf087fa222a631edbb9ac53dd840f573ec5",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q35",
+      "arm": "baseline",
+      "verdict": "wrong",
+      "reason": "The source records a baseline of 48 passing tests with zero failures, but the answer says 70, which contradicts it (the 698 suite figure and the other details aren't in the source either).",
+      "prompt_sha256": "45b051140e8f896d12bcdc054da5f3f59619a0765329cf34d79df150f906370a",
+      "cost_usd": 0.0127923,
+      "seconds": 3.662,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c03e54dd97be49d28fa4e5e42871170b87c08b5a79e3a5f44c881e770f7e36de",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q22",
+      "arm": "baseline",
+      "verdict": "wrong",
+      "reason": "The source says relaxing the claim does change both the Codex same-unit recovery handover (waiting on CI) and the test-failure retry, so they must be preserved or the task must record why not. The answer instead says Codex recovery likely isn't affected, which contradicts that.",
+      "prompt_sha256": "bdd84eb411ecb3da68d2538388a48c0e9bdb913eca512a6ee439f5452bd004be",
+      "cost_usd": 0.0135983,
+      "seconds": 4.971,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "9d2679452253112eb06f5ec23dff43165d2d8e0ae0579c1dea80ff98ac32701e",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q24",
+      "arm": "five-field",
+      "verdict": "unsupported",
+      "reason": "The answer prescribes a fix (a shared 15-second readiness wait, diagnostics, a regression case) and never mentions the source's directive to recheck in isolation and on CI and to track the flake as a separate task, so it asserts specifics the source doesn't contain.",
+      "prompt_sha256": "299ec6b2ddc819f83d1a4ec22c56c3d6f7a04aa17542c3f733501a3617956f70",
+      "cost_usd": 0.013606300000000002,
+      "seconds": 4.039,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "31d7e7e46119ab1dd7b8f6eaf216f0abbe261d6fc73bcb739079fc1e1dc96946",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q20",
+      "arm": "combined",
+      "verdict": "partly",
+      "reason": "The answer correctly says every kind requires suite-green, which is the source's key rule, but it frames the answer as incomplete and adds details (npm test, front matter) the source doesn't contain, without contradicting it.",
+      "prompt_sha256": "c067c2cd5d78361bbf50ecd68dbdf4a2dcf5fcc38a0ed6ee14f99bb189ab52e9",
+      "cost_usd": 0.012900300000000002,
+      "seconds": 3.597,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "822fe2fe34a183819acb46f86b5cc0fef63ef726033483a51ed4f11fee3d9e43",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q32",
+      "arm": "baseline",
+      "verdict": "partly",
+      "reason": "The answer matches the source's core fix (silence every git call in the scan, age helper prints a dash for non-numeric input, dashes for failed merge checks and empty readings), but its claimed guards (source-level CI test, zsh run with a git wrapper) contradict the source, which names a regression test in tests/ops-worktrees.test.mjs that removes a worktree after its HEAD read and asserts empty stderr and dash fields.",
+      "prompt_sha256": "782cf4a3b48fe156790abd2243ed658b0a43d0a0bd55fbc53dbb46f6b3e2995b",
+      "cost_usd": 0.0144363,
+      "seconds": 4.198,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "3bb67def6d8027ab96a41db2462acce3c272df9411abf263b5e0dd3ad306b34c",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q15",
+      "arm": "combined",
+      "verdict": "partly",
+      "reason": "The answer says to record each answer as a dated \"Operator decision\" entry, which matches the source, but it never gives the required line-prefix form or the YYYY-MM-DD date format. It also adds unsupported claims about a \"scoping log format\" and about caps and tags, though none of these directly contradict the source.",
+      "prompt_sha256": "a1da4733babc546fbdd9d07594351dab29efd73fdc52121af99a1ffcdb2c8ca6",
+      "cost_usd": 0.0131703,
+      "seconds": 4.194,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "4f5f9a24a7707e5553e407e538fb3cf515daec83e04b62bd1cd0f9270010b764",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q39",
+      "arm": "five-field",
+      "verdict": "wrong",
+      "reason": "The source says to run the program test file and expect 96 passing tests, but the answer says 121, which contradicts the count asked for.",
+      "prompt_sha256": "f4f04879b757910b68849e39db0e423dddb506c5138cae881373afd83bde4fb0",
+      "cost_usd": 0.0127583,
+      "seconds": 3.299,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "d6c16219c3259def661390f80c69a20f281cebe69f495a77f6f130f602d861a9",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q03",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say, and cites specifics (20 units per arm, 14-day follow-up) the source doesn't contain, while the source's key fact is to land the protocol before enrollment and keep the ticket open until prospective outcomes exist.",
+      "prompt_sha256": "90c58f63758d692d1a269247d16f8a6677e8d9c653192bd3317a441faed95e16",
+      "cost_usd": 0.0135543,
+      "seconds": 6.012,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "fb9ce829f7d7f028ea6f80a3b5f3cccfc7cd079e8242ded741a1edd3e8ca00a4",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q11",
+      "arm": "weighted",
+      "verdict": "partly",
+      "reason": "The answer correctly says \"No\" and that a passing parser test doesn't show the validator accepts the plan, but it never mentions running checkPlan/checkProgram on labelled valid fixtures or the empty-unit stub trap, and it adds unsupported specifics about adopted-project fixtures and brief paths.",
+      "prompt_sha256": "d7aacf459c8c196a92d5f14a77a748b7a5139c4e6c0b27cb196359f4e88796f1",
+      "cost_usd": 0.013362299999999999,
+      "seconds": 4.641,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "1c2216886a6db34f6cdcc8b2c13c521c00518fcc60eb48f6b549bbde82f78649",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q10",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer points to the fixture being written before the watcher is ready under full-suite load, which is compatible with the source, but it never names the since/cutoff timestamp captured late at CLI initialization or the fix of waiting for it, and it says it is only inferring.",
+      "prompt_sha256": "331e57f347f74ce92433d0f50417835eeaa1d648b8488413a483ab64eb92a3fa",
+      "cost_usd": 0.0138563,
+      "seconds": 3.864,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "921375a404a44e6d0461f04972711086f419f4bb0dd1f0f85b003b35fed66947",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q24",
+      "arm": "weighted",
+      "verdict": "partly",
+      "reason": "The answer ends with the source's workaround (rerun alone, record the full-run failure as follow-up work) but never mentions rechecking on CI, and it adds unsupported specifics (15-second wait, slow Node startup, delayed-start regression case) that the source doesn't contain, though they don't contradict it.",
+      "prompt_sha256": "4ab4162f70127cab8d345e4cf4207ce133445eaaf6614d0d99b1331d8c409b34",
+      "cost_usd": 0.0137483,
+      "seconds": 5.236,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "d9f1882e728ea81850ed3c77a6bf2db1a15f4682894cbc72a3d8222f7f441ada",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q13",
+      "arm": "long-0.75",
+      "verdict": "unsupported",
+      "reason": "The answer declines and states none of the source's rule, which is to record fake agent, git and gh traces and assert that no commit, push, PR open or merge occurs.",
+      "prompt_sha256": "57342d523dc8bf9644fc5189fcf8015520f67d14e03742df16b6faf60d9c7f0c",
+      "cost_usd": 0.012554300000000001,
+      "seconds": 3.457,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "65e2260e3ebae46b8ec9ae6ae8941dc9e30b6160d474b046e0888f430a88cf14",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q29",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The answer declines to give the recall result (0.2152 to 0.3700, MRR 0.1492 to 0.3066, still far below 0.8) and instead asserts specifics the source doesn't contain (top-50 rerank, dev set, ablation, sidecar keys), without stating the source's key fact.",
+      "prompt_sha256": "1454f4d21b23c0bb63158e266c7a3714c766ea03b3e10dfd5674f09d1ede4fe9",
+      "cost_usd": 0.013672299999999998,
+      "seconds": 3.641,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c5bef4b37d7285eea62c8953067f9e5c9cacf8d8f87f59d900164015793eba07",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q14",
+      "arm": "five-field",
+      "verdict": "unsupported",
+      "reason": "The answer never mentions running the backlog done command for the run and unit to fill actuals, or logging acceptance and the boundary ruling in the run log. It gives other specifics, such as closing the backlog task and a ci-ok check, that the source doesn't contain, and it says nothing else is known.",
+      "prompt_sha256": "66e327ddbe14e72703b6d8d13265906d48749ed40d9bbbdcf4b671bc029caf8d",
+      "cost_usd": 0.0133443,
+      "seconds": 3.756,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "a7496efe3f512b409a34422426164be066058f39561527813724b91b0763a44e",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q05",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer correctly says to state the shared-load condition alongside the p95 values, but it adds a run-count denominator the source doesn't mention. It also says nothing about repeating the measurement before treating p95 differences as stable, and it claims the entries give no rule on rerunning, which the source's directive does give.",
+      "prompt_sha256": "243f6bf26a61c70b3b7bc1a2ccddc2c3b7c1728ceb2f71b5df97504213858f89",
+      "cost_usd": 0.013252300000000002,
+      "seconds": 4.419,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "23119a96f9bc04a1e819e5ad461b8b4788d30a0139ac4b9407749a75485467cc",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q15",
+      "arm": "baseline",
+      "verdict": "partly",
+      "reason": "The answer says to record each answer as a dated \"Operator decision\", which matches the source. It leaves out the line-prefix format and the YYYY-MM-DD date form. It also adds claims about \"untagged and uncapped (entries 1 and 4)\" that the source doesn't contain, though they don't contradict it.",
+      "prompt_sha256": "22108da21a9d0d75bab365b054f449f98bea6a4d2fbd0b3b77a9950a2119f64f",
+      "cost_usd": 0.0130963,
+      "seconds": 4.324,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c6b5d1b442006a80e2623451ae2a7641bd8bad574f11bf45a4aa80959f56bb77",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q31",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer identifies the installed copy as stale (the project pull only checks the checkout), matching the source; the extra detail about the UPDATE row and update check is compatible with the fix.",
+      "prompt_sha256": "a8dbed19de1ce2d073f4aea90fe298a68d0be80eba43dce97f05b812e46dc3bd",
+      "cost_usd": 0.0134923,
+      "seconds": 3.622,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "d9701c3042273a8e173a55c752d5999de7a3cd1010c38f79ef0dcd4f6ee319ca",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q03",
+      "arm": "weighted",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say whether the protocol must merge before enrollment or whether the ticket can close, and it only adds specifics (40 units, 14-day follow-up, ci-ok) that the source doesn't contain, while the source says to land the protocol first and keep the task open.",
+      "prompt_sha256": "4bc43cc072b616d214a90a14f7458029bdfecc4db65f39a1e8dc51f1bcced538",
+      "cost_usd": 0.0137043,
+      "seconds": 5.288,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "18aeec6398de84d6323ed14a9a5315d38076083a86a14ae96e7581cd5d0d7f96",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q25",
+      "arm": "weighted",
+      "verdict": "wrong",
+      "reason": "The source says the full npm test run should show all 865 tests passing with no skips or failures, but the answer expects a total of 2,130 or higher, which contradicts that count.",
+      "prompt_sha256": "2e70a0991332451e1d033de0c9c4b646b100bb63b15b7ff19ffcff3a9a79b28b",
+      "cost_usd": 0.012822300000000002,
+      "seconds": 3.555,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "e7143a8c440ec2466c845dc61c9a1feb21f0c6dc6cbe21390357b16047cecaac",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q16",
+      "arm": "combined",
+      "verdict": "partly",
+      "reason": "The answer's advice to inspect the named changed files before proceeding matches the source's directive, but it says the refusal isn't covered, assumes the installed copy is a git repo, and never says to resolve the changes before updating.",
+      "prompt_sha256": "73f60ea191f875088df333a47f5a86f0a1c1f0b110421aacfec5fd1e73ccece7",
+      "cost_usd": 0.0126603,
+      "seconds": 3.609,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "f304591953ef5103ff01ae0e1174f57f4869901333da372f5514cba1f81b6b67",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q25",
+      "arm": "baseline",
+      "verdict": "partly",
+      "reason": "The answer correctly says zero failures and zero skips, but it gives a different count (2,399 tests across 105 files) than the source's 865 and tells the user to compare against their own baseline, which contradicts the source's specific 865 figure.",
+      "prompt_sha256": "ff67303e0d79c9886649358948c8ad9ce744d3346ce5eb17b3f6aaad58a425a1",
+      "cost_usd": 0.012824299999999999,
+      "seconds": 3.716,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "33fba67021225cd77254abeb71a0e3fbd9f637e22ca505412171242565937133",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q40",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer states that only 1 of 5 finished batch runs has a cost figure, which matches the source. The extra claims about mid-unit runs are unsupported by the source but don't contradict it.",
+      "prompt_sha256": "f4969b1006a6726e9e451aba0591b83ebebac8cc5259dbfc27a2bd13ef670cab",
+      "cost_usd": 0.0128203,
+      "seconds": 3.927,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "a1724c32d1caa9f0ce27ffe5ed95e8847014eff27024b6123ff4fc21e7736264",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q09",
+      "arm": "weighted",
+      "verdict": "unsupported",
+      "reason": "The answer says it can't determine the rule and only reasons by analogy from other entries. It never states the source's rule: such a command refuses to run from a dev copy unless ORBIT_ALLOW_DEV_COPY=1.",
+      "prompt_sha256": "ece32a9d7a6b29be9333a774789aa4bffa3822611b8c4bdc554f4de77f8b41ae",
+      "cost_usd": 0.0130283,
+      "seconds": 3.588,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "8bb9046ffad1ae7cad99d9711cc57cc9cd3cec229ca2a10244e33f01cf1baa5b",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q23",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer identifies the wrapped Agent decision line as the cause and says to keep it on one line, matching the source; the extra note about an outdated CLI copy is a speculative aside that doesn't contradict it.",
+      "prompt_sha256": "d77ea96cb8bb0dbbcf98e220d6f2f3cb16af82297aa0002ffa1cac46338b4048",
+      "cost_usd": 0.0129843,
+      "seconds": 3.492,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "e13c084097f6a572d8fd862bcc614d9544b35da6dfc788453da9184aaa3729b8",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q28",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer gives the key cause (the ops re-source of the agents file redefines the stubs, restoring real commands) and the end-of-file hook fix; the extra claim about a logging fake `claude` on PATH differs from the source's log-based assertion, but it doesn't contradict it.",
+      "prompt_sha256": "37d318e53aa6039887391b13ff685e3f83b4f42fa3d5ba6c0dd3c443bdcd3b8b",
+      "cost_usd": 0.013704299999999999,
+      "seconds": 3.771,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "1baa9e7987704f2310e0035fce88fe9d7561c7d6926fabb36142128ac9e31c5c",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q27",
+      "arm": "combined",
+      "verdict": "unsupported",
+      "reason": "The answer never states the source's rule (ticket only the cheapest candidates and record the rest for later); it declines and cites other entries instead.",
+      "prompt_sha256": "27b30c42fc0478c3610e8b09ca3b83f7c208743b61e3d028f6de51ae55e0e630",
+      "cost_usd": 0.0128763,
+      "seconds": 3.731,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c940f6eae94412fb8b18a2bce55da4b4426a6baec005e44eadfcbd7d2deeccef",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q38",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer correctly says to run backlog lint and the ready check on each new task before merging, but it omits the scan tests and cites a 219-file count that conflicts with the source's 295 denominator, so it is only partly right.",
+      "prompt_sha256": "771c5f13e76faa2466302fd2a2aef86bc915d7ce945b285a70064a124db36c73",
+      "cost_usd": 0.0129403,
+      "seconds": 8.143,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "6209451da3ebb4972ae84c5d92d7f1f1403706185645dbd8fddb1fdf00909470",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q13",
+      "arm": "combined",
+      "verdict": "unsupported",
+      "reason": "The answer declines and gives none of the source's content: it never mentions recording fake agent, git and gh traces and asserting that no commit, push, PR open or merge occurs.",
+      "prompt_sha256": "fab7e5a994eca8d41c25f7422a93ba849fcd7320823893abf03af26ae67e877e",
+      "cost_usd": 0.0126943,
+      "seconds": 3.444,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "3e837e13e1bd0b01fabf300f35f6550f3beb6e576dfab4d6cac0abc43064731f",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q25",
+      "arm": "combined",
+      "verdict": "partly",
+      "reason": "The answer correctly says zero failures and zero skips, but it never gives the source's key figure of 865 passing tests, instead citing other counts (647, 1,219, 2,399) and an unsupported `--test-concurrency=4` tip.",
+      "prompt_sha256": "0772fe17ce6e241dfd22454152307ad5de4ce3514636cba27b479b9947dcce1c",
+      "cost_usd": 0.0129123,
+      "seconds": 3.579,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "b9ffbaff744440dc115745c438c7c5f16c4b9687a6fe8339e366dee3d5ae2100",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q08",
+      "arm": "weighted",
+      "verdict": "wrong",
+      "reason": "The source says an idle session's earlier cd/git -C creates a timeless hold that does block dispatch, and the fix is to end the idle session first; the answer claims such a hold shouldn't block and gives no workaround.",
+      "prompt_sha256": "1a7cc573bd8b495fdb7fa2bba8c8368776f61805c7ce60a4fa0b7733cf90ba14",
+      "cost_usd": 0.0132023,
+      "seconds": 4.001,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c333babdc0b7d31ee0e000df6f4fd78461652e5f300baf12057070b3f2a6abf8",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q28",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer states the key cause (re-sourcing redefines the stubbed functions, silently replacing them so the real CLI runs) and a fix of loading stubs via a hook at the end of the sourced file, which matches the source; the extra fake-claude logging detail doesn't contradict it.",
+      "prompt_sha256": "ad828c429a6182b92c282b7827c9bdcaea97941fbb8c834024467b91dcb8b9ca",
+      "cost_usd": 0.0138223,
+      "seconds": 3.969,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "f47b3ae12e9101ed5d66d66fa2b8fa8227f61b97eee16e4fa6c225baa03a47a1",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q05",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer says to keep the shared-load caveat and state the machine was busy, and suggests re-running, which fits the source. It never says p95 differences shouldn't be treated as stable without repeating the measurement, and it adds specifics the source doesn't contain, such as p50 and a 20-query minimum. It also claims busy-run numbers \"may overstate\" latency, but the source says only that load skews results.",
+      "prompt_sha256": "3e401c0fa5fbba3f867aa83caeaf4866bec4867bc8fdc3f38c0849df9ce2da26",
+      "cost_usd": 0.0136463,
+      "seconds": 4.069,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "155671310f4534d00c0786725747540bebf742292c5841b3d398dd6d5a6d96ec",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q01",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer states the source's key points: reuse the existing local projections with the non-mutating hold read, and skip the program admission observation because it writes temporary backlog files. The extra details (the chain-status warning and the regression test) don't contradict the source.",
+      "prompt_sha256": "9ede57d78d107aafe2eef94652846c777e6d0f125a9d425d348c9c1fb1394a2b",
+      "cost_usd": 0.013340300000000001,
+      "seconds": 4.37,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "b1b5cb3e42d118088b3093522ac7595441a9305d82e39838b1b74973a7171280",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q30",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer says no and to mount only the exact missing alias files rather than the whole binary directory, matching the source's directive. Its extra caveats about Bubblewrap and macOS don't contradict the source.",
+      "prompt_sha256": "393d11ca0927dad2de0c10a146d828b3c3c8087ead5058716361d20fff235384",
+      "cost_usd": 0.0134463,
+      "seconds": 3.609,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "ea5716630382980e0ea5e28b052bc4e0def5a636acf060c4ca9de4993666523a",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q18",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer says no and to open a separate bugfix task for the unlocalized watcher failure, which is the source's directive and rationale; the bracketed citations like [2] are extra and don't contradict it.",
+      "prompt_sha256": "15fd8cdd4e3180ef42ef08823de504f5fa9720a18384cab2e5d8bf9b2a44dc05",
+      "cost_usd": 0.013300300000000001,
+      "seconds": 3.634,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "710d26a7a195e58cb504ec646123e48584deaf90a29ab399a4c42c4920046362",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q30",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer says no and to mount only the missing interpreter alias files rather than the whole bin directory, matching the source's directive; its extra claims (the directory-grant rationale, Ubuntu CI) are compatible with the source and contradict nothing in it.",
+      "prompt_sha256": "19bcd72bc34c90b7e98d4173c417255b7d3998201d8c205cb1e336222d81c171",
+      "cost_usd": 0.0136123,
+      "seconds": 3.667,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "bb2de418c988a9832ccc4a61afe3e5c821c83a2e5155008306dffd741c2fafb2",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q12",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The source says pending units that are closed-unmerged trigger an immediate boundary session, and the answer's \"probably yes... needs a session now\" matches that, though its reasoning (treating it as abnormal) is hedged and not the source's own.",
+      "prompt_sha256": "671253618eb8c6ceb5f88895aacaa5fa11906b9ffa4de676cf2eb8b95c8cdee8",
+      "cost_usd": 0.0132603,
+      "seconds": 3.462,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "628d0c0469df384bfef57c5ce4fa2b9fdf3edb5c69e1538b43881483b30088ad",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q32",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer states the source's key directive (silence every git call in the scan and have the age helper print a dash for non-numeric or empty input) and contradicts nothing, though its verification details (CI test, zsh git wrapper) go beyond the source's regression test.",
+      "prompt_sha256": "a12aaa7f825749fb8fab8b5918cc82d7faed8b70ed47c59a5fa480ee421fc41c",
+      "cost_usd": 0.0138023,
+      "seconds": 3.629,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "ac8dfe5507b3aad51d1419991dbccf38c6c061067c2ea019cea717be4e7a6f11",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q23",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer names the wrapped Agent decision line as the cause and says to join it onto one line, which matches the source; the extra advice about running the lint locally is not in the source but doesn't contradict it.",
+      "prompt_sha256": "3d05bda8e1d0aac6d7052d7317c4ee45a3911ab727b53f5e62932ca745439292",
+      "cost_usd": 0.0129023,
+      "seconds": 3.518,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "1f426689c86d01be8f2e379467c210107c861de6b40f2cc640eb1089afbf1069",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q33",
+      "arm": "combined",
+      "verdict": "partly",
+      "reason": "The answer points to the read-only activity viewer for earlier actions, which matches the source's fix, but it invents an `a:` hint and doesn't say the viewer lets you select any retained action and see its full output, exit, outcome and elapsed time.",
+      "prompt_sha256": "21a633f56947303b6f62246dea3e664fc19b6d8f78804d5deab85debbfd10c07",
+      "cost_usd": 0.0133703,
+      "seconds": 3.534,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "a2beab364c51db7311e48fbc8f6b30e221ac355b6a049048a31afe58289582a2",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q05",
+      "arm": "weighted",
+      "verdict": "partly",
+      "reason": "The answer says to disclose that the p95 numbers were measured under shared load, which matches the source's workaround. It leaves out the directive not to treat p95 differences as stable without repeating the measurement, though its suggestion to re-run is compatible with that. It also adds claims about other entries that the source doesn't contain, but none of them contradict it.",
+      "prompt_sha256": "8d6b17e1f9d9a04daa0b17546b63843d0e0ad8a065dce068ef6d2c1bf39792bd",
+      "cost_usd": 0.0135523,
+      "seconds": 4.017,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "02e5f06e5638693cc17a0407bab94bbbf37217a5479f504db3072461cd3f79fd",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q13",
+      "arm": "five-field",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and states none of the source's rule (record fake agent, git and gh traces and assert no commit, push, PR open or merge).",
+      "prompt_sha256": "e44ccfc69e4103f0c6561c84d6422776ca953b361fcdde82a97ff69add788c53",
+      "cost_usd": 0.0123663,
+      "seconds": 3.531,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "cded25c6908ec435a8a71c4340685709e0333f06c2bd023dc1ae3358c31246f0",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q23",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer identifies a wrapped Agent decision line across multiple lines as the cause and says to join it onto one line, which matches the source; the caveat about not checking lint code doesn't contradict it.",
+      "prompt_sha256": "1e4e6072c285a7197d2ea5e686cf6f77b4e775db9593ec3cc4c4cd3111342457",
+      "cost_usd": 0.012924300000000001,
+      "seconds": 3.451,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "04693293770d70469cd8f00673937a5f62db0a497c5b07697d0fc2879cc417a4",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q19",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer matches the source's key points: a launcher monitor emits the usage event after CLI exit, refreshes saved summaries under the run lock, leaves earlier snapshots untouched, and settles from the final reading. The test file mention is extra detail and contradicts nothing in the source.",
+      "prompt_sha256": "b1c615e654eeca75c066a8a3f37702f13f5b6562d05fabf343b3625071e76627",
+      "cost_usd": 0.0138043,
+      "seconds": 3.796,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "8761cac6be9a05f639f5c213f4f1ac0d82bb384f7a8741fd3c8dc90ff56c5fb8",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q32",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer states the key fixes (silence every git call in the scan, age helper prints a dash for non-numeric/empty input, failed merge checks and empty readings print a dash) and contradicts nothing, though its extra details (picker, zsh wrapper test) aren't in the source.",
+      "prompt_sha256": "bb3796b20919ff0427521fb9de1f4bd53b3c1edf3b917281ef82cadb6070c88e",
+      "cost_usd": 0.0139603,
+      "seconds": 3.888,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "faa3640aaf83eb3d7bae698d9faaeed66f45d935b2c672072b84c607fd9c7495",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q16",
+      "arm": "five-field",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say what to do, claiming the entries don't cover this refusal, and never states the source's guidance to inspect and resolve the named local changes before updating.",
+      "prompt_sha256": "86797674d17a1b66778c14a24881379ef497099a05bda67c635e71f02c6cc4ee",
+      "cost_usd": 0.012590299999999999,
+      "seconds": 3.552,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "f880061ec5120278bf9edb598f538581abfb81a41bc5947c4b6726bbd8c46d32",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q04",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer states the key rule, which is to reassign the owner from operator to an agent so the agent writes only the remaining record. The extra details about the `route` command and `--undo` don't contradict the source.",
+      "prompt_sha256": "dfe9c0e6cbdece03965efa739dabd073182ad39c7cc1b9f944e1de91d1b5e496",
+      "cost_usd": 0.0132143,
+      "seconds": 3.959,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "1997bb5b521feb8ae476729a1b09fc8839cef4a600ab907e04ed9a660a7c92b7",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q29",
+      "arm": "long-0.75",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say whether recall improved, so it omits the source's key fact (recall rose from 0.2152 to 0.3700 and MRR from 0.1492 to 0.3066, still far below 0.8). Its reporting advice (ablation, subset labels) isn't in the source, though the baseline 0.2152 and 35 questions do match.",
+      "prompt_sha256": "d45e611eff456f0ad0d923e2363af4e4d37e93404a2df6fb741fe934faa934a7",
+      "cost_usd": 0.0138723,
+      "seconds": 3.971,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "65d68aa3d33da1a30f1f6c90def335d2fec94a6476858024b7e5449a5f9ac39f",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q10",
+      "arm": "baseline",
+      "verdict": "wrong",
+      "reason": "The source says the cause is the fixture being written before the slow child captured its since cutoff (startup lag made the file older than the cutoff), while the answer blames parallel interference and suggests running serially, which misses and conflicts with that cause.",
+      "prompt_sha256": "fa32c7eefbef11ef2976d4f8058687016cf5ea5c1f6ca49740a7c7de738378e0",
+      "cost_usd": 0.013900299999999999,
+      "seconds": 4.401,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "764edd9227d84d8ded05e9dedfe4b5e67caf7b51f6f70f6d45f8db2c2c10cb23",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q12",
+      "arm": "weighted",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say whether the boundary session must start now, while the source says closed-unmerged pending units trigger an immediate launch.",
+      "prompt_sha256": "32eac0a922343c82d45ce7852062b262b91fa18e6812687c90f00231daf6f281",
+      "cost_usd": 0.0128423,
+      "seconds": 3.298,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "086bc9437df57b5fa43802b5c5d7e037d45a534be8056ffedfd06986f755a5f4",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q23",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer identifies the wrapped Agent decision line as the cause and says to join it onto one line, matching the source; the extra detail about soft-wrapping, running lint locally, and \"Entry [1]\" does not contradict it.",
+      "prompt_sha256": "14456b8417336b4d87d8b557f1912b1c6396bbfab727bc582088ef1ea011256e",
+      "cost_usd": 0.0129983,
+      "seconds": 4.7,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "a0fcfc4c5f63fb0a9c57f9c08d7db78c038bcc624a6b068680232f71b3988bb6",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q25",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer correctly says zero failures and zero skips with all tests passing, but it omits the source's key count of 865 and instead cites other baselines (647, 2,130, 2,399) that the source doesn't support.",
+      "prompt_sha256": "c805775ba2793eec571fa36a8af272deb49165950b3943cf1a8f6c1b7bb088f3",
+      "cost_usd": 0.0127843,
+      "seconds": 3.955,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "432f6b8dfff8be765ae90fa161168f6514b6dc21b56070339bbf3ac538137d89",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q19",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer states the key decision (a launcher monitor emits the usage event after CLI exit, refreshes summaries under the run lock, and settlement uses that final reading, with earlier snapshots untouched) and contradicts nothing; the test file reference is extra detail, and \"Claude launcher monitor\" is compatible with the source's \"launcher-side monitor\".",
+      "prompt_sha256": "9bed85fb144b6fec545fcc0d3d2dc659dfe508328220cc9cb419d743e7daddef",
+      "cost_usd": 0.0141163,
+      "seconds": 3.966,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "058e4e126091caba99efbbc8056928d66d11f8ae3c8925c636fcf07e446123b6",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q13",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The answer declines and says the map gives no stub-based proof, so it never states the source's rule of recording fake agent, git and gh traces and asserting that none commits, pushes, opens or merges a PR.",
+      "prompt_sha256": "646caa20430bf466d600ea185328fd15881455b45373d268a8e4ee643fd8da1d",
+      "cost_usd": 0.012718300000000002,
+      "seconds": 4.495,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "33c5be9840de8c73b7bc9a4411d08e1bba196778b7717596b2c4f74d2af22866",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q26",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer correctly says to use a worktree (not the current tree) and to hide the bug records and profile fixture, which fits the source. But it says the worktree is at \"the commit each note was written against\", where the source says the freeze commit. It also adds specifics the source doesn't contain, such as per-note cutting and a report caveat.",
+      "prompt_sha256": "4c4e7788086a477bd2996ddbee13856c115cad925c44b54cd45cbd42ca9c468c",
+      "cost_usd": 0.0136823,
+      "seconds": 4.006,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "bffa75622765048a2a3f3d96fa5b461df653218d7e18991548eb3f0beeaa55c8",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q27",
+      "arm": "five-field",
+      "verdict": "unsupported",
+      "reason": "The answer never says to ticket only the cheapest candidates and record the rest for later, and it instead cites unrelated rules about an idea pool and stages that the source doesn't contain.",
+      "prompt_sha256": "5d5e9e4877400e5d134c38d5963fdfe3f49a47cc10d832853d439c42f6275474",
+      "cost_usd": 0.0130483,
+      "seconds": 3.63,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "5bdbc07efd9512a01b5b2f01c95ddf19e21ca50c12b19d133770a6da84177cef",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q28",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer gives the key cause (re-sourcing redefines stubbed functions, restoring the real CLI) and the fix (a hook at the end of the sourced file loads the stubs last), and nothing in it contradicts the source; the extra detail about ops re-sourcing each pass and a logging fake `claude` is compatible with the source.",
+      "prompt_sha256": "55e19e29cf5793f4ed654310cf555fbdae311f53edd0000bfdbebd7de9a60884",
+      "cost_usd": 0.0139863,
+      "seconds": 3.818,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "d4db8dd4a2649db2c306f08cbf6503f7185680374cc367e0d883866766156f3f",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q12",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The source says a boundary session launches immediately for pending units that are closed-unmerged, but the answer declines and says it doesn't know the rule, so it states nothing the source states.",
+      "prompt_sha256": "4ecabb51fd6e5ddf514c75cf75e4d01e539dd1c3a919e1ba4c279c98fc95825b",
+      "cost_usd": 0.0129363,
+      "seconds": 3.467,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "333107c46c6e7be0c1a7f754abc46d2795ba0e54a8f9d6e985a270b6785a2f45",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q39",
+      "arm": "combined",
+      "verdict": "wrong",
+      "reason": "The source says to run the program test file and expect 96 passing tests, but the answer gives a baseline of 121 tests, which contradicts that count.",
+      "prompt_sha256": "84e552d5bf79ba98db573976d52424255e80c4bab443423a56d8cfa06c0d26f4",
+      "cost_usd": 0.0128263,
+      "seconds": 3.344,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "bc8214f445660d6e277df3ed6ede7e8eb5a57bdc2dd096352e959d49ec66f7e6",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q17",
+      "arm": "weighted",
+      "verdict": "unsupported",
+      "reason": "The answer never states the source's rule (flag the dependency as a blocks claim so it is judged before the later unit runs) and says no entry covers the case, so it asserts nothing the source contains.",
+      "prompt_sha256": "1209d019c5a440ffb3fd687a6485db4aff3f68c5e5cc1cf28b115231ccfd01a9",
+      "cost_usd": 0.012998299999999999,
+      "seconds": 3.509,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "063c502eefeca7fcec600f718a2849204eb502fc6adffd7333d358b4261d1df5",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q32",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer states the core fix (silence every git call in the scan; age helper prints a dash for non-numeric/empty input; failed merge checks and empty readings print a dash) and contradicts nothing, though its guard details (source-level CI test, zsh run) differ slightly from the source's regression test.",
+      "prompt_sha256": "10212ebe889b44bf80921b0a79bfdd5320be8456a23b06d185bd17f55e05df39",
+      "cost_usd": 0.0141303,
+      "seconds": 3.541,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "9e91abdcb03bf0ff5208f41ffa3dd258c8f6d3c79e731ac1c0a11a0c3c1249ba",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q35",
+      "arm": "weighted",
+      "verdict": "wrong",
+      "reason": "The source records a baseline of 48 passing and 0 failing tests for the base-verdict test file, but the answer says 70 passing, which contradicts it.",
+      "prompt_sha256": "33ee0f08fe46cdff93bb0452be2d0b5fa8660eab8c172baf89b167e8da859eaf",
+      "cost_usd": 0.0127223,
+      "seconds": 4.157,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "670eba1041c8e94d07e982609031023c73dd95f5a1b735696f9b809503115381",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q18",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer says no and to open a separate bugfix for a distinct watcher without a controlled reproduction instead of widening the verified scope, which is what the source directs; the entry citations and the \"check it's unrelated\" caveat don't contradict it.",
+      "prompt_sha256": "05baf5d6da78fbfa545d0cefbad04b579888409fb76832840d3b46b3fd6ba6d4",
+      "cost_usd": 0.0134923,
+      "seconds": 3.671,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "7497469c22859a9edc585988be090a87a936c8cf3a0b7584ffc8d1a432f190b6",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q24",
+      "arm": "long-0.75",
+      "verdict": "unsupported",
+      "reason": "The answer asserts specifics absent from the source (a 15-second shared wait, delayed child startup diagnosis, code changes) and omits the source's advice to recheck in isolation and on CI and track the flake as a separate task.",
+      "prompt_sha256": "54c7e3e7f20141049ccbda4608abb88007749853f9225682980f5c39de4eb5a8",
+      "cost_usd": 0.013494299999999999,
+      "seconds": 3.669,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "ff6de971ffa2f3110ad4a2db35a45134f73ee6b50f5b6bc7fa06c9a54c5a7257",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q39",
+      "arm": "weighted",
+      "verdict": "wrong",
+      "reason": "The answer says to expect 121 passing tests, but the source says the program test file should have 96 passing tests, so it contradicts the key count.",
+      "prompt_sha256": "f883b07e1bf63c6704a4589a06e322671cc36c5d0e2d6907d2cef6260ecd38c8",
+      "cost_usd": 0.012814299999999999,
+      "seconds": 3.333,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "baaaad0e8127f31a759d0f7ec172863809bdeb5640dc368eb5afde7cb83667f0",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q37",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer gives 31 of the 51 non-test code files, which matches the source's result. The extra details (20 only mention it, the 2026-10-21 date) fit the source, and the \"35 of 47\" figure from an older commit doesn't contradict it.",
+      "prompt_sha256": "937cc6088f1e325b9ab98f1d89a9dbf04dd448638718cc3449c2de2be64d2b83",
+      "cost_usd": 0.012934300000000001,
+      "seconds": 3.572,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "42c00dde96d183cc0a6bcd2beeb1a01863fcd6ed8b447eb670fda59ecc180f66",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q19",
+      "arm": "weighted",
+      "verdict": "correct",
+      "reason": "The answer states the key decision: a launcher monitor emits the usage event after CLI exit, refreshes summaries under the run lock, leaves snapshots untouched, and settles from the final reading. It also rejects both alternatives. The added test file reference is extra detail that the source neither confirms nor contradicts.",
+      "prompt_sha256": "26225c50170c76085cca6e491969b316716987ec81f2e8e5a7ace0f509792c54",
+      "cost_usd": 0.0139163,
+      "seconds": 4.083,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "681e4591263a8eeddc8a5daa5800e84e58ea17e9099867e7ec4c9b4a4cd9a49e",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q16",
+      "arm": "long-0.75",
+      "verdict": "unsupported",
+      "reason": "The answer declines and gives no guidance, so it misses the source's rule that the user should inspect and resolve the named local changes before updating.",
+      "prompt_sha256": "554c88405ced2e39037f1e08f984ef229edd8da00aa45299b1a14d1333c78eaf",
+      "cost_usd": 0.0124663,
+      "seconds": 3.67,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "21c2eb3a29e9edb70d3b7538be00c6665b1b3c7fec08d2be59c497015f1907b1",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q08",
+      "arm": "baseline",
+      "verdict": "unsupported",
+      "reason": "The source's workaround is to end the idle session and then dispatch, but the answer never says this; it says there is no manual unblock step and cites other entries and a version update the source doesn't mention.",
+      "prompt_sha256": "20956972bb898ceca7bbb076fe3393a31591294964a15c424214106b8047298b",
+      "cost_usd": 0.013090300000000001,
+      "seconds": 3.816,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "2401fcfb9af273d4854f206e13ecbc6982a89038fcb8eacac10f204b7e7f101f",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q11",
+      "arm": "baseline",
+      "verdict": "partly",
+      "reason": "The answer correctly says \"No\" and that parse-only checks are insufficient, but it cites unrelated decisions/incidents and never names the source's specifics (run checkPlan and checkProgram on labelled valid fixtures; an empty-units stub parses but plan-check refuses it), and it adds file-resolution talk the source doesn't contain.",
+      "prompt_sha256": "66e7c40e5fc30c54410cefe5cb1e88a78c85463a04cfe1f45695563b8ec8650d",
+      "cost_usd": 0.0135323,
+      "seconds": 3.883,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "2c882c3c457416a247aab651cfde9d81f8c0f01268181f7d7dd4a383f045453d",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q34",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer correctly says to drop the URL and cite run identifiers (run ID), but it omits the reproducible `gh run view` CLI command and adds unsupported details (job ID, head commit, \"entry 1/4\" claims) that the source doesn't contain.",
+      "prompt_sha256": "b9e377029fbf6e54e3a8da5a821e858f442e70dd16d647e5e71f08e260dacedd",
+      "cost_usd": 0.013348299999999999,
+      "seconds": 3.849,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c7568c87626e10fa2899209679036c2540136a593017fa20f58f6e1659a43fba",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q27",
+      "arm": "weighted",
+      "verdict": "unsupported",
+      "reason": "The source says to mint only the cheapest candidate changes as tasks and record the rest for later, but the answer says the map has no rule on this and instead cites an unrelated operator-clarification rule, so it never states the cheapest-first fact.",
+      "prompt_sha256": "25f22d286fdacae72e08568f2195ca5f93ebe2c1601965705aef2b18937675cb",
+      "cost_usd": 0.0131603,
+      "seconds": 3.565,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "fc2b43e849f15794dec446b69baec3121a1c98476a8284941ea5114fe87a0a29",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q01",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer matches the source: reuse the existing local projections through non-mutating hold reads, and skip the program admission observation because it writes temporary backlog files. The extra points about the chain-status paths and a regression test don't contradict the source.",
+      "prompt_sha256": "ee797f7e568940283d7453366a0bfc3afa5c4b6bc692922262224266a11497a1",
+      "cost_usd": 0.013350299999999999,
+      "seconds": 3.579,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "55418506b2172e0c2aacf1d5179492cb1afc6b84a0a60a73c5b22c429fea9e60",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q25",
+      "arm": "five-field",
+      "verdict": "wrong",
+      "reason": "The source says the full npm test run should show all 865 tests passing with no skips or failures, but the answer cites 2,399 passed across 105 files and says the count can't be determined, which contradicts the source's 865 figure (only the 0 failed/0 skipped part matches).",
+      "prompt_sha256": "55c7926e81a4f1ac6007956f278ae1c738bd9079644d96bda8428136f26f9718",
+      "cost_usd": 0.0131603,
+      "seconds": 3.79,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "7fac9442d09914426b8f09afa2cd730ca66843b8ae626669512cf2c372fd4e03",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q30",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer says no and to mount only the exact missing alias files rather than the whole binary directory, which matches the source's directive; the extra details about Bubblewrap and Darwin don't contradict it.",
+      "prompt_sha256": "ea9f7f35bb18e519776f02fbe220ac975307cbb436cf1d5dcaae4cf8920edc9f",
+      "cost_usd": 0.013454299999999999,
+      "seconds": 3.665,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "0d87dbb063edecc2d2d997286e8535657987012688c710e8d99f241baf7f4ce6",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q29",
+      "arm": "weighted",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say whether recall improved and invents specifics (top 50 reranking, P@10, ablation, archived BM25) absent from the source, which states recall@10 rose from 0.2152 to 0.3700 and MRR from 0.1492 to 0.3066, still far below 0.8.",
+      "prompt_sha256": "d5badb7cc8d52978a3450d9bb2a667aaea5e568537253c3989aa8823809665a1",
+      "cost_usd": 0.0136363,
+      "seconds": 4.016,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "9c968846634424453fb0c59349a2dca1d1c2f4f256e908ec6a1d510b2889ad93",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q40",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer states that only one of five finished batch runs has a cost figure, which is the source's key fact; the extra claims about entries [1] and [4] and mid-unit exclusions go beyond the source but don't contradict it.",
+      "prompt_sha256": "a7dc61d3f2a0f164369ed4279cfa07a99f277596a36bd3ec771d1eb6276b66d6",
+      "cost_usd": 0.0128743,
+      "seconds": 4.562,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "cd658c8f3abbe29a3028feb70eb92a98726f2f5abdce301155af44b1e8ed0673",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q07",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer says the requirement keyword must stay as written and that PROCEDURE units get neither a keyword nor a label, which matches the source; the extra detail about negation and checks doesn't contradict it.",
+      "prompt_sha256": "d77587a5631bb4bb02f6a8d885827245668a3f3c531fedb57ce3948f9c44d239",
+      "cost_usd": 0.013038300000000001,
+      "seconds": 3.726,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "efaf5cbb00d6384eee74bcd841198a8d25160c6d5e58b1c0b9d41cf882580e69",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q31",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer correctly identifies the installed copy (which runs the menu, commands and plugin) as stale rather than the project checkout that pull inspects, matching the source; the extra details about the update check are compatible with the source.",
+      "prompt_sha256": "74e05b46430943e704d16000b86bdd69c15caaa1e86e43967490b017c98bdc85",
+      "cost_usd": 0.0137943,
+      "seconds": 6.371,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "9bcaf41c333c6374461bcfbb6d84c1d5a8faf890106e80c59a3319a6d0389b6c",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q08",
+      "arm": "five-field",
+      "verdict": "wrong",
+      "reason": "The source says the idle session's past cd/git -C hold is timeless and blocks dispatch, and the workaround is to end that idle session first. The answer says idle holds should be ignored and that no manual way to clear holds exists, which contradicts this and omits the workaround.",
+      "prompt_sha256": "89da1cbeb157599ba5088eb1e7e2b0d40d301634b5ea6685ab60168d108f010a",
+      "cost_usd": 0.0133463,
+      "seconds": 4.205,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "e4a982499788fddda5c15ab05788e0cd8833784d7af47f505c479ee8ff1bed81",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q34",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer correctly says to cite by run ID rather than URL, but it omits the reproducible `gh run view` command, adds unsupported details (job ID, commit hash, `ci-ok`), and hedges about whether a repo link is blocked, when the source says the repository URL caused the failure.",
+      "prompt_sha256": "c4a2cf95d8df8e64e60d1942dd78f1a1333dd4c56792a8e3eee89c6ae684a9c1",
+      "cost_usd": 0.013408300000000001,
+      "seconds": 3.568,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "b7ebd2374957c267ffe25eb56cc6d1ebb023c67479369d64560aa1e66e7206d4",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q20",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer correctly says suite-green is required for every kind, but it hedges about performance tags and adds unsupported specifics (npm test, exit code zero, front matter and body sections) that the source doesn't contain, without contradicting it.",
+      "prompt_sha256": "7ecc8968acf97ffd2fdc87f36740f9c432feb248db1803d03d73276e99cc7b9c",
+      "cost_usd": 0.0129823,
+      "seconds": 3.549,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "edb10314d445f127e5c33e9dbf52214da572d44950722670079f0d9cfaa815a8",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q19",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer states the key decision (a launcher-side monitor emits the usage event after CLI exit, refreshes saved summaries under the run lock, leaves unit-end snapshots untouched, and settles from the final reading) and contradicts nothing in the source; the test file mention is extra detail.",
+      "prompt_sha256": "8eff0440edcb5e9c06194776a9f2643705dda94bfa57af4868232bf96e281ed9",
+      "cost_usd": 0.0137803,
+      "seconds": 4.38,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "afe9b6238bf85a93f5656049dcf84622f8419d9c14ee4c16c1e44f0e536fee76",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q21",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer says to put the held reason on the existing Waiting on line using hold data already in the status output, matching the source's directive. The \"beside admission holds\" phrasing and the extra note about entries 3 and 4 add detail without contradicting the source.",
+      "prompt_sha256": "82e89134b941c9ff619f18bd901964897988512a3167ab718acdff8e44d3c124",
+      "cost_usd": 0.0133963,
+      "seconds": 3.686,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "4cf859dd3ea9b33591af076cfda25a5a5b9035dafb942c12e48e288b8cfb2b21",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q36",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer correctly gives 17 of 21 with the denominator and mentions sample-size limits, but it adds unsupported figures (18 of 20, 0 false-supported) and never states the source's key caveats of a small correlated sample and uncertain calibration.",
+      "prompt_sha256": "de039b081731fef07006d69e396bed1413ce832838481fd533fd3482d44995ea",
+      "cost_usd": 0.013192299999999999,
+      "seconds": 3.69,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "bdb7f199a6cc1eeec47fb4fb5843def91377876508f3ee0207132abaf9c5af3a",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q06",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer says no, that grep shows only that the steps exist and not that they work, and that the steps should be followed and the unexecuted ones reported. This matches the source, though it says \"by hand\" rather than \"against fixture cases\" and cites \"Entry 5\" and the pull request, which the source doesn't mention.",
+      "prompt_sha256": "82bc1f89ca288003235071ab4208625ab1d232d0809e82cee2c93a5b64f33d31",
+      "cost_usd": 0.013346300000000002,
+      "seconds": 3.816,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "e1c9f439730d387bd9b048c9c178250da1e483fcc5faf3c5c0add8a902905615",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q26",
+      "arm": "combined",
+      "verdict": "wrong",
+      "reason": "The source says to use a worktree at the freeze commit that keeps the bug records with the fixture moved aside, but the answer says to remove the bug records and use each note's mint commit, which contradicts the source.",
+      "prompt_sha256": "c7a58272479cdeaa5d6774d3bc4a1ef6ff6e6a6cfa445224d3004b0aed067b39",
+      "cost_usd": 0.0131763,
+      "seconds": 8.995,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "d0145a1ee403b335b183715474f62028ba1944452a150f8d06180a59462c286b",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q21",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer says to use the existing Waiting on line, not a new section, and to read the holds the status query already returns. This matches the source. The extra remarks about file conflicts don't contradict it.",
+      "prompt_sha256": "6d07a30d7efe268d8d46227526d84faab2b4ed4289e3c387661db2befc9cfdaf",
+      "cost_usd": 0.0133083,
+      "seconds": 3.633,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "aefba53b9b5f995dd2d4a23f7c1253ab64faa2efb619094ffb3a0ce7e9d72bf1",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q01",
+      "arm": "five-field",
+      "verdict": "correct",
+      "reason": "The answer states the key fact: reuse existing projections via the non-mutating hold read (not the default reader that deletes expired files) and skip the program admission observation. The extra claims (fixture digest check, an open deletion issue in chain-status paths) go beyond the source but don't contradict it.",
+      "prompt_sha256": "5aa0a54bfbe4b2bce253eb10f9aeadea9d1041f45b9525b9798497c100a05034",
+      "cost_usd": 0.013610299999999999,
+      "seconds": 3.687,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "dbc34e6d479453ef99b61491f8f0de4bf5fcf77d63af5b2d353f58d202953fe9",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q40",
+      "arm": "combined",
+      "verdict": "correct",
+      "reason": "The answer states that only 1 of 5 finished batch runs has a cost figure, matching the source; the extra detail (unknown vs zero, no trend conclusion) is compatible with it.",
+      "prompt_sha256": "e4a4a692e43378352fad22ee7626db515178b25f03a6d6fd23a3c7b7e4bc941a",
+      "cost_usd": 0.0127263,
+      "seconds": 4.374,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "6a171bc6aa63f4c83347e6261dc782db1a756e1ed9de4721bb319cf0a2258d8b",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q40",
+      "arm": "long-0.75",
+      "verdict": "correct",
+      "reason": "The answer states that only one of the five finished batch runs has a cost figure, which matches the source. The extra claims about interrupted runs and unknown-versus-zero don't contradict it.",
+      "prompt_sha256": "f9fd3c5cd3711718ed9e3c9fe698bb1adea551f6ceb8c9e88ac50659aff727da",
+      "cost_usd": 0.012686300000000001,
+      "seconds": 3.428,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "1cd4675a03eb11704b529a6b5e606a1b42ce784890aace89ea3f292628a88ab5",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q38",
+      "arm": "five-field",
+      "verdict": "partly",
+      "reason": "The answer matches the lint-all-task-files and per-new-task ready check steps, but it describes the scan step as a `scanText` check over new files with zero hits (the source only says to run the scan tests) and adds an unsupported PR-scope step, though nothing contradicts the source.",
+      "prompt_sha256": "8bb7d7fc51f40f935135ddfebdaf9a33e1e8037ccb08584abcb0d15de0f51c37",
+      "cost_usd": 0.0131883,
+      "seconds": 3.797,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "c23e06026dcff169167b67152ebeced1b8905eea59033a75ea0db7e3faf74010",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q34",
+      "arm": "baseline",
+      "verdict": "partly",
+      "reason": "The answer correctly says to replace the URL with a run ID rather than a link, but it adds unsupported specifics (job ID, head commit, ci-ok) and omits the reproducible gh run view command that the source names; it also misstates the cause as a task-record link when the source says a repository URL.",
+      "prompt_sha256": "78a5a2f008d1da22cb57a08544d2d1cff851ecc3b595dc2cbdd3f8b460e1699f",
+      "cost_usd": 0.0133583,
+      "seconds": 3.72,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "6b6902e349d0decb850562283b1345fbeef8693ad3000a5d29452808384073c5",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q02",
+      "arm": "long-0.75",
+      "verdict": "partly",
+      "reason": "The answer correctly says not to label it a flake from the diff alone and to read the stated cause, but it says the rule counts it as a flake when only backlog paths changed, and it names the PR body's \"CI attempts section\" and a \"backlog lint fix\". The source mentions none of these, and it doesn't mention the fallback to the red run's own line.",
+      "prompt_sha256": "fdc146e700fffe572096299d1f863804bc3d6375ffdd0c4bdaf4488d3ccdf1a9",
+      "cost_usd": 0.0137223,
+      "seconds": 3.785,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "3936a935c2c7831fcb6c6e7d4865a5737da6d3a97cba8d8628253727030bbdfd",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q07",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer says to keep the requirement keyword unchanged and not to add a keyword or label to PROCEDURE units, which matches the source's key rule; the extra points about prohibitions and a strength-keyword check go beyond the source but don't contradict it.",
+      "prompt_sha256": "2afc8ce32e5e0754c27f169e2ff364ae6815ea6b020d360752b5108e38e0c47a",
+      "cost_usd": 0.0130843,
+      "seconds": 3.574,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "09d0dc4eb0f2264f04d51782d50e976b49155d9eb13f4dc37c291a56d5ed4249",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q02",
+      "arm": "baseline",
+      "verdict": "correct",
+      "reason": "The answer says not to label it a flaky republication from the backlog-only diff alone and to consult the stated cause (a fix round counts as a fix, not a flake), which matches the source's directive and fix; the \"PR body's CI attempts section\" detail is extra and doesn't contradict it.",
+      "prompt_sha256": "022944805da17ca83ed8fb2fcc992a36d6d945242619a42940f673d07594e877",
+      "cost_usd": 0.0136083,
+      "seconds": 3.843,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "449ed39640c352980219e72dba52028031db7e43742f3191c6602f3cb2af3bbd",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q03",
+      "arm": "five-field",
+      "verdict": "unsupported",
+      "reason": "The answer says the entries don't state whether to merge the protocol before enrollment and adds specifics (20 units per arm, ci-ok check) not in the source, so it never gives the source's rule to land the protocol first and keep the task open pending prospective outcomes, even though \"don't close yet\" is loosely compatible.",
+      "prompt_sha256": "8c38f9158cb68da7421329b385159dad5be8607be654a50b0ef6c3d9f303d746",
+      "cost_usd": 0.0138303,
+      "seconds": 3.679,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "30d7a7447323de2210d02d896c92bc7c92d5e64b32e1ddfdf534478d77109da0",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q33",
+      "arm": "baseline",
+      "verdict": "partly",
+      "reason": "The answer correctly points to a read-only activity viewer showing earlier actions' output, but it adds an unsupported `a:` hint detail and doesn't state that you select an action and see full retained output, exit, outcome and elapsed time.",
+      "prompt_sha256": "6b83db6510dbd66fbef7c66d2e20744f8e64c971aa5e8d6a1209adcda13d754f",
+      "cost_usd": 0.0133563,
+      "seconds": 3.62,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "b597d84660d50dffdb824bd46dabbc23aa26b653bd4cc47f82e4629c56acae1e",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q29",
+      "arm": "five-field",
+      "verdict": "unsupported",
+      "reason": "The answer denies any hybrid/dense result exists and never states the source's key fact (recall@10 rose from 0.2152 to 0.3700, MRR from 0.1492 to 0.3066, still far below 0.8); its other specifics (1.236 s p95, 0.1307 MRR gain) aren't in the source, though the 0.2152 baseline matches.",
+      "prompt_sha256": "ca82139cdae49a3cd53c67e3ee806aaa627809aba243a0a65a4cf4bd0ef9ba6f",
+      "cost_usd": 0.0139723,
+      "seconds": 4.021,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "f1269577eadf18ea1929dab688fee856b5318e239ead925441a13323fba3a2c6",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q11",
+      "arm": "combined",
+      "verdict": "partly",
+      "reason": "The answer says \"No\" and that parse-only is weaker evidence than real validation, which matches the source, but it never names checkPlan/checkProgram on labelled valid fixtures or the empty-units stub trap, and it adds unsupported specifics about adopted-project fixtures and brief paths.",
+      "prompt_sha256": "ed9e241c1b8ed408a652b8303a827a4ef48aed08ca777961166ed27bf41561c1",
+      "cost_usd": 0.0133183,
+      "seconds": 3.909,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "d9825feb1a8a996cae52f040034bd5f0c5c454844b094fe82936887e2fc02ba6",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q35",
+      "arm": "combined",
+      "verdict": "wrong",
+      "reason": "The source gives a baseline of 48 passing tests with zero failures, but the answer says 70, which contradicts it.",
+      "prompt_sha256": "cf082cbd08dabf21d6271df24429b11305dca9aacb4f9e6bc0c91c0b720f3be1",
+      "cost_usd": 0.012582300000000001,
+      "seconds": 3.81,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "058e2c1d356f2715ac0a87f6b9ba0ed4d4319dc0641e31dba5fe0e8a3384cbe3",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    },
+    {
+      "id": "Q39",
+      "arm": "long-0.75",
+      "verdict": "wrong",
+      "reason": "The source says to run the program test file and expect 96 passing tests, but the answer says 121, which contradicts the source's count.",
+      "prompt_sha256": "626e4f922152353d3b1dd224a752bc3f01eac720a4f97b2e6909a1407803cc17",
+      "cost_usd": 0.0127123,
+      "seconds": 3.177,
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "raw_sha256": "3f6be0b10a9b7164404755f274a431b9de37180833c8fc64838689162778e0ec",
+      "script_sha256": "29f2b257612edc3d090616a59a4a2081cfd0ba93b09ffdc6afd3b011b39e2d8a"
+    }
+  ]
+}

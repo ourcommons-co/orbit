@@ -1,0 +1,1 @@
+- After the next `orbit update`, Router can confirm Claude Code 2.1.330 OAuth child receipts from the matching native credential context. Set `router.mode` to `fixed` to keep fixed model selection.

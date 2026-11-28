@@ -1,0 +1,1 @@
+- After `orbit update`, seedling landing detects and stages task changes through an internal backlog-folder symlink, while refusing escaping links and mixed outside changes. To avoid using an alias, point `backlog.dir` directly at the internal target folder.

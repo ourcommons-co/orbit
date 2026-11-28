@@ -1,0 +1,88 @@
+{
+  "since": "2026-10-26",
+  "through": "2026-11-03",
+  "pull_requests": {
+    "merged": 313,
+    "with_record": 242,
+    "not_applicable_only": 20,
+    "applied_any": 199,
+    "by_half": {
+      "project": {
+        "applied": 252,
+        "not_applicable": 32,
+        "none_found": 31,
+        "prs_applied": 166,
+        "prs_none_found": 31
+      },
+      "design": {
+        "applied": 316,
+        "not_applicable": 37,
+        "none_found": 184,
+        "prs_applied": 169,
+        "prs_none_found": 129
+      }
+    },
+    "by_kind": {
+      "feature": {
+        "prs": 30,
+        "applied_project": 28,
+        "applied_design": 28
+      },
+      "bugfix": {
+        "prs": 121,
+        "applied_project": 97,
+        "applied_design": 101
+      },
+      "docs": {
+        "prs": 35,
+        "applied_project": 10,
+        "applied_design": 4
+      },
+      "unknown": {
+        "prs": 42,
+        "applied_project": 22,
+        "applied_design": 25
+      },
+      "hook": {
+        "prs": 1,
+        "applied_project": 1,
+        "applied_design": 1
+      },
+      "refactor": {
+        "prs": 3,
+        "applied_project": 2,
+        "applied_design": 3
+      },
+      "ops-view": {
+        "prs": 10,
+        "applied_project": 6,
+        "applied_design": 7
+      }
+    }
+  },
+  "query_log": {
+    "rows": 870,
+    "sessions": 249,
+    "median_per_session": 4,
+    "max_per_session": 19,
+    "by_tool": {
+      "cli-search": 660,
+      "get": 137,
+      "search": 73
+    },
+    "by_half": {
+      "project": 258,
+      "design": 600,
+      "all": 12
+    },
+    "first": "2026-10-26",
+    "last": "2026-11-03"
+  },
+  "kinds_eligible": [
+    "bugfix",
+    "feature",
+    "refactor",
+    "hook",
+    "ops-view"
+  ]
+}

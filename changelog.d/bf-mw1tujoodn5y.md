@@ -1,0 +1,1 @@
+- Seedling host landing now ignores changes made only on the base and authored content already on the base, validates the merge base before reporting no work, and distinguishes `✓ commit` from `✓ already committed`. No configuration changes or opt-out are needed.

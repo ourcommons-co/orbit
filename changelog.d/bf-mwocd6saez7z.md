@@ -1,0 +1,1 @@
+- Task briefs after `orbit update` offer `orbit morse propose-mint` only for Claude sessions and headless Codex runs with Morse on; interactive Codex and Mirror briefs omit it because those launches do not enroll. To opt out of Morse instructions, set `morse.enabled` to `false` in the project's Orbit config.

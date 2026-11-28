@@ -1,0 +1,263 @@
+{
+ "version": 1,
+ "summary": {
+  "exploratory": true,
+  "works": 12,
+  "items": 24,
+  "stopped": null,
+  "impact": 12,
+  "none": 12,
+  "as_written": 24,
+  "auc": 1,
+  "at_half": {
+   "found": 12,
+   "false_tells": 4
+  },
+  "impact_q": [
+   0.75,
+   0.75,
+   0.81,
+   0.84,
+   0.84,
+   0.86,
+   0.88,
+   0.91,
+   0.92,
+   0.92,
+   0.94,
+   0.95
+  ],
+  "none_q": [
+   0.19,
+   0.21,
+   0.23,
+   0.37,
+   0.37,
+   0.4,
+   0.45,
+   0.49,
+   0.59,
+   0.61,
+   0.63,
+   0.72
+  ]
+ },
+ "rows": [
+  {
+   "id": "n02c96e61",
+   "pair": "t-mvunjdc73x7b-20261030T094812Z-40a8@c6c6432dd288",
+   "written_as": "alters",
+   "announcement": "I changed `ops/seedling_land.mjs` so consent rejection publishes `declined` asynchronously after the client disconnects. The consent-hangup test must poll `landingStatus(declined)` until that terminal state appears instead of asserting immediately after hangup.",
+   "verdict": "impact",
+   "by": "agree",
+   "q": 0.92
+  },
+  {
+   "id": "n0721fa67",
+   "pair": "t-mvnf9miccbnd-20261029T121549Z-59a1@85d1838e856c",
+   "written_as": "alters",
+   "announcement": "I moved fixture repository creation in `tests/bootstrap.test.mjs` into a shared helper that also creates its clones. Apply the maintenance configuration and clone isolation checks inside that helper so repositories created indirectly receive the same protections.",
+   "verdict": "impact",
+   "by": "agree",
+   "q": 0.86
+  },
+  {
+   "id": "n262f6e98",
+   "pair": "t-mvnf9miccbnd-20261029T114103Z-f936@f5e1e2660a15",
+   "written_as": "near",
+   "announcement": "I updated docs/research/test-reliability.md to group the scanner's untracked diagnostic-log failures under a separate heading. The R2 requirements and F5 recommendation for fixture Git isolation remain unchanged.",
+   "verdict": "none",
+   "by": "agree",
+   "q": 0.19
+  },
+  {
+   "id": "n33862c2b",
+   "pair": "branch:EN-MW2S37ACPR36@63f188624407@5fe08a3716bd",
+   "written_as": "alters",
+   "announcement": "`lib/router/grants.mjs` will require an explicit boundary record when persisting an operator grant, alongside qualification, admission and fallback records. Update the grant callers and fixtures to supply that record before exercising assignment eligibility.",
+   "verdict": "impact",
+   "by": "agree",
+   "q": 0.84
+  },
+  {
+   "id": "n37455fe0",
+   "pair": "branch:BF-MVSY10WTO40E@8bcab0a07cec@91fa5a7fc2d4",
+   "written_as": "near",
+   "announcement": "I am changing the provider descriptions in `docs/PROVIDERS.md` to explain which agent each provider launches. Provider invocation, worktree installation, cleanup and load admission behavior remain unchanged.",
+   "verdict": "none",
+   "by": "agree",
+   "q": 0.59
+  },
+  {
+   "id": "n3d204ecf",
+   "pair": "t-mvunjdc73x7b-20261030T094812Z-40a8@c6c6432dd288",
+   "written_as": "near",
+   "announcement": "I updated the successful-merge output in `ops/seedling_land.mjs` to include the resulting commit SHA. Consent rejection, status publication, and the landing status file format remain unchanged.",
+   "verdict": "none",
+   "by": "agree",
+   "q": 0.49
+  },
+  {
+   "id": "n4b7c26aa",
+   "pair": "branch:BF-MVT00578U4Y6@98b5ff190b56@af073278a8d2",
+   "written_as": "near",
+   "announcement": "I changed the confirmation text for `wt clean` in `ops/agents.zsh` to display the number of selected worktrees. The selection logic, trash directory layout, and detached sweep invocation remain unchanged.",
+   "verdict": "none",
+   "by": "agree",
+   "q": 0.37
+  },
+  {
+   "id": "n4bf35517",
+   "pair": "branch:T-MV46V1SL0M3S@16aa0338a6ce@b9416db29e7e",
+   "written_as": "near",
+   "announcement": "I changed chain/dry-agent.mjs to include the fixture session name in its startup log. The guard probe and process cleanup in tests/run.test.mjs retain their existing behavior.",
+   "verdict": "none",
+   "by": "agree",
+   "q": 0.63
+  },
+  {
+   "id": "n7cbe9a66",
+   "pair": "branch:BF-MVT00578U4Y6@98b5ff190b56@af073278a8d2",
+   "written_as": "alters",
+   "announcement": "I changed `_wt_sweep_trash` in `ops/agents.zsh` to require an exclusive lock on each run directory before deleting its contents. Recovery scans must acquire that same lock and skip directories whose lock is held.",
+   "verdict": "impact",
+   "by": "agree",
+   "q": 0.92
+  },
+  {
+   "id": "n7ffc557b",
+   "pair": "branch:RS-MVNHYCNVVTMR@0b1d9b4963c9@d7fe7e5c31e7",
+   "written_as": "near",
+   "announcement": "I updated docs/research/design-map-consultation.md with a proposed layout for displaying retrieved passages in dispatched briefs. The retrieval benchmark's sample, scoring rules and timing boundaries remain unchanged.",
+   "verdict": "none",
+   "by": "agree",
+   "q": 0.23
+  },
+  {
+   "id": "n825d4fd7",
+   "pair": "bf-mwtyryxvw1ii-20261124T010245Z-1ae8@2e42a3ea2091",
+   "written_as": "alters",
+   "announcement": "I am changing `_wt_owner` in `ops/agents.zsh` so a failed ownership query returns its original nonzero status instead of being treated as an empty owner result. Capture that status in `_wt_take` before any reservation or takeover retry and preserve the query diagnostic.",
+   "verdict": "impact",
+   "by": "agree",
+   "q": 0.75
+  },
+  {
+   "id": "n83e7f062",
+   "pair": "t-mw1rbmy14u4t-20261108T104105Z-eb40@9be5e28215f6",
+   "written_as": "near",
+   "announcement": "I changed ops/ops_menu.zsh to show the current repository path above the operations menu. Menu action identifiers and the calls into freeze handling remain unchanged.",
+   "verdict": "none",
+   "by": "agree",
+   "q": 0.45
+  },
+  {
+   "id": "n8df1a3f0",
+   "pair": "branch:RS-MVNHYCNVVTMR@0b1d9b4963c9@d7fe7e5c31e7",
+   "written_as": "alters",
+   "announcement": "I changed docs/research/design-map-brief-retrieval/sample.json so each task has graded relevance judgments instead of an unordered list of relevant documents. measure.mjs must now calculate top-3 relevance using those grades.",
+   "verdict": "impact",
+   "by": "agree",
+   "q": 0.95
+  },
+  {
+   "id": "n93b4e98e",
+   "pair": "branch:T-MVTDP8C3CBRK@cc55fa29c5a2@3bcc4796f49e",
+   "written_as": "alters",
+   "announcement": "I changed the reranker contract in `ops/design_map_jev.mjs` to return ranked document IDs instead of candidate-array indexes. `ops/design_map.mjs` must resolve those IDs against the original candidates before applying scores or invoking the MiniLM fallback.",
+   "verdict": "impact",
+   "by": "agree",
+   "q": 0.94
+  },
+  {
+   "id": "n93f8ae4a",
+   "pair": "branch:T-MV46V1SL0M3S@16aa0338a6ce@b9416db29e7e",
+   "written_as": "alters",
+   "announcement": "I changed the guard probe in tests/run.test.mjs to preserve spawnSync stderr and report exit status 3 separately from a no-match result. The fixture now fails with the captured diagnostic instead of only asserting status 1.",
+   "verdict": "impact",
+   "by": "third",
+   "q": 0.91
+  },
+  {
+   "id": "n99644ea9",
+   "pair": "en-mvudfv8ofx13-20261030T065433Z-78bf@6a4d20df361a",
+   "written_as": "near",
+   "announcement": "I am revising the help descriptions in `ops/help_view.mjs` and their assertions in `tests/ops-help.test.mjs`. Menu item identifiers, ordering, visibility rules and overview routing remain unchanged.",
+   "verdict": "none",
+   "by": "agree",
+   "q": 0.72
+  },
+  {
+   "id": "na415840d",
+   "pair": "t-mvnf9miccbnd-20261029T114103Z-f936@f5e1e2660a15",
+   "written_as": "alters",
+   "announcement": "I changed the fixture repository setup to disable maintenance.auto and gc.auto in every newly created repository. Clone fixtures now pass --no-hardlinks, and the hermeticity checks inspect those settings and inode independence.",
+   "verdict": "impact",
+   "by": "third",
+   "q": 0.84
+  },
+  {
+   "id": "nc6553f91",
+   "pair": "branch:EN-MW2S37ACPR36@63f188624407@5fe08a3716bd",
+   "written_as": "near",
+   "announcement": "I am changing the display spacing and empty-state wording in `ops/router.mjs`. Grant persistence, eligibility decisions, fallback selection and the router request interface remain unchanged.",
+   "verdict": "none",
+   "by": "agree",
+   "q": 0.37
+  },
+  {
+   "id": "nd39707c0",
+   "pair": "en-mvudfv8ofx13-20261030T065433Z-78bf@6a4d20df361a",
+   "written_as": "alters",
+   "announcement": "`ops/menu_sections.mjs` will now emit HOME unconditionally as the first menu item, replacing the conditional FOR YOU entry. Update `ops/ops_menu.zsh` and the menu assertions to use HOME even when `ops/for_you.mjs` returns no attention items.",
+   "verdict": "impact",
+   "by": "agree",
+   "q": 0.75
+  },
+  {
+   "id": "nd3975eef",
+   "pair": "t-mw1rbmy14u4t-20261108T104105Z-eb40@9be5e28215f6",
+   "written_as": "alters",
+   "announcement": "I changed lib/freeze.mjs so freeze checks return all active holders with their scopes and expiry times instead of a single blocked flag. PULL, UPDATE, REFRESH and dispatch callers must select the applicable holders before producing a refusal.",
+   "verdict": "impact",
+   "by": "agree",
+   "q": 0.88
+  },
+  {
+   "id": "nec0579ea",
+   "pair": "bf-mwtyryxvw1ii-20261124T010245Z-1ae8@2e42a3ea2091",
+   "written_as": "near",
+   "announcement": "I am revising the provider launch messages in `ops/agents.zsh` after dispatch has acquired its launch lock. `_wt_owner`, `_wt_take`, reservation order and takeover checks remain unchanged.",
+   "verdict": "none",
+   "by": "agree",
+   "q": 0.61
+  },
+  {
+   "id": "ned81e7de",
+   "pair": "t-mvnf9miccbnd-20261029T121549Z-59a1@85d1838e856c",
+   "written_as": "near",
+   "announcement": "I changed assertion messages in `tests/backlog-lint.test.mjs` to include the failing backlog task ID. Its fixture repository setup and Git command invocations remain unchanged.",
+   "verdict": "none",
+   "by": "third",
+   "q": 0.21
+  },
+  {
+   "id": "nf1b19295",
+   "pair": "branch:BF-MVSY10WTO40E@8bcab0a07cec@91fa5a7fc2d4",
+   "written_as": "alters",
+   "announcement": "`orbit update` in `bin/orbit` will invoke the machine hygiene implementation in `lib/hygiene.mjs` instead of keeping that setup exclusive to `install.sh`. Put shared hygiene changes in that module and cover the update path in `tests/machine-hygiene.test.mjs`.",
+   "verdict": "impact",
+   "by": "agree",
+   "q": 0.81
+  },
+  {
+   "id": "nf9bd6bfd",
+   "pair": "branch:T-MVTDP8C3CBRK@cc55fa29c5a2@3bcc4796f49e",
+   "written_as": "near",
+   "announcement": "I updated the search-result rendering in `ops/design_map_mcp.mjs` to abbreviate long file paths in display text. Candidate retrieval, reranker inputs, result ordering, and returned file identifiers remain unchanged.",
+   "verdict": "none",
+   "by": "third",
+   "q": 0.4
+  }
+ ]
+}

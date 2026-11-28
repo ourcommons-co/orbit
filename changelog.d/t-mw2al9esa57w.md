@@ -1,0 +1,1 @@
+- The next `orbit update` makes Actions budgets beyond GitHub’s first page of budgets show in TOKENS and block work when spent, including repository budgets. There is nothing to opt out of.

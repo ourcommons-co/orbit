@@ -1,0 +1,40 @@
+// Provider-aware labels shared by WORKTREES, BACKLOG and the shell navigation messages.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { isMain } from '../lib/is-main.mjs';
+import { isHarness } from '../chain/harnesses.mjs';
+
+export function backgroundLabel(tool) {
+  if (tool === 'claude') return 'background Claude session · Agent View (claude agents) · ⌘2';
+  if (tool === 'codex') return 'Codex background (codex agents)';
+  if (tool === 'mirror') return 'Mirror background (orbit dispatch status)';
+  if (tool === 'antigravity') return 'Antigravity background (orbit dispatch status)';
+  if (tool === 'chain') return 'background chain (orbit status)';
+  return 'background session (provider unknown)';
+}
+
+/** Latest recorded headless launch for this exact worktree. Never probe providers or infer one from its path. */
+export function headlessOrigin(state, worktree) {
+  const root = join(state, 'dispatch');
+  let entries;
+  try { entries = readdirSync(root, { withFileTypes: true }); } catch { return ''; }
+  const runs = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    try {
+      const run = JSON.parse(readFileSync(join(root, entry.name, 'run.json'), 'utf8'));
+      if (typeof run?.worktree === 'string' && resolve(run.worktree) === resolve(worktree)) runs.push(run);
+    } catch { /* Missing, malformed or concurrently removed records cannot identify a provider. */ }
+  }
+  runs.sort((a, b) => String(b.started ?? '').localeCompare(String(a.started ?? '')));
+  if (!runs.length) return '';
+  const provider = runs[0].provider;
+  return isHarness(provider) ? `${provider} headless` : 'headless unknown';
+}
+
+if (isMain(import.meta.url)) {
+  const [command, ...args] = process.argv.slice(2);
+  if (command === 'background') console.log(backgroundLabel(args[0]));
+  else if (command === 'origin') console.log(headlessOrigin(args[0], args[1]));
+  else { console.error('usage: agent_labels.mjs background <tool> | origin <state> <worktree>'); process.exitCode = 1; }
+}

@@ -1,0 +1,1 @@
+- The next `orbit update` shows KEEP AWAKE’s On age in its Ops row and its UTC start date in the pane, warning after more than a day. There is no expiry; choose Off to release the assertion.

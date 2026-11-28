@@ -1,0 +1,4 @@
+{
+  "bootstrap.sh": ["tests/bootstrap.test.mjs", "tests/static-safety.test.mjs"],
+  "plugin/lib/installed.mjs": "tests/bootstrap.test.mjs"
+}

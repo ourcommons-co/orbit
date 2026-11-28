@@ -1,0 +1,1 @@
+- After the next `orbit update`, a worktree in the middle of a rebase keeps its task's hold in BACKLOG and REFRESH; there is nothing to opt out of.

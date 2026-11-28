@@ -1,0 +1,1 @@
+- `orbit update` makes missing Router child `--input` contracts report the resolved path and missing-file condition in `router child request/run` and `router request --boundary child`, preserving exit codes and trust refusals. This diagnostic correction has no opt-out.

@@ -1,0 +1,9 @@
+{
+  "plugin/hooks/worktree-release.mjs": "tests/worktree-release.test.mjs",
+  "plugin/hooks/worktree-claim.mjs": "tests/worktree-release.test.mjs",
+  "plugin/lib/config.mjs": "tests/worktree-release.test.mjs",
+  "plugin/lib/worktree-owner.mjs": "tests/worktree-release.test.mjs",
+  "tests/helpers/yolo.mjs": "tests/worktree-release.test.mjs",
+  "tests/helpers/hermetic-env.mjs": "tests/worktree-release.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/worktree-release.test.mjs"
+}

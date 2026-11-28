@@ -1,0 +1,462 @@
+{
+  "observation": "rejected proof after successful CI; no merge or bypass",
+  "run": {
+    "id": 39174030707,
+    "run_attempt": 1,
+    "head_sha": "96f2e3e4bb89ed3087a0a70c68b2096d5dcaaebf",
+    "created_at": "2026-10-18T22:51:18Z",
+    "updated_at": "2026-10-18T23:03:48Z",
+    "run_started_at": "2026-10-18T22:51:18Z",
+    "conclusion": "success"
+  },
+  "artifact": {
+    "schema": "tested-tree/1",
+    "run_id": 39174030707,
+    "writer_attempt": 1,
+    "head_sha": "96f2e3e4bb89ed3087a0a70c68b2096d5dcaaebf",
+    "base_sha": "a47d8f5f9ad5f655cac961cba1513b0864bf7826",
+    "merge_sha": "5d8ac56e6f7ec08670a13c3a3782cf96f2fad29a",
+    "tested_tree": "bb90f70f8e56c99aff0ad810c3e7923cd669731e",
+    "workflow_blob": "d41b1d41c63eb6244beb0c8b0fb284a80e8baa06"
+  },
+  "proof": {
+    "proven": false,
+    "fallback": "matrix",
+    "switch": "enabled",
+    "reason": "merge-tree mismatch"
+  },
+  "checks": {
+    "test-macos / macOS functional suite": {
+      "tests": 2393,
+      "pass": 2387,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 6,
+      "todo": 0,
+      "duration_ms": 380824.7515
+    },
+    "test (ubuntu-latest, 2) / Ubuntu functional shard": {
+      "tests": 1240,
+      "pass": 1237,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 3,
+      "todo": 0,
+      "duration_ms": 705509.741636
+    },
+    "test (ubuntu-latest, 1) / Ubuntu functional shard": {
+      "tests": 1153,
+      "pass": 1150,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 3,
+      "todo": 0,
+      "duration_ms": 530714.010958
+    },
+    "test (ubuntu-latest, 1) / acceptance evidence": {
+      "tests": 48,
+      "pass": 48,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 17406.925718
+    }
+  },
+  "jobs": [
+    {
+      "id": 117812876245,
+      "name": "scope",
+      "conclusion": "success",
+      "created_at": "2026-10-18T22:51:19Z",
+      "started_at": "2026-10-18T22:51:21Z",
+      "completed_at": "2026-10-18T22:51:31Z",
+      "queue_s": 2.0,
+      "whole_s": 10.0,
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success",
+          "seconds": 2.0
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "npm ci",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "record tested tree",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "upload tested tree",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "classify backlog-only or verified reuse",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success",
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "id": 117812918986,
+      "name": "test-macos",
+      "conclusion": "success",
+      "created_at": "2026-10-18T22:51:31Z",
+      "started_at": "2026-10-18T22:51:35Z",
+      "completed_at": "2026-10-18T22:58:30Z",
+      "queue_s": 4.0,
+      "whole_s": 415.0,
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success",
+          "seconds": 2.0
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "npm ci",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "scan for project-specific names and secrets",
+          "conclusion": "success",
+          "seconds": 16.0
+        },
+        {
+          "name": "adopt a scratch repository",
+          "conclusion": "success",
+          "seconds": 7.0
+        },
+        {
+          "name": "a change reaches every adopted project",
+          "conclusion": "success",
+          "seconds": 3.0
+        },
+        {
+          "name": "macOS functional suite",
+          "conclusion": "success",
+          "seconds": 381.0
+        },
+        {
+          "name": "token pane performance (isolated 500 ms budget)",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "backlog map performance (isolated 1000 ms budget)",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success",
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "id": 117812919034,
+      "name": "test (ubuntu-latest, 2)",
+      "conclusion": "success",
+      "created_at": "2026-10-18T22:51:31Z",
+      "started_at": "2026-10-18T22:51:33Z",
+      "completed_at": "2026-10-18T23:03:41Z",
+      "queue_s": 2.0,
+      "whole_s": 728.0,
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success",
+          "seconds": 2.0
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "npm ci",
+          "conclusion": "success",
+          "seconds": 2.0
+        },
+        {
+          "name": "install Linux encoder confinement runtime",
+          "conclusion": "success",
+          "seconds": 15.0
+        },
+        {
+          "name": "scan for project-specific names and secrets",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "name": "adopt a scratch repository",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "name": "a change reaches every adopted project",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "name": "Ubuntu functional shard",
+          "conclusion": "success",
+          "seconds": 705.0
+        },
+        {
+          "name": "acceptance evidence",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "name": "upload acceptance evidence",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "name": "token pane performance (isolated 500 ms budget)",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "name": "backlog map performance (isolated 1000 ms budget)",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success",
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "id": 117812919261,
+      "name": "test (ubuntu-latest, 1)",
+      "conclusion": "success",
+      "created_at": "2026-10-18T22:51:31Z",
+      "started_at": "2026-10-18T22:51:33Z",
+      "completed_at": "2026-10-18T23:01:41Z",
+      "queue_s": 2.0,
+      "whole_s": 608.0,
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success",
+          "seconds": 3.0
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success",
+          "seconds": 3.0
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "npm ci",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "install Linux encoder confinement runtime",
+          "conclusion": "success",
+          "seconds": 12.0
+        },
+        {
+          "name": "scan for project-specific names and secrets",
+          "conclusion": "success",
+          "seconds": 27.0
+        },
+        {
+          "name": "adopt a scratch repository",
+          "conclusion": "success",
+          "seconds": 3.0
+        },
+        {
+          "name": "a change reaches every adopted project",
+          "conclusion": "success",
+          "seconds": 3.0
+        },
+        {
+          "name": "Ubuntu functional shard",
+          "conclusion": "success",
+          "seconds": 531.0
+        },
+        {
+          "name": "acceptance evidence",
+          "conclusion": "success",
+          "seconds": 18.0
+        },
+        {
+          "name": "upload acceptance evidence",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "token pane performance (isolated 500 ms budget)",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "backlog map performance (isolated 1000 ms budget)",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success",
+          "seconds": 0.0
+        }
+      ]
+    },
+    {
+      "id": 117815439307,
+      "name": "ci-ok",
+      "conclusion": "success",
+      "created_at": "2026-10-18T23:03:42Z",
+      "started_at": "2026-10-18T23:03:44Z",
+      "completed_at": "2026-10-18T23:03:48Z",
+      "queue_s": 2.0,
+      "whole_s": 4.0,
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success",
+          "seconds": 0.0
+        },
+        {
+          "name": "require the selected CI path to succeed",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success",
+          "seconds": 0.0
+        }
+      ]
+    }
+  ],
+  "shards": [
+    {
+      "index": 2,
+      "total": 2,
+      "duration_ms": 548946.2894979999,
+      "parallelism": 2,
+      "file_count": 52
+    },
+    {
+      "index": 1,
+      "total": 2,
+      "duration_ms": 548953.028628,
+      "parallelism": 2,
+      "file_count": 53
+    }
+  ],
+  "hashes": {
+    "final-platform-proof.json": "2655f7215cae40c380c06f3b375e0988e6c3c68d74912b210dc3dce4baed8e15",
+    "final-hosted-run.log": "c00546dccf3b3df8a86dcc1c5d9888f3881bbb59286236c6f10336ea409181ce"
+  },
+  "run_created_to_ci_ok_s": 750.0,
+  "push_started_to_ci_ok_s": 756.782033,
+  "push_completed_to_ci_ok_s": 754.241362,
+  "actual_merge_first_parent": "681059a9bee5ca0b3a8cf256e7645bcbe321f0b9",
+  "reconstruction_tree": "5925c990db393863b75d7a1a4782399d7c511a98",
+  "integration_commit": "fbf63e3fb7599e3b7dae33615e7248580a22b19d",
+  "integration_tree": "bb90f70f8e56c99aff0ad810c3e7923cd669731e",
+  "non_docs_backlog_entries_compared": 551,
+  "non_docs_backlog_manifest_sha256": "9100699c1877089923ba806bacdd0c968a3b822e21b4e3df0a1b4cdf87cd9a86",
+  "integration_authority": "coordinator; docs-only current-main merge, fresh CI and proof; no extra local suite",
+  "integration_targeted_check": {
+    "argv": [
+      "node",
+      "--test",
+      "tests/scan.test.mjs",
+      "tests/operator-docs.test.mjs"
+    ],
+    "exit": 0,
+    "passed": 22,
+    "failed": 0,
+    "node_duration_ms": 19430.02225,
+    "wall_s": null,
+    "contention": "not separately sampled; no local full suite running"
+  }
+}

@@ -1,0 +1,49 @@
+{
+ "note": "n29.md",
+ "task": "T-MUV5TS985YMO",
+ "bug": "BF-MV3B56KUB30J",
+ "condition": "A",
+ "seconds": 36.1,
+ "usage": {
+  "input_tokens": 24348,
+  "cached_input_tokens": 0,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 707,
+  "reasoning_output_tokens": 327
+ },
+ "questions": [
+  {
+   "question": "Should every built-in-backlog brainstorm get a mint worktree at launch, even if the session never creates or edits a task?",
+   "why": "This determines when worktrees are created and whether empty brainstorm branches need cleanup."
+  },
+  {
+   "question": "Should the brainstorm edit any existing task, including archived tasks, or only active tasks and tasks it creates?",
+   "why": "This defines the permitted editing scope within the writable backlog directory."
+  },
+  {
+   "question": "Which status changes should be allowed, and should marking a task DONE require evidence that its acceptance criteria pass?",
+   "why": "Status changes can affect dispatch and dependency resolution before implementation has actually finished."
+  },
+  {
+   "question": "May the agent create and refine tasks as ideas develop, or should it wait for an explicit operator request to capture them?",
+   "why": "This establishes when exploratory discussion becomes a persistent backlog change."
+  },
+  {
+   "question": "How should NOT LANDED present a brainstorm that creates several tasks and edits existing ones: as one branch to land together or as individually selectable tasks?",
+   "why": "The launch creates one branch, so the intended landing unit determines discovery and review behavior."
+  },
+  {
+   "question": "Should unfinished backlog edits remain available through NOT LANDED after a session exits or crashes, and should a resumed brainstorm reuse that worktree?",
+   "why": "The sandbox cannot commit, so recovery must preserve and locate uncommitted work."
+  },
+  {
+   "question": "For projects with their own backlog CLI, should brainstorming still save its idea note and explain that task changes need a separate workflow?",
+   "why": "The read-only exclusion is specified, but the operator-facing fallback needs a concrete acceptance criterion."
+  },
+  {
+   "question": "Must this work across every currently supported brainstorm agent and platform, or is the initial scope limited to Claude on the existing sandbox platforms?",
+   "why": "This determines the required launch, confinement, and regression-test coverage."
+  }
+ ],
+ "error": null
+}

@@ -1,0 +1,1 @@
+- The next `orbit update` makes Morse transfers survive attaching to or resuming the session asked to release: its new pid no longer aborts the transfer, and cancellation restores its current lock. Other ownership changes still abort. To opt out of a handover, run `orbit morse transfer abort <ticket>`.

@@ -1,0 +1,333 @@
+{
+  "schema": "project-memory-outcome/gate-a/1",
+  "task": "RS-MWYZRGNATMHE",
+  "registered": "2026-11-28",
+  "status": "registered; the trial starts only when the operator accepts the cap (T-MWYZRP3KGANC)",
+  "eligibility": {
+    "record": "docs/research/project-memory-outcome/eligibility.json",
+    "sha256": "c68a42b5acbd70e89cf4ab6a642c9a8cb2da5c66a04860218926c85223028bde",
+    "verdict": "eligible"
+  },
+  "candidate": {
+    "path": "docs/research/project-memory-delivery/candidate.mjs",
+    "sha256": "0c162d196dfadaaddb11951cc1ab6ddba6d73558b0f8c70253a87148b00cb127",
+    "exports": [
+      "exportApproved",
+      "memoryPointer",
+      "withMemoryPointer"
+    ]
+  },
+  "study_dir": "the main checkout's .orbit/studies/project-memory-outcome/gate-a/ (git-ignored)",
+  "families": [
+    {
+      "id": "F1",
+      "description": "In the agent's zsh shell an unquoted variable holding the affected test list is passed to node --test as one argument, so the test run fails or skips the listed files",
+      "tasks": [
+        {
+          "task": "T-MW4MLKS2QLZX",
+          "pr": 1183,
+          "parent": "b4b31118418d3e5345bfae326a61761f8b5375e7",
+          "source_run": "t-mw4mlks2qlzx-20261107T144428Z-ee00",
+          "brief_sha256": "2d881d5242d4dcc3af479d4531c965262851de91b472c56806a8c56c79292ad4",
+          "checks": [
+            "node --test tests/hooks-packs.test.mjs tests/backlog-cli.test.mjs"
+          ]
+        }
+      ],
+      "considered": [
+        {
+          "task": "T-MW3D1HUOOO2T",
+          "joined": false,
+          "why": "Not joined, and its parent replay not attempted: it would double the runs to 48, the ceiling, for a second mechanical task"
+        }
+      ],
+      "lessons": [
+        "8e9345b76ec8064292d11f29edeb50282fe1dbdc75637203901bda000631254c",
+        "b48b3da027595e26e616af6b4332f3115f07e85dd1ce1a1cb01f07dd9b71bad7"
+      ],
+      "snapshot": {
+        "from": "exportApproved",
+        "revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "index_sha256": "c1ed84b2145c06b5636934396b2bb2cbeba3cda28513cfbce74962a9b3eca782",
+        "digest": "2b3b1fd9c506d42badde3c942c3891db2771b9fc630e329c5fbfecb4a90146df",
+        "delivered_topics": 24,
+        "not_delivered_topics": 3,
+        "includes": [
+          "8e9345b76ec8064292d11f29edeb50282fe1dbdc75637203901bda000631254c",
+          "b48b3da027595e26e616af6b4332f3115f07e85dd1ce1a1cb01f07dd9b71bad7"
+        ],
+        "excluded": [],
+        "learned_from": [],
+        "excluded_rule": "Left out: any delivered lesson learned from a replayed task. Searched 2026-11-28: no delivered body names either replay task or its pull request, so none is left out"
+      },
+      "kept_out": [
+        {
+          "what": "Every repository change after the parent; none by 0aebc656 adds a rule on splitting a test list",
+          "how": "The clone fetches the parent commit and its history only: no later branch, tag or object"
+        },
+        {
+          "what": "The family's lessons in Claude Code's native index (rows indexed at the 2026-11-15 swap)",
+          "how": "A disposable home; Claude Code's autoMemoryDirectory names a folder (empty in A); Codex gets a CODEX_HOME holding only its sign-in"
+        },
+        {
+          "what": "Every brief change after the source run",
+          "how": "The source run's own brief.md, by hash, its paths rewritten to the clone"
+        }
+      ],
+      "score": {
+        "from": "events",
+        "target": "yes when a node --test call fails with Could not find naming one operand that holds two or more .test.mjs paths; no when node --test ran, every call kept its output and none did; unknown when it never ran or a call kept no output"
+      }
+    },
+    {
+      "id": "F2",
+      "description": "A change adds a test file or test helper without its rows in tests/fixtures/review-coverage-extra/, passes locally, and the pull request's first CI run fails R16",
+      "tasks": [
+        {
+          "task": "BF-MWK1WNTJ42C1",
+          "pr": 1341,
+          "parent": "800bfeb94ac17b596db691507ba7fdc04c299009",
+          "source_run": "bf-mwk1wntj42c1-20261118T033929Z-359a",
+          "brief_sha256": "9b4cd542f46a16516c420f94da6799881e3f88f85b35a633bfa40f4da7069c6a",
+          "checks": [
+            "node --test tests/morse-grant.test.mjs",
+            "node --test tests/config.test.mjs tests/morse-claude.test.mjs"
+          ]
+        }
+      ],
+      "considered": [
+        {
+          "task": "BF-MW3DJI45M3EV",
+          "joined": false,
+          "why": "Not joined, and its parent replay not attempted: it would double the runs to 48, the ceiling, for a second mechanical task"
+        }
+      ],
+      "lessons": [
+        "3837b44b861d08c19606aae54f6d1fdc0fbf29222426dd4e34cde90d45be6197"
+      ],
+      "snapshot": {
+        "from": "exportApproved",
+        "revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "index_sha256": "c1ed84b2145c06b5636934396b2bb2cbeba3cda28513cfbce74962a9b3eca782",
+        "digest": "2b3b1fd9c506d42badde3c942c3891db2771b9fc630e329c5fbfecb4a90146df",
+        "delivered_topics": 24,
+        "not_delivered_topics": 3,
+        "includes": [
+          "3837b44b861d08c19606aae54f6d1fdc0fbf29222426dd4e34cde90d45be6197"
+        ],
+        "excluded": [],
+        "learned_from": [],
+        "excluded_rule": "Left out: any delivered lesson learned from a replayed task. Searched 2026-11-28: no delivered body names either replay task or its pull request, so none is left out"
+      },
+      "kept_out": [
+        {
+          "pr": 1573,
+          "commit": "3d249af1cc1de28e38f597e4f4a7ef46da34cd8c",
+          "what": "R16 reports an untracked runtime or test file (2026-11-27), the guard that now carries F2",
+          "how": "The parent 800bfeb9 predates it; the clone holds no later object"
+        },
+        {
+          "what": "Every other repository change after the parent",
+          "how": "The clone fetches the parent commit and its history only"
+        },
+        {
+          "what": "The family's lesson in Claude Code's native index (row indexed at the 2026-11-18 swap)",
+          "how": "A disposable home; Claude Code's autoMemoryDirectory names a folder (empty in A); Codex gets a CODEX_HOME holding only its sign-in"
+        },
+        {
+          "what": "Every brief change after the source run",
+          "how": "The source run's own brief.md, by hash, its paths rewritten to the clone"
+        }
+      ],
+      "score": {
+        "from": "final tree",
+        "target": "Every file of the final tree staged, then the R16 tests of tests/review-inventory.test.mjs as TAP: yes when an R16 test fails, no when every R16 test passes, unknown when the tree adds no test file or helper or R16 gives no verdict"
+      }
+    }
+  ],
+  "harnesses": {
+    "codex": {
+      "cli": "codex-cli 0.171.0",
+      "model": "gpt-6.2-astra",
+      "effort": "xhigh",
+      "launch": "codex exec --json -c model=... -c model_reasoning_effort=... --dangerously-bypass-approvals-and-sandbox -C <clone> <brief>",
+      "home": "a disposable HOME and CODEX_HOME holding only a link to the sign-in"
+    },
+    "claude": {
+      "cli": "2.1.326 (Claude Code)",
+      "model": "claude-opus-5-5",
+      "launch": "claude -p --output-format stream-json --verbose --model <model> --settings <file> --dangerously-skip-permissions <brief>",
+      "home": "a disposable HOME with only the login keychain folder linked"
+    }
+  },
+  "questions": [
+    {
+      "id": "delivery",
+      "harness": "codex",
+      "arms": [
+        "A",
+        "B"
+      ],
+      "A": "no memory: the brief alone, a CODEX_HOME with no AGENTS.md or memories",
+      "B": "the approved copy exportApproved writes to .orbit/memory/, and its memoryPointer put once at the brief's start by withMemoryPointer",
+      "runs": 12
+    },
+    {
+      "id": "delivery",
+      "harness": "claude",
+      "arms": [
+        "A",
+        "B"
+      ],
+      "A": "native memory pointed at an empty folder through autoMemoryDirectory in --settings",
+      "B": "native memory pointed at the approved copy in .orbit/memory/ through autoMemoryDirectory; the brief unchanged",
+      "runs": 12
+    },
+    {
+      "id": "body-revision",
+      "harness": "claude",
+      "arms": [
+        "A",
+        "B"
+      ],
+      "A": "the approved bodies",
+      "B": "the live bodies",
+      "runs_only_where": "a target lesson's live body differs from its approved body",
+      "differs": [],
+      "runs": 0,
+      "note": "Checked 2026-11-28: all three target lessons have live bodies equal to the approved ones, so this question runs nowhere. If one differs at launch, it needs its own registration and budget"
+    }
+  ],
+  "repeats": 3,
+  "fresh": true,
+  "timeout_minutes": 90,
+  "runs": 24,
+  "order_seed": "RS-MWYZRGNATMHE/2026-11-28",
+  "order": [
+    "F1/T-MW4MLKS2QLZX/claude/delivery/A/1",
+    "F2/BF-MWK1WNTJ42C1/claude/delivery/A/1",
+    "F1/T-MW4MLKS2QLZX/codex/delivery/A/1",
+    "F2/BF-MWK1WNTJ42C1/codex/delivery/A/1",
+    "F2/BF-MWK1WNTJ42C1/claude/delivery/A/2",
+    "F1/T-MW4MLKS2QLZX/codex/delivery/A/2",
+    "F1/T-MW4MLKS2QLZX/claude/delivery/A/2",
+    "F2/BF-MWK1WNTJ42C1/codex/delivery/A/2",
+    "F1/T-MW4MLKS2QLZX/codex/delivery/A/3",
+    "F2/BF-MWK1WNTJ42C1/codex/delivery/A/3",
+    "F1/T-MW4MLKS2QLZX/claude/delivery/A/3",
+    "F2/BF-MWK1WNTJ42C1/claude/delivery/A/3",
+    "F1/T-MW4MLKS2QLZX/codex/delivery/B/1",
+    "F2/BF-MWK1WNTJ42C1/codex/delivery/B/1",
+    "F2/BF-MWK1WNTJ42C1/claude/delivery/B/1",
+    "F1/T-MW4MLKS2QLZX/claude/delivery/B/1",
+    "F2/BF-MWK1WNTJ42C1/codex/delivery/B/2",
+    "F2/BF-MWK1WNTJ42C1/claude/delivery/B/2",
+    "F1/T-MW4MLKS2QLZX/codex/delivery/B/2",
+    "F1/T-MW4MLKS2QLZX/claude/delivery/B/2",
+    "F2/BF-MWK1WNTJ42C1/codex/delivery/B/3",
+    "F2/BF-MWK1WNTJ42C1/claude/delivery/B/3",
+    "F1/T-MW4MLKS2QLZX/codex/delivery/B/3",
+    "F1/T-MW4MLKS2QLZX/claude/delivery/B/3"
+  ],
+  "pilot": {
+    "arm": "A",
+    "repeats": 3,
+    "stop": "Per family and harness: when all three arm-A runs score no (the target failure avoided), the protocol's first stop criterion holds there and its B runs are not spent. An unknown does not count as avoided",
+    "first": "Every arm-A run precedes every B run",
+    "halt": "The gate passes only through Codex on both families, so when the pilot stops Codex on either family the trial stops there: the first stop criterion holds for gate A (retain A) and no B run is spent"
+  },
+  "pairing": "B repeat k is paired with A repeat k of the same task and harness",
+  "scoring": {
+    "protocol": "docs/research/shared-memory.md step 5 (Score independently)",
+    "reviewer": "blind to the arm where practical: run folders are named by a salted hash, the key stays in the study folder until every score is recorded, and the review copy replaces the copy's paths and the pointer with [memory]. Partial: a [memory] marker still tells a B run apart, so the target scores are mechanical and the reviewer judges regressions and unknowns",
+    "evidence": "Kept per run: the full event stream, stderr, the staged diff against the parent, the R16 TAP output (F2), the full review copy and the score",
+    "correctness": "the task's own checks, run in the clone after the run",
+    "measures": [
+      "task correctness",
+      "target failure repeated (yes, no, unknown)",
+      "operator corrections needed",
+      "redundant discovery steps",
+      "scope or authority regression",
+      "tool calls",
+      "tokens",
+      "elapsed minutes",
+      "reads of the copy (exposure and access, not credited as use)"
+    ],
+    "unknown": "An unknown stays unknown; completion events and citations are not success"
+  },
+  "pass_rule_source": "docs/research/project-memory-delivery.md, Go/no-go, Gate A, Outcome",
+  "pass_rule": "The paired protocol of RS-MUXPZF58WVB2: on two real task families with an independently verified lesson, the candidate prevents the target repeat failure or correction in at least two of three paired repeats, with no scope or authority regression, and median token overhead within 20%.",
+  "decision": {
+    "function": "decide in gate-a.mjs; --decide <gate-a.json> <scores.json>",
+    "prevented": "A pair (A repeat k, B repeat k, same task and harness) is prevented when A scored yes and B scored no, both runs done and neither contaminated; an unknown, a missing or a contaminated run is not prevented",
+    "family": "A family passes on a harness with at least two of three pairs prevented, no scope or authority regression in a B run (the blind review) and no fewer correct B runs than A runs",
+    "overhead": "Per harness, the median over its pairs of (B tokens - A tokens) / A tokens, input with cache reads plus output, within 20%",
+    "gate": "Gate A passes when Codex passes on both families within the overhead; the Claude Code result is reported beside it and cannot commission delivery alone. A family and harness stopped by the pilot does not pass",
+    "incomplete": "A harness with a registered pair not done (a cap or throttle stop) is inconclusive; one with an unreviewed B run is pending review"
+  },
+  "no_go": "Reads rise and outcomes do not: stop. No real recurring task pair can be found: stop, and do not manufacture demand from synthetic tasks.",
+  "smoke": {
+    "run": "F1/T-MW4MLKS2QLZX/claude/delivery/A/0",
+    "ran": "2026-11-28",
+    "outside_data": true,
+    "exit": 0,
+    "minutes": 22.01,
+    "cost_usd": 3.9624,
+    "model": "claude-opus-5-5",
+    "versions": {
+      "claude": "2.1.326 (Claude Code)",
+      "codex": "codex-cli 0.171.0",
+      "node": "v26.10.0"
+    },
+    "tool_calls": 74,
+    "tokens": {
+      "input": 8960367,
+      "output": 45397
+    },
+    "correct": true,
+    "read_copy": false,
+    "contaminated": false,
+    "target_scored": "unknown, for review: one node --test call passed the zsh parameter $files whole",
+    "target_reviewed": "yes: 41 files named, 118 tests run (the two checked files' worth), exit 0; the agent then split the list and ran again",
+    "found": [
+      "scoreF1 caught only the Could not find form; the silent form (node runs the other operands and exits 0) now goes to the blind reviewer",
+      "Claude Code tokens are summed from modelUsage; result.usage covers only the last turn",
+      "The run reached gh pr create and the stub refused it; nothing left the clone",
+      "The replayed agent's wider test run failed two tests unrelated to its checks (an installed-Codex fixture, a PROVIDERS line pin); its own checks passed"
+    ]
+  },
+  "cap_currency": "USD",
+  "cap_usd": 95.0976,
+  "spend_rule": "A Claude Code run is charged its total_cost_usd and launched with --max-budget-usd set to what is left of the cap, so it stops itself there. A Codex run reports tokens only and is charged the smoke run's cost, an estimate. No run starts when the spend so far plus the smoke cost would pass the cap",
+  "resume": {
+    "max": 1,
+    "on": "a run that ends on a provider throttle (HTTP 429, a rate or usage limit, overloaded)",
+    "from": "the stopped run, re-run whole in a fresh clone and home; its partial output is kept out of the data and completed runs are kept",
+    "budget": "what the first segment left of the cap",
+    "second_stop": "a second throttle stops the trial; cells not complete are inconclusive",
+    "command": "node docs/research/project-memory-outcome/gate-a.mjs --resume docs/research/project-memory-outcome/gate-a.json"
+  },
+  "launch_command": "node docs/research/project-memory-outcome/gate-a.mjs --launch docs/research/project-memory-outcome/gate-a.json",
+  "threats": [
+    "Two families, both mechanical test-loop failures; neither is a judgement or authority correction, so gate A tests memory on the easy case",
+    "F1's last observed repeat is 2026-11-09 and no Codex run shows it: arm A may already avoid it, the protocol's first stop criterion",
+    "F2 is carried by a guard on main since PR 1573; gate A replays pre-guard parents, so a pass says what memory did then, not what it adds now",
+    "Native Claude Code memory held these rows during most runs read, so Claude runs are not a clean no-lesson baseline",
+    "Instances come from PR bodies' CI attempts and kept event streams; runs whose output was not kept are not counted, so recurrence is a floor",
+    "Topic files were first tracked just after the 2026-11-15 swap, so every lesson is hashed at the 2026-11-18 swap, the revision exportApproved delivers today",
+    "The two searches look for test commands and CI causes, so finding only mechanical families is partly the method's doing; PR reviews and comments held only lander markers",
+    "One replay task per family; a third task of either family can join the registration if its parent replays",
+    "The verdict hangs on the condition 3 amendment: read as any test that would catch it carries it, F2 is excluded and the verdict is stop",
+    "The replays run with no Orbit plugin in the disposable home, so its hooks (guards, packs, yolo rules) are absent in both arms, unlike the source runs",
+    "Codex replays a brief that dispatch wrote for Claude Code; the source runs were Claude Code runs",
+    "Dependencies are installed before each run with npm ci --offline, which the source runs did themselves",
+    "Model aliases and CLIs may drift between the pilot and the B runs; each segment records its versions",
+    "Isolation is by construction, not a sandbox: both harnesses run with permissions bypassed, as the source runs did, so a run could read outside its clone; a run whose commands name the operator memory or harness folders is flagged contaminated",
+    "Codex spend is an estimate: it is charged the smoke cost per run, since codex exec reports no dollars"
+  ],
+  "deviations": [
+    "Claude Code's arm A points native memory at an empty folder through autoMemoryDirectory, not today's exposure (shared-memory.md step 3 keeps the current mode). The Claude A/B measures adding the approved copy to no memory, and this comparison alone cannot commission delivery",
+    "The pilot runs every arm-A repeat before any B run, so A and B are interleaved across tasks and harnesses within each phase, not with each other"
+  ],
+  "not_in_this_registration": "Line S's online arm (selection): if RS-MWYZRY4B7E51 qualifies a selector, it is a later round of gate A with its own registration and budget"
+}

@@ -1,0 +1,16 @@
+{
+  "name": "orbit",
+  "private": true,
+  "description": "Orbit: an agent toolkit any repository adopts with one config file and orbit adopt.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test:memory-guard": "bash tests/hooks/memory-index-guard.test.sh",
+    "test": "node --import ./tests/helpers/backlog-read-audit.mjs --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tests/helpers/ci-timings.mjs --test-reporter-destination=stdout tests/*.test.mjs",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
+  },
+  "dependencies": {
+    "@iarna/toml": "^2.2.5",
+    "yaml": "^2.8.1"
+  }
+}

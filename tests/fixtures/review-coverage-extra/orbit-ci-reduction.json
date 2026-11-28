@@ -1,0 +1,7 @@
+{
+  ".github/workflows/version.yml": ["tests/operator-docs.test.mjs"],
+  ".orbit/config.json": ["tests/operator-docs.test.mjs"],
+  "docs/research/orbit-ci-reduction.md": ["tests/operator-docs.test.mjs"],
+  "docs/research/orbit-ci-reduction.json": ["tests/operator-docs.test.mjs"],
+  "tests/fixtures/darwin-tests.json": ["tests/operator-docs.test.mjs"]
+}

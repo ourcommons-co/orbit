@@ -1,0 +1,6 @@
+{
+  "chain/run.mjs": "tests/program-records.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/program-records.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/program-records.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/program-records.test.mjs"
+}

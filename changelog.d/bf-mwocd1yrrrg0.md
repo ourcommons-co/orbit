@@ -1,0 +1,1 @@
+- The next `orbit update` names a Morse host whose process could not be checked in its Morse warnings, advising a restart after the update if it is running; `orbit status` and `orbit morse status` report that host's state as unknown. These advisory checks have no opt-out and do not restart the host.

@@ -1,0 +1,174 @@
+{
+  "codex-parent": {
+    "session": "01a165d1-4fbd-7563-9a82-52fe34e2380c",
+    "transcriptSha256": "9795a09a9c62313ef4caf1c9a958019b40fab6300f16ae1caf5dcfbcd8055caf",
+    "tokenEvents": [
+      {
+        "total_token_usage": {
+          "input_tokens": 20208,
+          "cached_input_tokens": 6912,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 68,
+          "reasoning_output_tokens": 0,
+          "total_tokens": 20276
+        },
+        "last_token_usage": {
+          "input_tokens": 20208,
+          "cached_input_tokens": 6912,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 68,
+          "reasoning_output_tokens": 0,
+          "total_tokens": 20276
+        },
+        "model_context_window": 258400
+      },
+      {
+        "total_token_usage": {
+          "input_tokens": 40555,
+          "cached_input_tokens": 26880,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 91,
+          "reasoning_output_tokens": 0,
+          "total_tokens": 40646
+        },
+        "last_token_usage": {
+          "input_tokens": 20347,
+          "cached_input_tokens": 19968,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 23,
+          "reasoning_output_tokens": 0,
+          "total_tokens": 20370
+        },
+        "model_context_window": 258400
+      }
+    ],
+    "reportedTotal": {
+      "input_tokens": 40555,
+      "cached_input_tokens": 26880,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 91,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 40646
+    }
+  },
+  "codex-direct-fork": {
+    "session": "01a165d4-f303-7870-9dcd-adb61950b609",
+    "transcriptSha256": "093365d3fe13aea09e890fc3fb69694a3825afd80078e77acacf4be5e20beec0",
+    "tokenEvents": [
+      {
+        "total_token_usage": {
+          "input_tokens": 66148,
+          "cached_input_tokens": 33792,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 644,
+          "reasoning_output_tokens": 15,
+          "total_tokens": 66792
+        },
+        "last_token_usage": {
+          "input_tokens": 25593,
+          "cached_input_tokens": 6912,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 553,
+          "reasoning_output_tokens": 15,
+          "total_tokens": 26146
+        },
+        "model_context_window": 258400
+      },
+      {
+        "total_token_usage": {
+          "input_tokens": 92508,
+          "cached_input_tokens": 59264,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 685,
+          "reasoning_output_tokens": 15,
+          "total_tokens": 93193
+        },
+        "last_token_usage": {
+          "input_tokens": 26360,
+          "cached_input_tokens": 25472,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 41,
+          "reasoning_output_tokens": 0,
+          "total_tokens": 26401
+        },
+        "model_context_window": 258400
+      }
+    ],
+    "reportedTotal": {
+      "input_tokens": 92508,
+      "cached_input_tokens": 59264,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 685,
+      "reasoning_output_tokens": 15,
+      "total_tokens": 93193
+    },
+    "incremental": {
+      "input_tokens": 51953,
+      "cached_input_tokens": 32384,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 594,
+      "reasoning_output_tokens": 15,
+      "total_tokens": 52547
+    }
+  },
+  "codex-direct-digest": {
+    "session": "01a165d4-f6d1-7872-8764-d2e9fdb12190",
+    "transcriptSha256": "a9574d53b6ab7df733d48bae7d09856bb79f956fa21ccedb3215fbb44c93be68",
+    "tokenEvents": [
+      {
+        "total_token_usage": {
+          "input_tokens": 21307,
+          "cached_input_tokens": 6912,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 633,
+          "reasoning_output_tokens": 59,
+          "total_tokens": 21940
+        },
+        "last_token_usage": {
+          "input_tokens": 21307,
+          "cached_input_tokens": 6912,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 633,
+          "reasoning_output_tokens": 59,
+          "total_tokens": 21940
+        },
+        "model_context_window": 258400
+      },
+      {
+        "total_token_usage": {
+          "input_tokens": 43460,
+          "cached_input_tokens": 28032,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 695,
+          "reasoning_output_tokens": 59,
+          "total_tokens": 44155
+        },
+        "last_token_usage": {
+          "input_tokens": 22153,
+          "cached_input_tokens": 21120,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 62,
+          "reasoning_output_tokens": 0,
+          "total_tokens": 22215
+        },
+        "model_context_window": 258400
+      }
+    ],
+    "reportedTotal": {
+      "input_tokens": 43460,
+      "cached_input_tokens": 28032,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 695,
+      "reasoning_output_tokens": 59,
+      "total_tokens": 44155
+    },
+    "incremental": {
+      "input_tokens": 43460,
+      "cached_input_tokens": 28032,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 695,
+      "reasoning_output_tokens": 59,
+      "total_tokens": 44155
+    }
+  }
+}

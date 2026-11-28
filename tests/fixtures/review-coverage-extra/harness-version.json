@@ -1,0 +1,12 @@
+{
+  "lib/harness-version.mjs": [
+    "tests/router-practical.test.mjs",
+    "tests/router-managed-child.test.mjs",
+    "tests/dispatch-headless.test.mjs",
+    "tests/aristotle-session.test.mjs",
+    "tests/durable-plan-codex-capability.test.mjs",
+    "tests/launch-agent.test.mjs",
+    "tests/morse-claude.test.mjs",
+    "tests/router-cli-upgrades.test.mjs"
+  ]
+}

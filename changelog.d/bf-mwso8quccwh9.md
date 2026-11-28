@@ -1,0 +1,1 @@
+- `orbit update` makes ordinary backlog closes record only session cost and tokens not already allocated to other visible tasks, and omit new actuals when an interactive closer finds another dispatch worker; there is no opt-out, and BATCH accounting is unchanged.

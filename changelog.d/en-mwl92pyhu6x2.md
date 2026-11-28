@@ -1,0 +1,1 @@
+- After `orbit update`, a Morse host at the coordinate stage wakes an exited app-server Codex session (`morse.codex: app-server`) that has unread messages: one paid turn per wake, admitted and counted against the grant's workers as a launch is (docs/MORSE.md, "Codex"). To opt out, run the host at `answer` (`morse.stage`) or leave `morse.codex` at `exec`.

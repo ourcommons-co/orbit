@@ -1,0 +1,11 @@
+{
+  "bin/orbit": "tests/maintain-tick.test.mjs",
+  "lib/freeze.mjs": "tests/maintain-tick.test.mjs",
+  "ops/activity.mjs": "tests/maintain-tick.test.mjs",
+  "ops/einstein_schedule.mjs": "tests/maintain-tick.test.mjs",
+  "ops/ops_menu.zsh": "tests/maintain-tick.test.mjs",
+  "plugin/lib/launch-lock.mjs": "tests/maintain-tick.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/maintain-tick.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/maintain-tick.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/maintain-tick.test.mjs"
+}

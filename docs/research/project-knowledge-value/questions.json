@@ -1,0 +1,661 @@
+{
+  "seed": 20261024,
+  "map_hash": "2d06589ef85e363f8712240e04da90f98d97f46caa5c65766bc81eab4c8b26ff",
+  "held_out": 605,
+  "held_out_digest": "ec8b54d935a44b1c9f0ffe23e1631f90e8b79c8d95750edfb2b798250336a4dd",
+  "per_kind": 8,
+  "pilot": [
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q09",
+    "Q10"
+  ],
+  "questions": [
+    {
+      "id": "Q01",
+      "question": "I'm adding a summary command that must not touch the working tree, but the existing status reader deletes expired files. What should I reuse?",
+      "kind": "decision",
+      "code": "PH8E863BF0B2783FC23356-S1-STATUS_REUSES_PROJECTIONS_READ_ONLY",
+      "answer_key": "Title: Read-only status summary reuses lifecycle projections through non-mutating reads\nKind: decision\nDirective: When building a read-only status view, reuse existing local projections through non-mutating reads, and omit any observation whose reader writes or deletes files.\nRationale: Existing readers can hide filesystem writes, and duplicating their state rules would drift from the sources they already use.\nApplies when: Building a read-only summary over state that other commands also read and may mutate.\nChoice: Read existing local state via hold reads that do not mutate, and skip the program admission observation.\nWhy: The admission lookup unpacks temporary backlog files, and the default hold reader removes expired files, so the read-only promise would be broken.\nAlternatives: Invoking the existing status CLIs as-is causes hidden filesystem writes. Rebuilding program and run state rules in place would diverge from the original sources.",
+      "source": {
+        "source_id": "pr:518",
+        "path": "pull/518",
+        "commit": "4a693639af030e6be75cd7695406c51f6e3fe5f7",
+        "lines": [
+          22,
+          23
+        ]
+      }
+    },
+    {
+      "id": "Q02",
+      "question": "A red pipeline was followed only by a backlog file commit that passed. Should I label it a flaky republication?",
+      "kind": "incident",
+      "code": "PH43D947158783514730C1-S1-BACKLOG_ONLY_PUSH_MISREAD_AS_FLAKE",
+      "answer_key": "Title: Backlog-only follow-up pushes misread as flaky republications\nKind: incident\nDirective: Do not classify a red run as a flaky republication from the diff alone when only backlog files changed; read the stated cause and keep the fix-round case under test.\nRationale: Identical file diffs can carry opposite meanings, so the cause must come from information beyond the changed files.\nApplies when: Building or changing flaky-red detection that relies on which files a follow-up publication changed.\nSymptom: The collector counted a red run as a flaky republication although its next push was a fix round, because only backlog files changed.\nCause: The diff alone cannot distinguish a flake from a fix; the cause existed only in per-pull-request prose that varied.\nFix: For such red runs, the collector consults the stated cause on the next publication, falling back to the red run's own line, before deciding.\nGuard: A test asserts that a stated fix round does not count as a flake, covering the case of the pull request that was misclassified.",
+      "source": {
+        "source_id": "pr:523",
+        "path": "pull/523",
+        "commit": "509d641ff874e166ba0b18a0f02c7985db4b630d",
+        "lines": [
+          10,
+          33
+        ]
+      }
+    },
+    {
+      "id": "Q03",
+      "question": "I'm about to enroll units in a two-arm delivery study. Should the protocol be merged before any enrollment, or can the research ticket close now?",
+      "kind": "decision",
+      "code": "PHCE5C245D06F527735E0F-S1-PREREGISTER_BEFORE_ENROLMENT",
+      "answer_key": "Title: Land the measurement protocol before enrolling any program\nKind: decision\nDirective: Land the pre-registered protocol before enrolling any measurement program, and keep the task open until prospective outcomes exist rather than closing it on structural checks.\nRationale: Earlier programs were stopped and source access is now resolved, but isolation and prospective outcomes are still missing, so a registered protocol must fix the contrast first.\nApplies when: Planning an evaluation whose results must be trusted, after an earlier program stopped and before any units are enrolled.\nChoice: Land the protocol first and leave the task open pending prospective evidence.\nWhy: The last program was stopped, source access is resolved, and per-unit isolation and prospective outcomes are still needed.\nAlternatives: Marking complete on heading checks was rejected because sections do not prove results. Reusing the stopped program or pilot scores was rejected because neither measures the registered intervention.",
+      "source": {
+        "source_id": "pr:335",
+        "path": "pull/335",
+        "commit": "2a3719afecef2264a7d700e4491d83e2973cca7d",
+        "lines": [
+          21,
+          23
+        ]
+      }
+    },
+    {
+      "id": "Q04",
+      "question": "An operator finished the run steps on my task and only the write-up remains, but the owner field still says operator. What should I change?",
+      "kind": "decision",
+      "code": "PHDC515D3511A8FDA3BF36-S1-REASSIGN_OPERATOR_PAPERWORK_TO_AGENT",
+      "answer_key": "Title: Hand an operator-finished record task to an agent\nKind: decision\nDirective: When an operator-owned task's real work is done and only a written record remains, reassign it to an agent for the documentation rather than leaving the operator row open.\nRationale: A finished operator row blocks closure, while a docs-only record is cheap for an agent and is the only durable account of the completed run.\nApplies when: An operator has completed the run steps of a task and only a write-up of the results remains open.\nChoice: Reassign the operator-owned task to an agent so the agent writes only the record of the completed run.\nWhy: The operator-side work was finished, and the leftover record is a two-point docs unit that suits an agent.\nAlternatives: Operator writes the record: rejected because a small docs unit is what agents are for. Close without a record: rejected because the record is the only durable account of the repair.",
+      "source": {
+        "source_id": "task:CH-MVJFPQVA3UA7",
+        "path": "backlog/archive/ch-mvjfpqva3ua7.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          66,
+          68
+        ]
+      }
+    },
+    {
+      "id": "Q05",
+      "question": "My latency comparison ran while other apps were busy; how should I report the p95 numbers?",
+      "kind": "gotcha",
+      "code": "PH86AB2A5788F233CE293B-S1-SHARED_LOAD_LATENCY_NOISE",
+      "answer_key": "Title: Shared-machine load skews CLI latency measurements\nKind: gotcha\nDirective: When reporting CLI latency measured on a shared developer machine, state that background load changed during the run. Do not treat p95 differences as stable without repeating the measurement.\nRationale: Timing on a laptop depends on concurrent load, so small latency gaps may reflect machine state rather than the model under test.\nApplies when: Recording p95 or wall-clock timings for CLI commands on a laptop or other shared machine.\nTrap: Timings on a shared machine shift with changing background load, so p95 gaps can reflect machine state rather than the model.\nWorkaround: Keep the shared-load timing limitation in the report alongside the measured latencies.",
+      "source": {
+        "source_id": "pr:323",
+        "path": "pull/323",
+        "commit": "9b181dd961e55ac5107a8e65e2d9801e8a488fec",
+        "lines": [
+          5,
+          5
+        ]
+      }
+    },
+    {
+      "id": "Q06",
+      "question": "I grepped the install guide for each documented step and they all match; can I call the onboarding procedure verified?",
+      "kind": "gotcha",
+      "code": "PHD7D1A7C6D22CCC756A9B-S1-GREP_PROVES_PRESENCE_NOT_BEHAVIOR",
+      "answer_key": "Title: A grep of walkthrough steps proves presence, not behavior\nKind: gotcha\nDirective: Do not count a grep of documented walkthrough steps as proof they work; follow the steps against fixture cases and state which steps were not executed, such as real installs or GUI launches.\nRationale: Text presence shows only that a documented step exists; behavior needs a run, and unexecuted parts must be reported.\nApplies when: Verifying a documented procedure that touches installers, logins, macOS permissions, or GUI launches.\nTrap: A grep for the five walkthrough steps only confirms the wording exists, not that the steps work.\nWorkaround: Replay the walkthrough against selected fixture cases and explicitly report that no real install, login, permission grant or GUI launch ran.",
+      "source": {
+        "source_id": "pr:226",
+        "path": "pull/226",
+        "commit": "39755975575ce2b81d09ec2425635de78200b90d",
+        "lines": [
+          13,
+          14
+        ]
+      }
+    },
+    {
+      "id": "Q07",
+      "question": "I'm shortening a directive that contains a requirement keyword; what must stay unchanged?",
+      "kind": "convention",
+      "code": "PH6579C38221C86A74610F-S1-SHORTEN_PRESERVES_RFC_KEYWORD",
+      "answer_key": "Title: Shortening keeps the RFC requirement keyword and strips it from procedures\nKind: convention\nDirective: When shortening design-map directives, keep the RFC requirement keyword exactly as written; for PROCEDURE units, add neither a requirement keyword nor a label.\nRationale: The keyword carries normative meaning that models tend to misremember, so the shortening pass must not alter it.\nApplies when: Rewriting directive text for design-map units that carry an RFC requirement keyword or a procedure form.\nRule: The shorten step keeps the RFC requirement keyword exactly, and PROCEDURE units carry neither a keyword nor a label.",
+      "source": {
+        "source_id": "task:EN-MV8S57DIMHFW",
+        "path": "backlog/archive/en-mv8s57dimhfw.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          25,
+          25
+        ]
+      }
+    },
+    {
+      "id": "Q08",
+      "question": "Dispatch to a worktree is refused because an idle planning session once ran a status command there; how do I get the work moving?",
+      "kind": "gotcha",
+      "code": "PH11BC6C6BFA66506EAB97-S1-IDLE_SESSION_STALE_PATH_HOLD",
+      "answer_key": "Title: Idle session's old worktree lookup blocks dispatch\nKind: gotcha\nDirective: Before dispatching work to a worktree, end any idle agent session that previously ran cd or git -C into that worktree, because its stale hold blocks dispatch.\nRationale: Path holds recorded from earlier commands persist with no time window and ignore status, so a harmless past lookup can block new work.\nApplies when: Dispatching work to a worktree after another agent session, idle or refused, has previously touched that path.\nTrap: An idle session's earlier cd or git -C into a worktree, even one its own guard refused, counts as a timeless hold that blocks dispatch.\nWorkaround: End the idle session first, then dispatch the item; this is the stated workaround until the backlog fix lands.",
+      "source": {
+        "source_id": "pr:428",
+        "path": "pull/428",
+        "commit": "45b75762ce20a9250bb0b176f51e2a2138a71eff",
+        "lines": [
+          7,
+          13
+        ]
+      }
+    },
+    {
+      "id": "Q09",
+      "question": "A new subcommand will write a user's login agent; should it be allowed to run from a checkout?",
+      "kind": "convention",
+      "code": "PHE7B51E974BB34A770BDE-S1-SCHEDULE_REFUSES_DEV_COPY",
+      "answer_key": "Title: Schedule command refuses dev copies unless explicitly allowed\nKind: convention\nDirective: Make the Einstein schedule command refuse to run from a development copy unless ORBIT_ALLOW_DEV_COPY is set to 1, matching the install script, because it writes machine state outside the repository.\nRationale: Commands that write per-user machine state outside the repository should not be run from an unshipped development checkout.\nApplies when: Adding a command that writes per-user machine state outside the repository.\nRule: Commands that write machine state outside the repository refuse to run from a dev copy unless ORBIT_ALLOW_DEV_COPY=1, as the install script does.",
+      "source": {
+        "source_id": "task:NF-MV3GJ06DWUC9",
+        "path": "backlog/archive/nf-mv3gj06dwuc9.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          18,
+          18
+        ]
+      }
+    },
+    {
+      "id": "Q10",
+      "question": "A test that spawns a watcher passes alone but finds nothing when the full suite runs, even though I write the input file right after spawning it. What is likely wrong?",
+      "kind": "incident",
+      "code": "PHBBC5046996AD999C1F78-S1-ROLLOUT_FIXTURE_RACES_SINCE_CAPTURE",
+      "answer_key": "Title: Rollout fixture written before watcher captured its since timestamp\nKind: incident\nDirective: Before writing a fixture that a spawned watcher filters by timestamp, wait until the watcher has captured its cutoff. Do not widen the age cutoff or add retries.\nRationale: A slow child process captured its cutoff after the fixture was written, so discovery rejected the fixture on every poll and the test saw no titles.\nApplies when: A test spawns a child CLI or watcher that filters discovered files by a start-time cutoff, then writes those files.\nSymptom: The live-tab Codex rollout test failed with zero titles under the full suite but passed alone and on rerun.\nCause: The parent wrote the fixture right after spawning the watcher, while the child captured its since value only at CLI initialization. Startup lag over two seconds made the file older than the cutoff.\nFix: Wait for the fake focused-terminal lookup, which runs after the since capture, before writing the rollout; stub ps and lsof as empty for the sleeping fixture agent.\nGuard: A deterministic fixture set via the watcher start-delay environment variable reproduces the cause, failing before the fix and passing after.",
+      "source": {
+        "source_id": "task:BF-MV3PAEWTUNU6",
+        "path": "backlog/archive/bf-mv3paewtunu6.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          40,
+          68
+        ]
+      }
+    },
+    {
+      "id": "Q11",
+      "question": "My plan-file test only calls the parser and passes; is that enough to cover the validator?",
+      "kind": "gotcha",
+      "code": "PHEBFADFAD8AADBE787D27-S1-STUB_PLAN_FIXTURE_FAILS_PLAN_CHECK",
+      "answer_key": "Title: Empty-unit stub plan parses but plan-check would refuse it\nKind: gotcha\nDirective: Do not test Voyager plan validation with a parse-only stub that has no units; run checkPlan and checkProgram on labelled valid fixtures instead.\nRationale: A parse success does not show that validation accepts the input; tests must call the real validator to prove it.\nApplies when: Writing or reviewing tests for Voyager plan or program files.\nTrap: A design test parses a stub batch plan with empty units; it parses successfully, but plan-check would refuse it, so the test does not prove validation.\nWorkaround: Run checkPlan and checkProgram on labelled valid fixtures rather than parsePlan on the stub.",
+      "source": {
+        "source_id": "task:DO-MV3FHHOIOJHG",
+        "path": "backlog/archive/do-mv3fhhoiojhg.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          49,
+          51
+        ]
+      }
+    },
+    {
+      "id": "Q12",
+      "question": "A unit-end reports a closed-unmerged pending unit and the agent asks whether its boundary session must start now.",
+      "kind": "convention",
+      "code": "PH5EA4FBEE37C19631CE41-S1-IMMEDIATE_SESSION_TRIGGERS",
+      "answer_key": "Title: Boundary sessions still launch at once for named triggers\nKind: convention\nDirective: Launch a boundary session at once for routed or minted work, blocks claims, pending units that are closed-unmerged or outside the surface, abnormal run ends, health episodes, forecast breaches, and stage end.\nRationale: Each immediate trigger needs a judgment before later work proceeds, or an operator is waiting, so it cannot wait for the stage end.\nApplies when: Deciding whether a unit-end's boundary work can wait for the stage-end session.\nRule: Boundary sessions launch immediately for routed or minted work, blocks claims, certain pending units, abnormal ends, health, forecast breaches and stage end.",
+      "source": {
+        "source_id": "task:EN-MVI04PCHPZOI",
+        "path": "backlog/archive/en-mvi04pchpzoi.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          72,
+          76
+        ]
+      }
+    },
+    {
+      "id": "Q13",
+      "question": "How can a test prove that a resume flow never pushes or opens a PR?",
+      "kind": "convention",
+      "code": "PH0A90B61CBD37BCB4BF43-S1-RESUME_TESTS_USE_FAKE_TRACES",
+      "answer_key": "Title: Prove resume safety with fake agent, git and gh traces\nKind: convention\nDirective: Test resume with fake agent, git and gh traces that show no commit, push, PR open or merge occurs.\nRationale: Resume must never land work, and recorded command traces are the way to show that negative property.\nApplies when: Writing tests for operator flows that launch agents near git or PR tooling.\nRule: Resume tests must record fake agent, git and gh traces and assert that none of them commits, pushes, opens or merges a PR.",
+      "source": {
+        "source_id": "task:T-MUV6RLN440EX",
+        "path": "backlog/archive/t-muv6rln440ex.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          30,
+          30
+        ]
+      }
+    },
+    {
+      "id": "Q14",
+      "question": "A backlog unit's PR just merged with green CI. What bookkeeping is left before the next unit starts?",
+      "kind": "convention",
+      "code": "PH65E8BBC9F947FB4B8CFE-S1-RECORD_ACTUALS_AFTER_UNIT_MERGE",
+      "answer_key": "Title: Record unit actuals and boundary rulings after each merge\nKind: convention\nDirective: After a unit's PR merges with green CI, run the backlog done command with the run and unit numbers to fill its actuals. Then log the acceptance and the boundary ruling in the run log.\nRationale: Actuals and boundary logs are the program's record of completed units. Without them, the run history is incomplete for later planning.\nApplies when: A backlog unit inside a program run has merged and its boundary is being closed.\nRule: After a unit's PR merges with CI passing, fill its actuals with the backlog done command for that run and unit, then log acceptance and the boundary ruling.",
+      "source": {
+        "source_id": "pr:278",
+        "path": "pull/278",
+        "commit": "98febe1ead71879b50f7766582ebf473e0274493",
+        "lines": [
+          7,
+          9
+        ]
+      }
+    },
+    {
+      "id": "Q15",
+      "question": "The operator answered several scoping questions in a session; how should I record them in the plan?",
+      "kind": "convention",
+      "code": "PH3A6E419263E7FBE3A418-S1-OPERATOR_DECISIONS_DATED_IN_PLAN",
+      "answer_key": "Title: Record each operator scoping answer as a dated decision line\nKind: convention\nDirective: Record each scoping answer the operator gives as a line beginning with Operator decision and a YYYY-MM-DD date in the plan, so the choices remain traceable.\nRationale: Dated decision lines make the operator's scoping choices traceable to a specific session. Without them, later readers cannot tell what was agreed.\nApplies when: Writing a plan that must reflect choices the operator made during scoping.\nRule: Every operator answer given while scoping goes into the plan as a line prefixed Operator decision and dated in YYYY-MM-DD form.",
+      "source": {
+        "source_id": "task:BF-MVEL4ZMG9VV5",
+        "path": "backlog/archive/bf-mvel4zmg9vv5.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          23,
+          26
+        ]
+      }
+    },
+    {
+      "id": "Q16",
+      "question": "orbit update just refused and named some changed files in the installed Orbit copy; what should I do?",
+      "kind": "convention",
+      "code": "PH31692484622A99545FB5-S1-UPDATE_REFUSES_LOCAL_CHANGES",
+      "answer_key": "Title: orbit update refuses when the installed copy has local changes\nKind: convention\nDirective: Before running orbit update, check the installed copy for local changes. If it refuses, inspect and resolve the named changes first.\nRationale: Refusing and naming local changes keeps an update from silently replacing work sitting in the installed copy.\nApplies when: Running orbit update on a machine where the installed copy has been modified.\nRule: orbit update refuses to proceed when the installed copy has local changes, and it names those changes.",
+      "source": {
+        "source_id": "pr:2",
+        "path": "pull/2",
+        "commit": "45eb64447396017d011b525436240290c9bbd245",
+        "lines": [
+          11,
+          11
+        ]
+      }
+    },
+    {
+      "id": "Q17",
+      "question": "An agent finds a problem in one unit that will break a later unit of the same stage and must choose how to report it.",
+      "kind": "gotcha",
+      "code": "PH5EA4FBEE37C19631CE41-S1-FOUND_ONLY_BLOCKER_DISCOVERED_LATE",
+      "answer_key": "Title: Found-only discovery that breaks a later unit is read late\nKind: gotcha\nDirective: When a found-only finding will break a later unit in the same stage, have the agent flag it as a blocks claim instead of waiting for the stage-end read.\nRationale: Deferred found items are read only at stage end, so a dependency left silent makes the later unit fail first.\nApplies when: Deciding whether a found item from one unit can wait until the stage end.\nTrap: A found-only item that quietly breaks a later unit in the same stage is judged only at the stage-end session, so that unit fails first.\nWorkaround: Have the agent name the dependency as a blocks claim when it knows a later unit relies on the finding, so it is judged before that unit runs.",
+      "source": {
+        "source_id": "task:EN-MVI04PCHPZOI",
+        "path": "backlog/archive/en-mvi04pchpzoi.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          88,
+          89
+        ]
+      }
+    },
+    {
+      "id": "Q18",
+      "question": "I'm finishing an unrelated fix and a new failure appears in a different watcher with no reproduction; should it be merged into my current task?",
+      "kind": "decision",
+      "code": "PHE8E96C50723F70CC2034-S1-SEPARATE_IDLE_MINT_BUGFIX",
+      "answer_key": "Title: Record idle-MINT evidence as a separate bugfix task\nKind: decision\nDirective: When new evidence points at a distinct watcher without a controlled reproduction, open it as its own bugfix task instead of folding it into an unrelated, already verified task.\nRationale: Keeping the verified scope intact lets an unlocalized failure be traced and fixed on its own.\nApplies when: A test failure surfaces while landing an unrelated task and its cause in another component is not yet localized.\nChoice: Open a separate bugfix task for the idle MINT watcher evidence.\nWhy: The watcher is a different component, and the scheduler regressions already assigned have controlled reproductions plus passing acceptance checks.\nAlternatives: Closing the evidence silently under the existing task lacked any controlled reproduction proving a fix. Widening the current implementation during landing would add an unlocalized change beyond its verified scope.",
+      "source": {
+        "source_id": "task:BF-MV83B3E803VN",
+        "path": "backlog/archive/bf-mv83b3e803vn.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          50,
+          51
+        ]
+      }
+    },
+    {
+      "id": "Q19",
+      "question": "The agent keeps logging turns after the unit-end snapshot, so the run total is low. How should post-exit usage get recorded?",
+      "kind": "decision",
+      "code": "PH1B3C911F5A930C0D2C59-S1-LAUNCHER_MONITOR_PUBLISHES_TAIL_USAGE",
+      "answer_key": "Title: Publish post-exit usage through a launcher monitor event\nKind: decision\nDirective: Capture usage logged after a unit-end snapshot with a monitor that emits the usage event once the CLI exits. Refresh saved summaries under the run lock, and settle programs from that final reading.\nRationale: Publishing a final event after process exit avoids rewriting historical snapshots and avoids counting cumulative totals twice.\nApplies when: A session keeps producing usage after the snapshot that closes a unit is recorded.\nChoice: Add a launcher-side monitor that emits the current usage event once the CLI process exits, refreshes saved summaries while holding the run lock, and makes program settlement read that final value.\nWhy: Captures post-exit turns while leaving earlier snapshots untouched and avoiding double-counted cumulative totals; mirrors the existing monitor used for Codex.\nAlternatives: Recomputing transcript totals on every status query; editing the final unit-end record after the process exits.",
+      "source": {
+        "source_id": "task:NF-MUYXRBZOQL5H",
+        "path": "backlog/archive/nf-muyxrbzoql5h.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          54,
+          58
+        ]
+      }
+    },
+    {
+      "id": "Q20",
+      "question": "I am adding a performance-work kind template and need to know which required tags it must include.",
+      "kind": "convention",
+      "code": "PHAF4F3DED846D5D2B9E97-S1-KIND_TEMPLATES_REQUIRE_SUITE_GREEN",
+      "answer_key": "Title: Every task-kind template requires the suite gate\nKind: convention\nDirective: When adding or editing a task-kind template, list suite-green as a required tag alongside the kind's own tags. Do not omit it for any kind.\nRationale: Requiring the full suite in every kind keeps each kind's acceptance criteria tied to a passing test suite, so no kind can skip that gate.\nApplies when: Writing or reviewing a kind template in the repository's templates kinds folder.\nRule: Every kind template must require suite-green, in addition to the kind-specific tags such as behaviour-test or regression-test.",
+      "source": {
+        "source_id": "pr:30",
+        "path": "pull/30",
+        "commit": "426d1da3220797a0ab88bf45a90324fbef39e468",
+        "lines": [
+          9,
+          9
+        ]
+      }
+    },
+    {
+      "id": "Q21",
+      "question": "I'm adding a pane line for a program sitting at wait; should the held reason go in a new section or the existing waiting line?",
+      "kind": "decision",
+      "code": "PH5101EC29EA77EB4A12BD-S1-RENDER_LOGGED_HOLDS_IN_WAITING_LINE",
+      "answer_key": "Title: Show logged holds on the existing Waiting on line\nKind: decision\nDirective: When a program status view must explain a logged hold, add it to the existing waiting line using the holds the status query already returns, instead of adding a new pane section or changing the query.\nRationale: The operator already reads that line to learn why the next step has not run, and the data already exists in the status output, so the explanation stays in one place.\nApplies when: A program's ops pane hides why it waits, and the needed hold data already sits in the status object.\nChoice: Render the program's logged holds inside the existing Waiting on line, reading the holds the status query already returns.\nWhy: That line is where the operator already looks for why the next step has not run, and the data is already in the status output.\nAlternatives: A separate Holds section, which splits one explanation across two places; and folding logged holds into admission holds in the status query, which lack codes, readings and recheck semantics.",
+      "source": {
+        "source_id": "task:EN-MV91WATQ5OAR",
+        "path": "backlog/archive/en-mv91watq5oar.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          71,
+          71
+        ]
+      }
+    },
+    {
+      "id": "Q22",
+      "question": "Relaxing the one-open-pull-request claim; will the Codex recovery and test-retry paths still behave the same?",
+      "kind": "gotcha",
+      "code": "PHDABF885B90EB35D176C4-S1-ADJACENT_OPEN_PR_CLAIMS",
+      "answer_key": "Title: Relaxing open-pull-request claims touches two adjacent behaviours\nKind: gotcha\nDirective: When relaxing the one-open-pull-request claim, keep the behaviour of the Codex same-unit recovery handover and the test-failure retry, or record in the task why one cannot be kept.\nRationale: Both adjacent tasks rely on a unit's pull request staying open, so relaxing the claim can silently change them.\nApplies when: Changing how an open pull request blocks or permits handover or retry within the same unit.\nTrap: Relaxing the open-pull-request claim also changes a Codex unit's same-unit recovery handover that waits on CI, and a test-failure retry while the unit's own pull request is open.\nWorkaround: Keep both adjacent behaviours intact, or record in the task why one cannot be kept.",
+      "source": {
+        "source_id": "task:NF-MV6MG0V3W85G",
+        "path": "backlog/archive/nf-mv6mg0v3w85g.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          96,
+          98
+        ]
+      }
+    },
+    {
+      "id": "Q23",
+      "question": "The backlog lint fails on a task I just edited and the decision note is long; what formatting problem could cause that?",
+      "kind": "gotcha",
+      "code": "PH12A18E20729CB56062FE-S1-WRAPPED_AGENT_DECISION_FAILS_LINT",
+      "answer_key": "Title: Wrapped Agent decision line fails backlog lint\nKind: gotcha\nDirective: When writing an Agent decision entry in a backlog task, keep its text on one line; a wrapped decision line makes the backlog lint test fail.\nRationale: The backlog lint fails on a task whose Agent decision line is wrapped across lines, while the joined form passes.\nApplies when: Authoring or editing an Agent decision entry in a backlog task file in this repository.\nTrap: A wrapped Agent decision line in a backlog task makes the lint test fail, though the same text joined onto one line passes.\nWorkaround: Keep the Agent decision text on a single line.",
+      "source": {
+        "source_id": "pr:513",
+        "path": "pull/513",
+        "commit": "3c85b3cc6f86a01ca3271da6d08c9626bc5eac51",
+        "lines": [
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "id": "Q24",
+      "question": "The Codex watcher test timed out waiting for startup during the full run but passes when I run it alone; what should I do?",
+      "kind": "gotcha",
+      "code": "PH4C032518F0D20DDF3E7A-S1-OPS_UI_CODEX_WATCHER_READINESS_FLAKE",
+      "answer_key": "Title: Ops-ui Codex watcher fixture flakes at its readiness bound\nKind: gotcha\nDirective: When the ops-ui Codex watcher fixture times out at its three-second readiness bound in the full suite, recheck it in isolation and on CI before blaming the change, and track the flake as its own task.\nRationale: The fixture failed only in the full local run and passed in isolation and on macOS CI, so the failure was intermittent rather than a regression.\nApplies when: The full local suite reports a readiness timeout in the ops-ui Codex watcher fixture.\nTrap: A full-suite run can fail the watcher fixture's readiness wait while isolated runs pass, so the timeout looks like a code failure but is intermittent.\nWorkaround: Recheck the fixture in isolation and on CI, and track the intermittent failure as a separate minted task.",
+      "source": {
+        "source_id": "pr:182",
+        "path": "pull/182",
+        "commit": "751614c58708942cd2a03815f788f50d6c0f79f2",
+        "lines": [
+          15,
+          15
+        ]
+      }
+    },
+    {
+      "id": "Q25",
+      "question": "I changed program state handling and want to confirm nothing regressed across the repository; what should the full run show?",
+      "kind": "finding",
+      "code": "PHE2283E609D15A89FA32D-S1-NPM_SUITE_865_PASS",
+      "answer_key": "Title: Full npm suite passed 865 tests with no skips or failures\nKind: finding\nDirective: After changing chain program code, run npm test and confirm all 865 tests pass with no skips or failures.\nRationale: The full-suite result was recorded as acceptance evidence for the chain program feature at merge time.\nApplies when: Verifying the chain program feature against the full repository test suite.\nResult: All 865 npm test cases passed, with no skips or failures.\nDenominator: 865\nDate: 2026-10-07",
+      "source": {
+        "source_id": "pr:89",
+        "path": "pull/89",
+        "commit": "d50d9dcfece101aa4df48fb08ddf97373a673977",
+        "lines": [
+          13,
+          13
+        ]
+      }
+    },
+    {
+      "id": "Q26",
+      "question": "Our reviewer reads the repo's task folder and we want to score it on past bugs; which checkout should it run in?",
+      "kind": "decision",
+      "code": "PH94EEA4F40DC2BE8E4F72-S1-CRITIC_CONTEXT_FROZEN_WITHOUT_ANSWERS",
+      "answer_key": "Title: Run critics in a frozen tree that hides the answer records\nKind: decision\nDirective: Run a reviewer scored on historical flaws in a frozen checkout at the freeze commit, with the profile under test moved aside, so it cannot read the answers.\nRationale: A reviewer that reads a live task record is handed the answers, and a default profile must not read the method it is compared against.\nApplies when: Evaluating an AI reviewer against flaws derived from the same repository's history.\nChoice: Run in a worktree at the freeze commit that keeps the bug records, with the fixture moved out during runs and restored before commit.\nWhy: A current tree would expose the answers to the reviewer through its task records, and the default profile must not read the method under test.\nAlternatives: The live main checkout was rejected for leaking the records and because the session may lack edit rights there; a plain archive without repository metadata was rejected because the loader refuses it.",
+      "source": {
+        "source_id": "task:NF-MV66KDY2QYDS",
+        "path": "backlog/archive/nf-mv66kdy2qyds.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          242,
+          242
+        ]
+      }
+    },
+    {
+      "id": "Q27",
+      "question": "A retro produced a dozen workflow ideas. Which should become tickets this sprint?",
+      "kind": "decision",
+      "code": "PHCF86BCBC8DC0C63A66E0-S2-MINT_CHEAPEST_CANDIDATES_AS_TASKS",
+      "answer_key": "Title: Mint only the cheapest candidate changes as tasks\nKind: decision\nDirective: When a review yields many candidate process changes, turn only the cheapest into backlog tasks and record the rest for a later pass.\nRationale: Tasking the cheapest candidates delivers value quickly while keeping costlier ideas on record for later.\nApplies when: Converting a retrospective's candidate changes into backlog tasks.\nChoice: Mint the cheapest candidate changes as backlog tasks; record the others for a later pass.\nWhy: The cheapest candidate changes are the ones turned into tasks.\nAlternatives: Remaining candidates were not minted and recorded for a later pass.\nDate: 2026-10-22",
+      "source": {
+        "source_id": "path:project:docs/research/agent-coding-lessons.md@140c898c48f1b492a6b922cc19cca3a083195808",
+        "path": "docs/research/agent-coding-lessons.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          755,
+          772
+        ]
+      }
+    },
+    {
+      "id": "Q28",
+      "question": "After a shell helper is sourced a second time, my test mocks stop applying and the real CLI runs. What is happening?",
+      "kind": "incident",
+      "code": "PHAAC5B4F3A74C59E5F6D6-S1-RE_SOURCE_RESTORES_REAL_PROBE",
+      "answer_key": "Title: Re-sourcing agents.zsh restored the real agent probe in tests\nKind: incident\nDirective: When a test stubs shell functions that a later-sourced file redefines, load the stubs after the final source. Then assert that no real agent CLI call is logged.\nRationale: Stubs defined before a re-source are silently replaced by real definitions, so the suite quietly invokes the operator's real CLI.\nApplies when: Shell test fixtures that stub functions in a file which other code re-sources during a run.\nSymptom: Tests ran the real claude agents --json; before the fix the new stub test failed every time with a stub return code of 1.\nCause: ops's re-source of agents.zsh redefined the stubbed functions, putting the real _bg_sessions back.\nFix: A hook at the end of agents.zsh loads the stubs file last, so stubs are defined after every re-source.\nGuard: A zshFixture stubs test asserts each _bg_sessions answers from its stub and that no claude agents --json call is logged.",
+      "source": {
+        "source_id": "pr:539",
+        "path": "pull/539",
+        "commit": "4be4b71a8cd0e5ca1bf4df672489304afc6cd57f",
+        "lines": [
+          12,
+          18
+        ]
+      }
+    },
+    {
+      "id": "Q29",
+      "question": "We have a keyword baseline; does adding a dense model plus a cross-encoder on the same frozen questions improve recall, and how should we report it?",
+      "kind": "finding",
+      "code": "PH402B6D2C8771AFFCFEC0-S1-HYBRID_RERANK_RECALL_GAIN",
+      "answer_key": "Title: E5 hybrid with MiniLM rerank raised answerable recall\nKind: finding\nDirective: Compare a hybrid retriever with reranking against the lexical baseline on identical frozen labels, reporting recall and MRR over answerable questions while keeping the adequacy threshold in view.\nRationale: The gain on fixed labels supports the configuration choice, but recall stayed far below the threshold, so sufficiency is not shown.\nApplies when: Two rankers run on identical frozen queries, labels and candidate universe.\nResult: Hybrid plus rerank raised answerable macro recall at ten from 0.2152 to 0.3700 and MRR from 0.1492 to 0.3066, still far below 0.8.\nDenominator: 35\nDate: 2026-10-15",
+      "source": {
+        "source_id": "path:project:docs/research/design-map-retrieval.md@140c898c48f1b492a6b922cc19cca3a083195808",
+        "path": "docs/research/design-map-retrieval.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          337,
+          420
+        ]
+      }
+    },
+    {
+      "id": "Q30",
+      "question": "The sandboxed Python fails with a missing executable inside the virtualenv; should I mount the whole bin directory?",
+      "kind": "incident",
+      "code": "PH6D195CC48F2A8B9D13DA-S1-VENV_INTERPRETER_ALIAS_MOUNT",
+      "answer_key": "Title: Missing venv interpreter alias broke confined Linux run\nKind: incident\nDirective: When a confined Python child cannot start from a virtual environment, mount the missing interpreter alias as an explicit file, not its whole binary directory. Keep the launcher-alias test in the MCP suite.\nRationale: Granting an alias file keeps the confinement narrow, and the launcher-alias test catches a regression of the same gap.\nApplies when: Adding or changing the file mounts that give a sandboxed Python encoder access to its interpreter.\nSymptom: A later Linux CI run failed because an intermediate virtualenv interpreter alias was missing inside the confined child.\nCause: The intermediate virtualenv interpreter alias had not been exposed to the confined runtime.\nFix: Explicit file-alias mounts resolve it without granting access to binary directories.\nGuard: The MCP test file's launcher-alias test, run with node --test, which passes under Linux confinement.",
+      "source": {
+        "source_id": "pr:328",
+        "path": "pull/328",
+        "commit": "515a3ff18d21939df6fbdb79c340eb97280dc597",
+        "lines": [
+          18,
+          18
+        ]
+      }
+    },
+    {
+      "id": "Q31",
+      "question": "The Ops menu still shows a row that main already hid, and the pull action says up to date. Which copy of the tools is actually stale?",
+      "kind": "incident",
+      "code": "PHFE116B8DD2C429F6C258-S1-STALE_INSTALLED_COPY_HIDDEN_BY_PULL",
+      "answer_key": "Title: Stale installed copy went unflagged while project pull read current\nKind: incident\nDirective: Check the installed tools' distance from origin separately from the project checkout's pull status, and surface that drift everywhere the operator looks at update state.\nRationale: A status that inspects only one checkout can report everything current while the code actually executing is old. Each runtime surface needs its own staleness signal.\nApplies when: Tooling runs from a separately installed copy that differs from the working checkout that gets pulled.\nSymptom: Menu showed a row that main had already hidden, and the pull action reported up to date while the running tools lagged origin by 71 commits.\nCause: Only the project checkout was checked for staleness; the installed copy that ran the menu, command and plugin was never compared with origin.\nFix: A shared cached check now reports how far the installed copy is behind its origin's default branch, surfaced in menus, session start and the update check.\nGuard: Fixture-based tests for the behind check, the Ops UI row, the session hook and the update check (tests/installed-behind.test.mjs, tests/ops-ui.test.mjs, tests/hooks.test.mjs, tests/adopt.test.mjs).",
+      "source": {
+        "source_id": "task:T-MUVZ3RZRJP6W",
+        "path": "backlog/archive/t-muvz3rzrjp6w.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          54,
+          60
+        ]
+      }
+    },
+    {
+      "id": "Q32",
+      "question": "I'm changing a worktree preview's age helper, and a clean deletes folders while the scan runs; how do I keep stderr quiet during the scan?",
+      "kind": "incident",
+      "code": "PH3B08BE5F3FC81469970D-S1-CLEAN_PREVIEW_STDERR_RACE",
+      "answer_key": "Title: Clean preview leaked git and arithmetic errors during worktree removal\nKind: incident\nDirective: When a preview scans worktrees that a concurrent clean may remove, silence every git call in that scan and have the age helper print a placeholder for non-numeric input.\nRationale: A scan racing with removal printed failure-looking stderr even though the removal succeeded, which misled operators reading the clean-up view.\nApplies when: A read-only preview runs git commands over worktrees that another operation deletes concurrently in the same repository.\nSymptom: The clean-up preview printed a bad-arithmetic error and a git change-directory fatal on rows the clean then reported as removed.\nCause: Worktrees were renamed away mid-scan; several git calls were unsilenced, and an empty merge-lookup value reached the arithmetic helper.\nFix: The age helper prints a dash for anything but a whole number; every git call in the scan is silent; a failed merge check and empty readings print a dash.\nGuard: A regression test in tests/ops-worktrees.test.mjs removes a worktree after its HEAD read and asserts empty stderr and dash fields.",
+      "source": {
+        "source_id": "task:BF-MV8ZQSSLT7LF",
+        "path": "backlog/archive/bf-mv8zqsslt7lf.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          31,
+          72
+        ]
+      }
+    },
+    {
+      "id": "Q33",
+      "question": "The Ops log command only shows the last action's tail, so how do I view an older failed action's full output?",
+      "kind": "incident",
+      "code": "PH6E13FB167D455DD3D9F8-S1-OPS_LOG_VIEW_ONLY_RECENT_TAIL",
+      "answer_key": "Title: Log view showed only the last action's tail, forcing pager use\nKind: incident\nDirective: Give operators a per-action viewer that selects any retained action and shows its full retained output, exit, outcome and elapsed time instead of a fixed recent tail.\nRationale: A summary of eight entries plus fifteen lines of the last action hides older failures, pushing operators to raw log tools.\nApplies when: An operator needs output from an earlier action that the default log summary no longer shows.\nSymptom: The log command listed eight summaries and only the final fifteen output lines of the last action; older output required less -R on the shared file.\nCause: The log view was limited to recent summaries and one action's tail, with no way to select an earlier action.\nFix: A read-only activity viewer lets the operator select an action and inspect its retained output, exit, outcome and elapsed time.\nGuard: Viewer state tests in tests/ops-ui.test.mjs and tests/ops-tooling.test.mjs.",
+      "source": {
+        "source_id": "task:T-MUV6RLY7JL8N",
+        "path": "backlog/archive/t-muv6rly7jl8n.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          47,
+          47
+        ]
+      }
+    },
+    {
+      "id": "Q34",
+      "question": "My pull request description links to our repo and the name scan blocked it; what should I cite instead?",
+      "kind": "incident",
+      "code": "PH39A96CDE33A72CD1F30F-S1-REPO_URL_FAILED_NAME_SCAN",
+      "answer_key": "Title: Repository URL in task notes failed the project-name scan\nKind: incident\nDirective: Keep repository URLs out of task notes and pull request text that a name scanner checks; cite the run ID and a reproducible CLI command instead.\nRationale: The name scan rejects project-specific identifiers, so references should use stable run IDs and commands.\nApplies when: Writing task notes or pull request text that a project-specific name scanner reviews.\nSymptom: The first sharded pull request attempt failed the project-specific-name scan.\nCause: The task body included a repository URL.\nFix: Replaced the URL with the run ID and a reproducible gh run view command; the scanner and corrected CI then passed.\nGuard: The project-specific-name scan run in CI.",
+      "source": {
+        "source_id": "task:CH-MV7I005ZYOSR",
+        "path": "backlog/archive/ch-mv7i005zyosr.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          218,
+          219
+        ]
+      }
+    },
+    {
+      "id": "Q35",
+      "question": "I edited the verdict logic and want to know whether its tests still pass. What count should I compare against?",
+      "kind": "finding",
+      "code": "PH72572AB732337EC7A380-S1-BASE_VERDICT_UNIT_TEST_BASELINE",
+      "answer_key": "Title: Base-verdict unit test baseline on the installed copy\nKind: finding\nDirective: After changing base-verdict logic, run its test file and confirm the pass count matches the recorded baseline with zero failures.\nRationale: A recorded pass count gives a concrete baseline, so a drop or new failure after a logic change is visible at once.\nApplies when: Checking that a change to the base-verdict logic leaves its unit tests intact.\nResult: The base-verdict test file reported 48 passing tests and zero failing tests on the installed copy.\nDenominator: 48\nDate: 2026-10-17",
+      "source": {
+        "source_id": "pr:394",
+        "path": "pull/394",
+        "commit": "3716303263c43b5508a8801375d2daedd58d6e1b",
+        "lines": [
+          14,
+          14
+        ]
+      }
+    },
+    {
+      "id": "Q36",
+      "question": "Writing the summary of a verifier's contradiction detection from one held-out run; what numbers must accompany the rate?",
+      "kind": "finding",
+      "code": "PH3E25EF6FD59BEF08C0E5-S1-CONTRADICTION_FLAG_RATE_HELDOUT",
+      "answer_key": "Title: Held-out contradiction flagging on a small correlated sample\nKind: finding\nDirective: Report the held-out contradiction result as 17 of 21, with its small correlated sample and uncertain calibration, never as a general detection rate.\nRationale: Few correlated items and an unblinded fixture author make the rate a bounded estimate rather than a general accuracy measure.\nApplies when: Summarising a verifier's held-out contradiction detection from one live run.\nResult: 17 of 21 contradictions were flagged on the held-out arm of the citation-support study.\nDenominator: 21\nDate: 2026-10-08",
+      "source": {
+        "source_id": "pr:136",
+        "path": "pull/136",
+        "commit": "2269f934beb5200b8513c094f103bed10f56811c",
+        "lines": [
+          7,
+          14
+        ]
+      }
+    },
+    {
+      "id": "Q37",
+      "question": "Before refactoring the harness literal, how many non-test files actually branch on it rather than merely mention it?",
+      "kind": "finding",
+      "code": "PH13B8C25F462A7B1B192C-S1-CODEX_LITERAL_COUNTS",
+      "answer_key": "Title: Most non-test code files branch on the codex literal before the refactor\nKind: finding\nDirective: Scope a harness-literal refactor by counting non-test code files that mention the literal and those that branch on it before changing anything.\nRationale: Counting mentions against branching files sizes the duplicated forks a registry must replace and shows how widely the literal is spread.\nApplies when: Estimating how widely a harness-specific literal is spread before refactoring it.\nResult: 31 of the 51 non-test code files that mention codex branch on the literal.\nDenominator: 51\nDate: 2026-10-21",
+      "source": {
+        "source_id": "task:EN-MVHPYZ2OF657",
+        "path": "backlog/archive/en-mvhpyz2of657.md",
+        "commit": "140c898c48f1b492a6b922cc19cca3a083195808",
+        "lines": [
+          39,
+          40
+        ]
+      }
+    },
+    {
+      "id": "Q38",
+      "question": "Need to confirm that newly minted backlog items are well formed before opening a merge request.",
+      "kind": "finding",
+      "code": "PHF16C82F523339B67E662-S1-BACKLOG_LINT_CHECKS_AFTER_MINTING",
+      "answer_key": "Title: Backlog lint and ready checks passed after minting four tasks\nKind: finding\nDirective: After minting backlog tasks, run the backlog lint over all task files, the ready check on each new task, and the scan tests before merging.\nRationale: The merged change recorded these checks as passing, giving a recorded baseline for the new backlog state.\nApplies when: Confirming that newly minted backlog tasks are well formed before a merge.\nResult: Backlog lint passed across all task files, the ready check passed for all four new tasks, and the scan tests passed.\nDenominator: 295\nDate: 2026-10-15",
+      "source": {
+        "source_id": "pr:351",
+        "path": "pull/351",
+        "commit": "daf5546cfc50fbfe8cab6566b32b8e12c51e368c",
+        "lines": [
+          17,
+          17
+        ]
+      }
+    },
+    {
+      "id": "Q39",
+      "question": "I edited the program's rebase and lock code; which test file should I run and what count should pass?",
+      "kind": "finding",
+      "code": "PHE2283E609D15A89FA32D-S1-PROGRAM_SUITE_96_PASS",
+      "answer_key": "Title: Program test file passed 96 tests covering core runtime contracts\nKind: finding\nDirective: After changing program decisions, event contracts, accounting, deadlines, rebase, locks, worktrees or CLI behavior, run the program test file and expect 96 passing tests.\nRationale: The result confirms the runtime contract areas on the merged change, giving a baseline for later edits.\nApplies when: Validating changes to the program runtime's decision, contract, locking or CLI behavior.\nResult: The program test file ran 96 tests, all passing, spanning decision logic, event schemas, budget tracking, time limits, stage rebasing, lock handling, git worktree use and command-line behavior.\nDenominator: 96\nDate: 2026-10-07",
+      "source": {
+        "source_id": "pr:89",
+        "path": "pull/89",
+        "commit": "d50d9dcfece101aa4df48fb08ddf97373a673977",
+        "lines": [
+          11,
+          11
+        ]
+      }
+    },
+    {
+      "id": "Q40",
+      "question": "Before I claim a batch run got cheaper, how many runs in the history actually have a cost figure?",
+      "kind": "finding",
+      "code": "PHB444C20A775B43DBB4B7-S1-COST_RECORDED_IN_ONE_OF_FIVE",
+      "answer_key": "Title: Only one of five batch runs recorded cost\nKind: finding\nDirective: Do not compare cost across batch runs until more runs record it. Check how many runs have a cost field before drawing any cost conclusion.\nRationale: Sparse cost records cannot support comparisons between runs, so any cost figure from a single run is not evidence of a trend.\nApplies when: Reviewing cost or cost per accepted unit across Orbit batch runs in the delivery evidence.\nResult: Only one of five finished batch runs had a recorded cost.\nDenominator: 5\nDate: 2026-10-08",
+      "source": {
+        "source_id": "pr:106",
+        "path": "pull/106",
+        "commit": "66c97694e6bf30780a51f493a553c86c2e0e6f02",
+        "lines": [
+          23,
+          23
+        ]
+      }
+    }
+  ]
+}

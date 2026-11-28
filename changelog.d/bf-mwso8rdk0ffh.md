@@ -1,0 +1,1 @@
+- `orbit update` makes plan mutations report a missing `--input` file by path instead of blaming ownership; symlink and writable-file refusals stay in place. This diagnostic correction has no opt-out.

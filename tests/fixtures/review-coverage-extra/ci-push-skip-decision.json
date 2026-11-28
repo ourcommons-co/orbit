@@ -1,0 +1,5 @@
+{
+  "docs/research/ci-push-skip-decision.md": ["tests/operator-docs.test.mjs"],
+  "docs/research/ci-push-skip-decision.json": ["tests/operator-docs.test.mjs"],
+  "tests/fixtures/ci-timings.json": ["tests/operator-docs.test.mjs"]
+}

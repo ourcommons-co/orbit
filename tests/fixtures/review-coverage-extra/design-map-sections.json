@@ -1,0 +1,3 @@
+{
+  "plugin/lib/config.mjs": "tests/design-map-mcp.test.mjs"
+}

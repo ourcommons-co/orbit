@@ -1,0 +1,1 @@
+- At the next `orbit update`, interactive agent launches refuse a failed worktree ownership query and show its diagnostic; the existing `AGENT_SHARE=1` override still skips reservation.

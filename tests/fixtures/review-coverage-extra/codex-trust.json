@@ -1,0 +1,13 @@
+{
+  "lib/codex-trust.mjs": "tests/codex-trust-write.test.mjs",
+  "chain/codex-agent.mjs": "tests/codex-trust-write.test.mjs",
+  "ops/dispatch_headless.mjs": "tests/codex-trust-write.test.mjs",
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/codex-trust-write.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "tests/helpers/child-status.mjs": [
+    "tests/codex-trust-write.test.mjs",
+    "tests/router-rules.test.mjs"
+  ]
+}

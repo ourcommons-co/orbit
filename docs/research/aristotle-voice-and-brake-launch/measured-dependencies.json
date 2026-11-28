@@ -1,0 +1,366 @@
+{
+  "description": "Installed top-level package manifest inventory, not a portable npm lock. Original npm lock contained temporary local-directory keys and is not used for reconstruction. Manifest hashes do not hash every package file.",
+  "node": "26.3.0",
+  "packages": [
+    {
+      "path": "@anthropic-ai/sandbox-runtime",
+      "name": "@anthropic-ai/sandbox-runtime",
+      "version": "0.0.81",
+      "manifestSha256": "1e88127d62f06db6810703f66716ba6e5373ccc77cc3b99f1af73939814337a1"
+    },
+    {
+      "path": "@huggingface/jinja",
+      "name": "@huggingface/jinja",
+      "version": "0.5.10",
+      "manifestSha256": "56e8711f84653dc2c42baeefda647fd2d15e71f9af859f635517c84749cc121c"
+    },
+    {
+      "path": "@huggingface/transformers",
+      "name": "@huggingface/transformers",
+      "version": "3.8.1",
+      "manifestSha256": "00c02ca357bf03c801f33c9a431c0169b99c1de1e14f2134cabc902cce53d4f3"
+    },
+    {
+      "path": "@img/colour",
+      "name": "@img/colour",
+      "version": "1.1.0",
+      "manifestSha256": "bc38c5097693ed53b91c32f35fb0a52569736c7854ba2eb6d080f3252071f75c"
+    },
+    {
+      "path": "@img/sharp-darwin-arm64",
+      "name": "@img/sharp-darwin-arm64",
+      "version": "0.34.5",
+      "manifestSha256": "58155bcbf12d3937751d3003794b6a54a64c973949be71ae036c9e2cfd993392"
+    },
+    {
+      "path": "@img/sharp-libvips-darwin-arm64",
+      "name": "@img/sharp-libvips-darwin-arm64",
+      "version": "1.2.4",
+      "manifestSha256": "36961cede2dd16bfac3ba20dbd340162e5f06ff0a4c766fb640a3aad2241940b"
+    },
+    {
+      "path": "@isaacs/fs-minipass",
+      "name": "@isaacs/fs-minipass",
+      "version": "4.0.1",
+      "manifestSha256": "ab8c1c2bce664e4c76b1937fa1a28f00ca5231a70cf0c1f78dd473101a9d2a88"
+    },
+    {
+      "path": "@pondwader/socks5-server",
+      "name": "@pondwader/socks5-server",
+      "version": "1.0.10",
+      "manifestSha256": "8eadc55dfb785dd26a477766447a37a0de8fcdb69ca187cf2224318d1386722c"
+    },
+    {
+      "path": "@protobufjs/aspromise",
+      "name": "@protobufjs/aspromise",
+      "version": "1.1.2",
+      "manifestSha256": "4a39ee1c94f6ee038d2944196aa6167785d3429a91727f828a1274262919e2d8"
+    },
+    {
+      "path": "@protobufjs/base64",
+      "name": "@protobufjs/base64",
+      "version": "1.1.2",
+      "manifestSha256": "7ff6a89f566b95c0f21a5a9cb12df5718f0b06ef96d4186a92d650c0849fa2c5"
+    },
+    {
+      "path": "@protobufjs/codegen",
+      "name": "@protobufjs/codegen",
+      "version": "2.0.5",
+      "manifestSha256": "818bf10387c19ab09b3814004ec672ab8d975302cdaf2dd65466bdb604764d65"
+    },
+    {
+      "path": "@protobufjs/eventemitter",
+      "name": "@protobufjs/eventemitter",
+      "version": "1.1.1",
+      "manifestSha256": "d157d364fe4aee21cfd517abff35bca312ff51e6e6e90abdbec16225057e5914"
+    },
+    {
+      "path": "@protobufjs/fetch",
+      "name": "@protobufjs/fetch",
+      "version": "1.1.1",
+      "manifestSha256": "52f997898a745acce5d68751883aad6296bcc2f152468ced0ed30e3c3c5a1c72"
+    },
+    {
+      "path": "@protobufjs/float",
+      "name": "@protobufjs/float",
+      "version": "1.0.2",
+      "manifestSha256": "1cae4ded1bc97375a67fe4608f87ee59990734ea738fabb98e9061ab23669cdf"
+    },
+    {
+      "path": "@protobufjs/path",
+      "name": "@protobufjs/path",
+      "version": "1.1.2",
+      "manifestSha256": "b19802dd696ceb8a4aa4839f35ab1c8312e97693d93485ff3c3e4f19cca183c4"
+    },
+    {
+      "path": "@protobufjs/pool",
+      "name": "@protobufjs/pool",
+      "version": "1.1.0",
+      "manifestSha256": "7a33b609e770020fe1e09690cfebc23bbdd6e1306e3f0dd98ba5048966cb7fec"
+    },
+    {
+      "path": "@protobufjs/utf8",
+      "name": "@protobufjs/utf8",
+      "version": "1.1.2",
+      "manifestSha256": "80fdb6b9f633023846b6cdf352ea795523abcf27affd4d54afd4b50a90a87411"
+    },
+    {
+      "path": "@types/node",
+      "name": "@types/node",
+      "version": "26.6.5",
+      "manifestSha256": "e9bf302124358d90ec233c509c4f9fb2223129b988da8147b5c1bf835f652e86"
+    },
+    {
+      "path": "boolean",
+      "name": "boolean",
+      "version": "3.2.0",
+      "manifestSha256": "f26aa6de8c4a97ae841e579868cf9541b2d49ea043882c8020db9bb69550ec85"
+    },
+    {
+      "path": "chownr",
+      "name": "chownr",
+      "version": "3.0.0",
+      "manifestSha256": "4300e90fdd91ec7035047473c60f880251a9801bd786302729d4277751d3b948"
+    },
+    {
+      "path": "commander",
+      "name": "commander",
+      "version": "12.1.0",
+      "manifestSha256": "4ee3239971f47b1be752b2a9510184a5ece7c2d888890772b6ab69443ce089de"
+    },
+    {
+      "path": "define-data-property",
+      "name": "define-data-property",
+      "version": "1.1.4",
+      "manifestSha256": "bde7f1465b344a24da2b10d2ee99f87edf8e0ecd177c28370b60ad9595de730e"
+    },
+    {
+      "path": "define-properties",
+      "name": "define-properties",
+      "version": "1.2.1",
+      "manifestSha256": "b61b15058833610f17197bfb60847926703e077b180de684ccc50866906f6fb1"
+    },
+    {
+      "path": "detect-libc",
+      "name": "detect-libc",
+      "version": "2.1.2",
+      "manifestSha256": "ee88e5b954fdf3a8480b1d01ef767d68d8ca2c6da269f58c5cf1c5550e9aa2a7"
+    },
+    {
+      "path": "detect-node",
+      "name": "detect-node",
+      "version": "2.1.0",
+      "manifestSha256": "5e6042de425ce3c1057543ea5dd449d83b87736ba39a2b265376b9b85b2423a7"
+    },
+    {
+      "path": "es-define-property",
+      "name": "es-define-property",
+      "version": "1.0.1",
+      "manifestSha256": "3a2cb30dae30a96705dcd9aa2d5fb190cf8200f27badccfa5a81a4374e5708b4"
+    },
+    {
+      "path": "es-errors",
+      "name": "es-errors",
+      "version": "1.3.0",
+      "manifestSha256": "1a0a0bcccc76b915cb64073317312840cf6363e9144b96f406d0059774dd5278"
+    },
+    {
+      "path": "es6-error",
+      "name": "es6-error",
+      "version": "4.1.1",
+      "manifestSha256": "981c98231b3af16d67de31cbbe0e9910d8a5bd01ce57ff5c9662937fdac9af88"
+    },
+    {
+      "path": "escape-string-regexp",
+      "name": "escape-string-regexp",
+      "version": "4.0.0",
+      "manifestSha256": "63763f28aefa6c49e6e6599e44b7c9aa5afd6518ae04bcfa534ff3759ad428e8"
+    },
+    {
+      "path": "flatbuffers",
+      "name": "flatbuffers",
+      "version": "25.9.23",
+      "manifestSha256": "dfdf01a6e56de4400a5722b8e98719cee60f55f7ff306e48fe92487ac51022ae"
+    },
+    {
+      "path": "global-agent",
+      "name": "global-agent",
+      "version": "3.0.0",
+      "manifestSha256": "38c6974657d21f089ba9b9f36a7fe39f0cac3409a6e86c08959b370e40ae9cb1"
+    },
+    {
+      "path": "globalthis",
+      "name": "globalthis",
+      "version": "1.0.4",
+      "manifestSha256": "b0417292023b26946ddbfef45cba32974b744fd65297d37367a97649210493cb"
+    },
+    {
+      "path": "gopd",
+      "name": "gopd",
+      "version": "1.2.0",
+      "manifestSha256": "33ace32dc861f6da9d1fd9d0a44c66e8c6ff3b13358d070683c1c2978ff5f19f"
+    },
+    {
+      "path": "guid-typescript",
+      "name": "guid-typescript",
+      "version": "1.0.9",
+      "manifestSha256": "ed86856ee95fe87eadd8552b6803a85b7fb4f6cce08603bf9c8385972b5badb6"
+    },
+    {
+      "path": "has-property-descriptors",
+      "name": "has-property-descriptors",
+      "version": "1.0.2",
+      "manifestSha256": "59a91e2cf32e4303d248708999a9ec3afd8e3649a87ba7abcf2177dc1984e3d5"
+    },
+    {
+      "path": "json-stringify-safe",
+      "name": "json-stringify-safe",
+      "version": "5.0.1",
+      "manifestSha256": "6622222846385e97eccb23d565553009037ee5e185392361f9677b58cdf29bf3"
+    },
+    {
+      "path": "kokoro-js",
+      "name": "kokoro-js",
+      "version": "1.2.1",
+      "manifestSha256": "20d193e8779551ecd99273509c3444315b5527e5aa04c6705507ece742af6d29"
+    },
+    {
+      "path": "long",
+      "name": "long",
+      "version": "5.3.2",
+      "manifestSha256": "982e554a35d140981c7962fbba77855563e5890de200f8dc0a249135e4d9acb8"
+    },
+    {
+      "path": "matcher",
+      "name": "matcher",
+      "version": "3.0.0",
+      "manifestSha256": "6f835fb6d2fb8e50356ee604d2fb2eda6d7227575d7d172d8bf2636fd7176cf3"
+    },
+    {
+      "path": "minipass",
+      "name": "minipass",
+      "version": "7.1.3",
+      "manifestSha256": "b8ab116187d5e9375d494f17437eb862cbee4b329c21f15412c6a5170ec2f55c"
+    },
+    {
+      "path": "minizlib",
+      "name": "minizlib",
+      "version": "3.1.0",
+      "manifestSha256": "3e3b206f94f3bd444f18fed847d8caeacb84925c628ae3d87805bc1dd6c4c470"
+    },
+    {
+      "path": "node-forge",
+      "name": "node-forge",
+      "version": "1.4.0",
+      "manifestSha256": "a907bca8a62d97478062f2bd8ed5cd47d00b79385d3f08a8cad1c3bd7e3eb5bf"
+    },
+    {
+      "path": "object-keys",
+      "name": "object-keys",
+      "version": "1.1.1",
+      "manifestSha256": "60128330481888bf0e83a713699bee6668c5948821ef06106d8c9613b6081b45"
+    },
+    {
+      "path": "onnxruntime-common",
+      "name": "onnxruntime-common",
+      "version": "1.21.0",
+      "manifestSha256": "5b762baf33234e76ea922ee7a13e80780035f2799b7608c4f3a58b41dbd69d48"
+    },
+    {
+      "path": "onnxruntime-node",
+      "name": "onnxruntime-node",
+      "version": "1.21.0",
+      "manifestSha256": "0956b483c9f285a2cbfff3cbb9b15540ed8e2b00523c2e39ed9d5aa0b10415ae"
+    },
+    {
+      "path": "onnxruntime-web",
+      "name": "onnxruntime-web",
+      "version": "1.22.0-dev.20250409-89f8206ba4",
+      "manifestSha256": "02f25f8c2c4f090efee69090b9264776f5593123ae2172b862fe9b942bbddeac"
+    },
+    {
+      "path": "phonemizer",
+      "name": "phonemizer",
+      "version": "1.2.1",
+      "manifestSha256": "997824e7b16a1d30b000256146f4d8251eb1348823640bfa251b56ef5678a060"
+    },
+    {
+      "path": "platform",
+      "name": "platform",
+      "version": "1.3.6",
+      "manifestSha256": "ecc6885e62cf6165cc61e7f7b67e344508b6126fbbd87e4a44d918de5b9b0a1a"
+    },
+    {
+      "path": "protobufjs",
+      "name": "protobufjs",
+      "version": "7.6.6",
+      "manifestSha256": "0e56b70de03bffc143e74311b42ae22b557370a4a1f4b5066568fbc77857639a"
+    },
+    {
+      "path": "roarr",
+      "name": "roarr",
+      "version": "2.15.4",
+      "manifestSha256": "bfd5e2b456ec3a764a4536c672b99f640a5c9f7837fa25d082b4db1014bfd979"
+    },
+    {
+      "path": "semver",
+      "name": "semver",
+      "version": "7.8.5",
+      "manifestSha256": "7c94cb7f2a53c27b20d76386ec144c062894dbcc909cfabd0f728c37874b1776"
+    },
+    {
+      "path": "semver-compare",
+      "name": "semver-compare",
+      "version": "1.0.0",
+      "manifestSha256": "d7086cbb819f98d9b553786a4f1497147a9baa03b8f94d3dabbfdd5955b07b97"
+    },
+    {
+      "path": "serialize-error",
+      "name": "serialize-error",
+      "version": "7.0.1",
+      "manifestSha256": "e133c1181679208ef8238554f09c57e37bf31b808d57ab9be8b8673d87978417"
+    },
+    {
+      "path": "sharp",
+      "name": "sharp",
+      "version": "0.34.5",
+      "manifestSha256": "e6be69319929151be3aa240bf1485f25a3477cb6d2286f92510b9fceb3cbef26"
+    },
+    {
+      "path": "sprintf-js",
+      "name": "sprintf-js",
+      "version": "1.1.3",
+      "manifestSha256": "c97349295cae4e40a6f16a26096330997257c00be67bd8fd0ac3391719e4ee5f"
+    },
+    {
+      "path": "tar",
+      "name": "tar",
+      "version": "7.5.22",
+      "manifestSha256": "31b18f4fb83ba7183f54fa9e2cdca610897108c37ba80570c2c6fa7ccf112d97"
+    },
+    {
+      "path": "type-fest",
+      "name": "type-fest",
+      "version": "0.13.1",
+      "manifestSha256": "a674cfb9da871e044b5287394b5245d6d2f26d5f0d6e5f7dc375fcbb20bc9cfb"
+    },
+    {
+      "path": "undici-types",
+      "name": "undici-types",
+      "version": "8.9.0",
+      "manifestSha256": "7f3c1a0498b1b7f74402f76d2958bf5a35fc89403036188dc5f8ede1b4e0638b"
+    },
+    {
+      "path": "yallist",
+      "name": "yallist",
+      "version": "5.0.0",
+      "manifestSha256": "1b9d47057ce39814531ff93f668823b4fa03e7d23945449c274a1ff6d4cc297f"
+    },
+    {
+      "path": "zod",
+      "name": "zod",
+      "version": "3.25.76",
+      "manifestSha256": "70eedbe34fd52385a4ae2f3e5759b19682189f0118ea73a6e7c32c677f61668e"
+    }
+  ]
+}

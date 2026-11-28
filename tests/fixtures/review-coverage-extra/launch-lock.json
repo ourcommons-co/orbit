@@ -1,0 +1,19 @@
+{
+  "plugin/lib/launch-lock.mjs": [
+    "tests/adopt.test.mjs",
+    "tests/chain-isolation.test.mjs",
+    "tests/chain-usage.test.mjs",
+    "tests/design-map-study.test.mjs",
+    "tests/launch-agent.test.mjs",
+    "tests/ops-backlog.test.mjs",
+    "tests/ops-tooling.test.mjs",
+    "tests/ops-ui.test.mjs",
+    "tests/program-boundary.test.mjs",
+    "tests/program-check.test.mjs",
+    "tests/program-dry-launch.test.mjs",
+    "tests/program-state.test.mjs",
+    "tests/program.test.mjs",
+    "tests/ready.test.mjs",
+    "tests/run.test.mjs"
+  ]
+}

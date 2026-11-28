@@ -1,0 +1,470 @@
+{
+  "schema": "project-memory-outcome/selection/1",
+  "task": "RS-MWYZRQLIA10N",
+  "registered": "2026-11-28",
+  "repository_head": "24642cedc2e586bfd608ae92b1c6d99ce6b82e72",
+  "status": "registered",
+  "sample": {
+    "rule": "Each task whose first headless run on this machine started in [since, until), whose file on main is DONE and does not name EN-MWYXU5YGEKC2; ordered by sha256(salt+id); first 30 sampled, the 31st is the smoke item",
+    "salt": "selection/1:",
+    "since": "2026-11-18T10:20:04Z",
+    "until": "2026-11-27T14:00:00Z",
+    "population": 110,
+    "excluded": {
+      "not_done": 1,
+      "study_initiative": 4,
+      "no_task_file": 0,
+      "earlier_run": 0
+    },
+    "tasks": [
+      {
+        "id": "EN-MWX9MMD2PPTS",
+        "run": "en-mwx9mmd2ppts-20261127T101219Z-1bcc",
+        "dispatched": "2026-11-27T10:12:19Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "ccdb6be9dad1dab56c48b5277fa5343da8f049de",
+        "kind": "feature",
+        "candidates": 27
+      },
+      {
+        "id": "T-MWQ5YKXK3JBU",
+        "run": "t-mwq5ykxk3jbu-20261123T231155Z-91b6",
+        "dispatched": "2026-11-23T23:11:55Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "30786e618aedd6aedbcf738fc23a278675da8ae4",
+        "kind": "docs",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWOCD1YRRRG0",
+        "run": "bf-mwocd1yrrrg0-20261122T225347Z-d94d",
+        "dispatched": "2026-11-22T22:53:47Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "be88f5a1308e54b082157ddf2a7601922943103a",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWOCD7X8IPKC",
+        "run": "bf-mwocd7x8ipkc-20261121T110525Z-795a",
+        "dispatched": "2026-11-21T11:05:25Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "33fce2000651a6c028c90bbc05bce6b5f3181c10",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWQ2Y1GMR9DA",
+        "run": "bf-mwq2y1gmr9da-20261121T081847Z-c39d",
+        "dispatched": "2026-11-21T08:18:47Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "294e767efc7735e6247b1be6c37470c9c48f8c8b",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "T-MWY2FDUHFAZW",
+        "run": "t-mwy2fduhfazw-20261127T003541Z-694c",
+        "dispatched": "2026-11-27T00:35:41Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "06d49e15b6420aab2d59a612b883b8d1086ab679",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MW22ND8Y5YV2",
+        "run": "bf-mw22nd8y5yv2-20261123T133252Z-9e61",
+        "dispatched": "2026-11-23T13:32:52Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "30786e618aedd6aedbcf738fc23a278675da8ae4",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWT98AZAU16Q",
+        "run": "bf-mwt98azau16q-20261124T003342Z-fed6",
+        "dispatched": "2026-11-24T00:33:42Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "d3757eb7451186930c6f3a5067b28858d196aad8",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWSO8RVYBVTR",
+        "run": "bf-mwso8rvybvtr-20261123T063606Z-db6d",
+        "dispatched": "2026-11-23T06:36:06Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "7b99d1d307a3405c656f12543f374e8a2a0c84d7",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWSO8RN3NURT",
+        "run": "bf-mwso8rn3nurt-20261123T062301Z-d3db",
+        "dispatched": "2026-11-23T06:23:01Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "7b99d1d307a3405c656f12543f374e8a2a0c84d7",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWSO8QUCCWH9",
+        "run": "bf-mwso8quccwh9-20261123T045130Z-dc48",
+        "dispatched": "2026-11-23T04:51:30Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "7b99d1d307a3405c656f12543f374e8a2a0c84d7",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "T-MWITGRNSMIV7",
+        "run": "t-mwitgrnsmiv7-20261122T031931Z-9d70",
+        "dispatched": "2026-11-22T03:19:31Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "33fce2000651a6c028c90bbc05bce6b5f3181c10",
+        "kind": "feature",
+        "candidates": 27
+      },
+      {
+        "id": "T-MW2ALA3B5DYA",
+        "run": "t-mw2ala3b5dya-20261123T191254Z-78c3",
+        "dispatched": "2026-11-23T19:12:54Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "30786e618aedd6aedbcf738fc23a278675da8ae4",
+        "kind": "hook",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWN35RU17M49",
+        "run": "bf-mwn35ru17m49-20261119T123810Z-e0ac",
+        "dispatched": "2026-11-19T12:38:10Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "479c66c37647914db3b6c2550618d12872200a8b",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "T-MW30UAD8KCRF",
+        "run": "t-mw30uad8kcrf-20261121T140901Z-6853",
+        "dispatched": "2026-11-21T14:09:01Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "33fce2000651a6c028c90bbc05bce6b5f3181c10",
+        "kind": "feature",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWNFX5O4QDLP",
+        "run": "bf-mwnfx5o4qdlp-20261120T015352Z-b2eb",
+        "dispatched": "2026-11-20T01:53:52Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "e6494894b75d4b39cb03ac47bfe0d270fc312118",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWAO0WXAS31V",
+        "run": "bf-mwao0wxas31v-20261123T123338Z-5aa0",
+        "dispatched": "2026-11-23T12:33:38Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "30786e618aedd6aedbcf738fc23a278675da8ae4",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "T-MWN0DTZNNNI8",
+        "run": "t-mwn0dtznnni8-20261123T225308Z-35da",
+        "dispatched": "2026-11-23T22:53:08Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "30786e618aedd6aedbcf738fc23a278675da8ae4",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWOLXMWFKEW1",
+        "run": "bf-mwolxmwfkew1-20261122T231147Z-1eb1",
+        "dispatched": "2026-11-22T23:11:47Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "be88f5a1308e54b082157ddf2a7601922943103a",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "EN-MWX9MMSK128U",
+        "run": "en-mwx9mmsk128u-20261127T111005Z-ae85",
+        "dispatched": "2026-11-27T11:10:05Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "ccdb6be9dad1dab56c48b5277fa5343da8f049de",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWSO8QNFBKG2",
+        "run": "bf-mwso8qnfbkg2-20261123T053730Z-159c",
+        "dispatched": "2026-11-23T05:37:30Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "7b99d1d307a3405c656f12543f374e8a2a0c84d7",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "NF-MWYB9589QOU9",
+        "run": "nf-mwyb9589qou9-20261127T084538Z-94c2",
+        "dispatched": "2026-11-27T08:45:38Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "9a71d22224e45d8db32e8fa8445d25909c662fda",
+        "kind": "feature",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWOCD5PE7MDU",
+        "run": "bf-mwocd5pe7mdu-20261121T092107Z-7255",
+        "dispatched": "2026-11-21T09:21:07Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "e6f6e2738b2ea466646b1f09a261262e612d43a2",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWSO8T52KAJ7",
+        "run": "bf-mwso8t52kaj7-20261123T081945Z-a5c9",
+        "dispatched": "2026-11-23T08:19:45Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "7b99d1d307a3405c656f12543f374e8a2a0c84d7",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MW1TUJOODN5Y",
+        "run": "bf-mw1tujoodn5y-20261123T212347Z-aa5b",
+        "dispatched": "2026-11-23T21:23:47Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "30786e618aedd6aedbcf738fc23a278675da8ae4",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWX9MNRAR3RJ",
+        "run": "bf-mwx9mnrar3rj-20261127T095248Z-da48",
+        "dispatched": "2026-11-27T09:52:48Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "53f9a287dbb40146140d950203dc2f59d57c85c0",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "T-MWLSIY4OZLO2",
+        "run": "t-mwlsiy4ozlo2-20261119T101954Z-646b",
+        "dispatched": "2026-11-19T10:19:54Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "14cfb2f5df022049d36535261811c9d977451298",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "EN-MWN35XWZIH4K",
+        "run": "en-mwn35xwzih4k-20261119T133603Z-1313",
+        "dispatched": "2026-11-19T13:36:03Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "479c66c37647914db3b6c2550618d12872200a8b",
+        "kind": "feature",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWLPSYELY0DZ",
+        "run": "bf-mwlpsyely0dz-20261124T021139Z-f364",
+        "dispatched": "2026-11-24T02:11:39Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "c09748e91a6792259457b8ad90d4d149871f99bd",
+        "kind": "bugfix",
+        "candidates": 27
+      },
+      {
+        "id": "BF-MWOCDBYN0GZH",
+        "run": "bf-mwocdbyn0gzh-20261121T112532Z-8c58",
+        "dispatched": "2026-11-21T11:25:32Z",
+        "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+        "task_commit": "33fce2000651a6c028c90bbc05bce6b5f3181c10",
+        "kind": "bugfix",
+        "candidates": 27
+      }
+    ]
+  },
+  "candidates": {
+    "index_revision": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+    "memory_head": "edfabe37d5ae864c877f4c72b2fa855d6c844d72",
+    "lessons": 27,
+    "sha256": [
+      "53a27adb84ed8f6ae0e200de11a857d9af45f7d6f03006934774d995f67451c5",
+      "5236cf24ac073997d2575647469d8170e269611b1db354680326ed779c14c7f1",
+      "71adc7ac8351c25415e97cfb683fa0c11e00a96d1453f45c7332677dee04eb0c",
+      "2d394b08141119ce6bc71954489bd480914c60f4e5d4fbbb4c903771821b0e6e",
+      "8e9345b76ec8064292d11f29edeb50282fe1dbdc75637203901bda000631254c",
+      "7873738f1f3cf108984e6819f5876a151678ba93956d1a10511c35cd31669d8f",
+      "94454c5e3d0ded80017ce054c30c30b728fc817f09f0c299e868816f11ff2c46",
+      "216ede110456a5c5b2c9d22a451aabdebd52f5c05788f199b512358e62885639",
+      "cac614a99da4f03fb1cc1a06090d68998766167161c8cc9fe6777e6b59210b34",
+      "b48b3da027595e26e616af6b4332f3115f07e85dd1ce1a1cb01f07dd9b71bad7",
+      "ff80549cf88659a7426452a52171f00d3624642d80f96e933f6c1e6db224125e",
+      "2b714c00aa81f9382d6c61f8fc245055355dd5839995adf50813ca63ae74ecb1",
+      "f54b8a27c9ddc7b036c163f74b7f20c1ea9fcd5d27b5d2d8ca62575681f99311",
+      "839350a67f8e3d24725c6ba43fd3af0d8e9539977daeb6fd01e3bb628da8c2bb",
+      "3837b44b861d08c19606aae54f6d1fdc0fbf29222426dd4e34cde90d45be6197",
+      "7f71e26916d3620cb77e13eb54b3e63ba6abb208b13cddfd592563318a683f46",
+      "04ae8d026a33d1731a189c6b41182b5cbcd3b7aae3e3cc5218abcc56c330aec0",
+      "e49d03fcede5ba78531de98190918b27827f250fdd499e0e7c44baf2dd149c70",
+      "b995336ad92ab611a62829a073416365b1ae0cb0e90fc917c1cb39ab0c8cb4f6",
+      "fa5b29e97af2d0e20365485006132801d67152db39f126f9431435a4371bfd1b",
+      "dde348024cd396163dbd13b89c88f704b439a0d309581e6915f035611062921a",
+      "77badec0f9f2d436a1366a1e3703ce7284b46ada0acd13a9cc46ec035a9552cd",
+      "bb680c39844d4e96a1f0e3ed01bc8a241e506f23a0ce89658cd2ee9e5de25402",
+      "e395566490914a5dbf9a6639217ad086cb02eb161bb4fc01244525e330f874f3",
+      "ca3a62e8001738b85b110d5cc986742f65e6cd6e2129bbdb82108813e2ca6cbc",
+      "b6c0d9772efaa5037c998454fb9aa2c4356a7758a45ee1fd247e0ebc6051d029",
+      "8fe17a605786d3e1effa6cc4c45278df39d6b00c4128905bb481630c068e172f"
+    ],
+    "scope_from": "RS-MWYZRQ13MSTU"
+  },
+  "selectors": [
+    {
+      "id": "none",
+      "paid": false,
+      "reads": "nothing: the agent gets the index only and injects no lesson",
+      "via": "selectNone",
+      "module": null,
+      "model": null,
+      "question_sha256": null,
+      "door": null
+    },
+    {
+      "id": "scope-only",
+      "paid": false,
+      "reads": "applies.paths and applies.kinds proposed by RS-MWYZRQ13MSTU, against the task kind and spec write set; both must hold where set",
+      "via": "selectScope",
+      "module": null,
+      "model": null,
+      "question_sha256": null,
+      "door": null
+    },
+    {
+      "id": "jev",
+      "paid": true,
+      "reads": "the task query and, per lesson, its name, hook and scope; ranked by Noul, kept at or above jev_noul_min",
+      "via": "createJevReranker",
+      "module": "ops/design_map_jev.mjs",
+      "model": "jev-1.14.0",
+      "question_sha256": "5d6998af0ce0d9b39c81af6a1ef10ad0a0934954afe19d296c1fb70d983a2a2b",
+      "door": "typesafe"
+    },
+    {
+      "id": "strong-model",
+      "paid": true,
+      "reads": "the task file, its criteria and write set, and every candidate's name, hook, scope and body; returns at most 5 codes",
+      "via": "claude -p, isolated, structured output",
+      "module": null,
+      "model": "opus",
+      "question_sha256": null,
+      "door": null
+    }
+  ],
+  "runs_per_selector": 3,
+  "metrics": [
+    "recall_at_3",
+    "recall_at_5",
+    "precision",
+    "bytes",
+    "latency_ms",
+    "cost_usd",
+    "agreement"
+  ],
+  "caps": {
+    "lessons": 5,
+    "bytes": 6144
+  },
+  "thresholds": [
+    {
+      "name": "recall_at_5_min",
+      "value": 0.8,
+      "source": "delivery-note",
+      "derived_from": []
+    },
+    {
+      "name": "judge_margin_over_scope",
+      "value": 0.15,
+      "source": "delivery-note",
+      "derived_from": []
+    },
+    {
+      "name": "margin_over_none",
+      "value": 0.15,
+      "source": "registered",
+      "derived_from": []
+    },
+    {
+      "name": "jev_noul_min",
+      "value": 0.5,
+      "source": "registered",
+      "derived_from": []
+    },
+    {
+      "name": "min_gold_tasks",
+      "value": 10,
+      "source": "registered",
+      "derived_from": []
+    }
+  ],
+  "decision_rule": "qualifies for gate A's online arm: a judge has recall_at_5 >= 0.80 and >= scope-only + 0.15; else scope-only: scope-only recall_at_5 >= none + 0.15; else neither. Recall within the capped picks; fewer than 10 marked tasks needing a lesson gives no verdict",
+  "request_ceiling": {
+    "jev": 4914,
+    "strong-model": 91
+  },
+  "throttle": {
+    "resumes": 1,
+    "pause_minutes": 10,
+    "from": "the stopped selector call: the task it stopped on, re-sent whole",
+    "earlier_answers": "the stopped call's partial answers are discarded and its requests still count against the ceiling",
+    "budget": "the second segment has what the first left of the ceiling and the cap",
+    "second_stop": "a second stop ends the run inconclusive: no verdict"
+  },
+  "smoke": [
+    {
+      "selector": "jev",
+      "item": "EN-MWYB7VFH1BHX",
+      "outside_sample": true,
+      "at": "2026-11-27T14:21:38Z",
+      "requests": 27,
+      "input_tokens": 16189,
+      "cost_usd": 0.00068,
+      "latency_ms": 389,
+      "picked": 0,
+      "outcome": "ok",
+      "model": "jev-1.14.0"
+    },
+    {
+      "selector": "strong-model",
+      "item": "EN-MWYB7VFH1BHX",
+      "outside_sample": true,
+      "at": "2026-11-27T14:21:38Z",
+      "requests": 1,
+      "input_tokens": null,
+      "cost_usd": 0.19324,
+      "latency_ms": 11231,
+      "picked": 5,
+      "outcome": "ok",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "proposed_cap_usd": 35.3,
+  "cap_basis": "2 x the smoke cost a call of each paid selector x (30 tasks x 3 runs + 1 resume re-send), rounded up to the cent",
+  "marking_sheet": ".orbit/studies/project-memory-outcome/selection-sheet.md",
+  "marking_sheet_rows": 30,
+  "marking_sheet_sha256": "ba0220db0cda9562ad2568c335d08e711980f4cdd51ff3658edc63cf63dfaf78",
+  "amendments": [],
+  "limits": [
+    "Jev is asked the design map's registered question unchanged (createJevReranker pins it): a catalog-of-guidance question read here as lesson relevance",
+    "Jev sees one line a lesson (name, hook, scope); the strong model reads every body, so the two judges see different evidence by design",
+    "scope-only reads applies proposed by one agent pass (RS-MWYZRQ13MSTU), not operator-approved fields; 5 of the 27 indexed lessons carry a scope",
+    "Every sampled task saw the same index (the 2026-11-18 swap), so the study says nothing about a changing store",
+    "Gold marks are one operator's reading of past tasks, made once; no second marker measures their agreement",
+    "The strong model runs through the operator's Claude Code sign-in; its cost is the CLI's reported total_cost_usd, not an invoice"
+  ]
+}

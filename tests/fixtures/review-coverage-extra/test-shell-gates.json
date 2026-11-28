@@ -1,0 +1,14 @@
+{
+  "tests/helpers/probe.mjs": [
+    "tests/ops-worktrees.test.mjs",
+    "tests/ops-ui.test.mjs"
+  ],
+  "tests/ops-ui.test.mjs": "tests/static-safety.test.mjs",
+  "tests/installed-copy.test.mjs": "tests/static-safety.test.mjs",
+  "tests/pty-run-teardown.test.mjs": "tests/static-safety.test.mjs",
+  "tests/open-view-teardown.test.mjs": "tests/static-safety.test.mjs",
+  "tests/ops-menu-pty-teardown.test.mjs": "tests/static-safety.test.mjs",
+  "tests/helpers/worktree-refresh-fixture.mjs": "tests/static-safety.test.mjs",
+  "tests/helpers/sibling-producer-fixture.mjs": "tests/static-safety.test.mjs",
+  "tests/helpers/trash-recovery.mjs": "tests/static-safety.test.mjs"
+}

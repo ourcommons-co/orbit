@@ -1,0 +1,214 @@
+{
+ "version": 1,
+ "opened": "2026-11-24T10:51:45.048Z",
+ "thresholds": {
+  "jev": 0.08,
+  "haiku": 0.2,
+  "fileRule": 0.5
+ },
+ "spend": {
+  "jev": 0.007704102000000001,
+  "haiku": 0.21383362,
+  "fileRule": 0
+ },
+ "stops": [],
+ "verdict": "fail",
+ "fit": {
+  "jev": {
+   "pairs": 99,
+   "impacts": 14,
+   "told": 95,
+   "found": 14,
+   "correct": 18,
+   "recall": 1,
+   "recall_wilson": [
+    0.784689,
+    1
+   ],
+   "recall_boot": [
+    1,
+    1
+   ],
+   "precision": 0.0480329368709973,
+   "threshold": 0.08,
+   "cost_per_correct": 0.00020577195512820514
+  },
+  "haiku": {
+   "pairs": 99,
+   "impacts": 14,
+   "told": 66,
+   "found": 14,
+   "correct": 47,
+   "recall": 1,
+   "recall_wilson": [
+    0.784689,
+    1
+   ],
+   "recall_boot": [
+    1,
+    1
+   ],
+   "precision": 0.11960700555318247,
+   "threshold": 0.2,
+   "cost_per_correct": 0.002187332446808511
+  },
+  "fileRule": {
+   "pairs": 99,
+   "impacts": 14,
+   "told": 38,
+   "found": 9,
+   "correct": 65,
+   "recall": 0.6428571428571429,
+   "recall_wilson": [
+    0.387644,
+    0.836553
+   ],
+   "recall_boot": [
+    0.38461538461538464,
+    0.8666666666666667
+   ],
+   "precision": 0.23684210526315788,
+   "threshold": 0.5,
+   "cost_per_correct": 0
+  }
+ },
+ "held": {
+  "jev": {
+   "pairs": 108,
+   "impacts": 12,
+   "told": 100,
+   "found": 12,
+   "correct": 20,
+   "recall": 1,
+   "recall_wilson": [
+    0.757506,
+    1
+   ],
+   "recall_boot": [
+    1,
+    1
+   ],
+   "precision": 0.04985805535841021,
+   "threshold": 0.08,
+   "cost_per_correct": 0.0002000103403846154
+  },
+  "haiku": {
+   "pairs": 108,
+   "impacts": 12,
+   "told": 72,
+   "found": 12,
+   "correct": 48,
+   "recall": 1,
+   "recall_wilson": [
+    0.757506,
+    1
+   ],
+   "recall_boot": [
+    1,
+    1
+   ],
+   "precision": 0.10474652087475154,
+   "threshold": 0.2,
+   "cost_per_correct": 0.0023131040625000003
+  },
+  "fileRule": {
+   "pairs": 108,
+   "impacts": 12,
+   "told": 38,
+   "found": 10,
+   "correct": 78,
+   "recall": 0.7117437722419928,
+   "recall_wilson": [
+    0.551969,
+    0.953035
+   ],
+   "recall_boot": [
+    0.3305785123966942,
+    1
+   ],
+   "precision": 0.2631578947368421,
+   "threshold": 0.5,
+   "cost_per_correct": 0
+  }
+ },
+ "jev_by_stratum": {
+  "plan": {
+   "pairs": 1,
+   "impacts": 1,
+   "found": 1,
+   "told": 1
+  },
+  "code": {
+   "pairs": 57,
+   "impacts": 10,
+   "found": 10,
+   "told": 55
+  },
+  "docs": {
+   "pairs": 20,
+   "impacts": 1,
+   "found": 1,
+   "told": 20
+  },
+  "none": {
+   "pairs": 30,
+   "impacts": 0,
+   "found": 0,
+   "told": 24
+  }
+ },
+ "jev_by_provider": {
+  "claude": {
+   "pairs": 18,
+   "impacts": 4,
+   "found": 4,
+   "told": 18
+  },
+  "codex": {
+   "pairs": 58,
+   "impacts": 4,
+   "found": 4,
+   "told": 50
+  },
+  "unknown": {
+   "pairs": 28,
+   "impacts": 4,
+   "found": 4,
+   "told": 28
+  },
+  "mirror": {
+   "pairs": 4,
+   "impacts": 0,
+   "found": 0,
+   "told": 4
+  }
+ },
+ "jev_by_source": {
+  "run": {
+   "pairs": 80,
+   "impacts": 8,
+   "found": 8,
+   "told": 72
+  },
+  "branch": {
+   "pairs": 28,
+   "impacts": 4,
+   "found": 4,
+   "told": 28
+  }
+ },
+ "jev_by_told": {
+  "true": {
+   "pairs": 58,
+   "impacts": 10,
+   "found": 10,
+   "told": 54
+  },
+  "false": {
+   "pairs": 50,
+   "impacts": 2,
+   "found": 2,
+   "told": 46
+  }
+ }
+}

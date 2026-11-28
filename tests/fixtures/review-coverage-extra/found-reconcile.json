@@ -1,0 +1,5 @@
+{
+  "ops/found.mjs": "tests/found-reconcile.test.mjs",
+  "ops/unblock_queue.mjs": "tests/found-reconcile.test.mjs",
+  "ops/unblock_view.mjs": "tests/found-reconcile.test.mjs"
+}

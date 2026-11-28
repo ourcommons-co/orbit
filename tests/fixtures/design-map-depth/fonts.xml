@@ -1,0 +1,5 @@
+<pdf2xml><page number="1">
+<fontspec id="0" size="10" family="Regular"/><fontspec id="1" size="12" family="Regular"/><fontspec id="2" size="11" family="Bold"/>
+<text font="1"><b>Queue safety</b></text><text font="1">Retry boundaries</text><text font="2">Too small</text><text font="1">Sentence.</text>
+<text font="0">regular body words repeated many times to determine the modal body font size and avoid a header-heavy page</text>
+</page></pdf2xml>

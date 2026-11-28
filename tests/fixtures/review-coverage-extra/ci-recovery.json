@@ -1,0 +1,6 @@
+{
+  "chain/playbook.mjs": "tests/operator-docs.test.mjs",
+  "ops/einstein_scan.mjs": "tests/operator-docs.test.mjs",
+  "docs/BATCH.md": ["tests/operator-help.test.mjs", "tests/yolo-briefs.test.mjs"],
+  "tests/helpers/ci-evidence.mjs": "tests/operator-docs.test.mjs"
+}

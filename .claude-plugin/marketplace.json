@@ -1,0 +1,12 @@
+{
+  "name": "orbit",
+  "owner": { "name": "Orbit" },
+  "metadata": { "description": "Orbit's Claude Code plugin, served from the local Orbit checkout (install.sh registers it)." },
+  "plugins": [
+    {
+      "name": "orbit",
+      "source": "./plugin",
+      "description": "Orbit's generic hooks (launch-checkout and worktree-isolation guards, memory index guard and lint, session log, installed-copy guard, handoff loader), /memory-consolidate and /handoff."
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "ops/activity.mjs": "tests/ops-ui.test.mjs",
+  "ops/agent_holds.mjs": [
+    "tests/aristotle-session.test.mjs",
+    "tests/ops-backlog.test.mjs",
+    "tests/ops-brainstorm.test.mjs",
+    "tests/ops-codex.test.mjs",
+    "tests/ops-tooling.test.mjs"
+  ],
+  "ops/backlog_cli.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/backlog-refresh.test.mjs",
+    "tests/found-reconcile.test.mjs",
+    "tests/ops-einstein.test.mjs",
+    "tests/ops-tooling.test.mjs",
+    "tests/orbit-skills.test.mjs",
+    "tests/path-safety.test.mjs",
+    "tests/program-state.test.mjs",
+    "tests/state-safety.test.mjs",
+    "tests/unblock.test.mjs",
+    "tests/voyager-design.test.mjs"
+  ],
+  "ops/backlog_map.mjs": [
+    "tests/backlog-map-render.test.mjs",
+    "tests/ops-backlog.test.mjs"
+  ],
+  "ops/backlog_mint_brief.mjs": "tests/brainstorm-brief.test.mjs",
+  "ops/backlog_view.mjs": [
+    "tests/backlog-cli.test.mjs",
+    "tests/backlog-refresh.test.mjs",
+    "tests/for-you-preview.test.mjs",
+    "tests/ops-memory-view.test.mjs"
+  ],
+  "ops/batch_claims.mjs": "tests/ops-chain-watch.test.mjs",
+  "ops/brainstorm.mjs": [
+    "tests/aristotle-research.test.mjs",
+    "tests/harnesses.test.mjs",
+    "tests/ops-backlog.test.mjs",
+    "tests/ops-einstein.test.mjs",
+    "tests/ops-tooling-agent-holds.test.mjs",
+    "tests/rule-guard.test.mjs",
+    "tests/worktree-owner.test.mjs"
+  ],
+  "ops/brainstorm_brief.mjs": [
+    "tests/brainstorm-brief.test.mjs",
+    "tests/ops-einstein.test.mjs",
+    "tests/templates.test.mjs",
+    "tests/yolo-briefs.test.mjs"
+  ],
+  "ops/chain_watch.mjs": "tests/ops-program-watch.test.mjs",
+  "ops/clean_view.mjs": [
+    "tests/ops-brainstorm.test.mjs",
+    "tests/ops-chain-watch.test.mjs",
+    "tests/ops-program-watch.test.mjs",
+    "tests/ops-tooling-agent-holds.test.mjs",
+    "tests/ops-worktrees.test.mjs"
+  ],
+  "ops/design_map.mjs": [
+    "tests/design-map-dedup.test.mjs",
+    "tests/design-map-study.test.mjs"
+  ],
+  "ops/design_map_assemble.mjs": "tests/design-map-rfc-citation-ranges.test.mjs",
+  "ops/design_map_distill.mjs": "tests/design-map-dev.test.mjs",
+  "ops/design_map_embeddings.mjs": [
+    "tests/design-map-brief.test.mjs",
+    "tests/design-map-jev-production.test.mjs",
+    "tests/design-map-mcp.test.mjs",
+    "tests/design-map-project.test.mjs",
+    "tests/design-map-setup.test.mjs"
+  ],
+  "ops/design_map_merge.mjs": "tests/design-map-project.test.mjs",
+  "ops/design_map_rfc.mjs": [
+    "tests/design-map-rfc-citation-ranges.test.mjs",
+    "tests/design-map-rfc-procedure-repair.test.mjs"
+  ],
+  "ops/design_map_sources.mjs": "tests/design-map-project.test.mjs",
+  "ops/design_map_vectors.mjs": [
+    "tests/design-map-dedup.test.mjs",
+    "tests/design-map-jev-production.test.mjs"
+  ],
+  "ops/einstein_brief.mjs": "tests/design-map-brief.test.mjs",
+  "ops/einstein_pool.mjs": [
+    "tests/einstein-brief.test.mjs",
+    "tests/ops-einstein.test.mjs"
+  ],
+  "ops/for_you.mjs": "tests/ops-latency.test.mjs",
+  "ops/hand_out.mjs": "tests/ready.test.mjs",
+  "ops/help_view.mjs": "tests/ops-backlog.test.mjs",
+  "ops/load.mjs": "tests/load-forecast.test.mjs",
+  "ops/markdown_view.mjs": [
+    "tests/for-you-preview.test.mjs",
+    "tests/ops-help.test.mjs",
+    "tests/ops-menu-sections.test.mjs"
+  ],
+  "ops/menu_sections.mjs": "tests/for-you.test.mjs",
+  "ops/program_watch.mjs": [
+    "tests/program-boundary.test.mjs",
+    "tests/program.test.mjs"
+  ],
+  "ops/readiness.mjs": "tests/ops-backlog.test.mjs",
+  "ops/seedling.mjs": [
+    "tests/ops-einstein.test.mjs",
+    "tests/ops-tooling-agent-holds.test.mjs"
+  ],
+  "ops/socrates_profile.mjs": [
+    "tests/design-map-study.test.mjs",
+    "tests/design-map.test.mjs"
+  ],
+  "ops/stranded_resume.mjs": [
+    "tests/ops-ui.test.mjs",
+    "tests/ops-worktrees.test.mjs",
+    "tests/templates.test.mjs"
+  ],
+  "ops/style.mjs": "tests/ops-program-watch.test.mjs",
+  "ops/test_affected.mjs": "tests/test-affected.test.mjs",
+  "ops/tokens.mjs": "tests/harnesses.test.mjs"
+}

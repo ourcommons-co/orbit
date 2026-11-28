@@ -1,0 +1,7 @@
+{
+  "chain/base-verdict.mjs": "tests/base-verdict-backlog-tip.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/base-verdict-backlog-tip.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/base-verdict-backlog-tip.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/base-verdict-backlog-tip.test.mjs",
+  "tests/helpers/proof-fixture.mjs": "tests/base-verdict-backlog-tip.test.mjs"
+}

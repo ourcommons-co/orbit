@@ -1,0 +1,18 @@
+#!/bin/sh
+# pre-commit for Orbit's own repository (npm ci points core.hooksPath at this folder; AGENTS.md):
+#   - no commit in the installed copy, the checkout this machine runs (plugin/lib/installed.mjs): a local commit
+#     there puts the machine on unmerged code and stops orbit update;
+#   - no commit on main: a change reaches main through a pull request whose checks passed. ORBIT_ALLOW_MAIN_COMMIT=1 allows one commit on purpose.
+top=$(git rev-parse --show-toplevel) || exit 1
+here=$(cd "$(dirname "$0")" && pwd -P)
+where=$(node "$here/../plugin/lib/installed.mjs" where "$top" ) || { echo "pre-commit: cannot check the installed copy; refusing commit" >&2; exit 1; }
+case "$where" in
+  installed\ *)
+    echo "pre-commit: $top is the installed copy of Orbit, the one this machine runs. Commit in a dev copy instead (AGENTS.md)." >&2
+    exit 1 ;;
+esac
+if [ "$(git symbolic-ref --short -q HEAD)" = main ] && [ "${ORBIT_ALLOW_MAIN_COMMIT:-}" != 1 ]; then
+  echo "pre-commit: no commits on main; a change reaches it through a pull request. 'git switch -c <branch>' carries your staged changes over (AGENTS.md)." >&2
+  exit 1
+fi
+exit 0

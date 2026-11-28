@@ -1,0 +1,1 @@
+- After updating, Antigravity workers push branches and open pull requests with a dedicated one-repository GitHub token. Configure `ORBIT_ANTIGRAVITY_GITHUB_TOKEN` for the dispatch or project Keychain account. To opt out, remove `homes.google` and `bounds.google` and reactivate routing.

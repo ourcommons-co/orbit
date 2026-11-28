@@ -1,0 +1,10 @@
+import {readFileSync,writeFileSync,mkdirSync,cpSync} from 'node:fs';
+import {join,basename} from 'node:path';
+import {collect,format,claudeTouches,codexTouches} from '<repo>/ops/agent_holds.mjs';
+const base='<fork-fixture>',f=JSON.parse(readFileSync(join(base,'fixture.json'))),h=join(base,'holds');mkdirSync(h,{recursive:true});mkdirSync(join(h,'sessions'),{recursive:true});mkdirSync(join(h,'projects','fixture'),{recursive:true});
+const hooks=readFileSync(join(base,'logs/hooks.jsonl'),'utf8').trim().split('\n').map(JSON.parse),fork=hooks.find(h=>h.source==='fork');
+const text=readFileSync(fork.transcript_path,'utf8');cpSync(fork.transcript_path,join(h,'projects','fixture',fork.session_id+'.jsonl'));
+writeFileSync(join(h,'sessions','701.json'),JSON.stringify({sessionId:fork.session_id,kind:'interactive',status:'working',cwd:f.child}));
+writeFileSync(join(h,'procs.json'),JSON.stringify([{pid:701,ppid:1,args:'claude',cwd:f.child,started:Math.floor(Date.now()/1000)}]));
+const env={...process.env,OPS_PROCS:join(h,'procs.json'),OPS_CLAUDE_SESSIONS:join(h,'sessions'),OPS_CLAUDE_PROJECTS:join(h,'projects'),OPS_CODEX_SESSIONS:join(h,'codex')};
+const result={provider:'claude',transcript:fork.transcript_path,touches:claudeTouches(text),rows:format(collect({worktrees:[f.parent,f.child],main:f.main,env})).trim().split('\n')};writeFileSync(join(base,'claude-holds.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));

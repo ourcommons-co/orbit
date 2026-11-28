@@ -1,0 +1,10 @@
+{
+  "docs/research/morse-codex-app-server.jsonl": [
+    "tests/morse-codex.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ],
+  "docs/research/morse-codex-app-server.md": [
+    "tests/morse-codex.test.mjs",
+    "tests/operator-docs.test.mjs"
+  ]
+}

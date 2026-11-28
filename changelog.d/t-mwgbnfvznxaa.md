@@ -1,0 +1,1 @@
+- `orbit update` can receive versions backed by an earlier full macOS pass on the same commit; the CI watch retries a timed-out Linux push or an early version step once, and status names a blocking push run. Repository operators can disable `full-run-watch.yml` to opt out of automatic recovery.

@@ -1,0 +1,16 @@
+{
+  "tests/helpers/backlog-zsh-fixture.mjs": [
+    "tests/ops-backlog.test.mjs",
+    "tests/mint-sibling-pty-teardown.test.mjs"
+  ],
+  "tests/helpers/sibling-producer-fixture.mjs": "tests/mint-sibling-pty-teardown.test.mjs",
+  "tests/helpers/open_view_processes.py": "tests/mint-sibling-pty-teardown.test.mjs",
+  "tests/helpers/hermetic-env.mjs": [
+    "tests/mint-sibling-pty-teardown.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "tests/helpers/probe.mjs": [
+    "tests/mint-sibling-pty-teardown.test.mjs",
+    "tests/drain-prelaunch.test.mjs"
+  ]
+}

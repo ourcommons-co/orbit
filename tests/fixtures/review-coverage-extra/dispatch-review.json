@@ -1,0 +1,10 @@
+{
+  "ops/dispatch_review.mjs": "tests/dispatch-review.test.mjs",
+  "ops/backlog_ledger.mjs": "tests/dispatch-review.test.mjs",
+  "ops/backlog_cli.mjs": "tests/dispatch-review.test.mjs",
+  "ops/dispatch_headless.mjs": "tests/dispatch-review.test.mjs",
+  "tests/helpers/child-status.mjs": [
+    "tests/dispatch-review.test.mjs",
+    "tests/router-rules.test.mjs"
+  ]
+}

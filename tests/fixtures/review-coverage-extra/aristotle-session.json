@@ -1,0 +1,8 @@
+{
+  "ops/aristotle_session.mjs": "tests/operator-docs.test.mjs",
+  "docs/ARISTOTLE-SESSION.md": "tests/operator-docs.test.mjs",
+  "docs/research/aristotle-session-codex-probe.mjs": "tests/aristotle-session.test.mjs",
+  "ops/brainstorm.mjs": "tests/aristotle-session.test.mjs",
+  "ops/aristotle_speech.mjs": "tests/aristotle-session.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/aristotle-session.test.mjs"
+}

@@ -1,0 +1,4 @@
+{
+  "ops/backlog_ledger.mjs": "tests/backlog-ledger.test.mjs",
+  "ops/backlog_ledger_ci.mjs": "tests/backlog-cli.test.mjs"
+}

@@ -1,0 +1,45 @@
+{
+  "model": "onnx-community/Kokoro-82M-v1.0-ONNX",
+  "dtype": "q8",
+  "voice": "af_heart",
+  "loadMs": 535.8697920000001,
+  "node": "v26.3.0",
+  "loadavg": [
+    5.44189453125,
+    6.58544921875,
+    5.1484375
+  ],
+  "runs": [
+    {
+      "sample": "engine-options",
+      "temperature": "first",
+      "modelWasCold": true,
+      "firstChunkMs": 2405.646167,
+      "firstChunkIncludingLoadMs": 2941.515959,
+      "elapsedMs": 54338.1655,
+      "durationSeconds": 100.85,
+      "rtf": 0.5388018393653942,
+      "cpuPercent": 181.54612893583976,
+      "peakRssBytes": 531300352,
+      "chunks": 18,
+      "samples": 2420400,
+      "wav": "<research>/audio/engine-options-first.wav"
+    },
+    {
+      "sample": "engine-options",
+      "temperature": "warm",
+      "modelWasCold": false,
+      "firstChunkMs": 2302.8342919999996,
+      "firstChunkIncludingLoadMs": 2302.8342919999996,
+      "elapsedMs": 54065.749709,
+      "durationSeconds": 100.85,
+      "rtf": 0.5361006416360933,
+      "cpuPercent": 179.26760938610624,
+      "peakRssBytes": 687259648,
+      "chunks": 18,
+      "samples": 2420400,
+      "wav": "<research>/audio/engine-options-warm.wav"
+    }
+  ],
+  "scope": "Original cached cold-process control, engine-options only; other initial samples excluded for truncation"
+}

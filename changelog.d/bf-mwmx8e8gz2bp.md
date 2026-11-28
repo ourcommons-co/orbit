@@ -1,0 +1,1 @@
+- An open Ops pane reloads its project variables on the next menu loop after `orbit update`. To open a newly enabled Morse split, press Esc and run `ops` again in that pane. Set `morse.enabled` to `false` to keep Morse off.

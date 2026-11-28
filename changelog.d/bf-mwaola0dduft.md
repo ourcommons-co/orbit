@@ -1,0 +1,1 @@
+- The next `orbit update` clarifies in yolo rule 7 and the unowned subagent-worktree refusal that resuming a finished subagent does not restore ownership: start a new subagent in its own worktree and merge the earlier branch by name. Guard decisions are unchanged; there is no separate opt-out for this wording clarification.

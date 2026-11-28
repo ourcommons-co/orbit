@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Click instead of type: Ghostty surfaces</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;800&amp;display=swap">
+<style>
+body{margin:0;background:#0d0e14}
+a{color:#7dcfff}a:hover{color:#c0caf5}
+.ln{white-space:pre;overflow:hidden;height:19px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 640px; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 40px; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 19px; font-weight: 500; color: #c0caf5">
+
+  <!-- 4. Quick terminal -->
+  <div style="background: #0d0e14; border: 1px solid #3b4261; display: flex; flex-direction: column; overflow: hidden">
+    <div style="background: #1a1b26; border-bottom: 1px solid #3b4261; padding: 6px 12px; box-shadow: 0 12px 30px rgba(0,0,0,.45)">
+      <div class="ln" style="color: #7aa2f7; font-weight: 800">4 · QUICK TERMINAL · ctrl+` from any tab</div>
+      <div class="ln">📨 <span style="color: #7aa2f7; font-weight: 800">MORSE</span><span style="color: #737aa2"> · </span><span style="color: #9ece6a">●</span><span style="color: #737aa2"> · </span><span style="color: #ff9e64; font-weight: 800">1 needs you</span></div>
+      <div class="ln"><span style="color: #ff9e64">  ✋</span> codex · T-MW1Q · parser? <span style="color: #9ece6a">↩ yaml</span></div>
+      <div class="ln" style="color: #737aa2">enter answer · t talk · ctrl+` dismiss</div>
+    </div>
+    <div style="padding: 8px 12px; opacity: 0.6">
+      <div class="ln" style="color: #737aa2">🟠 Claude · EN-MWK1 · working…</div>
+      <div class="ln" style="color: #737aa2">  ⠿ Editing ops/agents.zsh</div>
+    </div>
+  </div>
+
+  <!-- 5. Notification -->
+  <div style="background: #1a1b26; border: 1px solid #3b4261; padding: 8px 12px; display: flex; flex-direction: column; gap: 10px">
+    <div class="ln" style="color: #7aa2f7; font-weight: 800">5 · NOTIFICATION · click focuses Ops</div>
+    <div style="background: #24283b; border-radius: 10px; padding: 10px 12px; box-shadow: 0 24px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.6); display: flex; flex-direction: column">
+      <div class="ln"><span style="font-weight: 800">Ghostty</span><span style="color: #737aa2">  · now</span></div>
+      <div class="ln" style="font-weight: 800">Morse · codex · T-MW1Q</div>
+      <div class="ln" style="color: #a9b1d6">Which parser should the importer use?</div>
+      <div class="ln" style="color: #9ece6a">Morse suggests yaml · and 2 more</div>
+    </div>
+    <div class="ln" style="color: #a9b1d6">after 30s waiting · at most 6 an hour</div>
+    <div class="ln" style="color: #737aa2">morse.notify.enabled: false turns it off</div>
+  </div>
+
+  <!-- 6. OSC 8 links -->
+  <div style="background: #1a1b26; border: 1px solid #3b4261; padding: 8px 12px; display: flex; flex-direction: column">
+    <div class="ln" style="color: #7aa2f7; font-weight: 800">6 · LINKS · ⌘-click ids, PRs, paths</div>
+    <div class="ln"> </div>
+    <div class="ln">  <span style="color: #ff9e64">✋</span> mq  1 codex · <span style="color: #7dcfff; text-decoration: underline">T-MW1QPLDL0KH9</span> · Router</div>
+    <div class="ln">  <span style="color: #9ece6a">✓</span> landed in <span style="color: #7dcfff; text-decoration: underline">#1336</span> · <span style="color: #7dcfff; text-decoration: underline">ops/morse_home.mjs</span></div>
+    <div style="margin: 8px 0 0 40px; background: #16161e; border: 1px solid #3b4261; padding: 4px 8px; align-self: flex-start">
+      <div class="ln" style="color: #a9b1d6">github.com/&lt;owner&gt;/&lt;repo&gt;/pull/1336</div>
+    </div>
+    <div style="flex: 1"></div>
+    <div class="ln" style="color: #737aa2">Orbit's own data only · https or file links</div>
+    <div class="ln" style="color: #737aa2">plain text under NO_COLOR or a pipe</div>
+  </div>
+
+  <!-- 7. Clickable hints + 9 copy -->
+  <div style="background: #161f1c; border: 1px solid #3b4261; padding: 8px 12px; display: flex; flex-direction: column">
+    <div class="ln" style="color: #7aa2f7; font-weight: 800">7 · 9 · CLICK A HINT · y COPIES</div>
+    <div class="ln"> </div>
+    <div class="ln"><span style="color: #7dcfff; text-decoration: underline">ready</span>  <span style="color: #737aa2; text-decoration: underline">for me</span>  <span style="color: #737aa2; text-decoration: underline">in flight</span>  <span style="color: #737aa2; text-decoration: underline">blocked</span></div>
+    <div class="ln" style="background: #292e42"><span style="color: #7dcfff">▶ EN-MWLIA2KXVLJT  OSC 8 links</span></div>
+    <div class="ln">  EN-MWLIA2Q0FPIM  clickable hints</div>
+    <div style="flex: 1"></div>
+    <div class="ln" style="background: #9ece6a; color: #1a1b26; font-weight: 800; align-self: flex-start; padding: 0 8px"> ✓ copied EN-MWLIA2KXVLJT </div>
+    <div class="ln"> </div>
+    <div class="ln"><span style="color: #7dcfff; text-decoration: underline">enter open</span><span style="color: #737aa2"> · </span><span style="color: #7dcfff; text-decoration: underline">d dispatch</span><span style="color: #737aa2"> · </span><span style="color: #7dcfff; text-decoration: underline">y copy</span><span style="color: #737aa2"> · </span><span style="color: #7dcfff; text-decoration: underline">p pretype</span></div>
+  </div>
+
+  <!-- 8. Command palette + focus follows mouse -->
+  <div style="background: #1a1b26; border: 1px solid #3b4261; padding: 8px 12px; display: flex; flex-direction: column">
+    <div class="ln" style="color: #7aa2f7; font-weight: 800">8 · PALETTE · ⌘⇧P · navigation only</div>
+    <div style="margin-top: 8px; border: 1px solid #3b4261; border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column">
+      <div class="ln"><span style="color: #7dcfff">›</span> orbit</div>
+      <div class="ln" style="background: #292e42"><span style="color: #7dcfff">  Orbit: Ops (HOME)</span></div>
+      <div class="ln">  Orbit: Claude</div>
+      <div class="ln">  Orbit: Codex</div>
+      <div class="ln">  Orbit: focus the other split</div>
+    </div>
+    <div style="flex: 1"></div>
+    <div class="ln" style="color: #a9b1d6">no entry types into a pane</div>
+    <div class="ln" style="color: #737aa2">opt in: focus-follows-mouse = true</div>
+    <div class="ln" style="color: #737aa2">         in local.ghostty</div>
+  </div>
+
+  <!-- 10. Pretype -->
+  <div style="background: #161f1c; border: 1px solid #3b4261; padding: 8px 12px; display: flex; flex-direction: column">
+    <div class="ln" style="color: #7aa2f7; font-weight: 800">10 · PRETYPE · p puts it at the prompt</div>
+    <div class="ln"> </div>
+    <div class="ln"><span style="color: #f7768e">✗</span> transfer stuck · wt-mq → claude:7c21</div>
+    <div class="ln" style="color: #737aa2">  p pretypes the abort; nothing runs</div>
+    <div class="ln"> </div>
+    <div class="ln" style="color: #3b4261">────────────────────────────────────────────</div>
+    <div class="ln"><span style="color: #9ece6a">orbit</span> <span style="color: #7dcfff">›</span> orbit morse transfer abort tk-91c2<span style="background: #c0caf5; color: #1a1b26"> </span></div>
+    <div style="flex: 1"></div>
+    <div class="ln" style="color: #a9b1d6">you read it, edit it, press enter</div>
+    <div class="ln" style="color: #737aa2">built from the row's ids, never its text</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":640}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

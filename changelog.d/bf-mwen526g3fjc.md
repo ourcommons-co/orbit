@@ -1,0 +1,1 @@
+- The next `orbit update` no longer warns about a run whose program recorded that it ended; there is nothing to opt out of.

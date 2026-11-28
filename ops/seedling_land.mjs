@@ -1,0 +1,239 @@
+#!/usr/bin/env node
+// Host-only follow-up to a seedling: validate and propose its backlog changes, then land under yolo.
+// brainstorm.mjs appends this AFTER the sandboxed agent (and any Einstein qualification import).
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
+import { homedir } from 'node:os';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { autonomy } from '../plugin/lib/autonomy.mjs';
+import { loadProject } from '../plugin/lib/config.mjs';
+import { resolvePath } from '../plugin/lib/installed.mjs';
+import { containedPath } from '../plugin/lib/paths.mjs';
+import { writeAtomic } from '../plugin/lib/state.mjs';
+import { findPullRequest, github, repository, publishPullRequest, landPullRequest } from '../lib/backlog-land.mjs';
+export { mergeFlag } from '../lib/backlog-land.mjs';
+import { builtinBacklog } from '../lib/builtin-backlog.mjs';
+import { parseTask } from './backlog_cli.mjs';
+
+const OPS = dirname(fileURLToPath(import.meta.url));
+const names = text => text.split('\0').filter(Boolean);
+const inside = (file, dir) => file.startsWith(`${dir}/`);
+
+/** A literal note path relative to HOME, including notes kept beside a checkout outside HOME. */
+export function noteLabel(note, home = homedir()) {
+  return `~/${relative(home, resolve(note)).split(sep).join('/')}`;
+}
+
+async function consent(branch) {
+  const lines = createInterface({ input: process.stdin });
+  const decline = () => lines.close();
+  process.once('SIGHUP', decline);
+  try {
+    // A visible prompt can be hung up immediately; protect it before publishing readiness.
+    process.stdout.write(`Seedling: commit and push ${branch}, and open/update its pull request (no merge)? [y/N] `);
+    for await (const line of lines) return /^(y|yes)$/i.test(line.trim());
+  }
+  finally { process.removeListener('SIGHUP', decline); lines.close(); }
+  return false;
+}
+
+function prepare({ main, worktree, base, note }) {
+  main = realpathSync(main); worktree = realpathSync(worktree);
+  const run = (command, args, options = {}) => spawnSync(command, args, { cwd: worktree, encoding: 'utf8', ...options });
+  const checked = (command, args, options = {}) => {
+    const result = run(command, args, options);
+    if (result.status !== 0) throw new Error(`${command} ${args.slice(0, 2).join(' ')} failed: ${(result.stderr || result.stdout || result.error?.message || `exit ${result.status}`).trim()}`);
+    return result.stdout ?? '';
+  };
+  const git = (...args) => checked('git', args);
+  const config = loadProject(main);
+  if (!builtinBacklog(main, config.backlog)) throw new Error('landing needs Orbit\'s built-in backlog');
+  // Git reports and stages target paths, even when all files under the alias were deleted.
+  const dir = relative(worktree, resolvePath(containedPath(worktree, config.backlog.dir))).split(sep).join('/');
+  const common = cwd => realpathSync(resolve(cwd, checked('git', ['rev-parse', '--git-common-dir'], { cwd }).trim()));
+  if (worktree === main || common(main) !== common(worktree) || realpathSync(git('rev-parse', '--show-toplevel').trim()) !== worktree) {
+    throw new Error('expected a separate backlog worktree belonging to --main');
+  }
+  // Resolving the ref explicitly prevents a misspelled/missing base from looking like an empty diff.
+  const ref = `refs/remotes/origin/${base}`;
+  git('rev-parse', '--verify', `${ref}^{commit}`);
+  const untracked = names(git('ls-files', '--others', '--exclude-standard', '-z'));
+  // Compare branch commits with their fork point: unrelated advances on base are not this seedling's edits.
+  // Check both sides of the index separately, including paths moved into the backlog and then restored.
+  const fork = git('merge-base', ref, 'HEAD').trim();
+  const changes = [...new Set([
+    ...names(git('diff', '--name-only', '--no-renames', '-z', fork, 'HEAD', '--')),
+    ...names(git('diff', '--cached', '--name-only', '--no-renames', '-z', '--')),
+    ...names(git('diff', '--name-only', '--no-renames', '-z', '--')), ...untracked,
+  ])];
+  // Landing work must be authored here AND still differ from the current base.
+  const authored = new Set(changes);
+  // A file absent from the index is reported as deleted by diff, even if its untracked
+  // content is already on the base. Compare its blob explicitly before counting it.
+  const untrackedBacklog = untracked.filter(f => inside(f, dir));
+  const alreadyOnBase = new Set(untrackedBacklog.filter(file => {
+    const entry = git('ls-tree', '-z', ref, '--', file);
+    return entry && entry.slice(0, entry.indexOf('\t')).split(' ')[2] === git('hash-object', '--', file).trim();
+  }));
+  const net = [...names(git('diff', '--name-only', '--no-renames', '-z', ref, '--', dir)),
+    ...untrackedBacklog].filter(f => authored.has(f) && !alreadyOnBase.has(f));
+  if (!net.length) return null;
+
+  const branch = git('branch', '--show-current').trim();
+  if (!/^chore\/mint-brainstorm-.+/.test(branch)) throw new Error('the branch is not chore/mint-brainstorm-*');
+  const outside = changes.filter(f => !inside(f, dir));
+  if (outside.length) throw new Error(`changes outside the backlog folder: ${outside.join(', ')}`);
+  const tasks = new Map();
+  for (const file of [...new Set(net)].sort()) {
+    const path = containedPath(worktree, file);
+    const text = existsSync(path) ? readFileSync(path, 'utf8') : git('show', `${ref}:${file}`);
+    const fm = parseTask(text).fm;
+    if (fm?.id && fm?.title) tasks.set(fm.id, `${fm.id}: ${String(fm.title).replace(/[\r\n]+/g, ' ')}`);
+  }
+  const title = `Mint seedling tasks (${tasks.size})`;
+  const body = `Seedling note: ${noteLabel(note)}\n\n${[...tasks.values()].map(t => `- ${t}`).join('\n')}\n`;
+  return { main, worktree, base, dir, branch, config, tasks, title, body, run, checked, git };
+}
+
+function perform(p, report, yolo) {
+  const { main, base, dir, branch, config, title, body, run, checked, git } = p;
+  report.line(`Seedling: landing ${p.tasks.size} tasks`);
+  report.update({ step: 'lint' });
+  checked(process.execPath, [join(OPS, 'backlog_cli.mjs'), 'lint'], {
+    env: { ...process.env, ORBIT_MAIN: main, ORBIT_BACKLOG_DIR: dir, ORBIT_BACKLOG_CLI: config.backlog.cli, ORBIT_BACKLOG_OPERATOR: config.backlog.operator || 'operator' },
+  });
+  report.line('✓ lint');
+  report.update({ step: 'pull request lookup' });
+  const repo = repository(main), api = github(main, repo.nameWithOwner);
+  const pr = findPullRequest(api, branch, base);
+
+  report.update({ step: 'commit' });
+  git('add', '-A', '--', dir);
+  const staged = run('git', ['diff', '--cached', '--quiet', '--', dir]);
+  if (staged.status === 1) {
+    checked('git', ['commit', '-F', '-'], { input: `${title}\n\n${body}` });
+    report.line('✓ commit');
+  } else if (staged.status === 0) report.line('✓ already committed');
+  else throw new Error(`could not inspect staged backlog: ${staged.stderr}`);
+  report.update({ step: 'push' });
+  git('push', '--set-upstream', 'origin', branch);
+  report.line('✓ push');
+  report.update({ step: 'pull request' });
+
+  const published = publishPullRequest({ api, pr, base, branch, title, body });
+  landPullRequest({ api, repo, pr: published, base, branch, head: git('rev-parse', 'HEAD').trim(),
+    yolo, authority: config.landing?.authority, report, watchOptions: { stdio: ['ignore', 1, 'pipe'] } });
+}
+
+/** Stable per-worktree status address; logs are kept per attempt. Callers pass canonical paths. */
+export function landingPaths(main, worktree, stateDir = process.env.ORBIT_STATE_DIR || join(main, '.orbit')) {
+  const key = createHash('sha256').update(worktree).digest('hex');
+  const dir = resolve(stateDir, 'seedling-land');
+  return { dir, status: join(dir, `${key}.json`), logPrefix: join(dir, key) };
+}
+
+function journal(file, record) {
+  const update = fields => {
+    Object.assign(record, fields, { updatedAt: new Date().toISOString() });
+    writeAtomic(file, `${JSON.stringify(record)}\n`);
+  };
+  const line = text => appendFileSync(record.log, `${text}\n`);
+  const fail = error => {
+    line(`✗ ${record.step}: ${error.message}\nNot landed: Ops → NOT LANDED lists it\nLog: ${record.log}`);
+    update({ state: 'failed', error: error.message });
+  };
+  return { update, line, fail, record };
+}
+
+function unchanged(report) {
+  report.line('Seedling: no backlog changes to land.');
+  report.line('✓ Safe to close this tab. Nothing to land.');
+  report.update({ state: 'unchanged' });
+}
+
+/** Foreground consent and log follower. Only the detached worker mutates Git or contacts GitHub. */
+export async function land(options) {
+  const main = realpathSync(options.main), worktree = realpathSync(options.worktree);
+  const paths = landingPaths(main, worktree);
+  mkdirSync(paths.dir, { recursive: true });
+  const log = `${paths.logPrefix}-${Date.now()}-${randomUUID()}.log`;
+  writeFileSync(log, '', { mode: 0o600 });
+  const report = journal(paths.status, { version: 1, state: 'landing', step: 'validation', pr: null, log,
+    main, worktree, base: options.base, note: options.note, yolo: autonomy(main).yolo, pid: null });
+  report.update({});
+  try {
+    const p = prepare(options);
+    if (!p) { unchanged(report); process.stdout.write(readFileSync(log)); return; }
+    if (!report.record.yolo) {
+      report.update({ step: 'consent' });
+      if (!await consent(p.branch)) {
+        report.line('Seedling: landing declined; the worktree is unchanged. NOT LANDED will warn.');
+        report.update({ state: 'declined' });
+        process.stdout.write(`\n${readFileSync(log, 'utf8')}`);
+        return;
+      }
+    }
+    report.update({ step: 'starting' });
+    const fd = openSync(log, 'a');
+    let child;
+    try {
+      // A new session, closed stdin, and file descriptors for BOTH output streams: no terminal survives here.
+      child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--worker', paths.status], {
+        cwd: worktree, detached: true, stdio: ['ignore', fd, fd],
+      });
+    } finally { closeSync(fd); }
+    const finished = new Promise(resolveExit => {
+      child.once('error', error => resolveExit({ error }));
+      child.once('exit', (code, signal) => resolveExit({ code, signal }));
+    });
+    child.unref();
+    let outcome, offset = 0;
+    finished.then(result => { outcome = result; });
+    const follow = () => {
+      const bytes = readFileSync(log);
+      if (bytes.length > offset) { process.stdout.write(bytes.subarray(offset)); offset = bytes.length; }
+    };
+    while (!outcome) { follow(); await delay(100); }
+    const final = JSON.parse(readFileSync(paths.status, 'utf8'));
+    if (final.state === 'landing') {
+      const failure = journal(paths.status, final);
+      failure.fail(outcome.error || new Error(`landing worker exited with ${outcome.signal || outcome.code}`));
+    }
+    follow();
+    if (outcome.error || outcome.code !== 0) {
+      const failed = JSON.parse(readFileSync(paths.status, 'utf8'));
+      throw new Error(failed.error);
+    }
+  } catch (error) {
+    // A worker already recorded its failure. Before spawning, validation/start failures need the same receipt.
+    if (JSON.parse(readFileSync(paths.status, 'utf8')).state !== 'failed') report.fail(error);
+    const failed = JSON.parse(readFileSync(paths.status, 'utf8'));
+    throw new Error(`✗ ${failed.step}: ${failed.error}\nNot landed: Ops → NOT LANDED lists it\nLog: ${log}`);
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const { values } = parseArgs({ options: Object.fromEntries(['main', 'worktree', 'base', 'note', 'worker'].map(k => [k, { type: 'string' }])) });
+    if (values.worker) {
+      const report = journal(values.worker, JSON.parse(readFileSync(values.worker, 'utf8')));
+      report.update({ pid: process.pid, step: 'validation' });
+      try {
+        const p = prepare(report.record);
+        if (p) perform(p, report, report.record.yolo);
+        else unchanged(report);
+      } catch (error) { report.fail(error); process.exitCode = 1; }
+    } else {
+      if (!['main', 'worktree', 'base', 'note'].every(k => values[k])) throw new Error('usage: seedling_land.mjs --main M --worktree W --base B --note N');
+      await land(values);
+    }
+  } catch (e) {
+    console.error(`Seedling land: ${e.message}`);
+    process.exitCode = 1;
+  }
+}

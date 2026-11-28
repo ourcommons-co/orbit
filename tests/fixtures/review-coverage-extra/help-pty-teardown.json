@@ -1,0 +1,3 @@
+{
+  "tests/helpers/open_view_processes.py": ["tests/ops-help.test.mjs"]
+}

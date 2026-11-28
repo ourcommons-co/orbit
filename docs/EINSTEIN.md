@@ -1,0 +1,277 @@
+# Einstein
+
+[Documentation index](README.md)
+
+`orbit einstein run` starts one unattended investigation in the current adopted project. Einstein finds
+problems before suggesting solutions. It reads code and history, logs, bugs, memory, run actuals and
+recurring problems, and researches questions on the web and in `brainstorm.mcpServers`' read-only corpora.
+It never implements a fix, changes a database, writes memory, or mints a backlog task. `orbit einstein scan`
+computes recurring patterns from Orbit's records, with no model ([Scanners](#scanners)). The operator
+qualifies proposals into the backlog separately. **No recommendations** is a successful outcome.
+
+```sh
+orbit einstein run --dry-run
+orbit einstein run --provider codex
+orbit einstein run --lens verification-gaps --provider claude --dry-run
+```
+
+`--dry-run` prints JSON describing the provider, working directory, unique run folder, session id,
+argv, inventory flags and timeout. It creates no folder or ledger entry and invokes no agent or inventory
+probe. A real Codex launch additionally checks its effective MCP inventory twice, including plugin
+servers, and refuses anything beyond the seedling allowlist. `--provider` overrides the configured provider.
+`--lens` accepts a lower-case lens slug and forces the investigation focus, keeping the same quality bar.
+Suggested lenses are hotspots, recurring-failures, toil-and-compute, debt-and-drift, reuse,
+verification-gaps, opportunities and frontier.
+
+Before a model turn, the host reads `orbit chain headroom --json --provider <provider>` and refuses a
+block. An exclusive `<state>/einstein/live.lock` prevents concurrent Einstein runs on this project.
+An abandoned lock is not stolen: inspect the writer before removing it. Exit 0 means a completed run
+or a successful dry-run, 1 means skipped, failed or capped, and 64 means invalid arguments.
+
+**Following a run.** While a run holds the lock, the host keeps `<state>/einstein/live.json` current:
+`{id, pid, started, provider, lenses, runDir, caps, scheduled, phase, phaseAt}`, where `caps` is
+`{budgetUsd}` for Claude or `{agentMinutes}` for Codex and `phase` is one of `checking the schedule`,
+`checking headroom`, `checking the Codex MCP inventory`, `investigating` and `reading proposals`. The file
+is written whole and removed before the lock is released, so it exists exactly while a run does, whichever
+launcher started it (Ops, the schedule or a terminal). On standard error the run prints a `▸ <phase>` line
+per phase, `note written: <name>` as the investigator adds Markdown notes to its run folder, a
+`still investigating · <elapsed>` heartbeat every five minutes, the folder's notes when the turn ends, and
+one outcome line such as `✓ Einstein · 3 proposals · $1.82 · 14m 2s` or `✗ Einstein · capped · <reason>`.
+Standard output still carries only the ledger row. `node ops/einstein_view.mjs stop --main <checkout>`
+sends SIGTERM to the live runner, which records the run as `capped` and releases its lock; it refuses when
+nothing is live and when the recorded pid is not a running `einstein.mjs run` process (a stale record), so a
+reused pid is never signalled. Closing the terminal (SIGHUP) also caps the run, including during
+preflight: Orbit ends the provider process group, writes its ledger row with the signal as the reason,
+and removes live.json and live.lock so the next run can start.
+
+## Schedule
+
+```sh
+orbit einstein schedule daily --check
+orbit einstein schedule daily
+orbit einstein schedule weekly
+orbit einstein schedule off
+```
+
+Run schedule commands from the installed Orbit copy in the adopted project. Like the lifecycle
+commands, scheduling refuses a dev copy; `--check` is allowed and prints JSON with the exact plist
+or marked cron line it would write, without invoking the scheduler or writing anything. The operator's
+`ORBIT_ALLOW_DEV_COPY=1` override follows the same guard as the lifecycle commands.
+
+On macOS, a per-user `org.orbit.einstein.<project-hash>` plist under `~/Library/LaunchAgents/`
+runs at 24-hour or seven-day `StartInterval` intervals in the logged-in user's launchd domain.
+On Linux, one marked user crontab line runs daily at 09:00 or weekly on Monday at 09:00, in local
+time. Repeating or changing a schedule replaces only that project's entry; `off` removes it.
+The job captures the current PATH, project, state and ideas paths and invokes the installed
+`orbit einstein run --scheduled`. Keep the provider CLIs available on that PATH. Scheduling does
+not run an investigation immediately or install Orbit. Cadence lives in `<state>/einstein/schedule.json`.
+
+A scheduled attempt records `outcome: skipped` with its reason if the schedule is off, another run
+is live, provider headroom blocks, the last non-skipped attempt is younger than the cadence's elapsed
+24 hours/seven days, or the pool reaches `einstein.maxOpenProposals` scheduling backpressure items
+(default 10). Skipped attempts never reset the interval. Calendar triggers can be missed while the
+machine is asleep; interval checks can also suppress a trigger after a recent on-demand run or a
+clock change. On-demand runs ignore cadence and proposal backpressure, keeping headroom and locking.
+Corrupt host qualification state, run ledgers, containment failures and filesystem read errors still fail visibly before a model launch.
+
+Backpressure counts problem IDs in each pool run's `PROPOSALS.md`, including retained failed/capped
+research that has a valid proposal file. Missing files from interrupted research count as zero.
+Each invalid run contributes exactly one backpressure item alongside the known unqualified proposals.
+This is a scheduling policy approximation, not an upper bound on the unknown proposal count in an
+unreadable note. At the configured item limit, scheduled runs still skip. The Ops page prominently
+shows each INVALID run, its original note path and validation reason, while healthy proposals remain
+readable and available for qualification. Invalid runs contribute no fabricated proposals or lens
+rate observations. Evidence stays at its original path without rewriting or quarantine; after repair,
+the next read automatically replaces the one-item placeholder with the run's real unqualified count.
+Qualification consumers record host-owned `<state>/einstein/qualified.json` as an array of
+`{ "run": "<run-id>", "proposal": "<problem-id>", "task": "<backlog-id>" }` after creating a
+backlog task. IDs are scoped to their run; duplicate qualification records do not double-count.
+The investigator cannot write this host state. Qualification may add the optional `qualification` launch stamp to a problem record; only a seedling’s current Launch UUID can reaffirm an unchanged verdict. Exit snapshots are sealed on the host, so receipt retries never approve later edits. `ops/einstein_pool.mjs` exports
+`countOpenProposals(pool, state)` for the scheduler and qualification consumers. Operator qualification also records host-owned `verdicts.json`
+with `{run, proposal, verdict, reason}` for parked/rejected proposals; these stop backpressure too. The
+[EINSTEIN Ops row](OPS-MENU.md#einstein-run-and-qualify-investigations) imports changed verdicts after its
+seedling exits, checks minted-task provenance and never trusts investigator Markdown alone.
+
+## Run evidence
+
+Program records stay as history after retirement, including spend, time, reports and metrics for
+Einstein, ongoing learning and meta-harness work. Read `<state>/chain/<run>/log.jsonl` with
+`runsDir()` and `readLog(dir)` from `chain/run.mjs`; `run.json` links a member run to its program.
+Read `<state>/programs/<id>/log.jsonl` with the same `readLog` reader and parse
+`<state>/programs/<id>/program.json` for the saved program state. Unit costs and `unit-start`/`unit-end`
+timestamps remain available alongside program stage and run cycle timestamps, independently of whether
+the program can still start. Keep the original records and readers when retiring execution commands.
+
+Drain evidence lives in `<state>/drain/<id>/report.json` and `<state>/drain/<id>/attempts.jsonl`;
+follow each attempt's `run_dir` to `<state>/dispatch/<run>/evidence.json` for measured spend and usage.
+`report.json` is written when the drain ends; attempts can be read while it is running. Dispatch
+`run.json` and `evidence.json` carry start and end timestamps. Read both record families when comparing
+historical programs with newer drains. Missing records or null/missing costs mean unknown coverage,
+not zero spend; elapsed intervals can include waiting and are not focused human effort.
+
+`<state>` normally means the main checkout's `.orbit` directory. Drains and dispatches honor
+`ORBIT_STATE_DIR`; historical chain/program readers use `CHAIN_RUNS_DIR`/`CHAIN_PROGRAMS_DIR` when set.
+Use the recorded paths and reader roots rather than assuming every family shares an overridden root.
+
+## Scanners
+
+```sh
+orbit einstein scan
+orbit einstein scan --json
+```
+
+`orbit einstein scan` (`ops/einstein_scan.mjs`) computes what recurred from the records Orbit already leaves, with no
+model and no budget. It writes one file, `<state>/einstein/candidates.json`, whole, each run. It mints no task and writes
+no brief, pack or memory. Exit 0 means the file was written, 1 that a required source failed, in which case the last file
+stands, and 64 invalid arguments.
+
+**Recurrence.** Each signal is a `pattern_key`. A key is a candidate when it has **3 occurrences in 2 tasks within 30 days**,
+the window ending at the scan. Occurrences are counted in **attempt families**: a task and its retries are one family,
+however many rows they leave (`raw` keeps that number), so one stubborn task cannot make a pattern. A pull request that
+names no task, or a plan bound to none, is a family of its own that names no task, so it counts as an occurrence and not
+as a task. A gate's decision row names no task: its `inputs_hash` stands in for one, so asking again about the same
+inputs is a retry and different inputs are a new case.
+
+| `pattern_key` | Read from |
+|---|---|
+| `ci-cause:<cause>`: `fix-round`, `flaky-retry`, `flaky-republication`, `conflict`, `evidence` | each merged pull request's `## CI attempts`; `first` is no recurrence |
+| `signature:<verifier>/<cause>/<agent\|not-agent\|unknown>/<mechanism>` | a failed CI run, an eviction, a held batch or a drain attempt that ended without landing |
+| `orchestrator:catch-up-merge` | the `main integration` cause: this should reach 0 under the lander |
+| `orchestrator:appended-plan-revision` | this repository's plan records: a revision that only adds steps at the tail, which the CLI's fence refuses and native capture can still leave |
+| `orchestrator:gate-escalation:<gate>` | abstained rows in `~/.config/orbit/gates/decisions.jsonl`, which covers every project on the machine |
+| `orchestrator:replan-required`, `orchestrator:plan-blocked` | drain `log.jsonl`: a launch's `replan`, and a prelaunch hold on a blocked `orbit plan validate` |
+| `orchestrator:lander-eviction` | `<state>/land/b-*.json`, named by the evicted pull request's task when it has merged |
+
+**Failure signatures** say who a failure belongs to: `{verifier, cause, agent_causal, mechanism}`. A CI failure's cause is why
+the next run happened, because only a `fix round` says the change itself needed changing. `flaky retry`, `flaky republication`, `main integration` and `conflict`
+are not agent-causal. A last run that failed has the cause `unresolved`. An eviction is agent-causal, with the lander's
+failing-files signature as its mechanism. A hold is not agent-causal when it is `pre-existing` or `quarantined`. Where the
+records cannot say, as for a drain attempt that ended, `agent_causal` is null and the key says `unknown`.
+
+**RRR** (`rrr`) is one row per merged pull request: its causes, `repeatRate` over them, and `repeating` from the
+`stuck-worker` gate's own rule ([GATES.md](GATES.md)). A body with no `## CI attempts` has no row and is counted in
+`coverage.sources.pull_requests.without_ci_attempts`, never as an RRR of 0.
+
+**Verification strength** (`verification`) is one row per merged pull request: `customer` when someone other than its author
+approved it and that someone is not a bot, `tool` when `ci-ok` passed on it, `agent` when only its own body says the last run passed,
+otherwise `none`. Only `tool` and `customer` count as evidence.
+
+**Orchestrator events** (`orchestrator`) give each event's families and raw rows in the window, including a zero, so "this
+stopped happening" can be read.
+
+**Coverage.** `coverage.sources` names what each source gave, and `missing: true` means the source was not there, which is not a
+zero. A list as long as GitHub's search limit (1000) is `truncated: true`, so a count is not read as complete. `coverage.malformed` names
+each row that could not be read, and the rows around it still count. A failed or unreadable `gh pr list` refuses, since a
+scan short of its pull requests would report a false quiet.
+
+**Promotion is a pull request.** A candidate is a lead, not a change. Einstein never writes a brief or pack. A rule reaches a pack
+only through a pull request, replacing a rule by its id, and that pull request's evidence is its **next-window numbers**: the
+same `pattern_key` measured on the real landings of the window after the change, against the window before, and "helpful"
+only on `tool`-verified green. The admission gates that judge those numbers, and opening that pull request, are later work
+([target-architecture §8](plans/target-architecture.md#8-einstein-v2)).
+
+**By pack.** `orbit chain briefs-report` also reads drain run folders (`<state>/drain/*/attempts.jsonl`, joined by run to
+`<state>/pack-delivery.jsonl`) and reports each pack revision's families, attempts, landings, pass@1 and pass^k. A task
+and its retries are one family, under the pack of its first attempt, and pass^k is pass@1 to the k: the chance that k such
+tasks all land on their first attempt. It is an observation, not a measured effect, and a run with no delivery row
+is shown under an unknown pack.
+
+## Method
+
+The brief names [the researched method](research/einstein-method.md), and, when the project configures a design
+map, a `## Maps` pointer that puts the project map first ([Serving the project map](DESIGN-MAP.md#serving-the-project-map)).
+Start with a cheap signal scan,
+then weigh signal strength against recent lens coverage from the ledger. Before probing a candidate,
+check open and archived tasks and previous pool runs, including rejected and refuted hypotheses. The
+built-in backlog's `list --json` lists open tasks; the brief also supplies its existing full-ledger reader.
+
+For each remaining candidate: observe, define, hypothesise, test, measure and rank problems pairwise
+on impact and confidence. Cite every claim, preserve competing explanations and refutations, and
+report unknown coverage. Only then suggest at least two active solutions plus doing nothing, or
+**solution unknown: investigate**. Executable by AI is an option-level yes, partly or no label with
+an explanation; it never removes a problem or decides its rank.
+
+The brief instructs exactly one Socrates critique of `SHORTLIST.md` by the other provider, through
+`ops/socrates.mjs`, using `einstein.socratesProfile` or Socrates' default profile. Every finding gets
+an accepted, refuted-with-evidence, or unresolved disposition. An unavailable critic is recorded as
+incomplete review. These research and critique steps are instructions to the investigator; the host
+validates the proposal format and records the process outcome, not the truth of its claims.
+
+## Sandbox
+
+The headless launch is `claude -p` with a fixed `--session-id`, or `codex exec --json`. It reuses
+`ops/brainstorm.mjs`'s seedling sandbox on the main checkout, with only the unique run folder writable.
+It creates no backlog worktree and never refreshes the shared brainstorm checkout. Yolo removes
+Claude permission prompts and leaves every sandbox limit in place; Codex's profile always has
+approvals disabled.
+
+Claude keeps the shell sandbox, fail-if-unavailable, no unsandboxed retries, credential restrictions,
+`--strict-mcp-config`, denied write-capable server tools, and the seedling's web access. Edit and Write
+are enabled through the existing edit-guard, which allows only `.md` paths resolved inside this run's
+folder. Other edit paths, worktree and scheduling tools remain denied.
+
+Codex extends the seedling's read-only profile with the run folder and open network, denies credential
+files and non-Markdown file patterns, and disables apps, subagents, browser and computer control.
+It deliberately does not use `-s read-only`, which would replace the profile and remove the folder grant.
+The seedling's platform limits still apply: non-Markdown shell globs work on macOS, while Claude skips
+write globs on Linux; folder isolation remains. Names without extensions pass the seedling's shell
+patterns. The brief forbids non-Markdown output and outside probe caches even where those limits apply.
+
+Claude receives `--max-budget-usd` from `einstein.budgetUsd`. Codex has no dollar-cap flag; the host
+enforces `einstein.agentMinutes` on its process group, sends SIGTERM at the deadline, then SIGKILL
+after two seconds, including descendant critics. Interrupts also terminate the group and release
+the run lock. Codex costs stay unknown (`null`), never priced as Claude tokens.
+
+## Pool and records
+
+The pool is `<ideas>/einstein/`, using `ORBIT_IDEAS` when set, otherwise resolved `paths.ideas`.
+Each run gets `<date>-<lens-or-signal-scan>-<unique-suffix>/`. The agent may create arbitrary Markdown
+notes there. The host leaves `BRIEF.md` and `AGENT.md`; the brief requests `SHORTLIST.md`, its Socrates
+critique, and one final `PROPOSALS.md`. Failed and capped folders remain available as evidence.
+
+`PROPOSALS.md` starts with YAML front matter containing `run`, `lenses` (a list) and `why` (the lens
+selection reason), then these fixed sections:
+
+- **Scan:** sources, HEAD, dates/windows, scanned and chosen lenses, coverage and repeat matches.
+- **Problems:** one fenced `yaml` list with no prose beside it, or the exact line `No recommendations`.
+- **Refutations:** rejected and refuted hypotheses and their evidence, including a no-recommendations run.
+- **Socrates:** profile, critique file or failure, and each finding's disposition.
+
+Each Problems list record has `id`, `title`, `lens`, `family`, `statement`, `hypothesis`, `test_result`,
+`impact`, `confidence`, `rank`, `solutions` and `verdict`. Every solution has `option`, boolean
+`recommended`, and `executable_by_ai`, such as `"partly — AI can reproduce; operator supplies field evidence"`.
+Use YAML quotes or a block scalar (`|-`, the text on indented lines below) for values containing `: `,
+especially `verdict: "solution unknown: investigate"`.
+An unknown solution retains the problem with `solutions: []` and that investigation verdict. A rank
+may be a positive number or explanatory text for ties/incomparable cases. No proposal cap is imposed.
+`ops/einstein_pool.mjs` exports `parseProposals(markdown)`; it strictly rejects malformed/incomplete
+notes. Pool readers isolate those content errors and run-name mismatches as INVALID entries rather
+than treating them as empty runs or hiding healthy proposals. The pool contains suggestions awaiting operator qualification.
+
+Every real attempt appends one JSON line to `<state>/einstein/runs.jsonl`, where state is
+`ORBIT_STATE_DIR` or `<main>/.orbit`. Fields are `{id, started, lenses, why, provider, cost_usd,
+proposals, outcome}`, with `reason` when skipped, failed or capped. Outcomes are `proposals`, `none`,
+`failed`, `capped` or `skipped`. `proposals` is a count of problem records, not a minted-task count.
+Claude cost comes from its reported `total_cost_usd`, otherwise null; Codex always records null.
+`ops/einstein.mjs` exports `readRuns(file)` for consumers of recent coverage.
+
+## Configuration
+
+In the project's `.orbit/config.json`:
+
+```json
+"einstein": {
+  "provider": "claude",
+  "budgetUsd": 5,
+  "agentMinutes": 60,
+  "socratesProfile": "default",
+  "maxOpenProposals": 10
+}
+```
+
+All keys are optional. `einstein.provider` defaults to Claude. `einstein.budgetUsd` defaults to USD 5,
+is positive, and bounds Claude only. `einstein.agentMinutes` defaults to 60, is positive and at most
+1440, and bounds Codex. Omit `einstein.socratesProfile` to use `socrates.defaultProfile`; setting it
+chooses a named profile. Einstein uses the existing `brainstorm.model` and `brainstorm.mcpServers`.
+
+`einstein.maxOpenProposals` is a positive safe integer (default 10), limiting scheduled runs only.

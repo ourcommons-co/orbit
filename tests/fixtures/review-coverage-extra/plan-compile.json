@@ -1,0 +1,8 @@
+{
+  "ops/drain.mjs": "tests/plan-compile.test.mjs",
+  "ops/task-spec.mjs": "tests/plan-compile.test.mjs",
+  "templates/capabilities.yaml": "tests/plan-compile.test.mjs",
+  "tests/helpers/drain-fixture.mjs": "tests/plan-compile.test.mjs",
+  "tests/fixtures/drain/orbit-stub.mjs": "tests/plan-compile.test.mjs",
+  "tests/fixtures/drain/gh-stub.mjs": "tests/plan-compile.test.mjs"
+}

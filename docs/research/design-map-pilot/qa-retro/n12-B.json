@@ -1,0 +1,57 @@
+{
+ "note": "n12.md",
+ "task": "EN-MV3G8Q15H3WU",
+ "bug": "BF-MV66QPSC224T",
+ "condition": "B",
+ "seconds": 70.9,
+ "usage": {
+  "input_tokens": 125561,
+  "cached_input_tokens": 83712,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 1265,
+  "reasoning_output_tokens": 229
+ },
+ "questions": [
+  {
+   "question": "This checkout records EN-MV3G8Q15H3WU as DONE and already implements decision copying and seedling provenance; are we reconstructing the original task, or addressing a remaining failure?",
+   "why": "This establishes the intended scope and avoids duplicating shipped work or the path-format fix tracked by BF-MV66QPSC224T."
+  },
+  {
+   "question": "Which current idea note is authoritative for draft D10, and what should establish that its recorded Session belongs to that note and project?",
+   "why": "Reading the header avoids inherited session values, but provenance also needs protection against selecting the wrong note."
+  },
+  {
+   "question": "Can concurrent or resumed sessions update the same idea note, and if so, who owns its updates and how should conflicting writes be handled?",
+   "why": "The curated log can lose decisions or misattribute them if multiple writers silently overwrite each other."
+  },
+  {
+   "question": "If the source note cannot be read or its Session metadata is malformed or contradictory, should minting stop or produce a draft with an explicit unresolved provenance issue?",
+   "why": "A failed read is different from the already-defined missing, blank or pending Session cases where the session key is omitted."
+  },
+  {
+   "question": "If Decisions or Session changes while a task is being drafted, should minting preserve the initial snapshot or re-read and reconcile before finalizing?",
+   "why": "Copied decisions and provenance must describe a consistent source state despite concurrent edits."
+  },
+  {
+   "question": "When a later decision reverses an earlier one, should the note retain both with an explicit supersession marker, and which lines should a minted task carry?",
+   "why": "Verbatim copying needs a clear rule for preserving rationale without turning obsolete choices into acceptance criteria."
+  },
+  {
+   "question": "After an interrupted mint, how should a resumed agent recognize decisions already copied and distinguish a new task from an existing task whose origin must be preserved?",
+   "why": "Recovery should avoid duplicate decision records and accidental replacement of original provenance."
+  },
+  {
+   "question": "Should this task cover custom backlog adapters as well as the built-in seedling and standalone MINT paths, and where should their shared provenance rules be defined?",
+   "why": "The coverage boundary determines whether different entry points can make inconsistent decisions about the same source note."
+  },
+  {
+   "question": "Who should judge whether every relevant decision was correctly reflected in criteria, and what independently selected examples should that review use?",
+   "why": "Existing tests prove instruction presence and supplied-data preservation, but do not prove an agent selects and interprets decisions correctly."
+  },
+  {
+   "question": "What measurable improvement would justify this change\u2014fewer lost decisions, fewer clarification rounds, or less minting rework\u2014and what baseline and acceptable added effort should we use?",
+   "why": "A workflow-level success measure distinguishes useful decision transfer from merely adding headings and metadata."
+  }
+ ],
+ "error": null
+}

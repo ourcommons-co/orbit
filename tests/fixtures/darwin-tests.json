@@ -1,0 +1,19 @@
+{
+  "tests/agent-deck-recovery.test.mjs": "the AppleScript deck: recovery compiled and driven through osascript",
+  "tests/agent-deck.test.mjs": "the AppleScript deck: its compile checks skip off Darwin",
+  "tests/aristotle-session.test.mjs": "Seatbelt confinement: runs its profile under sandbox-exec",
+  "tests/bootstrap.test.mjs": "install.sh: the bootstrap that hands over to it, on BSD userland",
+  "tests/brainstorm-codex-walls.test.mjs": "Seatbelt confinement: the walls differ by platform",
+  "tests/install.test.mjs": "install.sh on BSD userland, and an elapsed-frame timing assertion that failed on macOS alone",
+  "tests/keep-awake.test.mjs": "BSD process tools: the power assertion is macOS only",
+  "tests/load-forecast.test.mjs": "BSD process tools: ps columns and the memory pressure rule differ by platform",
+  "tests/open-view-processes.test.mjs": "BSD process tools: ps and process groups around an open view",
+  "tests/ops-brainstorm.test.mjs": "Seatbelt confinement: the deny rules apply on macOS, driven from the zsh layer",
+  "tests/ops-load.test.mjs": "BSD process tools: lsof and ps output, and the fseventsd warning",
+  "tests/ops-ui.test.mjs": "PTY timing: the replay's most frequent macOS-only failure, 6 of 14",
+  "tests/ops-worktrees.test.mjs": "the zsh layer: the worktree commands under real zsh",
+  "tests/owned-processes.test.mjs": "BSD process tools: ownership read from ps",
+  "tests/pty-run-teardown.test.mjs": "the zsh layer and PTY teardown, which macOS orders differently",
+  "tests/refresh-check-timeout.test.mjs": "signal and descendant timing: the replay's 3 of 14, and the October audit's largest macOS-only group",
+  "tests/static-safety.test.mjs": "the zsh layer: every zsh file parsed by macOS's own zsh"
+}

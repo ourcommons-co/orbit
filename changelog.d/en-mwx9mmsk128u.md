@@ -1,0 +1,1 @@
+- `orbit update` spaces slow status-line usage refreshes across all sessions according to their last duration, with at most one hour of added spacing; quick runs keep the existing five-minute per-session cache. To opt out, set `statusLine.command` to `ccusage statusline` in `~/.claude/settings.json`.

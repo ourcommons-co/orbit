@@ -1,0 +1,85 @@
+{
+ "idea": "retry-queue-for-failed-webhooks",
+ "provider": "claude",
+ "condition": "A",
+ "seconds": 11.8,
+ "usage": {
+  "input_tokens": 2,
+  "cache_creation_input_tokens": 6556,
+  "cache_read_input_tokens": 3302,
+  "output_tokens": 1061,
+  "output_tokens_details": {
+   "thinking_tokens": 0
+  },
+  "server_tool_use": {
+   "web_search_requests": 0,
+   "web_fetch_requests": 0
+  },
+  "service_tier": "standard",
+  "cache_creation": {
+   "ephemeral_1h_input_tokens": 6556,
+   "ephemeral_5m_input_tokens": 0
+  },
+  "inference_geo": "global",
+  "iterations": [
+   {
+    "input_tokens": 2,
+    "output_tokens": 1061,
+    "cache_read_input_tokens": 3302,
+    "cache_creation_input_tokens": 6556,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 6556
+    },
+    "type": "message"
+   }
+  ],
+  "speed": "standard",
+  "fallback_credit": null
+ },
+ "cost_usd": 0.0371682,
+ "questions": [
+  {
+   "question": "Is this webhook delivery code in the orbit repo or backlog at all, or is this for a different product, and which codebase will the queue live in?",
+   "why": "The sandbox only holds orbit, so I must confirm what already exists (and related backlog tasks) before judging whether this is new or adjacent work."
+  },
+  {
+   "question": "What is the actual loss you're seeing: are events lost only when the endpoint is down, or also when the handler crashes or the process restarts between producing the event and attempting delivery?",
+   "why": "If the event isn't durably recorded before the first attempt, a retry table alone doesn't fix loss; a transactional outbox (write the event with the business change) may be the real need."
+  },
+  {
+   "question": "Are customers able to tolerate duplicates and out-of-order delivery, and do we send an event ID or signature they can use to dedupe?",
+   "why": "Retries make delivery at-least-once, and with several workers ordering per endpoint is no longer guaranteed, which affects the design and the customer contract."
+  },
+  {
+   "question": "Why delete successful rows rather than keep them with a status: do support and the dashboard need a delivery history to answer 'was it sent?' tickets?",
+   "why": "Deleting on success removes the audit trail that likely drives the support tickets, and it affects schema and retention (possible compliance angle)."
+  },
+  {
+   "question": "How will several workers avoid delivering the same row twice: are you on Postgres where FOR UPDATE SKIP LOCKED with a lease works, or another database?",
+   "why": "Multiple workers on one table need a claim mechanism and crash recovery for abandoned claims, and this depends on the database."
+  },
+  {
+   "question": "What happens after a day of failing: drop, dead-letter, or notify the customer, and should persistently failing endpoints be auto-disabled or circuit-broken?",
+   "why": "A retry window with no terminal state silently reintroduces the original loss, and one dead endpoint can otherwise consume worker capacity."
+  },
+  {
+   "question": "Is 'every minute with exponential backoff' one policy: what are the base, cap, and jitter, and are they per customer or global?",
+   "why": "The wording conflicts (fixed minute versus exponential), and without jitter a recovering endpoint gets hit by a thundering herd."
+  },
+  {
+   "question": "Should the first attempt stay inline in the request handler, and what timeout does it get?",
+   "why": "Slow customer endpoints blocking request handlers is a related problem; enqueuing everything and delivering only from workers might be simpler and safer."
+  },
+  {
+   "question": "Is the per-customer backlog dashboard needed in the first slice, or can it be a query or metric first, and who is its audience (support or customers)?",
+   "why": "Splitting the worker and queue from the dashboard lets us size and ship the core fix first; a customer-facing view also raises access-control questions."
+  },
+  {
+   "question": "Is an existing queue or job system (SQS, a Postgres job library, or similar) acceptable instead of building a table and worker ourselves?",
+   "why": "Prior art handles claiming, backoff and dead-lettering already, so the build-versus-adopt choice should be made explicitly before sizing."
+  }
+ ],
+ "error": null,
+ "pointer_in_brief": false
+}

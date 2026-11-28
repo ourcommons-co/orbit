@@ -1,0 +1,1 @@
+- After `orbit update`, restart any running Morse host before using `orbit morse grant project-lead --only <task-id>`. Repeat the flag to limit launches and wakes to several tasks. Omit it on the next grant revision to allow all eligible tasks again.

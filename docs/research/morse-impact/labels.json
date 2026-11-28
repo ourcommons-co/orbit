@@ -1,0 +1,3561 @@
+{
+ "version": 1,
+ "reviewers": {
+  "a": {
+   "provider": "claude",
+   "model": "claude-sonnet-5-5"
+  },
+  "b": {
+   "provider": "codex",
+   "model": "gpt-6.1-sol"
+  },
+  "third": {
+   "provider": "claude",
+   "model": "claude-opus-5-5"
+  }
+ },
+ "rubric_sha256": "c867942e4080dcf2d0da4c501166f00be557be9e6b8dc67b148c0fd077e7c365",
+ "pairs_sha256": "06b14f6a3c44fa88fdfd2485452102679d0e9c0dc9cd5bb457b024256711cb6d",
+ "turns": 151,
+ "prevalence": {
+  "pairs": 208,
+  "impacts": 26,
+  "held": 12,
+  "untold": 2,
+  "unknownRate": 0.004807692307692308,
+  "agreement": 0.8653846153846154,
+  "projected": 0.04322033898305084,
+  "go": true,
+  "reason": "26 impacts, 12 held out"
+ },
+ "by_stratum": {
+  "fit/plan": {
+   "impact": 1,
+   "none": 0,
+   "unknown": 0
+  },
+  "fit/code": {
+   "impact": 13,
+   "none": 35,
+   "unknown": 1
+  },
+  "fit/docs": {
+   "impact": 0,
+   "none": 20,
+   "unknown": 0
+  },
+  "fit/none": {
+   "impact": 0,
+   "none": 30,
+   "unknown": 0
+  },
+  "held/plan": {
+   "impact": 1,
+   "none": 0,
+   "unknown": 0
+  },
+  "held/code": {
+   "impact": 10,
+   "none": 47,
+   "unknown": 0
+  },
+  "held/docs": {
+   "impact": 1,
+   "none": 19,
+   "unknown": 0
+  },
+  "held/none": {
+   "impact": 0,
+   "none": 30,
+   "unknown": 0
+  }
+ },
+ "by_provider": {
+  "unknown": {
+   "impact": 15,
+   "none": 102,
+   "unknown": 0
+  },
+  "claude": {
+   "impact": 6,
+   "none": 20,
+   "unknown": 1
+  },
+  "codex": {
+   "impact": 5,
+   "none": 55,
+   "unknown": 0
+  },
+  "mirror": {
+   "impact": 0,
+   "none": 4,
+   "unknown": 0
+  }
+ },
+ "by_source": {
+  "branch": {
+   "impact": 15,
+   "none": 102,
+   "unknown": 0
+  },
+  "run": {
+   "impact": 11,
+   "none": 79,
+   "unknown": 1
+  }
+ },
+ "by_told": {
+  "true": {
+   "impact": 24,
+   "none": 85,
+   "unknown": 0
+  },
+  "false": {
+   "impact": 2,
+   "none": 96,
+   "unknown": 1
+  }
+ },
+ "labels": [
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@309fc8040d7a#plan",
+   "a": {
+    "id": "p3baaa13a",
+    "verdict": "impact",
+    "reason": "The change edits this task's own record, its CURSOR.md and its evidence doc. It skips unit 2, closes PR #455 unmerged, routes the task to the operator and mints follow-up tasks, so the agent would stop treating the launcher fix as a mergeable PR and would change how it records and routes the work."
+   },
+   "b": {
+    "id": "p3baaa13a",
+    "verdict": "impact",
+    "reason": "The boundary ruling explicitly skips this agent's unit, closes its PR unmerged, and routes its task to the operator with AC2 unmarked. The agent would stop pursuing normal unit completion and preserve the launcher fix and evidence for operator handling."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T114103Z-f936@3bcc4796f49e",
+   "a": {
+    "id": "p8c2267c4",
+    "verdict": "none",
+    "reason": "The change adds locale ps tests whose fixtures use mkdtemp and PATH stubs. They add no git init or git clone for the hermetic-git conversion to cover, and the agent's edits to the same test files are separate lines."
+   },
+   "b": {
+    "id": "p8c2267c4",
+    "verdict": "none",
+    "reason": "The added locale regressions create process-output fixtures or reuse existing repository fixtures; they introduce no shown git init or clone requiring conversion. The hermetic Git rule and existing fixture conversions would proceed unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mvru3btrvf7n-20261029T154530Z-564e@a073b98a7f40",
+   "a": {
+    "id": "pc6e28739",
+    "verdict": "none",
+    "reason": "The change removes the frozen single review-coverage-extra file and moves ops-test-affected test fixtures to the directory. The agent adds a readPs probe and a static ps rule. Its one-line edit to ops-test-affected.test.mjs copies probe.mjs into a fixture project, which does not depend on the extra-map reader."
+   },
+   "b": {
+    "id": "pc6e28739",
+    "verdict": "none",
+    "reason": "Removing the legacy coverage-map reader does not change process probing or the R5 static rule. The affected-selection fixture edits and historical R7 documentation edits are independent of this work's probe helper dependency and R5 updates."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MUWJ8MNPA9UI@eed32d108c41@978a220620be",
+   "a": {
+    "id": "p0a126dc8",
+    "verdict": "none",
+    "reason": "The change adds launch caps to chain/run.mjs (the launch output and an import) and to the docs. The agent adds runIsLive, a runStatus refactor and its own doc paragraphs. These are separate regions, and the agent's work does not depend on the launch caps."
+   },
+   "b": {
+    "id": "p0a126dc8",
+    "verdict": "none",
+    "reason": "Launch helper caps and supervisor worktree cleanup do not change the supervisor-start/stop lifecycle events or unit-end records used to determine batch claims. The agent's runIsLive extraction and backlog dispatch guard can proceed unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MV934L92FOGL@60c98e79a143@595dd64bfab9",
+   "a": {
+    "id": "pd9551fae",
+    "verdict": "impact",
+    "reason": "The change edits `statusDetail` and `renderProgramStatus` in ops/program_watch.mjs. It adds an `{at}` option and a `Waiting on:` hold line, and it changes the `Next:` text and the docs/OPS-MENU.md summary description. The agent is also editing these functions: its `Updated HH:MM:SS` line goes in the dashboard summary block, and its tests call `statusDetail`. It would need to build on the new signature and output when merging, and its docs text sits in the same paragraph. Its later merge of main supports this."
+   },
+   "b": {
+    "id": "pd9551fae",
+    "verdict": "none",
+    "reason": "The change adds logged-hold explanations to statusDetail, while the agent adds fingerprint-based reloads and an Updated line. Neither change alters the other's rendering requirement or probe inputs; the supplied evidence shows no adjustment beyond retaining both additions."
+   },
+   "third": {
+    "id": "pd9551fae",
+    "verdict": "none",
+    "reason": "The change adds logged-hold text to statusDetail's Waiting on line and passes `at` to it. The agent adds a change probe and a separate Updated line, and its fingerprint already covers program logs where holds are recorded, so nothing it relies on changed."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@263d70ceff53",
+   "a": {
+    "id": "pe93cfd41",
+    "verdict": "none",
+    "reason": "The change fixes phase-progress fixture clocks in tests/ops-ui.test.mjs. The only shared file is batches/p7-fixtures/CURSOR.md, and the agent's pgrep guard work in chain/ and tests/run.test.mjs does not depend on that edit."
+   },
+   "b": {
+    "id": "pe93cfd41",
+    "verdict": "none",
+    "reason": "The change controls elapsed-time and spinner assertions in phase-progress fixtures; it does not alter pgrep probes, guard lifecycle, or launcher expectations. The shared cursor updates do not change the launcher fix's scope."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:NF-MV82KA8XI1TE@682983413c84@054154a3079c",
+   "a": {
+    "id": "p7648fd97",
+    "verdict": "impact",
+    "reason": "The change adds `hybridSearch` and `embeddingOptions` and extends `saveIndex` in ops/design_map.mjs, and adds new docs and coverage rows. The MCP work builds `searchMap` on that same hybrid path. It adds `searchMap`, edits the search and `renderDirectives` code and the docs, and claims 'MCP keeps BM25' and 'MCP hybrid integration tracked elsewhere'. The agent would need to reconcile its `searchMap` and `search` command rewrite with the new `hybridSearch` signature and `--hybrid` flag. It would also reconcile its DESIGN-MAP.md text with the new embeddings section."
+   },
+   "b": {
+    "id": "p7648fd97",
+    "verdict": "impact",
+    "reason": "The change introduces hybridSearch and its configurable embedding provider, directly relevant to the MCP requirement for hybrid retrieval within a read-only, offline boundary. The agent would integrate the shared retrieval path and address provider confinement or explicitly defer MCP hybrid support, as its implementation did."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T114103Z-f936@f5e1e2660a15",
+   "a": {
+    "id": "p04b693d4",
+    "verdict": "none",
+    "reason": "The change adds an ops-spawn guard and a tab_status test that reuses the existing project(t) fixture. It adds no new fixture git init or clone that the hermetic rule would need to convert. The agent's edits to the same test files are in separate lines."
+   },
+   "b": {
+    "id": "p04b693d4",
+    "verdict": "none",
+    "reason": "The ops-spawn guard and coverage-selection test introduce no new fixture git initialization or cloning shown to require conversion. The existing project and inventoryProject fixture conversions remain applicable unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T121549Z-59a1@d5a26638d85e",
+   "a": {
+    "id": "p9b082947",
+    "verdict": "none",
+    "reason": "The change adds MEMORY proposal PTY tests to ops-ui.test.mjs and a </dev/null redirect in ops_menu.zsh. The agent is only adding hermeticGit calls to fixture git init/clone lines in the same file, and the new tests use openViewFixture and siblingPicker with no git init or clone. Nothing there changes what the agent does."
+   },
+   "b": {
+    "id": "p9b082947",
+    "verdict": "none",
+    "reason": "The MEMORY change redirects the proposal producer's stdin and adds tests using the existing openViewFixture; it adds no git init or clone requiring conversion. It does not change the git fixture setup or hermeticity rule the agent is implementing."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MUZFXDNNBUHD@696c52fffbf7@dc6a70fedf18",
+   "a": {
+    "id": "p96bacf29",
+    "verdict": "none",
+    "reason": "The change bounds the cached CI reading age in chain/headroom.mjs and adds one test to tests/program.test.mjs. The agent adds message counts in chain/program-model.mjs, plus its own test and a different section of docs/PROGRAM.md. These share files only, and neither side uses what the other changed."
+   },
+   "b": {
+    "id": "p96bacf29",
+    "verdict": "none",
+    "reason": "The change bounds cached CI readings used for admission, while the agent adds message counts derived from question and answer events. The separate additions to program tests and documentation do not alter the message metrics or their fixture expectations."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvsvuvccyk0f-20261029T132116Z-405d@be9ddb56887e",
+   "a": {
+    "id": "pd74b2ad4",
+    "verdict": "none",
+    "reason": "The change added hermeticGit imports and calls to the three aristotle tests, which are fixture git setup. The agent's pid-kill teardown work only touches the after hooks, and there is no dependency between the two edits. The task's pid-signalling rule does not depend on the git setup lines, so it would carry on unchanged."
+   },
+   "b": {
+    "id": "pd74b2ad4",
+    "verdict": "none",
+    "reason": "The overlapping Aristotle changes configure hermetic Git fixtures; they do not alter teardown signaling or the endPids/endGroups helpers this work implements. Program successor scheduling likewise has no demonstrated dependency on these teardown conversions."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:NF-MV82KB59S8PV@70203c40017b@4aa02a1c5d10",
+   "a": {
+    "id": "p6f59e1de",
+    "verdict": "impact",
+    "reason": "The change exports `embeddingPrefixes` from ops/design_map.mjs and makes brief freshness accept the prefixes the model requires, so e5 indexes now get `--hybrid`. The agent is editing brief pointer output in lib/design-map-brief.mjs and its tests, adding `--rerank`, and changing `rerankOptions` in ops/design_map.mjs. It would have to build on the new `currentEmbeddings` prefix logic and the new test that expects `search --hybrid <terms>`, and its updated assertions would need to match."
+   },
+   "b": {
+    "id": "p6f59e1de",
+    "verdict": "impact",
+    "reason": "The change makes currentEmbeddings accept model-required and configured prefixes, adding hybrid-pointer expectations that the rerank adoption changes. The agent would preserve that freshness logic and update the new valid-prefix assertions to expect --hybrid --rerank."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@2c6dcf76f53a",
+   "a": {
+    "id": "pba89f407",
+    "verdict": "none",
+    "reason": "The change fixes the clock in the worktree hold-age fixtures and updates CURSOR.md text. The agent's guard/pgrep locale fix in chain/dry-agent.mjs, chain/launch-agent.sh and tests/run.test.mjs does not depend on any of it. They share only the CURSOR.md file, and the agent's work did not edit it."
+   },
+   "b": {
+    "id": "pba89f407",
+    "verdict": "none",
+    "reason": "The change controls clean-view fixture time for WORKTREES hold-age assertions, independently of the launcher's pgrep locale and guard-exit checks. The cursor update retains the existing routing of the launcher task and adds no new prerequisite for it."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:CH-MVNHYCNPWPAX@dc16a14653bc@a5fa9d9e3042",
+   "a": {
+    "id": "p0ec2083b",
+    "verdict": "impact",
+    "reason": "The change moved DOMAINS out of ops/design_map.mjs, added CLI search row shape (cliSearchRow, searchRowText) and a --domain flag to `orbit design-map search`, and rewrote the output in ops/design_map_maps.mjs. The agent's CLI logging edits those same search paths and builds MCP-shaped log rows. It would need to reconcile with the new shared row helpers and parse the new domain handling. The agent's later merges show it did this."
+   },
+   "b": {
+    "id": "p0ec2083b",
+    "verdict": "impact",
+    "reason": "The change adds repeatable --domain filtering and changes CLI search rows to MCP-shaped results, both of which the CLI logging implementation parses or records. The agent would adjust its parameter normalization and logging integration to preserve repeated domains and trace the filtered results while retaining the new row fields."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:CH-MVRU3BNCMZEH@162fcb224808@17f36521f4b1",
+   "a": {
+    "id": "p53c9b229",
+    "verdict": "none",
+    "reason": "The change adds a worktree-isolation trap entry to BACKLOG-UNIT.md and a separate test case in batch-briefs.test.mjs. The agent removes the unit-dropped fallback from AGENT.md and its pin in a different test. These touch different briefs and different cases, so they do not depend on each other."
+   },
+   "b": {
+    "id": "p53c9b229",
+    "verdict": "none",
+    "reason": "The new trap instruction and its presence test do not alter the obsolete unit-dropped fallback or its assertion. The agent can remove that fallback and its pin exactly as planned."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:NF-MVPWU8SQ5NVB@331683727821@3a813a5083f7",
+   "a": {
+    "id": "pb01a591d",
+    "verdict": "none",
+    "reason": "The change renames `known` to `KNOWN_KEYS` in plugin/lib/config.mjs and makes loadProject warn on unknown top-level keys. The agent's map-on-another-machine docs and its own test assertions on the recipe use none of that, so it would carry on unchanged."
+   },
+   "b": {
+    "id": "pb01a591d",
+    "verdict": "none",
+    "reason": "The change relaxes loadProject handling of unknown top-level config keys and updates a validator-name assertion. The map-cloning, runtime-setup and repository-hygiene work does not alter or rely on that validation behavior; its additions to operator-docs tests are independent."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MUYZQOFHBGWA@d69057c10013@0ab2bc5acbd0",
+   "a": {
+    "id": "p64be1c2f",
+    "verdict": "impact",
+    "reason": "The change alters admissionObservations and the admission-hold dedupe in computeNext (chain/program-runtime.mjs, program-model.mjs). The agent's laneHeadroom reads prior admissions and the admission event's fields (admitted_at, valid_until, memory_warn_since) through those observations. Hold rechecks no longer append log entries, so its grace-window logic and tests would need to account for the deduplicated entries. It later had to merge origin/main."
+   },
+   "b": {
+    "id": "p64be1c2f",
+    "verdict": "impact",
+    "reason": "The change deduplicates admission log entries and exposes updated readings and recheck counts through admissionObservations and saved state. The agent's admission grace and persistent-memory-warning logic must consume those current observations rather than assume the last logged admission contains the latest reading, and its tests must account for deduplicated holds."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MUZFXDNNBUHD@696c52fffbf7@2c1ce2d8c68e",
+   "a": {
+    "id": "pca9234ef",
+    "verdict": "none",
+    "reason": "The change adds an import line at the top of tests/program.test.mjs and a helper. The agent's new metrics test and its changes to program-model.mjs and PROGRAM.md don't call or depend on that helper, and the agent had already committed and closed its task."
+   },
+   "b": {
+    "id": "pca9234ef",
+    "verdict": "none",
+    "reason": "Clearing inherited CHAIN_* variables isolates the program test harness but does not alter messageCounts or its synthetic question and answer fixtures. The import and new metrics test can coexist without changing the agent's implementation or expectations."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MVOFH4QCJVDX@142449c753aa@2edf258db335",
+   "a": {
+    "id": "pf06cde41",
+    "verdict": "none",
+    "reason": "The change edits only the isMain entry guard near line 718 of ops/backlog_view.mjs. The agent edits the D paint helper near line 362 of that file for the dim role. The two edits are separate and independent."
+   },
+   "b": {
+    "id": "pf06cde41",
+    "verdict": "none",
+    "reason": "The change makes backlog_view's executable-entry guard tolerate unresolved argv paths, while the agent changes its secondary-text paint role. Neither change alters the other's behavior or expectations, so both edits can remain as written."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T121549Z-59a1@49de15fddf2e",
+   "a": {
+    "id": "p1aad416f",
+    "verdict": "impact",
+    "reason": "The change adds tests/bootstrap.test.mjs, a new fixture that runs git init and git clone --bare without maintenance.auto=false, gc.auto=0 or --no-hardlinks. That is exactly what the agent's static rule and its 'fixture git is hermetic' case check. The agent would need to convert it, and it did so afterwards."
+   },
+   "b": {
+    "id": "p1aad416f",
+    "verdict": "impact",
+    "reason": "The new bootstrap fixture initializes and clones Git repositories without the maintenance settings and --no-hardlinks required by the agent's hermetic-fixture rule. The agent would extend its conversions to tests/bootstrap.test.mjs, applying hermeticGit and disabling hardlinks on its fixture clones."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MVNHYCNSGO4K@a5fa9d9e3042@0d47a65013d1",
+   "a": {
+    "id": "pbd695f73",
+    "verdict": "impact",
+    "reason": "The change rewrote artifactFixture in tests/design-map-dev.test.mjs, the fixture that copies ops, plugin and docs/research into a scratch repo. The agent then edited that same function, adding lib and a HOME, because its new lib/design-map-routing.mjs and ops/design_map.mjs imports needed them. Knowing of it, the agent would have extended the new fixture at once instead of finding the failure in CI."
+   },
+   "b": {
+    "id": "pbd695f73",
+    "verdict": "impact",
+    "reason": "The new artifactFixture copies ops/design_map.mjs without the lib helpers that the routing work makes it import. The agent would extend the fixture's copied paths to include lib so the new artifact regression tests can run against its changes."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MVPY9810IFI4@4dae5f19c55e@86f9e2b5181a",
+   "a": {
+    "id": "pcafd88a8",
+    "verdict": "none",
+    "reason": "The change adds program-claims holds to BACKLOG's live scan and to the dispatch guard in `_task_pick`. The agent publishes preview panes and changes `_wt_preview_scroll_bindings` and the PROGRAMS viewport, which are separate code paths. Both edit OPS-MENU.md and agents.zsh, but in different regions."
+   },
+   "b": {
+    "id": "pcafd88a8",
+    "verdict": "none",
+    "reason": "The change adds program reservation checks to backlog dispatch, while this work changes published preview files and viewport rendering. The edits to _task_pick and _wt_preview_scroll_bindings affect separate operations, with no demonstrated change to the preview's process budget."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@309fc8040d7a",
+   "a": {
+    "id": "p4f57901d",
+    "verdict": "impact",
+    "reason": "The change landed the CURSOR.md and the T-MV46V1SL0M3S evidence doc in the same files the agent had declared. It records that unit 2 was skipped, its PR #455 was closed unmerged, and the task stays routed to ops with AC2 unmarked. The agent's later commits, including the 'land T-MV46V1SL0M3S launcher fix' backlog commit, would have to reconcile with that ruling instead of landing the fix as done."
+   },
+   "b": {
+    "id": "p4f57901d",
+    "verdict": "impact",
+    "reason": "The boundary ruling skips this unit, closes PR #455 unmerged, and routes T-MV46V1SL0M3S to the operator with AC2 incomplete. The agent must preserve and hand over its launcher repair rather than continue toward landing it under the existing program grant."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MV82KAM7R02C@9b181dd961e5@eb1be9e3c86c",
+   "a": {
+    "id": "p5c5f4fa7",
+    "verdict": "impact",
+    "reason": "The change moved embeddings to a version 2 format with a binary vectors file. It replaced validateEmbeddings with readEmbeddings in hybridSearch and removed `saved.vectors` from the JSON. The agent was adding prefix checks inside validateEmbeddings (which requires version 1) and tests asserting `saved.vectors`. It would need to move the prefix validation and test assertions onto the new reader and format."
+   },
+   "b": {
+    "id": "p5c5f4fa7",
+    "verdict": "impact",
+    "reason": "The change replaces inline JSON vectors with version-2 binary storage and adds the resident createMapSearcher path, altering the embedding loading and validation that prefix support depends on. The agent would adapt prefix persistence and mismatch checks to readEmbeddings and ensure resident queries also receive the selected model's prefixes."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@b9416db29e7e",
+   "a": {
+    "id": "p55dca5b0",
+    "verdict": "none",
+    "reason": "The change fixes a different fixture (load wait-notice ages in tests/ops-load.test.mjs) and only advances the shared CURSOR.md. The agent's pgrep launcher guard fix in run.test.mjs, dry-agent.mjs and launch-agent.sh does not depend on it."
+   },
+   "b": {
+    "id": "p55dca5b0",
+    "verdict": "none",
+    "reason": "The change controls holder-age clocks in ops-load fixtures; the agent fixes pgrep locale handling and guard-exit verification. The shared cursor update preserves the task's separate routing and introduces no dependency on its launcher fix."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVRY5OMOTYJ1@066fb45814d4@49beab57a671",
+   "a": {
+    "id": "pf20934ab",
+    "verdict": "none",
+    "reason": "The change extends the query-log protected names in ops/design_map_log.mjs and adds its own test to tests/design-map-mcp.test.mjs. The agent's setup confinement and MCP fallback-notice work adds a separate test to that file and does not touch the log-path protection. The overlap is only a shared test file."
+   },
+   "b": {
+    "id": "pf20934ab",
+    "verdict": "none",
+    "reason": "The change reserves additional generated paths against query logging, while the agent changes confined runtime grants and search fallback notices. Its new MCP test exercises search degradation, whereas the added logging tests use get responses, whose content the fallback change leaves unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MUZ4A7WP9P1P@2269f934beb5@1b11ef414783",
+   "a": {
+    "id": "p014a3ddc",
+    "verdict": "none",
+    "reason": "The change replaces the Program status pane with a dashboard (renderProgramStatus in ops/program_watch.mjs). The Jev citation probe, its bundle, fixtures and report never call or depend on it, so the agent would carry on unchanged."
+   },
+   "b": {
+    "id": "p014a3ddc",
+    "verdict": "none",
+    "reason": "The Program status renderer and its dashboard fixtures do not affect the frozen citation fixtures, threshold freeze, paid probe, or result reporting. Later dashboard repair commits do not establish a dependency of the citation work on this change."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "rs-mv5xyqxd91fs-20261029T131550Z-a396@be9ddb56887e",
+   "a": {
+    "id": "p0da6a63d",
+    "verdict": "none",
+    "reason": "The change adds program chaining and the hermeticGit lines in the three aristotle tests. The agent made the same hermeticGit edits in those files, so the overlap is only a shared file merge. The agent's research on `wakeProgram` and `needsSession` isn't altered by the change's queue logic in a way that would change its claims."
+   },
+   "b": {
+    "id": "p0da6a63d",
+    "verdict": "impact",
+    "reason": "The change adds hermeticGit setup to the same Aristotle fixtures the agent was already making hermetic, so the agent must reconcile that duplicate work, retaining its explicit env correction. It also changes program-runtime.mjs, whose precise source locations underpin the wake research, requiring refreshed references."
+   },
+   "third": {
+    "id": "p0da6a63d",
+    "verdict": "impact",
+    "reason": "The change edits chain/program-runtime.mjs, whose wakeProgram, boundaryProgram and stopIfDrained the research cites by file and line, so the agent must recheck and refresh those references. It also lands the same hermeticGit fixes in the three Aristotle tests that the agent had just made, so its duplicate edits should be dropped or reconciled."
+   },
+   "verdict": "impact",
+   "by": "third"
+  },
+  {
+   "id": "branch:NF-MV5XYNR84HIN@be9ddb56887e@85d1838e856c",
+   "a": {
+    "id": "pc022e229",
+    "verdict": "impact",
+    "reason": "The landed change added hermeticGit to the aristotle test fixtures. The agent later committed 'Make the aristotle test fixtures hermetic (R2)', which fixes the same files. It had already merged main, so this was the main-integration fix for the new aristotle tests. The agent's own REVIEW.md and review-coverage.json rows sit beside the change's, and a coverage test over those tables could need the new aristotle files mapped. Knowing of the change would have let it fix the fixtures and coverage up front."
+   },
+   "b": {
+    "id": "pc022e229",
+    "verdict": "impact",
+    "reason": "The newly added Aristotle tests create Git repositories without the hermeticGit setup needed for reliable integration checks. The agent would fix those fixtures before completing its suite validation, as the subsequent fixture changes demonstrate."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:NF-MV82KB59S8PV@70203c40017b@fc550eca7952",
+   "a": {
+    "id": "pfa160078",
+    "verdict": "none",
+    "reason": "The change rewrites the resident death, malformed and timeout fixtures in tests/design-map.test.mjs. The reranking agent adds separate rerank tests and a rerank stub, and nothing it edits or relies on in the resident fixtures changed."
+   },
+   "b": {
+    "id": "pfa160078",
+    "verdict": "none",
+    "reason": "The change fixes scheduling in existing resident embedder failure fixtures, while the agent adds separate cross-encoder reranking tests and runtime support. No evidence shows its reranking work depends on the altered fixture timing or restart assertions."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MV934L92FOGL@60c98e79a143@2aefd8f908ee",
+   "a": {
+    "id": "pe0e2bd16",
+    "verdict": "none",
+    "reason": "The change adds a Boundary line to statusDetail and a sentence in the OPS-MENU program-status paragraph. The agent's probe and Updated line use separate code, and its doc edit sits next to the new sentence, not on top of it. It would carry on unchanged."
+   },
+   "b": {
+    "id": "pe0e2bd16",
+    "verdict": "none",
+    "reason": "The change adds a boundary-lease detail row and fixes stopped-program draining, while the agent adds file-change probes and update timestamps. No shown change alters the probe's required files or reload action, and the independent detail row can remain unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MVPY984P6XUS@5b5f77d658eb@e5da9f6cfb99",
+   "a": {
+    "id": "p4b8974dd",
+    "verdict": "none",
+    "reason": "The change moves MEMORY view lens and preview serving to `ops_view.sh lens` and `task`, plus `_ops_memory`. The startup-fan-out work covers the builder, watchers and `raw_rows`, none of which MEMORY's lens or preview keys touch. They share ops_view.sh, ops_menu.zsh and docs/OPS-MENU.md, but in different regions."
+   },
+   "b": {
+    "id": "p4b8974dd",
+    "verdict": "none",
+    "reason": "The change caches MEMORY lens switches and previews through ops_view.sh lens/task; the startup work changes Ops builders, shared watchers and raw_rows. Opening Ops does not invoke the MEMORY interaction paths, so the startup budget and implementation need no adjustment."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T121549Z-59a1@85d1838e856c",
+   "a": {
+    "id": "pef23888e",
+    "verdict": "unknown",
+    "reason": "The change adds new Aristotle test files (tests/aristotle-bar, -brief and aristotle.test.mjs). The agent's static rule would flag any of them that run git init or git clone without the hermetic setup. The shown evidence cuts off before those files' contents, so it can't say whether they contain such fixtures."
+   },
+   "b": {
+    "id": "pef23888e",
+    "verdict": "unknown",
+    "reason": "The Aristotle change adds test files, but the supplied excerpts do not show whether their fixtures initialize or clone Git repositories without the required hygiene. Without those fixture details, the evidence cannot establish whether the hermetic-Git agent needs additional conversions."
+   },
+   "third": null,
+   "verdict": "unknown",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MUZ4A7WP9P1P@2269f934beb5@fd365b62ac57",
+   "a": {
+    "id": "pda354ed6",
+    "verdict": "none",
+    "reason": "The change records the Jev retrieval results and updates the README and the prices.json source string. The citation-probe agent edits the same prices.json source string and README, but those are separate edits to shared files. It doesn't rely on the retrieval result bundle, and the price value is unchanged."
+   },
+   "b": {
+    "id": "pda354ed6",
+    "verdict": "none",
+    "reason": "The shared price record retains the same model, rates and as_of date; only its source description changes. The citation probe's budget and price assumptions remain valid, and its independently revalidated source can be retained without changing the experiment."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MUW1GN5X4RIQ@048d3f54b909@a483067e5300",
+   "a": {
+    "id": "p0d7cd6a4",
+    "verdict": "none",
+    "reason": "The change adds a backlog step to `orbit update` in lib/adopt.mjs and a kind-lint warning, with a help line and a CONFIG.md paragraph. The agent is reworking the blocker map renderers. The shared files (operator-help.mjs, CONFIG.md, REVIEW.md, review-coverage.json) are edited in different lines and rows."
+   },
+   "b": {
+    "id": "p0d7cd6a4",
+    "verdict": "none",
+    "reason": "The update warning adds kind-lint checks during project updates without changing blocker graph facts or map rendering. Its help, configuration documentation, and coverage entries are independent of the map agent's additions."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@46a3ab609adc",
+   "a": {
+    "id": "p634574da",
+    "verdict": "none",
+    "reason": "The change stabilizes the file-opener test and updates CURSOR.md. The agent's pgrep guard fix in launch-agent.sh, dry-agent.mjs and run.test.mjs does not depend on the opener test. The CURSOR.md overlap is only a shared progress note the agent does not build on."
+   },
+   "b": {
+    "id": "p634574da",
+    "verdict": "impact",
+    "reason": "The cursor now explicitly says T-MV46V1SL0M3S remains routed to the operator and must not be resumed or take outside-plan prerequisites. The agent would preserve that routing and the advanced unit-4 cursor when preparing its launcher fix for landing, rather than restore its earlier unit-2 progress state."
+   },
+   "third": {
+    "id": "p634574da",
+    "verdict": "none",
+    "reason": "The change fixes the ops-open-file fixture clock and updates the shared CURSOR.md. The launcher guard work touches pgrep locale in launch-agent.sh, dry-agent and run.test.mjs, and its blocking suite failures (handoff, Codex title) are different ones."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@c6c712dd11e1",
+   "a": {
+    "id": "p189f8f1c",
+    "verdict": "none",
+    "reason": "The change fixes sibling Ops fzf producers; it touches only batches/p7-fixtures/CURSOR.md in common, as a run-log text file. The agent's pgrep locale fix in chain/ and tests/run.test.mjs does not depend on any of it."
+   },
+   "b": {
+    "id": "p189f8f1c",
+    "verdict": "none",
+    "reason": "The change isolates Ops streaming producers from fzf terminal modes; it does not alter the launcher's pgrep probes, guard cleanup, or locale regression. The shared cursor update preserves this task's existing routing and requires no adjustment to its fix."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVSY10WTO40E@8bcab0a07cec@d5765b618e03",
+   "a": {
+    "id": "p6287fd0a",
+    "verdict": "none",
+    "reason": "The change moves OPS_GIT_COLOR in ops/style.sh and adds a test to tests/ops-tooling.test.mjs. The agent edits the worktree install hint, wt clean and footprint, and in ops-tooling.test.mjs only updates assertions about the mint source line. Nothing it depends on changed."
+   },
+   "b": {
+    "id": "p6287fd0a",
+    "verdict": "none",
+    "reason": "The change alters OPS_GIT_COLOR for previews under piped output. The agent's worktree install hints, footprint counting and trash sweeping do not depend on preview color, and its mint assertion edits are independent of the added color tests."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MVPY9810IFI4@4dae5f19c55e@e5da9f6cfb99",
+   "a": {
+    "id": "p57a272b5",
+    "verdict": "none",
+    "reason": "The change adds lens and task serving for the MEMORY view, using ops_view.sh `lens` and `task` and a new `view` variable in `_ops_memory`. The agent's work changes `pane`, `_ops_chain_put` and PROGRAMS viewport handling, which the change did not touch. The overlap is limited to shared files, with the edits in different functions and in separate sections of docs/OPS-MENU.md."
+   },
+   "b": {
+    "id": "p57a272b5",
+    "verdict": "none",
+    "reason": "The change makes the MEMORY browser use cached lens rows and task previews through ops_view.sh lens/task. The agent is changing the main Ops menu’s pane publication and PROGRAMS viewport, which use separate functions and cache records; it would retain both implementations unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MUZ4A7WP9P1P@2269f934beb5@74f74f047c92",
+   "a": {
+    "id": "p67d99ae4",
+    "verdict": "none",
+    "reason": "The change adds load forecasting and also touches renderProgramStatus and browserDetail in ops/program_watch.mjs, with a new test in tests/ops-program-watch.test.mjs. The agent's Jev citation probe is separate from the program dashboard. Its program_watch edits came afterward and merged around the upstream fix. It would not change its probe, bundle or report on hearing of this."
+   },
+   "b": {
+    "id": "p67d99ae4",
+    "verdict": "impact",
+    "reason": "The agent had already made a program-dashboard root fix, and the landed change updates browserDetail to pass the project root, selected program log, and liveness probe into live-tile rendering. It would reconcile its dashboard fix with this upstream implementation and verify the combined behavior rather than retain a duplicate fix."
+   },
+   "third": {
+    "id": "p67d99ae4",
+    "verdict": "impact",
+    "reason": "At 12:11 the agent committed its own fix for the program dashboard root in ops/program_watch.mjs and its test. The change fixes the same browserDetail/readRuns root and liveness behaviour on main, so the agent would drop its duplicate and take upstream, as its 12:40 merge and empty final diff on those files show."
+   },
+   "verdict": "impact",
+   "by": "third"
+  },
+  {
+   "id": "branch:BF-MUZFXCGZSR2F@2c1ce2d8c68e@dc6a70fedf18",
+   "a": {
+    "id": "pb857087e",
+    "verdict": "none",
+    "reason": "The change bounds the cached CI age in chain/headroom.mjs and adds one test to tests/program.test.mjs. The agent's work was adding a no-chain-env import line at the top of program.test.mjs and other test files. The two edits touch different lines, and nothing in the change affects CHAIN_* isolation."
+   },
+   "b": {
+    "id": "pb857087e",
+    "verdict": "none",
+    "reason": "The CI cache-age bound and its new admission regression do not change inherited CHAIN_* isolation or import ordering. The existing first import of no-chain-env.mjs also covers the added test without adjustment."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@0feab98338ce",
+   "a": {
+    "id": "p55e755ec",
+    "verdict": "none",
+    "reason": "The change fixes PTY-master draining in pty-run.py and ops-ui harness teardowns, plus the CURSOR.md run-state notes. The agent's pgrep/locale fix in chain/dry-agent.mjs, chain/launch-agent.sh and the run.test.mjs guard fixture calls none of that code. The shared CURSOR.md is only a progress log, so editing it is a neighbouring-line edit."
+   },
+   "b": {
+    "id": "p55e755ec",
+    "verdict": "none",
+    "reason": "The change fixes deadline teardown in PTY harnesses; the agent’s fix concerns pgrep locale handling in launcher guard probes. Neither the guard probes nor their regression depends on those PTY teardown paths, and the shared cursor updates do not require changing the fix."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@ddea1dfc0c39",
+   "a": {
+    "id": "pe172ce9c",
+    "verdict": "none",
+    "reason": "The change fixes a resident fixture in tests/design-map.test.mjs and advances batches/p7-fixtures/CURSOR.md. The agent's fix is the pgrep locale handling in chain/dry-agent.mjs, chain/launch-agent.sh and tests/run.test.mjs. Only the CURSOR progress file is shared, and the evidence doesn't show the agent's CURSOR edit depending on the change."
+   },
+   "b": {
+    "id": "pe172ce9c",
+    "verdict": "none",
+    "reason": "The resident-search change drains a pending promise in tests/design-map.test.mjs, independently of the launcher's pgrep locale and guard-exit assertions. The shared cursor update retains the existing routing restriction and introduces no new requirement for this work."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T114103Z-f936@cc55fa29c5a2",
+   "a": {
+    "id": "p888ad797",
+    "verdict": "impact",
+    "reason": "The change adds tests/design-map-jev-production.test.mjs, which does a bare `git init` in a fixture. That is exactly what the agent's new 'fixture git is hermetic' rule fails on. The agent had to convert that file with hermeticGit, and a rule or its conversion list written before this landed would have missed it."
+   },
+   "b": {
+    "id": "p888ad797",
+    "verdict": "impact",
+    "reason": "The new `tests/design-map-jev-production.test.mjs` fixture initializes Git without disabling maintenance and garbage collection, violating the hermetic-fixture rule this agent is implementing. The agent must include that fixture in its conversions and call `hermeticGit(root)` after initialization."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MUZ3K8GI8I0Z@53c0c8d2d793@1b11ef414783",
+   "a": {
+    "id": "p166890ec",
+    "verdict": "none",
+    "reason": "The change adds `paint`, `pad` and `bar` exports to chain_watch.mjs and refactors `renderTile`. The agent edited `isLive` and `readRuns` in the same file, but in different regions. The change doesn't touch the liveness predicate, so the agent would carry on as it is."
+   },
+   "b": {
+    "id": "p166890ec",
+    "verdict": "none",
+    "reason": "The change extracts the tile progress bar and adds a Program status dashboard; it does not alter runIsLive, isLive, supervisor identity checks, or claims. The liveness fix can remain unchanged alongside the rendering changes."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVSY10WTO40E@8bcab0a07cec@91fa5a7fc2d4",
+   "a": {
+    "id": "pcd574e80",
+    "verdict": "none",
+    "reason": "The change adds three research-doc accuracy tests to tests/operator-docs.test.mjs and corrects the docs under docs/research. The worktree-footprint and hygiene work depends on none of them. Its edit to that test file is a separate hunk (the fseventsd stub in the load test)."
+   },
+   "b": {
+    "id": "pcd574e80",
+    "verdict": "none",
+    "reason": "The added tests validate research-report claims and missing evaluation artifacts. The worktree hygiene task only changes a separate LOAD test's fseventsd dependency injection in the shared test file; neither change alters the other's expectations."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MVPY9810IFI4@4dae5f19c55e@5b5f77d658eb",
+   "a": {
+    "id": "p8e5e305d",
+    "verdict": "impact",
+    "reason": "The change rewrote the same publisher and reader paths the agent edits: `publish()` in for_you.mjs, `_ops_preview` `__batch__` (now reading batch.panel) and `_ops_menu_state` in ops_menu.zsh. The agent would have to build its published panes and tests on those shared publishers and process budgets, and it did later merge and retain them."
+   },
+   "b": {
+    "id": "p8e5e305d",
+    "verdict": "impact",
+    "reason": "The change replaces direct attention publication with `_ops_state_request` and supplies PROGRAMS tiles through the shared reader’s `batch.panel`. The agent must integrate its published previews and viewport invalidation with those shared publishers and update the corresponding wiring tests."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MV7QZUIXSKS1@bb97d336a5ef@d7a0a1eda7ac",
+   "a": {
+    "id": "pb1da5212",
+    "verdict": "none",
+    "reason": "The change widens the lint's code regex in readMap to allow a part letter. The agent's BM25 search and analyzer work does not read or validate code format, and its fixture codes (TEST-1-RULE) pass either regex."
+   },
+   "b": {
+    "id": "pb1da5212",
+    "verdict": "none",
+    "reason": "The change widens readMap's code validation to accept a chapter part letter. The BM25 analyzer and ranking treat entry codes as opaque identifiers, so neither their implementation nor their test expectations need adjustment."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvnf9miccbnd-20261029T121549Z-59a1@85d1af46816c",
+   "a": {
+    "id": "pb38c3896",
+    "verdict": "none",
+    "reason": "The change adds sandbox settings to the Claude study launch and the tests for it. The visible hunks add no new fixture `git init` or `git clone` for the agent's hermetic-git rule to catch. The agent's later merge needed only the unrelated bootstrap conversion."
+   },
+   "b": {
+    "id": "pb38c3896",
+    "verdict": "none",
+    "reason": "The change adds Claude study sandbox settings and assertions, without introducing or changing fixture git initialization or cloning. The hermeticGit conversion of the existing study-repository fixture can remain exactly as written."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "rs-mv5xyqxd91fs-20261029T131550Z-a396@1d1a946a3770",
+   "a": {
+    "id": "p750b0607",
+    "verdict": "none",
+    "reason": "The change only adds hermetic git setup and a `// hermetic-allow` comment to a clone assertion in tests/operator-docs.test.mjs. The wake research adds its own separate test to that file and doesn't depend on the git fixtures it converted. Sharing a file is not a dependency."
+   },
+   "b": {
+    "id": "p750b0607",
+    "verdict": "impact",
+    "reason": "The new hermetic-fixture rule requires maintenance.auto=false and gc.auto=0 for fixture repositories, affecting the Aristotle fixtures the agent subsequently corrected. The agent would use the new hermeticGit helper with the fixture environment and verify compliance with the static rule."
+   },
+   "third": {
+    "id": "p750b0607",
+    "verdict": "none",
+    "reason": "The work is a research document plus a text-matching test in operator-docs, with no git fixture of its own, and the change only adds an allow comment elsewhere in that file. Its later Aristotle fixture fix repaired other files on main that the new hermetic rule touched, not anything the research was built on."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "branch:RS-MV7QZUNAGBTT@b45e1a02cdb1@e72133e11676",
+   "a": {
+    "id": "pb3baa0af",
+    "verdict": "none",
+    "reason": "The change adds corpusDir to render profile and map pointers to briefs, and edits the deployment-layer section of DESIGN-MAP.md. The agent's evaluation measures `search` ranking and edits the retrieval section of that doc, so it does not use or edit anything the change altered."
+   },
+   "b": {
+    "id": "pb3baa0af",
+    "verdict": "none",
+    "reason": "The change affects profile rendering, corpusDir and map content in agent briefs, whereas the evaluation depends on the frozen entries, split and search ranking. No shown change alters those inputs or the ranking implementation, and the guide edits cover separate sections."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:NF-MV5XYNR84HIN@be9ddb56887e@49de15fddf2e",
+   "a": {
+    "id": "p0edaf3ac",
+    "verdict": "none",
+    "reason": "The change adds bootstrap.sh and its docs and changelog entries. The agent is building program chaining in chain/program-*.mjs. Both touch CHANGELOG.md and docs/OPS-MENU.md, but only as separate added entries. The agent depends on no bootstrap behaviour."
+   },
+   "b": {
+    "id": "p0edaf3ac",
+    "verdict": "none",
+    "reason": "Bootstrap changes machine installation and adds independent documentation entries; it does not alter program initialization, terminal handling, queue state or waiter installation. The shared changelog and Ops documentation additions require no change to durable chaining."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:CH-MVNHYCNPWPAX@dc16a14653bc@2ad2d83a0d95",
+   "a": {
+    "id": "pa0914a75",
+    "verdict": "none",
+    "reason": "The change adds Aristotle voice files and appends rows for them in docs/REVIEW.md and review-coverage.json. The design-map agent adds its own row for ops/design_map_log.mjs to the same tables. Neither side's rows change, so there is no dependency."
+   },
+   "b": {
+    "id": "pa0914a75",
+    "verdict": "none",
+    "reason": "The Aristotle change adds speech functionality and its own review-coverage rows, without changing the design-map search logging contract. The logging agent's separate coverage entries can remain as written; no concrete dependency on the changed pronunciation configuration is shown."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVT00578U4Y6@98b5ff190b56@7a728dc59f81",
+   "a": {
+    "id": "p13c887bf",
+    "verdict": "none",
+    "reason": "The change makes REFRESH validate expected_exit in ops/backlog_refresh.mjs. The agent is fixing wt-trash sweeping in ops/agents.zsh. The only overlap is separate CHANGELOG entries, and the agent depends on nothing in REFRESH."
+   },
+   "b": {
+    "id": "p13c887bf",
+    "verdict": "none",
+    "reason": "REFRESH's expected_exit validation affects criterion execution, not worktree trash ownership or sweeping. The only shared edit is an independent changelog entry, so the sweeper work would continue unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVSRHPC595QM@4ac1096090cd@3207152d7b21",
+   "a": {
+    "id": "pff1a3306",
+    "verdict": "none",
+    "reason": "Both only add their own bullet to the docs/README.md research list. The change's retrieval tests and measure.mjs don't touch the Jev rerank study's scripts or tests."
+   },
+   "b": {
+    "id": "pff1a3306",
+    "verdict": "none",
+    "reason": "The short-query study changes its own query builders, evidence and report, while the larger Jev study uses separately frozen queries, candidate windows and judgments. Their README edits describe separate studies and can both remain unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:NF-MV8UWCMR8ZO6@82fdc1ee5ead@72e3b6e131c5",
+   "a": {
+    "id": "p41ebc741",
+    "verdict": "none",
+    "reason": "The change adds Socrates adjudication modules and adds rows to docs/REVIEW.md and review-coverage.json. The agent adds its own rows for seedling_land.mjs in the same tables. Both only add rows to the same table, and nothing in the seedling-landing work depends on Socrates eval."
+   },
+   "b": {
+    "id": "p41ebc741",
+    "verdict": "none",
+    "reason": "Socrates adjudication and freeze validation are independent of the seedling host landing flow. Their review-coverage rows are separate additions that can coexist with the seedling_land.mjs row unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVT00578U4Y6@98b5ff190b56@af073278a8d2",
+   "a": {
+    "id": "p690a67ba",
+    "verdict": "none",
+    "reason": "The change adds ledger cycle_minutes and touches backlog_ledger/backlog_cli/task_actuals and docs. The sweep fix edits ops/agents.zsh and the wt tests, so nothing it calls or edits was altered. Both only add their own CHANGELOG entries."
+   },
+   "b": {
+    "id": "p690a67ba",
+    "verdict": "none",
+    "reason": "The change adds ledger cycle calculation from session transcripts and archive commits; the worktree-trash recovery uses neither. Their changelog additions are independent entries and require no adjustment."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVNNIB5CODSV@86f9e2b5181a@e5da9f6cfb99",
+   "a": {
+    "id": "p0a3c5acd",
+    "verdict": "none",
+    "reason": "The change adds a MEMORY view draw and serving path (memory_view.mjs, ops_view.sh, ops_menu.zsh) and adds doc paragraphs to OPS-MENU.md. The agent's work is program holds in BACKLOG's backlog_view.mjs and dispatch guard. Both edit docs/OPS-MENU.md and possibly ops_view.sh, but in different sections, so this is only a shared file."
+   },
+   "b": {
+    "id": "p0a3c5acd",
+    "verdict": "none",
+    "reason": "The MEMORY change caches lens rows and previews and serves them through ops_view.sh; it does not alter program claims, dispatch guards, or BACKLOG hold rules. The shared OPS-MENU edits describe separate features and require no adjustment."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVTDP8C3CBRK@cc55fa29c5a2@3bcc4796f49e",
+   "a": {
+    "id": "p16e60b5a",
+    "verdict": "none",
+    "reason": "The change fixes the locale handling of `ps` readers in tab_status, dispatch_headless and related tests. The Jev reranker work is in design_map*.mjs and config, and it neither calls nor edits those readers. The only overlap is separate CHANGELOG entries."
+   },
+   "b": {
+    "id": "p16e60b5a",
+    "verdict": "none",
+    "reason": "The locale fixes affect process identification and dispatch status, whereas the agent implements design-map reranking and its transport fallback. Their changelog additions are independent entries and require no behavioral adjustment."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVNNIB5CODSV@86f9e2b5181a@5b5f77d658eb",
+   "a": {
+    "id": "p625e740a",
+    "verdict": "none",
+    "reason": "The startup-stagger change touches Ops menu builders, watchers, and docs. The agent works on program claims in backlog_view and dispatch. Both edit docs/OPS-MENU.md, docs/REVIEW.md and review-coverage.json, but in separate sections or rows. No function or behavior the agent relies on changed."
+   },
+   "b": {
+    "id": "p625e740a",
+    "verdict": "none",
+    "reason": "The change consolidates Ops menu readers and bounds startup process counts, while the agent adds BACKLOG program reservations and dispatch overrides. No changed reader contract or startup expectation is shown that requires adjusting the program-hold implementation; the shared documentation and coverage rows are independent additions."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MVNHYCNSGO4K@a5fa9d9e3042@6060f5ddb527",
+   "a": {
+    "id": "p5c1ab254",
+    "verdict": "none",
+    "reason": "The change adds session actuals capture for dispatched tasks. The design-map routing work shares only docs/CONFIG.md, docs/REVIEW.md and review-coverage.json, where each adds its own section or rows."
+   },
+   "b": {
+    "id": "p5c1ab254",
+    "verdict": "none",
+    "reason": "Session actuals collection does not alter domain routing, configuration validation for routing, or design-map search. The overlapping documentation and review-coverage changes add independent sections or rows that can both remain unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:NF-MV82KA8XI1TE@682983413c84@a838cea8bb72",
+   "a": {
+    "id": "pe1e49a2f",
+    "verdict": "none",
+    "reason": "The change adds a development benchmark section to docs/DESIGN-MAP.md and an evaluator under docs/research. The MCP agent's work is a new server and a different section of the doc, and it doesn't call or depend on the evaluator or the dev set."
+   },
+   "b": {
+    "id": "pe1e49a2f",
+    "verdict": "none",
+    "reason": "The change adds a development benchmark and evaluator without altering searchMap, MCP behavior, or the server’s requirements. Its DESIGN-MAP.md section is independent of the MCP registration documentation."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:NF-MV8RZEJAF8X2@85d1838e856c@49de15fddf2e",
+   "a": {
+    "id": "pedcb55d4",
+    "verdict": "none",
+    "reason": "The change adds bootstrap.sh, with docs and a changelog entry. Aristotle builds its own new files. The only shared files are CHANGELOG.md and docs/OPS-MENU.md, where each adds its own rows or text. The agent does not depend on bootstrap behaviour."
+   },
+   "b": {
+    "id": "pedcb55d4",
+    "verdict": "none",
+    "reason": "Bootstrap adds a machine-install entry point and its documentation, without changing the session host or teaching interfaces Aristotle uses. The shared changelog and Ops documentation receive independent additions that require no behavioral adjustment."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MUW7DP91NJDN@751bdf60b7e9@bc5a2832f563",
+   "a": {
+    "id": "p7cd6de12",
+    "verdict": "none",
+    "reason": "The change adds `orbit chain usage` and the `unit-end` usage fields to the run log. The spike measures the installed CLI's own JSON `usage` output and does not call or assume any of that. The only shared file is program-caching.md, and the spike edits a different paragraph there."
+   },
+   "b": {
+    "id": "p7cd6de12",
+    "verdict": "none",
+    "reason": "The change adds run-log usage aggregation, while the spike measures Claude JSON usage and transcript behavior directly. Its caching-note update concerns resume results in a separate passage and needs no adjustment for the new counters."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:CH-MVNHYCNPWPAX@dc16a14653bc@6060f5ddb527",
+   "a": {
+    "id": "p8da30efa",
+    "verdict": "none",
+    "reason": "Both add their own rows to docs/REVIEW.md and review-coverage.json (task_actuals.mjs versus design_map_log.mjs). The design-map CLI logging work does not call or depend on the actuals code."
+   },
+   "b": {
+    "id": "p8da30efa",
+    "verdict": "none",
+    "reason": "Session actuals capture does not alter design-map search logging, its session variable, or its log schema. The shared review documentation and coverage registry receive independent module entries that can both remain unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVRHF8ZAA0AI@7ef6e638bfd7@0084f4fb874c",
+   "a": {
+    "id": "p9e9ae905",
+    "verdict": "none",
+    "reason": "The change adds a design-map test-validity report and backlog files, plus a docs/README.md index line. The audit agent's own README entry goes on a different line in the same list, so the two merge cleanly. The agent audits the project-history map and nothing in the change alters its sample, grading scale or decision rule."
+   },
+   "b": {
+    "id": "p9e9ae905",
+    "verdict": "none",
+    "reason": "The change audits earlier design-map effectiveness tests and registers a separate retrieval re-test; it does not alter the frozen project-history sources, sampling, grading scale, or rerun rule used by this faithfulness audit. The README additions are independent entries."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MUW1GN5X4RIQ@048d3f54b909@7668fef08e07",
+   "a": {
+    "id": "pd0f1924c",
+    "verdict": "none",
+    "reason": "The change reworks the TOKENS pane and Ops menu row fitting. It shares only docs/OPS-MENU.md with the blocker-map work, which edits the BACKLOG map lens and its own section. The two edits sit in different sections, so this is a shared file only."
+   },
+   "b": {
+    "id": "pd0f1924c",
+    "verdict": "none",
+    "reason": "The change adjusts TOKENS rendering and menu row/footer sizing, while the agent changes blocker graph facts and map renderers. Their OPS-MENU documentation additions describe separate behavior and require no adjustment to the map work."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MVROX0P4GQBJ@6accb7a2bfc1@9fe939b25aa4",
+   "a": {
+    "id": "pd949bdd0",
+    "verdict": "none",
+    "reason": "The change adds a brief-gate report and experiment, with a one-line docs/README.md entry and an ops/test_affected tweak. The retrieval-fresh study only adds its own README line to the same list, which is a neighbouring-line edit. It doesn't depend on the gate's contents."
+   },
+   "b": {
+    "id": "pd949bdd0",
+    "verdict": "none",
+    "reason": "The gate study uses a separate task sample, labels and experiment from the fresh logged-query retrieval comparison. Their independent README entries can both remain, and the change does not alter the fresh study's frozen arms, rankings or judgments."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:CH-MVNHYCNPWPAX@dc16a14653bc@4f68807d794c",
+   "a": {
+    "id": "pa0fe0fbd",
+    "verdict": "none",
+    "reason": "The Aristotle change adds its own rows to docs/REVIEW.md and review-coverage.json, which the design-map agent also edits, but those are separate rows in shared tables. Nothing in it touches the design-map log, CLI search or config."
+   },
+   "b": {
+    "id": "pa0fe0fbd",
+    "verdict": "none",
+    "reason": "The Aristotle host changes do not alter CLI search logging or its configuration. The shared review inventory files only gain independent Aristotle rows, which can coexist with the design-map logging rows."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:NF-MV5XYNR84HIN@be9ddb56887e@85d1af46816c",
+   "a": {
+    "id": "p62dead4a",
+    "verdict": "none",
+    "reason": "The change sandboxes Claude study-unit shell reads in design_map_study.mjs and docs. The chain-programs work edits program queue, runtime and events modules, none of which the design-map change touched. The shared CHANGELOG.md is just another entry."
+   },
+   "b": {
+    "id": "p62dead4a",
+    "verdict": "none",
+    "reason": "The Claude study shell restrictions do not alter program queueing, terminal transitions, grants, or successor initialization. The shared changelog contains independent entries that can both remain unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MVQIICEVFRR7@3207152d7b21@8bcab0a07cec",
+   "a": {
+    "id": "p1688f5dc",
+    "verdict": "none",
+    "reason": "The change adds machine hygiene, worktree footprint and file-event work, plus a CHANGELOG and AGENTS.md note. The agent's retrieval research in docs/research and measure.mjs doesn't depend on any of it, and the shared tests/docs files only sit near each other."
+   },
+   "b": {
+    "id": "p1688f5dc",
+    "verdict": "none",
+    "reason": "Machine hygiene, worktree installation, and load warnings do not change the frozen retrieval sample, query builders, map indexes, or measurement expectations. The new changelog rule concerns adopter-visible changes, which this research report does not introduce."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVSRHPC595QM@4ac1096090cd@84c9bc2c2d02",
+   "a": {
+    "id": "pc6f2c1b5",
+    "verdict": "none",
+    "reason": "The change adds one sentence to docs/DESIGN-MAP.md about re-running the workflow. The Jev rerank study works on research scripts, its own docs and coverage rows, and none of that depends on the re-run behaviour."
+   },
+   "b": {
+    "id": "pc6f2c1b5",
+    "verdict": "none",
+    "reason": "The change documents how workflow reruns retain PR event payloads; it does not alter the Jev study's frozen inputs, scoring, or tests. There is no evidence this agent was correcting a PR body and planning to rerun its old workflow."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVSY10WTO40E@8bcab0a07cec@d5508f3b4b96",
+   "a": {
+    "id": "p65f69c03",
+    "verdict": "none",
+    "reason": "The change edits a docs brief step in chain/briefs/BACKLOG-UNIT.md and its pinning test in tests/batch-briefs.test.mjs. The agent's worktree footprint, trash sweeper and newWorktree env work does not read or depend on that step's text."
+   },
+   "b": {
+    "id": "p65f69c03",
+    "verdict": "none",
+    "reason": "The change revises the unit brief's design-map command syntax, while this agent implements worktree installation hints, cleanup, and machine hygiene. There is no evidence it was using or about to execute the replaced design-map command."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MV82D6415KS5@9347d27cc760@9b181dd961e5",
+   "a": {
+    "id": "p0420e9f0",
+    "verdict": "none",
+    "reason": "The change picks the design map's embedding model and adds prefix handling in ops/design_map.mjs. The agent only edits GitHub headroom cache timing in tests/ops-tokens.test.mjs, which doesn't depend on any of that."
+   },
+   "b": {
+    "id": "p0420e9f0",
+    "verdict": "none",
+    "reason": "Embedding model selection and query/passage prefixes do not alter githubLimits, its sixty-second cache, or the fake-gh scheduling fixtures. The separate resident-embedder timing issue requires no adjustment to the GitHub cache tests."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MVHOHVEIEM87@a0587e4e1af7@450c41b6e23a",
+   "a": {
+    "id": "p169d33f2",
+    "verdict": "none",
+    "reason": "The orbit-mint skill change touches install.sh, the mint brief, docs and tests. The agent is writing a research doc and minting tasks, and nothing in it depends on those files."
+   },
+   "b": {
+    "id": "p169d33f2",
+    "verdict": "none",
+    "reason": "The shared mint skill changes minting guidance and provider installation, not the program seats, routing interface or status behavior being audited. No evidence shows an unfinished minting step or research claim that needed adjustment."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MVNHYCNVVTMR@0b1d9b4963c9@d7fe7e5c31e7",
+   "a": {
+    "id": "pf1efe311",
+    "verdict": "none",
+    "reason": "The change makes `swap` in ops/design_map_assemble.mjs carry the live folder's .git files. The retrieval measurement reads the live map and never calls swap or its test file. It does not edit design_map_assemble.mjs. Both sides only add rows to the shared tests/operator-docs.test.mjs and docs."
+   },
+   "b": {
+    "id": "pf1efe311",
+    "verdict": "none",
+    "reason": "The change makes swap preserve Git metadata and reject candidates containing repository files. The retrieval study reads live maps and measures searchMap and brief rendering; it neither swaps maps nor depends on where Git metadata resides."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MV5XYH2A7U8P@7e85765aca72@fc111ef085b2",
+   "a": {
+    "id": "p38b77519",
+    "verdict": "none",
+    "reason": "The change loosens the Executable by AI regex in ops/einstein_pool.mjs and its test; the agent's program-ready yolo work calls, edits and tests nothing in that code."
+   },
+   "b": {
+    "id": "p38b77519",
+    "verdict": "none",
+    "reason": "The change only alters parseProposals validation of Executable by AI punctuation. The agent's yolo grant resolution and authorisation tests do not depend on that parser."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MV46V1SL0M3S@16aa0338a6ce@4d0b936fceb5",
+   "a": {
+    "id": "pe8a27632",
+    "verdict": "none",
+    "reason": "The change is only the program report. It restates that unit 2 (T-MV46V1SL0M3S) was skipped and routed ops. It alters no code or test the agent edits (chain/dry-agent.mjs, chain/launch-agent.sh, tests/run.test.mjs), and its work was already committed."
+   },
+   "b": {
+    "id": "pe8a27632",
+    "verdict": "none",
+    "reason": "The change adds program reports describing unit 2's earlier disposition; it changes neither the guard probes nor the task's acceptance requirements. It provides no new dependency requiring the launcher-fix agent to adjust its work."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:NF-MVK74O9GRDIT@1cbe8c79dd6d@da3d4b7e8385",
+   "a": {
+    "id": "p2ffa0a57",
+    "verdict": "none",
+    "reason": "The change is a research report on UI and specification intake, plus its tests. It touches nothing the Aristotle session launcher, shared profile builder or audio boundary edits or depends on. The only shared surface is the general backlog and test infrastructure."
+   },
+   "b": {
+    "id": "p2ffa0a57",
+    "verdict": "none",
+    "reason": "The intake change records a no-intake decision and adjusts design-map artifact tests; it does not change the shared sandbox builder or Aristotle launch and audio boundaries. Its existing brainstorm assertion establishes no altered requirement for the agent's profile changes."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVT00578U4Y6@98b5ff190b56@3f9e2fc0fdc1",
+   "a": {
+    "id": "pd114da77",
+    "verdict": "none",
+    "reason": "The change makes claudeRecord and roots() in ops/agent_holds.mjs handle unreadable session records. The agent is changing the `_wt_sweep_trash` trash-run recovery in ops/agents.zsh. It does not call or test the agent-holds code, and the overlap in docs/PROVIDERS.md is only shifted line references."
+   },
+   "b": {
+    "id": "pd114da77",
+    "verdict": "none",
+    "reason": "The change makes hold collection refuse unreadable Claude session records before cleanup, whereas this work recovers abandoned trash runs after worktrees have been removed. It does not alter trash ownership, recovery locking, or sweep behavior, so the agent would continue unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MVFZNDSK9SZE@60820c870e6f@140c898c48f1",
+   "a": {
+    "id": "pcee403c7",
+    "verdict": "none",
+    "reason": "The change is about design-map eval (eval_queries, ops/design_map*.mjs). The Aristotle research agent only adds its own research doc, tests and README row. It shares tests/operator-docs.test.mjs and docs/README.md, but in separate hunks, and depends on nothing the change altered."
+   },
+   "b": {
+    "id": "pcee403c7",
+    "verdict": "none",
+    "reason": "The change adds hash-based design-map evaluation and distillation query metadata. Aristotle's research measures speech engines and launch safeguards and documents handback behavior; no shown experiment or requirement depends on the changed evaluation or distillation interfaces."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MUY1K1B03Y5Y@fd365b62ac57@53c0c8d2d793",
+   "a": {
+    "id": "p2adf1505",
+    "verdict": "none",
+    "reason": "The change fixes run liveness in chain/run.mjs, ops/chain_watch.mjs, batch_claims and ready.mjs. The Jev research agent only edits experiments/jev and docs/research results, and does not call or test any of those liveness functions. Both sides touch README/docs files only incidentally."
+   },
+   "b": {
+    "id": "p2adf1505",
+    "verdict": "none",
+    "reason": "The change alters supervisor liveness and run claims, while the Jev evaluation uses frozen retrieval evidence and recorded workflow outputs. No dependency on runIsLive, Ops live counts, or dispatch claims is shown."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MV7VMKGA8TVN@e72133e11676@ae0802c5b60d",
+   "a": {
+    "id": "p24af7b79",
+    "verdict": "none",
+    "reason": "The change shards the CI workflow, moves the required check to ci-ok and edits base-verdict and the BATCH and PROGRAM docs. The agent's profile rendering and design-map brief delivery call and edit none of these."
+   },
+   "b": {
+    "id": "p24af7b79",
+    "verdict": "unknown",
+    "reason": "The change replaces individual CI verdicts with ci-ok, but the evidence does not show whether this agent was waiting on or assuming the previous check names. Profile rendering and design map brief delivery have no demonstrated dependency on the shard layout."
+   },
+   "third": {
+    "id": "p24af7b79",
+    "verdict": "none",
+    "reason": "The change shards the CI workflow and moves the verdict check to ci-ok. The profile and brief work edits none of those files and depends on no check name; its brief helpers do not touch AGENT.md or base-verdict."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "branch:RS-MUZ4A7WP9P1P@2269f934beb5@c7b51ba96321",
+   "a": {
+    "id": "p3dfbf76b",
+    "verdict": "none",
+    "reason": "The change moves the backlog map performance budget into a separate CI step and edits README, test.yml and backlog files. The Jev citation probe uses none of these, and its listed edits (experiments/jev/citations*.mjs, prices.json, tests/jev-citations.test.mjs) don't touch them."
+   },
+   "b": {
+    "id": "p3dfbf76b",
+    "verdict": "none",
+    "reason": "The change isolates the backlog map timing assertion behind ORBIT_PERF_CHECK and adds its CI step. The Jev probe's frozen thresholds, paid-call budget, replay validation and reporting do not depend on that performance check."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:DO-MVRMU9V7O1RD@17f36521f4b1@686740e4f870",
+   "a": {
+    "id": "p27f9bb78",
+    "verdict": "none",
+    "reason": "The change adds coverage rows so that `orbit test affected` selects tests when ops/task_brief.mjs or the kind templates change. The agent only adds a Traps entry to BACKLOG-UNIT.md and a pin in batch-briefs.test.mjs. It doesn't edit task_brief.mjs or templates, and it relies on no selection rule."
+   },
+   "b": {
+    "id": "p27f9bb78",
+    "verdict": "none",
+    "reason": "The change routes task_brief.mjs and kind-template changes to additional tests; it does not change the command refusal guidance or the presence assertions this agent adds. Mentioning task_brief.mjs and orbit test affected as examples creates no dependency on those selection rows."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MVNG4HEFDNUH@563dc761c8aa@597beb138ed7",
+   "a": {
+    "id": "pe54d7c49",
+    "verdict": "none",
+    "reason": "The change fixes a zsh read-only variable in chain/briefs/AGENT.md's start block and its tests. The combined-retrieval measurement work edits research docs, a measure runner and its own tests, and none of these touch the brief or the start recipe."
+   },
+   "b": {
+    "id": "pe54d7c49",
+    "verdict": "none",
+    "reason": "The change renames the one-shell start recipe's verdict variable and updates its shell regression tests. The retrieval measurement work does not use or modify that recipe or those test expectations, so it would continue unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MVNG4HEFDNUH@563dc761c8aa@13160d06b477",
+   "a": {
+    "id": "p6b94bc28",
+    "verdict": "none",
+    "reason": "The change adds consultation steps to the task brief and the design-map study. The agent's combined-retrieval measurement runs the retrieval arms on the dev set and project question set. It uses neither the brief nor the study exposure."
+   },
+   "b": {
+    "id": "p6b94bc28",
+    "verdict": "none",
+    "reason": "The change adds consultation instructions and study exposure plumbing, while this work measures frozen retrieval arms using isolated answer sessions. It changes none of the retrieval fields, fusion weights, reranker inputs or frozen evaluation materials on which those measurements depend."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MV82K8YXM3PQ@a838cea8bb72@a7c55bc95cfc",
+   "a": {
+    "id": "pd4b11e9d",
+    "verdict": "none",
+    "reason": "The change stabilizes timing in Ops watcher, pane and result-header tests and adds backlog files. The design-map development evaluator and its test depend on none of those tests, helpers or production code. Nothing the agent edits or calls was altered."
+   },
+   "b": {
+    "id": "pd4b11e9d",
+    "verdict": "none",
+    "reason": "The change fixes Ops watcher scheduling and cancellation tests, while this work builds a design-map query set and evaluator. It changes no retrieval API, map hash rule, sampling requirement or evaluator test expectation this agent uses."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVPRL0IMCCQM@61671e3da2a9@1d0e6769fd50",
+   "a": {
+    "id": "pc4575619",
+    "verdict": "none",
+    "reason": "The change adds coverage-row fixtures and a test-affected test for research-script imports. The agent edits design-map process-group cleanup in ops/design_map_distill.mjs and ops/design_map_resident.mjs. Selection rows for those files do not affect its code or tests."
+   },
+   "b": {
+    "id": "pc4575619",
+    "verdict": "impact",
+    "reason": "The new coverage rows make edits to `ops/design_map_distill.mjs` and `ops/design_map_resident.mjs` select research tests such as `tests/design-map-combined.test.mjs`. The agent should include those newly selected dependent tests in its affected-test validation of the ownership fix."
+   },
+   "third": {
+    "id": "pc4575619",
+    "verdict": "none",
+    "reason": "The change adds coverage rows and a test walking research scripts' one-level imports. The agent's new ownsGroup import runs between two ops modules, so no new row is needed and its signal-ownership fix and tests carry on."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "branch:T-MVLWPCI3M22F@597beb138ed7@4750798eab15",
+   "a": {
+    "id": "pdf47b383",
+    "verdict": "none",
+    "reason": "The change loosens digest checks for design-map research artifacts in tests/design-map-dev.test.mjs. The agent is fixing zsh's read-only `status` in chain/briefs/AGENT.md and tests/batch-briefs.test.mjs, which share nothing with it."
+   },
+   "b": {
+    "id": "pdf47b383",
+    "verdict": "none",
+    "reason": "The change relaxes historical runtime-digest checks in design-map artifact tests; the agent changes the one-shell verdict variable and its shell regression tests. Neither depends on the other's behavior or expectations."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MVQIICEVFRR7@3207152d7b21@48493fe9c55a",
+   "a": {
+    "id": "p06499564",
+    "verdict": "none",
+    "reason": "The change touches acceptance-evidence validation of expected_exit. The agent is measuring short-query retrieval in a research doc and its measure script. Neither depends on the other."
+   },
+   "b": {
+    "id": "p06499564",
+    "verdict": "none",
+    "reason": "Validation of acceptance checks' expected_exit values does not alter the frozen retrieval sample, query construction, measurement arms, or evidence calculations. The research agent has no shown reliance on malformed exit declarations."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:RS-MUY1K1B03Y5Y@fd365b62ac57@1b11ef414783",
+   "a": {
+    "id": "pbbc28466",
+    "verdict": "none",
+    "reason": "The change replaces Program status's JSON pane in ops/program_watch.mjs and ops/chain_watch.mjs, with related docs and tests. The Jev research agent works only in experiments/jev, docs/research and tests/jev-results, and nothing there calls those functions."
+   },
+   "b": {
+    "id": "pbbc28466",
+    "verdict": "none",
+    "reason": "The dashboard change affects Program status rendering, while the Jev evaluation uses a frozen research corpus and recorded retrieval and downstream outputs. There is no evidence that the evaluation depends on the changed renderer or new backlog records."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MUZ4ALB2RK16@973b156ec292@ae0fe3d2757c",
+   "a": {
+    "id": "p94be8481",
+    "verdict": "none",
+    "reason": "The change only adds a program re-plan stage and a PLAN.md under batches/. The agent works inside experiments/jev, which reads none of those files."
+   },
+   "b": {
+    "id": "p94be8481",
+    "verdict": "none",
+    "reason": "The change replaces a tooling program stage and its task list, while the agent is hardening experiment-local Jev ranking and failure policies. No Jev recipe, provider behavior, or evaluation contract depends on those program plans."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVPRL0IMCCQM@61671e3da2a9@49beab57a671",
+   "a": {
+    "id": "pa8c4719b",
+    "verdict": "none",
+    "reason": "The change extends the protected-name list in the query-log writer (ops/design_map_log.mjs), but the agent is fixing subprocess group-signal ownership in design_map_distill.mjs and design_map_resident.mjs. Those paths never touch the log writer's reserved paths, so it would carry on as it is."
+   },
+   "b": {
+    "id": "pa8c4719b",
+    "verdict": "none",
+    "reason": "The change protects generated map paths from query-log writes; it does not alter execute, resident subprocess ownership checks, or their cleanup tests. The ownership agent would continue its work unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVRMU9YGISC2@e18de886412d@08e6057a07cf",
+   "a": {
+    "id": "pf15f9822",
+    "verdict": "none",
+    "reason": "The change adds a draft tag to the Ready lens in backlog_view, readiness and the ops-backlog tests. The agent's work is menu.gen atomic publication in ops_menu.zsh and its ops-ui tests, which share nothing with that change."
+   },
+   "b": {
+    "id": "pf15f9822",
+    "verdict": "none",
+    "reason": "Ready-lens draft tags and readiness logic do not affect _ops_menu_state's menu.gen publication or the pull-row test's locking. The newly recorded worktree-picker timing defect concerns a separate fixture and requires no adjustment to the atomic-generation fix."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVTDP8C3CBRK@cc55fa29c5a2@2128311ad6ec",
+   "a": {
+    "id": "p76b4f7fa",
+    "verdict": "none",
+    "reason": "The change only fixes a REFRESH timeout test fixture and adds backlog files. The Jev reranker work touches none of that."
+   },
+   "b": {
+    "id": "p76b4f7fa",
+    "verdict": "none",
+    "reason": "The change repairs REFRESH test-fixture descendant readiness; the Jev work neither uses nor edits that fixture. It changes no reranking behavior or expectation."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MV73DGN4B35J@d76cd1a04cef@71a15e4ed9ca",
+   "a": {
+    "id": "p320394bd",
+    "verdict": "none",
+    "reason": "The change is a backlog and evidence record for a design-map resident-death fixture in tests/design-map.test.mjs. This agent edits the BACKLOG viewer PTY fixture in ops/backlog.zsh, tests/helpers/backlog-view-pty.py and tests/ops-ui.test.mjs. It shares no function, test or file with that change, so the agent would carry on unchanged."
+   },
+   "b": {
+    "id": "p320394bd",
+    "verdict": "none",
+    "reason": "The change records findings and follow-up work for the design-map resident startup fixture; it changes no PTY driver or BACKLOG behavior. The agent's fzf terminal-mode isolation and quoted-path regression would proceed unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MUVZAARE8429@a155c5680792@c0d85bbab162",
+   "a": {
+    "id": "p9bc3c19f",
+    "verdict": "none",
+    "reason": "The change only updates batches/backlog-polish/CURSOR.md, a batch cursor file. It records that T-MUVZAARE8429 was dispatched outside the batch, which this agent was already doing. None of the files it edits or the behaviour it builds depends on it."
+   },
+   "b": {
+    "id": "p9bc3c19f",
+    "verdict": "none",
+    "reason": "The cursor update records that this task was dispatched outside the batch and prohibits another batch run. It changes no acceptance-progress implementation or requirement, and this agent was not starting a batch run."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MUXKKWN33GG3@8e57b724f376@950661f1a26d",
+   "a": {
+    "id": "p5b324f63",
+    "verdict": "none",
+    "reason": "The change adds the Voyager design docs, a schema, examples and tests/voyager-design.test.mjs. The agent works on plan limits, headroom, tokens and config, and none of those depend on any Voyager file."
+   },
+   "b": {
+    "id": "p5b324f63",
+    "verdict": "none",
+    "reason": "The Voyager rename adds proposed document-authoring design artifacts and their tests. It changes no account usage endpoint, token cache, headroom rule, or provider dispatch behavior involved in the agent’s plan-limits work."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVRUOQDU6TZU@1bc367e4a53b@ad742da9c866",
+   "a": {
+    "id": "p61308f4f",
+    "verdict": "none",
+    "reason": "The change adds 'repair' to the query-log protected subtree list in ops/design_map_log.mjs and a test in design-map-mcp.test.mjs. The Jev rerank research agent edits research docs, an experiment script and test-affected referencesJev; none of these depend on the query log's protected paths."
+   },
+   "b": {
+    "id": "p61308f4f",
+    "verdict": "none",
+    "reason": "The change only prevents query logging into a map's repair subtree. The Jev study uses frozen candidates, judgments and reranking results; no evidence shows it logging to those protected paths or depending on that behavior."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw4mlk56tw53-20261107T105136Z-9b75@fde08b0943ac#plan",
+   "a": {
+    "id": "p3131051f",
+    "verdict": "impact",
+    "reason": "The change edited this agent's own task file: AC1 now makes TypeSafe direct (/v1/systemone with TYPESAFE_API_KEY) the default door, with OpenRouter and llama.cpp optional. It also adds a `model-mismatch` state to the `orbit gates check` output. The agent would build the client's default door and state list differently, and the docs would change too. The agent's final work (DOORS with typesafe as DEFAULT_DOOR, a model-mismatch state) matches the new criteria."
+   },
+   "b": {
+    "id": "p3131051f",
+    "verdict": "impact",
+    "reason": "The task now requires TypeSafe direct with TYPESAFE_API_KEY as the default backend and a model-mismatch state for responses that differ from the pinned model. The agent would adjust the client's defaults, response validation, fake-server tests and documentation to meet those revised requirements."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mwqaee81difl-20261121T124609Z-4612@92b5847202d2",
+   "a": {
+    "id": "p98cf1ceb",
+    "verdict": "impact",
+    "reason": "The change adds tests in tests/router-launch-log.test.mjs that the agent is editing, and its interactive launch-log tests use the same cli()/fixture helpers. The agent's interactive 'bare no-decision' case wraps cli() with a fixture orbit on PATH, so it would need to confirm the new interactive T48 test, which uses interactiveLaunch with a decision file, doesn't hit the same installed-orbit/ledger-writer race. The evidence doesn't show that fixture's behavior."
+   },
+   "b": {
+    "id": "p98cf1ceb",
+    "verdict": "none",
+    "reason": "The change adds admission and qualification assertions in separate launch-log cases without changing cli() or the bare no-decision case. The agent would still add its fixture orbit and verify request counts and cleanup exactly as planned."
+   },
+   "third": {
+    "id": "p98cf1ceb",
+    "verdict": "none",
+    "reason": "The change adds separate T48 label tests and documentation, and leaves the interactive no-decision case and launch behaviour unchanged. The fixture-orbit isolation edits a different test in the same file and would proceed as is."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "branch:CH-MWBIV9V2KUIT@59dea765b398@d95f58f38cfa",
+   "a": {
+    "id": "p545d042c",
+    "verdict": "none",
+    "reason": "The change adds a land/** push branch to the scope step and its test; the macOS work edits test-macos jobs' if: conditions, the full-run step and ci-ok, none of which the scope step's land/** classification alters. Both edit test.yml and ci-workflow.test.mjs in different places, which is not a dependency."
+   },
+   "b": {
+    "id": "p545d042c",
+    "verdict": "none",
+    "reason": "The change alters backlog-only classification for land/** pushes, while the agent changes owned-runner eligibility and macOS conditions. The scope script and fixture additions do not alter the macOS rules or expectations the agent is implementing."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "rs-mvrox0ij1ppb-20261030T121346Z-d4b1@ce50561dc6a1",
+   "a": {
+    "id": "pbad2a20b",
+    "verdict": "none",
+    "reason": "The change adds a headless-dispatch documentation test and a README line for a different research doc. The agent's re-test report edits in tests/operator-docs.test.mjs and docs/README.md are separate tests and separate index lines. Each side adds its own entries to shared files, so this is not a dependency."
+   },
+   "b": {
+    "id": "pbad2a20b",
+    "verdict": "none",
+    "reason": "The launch-navigation study adds separate documentation, index entries and provider assertions. It changes none of the design-map re-test protocol, evidence, verdict rules or review checks the agent was working on."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvnf9ln4dl0q-20261029T182400Z-8318@3d97b9069716",
+   "a": {
+    "id": "p90e4dbe7",
+    "verdict": "impact",
+    "reason": "The change adds tests/mirror-adapter.test.mjs, which spawns child processes. The agent's guard statically checks every file under tests/ for inherited child environments, so it would need to convert or allow-list this new file's env construction. Its merge later touched that file."
+   },
+   "b": {
+    "id": "p90e4dbe7",
+    "verdict": "unknown",
+    "reason": "The new Mirror tests introduce child-process fixtures within the environment guard’s scope, but the supplied excerpt omits their environment construction. It cannot establish whether those fixtures require conversion or an explicit exception."
+   },
+   "third": {
+    "id": "p90e4dbe7",
+    "verdict": "none",
+    "reason": "The new mirror-adapter test is within the R1 guard's scan, but it imports the existing withoutOrbitEnv helper and the agent's final diff needed no environment conversion there. The only edit was dropping an unrelated R4 timing ceiling."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "rs-mvrox0ij1ppb-20261030T094416Z-eb0b@c6c6432dd288",
+   "a": {
+    "id": "p35f8649f",
+    "verdict": "impact",
+    "reason": "The change raised the glossary term count in tests/operator-docs.test.mjs, which asserts glossary.terms.length. This agent also edits that test file, in the re-test assertions, and its suite criterion includes operator-docs.test.mjs. The glossary count is a different assertion from the ones this agent edits, so the two edits are neighbouring lines in one file, which does not count. The agent's own work would not change."
+   },
+   "b": {
+    "id": "p35f8649f",
+    "verdict": "none",
+    "reason": "The keep-awake change updates glossary counts in operator-docs tests and adds an independent Ops feature. The agent's re-test report and research assertions neither depend on those counts nor alter keep-awake behavior, so its work would continue unchanged."
+   },
+   "third": {
+    "id": "p35f8649f",
+    "verdict": "none",
+    "reason": "KEEP AWAKE only bumps the glossary count in tests/operator-docs.test.mjs. The re-test work edits a separate re-test assertion block and its research reports, and uses neither the glossary nor Ops."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "t-mvu592r1yb1r-20261030T101543Z-7a74@c6c6432dd288",
+   "a": {
+    "id": "p6b4de168",
+    "verdict": "unknown",
+    "reason": "The agent tightened the static PID rule in tests/static-safety.test.mjs, and that rule scans every tests/*.mjs file. The change adds tests/keep-awake.test.mjs and a helper that may handle PIDs and signals. The shown evidence doesn't say whether they trip the stricter rule."
+   },
+   "b": {
+    "id": "p6b4de168",
+    "verdict": "none",
+    "reason": "The keep-awake change adds menu state and its own process lifecycle, without altering the escaped-provider or open-file PID readers and teardown paths being hardened. Its ops-ui test edits concern menu rows, independently of the PID guard this work adds."
+   },
+   "third": {
+    "id": "p6b4de168",
+    "verdict": "none",
+    "reason": "The change adds KEEP AWAKE rows and expectations in ops-ui.test.mjs. The agent edits an unrelated PID liveness loop there, plus the design-map and open-file teardowns and the static PID rule, and nothing shown in the change alters those."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "t-mw1rbmojqseq-20261108T104133Z-df68@6685aef92e29",
+   "a": {
+    "id": "pbc49875d",
+    "verdict": "impact",
+    "reason": "The change added `inputThemeSteps` to `updateChecked` in lib/adopt.mjs. That adds new update steps (codex-theme, input-palette, input-theme) that write client config files. The update-safety agent was making `updateChecked` transactional and journaled, so it needed to cover these new steps. Its later commit, 'Journal the client theme update added on main', shows the dependency. The change also added an adopt.test.mjs case that calls update() and so needs the runtime fixture the agent changed."
+   },
+   "b": {
+    "id": "pbc49875d",
+    "verdict": "impact",
+    "reason": "Adding inputThemeSteps to updateChecked introduces client configuration writes into the update flow that the agent is making crash-recoverable. The agent would include those theme updates in its transaction phases and recovery coverage, and adapt the new update test to the transaction runtime fixture."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvuhpqamv2se-20261030T085701Z-cb8e@40e8aa538682",
+   "a": {
+    "id": "pff3a6199",
+    "verdict": "none",
+    "reason": "The change adds seedling landing-title tests and watcher argument assertions to ops-ui.test.mjs. The agent is reworking the menu reader owner-exit and first-snapshot fixtures. They share a file but no function, helper or expectation."
+   },
+   "b": {
+    "id": "pff3a6199",
+    "verdict": "none",
+    "reason": "Seedling landing titles and watcher arguments do not alter the shared menu reader lifecycle or first-snapshot readiness that the agent is testing. The additions to ops-ui.test.mjs exercise separate behavior and require no change to its lifecycle fixtures."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MWIJUIHEA218@a323e2781854@eaf732453b65",
+   "a": {
+    "id": "p50a12a02",
+    "verdict": "impact",
+    "reason": "The change added `delegationBrief` to lib/router/children.mjs and a ROUTER.md paragraph. Those are in the same file and doc the agent edits, and the paragraph sits in the child-coverage text the agent rewrites. The brief states the native route rule as 'any other Agent call is denied' and `orbit-child:<key>` and relies on `childRequest` and `nativeChild`. The agent is changing how those behave, so it must keep that brief and its test consistent with the new read-only agent rewrite."
+   },
+   "b": {
+    "id": "p50a12a02",
+    "verdict": "none",
+    "reason": "The change adds delegationBrief and dispatch instructions without altering nativeChild, the delegation guard, or the permission-boundary rule being repaired. Its added test and documentation can coexist with the agent's enforcement changes unchanged."
+   },
+   "third": {
+    "id": "p50a12a02",
+    "verdict": "none",
+    "reason": "The new delegationBrief only tells parents to request a read-only native child and call Agent with the key and summary. The work's forced subagent_type and narrower permission check leave those instructions correct, and its edits to childRequest and nativeChild are in separate code."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "en-mvoj0anqa7fo-20261029T184004Z-6fd2@ff14763be6b9",
+   "a": {
+    "id": "p55e51e46",
+    "verdict": "impact",
+    "reason": "The change rewrote the test env guard (tests/env-isolation.test.mjs) so child envs spread from process.env must be converted or carry an env-allow comment, and it touched tests/mirror-adapter.test.mjs, which the agent also edits. The agent's new Mirror dispatch tests that spawn children with spread process.env would fail the guard, so it would use the helper or add allow comments and reconcile its edits to mirror-adapter.test.mjs."
+   },
+   "b": {
+    "id": "p55e51e46",
+    "verdict": "impact",
+    "reason": "The new env-isolation guard requires child environments throughout tests/ to use an allow-list helper or an explicit justified exception. The agent's new Mirror process-boundary fixtures must follow that rule, so it would check and adapt their environment construction before full-suite validation."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "rs-mvu7lqekurme-20261030T003636Z-3ba1@879b9dd5e68a",
+   "a": {
+    "id": "pf1dca1d0",
+    "verdict": "none",
+    "reason": "The change is a design-map re-test report plus tests and a backlog update. The Beam probe edits model-intake-harnesses.md and its own test and JSON, so it shares only tests/operator-docs.test.mjs, where each side adds its own test."
+   },
+   "b": {
+    "id": "pf1dca1d0",
+    "verdict": "none",
+    "reason": "The change adds a design-map consultation gate report and independent tests; it alters no Beam Responses replay item, provider setting, or probe requirement. The Beam agent's separate operator-docs test can remain unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MW2S37ACPR36@63f188624407@5fe08a3716bd",
+   "a": {
+    "id": "pcc4f057b",
+    "verdict": "none",
+    "reason": "S12 adds the rules predictor branches in route() and a config-derived predictor/policy_ref in stageRoute. S10's edits are to the pick() and eligible fields and the launch payload. They touch the same files in separate hunks, and nothing S10 calls or assumes was altered."
+   },
+   "b": {
+    "id": "pcc4f057b",
+    "verdict": "none",
+    "reason": "The rules predictor changes candidate selection when router.rules is configured; S10 adds grant validation and qualification authority propagation through the existing pick helper. The shown changes preserve that helper and metadata path, so S10 would proceed unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "nf-mv8rzeja9y3w-20261029T162740Z-9b9b@8357089a0820",
+   "a": {
+    "id": "pf88e4d09",
+    "verdict": "none",
+    "reason": "The change moves psRows and the ops-help `running` helper onto readPs. The Aristotle row work doesn't call or test either helper. It only edits ROW_KEYS and Aristotle expectations in the same test file."
+   },
+   "b": {
+    "id": "pf88e4d09",
+    "verdict": "none",
+    "reason": "The change replaces raw process probes and adds a static prohibition on raw ps calls; the Aristotle work adds menu rows, preview publishing and menu expectations without using those probes. The shared test files contain independent changes, so no adjustment is indicated."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvtfiwa2ugem-20261030T040230Z-d46f@4db84c29e048",
+   "a": {
+    "id": "p8e40872a",
+    "verdict": "none",
+    "reason": "The change only adds `// path-allow:` comments to fixture PATH lines and a static-safety rule. The agent's PTY-containment edits (ptyRunFixture, pty.env) add no PATH interpolation, so it would carry on unchanged."
+   },
+   "b": {
+    "id": "p8e40872a",
+    "verdict": "none",
+    "reason": "The shown changes add PATH exception comments without changing the PTY callers’ environments or cleanup behavior. They do not alter the session ownership or teardown logic the agent is implementing."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MW3FCB8KN4CU@1253283be044@b5c6559048dd",
+   "a": {
+    "id": "p8c69e765",
+    "verdict": "none",
+    "reason": "The change only edits docs (PROGRAM, DRAIN, AGENT-REFERENCE), backlog task lines and adds its own tests to operator-docs.test.mjs. The agent's menu, zsh and OPS-MENU work does not depend on those, and the shared test file only gets added tests from each side."
+   },
+   "b": {
+    "id": "p8c69e765",
+    "verdict": "none",
+    "reason": "The change documents the already agreed program retirement and adds separate documentation tests; it does not change the menu retirement requirements or retained inspection behavior. The agent's Ops changes and OPS-MENU assertions would remain unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVZSK9Q8E0YG@fb93a474bbd5@05b96c175a88",
+   "a": {
+    "id": "p447199a8",
+    "verdict": "none",
+    "reason": "The change edits `_task_route_dispatch` and `_agent_reserve` in ops/agents.zsh and the router dispatch warning. The REFRESH work edits `_agent_jobs` and the refresh scan and apply code, which don't use the reservation path. The overlap is one file, in different functions."
+   },
+   "b": {
+    "id": "p447199a8",
+    "verdict": "none",
+    "reason": "The change modifies routed Claude dispatch and _agent_reserve's reservation handoff, while the REFRESH work changes _agent_jobs error reporting and backlog scan/apply behavior. No supplied evidence connects those REFRESH changes to the altered launch reservation path."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@7f6e79afcfed",
+   "a": {
+    "id": "p89eda283",
+    "verdict": "none",
+    "reason": "The change is Mirror/Reflection adapter work. It touches CHANGELOG, OPS-MENU.md and operator-docs.test.mjs only in the Mirror sections. The HOME work edits the menu table, the glossary count and other separate entries, with no shared function or assumption."
+   },
+   "b": {
+    "id": "p89eda283",
+    "verdict": "none",
+    "reason": "Reflection host selection and credentials do not affect HOME selection, navigation, previews or refresh behavior. The shared documentation and operator-docs tests change independent sections and expectations."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw4mlko745cw-20261107T140331Z-9f77@b3b0457aea32",
+   "a": {
+    "id": "p69f53be2",
+    "verdict": "none",
+    "reason": "The change adds the final.json state record, which touches the drain, task_brief and plan store. The packs work builds new packs/ files and ops/packs.mjs sourced from templates/kinds. Both only add their own rows to REVIEW.md, review-coverage.json and test-affected lists."
+   },
+   "b": {
+    "id": "p69f53be2",
+    "verdict": "none",
+    "reason": "The final.json report-back protocol does not alter the kind-template rules that the knowledge packs copy and lint. The shared coverage tables and test-selection file receive independent entries, so the agent would continue unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw4mlkks4dl3-20261107T124342Z-e36c@bce20d8b6299",
+   "a": {
+    "id": "p217f5b90",
+    "verdict": "none",
+    "reason": "Both touch ops/drain.mjs and docs/DRAIN.md, but only in separate spots: the change adds a gates-check warning at drain start and a log event name, and the agent's work reads final.json at settle. The agent's work doesn't depend on the gates check, and the merge only had to keep both sides' lines."
+   },
+   "b": {
+    "id": "p217f5b90",
+    "verdict": "none",
+    "reason": "The new gatesWarning startup check does not alter final.json ingestion, plan status replacement, or confidence reporting. The documentation and coverage additions are independent; even the shared drain state table can retain both changes."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVUD3KAWIMP3@ce50561dc6a1@b5f701bdcaf0",
+   "a": {
+    "id": "pc281e184",
+    "verdict": "none",
+    "reason": "The change records Aristotle's Ghostty live qualification in docs/ARISTOTLE.md, plus its tests and a follow-up bugfix task. The agent is writing a launch-destinations research doc and headless/OPS-MENU docs, and the change does not alter anything it documents. It only shares the operator-docs and operator-help test files, and the new Aristotle tests are separate additions."
+   },
+   "b": {
+    "id": "pc281e184",
+    "verdict": "impact",
+    "reason": "The live qualification establishes that Aristotle's shipped Ghostty split and launch paths fail to start their intended sessions, despite fixture success. The launch inventory must incorporate those observed failures and distinguish them from source-derived destination and recovery claims."
+   },
+   "third": {
+    "id": "pc281e184",
+    "verdict": "impact",
+    "reason": "The report must inventory every launch family and separate observed from unqualified behavior. The change records live results for Aristotle's Ghostty split and launch tab: open exits 1, the bar never starts, and the click opens a tab with no session. The agent would revise its Aristotle destination row and cite this failed qualification and the follow-up fix task."
+   },
+   "verdict": "impact",
+   "by": "third"
+  },
+  {
+   "id": "branch:BF-MVZ65CMGYVZM@f59e9fa43f11@0c01f1a62191",
+   "a": {
+    "id": "p2b996bce",
+    "verdict": "none",
+    "reason": "The change touches tests/operator-docs.test.mjs only in the durable-plan and Aristotle handoff assertions, which move from plugin/hooks/handoff-load.mjs to plugin/lib/handoff.mjs. The refusal-evidence agent adds its own separate test and doc section, and the ledger and actuals code it cites is unchanged. Both add rows to docs/README.md, which is not a dependency."
+   },
+   "b": {
+    "id": "p2b996bce",
+    "verdict": "none",
+    "reason": "The refusal note and tests depend on dispatched actuals and the ledger's null refusal check, neither of which changed. The shared documentation index and operator-docs test file receive independent edits."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MWIJUFXWQRNQ@44f8a685dc28@7dfc83762ba1",
+   "a": {
+    "id": "p0041bb17",
+    "verdict": "none",
+    "reason": "Both edited the same unrelated-scratch line in tests/severity-tiers.test.mjs, but the agent had already committed its own fix at 01:31, before the change landed. Hearing of the change would not alter its Router complexity work."
+   },
+   "b": {
+    "id": "p0041bb17",
+    "verdict": "none",
+    "reason": "The launch-site manual-unrouted reason and report counts do not affect spec complexity or acceptance characterization. The unrelated-history fixture correction duplicates the agent’s already committed fix, so it requires no further adjustment."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T053812Z-a55a@14bd111f22bc",
+   "a": {
+    "id": "pccfeac65",
+    "verdict": "none",
+    "reason": "The change only reworks the LOAD pending-salvage fixture (remainingRefreshPicker) in tests/ops-ui.test.mjs. The HOME work edits other tests in that file (FOR YOU PTY, pane, rows) and does not use that helper."
+   },
+   "b": {
+    "id": "pccfeac65",
+    "verdict": "none",
+    "reason": "The change coordinates pending salvage keys in remainingRefreshPicker for LOAD tests. HOME changes menu destinations, initial selection and refresh focus expectations, with no shown use or modification of that salvage fixture."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MW1QPLHR3EW7@f4420e0cb285@1253283be044",
+   "a": {
+    "id": "p3f32b790",
+    "verdict": "impact",
+    "reason": "The change removes `program_plan` and edits `_wt_batch`, and the agent also edits ops/agents.zsh and adds dispatch hooks, including BATCH dispatch. Changed Ops menu and BATCH wording, plus docs/OPS-MENU.md and CHANGELOG.md, could touch what the agent writes. But the removed code (`_wt_program_plan`, `_wt_program_brief`) and the agent's edits (`_task_pick`, `_task_route_dispatch`) are different functions. The evidence doesn't show the agent depends on the removed items, so this is not a clear impact."
+   },
+   "b": {
+    "id": "p3f32b790",
+    "verdict": "none",
+    "reason": "The change removes PROGRAMS planning menu entries and helpers; the Router work changes BACKLOG task dispatch and BATCH decision generation. It does not depend on the removed program-planning helpers, so its implementation would continue unchanged."
+   },
+   "third": {
+    "id": "p3f32b790",
+    "verdict": "none",
+    "reason": "The change removes the New program planning entry and its helpers (_wt_program_plan, _wt_program_brief) and edits help text. The work edits _task_pick and the route-unit BATCH command, which use none of these; only CHANGELOG.md and agents.zsh are shared, in separate places."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "t-mw4mlk56tw53-20261107T123650Z-a73d@dafc14f8e491",
+   "a": {
+    "id": "p1b3ef920",
+    "verdict": "none",
+    "reason": "The change adds the drain pre-launch protocol, and the gates-check work only adds a warning call and a log event name to drain.mjs and its docs. The agent's client and `orbit gates check` do not call or edit anything the protocol changed. Both sides add lines to the same files, which is not a dependency."
+   },
+   "b": {
+    "id": "p1b3ef920",
+    "verdict": "none",
+    "reason": "The drain pre-launch checks and phase stash do not alter the startup point where this work adds its nonblocking gates warning. The log-event documentation additions can both be retained; no specific client, warning behavior, or test expectation needs changing."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mwtyryxvw1ii-20261124T010245Z-1ae8@2e42a3ea2091",
+   "a": {
+    "id": "p8ae04876",
+    "verdict": "none",
+    "reason": "The change edits _agent_launch in ops/agents.zsh (codex client flags into route_meta) and drain and router code. The agent's work is _wt_take's handling of a failed _wt_owner query, which the change doesn't touch."
+   },
+   "b": {
+    "id": "p8ae04876",
+    "verdict": "none",
+    "reason": "The change forwards Codex client flags in _agent_launch; it does not alter _wt_owner, _wt_take, or the reservation behavior under test. The agent would keep its failed-owner-query refusal and regression unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvu592r1yb1r-20261030T101543Z-7a74@f481b9529fbb",
+   "a": {
+    "id": "pb7751b0c",
+    "verdict": "impact",
+    "reason": "The change edited the pid-polling helper in tests/ops-ui.test.mjs (the 'remaining' process.kill(pid,0) loop) near the same code the agent then edited to add a pid>0 guard. The agent would need to rebase or reconcile its edit with the changed neighbouring code. It also edited that shared function's behavior, so the agent would reread the current version before changing it."
+   },
+   "b": {
+    "id": "pb7751b0c",
+    "verdict": "none",
+    "reason": "The change replaces PTY elapsed-time ceilings and strengthens clock-coordination checks; the agent's work validates PID-file reads and signal guards. It does not alter the PID cleanup logic or static PID rule the agent needed to change."
+   },
+   "third": {
+    "id": "pb7751b0c",
+    "verdict": "none",
+    "reason": "The change drops elapsed-time ceilings from BACKLOG and Ops menu PTY assertions and extends the R4 clock guard. The agent works on PID-file teardowns and the static PID rule, and its one ops-ui.test.mjs hunk is a separate kill-poll loop."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "t-mw4mljlorro9-20261106T102448Z-fdb9@f089bcfc365c",
+   "a": {
+    "id": "p882335a8",
+    "verdict": "none",
+    "reason": "The change adds `conflict` to CAUSES in tests/helpers/ci-evidence.mjs and to the docs/BATCH.md cause list. The pre-screen work edits only the `isTest` line and the CI job-count paragraphs in the same files, so it neither depends on that list nor conflicts with it."
+   },
+   "b": {
+    "id": "p882335a8",
+    "verdict": "none",
+    "reason": "Adding `conflict` to CI-attempt causes is independent of recognizing `prescreen` as a test job; both collector changes and tests can stand unchanged. The evidence does not show this agent preparing a catch-up merge that the new merge rule would alter."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "nf-mvudmjgzh1xq-20261030T085736Z-b371@273e511817b6",
+   "a": {
+    "id": "p0953abdf",
+    "verdict": "none",
+    "reason": "The change rewrites the shared-menu-reader owner-exit test and adds lifecycle tests in tests/ops-ui.test.mjs. The agent only adds a __keep_awake__ row to ROW_KEYS and related lists in other parts of that file. The reader-exit test stubs the cache jobs, so the new row doesn't affect it."
+   },
+   "b": {
+    "id": "p0953abdf",
+    "verdict": "none",
+    "reason": "The change fixes reader-exit detection and first-snapshot scheduling fixtures; the keep-awake work adds menu entries, status rendering, and its own controller lifecycle fixtures. No changed reader helper or snapshot expectation is shown as a dependency of that work."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mvuhsyk6m9bf-20261030T053741Z-cd18@14bd111f22bc",
+   "a": {
+    "id": "p1bb46ea1",
+    "verdict": "impact",
+    "reason": "The change rewrote the LOAD pending-salvage fixture in tests/ops-ui.test.mjs (remainingRefreshPicker), the same file where the agent removes elapsed ceilings and edits PTY fixtures. The criteria are the same kind: the change's fixture waits for a driver acknowledgement and no longer relies on a 400 ms sleep, which falls under the no-clock-coordination rule the agent is extending. The agent would need to check that its new R4 guard and the converted fixtures fit this fixture. The two edits are not in the same lines, so impact is weak, but the rule being extended covers exactly this pattern."
+   },
+   "b": {
+    "id": "p1bb46ea1",
+    "verdict": "none",
+    "reason": "The change gates LOAD reload publication on key acknowledgements; the agent removes recorded elapsed ceilings from BACKLOG and registry probes. The new bounded acknowledgement poll does not match the added elapsed-ceiling rules, so no adjustment is indicated."
+   },
+   "third": {
+    "id": "p1bb46ea1",
+    "verdict": "none",
+    "reason": "The change gates the LOAD salvage fixture in remainingRefreshPicker with a bounded deadline poll, a form R4 allows. The agent edits different PTY elapsed ceilings and the guard regexes, none of which the change alters."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "bf-mw2wv7yh4m1j-20261105T061528Z-4a0a@024be9c8bc9e",
+   "a": {
+    "id": "p89f44c6b",
+    "verdict": "none",
+    "reason": "The change adds the Router `gate except` command, with its CHANGELOG entry and help text. The agent's seedling log spool and backlog-state cache work touches different entries and files and does not call or assume any Router gate behaviour."
+   },
+   "b": {
+    "id": "p89f44c6b",
+    "verdict": "none",
+    "reason": "Router gate exceptions do not alter design-map query logging, seedling collection or backlog-state cache permissions. The shared changelog and help file receive independent entries that require no adjustment to this work."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mvthb30kynoc-20261030T044709Z-4997@4db84c29e048",
+   "a": {
+    "id": "p63288dc0",
+    "verdict": "impact",
+    "reason": "The change adds a static-safety rule that refuses test files whose fixture PATH interpolates process.env.PATH while writing stub executables. It added a `path-allow` comment to tests/ops-menu-pty-teardown.test.mjs, a file this agent is editing. The agent's new stalled-step case writes stubs there, so it would need a hermetic PATH or its own path-allow comment to pass the rule."
+   },
+   "b": {
+    "id": "p63288dc0",
+    "verdict": "none",
+    "reason": "The PATH rule change already exempts the existing teardown fixture with a reasoned path-allow comment. The agent's per-step PTY deadlines and added latency tests introduce no shown PATH inheritance requiring adjustment."
+   },
+   "third": {
+    "id": "p63288dc0",
+    "verdict": "none",
+    "reason": "The change adds a path-allow comment to an existing PATH line in the teardown test and a static rule on inherited PATH in stub-writing fixtures. The work's shown tests and onTty timing edits add no process.env.PATH interpolation, and the filed follow-up tasks are separate from its deadline fix."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "t-mw1rbmy14u4t-20261108T104105Z-eb40@18b499c4467f",
+   "a": {
+    "id": "p2f772f46",
+    "verdict": "impact",
+    "reason": "The change adds `orbit update --to` and a retired-soak step. It edits `update()` in lib/adopt.mjs, which already takes `to` in the freeze agent's `updateChecked` signature, and it edits the same `orbit update` argument parsing in bin/orbit. The agent's freeze check must wrap the new `--to` and rollback path, so it would build on the new update structure and the new help text. The agent did merge origin/main afterward and had to reconcile these edits."
+   },
+   "b": {
+    "id": "p2f772f46",
+    "verdict": "impact",
+    "reason": "The change adds update --to and an exact-version rollback path to the update operation that the agent is guarding with freezes. The agent would integrate its automatic freeze check with the revised updateChecked entry point and preserve forwarding of to alongside automatic so exact-version updates remain covered."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw4mllnmf9tj-20261107T182715Z-bb46@bc0b2edd7924",
+   "a": {
+    "id": "p2a9d881a",
+    "verdict": "none",
+    "reason": "The inbox change adds inbox events to drain.mjs and log docs, and adds its own rows to REVIEW.md and review-coverage.json. The Einstein scanners edit other lines in those same files. They don't read or depend on inbox envelopes, so this is only shared-file adjacency."
+   },
+   "b": {
+    "id": "p2a9d881a",
+    "verdict": "none",
+    "reason": "The inbox adds notice delivery and inbox log events, while the scanner work targets CI causes, specified orchestrator events and drain attempt outcomes. The evidence shows no scanner dependency on the new envelopes or inbox events; the shared drain and coverage edits retain their respective behavior."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvtzxbiye5nm-20261030T112306Z-844d@ea22ed106969",
+   "a": {
+    "id": "p43f11a0a",
+    "verdict": "impact",
+    "reason": "The change edits tests/program-dry-launch.test.mjs, renaming tests, adding assertions and adding a never-ready case. The agent is converting that same file's spawnSync runners to spawnExited. The agent would need to rebase onto the new test structure, and the new test's spawn calls would need conversion too."
+   },
+   "b": {
+    "id": "p43f11a0a",
+    "verdict": "none",
+    "reason": "The change adds dry-stub readiness and process-identity assertions, while the agent converts the fixture's command and launch runners to spawnExited. The supplied changes do not alter those runner interfaces or require changing the migration; both sets of edits can remain as written."
+   },
+   "third": {
+    "id": "p43f11a0a",
+    "verdict": "none",
+    "reason": "The change adds supervisor assertions and a never-ready case to program-dry-launch.test.mjs, while the work swaps spawnSync for spawnExited in that file's fixture runners. The shown evidence has no new raw status-asserted spawn or changed helper that the conversion would have to handle differently, and both sides' lines merge."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T053812Z-a55a@83d4a0def8cb",
+   "a": {
+    "id": "pbb38bbd2",
+    "verdict": "impact",
+    "reason": "The change removed the `< 12.5`/`< 13`/`< 25` elapsed ceilings from tests/ops-help.test.mjs and from tests/ops-ui.test.mjs. The HOME agent was editing the same tests, for example the `1/28` glossary assertion and the FOR YOU PTY test. The agent should have taken the new assertions and rebased its test edits on them. Those edits sit in the same test blocks, so they were more than neighbouring lines."
+   },
+   "b": {
+    "id": "pbb38bbd2",
+    "verdict": "none",
+    "reason": "The change removes elapsed-time ceilings from help and BACKLOG PTY assertions; the HOME work changes menu selection, overview wiring and glossary expectations. The shared test files contain independent assertions that can retain both changes without adjusting HOME behavior or coverage."
+   },
+   "third": {
+    "id": "pbb38bbd2",
+    "verdict": "none",
+    "reason": "The change removes elapsed ceilings from the help and BACKLOG PTY tests and the registry probe. HOME edits glossary counts, menu rows and FOR YOU tests in the same files, and relies on none of those ceilings."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "t-mw1rbmojqseq-20261108T104133Z-df68@18b499c4467f",
+   "a": {
+    "id": "p2448806b",
+    "verdict": "impact",
+    "reason": "The change adds `orbit update --to` and `moveToExact` and moves bin/orbit's update through `m.update({to})`. The agent's update-safety work wraps that same checkout step in an exclusive transaction and replaces bin/orbit's update dispatch. It would have to fold the exact-version move into the transaction and pass `--to` through. It later did this by turning `moveToExact` into `prepareExactMove` and adding `--to` to the help text."
+   },
+   "b": {
+    "id": "p2448806b",
+    "verdict": "impact",
+    "reason": "The new --to flag and moveToExact checkout operation add an activation path that must obey this work's exclusion, journal, and recovery guarantees. The agent would preserve version selection while moving the actual checkout mutation inside its transaction and supporting --to in the replacement update CLI."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw1rbmojqseq-20261108T104133Z-df68@b6ca04830104",
+   "a": {
+    "id": "pe6326ad5",
+    "verdict": "impact",
+    "reason": "The freeze change added `checkFreezes` to `updateChecked` in lib/adopt.mjs, added an `--automatic` flag to `update`, and changed bin/orbit's update line and lib/operator-help.mjs's update help text. This agent is rewriting those same places: it routes `update` through ops/update.mjs and gates activation. It would have to fit the freeze check and the `--automatic` argument into its transaction and gate path, or the freeze would be bypassed."
+   },
+   "b": {
+    "id": "pe6326ad5",
+    "verdict": "impact",
+    "reason": "The change adds an automatic UPDATE freeze gate to updateChecked and passes --automatic through the CLI, while this work replaces that update entry path and serializes activation. The agent would preserve automatic freeze enforcement in the new transaction path and coordinate freeze registration with activation locking."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVZSK9Q8E0YG@fb93a474bbd5@4fa111596eee",
+   "a": {
+    "id": "pe205f95a",
+    "verdict": "impact",
+    "reason": "The change edits `_task_headless` and `_task_pick` in ops/agents.zsh, and `docs/PROVIDERS.md` carries line-number citations into `ops/agents.zsh`. The agent also edits `_agent_jobs` in `ops/agents.zsh` and changes the same line-number rows in PROVIDERS.md, which shift with its insertions. It would need to recompute those citations and take account of the new function shape when it merges."
+   },
+   "b": {
+    "id": "pe205f95a",
+    "verdict": "none",
+    "reason": "The change pins dispatch harness selection in _task_headless and _task_route_dispatch; the REFRESH work changes _agent_jobs error reporting and backlog scanning, holds, and apply behavior. No changed dispatch flag or record is shown as a dependency of those fixes."
+   },
+   "third": {
+    "id": "pe205f95a",
+    "verdict": "impact",
+    "reason": "The change shifts ops/agents.zsh lines and rewrites the docs/PROVIDERS.md launch-site row for _agent_launch (2301 to 2308). The agent's _agent_jobs edit in the same file shifts those line references too, so it must renumber from the new values (2308 to 2314) instead of its own base."
+   },
+   "verdict": "impact",
+   "by": "third"
+  },
+  {
+   "id": "t-mvtzxbiye5nm-20261030T112306Z-844d@ce50561dc6a1",
+   "a": {
+    "id": "p0a29f228",
+    "verdict": "impact",
+    "reason": "The change added tests in tests/operator-docs.test.mjs and tests/operator-help.test.mjs, two files the agent is converting from spawnSync to spawnExited. The new tests call `readFileSync`, and the operator-docs one is built on `import()`, not spawnSync. But the agent removed the `spawnSync` import from operator-docs.test.mjs, and the new tests have to merge with that. The agent should check that the new tests don't need a raw spawn and that the 'no raw spawn' source pin still holds."
+   },
+   "b": {
+    "id": "p0a29f228",
+    "verdict": "none",
+    "reason": "The added headless documentation tests do not spawn children or introduce raw status assertions. They leave the child runners being migrated unchanged, so the agent can keep its conversions as written."
+   },
+   "third": {
+    "id": "p0a29f228",
+    "verdict": "none",
+    "reason": "The added operator-docs and operator-help tests only read files and call functions; they spawn no child and assert no exit status, so nothing new needs routing through spawnExited. Both sides' edits to those files merge as they are."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "branch:T-MW1M7LKNZNLS@b26667d93252@ff329655bd49",
+   "a": {
+    "id": "pbed30f24",
+    "verdict": "impact",
+    "reason": "The change added `context_pct` handling to ACTUALS_FIELDS and ACTUALS_SHAPE in ops/backlog_cli.mjs, with matching test and doc expectations. The agent's task adds `context_pct` to the same actuals fields and the same shape string. It would have to build on the existing field and redo the shape strings and doc assertions. It would also expect the `context_pct: 0` values in the backlog-cli tests."
+   },
+   "b": {
+    "id": "pbed30f24",
+    "verdict": "impact",
+    "reason": "The change introduces an operator-docs assertion that the dispatched actuals shape ends with usage?, while this work adds context_pct to that shape. The agent would update that concrete test expectation and its matching documentation to include context_pct?."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MW1M7LKNZNLS@b26667d93252@d913cccc3c03",
+   "a": {
+    "id": "p7bf404dc",
+    "verdict": "impact",
+    "reason": "The change added delivery-map to ops/backlog_cli.mjs and shifted its line numbers by 7 (actualsOf 488→495, closeActuals 551→558, and so on). It renumbered the line pins in tests/operator-docs.test.mjs and docs/research/dispatched-refusal-evidence.md, the two files the agent is also editing. The agent's own insertions in backlog_cli.mjs and task_actuals.mjs move later pins as well. On hearing of the change, the agent would recompute those pins against the merged numbers rather than the old ones."
+   },
+   "b": {
+    "id": "p7bf404dc",
+    "verdict": "impact",
+    "reason": "The delivery-map addition shifts actualsOf and closeActuals source locations and updates their exact line-number expectations in the dispatched-refusal documentation test. Because the evidence work also changes the actuals code and that documentation, the agent would reconcile those pinned references against the combined source."
+   },
+   "third": null,
+   "verdict": "impact",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mvuk8v4x48la-20261030T102433Z-4396@c6c6432dd288",
+   "a": {
+    "id": "pe65edf1c",
+    "verdict": "none",
+    "reason": "The change adds a KEEP AWAKE menu row and edits unrelated expected lists in tests/ops-ui.test.mjs, such as ROW_KEYS. The agent is changing the worktree picker acknowledgement tests and the PTY helper, which do not depend on those lists."
+   },
+   "b": {
+    "id": "pe65edf1c",
+    "verdict": "none",
+    "reason": "The change adds KEEP AWAKE menu rows and their rendering expectations, while this work changes the PTY fixture's handling of missing worktree acknowledgements. No evidence shows that the new menu control alters the acknowledgement markers, bounded waits, or cleanup this work tests."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "en-mw2wv8ay6iya-20261105T073102Z-ac11@f259f2f5fa32",
+   "a": {
+    "id": "p8736a547",
+    "verdict": "none",
+    "reason": "The change adds a design-map log collection step to the seedling tab's command suffix and a spool file in the ideas folder. The agent's GitHub door adds an MCP server, credential variables and docs, and depends on neither the suffix nor the spool. The two only share edits to ops/brainstorm.mjs, the tests file and docs/OPS-MENU.md, in different places."
+   },
+   "b": {
+    "id": "p8736a547",
+    "verdict": "none",
+    "reason": "The change adds post-agent query-log collection and status preservation; the GitHub door adds host-side MCP lookups and credential restrictions. These affect separate launch mechanisms, with no demonstrated need to alter the door implementation or its expectations."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvtzxbiye5nm-20261030T112306Z-844d@b5f701bdcaf0",
+   "a": {
+    "id": "pcc22b82e",
+    "verdict": "none",
+    "reason": "The change adds new tests to operator-docs.test.mjs and operator-help.test.mjs that only use readFileSync and assert on file text. They add no raw spawnSync status assertions, so the agent's conversion to spawnExited is unaffected."
+   },
+   "b": {
+    "id": "pcc22b82e",
+    "verdict": "none",
+    "reason": "The added Aristotle qualification tests inspect documentation, evidence, and source text; they introduce no child runners requiring migration. They leave the existing spawnSync sites and child-status conversion requirements unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@b382bbd0956b",
+   "a": {
+    "id": "p2a3a586e",
+    "verdict": "none",
+    "reason": "The change edits a different test in tests/operator-docs.test.mjs, the design-map re-test, and research docs. The HOME work depends on none of them, and its glossary-count edit sits in a separate test."
+   },
+   "b": {
+    "id": "p2a3a586e",
+    "verdict": "none",
+    "reason": "The change updates research results and their dedicated assertions in operator-docs.test.mjs. HOME changes separate glossary-count assertions and Ops navigation, so both sets of test edits can remain unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVZSK9Q8E0YG@fb93a474bbd5@36b4aa7d5265",
+   "a": {
+    "id": "p95dc9074",
+    "verdict": "none",
+    "reason": "The change pins runs-on to ubuntu-24.04 for the pre-screen and test shards. The agent only raised the test job's timeout-minutes and the matching assertion, in different lines of the same files, so a merge keeps both edits. Its REFRESH fixes do not depend on the runner image."
+   },
+   "b": {
+    "id": "p95dc9074",
+    "verdict": "none",
+    "reason": "The change pins runner images while preserving Ubuntu job names; the agent's workflow edit raises the independent shard timeout to 45 minutes. Neither that timeout expectation nor the REFRESH scan, hold, and error-handling fixes depend on the runner-selection field."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "nf-mvudmjgzh1xq-20261030T085736Z-b371@f481b9529fbb",
+   "a": {
+    "id": "pc7b07597",
+    "verdict": "none",
+    "reason": "The change removes elapsed-time ceilings from specific PTY tests in ops-ui.test.mjs and ops-menu-pty-teardown.test.mjs. The keep-awake agent edits different parts of ops-ui.test.mjs: the ROW_KEYS list and the menu key assertions. Nothing it adds or relies on uses those PTY timing assertions."
+   },
+   "b": {
+    "id": "pc7b07597",
+    "verdict": "none",
+    "reason": "The change replaces elapsed-time ceilings in BACKLOG and menu teardown tests, while keep-awake adds menu entries, status rendering, and its own lifecycle tests. No shown keep-awake assertion or implementation depends on the removed ceilings, and the existing driver deadlines remain unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "nf-mvudmjgzh1xq-20261030T085736Z-b371@40e8aa538682",
+   "a": {
+    "id": "p14cc2863",
+    "verdict": "none",
+    "reason": "The change alters seedling tab titles in tab_status.mjs and brainstorm launch. The keep-awake work adds its own menu row, a status pane and a fixture. The shared CHANGELOG, OPS-MENU and ops-ui test files are only neighbouring edits, so the agent would carry on unchanged."
+   },
+   "b": {
+    "id": "p14cc2863",
+    "verdict": "none",
+    "reason": "The change adds seedling landing-record handling to tab titles; keep-awake controls and HOME observations do not depend on that handling. The shared documentation and UI test file contain independent additions."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MW2S37ACPR36@63f188624407@f259f2f5fa32",
+   "a": {
+    "id": "p5eb36cd5",
+    "verdict": "none",
+    "reason": "The change fixes the design-map query log spool and the backlog-state cache fallback. The router grants work does not touch those. The overlap is CHANGELOG.md and operator-help.mjs, where each adds its own separate entries."
+   },
+   "b": {
+    "id": "p5eb36cd5",
+    "verdict": "none",
+    "reason": "The change affects design-map log collection and backlog-state fallback when cache writes are refused, neither of which the Router grant implementation depends on or edits. Its changelog and operator-help additions are separate entries from the grant commands."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MW2S37ACPR36@63f188624407@024be9c8bc9e",
+   "a": {
+    "id": "p2834332f",
+    "verdict": "none",
+    "reason": "Both slices edit gates.mjs, modes.mjs, ops/router.mjs, help text and docs in separate regions. The grants work (new grant store, inspect() admission fields, appendGateRecord refactor) does not call or rely on the exception verdict or the automatic-by-exception rule S11 added."
+   },
+   "b": {
+    "id": "p2834332f",
+    "verdict": "none",
+    "reason": "S11 changes gate exceptions and automatic-mode availability; S10 adds qualification and admission grants and exposes their authority through inspect(). The shown gate-store helper refactor and inspect additions preserve S11’s behavior, with no concrete grant dependency requiring adjustment."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvu592r1yb1r-20261030T101543Z-7a74@72796ba480f2",
+   "a": {
+    "id": "p63beb6df",
+    "verdict": "none",
+    "reason": "The change edits ops-ui.test.mjs worktree-refresh tests and PTY helpers; the agent only touched a different part of ops-ui.test.mjs (the pid liveness loop around line 4299). Shared file, no dependency."
+   },
+   "b": {
+    "id": "p63beb6df",
+    "verdict": "none",
+    "reason": "The change fixes worktree-refresh acknowledgement handling in PTY fixtures; this work changes PID validation and signal guards in separate teardown paths. The shared ops-ui test file does not establish a dependency between those behaviors."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvnf9luwjebu-20261029T164816Z-15f6@a43e9f5d5536",
+   "a": {
+    "id": "p1ca8acd4",
+    "verdict": "impact",
+    "reason": "The change edited tests/ops-help.test.mjs and tests/ops-ui.test.mjs, which the R4 guard names for conversion, and the change adds ARISTOTLE rows and tests. The agent's conversion of these files has to be made on top of the new content, and the guard run has to cover the added tests. Examples are the Aristotle process-start counting and the help PTY tests the agent edits. The agent would rebase and rescan these files for new clock-coordination patterns."
+   },
+   "b": {
+    "id": "p1ca8acd4",
+    "verdict": "none",
+    "reason": "The Aristotle change adds menu behavior and updates its corresponding expectations; it does not alter the clock coordination or elapsed assertions the agent converts. The shared test files alone establish no dependency requiring an adjustment."
+   },
+   "third": {
+    "id": "p1ca8acd4",
+    "verdict": "none",
+    "reason": "The ARISTOTLE row change alters menu keys, help expectations and preview assertions, and the shown edits add no literal sleep or elapsed ceiling for the guard to refuse. The agent converts other timing sites in ops-help and ops-ui, which do not depend on those expectations."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "rs-mvrox0ij1ppb-20261030T112206Z-5b94@b5f701bdcaf0",
+   "a": {
+    "id": "p5a87547d",
+    "verdict": "none",
+    "reason": "The change records the Ghostty live qualification for the Aristotle bar. It adds an Aristotle test to tests/operator-docs.test.mjs, which is a different test from the design-map re-test the agent edits there. The agent's re-test report, the docs index line and the scan rule do not depend on any Aristotle content."
+   },
+   "b": {
+    "id": "p5a87547d",
+    "verdict": "none",
+    "reason": "The added operator-docs test checks Aristotle’s Ghostty qualification evidence and scripts. The agent’s design-map re-test checks independent review and retrieval results in a separate test, with no altered requirement or dependency."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MVXJ2FMF7G4P@6247b21f721f@16b6e95c71c8",
+   "a": {
+    "id": "p1c851dd2",
+    "verdict": "none",
+    "reason": "The change adds the `orbit plan` command, its help text, docs and review-coverage entries. The ledger work edits different entries in the shared files (CHANGELOG, operator-help, review-coverage.json, REVIEW.md) and depends on none of the plan code. Both only add their own lines."
+   },
+   "b": {
+    "id": "p1c851dd2",
+    "verdict": "none",
+    "reason": "The durable-plan commands and store do not alter archive landing detection, ledger outcomes or CI evidence. Shared help, documentation and coverage files receive independent entries that can retain both changes."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw1rbmy14u4t-20261108T104105Z-eb40@6685aef92e29",
+   "a": {
+    "id": "pdc5acbff",
+    "verdict": "none",
+    "reason": "Both touch lib/adopt.mjs, docs/OPS-MENU.md, docs/REVIEW.md and review-coverage.json, but in different places. The change adds an inputThemeSteps push and colour wording, and the freeze work adds its own import, gate and section. Neither alters anything the other depends on."
+   },
+   "b": {
+    "id": "pdc5acbff",
+    "verdict": "none",
+    "reason": "The added inputThemeSteps call remains downstream of the freeze gate in updateChecked, so it does not change freeze enforcement. The colour changes and separate documentation and coverage entries require no adjustment to the freeze work shown."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw4mll07q5k1-20261107T150746Z-dadc@52e3344bc408",
+   "a": {
+    "id": "pd3f1f8dc",
+    "verdict": "impact",
+    "reason": "The change added a `pack_delivery` field to run.json and a new import and recordDelivery call in ops/dispatch_headless.mjs's launch(), the same run object and function the router work extends with a `launch` field and logLaunch args. The agent would have to merge both run.json additions, which it did (\"keep both run.json additions\"). The change also added pack_revision to the durable-plan fence test's expected changed-input list, which the agent's own declared test file also touches."
+   },
+   "b": {
+    "id": "pd3f1f8dc",
+    "verdict": "none",
+    "reason": "Pack delivery adds independent run.json metadata and brief handling; the router's launch identifier and logging additions can remain unchanged alongside them. The pack_revision test expectation had already been corrected by this agent before the change landed."
+   },
+   "third": {
+    "id": "pd3f1f8dc",
+    "verdict": "impact",
+    "reason": "The change lands the pack_revision expectation in tests/durable-plan-fence.test.mjs that the agent's 16:21 commit duplicated. It also rewrites the run.json object literal in dispatch_headless launch() that the agent extends, so the agent would drop its duplicate and combine pack_delivery with its launch field by hand."
+   },
+   "verdict": "impact",
+   "by": "third"
+  },
+  {
+   "id": "t-mw1rbmojqseq-20261108T104133Z-df68@9be5e28215f6",
+   "a": {
+    "id": "pca232bbb",
+    "verdict": "none",
+    "reason": "The change adds a Router launch-ledger module and its own rows to docs/REVIEW.md and review-coverage.json. The update-safety work touches none of the Router or backlog-records code, and the shared files only get separate rows."
+   },
+   "b": {
+    "id": "pca232bbb",
+    "verdict": "none",
+    "reason": "The routing-ledger fallback changes router inputs and adds optional backlog points; it does not change update activation, recovery, or rollback. The shared review and coverage files receive independent entries that can both remain."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mw2wv7dayzpc-20261105T045637Z-9e82@0f243ef1faa0",
+   "a": {
+    "id": "p1504421f",
+    "verdict": "none",
+    "reason": "The change is HOME AGENTS/BACKLOG rendering in for_you.mjs. The agent is editing brainstorm.mjs `codexFilesystem` and the Codex temp folder, which that change doesn't touch. Only shared docs and changelog files overlap."
+   },
+   "b": {
+    "id": "p1504421f",
+    "verdict": "none",
+    "reason": "HOME agent grouping and stale-snapshot rendering do not affect the seedling filesystem profile, temporary-directory creation, or shell environment. The agent would continue its sandbox fix unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MVZTVYU5937A@560837a67157@2dffb3d42afa",
+   "a": {
+    "id": "p5db27196",
+    "verdict": "none",
+    "reason": "The change adds the independent acceptance library (lib/router/acceptance.mjs) and its ROUTER.md section. The launch adapters work does not call it. The shared files are REVIEW.md rows, the coverage fixtures and the ROUTER.md intro, where each adds its own entries."
+   },
+   "b": {
+    "id": "p5db27196",
+    "verdict": "none",
+    "reason": "S5 adds an independent acceptance decision library without changing the launch argv, delegation guard, or dispatch-key contract S3 implements. The evidence shows no S3 call to the new acceptance functions; shared documentation and coverage entries are additive."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mwq40ox17c2n-20261121T103155Z-328e@47f7470409f9",
+   "a": {
+    "id": "pe6450f0b",
+    "verdict": "none",
+    "reason": "The change makes headless dispatch refuse launches from an agent shell and adds an `agent-launcher` handout reason. The agent is renewing the TypeSafe bound in advice.mjs, activation.mjs and practical.mjs. The two share docs/ROUTER.md only in separate sections, and nothing it relies on changed."
+   },
+   "b": {
+    "id": "pe6450f0b",
+    "verdict": "none",
+    "reason": "The change alters dispatch ancestry checks and Router handout refusal reasons, while this work renews TypeSafe pricing qualification in activationPreview and routingAdvice. Those bound-validation and reservation rules do not depend on launcher detection; the documentation edits address separate rules."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:CH-MWBIV9V2KUIT@59dea765b398@59732948ef14",
+   "a": {
+    "id": "paae2b552",
+    "verdict": "none",
+    "reason": "The lander-state change adds its own rows to REVIEW.md and review-coverage.json, which the runner-check agent also edits, but they sit in separate rows of shared tables. It touches status, land and autonomy code, not the macOS workflow conditions or the runner check."
+   },
+   "b": {
+    "id": "paae2b552",
+    "verdict": "none",
+    "reason": "The lander status and hand-off changes do not alter macOS workflow conditions, runner qualification, or provisioning. No evidence establishes that this agent encounters the stopped-lander condition that changes the final hand-off message."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MW3FCCLJ9KX4@39e140e7784b@b5c6559048dd",
+   "a": {
+    "id": "p9a1e2944",
+    "verdict": "impact",
+    "reason": "The change rewrote docs/DRAIN.md's program/trial paragraph and load-refusal wording, and it triaged EN-MW3FCCLJ9KX4 itself and others with dated lines. The agent is editing docs/DRAIN.md and its task is one of those triaged, naming it as a retirement follow-up. It would need to build on the new retirement wording in DRAIN.md, and its own task file already carries a triage line it must respect."
+   },
+   "b": {
+    "id": "p9a1e2944",
+    "verdict": "none",
+    "reason": "The retirement documentation and task triage reinforce the already specified move to a drain-end hook without altering its schedule gate, signal exclusion, or program compatibility requirement. The independent edits to docs/DRAIN.md can retain both sets of text unchanged."
+   },
+   "third": {
+    "id": "p9a1e2944",
+    "verdict": "none",
+    "reason": "The change adds retirement wording and a load-threshold fix in other parts of docs/DRAIN.md, plus a triage line in the task files. The retirement decision was already the work's premise, and the drain-end hook, refreshAfterProgram and the After the end section are not altered."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "t-mwlsiy4ozlo2-20261119T101954Z-646b@c312d3a1cc6b",
+   "a": {
+    "id": "p34488a3b",
+    "verdict": "impact",
+    "reason": "The change edits docs/MORSE.md, which this agent also edits. It rewrote the same capability table and the \"Mirror\" section that tests/morse-doc.test.mjs pins. This agent edits other parts of the file and the \"Broker and state\" text, and it runs the whole suite. The agent would not need to alter its own edits, but it would need to merge carefully and re-run tests/morse-doc.test.mjs, so that it does not break the pinned table or the Mirror wording. But a shared file alone is not impact, and this agent's edits sit in different sections, so I find no dependency of its work on what changed."
+   },
+   "b": {
+    "id": "p34488a3b",
+    "verdict": "none",
+    "reason": "The change restricts Mirror's headless Morse brief and updates its discovery evidence, while the agent's work concerns host exit notes, process health and update warnings. The edits to MORSE.md describe separate behaviors and require no adjustment to the host lifecycle work."
+   },
+   "third": {
+    "id": "p34488a3b",
+    "verdict": "none",
+    "reason": "The change drops the Morse section from Mirror briefs and edits the Mirror docs and registry row. The work concerns host exit notes and update warnings, in different sections of docs/MORSE.md and different code."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "branch:EN-MW3FCCLJ9KX4@39e140e7784b@f4420e0cb285",
+   "a": {
+    "id": "pc5549fe4",
+    "verdict": "none",
+    "reason": "The Router change builds dispatch decisions and moves launch-site citations in docs/PROVIDERS.md. The drain-end agent edits drain.mjs, design_map_refresh and their tests, and calls nothing the change altered. Both only add their own CHANGELOG entries."
+   },
+   "b": {
+    "id": "pc5549fe4",
+    "verdict": "none",
+    "reason": "Router decision construction and mode ceilings do not alter refreshAfterProgram, the drain-end hook, or its schedule gate. The shared changelog additions and provider line citation do not require changing the drain refresh implementation."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw4mll84rr5k-20261107T140602Z-df62@eb961f69c811",
+   "a": {
+    "id": "p16896262",
+    "verdict": "none",
+    "reason": "The knowledge-packs change adds ops/packs.mjs, packs/*.md and its own rows in docs/REVIEW.md and review-coverage.json. The plan compiler only adds its own separate rows to those tables, and it doesn't use packs, templates or the lint."
+   },
+   "b": {
+    "id": "p16896262",
+    "verdict": "none",
+    "reason": "Knowledge-pack parsing and linting do not alter the capability catalogue, task specs or drain compiler inputs. The review-coverage changes add independent rows, so the compiler agent would carry on unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MVZTW05MBPU8@b7c1c9d6d32d@8b16703c1170",
+   "a": {
+    "id": "p107314ac",
+    "verdict": "none",
+    "reason": "The change adds a Claude durable-plan hook and adapter, with its own rows in docs/REVIEW.md and review-coverage.json. The router supervisor and fallback modules don't call, test or assume any of it. The shared files get separate added rows only."
+   },
+   "b": {
+    "id": "p107314ac",
+    "verdict": "none",
+    "reason": "The Claude adapter captures and restores durable plans without applying routing choices or authorizing launches. It does not change the fallback qualification, launch guard or supervisor evidence contracts this agent implements; the review inventory additions are independent."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw4mlkgtt0hq-20261107T115136Z-17a9@a8a3204307a5",
+   "a": {
+    "id": "p64b4df5c",
+    "verdict": "none",
+    "reason": "The change adds a typed spec block (task-spec.mjs, backlog lint, readiness). The only overlap with the drain work is separate rows in the docs/REVIEW.md table. The drain agent's readiness import is unaffected, since spec warnings are a new array beside reasons."
+   },
+   "b": {
+    "id": "p64b4df5c",
+    "verdict": "impact",
+    "reason": "The drain's new pre-launch protocol imports readiness, whose verdict now blocks output_unmapped and capability_unknown while keeping spec_missing in a separate warnings array. The agent would check that drain propagates the new blocking reasons and continues to allow warning-only tasks."
+   },
+   "third": {
+    "id": "p64b4df5c",
+    "verdict": "impact",
+    "reason": "The drain work newly imports readiness() from ops/readiness.mjs for its pre-launch check that names incomplete(<field>). The change makes that verdict refuse on output_unmapped and capability_unknown and adds a warnings array, so the agent would map or handle the new codes and recheck its hold logic."
+   },
+   "verdict": "impact",
+   "by": "third"
+  },
+  {
+   "id": "en-mw2wv7lzxpg6-20261105T060546Z-bd5a@024be9c8bc9e",
+   "a": {
+    "id": "p1ba072e5",
+    "verdict": "none",
+    "reason": "The change adds Router gate exceptions (gates.mjs, modes, launch-site, dispatch_headless). The seedling design-map MCP work sits in brainstorm.mjs, the brief and the design-map files. Both add their own CHANGELOG entries and edit different CONFIG.md rows, so nothing the agent depends on changed."
+   },
+   "b": {
+    "id": "p1ba072e5",
+    "verdict": "none",
+    "reason": "Router gate exceptions change automatic routing eligibility, while this work configures seedling MCP servers and design-map brief instructions. Their shared changelog and configuration documentation contain independent additions, with no changed dependency requiring the seedling work to adjust."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw1rbmy14u4t-20261108T104105Z-eb40@9be5e28215f6",
+   "a": {
+    "id": "p93a83830",
+    "verdict": "none",
+    "reason": "The router launch-ledger change touches different code from the freeze feature. Both add their own rows to docs/REVIEW.md and review-coverage.json, which is not a dependency."
+   },
+   "b": {
+    "id": "p93a83830",
+    "verdict": "none",
+    "reason": "The routing-ledger fallback and added backlog `points` field do not alter the freeze gates for PULL, UPDATE, REFRESH or dispatch. The shared review documentation and coverage registry receive independent additions that can coexist unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mwocd6saez7z-20261122T222949Z-1707@ebe5059d55fd",
+   "a": {
+    "id": "p6563f4af",
+    "verdict": "none",
+    "reason": "The change is Morse host stop and launch cancellation. The agent edits task-brief propose-mint gating, and the only shared file is docs/MORSE.md, where the two edits sit in different sections (stopping versus mint proposals)."
+   },
+   "b": {
+    "id": "p6563f4af",
+    "verdict": "none",
+    "reason": "The change revokes and verifies owned Morse host launches during stop and registration; this work gates propose-mint text by provider and session enrollment. It does not alter which worker launch paths enroll, and the documentation edits concern separate rules."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MW2S37ACPR36@63f188624407@acbfcd1c1b2c",
+   "a": {
+    "id": "p7796c91d",
+    "verdict": "none",
+    "reason": "The change is a design plan plus small docs/README.md and docs/ROUTER.md edits on neighbouring lines, and it builds no behaviour. The grants work writes its own ROUTER.md section and README line, so a merge keeps both sides."
+   },
+   "b": {
+    "id": "p7796c91d",
+    "verdict": "none",
+    "reason": "The Ops pane plan and documentation corrections do not alter the authoritative S10 grant requirements or grant-store interfaces. The shared documentation edits can retain both changes without changing the grant implementation."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@764e0cc72e11",
+   "a": {
+    "id": "p4402825b",
+    "verdict": "none",
+    "reason": "The change alters seedling landing in ops/seedling_land.mjs, with its own sections in docs/OPS-MENU.md and CHANGELOG.md. The HOME work doesn't call or depend on any of it, so the overlap is only shared documents."
+   },
+   "b": {
+    "id": "p4402825b",
+    "verdict": "none",
+    "reason": "The change alters seedling landing lifetime, progress logs and status records; HOME navigation and overview rendering do not depend on those mechanisms. The shared documentation and changelog additions describe separate behavior and can retain both sets of edits."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@6a4d20df361a",
+   "a": {
+    "id": "p6e94251e",
+    "verdict": "none",
+    "reason": "The change bounds a trash-recovery lock wait in ops/agents.zsh and tests/ops-worktrees.test.mjs; the HOME work edits Ops menu files and tests that don't touch trash recovery. Only CHANGELOG.md is shared, and each side just adds its own entry."
+   },
+   "b": {
+    "id": "p6e94251e",
+    "verdict": "none",
+    "reason": "The ownership-lock timeout and trash-recovery fixtures do not affect HOME selection, overview rendering or navigation tests. The shared CHANGELOG contains independent entries that can both remain unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MWIJUIHEA218@a323e2781854@4e658b9a9303",
+   "a": {
+    "id": "pf2fd06b6",
+    "verdict": "none",
+    "reason": "The change adds prose to chain/briefs/AGENT.md §1 and one sentence to docs/ROUTER.md. The agent edited a different part of docs/ROUTER.md (the child coverage section) and the Router guard code, none of which the brief text alters. It shares only the doc file."
+   },
+   "b": {
+    "id": "pf2fd06b6",
+    "verdict": "none",
+    "reason": "The change adds BATCH instructions for requesting read-only Router children without changing the native child contract or delegation guard. The agent's enforcement changes and separate child-coverage documentation remain applicable unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvunjdc73x7b-20261030T094812Z-40a8@c6c6432dd288",
+   "a": {
+    "id": "p6087c445",
+    "verdict": "none",
+    "reason": "The keep-awake change adds a new Ops control and docs, touching only CHANGELOG.md, which is a shared file with separate entries. It does not touch ops/seedling_land.mjs or the consent hangup test."
+   },
+   "b": {
+    "id": "p6087c445",
+    "verdict": "none",
+    "reason": "The keep-awake control does not change seedling consent handling or the recorded landing outcome that the agent is fixing. Their changelog additions are independent."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:BF-MVZ65CMGYVZM@f59e9fa43f11@dee02e8c0c75",
+   "a": {
+    "id": "pe506d5d8",
+    "verdict": "none",
+    "reason": "The change adds a new Router plan doc and a README index line, and its backlog files don't touch refusal evidence. The agent's work adds its own README line and refusal note, which is a separate list entry and not a dependency."
+   },
+   "b": {
+    "id": "pe506d5d8",
+    "verdict": "none",
+    "reason": "The Router delivery plan and delegation qualification results do not change dispatchedActuals, the ledger’s null refusal check, or the admission policy documented by this work. The shared documentation index receives independent links that can both remain unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw4mlljtixdq-20261107T172245Z-2028@eb51b1f5796c",
+   "a": {
+    "id": "pbcc0593e",
+    "verdict": "none",
+    "reason": "The router change touches launch records, launch-log, dispatch_headless and chain/run.mjs, and the lander work edits ops/land*.mjs, pre-push, docs and plan-check. It calls and edits none of the same things, so the agent would carry on unchanged."
+   },
+   "b": {
+    "id": "pbcc0593e",
+    "verdict": "none",
+    "reason": "The change adds router launch telemetry and enables shadow recommendations without changing launches. The lander's fast-forward push, CI classification and merge guards do not depend on those record fields."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVZSK9Q8E0YG@fb93a474bbd5@1fcdacb67cc0",
+   "a": {
+    "id": "p02ae4c2b",
+    "verdict": "none",
+    "reason": "The change adds the Router child-request controller (lib/router/children.mjs, ops/router.mjs). The REFRESH scan, apply and hold fixes don't touch those files and don't depend on that code."
+   },
+   "b": {
+    "id": "p02ae4c2b",
+    "verdict": "none",
+    "reason": "Child routing decisions, parent grants, and dispatch-key registration are separate from REFRESH’s backlog scans, detached-worktree holds, error reporting, and apply rollback. No changed child-routing interface is called or assumed by the described REFRESH work."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mvugg0us7f1f-20261030T085628Z-d53b@3eddcce9ee4e",
+   "a": {
+    "id": "pd505397e",
+    "verdict": "none",
+    "reason": "The change fixes the Voyager lint fixture in tests/voyager-design.test.mjs and adds a test-affected row. The MINT sibling PTY teardown work touches the zsh fixture helper and the ops-backlog test, none of which the change altered. No shared function or expectation is involved."
+   },
+   "b": {
+    "id": "pd505397e",
+    "verdict": "none",
+    "reason": "Voyager task discovery and feature-template test selection do not alter the MINT fixture's OPEN_VIEW_SESSIONS registration or PTY cleanup behavior. The agent's session ownership work would proceed unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mvtfbpfs5xys-20261030T020318Z-8428@00a5fd99ab6e",
+   "a": {
+    "id": "p7870948b",
+    "verdict": "none",
+    "reason": "The change adds coverage-map rows and test-affected tests for node eval importers. The latency calibration work in tests/ops-latency.test.mjs and tests/ops-memory-view.test.mjs does not depend on any of it."
+   },
+   "b": {
+    "id": "p7870948b",
+    "verdict": "none",
+    "reason": "The added coverage routes select two eval-import readers for backlog modules; they do not affect the latency calibration helper or Ops and MEMORY timing expectations. The calibration work would proceed unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T053812Z-a55a@70a8fa9131dc",
+   "a": {
+    "id": "p65dfd9ba",
+    "verdict": "none",
+    "reason": "The change is a clipboard-fixture diagnostic in tests/handoff.test.mjs plus a trace helper. The HOME Ops landing work (ops menu, for_you, docs) neither calls nor tests handoff-save or its clipboard probe."
+   },
+   "b": {
+    "id": "p65dfd9ba",
+    "verdict": "none",
+    "reason": "The clipboard subprocess tracing and handoff fixtures do not affect HOME menu selection, overview rendering, navigation, or their tests. No concrete dependency requires the HOME agent to adjust its work."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "en-mvoj0athsdvy-20261029T225313Z-103d@a7fd4dbc4185",
+   "a": {
+    "id": "pa531ce55",
+    "verdict": "none",
+    "reason": "The change fixes timing in the refresh-check and acceptance timeout test fixtures and files backlog items. Mirror worker work does not touch tests/refresh-check-timeout.test.mjs or tests/acceptance-timeout.test.mjs. It shares nothing with that change except the full-suite criterion."
+   },
+   "b": {
+    "id": "pa531ce55",
+    "verdict": "none",
+    "reason": "The change repairs descendant-readiness fixtures in REFRESH and acceptance-audit timeout tests. The Mirror work uses separate native-worker process fixtures and cancellation expectations; no shared timeout helper or altered production behavior is identified."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvtfhysoyn0f-20261029T225348Z-46a3@878d3ee10954",
+   "a": {
+    "id": "pe45a9bdc",
+    "verdict": "none",
+    "reason": "The change only touches backlog task files and batch plan documents. The pid-file teardown conversions in test files don't depend on any of them."
+   },
+   "b": {
+    "id": "pe45a9bdc",
+    "verdict": "none",
+    "reason": "The backlog dispositions and Beam trial plan do not alter PID parsing, fixture teardown, or the static safety expectations this agent implements. The agent would continue its readPidFile conversions unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "nf-mvudmjgzh1xq-20261030T085736Z-b371@1f910ba4bdd0",
+   "a": {
+    "id": "pd2c5764b",
+    "verdict": "none",
+    "reason": "The change fixes the lsof cwd decoding in `readProcs` in ops/load.mjs, and adds an env option to `spawnRunner`. The keep-awake work uses its own ps, pmset and sysctl probes in ops/keep_awake.mjs. It neither calls nor depends on LOAD salvage or `spawnRunner`."
+   },
+   "b": {
+    "id": "pd2c5764b",
+    "verdict": "none",
+    "reason": "The change fixes LOAD's lsof cwd decoding and adds optional environment support to spawnRunner. Keep-awake uses its own process and power-assertion probes and does not depend on those changed functions or cwd evidence."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:EN-MW3FCB8KN4CU@1253283be044@3855eccb3775",
+   "a": {
+    "id": "pc2bdc00d",
+    "verdict": "none",
+    "reason": "The change only adds backlog task CH-MW3VR7PCL575 and updates a note in en-mw3fcb8kn4cu.md and the research doc. These are planning records for a later removal of the program write commands. The agent's menu retirement work is untouched, and the new task depends on it and does not conflict with it."
+   },
+   "b": {
+    "id": "pc2bdc00d",
+    "verdict": "impact",
+    "reason": "The change replaces the task's explicit assumption that command removal lacks an operator decision with an approved follow-up, CH-MW3VR7PCL575, that waits on this work. The agent should reflect that staged retirement when describing the retained CLI, while keeping command removal outside this implementation."
+   },
+   "third": {
+    "id": "pc2bdc00d",
+    "verdict": "none",
+    "reason": "The change mints a later removal task that depends on this one and only points the scope note in this task's file at it. The acceptance criteria and menu-only scope are unchanged, and program commands still stay for now, so the agent would carry on."
+   },
+   "verdict": "none",
+   "by": "third"
+  },
+  {
+   "id": "bf-mwsqt6o3dz2c-20261123T232000Z-607c@a400fc92c119",
+   "a": {
+    "id": "p4f49d91e",
+    "verdict": "none",
+    "reason": "The change is a CI push-run decision record with a backlog task and a docs test. The Morse picker input-reader fix doesn't touch any workflow, `base-verdict` code or doc the change altered."
+   },
+   "b": {
+    "id": "p4f49d91e",
+    "verdict": "none",
+    "reason": "The change records a CI reuse decision and adds documentation checks, explicitly leaving runtime code, workflows and settings unchanged. It does not alter the Morse input reader, picker tests or the agent's final-head CI requirement."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvu592r1yb1r-20261030T101543Z-7a74@f386b8d1a382",
+   "a": {
+    "id": "pb8c2c8d6",
+    "verdict": "none",
+    "reason": "The change fixes a seedling-land consent-hangup test and ops/seedling_land.mjs, plus changelog and backlog files. The PID-teardown work edits design-map, open-file, ops-ui and static-safety tests and uses none of those."
+   },
+   "b": {
+    "id": "pb8c2c8d6",
+    "verdict": "none",
+    "reason": "The change fixes seedling consent-hangup status recording and observation, while the agent is changing PID-file validation and teardown signal guards. No changed seedling behavior is used or tested by the PID work."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mwso8rdk0ffh-20261123T060740Z-0ab4@df997c4f06af",
+   "a": {
+    "id": "p1eb1f8fb",
+    "verdict": "none",
+    "reason": "The change adds drain unrouted-launch reporting in ops/drain.mjs, docs and drain tests. The agent edits `--input` handling in ops/plan.mjs and the plan CLI tests, and the change touches none of those. They share no function, flag or test expectation."
+   },
+   "b": {
+    "id": "p1eb1f8fb",
+    "verdict": "none",
+    "reason": "The drain change observes and reports routing launch records, while the agent changes missing-file diagnostics for plan mutation inputs. Neither implementation nor its test expectations depends on the other."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mwlpsyely0dz-20261124T021139Z-f364@9bd27d845a5d",
+   "a": {
+    "id": "paf6f0327",
+    "verdict": "none",
+    "reason": "The Ghostty decision task only mints backlog items and a research page. Its BF-MWU26XM5KJM5 is about the Ops tab badge, not the drain view, so the drain-view reconciliation work is unaffected."
+   },
+   "b": {
+    "id": "paf6f0327",
+    "verdict": "none",
+    "reason": "The change adds terminal research and follow-up backlog tasks, without changing drainState, reportDetail, or the backlog closure rules this agent implements. The new tasks do not change the statuses of the ended drain's leftovers."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvtfiwa2ugem-20261030T040230Z-d46f@77a382a828a9",
+   "a": {
+    "id": "pd7767401",
+    "verdict": "none",
+    "reason": "The change edits acceptance-timeout/acceptance-evidence tests and the R4 guard in no-clock-coordination. The PTY agent touches none of those files and depends on none of the changed ceilings or guard logic."
+   },
+   "b": {
+    "id": "pd7767401",
+    "verdict": "none",
+    "reason": "The change removes acceptance-test duration ceilings and extends R4 detection of recorded duration ceilings; it does not alter PTY session registration or cleanup. No evidence shows the agent's PTY work relies on an assertion newly rejected by that guard."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvg44yqfnnvz-20261030T051625Z-7b20@8ede578ea869",
+   "a": {
+    "id": "pea2e6248",
+    "verdict": "none",
+    "reason": "The change fixes the Ops menu PTY driver and its tests, and adds backlog files. The agent works on the clipboard fixture in tests/handoff.test.mjs, with a trace helper for plugin/scripts/handoff-save.mjs. Neither touches the other."
+   },
+   "b": {
+    "id": "pea2e6248",
+    "verdict": "none",
+    "reason": "The change concerns Ops menu PTY deadlines and reader-exit investigation, while this agent investigates clipboard subprocess results in the handoff fixture. No clipboard timeout, copy assertion, or helper used by that work changes."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MWBJ84XK43LQ@f2fa6d7f35d2@d81bd64220c1",
+   "a": {
+    "id": "p29ea2de9",
+    "verdict": "none",
+    "reason": "The change makes orbit update tolerate unknown config keys (adopt.mjs, config.mjs, update-safety tests). The lander settle and watch work in ops/land*.mjs, the lander rule text and land tests does not touch that code."
+   },
+   "b": {
+    "id": "p29ea2de9",
+    "verdict": "none",
+    "reason": "The update change omits unknown configuration keys during project refresh. The lander work changes readiness settling, remote-head monitoring and the handoff rule; none depends on the altered update validation."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvuhpqamv2se-20261030T085701Z-cb8e@7086a5941375",
+   "a": {
+    "id": "p9a049c05",
+    "verdict": "none",
+    "reason": "The change adds OPEN_VIEW_SESSIONS registration for the MINT siblingPicker PTY sessions and touches ops-backlog tests and the shared zshFixture helper. The agent is fixing the shared menu reader owner-exit case and the FOR YOU first-snapshot cases in ops-ui.test.mjs, and none of its cases use siblingPicker. It would carry on unchanged."
+   },
+   "b": {
+    "id": "p9a049c05",
+    "verdict": "none",
+    "reason": "The change registers siblingPicker sessions through the backlog MINT fixture; the active work exercises menu-reader exit and first-snapshot readiness in ops-ui.test.mjs. No changed helper or session-registration behavior is shown as a dependency of those cases."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mw30uad8kcrf-20261121T140901Z-6853@ddfe24a9833f",
+   "a": {
+    "id": "pc1269eb8",
+    "verdict": "none",
+    "reason": "The change fixes the missing --input diagnostic in ops/plan.mjs plan route. The launch-caps work edits launchers, harness config and launch snapshot tests, and none of those use that route code."
+   },
+   "b": {
+    "id": "pc1269eb8",
+    "verdict": "none",
+    "reason": "The change only classifies missing `plan route --input` files before the bounded read. Child-cap enforcement and its launch argument/configuration expectations do not depend on that diagnostic."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mwso8t52kaj7-20261123T081945Z-a5c9@4f9295465da9",
+   "a": {
+    "id": "pe9d33cb8",
+    "verdict": "none",
+    "reason": "The change fixes the SIGINT cleanup handler in ops/backlog_cli.mjs and adds a test in tests/backlog-lint.test.mjs. The agent edits the Morse discovery path in ops/ops_menu.zsh and tests/ops-morse.test.mjs. Nothing in the change touches that code."
+   },
+   "b": {
+    "id": "pe9d33cb8",
+    "verdict": "none",
+    "reason": "The change preserves signal exit codes when backlog lint check cleanup fails. The Morse work changes discovery-file delivery through `_ops_morse_open` and does not depend on that cleanup handler."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvtfeg4itqbp-20261030T030208Z-fc14@1c20a56aab4a",
+   "a": {
+    "id": "p85f523aa",
+    "verdict": "none",
+    "reason": "The change relaxes how the runtime config loaders handle unknown keys, in plugin/lib/config.mjs. The agent is selecting tests that read kind templates through ops/templates.mjs, and none of its listed runtime modules is touched by the change."
+   },
+   "b": {
+    "id": "p85f523aa",
+    "verdict": "none",
+    "reason": "Tolerating unknown runtime config keys does not change kind-template required tags or which tests reach them through runtime modules. The agent's measured reader mappings and selection tests can proceed unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "ch-mwq2y13vi04z-20261121T081918Z-c20c@e21e1127e627",
+   "a": {
+    "id": "p93ce5ba6",
+    "verdict": "none",
+    "reason": "The change fixes Morse FOR YOU handling in ops/morse_panel.mjs and the Ops menu. The agent is writing a CI push-run measurement note and its collection scripts, and none of that touches Morse."
+   },
+   "b": {
+    "id": "p93ce5ba6",
+    "verdict": "none",
+    "reason": "The change fixes Morse question display and journal selection in Ops; it does not alter tested-tree artifacts, CI classification rules, or the historical measurement window. The research and its checks would proceed unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "rs-mvix286bb6ja-20261030T022302Z-1c62@1c20a56aab4a",
+   "a": {
+    "id": "p87008e6a",
+    "verdict": "none",
+    "reason": "The change makes the runtime config loaders tolerate unknown keys, such as `designMap.rerank.jev`. The rerank-inputs measurement runs on the confined runtime manifest and the registered map and models, and does not rely on config validation behaviour. The agent would carry on unchanged."
+   },
+   "b": {
+    "id": "p87008e6a",
+    "verdict": "none",
+    "reason": "The config-loader fix changes handling of unknown keys, not reranker inputs, model selection, confined runtime manifests, or recorded benchmark controls. No evidence shows the experiment depends on rejection of an unknown project-config key."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mvuj2x0b6tx7-20261030T065328Z-beef@7f6e79afcfed",
+   "a": {
+    "id": "pd0c82c70",
+    "verdict": "none",
+    "reason": "The change adds a Reflection host to the Mirror adapter, harnesses, dispatch and docs. The agent is fixing a program-report cost metric test in program-state and program code, and nothing in it touches those."
+   },
+   "b": {
+    "id": "pd0c82c70",
+    "verdict": "none",
+    "reason": "The change adds Reflection hosting and changes Mirror dispatch defaults; it does not alter boundary identity, reservation accounting, or program-report cost expectations. The report regression work would proceed unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvtfeg4itqbp-20261030T030208Z-fc14@e98e1ef4bdc7",
+   "a": {
+    "id": "p417ce81b",
+    "verdict": "none",
+    "reason": "The change adds an SSH-origin refusal in design_map_study.mjs launchExposure, with its own tests and docs. The agent is building a test-affected selector for kind-template readers, which doesn't use any of that. The shared CHANGELOG.md is not a dependency."
+   },
+   "b": {
+    "id": "p417ce81b",
+    "verdict": "none",
+    "reason": "The change adds SSH-origin checks to design-map study launches. It changes neither kind-template required tags nor the runtime template readers and coverage mappings this agent is measuring."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "branch:T-MVZSK9Q8E0YG@fb93a474bbd5@3523cc21edd0",
+   "a": {
+    "id": "p4b4b3793",
+    "verdict": "none",
+    "reason": "The severity-tier change adds a new `orbit router severity` command, a router.severity config key and docs. The REFRESH work edits backlog refresh, observer and detached-hold code, and none of it calls or depends on the severity code. Both touch only unrelated files such as docs or the test fixture inventory."
+   },
+   "b": {
+    "id": "p4b4b3793",
+    "verdict": "none",
+    "reason": "The severity command adds a separate review signal without changing REFRESH, backlog observation, hold binding, or apply behavior. No shown dependency requires the REFRESH agent to adjust its work."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "en-mvuivypux0r3-20261030T052556Z-b974@14bd111f22bc",
+   "a": {
+    "id": "p16a1bac6",
+    "verdict": "none",
+    "reason": "The change is a test-fixture fix in tests/ops-ui.test.mjs (PTY driver acknowledgement for LOAD salvage). The Mirror adapter work edits none of that file and depends on nothing in it."
+   },
+   "b": {
+    "id": "p16a1bac6",
+    "verdict": "none",
+    "reason": "The change coordinates pending salvage keys in the LOAD test fixture; it does not alter Mirror launch building, host selection or provider fixtures. The Reflection adapter work has no demonstrated dependency on that timing mechanism."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "bf-mwocd7x8ipkc-20261121T110525Z-795a@6642a344d263",
+   "a": {
+    "id": "p659f3326",
+    "verdict": "none",
+    "reason": "The change only rewrites tests/morse-rehearsal.test.mjs scratch-folder assertions and closes its backlog file. The headless-enrollment work does not touch the rehearsal test or lib/morse/probe.mjs, so the agent would carry on unchanged."
+   },
+   "b": {
+    "id": "p659f3326",
+    "verdict": "none",
+    "reason": "The change only revises transfer-rehearsal scratch-folder assertions; it does not alter Morse enrollment, unenrolledBrief, or the headless dispatch regression. The agent would continue its enrollment fix unchanged."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "t-mvunjdc73x7b-20261030T094812Z-40a8@273e511817b6",
+   "a": {
+    "id": "p5785d28e",
+    "verdict": "none",
+    "reason": "The change fixes the ops-ui.test.mjs menu reader and first-snapshot fixtures and archives its backlog task. The agent edits seedling_land.mjs and seedling-land.test.mjs for the consent hangup race, and nothing in the change touches those or what they call."
+   },
+   "b": {
+    "id": "p5785d28e",
+    "verdict": "none",
+    "reason": "The change fixes Ops menu reader-exit and snapshot-readiness fixtures, while the agent fixes seedling consent-handler readiness and durable declined-status observation. No changed helper, production behavior, or test expectation is shown as a dependency of the seedling work."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@df5db463ffab",
+   "a": {
+    "id": "p6318eb82",
+    "verdict": "none",
+    "reason": "The change fixes a program-report cost metric test and helper. The HOME work edits Ops menu, for_you and its own tests, and has no dependency on program-report cost. Only the CHANGELOG.md is shared."
+   },
+   "b": {
+    "id": "p6318eb82",
+    "verdict": "none",
+    "reason": "The change controls program-report accounting test timing; HOME navigation and overview rendering do not depend on that fixture or its cost expectations. No HOME implementation or validation requirement is changed."
+   },
+   "third": null,
+   "verdict": "none",
+   "by": "agree"
+  },
+  {
+   "id": "en-mvudfv8ofx13-20261030T065433Z-78bf@ae920ad76592",
+   "a": {
+    "id": "p3b28aa0b",
+    "verdict": "none",
+    "reason": "The change fixes a PTY readiness race in tests/agent-deck-recovery.test.mjs and tests/helpers/pty-run.py. The HOME work edits Ops menu files and tests, none of which use that fixture or helper, and it only shares the test-workflow context."
+   },
+   "b": {
+    "id": "p3b28aa0b",
+    "verdict": "unknown",
+    "reason": "The HOME work requires PTY fixtures, and the change modifies tests/helpers/pty-run.py, but the supplied excerpts do not show the helper change or whether HOME's fixtures use the affected behavior. A concrete adjustment cannot be established."
+   },
+   "third": {
+    "id": "p3b28aa0b",
+    "verdict": "none",
+    "reason": "The change fixes the Agent Deck persistent-view EOF fixture in agent-deck-recovery tests and pty-run.py. The HOME work edits Ops menu files and its own tests, and nothing shown makes its assertions depend on the EOF readiness behaviour."
+   },
+   "verdict": "none",
+   "by": "third"
+  }
+ ]
+}

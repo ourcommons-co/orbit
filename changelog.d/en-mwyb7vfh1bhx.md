@@ -1,0 +1,1 @@
+- The next `orbit update` adds `backlog.generalityScan`: opt-in generality and secret scanning of changed task files during `backlog lint`, reporting only file, line and kind. It is off unless set; Orbit enables it for its own backlog. Set it to `false` or omit it to opt out.

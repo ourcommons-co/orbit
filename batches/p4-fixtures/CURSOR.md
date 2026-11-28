@@ -1,0 +1,28 @@
+# p4-fixtures cursor
+
+- Run: 2026-10-13-1-fixtures-0-3.
+- Last worked unit: 4, reproduce-and-fix-codex; BF-MV6LQO9HM6GW AC1/AC2 met and closed in PR #288 (feat/p4-fixtures-unit-4).
+- Final fixture readiness acknowledges launch time, terminal capture and initial lsof/daemon ps startup.
+- Test command doubles use /bin/sh; TSV title delivery avoids another Node startup. Runtime code unchanged.
+- Controlled Node title startup (3500 ms) and discovery ps delay (3500 ms) failed before their fixes and pass afterward.
+- All original focused-terminal, subagent and status assertions remain; readiness/title budgets unchanged.
+- Final ops-ui file passed ten consecutive runs, 89/89 each, 96.3–167.6 seconds; both regressions are included.
+- Claude sibling passed unchanged assertions; its independent watcher-launch issue is not claimed fixed.
+- ops-codex plus watcher readiness failure paths passed 14/14; ops-codex still has a Node title helper.
+- Local suites: 1759/1762 (install/Claude/ops-codex), then 1761/1762 (listed TOKENS only); all failed cases pass isolated.
+- AC2: implementation CI 38484627352 passed macOS 6m08s/Ubuntu 13m38s; closure commit repeats the merge gate.
+- Verification keeps CHAIN_PROVIDER=codex, unsets NO_COLOR and isolates inherited test run output in the worktree.
+- Program is draining at operator request; finish unit 4, then stop at the boundary without handing over unit 5.
+- Remaining: units 5 through 10; units 1 and 2 were DONE/excluded at launch; unit 3 merged PR #284.
+- Earlier Codex first-title Found lines below are resolved by this unit; other listed owners/rulings still apply.
+- Dropped: none. Minted: none (program refused the sibling mint slot while stopping). Lesson: none.
+- Found: Claude live-tab fixture intermittently publishes no first title under full-suite load (tests/ops-ui.test.mjs:378,397); now minted by program boundary as BF-MV71BQ2ZS5FG, outside this run; reobserved in unit 2.
+- Found: TOKENS row stayed at 86% after writing 97% under full-suite load (tests/ops-tooling.test.mjs:1323); isolated case passed; already BF-MV4Z6C15JNX9, unit 5.
+- Found: Install cancellation fixture mutates before loaded parent sends SIGINT (tests/install.test.mjs:371,389; hypothesis); isolated case passed; minted T-MV72Z1BV9W7Q, program slot 2, outside this run.
+- Found: Real-fzf BACKLOG viewer PTY timed out at 10 seconds (tests/ops-ui.test.mjs:1837,1861), header rendered but no Opened or STILL_OPEN; isolated case passed; minted T-MV73DGN4B35J, program slot 3, outside this run.
+- Found: Codex live-tab first title repeatedly timed out after readiness (tests/ops-ui.test.mjs:378,422); isolated check passed; already BF-MV6LQO9HM6GW, unit 4; final AC2 blocker.
+- Found: Loaded suite reobserved Codex first-title timeouts in original/delayed cases after readiness; owned by BF-MV6LQO9HM6GW, unit 4; isolated recheck passed.
+- Found: Loaded suite reobserved phase-progress zsh SIGINT mutation at ops-ui:1134; BF-MV5HTLZP288V AC1 owns Bash/zsh cases, unit 6; all four isolated cases passed.
+- Found: Inherited NO_COLOR=1 produces the 11 known ops-ui color failures; already BF-MV5ALKJGR946, unit 10; ordinary CI color mode was used for this unit.
+- Found: ops-codex 0.159.3 still starts Node for title delivery after its lsof readiness marker (tests/ops-codex.test.mjs:108,142); a 5000 ms helper-startup delay fails first title with the correct TERM-7 working request in the trace; normal sibling file passes; loaded suite 1 failed, suite 2 and CI passed; program refused mint slot while stopping.
+- Program 2026-10-13-1 was stopped by the operator on 2026-10-14 after unit 4 (PR #288 merged after the run ended). Units 5 to 10 return to the backlog as TODO; the next program is planned fresh from the live backlog, not from this plan.

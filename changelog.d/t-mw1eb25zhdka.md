@@ -1,0 +1,1 @@
+- After `orbit update`, Router promotion requires measured first-call and repair costs for both configurations. An unpriced Mirror turn keeps its token counts and cannot win on price. Keep the existing assignment or supply the missing cost evidence to compare it.

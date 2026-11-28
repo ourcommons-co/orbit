@@ -1,0 +1,77 @@
+┌───────────┬────────────────────┬─────────────────────┐
+│           │ easy to clear      │ hard to clear       │
+├───────────┼────────────────────┼─────────────────────┤
+│ major     │ T-MUV5FVRFPVAZ     │ T-MUV6AP7JOOFN      │
+│ frees ≥ 5 │ signoff · frees 10 │ decision · frees 8  │
+│           │ Sign off the       │ Decide what the     │
+│           │ handoff command    │ review fixes first  │
+│           │ ready to start     │ ready to start      │
+├───────────┼────────────────────┼─────────────────────┤
+│ minor     │ T-MUV6RLSMDJOE     │ T-MUV5GNL196VU      │
+│ frees < 5 │ build · frees 1    │ build · frees 2     │
+│           │ Add safe           │ Add a TOKENS row to │
+│           │ contextual help t… │ the Ops menu for m… │
+│           │ blocked on         │ blocked on          │
+│           │   T-MUV6AP7JOOFN   │   T-MUV5FVRFPVAZ    │
+│           │                    │                     │
+│           │                    │ T-MUV6RLVEZQB6      │
+│           │                    │ external · frees 2  │
+│           │                    │ Distinguish         │
+│           │                    │ completed work fro… │
+│           │                    │ blocked: the vendor │
+│           │                    │   API is not live   │
+└───────────┴────────────────────┴─────────────────────┘
+
+top-down flow: the ready tasks at the top, each under
+the deepest task it waits on
+┏┓ blocker · ┌┐ only waits · ╔╗ in a cycle · ▼ waits on
+  the box above · ↑ also waits on · ⟳ waits on, closing
+  a cycle
+
+┏━━━━━━━━━━━━━━━━━━━━━━┓  ┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUV5FVRFPVAZ       ┃  ┃ T-MUV6AP7JOOFN       ┃
+┃ Sign off the handoff ┃  ┃ Decide what the      ┃
+┃ command              ┃  ┃ review fixes first   ┃
+┃ major·easy frees 10  ┃  ┃ major·hard frees 8   ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛  ┗━━━━━━━━━━━━━━━━━━━━━━┛
+
+┏━━━━━━━━━━━━━━━━━━━━━━┓  ┌──────────────────────┐
+┃ T-MUV5GNL196VU       ┃  │ T-MUV69RE5XV3X       │
+┃ Add a TOKENS row to  ┃  │ Review Orbit's       │
+┃ the Ops menu for mo… ┃  │ operator-facing UI…  │
+┃ minor·hard frees 2   ┃  │ ↑ T-MUV5FVRFPVAZ,    │
+┃ ↑ T-MUV5FVRFPVAZ     ┃  │   T-MUV6AP7JOOFN     │
+┗━━━━━━━━━━━━━━━━━━━━━━┛  └──────────────────────┘
+
+┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUV6RLSMDJOE       ┃
+┃ Add safe contextual  ┃
+┃ help to Orbit’s ope… ┃
+┃ minor·easy frees 1   ┃
+┃ ↑ T-MUV6AP7JOOFN     ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛
+            │
+            └─────────────────────────┐
+                                      ▼
+┌──────────────────────┐  ┌──────────────────────┐
+│ EN-MUW2X90TLNW4      │  │ T-MUV6RM12EGSO       │
+│ Make the TOKENS      │  │ Open Agent Deck when │
+│ preview fill its pa… │  │ unrelated Ghostty w… │
+│ ↑ T-MUV5FVRFPVAZ,    │  │                      │
+│   T-MUV5GNL196VU     │  │                      │
+└──────────────────────┘  └──────────────────────┘
+
+┏━━━━━━━━━━━━━━━━━━━━━━┓
+┃ T-MUV6RLVEZQB6       ┃
+┃ Distinguish          ┃
+┃ completed work from… ┃
+┃ minor·hard frees 2   ┃
+┗━━━━━━━━━━━━━━━━━━━━━━┛
+            │
+            │
+            ▼
+┌──────────────────────┐
+│ T-MUV6RLY7JL8N       │
+│ Browse Ops activity  │
+│ by project and acti… │
+└──────────────────────┘

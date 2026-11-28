@@ -1,0 +1,15 @@
+{
+  "base": {
+    "code": "TEST-1-READY", "title": "Publish after readiness", "kind": "rule", "domain": "concurrency", "source_form": "prose",
+    "directive": "Wait for readiness before publishing results.", "rationale": "Avoid publishing partially initialized state.",
+    "problem": "A reader might observe incomplete state.", "applies_when": "Shared initialization.", "does_not_apply_when": "Single owner without readers.",
+    "trade_off": "", "check": "Readiness precedes publication.", "anti_pattern": "", "tags": ["readiness"], "confidence": "stated",
+    "citations": [{"book": "Synthetic", "file": "fixture.md", "chapter": "1", "lines": [1,2]}]
+  },
+  "variants": [
+    {"code": "TEST-2-COPY"},
+    {"code": "TEST-3-CONDITION", "applies_when": "Shared initialization with a durable owner lease.", "directive": "Verify the owner lease and readiness before publication."},
+    {"code": "TEST-4-CONFLICT", "directive": "Publish before readiness and let readers repair incomplete state."},
+    {"code": "TEST-5-OLD", "status": "deprecated", "duplicate_of": "TEST-1-READY"}
+  ]
+}

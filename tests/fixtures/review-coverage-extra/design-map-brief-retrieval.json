@@ -1,0 +1,12 @@
+{
+  "docs/research/design-map-brief-retrieval.md": "tests/design-map-brief-retrieval.test.mjs",
+  "docs/research/design-map-brief-retrieval/measure.mjs": "tests/design-map-brief-retrieval.test.mjs",
+  "docs/research/design-map-brief-retrieval/results.json": "tests/design-map-brief-retrieval.test.mjs",
+  "docs/research/design-map-brief-retrieval/sample.json": "tests/design-map-brief-retrieval.test.mjs",
+  "docs/research/design-map-brief-retrieval/sample.mjs": "tests/design-map-brief-retrieval.test.mjs",
+  "lib/design-map-brief.mjs": "tests/design-map-brief-retrieval.test.mjs",
+  "lib/design-map-routing.mjs": "tests/design-map-brief-retrieval.test.mjs",
+  "ops/backlog_cli.mjs": "tests/design-map-brief-retrieval.test.mjs",
+  "ops/design_map.mjs": "tests/design-map-brief-retrieval.test.mjs",
+  "plugin/lib/config.mjs": "tests/design-map-brief-retrieval.test.mjs"
+}

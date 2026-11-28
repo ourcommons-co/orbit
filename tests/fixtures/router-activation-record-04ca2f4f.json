@@ -1,0 +1,826 @@
+{
+  "version": 1,
+  "project": "<root>",
+  "seat": "operator",
+  "policy": "orbit-best-guess-v1",
+  "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+  "created_at": "2026-11-26T00:00:00.000Z",
+  "expires_at": "2026-12-03T00:00:00.000Z",
+  "profiles": [
+    "flash-none",
+    "flash-low",
+    "pro-high",
+    "fable-low",
+    "fable-medium",
+    "opus-high",
+    "sol-low",
+    "sol-medium",
+    "sol-high",
+    "astra-high",
+    "beam-low"
+  ],
+  "homes": {
+    "openai": "<root>/operator/openai",
+    "deepseek": "<root>/operator/deepseek"
+  },
+  "builds": {
+    "claude": "fixture",
+    "codex": "fixture",
+    "mirror": "mirror 0.1.1"
+  },
+  "bounds": {
+    "typesafe": {
+      "usd": 1,
+      "kind": "provider-allowance",
+      "reference": "fixture-only",
+      "expires_at": "2099-01-01T00:00:00Z"
+    },
+    "deepseek": {
+      "usd": 1,
+      "kind": "provider-allowance",
+      "reference": "fixture-only",
+      "expires_at": "2099-01-01T00:00:00Z"
+    },
+    "reflection": {
+      "usd": 1,
+      "kind": "provider-allowance",
+      "reference": "fixture-only",
+      "expires_at": "2099-01-01T00:00:00Z"
+    }
+  },
+  "advice": {
+    "threshold": 0.8,
+    "margin": 0.2
+  },
+  "recovery": {
+    "max_attempts": 2,
+    "mapping": {
+      "flash-none": [
+        "sol-medium",
+        "fable-medium"
+      ],
+      "flash-low": [
+        "sol-medium",
+        "fable-medium"
+      ],
+      "beam-low": [
+        "sol-medium",
+        "fable-medium"
+      ],
+      "fable-low": [
+        "sol-medium",
+        "opus-high"
+      ],
+      "sol-low": [
+        "sol-high",
+        "opus-high"
+      ],
+      "sol-medium": [
+        "astra-high",
+        "opus-high"
+      ],
+      "fable-medium": [
+        "opus-high",
+        "astra-high"
+      ],
+      "pro-high": [
+        "astra-high",
+        "opus-high"
+      ],
+      "sol-high": [
+        "astra-high",
+        "opus-high"
+      ],
+      "opus-high": [
+        "astra-high"
+      ],
+      "astra-high": []
+    },
+    "authority": "operator-exception"
+  },
+  "grants": {
+    "incumbents": [
+      {
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      }
+    ],
+    "exceptions": [
+      {
+        "harness": "codex",
+        "model": "deepseek-flash",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "deepseek-flash",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "deepseek-v4-pro",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "mirror",
+        "model": "Beam-1.0-501B-A23B",
+        "roles": [
+          "implement"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      }
+    ],
+    "qualifications": [
+      {
+        "id": "activation-flash-none",
+        "harness": "codex",
+        "model": "deepseek-flash",
+        "effort": "none",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "low",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-flash-low",
+        "harness": "codex",
+        "model": "deepseek-flash",
+        "effort": "low",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "low",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-pro-high",
+        "harness": "codex",
+        "model": "deepseek-v4-pro",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "low",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-fable-low",
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "effort": "low",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "low",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-fable-medium",
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "effort": "medium",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-opus-high",
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-sol-low",
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "low",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "low",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-sol-medium",
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "medium",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-sol-high",
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-astra-high",
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-beam-low",
+        "harness": "mirror",
+        "model": "Beam-1.0-501B-A23B",
+        "effort": "low",
+        "roles": [
+          "implement"
+        ],
+        "consequence": "low",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      }
+    ],
+    "approvedBounds": [
+      "claude",
+      "codex",
+      "mirror"
+    ],
+    "fallbacks": [
+      {
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "effort": "medium",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "valid_until": "2026-12-03T00:00:00.000Z",
+        "authority": "operator:docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "claude",
+        "model": "claude-opus-5-5[1m]",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "valid_until": "2026-12-03T00:00:00.000Z",
+        "authority": "operator:docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "medium",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "valid_until": "2026-12-03T00:00:00.000Z",
+        "authority": "operator:docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.1-sol",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "valid_until": "2026-12-03T00:00:00.000Z",
+        "authority": "operator:docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6-astra",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "valid_until": "2026-12-03T00:00:00.000Z",
+        "authority": "operator:docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      }
+    ],
+    "boundaryQualifications": [
+      {
+        "harness": "claude",
+        "mechanism": "native",
+        "build": "fixture",
+        "status": "qualified",
+        "reference": "fixture-only"
+      },
+      {
+        "harness": "codex",
+        "mechanism": "managed",
+        "build": "fixture",
+        "status": "qualified",
+        "reference": "fixture-only"
+      }
+    ]
+  },
+  "gates": {
+    "claude": {
+      "G1": {
+        "gate": "G1",
+        "verdict": "pass",
+        "evidence": "fixture-only",
+        "expires_at": "2099-01-01T00:00:00.000Z",
+        "surface": "claude",
+        "recorded_at": "2026-11-26T00:00:00.000Z",
+        "seat": "operator"
+      },
+      "G2": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "claude",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      "G3": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "claude",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      "G4": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "claude",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      "G5": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "claude",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z",
+        "policy": "orbit-best-guess-v1",
+        "scope": "verified-implementation-recovery",
+        "max_attempts": 2
+      }
+    },
+    "codex": {
+      "G1": {
+        "gate": "G1",
+        "verdict": "pass",
+        "evidence": "fixture-only",
+        "expires_at": "2099-01-01T00:00:00.000Z",
+        "surface": "codex",
+        "recorded_at": "2026-11-26T00:00:00.000Z",
+        "seat": "operator"
+      },
+      "G2": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "codex",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      "G3": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "codex",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      "G4": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "codex",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      "G5": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "codex",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z",
+        "policy": "orbit-best-guess-v1",
+        "scope": "verified-implementation-recovery",
+        "max_attempts": 2
+      }
+    },
+    "mirror": {
+      "G1": {
+        "gate": "G1",
+        "verdict": "pass",
+        "evidence": "fixture-only",
+        "expires_at": "2099-01-01T00:00:00.000Z",
+        "surface": "mirror",
+        "recorded_at": "2026-11-26T00:00:00.000Z",
+        "seat": "operator"
+      },
+      "G2": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "mirror",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      "G3": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "mirror",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      "G4": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "mirror",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      "G5": {
+        "verdict": "excepted",
+        "seat": "operator",
+        "surface": "mirror",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z",
+        "policy": "orbit-best-guess-v1",
+        "scope": "verified-implementation-recovery",
+        "max_attempts": 2
+      }
+    }
+  }
+}

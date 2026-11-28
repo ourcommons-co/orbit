@@ -1,0 +1,5 @@
+{
+  "ops/for_you.mjs": "tests/for-you-preview.test.mjs",
+  "ops/ops_menu.zsh": "tests/for-you-preview.test.mjs",
+  "ops/ops_view.sh": "tests/for-you-preview.test.mjs"
+}

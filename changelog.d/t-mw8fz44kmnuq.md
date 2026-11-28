@@ -1,0 +1,1 @@
+- The next `orbit update` adds `designMap.sections`: opt-in MCP search context with up to two complete, independently retrieved source segments and logged character/token estimates. It is off unless a project turns it on; set it to `false` or remove it to opt out. Orbit itself enables it.

@@ -1,0 +1,7 @@
+{
+  "ops/design_map.mjs": "tests/design-map-eval.test.mjs",
+  "ops/design_map_eval_queries.mjs": "tests/design-map-eval.test.mjs",
+  "ops/design_map_merge.mjs": "tests/design-map.test.mjs",
+  "docs/research/design-map-dev/compare-lexical.mjs": "tests/design-map-dev.test.mjs",
+  "docs/research/design-map-lexical.md": "tests/design-map-dev.test.mjs"
+}

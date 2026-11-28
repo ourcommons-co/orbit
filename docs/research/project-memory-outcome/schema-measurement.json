@@ -1,0 +1,873 @@
+{
+  "schema": "project-memory-outcome/schema-measurement/1",
+  "task": "RS-MWYZRQ13MSTU",
+  "inspected": "2026-11-27",
+  "repository_head": "a06970a416504929da89481fc5f108fba692fb28",
+  "memory_head": "edfabe37d5ae864c877f4c72b2fa855d6c844d72",
+  "swap": "9129a84ea4161ed0b9dcffd5ba8abab9f37fed8b",
+  "population": {
+    "indexed": 27,
+    "orphans": 13,
+    "indexed_without_body_at_swap": 3
+  },
+  "lessons": [
+    {
+      "sha256": "53a27adb84ed8f6ae0e200de11a857d9af45f7d6f03006934774d995f67451c5",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": true,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "always",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "5236cf24ac073997d2575647469d8170e269611b1db354680326ed779c14c7f1",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "retired",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "71adc7ac8351c25415e97cfb683fa0c11e00a96d1453f45c7332677dee04eb0c",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": true
+    },
+    {
+      "sha256": "2d394b08141119ce6bc71954489bd480914c60f4e5d4fbbb4c903771821b0e6e",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "8e9345b76ec8064292d11f29edeb50282fe1dbdc75637203901bda000631254c",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": true,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "always",
+      "status": "active",
+      "hook_place_or_symptom": true
+    },
+    {
+      "sha256": "7873738f1f3cf108984e6819f5876a151678ba93956d1a10511c35cd31669d8f",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": true,
+        "applies_kinds": true,
+        "load": true,
+        "verified": true,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "scoped",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "94454c5e3d0ded80017ce054c30c30b728fc817f09f0c299e868816f11ff2c46",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "216ede110456a5c5b2c9d22a451aabdebd52f5c05788f199b512358e62885639",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": true,
+        "applies_kinds": true,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "scoped",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "cac614a99da4f03fb1cc1a06090d68998766167161c8cc9fe6777e6b59210b34",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "b48b3da027595e26e616af6b4332f3115f07e85dd1ce1a1cb01f07dd9b71bad7",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": true,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "always",
+      "status": "active",
+      "hook_place_or_symptom": true
+    },
+    {
+      "sha256": "ff80549cf88659a7426452a52171f00d3624642d80f96e933f6c1e6db224125e",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "2b714c00aa81f9382d6c61f8fc245055355dd5839995adf50813ca63ae74ecb1",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "f54b8a27c9ddc7b036c163f74b7f20c1ea9fcd5d27b5d2d8ca62575681f99311",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "839350a67f8e3d24725c6ba43fd3af0d8e9539977daeb6fd01e3bb628da8c2bb",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "3837b44b861d08c19606aae54f6d1fdc0fbf29222426dd4e34cde90d45be6197",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": true,
+        "applies_kinds": false,
+        "load": true,
+        "verified": true,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "scoped",
+      "status": "active",
+      "hook_place_or_symptom": true
+    },
+    {
+      "sha256": "7f71e26916d3620cb77e13eb54b3e63ba6abb208b13cddfd592563318a683f46",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "always",
+      "status": "active",
+      "hook_place_or_symptom": true
+    },
+    {
+      "sha256": "04ae8d026a33d1731a189c6b41182b5cbcd3b7aae3e3cc5218abcc56c330aec0",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": true
+    },
+    {
+      "sha256": "e49d03fcede5ba78531de98190918b27827f250fdd499e0e7c44baf2dd149c70",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": true
+    },
+    {
+      "sha256": "b995336ad92ab611a62829a073416365b1ae0cb0e90fc917c1cb39ab0c8cb4f6",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": true
+    },
+    {
+      "sha256": "fa5b29e97af2d0e20365485006132801d67152db39f126f9431435a4371bfd1b",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "always",
+      "status": "superseded",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "dde348024cd396163dbd13b89c88f704b439a0d309581e6915f035611062921a",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "77badec0f9f2d436a1366a1e3703ce7284b46ada0acd13a9cc46ec035a9552cd",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "bb680c39844d4e96a1f0e3ed01bc8a241e506f23a0ce89658cd2ee9e5de25402",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": true,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "scoped",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "e395566490914a5dbf9a6639217ad086cb02eb161bb4fc01244525e330f874f3",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": true,
+        "applies_kinds": false,
+        "load": true,
+        "verified": true,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "scoped",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "ca3a62e8001738b85b110d5cc986742f65e6cd6e2129bbdb82108813e2ca6cbc",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "b6c0d9772efaa5037c998454fb9aa2c4356a7758a45ee1fd247e0ebc6051d029",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "8fe17a605786d3e1effa6cc4c45278df39d6b00c4128905bb481630c068e172f",
+      "set": "indexed",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "ebc5f751f80710a62be4d261737f563ed0ca8c5cb66c992587f25b9834d25eff",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "retired",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "8b53b4c82fcd0e1250459ee0e831bc80120e3d40d7db6d440b95fc81857949a6",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "500ee877e318b97be5e5a4680178a86f9093dbb5a2d2e23fbfc14d74dcd47940",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": true,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "scoped",
+      "status": "active",
+      "hook_place_or_symptom": true
+    },
+    {
+      "sha256": "bf0a447ccdf8cdfaafea00915143e701199352de980cda574145baedd4892f78",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": true,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "scoped",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "40fda9abd07f6ec3efc0d1e7c93564f0fee1a31ccf87a46b27abf1431014e1c7",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": true,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "scoped",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "c1f4c241c6706e9447ce829ccfa0b5cc1064e2f3be0ebec808a4351588d6a050",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": true,
+        "supersedes": true,
+        "status": true
+      },
+      "load": "always",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "8d6bb467958cd0994010bc5fbcaf7fde9134e9549a30f17c1c162b4b98812449",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": true,
+        "applies_kinds": false,
+        "load": true,
+        "verified": true,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "scoped",
+      "status": "active",
+      "hook_place_or_symptom": true
+    },
+    {
+      "sha256": "a9786ca984a02937ffc235ea403dba2646ea1c29d59aad348488966c9bd9153d",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "1c7c6ef93a5a581a06c43be4c69ae18cf572037ccbaf24f786737227ce3f5b6b",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "always",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "35b7c3a3630a02c48cee599f470b5cafc1c55c0bab3fb7bde5f3f1ad295ccebf",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "f4473fd4ed1fe3b928250531bc0897800680860f8aade3d721849112723f7466",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": true,
+        "applies_kinds": true,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "scoped",
+      "status": "active",
+      "hook_place_or_symptom": false
+    },
+    {
+      "sha256": "cbc30eea35312d8ab7da338aea880a863234590a7970ffbfbdc1749f2572f143",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": true,
+        "applies_kinds": true,
+        "load": true,
+        "verified": true,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "scoped",
+      "status": "active",
+      "hook_place_or_symptom": true
+    },
+    {
+      "sha256": "0937b22dbf387023f815bc1db8ea64fbd08d4959051791f9b1f02708b061be04",
+      "set": "orphan",
+      "proposed": {
+        "when": true,
+        "applies_paths": false,
+        "applies_kinds": false,
+        "load": true,
+        "verified": false,
+        "supersedes": false,
+        "status": true
+      },
+      "load": "judged",
+      "status": "active",
+      "hook_place_or_symptom": false
+    }
+  ],
+  "counts": {
+    "fields": {
+      "when": 40,
+      "applies_paths": 11,
+      "applies_kinds": 4,
+      "load": 40,
+      "verified": 9,
+      "supersedes": 1,
+      "status": 40
+    },
+    "load": {
+      "always": 7,
+      "scoped": 11,
+      "judged": 22
+    },
+    "status": {
+      "active": 37,
+      "superseded": 1,
+      "retired": 2
+    },
+    "hook_place_or_symptom": 11,
+    "retired_or_replaced": 3
+  },
+  "cost": {
+    "proposal_started": "2026-11-27T13:41:30Z",
+    "proposal_ended": "2026-11-27T13:46:39Z",
+    "proposal_minutes": 5.2,
+    "lessons": 40,
+    "proposer": "the dispatched Claude Code agent, reading each body once with the index or inbox hook and checking cited paths and tasks in the repository"
+  },
+  "sample": {
+    "rule": "every fourth lesson in population order (indices 0, 4, ..., 36) plus every lesson with a non-active status or a supersedes value; a second pass checking each cited path, task, commit and date",
+    "checked": "2026-11-27",
+    "size": 13,
+    "lessons": [
+      {
+        "sha256": "53a27adb84ed8f6ae0e200de11a857d9af45f7d6f03006934774d995f67451c5",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "8e9345b76ec8064292d11f29edeb50282fe1dbdc75637203901bda000631254c",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "cac614a99da4f03fb1cc1a06090d68998766167161c8cc9fe6777e6b59210b34",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "f54b8a27c9ddc7b036c163f74b7f20c1ea9fcd5d27b5d2d8ca62575681f99311",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "04ae8d026a33d1731a189c6b41182b5cbcd3b7aae3e3cc5218abcc56c330aec0",
+        "agree": {
+          "when": true,
+          "applies_paths": false,
+          "applies_kinds": true,
+          "load": false,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "dde348024cd396163dbd13b89c88f704b439a0d309581e6915f035611062921a",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "ca3a62e8001738b85b110d5cc986742f65e6cd6e2129bbdb82108813e2ca6cbc",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "8b53b4c82fcd0e1250459ee0e831bc80120e3d40d7db6d440b95fc81857949a6",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "c1f4c241c6706e9447ce829ccfa0b5cc1064e2f3be0ebec808a4351588d6a050",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "35b7c3a3630a02c48cee599f470b5cafc1c55c0bab3fb7bde5f3f1ad295ccebf",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "5236cf24ac073997d2575647469d8170e269611b1db354680326ed779c14c7f1",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "fa5b29e97af2d0e20365485006132801d67152db39f126f9431435a4371bfd1b",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      },
+      {
+        "sha256": "ebc5f751f80710a62be4d261737f563ed0ca8c5cb66c992587f25b9834d25eff",
+        "agree": {
+          "when": true,
+          "applies_paths": true,
+          "applies_kinds": true,
+          "load": true,
+          "verified": true,
+          "supersedes": true,
+          "status": true
+        }
+      }
+    ],
+    "agreement": {
+      "when": 13,
+      "applies_paths": 12,
+      "applies_kinds": 13,
+      "load": 12,
+      "verified": 13,
+      "supersedes": 13,
+      "status": 13
+    },
+    "all_fields_agree": 12
+  },
+  "amendments": [
+    "Population: the index at the 2026-11-18 swap has 27 rows, not the 28 RS-MWYXU64RVM49 reported; 3 rows name files tracked only after the swap, read at memory HEAD",
+    "Orphans: 13 topic files at memory HEAD are linked by neither swap's index: the 9 RS-MWYXU64RVM49 found plus 4 queued on 2026-11-27",
+    "One first-pass error found outside the sample: a verified date rested on an eligibility reproduction made for a test file, not the doc kind the lesson covers; verified after the check is 8"
+  ],
+  "limits": [
+    "The second pass was made by the same agent as the first, minutes later, checking citations rather than reading independently, so agreement is a ceiling",
+    "The time is wall clock on an agent session: reading 40 bodies, 3 repository checks and writing the file; an operator approving each proposal would add their reading time",
+    "verified has a value only where a body or eligibility.json records a dated reproduction, repeat use or state check; 31 lessons have none, so the field would start empty for most",
+    "applies.paths is null for 29 lessons: most trigger on a request, a symptom or a tool, not on a write set, so a scope-only selector would see 11 lessons",
+    "Gap: no applies.harness, though 4 lessons hold only in one harness or tool (the isolated shell, the zsh test list, an fzf PTY)",
+    "Gap: no expiry, though 2 lessons are bound to a date (a budget reset, a weekly activation)",
+    "Gap: no status for an unqualified capture, though 2 lessons say they await analysis or reproduction",
+    "The two zsh test-list lessons give opposite advice on command substitution; a consolidation would merge them, which supersedes cannot express for two live lessons"
+  ]
+}

@@ -1,0 +1,1 @@
+- The next `orbit update` makes Morse questions, reviews and details readable without dropped text or answer numbers, draws Morse screens straight with output post-processing off, and repairs/restores the terminal around Ops's respond and full-height console. There is nothing to opt out of.

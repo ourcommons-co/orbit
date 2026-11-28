@@ -1,0 +1,9 @@
+A project with no backlog system of its own can use Orbit's: one Markdown file per task under `backlog.dir`
+(`<type>-<id>.md`, YAML front matter for the fields, the body for the summary; closed tasks in `archive/`), kept by
+`ops/backlog_cli.mjs`. It answers the contract above (with `close_with`, `mark_with` and `unblock`) and adds
+`new`, `status`, `ac`, `route`, `done`, `lint` and `map`; its header documents the file format. A task routed to the
+operator carries `route: { class, detail }`: `route <id> <class> --detail "<why>"` sets it, and owner the operator
+and stream `needs_operator`, in one write, so no task is half-routed; `route <id> --undo` clears the field and leaves
+owner and stream as they are; lint rejects a class outside product, ops and irreversible and an empty detail, and a
+`needs_operator` task with no `route` (an older one) still lints clean. A criterion may carry
+`done: true`, the mark BACKLOG shows as ✓: `ac <id> <AC-id>` sets it and `ac <id> <AC-id> --undo` clears it,

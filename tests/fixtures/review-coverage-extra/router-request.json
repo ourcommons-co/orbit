@@ -1,0 +1,24 @@
+{
+  "lib/router/children.mjs": "tests/router-request.test.mjs",
+  "lib/router/eligibility.mjs": "tests/router-request.test.mjs",
+  "lib/router/controller.mjs": "tests/router-request.test.mjs",
+  "lib/router/launch-site.mjs": "tests/router-request.test.mjs",
+  "lib/durable-plan-dispatch.mjs": "tests/router-request.test.mjs",
+  "ops/agent_holds.mjs": "tests/router-request.test.mjs",
+  "ops/backlog_cli.mjs": "tests/router-request.test.mjs",
+  "ops/backlog_view.mjs": "tests/router-request.test.mjs",
+  "ops/batch_claims.mjs": "tests/router-request.test.mjs",
+  "ops/plan.mjs": [
+    "tests/router-request.test.mjs",
+    "tests/drain-prelaunch.test.mjs"
+  ],
+  "ops/router.mjs": "tests/router-request.test.mjs",
+  "ops/tokens.mjs": "tests/router-request.test.mjs",
+  "tests/helpers/backlog-fixture.mjs": "tests/router-request.test.mjs",
+  "tests/helpers/child-status.mjs": [
+    "tests/router-request.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "tests/helpers/durable-plan-fixture.mjs": "tests/router-request.test.mjs",
+  "tests/helpers/router-fixture.mjs": "tests/router-request.test.mjs"
+}

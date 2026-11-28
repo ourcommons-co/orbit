@@ -1,0 +1,82 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": [],
+    "filesystem": {
+      "allowWrite": [
+        "<fork-fixture>/ideas/aristotle"
+      ],
+      "denyWrite": [
+        "<fork-fixture>/worktrees/aristotle",
+        "<fork-fixture>/worktrees",
+        "<fork-fixture>/main",
+        "<fork-fixture>/ideas/aristotle/**/*.*[-a-ce-z0-9_]",
+        "<fork-fixture>/ideas/aristotle/**/*.*[-a-ln-z0-9_]d",
+        "<fork-fixture>/ideas/aristotle/**/*.*[-a-z0-9_]md"
+      ],
+      "denyRead": [
+        "~/.claude.json",
+        "~/.claude/.credentials.json",
+        "~/.codex/auth.json",
+        "~/.ssh",
+        "~/.aws",
+        "~/.config/gh",
+        "~/.netrc",
+        "~/**/.env*"
+      ]
+    },
+    "credentials": {
+      "envVars": [
+        {
+          "name": "SUPABASE_ACCESS_TOKEN",
+          "mode": "deny"
+        }
+      ]
+    }
+  },
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:*)",
+      "Skill",
+      "Agent"
+    ],
+    "deny": [
+      "Read(~/.claude.json)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.codex/auth.json)",
+      "Read(~/.ssh)",
+      "Read(~/.aws)",
+      "Read(~/.config/gh)",
+      "Read(~/.netrc)",
+      "Read(~/**/.env*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node <repo>/ops/brainstorm.mjs agent-guard"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 <fork-fixture>/capture-hook.py"
+          }
+        ]
+      }
+    ]
+  }
+}

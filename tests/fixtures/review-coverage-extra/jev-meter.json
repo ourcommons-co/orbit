@@ -1,0 +1,3 @@
+{
+  "lib/gates/systemone-client.mjs": "tests/jev-meter.test.mjs"
+}

@@ -1,0 +1,5 @@
+- `orbit update` makes Orbit's own ids into OSC 8 links where a view writes straight to a terminal with colour on. Cmd+click opens one in Ghostty.
+  - What is linked: task ids open their backlog file (on the project's GitHub remote, else in the main checkout), pull request numbers open their GitHub page, and repository paths open as files.
+  - Where: today that is mainly the Morse console. The fzf panes (HOME, FOR YOU, BACKLOG previews) reach the screen through a pipe and stay plain for now.
+  - Under `NO_COLOR`, a pipe or `--json` the text is plain, and widths are unchanged.
+  - To opt out, set `NO_COLOR`.

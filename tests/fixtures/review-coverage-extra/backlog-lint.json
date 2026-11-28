@@ -1,0 +1,3 @@
+{
+  "tests/backlog-lint.test.mjs": "tests/ops-test-affected.test.mjs"
+}

@@ -1,0 +1,1 @@
+- `orbit update` adds MORSE in Ops: reviewed answers, background start/stop, named conversations, standing guidance and advisory document reviews with shared inference limits. Activation remains opt-in; set `morse.enabled: false` to disable it. New journal writes use format 2 (worker wire format remains 1); older Morse readers cannot read the upgraded journal.

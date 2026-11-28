@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit HOME split deck with the Morse console</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;800&amp;display=swap">
+<style>
+body{margin:0;background:#0d0e14}
+a{color:#7dcfff}a:hover{color:#c0caf5}
+.ln{white-space:pre;overflow:hidden;text-overflow:clip;height:19px}
+.lane{font:inherit;cursor:pointer;background:transparent;border:1px solid #3b4261;color:#a9b1d6;padding:0 12px;height:28px;border-radius:0}
+.lane:focus-visible,.kbtn:focus-visible{outline:1px solid #7dcfff;outline-offset:1px}
+.kbtn{font:inherit;cursor:pointer;background:transparent;border:0;padding:0;color:#7dcfff}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; box-sizing: border-box; background: #1a1b26; border-radius: 10px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.6); font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 19px; font-weight: 500; color: #c0caf5; display: flex; flex-direction: column">
+
+  <!-- Ghostty titlebar: Agent Deck tabs -->
+  <div style="height: 36px; flex: none; background: #16161e; border-bottom: 1px solid #3b4261; display: flex; align-items: center; gap: 16px; padding: 0 14px">
+    <div style="display: flex; gap: 8px" aria-hidden="true">
+      <span style="width: 12px; height: 12px; border-radius: 6px; background: #f7768e"></span>
+      <span style="width: 12px; height: 12px; border-radius: 6px; background: #e0af68"></span>
+      <span style="width: 12px; height: 12px; border-radius: 6px; background: #9ece6a"></span>
+    </div>
+    <div style="display: flex; height: 36px; align-items: stretch">
+      <div style="padding: 0 18px; display: flex; align-items: center; background: #292e42; color: #c0caf5">🟢 Ops</div>
+      <div style="padding: 0 18px; display: flex; align-items: center; color: #737aa2">🟠 Claude</div>
+      <div style="padding: 0 18px; display: flex; align-items: center; color: #737aa2">🟣 Codex</div>
+    </div>
+    <div style="margin-left: auto; color: #737aa2">orbit · Agent Deck</div>
+  </div>
+
+  <div style="flex: 1; display: flex; min-height: 0">
+
+    <!-- LEFT SPLIT: the Ops menu with HOME -->
+    <div style="width: 860px; flex: none; background: #161f1c; padding: 8px 12px; box-sizing: border-box; display: flex; flex-direction: column; opacity: {{leftOpacity}}">
+      <div style="flex: 1; border: 1px solid #3b4261; border-radius: 6px; display: flex; min-height: 0; position: relative">
+        <div style="position: absolute; top: -10px; left: 24px; background: #161f1c; padding: 0 6px; color: #7aa2f7">ops</div>
+
+        <!-- menu list -->
+        <div style="width: 290px; flex: none; padding: 12px 10px; box-sizing: border-box; border-right: 1px solid #3b4261; display: flex; flex-direction: column">
+          <div class="ln"><span style="color: #7aa2f7; font-weight: 800">  HOME</span><span style="color: #3b4261"> ─────────────── </span><span style="color: #737aa2">key </span><span style="color: #7dcfff; font-weight: 800">1</span></div>
+          <div class="ln" style="background: #292e42"><span style="color: #7dcfff">▶ ⌂  HOME: what needs you</span></div>
+          <div class="ln"> </div>
+          <div class="ln"><span style="color: #ff9e64; font-weight: 800">  FOR YOU</span><span style="color: #737aa2">  3 waiting</span><span style="color: #3b4261"> ─────────</span></div>
+          <div class="ln"><span style="color: #ff9e64">  ✋ </span>Codex · T-MW1Q waiting on you</div>
+          <div class="ln"><span style="color: #ff9e64">  ✋ </span>Morse · parser? · suggests yaml</div>
+          <div class="ln"><span style="color: #ff9e64">  ✋ </span>Morse · force-push? · yours</div>
+          <div class="ln"> </div>
+          <div class="ln"><span style="color: #7aa2f7; font-weight: 800">  WORK</span><span style="color: #3b4261"> ─────────────── </span><span style="color: #737aa2">key </span><span style="color: #7dcfff; font-weight: 800">2</span></div>
+          <div class="ln">  📋  BACKLOG: ready, for me, in flight</div>
+          <div class="ln">      MINT a new backlog task</div>
+          <div class="ln">  💡  SEEDLING: brainstorm</div>
+          <div class="ln">  🔬  EINSTEIN: investigations</div>
+          <div class="ln">  📨  MORSE: <span style="color: #ff9e64">2 need you</span> · <span style="color: #9ece6a">●</span></div>
+          <div class="ln">  🔓  UNBLOCK: what holds it back</div>
+          <div class="ln"> </div>
+          <div class="ln"><span style="color: #7aa2f7; font-weight: 800">  MAINTAIN</span><span style="color: #3b4261"> ─────────── </span><span style="color: #737aa2">key </span><span style="color: #7dcfff; font-weight: 800">3</span></div>
+          <div class="ln">  ⬇  PULL main · 0 behind</div>
+          <div class="ln">  🧹  WORKTREES: map and clean up</div>
+          <div class="ln">  🚦  MERGE QUEUE · ok</div>
+          <div class="ln">  🧠  MEMORY: index and inbox</div>
+          <div class="ln"> </div>
+          <div class="ln"><span style="color: #7aa2f7; font-weight: 800">  CONFIG</span><span style="color: #3b4261"> ───────────── </span><span style="color: #737aa2">key </span><span style="color: #7dcfff; font-weight: 800">4</span></div>
+          <div class="ln">  📊  TOKENS · 💻 LOAD · ⚙ TERMINAL</div>
+          <div style="flex: 1"></div>
+          <div class="ln" style="color: #737aa2">↑↓ move · enter run · m morse · ?</div>
+        </div>
+
+        <!-- HOME preview -->
+        <div style="flex: 1; min-width: 0; padding: 12px 14px; box-sizing: border-box; display: flex; flex-direction: column">
+          <div class="ln" style="display: flex"><span style="color: #7aa2f7; font-weight: 800">⌂ HOME</span><span style="color: #737aa2"> · </span><span style="font-weight: 800">orbit</span><span style="flex: 1"></span><span style="color: #9ece6a">●</span><span style="color: #737aa2"> live · 12:49</span></div>
+          <div class="ln" style="color: #3b4261">──────────────────────────────────────────────────────────────────────</div>
+
+          <div class="ln" style="display: flex"><span style="color: #7aa2f7; font-weight: 800">NEEDS YOU</span><span style="flex: 1"></span><span style="color: #737aa2">4</span></div>
+          <div class="ln" style="display: flex; background: #ff9e64; color: #1a1b26; font-weight: 800"><span> ✋ Codex · T-MW1Q waiting on you</span><span style="flex: 1"></span><span>↓ FOR YOU </span></div>
+          <div class="ln" style="display: flex"><span><span style="color: #ff9e64">  ✋</span> Morse · 2 questions need you · 1 is a permission</span><span style="flex: 1"></span><span style="color: #737aa2">MORSE</span></div>
+          <div class="ln" style="display: flex"><span><span style="color: #ff9e64">  ⚠</span> 2 tasks not landed · inspect worktree, branch, PR</span><span style="flex: 1"></span><span style="color: #737aa2">NOT LANDED</span></div>
+          <div class="ln" style="display: flex"><span><span style="color: #7dcfff">  ▸</span> 3 tasks for you</span><span style="flex: 1"></span><span style="color: #737aa2">BACKLOG</span></div>
+          <div class="ln"> </div>
+
+          <div class="ln" style="display: flex"><span><span style="color: #7aa2f7; font-weight: 800">MORSE</span>  <span style="color: #9ece6a">●</span> <span style="color: #a9b1d6">running</span></span><span style="flex: 1"></span><span style="color: #737aa2">suggestions only · grant to 12-01</span></div>
+          <div class="ln" style="display: flex"><span><span style="color: #ff9e64">  ✋</span> codex · T-MW1Q · Which parser should the importer…</span><span style="flex: 1"></span><span style="color: #737aa2">yaml · 4m</span></div>
+          <div class="ln" style="display: flex"><span><span style="color: #ff9e64">  ✋</span> claude · EN-MWK1 · May I force-push the rebase…</span><span style="flex: 1"></span><span style="color: #737aa2">11m</span></div>
+          <div class="ln" style="display: flex"><span>  <span style="color: #bb9af7">⠿ considering question · 0:21</span><span style="color: #737aa2"> · </span><span style="color: #a9b1d6">4 connected</span></span><span style="flex: 1"></span><span><span style="color: #9ece6a">▌▌▌</span><span style="color: #3b4261">░░░░░</span><span style="color: #737aa2"> 6/20/h</span></span></div>
+          <div class="ln"> </div>
+
+          <div class="ln" style="display: flex"><span style="color: #7aa2f7; font-weight: 800">BACKLOG</span><span style="flex: 1"></span><span style="color: #737aa2">57 tasks</span></div>
+          <div class="ln">  <span style="color: #f7768e">✗</span> <span style="color: #7aa2f7">blocked   </span> <span style="color: #737aa2"> 9</span>  <span style="color: #f7768e">░░░░░░░░░</span></div>
+          <div class="ln">  <span style="color: #7dcfff">▸</span> <span style="color: #7aa2f7">ready     </span> <span style="color: #737aa2">29</span>  <span style="color: #7dcfff">█████████████████████████████</span></div>
+          <div class="ln">  <span style="color: #bb9af7">⠿</span> <span style="color: #7aa2f7">in flight </span> <span style="color: #737aa2">12</span>  <span style="color: #bb9af7">████████████</span></div>
+          <div class="ln">  <span style="color: #ff9e64">⚠</span> <span style="color: #7aa2f7">not landed</span> <span style="color: #737aa2"> 2</span>  <span style="color: #ff9e64">██</span></div>
+          <div class="ln"> </div>
+
+          <div class="ln" style="display: flex"><span style="color: #7aa2f7; font-weight: 800">AGENTS</span><span style="flex: 1"></span><span style="color: #737aa2">4 sessions · 1 waiting</span></div>
+          <div class="ln">  <span style="color: #ff9e64">✋</span> <span style="color: #7aa2f7">mq           </span> <span style="color: #ff9e64">1 codex · waiting   </span> T-MW1Q · Router pane writes</div>
+          <div class="ln">  <span style="color: #bb9af7">⠿</span> <span style="color: #7aa2f7">morse-lane   </span> <span style="color: #a9b1d6">1 claude · working  </span> EN-MWK1 · WORKTREES transfer</div>
+          <div class="ln">  <span style="color: #737aa2">○</span> <span style="color: #7aa2f7">router-s17   </span> <span style="color: #a9b1d6">2 claude · idle     </span> CH-MW2S · Router S17</div>
+          <div class="ln"> </div>
+
+          <div class="ln"><span style="color: #7aa2f7; font-weight: 800">SYSTEMS</span></div>
+          <div class="ln">  <span style="color: #9ece6a">●</span> <span style="color: #7aa2f7">main      </span> main · 0 behind · 0 ahead</div>
+          <div class="ln">  <span style="color: #9ece6a">●</span> <span style="color: #7aa2f7">merge q   </span> ok · 0 queued</div>
+          <div class="ln">  <span style="color: #9ece6a">●</span> <span style="color: #7aa2f7">budgets   </span> claude 41% · codex 18%</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="width: 1px; flex: none; background: #3b4261"></div>
+
+    <!-- RIGHT SPLIT: the Morse console -->
+    <div style="flex: 1; min-width: 0; background: #1a1b26; padding: 8px 12px; box-sizing: border-box; display: flex; flex-direction: column; opacity: {{rightOpacity}}">
+      <div class="ln" style="display: flex; height: 19px"><span>📨 <span style="color: #7aa2f7; font-weight: 800">MORSE</span><span style="color: #737aa2"> · </span><span style="color: #9ece6a">●</span> <span style="color: #a9b1d6">running</span><span style="color: #737aa2"> · </span><span style="color: #a9b1d6">suggestions only</span><span style="color: #737aa2"> · </span><span style="color: #ff9e64; font-weight: 800">2 need you</span></span><span style="flex: 1"></span><span style="color: #9ece6a">6/20 turns</span></div>
+      <div class="ln" style="color: #737aa2">   grant to 2026-12-01 · project-lead · 2 workers · $1.84/$10 today</div>
+      <div class="ln" style="color: #3b4261">─────────────────────────────────────────────────────────────────────────</div>
+
+      <div class="ln" style="display: flex"><span style="color: #7aa2f7; font-weight: 800">NEEDS YOU</span><span style="flex: 1"></span><span style="color: #737aa2">2</span></div>
+      <div class="ln" style="display: flex"><span><span style="color: #ff9e64">  ✋</span> codex · T-MW1Q · Which parser should the importer use?</span><span style="flex: 1"></span><span style="color: #737aa2">worker · unverified · 4m</span></div>
+      <div class="ln">    <span style="color: #9ece6a">↩</span> <span style="color: #737aa2">Morse · suggestion</span> <span style="color: #a9b1d6">·</span> <span style="color: #9ece6a; font-weight: 800">yaml</span><span style="color: #737aa2"> · the fixtures are yaml · enter reviews</span></div>
+      <div class="ln" style="display: flex"><span><span style="color: #ff9e64">  ✋</span> claude · EN-MWK1 · May I force-push the rebased branch?</span><span style="flex: 1"></span><span style="color: #737aa2">worker · unverified · 11m</span></div>
+      <div class="ln">    <span style="color: #f7768e">⚠</span> <span style="color: #a9b1d6">permission · only you decide · Morse never answers these</span></div>
+      <div class="ln"> </div>
+
+      <div class="ln" style="display: flex"><span style="color: #7aa2f7; font-weight: 800">NOW</span><span style="flex: 1"></span><span style="color: #737aa2">6/20 turns this hour · $1.84/$10</span></div>
+      <div class="ln">  <span style="color: #bb9af7">⠿ considering a question · BF-MWK1WKDY0LW4 · 0:21</span></div>
+      <div class="ln" style="color: #a9b1d6">  3 questions in hand · 4 sessions connected · 1 not</div>
+      <div class="ln" style="color: #737aa2">  decisions read: grant r1 · 2 guidance notes · 12 decisions · <span style="color: #a9b1d6">never discussions</span></div>
+      <div class="ln">  <span style="color: #9ece6a">▌▌▌▌▌▌</span><span style="color: #3b4261">░░░░░░░░░░░░░░</span><span style="color: #737aa2">  turns</span>   <span style="color: #9ece6a">▌▌▌▌</span><span style="color: #3b4261">░░░░░░░░░░░░░░░░</span><span style="color: #737aa2">  $/day</span></div>
+      <div class="ln"> </div>
+
+      <div class="ln" style="display: flex"><span style="color: #7aa2f7; font-weight: 800">RECENT</span><span style="flex: 1"></span><span style="color: #737aa2">a all activity</span></div>
+      <div class="ln"><span style="color: #737aa2">  12:47 </span> <span style="color: #a9b1d6">BF-MWK1WNTJ · which fixture folder?</span></div>
+      <div class="ln"><span style="color: #737aa2">        </span> <span style="color: #9ece6a">● asked ─ ● suggested ─ ● decided ─ ● delivered ─ ● applied</span></div>
+      <div class="ln"><span style="color: #737aa2">  12:41 </span> <span style="color: #a9b1d6">T-MW1Q · Which parser should the importer use?</span></div>
+      <div class="ln"><span style="color: #737aa2">        </span> <span style="color: #9ece6a">● asked ─ ● suggested</span><span style="color: #737aa2"> ─ ○ decided ─ ○ delivered ─ ○ applied</span></div>
+
+      <div style="flex: 1"></div>
+
+      <!-- side channel: lanes, queue, input -->
+      <div style="border-top: 1px solid #3b4261; padding-top: 10px; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; gap: 8px" role="tablist" aria-label="Input lane">
+          <button class="lane" role="tab" aria-selected="{{talkSel}}" onClick="{{toTalk}}" style="{{talkStyle}}">› talk  <span style="color: #737aa2">t</span></button>
+          <button class="lane" role="tab" aria-selected="{{answerSel}}" onClick="{{toAnswer}}" style="{{answerStyle}}">✋ answer  <span style="color: #737aa2">enter</span></button>
+          <button class="lane" role="tab" aria-selected="{{guidanceSel}}" onClick="{{toGuidance}}" style="{{guidanceStyle}}">≡ guidance  <span style="color: #737aa2">g</span></button>
+          <span style="flex: 1"></span>
+          <button class="kbtn" onClick="{{toggleFocus}}">m {{focusLabel}}</button>
+        </div>
+
+        <sc-if value="{{isTalk}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <sc-if value="{{queued}}" hint-placeholder-val="{{ true }}">
+              <div style="display: flex; align-items: center; gap: 8px; background: #1f2335; padding: 4px 8px">
+                <span style="color: #bb9af7">⏸ 1 queued</span>
+                <span style="color: #a9b1d6; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">› Why did Morse send T-MWA9 to codex last night?</span>
+                <span style="color: #737aa2">after the question turn</span>
+                <button class="kbtn" onClick="{{cancelQueued}}" aria-label="Cancel the queued message">x cancel</button>
+              </div>
+            </sc-if>
+            <label for="talk" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message to Morse</label>
+            <div style="display: flex; align-items: center; gap: 8px; border: 1px solid #7dcfff; padding: 0 10px; height: 34px">
+              <span style="color: #7dcfff; font-weight: 800">›</span>
+              <input id="talk" type="text" placeholder="ask Morse anything about the project" value="parser for T-MW1Q should be yaml" style="flex: 1; background: transparent; border: 0; outline: 0; color: #c0caf5; font: inherit">
+            </div>
+            <div class="ln"><span style="color: #737aa2">Morse · advice</span>  <span style="color: #a9b1d6">The importer fixtures are all yaml; the documented parser…</span>  <span style="color: #7dcfff">d draft guidance · a draft answer</span></div>
+            <div class="ln"><span style="color: #ff9e64">⚠</span> <span style="color: #a9b1d6">this doesn't answer T-MW1Q</span><span style="color: #737aa2"> · enter to switch to answer</span></div>
+            <div class="ln" style="color: #7dcfff">advice only · records nothing · changes no grant, rule or answer</div>
+            <div class="ln" style="color: #737aa2">enter send · queues while Morse is mid-turn · tab new discussion · esc back</div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isAnswer}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <div class="ln" style="color: #a9b1d6">codex · T-MW1Q · Which parser should the importer use?</div>
+            <div class="ln" style="background: #292e42"><span style="color: #7dcfff">▶ yaml</span>  <span style="color: #9ece6a">↩ Morse suggestion</span></div>
+            <div class="ln">  json</div>
+            <div class="ln">  <span style="color: #737aa2">type your own answer…</span></div>
+            <div class="ln" style="color: #ff9e64">writes a decision · you review it before it is saved</div>
+            <div class="ln" style="color: #737aa2">↑↓ choose · enter review · esc leave waiting</div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isGuidance}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <div style="display: flex; align-items: center; gap: 8px; border: 1px solid #ff9e64; padding: 0 10px; height: 34px">
+              <span style="color: #ff9e64; font-weight: 800">≡</span>
+              <span style="color: #c0caf5">Keep importer fixtures in yaml unless a task says otherwise</span>
+            </div>
+            <div class="ln"><span style="color: #7aa2f7">scope</span> project   <span style="color: #7aa2f7">expires</span> 2026-12-01   <span style="color: #7aa2f7">replaces</span> none</div>
+            <div class="ln"><span style="color: #ff9e64">⚠</span> <span style="color: #a9b1d6">1 active note may conflict: “prefer the documented parser”</span></div>
+            <div class="ln" style="color: #ff9e64">writes standing guidance · cannot widen the grant or a rule</div>
+            <div class="ln" style="color: #737aa2">enter review conflicts · ctrl-e expiry · esc cancel</div>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { lane: 'talk', focus: 'morse', queued: true };
+  }
+  renderVals() {
+    const lane = this.state.lane, focus = this.state.focus;
+    const on = 'border-color: #7dcfff; color: #7dcfff; background: #292e42';
+    const off = 'border-color: #3b4261; color: #a9b1d6; background: transparent';
+    return {
+      isTalk: lane === 'talk', isAnswer: lane === 'answer', isGuidance: lane === 'guidance',
+      talkSel: String(lane === 'talk'), answerSel: String(lane === 'answer'), guidanceSel: String(lane === 'guidance'),
+      talkStyle: lane === 'talk' ? on : off, answerStyle: lane === 'answer' ? on : off, guidanceStyle: lane === 'guidance' ? on : off,
+      toTalk: () => this.setState({ lane: 'talk' }),
+      toAnswer: () => this.setState({ lane: 'answer' }),
+      toGuidance: () => this.setState({ lane: 'guidance' }),
+      queued: this.state.queued,
+      cancelQueued: () => this.setState({ queued: false }),
+      leftOpacity: focus === 'morse' ? 0.6 : 1,
+      rightOpacity: focus === 'morse' ? 1 : 0.6,
+      focusLabel: focus === 'morse' ? 'focus HOME' : 'focus Morse',
+      toggleFocus: () => this.setState({ focus: focus === 'morse' ? 'home' : 'morse' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

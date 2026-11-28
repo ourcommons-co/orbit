@@ -1,0 +1,1 @@
+- After `orbit update`, default headless Mirror briefs omit the Morse enrollment section. For an enrolled headless worker in a Morse-enabled project, dispatch with `--provider claude` or `--provider codex`.

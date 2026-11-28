@@ -1,0 +1,1 @@
+- After the next `orbit update`, the worktree probe (`wt clean`, `wt clean -n`, the WORKTREES view and the Ops menu's WORKTREES pane) releases the lock of a Claude session that crashed without SessionEnd, saving its exact session for resume first, so Agent View can delete its row; live, pid-less and non-Claude locks stay. There is no opt-out short of not opening those views.

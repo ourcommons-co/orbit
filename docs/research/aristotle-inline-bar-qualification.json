@@ -1,0 +1,58 @@
+{
+  "date": "2026-10-30",
+  "verdict": "not qualified",
+  "sourceCommit": "7376b532005b292321191aa8bfc310febbae5dd7",
+  "ghosttyVersion": "1.4.0",
+  "versionCommand": "/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' /Applications/Ghostty.app/Contents/Info.plist",
+  "macOS": { "version": "26.6.2", "build": "25G83" },
+  "setup": {
+    "driver": "real /usr/bin/osascript and installed /Applications/Ghostty.app",
+    "parent": "disposable Ghostty window, scratch adopted repository, zsh shell",
+    "transcript": "tests/fixtures/aristotle-brake-codex.jsonl, with __WT__ replaced by the scratch repository",
+    "provider": "codex",
+    "liveProvider": false,
+    "executionTerminal": "GHOSTTY_TERMINAL_ID unset; process ancestry had no controlling terminal"
+  },
+  "open": {
+    "command": "orbit aristotle open --provider codex --parent-terminal <id> --parent-session <session> --transcript <path> --worktree <scratch-repository>",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "aristotle open: osascript: 695:722: execution error: Ghostty got an error: Some parameter is missing for input text. (-1701)\n",
+    "sameParentTab": true,
+    "direction": "down",
+    "sizeMeasurement": "TIOCGWINSZ on both TTYs returned by Ghostty",
+    "parentSize": { "rows": 38, "columns": 186 },
+    "splitSize": { "rows": 3, "columns": 186 },
+    "barStarted": false,
+    "barRecordWritten": false
+  },
+  "independentClick": {
+    "setup": "Manually start the unchanged orbit aristotle bar in the surviving split; input text with an explicit to terminal id target, then send key enter; stderr redirected to a scratch file",
+    "method": "Ghostty send mouse position x 20 y 10, then one left button press and release",
+    "physicalClick": false,
+    "before": { "event": "render", "rows": 3, "columns": 186, "state": "ready", "lines": ["🧠 Aristotle · question waiting", "Storage: Which storage should the cache use?"] },
+    "manifestWritten": true,
+    "newTabOpened": true,
+    "newTabSelected": true,
+    "newTabTitle": "🧠 Aristotle · branch staging",
+    "refusal": { "event": "refused", "reason": "launch failed: osascript: 257:284: execution error: Ghostty got an error: Some parameter is missing for input text. (-1701)" },
+    "teachingSessionStarted": false,
+    "launchEventEmitted": false,
+    "newTabProcess": "-/bin/zsh",
+    "after": { "event": "render", "rows": 3, "columns": 186, "state": "ready", "lines": ["🧠 Aristotle · question waiting", "Storage: Which storage should the cache use?"] }
+  },
+  "inspectionDeviation": {
+    "script": "return {id of every terminal of tab id (item 1 of argv), tty of every terminal of tab id (item 1 of argv)}",
+    "exitCode": 1,
+    "stderr": "47:49: execution error: Ghostty got an error: Can’t get tab id \"<disposable-tab-id>\". (-1728)\n",
+    "redaction": "Only the generated disposable tab ID is replaced",
+    "successfulInspection": "Enumerate windows and tabs and match the parent's terminal ID, as the shipped split script does"
+  },
+  "cleanup": "Sent q to the manual bar and closed only the disposable window",
+  "limits": [
+    "Neither shipped input text route succeeded; no source script was changed",
+    "Fixture tests remain the only passing evidence for complete orchestration",
+    "No physical click, live provider session or attachment to the operator's existing execution tab was tested"
+  ],
+  "followUpTask": "T-MVUWA6LTM8DF"
+}

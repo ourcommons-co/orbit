@@ -1,0 +1,7 @@
+#!/bin/sh
+# A stand-in backlog CLI for the fixture project: tests replace it with their own when they need rows.
+case "$1" in
+  list|blockers|unblockers) echo '{"ok":true,"data":[]}' ;;
+  show) echo "no such task: $2" >&2; exit 1 ;;
+  *) echo "usage: backlog list|show|blockers|unblockers" >&2; exit 2 ;;
+esac

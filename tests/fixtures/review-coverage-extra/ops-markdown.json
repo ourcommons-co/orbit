@@ -1,0 +1,7 @@
+{
+  "ops/markdown_view.mjs": ["tests/ops-backlog.test.mjs", "tests/ops-memory-view.test.mjs", "tests/ops-tooling.test.mjs"],
+  "ops/style.mjs": "tests/ops-markdown.test.mjs",
+  "ops/backlog_view.mjs": "tests/ops-markdown.test.mjs",
+  "ops/ops_menu.zsh": "tests/ops-markdown.test.mjs",
+  "ops/agents.zsh": "tests/ops-markdown.test.mjs"
+}

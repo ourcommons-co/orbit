@@ -1,0 +1,1 @@
+- After updating, automatic Claude and Codex launches use the site's original fixed configuration on build drift. Run `orbit router requalify --settings <file> --check` to preview requalification, or keep fixed routing.

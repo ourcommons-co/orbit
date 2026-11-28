@@ -1,0 +1,5 @@
+- `orbit update` adds Morse desktop notifications. When a question has needed you for 30 seconds, the Ops menu sends one Ghostty notification; clicking it focuses Ops.
+  - The notification reads `Morse · <asker> · <task>`, then the question and Morse's suggestion.
+  - At most 6 go out an hour, and the rest are summed into the next one. A restart repeats none.
+  - New keys: `morse.notify.enabled`, `morse.notify.afterSeconds` and `morse.notify.perHour`.
+  - To opt out, set `"morse": { "notify": { "enabled": false } }`.

@@ -1,0 +1,12 @@
+{
+  "docs/research/project-memory-outcome/selection.mjs": ["tests/project-memory-selection.test.mjs"],
+  "docs/research/project-memory-outcome/selection.json": ["tests/project-memory-selection.test.mjs"],
+  "docs/research/project-memory-outcome/selection.md": ["tests/project-memory-selection.test.mjs"],
+  "docs/research/project-memory-delivery/candidate.mjs": ["tests/project-memory-selection.test.mjs"],
+  "ops/design_map_jev.mjs": ["tests/project-memory-selection.test.mjs"],
+  "lib/backlog-source.mjs": ["tests/project-memory-selection.test.mjs"],
+  "lib/gates/systemone-client.mjs": ["tests/project-memory-selection.test.mjs"],
+  "lib/proxy-fetch.mjs": ["tests/project-memory-selection.test.mjs"],
+  "lib/router/jev-meter.mjs": ["tests/project-memory-selection.test.mjs"],
+  "tests/helpers/child-status.mjs": ["tests/project-memory-selection.test.mjs"]
+}

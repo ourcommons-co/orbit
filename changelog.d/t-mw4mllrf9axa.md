@@ -1,0 +1,1 @@
+- Orbit workers now hand pinned PRs to the lander without polling or merging; the lander cost report separates execution, estimates and receipted actuals. Other adopters retain manual authority unless they opt into `landing.authority: lander`; stop the lander and hold or finish its active batch before restoring manual authority.

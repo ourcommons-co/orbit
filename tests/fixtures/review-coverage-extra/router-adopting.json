@@ -1,0 +1,9 @@
+{
+  "docs/ROUTER-ADOPTING.md": ["tests/operator-docs.test.mjs", "tests/operator-help.test.mjs"],
+  "docs/ROUTER.md": "tests/operator-help.test.mjs",
+  "lib/router/activation.mjs": "tests/operator-docs.test.mjs",
+  "lib/router/modes.mjs": "tests/operator-docs.test.mjs",
+  "lib/router/provider-home.mjs": "tests/operator-docs.test.mjs",
+  "lib/router/unattended.mjs": "tests/operator-docs.test.mjs",
+  "ops/router.mjs": "tests/operator-help.test.mjs"
+}

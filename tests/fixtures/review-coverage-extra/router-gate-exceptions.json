@@ -1,0 +1,18 @@
+{
+  "lib/router/gates.mjs": "tests/router-gate-exceptions.test.mjs",
+  "lib/router/launch-site.mjs": "tests/router-gate-exceptions.test.mjs",
+  "lib/router/modes.mjs": "tests/router-gate-exceptions.test.mjs",
+  "ops/router.mjs": "tests/router-gate-exceptions.test.mjs",
+  "ops/dispatch_headless.mjs": "tests/router-gate-exceptions.test.mjs",
+  "ops/dispatch_review.mjs": "tests/router-gate-exceptions.test.mjs",
+  "ops/agents.zsh": "tests/router-gate-exceptions.test.mjs",
+  "bin/orbit": "tests/router-gate-exceptions.test.mjs",
+  "chain/launch-agent.sh": "tests/router-gate-exceptions.test.mjs",
+  "tests/helpers/chain-project.mjs": "tests/router-gate-exceptions.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/router-gate-exceptions.test.mjs",
+  "tests/helpers/hermetic-env.mjs": "tests/router-gate-exceptions.test.mjs",
+  "tests/helpers/project.mjs": "tests/router-gate-exceptions.test.mjs",
+  "tests/helpers/provider-launch.mjs": "tests/router-gate-exceptions.test.mjs",
+  "tests/helpers/router-site.mjs": "tests/router-gate-exceptions.test.mjs",
+  "tests/helpers/owned-processes.mjs": "tests/router-gate-exceptions.test.mjs"
+}

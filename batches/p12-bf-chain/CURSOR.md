@@ -1,0 +1,21 @@
+# p12-bf-chain cursor
+
+- Run: 2026-10-23-1-bf-seedling-chain-1-1.
+- Last unit: 5, BF-MV9K2JO7RYGX; proposed closure conditional on final-head green ci-ok and merge.
+- Unit 5 allows a complete single cat quoted heredoc only when the original and resolved targets are non-index/inbox paths; ambiguous forms retain the matcher. Its Claude plugin hook reaches new sessions only after the next operator orbit update.
+- Unit 4 merged as #620 (1146ab9); final head 9713fbbaa671bff302a3a85a3dc00c58514709c4, ci-ok run 39943888375 succeeded on first publication.
+- The CI collector restricts unstated unverified republications to added backlog files or no changes; modifying an existing task (#494) is a plain failure. Explicit CI-attempt causes remain authoritative for any valid diff.
+- #523 already stopped counting unstated republications as flakes; unit 4 refines classification and never promotes an unstated row to a counted flake.
+- #494 recorded runs/jobs/compare, #490 adds-only, stated-cause precedence and malformed/failed compare regressions cover the change.
+- Unit 3 merged as #619 (fdee432); BACKLOG_INTEGRITY_TESTS is shared by the backlog job and pinned tip validation; the suite read audit guards unlisted repository-task readers.
+- Unit 2 merged as #618 (9c1372d); its repository argument wins over inherited CHAIN_REPO_ROOT.
+- Unit 1 merged as #617 (0e43194); its capacity runtime activates for the first program initialised after the next operator orbit update, on no boundary of program 2026-10-23-1.
+- Left: none after unit 5 lands. No sibling runtime changes or new task mints.
+- Local AC1 marked; AC2 suite-green stays unmarked. CI evidence belongs in the PR body, with no evidence-only commit. Dropped: none.
+- Found: Known BF-MVKGNJKJHR6O reproduced in affected tests: inherited ORBIT_MAIN makes tests/ops-ui.test.mjs stranded-tasks fixture return no tasks; final verification clears ORBIT_MAIN for tests only.
+- Found: Queue-ejection crash branches still precede quota recognition (chain/run.mjs:814,857): a Codex repair ending with a usage-limit turn.failed returns second-crash in a fixture; capacity handling is fixed here, but quota is outside this unit. Plan mint:none leaves this for intake.
+- Found: Sibling ops/load_state.mjs:20 defaults root from process.env.CHAIN_REPO_ROOT || process.env.ORBIT_MAIN || process.cwd(); an explicit root already wins. No defect reproduced or new task minted; runtime unchanged.
+- Found: The read audit exposed operator-docs.test.mjs following an unnamed task link from docs/AGENT-REFERENCE.md; covered here by including that test in the shared integrity list, without a new task.
+- Found: Full CI exposed static-safety repository discovery and design-map-retrieval fixture-derived task paths; both are covered by the shared integrity list, without new tasks.
+- Found: AC1 required npm run test:memory-guard but package.json had no script; unit 5 adds that one entry outside the declared chain lane surfaces. No sibling owns package.json in this stage; the stage boundary must evaluate the surface mismatch.
+- Lesson: none; the invariant is enforced by regression tests and documented.

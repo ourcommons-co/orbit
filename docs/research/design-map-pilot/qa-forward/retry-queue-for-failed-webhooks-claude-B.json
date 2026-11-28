@@ -1,0 +1,85 @@
+{
+ "idea": "retry-queue-for-failed-webhooks",
+ "provider": "claude",
+ "condition": "B",
+ "seconds": 13.7,
+ "usage": {
+  "input_tokens": 2,
+  "cache_creation_input_tokens": 6613,
+  "cache_read_input_tokens": 3302,
+  "output_tokens": 1268,
+  "output_tokens_details": {
+   "thinking_tokens": 79
+  },
+  "server_tool_use": {
+   "web_search_requests": 0,
+   "web_fetch_requests": 0
+  },
+  "service_tier": "standard",
+  "cache_creation": {
+   "ephemeral_1h_input_tokens": 6613,
+   "ephemeral_5m_input_tokens": 0
+  },
+  "inference_geo": "global",
+  "iterations": [
+   {
+    "input_tokens": 2,
+    "output_tokens": 1268,
+    "cache_read_input_tokens": 3302,
+    "cache_creation_input_tokens": 6613,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 6613
+    },
+    "type": "message"
+   }
+  ],
+  "speed": "standard",
+  "fallback_credit": null
+ },
+ "cost_usd": 0.0394662,
+ "questions": [
+  {
+   "question": "Is losing the event the real problem, or is it that the request handler blocks on or fails because of delivery? Would enqueueing every event first (an outbox) and delivering only from the worker be better than queueing only failures?",
+   "why": "Queueing only failures leaves the first attempt inline in the request path, and a crash between the event and the failed delivery still loses it. An outbox fixes both, but it changes the design a lot."
+  },
+  {
+   "question": "Does anything already deliver webhooks or retry in this codebase or backlog (an existing delivery module, a jobs table, a related task id)? What did past decisions say about queues and workers?",
+   "why": "The brief requires me to find existing and adjacent work first, so we extend it and don't duplicate or contradict it."
+  },
+  {
+   "question": "What delivery guarantee do customers expect: at-least-once with idempotency keys and event IDs, or best effort? Do any of them depend on ordering per endpoint?",
+   "why": "Retries create duplicates and reordering, so consumers need a stable event ID, and ordering requirements decide whether a retry can block later events to the same endpoint."
+  },
+  {
+   "question": "Is a worker running as a second process acceptable in your deployment (process supervision, deploys, monitoring), or would a queue that lives inside the existing process or platform suit you better?",
+   "why": "A second process adds operational cost and failure modes, and you may already have a job runner we could use instead."
+  },
+  {
+   "question": "Which database is it, and are you happy with a table used as a queue (FOR UPDATE SKIP LOCKED or lease columns) so several workers don't send the same delivery twice? Does this need a schema migration you are willing to take on?",
+   "why": "Running several workers safely depends on atomic claiming and lease expiry, and the new table is a schema change that needs flagging."
+  },
+  {
+   "question": "Is 'every minute with exponential backoff up to a day' one schedule or two? What happens after a day: dead-letter state, customer notification, auto-disabling the endpoint?",
+   "why": "A one-minute poll with exponential backoff are separate mechanisms, and you didn't say what happens at the limit. Deleting successes also leaves no delivery log for support to answer 'did you send it?'"
+  },
+  {
+   "question": "Should successful and permanently failed deliveries be kept for a while, instead of deleting successes immediately? Do support or customers need a delivery history or a manual replay button?",
+   "why": "Support tickets are the stated pain, and a history with replay may help them more than the backlog dashboard does."
+  },
+  {
+   "question": "What counts as a failure worth retrying (timeouts, 5xx, 429 with Retry-After) versus a permanent one (4xx, DNS failure, revoked endpoint)? What is the per-request timeout?",
+   "why": "Retrying permanent failures wastes capacity, and a slow customer endpoint can tie up workers and starve other customers."
+  },
+  {
+   "question": "Do webhook payloads or endpoint URLs and signing secrets carry customer data that raises retention, security or compliance concerns once they sit in a table for up to a day? Should we guard against SSRF?",
+   "why": "Storing payloads and secrets in a new table, and calling customer-supplied URLs from a background worker, brings security and compliance questions that I need to raise early."
+  },
+  {
+   "question": "Who uses the per-customer backlog dashboard (support, engineering, customers themselves), and is it needed for a first version or can it follow later?",
+   "why": "The dashboard decides what the table must record and how big the work is, and it can be split into a separate task."
+  }
+ ],
+ "error": null,
+ "pointer_in_brief": true
+}

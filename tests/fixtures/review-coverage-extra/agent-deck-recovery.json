@@ -1,0 +1,7 @@
+{
+  "ops/agent-deck.applescript": ["tests/agent-deck-recovery.test.mjs", "tests/agent-deck.test.mjs"],
+  "ops/agents.zsh": ["tests/agent-deck-recovery.test.mjs", "tests/ops-ui.test.mjs"],
+  "ghostty/config.ghostty": "tests/install.test.mjs",
+  "docs/OPS-MENU.md": "tests/operator-docs.test.mjs",
+  "docs/research/aristotle-voice-and-brake-launch.md": "tests/operator-docs.test.mjs"
+}

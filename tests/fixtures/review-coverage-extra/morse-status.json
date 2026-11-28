@@ -1,0 +1,16 @@
+{
+  "lib/adopt.mjs": ["tests/update.test.mjs"],
+  "lib/morse/broker.mjs": ["tests/orbit-status.test.mjs"],
+  "lib/morse/capabilities.mjs": ["tests/orbit-status.test.mjs", "tests/update.test.mjs"],
+  "lib/morse/client-version.mjs": ["tests/orbit-status.test.mjs", "tests/update.test.mjs"],
+  "lib/morse/grant.mjs": ["tests/orbit-status.test.mjs"],
+  "lib/morse/host.mjs": ["tests/orbit-status.test.mjs", "tests/update.test.mjs"],
+  "lib/morse/store.mjs": ["tests/orbit-status.test.mjs", "tests/update.test.mjs"],
+  "lib/status.mjs": ["tests/update.test.mjs"],
+  "ops/status.mjs": ["tests/update.test.mjs"],
+  "ops/update.mjs": ["tests/update.test.mjs"],
+  "tests/helpers/child-status.mjs": ["tests/update.test.mjs"],
+  "tests/helpers/hermetic-git.mjs": ["tests/update.test.mjs"],
+  "tests/helpers/ops-fixture.mjs": ["tests/update.test.mjs"],
+  "tests/helpers/update-runtime.mjs": ["tests/update.test.mjs"]
+}

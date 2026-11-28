@@ -1,0 +1,17 @@
+{
+  "ops/menu_sections.mjs": "tests/ops-ui.test.mjs",
+  "ops/ops_view.sh": [
+    "tests/ops-menu-sections.test.mjs",
+    "tests/ops-backlog.test.mjs",
+    "tests/ops-brainstorm.test.mjs",
+    "tests/ops-einstein.test.mjs",
+    "tests/ops-worktrees.test.mjs",
+    "tests/ops-program-watch.test.mjs",
+    "tests/ops-tokens.test.mjs"
+  ],
+  "ops/ops_menu.zsh": [
+    "tests/ops-menu-sections.test.mjs",
+    "tests/ops-ui.test.mjs"
+  ],
+  "docs/README.md": "tests/operator-docs.test.mjs"
+}

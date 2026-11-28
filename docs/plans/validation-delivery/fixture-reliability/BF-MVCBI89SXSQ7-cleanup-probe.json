@@ -1,0 +1,12 @@
+[
+  {
+    "cached": false,
+    "forced_assertion_exit": 1,
+    "child_survived": true
+  },
+  {
+    "cached": true,
+    "forced_assertion_exit": 1,
+    "child_survived": false
+  }
+]

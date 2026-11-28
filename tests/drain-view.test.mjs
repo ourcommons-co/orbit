@@ -1,0 +1,270 @@
+// Ops → 🌪️ DRAIN (ops/drain_view.mjs; docs/OPS-MENU.md, "DRAIN: an initiative, unattended"). The pure parts are
+// checked over hand-written drain records; the CLI is checked over a real drain run by ops/drain.mjs in the scratch
+// project of tests/helpers/drain-fixture.mjs, so the view reads exactly the files the loop writes.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { drainRow, drainState, initiativeChoices, openHold, progress, drainRows, drainPane, liveDetail, reportDetail, judgeAll } from '../ops/drain_view.mjs';
+import { drainProject } from './helpers/drain-fixture.mjs';
+import { spawnExited } from './helpers/child-status.mjs';
+
+const VIEW = fileURLToPath(new URL('../ops/drain_view.mjs', import.meta.url));
+const plain = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
+const record = (over = {}) => ({ id: 'en-x', dir: '/nowhere/en-x', meta: { initiative: 'EN-X', pid: 4242, started: '2026-11-05T04:00:00Z', ticks: 3, limits: { workers: 2 } },
+  attempts: [], log: [], states: null, report: null, stop: false, ...over });
+
+test('drainState: one state a drain, in precedence order', () => {
+  assert.equal(drainState(record({ meta: null })).word, 'unreadable');
+  assert.equal(drainState(record({ meta: { ended: 'x', ended_by: 'drained' }, report: { complete: true, counts: { landed: 2, blocked: 0, failed: 0 } } })).word, 'complete');
+  const needs = drainState(record({ meta: { ended: 'x' }, report: { complete: false, counts: { landed: 1, blocked: 1, failed: 1, pending: 0 } } }));
+  assert.equal(needs.word, 'needs you');
+  assert.equal(needs.why, '1 failed, 1 blocked');
+  assert.deepEqual([needs.landed, needs.total], [1, 3]);
+  // Not ended and its loop gone: stalled, whatever else the folder says.
+  assert.equal(drainState(record({ stop: true }), { alive: false }).word, 'stalled');
+  assert.match(drainState(record(), { alive: false }).why, /pid 4242/);
+  assert.equal(drainState(record({ stop: true, log: [{ event: 'hold', reasons: ['load: x'] }] }), { alive: true }).word, 'stopping');
+  const holding = drainState(record({ log: [{ event: 'hold', at: 't', reasons: ['load: memory critical'] }], attempts: [{ task: 'A', outcome: 'live' }] }), { alive: true });
+  assert.equal(holding.word, 'holding');
+  assert.equal(holding.why, 'load: memory critical');
+  assert.equal(drainState(record({ attempts: [{ task: 'A', outcome: 'launching' }] }), { alive: true }).word, 'working');
+  assert.equal(drainState(record(), { alive: true }).word, 'waiting');
+});
+
+const ended = '2026-11-12T07:07:34Z';
+const leftovers = () => record({
+  meta: { ended, ended_by: 'drained' },
+  report: {
+    ended, ended_by: 'drained', complete: false, spend_usd: 4,
+    counts: { landed: 4, failed: 2, blocked: 2, pending: 0 },
+    landed: ['A', 'B', 'C', 'D'].map((id) => ({ id })),
+    failed: ['E', 'F'].map((id) => ({ id, attempts: 2, route: { command: `orbit backlog route ${id} ops` } })),
+    blocked: ['G', 'H'].map((id) => ({ id, reasons: [{ code: 'open_pull_request', detail: 'pull request open' }] })),
+    pending: [],
+  },
+});
+
+test('drain view: leftovers that all landed since the drain ended read complete', () => {
+  const d = leftovers();
+  const rows = ['E', 'F', 'G', 'H'].map((id) => ({ id, status: 'DONE' }));
+  const state = drainState(d, { byId: new Map(rows.map((r) => [r.id, r])) });
+  assert.equal(state.word, 'complete');
+  assert.deepEqual([state.landed, state.total], [8, 8]);
+  assert.match(state.why, /landed since the drain ended/);
+  assert.equal(drainRow([{ d, state }]), 'idle\tDRAIN: an initiative, unattended · last en-x complete');
+  const detail = plain(reportDetail(d, state));
+  assert.match(detail, /Routed to you · 0/);
+  assert.doesNotMatch(detail, /orbit backlog route/);
+  const closed = detail.split('Tasks closed · 8\n')[1].split('\n\n')[0];
+  assert.deepEqual(closed.trimEnd().split('\n').map((line) => line.trimEnd()), [
+    '✓ A', '✓ B', '✓ C', '✓ D', ...rows.map(({ id }) => `✓ ${id} landed since the drain ended`),
+  ]);
+});
+
+test('drain view: needs you lists only the leftovers that have not landed', async () => {
+  const d = leftovers();
+  const rows = ['E', 'F', 'G', 'H'].map((id) => ({ id, status: 'TODO' }));
+  const detailAtEnd = (state) => plain(reportDetail(d, state, { now: Date.parse(ended) }));
+  for (const [backlog, late, routed, why] of [
+    [rows, [], ['E', 'F', 'G', 'H'], '2 failed, 2 blocked'],
+    [[], [], ['E', 'F', 'G', 'H'], '2 failed, 2 blocked'],
+    [[{ id: 'E', status: 'DONE' }, { id: 'G', status: 'DONE' }], ['E', 'G'], ['F', 'H'], '1 failed, 1 blocked'],
+  ]) {
+    const [judged] = await judgeAll([d], () => backlog);
+    const state = judged.state;
+    assert.equal(state.word, 'needs you');
+    assert.deepEqual([state.landed, state.total, state.why], [4 + late.length, 8, why]);
+    assert.equal(drainRow([judged]), `needs\tDRAIN · needs you · en-x · ${why}`);
+    const detail = detailAtEnd(state);
+    assert.ok(detail.includes(`Routed to you · ${routed.length}`));
+    assert.deepEqual([...detail.matchAll(/^[✗⚠] (\w+) (?:failed|blocked) /gm)].map((m) => m[1]), routed);
+    assert.deepEqual([...detail.matchAll(/r orbit backlog route (\w+)/g)].map((m) => m[1]), routed.filter((id) => 'EF'.includes(id)));
+    assert.ok(detail.includes(`Tasks closed · ${4 + late.length}`));
+    assert.deepEqual([...detail.matchAll(/^✓ (\w+)/gm)].map((m) => m[1]), ['A', 'B', 'C', 'D', ...late]);
+    for (const id of late) assert.ok(detail.includes(`✓ ${id} landed since the drain ended`));
+  }
+  const [closed] = await judgeAll([d], () => rows.map((row) => ({ ...row, status: 'WONTFIX' })));
+  assert.deepEqual([closed.state.word, closed.state.landed, closed.state.total], ['complete', 4, 8]);
+  assert.match(detailAtEnd(closed.state), /Routed to you · 0/);
+  assert.match(detailAtEnd(closed.state), /E closed WONTFIX/);
+
+  const [failedRead] = await judgeAll([d], () => { throw new Error('cannot read backlog directory'); });
+  assert.equal(failedRead.state.word, 'needs you');
+  assert.equal(failedRead.state.why, '2 failed, 2 blocked');
+  assert.equal(detailAtEnd(failedRead.state).replace(/^Backlog read failed: cannot read backlog directory\n\n/m, ''), detailAtEnd(drainState(d)));
+  assert.match(detailAtEnd(failedRead.state), /^Backlog read failed: cannot read backlog directory$/m);
+});
+
+test('drain view: no route command for a task that is DONE, WONTFIX or archived', async () => {
+  const d = leftovers();
+  for (const t of d.report.blocked) t.route = { command: `orbit backlog route ${t.id} ops` };
+  const [{ state }] = await judgeAll([d], () => [
+    { id: 'E', status: 'DONE' }, { id: 'F', status: 'TODO', archived: true },
+    { id: 'G', status: 'WONTFIX' }, { id: 'H', status: 'BLOCKED' },
+  ]);
+  assert.equal(state.why, '1 failed, 1 blocked');
+  const detail = plain(reportDetail(d, state));
+  assert.deepEqual(detail.split('\n').filter((line) => line.includes('orbit backlog route')), ['    r orbit backlog route H ops']);
+});
+
+test('drain view: a pending mint that has since landed joins the landed count', async () => {
+  const d = leftovers();
+  d.report.pending.push({ id: 'I', title: 'pending mint', minted_by: 'A' });
+  d.report.counts.pending++;
+  const [{ state }] = await judgeAll([d], () => [{ id: 'I', status: 'DONE' }]);
+  assert.deepEqual([state.why, state.landed, state.total], ['2 failed, 2 blocked', 5, 9]);
+  const detail = plain(reportDetail(d, state));
+  assert.doesNotMatch(detail, /^Pending/m);
+  assert.match(detail, /✓ I landed since the drain ended/);
+});
+
+test('drain view: an ended drain says how old its report is', () => {
+  for (const complete of [true, false]) {
+    const d = leftovers();
+    d.report.complete = complete;
+    const detail = plain(reportDetail(d, drainState(d), { now: Date.parse('2026-11-15T07:07:34Z') }));
+    assert.match(detail, /^State: .*report as of 2026-11-12T07:07:34Z · 72 h 00 m ago$/m);
+  }
+});
+
+test('drain view: the backlog is read only for an ended drain that is not complete', async () => {
+  let reads = 0;
+  const load = () => { reads++; return [{ id: 'E', status: 'DONE' }]; };
+  const complete = leftovers();
+  complete.report.complete = true;
+  const live = record({ states: { states: [{ id: 'E', state: 'waiting' }] } });
+  const isAlive = () => true;
+  const stable = await judgeAll([complete, live], load, isAlive);
+  assert.equal(stable[1].state.word, 'waiting');
+  assert.equal(reads, 0);
+  const mixed = await judgeAll([complete, live, leftovers(), leftovers()], load, isAlive);
+  assert.equal(reads, 1);
+  assert.deepEqual(mixed.slice(0, 2), stable);
+  assert.deepEqual(mixed.slice(2).map(({ state }) => state.landed), [5, 5]);
+  const before = drainState(live, { alive: true });
+  const after = drainState(live, { alive: true, byId: new Map([['E', { id: 'E', status: 'DONE' }]]) });
+  assert.deepEqual(after, before);
+  const opts = { now: Date.parse(ended) };
+  assert.equal(liveDetail(live, after, opts), liveDetail(live, before, opts));
+});
+
+test('openHold: a hold stays open until a hold-cleared, resume, start or end follows it', () => {
+  assert.equal(openHold([{ event: 'hold', at: '1' }]).at, '1');
+  for (const event of ['hold-cleared', 'resume', 'start', 'end']) assert.equal(openHold([{ event: 'hold' }, { event }]), null, event);
+  assert.equal(openHold([{ event: 'hold-cleared' }, { event: 'hold', at: '2' }]).at, '2');
+});
+
+test('progress: from the report, else the tick snapshot, else the attempts with the total unknown', () => {
+  assert.deepEqual(progress(record({ report: { counts: { landed: 3, blocked: 1, failed: 1 } } })), { landed: 3, total: 5, known: true });
+  assert.deepEqual(progress(record({ states: { states: [{ id: 'A', state: 'landed' }, { id: 'B', state: 'running' }] } })), { landed: 1, total: 2, known: true });
+  assert.deepEqual(progress(record({ attempts: [{ task: 'A', outcome: 'landed' }, { task: 'A', outcome: 'landed' }, { task: 'B', outcome: 'live' }] })), { landed: 1, total: null, known: false });
+});
+
+test('drainRow: the level and label the Ops row and FOR YOU read', () => {
+  assert.equal(drainRow([]), 'idle\tDRAIN: an initiative, unattended');
+  const working = { d: record(), state: { word: 'working', why: '2 live', live: 2, landed: 3, total: 7 } };
+  assert.equal(drainRow([working]), 'live\tDRAIN · working · en-x · 3/7 landed');
+  const stalled = { d: record({ id: 'en-y' }), state: { word: 'stalled', why: 'loop gone (pid 9)', live: 0, landed: 1, total: 4 } };
+  assert.equal(drainRow([stalled]), 'needs\tDRAIN · stalled · en-y · loop gone (pid 9)');
+  assert.equal(drainRow([working, stalled]), 'needs\tDRAIN · 1 stalled · 1 working', 'several drains: counts by state, the most urgent level');
+  const done = { d: record({ id: 'en-z' }), state: { word: 'complete', why: '', live: 0, landed: 2, total: 2 } };
+  assert.equal(drainRow([done]), 'idle\tDRAIN: an initiative, unattended · last en-z complete');
+});
+
+test('the list, the pane and the live detail read in plain text (NO_COLOR loses nothing)', () => {
+  const working = { d: record(), state: { word: 'working', why: '1 live', live: 1, landed: 1, total: 3 } };
+  const rows = plain(drainRows([working])).split('\n');
+  assert.deepEqual(rows.map((r) => r.split('\t')[0]), ['en-x', '__new__']);
+  assert.match(rows[0], /⠋ en-x working/);
+  const pane = plain(drainPane([working], { grant: { file: 'batches/DRAIN-GRANT.md', workers: 2 } }));
+  assert.match(pane, /en-x {2}working · 1\/3 landed · 1 live/);
+  assert.match(pane, /✓ batches\/DRAIN-GRANT\.md · at most 2 workers/);
+  assert.match(plain(drainPane([], { grant: { problem: 'no grant here' } })), /✗ no grant here/);
+  const d = record({ attempts: [{ task: 'T-A', attempt: 1, outcome: 'landed', at: '2026-11-05T04:01:00Z' }, { task: 'T-B', attempt: 2, outcome: 'live', at: '2026-11-05T04:20:00Z' }],
+    states: { order: ['T-C'], states: [{ id: 'T-A', state: 'landed' }, { id: 'T-B', state: 'running' }, { id: 'T-C', state: 'free' },
+      { id: 'T-D', state: 'failed', reasons: [] }, { id: 'T-E', state: 'waiting-pr', reasons: [{ code: 'open_pull_request', detail: 'pull request #7 is open' }] }] } });
+  const detail = plain(liveDetail(d, drainState(d, { alive: true }), { now: Date.parse('2026-11-05T04:26:00Z') }));
+  assert.match(detail, /State: working: 1 live/);
+  assert.match(detail, /Next: launch T-C as workers free up/);
+  assert.match(detail, /⠋ T-B +running +attempt 2, continuing in its worktree · 6 m/);
+  assert.match(detail, /✗ T-D +failed +✋ needs you/);
+  assert.match(detail, /⏳ T-E +waiting-pr .*pull request #7 is open/);
+});
+
+test('initiativeChoices: open EN rows that name open members, the ones with missing members last', () => {
+  const all = [
+    { id: 'EN-A', type: 'EN', status: 'TODO', title: 'A' }, { id: 'EN-B', type: 'EN', status: 'TODO', title: 'B' },
+    { id: 'EN-C', type: 'EN', status: 'DONE', title: 'closed' }, { id: 'EN-D', type: 'EN', status: 'TODO', title: 'all done' },
+    { id: 'T-1', type: 'T', status: 'TODO', points: 2 }, { id: 'T-2', type: 'T', status: 'DONE', points: 1 },
+  ];
+  const maps = { 'EN-A': { members: [{ id: 'T-1', status: 'TODO', points: 2 }, { id: 'T-2', status: 'DONE', points: 1 }], missing: [] },
+    'EN-B': { members: [{ id: 'T-1', status: 'TODO', points: 2 }, { id: 'T-9', status: null }], missing: ['T-9'] },
+    'EN-D': { members: [{ id: 'T-2', status: 'DONE', points: 1 }], missing: [] } };
+  const choices = initiativeChoices(all, (id) => maps[id] ?? null);
+  assert.deepEqual(choices.map((c) => [c.id, c.open, c.members, c.points, c.missing]), [['EN-A', 1, 2, 3, 0], ['EN-B', 2, 2, 2, 1]]);
+});
+
+test('the CLI over a real drain: the loop writes states.json each tick; the view reads the report once it ends; STOP refuses an ended drain', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'b', deps: ['a'] }] });
+  const r = await p.drain(['--json']);
+  assert.equal(r.status, 0, r.stderr);
+  const snapshot = p.json('states.json');
+  assert.ok(snapshot.tick >= 1 && Array.isArray(snapshot.states), 'the last tick left its judgement');
+  assert.deepEqual(snapshot.states.map((s) => [p.key(s.id), s.state]).sort(), [['a', 'landed'], ['b', 'landed']]);
+
+  const view = (...args) => spawnExited(process.execPath, [VIEW, '--repo', p.main, ...args], { cwd: p.main, env: { ...p.env, NO_COLOR: '1' }, encoding: 'utf8' });
+  const id = p.en.toLowerCase();
+  const rowFile = join(p.base, 'drain.row');
+  const pane = view('pane', `--row-file=${rowFile}`);
+  assert.equal(pane.status, 0, pane.stderr);
+  assert.equal(readFileSync(rowFile, 'utf8'), `idle\tDRAIN: an initiative, unattended · last ${id} complete\n`);
+  assert.match(pane.stdout, new RegExp(`✓ ${id} {2}complete · 2/2 landed`));
+  assert.equal(view('state', id).stdout, 'complete\n');
+  const detail = view('detail', p.en);
+  assert.equal(detail.status, 0, detail.stderr);
+  assert.match(detail.stdout, /Routed to you · 0/);
+  assert.match(detail.stdout, /Tasks closed · 2/);
+  assert.match(view('rows').stdout, new RegExp(`^${id}\\t✓ ${id} complete · ended\\n__new__\\t＋ New drain\\n$`));
+  assert.equal(view('grant').stdout, '2\n');
+  const stop = view('stop', id);
+  assert.equal(stop.status, 1);
+  assert.match(stop.stderr, /has ended; there is nothing to stop/);
+  assert.equal(existsSync(join(p.dir, 'STOP')), false);
+});
+
+test('the CLI: an ended drain whose leftover landed later reads complete without a rerun', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'b' }, { key: 'c' }] });
+  p.plan({ a: [{ hold: 'release' }], b: [{ hold: 'release' }] });
+  const loop = p.start(['--json']);
+  await p.until(() => p.attempts().filter((a) => a.outcome === 'live').length === 2, 'a and b live');
+  const view = (...args) => spawnExited(process.execPath, [VIEW, '--repo', p.main, ...args], { cwd: p.main, env: { ...p.env, NO_COLOR: '1' }, encoding: 'utf8' });
+  await p.until(() => view('state', p.en).stdout === 'working\n', 'the view to read working');
+  const stop = view('stop', p.en);
+  assert.equal(stop.status, 0, stop.stderr);
+  assert.match(stop.stdout, /no new launches · 2 runs finishing/);
+  await p.until(() => view('state', p.en).stdout === 'stopping\n', 'the view to read stopping');
+  p.put('release');
+  const r = await loop.done;
+  assert.equal(JSON.parse(r.stdout).ended_by, 'stop');
+  assert.equal(view('state', p.en).stdout, 'needs you\n', 'c never started: the drain ended not complete');
+
+  const report = join(p.dir, 'report.json');
+  const before = readFileSync(report);
+  const closed = p.cli(['done', p.ids.c]);
+  assert.equal(closed.status, 0, closed.stderr);
+  assert.equal(view('state', p.en).stdout, 'complete\n');
+  const rowFile = join(p.base, 'drain.row');
+  const pane = view('pane', '--row-file', rowFile);
+  assert.equal(pane.status, 0, pane.stderr);
+  assert.match(pane.stdout, /complete · 3\/3 landed/);
+  assert.equal(readFileSync(rowFile, 'utf8'), `idle\tDRAIN: an initiative, unattended · last ${p.en.toLowerCase()} complete\n`);
+  assert.match(view('rows').stdout, /complete · ended/);
+  const detail = view('detail', p.en);
+  assert.equal(detail.status, 0, detail.stderr);
+  assert.match(detail.stdout, /Routed to you · 0/);
+  assert.match(detail.stdout, new RegExp(`✓ ${p.ids.c} landed since the drain ended`));
+  assert.doesNotMatch(detail.stdout, /orbit backlog route/);
+  assert.deepEqual(readFileSync(report), before);
+});

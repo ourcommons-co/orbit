@@ -1,0 +1,26 @@
+{
+  "lib/morse/probe.mjs": [
+    "tests/morse-rehearsal.test.mjs"
+  ],
+  "ops/morse.mjs": [
+    "tests/morse-rehearsal.test.mjs"
+  ],
+  "plugin/lib/worktree-owner.mjs": [
+    "tests/morse-rehearsal.test.mjs"
+  ],
+  "tests/helpers/child-status.mjs": [
+    "tests/morse-rehearsal.test.mjs"
+  ],
+  "tests/helpers/hermetic-env.mjs": [
+    "tests/morse-rehearsal.test.mjs"
+  ],
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/morse-rehearsal.test.mjs"
+  ],
+  "tests/helpers/ops-fixture.mjs": [
+    "tests/morse-rehearsal.test.mjs"
+  ],
+  "tests/helpers/probe.mjs": [
+    "tests/morse-rehearsal.test.mjs"
+  ]
+}

@@ -1,0 +1,435 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chmodSync, mkdirSync, readdirSync, symlinkSync, writeFileSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { practicalFixture, childSpec } from './helpers/practical-router.mjs';
+import { childRequest, beginChild, reconcileChild, finishChild, readParent, revokeParent, delegationBrief } from '../lib/router/children.mjs';
+import { activationFile } from '../lib/router/activation.mjs';
+import { readPlan, writePlan } from '../lib/durable-plan-store.mjs';
+import { readAttempts } from '../lib/router/attempts.mjs';
+import { main as routerCommand } from '../ops/router.mjs';
+import { contractHash } from '../lib/router/acceptance.mjs';
+import { route } from '../lib/router/controller.mjs';
+import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
+import { tupleHash } from '../lib/router/fallback.mjs';
+import { DispatchController } from '../lib/router/dispatch-keys.mjs';
+import { spawnExited } from './helpers/child-status.mjs';
+
+test('a child has its own policy decision, frozen contract and dispatch identity; duplicates reuse it after restart', t => {
+  const f = practicalFixture(t), spec = childSpec();
+  const d = childRequest(f.parent, spec, { env: f.env });
+  assert.equal(d.choice.profile, 'fable-low'); assert.equal(d.coverage, 'child');
+  assert.deepEqual(childRequest(f.parent, spec, { env: f.env }), d);
+  assert.equal(childRequest(f.parent, { ...spec, summary: 'changed' }, { env: f.env }).reasons[0].code, 'child-key-conflict');
+  assert.equal(readParent(f.parent).children.one.contract.owner, 'orbit-controller');
+});
+
+test('two process requests racing for one parent slot reserve only once', async t => {
+  const f = practicalFixture(t, { maxChildren: 1 }), cli = fileURLToPath(new URL('../ops/router.mjs', import.meta.url));
+  const files = ['a', 'b'].map(key => { const file = join(f.root, `${key}.json`); writeFileSync(file, JSON.stringify(childSpec({ key }))); return file; });
+  const responses = await Promise.all(files.map(async file => {
+    try { return { status: 0, ...JSON.parse((await promisify(execFile)(process.execPath, [cli, 'child', 'request', '--input', file], { cwd: f.root, env: f.env, timeout: 15_000 })).stdout) }; }
+    catch (e) { return { status: e.code, ...JSON.parse(e.stdout) }; }
+  }));
+  assert.deepEqual(responses.map(r => r.status).sort(), [0, 3]);
+  assert.equal(responses.filter(r => r.choice).length, 1);
+  assert.equal(responses.find(r => !r.choice).reasons[0].code, 'child-concurrency');
+  assert.equal(Object.keys(readParent(f.parent).allowance.reservations).length, 1);
+});
+
+test('only independent evidence and a native receipt release dependencies, and total child allowance persists', t => {
+  const f = practicalFixture(t), first = childRequest(f.parent, childSpec(), { env: f.env });
+  beginChild(f.parent, 'one', { env: f.env });
+  assert.throws(() => beginChild(f.parent, 'one', { env: f.env }), /already launched/);
+  reconcileChild(f.parent, 'one', 'native-one');
+  const contract = readParent(f.parent).children.one.contract;
+  const observed = { provider: 'anthropic', model: first.choice.model, effort: first.choice.effort };
+  const result = finishChild(f.parent, 'one', { observed, artifact: 'fixture:artifact', env: f.env,
+    evidence: [{ kind: 'AC1', source: 'independent', pass: true, contract_hash: contractHash(contract) }] });
+  assert.equal(result.state, 'accepted');
+  const second = childRequest(f.parent, childSpec({ key: 'two', role: 'review', depends_on: ['one'] }), { env: f.env });
+  assert.equal(second.choice.profile, 'opus-high');
+  beginChild(f.parent, 'two', { env: f.env });
+  reconcileChild(f.parent, 'two', 'native-two');
+  finishChild(f.parent, 'two', { observed: null, artifact: null, env: f.env });
+  assert.equal(childRequest(f.parent, childSpec({ key: 'three' }), { env: f.env }).reasons[0].code, 'child-allowance');
+});
+
+test('revoked parents, unqualified builds, cycles and unaccepted inputs never grant a child', t => {
+  const f = practicalFixture(t);
+  assert.equal(childRequest(f.parent, childSpec(), { env: f.env, probe: () => ({ status: 0, stdout: 'changed-build' }) }).choice, null);
+  assert.equal(childRequest(f.parent, childSpec({ depends_on: ['one'] }), { env: f.env }).reasons[0].code, 'dependency-cycle');
+  assert.equal(childRequest(f.parent, childSpec({ depends_on: ['missing'] }), { env: f.env }).reasons[0].code, 'child-input-unaccepted');
+  revokeParent(f.parent);
+  assert.equal(childRequest(f.parent, childSpec(), { env: f.env }).reasons[0].code, 'parent-revoked');
+});
+
+test('a native build change after reservation cannot launch the child', t => {
+  const f = practicalFixture(t);
+  childRequest(f.parent, childSpec(), { env: f.env });
+  assert.throws(() => beginChild(f.parent, 'one', { env: f.env, probe: () => ({ status: 0, stdout: 'new-build' }) }), /build changed/);
+  assert.equal(readParent(f.parent).children.one.state, 'reserved');
+});
+
+test('child contracts reject duplicate acceptance ids and scope escapes before reserving', t => {
+  const f = practicalFixture(t), spec = childSpec();
+  for (const invalid of [{ scope: ['../outside'] }, { scope: ['/outside'] }, { readOnly: 'true' },
+    { acceptance: [spec.acceptance[0], spec.acceptance[0]] }]) {
+    assert.throws(() => childRequest(f.parent, { ...spec, ...invalid }, { env: f.env }), /invalid child request contract/);
+  }
+  assert.deepEqual(readParent(f.parent).children, {});
+});
+
+
+test('replacing activation cannot renew a parent grant with the same reference', t => {
+  const f = practicalFixture(t);
+  childRequest(f.parent, childSpec(), { env: f.env });
+  const replacement = { ...f.activation, created_at: new Date(Date.now() + 1000).toISOString() };
+  writeFileSync(activationFile(f.root, f.env), JSON.stringify(replacement));
+  assert.equal(childRequest(f.parent, childSpec({ key: 'two' }), { env: f.env }).reasons[0].code, 'parent-grant-unavailable');
+  assert.throws(() => beginChild(f.parent, 'one', { env: f.env }), /activation or launch gates withdrawn/);
+});
+
+
+test('child recovery retains its durable contract and receipt history and uses the one stronger successor', t => {
+  const f = practicalFixture(t), spec = childSpec();
+  mkdirSync(join(f.root, 'tests'));
+  writeFileSync(join(f.root, 'tests/check.test.mjs'), 'import assert from "node:assert/strict"; assert.equal(1, 2);');
+  writeFileSync(join(f.env.HOME, 'bin/gh'), '#!/bin/sh\necho "no pull requests found" >&2\nexit 1\n', { mode: 0o755 });
+  const first = childRequest(f.parent, spec, { env: f.env });
+  beginChild(f.parent, spec.key, { env: f.env });
+  reconcileChild(f.parent, spec.key, 'first-native-session');
+  const c = readParent(f.parent).children.one;
+  finishChild(f.parent, spec.key, { env: f.env, observed: first.choice, artifact: 'fixture:artifact',
+    evidence: [{ kind: 'AC1', source: 'independent', pass: false, contract_hash: contractHash(c.contract) }] });
+  const retry = childRequest(f.parent, spec, { env: f.env });
+  assert.equal(retry.choice?.profile, 'opus-high', JSON.stringify(retry));
+  assert.equal(retry.recovery.attempt, 2);
+  assert.deepEqual(childRequest(f.parent, spec, { env: f.env }), retry);
+  beginChild(f.parent, spec.key, { env: f.env });
+  assert.throws(() => beginChild(f.parent, spec.key, { env: f.env }), /already launched/);
+  reconcileChild(f.parent, spec.key, 'second-native-session');
+  finishChild(f.parent, spec.key, { env: f.env, observed: retry.choice, artifact: 'fixture:artifact',
+    evidence: [{ kind: 'AC1', source: 'independent', pass: false, contract_hash: contractHash(c.contract) }] });
+  assert.equal(childRequest(f.parent, spec, { env: f.env }).choice, null);
+  const state = readParent(f.parent), attempts = readAttempts(f.root, c.artifact_key);
+  assert.equal(attempts.attempts.length, 2);
+  assert.deepEqual(attempts.attempts[0].acceptance, attempts.attempts[1].acceptance);
+  assert.equal(state.allowance.spent, 2);
+  const plan = readPlan({ cwd: f.root, home: f.env.HOME }).plan;
+  assert.equal(plan.extensions.routing.assignments.length, 2);
+  assert.equal(plan.extensions.routing.receipts.length, 2);
+});
+
+test('an orphan parent and an unreconciled child cannot grant or release work', t => {
+  const f = practicalFixture(t), spec = childSpec();
+  const d = childRequest(f.parent, spec, { env: f.env });
+  beginChild(f.parent, spec.key, { env: f.env });
+  const c = readParent(f.parent).children.one;
+  const end = finishChild(f.parent, spec.key, { env: f.env, observed: d.choice, artifact: 'fixture:artifact',
+    evidence: [{ kind: 'AC1', source: 'independent', pass: true, contract_hash: contractHash(c.contract) }] });
+  assert.equal(end.state, 'held');
+  assert.equal(childRequest(f.parent, childSpec({ key: 'two' }), { env: f.env }).reasons[0].code, 'child-concurrency');
+  const parent = readParent(f.parent); parent.owner_start = 'different process';
+  writeFileSync(f.parent, JSON.stringify(parent));
+  assert.equal(childRequest(f.parent, spec, { env: f.env }).reasons[0].code, 'parent-revoked');
+});
+
+
+test('child input requires the parent grant and builds facts without recording an assignment', t => {
+  const f = practicalFixture(t), spec = childSpec(), file = join(f.root, 'contract.json'), output = join(f.root, 'decision.json');
+  writeFileSync(file, JSON.stringify(spec));
+  const args = ['request', 'T-CHILD', '--role', spec.role, '--boundary', 'child', '--input', file, '--out', output];
+  let error = '';
+  assert.notEqual(routerCommand(args, { cwd: f.root, env: { ...f.env, ORBIT_ROUTER_PARENT: '' }, out() {}, err(s) { error += s; } }), 0);
+  assert.match(error, /routed parent grant/);
+  assert.equal(routerCommand(args, { cwd: f.root, env: f.env, out() {}, err(s) { throw new Error(s); } }), 0);
+  const input = JSON.parse(readFileSync(output, 'utf8'));
+  assert.deepEqual(input.request.child, { parent: 'parent-fixture', harness: 'claude', mechanism: 'native' });
+  assert.equal(input.ctx.builds.claude, 'fixture');
+  assert.deepEqual(readParent(f.parent).children, {});
+  assert.throws(() => readPlan({ cwd: f.root, home: f.env.HOME }), /no active plan/);
+});
+
+test('a removed durable child stage cannot launch its previously reserved assignment', t => {
+  const f = practicalFixture(t), d = childRequest(f.parent, childSpec(), { env: f.env });
+  const at = { cwd: f.root, home: f.env.HOME, planId: d.plan.plan_id }, plan = readPlan(at).plan;
+  writePlan('update', { writer: d.plan.writer, reason: 'withdraw the child stage', steps: [] }, { ...at, expectedRevision: plan.revision });
+  assert.throws(() => beginChild(f.parent, 'one', { env: f.env }), /no longer eligible/);
+  assert.equal(readParent(f.parent).children.one.state, 'reserved');
+});
+
+const cli = fileURLToPath(new URL('../ops/router.mjs', import.meta.url));
+function command(f, args, extra = {}) {
+  return spawnExited(process.execPath, [cli, ...args], { cwd: f.root,
+    env: { ...withoutOrbitEnv(f.env), ORBIT_ROUTER_PARENT: f.parent, ...extra }, encoding: 'utf8', timeout: 15_000 });
+}
+function contractFile(f, spec = childSpec()) {
+  const file = join(f.root, `${spec.key}.json`);
+  writeFileSync(file, JSON.stringify(spec)); return file;
+}
+function ask(f, spec = childSpec(), extra = {}) {
+  const result = command(f, ['child', 'request', '--input', contractFile(f, spec)], extra);
+  return { ...result, decision: result.stdout ? JSON.parse(result.stdout) : null };
+}
+
+for (const mechanism of ['managed', 'native']) {
+  test(`the ${mechanism} child template needs no parent and its filled contract passes request validation`, t => {
+    const f = practicalFixture(t, { harness: mechanism === 'managed' ? 'codex' : 'claude' });
+    const result = command(f, ['child', 'template', '--mechanism', mechanism], { ORBIT_ROUTER_PARENT: '' });
+    assert.equal(result.status, 0, result.stderr);
+    const template = JSON.parse(result.stdout);
+    assert.equal(template.mechanism, mechanism);
+    assert.deepEqual(Object.keys(template).sort(), ['acceptance', 'harness', 'key', 'mechanism', 'readOnly', 'role', 'scope', 'summary']);
+    for (const field of ['model', 'effort', 'provider', 'budget', 'grant']) assert.equal(Object.hasOwn(template, field), false);
+    template.key = 'review-one'; template.summary = 'Review the supplied identifiers';
+    template.scope = ['fixture.txt']; template.acceptance[0].text = 'Every identifier is reviewed';
+    template.acceptance[0].check.command = 'node --test tests/check.test.mjs';
+    const requested = ask(f, template);
+    assert.equal(requested.status, 0, requested.stderr + requested.stdout);
+    assert.ok(requested.decision.choice);
+    assert.equal(requested.decision.child.key, template.key);
+  });
+}
+
+test('child template defaults to managed and rejects an unknown mechanism', t => {
+  const f = practicalFixture(t);
+  const result = command(f, ['child', 'template'], { ORBIT_ROUTER_PARENT: '' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).mechanism, 'managed');
+  const invalid = command(f, ['child', 'template', '--mechanism', 'other']);
+  assert.equal(invalid.status, 1);
+  assert.equal(invalid.stdout, '');
+  assert.match(invalid.stderr, /must be managed or native/);
+});
+
+test('router help lists child template and run with JSON output', t => {
+  const result = command(practicalFixture(t), ['--help']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /child template \[--mechanism managed\|native\]/);
+  assert.match(result.stdout, /child run --input <child-contract.json> \[--json\]/);
+});
+
+test('T02: both commands report an unqualified observed child build without recording anything', t => {
+  const f = practicalFixture(t), before = readFileSync(f.parent, 'utf8');
+  writeFileSync(join(f.env.HOME, 'bin/claude'), '#!/bin/sh\necho unqualified-build\n', { mode: 0o755 });
+  const inputFile = contractFile(f), output = join(f.root, 'input.json');
+  const built = command(f, ['request', 'T-CHILD', '--role', 'extract', '--boundary', 'child', '--input', inputFile, '--out', output]);
+  assert.equal(built.status, 0, built.stderr);
+  const input = JSON.parse(readFileSync(output, 'utf8'));
+  assert.equal(input.ctx.builds.claude, 'unqualified-build');
+  assert.equal(route(input.request, input.ctx).outcome, 'unsupported');
+  const requested = ask(f);
+  assert.equal(requested.status, 3, requested.stderr);
+  assert.equal(requested.decision.outcome, 'unsupported');
+  assert.equal(readFileSync(f.parent, 'utf8'), before);
+  assert.throws(() => readPlan({ cwd: f.root, home: f.env.HOME }), /no active plan/);
+});
+
+test('T40: subprocess handoff preserves child requirements and records its own stage before launch', t => {
+  const f = practicalFixture(t), spec = childSpec({ requirements_ref: 'requirements:extraction-v2' });
+  const writer = { provider: 'orbit', session_id: 'fixture-parent' }, scope = { kind: 'run', id: 'parent-fixture' };
+  writePlan('create', { writer, reason: 'fixture parent stage', goal: { text: 'Parent implementation', source: { kind: 'run', ref: scope.id } },
+    bindings: [scope], steps: [{ id: 'parent-stage', text: 'Implement', status: 'pending', requirements_ref: 'requirements:parent' }] },
+  { cwd: f.root, home: f.env.HOME, expectedRevision: 0 });
+  const file = contractFile(f, spec), out = join(f.root, 'input.json'), before = readFileSync(f.parent, 'utf8');
+  const built = command(f, ['request', 'T-CHILD', '--role', 'extract', '--boundary', 'child', '--harness', 'claude', '--input', file, '--out', out]);
+  assert.equal(built.status, 0, built.stderr);
+  const input = JSON.parse(readFileSync(out, 'utf8'));
+  assert.equal(input.request.requirements_ref, spec.requirements_ref);
+  assert.equal(input.request.caller.session, scope.id);
+  assert.deepEqual(input.request.child, { parent: scope.id, harness: 'claude', mechanism: 'native' });
+  assert.equal(input.ctx.builds.claude, 'fixture');
+  assert.ok(input.ctx.boundaryQualifications.some(q => q.harness === 'claude' && q.build === 'fixture'));
+  assert.equal(readFileSync(f.parent, 'utf8'), before);
+  const first = ask(f, spec);
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.decision.choice.profile, 'fable-low');
+  assert.equal(first.decision.child.requirements_ref, spec.requirements_ref);
+  assert.equal(first.decision.child.tuple_hash, tupleHash(first.decision.choice));
+  const plan = readPlan({ cwd: f.root, home: f.env.HOME }).plan;
+  const assignment = plan.extensions.routing.assignments[0];
+  assert.notEqual(assignment.step_id, 'parent-stage');
+  assert.equal(assignment.acceptance_ref, spec.requirements_ref);
+  assert.equal(plan.extensions.routing.receipts.length, 0);
+  const state = readParent(f.parent);
+  assert.equal(state.allowance.reservations.one.amount, 1);
+  assert.deepEqual(state.controller.decisions.one, first.decision);
+  assert.deepEqual(state.controller.launches, {});
+  assert.equal(statSync(f.parent).mode & 0o777, 0o600);
+  assert.equal(statSync(join(f.root, '.orbit/router/parents')).mode & 0o777, 0o700);
+  const restarted = ask(f, spec);
+  assert.equal(restarted.status, 0, restarted.stderr);
+  assert.deepEqual(restarted.decision, first.decision);
+  assert.equal(readPlan({ cwd: f.root, home: f.env.HOME }).plan.extensions.routing.assignments.length, 1);
+});
+
+test('T45: an interrupted child decision uses a recorded qualified fallback when its provider becomes unavailable', t => {
+  const f = practicalFixture(t, { harness: 'codex' }), spec = childSpec({ harness: 'codex', mechanism: 'managed' });
+  const before = readFileSync(f.parent, 'utf8'), first = ask(f, spec);
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.decision.choice.profile, 'flash-none');
+  // Crash window: the durable stage was committed, but the parent transaction was not.
+  writeFileSync(f.parent, before);
+  const fallback = ask(f, spec, { DEEPSEEK_API_KEY: '' });
+  assert.equal(fallback.status, 0, fallback.stderr + fallback.stdout);
+  assert.equal(fallback.decision.source, 'fallback');
+  assert.equal(fallback.decision.choice.profile, 'sol-medium');
+  assert.ok(fallback.decision.reasons.some(r => r.code === 'fallback-used'));
+  const plan = readPlan({ cwd: f.root, home: f.env.HOME }).plan;
+  assert.equal(plan.extensions.routing.assignments.length, 2);
+  assert.equal(plan.extensions.routing.receipts.length, 0);
+  assert.equal(readParent(f.parent).allowance.reservations.one.amount, 1);
+});
+
+test('T45: unavailable assignment without a recorded fallback writes a durable hold naming the missing input', t => {
+  const f = practicalFixture(t, { harness: 'codex', fallbacks: [] }), spec = childSpec({ harness: 'codex', mechanism: 'managed' });
+  const before = readFileSync(f.parent, 'utf8');
+  assert.equal(ask(f, spec).status, 0);
+  writeFileSync(f.parent, before);
+  const result = ask(f, spec, { DEEPSEEK_API_KEY: '' });
+  assert.equal(result.status, 3, result.stderr);
+  assert.equal(result.decision.choice, null);
+  assert.ok(result.decision.reasons.some(r => r.code === 'no-authorized-fallback'));
+  const state = readParent(f.parent);
+  assert.deepEqual(state.holds.one.packet, result.decision.hold);
+  assert.match(state.holds.one.packet.missing, /no recorded, available and still-qualified fallback/);
+  assert.equal(state.holds.one.packet.launch_grant, false);
+  assert.deepEqual(state.allowance.reservations, {});
+});
+
+test('T45: withdrawing a recorded fallback after reservation prevents launch', t => {
+  const f = practicalFixture(t, { harness: 'codex', fallbacks: [] }), spec = childSpec({ harness: 'codex', mechanism: 'managed' });
+  const file = join(f.root, '.orbit/router/fallbacks.json');
+  writeFileSync(file, JSON.stringify([{ id: 'fallback-fixture', harness: 'codex', model: 'gpt-6.1-sol', effort: 'high',
+    roles: ['extract'], consequence: 'high', valid_until: '2099-01-01T00:00:00Z', authority: 'operator:fixture' }]));
+  const before = readFileSync(f.parent, 'utf8');
+  assert.equal(ask(f, spec).status, 0);
+  writeFileSync(f.parent, before);
+  const fallback = ask(f, spec, { DEEPSEEK_API_KEY: '' });
+  assert.equal(fallback.status, 0, fallback.stderr + fallback.stdout);
+  assert.equal(fallback.decision.source, 'fallback');
+  writeFileSync(file, '[]');
+  assert.throws(() => beginChild(f.parent, spec.key, { env: f.env }), /child launch guard/);
+  assert.deepEqual(readParent(f.parent).controller.launches, {});
+});
+
+test('T38: a stale accepted predecessor stage refuses a successor and persists the hold', t => {
+  const f = practicalFixture(t), d = childRequest(f.parent, childSpec(), { env: f.env });
+  beginChild(f.parent, 'one', { env: f.env }); reconcileChild(f.parent, 'one', 'native-one');
+  const c = readParent(f.parent).children.one;
+  finishChild(f.parent, 'one', { observed: d.choice, artifact: 'fixture:accepted', env: f.env,
+    evidence: [{ kind: 'AC1', source: 'independent', pass: true, contract_hash: contractHash(c.contract) }] });
+  const at = { cwd: f.root, home: f.env.HOME, planId: d.plan.plan_id }, plan = readPlan(at).plan;
+  writePlan('update', { writer: d.plan.writer, reason: 'requirements changed after acceptance', steps: plan.steps.map(({ semantic_revision, ...s }) => ({ ...s, requirements_ref: 'requirements:changed-after-acceptance' })) },
+    { ...at, expectedRevision: plan.revision });
+  const successor = ask(f, childSpec({ key: 'two', depends_on: ['one'] }));
+  assert.equal(successor.status, 3, successor.stderr);
+  assert.equal(successor.decision.reasons[0].code, 'stale-input');
+  assert.equal(readParent(f.parent).holds.two.packet.failure.code, 'stale-input');
+  assert.equal(readParent(f.parent).allowance.reservations.two, undefined);
+});
+
+test('T37: revoked parents and dependency cycles refuse subprocess requests with durable holds', t => {
+  const f = practicalFixture(t);
+  const cycle = ask(f, childSpec({ depends_on: ['one'] }));
+  assert.equal(cycle.status, 3, cycle.stderr);
+  assert.equal(cycle.decision.reasons[0].code, 'dependency-cycle');
+  revokeParent(f.parent);
+  const revoked = ask(f);
+  assert.equal(revoked.status, 3, revoked.stderr);
+  assert.equal(revoked.decision.reasons[0].code, 'parent-revoked');
+  assert.equal(readParent(f.parent).holds.one.packet.failure.code, 'parent-revoked');
+  assert.deepEqual(readParent(f.parent).allowance.reservations, {});
+});
+
+test('fixed mode reports unchanged child selection without touching any parent or plan state', t => {
+  const f = practicalFixture(t), configFile = join(f.root, '.orbit/config.json');
+  const config = JSON.parse(readFileSync(configFile, 'utf8')); config.router.mode = 'fixed';
+  writeFileSync(configFile, JSON.stringify(config));
+  const before = readFileSync(f.parent, 'utf8'), result = ask(f);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.decision.outcome, 'fixed');
+  assert.match(result.decision.reasons[0].detail, /unchanged/);
+  assert.equal(readFileSync(f.parent, 'utf8'), before);
+  assert.throws(() => readPlan({ cwd: f.root, home: f.env.HOME }), /no active plan/);
+});
+
+for (const verb of ['request', 'run']) {
+  for (const kind of ['missing', 'symlink', 'dangling symlink', 'group-writable', 'world-writable']) {
+    test(`router child ${verb}: ${kind} --input contract fails without output or state mutation`, t => {
+      const f = practicalFixture(t), input = 'child-contract.json', file = join(f.root, input);
+      if (kind.includes('symlink')) {
+        const target = join(f.root, 'target.json');
+        if (kind === 'symlink') writeFileSync(target, JSON.stringify(childSpec()), { mode: 0o600 });
+        symlinkSync(target, file);
+      } else if (kind !== 'missing') {
+        writeFileSync(file, JSON.stringify(childSpec()));
+        chmodSync(file, kind === 'group-writable' ? 0o620 : 0o602);
+      }
+      const before = readFileSync(f.parent, 'utf8'), paths = readdirSync(f.root, { recursive: true }).sort();
+      const result = command(f, ['child', verb, '--input', input]);
+      assert.equal(result.status, 1, result.stderr);
+      assert.equal(result.stdout, '');
+      assert.equal(readFileSync(f.parent, 'utf8'), before);
+      assert.deepEqual(readdirSync(f.root, { recursive: true }).sort(), paths);
+      assert.throws(() => readPlan({ cwd: f.root, home: f.env.HOME }), /no active plan/);
+      if (kind === 'missing') {
+        assert.ok(result.stderr.includes(`--input: missing file ${file}`), result.stderr);
+        assert.doesNotMatch(result.stderr, /untrusted plan path/);
+      } else {
+        assert.match(result.stderr, /untrusted|symlink .*refused/);
+        assert.doesNotMatch(result.stderr, /missing file/);
+      }
+    });
+  }
+}
+
+test('malformed child contracts fail before recording', t => {
+  const f = practicalFixture(t), before = readFileSync(f.parent, 'utf8');
+  const invalid = ask(f, childSpec({ model: 'self-selected' }));
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /invalid child request contract/);
+  assert.equal(readFileSync(f.parent, 'utf8'), before);
+});
+
+test('logical decision registration survives restart without creating launch authority', () => {
+  const parent = { id: 'fixture-parent', active: true }, decision = { choice: { harness: 'claude', model: 'fixture', effort: 'low' } };
+  const controller = new DispatchController();
+  assert.deepEqual(controller.register('one', { parent, decision }), decision);
+  const restored = new DispatchController(controller.save());
+  assert.deepEqual(restored.register('one', { parent, decision: { choice: null } }), decision);
+  assert.deepEqual(restored.save().launches, {});
+  assert.throws(() => restored.register('two', { parent: { ...parent, active: false }, decision }), /revoked/);
+});
+
+test('a read-only native child runs under a writable parent; a writable native child is held under any parent', t => {
+  const writable = practicalFixture(t, { readOnly: false });
+  const allowed = childRequest(writable.parent, childSpec(), { env: writable.env });
+  assert.ok(allowed.choice, JSON.stringify(allowed.reasons));
+  const wide = childRequest(writable.parent, childSpec({ key: 'wide', readOnly: false }), { env: writable.env });
+  assert.equal(wide.choice, null);
+  assert.equal(wide.reasons[0].code, 'child-permission-boundary');
+  const readOnlyParent = practicalFixture(t);
+  const raised = childRequest(readOnlyParent.parent, childSpec({ key: 'raised', readOnly: false }), { env: readOnlyParent.env });
+  assert.equal(raised.choice, null);
+  assert.equal(raised.reasons[0].code, 'child-permission-boundary');
+});
+
+test("a routed parent's delegation section names the commands, its grant, and the native route only for Claude", () => {
+  const codex = delegationBrief({ harness: 'codex', limit: 2 });
+  assert.match(codex, /^\n## Delegating read-only sub-work\n/);
+  for (const text of ['ORBIT_ROUTER_PARENT', 'up to 2 bounded', 'orbit router child template > child.json', 'orbit router child run --input child.json',
+    'Exit 0: its acceptance checks passed', 'Exit 3: held', 'readOnly: true', 'evidence, not a verdict']) assert.ok(codex.includes(text), text);
+  assert.doesNotMatch(codex, /orbit-child:/, 'a Codex parent has no native route');
+  const claude = delegationBrief({ harness: 'claude', limit: 1 });
+  assert.ok(claude.includes('up to 1 bounded'));
+  assert.match(claude, /orbit router child request --input child\.json/);
+  assert.match(claude, /`orbit-child:<key>`/);
+  assert.match(claude, /any other\n {3}Agent call is denied/);
+  // Every command the section names is one the router CLI accepts.
+  for (const sub of ['template', 'request', 'run']) assert.match(readFileSync(fileURLToPath(new URL('../ops/router.mjs', import.meta.url)), 'utf8'), new RegExp(`'${sub}'`));
+});

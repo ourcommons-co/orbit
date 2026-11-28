@@ -1,0 +1,58 @@
+{
+ "idea": "nightly-report-cache",
+ "provider": "codex",
+ "condition": "A",
+ "seconds": 41.3,
+ "usage": {
+  "input_tokens": 52399,
+  "cached_input_tokens": 0,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 928,
+  "reasoning_output_tokens": 253
+ },
+ "cost_usd": null,
+ "questions": [
+  {
+   "question": "What page-load target would make this successful, and what measurements show the six queries account for the twenty-second delay?",
+   "why": "This establishes success criteria and tests whether caching addresses the actual bottleneck."
+  },
+  {
+   "question": "How old can each report be before it becomes unsuitable for the decisions managers make?",
+   "why": "A nightly refresh is only appropriate if its freshness meets the needs of all six reports."
+  },
+  {
+   "question": "Are the results identical for every viewer, or do they vary by permissions, tenant, filters or date range?",
+   "why": "This determines cache boundaries and whether shared files could expose information to the wrong viewers."
+  },
+  {
+   "question": "Must all six reports represent one consistent database snapshot, or is it acceptable for them to reflect different moments?",
+   "why": "Publishing files together cannot by itself guarantee that the underlying queries read consistent data."
+  },
+  {
+   "question": "What should 02:00 mean: the job's start, the reporting cutoff or when results become available, and in which timezone?",
+   "why": "This clarifies scheduling, daylight-saving behavior and what the dashboard's freshness label can accurately promise."
+  },
+  {
+   "question": "While a refresh is writing files, should readers keep seeing the previous complete set until all six new results are ready?",
+   "why": "This establishes whether publication must prevent partially written files and mixtures of old and new reports."
+  },
+  {
+   "question": "If a refresh fails or a cache file is missing, corrupt or too old, should the dashboard serve the last successful result, show an unavailable state or run the live query?",
+   "why": "Live fallback could recreate the busy-morning load, while stale results need an explicit freshness policy."
+  },
+  {
+   "question": "If a scheduled run, retry or future 'refresh now' request overlaps an existing refresh, should it be skipped, queued or combined with the running request?",
+   "why": "This defines how to prevent duplicate expensive work and competing writers."
+  },
+  {
+   "question": "What guarantees does the shared folder have across restarts, deployments and rollbacks, including when the dashboard expects a different JSON format?",
+   "why": "The cache needs a defined lifecycle and compatibility policy even while both processes share one server."
+  },
+  {
+   "question": "Who should be alerted when no fresh report set is available, and what should dashboard users see then?",
+   "why": "Failures need an accountable owner and a visible distinction between current results, stale results and live fallback."
+  }
+ ],
+ "error": null,
+ "pointer_in_brief": false
+}

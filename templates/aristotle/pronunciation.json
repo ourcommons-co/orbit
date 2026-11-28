@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "entries": [
+    { "term": "CLI", "say": "command line interface" },
+    { "term": "SQL", "say": "sequel" },
+    { "term": "API", "say": "A P I" },
+    { "term": "JSON", "say": "jay son" }
+  ]
+}

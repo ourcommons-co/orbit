@@ -1,0 +1,1415 @@
+#!/usr/bin/env node
+// drain.mjs: `orbit drain <EN-id>` (T-MW1M7LR0RHTS, docs/DRAIN.md). Works through an initiative's member tasks while
+// the operator is away, by dispatching each one headless as it becomes free. The loop makes no model call: it reads,
+// picks, launches `orbit dispatch <id> --headless` and records.
+//
+//   orbit drain <EN-id> [--workers n] [--provider claude|codex|mirror] [--budget-usd n] [--wall-clock-hours n] [--hard] [--land-routes] [--json]
+//       run the loop until nothing in scope is free and nothing is live, then write REPORT.md and report.json.
+//       Exit 0 when every task in scope landed, 1 when the report names tasks that did not, 2 when it refuses to start.
+//   orbit drain <EN-id> --check [--json]
+//       what the next tick would do, from the backlog as the main checkout holds it, with the compiled order beside it
+//       (ops/plan_compile.mjs) and the projected plans (ops/plan_select.mjs). Launches nothing and writes only that order's
+//       domain and problem text, <state>/plan/<drain id>/.
+//
+// Each tick, in order: bring the main checkout level with origin/<base> (the sync a dispatch does); read the backlog
+// fresh; take the scope (the initiative's delivery-map members, delivery_map.mjs, plus every task whose origin names
+// this drain); judge each task (classify, below); order the launchable ones most-unblocking first, then by mint
+// order; start up to workers minus live, each launch 5 s apart, holding while the machine's load or CI capacity
+// refuses. STOP in the state folder stops new launches and lets live runs finish; --budget-usd, --wall-clock-hours
+// and the fold-in bound only warn unless --hard, when they stop launches as STOP does.
+//
+// The pre-launch protocol (docs/DRAIN.md), in order: an open pull request or a worktree with commits for the task
+// (hand-out's holds); the kind and its required tags (incompleteFields); dependencies DONE; load and headroom; `orbit
+// plan validate` (planVerdict). The first failure holds the task with that step named, logged once per change. The
+// launch then has the dispatch create the plan bound task:<id>, with the criteria as its steps (planInput).
+//
+// State, in <state>/drain/<drain id>/ (<state> is $ORBIT_STATE_DIR, else <main checkout>/.orbit; the drain id is the
+// initiative's id in lower case, so a rerun of the same command resumes):
+//   drain.json       initiative, grant, grant_sha256, limits, started, resumed, ticks and last_tick (the heartbeat),
+//                    ended, pid, and phases: the phase stash, task to { phase, n, at, run, run_dir, worktree } while a
+//                    launch is `launching` or `dispatched-awaiting-report`, so a restart resumes that run (settle);
+//                    projected_plans: the top three plans by rollouts, in shadow (projectedPlans); inbox: run to
+//                    { tip, worker }, the base each run was last told about and the worker messages already logged
+//   authorisation.md the grant as it stood when the drain started or last resumed
+//   attempts.jsonl   one row per launch: task, attempt, run, run_dir, worktree, branch, outcome. A row is written as
+//                    `launching` before the dispatch starts and settled after, so a kill between the two is found on
+//                    resume by the run folder the dispatch left (reconcile)
+//   log.jsonl        append-only events: start, resume, prelaunch, launched, refused, outcome, hold, hold-cleared,
+//                    limit-warning, stop, sync-failed, unsure, inbox, inbox-failed, gates-check, end
+//   states.json      the last tick's judgement (each task's state and reasons, the launch order, live, holding,
+//                    stop), rewritten every tick for Ops → DRAIN (ops/drain_view.mjs); nothing reads it back here
+//   notes/           the note each dispatch appends to its brief (noteFor)
+//   plans/           the plan each dispatch creates in its worktree unless one is there (planInput)
+//   STOP             the operator's: no new launches
+//   REPORT.md, report.json   written when the loop ends
+//
+// Retry eligibility is its own rule, apart from the hand-out rule (hand_out.mjs), which refuses the IN_PROGRESS,
+// IN_REVIEW and held states an unfinished attempt leaves: a task this drain launched, whose run ended without landing
+// and whose pull request is not open, is continued once in its worktree (the dispatch does that) and is failed after
+// a second such end. An open pull request is waited on and never relaunched.
+//
+// Test knobs, read from the environment: ORBIT_DRAIN_TICK_SECONDS (60), ORBIT_DRAIN_SPACING_SECONDS (5),
+// ORBIT_DRAIN_PR_WAIT_MINUTES (90).
+import { drainStartupInterrupted, releaseStartup } from '../lib/activation-entry.mjs';
+import { lifetimeUpdateFreeze } from '../lib/run-update-freeze.mjs';
+import { acquireActivation } from '../lib/update-gate.mjs';
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { loadProject, mainCheckout, readConfig } from '../plugin/lib/config.mjs';
+import { landerState } from '../plugin/lib/lander-state.mjs';
+import { writeAtomic } from '../plugin/lib/state.mjs';
+import { TASK_FILE, parseTask, unblockers } from '../lib/backlog-source.mjs';
+import { isMain } from '../lib/is-main.mjs';
+import { replaceTaskStatus } from '../lib/durable-plan-dispatch.mjs';
+import { readStateRecord } from '../lib/state-record.mjs';
+import { readLaunches } from '../lib/router/launch-log.mjs';
+import { readActivation, readActivationRecord } from '../lib/router/activation.mjs';
+import { budgetSummary } from '../lib/router/budget.mjs';
+import { profileById } from '../lib/router/profiles.mjs';
+import { refusalText, refusedSkills } from '../lib/router/skill-refusals.mjs';
+import { appendEnvelope, changedUnder, INBOX_DELIVERY, mainMovedText, orbitNotice, planRevision, readInbox, WORKER_KINDS } from '../lib/inbox.mjs';
+import { ciState } from '../lib/status.mjs';
+import { backlogOf, ledger, taskIdsIn, validDrainId } from './backlog_cli.mjs';
+import { deliveryMap } from './delivery_map.mjs';
+import { handOut as defaultHandOut } from './hand_out.mjs';
+import { readiness } from './readiness.mjs';
+import { publishRoutes } from './drain_routes.mjs';
+import { GEMINI_PROFILES, listRuns, pinnedProfileReady, runOver } from './dispatch_headless.mjs';
+
+// SIGHUP is a closed terminal tab; use the same signals for setup and cleanup.
+const DRAIN_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+const DRAIN_PROVIDERS = ['claude', 'codex', 'mirror', 'antigravity', 'auto'];
+const HERE = dirname(fileURLToPath(import.meta.url));
+export const DEFAULTS = Object.freeze({ workers: 2, provider: 'claude', tickSeconds: 60, spacingSeconds: 5, prWaitMinutes: 90, refusals: 3, launchGraceMinutes: 10, unsureTicks: 5 });
+
+/** The drain's id: its initiative's id in lower case, so the same command finds the same state folder. */
+export const drainIdOf = (initiative) => String(initiative ?? '').toLowerCase();
+
+// An id is its type code, a dash, then eight characters of mint time and four random ones (backlog_cli.mjs newId),
+// so the part after the dash sorts in mint order whatever the type.
+const mintKey = (id) => String(id).slice(String(id).indexOf('-') + 1);
+const byMint = (a, b) => mintKey(a).localeCompare(mintKey(b)) || String(a).localeCompare(String(b));
+
+/**
+ * The drain's scope over every task row (backlog/ and its archive): the initiative's delivery-map members, then the
+ * tasks whose origin names this drain (minted by an agent it dispatched), in mint order. null when the initiative is
+ * not among the rows; `missing` lists members found in neither folder.
+ */
+export function scopeOf(all, initiativeId, drainId = drainIdOf(initiativeId)) {
+  const map = deliveryMap(initiativeId, all);
+  if (!map) return null;
+  const self = String(map.id).toUpperCase();
+  const members = map.members.map((m) => m.id).filter((id) => id !== self);
+  const seen = new Set([self, ...members]);
+  const folded = all.filter((r) => r.origin?.by === 'agent' && r.origin.via === 'drain' && r.origin.drain === drainId && !seen.has(r.id)).map((r) => r.id).sort(byMint);
+  return { initiative: { id: map.id, title: map.title, status: map.status }, members, folded, missing: map.missing.filter((id) => id !== self) };
+}
+
+// The hand-out reasons that also stop a continuation: the task itself changed on the base (closed, blocked, deferred,
+// handed to the operator, or a dependency reopened). in_progress, in_review and held are what an attempt leaves.
+const STOPS_RETRY = new Set(['not_found', 'closed', 'blocked', 'deferred', 'owned_by_operator', 'unmet_dependencies']);
+const COUNTED = new Set(['live', 'ended', 'landed']);   // attempt rows that are a launch that happened
+const ALIVE = new Set(['free', 'retry', 'running', 'waiting-pr', 'waiting']);
+// The phase stash's states (drain.json): the launch has begun, then the dispatch has named its run.
+const LAUNCHING = 'launching', DISPATCHED = 'dispatched-awaiting-report';
+// The label a worker applies to hand its pull request to the lander (batches/DRAIN-NOTE.md, docs/LAND.md).
+const PIN_LABEL = 'ready-to-land';
+// A readiness reason's front-matter field, for the code incomplete(<field>).
+const FIELD_OF = { readiness_unknown: 'acceptance_criteria', no_criteria: 'acceptance_criteria', kind_missing: 'kind', kind_unknown: 'kind', uncovered: 'covers', template_default: 'check', check_blank: 'check', exit_invalid: 'check' };
+
+/** Why a task's fields stop a launch (ops/readiness.mjs): [{ code: 'incomplete(<field>)', detail }], [] when it may launch. */
+export const incompleteFields = (row, options) => readiness(row, options).reasons.map((r) => ({ code: `incomplete(${FIELD_OF[r.code] ?? r.code})`, detail: r.criterion == null ? r.detail : `${r.criterion}: ${r.detail}` }));
+
+/**
+ * Judge every task in scope for one tick. Pure: the caller gathers the rows, the attempts (their outcomes already
+ * read back from the run folders), the holds and the open pull requests.
+ *   landed      DONE on the base
+ *   running     an attempt of this drain is live
+ *   waiting-pr  its run ended and a pull request is open (or its pull requests could not be read): waited on
+ *               for prWaitMs after the run ended, never relaunched. One labelled ready-to-land while no lander will
+ *               take it (landing.authority is not lander, or no lander runs) has the reason pinned_no_lander
+ *   retry       its one run ended without landing and no pull request is open: eligible for the one continuation
+ *   failed      two runs ended without landing
+ *   free        never launched, and the hand-out rule says free
+ *   waiting     never launched, held back only by dependencies in scope that can still land
+ *   blocked     everything else, with the reasons; an unmet dependency names the task and why it will not land here
+ * A task held by a pre-launch check carries that check's step (existence, fields, dependencies, plan): the first that
+ * fails, in that order. planHolds(id) is the reason `orbit plan validate` held it, once the launch has asked.
+ * landing is the project's landing.authority and whether this machine's lander is running (lander-state.mjs).
+ * @returns {Map<string, {id, state, step?: string, reasons: {code, detail}[], prs?: object[]}>}
+ */
+export function classify({ scope, rows, statusOf, attempts = [], holds = () => [], prs = { error: null, open: () => [] }, merged = () => null, refusals = () => 0,
+  planHolds = () => null, requireSpec = false, now = Date.now(), prWaitMs = DEFAULTS.prWaitMinutes * 60_000, rule = defaultHandOut, maxRefusals = DEFAULTS.refusals,
+  landing = { authority: null, running: false } } = {}) {
+  const ids = [...scope.members, ...scope.folded, ...(scope.kept ?? [])], inScope = new Set(ids);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const out = new Map();
+  const set = (id, state, reasons = [], extra = {}) => out.set(id, { id, state, reasons, ...extra });
+  for (const id of ids) {
+    const row = byId.get(id) ?? null;
+    if (!row) { set(id, 'blocked', [{ code: 'not_found', detail: 'in neither the backlog folder nor its archive' }]); continue; }
+    if (row.status === 'DONE') { set(id, 'landed'); continue; }
+    const mine = attempts.filter((a) => a.task === id && COUNTED.has(a.outcome));
+    // A row still at `launching` is a dispatch that may yet start its run (the loop was killed mid-launch).
+    if (mine.some((a) => a.outcome === 'live') || attempts.some((a) => a.task === id && a.outcome === 'launching')) { set(id, 'running'); continue; }
+    const refused = refusals(id) >= maxRefusals
+      ? [{ code: 'dispatch_refused', detail: `the dispatch refused it ${refusals(id)} times in a row: ${refusals.last?.(id) ?? 'no reason given'}` }] : null;
+    if (mine.length) {
+      const last = mine.at(-1), landedPr = merged(id);
+      // Open by the list of open pull requests, or by its own branch's pull request when the list missed it.
+      const open = prs.open(id).length ? prs.open(id) : landedPr?.state === 'OPEN' ? [landedPr] : [];
+      const unread = prs.error ?? landedPr?.error ?? null;
+      if (open.length || unread) {
+        const waited = now - Date.parse(last.ended ?? last.at);
+        // Pinned for a lander that will not take it: a worker's error under agents, a stopped lander under lander.
+        const pinned = open.find((p) => p.labels?.includes(PIN_LABEL));
+        if (pinned && (authorityOf(landing) !== 'lander' || !landing.running)) {
+          const detail = `pull request #${pinned.number} is labelled ${PIN_LABEL} for a lander that is not running (${authorityOf(landing) === 'lander' ? 'landing.authority lander, no lander running' : 'landing.authority agents'}): it waits for a lander or the operator`;
+          const extra = { prs: open, pinned: { number: pinned.number, head: pinned.head ?? null } };
+          if (waited <= prWaitMs) set(id, 'waiting-pr', [{ code: 'pinned_no_lander', detail }], extra);
+          else set(id, 'blocked', [{ code: 'pinned_no_lander', detail: `${detail}, ${Math.round(waited / 60_000)} min after its run ended` }], extra);
+          continue;
+        }
+        const what = open.length ? `pull request ${open.map((p) => `#${p.number}`).join(', ')} is open` : `its pull requests could not be read (${unread})`;
+        if (waited <= prWaitMs) set(id, 'waiting-pr', [{ code: 'open_pull_request', detail: `${what}: waited on, never relaunched` }], { prs: open });
+        else set(id, 'blocked', [{ code: 'open_pull_request', detail: `${what} ${Math.round(waited / 60_000)} min after its run ended: it needs the operator` }], { prs: open });
+        continue;
+      }
+      // Its pull request merged and the base still holds the task open: the work landed without its closure.
+      if (landedPr?.state === 'MERGED') { set(id, 'blocked', [{ code: 'merged_not_closed', detail: `pull request #${landedPr.number} merged but the task is ${row.status} on the base: it needs the operator` }]); continue; }
+      if (last.paid_bound) { set(id, 'blocked', [{ code: 'paid_bound', detail: last.paid_bound_detail ?? 'Google paid allowance depleted' }]); continue; }
+      if (mine.length >= 2) { set(id, 'failed'); continue; }
+      const stops = rule(row, { statusOf, holds: [] }).reasons.filter((r) => STOPS_RETRY.has(r.code));
+      const fields = incompleteFields(row, { requireSpec });
+      if (stops.length) set(id, 'blocked', stops);
+      else if (fields.length) set(id, 'blocked', fields, { step: 'fields' });
+      else if (planHolds(id)) set(id, 'blocked', [planHolds(id)], { step: 'plan' });
+      else if (refused) set(id, 'blocked', refused);
+      else set(id, 'retry');
+      continue;
+    }
+    const verdict = rule(row, { statusOf, holds: holds(id) });
+    // Existence and the hand-out's other refusals come first, then the fields; only then do dependencies wait.
+    const fields = verdict.reasons.some((r) => r.code !== 'unmet_dependencies') ? [] : incompleteFields(row, { requireSpec });
+    if (fields.length) set(id, 'blocked', fields, { step: 'fields' });
+    else if (!verdict.free) set(id, 'held', verdict.reasons, { step: verdict.reasons.every((r) => r.code === 'unmet_dependencies') ? 'dependencies' : 'existence' });
+    else if (planHolds(id)) set(id, 'blocked', [planHolds(id)], { step: 'plan' });
+    else if (refused) set(id, 'blocked', refused);
+    else set(id, 'free');
+  }
+  // A task held back only by dependencies waits while each of them is in scope and can still land here.
+  const unmetOf = (id) => (byId.get(id)?.depends_on ?? []).filter((d) => statusOf(d) !== 'DONE');
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const s of out.values()) {
+      if (s.state !== 'held' || !s.reasons.every((r) => r.code === 'unmet_dependencies')) continue;
+      if (unmetOf(s.id).every((d) => inScope.has(d) && ALIVE.has(out.get(d)?.state))) { s.state = 'waiting'; changed = true; }
+    }
+  }
+  // Whatever is still held will not start here: blocked, each unmet dependency named with where it stands.
+  const held = [...out.values()].filter((s) => s.state === 'held');
+  for (const s of held) s.state = 'blocked';
+  for (const s of held) s.reasons = s.reasons.map((r) => (r.code !== 'unmet_dependencies' ? r : dependencyReason(unmetOf(s.id), { statusOf, inScope, states: out })));
+  return out;
+}
+
+/** Why unmet dependencies hold a task, each named with where it stands: outside the scope, or its state in this drain. */
+function dependencyReason(unmet, { statusOf, inScope, states }) {
+  const pinned = (d) => (states.get(d)?.reasons ?? []).some((r) => r.code === 'pinned_no_lander') ? ' (pinned_no_lander)' : '';
+  const why = (d) => (!inScope.has(d) ? "outside this drain's scope" : `${states.get(d)?.state ?? 'unknown'} in this drain${pinned(d)}`);
+  return { code: 'unmet_dependencies', detail: unmet.map((d) => `${d} ${statusOf(d) ?? 'not found'}: ${why(d)}`).join('; '), dependencies: unmet };
+}
+
+/** Ids most-unblocking first (open tasks waiting on it, direct and transitive), then in mint order. */
+function byUnblocking(ids, openRows) {
+  const score = new Map(unblockers({ rows: openRows }).map((u) => [u.id, u.direct.length + u.transitive.length]));
+  return [...ids].sort((a, b) => (score.get(b) ?? 0) - (score.get(a) ?? 0) || byMint(a, b));
+}
+
+/** The launchable tasks in launch order. */
+export function launchOrder(states, openRows) {
+  return byUnblocking([...states.values()].filter((s) => s.state === 'free' || s.state === 'retry').map((s) => s.id), openRows);
+}
+
+/**
+ * What `orbit plan validate` means for a launch (docs/DURABLE-PLAN.md#planfence): current, or no plan yet (the dispatch
+ * creates it), passes; the first mismatch launches with the changed inputs named, so the agent replans (the loop has
+ * no model to); anything else holds, since the plan may not be acted on and the loop cannot say why it would be safe.
+ */
+export function planVerdict({ code, stdout = '', stderr = '' }) {
+  if (code === 0 || code === 4) return {};
+  let out = null;
+  try { out = JSON.parse(stdout); } catch { /* the check failed before it judged */ }
+  if (code === 3 && out?.state === 'replan-required') return { replan: out.changed ?? [] };
+  const changed = (out?.changed ?? []).map((c) => c.input).join(', ');
+  return { hold: { code: 'plan_validate', detail: out?.state === 'blocked'
+    ? `orbit plan validate: blocked, its plan still cites old ${changed}: reread them, then orbit plan update with "replan": true in that worktree`
+    : `orbit plan validate exited ${code}: ${lastLine(stderr) || 'no reason given'}` } };
+}
+
+/** The plan a launch starts with (lib/durable-plan-dispatch.mjs ensureTaskPlan): bound task:<id>, one step per criterion, the first current. */
+export function planInput(row, drainId) {
+  const seen = new Set();
+  const steps = row.acceptance_criteria.map((a, i) => {
+    const named = /^[\w.:/@+-]{1,200}$/.test(a.id ?? '') && !seen.has(String(a.id)) ? String(a.id) : `ac-${i + 1}`;
+    seen.add(named);
+    return { id: named, text: String(a.text ?? named).slice(0, 4096), status: i ? 'pending' : 'in_progress' };
+  });
+  return { writer: { provider: 'orbit', session_id: `drain-${drainId}` }, reason: `drain ${drainId} launches ${row.id}`,
+    goal: { text: `${row.id}: ${row.title}`.slice(0, 4096), source: { kind: 'task', ref: row.id } }, bindings: [{ kind: 'task', id: row.id }], steps };
+}
+
+/** The limits a drain has reached: [{ kind, detail }]. A limit warns; under --hard it stops launches as STOP does. */
+export function limitsReached({ limits, started, now = Date.now(), spendUsd = 0, members = 0, folded = 0 }) {
+  const out = [];
+  if (limits.budget_usd != null && spendUsd >= limits.budget_usd) out.push({ kind: 'budget-usd', detail: `spent USD ${spendUsd.toFixed(2)} of ${limits.budget_usd}` });
+  const hours = (now - Date.parse(started)) / 3_600_000;
+  if (limits.wall_clock_hours != null && hours >= limits.wall_clock_hours) out.push({ kind: 'wall-clock-hours', detail: `${hours.toFixed(2)} h since it started, over ${limits.wall_clock_hours}` });
+  if (folded > members) out.push({ kind: 'fold-in', detail: `${folded} folded-in task(s) outnumber the initiative's ${members} member(s)` });
+  return out;
+}
+
+/** The lines an agent listed under a "Found work" heading (a pull request body, else its final message); [] for none. */
+export function foundWork(text) {
+  const lines = String(text ?? '').split('\n');
+  const at = lines.findIndex((l) => /^#{1,6}\s*found work\b/i.test(l.trim()) || /^\*\*found work\*\*:?$/i.test(l.trim()));
+  if (at === -1) return [];
+  const out = [];
+  for (const l of lines.slice(at + 1)) {
+    if (/^#{1,6}\s/.test(l) || /^\*\*[^*]+\*\*:?$/.test(l.trim())) break;
+    const item = l.trim().replace(/^[-*]\s+/, '');
+    if (item && !/^(none|nothing|n\/a)\.?$/i.test(item)) out.push(item);
+  }
+  return out;
+}
+
+// ── state ──
+
+const readJson = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
+// A torn last line (an append in progress when the loop was killed) is skipped, as the chain reads its logs.
+const readLines = (file) => { try { return readFileSync(file, 'utf8').split('\n').flatMap((l) => { try { return l.trim() ? [JSON.parse(l)] : []; } catch { return []; } }); } catch { return []; } };
+const iso = (ms = Date.now()) => new Date(ms).toISOString();
+const lastLine = (s) => String(s ?? '').trim().split('\n').filter(Boolean).pop() ?? '';
+const readText = (file) => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
+
+/** <state>: $ORBIT_STATE_DIR, else the main checkout's .orbit, as the headless dispatch finds it. */
+export const stateRoot = (main, env = process.env) => (env.ORBIT_STATE_DIR ? resolve(env.ORBIT_STATE_DIR) : join(main, '.orbit'));
+
+function store(dir) {
+  const file = join(dir, 'attempts.jsonl');
+  let rows = readLines(file);
+  const save = () => writeAtomic(file, rows.map((r) => `${JSON.stringify(r)}\n`).join(''));
+  return {
+    rows: () => rows,
+    add(row) { rows = [...rows, { n: rows.length + 1, ...row }]; save(); return rows.at(-1); },
+    set(n, patch) { rows = rows.map((r) => (r.n === n ? { ...r, ...patch } : r)); save(); return rows.find((r) => r.n === n); },
+  };
+}
+
+const run = (cmd, args, { cwd, env, input } = {}) => new Promise((done) => {
+  let stdout = '', stderr = '';
+  let child;
+  try { child = spawn(cmd, args, { cwd, env, stdio: [input == null ? 'ignore' : 'pipe', 'pipe', 'pipe'] }); }
+  catch (e) { done({ code: 127, stdout, stderr: e.message }); return; }
+  child.stdout.on('data', (d) => { stdout += d; });
+  child.stderr.on('data', (d) => { stderr += d; });
+  child.on('error', (e) => done({ code: 127, stdout, stderr: stderr || e.message }));
+  child.on('close', (code) => done({ code: code ?? 1, stdout, stderr }));
+  if (input != null) child.stdin.end(input);
+});
+
+// ── what one tick reads ──
+
+/** `git worktree list --porcelain` from the main checkout: every other worktree, with its branch and the task ids it names. */
+function worktrees(main) {
+  const r = spawnSync('git', ['-C', main, 'worktree', 'list', '--porcelain'], { encoding: 'utf8' });
+  if (r.status !== 0) return Object.assign([], { error: lastLine(r.stderr) || `git worktree list exited ${r.status}` });
+  return r.stdout.split(/\n\n+/).flatMap((block) => {
+    const path = /^worktree (.+)$/m.exec(block)?.[1]; // safety-allow: regular-expression match, no child process
+    if (!path || resolve(path) === resolve(main)) return [];
+    const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null; // safety-allow: regular-expression match, no child process
+    return [{ path, branch, ids: taskIdsIn(`${branch ?? ''} ${basename(path)}`) }];
+  });
+}
+
+/** A worktree's work the base lacks, as the batch pre-flight counts it (chain/ready.mjs): commits ahead and changed files. */
+function worktreeWork(main, base, w) {
+  // --no-optional-locks: git status would otherwise refresh the index, holding index.lock under whoever works there.
+  const status = spawnSync('git', ['--no-optional-locks', '-C', w.path, 'status', '--porcelain'], { encoding: 'utf8' });
+  const ahead = w.branch ? spawnSync('git', ['-C', main, 'rev-list', '--count', `origin/${base}..refs/heads/${w.branch}`], { encoding: 'utf8' }) : null;
+  const dirty = status.status === 0 ? status.stdout.split('\n').filter(Boolean).length : null;
+  const commits = ahead && ahead.status === 0 && /^\d+$/.test(ahead.stdout.trim()) ? Number(ahead.stdout.trim()) : null;
+  // Unreadable is never free: a worktree whose state cannot be read holds its task.
+  if (dirty === null || commits === null) return 'its state could not be read';
+  return [commits && `${commits} commit(s) not on ${base}`, dirty && `${dirty} changed file(s)`].filter(Boolean).join(', ');
+}
+
+/** The open pull requests, by `gh` from the main checkout: { error, list: [{ number, url, branch, head, labels, ids }] }. */
+async function openPrs(main, env) {
+  const r = await run('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,url,headRefName,headRefOid,labels'], { cwd: main, env });
+  if (r.code !== 0) return { error: lastLine(r.stderr) || `gh exited ${r.code}`, list: [] };
+  try {
+    const list = JSON.parse(r.stdout || '[]').map((p) => ({ number: p.number, url: p.url ?? null, branch: p.headRefName ?? '', head: p.headRefOid ?? null,
+      labels: (p.labels ?? []).map((l) => l?.name ?? l), ids: taskIdsIn(p.headRefName ?? '') }));
+    return { error: null, list };
+  } catch (e) { return { error: `gh printed no JSON (${e.message})`, list: [] }; }
+}
+
+/** The pull request of one branch, any state: { number, url, state, merged_at, body } or null; { error } when gh fails. */
+async function branchPr(main, env, branch) {
+  if (!branch) return null;
+  const r = await run('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--limit', '5', '--json', 'number,url,state,mergedAt,body'], { cwd: main, env });
+  if (r.code !== 0) return { error: lastLine(r.stderr) || `gh exited ${r.code}` };
+  try {
+    const all = JSON.parse(r.stdout || '[]');
+    const p = all.find((x) => x.state === 'MERGED') ?? all[0];
+    return p ? { number: p.number, url: p.url ?? null, state: p.state ?? null, merged_at: p.mergedAt ?? null, body: p.body ?? '' } : null;
+  } catch (e) { return { error: `gh printed no JSON (${e.message})` }; }
+}
+
+/** The project's hand-out rule: its adapter's handOut (docs/ADAPTER.md), else Orbit's. */
+async function handOutRule(project) {
+  if (!project.adapter || !existsSync(project.adapter)) return defaultHandOut;
+  const mod = await import(pathToFileURL(project.adapter).href);
+  return typeof mod.handOut === 'function' ? mod.handOut : defaultHandOut;
+}
+
+/** Bring the main checkout level with origin/<base>, under the launch lock, as a dispatch does (chain/start.mjs syncMain). */
+async function syncMain(ctx) {
+  const [{ syncMain: sync }, { acquireLaunchLock }] = await Promise.all([import('../chain/start.mjs'), import('../plugin/lib/launch-lock.mjs')]);
+  const runs = ctx.env.CHAIN_RUNS_DIR ? resolve(ctx.env.CHAIN_RUNS_DIR) : join(ctx.main, '.orbit', 'chain');
+  mkdirSync(runs, { recursive: true });
+  const release = acquireLaunchLock(runs);
+  try { return sync({ main: ctx.main, base: ctx.base }).block.map((b) => b.detail); } finally { release(); }
+}
+
+/**
+ * The machine's verdict, through `orbit load check --json --cpu <LAUNCH_CORES>` (checkLoad, ops/load.mjs): refuse on
+ * exit 1 with its refusals, fit on exit 0, unknown when the check itself fails. Unknown never refuses. Asking for a
+ * core is what makes the check refuse on CPU at all: without it a saturated machine answers `fit` with a warning
+ * (docs/research/machine-throttle.md: `fit` at 0% idle, load 33 on 8 cores).
+ */
+const LAUNCH_CORES = 1;   // what one more headless agent needs idle before it is started
+async function loadCapacity(ctx) {
+  const r = await run(ctx.orbit, ['load', 'check', '--json', '--cpu', String(LAUNCH_CORES)], { cwd: ctx.main, env: ctx.childEnv });
+  let out = null;
+  try { out = JSON.parse(r.stdout); } catch { /* not a verdict */ }
+  if (r.code === 1 && out?.verdict === 'refuse') return { verdict: 'refuse', reason: (out.refusals ?? []).map((x) => `${x.resource}: ${x.reason}`).join('; ') || 'the machine refused' };
+  if (r.code === 0 && out?.verdict === 'fit') return { verdict: 'fit', reason: '' };
+  return { verdict: 'unknown', reason: lastLine(r.stderr) || `load check exited ${r.code}` };
+}
+
+/**
+ * CI's capacity: the spent-Actions signal (BF-MVWZRR37RAYF; chain/headroom.mjs readActions over the fifteen-minute
+ * billing cache). A budget spent with usage stopped refuses, since no pull request can pass its checks; an unset
+ * scope, an unreadable or a stale reading is unknown, and unknown never refuses.
+ */
+async function ciCapacity(ctx) {
+  try {
+    const { machineReaders } = await import('../chain/headroom.mjs');
+    const a = await machineReaders({ main: ctx.main, env: ctx.env }).actions();
+    if (!a || a.value === null) return { verdict: 'unknown', reason: a?.reason ?? 'Actions: not read' };
+    if (a.blocked) return { verdict: 'refuse', reason: `GitHub Actions budget${a.repo ? ` for ${a.repo}` : ''} spent (USD ${a.net} of ${a.budget}), usage blocked: CI cannot run` };
+    return { verdict: 'fit', reason: '' };
+  } catch (e) { return { verdict: 'unknown', reason: `Actions: ${e.message}` }; }
+}
+
+// ── the grant ──
+
+/**
+ * The project's recorded drain grant (drain.grant in its Orbit config: { file, terms: { atMost: { workers } } }), read
+ * from the main checkout: { file, text, sha256, workers } or { problem }. No grant, no drain: dispatch is the
+ * operator's (AGENTS.md), and the grant is their approval for these launches.
+ */
+export function readGrant(main, config = readConfig(main)) {
+  const g = config?.drain?.grant;
+  if (!g?.file) return { problem: "the project's Orbit config names no drain grant (drain.grant.file): an unattended drain needs the operator's recorded grant" };
+  const path = join(main, g.file);
+  if (!existsSync(path)) return { problem: `the drain grant ${g.file} does not exist in ${main}` };
+  const text = readFileSync(path, 'utf8');
+  const workers = g.terms?.atMost?.workers;
+  return { file: g.file, text, sha256: createHash('sha256').update(text).digest('hex'), workers: Number.isInteger(workers) && workers > 0 ? workers : DEFAULTS.workers };
+}
+
+// ── the note a dispatch carries ──
+
+// The grant's landing terms, one per landing.authority (batches/DRAIN-GRANT.md): a worker is given only its project's.
+const LANDING_TERMS = {
+  agents: 'That grant lets you push, open your pull request, merge it yourself once `ci-ok` passes (`gh pr merge <n> --merge --delete-branch`, or queued at once with `--auto` where the base has required checks), close the task in that pull request, and route what you cannot finish. Never pin it for a later landing step: nobody else merges it. Nobody is watching: never wait for an answer.',
+  lander: 'That grant lets you push, open your pull request, close the task in that pull request, and route what you cannot finish. This project\'s `landing.authority` is `lander`: hand the pull request to the lander by pinning its tested head and applying `ready-to-land`; do not poll or merge. Nobody is watching: never wait for an answer.',
+};
+const SECTION = /^## When `landing\.authority` is `([a-z]+)`\s*$/;
+
+/** The landing authority a drain worker follows: lander only when the project says so, its own merge otherwise. */
+export const authorityOf = (landing) => (landing?.authority === 'lander' ? 'lander' : 'agents');
+
+/**
+ * A project's drain note for one landing authority: the text outside any `## When \`landing.authority\` is \`<x>\``
+ * section, and the lines of the section for this authority, without its heading. A note with no such section is whole.
+ */
+export function noteSection(text, authority) {
+  let keep = true;
+  const out = [];
+  for (const line of text.split('\n')) {
+    const m = SECTION.exec(line); // safety-allow: regular-expression match, no child process
+    if (m) { keep = m[1] === authority; continue; }
+    if (keep) out.push(line);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * What the dispatch appends to the task's brief (docs/research/handover-continuation.md, D3 to D5): that a drain
+ * launched it and under which grant, the landing terms of the project's landing.authority, the project's own drain
+ * note (drain.note: recurring friction, as instructions) for that authority, the pull requests of dependencies that
+ * landed in this drain, and for a continuation what the first run left. `landing` is the project's config, read by
+ * the launch, so the worker is told one landing procedure and never has to choose between two.
+ */
+export function noteFor({ drain, task, attempt, grantFile, projectNote = '', landing = null, dependencies = [], previous = null, replan = [] }) {
+  const authority = authorityOf(landing), project = noteSection(projectNote, authority);
+  const lines = [
+    `Drain \`${drain.id}\` dispatched this task (${task}, attempt ${attempt}) for initiative ${drain.initiative}, unattended, under the operator's recorded grant \`${grantFile}\`.`,
+    LANDING_TERMS[authority],
+    `Found work you mint in this session is stamped with this drain (ORBIT_DRAIN_ID=${drain.id}) and joins its scope once your pull request lands. Mint only work that this initiative needs; list anything else under Found work without minting it.`,
+  ];
+  if (project) lines.push('', project);
+  if (dependencies.length) {
+    lines.push('', 'Dependencies of this task that landed in this drain. Read each change before you build on it:');
+    for (const d of dependencies) lines.push(`- ${d.id}: ${d.pr?.number ? `pull request #${d.pr.number}${d.pr.url ? ` (${d.pr.url})` : ''}` : 'landed; its pull request could not be read'}`);
+  }
+  if (previous) {
+    lines.push('', `An earlier run of this task by this drain ended without landing (run folder ${previous.run_dir ?? 'unknown'}, exit ${previous.exit_code ?? 'unknown'}).`,
+      'Continue its work in this worktree: read `git status` and `git log` first, and do not start over. This is the last attempt before the task is handed to the operator.');
+    if (previous.pr?.number) lines.push(`Its pull request #${previous.pr.number} is ${String(previous.pr.state ?? 'unknown').toLowerCase()}.`);
+    if (previous.status) lines.push('Its state record is this worktree\'s plan status: `orbit plan show --json`, `plan.extensions.status`.');
+    if (previous.final) lines.push('', 'Its final message:', '', ...previous.final.split('\n').slice(0, 40).map((l) => `> ${l}`));
+  }
+  if (replan.length) {
+    lines.push('', `\`orbit plan validate\` found this worktree's plan citing inputs that have changed: ${replan.map((c) => c.input).join(', ')}.`,
+      'Reread each of them, then record the plan with `orbit plan update` and `"replan": true`. A second mismatch holds the task.');
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+// ── the loop ──
+
+function usage() {
+  return `usage: orbit drain <EN-id> [--workers n] [--provider ${DRAIN_PROVIDERS.join('|')}] [--profile <id>] [--budget-usd n] [--wall-clock-hours n] [--hard] [--land-routes] [--json] | orbit drain <EN-id> --check [--json]`;
+}
+
+/** Parse the command line: { initiative, limits, check, json, landRoutes } or { error }. */
+export function parseDrain(argv) {
+  let o, pos;
+  try {
+    ({ values: o, positionals: pos } = parseArgs({ args: argv, allowPositionals: true, options: {
+      workers: { type: 'string' }, provider: { type: 'string' }, profile: { type: 'string' }, 'budget-usd': { type: 'string' }, 'wall-clock-hours': { type: 'string' },
+      'land-routes': { type: 'boolean' }, hard: { type: 'boolean' }, json: { type: 'boolean' }, check: { type: 'boolean' } } }));
+  } catch (e) { return { error: `${e.message}\n${usage()}` }; }
+  if (pos.length !== 1) return { error: usage() };
+  const number = (name, { whole = false } = {}) => {
+    if (o[name] === undefined) return null;
+    const n = Number(o[name]);
+    if (!Number.isFinite(n) || n <= 0 || (whole && !Number.isInteger(n))) throw new Error(`--${name} takes a ${whole ? 'whole number' : 'number'} above 0`);
+    return n;
+  };
+  try {
+    const provider = o.provider ?? DEFAULTS.provider;
+    if (!DRAIN_PROVIDERS.includes(provider)) throw new Error(`--provider must be ${DRAIN_PROVIDERS.join(', ')}`);
+    const profile = o.profile ?? null;
+    if (provider === 'antigravity') {
+      if (!profile) throw new Error(`--provider antigravity requires --profile (${GEMINI_PROFILES.join(', ')})`);
+      if (!GEMINI_PROFILES.includes(profile)) throw new Error(`--profile must be one of ${GEMINI_PROFILES.join(', ')}`);
+    } else if (profile !== null) {
+      throw new Error('--profile is only supported with --provider antigravity');
+    }
+    return { initiative: String(pos[0]).toUpperCase(), check: Boolean(o.check), json: Boolean(o.json), landRoutes: Boolean(o['land-routes']),
+      limits: { workers: number('workers', { whole: true }) ?? DEFAULTS.workers, provider, ...(profile ? { profile } : {}), budget_usd: number('budget-usd'), wall_clock_hours: number('wall-clock-hours'), hard: Boolean(o.hard) } };
+  } catch (e) { return { error: `${e.message}\n${usage()}` }; }
+}
+
+/** Check readiness for a pinned Gemini profile without writing anything; returns { ok, code, message }. */
+function checkProfileReady(ctx) {
+  if (ctx.limits.provider !== 'antigravity') return { ok: true, code: null, message: '' };
+  try {
+    pinnedProfileReady({ dir: ctx.main, provider: 'antigravity', profile: ctx.limits.profile, env: ctx.env });
+    return { ok: true, code: null, message: '' };
+  } catch (e) {
+    return { ok: false, code: e.code ?? null, message: e.message };
+  }
+}
+
+/** Detail naming the Google bound, the paid ledger's remaining/ceiling amounts and the command that clears it. */
+function paidBoundDetail(ctx, reason = '') {
+  let act = null;
+  try { act = readActivation(ctx.main, { env: ctx.env }) ?? readActivationRecord(ctx.main, { env: ctx.env }); } catch { act = null; }
+  const providerId = profileById(ctx.limits.profile)?.provider ?? 'google';
+  const bound = act?.bounds?.[providerId] ?? act?.bounds?.google ?? null;
+  let budget = null;
+  try { budget = budgetSummary({ env: ctx.env }); } catch { budget = null; }
+  const parts = [];
+  if (reason) parts.push(reason);
+  if (bound) parts.push(`Google bound: USD ${bound.usd} (${bound.reference}, expires ${bound.expires_at})`);
+  if (budget) parts.push(`paid ledger: USD ${budget.remaining_usd} remaining of USD ${budget.ceiling_usd} ceiling`);
+  const expired = bound && !(Date.parse(bound.expires_at) > Date.now());
+  parts.push(expired
+    ? 'renew with orbit router activate --policy orbit-best-guess-v1 --settings <file>, then rerun the drain'
+    : 'inspect with orbit router usage show and orbit router usage settle --id <id> --usd <amount> --reference <reference>, or renew with orbit router activate --policy orbit-best-guess-v1 --settings <file>');
+  return parts.join('; ');
+}
+
+const knob = (env, name, fallback) => { const n = Number(env[name]); return env[name] !== undefined && Number.isFinite(n) && n >= 0 ? n : fallback; };
+
+/**
+ * Everything a tick reads, fresh: the runs, the pull requests, then the base and its ledger, the scope and the
+ * worktrees. The order is the point: a run seen exited, or a pull request seen closed, is read before the base, so
+ * whatever it landed is in the ledger read after it and a task that just landed never reads as ended without landing.
+ */
+async function gather(ctx, attempts, { sync = true } = {}) {
+  const runs = new Map(listRuns(ctx.dispatch).map((r) => [r.id, r]));
+  const prs = await openPrs(ctx.main, ctx.env);
+  // Each task whose last run has ended and whose pull request is not among the open ones: is it merged, closed or
+  // was there none? One gh call per such task, kept for that attempt once gh has answered.
+  const last = new Map(attempts.rows().filter((a) => COUNTED.has(a.outcome)).map((a) => [a.task, a]));
+  const merged = new Map();
+  for (const a of last.values()) {
+    const over = a.outcome === 'ended' || (a.outcome === 'live' && (!runs.has(a.run) || runOver(runs.get(a.run))));
+    if (!over || !a.branch || prs.error || prs.list.some((p) => p.branch === a.branch || p.ids.includes(a.task))) continue;
+    // A merged answer is final; any other is asked again after ten minutes (a closed pull request can be reopened).
+    const kept = ctx.prs.get(a.task);
+    const fresh = kept?.n === a.n && (kept.pr?.state === 'MERGED' || Date.now() - kept.at < 600_000);
+    const pr = fresh ? kept.pr : await branchPr(ctx.main, ctx.env, a.branch);
+    if (!pr?.error) ctx.prs.set(a.task, { n: a.n, pr, at: fresh ? kept.at : Date.now() });
+    merged.set(a.task, pr);
+  }
+  const problems = sync ? await syncMain(ctx).catch((e) => [e.message]) : [];
+  const l = ledger(backlogOf(ctx.main, ctx.env));
+  const scope = scopeOf(l.all, ctx.initiative, ctx.id);
+  // A task this drain launched stays in its report even if the initiative's file no longer names it.
+  if (scope) {
+    const named = new Set([...scope.members, ...scope.folded]), known = new Set(l.all.map((r) => r.id));
+    scope.kept = [...new Set(attempts.rows().filter((a) => COUNTED.has(a.outcome)).map((a) => a.task))].filter((id) => !named.has(id) && known.has(id));
+  }
+  const trees = worktrees(ctx.main);
+  // What this tick could not read. An unread fact is never taken as "free" or "finished" (judge, and the loop's end).
+  const unsure = [prs.error && `open pull requests: ${prs.error}`, problems.length && `the base: ${problems.join('; ')}`, trees.error && `worktrees: ${trees.error}`].filter(Boolean);
+  return { problems, ledger: l, scope, runs, trees, prs, merged, unsure };
+}
+
+/**
+ * What a run reported in its final.json, for the attempt's row and the report: the bound plan's status block is replaced
+ * with a valid record. A file that is missing or invalid, or a plan that cannot take it, is a fact to report, never a stop.
+ */
+function readReportBack(ctx, a) {
+  const { state, record, ignored, errors } = readStateRecord(a.run_dir);
+  if (state !== 'valid') return { state, ...(errors ? { errors } : {}) };
+  const out = { state, confidence: record.confidence, ...(ignored.length ? { ignored } : {}) };
+  try {
+    out.plan = replaceTaskStatus({ cwd: a.worktree, home: ctx.env.HOME, task: a.task, writer: { provider: 'orbit', session_id: `drain-${ctx.id}` },
+      status: { ...record, run: a.run, attempt: a.attempt }, reason: `drain ${ctx.id} read ${a.run}'s final.json` });
+  } catch (e) { out.plan = 'not written'; out.plan_error = e.message; }
+  return out;
+}
+
+/** Observe a started run, never a dispatch refusal. The shared reader also handles rotated launch logs. */
+function routingObserver(ctx, log, say) {
+  const history = readLines(join(ctx.dir, 'log.jsonl'));
+  const seen = new Set(history.filter(e => e.event === 'unrouted-launch').map(e => e.run));
+  const faults = new Set(history.filter(e => e.event === 'launch-record-unreadable').map(e => e.detail));
+  const checked = new Set();
+  const fault = detail => {
+    detail = detail.replace(/[\r\n]+/g, ' ');
+    if (faults.has(detail)) return;
+    faults.add(detail);
+    log('launch-record-unreadable', { detail });
+    say(`launch record unreadable: ${detail}`);
+  };
+  return (a, stderr = '') => {
+    if (!a.run || seen.has(a.run) || checked.has(a.run)) return;
+    checked.add(a.run);
+    let launches;
+    try { launches = readLaunches(ctx.main); }
+    catch (e) { fault(e.message); return; }
+    for (const e of launches.unreadable) fault(`${e.file}${e.line == null ? '' : `:${e.line}`}: ${e.why}`);
+    const row = launches.rows.find(r => r.run === a.run && r.task === a.task);
+    if (!row || row.mode !== 'automatic' || row.outcome !== 'kept-default') return;
+    const reasons = row.reasons.map(code => {
+      const prefix = `router: ${code}: `;
+      const detail = stderr.split('\n').find(l => l.startsWith(prefix))?.slice(prefix.length)
+        ?? row.details?.find(r => r.code === code)?.detail ?? null;
+      return { code, detail };
+    });
+    const action = row.reasons.includes('build-unqualified')
+      ? 'The operator can run orbit router requalify --settings <file> from their terminal.' : null;
+    const finding = { task: a.task, run: a.run, attempt: a.attempt, outcome: row.outcome, reasons, action };
+    seen.add(a.run);
+    log('unrouted-launch', finding);
+    say(unroutedText(finding));
+  };
+}
+
+function unroutedText(a) {
+  return `${a.task} run ${a.run}: unrouted under automatic routing; running fixed; ${a.reasons.map(r => `${r.code}${r.detail ? `: ${r.detail}` : ''}`).join('; ')}${a.action ? `; ${a.action}` : ''}`.replace(/[\r\n]+/g, ' ');
+}
+
+/** Read each attempt's run back: a launching row finds its run folder, a live one learns it exited, an ended one that its task landed. */
+function settle(ctx, facts, attempts) {
+  const claimed = new Set(attempts.rows().map((a) => a.run).filter(Boolean));
+  const treeOf = (path) => facts.trees.find((w) => resolve(w.path) === resolve(path ?? ''));
+  for (const a of attempts.rows()) {
+    if (a.outcome === 'launching') {
+      // The dispatch started (or the loop was killed before it could say so): the run folder it left names the task
+      // and was started after this row was written.
+      // The phase stash names the run outright when the loop died after the dispatch told it which.
+      const stashed = ctx.phases()[a.task];
+      const named = stashed?.phase === DISPATCHED && stashed.n === a.n ? facts.runs.get(stashed.run) ?? { id: stashed.run, log: stashed.run_dir, worktree: stashed.worktree } : null;
+      const found = named ?? [...facts.runs.values()].filter((r) => r.task === a.task && !claimed.has(r.id) && Date.parse(r.started ?? 0) >= Date.parse(a.at) - 2000)
+        .sort((x, y) => String(x.started).localeCompare(String(y.started)))[0];
+      if (!found) {
+        // Its dispatch may still be running (it outlives a killed loop, and writes its run folder only after the
+        // pull, the worktree and npm ci): the row waits out a grace period before it is called not launched.
+        if (Date.now() - Date.parse(a.at) < DEFAULTS.launchGraceMinutes * 60_000) continue;
+        ctx.settled(attempts.set(a.n, { outcome: 'not-launched', detail: 'no run folder was found for this launch' }));
+        continue;
+      }
+      claimed.add(found.id);
+      ctx.phase(a.task, DISPATCHED, { n: a.n, run: found.id, run_dir: found.log, worktree: found.worktree });
+      const actualProvider = found.launched?.harness ?? (found.provider && found.provider !== 'auto' ? found.provider : a.provider);
+      attempts.set(a.n, { provider: actualProvider, run: found.id, run_dir: found.log, worktree: found.worktree, branch: treeOf(found.worktree)?.branch ?? null, outcome: 'live' });
+    }
+  }
+  for (const a of attempts.rows()) {
+    if (COUNTED.has(a.outcome)) ctx.observeRouting(a);
+    const done = facts.ledger.statusOf(a.task) === 'DONE';
+    if (a.outcome === 'live') {
+      const r = facts.runs.get(a.run);
+      if (r && !runOver(r)) continue;
+      const exit = r ? readJson(join(r.log, 'exit.json')) : null;
+      // final.md is written a moment before exit.json: wait for the exit record rather than lose its code and time.
+      if (r && !exit && Date.now() - Date.parse(r.last_activity ?? 0) < 30_000) continue;
+      // The plan is written before the row moves: a loop killed between the two reads the same record again, and writes nothing.
+      const reportBack = readReportBack(ctx, a);
+      const paidBound = !done && exit?.failure?.code === 'paid_bound';
+      ctx.settled(attempts.set(a.n, { outcome: done ? 'landed' : 'ended', ended: exit?.ended ?? iso(), exit_code: exit?.code ?? null, report_back: reportBack,
+        ...(paidBound ? { paid_bound: true, paid_bound_detail: exit.failure.message ?? 'Google paid allowance depleted' } : {}),
+        ...(r ? {} : { detail: 'its run folder is gone' }) }));
+    } else if (a.outcome === 'ended' && done && !attempts.rows().some((o) => o.task === a.task && o.n > a.n && COUNTED.has(o.outcome))) {
+      // Its pull request merged after the run ended. An earlier attempt that a continuation followed stays ended.
+      ctx.settled(attempts.set(a.n, { outcome: 'landed' }));
+    }
+  }
+}
+
+// ── the run inbox (lib/inbox.mjs, docs/DRAIN.md#the-run-inbox) ──
+
+const CI_FINISHED = new Set(['success', 'failure', 'cancelled', 'skipped', 'neutral']);
+const wordsOf = (m) => m.parts.filter((p) => p.kind === 'text').map((p) => p.text).join(' ').replace(/\s+/g, ' ').trim();
+const fromWorker = (a) => (a.run_dir ? readInbox(a.run_dir, { id: a.run, task: a.task }).rows.filter((m) => WORKER_KINDS.includes(m.kind)) : []);
+
+/** The files a live task touches: what its spec declares, its branch's commits and its worktree's uncommitted changes. */
+function pathsOf(ctx, a, row, git) {
+  const writes = row?.spec?.effects?.writes;
+  const committed = git('diff', '--name-only', git('merge-base', `origin/${ctx.base}`, `refs/heads/${a.branch}`), `refs/heads/${a.branch}`);
+  // --no-optional-locks: the agent is working in this worktree, and an index.lock held here fails its own git commands.
+  const status = spawnSync('git', ['--no-optional-locks', '-C', a.worktree, 'status', '--porcelain', '-z', '--no-renames', '--untracked-files=all'], { encoding: 'utf8' });
+  if (status.status !== 0) throw new Error(`git status: ${lastLine(status.stderr) || `exited ${status.status}`}`);
+  return [...new Set([...(Array.isArray(writes) ? writes : []), ...committed.split('\n').filter(Boolean), ...status.stdout.split('\0').filter(Boolean).map((l) => l.slice(3))])];
+}
+
+/** Main moved past where this run was last told: a notice when that diff touches the task's files and is not its own landing. */
+async function mainMovedNotice(ctx, a, row, kept, send) {
+  const git = (...args) => {
+    const r = spawnSync('git', ['-C', ctx.main, ...args], { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`git ${args[0]}: ${lastLine(r.stderr) || `exited ${r.status}`}`);
+    return r.stdout.trim();
+  };
+  const tip = git('rev-parse', `origin/${ctx.base}`), head = git('rev-parse', `refs/heads/${a.branch}`);
+  const from = kept.tip ?? git('merge-base', tip, head);
+  if (from === tip) return;
+  const ancestor = (x, y) => spawnSync('git', ['-C', ctx.main, 'merge-base', '--is-ancestor', x, y]).status === 0;
+  if (!(ancestor(head, tip) && !ancestor(head, from))) {
+    const { globsOverlap } = await import('./plan_compile.mjs');
+    const hit = changedUnder(git('diff', '--name-only', from, tip).split('\n').filter(Boolean), pathsOf(ctx, a, row, git), globsOverlap);
+    const references = taskIdsIn(git('log', '--format=%s', `${from}..${tip}`)).filter((id) => id !== a.task).slice(0, 20);
+    if (hit.length) send('main-moved', { messageId: `main-${tip.slice(0, 12)}`, say: mainMovedText(tip.slice(0, 12), hit), references });
+  }
+  kept.tip = tip;
+}
+
+/** Its pull request's CI finished on this head: one notice per head and verdict. One gh call a tick per live pull request. */
+async function ciNotice(ctx, a, send) {
+  const r = await run('gh', ['pr', 'list', '--head', a.branch, '--state', 'open', '--limit', '1', '--json', 'number,headRefOid,statusCheckRollup'], { cwd: ctx.main, env: ctx.env });
+  if (r.code !== 0) throw new Error(`gh: ${lastLine(r.stderr) || `exited ${r.code}`}`);
+  const [pr] = JSON.parse(r.stdout || '[]');
+  if (!pr) return;
+  const verdict = ciState(pr.statusCheckRollup);
+  if (!CI_FINISHED.has(verdict) || typeof pr.headRefOid !== 'string') return;
+  const sha = pr.headRefOid.slice(0, 12);
+  send('ci-finished', { messageId: `ci-${pr.number}-${sha}-${verdict}`, say: `CI for PR #${pr.number}: ${verdict} §${sha}` });
+}
+
+/**
+ * One tick's inbox: log what workers said, and tell each live run what moved under it. A fault is one log line per kind
+ * of fault and never stops the loop; what it could not read is read again next tick.
+ */
+async function keepInbox(ctx, facts, attempts, log, say) {
+  const before = JSON.stringify(ctx.inbox);
+  for (const a of attempts.rows()) {
+    if (!a.run || !a.run_dir) continue;
+    const self = { id: a.run, task: a.task }, kept = (ctx.inbox[a.run] ??= {});
+    const failed = (e) => {
+      const key = `${a.run}:${e.message}`;
+      if (!ctx.inboxFaults.has(key)) { ctx.inboxFaults.add(key); log('inbox-failed', { task: a.task, run: a.run, detail: e.message }); say(`inbox of ${a.run}: ${e.message}`); }
+    };
+    const told = new Set(kept.worker ?? []);
+    for (const m of fromWorker(a).filter((x) => !told.has(x.messageId))) {
+      log('inbox', { direction: 'from-worker', task: a.task, run: a.run, messageId: m.messageId, kind: m.kind, text: wordsOf(m) });
+      say(`${a.task} ${m.kind}: ${wordsOf(m)}`);
+      kept.worker = [...(kept.worker ?? []), m.messageId];
+    }
+    if (a.outcome !== 'live' || !a.branch || (facts.runs.has(a.run) && runOver(facts.runs.get(a.run))) || facts.ledger.statusOf(a.task) === 'DONE') continue;
+    const delivery = INBOX_DELIVERY[facts.runs.get(a.run)?.provider ?? a.provider] ?? null;
+    const send = (reason, { messageId, say: words, references = [] }) => {
+      const notice = orbitNotice({ run: self, messageId, say: words, provenance: `drain:${ctx.id}`, planRevision: planRevision(a.worktree, ctx.env.HOME), references });
+      const out = appendEnvelope(a.run_dir, self, notice);
+      if (!out.ok) throw new Error(out.errors.join('; '));
+      if (out.appended) log('inbox', { direction: 'to-worker', task: a.task, run: a.run, messageId, kind: 'notice', reason, delivery });
+    };
+    // Each on its own: main the tick could not bring level says nothing about CI.
+    if (!facts.problems.length) await mainMovedNotice(ctx, a, facts.ledger.all.find((r) => r.id === a.task), kept, send).catch(failed);
+    if (!facts.prs.error && facts.prs.list.some((p) => p.branch === a.branch)) await ciNotice(ctx, a, send).catch(failed);
+  }
+  if (JSON.stringify(ctx.inbox) !== before) ctx.saveMeta();
+}
+
+const evidenceOf = (a) => {
+  const e = a.run_dir ? readJson(join(a.run_dir, 'evidence.json')) : null;
+  const said = fromWorker(a).map((m) => {
+    const confidence = m.parts.find((p) => p.kind === 'data')?.data?.confidence;
+    return { kind: m.kind, text: wordsOf(m), ...(confidence ? { confidence } : {}) };
+  });
+  return { run: a.run, run_dir: a.run_dir, attempt: a.attempt, outcome: a.outcome, exit_code: a.exit_code ?? null, report_back: a.report_back ?? null, ...(said.length ? { inbox: said } : {}), ...(e ?? { evidence: 'none recorded' }),
+    ...(a.run_dir ? refusedSkills(join(a.run_dir, 'events.jsonl')) : {}) };
+};
+const spendOf = (attempts) => attempts.rows().reduce((n, a) => n + (Number(a.run_dir ? readJson(join(a.run_dir, 'evidence.json'))?.cost_usd : 0) || 0), 0);
+
+/** One tick's judgement over the gathered facts: the states, the launch order and what holds each never-launched task. */
+function judge(ctx, facts, attempts, refusals) {
+  const mine = new Set(attempts.rows().filter((a) => COUNTED.has(a.outcome)).map((a) => a.task));
+  const holds = (id) => [
+    ...facts.trees.filter((w) => w.ids.includes(id)).map((w) => [w, worktreeWork(ctx.main, ctx.base, w)]).filter(([, work]) => work)
+      .map(([w, work]) => `worktree ${w.path} (${w.branch ?? 'detached'}): ${work}`),
+    ...facts.prs.list.filter((p) => p.ids.includes(id)).map((p) => `open pull request #${p.number} (${p.branch})`),
+    ...[...facts.runs.values()].filter((r) => r.task === id && !runOver(r)).map((r) => `a headless run outside this drain is live (${r.id})`),
+    // Unknown is never free: with the pull requests or the worktrees unread, nothing says this task is unheld.
+    ...(facts.prs.error ? [`the open pull requests could not be read (${facts.prs.error})`] : []),
+    ...(facts.trees.error ? [`the worktrees could not be read (${facts.trees.error})`] : []),
+  ];
+  const branches = new Map(attempts.rows().filter((a) => a.branch).map((a) => [a.task, a.branch]));
+  // A task this drain launched is held by its own pull request: the one on its branch, or one whose branch names it.
+  const open = (id) => facts.prs.list.filter((p) => p.ids.includes(id) || (branches.has(id) && p.branch === branches.get(id)));
+  const count = Object.assign((id) => refusals.get(id)?.n ?? 0, { last: (id) => refusals.get(id)?.why });
+  // A merged pull request against a base this tick could not bring level says nothing yet about the task's status.
+  const merged = (id) => {
+    const pr = facts.merged.get(id) ?? null;
+    return pr?.state === 'MERGED' && facts.problems.length ? { error: `its pull request merged, and the base could not be read: ${facts.problems.join('; ')}` } : pr;
+  };
+  const project = loadProject(ctx.main), authority = project.landing?.authority ?? null;
+  // Read only where it can matter: under lander, whether this machine's lander is alive to take a pinned pull request.
+  const landing = { authority, running: authority === 'lander' && landerState(join(stateRoot(ctx.main, ctx.env), 'land')).state === 'running' };
+  const states = classify({ requireSpec: project.backlog?.requireSpec === true, landing, scope: facts.scope, rows: facts.ledger.all, statusOf: facts.ledger.statusOf, attempts: attempts.rows(),
+    holds: (id) => (mine.has(id) ? [] : holds(id)), prs: { error: facts.prs.error, open }, merged, refusals: count, planHolds: (id) => ctx.planHolds.get(id) ?? null, now: Date.now(), prWaitMs: ctx.prWaitMs, rule: ctx.rule });
+  return { states, order: launchOrder(states, facts.ledger.rows) };
+}
+
+/** Tasks a drain agent minted on a branch that has not landed: task files in its worktree that the base lacks, stamped with this drain. */
+function pendingMints(ctx, facts, attempts) {
+  const known = new Set(facts.ledger.all.map((r) => r.id)), out = new Map();
+  const rel = backlogOf(ctx.main, ctx.env).rel;
+  for (const a of attempts.rows()) {
+    if (!a.worktree || !existsSync(join(a.worktree, rel))) continue;
+    let names = [];
+    try { names = readdirSync(join(a.worktree, rel)); } catch { continue; }
+    for (const n of names.filter((x) => TASK_FILE.test(x))) {
+      let fm;
+      try { fm = parseTask(readFileSync(join(a.worktree, rel, n), 'utf8')).fm; } catch { continue; }
+      if (!fm?.id || known.has(String(fm.id)) || out.has(String(fm.id))) continue;
+      if (fm.origin?.by === 'agent' && fm.origin.via === 'drain' && fm.origin.drain === ctx.id) {
+        out.set(String(fm.id), { id: String(fm.id), title: String(fm.title ?? ''), minted_by: a.task, branch: a.branch, worktree: a.worktree, file: join(rel, n) });
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/**
+ * The report: every member and folded-in task under exactly one of landed, blocked, failed (with pending for a mint
+ * that has not landed). `ended_by` says why the loop stopped; a task it left launchable, running or waiting is
+ * blocked with that reason named, so nothing is ended on silently.
+ */
+async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], paidStop = null }) {
+  const byId = new Map(facts.ledger.all.map((r) => [r.id, r]));
+  const members = new Set(facts.scope.members);
+  const rowsOf = (id) => attempts.rows().filter((a) => a.task === id && COUNTED.has(a.outcome));
+  const prCache = new Map();
+  const prOf = async (id) => {
+    const branch = rowsOf(id).map((a) => a.branch).filter(Boolean).pop();
+    if (!branch) return null;
+    if (!prCache.has(branch)) prCache.set(branch, await branchPr(ctx.main, ctx.env, branch));
+    return prCache.get(branch);
+  };
+  // Why a task the loop could still have launched was not: what ended the loop.
+  const paidDetail = paidStop?.detail ?? paidBoundDetail(ctx);
+  const unlaunched = {
+    stop: { code: 'stop', detail: 'STOP came before it was launched' },
+    'hard-limit': { code: 'hard_limit', detail: `a hard limit came before it was launched: ${hard.map((h) => `${h.kind} (${h.detail})`).join('; ')}` },
+    'paid-bound': { code: 'paid_bound', detail: paidDetail },
+    signal: { code: 'interrupted', detail: 'the loop was interrupted before it was launched' },
+  };
+  const out = { landed: [], blocked: [], failed: [], pending: pendingMints(ctx, facts, attempts) };
+  const found = [];
+  const kept = new Set(facts.scope.kept ?? []);
+  for (const id of [...facts.scope.members, ...facts.scope.folded, ...kept]) {
+    const s = states.get(id), row = byId.get(id), mine = rowsOf(id);
+    const pr = await prOf(id);
+    const base = { id, title: row?.title ?? null, scope: members.has(id) ? 'member' : kept.has(id) ? 'no longer a member' : 'folded-in', status: row?.status ?? null,
+      attempts: mine.length, run_folders: mine.map((a) => a.run_dir), evidence: mine.map(evidenceOf),
+      pr: pr && !pr.error ? { number: pr.number, url: pr.url, state: pr.state, merged_at: pr.merged_at } : null, ...(pr?.error ? { pr_error: pr.error } : {}) };
+    // Found work, as the agent listed it: its pull request's body, else its last run's final message.
+    const inPr = foundWork(pr?.body), inFinal = inPr.length || !mine.at(-1)?.run_dir ? [] : foundWork(readText(join(mine.at(-1).run_dir, 'final.md')));
+    if (inPr.length) found.push({ task: id, source: 'pull request', lines: inPr });
+    else if (inFinal.length) found.push({ task: id, source: 'final message', lines: inFinal });
+    if (s.state === 'landed') {
+      out.landed.push({ ...base, ...(mine.length ? {} : { note: 'DONE on the base before this drain launched it' }), merged: base.pr?.state === 'MERGED' ? true : mine.length ? (pr?.error ? 'unknown' : false) : null });
+    } else if (s.state === 'failed') {
+      const detail = `drain ${ctx.id}: ${mine.length} runs ended without landing (${mine.map((a) => a.run_dir).join(', ')})`;
+      out.failed.push({ ...base, route: { class: 'ops', detail, command: `orbit backlog route ${id} ops --detail ${JSON.stringify(detail)}` } });
+    } else {
+      const reasons = s.state === 'blocked' ? s.reasons.map((r) => (r.code === 'paid_bound' ? { code: 'paid_bound', detail: paidBoundDetail(ctx, r.detail) } : r))
+        : s.state === 'running' ? [{ code: 'still_running', detail: `its run is still live (${mine.at(-1)?.run_dir})` }]
+        : s.state === 'waiting-pr' ? s.reasons
+        : s.state === 'waiting' ? [dependencyReason((row.depends_on ?? []).filter((d) => facts.ledger.statusOf(d) !== 'DONE'), { statusOf: facts.ledger.statusOf, inScope: new Set([...facts.scope.members, ...facts.scope.folded, ...kept]), states })]
+        : [unlaunched[endedBy] ?? { code: 'not_launched', detail: s.state === 'retry' ? 'eligible for its one continuation, not launched' : 'free, not launched' }];
+      out.blocked.push({ ...base, state: s.state, reasons });
+    }
+  }
+  const log = readLines(join(ctx.dir, 'log.jsonl'));
+  const holds = [];
+  for (const e of log) {
+    if (e.event === 'hold') holds.push({ at: e.at, reasons: e.reasons, cleared_at: null });
+    // A hold ends when a launch passes the check, and at the latest when its loop ends or the next one starts.
+    else if (['hold-cleared', 'end', 'resume'].includes(e.event) && holds.length && !holds.at(-1).cleared_at) holds.at(-1).cleared_at = e.at;
+  }
+  // Nothing left to do is complete; a WONTFIX member is closed for good and leaves nothing either.
+  const open = out.blocked.filter((b) => !(b.reasons.length && b.reasons.every((r) => r.code === 'closed')));
+  const meta = readJson(join(ctx.dir, 'drain.json')) ?? {};
+  return {
+    drain: ctx.id, initiative: facts.scope.initiative, grant: meta.grant ?? null, grant_sha256: meta.grant_sha256 ?? null, limits: meta.limits ?? ctx.limits,
+    started: meta.started ?? null, ended: iso(), ended_by: endedBy, complete: !open.length && !out.failed.length && !out.pending.length,
+    counts: { members: facts.scope.members.length, folded_in: facts.scope.folded.length, landed: out.landed.length, blocked: out.blocked.length, failed: out.failed.length, pending: out.pending.length },
+    spend_usd: Number(spendOf(attempts).toFixed(4)),
+    ...out, found,
+    unrouted_launches: log.filter(e => e.event === 'unrouted-launch'),
+    refused_skills: [...out.landed, ...out.blocked, ...out.failed].flatMap((t) => t.evidence.flatMap((e) => (e.refused_skills ?? []).map((r) => ({ task: t.id, attempt: e.attempt, run: e.run, ...r })))),
+    limit_warnings: log.filter((e) => e.event === 'limit-warning').map((e) => ({ at: e.at, kind: e.kind, detail: e.detail, hard: Boolean(e.hard) })),
+    holds,
+  };
+}
+
+// An attempt's report-back on its evidence line. An agent's words stay on the one line.
+function reportBackText(r) {
+  if (!r) return '';
+  if (r.state === 'missing') return ', final.json missing';
+  if (r.state === 'invalid') return `, final.json invalid (${r.errors.join('; ')})`;
+  const notes = [...(r.ignored ? [`ignored keys: ${r.ignored.join(', ')}`] : []), ...(r.plan_error ? [`plan status not written: ${r.plan_error}`] : [])];
+  return `, confidence ${r.confidence.value} (${r.confidence.reason.replace(/\s+/g, ' ').trim()})${notes.length ? `, ${notes.join(', ')}` : ''}`;
+}
+
+/** REPORT.md: the same report for a reader. */
+export function reportText(r) {
+  const task = (t) => `${t.id}${t.title ? ` ${t.title}` : ''}${t.scope === 'member' ? '' : ` (${t.scope === 'folded-in' ? 'folded in' : t.scope})`}`;
+  const usd = (e) => (Number.isFinite(e.cost_usd) ? `USD ${e.cost_usd}` : 'cost unknown');
+  const said = (m) => `    - worker ${m.kind}${m.confidence ? ` (confidence ${m.confidence.value})` : ''}: ${m.text}`;
+  const refused = (e) => [...(e.refused_skills ?? []).map((x) => `    - refused skill ${refusalText(x)}`), ...(e.refused_skills_error ? [`    - refused skill calls unread: ${e.refused_skills_error}`] : [])];
+  const evidence = (t) => (t.evidence ?? []).flatMap((e) => [`  - attempt ${e.attempt}: ${e.outcome}, exit ${e.exit_code ?? 'unknown'}, ${e.provider ?? 'provider unknown'}${e.model ? ` ${e.model}` : ''}, ${usd(e)}${e.context_pct !== undefined ? `, context ${e.context_pct}%` : ''}${reportBackText(e.report_back)}, ${e.run_dir}`, ...(e.inbox ?? []).map(said), ...refused(e)]);
+  const section = (title, items, line) => [`## ${title} (${items.length})`, '', ...(items.length ? items.flatMap(line) : ['None.']), ''];
+  return [
+    `# Drain ${r.drain}: ${r.initiative.id} ${r.initiative.title}`, '',
+    `${r.complete ? 'Complete: every task in scope landed.' : 'Not complete: the tasks under Blocked, Failed and Pending did not land.'} Ended by ${r.ended_by} at ${r.ended}; started ${r.started}.`,
+    `Scope: ${r.counts.members} member(s), ${r.counts.folded_in} folded in. Spend recorded: USD ${r.spend_usd}. Grant: ${r.grant} (grant_sha256 ${r.grant_sha256}).`, '',
+    ...(r.routes_pr ? [`Routes pull request: #${r.routes_pr.number} ${r.routes_pr.url}. Awaiting merge by the operator or a later grant.`, ''] : []),
+    ...(r.routes_pr_error ? [`Routes pull request error: ${r.routes_pr_error}`, ''] : []),
+    ...section('Landed', r.landed, (t) => [`- ${task(t)}: ${t.pr ? `pull request #${t.pr.number} ${String(t.pr.state).toLowerCase()}` : t.note ?? 'no pull request read'}`, ...evidence(t)]),
+    ...section('Blocked', r.blocked, (t) => [`- ${task(t)}: ${t.reasons.map((x) => `${x.code}: ${x.detail}`).join('; ')}`, ...evidence(t)]),
+    ...section('Failed', r.failed, (t) => [`- ${task(t)}: routed to the operator after ${t.attempts} attempts. Record it on the backlog with \`${t.route.command}\``, ...evidence(t)]),
+    ...section('Pending', r.pending, (t) => [`- ${t.id} ${t.title}: minted by ${t.minted_by}'s agent on ${t.branch ?? t.worktree}, not yet on the base`]),
+    ...section('Unrouted launches', r.unrouted_launches ?? [], a => [`- ${unroutedText(a)}`]),
+    ...section('Refused skill calls', r.refused_skills ?? [], (x) => [`- ${x.task} attempt ${x.attempt}: ${refusalText(x)}`]),
+    ...section('Found work', r.found, (f) => [`- ${f.task} (${f.source}):`, ...f.lines.map((l) => `  - ${l}`)]),
+    ...section('Limit warnings', r.limit_warnings, (w) => [`- ${w.at} ${w.kind}: ${w.detail}${w.hard ? ' (hard: launches stopped)' : ''}`]),
+    ...section('Holds', r.holds, (h) => [`- ${h.at} to ${h.cleared_at ?? 'the end'}: ${h.reasons.join('; ')}`]),
+  ].join('\n');
+}
+
+/**
+ * The compiled order for --check, over the tasks that can still land here (ops/plan_compile.mjs). It sits beside the
+ * launch order and no launch reads it, so the module loads here and any fault in it is a line of the check's output.
+ */
+async function compiledOrder(ctx, facts, states, order) {
+  try {
+    const { beside, search, writePlanText } = await import('./plan_compile.mjs');
+    const { problem, sha } = await compiledProblem(ctx, facts, states);
+    const found = search(problem);
+    const out = { ...found, ...beside(problem, found, order), live: problem.actions.filter((a) => a.live).map((a) => a.task), no_spec: problem.no_spec, base_sha: sha };
+    try { return { ...out, ...writePlanText(join(dirname(dirname(ctx.dir)), 'plan', ctx.id), problem, ctx.id) }; }
+    catch (e) { return { ...out, write_error: e.message }; }
+  } catch (e) { return { error: e.message }; }
+}
+
+/** The propositional problem over the tasks that can still land here, and the base it read their inputs at. */
+async function compiledProblem(ctx, facts, states) {
+  const { compile } = await import('./plan_compile.mjs');
+  const head = spawnSync('git', ['-C', ctx.main, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
+  if (head.status !== 0) throw new Error(`the base could not be read: ${lastLine(head.stderr) || `git exited ${head.status}`}`);
+  const sha = head.stdout.trim(), byId = new Map(facts.ledger.all.map((r) => [r.id, r]));
+  const alive = [...states.values()].filter((s) => ALIVE.has(s.state));
+  const problem = compile({ tasks: byUnblocking(alive.map((s) => s.id), facts.ledger.rows).map((id) => byId.get(id)),
+    live: alive.filter((s) => s.state === 'running' || s.state === 'waiting-pr').map((s) => s.id), provider: ctx.limits.provider,
+    done: (id) => facts.ledger.statusOf(id) === 'DONE',
+    exists: (ref) => spawnSync('git', ['-C', ctx.main, 'cat-file', '-e', `${sha}:${ref}`], { stdio: 'ignore' }).status === 0 });
+  return { problem, sha };
+}
+
+/**
+ * The projected plans (ops/plan_select.mjs): the top three by Monte-Carlo rollouts over the tasks that can still land
+ * here, for drain.json and --check. No launch reads them, so the module loads here and any fault in it is the field's
+ * `error`. Candidates: the launch order, the compiled order when there is one, mint order and the selector's own.
+ */
+async function projectedPlans(ctx, facts, states, attempts) {
+  const at = iso();
+  try {
+    const [{ observationsOf, readHistory, seedFrom, selectPlans }, { search }] = await Promise.all([import('./plan_select.mjs'), import('./plan_compile.mjs')]);
+    const select = ctx.selectPlans ?? selectPlans;
+    const byId = new Map(facts.ledger.all.map((r) => [r.id, r])), alive = [...states.values()].filter((s) => ALIVE.has(s.state));
+    const mine = (id) => attempts.rows().filter((a) => a.task === id && COUNTED.has(a.outcome));
+    const tasks = alive.map((s) => ({ id: s.id, kind: byId.get(s.id)?.kind ?? null, depends_on: byId.get(s.id)?.depends_on ?? [], state: s.state, attempts: mine(s.id).length,
+      elapsed_ms: s.state === 'running' ? Date.now() - Date.parse(mine(s.id).at(-1)?.at ?? iso()) : 0 }));
+    const history = readHistory(dirname(dirname(ctx.dir)), [...facts.runs.values()]);
+    const found = search((await compiledProblem(ctx, facts, states)).problem);
+    const started = readJson(join(ctx.dir, 'drain.json'))?.started;
+    return { at, ...select({
+      tasks, baseline: launchOrder(states, facts.ledger.rows), seed: seedFrom(ctx.id), provider: ctx.limits.provider, workers: ctx.limits.workers,
+      proposals: { compiled: found.result === 'ORDER' ? found.order : null, mint: alive.map((s) => s.id).sort(byMint) },
+      observations: observationsOf({ runs: history.runs, attempts: history.attempts, rows: facts.ledger.all }),
+      limits: { budget_usd: ctx.limits.budget_usd, wall_clock_hours: ctx.limits.wall_clock_hours, spent_usd: spendOf(attempts), elapsed_hours: started ? (Date.now() - Date.parse(started)) / 3_600_000 : 0 },
+    }) };
+  } catch (e) { return { at, error: e.message }; }
+}
+
+/** The projected plans' lines in --check's text. */
+function projectedLines(p) {
+  if (p.error) return [`projected plans: not scored (${p.error})`];
+  return [
+    `projected plans: ${p.candidates} scored by ${p.rollouts} rollouts of ${p.workers} worker(s), seed ${p.seed} (shadow: launches nothing differently)`,
+    ...p.plans.map((x, i) => `  ${i + 1}. Pr ${x.pr}, ${x.retry}, ${x.source}, USD ${x.expected_cost_usd}, ${x.expected_wall_hours} h: ${x.order.join(', ')}`),
+    `  the launch order today: Pr ${p.baseline.pr}, ${p.baseline.retry}, USD ${p.baseline.expected_cost_usd}, ${p.baseline.expected_wall_hours} h`,
+    ...(p.cost_unknown_routes.length ? [`  cost unknown, counted as nothing: ${p.cost_unknown_routes.join(', ')}`] : []),
+  ];
+}
+
+/** The compiled order's lines in --check's text. */
+function compiledLines(c) {
+  if (c.error) return [`compiled order: not compiled (${c.error})`];
+  const live = new Set(c.live);
+  const verdict = c.result === 'ORDER' ? c.order.map((id) => (live.has(id) ? `${id} (live)` : id)).join(', ') || 'nothing'
+    : c.result === 'LIMIT' ? `LIMIT, no order within ${c.budget} expansions`
+    : `NOPLAN, missing ${c.missing.map((m) => `${m.fact} for ${m.task}`).join('; ')}`;
+  return [
+    `compiled order: ${verdict} (shadow: launches nothing differently${c.agrees ? ', agrees with would launch' : ''})`,
+    ...c.held.map((h) => `  ${h.task} launches now, and the compiled order waits for ${h.facts.join(', ')}`),
+    ...(c.no_spec.length ? [`  no spec, compiled from depends_on only: ${c.no_spec.join(', ')}`] : []),
+    c.write_error ? `  domain and problem text not written: ${c.write_error}` : `  domain and problem text: ${c.domain}, ${c.problem}`,
+  ];
+}
+
+/** --check: what the next tick would do, with nothing launched and only the compiled order's text written. */
+async function check(ctx, json) {
+  const ready = checkProfileReady(ctx);
+  if (!ready.ok) return refuse(ready.message);
+  const attempts = { rows: () => readLines(join(ctx.dir, 'attempts.jsonl')) };
+  const facts = await gather(ctx, attempts, { sync: false });
+  if (!facts.scope) return refuse(`no task ${ctx.initiative} in the backlog or its archive`);
+  const { states, order } = judge(ctx, facts, attempts, new Map());
+  const grant = readGrant(ctx.main);
+  const harnesses = ctx.limits.provider === 'auto' ? ['claude', 'codex', 'mirror', 'antigravity'] : [ctx.limits.provider];
+  const plan = {
+    drain: ctx.id, initiative: facts.scope.initiative, state: ctx.dir, provider: ctx.limits.provider,
+    ...(ctx.limits.profile ? { profile: ctx.limits.profile } : {}),
+    harnesses,
+    grant: grant.problem ? { problem: grant.problem } : { file: grant.file, sha256: grant.sha256, workers: grant.workers },
+    scope: { members: facts.scope.members, folded_in: facts.scope.folded, missing: facts.scope.missing },
+    launch: order, compiled: await compiledOrder(ctx, facts, states, order), projected_plans: await projectedPlans(ctx, facts, states, attempts), tasks: [...states.values()].map((s) => ({ id: s.id, state: s.state, reasons: s.reasons })), stop: existsSync(join(ctx.dir, 'STOP')),
+  };
+  const providerLine = ctx.limits.provider === 'auto'
+    ? `provider: auto (Router chooses among ${harnesses.join(', ')}; fallback codex)`
+    : `provider: ${ctx.limits.provider}${ctx.limits.profile ? ` (profile ${ctx.limits.profile})` : ''}`;
+  process.stdout.write(json ? `${JSON.stringify(plan, null, 2)}\n`
+    : `${[`drain ${plan.drain} (check only, launches nothing)`, providerLine, `would launch: ${order.join(', ') || 'nothing'}`, ...compiledLines(plan.compiled), ...projectedLines(plan.projected_plans),
+      ...plan.tasks.map((t) => `  ${t.id}  ${t.state}${t.reasons.length ? `  ${t.reasons.map((r) => `${r.code}: ${r.detail}`).join('; ')}` : ''}`),
+      ...(grant.problem ? [`grant: ${grant.problem}`] : []), ...(facts.scope.missing.length ? [`missing: ${facts.scope.missing.join(', ')}`] : [])].join('\n')}\n`);
+  return 0;
+}
+
+const refuse = (why) => { process.stderr.write(`orbit drain: ${why}\n`); return 2; };
+
+/** Another loop of this drain that is still running, by the pid drain.json records and that process's own command line. */
+function liveLoop(meta, initiative) {
+  if (!Number.isInteger(meta?.pid) || meta.pid === process.pid) return null;
+  const r = spawnSync('ps', ['-ww', '-o', 'args=', '-p', String(meta.pid)], { encoding: 'utf8' });
+  return r.status === 0 && r.stdout.includes('drain') && r.stdout.toUpperCase().includes(initiative) ? meta.pid : null;
+}
+
+/**
+ * What a drain's end starts, once a set of tasks has landed (docs/DRAIN.md, "After the end"): each only when its own
+ * schedule is on, in the background, never holding the end up. A signal is the restart path, so it starts nothing.
+ * The refresh module loads here, not at import, so a fault in it can only cost this start.
+ */
+async function drainEnded({ id, main, env }, endedBy, say, deps) {
+  if (endedBy === 'signal') return;
+  try {
+    const { refreshAfterDrain } = await import('./design_map_refresh.mjs');
+    refreshAfterDrain(main, { drain: id, reason: endedBy, env }, deps);
+  } catch (e) { say(`project-map refresh not started: ${e.message}`); }
+}
+
+/** The drain's start warns about a Jev it cannot reach (docs/GATES.md) and carries on: no fault here holds a drain back. */
+async function gatesWarning(project, { env, say, log }) {
+  try {
+    const { drainStartCheck } = await import('../lib/gates/check.mjs');
+    await drainStartCheck(project, { env, say, log });
+  } catch (e) { say(`warning: gates check did not run: ${e.message}`); }
+}
+
+export async function main(argv, env = process.env, deps = {}) {
+  const args = parseDrain(argv);
+  if (args.error) return refuse(args.error);
+  const main_ = mainCheckout(process.cwd());
+  if (!main_) return refuse('run it inside a project adopted with .orbit/config.json');
+  let project;
+  try { project = loadProject(main_); } catch (e) { return refuse(e.message); }
+  if (!project.backlog) return refuse("the project's Orbit config has no backlog (docs/CONFIG.md)");
+  if (!env.ORBIT_BACKLOG_OPERATOR && project.backlog.operator) process.env.ORBIT_BACKLOG_OPERATOR = project.backlog.operator;
+  const id = drainIdOf(args.initiative);
+  if (!validDrainId(id)) return refuse(`${args.initiative} is not a task id`);
+  const root = stateRoot(main_, env), dir = join(root, 'drain', id);
+  // The dispatch and the load check run through the `orbit` on PATH, as the operator's own would; this checkout's
+  // is the fallback when PATH has none.
+  const childEnv = { ...env, ORBIT_DRAIN_ID: id, PATH: [env.PATH, join(HERE, '..', 'bin')].filter(Boolean).join(delimiter) };
+  const log = (event, fields = {}) => { mkdirSync(dir, { recursive: true }); appendFileSync(join(dir, 'log.jsonl'), `${JSON.stringify({ at: iso(), event, ...fields })}\n`); };
+  const say = (line) => process.stderr.write(`drain ${id}: ${line}\n`);
+  const ctx = {
+    id, initiative: args.initiative, main: main_, base: project.base, env, childEnv, orbit: 'orbit', dir, dispatch: join(root, 'dispatch'), limits: args.limits,
+    rule: await handOutRule(project), prs: new Map(), planHolds: new Map(), prWaitMs: knob(env, 'ORBIT_DRAIN_PR_WAIT_MINUTES', DEFAULTS.prWaitMinutes) * 60_000,
+    atPhase: deps.atPhase ?? (() => {}),   // the tests' seam: called as a launch passes each phase (drain-phase-kill.mjs)
+    selectPlans: deps.selectPlans,         // the tests' seam: a selector that fails (drain-select-fault.mjs)
+    settled: (a) => {
+      log('outcome', { task: a.task, attempt: a.attempt, run: a.run, outcome: a.outcome, ...(a.report_back ? { report_back: a.report_back.state } : {}) }); say(`${a.task} attempt ${a.attempt}: ${a.outcome}`);
+      if (ctx.phases()[a.task]?.n === a.n) ctx.phase(a.task, null);
+      ctx.atPhase('reported', a.task);
+    },
+  };
+  ctx.observeRouting = routingObserver(ctx, log, say);
+  if (args.check) return check(ctx, args.json);
+
+  const releaseActivation = acquireActivation({ home: env.HOME, env });
+  let interrupted = drainStartupInterrupted();
+  const wake = new AbortController();
+  const onSignal = () => { interrupted = true; wake.abort(); };
+  for (const signal of DRAIN_SIGNALS) process.on(signal, onSignal);
+  let updateFreeze;
+  try {
+  if (interrupted) return refuse('interrupted during startup');
+  updateFreeze = lifetimeUpdateFreeze(`drain ${id}`, { home: env.HOME, env });
+  // The grant comes first: without it nothing is read into state and nothing is launched.
+  const grant = readGrant(main_);
+  if (grant.problem) return refuse(grant.problem);
+  if (args.limits.workers > grant.workers) return refuse(`--workers ${args.limits.workers} is outside the grant (${grant.file}: at most ${grant.workers}); a wider drain needs the operator's words there`);
+  const attempts = store(dir);
+  const prior = readJson(join(dir, 'drain.json'));
+  const other = liveLoop(prior, args.initiative);
+  if (other) return refuse(`drain ${id} is already running (pid ${other})`);
+  const initialReady = checkProfileReady(ctx);
+  if (!initialReady.ok) return refuse(initialReady.message);
+  const first = await gather(ctx, attempts);
+  if (interrupted) return refuse('interrupted during startup');
+  if (!first.scope) return refuse(`no task ${args.initiative} in the backlog or its archive`);
+  if (first.scope.missing.length) return refuse(`${args.initiative}'s delivery map names ${first.scope.missing.join(', ')}, in neither the backlog folder nor its archive: fix the initiative's file first`);
+
+  mkdirSync(join(dir, 'notes'), { recursive: true });
+  mkdirSync(join(dir, 'plans'), { recursive: true });
+  const meta = { id, initiative: args.initiative, land_routes: args.landRoutes, grant: grant.file, grant_sha256: grant.sha256, limits: args.limits,
+    started: prior?.started ?? iso(), resumed: prior ? [...(prior.resumed ?? []), iso()] : [], ticks: prior?.ticks ?? 0, last_tick: prior?.last_tick ?? null, ended: null, ended_by: null, pid: process.pid, phases: prior?.phases ?? {}, inbox: prior?.inbox ?? {} };
+  writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
+  writeAtomic(join(dir, 'authorisation.md'), grant.text);
+  ctx.phases = () => meta.phases;
+  ctx.inbox = meta.inbox;
+  ctx.inboxFaults = new Set();
+  ctx.saveMeta = () => writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
+  // The stash is written before the attempt row it describes moves, so a kill between the two still finds the run.
+  ctx.phase = (task, phase, fields = {}) => {
+    if (phase) meta.phases[task] = { phase, at: iso(), ...fields };
+    else delete meta.phases[task];
+    writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
+  };
+  log(prior ? 'resume' : 'start', { initiative: args.initiative, grant_sha256: grant.sha256, limits: args.limits, ...(prior && prior.grant_sha256 !== grant.sha256 ? { grant_changed_from: prior.grant_sha256 } : {}) });
+  say(`${prior ? 'resumed' : 'started'} for ${args.initiative}: ${first.scope.members.length} member(s), ${first.scope.folded.length} folded in, ${args.limits.workers} worker(s), state ${dir}`);
+
+  releaseActivation(); releaseStartup();
+  await gatesWarning(project, { env, say, log });
+
+  const refusals = new Map();
+  const tickMs = knob(env, 'ORBIT_DRAIN_TICK_SECONDS', DEFAULTS.tickSeconds) * 1000, spacingMs = knob(env, 'ORBIT_DRAIN_SPACING_SECONDS', DEFAULTS.spacingSeconds) * 1000;
+  let lastLaunch = Math.max(0, ...attempts.rows().filter((a) => COUNTED.has(a.outcome) || a.outcome === 'launching').map((a) => Date.parse(a.at) || 0));
+  let holding = false, stopSaid = false, lastSync = '', unsure = 0, projected = '';
+  const nap = (ms) => sleep(ms, null, { signal: wake.signal }).catch(() => {});
+  const warned = new Set(readLines(join(dir, 'log.jsonl')).filter((e) => e.event === 'limit-warning').map((e) => `${e.kind}:${e.limit ?? ''}:${e.hard ? 1 : 0}`));
+  const prOfDone = new Map();
+  // Each task's last pre-launch verdict as logged, so a restart logs a change and not the same refusal again.
+  const prelaunchKey = (step, reasons) => (step ? JSON.stringify([step, reasons.map((r) => [r.code, r.detail])]) : null);
+  const prelaunch = new Map(readLines(join(dir, 'log.jsonl')).filter((e) => e.event === 'prelaunch').map((e) => [e.task, prelaunchKey(e.step, e.reasons ?? [])]));
+
+  // The tasks whose hold this process printed: each gets one line when it clears, as a load hold does. A hold read
+  // back from the log is not here, since its row does not say whether a line was printed (a waiting task's is not).
+  const heldSaid = new Set();
+  // Each attempt whose pull request was seen pinned with no lander to take it: one log event and one line per attempt.
+  const pinnedKey = (task, attempt) => `${task}:${attempt}`;
+  const pinnedSaid = new Set(readLines(join(dir, 'log.jsonl')).filter((e) => e.event === 'pinned_no_lander').map((e) => pinnedKey(e.task, e.attempt)));
+
+  let facts = first, endedBy = null, hard = [], states, paidStop = null;
+  const seenPaid402 = new Set(attempts.rows().filter((a) => a.paid_bound).map((a) => a.n));
+  for (let tick = 0; ; tick++) {
+    if (tick) facts = await gather(ctx, attempts);
+    // The heartbeat: how many ticks this drain has run and when the last one began, for whoever looks in.
+    meta.ticks = (meta.ticks ?? 0) + 1; meta.last_tick = iso();
+    writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
+    if (!facts.scope) {
+      // The initiative's file left the base mid-run: there is no scope to report on. The runs it launched carry on.
+      log('end', { ended_by: 'initiative-missing' });
+      await drainEnded(ctx, 'initiative-missing', say, deps);
+      return refuse(`${args.initiative} is no longer in the backlog or its archive: the loop has stopped; its runs are in ${ctx.dispatch}`);
+    }
+    const synced = facts.problems.join('; ');
+    if (synced && synced !== lastSync) { log('sync-failed', { detail: synced }); say(`the main checkout was not brought level: ${synced}`); }
+    lastSync = synced;
+    settle(ctx, facts, attempts);
+    await keepInbox(ctx, facts, attempts, log, say).catch((e) => say(`inbox not kept this tick: ${e.message}`));
+    for (const a of attempts.rows()) {
+      if (a.paid_bound && !seenPaid402.has(a.n)) {
+        seenPaid402.add(a.n);
+        paidStop ??= { detail: paidBoundDetail(ctx, a.paid_bound_detail) };
+      }
+    }
+
+    const reached = limitsReached({ limits: args.limits, started: meta.started, spendUsd: spendOf(attempts), members: facts.scope.members.length, folded: facts.scope.folded.length });
+    for (const w of reached) {
+      const limit = w.kind === 'budget-usd' ? args.limits.budget_usd : w.kind === 'wall-clock-hours' ? args.limits.wall_clock_hours : facts.scope.members.length;
+      const key = `${w.kind}:${limit}:${args.limits.hard ? 1 : 0}`;
+      if (warned.has(key)) continue;
+      warned.add(key);
+      log('limit-warning', { kind: w.kind, detail: w.detail, limit, hard: args.limits.hard });
+      say(`limit ${w.kind}: ${w.detail}${args.limits.hard ? ' (--hard: no new launches)' : ' (a warning: launches go on)'}`);
+    }
+    hard = args.limits.hard ? reached : [];
+    const stopFile = existsSync(join(dir, 'STOP'));
+    const stop = stopFile || hard.length > 0 || interrupted || Boolean(paidStop);
+    if (stop && !stopSaid) {
+      stopSaid = true;
+      const by = interrupted ? 'signal' : stopFile ? 'STOP' : paidStop ? 'paid-bound' : 'hard-limit';
+      log('stop', { by, ...(paidStop ? { detail: paidStop.detail } : { limits: hard.map((h) => h.kind) }) });
+      say(`no new launches: ${interrupted ? 'interrupted' : stopFile ? 'STOP' : paidStop ? `paid-bound (${paidStop.detail})` : `hard limit ${hard.map((h) => h.kind).join(', ')}`}`);
+    }
+
+    const judged = judge(ctx, facts, attempts, refusals);
+    states = judged.states;
+    // Shadow, and again at each report-back: what can still land changed. Launches below read judged.order alone.
+    const projecting = JSON.stringify([...states.values()].filter((s) => ALIVE.has(s.state)).map((s) => [s.id, s.state, attempts.rows().filter((a) => a.task === s.id && COUNTED.has(a.outcome)).length]));
+    if (projecting !== '[]' && projecting !== projected) {
+      projected = projecting;
+      meta.projected_plans = await projectedPlans(ctx, facts, states, attempts);
+      writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
+    }
+    for (const s of states.values()) {
+      const key = prelaunchKey(s.step, s.reasons);
+      if ((prelaunch.get(s.id) ?? null) === key) continue;
+      prelaunch.set(s.id, key);
+      log('prelaunch', { task: s.id, step: s.step ?? null, reasons: s.step ? s.reasons : [] });
+      if (s.step && s.state !== 'waiting') { heldSaid.add(s.id); say(`${s.id} held at ${s.step}: ${s.reasons.map((r) => `${r.code}: ${r.detail}`).join('; ')}`); }
+      else if (heldSaid.delete(s.id)) say(`${s.id} no longer held: now ${s.state}`);
+    }
+    for (const s of states.values()) {
+      const why = s.pinned && s.reasons.find((r) => r.code === 'pinned_no_lander');
+      const attempt = why && attempts.rows().filter((a) => a.task === s.id && COUNTED.has(a.outcome)).at(-1)?.attempt;
+      if (!why || pinnedSaid.has(pinnedKey(s.id, attempt))) continue;
+      pinnedSaid.add(pinnedKey(s.id, attempt));
+      log('pinned_no_lander', { task: s.id, attempt, pr: s.pinned.number, head: s.pinned.head });
+      say(`${s.id} pull request #${s.pinned.number} is labelled ${PIN_LABEL} at ${s.pinned.head?.slice(0, 12) ?? 'an unread head'} for a lander that is not running: it waits for a lander or the operator`);
+    }
+    // A worker is a run that has not exited, whatever its task's status: an agent that merged is still wrapping up.
+    const live = () => attempts.rows().filter((a) => a.outcome === 'live' || a.outcome === 'launching').length;
+    // The tick's judgement, for whoever looks in (Ops → DRAIN, ops/drain_view.mjs): read only, rewritten each tick.
+    writeAtomic(join(dir, 'states.json'), `${JSON.stringify({ at: iso(), tick: meta.ticks, live: live(), holding, stop,
+      order: judged.order, states: [...states.values()].map((s) => ({ id: s.id, state: s.state, reasons: s.reasons })) }, null, 2)}\n`);
+    if (interrupted) { endedBy = 'signal'; break; }
+    if (stop) {
+      // Live runs finish; nothing else is waited on.
+      if (!live()) { endedBy = stopFile ? 'stop' : paidStop ? 'paid-bound' : 'hard-limit'; break; }
+      await nap(tickMs);
+      continue;
+    }
+
+    let launched = 0;
+    for (const task of judged.order) {
+      if (live() + launched >= args.limits.workers || interrupted || existsSync(join(dir, 'STOP'))) break;
+      // Paid readiness before each Gemini launch: hold while own runs hold the ceiling, stop when nothing is live or the bound expired.
+      const profileCheck = checkProfileReady(ctx);
+      if (!profileCheck.ok && (profileCheck.code === 'paid_ceiling' || profileCheck.code === 'paid_bound')) {
+        if (profileCheck.code === 'paid_ceiling' && live() + launched > 0) {
+          if (!holding) { holding = true; log('hold', { task, reasons: [`paid: ${profileCheck.message}`], paid: profileCheck.code }); say(`holding launches: ${profileCheck.message}`); }
+          break;
+        }
+        paidStop = { detail: paidBoundDetail(ctx, profileCheck.message) };
+        if (!stopSaid) { stopSaid = true; log('stop', { by: 'paid-bound', detail: paidStop.detail }); say(`no new launches: paid-bound (${paidStop.detail})`); }
+        break;
+      }
+      // Capacity, asked before each launch: the machine's and CI's. Either refusing holds the launch for a tick.
+      const [load, ci] = await Promise.all([loadCapacity(ctx), ciCapacity(ctx)]);
+      const refusing = [load.verdict === 'refuse' && `load: ${load.reason}`, ci.verdict === 'refuse' && `ci: ${ci.reason}`].filter(Boolean);
+      if (refusing.length) {
+        if (!holding) { holding = true; log('hold', { task, reasons: refusing, load: load.verdict, ci: ci.verdict }); say(`holding launches: ${refusing.join('; ')}`); }
+        break;
+      }
+      if (holding) { holding = false; log('hold-cleared', { load: load.verdict, ci: ci.verdict }); say('hold cleared'); }
+      const wait = lastLaunch + spacingMs - Date.now();
+      if (wait > 0) await nap(wait);
+      if (interrupted || existsSync(join(dir, 'STOP'))) break;   // STOP may have come during the check or the wait
+      // Last of the protocol, and once per launch: each mismatch validate sees moves its count towards blocked.
+      const plan = await planCurrency(ctx, task, facts, attempts);
+      if (plan.hold) { ctx.planHolds.set(task, plan.hold); continue; }   // the next tick's judgement logs and reports it
+      ctx.atPhase('prelaunch', task);
+      const ok = await launch(ctx, { task, facts, attempts, refusals, grant, log, say, prOfDone, replan: plan.replan, capacity: { load: load.verdict, ci: ci.verdict } });
+      lastLaunch = Date.now();
+      if (ok) launched++;
+    }
+    if (paidStop) {
+      if (!live()) { endedBy = 'paid-bound'; break; }
+      await nap(tickMs);
+      continue;
+    }
+    if (launched) continue;   // read the world again before deciding anything else
+
+    const alive = live() + [...states.values()].filter((s) => ['waiting-pr', 'free', 'retry'].includes(s.state)).length;
+    // A tick that could not read the pull requests, the base or the worktrees proves nothing is left: the loop
+    // ends on it only after several such ticks in a row, and the log says what could not be read.
+    unsure = facts.unsure.length ? unsure + 1 : 0;
+    if (facts.unsure.length && unsure === 1) { log('unsure', { detail: facts.unsure }); say(`could not read ${facts.unsure.join('; ')}`); }
+    if (!alive && (!facts.unsure.length || unsure >= DEFAULTS.unsureTicks)) { endedBy = 'drained'; break; }
+    await nap(tickMs);
+  }
+  if (holding) log('hold-cleared', { by: 'end' });
+
+  const report = await buildReport(ctx, facts, attempts, states, { endedBy, hard, paidStop });
+  writeAtomic(join(dir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+  writeAtomic(join(dir, 'REPORT.md'), reportText(report));
+  if (args.landRoutes) {
+    Object.assign(report, publishRoutes(ctx, report));
+    writeAtomic(join(dir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+    writeAtomic(join(dir, 'REPORT.md'), reportText(report));
+  }
+  writeAtomic(join(dir, 'drain.json'), `${JSON.stringify({ ...meta, ended: report.ended, ended_by: endedBy, pid: null }, null, 2)}\n`);
+  log('end', { ended_by: endedBy, complete: report.complete, counts: report.counts });
+  const c = report.counts;
+  process.stdout.write(args.json ? `${JSON.stringify(report, null, 2)}\n`
+    : `drain ${id} ${report.complete ? 'complete' : 'not complete'} (${endedBy}): ${c.landed} landed, ${c.blocked} blocked, ${c.failed} failed, ${c.pending} pending\n${join(dir, 'REPORT.md')}\n`);
+  await drainEnded(ctx, endedBy, say, deps);
+  return report.complete ? 0 : 1;
+  } finally {
+    updateFreeze?.release(); releaseActivation(); releaseStartup();
+    for (const signal of DRAIN_SIGNALS) process.off(signal, onSignal);
+  }
+}
+
+/** `orbit plan validate` in the task's worktree, when it has one yet: planVerdict's answer. */
+async function planCurrency(ctx, task, facts, attempts) {
+  const worktree = attempts.rows().filter((a) => a.task === task && a.worktree).at(-1)?.worktree ?? facts.trees.find((w) => w.ids.includes(task))?.path;
+  if (!worktree || !existsSync(worktree)) return {};
+  return planVerdict(await run(ctx.orbit, ['plan', 'validate', '--json'], { cwd: worktree, env: ctx.childEnv }));
+}
+
+/** Launch one task: the attempt row first, then the dispatch, then what it left. True when a run started. */
+async function launch(ctx, { task, facts, attempts, refusals, grant, log, say, prOfDone, replan, capacity }) {
+  const earlier = attempts.rows().filter((a) => a.task === task && COUNTED.has(a.outcome));
+  const attempt = earlier.length + 1;
+  const row = attempts.add({ task, attempt, at: iso(), provider: ctx.limits.provider, ...(ctx.limits.profile ? { profile: ctx.limits.profile } : {}), run: null, run_dir: null, worktree: null, branch: null, outcome: 'launching' });
+  ctx.phase(task, LAUNCHING, { n: row.n });
+  ctx.atPhase(LAUNCHING, task);
+
+  const config = readConfig(ctx.main);
+  const projectNote = config?.drain?.note && existsSync(join(ctx.main, config.drain.note)) ? readFileSync(join(ctx.main, config.drain.note), 'utf8') : '';
+  const dependencies = [];
+  for (const d of facts.ledger.all.find((r) => r.id === task)?.depends_on ?? []) {
+    const branch = attempts.rows().filter((a) => a.task === d && a.outcome === 'landed').map((a) => a.branch).filter(Boolean).pop();
+    if (!branch) continue;   // not landed by this drain: nothing this loop knows that git does not
+    if (!prOfDone.has(branch)) prOfDone.set(branch, await branchPr(ctx.main, ctx.env, branch));
+    const pr = prOfDone.get(branch);
+    dependencies.push({ id: d, pr: pr && !pr.error ? pr : null });
+  }
+  const last = earlier.at(-1);
+  const lastPr = facts.merged.get(task) ?? null;
+  const previous = last ? { run_dir: last.run_dir, exit_code: last.exit_code ?? null, pr: lastPr && !lastPr.error ? lastPr : null, final: (last.run_dir ? readText(join(last.run_dir, 'final.md')) : '').trim(), status: last.report_back?.plan === 'replaced' || last.report_back?.plan === 'unchanged' } : null;
+  const note = join(ctx.dir, 'notes', `${task.toLowerCase()}-${attempt}.md`);
+  writeAtomic(note, noteFor({ drain: { id: ctx.id, initiative: ctx.initiative }, task, attempt, grantFile: grant.file, projectNote, landing: config?.landing ?? null, dependencies, previous, replan }));
+  // The worktree may not exist yet, so the dispatch creates the plan there, before its session starts.
+  const plan = join(ctx.dir, 'plans', `${task.toLowerCase()}-${attempt}.json`);
+  writeAtomic(plan, `${JSON.stringify(planInput(facts.ledger.all.find((x) => x.id === task), ctx.id), null, 2)}\n`);
+
+  // ORBIT_ADMISSION_BY: the dispatch admits this launch under the lock Morse's launches share (lib/morse/admission.mjs),
+  // so a task Morse started meanwhile is refused rather than started twice. The drain keeps its own worker count.
+  const dispatchArgs = ['dispatch', task, '--headless', '--provider', ctx.limits.provider, ...(ctx.limits.profile ? ['--profile', ctx.limits.profile] : []), '--note', note];
+  const r = await run(ctx.orbit, dispatchArgs, { cwd: ctx.main, env: { ...ctx.childEnv, ORBIT_DRAIN_PLAN: plan, ORBIT_ADMISSION_BY: 'drain' } });
+  // The launch's own line names the run (dispatch_headless.mjs: "run=<run> pid=<pid> log=<folder>"); the run folders
+  // are read either way, so a dispatch that said nothing, or failed after starting one, is still found.
+  const named = /^run=(\S+) pid=\d+ log=(.+)$/m.exec(r.stdout); // safety-allow: regular-expression match, no child process
+  const runs = listRuns(ctx.dispatch);
+  const claimed = new Set(attempts.rows().map((a) => a.run).filter(Boolean));
+  const found = (named && runs.find((x) => x.id === named[1]))
+    ?? runs.filter((x) => x.task === task && !claimed.has(x.id) && Date.parse(x.started ?? 0) >= Date.parse(row.at) - 2000).sort((x, y) => String(x.started).localeCompare(String(y.started)))[0];
+  if (!found) {
+    // The launch's own refusal ("dispatch: ...") names the reason; the shell's closing line after it does not.
+    const why = r.stderr.split('\n').filter((l) => l.startsWith('dispatch: ')).pop() || lastLine(r.stderr) || lastLine(r.stdout) || `orbit dispatch exited ${r.code}`;
+    attempts.set(row.n, { outcome: 'refused', detail: why, exit_code: r.code });
+    ctx.phase(task, null);
+    refusals.set(task, { n: (refusals.get(task)?.n ?? 0) + 1, why });
+    log('refused', { task, attempt, detail: why, exit_code: r.code });
+    say(`${task} not launched: ${why}`);
+    return false;
+  }
+  refusals.delete(task);
+  const tree = worktrees(ctx.main).find((w) => resolve(w.path) === resolve(found.worktree ?? ''));
+  const launchedProvider = found.launched?.harness ?? (found.provider && found.provider !== 'auto' ? found.provider : ctx.limits.provider);
+  ctx.phase(task, DISPATCHED, { n: row.n, run: found.id, run_dir: found.log, worktree: found.worktree });
+  ctx.atPhase(DISPATCHED, task);
+  attempts.set(row.n, { provider: launchedProvider, run: found.id, run_dir: found.log, worktree: found.worktree, branch: tree?.branch ?? null, outcome: 'live' });
+  ctx.atPhase('live', task);
+  log('launched', { task, attempt, run: found.id, run_dir: found.log, worktree: found.worktree, provider: launchedProvider, ...(ctx.limits.profile ? { profile: ctx.limits.profile } : {}), note, ...capacity, ...(replan?.length ? { replan: replan.map((c) => c.input) } : {}) });
+  say(`launched ${task} (attempt ${attempt}): ${found.log}`);
+  ctx.observeRouting({ task, attempt, run: found.id }, r.stderr);
+  return true;
+}
+
+if (isMain(import.meta.url)) {
+  main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { process.stderr.write(`orbit drain: ${e.message}\n`); process.exitCode = 1; });
+}

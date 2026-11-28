@@ -1,0 +1,15 @@
+{
+  "lib/state-record.mjs": "tests/drain-report-back.test.mjs",
+  "lib/durable-plan.mjs": "tests/drain-report-back.test.mjs",
+  "lib/durable-plan-store.mjs": "tests/drain-report-back.test.mjs",
+  "lib/durable-plan-dispatch.mjs": "tests/drain-report-back.test.mjs",
+  "ops/drain.mjs": "tests/drain-report-back.test.mjs",
+  "ops/task_brief.mjs": "tests/drain-report-back.test.mjs",
+  "tests/helpers/drain-fixture.mjs": "tests/drain-report-back.test.mjs",
+  "tests/fixtures/drain/orbit-stub.mjs": "tests/drain-report-back.test.mjs",
+  "tests/fixtures/drain/agent-stub.mjs": "tests/drain-report-back.test.mjs",
+  "tests/fixtures/drain/gh-stub.mjs": "tests/drain-report-back.test.mjs",
+  "ops/dispatch_headless.mjs": "tests/drain-report-back.test.mjs",
+  "ops/plan.mjs": "tests/drain-report-back.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/drain-report-back.test.mjs"
+}

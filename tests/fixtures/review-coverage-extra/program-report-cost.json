@@ -1,0 +1,17 @@
+{
+  "chain/program-records.mjs": "tests/program-report-cost.test.mjs",
+  "chain/program.mjs": "tests/program-report-cost.test.mjs",
+  "tests/helpers/child-status.mjs": [
+    "tests/program-report-cost.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "tests/helpers/hermetic-env.mjs": [
+    "tests/program-report-cost.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "tests/helpers/no-chain-env.mjs": "tests/program-report-cost.test.mjs",
+  "tests/helpers/program-fixture.mjs": "tests/program-report-cost.test.mjs",
+  "tests/helpers/program-report-clock.mjs": "tests/program-report-cost.test.mjs",
+  "tests/helpers/program-test-fixture.mjs": "tests/program-report-cost.test.mjs",
+  "tests/program-state.test.mjs": "tests/program-report-cost.test.mjs"
+}

@@ -1,0 +1,1 @@
+- After updating, `orbit router report` includes current activation exceptions and later withdrawals for each routed harness. Existing routing settings continue to apply.

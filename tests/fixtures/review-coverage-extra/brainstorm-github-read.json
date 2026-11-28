@@ -1,0 +1,8 @@
+{
+  "ops/brainstorm.mjs": "tests/brainstorm-github-read.test.mjs",
+  "ops/brainstorm_brief.mjs": "tests/brainstorm-github-read.test.mjs",
+  "ops/github_read_mcp.mjs": "tests/operator-docs.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/brainstorm-github-read.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/brainstorm-github-read.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/brainstorm-github-read.test.mjs"
+}

@@ -1,0 +1,58 @@
+{
+ "idea": "retry-queue-for-failed-webhooks",
+ "provider": "codex",
+ "condition": "A",
+ "seconds": 35.8,
+ "usage": {
+  "input_tokens": 23819,
+  "cached_input_tokens": 0,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 812,
+  "reasoning_output_tokens": 350
+ },
+ "cost_usd": null,
+ "questions": [
+  {
+   "question": "Which customer workflows depend on these webhooks, and what happens when a delivery is late, missing, or duplicated?",
+   "why": "The consequences determine the reliability guarantees and whether the proposed one-day retry window is sufficient."
+  },
+  {
+   "question": "Should this cover only endpoint failures, or also events lost when the web process crashes between producing an event and recording a failed delivery?",
+   "why": "A queue populated only after delivery fails can leave a gap where no durable record exists to retry."
+  },
+  {
+   "question": "Can customer endpoints safely receive the same event more than once, and do deliveries already carry a stable event ID?",
+   "why": "An endpoint may process a webhook even when its response never reaches us, making retries potentially duplicate its effects."
+  },
+  {
+   "question": "Must events arrive in order for a customer, or may newer events overtake a failed delivery?",
+   "why": "Ordering requirements affect how retries and concurrent workers can operate."
+  },
+  {
+   "question": "Which failures should trigger retries, including timeouts, rate limits, and different HTTP error responses?",
+   "why": "Failure classification determines when retrying helps and when it repeatedly sends an undeliverable request."
+  },
+  {
+   "question": "What should happen after a delivery exhausts its one-day retry window?",
+   "why": "Support needs an agreed outcome for unresolved deliveries, such as notification, retained failure history, or manual replay."
+  },
+  {
+   "question": "What normal volume and outage backlog should this handle, and how should capacity be shared between customers?",
+   "why": "These expectations determine whether one customer's outage could delay deliveries for everyone else."
+  },
+  {
+   "question": "What database and worker infrastructure already exist, including any queue or job-processing mechanism we could reuse?",
+   "why": "The existing system constrains durable storage, safe work claiming across multiple workers, and recovery after a worker crashes."
+  },
+  {
+   "question": "Who should use the backlog dashboard, and what decisions or actions should it support?",
+   "why": "Support triage, customer self-service, and operational monitoring require different information, controls, and access boundaries."
+  },
+  {
+   "question": "What webhook data may we retain, for how long, and what delivery history must remain after success?",
+   "why": "Storing payloads introduces data-handling requirements, while deleting successful deliveries may remove evidence needed to resolve support tickets."
+  }
+ ],
+ "error": null,
+ "pointer_in_brief": false
+}

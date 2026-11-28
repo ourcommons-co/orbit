@@ -1,0 +1,5 @@
+{
+  "docs/research/design-map-embedding-text.md": "tests/design-map-dev.test.mjs",
+  "docs/research/design-map-dev/compare-embedding-text.mjs": "tests/design-map-dev.test.mjs",
+  "docs/research/design-map-dev/results-embedding-text.json": "tests/design-map-dev.test.mjs"
+}

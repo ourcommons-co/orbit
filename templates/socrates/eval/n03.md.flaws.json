@@ -1,0 +1,5 @@
+[
+  {"id":"existing-export","kind":"existing duplicate","match":{"words":["export"]}},
+  {"id":"missing-export","kind":"false premise","match":{"regex":"(already|existing|current)","flags":"i"}},
+  {"id":"support-estimate","kind":"unsupported claim","match":{"words":["support"]}}
+]

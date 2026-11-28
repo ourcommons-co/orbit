@@ -1,0 +1,89 @@
+{
+  "date": "2026-10-06",
+  "claude_version": "2.1.285",
+  "model": "claude-sonnet-5-5",
+  "platform": "macOS",
+  "receiver": "interactive, acceptEdits, foreground Bash timeout 180000, crossSessionInbound accept",
+  "poll_ms": 5000,
+  "wait_minutes": 2,
+  "samples_per_lane": 1,
+  "provenance": "Local probe timestamps plus persisted sender/receiver transcripts; session identifiers, paths and unrelated content omitted.",
+  "lanes": [
+    {
+      "lane": "message",
+      "implementation": "unmodified chain/run.mjs next --wait 2",
+      "timestamps": {
+        "wait-start": "2026-10-06T11:14:03.379Z",
+        "question-start": "2026-10-06T11:14:03.639Z",
+        "question-committed": "2026-10-06T11:14:03.642Z",
+        "wait-return": "2026-10-06T11:16:03.402Z",
+        "acted": "2026-10-06T11:16:05.910Z"
+      },
+      "send_call": "2026-10-06T11:14:11.316Z",
+      "send_ack": "2026-10-06T11:14:11.501Z",
+      "peer_queue": [
+        {
+          "operation": "enqueue",
+          "timestamp": "2026-10-06T11:14:11.347Z"
+        },
+        {
+          "operation": "remove",
+          "timestamp": "2026-10-06T11:16:03.506Z"
+        }
+      ],
+      "response_requests": [
+        {
+          "request": 1,
+          "timestamp": "2026-10-06T11:16:05.701Z",
+          "input": 2,
+          "cache_write_1h": 671,
+          "cache_write_5m": 0,
+          "cache_read": 47612,
+          "output": 200
+        },
+        {
+          "request": 2,
+          "timestamp": "2026-10-06T11:16:07.039Z",
+          "input": 2,
+          "cache_write_1h": 312,
+          "cache_write_5m": 0,
+          "cache_read": 48283,
+          "output": 4
+        }
+      ],
+      "response_cost_usd": 0.025159
+    },
+    {
+      "lane": "file",
+      "implementation": "scratch question-aware loop over loadRun/decide, same 5000ms cadence",
+      "timestamps": {
+        "wait-start": "2026-10-06T11:16:58.733Z",
+        "question-start": "2026-10-06T11:16:59.924Z",
+        "question-committed": "2026-10-06T11:16:59.927Z",
+        "wait-return": "2026-10-06T11:17:03.741Z",
+        "acted": "2026-10-06T11:17:06.371Z"
+      },
+      "response_requests": [
+        {
+          "request": 1,
+          "timestamp": "2026-10-06T11:17:06.165Z",
+          "input": 2,
+          "cache_write_1h": 277,
+          "cache_write_5m": 0,
+          "cache_read": 48634,
+          "output": 223
+        },
+        {
+          "request": 2,
+          "timestamp": "2026-10-06T11:17:07.411Z",
+          "input": 2,
+          "cache_write_1h": 335,
+          "cache_write_5m": 0,
+          "cache_read": 48911,
+          "output": 4
+        }
+      ],
+      "response_cost_usd": 0.024235
+    }
+  ]
+}

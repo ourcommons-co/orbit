@@ -1,0 +1,1 @@
+- After `orbit update`, BACKLOG's dispatch chooser offers Gemini through Antigravity, previews readiness, and runs the pinned `carbon-medium` profile when selected. Choose another row to use another provider. `orbit router report` now shows gate status for every registered harness, including Antigravity.

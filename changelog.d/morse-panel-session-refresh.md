@@ -1,0 +1,1 @@
+- Opening the Morse panel or console now checks enrolled sessions and refreshes expired guidance. Sessions whose process could not be identified stay enrolled and appear as unverified. Use `orbit morse status` for a read-only snapshot.

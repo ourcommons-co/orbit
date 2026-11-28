@@ -1,0 +1,75 @@
+{
+  "docs/research/design-map-depth/canonical-sections.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/experiment-gate.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/extract.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/f1-checkpoint.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/final-substitution-verify.mjs": [
+    "tests/design-map-depth-final.test.mjs",
+    "tests/design-map-depth-source.test.mjs",
+    "tests/design-map-depth-substitution.test.mjs"
+  ],
+  "docs/research/design-map-depth/final-substitution.mjs": [
+    "tests/design-map-depth-final.test.mjs",
+    "tests/design-map-depth-source.test.mjs",
+    "tests/design-map-depth-substitution.test.mjs"
+  ],
+  "docs/research/design-map-depth/g1-checkpoint.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/g2-pipeline.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/g2-verify.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/heading-coverage.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/library.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/outline-preflight.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/privacy.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/r1-pipeline.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/r1-verify.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/section-index.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/structure-repairs.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/substitution-snapshot.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/substitution-verify.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/substitution.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "docs/research/design-map-depth/verify.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "ops/design_map.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ],
+  "ops/design_map_segment.mjs": [
+    "tests/design-map-depth-final.test.mjs"
+  ]
+}

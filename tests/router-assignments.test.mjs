@@ -1,0 +1,154 @@
+// Router S2 (T39, T40): persisted stage assignments over the shipped durable-plan store. Each case writes a real
+// plan with `writePlan`, resolves a stage with `resolveStage`, records the returned revise input and reads it back.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { planPaths, readPlan, writePlan } from '../lib/durable-plan-store.mjs';
+import { resolveStage, stageHistory, toProfile } from '../lib/router/assignments.mjs';
+import { fixture, actor, task as boundTask, createInput } from './helpers/durable-plan-fixture.mjs';
+import { OPUS, FABLE, LOW, request, ctx, qual, unreachable, scoring } from './helpers/router-fixture.mjs';
+
+const refs = { acceptance_ref: 'acceptance:v1', policy_ref: 'policy:v1', scope: 'fixture acceptance' };
+const initiative = { kind: 'initiative', id: 'EN-INITIATIVE1' };
+const twoEligible = (over = {}) => ctx({ qualifications: [qual(OPUS), qual(FABLE)], incumbents: [OPUS, FABLE], ...over });
+
+function store(t, input = createInput()) {
+  const f = fixture(t), at = { cwd: f.worktree, home: f.home };
+  let plan = writePlan('create', input, { ...at, expectedRevision: 0 }).plan;
+  const write = (op, data) => { plan = writePlan(op, { writer: actor, reason: `fixture ${op}`, ...data }, { ...at, planId: plan.plan_id, expectedRevision: plan.revision }).plan; return plan; };
+  const read = () => readPlan({ ...at, planId: plan.plan_id }).plan;
+  return { f, write, read, get plan() { return plan; } };
+}
+const record = (s, r) => s.write('revise', { assignments: [r.record] });
+const steps = (list) => list.map(([id, text, status, extra = {}]) => ({ id, text, status, ...extra }));
+
+test('T39: a recorded assignment is reused through rename, reorder, progress and whole-array replacement with no prediction', (t) => {
+  const s = store(t);
+  const first = resolveStage(s.plan, { stepId: 'build', scope: boundTask, request: request(), refs }, twoEligible({ predictor: scoring({ 'claude-fable-5-1[1m]': 2 }) }));
+  assert.equal(first.operation, 'select');
+  assert.equal(first.outcome, 'selected');
+  assert.deepEqual(first.record.requested, toProfile({ ...FABLE, effort: null }));
+  record(s, first);
+  // Rename and reorder the steps, mark progress: same ids, same semantic revision.
+  s.write('update', { steps: steps([['verify', 'Verify it', 'pending', { depends_on: ['build'] }], ['build', 'Build it well', 'in_progress']]) });
+  s.write('update', { steps: steps([['verify', 'Verify it', 'in_progress', { depends_on: ['build'] }], ['build', 'Build it well', 'completed']]) });
+  const again = resolveStage(s.read(), { stepId: 'build', scope: boundTask, request: request(), refs }, twoEligible({ predictor: unreachable }));
+  assert.equal(again.operation, 'revalidate');
+  assert.equal(again.outcome, 'reused');
+  assert.deepEqual(again.decision.choice, { ...FABLE, effort: null });
+  assert.equal(again.record, null, 'revalidation records nothing');
+});
+
+test('T48: the stored assignment carries the admission label and the qualification\'s authority and reference', (t) => {
+  const s = store(t);
+  const granted = qual(FABLE, { authority: 'operator-exception', reference: 'amendment:3', consequence: 'low' });
+  const exceptions = [{ ...FABLE, roles: ['implement'], authorized_by: 'operator', reference: 'amendment:3' }];
+  const r = resolveStage(s.plan, { stepId: 'build', scope: boundTask, request: request({ declared: { ...LOW } }), refs }, ctx({ qualifications: [granted], incumbents: [], exceptions }));
+  assert.equal(r.outcome, 'selected');
+  record(s, r);
+  const stored = stageHistory(s.read(), 'build', boundTask).at(-1);
+  assert.deepEqual([stored.admission, stored.qualification_ref, stored.qualification_authority, stored.qualification_reference], ['exception', granted.id, 'operator-exception', 'amendment:3']);
+});
+
+test('an assignment without those labels still records; a blank one is refused', (t) => {
+  const s = store(t);
+  const r = resolveStage(s.plan, { stepId: 'build', scope: boundTask, request: request(), refs }, ctx());
+  const { admission: _a, qualification_authority: _q, qualification_reference: _r, ...bare } = r.record;
+  s.write('revise', { assignments: [bare] });
+  assert.equal(stageHistory(s.read(), 'build', boundTask).at(-1).admission, undefined);
+  assert.throws(() => s.write('revise', { assignments: [{ ...bare, qualification_authority: ' ' }] }), /invalid assignment qualification_authority/);
+});
+
+test('two bindings reuse their own recorded build choices without prediction or writes', (t) => {
+  const nextTask = { kind: 'task', id: 'T-NEXT' };
+  const s = store(t, { ...createInput(), bindings: [boundTask, nextTask] });
+  const choices = [[boundTask, FABLE], [nextTask, OPUS]];
+  for (const [scope, choice] of choices) {
+    record(s, resolveStage(s.read(), { stepId: 'build', scope, request: request(), refs }, twoEligible({ predictor: scoring({ [choice.model]: 2 }) })));
+  }
+  const before = s.read();
+  const path = planPaths(before.identity, { home: s.f.home }).record;
+  const bytes = readFileSync(path);
+  for (const [scope, choice] of choices) {
+    const reused = resolveStage(s.read(), { stepId: 'build', scope, request: request(), refs }, twoEligible({ predictor: unreachable }));
+    assert.equal(reused.state, 'needs_revalidation');
+    assert.equal(reused.operation, 'revalidate');
+    assert.equal(reused.outcome, 'reused');
+    assert.deepEqual(reused.decision.choice, { ...choice, effort: null });
+    assert.equal(reused.record, null);
+  }
+  // An ineligible earlier binding must hold, even when the other binding's choice remains eligible.
+  const held = resolveStage(s.read(), { stepId: 'build', scope: boundTask, request: request(), refs }, ctx({ predictor: unreachable }));
+  assert.equal(held.outcome, 'held');
+  assert.equal(held.operation, 'revalidate');
+  assert.equal(held.record, null);
+  assert.deepEqual(s.read(), before);
+  assert.deepEqual(readFileSync(path), bytes);
+});
+
+test('T39: a deleted stage and an unrelated binding are withheld; a material change revises only that stage and keeps history', (t) => {
+  const s = store(t);
+  for (const id of ['build', 'verify']) record(s, resolveStage(s.plan, { stepId: id, scope: boundTask, request: request(), refs }, ctx()));
+  // A material requirements change on build only.
+  s.write('update', { steps: steps([['build', 'Build', 'in_progress', { requirements_ref: 'requirements:v2' }], ['verify', 'Verify', 'pending', { depends_on: ['build'] }]]) });
+  const revised = resolveStage(s.read(), { stepId: 'build', scope: boundTask, request: request(), refs }, ctx());
+  assert.equal(revised.state, 'needs_revision');
+  assert.equal(revised.operation, 'revise');
+  record(s, revised);
+  const plan = s.read();
+  assert.deepEqual(stageHistory(plan, 'build', boundTask).map(a => a.decision_revision), [1, 2], 'the old decision stays in history');
+  assert.deepEqual(stageHistory(plan, 'verify', boundTask).map(a => a.decision_revision), [1], 'verify is untouched');
+  assert.equal(resolveStage(plan, { stepId: 'verify', scope: boundTask, request: request(), refs }, ctx({ predictor: unreachable })).outcome, 'reused');
+  // Deleting verify by omission withholds its references.
+  s.write('update', { steps: steps([['build', 'Build', 'in_progress']]) });
+  const gone = resolveStage(s.read(), { stepId: 'verify', scope: boundTask, request: request(), refs }, ctx({ predictor: unreachable }));
+  assert.equal(gone.outcome, 'held');
+  assert.equal(gone.reasons[0].code, 'stage-invalidated');
+  // Unrelated work under another binding inherits nothing: it selects for itself.
+  const unrelated = resolveStage(s.read(), { stepId: 'build', scope: { kind: 'task', id: 'T-UNRELATED' }, request: request(), refs }, ctx());
+  assert.equal(unrelated.operation, 'select');
+});
+
+test('T40: an explicitly bound new task reuses the stage; a child with different requirements needs its own assignment', (t) => {
+  const input = createInput();
+  input.bindings = [boundTask, initiative];
+  input.steps = steps([['build', 'Build', 'in_progress', { requirements_ref: 'requirements:v1' }]]);
+  const s = store(t, input);
+  record(s, resolveStage(s.plan, { stepId: 'build', scope: initiative, request: request(), refs }, ctx()));
+  const reused = resolveStage(s.read(), { stepId: 'build', scope: initiative, request: request({ task: { ...request().task, id: 'EN-NEWTASK0001' } }), refs }, ctx({ predictor: unreachable }));
+  assert.equal(reused.outcome, 'reused', 'a new task bound to the initiative reuses its stage assignment');
+  const child = resolveStage(s.read(), { stepId: 'build', scope: initiative, request: request({ boundary: 'child', requirements_ref: 'requirements:child-v1' }), refs }, ctx({ predictor: unreachable }));
+  assert.equal(child.outcome, 'refused');
+  assert.equal(child.reasons[0].code, 'own-assignment-required');
+});
+
+test('T40: after clear, compact or resume a revoked qualification holds, or uses only an authorized recorded fallback', (t) => {
+  const s = store(t);
+  record(s, resolveStage(s.plan, { stepId: 'build', scope: boundTask, request: request(), refs }, ctx()));
+  const restored = s.read();   // a fresh session reads the plan from disk: restoration renews nothing
+  const revoked = ctx({ qualifications: [qual(FABLE)], incumbents: [FABLE], predictor: unreachable });
+  const held = resolveStage(restored, { stepId: 'build', scope: boundTask, request: request(), refs }, revoked);
+  assert.equal(held.outcome, 'held');
+  assert.deepEqual(held.reasons.map(r => r.code), ['binding-invalid', 'no-authorized-fallback']);
+  const unauthorized = [{ step_id: 'build', requested: toProfile({ ...FABLE, effort: null }), authorized_by: null, reference: 'none' }];
+  assert.equal(resolveStage(restored, { stepId: 'build', scope: boundTask, request: request(), refs, fallbacks: unauthorized }, revoked).outcome, 'held');
+  const authorized = [{ ...unauthorized[0], authorized_by: 'operator', reference: 'fallback:fable-v1' }];
+  const fell = resolveStage(restored, { stepId: 'build', scope: boundTask, request: request(), refs, fallbacks: authorized }, revoked);
+  assert.equal(fell.outcome, 'fallback');
+  assert.deepEqual(fell.decision.choice, { ...FABLE, effort: null });
+  assert.equal(fell.record, null, 'a fallback is used, not recorded as a new assignment');
+  // An unavailable tuple holds the same way.
+  const down = resolveStage(restored, { stepId: 'build', scope: boundTask, request: request(), refs }, ctx({ availability: { claude: 'unavailable', codex: 'available' }, predictor: unreachable }));
+  assert.equal(down.outcome, 'held');
+});
+
+test('an operator lock on a recorded stage is an override revision recorded as such', (t) => {
+  const s = store(t);
+  record(s, resolveStage(s.plan, { stepId: 'build', scope: boundTask, request: request(), refs }, twoEligible({ predictor: scoring({ 'claude-opus-5-5[1m]': 2 }) })));
+  const locked = resolveStage(s.read(), { stepId: 'build', scope: boundTask, request: request({ locks: [{ by: 'operator', model: FABLE.model }] }), refs }, twoEligible({ predictor: unreachable }));
+  assert.equal(locked.operation, 'revise');
+  assert.equal(locked.record.mode, 'override');
+  assert.equal(locked.record.operator_lock, true);
+  record(s, locked);
+  assert.equal(stageHistory(s.read(), 'build', boundTask).length, 2);
+});

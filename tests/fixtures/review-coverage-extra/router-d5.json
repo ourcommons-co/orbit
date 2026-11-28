@@ -1,0 +1,20 @@
+{
+  "docs/research/router-d5.mjs": "tests/router-d5.test.mjs",
+  "docs/research/router-d5-protocol.md": "tests/router-d5.test.mjs",
+  "tests/helpers/child-status.mjs": [
+    "tests/router-d5.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/router-d5.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "CHANGELOG.md": "tests/router-d5.test.mjs",
+  "CLAUDE.md": "tests/router-d5.test.mjs",
+  "ops/tokens.mjs": "tests/router-d5.test.mjs",
+  "tests/helpers/hermetic-env.mjs": [
+    "tests/router-d5.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "AGENTS.md": "tests/router-d5.test.mjs"
+}

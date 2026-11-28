@@ -1,0 +1,1 @@
+- Dispatch now refuses when its worktree ownership query fails, preserving the diagnostic and existing launch lock instead of retrying a takeover. Retry after resolving the query failure; there is no opt-out from this ownership check.

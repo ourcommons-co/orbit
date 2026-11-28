@@ -1,0 +1,161 @@
+{
+  "before.snapshot.json": {
+    "transcripts": {
+      "<home>/.claude/projects/-private-tmp-orbit-aristotle-fork-research-worktrees-parent/8a3cfe6d-0cc9-47e1-99b3-cf585518328e.jsonl": {
+        "bytes": 145269,
+        "sha256": "118654044ee1ef3f81259ea1a01011d728d46db4ad25a2991a4420607d9517ed"
+      }
+    },
+    "worktrees": "worktree <fork-fixture>/main\nHEAD 0e6c36e5f3bd0a78193356502738d776fafa14fa\nbranch refs/heads/staging\n\nworktree <fork-fixture>/worktrees/aristotle\nHEAD 0e6c36e5f3bd0a78193356502738d776fafa14fa\ndetached\nlocked ops brainstorm space\n\nworktree <fork-fixture>/worktrees/parent\nHEAD 0e6c36e5f3bd0a78193356502738d776fafa14fa\nbranch refs/heads/fixture-parent\nlocked orbit:session=8a3cfe6d-0cc9-47e1-99b3-cf585518328e@80906\n\n",
+    "source_files": {
+      "main": {
+        "bin/backlog": "4e5f8b2f6adc0109b1e3566e38f8ba87414ba4874f2a912c44169e392483e0b1",
+        "plans/STANDING-GRANT.md": "c4db1c6f5f3c27d8b88a83c3956c4a630016f545cb232b4074ad29b3f4b60c96",
+        "backlog/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ".orbit/config.json": "84e1df6d4973c1ca938b26560df2511689ff1e5266a5d368c133439b5b9af4aa",
+        "briefs/SUPERVISOR-BRIEF.md": "401f4f4ef581653f768a07d20abe1d694f98e638e050502f7d590b572e924800",
+        "briefs/BACKLOG-UNIT-BRIEF.md": "0b8044ce518a23edfeb72a07bc495c355eac4ae838e4cc891906e8b3c27769e8",
+        "briefs/AGENT-BRIEF.md": "b1a097c7885e7fdacb9a01e690be69cf04aac4d4caedfae280cbb01788e5e80b",
+        "backlog/archive/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "plans/two-unit/PLAN.md": "eaf688af01a98a357eab8f0c2fb59dc50c26cc681b1926523f1b598a00563207",
+        "plans/two-unit-b/PLAN.md": "dd8034576752fbb3a61b18308fd136a72a4e187ee5c530ef90beb82eb033441e",
+        "plans/fixture-program/PROGRAM.md": "0e9ae3e30a6d5bb173ad1387711e4ecf73189304125b5def8da111e43e445d9c",
+        "plans/fixture-program/authorisation.md": "fda3f19fff9a031c68000d738883ae3e01f3d8746e37be8e61431c6126457143"
+      },
+      "parent": {
+        "bin/backlog": "4e5f8b2f6adc0109b1e3566e38f8ba87414ba4874f2a912c44169e392483e0b1",
+        "plans/STANDING-GRANT.md": "c4db1c6f5f3c27d8b88a83c3956c4a630016f545cb232b4074ad29b3f4b60c96",
+        "backlog/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ".orbit/config.json": "84e1df6d4973c1ca938b26560df2511689ff1e5266a5d368c133439b5b9af4aa",
+        "briefs/SUPERVISOR-BRIEF.md": "401f4f4ef581653f768a07d20abe1d694f98e638e050502f7d590b572e924800",
+        "briefs/BACKLOG-UNIT-BRIEF.md": "0b8044ce518a23edfeb72a07bc495c355eac4ae838e4cc891906e8b3c27769e8",
+        "briefs/AGENT-BRIEF.md": "b1a097c7885e7fdacb9a01e690be69cf04aac4d4caedfae280cbb01788e5e80b",
+        "backlog/archive/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "plans/two-unit/PLAN.md": "eaf688af01a98a357eab8f0c2fb59dc50c26cc681b1926523f1b598a00563207",
+        "plans/two-unit-b/PLAN.md": "dd8034576752fbb3a61b18308fd136a72a4e187ee5c530ef90beb82eb033441e",
+        "plans/fixture-program/PROGRAM.md": "0e9ae3e30a6d5bb173ad1387711e4ecf73189304125b5def8da111e43e445d9c",
+        "plans/fixture-program/authorisation.md": "fda3f19fff9a031c68000d738883ae3e01f3d8746e37be8e61431c6126457143"
+      },
+      "child": {
+        "bin/backlog": "4e5f8b2f6adc0109b1e3566e38f8ba87414ba4874f2a912c44169e392483e0b1",
+        "plans/STANDING-GRANT.md": "c4db1c6f5f3c27d8b88a83c3956c4a630016f545cb232b4074ad29b3f4b60c96",
+        "backlog/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ".orbit/config.json": "84e1df6d4973c1ca938b26560df2511689ff1e5266a5d368c133439b5b9af4aa",
+        "briefs/SUPERVISOR-BRIEF.md": "401f4f4ef581653f768a07d20abe1d694f98e638e050502f7d590b572e924800",
+        "briefs/BACKLOG-UNIT-BRIEF.md": "0b8044ce518a23edfeb72a07bc495c355eac4ae838e4cc891906e8b3c27769e8",
+        "briefs/AGENT-BRIEF.md": "b1a097c7885e7fdacb9a01e690be69cf04aac4d4caedfae280cbb01788e5e80b",
+        "backlog/archive/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "plans/two-unit/PLAN.md": "eaf688af01a98a357eab8f0c2fb59dc50c26cc681b1926523f1b598a00563207",
+        "plans/two-unit-b/PLAN.md": "dd8034576752fbb3a61b18308fd136a72a4e187ee5c530ef90beb82eb033441e",
+        "plans/fixture-program/PROGRAM.md": "0e9ae3e30a6d5bb173ad1387711e4ecf73189304125b5def8da111e43e445d9c",
+        "plans/fixture-program/authorisation.md": "fda3f19fff9a031c68000d738883ae3e01f3d8746e37be8e61431c6126457143"
+      }
+    }
+  },
+  "final.snapshot.json": {
+    "transcripts": {
+      "<home>/.claude/projects/-private-tmp-orbit-aristotle-fork-research-worktrees-parent/8a3cfe6d-0cc9-47e1-99b3-cf585518328e.jsonl": {
+        "bytes": 145269,
+        "sha256": "118654044ee1ef3f81259ea1a01011d728d46db4ad25a2991a4420607d9517ed"
+      }
+    },
+    "worktrees": "worktree <fork-fixture>/main\nHEAD 0e6c36e5f3bd0a78193356502738d776fafa14fa\nbranch refs/heads/staging\n\nworktree <fork-fixture>/worktrees/aristotle\nHEAD 0e6c36e5f3bd0a78193356502738d776fafa14fa\ndetached\nlocked ops brainstorm space\n\nworktree <fork-fixture>/worktrees/parent\nHEAD 0e6c36e5f3bd0a78193356502738d776fafa14fa\nbranch refs/heads/fixture-parent\nlocked orbit:session=8a3cfe6d-0cc9-47e1-99b3-cf585518328e@80906\n\n",
+    "source_files": {
+      "main": {
+        "bin/backlog": "4e5f8b2f6adc0109b1e3566e38f8ba87414ba4874f2a912c44169e392483e0b1",
+        "plans/STANDING-GRANT.md": "c4db1c6f5f3c27d8b88a83c3956c4a630016f545cb232b4074ad29b3f4b60c96",
+        "backlog/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ".orbit/config.json": "84e1df6d4973c1ca938b26560df2511689ff1e5266a5d368c133439b5b9af4aa",
+        "briefs/SUPERVISOR-BRIEF.md": "401f4f4ef581653f768a07d20abe1d694f98e638e050502f7d590b572e924800",
+        "briefs/BACKLOG-UNIT-BRIEF.md": "0b8044ce518a23edfeb72a07bc495c355eac4ae838e4cc891906e8b3c27769e8",
+        "briefs/AGENT-BRIEF.md": "b1a097c7885e7fdacb9a01e690be69cf04aac4d4caedfae280cbb01788e5e80b",
+        "backlog/archive/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "plans/two-unit/PLAN.md": "eaf688af01a98a357eab8f0c2fb59dc50c26cc681b1926523f1b598a00563207",
+        "plans/two-unit-b/PLAN.md": "dd8034576752fbb3a61b18308fd136a72a4e187ee5c530ef90beb82eb033441e",
+        "plans/fixture-program/PROGRAM.md": "0e9ae3e30a6d5bb173ad1387711e4ecf73189304125b5def8da111e43e445d9c",
+        "plans/fixture-program/authorisation.md": "fda3f19fff9a031c68000d738883ae3e01f3d8746e37be8e61431c6126457143"
+      },
+      "parent": {
+        "codex-fork.md": "cd4cec8c730e9de632d079ee472eb5e9363b8fc1909682595a99a1cd3c3c7598",
+        "codex-digest.md": "cd4cec8c730e9de632d079ee472eb5e9363b8fc1909682595a99a1cd3c3c7598",
+        "bin/backlog": "4e5f8b2f6adc0109b1e3566e38f8ba87414ba4874f2a912c44169e392483e0b1",
+        "plans/STANDING-GRANT.md": "c4db1c6f5f3c27d8b88a83c3956c4a630016f545cb232b4074ad29b3f4b60c96",
+        "backlog/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ".orbit/config.json": "84e1df6d4973c1ca938b26560df2511689ff1e5266a5d368c133439b5b9af4aa",
+        "briefs/SUPERVISOR-BRIEF.md": "401f4f4ef581653f768a07d20abe1d694f98e638e050502f7d590b572e924800",
+        "briefs/BACKLOG-UNIT-BRIEF.md": "0b8044ce518a23edfeb72a07bc495c355eac4ae838e4cc891906e8b3c27769e8",
+        "briefs/AGENT-BRIEF.md": "b1a097c7885e7fdacb9a01e690be69cf04aac4d4caedfae280cbb01788e5e80b",
+        "backlog/archive/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "plans/two-unit/PLAN.md": "eaf688af01a98a357eab8f0c2fb59dc50c26cc681b1926523f1b598a00563207",
+        "plans/two-unit-b/PLAN.md": "dd8034576752fbb3a61b18308fd136a72a4e187ee5c530ef90beb82eb033441e",
+        "plans/fixture-program/PROGRAM.md": "0e9ae3e30a6d5bb173ad1387711e4ecf73189304125b5def8da111e43e445d9c",
+        "plans/fixture-program/authorisation.md": "fda3f19fff9a031c68000d738883ae3e01f3d8746e37be8e61431c6126457143"
+      },
+      "child": {
+        "codex-fork.md": "cd4cec8c730e9de632d079ee472eb5e9363b8fc1909682595a99a1cd3c3c7598",
+        "codex-digest.md": "cd4cec8c730e9de632d079ee472eb5e9363b8fc1909682595a99a1cd3c3c7598",
+        "bin/backlog": "4e5f8b2f6adc0109b1e3566e38f8ba87414ba4874f2a912c44169e392483e0b1",
+        "plans/STANDING-GRANT.md": "c4db1c6f5f3c27d8b88a83c3956c4a630016f545cb232b4074ad29b3f4b60c96",
+        "backlog/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ".orbit/config.json": "84e1df6d4973c1ca938b26560df2511689ff1e5266a5d368c133439b5b9af4aa",
+        "briefs/SUPERVISOR-BRIEF.md": "401f4f4ef581653f768a07d20abe1d694f98e638e050502f7d590b572e924800",
+        "briefs/BACKLOG-UNIT-BRIEF.md": "0b8044ce518a23edfeb72a07bc495c355eac4ae838e4cc891906e8b3c27769e8",
+        "briefs/AGENT-BRIEF.md": "b1a097c7885e7fdacb9a01e690be69cf04aac4d4caedfae280cbb01788e5e80b",
+        "backlog/archive/.keep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "plans/two-unit/PLAN.md": "eaf688af01a98a357eab8f0c2fb59dc50c26cc681b1926523f1b598a00563207",
+        "plans/two-unit-b/PLAN.md": "dd8034576752fbb3a61b18308fd136a72a4e187ee5c530ef90beb82eb033441e",
+        "plans/fixture-program/PROGRAM.md": "0e9ae3e30a6d5bb173ad1387711e4ecf73189304125b5def8da111e43e445d9c",
+        "plans/fixture-program/authorisation.md": "fda3f19fff9a031c68000d738883ae3e01f3d8746e37be8e61431c6126457143"
+      }
+    }
+  },
+  "codex-parent-before.json": {
+    "<home>/.codex/sessions/2026/10/23/rollout-2026-10-23T09-52-58-01a165d1-4fbd-7563-9a82-52fe34e2380c.jsonl": {
+      "bytes": 97036,
+      "sha256": "9795a09a9c62313ef4caf1c9a958019b40fab6300f16ae1caf5dcfbcd8055caf"
+    }
+  },
+  "codex-parent-final.json": {
+    "<home>/.codex/sessions/2026/10/23/rollout-2026-10-23T09-52-58-01a165d1-4fbd-7563-9a82-52fe34e2380c.jsonl": {
+      "bytes": 97036,
+      "sha256": "9795a09a9c62313ef4caf1c9a958019b40fab6300f16ae1caf5dcfbcd8055caf"
+    }
+  },
+  "near-parent-before.json": {
+    "<home>/.claude/projects/-private-tmp-orbit-aristotle-fork-research-near-source/6587918f-6af5-4b0a-bdbb-bdbb048a370b.jsonl": {
+      "bytes": 4463868,
+      "sha256": "45667a9b0d2a9adfb9ecc3555d3c95a4dcb66442d61c05eb0b77bf59f6f1bf12"
+    }
+  },
+  "near-parent-after.json": {
+    "<home>/.claude/projects/-private-tmp-orbit-aristotle-fork-research-near-source/6587918f-6af5-4b0a-bdbb-bdbb048a370b.jsonl": {
+      "bytes": 4463868,
+      "sha256": "45667a9b0d2a9adfb9ecc3555d3c95a4dcb66442d61c05eb0b77bf59f6f1bf12"
+    }
+  },
+  "claude-holds.json": {
+    "provider": "claude",
+    "transcript": "<home>/.claude/projects/-private-tmp-orbit-aristotle-fork-research-worktrees-aristotle/31eb514e-61e8-4683-901a-5a689113c9f7.jsonl",
+    "touches": [
+      {
+        "path": "<fork-fixture>/worktrees/aristotle",
+        "how": "cwd",
+        "at": 1792709476,
+        "via": ""
+      }
+    ],
+    "rows": [
+      "AGENT\tclaude:701\tclaude\t701\t\tinteractive\tworking\t1792709639\t<fork-fixture>/worktrees/aristotle\t\t",
+      "HOLD\t<fork-fixture>/worktrees/aristotle\tclaude:701\tfolder\t1792709639"
+    ]
+  },
+  "codex-holds.json": {
+    "provider": "codex",
+    "file": "<home>/.codex/sessions/2026/10/23/rollout-2026-10-23T09-53-18-01a165d1-9d2c-7662-ae24-5bb1102f21a8.jsonl",
+    "touches": [],
+    "rows": [
+      "AGENT\tcodex:702\tcodex\t702\t\tinteractive\tdone\t1792709684\t<fork-fixture>/worktrees/aristotle\t\t",
+      "HOLD\t<fork-fixture>/worktrees/aristotle\tcodex:702\tfolder\t1792709684"
+    ]
+  }
+}

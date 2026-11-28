@@ -1,0 +1,104 @@
+{
+  "command": "orbit load run --priority program -- env -u NO_COLOR -u CHAIN_PROVIDER -u CHAIN_REPO_ROOT npm test",
+  "revision": "337d21ce88835fec11be84afe66ed24dbc0110a8",
+  "worktree_status": "",
+  "before": {
+    "exit": 0,
+    "reading": {
+      "reading": {
+        "at": 1792468029810,
+        "memory": {
+          "level": 1,
+          "name": "normal",
+          "reclaimable_pages": 250528,
+          "page_size": 16384,
+          "source": "kern.memorystatus_vm_pressure_level"
+        },
+        "cpu_idle_pct": 70,
+        "gpu": {
+          "utilization_pct": 7,
+          "devices": [
+            {
+              "utilization_pct": 7
+            }
+          ],
+          "source": "ioreg"
+        },
+        "processes": {
+          "count": 445,
+          "limit": 2666
+        },
+        "cpu_cores": 8,
+        "cpu_sample_pct": 95,
+        "cpu_load1": 2.42
+      },
+      "verdict": "fit",
+      "refusals": [],
+      "unreadable": [],
+      "load": {
+        "level": "warn",
+        "resource": "git-maintenance",
+        "block": [],
+        "warn": [
+          {
+            "code": "git-maintenance",
+            "detail": "Automatic git maintenance is enabled or unset in the main checkout (<home>/orbit-dev/.git). Disable it with: git --git-dir '<home>/orbit-dev/.git' config maintenance.auto false; git --git-dir '<home>/orbit-dev/.git' config gc.auto 0"
+          }
+        ]
+      }
+    },
+    "stderr": "",
+    "history_sample_appended": true
+  },
+  "start_utc": "2026-10-20T03:47:10.612Z",
+  "end_utc": "2026-10-20T03:55:42.073Z",
+  "exit": 0,
+  "after": {
+    "exit": 0,
+    "reading": {
+      "reading": {
+        "at": 1792468542639,
+        "memory": {
+          "level": 1,
+          "name": "normal",
+          "reclaimable_pages": 251438,
+          "page_size": 16384,
+          "source": "kern.memorystatus_vm_pressure_level"
+        },
+        "cpu_idle_pct": 52,
+        "gpu": {
+          "utilization_pct": 0,
+          "devices": [
+            {
+              "utilization_pct": 0
+            }
+          ],
+          "source": "ioreg"
+        },
+        "processes": {
+          "count": 442,
+          "limit": 2666
+        },
+        "cpu_cores": 8,
+        "cpu_sample_pct": 96,
+        "cpu_load1": 3.87
+      },
+      "verdict": "fit",
+      "refusals": [],
+      "unreadable": [],
+      "load": {
+        "level": "warn",
+        "resource": "git-maintenance",
+        "block": [],
+        "warn": [
+          {
+            "code": "git-maintenance",
+            "detail": "Automatic git maintenance is enabled or unset in the main checkout (<home>/orbit-dev/.git). Disable it with: git --git-dir '<home>/orbit-dev/.git' config maintenance.auto false; git --git-dir '<home>/orbit-dev/.git' config gc.auto 0"
+          }
+        ]
+      }
+    },
+    "stderr": "",
+    "history_sample_appended": true
+  }
+}

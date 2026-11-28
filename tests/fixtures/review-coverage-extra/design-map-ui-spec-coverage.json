@@ -1,0 +1,18 @@
+{
+  "docs/research/design-map-ui-spec-coverage.md": "tests/design-map-ui-spec-coverage.test.mjs",
+  "docs/research/design-map-ui-spec-coverage/evaluate.mjs": "tests/design-map-ui-spec-coverage.test.mjs",
+  "docs/research/design-map-ui-spec-coverage/inventory.json": "tests/design-map-ui-spec-coverage.test.mjs",
+  "docs/research/design-map-ui-spec-coverage/inventory.mjs": "tests/design-map-ui-spec-coverage.test.mjs",
+  "docs/research/design-map-ui-spec-coverage/judgments.json": "tests/design-map-ui-spec-coverage.test.mjs",
+  "docs/research/design-map-ui-spec-coverage/pilot.json": "tests/design-map-ui-spec-coverage.test.mjs",
+  "docs/research/design-map-ui-spec-coverage/results.json": "tests/design-map-ui-spec-coverage.test.mjs",
+  "docs/research/design-map-ui-spec-coverage/run-pilot.mjs": "tests/design-map-ui-spec-coverage.test.mjs",
+  "plugin/lib/design-map-domains.mjs": "tests/design-map-ui-spec-coverage.test.mjs",
+  "ops/design_map_distill.mjs": "tests/design-map-ui-spec-coverage.test.mjs",
+  "ops/design_map.mjs": "tests/design-map-ui-spec-coverage.test.mjs",
+  "lib/design-map-routing.mjs": "tests/design-map-ui-spec-coverage.test.mjs",
+  "ops/brainstorm.mjs": "tests/design-map-ui-spec-coverage.test.mjs",
+  "docs/research/design-map-rfc-value/pilot.mjs": "tests/design-map-ui-spec-coverage.test.mjs",
+  "docs/research/design-map-rfc-value/evaluate.mjs": "tests/design-map-ui-spec-coverage.test.mjs",
+  "docs/research/design-map-rfc-value/freeze.mjs": "tests/design-map-ui-spec-coverage.test.mjs"
+}

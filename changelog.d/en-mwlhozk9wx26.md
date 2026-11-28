@@ -1,0 +1,4 @@
+- `orbit update` adds `orbit morse console`, Morse's own view, and gives Morse a place on HOME. HOME's NEEDS YOU now lists Morse, and a MORSE block sits between NEEDS YOU and BACKLOG.
+  - The console keeps three lanes apart: talk (advice only, queued while Morse is busy), answer (the reviewed answer picker) and guidance (the reviewed guidance flow). Every block of text says who wrote it, and a reply can be drafted into guidance or an answer, which saves only through that lane's review.
+  - In a project with `morse.enabled`, the Agent Deck's Ops tab opens the console in a right split of about 40% when it is 100 columns or wider. `m` moves between the two splits. Elsewhere the MORSE row's Open runs the console full height, and the panel is its own Panel action.
+  - To keep the Ops tab whole, turn `morse.enabled` off for the project. There is no separate switch for the split.

@@ -1,0 +1,16 @@
+{
+  "lib/morse/broker.mjs": "tests/morse-sessions.test.mjs",
+  "lib/morse/claude.mjs": "tests/morse-sessions.test.mjs",
+  "lib/morse/launch.mjs": "tests/morse-sessions.test.mjs",
+  "lib/morse/session.mjs": "tests/morse-sessions.test.mjs",
+  "lib/morse/store.mjs": "tests/morse-sessions.test.mjs",
+  "ops/agent_holds.mjs": "tests/morse-sessions.test.mjs",
+  "ops/dispatch_headless.mjs": "tests/morse-sessions.test.mjs",
+  "ops/morse.mjs": "tests/morse-sessions.test.mjs",
+  "ops/morse_home.mjs": "tests/morse-sessions.test.mjs",
+  "plugin/hooks/hooks.json": "tests/morse-sessions.test.mjs",
+  "plugin/hooks/morse.mjs": "tests/morse-sessions.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/morse-sessions.test.mjs",
+  "tests/helpers/hermetic-env.mjs": "tests/morse-sessions.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/morse-sessions.test.mjs"
+}

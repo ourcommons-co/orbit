@@ -1,0 +1,1 @@
+- `orbit update` fixes automatic routing for long task summaries and makes chooser previews report unavailable when the launch would reject the input. The durable string limit remains 4096 characters; choose a model manually to bypass automatic routing.

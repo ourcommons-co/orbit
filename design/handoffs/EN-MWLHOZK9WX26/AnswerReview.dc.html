@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Morse answer lane, review before save</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;800&amp;display=swap">
+<style>
+body{margin:0;background:#0d0e14}
+a{color:#7dcfff}a:hover{color:#c0caf5}
+.ln{white-space:pre;overflow:hidden;height:19px}
+.act{font:inherit;cursor:pointer;height:32px;padding:0 16px;border-radius:0}
+.act:focus-visible{outline:1px solid #7dcfff;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 600px; height: 900px; box-sizing: border-box; background: #1a1b26; padding: 8px 12px; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 13px; line-height: 19px; font-weight: 500; color: #c0caf5; display: flex; flex-direction: column; gap: 0">
+  <div class="ln">📨 <span style="color: #7aa2f7; font-weight: 800">MORSE</span><span style="color: #737aa2"> · </span><span style="color: #9ece6a">●</span> <span style="color: #a9b1d6">running</span><span style="color: #737aa2"> · answer lane</span></div>
+  <div class="ln" style="color: #3b4261">──────────────────────────────────────────────────────────────────────</div>
+
+  <div class="ln"><span style="color: #7aa2f7; font-weight: 800">QUESTION</span></div>
+  <div style="white-space: pre-wrap; padding-left: 16px">Which parser should the importer use?</div>
+  <div class="ln" style="color: #a9b1d6">  asked by codex · T-MW1QPLDL0KH9 · waiting 4m</div>
+  <div class="ln" style="color: #a9b1d6">  blocks the importer · class decision · Morse may suggest</div>
+  <div class="ln"> </div>
+
+  <div class="ln"><span style="color: #7aa2f7; font-weight: 800">MORSE SUGGESTS</span></div>
+  <div class="ln">  <span style="color: #9ece6a">↩ yaml</span></div>
+  <div style="white-space: pre-wrap; padding-left: 16px; color: #a9b1d6">Every fixture under tests/fixtures/importer is yaml, and standing guidance prefers the documented parser.</div>
+  <div class="ln" style="color: #737aa2">  evidence: 2 files · guidance note g-14 · grant rev 1</div>
+  <div class="ln"> </div>
+
+  <div class="ln"><span style="color: #7aa2f7; font-weight: 800">YOUR ANSWER</span></div>
+  <div class="ln" style="background: #292e42"><span style="color: #7dcfff">▶ yaml</span>  <span style="color: #9ece6a">↩ Morse suggestion</span></div>
+  <div class="ln">  json</div>
+  <div class="ln">  <span style="color: #737aa2">type your own answer…</span></div>
+  <div class="ln"> </div>
+
+  <div style="border: 1px solid #ff9e64; padding: 10px 12px; display: flex; flex-direction: column">
+    <div class="ln"><span style="color: #ff9e64; font-weight: 800">REVIEW BEFORE IT IS SAVED</span></div>
+    <div class="ln" style="color: #a9b1d6">This writes a decision to the journal as yours.</div>
+    <div class="ln"><span style="color: #7aa2f7">question</span>  Which parser should the importer use?</div>
+    <div class="ln"><span style="color: #7aa2f7">answer  </span>  <span style="font-weight: 800">yaml</span></div>
+    <div class="ln"><span style="color: #7aa2f7">revision</span>  0 · token 235a…33b6 · still current</div>
+    <div class="ln"><span style="color: #7aa2f7">delivery</span>  none yet · the worker collects it</div>
+    <div class="ln"> </div>
+    <div class="ln" style="color: #737aa2">If the question changes before you save, nothing is</div>
+    <div class="ln" style="color: #737aa2">submitted and the review opens again.</div>
+    <div style="display: flex; gap: 10px; margin-top: 10px">
+      <button class="act" style="background: #7dcfff; color: #1a1b26; border: 1px solid #7dcfff; font-weight: 800">Save answer</button>
+      <button class="act" style="background: transparent; color: #a9b1d6; border: 1px solid #3b4261">Leave waiting</button>
+    </div>
+  </div>
+  <div class="ln"> </div>
+
+  <div class="ln"><span style="color: #7aa2f7; font-weight: 800">AFTER SAVE</span></div>
+  <div class="ln"><span style="color: #9ece6a">  ● asked ─ ● suggested ─ ● decided</span><span style="color: #737aa2"> ─ ○ delivered ─ ○ applied</span></div>
+  <div class="ln" style="color: #a9b1d6">  receipts fill in as the worker collects the answer</div>
+  <div class="ln"> </div>
+
+  <div class="ln"><span style="color: #7aa2f7; font-weight: 800">CORRECTING A DELIVERED ANSWER</span></div>
+  <div class="ln"><span style="color: #ff9e64">  ⚠</span> <span style="color: #a9b1d6">the worker may already have acted on it</span></div>
+  <div class="ln" style="color: #a9b1d6">    saves a new revision; the old one stays in history</div>
+
+  <div style="flex: 1"></div>
+  <div class="ln" style="color: #737aa2">enter save · esc leave waiting · d details · tab back to talk</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

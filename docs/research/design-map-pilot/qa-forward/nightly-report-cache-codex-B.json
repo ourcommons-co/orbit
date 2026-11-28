@@ -1,0 +1,58 @@
+{
+ "idea": "nightly-report-cache",
+ "provider": "codex",
+ "condition": "B",
+ "seconds": 36.8,
+ "usage": {
+  "input_tokens": 53886,
+  "cached_input_tokens": 23680,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 946,
+  "reasoning_output_tokens": 225
+ },
+ "cost_usd": null,
+ "questions": [
+  {
+   "question": "How will the nightly job and dashboard verify that they use the same database, environment, report parameters and cache folder, including any user-specific access restrictions?",
+   "why": "A shared folder alone does not establish that cached results belong to the requesting user or deployment."
+  },
+  {
+   "question": "Which processes may create, replace or delete cache files, and how will ownership be recorded so overlapping refreshes and cleanup cannot interfere?",
+   "why": "The scheduled job, future manual refresh and cleanup need an explicit rule for sharing mutable files."
+  },
+  {
+   "question": "What proves a refresh is complete, and should the dashboard show the actual data timestamp and date rather than the scheduled 02:00 time, with what maximum acceptable age?",
+   "why": "A delayed or failed run must not make yesterday\u2019s results appear freshly computed."
+  },
+  {
+   "question": "What should the dashboard do separately when a file is absent, unreadable, malformed or too old: serve the last valid result, query live or show an unavailable state?",
+   "why": "An inability to read the cache is different from knowing that no cached result exists."
+  },
+  {
+   "question": "If a refresh stalls and another refresh takes over, what prevents the older run from later publishing over the newer results?",
+   "why": "Taking over a lock is insufficient unless the previous writer also loses permission to publish."
+  },
+  {
+   "question": "Must all six reports represent one consistent database snapshot and become visible together, and how should reads behave while a replacement is being published?",
+   "why": "Concurrent reads and writes could otherwise expose incomplete JSON or a mixture of report generations."
+  },
+  {
+   "question": "If the job crashes after writing some results or publishing them but before recording success, how will the next run identify the last complete generation and recover?",
+   "why": "Recovery needs durable evidence of what became usable rather than an assumption based on file presence."
+  },
+  {
+   "question": "What limits should apply to simultaneous live fallbacks, refresh queries and retries when many users arrive during a cache failure?",
+   "why": "Unbounded fallback could concentrate the six heavy queries at the busiest moment."
+  },
+  {
+   "question": "Where will cached and live reports share their definitions and validity rules, and which checks will prove matching results and compatibility across deployments?",
+   "why": "Successfully reading JSON does not prove that its contents match the current dashboard\u2019s meaning or expected format."
+  },
+  {
+   "question": "Which management decisions can tolerate overnight data, and what measured dashboard latency and freshness targets would justify this cache over improving the existing queries?",
+   "why": "The proposal should improve the complete user workflow against the stated twenty-second baseline without making its information too stale to use."
+  }
+ ],
+ "error": null,
+ "pointer_in_brief": true
+}

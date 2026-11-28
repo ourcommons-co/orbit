@@ -1,0 +1,38 @@
+{
+  "ops/ops_view.sh": [
+    "tests/ops-morse.test.mjs"
+  ],
+  "ops/ops_menu.zsh": [
+    "tests/ops-morse.test.mjs"
+  ],
+  "ops/menu_state.mjs": [
+    "tests/ops-morse.test.mjs"
+  ],
+  "lib/morse/attention.mjs": [
+    "tests/ops-morse.test.mjs"
+  ],
+  "plugin/lib/config.mjs": [
+    "tests/ops-morse.test.mjs"
+  ],
+  "lib/morse/broker.mjs": [
+    "tests/ops-morse.test.mjs"
+  ],
+  "lib/morse/grant.mjs": [
+    "tests/ops-morse.test.mjs"
+  ],
+  "lib/morse/host.mjs": [
+    "tests/ops-morse.test.mjs"
+  ],
+  "lib/morse/store.mjs": [
+    "tests/ops-morse.test.mjs"
+  ],
+  "tests/helpers/child-status.mjs": [
+    "tests/ops-morse.test.mjs"
+  ],
+  "tests/helpers/hermetic-env.mjs": [
+    "tests/ops-morse.test.mjs"
+  ],
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/ops-morse.test.mjs"
+  ]
+}

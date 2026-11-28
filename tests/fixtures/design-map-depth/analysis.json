@@ -1,0 +1,12 @@
+{
+  "cases": [
+    {"name":"zero net","gains":2,"losses":2,"wrong_losses":0,"verdict":"stop"},
+    {"name":"four gains","gains":4,"losses":0,"wrong_losses":0,"verdict":"continue"},
+    {"name":"three net","gains":5,"losses":2,"wrong_losses":0,"verdict":"inconclusive"},
+    {"name":"partly losses","gains":7,"losses":3,"wrong_losses":0,"verdict":"continue"},
+    {"name":"wrong losses","gains":7,"losses":3,"wrong_losses":3,"verdict":"inconclusive"},
+    {"name":"harm exceeds gains","gains":2,"losses":4,"wrong_losses":3,"verdict":"stop"},
+    {"name":"failed agreement","gains":4,"losses":0,"wrong_losses":0,"review_disagreements":3,"verdict":"inconclusive"},
+    {"name":"missing scoring","gains":4,"losses":0,"wrong_losses":0,"failures":["unresolved-scoring"],"verdict":"inconclusive"}
+  ]
+}

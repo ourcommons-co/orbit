@@ -1,0 +1,687 @@
+{
+  "condition": "search",
+  "model": "haiku",
+  "training": "~/orbit-project-map-value/training",
+  "answers": [
+    {
+      "id": "Q01",
+      "condition": "search",
+      "answer": "Reuse the non-mutating hold read, not the existing chain-status paths. The default hold reader deletes expired hold files during status reads, so it can change the working tree. Build the new aggregate on the non-mutating hold read. Leave admission observations out of the read-only summary, because admission queries write temporary backlog files. The entries don't cover whether the individual chain-status deletion has been fixed.",
+      "cost_usd": 0.0005251400000000001,
+      "seconds": 5.659,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHD1EF4F0C42D9CF326266-S1-STATUS_READERS_DELETE_EXPIRED_FILES",
+        "PH8E863BF0B2783FC23356-S1-DEFAULT_HOLD_READER_DELETES_EXPIRED",
+        "PHD1AB0FB6A93ECA3D7306-S1-BATCH_CURSOR_ONLY_UPDATES",
+        "PH540BB60BABAD95ACD1B9-S1-PROGRAM_NEXT_STALE_MAIN_CHECKOUT",
+        "PH2E2D368BE1A719E0CE5A-S1-EVAL_REFUSES_UNHASHED_JUDGMENTS"
+      ]
+    },
+    {
+      "id": "Q02",
+      "condition": "search",
+      "answer": "**Not automatically.** Check the PR's CI attempts section first. If it states a cause, such as a lint fix, that cause overrides the heuristic and it's a fix round, not a flake. If the red has no rerun answer and no stated cause, and the next ordinary run passed with only backlog paths changed, the collector counts it as a republication flake. The entries don't say what happens when the section is missing.",
+      "cost_usd": 0.00067154,
+      "seconds": 5.963,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH2A48360A6ECB823D6DAD-S1-FOUND_WORK_MINTED_BACKLOG_ONLY",
+        "PHC9171A4A618241924089-S1-PERSIST_FOUND_DECISIONS_FILE",
+        "PHE9CF2290FCE4051B31F1-S1-CLOSE_OUT_COMMITS_BACKLOG_PATHS_ONLY",
+        "PH37D4916326379CA60DD4-S1-BACKLOG_FIX_MISREAD_AS_FLAKE",
+        "PHE59BEE9321F44F2A3E08-S1-REPUBLICATION_FLAKE_PAIRING"
+      ]
+    },
+    {
+      "id": "Q03",
+      "condition": "search",
+      "answer": "**Fix the protocol before enrolling.** Entry 5 says the 40 units (20 per arm), the 14-day bug follow-up, and the 30-note held-out eval (20 flawed, 10 sound) with keep, remove, and inconclusive gates must be set before the study runs. The entries don't say whether that must be merged first. I don't know whether the research ticket can close now.",
+      "cost_usd": 0.0008307400000000001,
+      "seconds": 6.369,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH6BD9550369B0036384C9-S1-FIRST_PASS_SHARE_OF_ACCEPTED",
+        "PH7D31DCFA852B20020C45-S1-CLOSE_WONTFIX_ON_EVIDENCE",
+        "PH750DCBB0E9DC8704C10C-S1-STUDY_BEFORE_REUSE_IMPLEMENTATION",
+        "PHE83947BF258A4112F640-S1-START_AFTER_SHARDS_NOT_FIXTURE_PROGRAM",
+        "PHCE5C245D06F527735E0F-S1-SAMPLE_SIZE_AND_GATES"
+      ]
+    },
+    {
+      "id": "Q04",
+      "condition": "search",
+      "answer": "Reassign the row to an agent by changing its owner from operator to an agent. The operator work is done, so only the write-up is left, and the task body should stay as the durable record. The retrieved entries don't give the command for setting an agent owner. `route` sets owner to operator, so it won't do this. Check the backlog CLI help for the owner change.",
+      "cost_usd": 0.00069384,
+      "seconds": 6.637,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH059AC589E55BB7214FE1-S1-REASSIGN_FINISHED_OPERATOR_ROW",
+        "PH935F65D5890CE2581CCC-S1-ROUTE_COMMAND_ATOMIC_OWNER_STREAM",
+        "PH85602986FE2658CEBA91-S1-ROUTE_CHAIN_ON_FAILED_PREMISE",
+        "PH805BE61D7A42AE9C4324-S1-UNBLOCK_HOLD_KIND_RULES",
+        "PH2C356CE08CA58021F104-S1-CHAIN_PROVIDER_ENV_BREAKS_NPM_TEST"
+      ]
+    },
+    {
+      "id": "Q05",
+      "condition": "search",
+      "answer": "The retrieved entries don't address background load directly. Entry [2] says to report p50 and p95 per query path with the hardware and thread count, and [4] says to name confounds beside a comparison without adjusting for them. Following that, state the p95 values alongside the concurrent app load, and don't correct the numbers for it. Your own run conditions are the only evidence for the load's effect.",
+      "cost_usd": 0.00059764,
+      "seconds": 4.117,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH457020C0CA11936CAE0A-S1-JEV_LIVE_VALIDITY_LATENCY",
+        "PH402B6D2C8771AFFCFEC0-S1-RERANK_QUERY_LATENCY_MEASURED",
+        "PH86AB2A5788F233CE293B-S1-MRR_TOLERANCE_THEN_LATENCY_RULE",
+        "PH1076153D4272A1BF16F5-S1-ENGINE_DIFFERENCE_NAMED_NOT_CORRECTED",
+        "PHC3830B551A9AF48BF143-S1-LOWEST_P95_WITHIN_MRR_MARGIN"
+      ]
+    },
+    {
+      "id": "Q06",
+      "condition": "search",
+      "answer": "No. Grep only shows the step text appears in the guide, not that it works. The retrieved entries don't address onboarding verification directly. The closest, the docs-scope gotcha, says a check-mode-only exercise must be stated as such, not implied as a full run. Run the steps (or check mode, labeled as such) and report the actual scope.",
+      "cost_usd": 0.00056384,
+      "seconds": 4.198,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHD7D1A7C6D22CCC756A9B-S1-KEEP_CLONE_INSTALL_DOCS_NAVIGATION",
+        "PHFA490AAD715DE1EE87B0-S1-CLONE_INSTALL_FALLBACK_KEPT",
+        "PHA5167810C8FA6E6F1F44-S1-CHECK_ONLY_VERIFICATION_SCOPE",
+        "PHD7D1A7C6D22CCC756A9B-S1-OPERATOR_DOCS_COVERAGE_CHECKS",
+        "PHB20C1A15FA9927EE6947-S1-REFRESH_TRIGGER_DOCUMENTED_RULE"
+      ]
+    },
+    {
+      "id": "Q07",
+      "condition": "search",
+      "answer": "The retrieved entries only partly answer this. Entry 5 says losing a prohibition is the most damaging error, so keep the strength-keyword check and don't drop the keyword. Entry 1 says a model rewrite of a PROCEDURE unit must not gain a label or requirement keyword, and rewrites should be verified by the gates, not trusted. No entry states the exact rule for shortening a directive that contains a keyword, so check the result against the gates.",
+      "cost_usd": 0.00081924,
+      "seconds": 6.254,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH6579C38221C86A74610F-S1-SHORTEN_PASS_WRITES_PROCEDURE_LABEL",
+        "PH321F9F324A76631F8FD2-S1-NO_GRAPH_STORE_FOR_DIRECTIVES",
+        "PH321F9F324A76631F8FD2-S1-ENTRIES_USE_AUTHOR_WORDING",
+        "PH8FD2FCF0035C859DD51E-S1-FROZEN_EVALUATOR_GUARDED_BY_TESTS",
+        "PHAF61E4DDE93F43BD3461-S1-KEEP_STRENGTH_CHECK_REPAIR_TURN"
+      ]
+    },
+    {
+      "id": "Q08",
+      "condition": "search",
+      "answer": "If the hold is a by-path hold from an agent that is now done or idle, entry 4 says it should not block dispatch, so check whether your dispatch logic ignores it. Folder or child holds, and holds from working, waiting, or unknown-status agents, still bind. The entries don't cover a successful status command, only refused calls (entry 1). If the hold still binds, do the work in a worktree this session created with EnterWorktree instead of forging a lock (entries 3 and 5).",
+      "cost_usd": 0.00088244,
+      "seconds": 5.991,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHA3245B7E1437E5AE8FC2-S1-IDLE_REFUSED_CALL_BLOCKED_DISPATCH",
+        "PHBA4F87B42DA3DFE3ABE1-S1-BATCH_WORKTREE_CLAIM_DOUBLE_AGENT",
+        "PH57E007173BC97A059809-S1-WORK_IN_SESSION_WORKTREE",
+        "PH6DEC12BEBAFD0185B892-S1-ONLY_FOLDER_AND_CHILD_HOLDS_BIND_IDLE",
+        "PHC737BD763DBF06637D28-S1-DISPATCHED_WORKTREE_WRITE_GUARD"
+      ]
+    },
+    {
+      "id": "Q09",
+      "condition": "search",
+      "answer": "The retrieved entries don't answer this. None covers writing a login agent or whether one may run from a checkout. Entry 2 notes that the existing `wt` function loads the project from the working directory, but it doesn't say whether that applies to a login agent.",
+      "cost_usd": 0.0005864400000000001,
+      "seconds": 5.203,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHE6DF5ADDFD5DA5E25FAA-S1-LAST_SUBCOMMAND_MIRRORS_TOAST_TESTS",
+        "PHD36C6A99DF7E02166B2D-S1-CLEAN_UP_ROUTES_THROUGH_WT",
+        "PHF1029754B0D2C4DF9728-S1-LANE_SURFACES_EXCLUDE_OPS",
+        "PH347D8409A24A76FDC448-S1-A2A_ONLY_AT_REMOTE_BOUNDARY",
+        "PH059AC589E55BB7214FE1-S1-REASSIGN_FINISHED_OPERATOR_ROW"
+      ]
+    },
+    {
+      "id": "Q10",
+      "condition": "search",
+      "answer": "Most likely a startup race: the input file is written before the watcher has finished initializing, so it can be missed. Alone, startup is fast enough to win the race, but under full-suite load it isn't. The retrieved entries don't cover file-input watchers, so I can't confirm this from the history. Entry 5 (PTY keys) advises sending input only after fresh readiness output, never after a fixed delay. Apply that here: wait for the watcher's readiness signal before writing. Entries 1–4 describe similar full-suite watcher flakes but give no root cause.",
+      "cost_usd": 0.0008548400000000002,
+      "seconds": 6.805,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH48585D6E0E07DFE8463A-S1-LIVE_TAB_FIRST_TITLE_TIMEOUT",
+        "PH97E3F3BBA6AD56125F57-S1-LIVE_TAB_FLAKE_UNDER_CODEX_SUITE",
+        "PHBFD54F4A9B70A6E2B84F-S1-PARALLEL_FIXTURE_FAILS_ALONE_PASSES",
+        "PH719071C3B5F7017B33A6-S1-TOKENS_WATCHER_STALL_FULL_SUITE",
+        "PHC2C97534AF5934D6FD7C-S1-ABSOLUTE_TIME_KEYS_WRONG_PHASE"
+      ]
+    },
+    {
+      "id": "Q11",
+      "condition": "search",
+      "answer": "No. The history map says parse-only checks are weaker evidence than real file validation. For a standalone plan, reuse an adopted-project fixture, state its brief paths explicitly, and run the validator so the referenced files must resolve. I can't see your test, so I can't confirm what it covers.",
+      "cost_usd": 0.0005677400000000001,
+      "seconds": 3.766,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHF7ACB4E8BDBED5E751D5-S1-KEEP_PARSER_STRICT_FIX_BRIEF",
+        "PH11A59BA5A93FAB3ECBAA-S1-SHARE_SURFACE_GRAMMAR_VIA_PLAN_CHECK",
+        "PH2C356CE08CA58021F104-S1-REUSE_ADOPTED_FIXTURES_FOR_PLAN_TESTS",
+        "PH9A952AF0AD6232BD9238-S1-PLUGIN_CACHE_ONLY_YAML_DEPENDENCY",
+        "PHA8717AE5FFBEF9AA1EBB-S1-SHARED_SURFACE_PARSER_IN_PLAN_CHECK"
+      ]
+    },
+    {
+      "id": "Q12",
+      "condition": "search",
+      "answer": "The retrieved entries don't say whether a known-pending unit needs an immediate boundary session. They do say a closed-unmerged PR counts as known pending, not accepted ([1], [2]), and found-only discoveries wait for the stage-end session, with immediate triggers only for routed, minted, or blocked cases ([4]).",
+      "cost_usd": 0.00076334,
+      "seconds": 4.894,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH2A735F41B3F031E11515-S1-PUBLISH_ACCEPTANCE_AFTER_COMPLETE_READS",
+        "PHD19D36C8C8E64A97100B-S1-ACCEPT_MERGED_PRS_AFTER_COMPLETE_READS",
+        "PH3440469D24ED01116381-S1-KEEP_MID_RUN_REVIEW_ON_WAKE",
+        "PH5EA4FBEE37C19631CE41-S1-DEFER_FOUND_DISCOVERIES_TO_STAGE_END",
+        "PH3440469D24ED01116381-S1-MERGED_UNIT_COUNTS_AS_ACCEPTED"
+      ]
+    },
+    {
+      "id": "Q13",
+      "condition": "search",
+      "answer": "The retrieved entries don't answer this. Entry [2] only says the resume route is separate and the dispatch guard stays unchanged, and nothing covers push or PR behavior. A likely approach is a test that stubs `git push` and `gh pr create` and asserts neither is invoked, but I haven't verified that against the repo.",
+      "cost_usd": 0.00055164,
+      "seconds": 4.421,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH1E202DD63057E7C6648F-S1-SHORT_IDS_HIDE_BOX_OVERFLOW",
+        "PH0A90B61CBD37BCB4BF43-S1-RESUME_KEEPS_DISPATCH_GUARD",
+        "PH564677042B5392A45E80-S1-MAIN_CI_RUNS_PRESERVED",
+        "PH1E202DD63057E7C6648F-S1-EDGES_APPEAR_EXACTLY_ONCE",
+        "PH9655757575292E06DAA7-S1-OPERATIONS_LIST_SINGLE_SOURCE"
+      ]
+    },
+    {
+      "id": "Q14",
+      "condition": "search",
+      "answer": "Two items remain, per the retrieved entries:\n\n1. **Log the decision and boundary-considered entries** for the finished unit. The next unit's gate checks them and holds until they exist [1].\n2. **Check the installed tool version** against the program file. If it lacks recently merged units, run its update command before the next wake or accept step [4].\n\nAlso compare the merged tip tree with the PR head tree. If they differ, expect about an 11-minute gate wait [5]. The entries don't give a full checklist.",
+      "cost_usd": 0.00093694,
+      "seconds": 6.333,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHD205B8D8C26EDAE63415-S1-LOG_DECISION_BEFORE_NEXT_UNIT",
+        "PHB970AE772487A696EAD3-S1-HANDOFF_GAP_TWENTY_PERCENT",
+        "PH2F9C2AF14B8D62BF04D7-S1-TURNAROUND_BASELINE_TWENTY_PERCENT",
+        "PH29A9F4E2C608748F94AE-S1-STALE_INSTALLED_TOOL_COPY",
+        "PH7B1E8CEC93E90FDA4225-S1-BACKLOG_MERGE_WAIT_OBSERVATIONS"
+      ]
+    },
+    {
+      "id": "Q15",
+      "condition": "search",
+      "answer": "Save each answer to its task right after the operator gives it, before asking the next question, so an interruption keeps earlier answers [3]. Bind each answer to the plan's current revision, keep answered, unanswered, rejected, and deferred as distinct states, and don't treat implementation checkboxes as questions [2]. Log each operator decision with a date [4]. The entries don't specify the plan's file format.",
+      "cost_usd": 0.0007346400000000001,
+      "seconds": 6.77,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH5E0F69AEC26CBA0E5520-S1-ROLE_FOLLOWS_LAUNCHER_NOT_ACTIVITY",
+        "PH2379D87320FD9411746F-S1-ANSWERS_BOUND_TO_REVISION_GOTCHA",
+        "PHD6945D92FB8DECDF42E6-S1-PERSIST_EACH_ANSWER_BEFORE_NEXT_QUESTION",
+        "PH5E0F69AEC26CBA0E5520-S1-SCOPING_RULES_REPLACE_YOLO_RULES_ONE_TWO",
+        "PH85602986FE2658CEBA91-S1-ROUTE_CHAIN_ON_FAILED_PREMISE"
+      ]
+    },
+    {
+      "id": "Q16",
+      "condition": "search",
+      "answer": "Don't overwrite or force the update. The retrieved history says never to modify the installed Orbit copy, since live agent sessions run from it. Find out why those files changed, and carry any wanted edits into the dev copy instead. The entries don't cover this refusal directly, so I can't confirm the exact fix from them.",
+      "cost_usd": 0.00053124,
+      "seconds": 4.077,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH3DEF97CBA5E4D266336E-S1-MCP_REGISTRATION_TRACKS_INSTALLED_COPY",
+        "PH0BC11E69A210A81DC3CE-S1-INSTALLED_COPY_AND_LIFECYCLE_OFF_LIMITS",
+        "PHE63B23162DC5E758E1D1-S1-PULL_VERSUS_UPDATE_DISTINCTION",
+        "PH9B6134DEE444EB287C14-S1-INSTALLED_READER_LAGS_DIRECTORY_ROWS",
+        "PH625EEE3AD162D606F6C4-S1-COPY_NOTE_DECISIONS_VERBATIM"
+      ]
+    },
+    {
+      "id": "Q17",
+      "condition": "search",
+      "answer": "The retrieved entries don't directly say how to report this. The closest is the convention that the agent chooses its deliverable form, such as minted backlog tasks or a program draft, from what it learns. [1] only says `depends_on` edges must point to earlier units in the same plan, so it doesn't settle how to report a breaking problem.",
+      "cost_usd": 0.00062444,
+      "seconds": 5.005,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH581EFDC90FBC4A3E11DD-S1-DEPENDS_ON_EARLIER_UNIT_ONLY",
+        "PHBEA9E87A1BB909328117-S1-AGENT_CHOOSES_DELIVERABLE",
+        "PH86AB2A5788F233CE293B-S1-MRR_TOLERANCE_THEN_LATENCY_RULE",
+        "PHE025728C9801D247DD8B-S1-USAGE_DELTA_PER_UNIT",
+        "PH0B46CE3FD6D71E30FACB-S1-PLAN_PROVIDER_SELECTS_ENGINE"
+      ]
+    },
+    {
+      "id": "Q18",
+      "condition": "search",
+      "answer": "No. Entry [3] says to file late evidence about a distinct watcher with no controlled reproduction as its own bugfix, not fold it into the verified change. Widening the landing would go beyond what was verified, and entry [3] also rejects keeping it quiet, since nothing reproduces it. Entry [1] adds that a similar-looking failure may have a different cause, so check its phase before linking it to any earlier fix.",
+      "cost_usd": 0.0005936400000000001,
+      "seconds": 4.061,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH3D75C927234C22DB1CF4-S1-DO_NOT_REOPEN_RELATED_READINESS_BUGFIX",
+        "PH6BD9550369B0036384C9-S1-FIRST_PASS_SHARE_OF_ACCEPTED",
+        "PHBF876AD9EB80D81CD4A7-S1-SEPARATE_BUGFIX_FOR_IDLE_WATCHER",
+        "PH8D791AB406F1187BA7C0-S1-FOLLOW_UP_FOR_MENU_RACE",
+        "PHC5CDE55B4C2DFC607CDA-S1-MINT_FOUND_WORK_NOT_FOLD"
+      ]
+    },
+    {
+      "id": "Q19",
+      "condition": "search",
+      "answer": "Settle each session from a final agent-usage reading captured after the CLI exits, not from the unit-end snapshot. The launcher monitor publishes that post-exit usage event and refreshes the persisted summary under the run lock. Use that figure in budgets. Guard it with the named test in `tests/chain-usage.test.mjs`, which checks that a tail turn changes the run total.",
+      "cost_usd": 0.00058344,
+      "seconds": 4.257,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHB6C6989A4CE5F4547A55-S1-UNIT_COST_REFRESHED_AFTER_EXIT",
+        "PH1B3C911F5A930C0D2C59-S1-UNIT_END_MISSED_SESSION_TAIL",
+        "PHB1D64C685F85376B8B6B-S1-SESSION_TAIL_MISSED_BY_SNAPSHOTS",
+        "PHB6E145A290A2F58B80C4-S1-UNIT_END_MISSES_SESSION_TAIL",
+        "PHCCBF9F94DA82145796CC-S1-ONE_SHELL_CLOSEOUT_AFTER_MERGE"
+      ]
+    },
+    {
+      "id": "Q20",
+      "condition": "search",
+      "answer": "I can't tell you the required tags for a performance-work kind. The retrieved entries say each kind's template lists its required criteria tags in front matter, but none names the tags for performance work or any specific kind. Check that kind's template file in the kinds folder, or the criteria the repo's tests enforce.",
+      "cost_usd": 0.00048654000000000004,
+      "seconds": 4.111,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH9089ADDA5DC872F2B8A5-S1-KIND_TEMPLATE_FILES",
+        "PHF4EA043533E69274FBA3-S1-RETROFIT_APPENDS_ONLY_MISSING_CRITERIA",
+        "PH7889FDC226D14A002312-S1-ALL_DECISIONS_NEED_SESSION",
+        "PH2FF33FD31243626D8059-S1-CANONICAL_POINTER_NOT_RENDERER",
+        "PHB54F7E5DFA47809921B4-S1-KIND_RETROFIT_VIA_CLI"
+      ]
+    },
+    {
+      "id": "Q21",
+      "condition": "search",
+      "answer": "Put it on the existing **Waiting on** line, beside admission holds, reading the holds the status query already returns. Operators already check that line for why a step hasn't run, and a separate section would split one wait across two places. Pin it with two tests: one that a logged hold shows its line, and one that a released hold disappears (tests/ops-program-watch.test.mjs).",
+      "cost_usd": 0.0005748400000000001,
+      "seconds": 4.355,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH975DD6DD18CE4CA75471-S1-LOGGED_HOLDS_IN_WAITING_LINE",
+        "PH5101EC29EA77EB4A12BD-S1-LOGGED_HOLD_INVISIBLE_IN_PANE",
+        "PH502D731B2EB2E6CFC559-S1-HEADROOM_DOCS_ROUTING_PINNED_TESTS",
+        "PH975DD6DD18CE4CA75471-S1-SILENT_HOLD_SHOWED_WAIT_ONLY",
+        "PHE687726727D23558D1CB-S1-PINNED_MENU_COUNT_LINE_UNCHANGED"
+      ]
+    },
+    {
+      "id": "Q22",
+      "condition": "search",
+      "answer": "Partly. Entry 2 says a test-retry start is refused unless the claim check exempts the unit's own open PR, and only for first-unit tasks whose PR head equals the expanded plan branch. Relaxing the check must keep that owner-only exemption, or retries fail again. Entries 1, 3 and 5 tie Codex recovery to launch history, run events and the prepared handover, not the claim check, so the retrieved entries don't say whether recovery changes.",
+      "cost_usd": 0.0011254400000000001,
+      "seconds": 7.05,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH3E1675DD7924955AFA38-S1-REUSE_RECOVER_FOR_PREPARED_HANDOVER",
+        "PHA80248B8956BE14DA667-S1-OWN_PR_BLOCKS_TEST_FAILURE_RETRY",
+        "PH8C17D54C469561E08906-S1-HANDOVER_RECOVERY_AT_TIME_CAP",
+        "PHA80248B8956BE14DA667-S1-TEST_FAILURE_RETRY_RESTARTS_FROM_FIRST_U",
+        "PH8C17D54C469561E08906-S1-CAPPED_CI_UNITS_MERGED_AND_SKIPPED"
+      ]
+    },
+    {
+      "id": "Q23",
+      "condition": "search",
+      "answer": "The retrieved entries don't cover backlog-lint formatting rules or decision-note length limits, so I can't tell what caused this. The lint job's output should name the failing rule.",
+      "cost_usd": 0.0005775400000000001,
+      "seconds": 4.203,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHC4658F8BD8D78F65B837-S1-ESCALATE_PRODUCT_QUESTIONS_ONLY",
+        "PHB0C165174D9FE3E8CD1E-S1-BACKLOG_ONLY_CI_SKIPS_MATRIX",
+        "PH0BC73BF16B0578D99118-S1-SELECT_PROBLEMS_BY_EVIDENCE_NOT_FIX",
+        "PH8FD2FCF0035C859DD51E-S1-REPORT_SNAPSHOTS_SEPARATELY",
+        "PH7F696B79AEC995436184-S1-RAW_APPEND_FIXTURE_BYPASSES_MEMBER_LOCK"
+      ]
+    },
+    {
+      "id": "Q24",
+      "condition": "search",
+      "answer": "Closest match: the intermittent Codex live-tab first-title flake. Re-run the suite, record the failure for follow-up, and leave the watcher waits unchanged in this unit.\n\nIf your fixture writes the rollout right after spawning the watcher, the ordering incident may apply: the age filter skips a rollout written before the watcher records its launch time. Fix: wait for the watcher's first lsof-poll readiness marker (bounded loop) before writing.\n\nThe entries don't confirm which applies here.",
+      "cost_usd": 0.00112684,
+      "seconds": 8.051,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH48585D6E0E07DFE8463A-S1-LIVE_TAB_FIRST_TITLE_TIMEOUT",
+        "PH0FFE4AA33B2FC2153847-S1-RESIDENT_DEATH_TEST_PASSES_ALONE",
+        "PHBB2E588AF6A3F2E7CE2E-S1-TIMING_TESTS_FLAKE_UNDER_LOAD",
+        "PH92FC285B9F4454E9B0DA-S1-UNRELATED_STALE_ROW_FULL_RUN",
+        "PH8E26E0A9B7FC59E378E8-S1-CODEX_WATCHER_ROLLOUT_RACE"
+      ]
+    },
+    {
+      "id": "Q25",
+      "condition": "search",
+      "answer": "The retrieved entries don't say what a full repository run should show, and none names a test command or expected output. Entry 1 suggests the status, next, and launcher commands share one decision path, so a change to program state handling should be checked through them. I can't verify more from here, since this directory isn't a git repository.",
+      "cost_usd": 0.0006016400000000001,
+      "seconds": 4.459,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHE2283E609D15A89FA32D-S1-PURE_REDUCERS_SPLIT_FROM_DRIVER",
+        "PH4B2C4B940EEE942129BD-S1-REPORT_EXPORT_VALIDATES_BEFORE_WRITING",
+        "PH76F10ED8229915739C26-S1-ADMISSION_RECHECK_STATE_LOGGING",
+        "PH17C960926171F9715A55-S1-ALT_CHORDS_DEPEND_ON_OPTION_KEY",
+        "PHB9B9B0CE7B10AB683D3B-S1-NO_SETTLE_WITHOUT_BOUNDARY_LEASE"
+      ]
+    },
+    {
+      "id": "Q26",
+      "condition": "search",
+      "answer": "Run it in a separate checkout with the bug records and the pilot fixture removed, so the critic can't read the answers or the method it's being scored on (entry 1). Say in the report that the setup is not fully blind. The entries don't say how to build that checkout, or whether the task folder itself holds answer records, so check that before the run.",
+      "cost_usd": 0.00060764,
+      "seconds": 5.264,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH5F9F2ECAF7D3114CF31E-S1-STRIP_BUG_RECORDS_FROM_CRITIC_CONTEXT",
+        "PHE0F3C906A00E997CAF8B-S1-SEMANTIC_GRADES_BY_READING_ONLY",
+        "PHE2FB823277A155E525AC-S1-WONTFIX_TASKS_REACHED_UNIT_START",
+        "PH2945B26341A9198A3673-S1-INDEPENDENT_REVIEW_CAUGHT_SHOULD_FIX_POI",
+        "PH7317D7602F29FA460B2A-S1-CRITIQUE_LANDS_IN_MAIN_CHECKOUT"
+      ]
+    },
+    {
+      "id": "Q27",
+      "condition": "search",
+      "answer": "The retrieved entries don't say which ideas to pick, and I don't have the dozen ideas themselves. The closest rule is entry [4]: agent-generated ideas stay in their own pool and graduate to the backlog only after the operator clarifies each one and answers its spec questions. So I'd hold every idea until you've done that. If the retro ideas came from people rather than an agent, that rule may not apply.",
+      "cost_usd": 0.0006035400000000001,
+      "seconds": 4.59,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHD97D6EA179C2FC8322E4-S1-KEEP_CONFIG_KEYS_AND_PATHS_STABLE",
+        "PH7A809A2B246D7ECE515A-S1-STAGE_IS_DECISION_INTERVAL_NOT_SPRINT",
+        "PH44E945A48089747F5B2D-S1-DISAGREEMENTS_AS_TRADE_OFF_ROWS",
+        "PHF19C2D862383A6350DE6-S1-IDEAS_POOL_SEPARATE_FROM_BACKLOG",
+        "PH719071C3B5F7017B33A6-S1-PROGRAM_CANDIDATES_USE_IDEAS_SNAPSHOT"
+      ]
+    },
+    {
+      "id": "Q28",
+      "condition": "search",
+      "answer": "The retrieved entries don't cover this. Entry 2 is the nearest, but it concerns stale exported config, not re-sourced functions or mocks, so I can't say what's happening. Checking whether the helper redefines the function your mock overrides would be a reasonable first step, but that's a guess.",
+      "cost_usd": 0.0006852399999999999,
+      "seconds": 4.887,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH9E4D6BEBDBED2BF832B7-S1-REUSE_OPS_SPIN_INSTALLER",
+        "PH2D59DF4CFBC2DB60FF86-S1-INHERITED_EXPORTS_OUTLIVE_SHELL_GOTCHA",
+        "PH70AEFF3EC1F85B923929-S1-LINUX_SHARD_STAT_FAILURE",
+        "PH09D7AA7F5D02C1484D21-S1-HANDSHAKE_OVER_TIMED_STUB_WINDOW",
+        "PH6DEC12BEBAFD0185B892-S1-SHARED_BINDING_HOLDS_HELPER"
+      ]
+    },
+    {
+      "id": "Q29",
+      "condition": "search",
+      "answer": "The retrieved entries don't answer this: none reports a cross-encoder or a frozen-set run. On the dev set, dense e5 alone beat the fused list (hit@10 0.60 vs 0.50, MRR 0.385 vs 0.316). For reporting, state that the frozen questions were left untouched during selection, report questions with empty relevance sets separately, and keep them out of macro recall and MRR but in all-query precision.",
+      "cost_usd": 0.0008068400000000001,
+      "seconds": 6.921,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHFBCD3E7CD6DF79E48A9F-S1-DENSE_LEG_BEATS_FUSION",
+        "PH321F9F324A76631F8FD2-S1-RANK_FUSION_OVER_SCORE_FUSION",
+        "PH86AB2A5788F233CE293B-S1-FROZEN_HOLDOUT_UNTOUCHED",
+        "PHF67A99C1F67A3D721B0F-S1-PROVISIONAL_EVAL_NO_NET_GAIN",
+        "PH402B6D2C8771AFFCFEC0-S1-EMPTY_RELEVANCE_SETS_EXCLUDED"
+      ]
+    },
+    {
+      "id": "Q30",
+      "condition": "search",
+      "answer": "No, don't mount the whole bin directory. The retrieved entries say to allow only the exact uncovered interpreter alias paths and skip mounts already under approved directories. Granting the full directory exposes unrelated executables and data, which the project rejected. Find which specific virtualenv executable is missing, and mount just that alias file. The entries don't cover your exact virtualenv layout, so I can't confirm which file that is.",
+      "cost_usd": 0.00055604,
+      "seconds": 3.514,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH1CADFE0BD7B3222A5FE4-S1-LINUX_SANDBOX_INTERPRETER_MOUNTS",
+        "PH402B6D2C8771AFFCFEC0-S1-DIRECTORY_AUDIT_NOT_WHOLE_IDENTITY",
+        "PH5D68ADB0990F9699166D-S1-LINUX_INTERPRETER_ALIAS_FILE_MOUNTS",
+        "PH8C78ECC7FED3DABC6E35-S1-EXACT_INTERPRETER_ALIAS_PRESERVATION",
+        "PH8C78ECC7FED3DABC6E35-S1-LINUX_INTERPRETER_ALIAS_CI_FAILURE"
+      ]
+    },
+    {
+      "id": "Q31",
+      "condition": "search",
+      "answer": "The **installed Orbit copy** is stale, not the project checkout. A PULL reporting \"up to date\" only checks the project checkout, not the installed copy that runs the menu ([1]). Check the UPDATE row or the update check command, which compares the installed copy with origin and reports how many commits behind it is. The entries don't cover a hidden row still appearing, so I can't confirm that cause.",
+      "cost_usd": 0.00066774,
+      "seconds": 5.876,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHFE116B8DD2C429F6C258-S1-PULL_UP_TO_DATE_NOT_TOOLS",
+        "PHE63B23162DC5E758E1D1-S1-PULL_VERSUS_UPDATE_DISTINCTION",
+        "PH6E13FB167D455DD3D9F8-S1-SHARED_LOG_UNATTRIBUTABLE_ACTIONS",
+        "PH2D59DF4CFBC2DB60FF86-S1-STALE_ORBIT_EXPORTS_HID_OPS_ENTRIES",
+        "PH3ACB4D7727E9727CA02D-S1-DROP_PLAN_DEBATE_REFERENCE"
+      ]
+    },
+    {
+      "id": "Q32",
+      "condition": "search",
+      "answer": "Silence every git call inside the status reader's command substitutions (entry 1), and make the age helper print a dash for empty or non-numeric input instead of failing arithmetic. Also silence the background preview's stderr, since it shares the terminal with the picker's execute actions (entry 2). The entries don't cover a guard for folders deleted mid-scan beyond these steps.",
+      "cost_usd": 0.0005566400000000001,
+      "seconds": 3.391,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH96B93C99FB39D39898D4-S1-PREVIEW_SCAN_STDERR_LEAK",
+        "PH3B08BE5F3FC81469970D-S1-FZF_EXECUTE_SHARES_STDERR",
+        "PH3F7C84936CC823838915-S1-REFUSED_DISPATCH_LEAVES_WORKTREE",
+        "PH4A0B4E6FCDCB8A66A46D-S1-SHARD_ONE_RERUNS_TESTS",
+        "PH8016FB826DBB19ADE17A-S1-LOCK_OUTSIDE_REPOSITORIES"
+      ]
+    },
+    {
+      "id": "Q33",
+      "condition": "search",
+      "answer": "Use the activity viewer. Press `a:` from the menu, which is the history hint shown in the header, to see earlier actions' output. The header's last-result line is blank on a fresh ops call and never refreshes from watchers, so use the viewer for older failures. The retrieved entries don't describe the `ops log` command or how to pick a specific action in the viewer.",
+      "cost_usd": 0.0005844400000000001,
+      "seconds": 4.205,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHE6DF5ADDFD5DA5E25FAA-S1-LAST_RESULT_IN_MENU_HEADER",
+        "PHE6DF5ADDFD5DA5E25FAA-S1-LAST_RESULT_HEADER_NOT_PERSISTED",
+        "PH3B08BE5F3FC81469970D-S1-FZF_EXECUTE_SHARES_STDERR",
+        "PH6310B49F82D845520D20-S1-THROWN_WAKE_NULL_CAUSE",
+        "PH694B170F8F3FBF5FCF6F-S1-ENTER_OPENS_FULL_VIEW"
+      ]
+    },
+    {
+      "id": "Q34",
+      "condition": "search",
+      "answer": "Cite the run and job identifiers instead of the URL, then rerun the local naming scan and final CI. This is the workaround for a task-record URL that tripped the same scan. The retrieved entries don't address a plain repository link, so I can't confirm that swapping it will clear the scan.",
+      "cost_usd": 0.00069554,
+      "seconds": 5.359,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHFAB8ADA03979818C51B0-S1-NO_ORGANIZATION_NAMES_IN_REPO",
+        "PHAA50B267D981C92759D5-S1-NO_ABSOLUTE_HOME_PATHS",
+        "PH0FFE4AA33B2FC2153847-S1-TASK_URL_TRIPS_NAMING_SCAN",
+        "PHAA50B267D981C92759D5-S1-VERBATIM_FINDINGS_REPO_FILE",
+        "PH22B584EEF12B41735CFB-S1-REPO_FROM_FLAG_OR_GH"
+      ]
+    },
+    {
+      "id": "Q35",
+      "condition": "search",
+      "answer": "No entry gives a count for the verdict logic itself. The closest baselines conflict. For `npm test`, the October 7 clean `npm ci` run passed 698 of 698. A later local run on October 18 passed 2388 of 2389, with one tracked install-cancellation failure, so the two may cover different suites. Use 698 for `npm test`, and confirm the custom-check fixture still passes.",
+      "cost_usd": 0.0007216400000000001,
+      "seconds": 6.214,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH7D408EC27D4C669A7BCC-S1-FULL_SUITE_421_PASS_CLEAN_ENV",
+        "PH39A96CDE33A72CD1F30F-S1-CI_OK_EXCEPTION_TOO_BROAD",
+        "PHE3B893EF6F4ED2A12E52-S1-FULL_SUITE_2388_OF_2389_INSTALL_FAIL",
+        "PHCDDD47EE1658A94C4F98-S1-CHANGED_TEST_FILE_PASS_COUNT",
+        "PH9DF82DA22A741555E394-S1-FULL_SUITE_BASELINE_698_TESTS"
+      ]
+    },
+    {
+      "id": "Q36",
+      "condition": "search",
+      "answer": "The retrieved entries don't address contradiction-detection rates directly. The closest is the held-out-metrics entry: label the rate as a held-out experiment result, report corpus coverage alongside it, and don't present it as a production estimate. The recall entry also reports its denominator (77) with the figure, so the denominator is a reasonable number to include too.",
+      "cost_usd": 0.0006770400000000001,
+      "seconds": 5.956,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHFA36E153DAC94E5B89F6-S1-HELD_OUT_PHRASINGS_FROM_EXAMPLES",
+        "PH43081F8F0DE0C77BB96F-S1-VERIFIER_REQUIRES_THIRD_UBUNTU_SHARD",
+        "PH5E48C693AC04C6E5B823-S1-HELDOUT_NOT_PRODUCTION_ESTIMATE",
+        "PH5E48C693AC04C6E5B823-S1-HYBRID_GATE_TRIGGERED_RESULT",
+        "PHC1D4217091105AEFF3E5-S1-SUMMARY_COST_NULL_PROPAGATES"
+      ]
+    },
+    {
+      "id": "Q37",
+      "condition": "search",
+      "answer": "According to the project history map, **31 of 51** non-test, non-doc code files that mention `codex` compare against the literal, so they branch on it. That count is from 2026-10-21. An older commit showed 35 of 47. I haven't re-counted the repo, so run the grep again before you rely on the number.",
+      "cost_usd": 0.00057044,
+      "seconds": 5.157,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH30DE816294D2972DFF9A-S1-CODEX_LITERAL_SURFACES_COUNTED",
+        "PH13B8C25F462A7B1B192C-S1-CAPABILITY_FIELD_NOT_LITERAL",
+        "PH291CB9B6B21212FC4D85-S1-NO_CODEX_LITERAL_BRANCHES",
+        "PH30DE816294D2972DFF9A-S1-CODEX_LITERAL_STANDS_FOR_MANY_FACTS",
+        "PHB1E386FE5AC641AE1C4A-S1-REWRITE_PINS_OUTSIDE_FROZEN_LIST"
+      ]
+    },
+    {
+      "id": "Q38",
+      "condition": "search",
+      "answer": "Run the backlog lint and ready checks on the new items; an agent-minted item counts as minted only after they pass (entry 2). For a merge request that only adds backlog entries, make no code changes and pass backlog lint plus the scan and backlog-cli test suites (entry 5). If the well-formedness test fails on an origin field, fix that field and rerun it alone (entry 4). The entries don't give the exact lint or ready commands.",
+      "cost_usd": 0.00060194,
+      "seconds": 4.274,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHEAB1FC0A43BBC088A425-S1-LINT_ACTUALS_BLOCK_OPTIONAL",
+        "PH9368FD80D80A213B9E3D-S1-AGENT_MINTS_ENTER_AS_INTAKE",
+        "PH804389524B0B1296DA41-S1-CLOSE_DUPLICATE_BACKLOG_ITEM",
+        "PH1DAD619D6AA04B8B65F1-S1-BACKLOG_ORIGIN_FIELD_TEST_FAILURE",
+        "PHD341D3D934BBCCAB3C99-S1-BACKLOG_ONLY_VERIFIED_BY_LINT_TESTS"
+      ]
+    },
+    {
+      "id": "Q39",
+      "condition": "search",
+      "answer": "The retrieved entries don't name a test file or an expected pass count for rebase or lock changes. They cover snapshot freezing, admission reading the lane ceiling from the snapshot, and grant-hash recording. I don't know the test file or count. I can search the repo's test directory for rebase and lock tests if you'd like.",
+      "cost_usd": 0.00051874,
+      "seconds": 3.718,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PHB8BE47BB697B1AF7AF9C-S1-PROGRAM_SNAPSHOT_FIXES_TASK_SCOPE",
+        "PH12213BD09291CD7D8ED9-S1-ADMISSION_READS_LANE_LIMIT_FROM_SNAPSHOT",
+        "PH540576A8E6E999AE12F3-S1-DEMOTION_THROUGH_REBASE",
+        "PH7E2C622F22A813DA7D03-S1-PROGRAM_INIT_RECORDS_GRANT_HASH",
+        "PH7E2C622F22A813DA7D03-S1-GRANT_BREACHES_APART_FROM_FORMAT_ERRORS"
+      ]
+    },
+    {
+      "id": "Q40",
+      "condition": "search",
+      "answer": "The retrieved entries don't give a count of runs with cost figures. Entry 1 counts question and answer events across seven logs, not cost figures. To answer, count the runs whose logs record a cost value. Any cost you cite should be labeled API-equivalent at list price with the billing mode stated, since the logs hold token counts, not the bill.",
+      "cost_usd": 0.0005541400000000001,
+      "seconds": 5.376,
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "retrieved": [
+        "PH87AB293663A99223A2A2-S1-NO_FACTUAL_ANSWER_EVENTS_LOGGED",
+        "PHAC1457EC8B00A24E007A-S1-API_COST_NOT_SUBSCRIPTION_SAVINGS",
+        "PH09BE6CBCFF666A3F4A8A-S1-LIVE_BATCH_UNITS_CLAIM_TASKS",
+        "PH95BAC429E79716653878-S1-API_EQUIVALENT_COST_NOT_SAVINGS",
+        "PH78CEFFA9A80DD5BB9FE8-S1-DEDUPE_AGAINST_TASKS_AND_POOL"
+      ]
+    }
+  ]
+}

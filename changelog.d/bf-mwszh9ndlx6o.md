@@ -1,0 +1,1 @@
+- The next `orbit update` counts wide emoji such as ✋ as two terminal columns throughout Morse and Ops, keeping rows within the pane and dividers aligned. The DRAIN row uses the wide 🌀 glyph so fzf measures it consistently. No opt-out is needed.

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "name": "citation-support/1",
+  "description": "The frozen citation-support probe of RS-MUY1K1GV4H14: deterministic source and quote checks alone (strict and literal arms) against the same checks plus one Jev support question (jev arm), over independently reviewed claim/section pairs. Thresholds are frozen on development claims only; held-out claims are reported.",
+  "fixtures": "../../tests/fixtures/jev/citations.json",
+  "fixtures_sha256": "9f00ed5d2209776f933ab614019449c81bf07b41b54fd6ab3fe0bd6e37a8841f",
+  "labels_sha256": "55ceb3ef657c861503c0844c38f463561408a8de2b111ff936c7c6f3c8188b2a",
+  "manifest_sha256": "853fc64e8cccc9aafa17cbf08453ba4c2a9df52cd95c5710e2d03a5b92bca0b7",
+  "model": "jev-1.13.0",
+  "rubric_version": "citation-support/1",
+  "rubric_sha256": "644976cc341f4994881f334da38d6006e9b4220bbb6afcd8717f64e2f4dcb8f3",
+  "prices": "prices.json",
+  "thresholds": {
+    "grid": [
+      0.5,
+      0.6,
+      0.7,
+      0.8,
+      0.9,
+      0.95,
+      0.99
+    ],
+    "default": {
+      "supported": 0.8,
+      "contradicted": 0.8
+    },
+    "rule": "supported: the smallest grid value at which no development claim whose expected support is not supported would be certified (null, so no certification, when none does). contradicted: the default. With no valid development response, both stay at the defaults, which echo the provider cookbook's 0.8 review cut-off and are not tuned."
+  },
+  "certification": "Only the jev arm certifies on Jev: the source is available with the cited hash, the quote is found literally in the cited section, Jev labels the section supported, and p(supported) reaches the frozen threshold. Everything else goes to a person. The literal arm (found quote = supported) is the naive baseline. The strict arm never certifies.",
+  "budget": {
+    "requests": 300,
+    "usd": 2,
+    "source": "tests/fixtures/jev/manifest.json budgets.citation_probe: every paid call of this probe, retries and comparisons included"
+  }
+}

@@ -1,0 +1,1 @@
+- Add `orbit chain transcript` to find a session by id across Claude projects folders or Codex rollouts, including subagent activity; context and usage lookup now survive worktree moves and removal. The supervisor hang check requires a found, stale transcript for Claude/Codex and retries failed lookups without killing the agent. Nothing to opt out of.

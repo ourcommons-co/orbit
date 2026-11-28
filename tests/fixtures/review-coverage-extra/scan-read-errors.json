@@ -1,0 +1,16 @@
+{
+  "tests/scan.test.mjs": "tests/scan-read-errors.test.mjs",
+  "plugin/lib/generality.mjs": "tests/scan-read-errors.test.mjs",
+  "tests/helpers/hermetic-env.mjs": [
+    "tests/scan-read-errors.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/scan-read-errors.test.mjs",
+    "tests/router-rules.test.mjs"
+  ],
+  "tests/helpers/child-status.mjs": [
+    "tests/scan-read-errors.test.mjs",
+    "tests/router-rules.test.mjs"
+  ]
+}

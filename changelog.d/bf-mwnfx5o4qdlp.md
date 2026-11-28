@@ -1,0 +1,1 @@
+- After `orbit update`, running `orbit morse start` straight after `orbit morse stop` waits for the old host to exit and starts a new one. This fixes the misleading “Morse stopped during startup” error. If the old host is still finishing its tick after 15 seconds, start names its pid and tells you when to retry.

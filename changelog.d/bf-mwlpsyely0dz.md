@@ -1,0 +1,1 @@
+- After `orbit update`, Ops DRAIN clears **needs you** when an ended drain’s leftovers reach DONE or WONTFIX in the main checkout. The detail shows late landings and the report’s age, and drops route commands for closed or archived work. Open `REPORT.md` to see the original result.

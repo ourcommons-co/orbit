@@ -1,0 +1,185 @@
+✔ shared fzf style: no Ops picker runs fzf except through ops_fzf (6.168791ms)
+✔ shared fzf style: every picker goes through ops_fzf, and none sets a style flag itself (1.947041ms)
+✔ shared fzf style: every picker call site names only the modes and sizes the style defines (0.813083ms)
+✔ shared fzf style is tuned to the Ghostty theme: TokyoNight Night colours over the pane tint (0.222458ms)
+✔ shared fzf style: ops_fzf builds the header, key-hint line and preview pane from its options (175.83075ms)
+✔ shared fzf style: the installed fzf accepts every mode and pane size (484.393875ms)
+✔ shared fzf style: every zsh picker (ops, wt, task, agent choice, mint, brainstorm, WORKTREES) runs fzf with the shared style only (4461.279833ms)
+✔ live tab status: a title is the badge, then the state glyph, then the task label (0.16825ms)
+✔ live tab status: Claude's session registry maps busy, waiting and idle (0.123958ms)
+✔ live tab status: a Codex rollout maps turn start, question and completion (0.270583ms)
+✔ live tab status: the agent is found among the shell's descendants (0.225417ms)
+✔ live tab status: the Codex rollout is the root thread in this worktree, never a sub-agent (25.919458ms)
+✔ live tab status: a Claude tab follows its session from a fake session source, with no keypress (901.031709ms)
+✔ Claude readiness: delayed startup does not consume the first-title budget (4712.16075ms)
+✔ live tab status: a Codex tab follows its rollout and pins the terminal it started in (1447.984959ms)
+✔ R3: Codex watcher readiness tolerates delayed startup before writing its rollout (5144.763917ms)
+✔ R4: Codex first title does not depend on Node helper startup after readiness (1135.786334ms)
+✔ R4: Codex readiness completes the initial discovery poll before its rollout is written (4905.110875ms)
+✔ live tab status: claude and codex launches start the watcher and hand it the exit code (source) (0.738875ms)
+✔ live tab status: a claude launch in Ghostty ends with its final state in the tab title (2729.393209ms)
+✔ PTY teardown: pty-run reports its deadline and reaps a writing session killed mid-exec (2997.775833ms)
+✔ PTY teardown: ops-ui reports its deadline and reaps a writing session killed mid-exec (3028.181416ms)
+✔ menu fixture reads only its own runs: inherited PTY environment (1243.048958ms)
+✔ R2: PTY fixture reports a missing readiness prompt instead of silently discarding a key (91.760209ms)
+✔ R2: PTY fixture reports a failed child even when it printed expected output (93.070792ms)
+✔ R2: PTY fixture reports a deadline instead of accepting partial output (269.776ms)
+✔ pull row flashes: PULL is row 1, lit and unlit while only behind, static when up to date or carrying local commits (394.2205ms)
+✔ pull row flashes: the menu state follows behind, up to date and local commits, and a re-check while open finds new commits (5684.164709ms)
+✔ completion toast: the action, its result and elapsed time; success returns at once, failure says FAILED with the code (81.316417ms)
+✔ result line: the header line repeats the toast's mark, result and seconds, with the time and the a hint (221.441708ms)
+✔ result line: after an action the reopened header carries its line; a fresh ops has none (delayed action) (5857.346458ms)
+✔ completion toast: a success returns to the menu at once, a failure waits for a key (1313.045791ms)
+✔ completion toast: elapsed clock 123.75 to 124.25 reports 0s in toast and identity-bearing log (362.058375ms)
+✔ completion toast: elapsed clock 123.75 to 125.749 reports 1s in toast and identity-bearing log (388.349667ms)
+✔ completion toast: elapsed clock 123.75 to 125.75 reports 2s in toast and identity-bearing log (400.163833ms)
+✔ R1: an action that turns onlcr off leaves the tty as it found it, so the next line starts at column 0 (347.313292ms)
+✔ R1: with no terminal to read, _ops_run skips the tty silently and still runs and logs the action (607.166959ms)
+✔ gutter: several lines in one second carry the time once, then a blank 9-column gutter (0.298667ms)
+✔ gutter: a second boundary stamps the next line again, within a chunk run and across chunks (0.064875ms)
+✔ gutter: a line that styles itself is left as it is beside a dimmed plain line (0.105291ms)
+✔ gutter: a line split across chunks (a prompt) goes out at once with one gutter, undimmed, and continues (0.067167ms)
+✔ rule: ops_view.sh rule names the action and the time, dim, padded with ─ to the width (38.869708ms)
+✔ gutter on a pane: _ops_run opens with the rule, each line has its gutter, plain dim and styled bright; the log stays raw (353.56275ms)
+✔ no stray input: the menu has no input line, number keys pick rows, esc is TERMINAL, the tty is drained first (37.342166ms)
+✔ no stray input: the number-key binds zsh builds are N:transform for 1 to 9 (4.630458ms)
+✔ no stray input: no zsh file puts a history modifier letter straight after a bare $name: (1.575625ms)
+✔ no stray input: an arrow key during a successful action, a failing one or at a failure leaves nothing behind (689.987166ms)
+✔ R2: PTY keys wait for delayed readiness and a repeated prompt needs fresh output (323.225459ms)
+✔ terminal row: TERMINAL leaves for the shell and says how to come back; each action is logged with time, action and exit code (187.581625ms)
+✔ terminal row: the row and esc return to the shell, and _ops_run appends each action to the activity log (4039.314042ms)
+✔ preview reads cache: the preview command only reads the cache (git, gh and lsof shimmed to fail), with a centred loader at controlled age 5s (1167.435375ms)
+✔ preview reads cache: the preview command only reads the cache (git, gh and lsof shimmed to fail), with a centred loader at controlled age 10s (1123.948917ms)
+✔ preview reads cache: one loader crosses 9s to 10s and stops refreshing when its missing pane arrives (519.164333ms)
+✔ preview reads cache: opening the cache builds every row in the background, WORKTREES as a summary, and closing it stops the build (2299.261292ms)
+▶ phase progress: cancellation stops the command and cleans the animator even when the parent is delayed
+  ✔ /bin/bash SIGINT (1444.747625ms)
+  ✔ /bin/bash SIGTERM (1306.931792ms)
+  ✔ zsh SIGINT (1336.11175ms)
+  ✔ zsh SIGTERM (1323.107417ms)
+✔ phase progress: cancellation stops the command and cleans the animator even when the parent is delayed (5412.16325ms)
+▶ phase progress: controlled 3s clock pins elapsed output and terminal spinner bytes
+  ✔ bash (562.258666ms)
+  ✔ zsh (579.663959ms)
+✔ phase progress: controlled 3s clock pins elapsed output and terminal spinner bytes (1144.636833ms)
+▶ phase progress: controlled 10s clock pins elapsed output and terminal spinner bytes
+  ✔ bash (582.5905ms)
+  ✔ zsh (577.866292ms)
+✔ phase progress: controlled 10s clock pins elapsed output and terminal spinner bytes (1163.585375ms)
+✔ phase progress: PULL and CLEAN UP share the phase, count and spinner helpers (0.629333ms)
+✔ mint not landed: a mint worktree is judged by the task files it adds that origin/staging lacks (939.343667ms)
+✔ mint not landed: an idle mint agent reads not landed, then names its open PR, then done once the PR merges (2167.719ms)
+ℹ refresh trace: source	busy
+title	🟠 ⏳ T-7K3M9P2Q4R5W fixture
+source	idle
+gh-enter
+gh-reply
+title	🟠 📤 not landed T-7K3M9P2Q4R5W fixture; titles: [{"term":"TERM-1","title":"🟠 ⏳ T-7K3M9P2Q4R5W fixture"},{"term":"TERM-1","title":"🟠 📤 not landed T-7K3M9P2Q4R5W fixture"}]
+✔ mint not landed: delayed readiness preserves every idle MINT title transition (6052.115542ms)
+ℹ refresh trace: source	busy
+title	🟠 ⏳ T-7K3M9P2Q4R5W fixture
+source	idle
+gh-enter
+gh-reply
+title	🟠 📤 not landed T-7K3M9P2Q4R5W fixture; titles: [{"term":"TERM-1","title":"🟠 ⏳ T-7K3M9P2Q4R5W fixture"},{"term":"TERM-1","title":"🟠 📤 not landed T-7K3M9P2Q4R5W fixture"}]
+✔ mint not landed: delayed Node helper startup cannot consume the idle MINT title budget (1919.672625ms)
+ℹ refresh trace: source	busy
+title	🟠 ⏳ T-7K3M9P2Q4R5W fixture
+source	idle
+gh-enter
+gh-reply
+title	🟠 📤 not landed T-7K3M9P2Q4R5W fixture; titles: [{"term":"TERM-1","title":"🟠 ⏳ T-7K3M9P2Q4R5W fixture"},{"term":"TERM-1","title":"🟠 📤 not landed T-7K3M9P2Q4R5W fixture"}]
+✔ mint not landed: delayed refresh rejects missing helper calls and stale titles, then publishes after release (8008.090958ms)
+ℹ refresh trace: source	busy
+title	🟠 ⏳ T-7K3M9P2Q4R5W fixture
+source	idle
+gh-enter
+gh-reply
+title	🟠 📤 not landed T-7K3M9P2Q4R5W fixture; titles: [{"term":"TERM-1","title":"🟠 ⏳ T-7K3M9P2Q4R5W fixture"},{"term":"TERM-1","title":"🟠 📤 not landed T-7K3M9P2Q4R5W fixture"}]
+✔ mint not landed: a refresh reading during the MERGED write preserves the delayed title sequence (6186.689833ms)
+ℹ refresh trace: source	busy
+title	🟠 ⏳ T-7K3M9P2Q4R5W fixture
+source	idle
+gh-enter
+gh-reply
+title	🟠 📤 not landed T-7K3M9P2Q4R5W fixture; titles: [{"term":"TERM-1","title":"🟠 ⏳ T-7K3M9P2Q4R5W fixture"},{"term":"TERM-1","title":"🟠 📤 not landed T-7K3M9P2Q4R5W fixture"}]
+ℹ merge trace: source	busy
+title	🟠 ⏳ T-7K3M9P2Q4R5W fixture
+source	idle
+gh-enter
+gh-reply
+title	🟠 📤 not landed T-7K3M9P2Q4R5W fixture
+gh-enter
+gh-reply
+title	🟠 📤 not landed · PR #42 T-7K3M9P2Q4R5W fixture
+source	waiting
+title	🟠 ✋ T-7K3M9P2Q4R5W fixture
+source	idle
+gh-enter
+gh-reply
+title	🟠 📤 not landed · PR #42 T-7K3M9P2Q4R5W fixture
+gh-enter
+gh-snapshot	[{"number":42,"state":"OPEN","headRefName":"chore/mint-fixture"}]
+merged-written
+gh-reply
+gh-enter
+gh-reply
+title	🟠 ✅ T-7K3M9P2Q4R5W fixture; titles: [{"term":"TERM-1","title":"🟠 ⏳ T-7K3M9P2Q4R5W fixture"},{"term":"TERM-1","title":"🟠 📤 not landed T-7K3M9P2Q4R5W fixture"},{"term":"TERM-1","title":"🟠 📤 not landed · PR #42 T-7K3M9P2Q4R5W fixture"},{"term":"TERM-1","title":"🟠 ✋ T-7K3M9P2Q4R5W fixture"},{"term":"TERM-1","title":"🟠 📤 not landed · PR #42 T-7K3M9P2Q4R5W fixture"},{"term":"TERM-1","title":"🟠 ✅ T-7K3M9P2Q4R5W fixture"}]
+✔ mint not landed: an exited mint agent keeps not landed until its task reaches origin/staging, then done (1991.29475ms)
+✔ mint not landed: a failed exit stays failed, and a tab outside a mint branch shows done as before (1206.948083ms)
+✔ mint not landed: the watcher passes the landing interval, and the docs name the state (source) (0.56925ms)
+✔ blocking questions: a Codex turn that completes on a question reads as waiting, so its tab does (0.259083ms)
+✔ stranded tasks: every task file on a branch or in a worktree but not on origin/staging, with status, branch, pushed and PR (7011.8475ms)
+✔ stranded tasks: row 14, "N tasks not landed", appears only when the scan found some, with no number key (320.082625ms)
+✔ stranded tasks: the NOT LANDED pane and count, the menu rows and wt stranded agree on the main checkout (1693.656375ms)
+✔ unavailable destinations are hidden without changing numeric shortcut meaning (1566.277458ms)
+✔ presentation outcomes preserve raw cleanup states and distinguish non-actions (610.67975ms)
+✔ activity groups interleaved projects, preserves legacy records and explains partial retention (0.282333ms)
+✔ activity viewer filters the current project, exposes all/project keys and never reruns actions (776.531708ms)
+✔ activity retention stays bounded and marks a rotated action as partially retained (731.212166ms)
+✔ R18: action logging failures are reported and returned (501.406709ms)
+✔ UPDATE Orbit is unnumbered, behind-only, and names recovery when update would refuse (395.5195ms)
+✔ YOLO is an unnumbered toggle row after the others, always shown: on in reverse red, off, or not allowed here (89.682958ms)
+✔ YOLO toggles: off at once, on only after a typed y, and says how to allow it where the repository does not (3050.203125ms)
+✔ UPDATE Orbit background pane and row follow the installed tools in a different adopted project (2658.77925ms)
+✔ menu fits its list: at 78 columns no row overflows, and the BACKLOG counts shorten, then drop from the right (220.689375ms)
+✔ menu fits its list: the footer's key help drops keys from the right until it fits (233.014083ms)
+✔ menu fits its list: the rows and the footer are built for the list's width (source) (0.384875ms)
+✔ menu fits its list: _ops_list_width matches the list fzf draws in the wide layout (31.308958ms)
+✔ LOAD follows TOKENS without a number key, uses the local pane, polls at TOKENS cadence and opens on Enter (source) (26.922417ms)
+✔ LOAD real menu builds the local preview and row and Enter opens the full-screen pane (4422.1425ms)
+✔ file opener keys keep recent ideas, memory review and NOT LANDED open with their result bar (2439.963291ms)
+✔ file opener keys are advertised in all three pickers and only change the result bar (source) (0.772458ms)
+✔ a picker that filters on typed text binds no bare printable key (source) (1.155209ms)
+✔ NOT LANDED rows carry a local task file separately from their display text (3.269917ms)
+✔ real fzf o leaves the BACKLOG view alive after the stub viewer receives a quoted path (1227.453666ms)
+ℹ VIEW_REMAINED_OPEN
+[{"event": "termios", "seconds": 0.0001, "canonical": true, "echo": true}, {"event": "termios", "seconds": 0.0645, "canonical": false, "echo": false}, {"event": "send-o", "seconds": 0.5677, "canonical": false, "echo": false}, {"event": "opened-and-viewer", "seconds": 1.0438, "canonical": false, "echo": false}, {"event": "send-escape", "seconds": 1.0438, "canonical": false, "echo": false}, {"event": "termios", "seconds": 1.1758, "canonical": true, "echo": true}, {"event": "termios", "seconds": 1.1792, "canonical": true, "echo": true}, {"event": "escape-complete", "seconds": 1.1795, "canonical": true, "echo": true}]
+✔ R1: real fzf o leaves BACKLOG alive when the Node producer starts before raw mode and exits after it (1166.316208ms)
+ℹ VIEW_REMAINED_OPEN
+[{"event": "termios", "seconds": 0.0001, "canonical": true, "echo": true}, {"event": "termios", "seconds": 0.1272, "canonical": false, "echo": false}, {"event": "producer-released", "seconds": 0.1274, "canonical": false, "echo": false}, {"event": "producer-exited", "seconds": 0.6378, "canonical": false, "echo": false}, {"event": "send-o", "seconds": 0.6378, "canonical": false, "echo": false}, {"event": "opened-and-viewer", "seconds": 0.9886, "canonical": false, "echo": false}, {"event": "send-escape", "seconds": 0.9886, "canonical": false, "echo": false}, {"event": "termios", "seconds": 1.1109, "canonical": true, "echo": true}, {"event": "termios", "seconds": 1.1116, "canonical": true, "echo": true}, {"event": "escape-complete", "seconds": 1.1117, "canonical": true, "echo": true}]
+✔ BACKLOG PTY driver rejects a view that returns before Escape despite an Opened result (72.269834ms)
+✔ BACKLOG producer reports malformed cached rows through its stderr relay without dispatching (192.427583ms)
+✔ BACKLOG PTY driver rejects Opened output from a live shell without a surviving raw-mode view (56.547375ms)
+✔ BACKLOG PTY driver negative control accepts refusal when all output arrives before o is sent (79.146458ms)
+✔ BACKLOG PTY driver output-first hook keeps its deadline when the return marker never arrives (1096.068ms)
+✔ BACKLOG PTY driver negative control keeps the o echo unread when killed mid-fork (93.454875ms)
+✔ BACKLOG PTY driver negative control keeps the o echo unread with deterministic 13-byte short reads (80.226666ms)
+✔ BACKLOG PTY driver echo-unread hook keeps its deadline when the Opened line is incomplete (1117.385417ms)
+✔ BACKLOG PTY driver echo-unread hook refuses EOF before the Opened line (52.132875ms)
+✔ BACKLOG PTY driver negative control exits within its deadline when killed mid-fork with the o echo unread (369.844667ms)
+✔ BACKLOG PTY driver reports its deadline and exits when the shell never exits and keeps writing (2073.446208ms)
+✔ shared output style: raw escapes live only in the two style modules (6.637125ms)
+✔ shared output style: palette, roles, glyphs and frames agree across sh, bash and zsh (126.071916ms)
+✔ shared output style: NO_COLOR empties every role and keeps plain views and glyphs (287.281792ms)
+✔ shared output style: NO_COLOR keeps git previews and prompt-style messages plain (459.101791ms)
+✔ UNBLOCK follows LOAD with a cached label and no number, and is unavailable without backlog (144.742958ms)
+✔ UNBLOCK real row, full-screen view and n dry run leave branches and worktrees untouched (1589.646792ms)
+ℹ tests 118
+ℹ suites 0
+ℹ pass 118
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 133743.699

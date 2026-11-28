@@ -1,0 +1,1 @@
+- Morse now records the installed Claude or Codex version at enrollment, so qualifications for that version take effect. Version discovery is limited to two seconds and cached per binary path and modification time; a failed read keeps the version unknown. To opt out of Morse enrollment, set `morse.enabled: false` in the project's `.orbit/config.json`.

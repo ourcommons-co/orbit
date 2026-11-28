@@ -1,0 +1,75 @@
+# Ghostty config: agentic-coding setup (2026-09-28)
+# Docs: https://ghostty.org/docs/config/reference
+# Design: TokyoNight Night, always dark, opaque, tabs in titlebar, dimmed inactive splits.
+
+# ── Look ──
+theme = TokyoNight Night
+# Hard-coded ANSI errors/deletions are amber; explicit RGB red is reserved for input.
+palette = 1=#ff9e64
+palette = 9=#e0af68
+font-size = 13
+font-thicken = true
+# Rows and padding the Morse console was designed for (design/handoffs/T-MWRO4WZKCKM5: 22px rows for 13px type).
+adjust-cell-height = 15%
+window-padding-x = 20
+window-padding-y = 16
+window-padding-balance = true
+window-padding-color = extend
+macos-titlebar-style = tabs
+cursor-style = bar
+cursor-style-blink = false
+minimum-contrast = 1.1
+
+# Make the focused agent obvious: dim everything else.
+unfocused-split-opacity = 0.6
+split-divider-color = #3b4261
+
+# ── Session behaviour ──
+# Agent Deck.app recovers its roles on launch, so do not restore stale windows.
+window-save-state = never
+window-inherit-working-directory = true
+window-new-tab-position = end
+# Agent Deck restores Ops to tab 1; the default cmd+1/2/3 role shortcuts stay intact.
+keybind = cmd+escape=goto_tab:1
+split-preserve-zoom = navigation
+
+# Command palette (cmd+shift+p): Agent Deck's roles and the Morse split beside Ops. Navigation only, never text:,
+# csi: or esc:, which would type into whatever pane is focused, a Claude or Codex session included (tests/ops-ui.test.mjs).
+command-palette-entry = title:"Orbit: Ops (HOME)",description:"Go to the Agent Deck's Ops tab.",action:goto_tab:1
+command-palette-entry = title:"Orbit: Claude",description:"Go to the Agent Deck's Claude tab.",action:goto_tab:2
+command-palette-entry = title:"Orbit: Codex",description:"Go to the Agent Deck's Codex tab.",action:goto_tab:3
+command-palette-entry = title:"Orbit: focus the other split",description:"Move between HOME and the Morse console.",action:goto_split:next
+# Hover focus stays off: a mouse drift while typing would move keystrokes to the other split. To opt in for the
+# split deck, add `focus-follows-mouse = true` to local.ghostty (docs/OPS-MENU.md, "Agent Deck recovery").
+focus-follows-mouse = false
+
+# Bytes, not lines: about 50 MB per surface, allocated lazily.
+scrollback-limit = 50000000
+
+# Left Option = Meta (Claude Code Option+P/O, word editing); right Option still types special characters.
+macos-option-as-alt = left
+
+# Keeps remote TUIs working over SSH (no "unknown terminal xterm-ghostty").
+shell-integration-features = sudo,ssh-env,ssh-terminfo
+
+# Desktop notification when a long command finishes while Ghostty is unfocused.
+# Claude Code and Codex send their own notifications for turns and prompts.
+notify-on-command-finish = unfocused
+notify-on-command-finish-action = notify
+notify-on-command-finish-after = 60s
+
+# Spoken tab cues (ops/tab_status.mjs): the tab watcher rings the bell (a BEL on the tab's terminal) on each cue,
+# "needs your input", "has finished", "has failed", "has been merged". The bell bounces the dock, puts a bell in
+# the tab title until it is focused and flashes its border. No system or audio feature: the spoken cue is the only sound.
+bell-features = attention,title,border
+
+clipboard-paste-protection = true
+copy-on-select = clipboard
+
+# Quick terminal from anywhere. Needs Accessibility permission for Ghostty.
+keybind = global:ctrl+grave_accent=toggle_quick_terminal
+quick-terminal-position = top
+quick-terminal-size = 40%
+
+# Optional machine-specific overrides.
+config-file = ?local.ghostty

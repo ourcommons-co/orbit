@@ -1,0 +1,90 @@
+{
+  "task": "RS-MVEUZHJ0KP7D",
+  "purpose": "Required task validation only; excluded from the study timing sample.",
+  "base_revision": "857cd254ec30057e552f26b526683d135a98f694",
+  "tested_staged_patch_sha256": "2581bedaac70d4f725d77a9528aa4edd17ac596d31a4005421cae60fff8bd741",
+  "command": "orbit load run --priority side -- npm test",
+  "exit": 1,
+  "totals": {
+    "tests": 2413,
+    "pass": 2412,
+    "fail": 1,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "node_duration_ms": 697541.431375,
+  "raw_log": ".orbit/reviews/overlap-full-suite.log",
+  "raw_log_sha256": "b14af33bda2a7e45e4f086d8f9954cbcd3fd16a7b9d7a0410cfbf1b862c00ae5",
+  "raw_capture": ".orbit/reviews/overlap-slot-failure.json",
+  "existing_bug": "BF-MVDFWPHUUV2J",
+  "failure": {
+    "test": "load run serialises concurrent callers across directories, prioritises queued programs, and lowers side niceness",
+    "source": "tests/ops-load.test.mjs:399",
+    "assertion": "holder.json must be absent after the final caller exits",
+    "actual": true,
+    "expected": false,
+    "captured_at": "2026-10-19T07:21:04.842000+00:00"
+  },
+  "observations": {
+    "callers": [
+      {
+        "name": "first",
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "side",
+        "exit": 0,
+        "signal": null
+      },
+      {
+        "name": "program",
+        "exit": 0,
+        "signal": null
+      }
+    ],
+    "slot_events": [
+      {
+        "event": "acquired",
+        "priority": "side",
+        "at": "2026-10-19T07:21:02.362000+00:00"
+      },
+      {
+        "event": "released",
+        "priority": "side",
+        "at": "2026-10-19T07:21:04.105000+00:00"
+      },
+      {
+        "event": "acquired",
+        "priority": "program",
+        "at": "2026-10-19T07:21:04.279000+00:00"
+      },
+      {
+        "event": "released",
+        "priority": "program",
+        "at": "2026-10-19T07:21:04.531000+00:00"
+      },
+      {
+        "event": "acquired",
+        "priority": "side",
+        "at": "2026-10-19T07:21:04.627000+00:00"
+      }
+    ],
+    "holder_priority": "side",
+    "process_snapshot_status": 0,
+    "process_snapshot_finished_at": "2026-10-19T07:21:04.865000+00:00",
+    "processes_matching_holder_pid_or_group": [],
+    "queue_files": 0,
+    "gate_files": 0
+  },
+  "limits": [
+    "The later successful process snapshot does not establish what the earlier release decision observed.",
+    "No root cause or independence from concurrent load is proved.",
+    "No unchanged full-suite retry, weakened assertion or CI substitution was used."
+  ],
+  "unchanged_paths": [
+    "ops/load.mjs",
+    "tests/ops-load.test.mjs"
+  ],
+  "disposition": "AC1 passed; AC2 failed and remains unchecked. Task blocked on the existing bug; no duplicate bug mint."
+}

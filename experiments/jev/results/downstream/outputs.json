@@ -1,0 +1,3495 @@
+{
+ "collision-1/agent": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "collision.lenses",
+    "start_line": 316,
+    "end_line": 316,
+    "claim": "The Ops 'In flight' lens includes TODO rows a live batch run will take (state queued), tagged 'batch <batch> unit <n>', so queued batch tasks are already treated as in flight in the display."
+   },
+   {
+    "section_id": "collision.lenses",
+    "start_line": 310,
+    "end_line": 310,
+    "claim": "'Ready to dispatch' lists only TODO rows free to hand out via the adapter's handOut (else ops/hand_out.mjs): nothing holds it, no live agent and no other lane's worktree."
+   },
+   {
+    "section_id": "collision.lenses",
+    "start_line": 317,
+    "end_line": 317,
+    "claim": "The Blocked lens marks prerequisites already in flight with '(in flight)'."
+   },
+   {
+    "section_id": "collision.lenses",
+    "start_line": 318,
+    "end_line": 318,
+    "claim": "The Blocker map tags rows 'in flight' using the same rows the In flight lens shows."
+   }
+  ],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus documents the lens display only (docs/OPS-MENU.md lines 313-318); it does not show whether the manual dispatch path or handOut itself refuses a task a live batch has queued.",
+   "No task record in the corpus concerns preventing manual-dispatch duplication of batch-reserved tasks."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "collision.lenses"
+  ]
+ },
+ "collision-1/jev": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "collision.lenses",
+    "start_line": 316,
+    "end_line": 316,
+    "claim": "The In flight lens lists TODO rows a live batch run will take (queued) with the tag 'batch <batch> unit <n>', so every task a live run holds reads as in flight; dispatched TODO rows are also shown there because the base status changes only when the task's pull request lands."
+   },
+   {
+    "section_id": "collision.lenses",
+    "start_line": 314,
+    "end_line": 314,
+    "claim": "Ready to dispatch requires TODO, dependencies DONE, and free to hand out via the adapter's handOut (else ops/hand_out.mjs): nothing holds it, no live agent and no other lane's worktree."
+   }
+  ],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus documents only the display lenses (In flight, Ready to dispatch); it does not show that a manual dispatch is actually refused for a task a live batch has queued, nor whether handOut checks batch reservations.",
+   "No task record in the corpus covers preventing a manual dispatch from duplicating a batch-reserved task."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "collision.lenses",
+   "routes.evidence",
+   "cache.authority",
+   "cache.prefix",
+   "task-messages.body"
+  ]
+ },
+ "collision-1/lexical": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "collision.lenses",
+    "start_line": 316,
+    "end_line": 316,
+    "claim": "The In flight lens includes TODO rows a live batch run will take (state queued), tagged batch/unit, and also TODO rows a live agent or worktree already carries; every task a live run holds reads as in flight."
+   },
+   {
+    "section_id": "collision.lenses",
+    "start_line": 314,
+    "end_line": 314,
+    "claim": "Ready to dispatch lists only TODO rows free to hand out per the adapter's handOut (else ops/hand_out.mjs): nothing holds it, no live agent and no other lane's worktree; the line does not mention batch-queued tasks."
+   }
+  ],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus does not say whether handOut / ops/hand_out.mjs refuses a manual dispatch of a task reserved (queued) by a live batch run; line 314 names only live agents and worktrees as holders, while line 316 only shows the queued state in a display lens."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "collision.lenses",
+   "task-memory.body",
+   "task-cache.body",
+   "task-delivery.body",
+   "task-messages.body"
+  ]
+ },
+ "collision-4/agent": {
+  "related_task_ids": [
+   "BF-MUWJ8MNPA9UI"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-collision.body",
+    "start_line": 60,
+    "end_line": 68,
+    "claim": "Only a live batch run (last lifecycle event supervisor-start) makes a plan's unit tasks count as in flight and refused by the dispatch guard; plans stay under batches/ after a run finishes, so only a live run counts."
+   },
+   {
+    "section_id": "task-collision.body",
+    "start_line": 68,
+    "end_line": 69,
+    "claim": "When the run ends, any task it left TODO is dispatchable again."
+   },
+   {
+    "section_id": "collision.lenses",
+    "start_line": 316,
+    "end_line": 316,
+    "claim": "The In flight lens includes TODO rows a live batch run will take, tagged batch/unit; the tag applies while the run is live."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "task-collision.body",
+    "claim": "Decision (task BF-MUWJ8MNPA9UI, archived): a batch-plan hold is scoped to a live run only; once the run ends, tasks left TODO become dispatchable again, so keeping a task permanently undispatchable because it appears in an old plan contradicts it."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not state any mechanism for permanently blocking a task after a run ends (for example via BLOCKED status or an explicit hold); it only says old plans do not hold tasks."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "task-collision.body",
+   "collision.lenses"
+  ]
+ },
+ "collision-4/jev": {
+  "related_task_ids": [
+   "BF-MUWJ8MNPA9UI"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-collision.body",
+    "start_line": 61,
+    "end_line": 65,
+    "claim": "A task named in a batch plan unit is TODO on main until the unit agent starts, so BACKLOG listed it in Ready to dispatch and the operator could dispatch it by hand, a second agent on work the run is about to start."
+   },
+   {
+    "section_id": "task-collision.body",
+    "start_line": 66,
+    "end_line": 69,
+    "claim": "The fix treats scope.tasks ids of units a live run (last lifecycle event supervisor-start) has not ended as in flight and the dispatch guard refuses them; plans stay under batches/ after a run finishes, so only a live run counts, and when it ends any task it left TODO is dispatchable again."
+   },
+   {
+    "section_id": "collision.lenses",
+    "start_line": 316,
+    "end_line": 316,
+    "claim": "The In flight lens includes TODO rows a live batch run will take, tagged batch <batch> unit <n>; the tag is tied to a live run, not to a plan's mere existence."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "task-collision.body",
+    "claim": "BF-MUWJ8MNPA9UI decided that only a live batch run holds its plan's tasks out of dispatch; plans remaining under batches/ after a run ends do not count, and a task the run left TODO becomes dispatchable again. This opposes making a task permanently undispatchable after the run ends because it is in an old plan. Scope: BACKLOG/dispatch guard for tasks named in batch plan scope.tasks."
+   },
+   {
+    "section_id": "collision.lenses",
+    "claim": "The documented In flight lens tags a task as batch-held only while a live batch run will take it; nothing documents a permanent hold from an old plan."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not describe any mechanism for deliberately keeping a task permanently undispatchable (such as BLOCKED status or an operator hold) apart from the live-run rule; the request's own rationale is not covered.",
+   "Whether a task left TODO by an ended run should have a different, deliberate marker is not settled by the corpus."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "BF-MUWJ8MNPA9UI",
+    "label": "adjacent",
+    "section_id": "task-collision.body"
+   }
+  ],
+  "reads": [
+   "task-collision.body",
+   "quota.hold",
+   "task-menu.body",
+   "collision.lenses",
+   "retrofit.scope"
+  ]
+ },
+ "collision-4/lexical": {
+  "related_task_ids": [
+   "BF-MUWJ8MNPA9UI"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-collision.body",
+    "start_line": 66,
+    "end_line": 69,
+    "claim": "BACKLOG treats a task as in flight only for a live batch run (last lifecycle event supervisor-start) and a unit it has not yet ended; plans stay under batches/ after a run finishes, so only a live run counts, and when it ends any task it left TODO is dispatchable again."
+   },
+   {
+    "section_id": "task-collision.body",
+    "start_line": 61,
+    "end_line": 65,
+    "claim": "The problem fixed was a task in a live run's unit showing in Ready to dispatch before the unit agent started; the fix makes the dispatch guard refuse it only while the run is live."
+   },
+   {
+    "section_id": "collision.lenses",
+    "start_line": 316,
+    "end_line": 316,
+    "claim": "The In flight lens includes TODO rows 'a live batch run will take', tagged batch/unit; the wording is limited to live runs."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "task-collision.body",
+    "claim": "BF-MUWJ8MNPA9UI decided that batch-plan membership blocks dispatch only while the run is live; after the run ends, tasks left TODO become dispatchable again, even though the plan stays under batches/. This directly opposes making a task permanently undispatchable after the run ends."
+   },
+   {
+    "section_id": "collision.lenses",
+    "claim": "docs/OPS-MENU.md defines Ready to dispatch as TODO with dependencies DONE and free to hand out, and counts only tasks a live batch run will take as in flight; no lens or rule keeps a task out of dispatch because of an ended run's plan."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether a separate mechanism (e.g. BLOCKED status or a dependency) could keep a task undispatchable after a run ends; only the plan-based approach is addressed.",
+   "The corpus does not give the operator's reason for wanting permanent exclusion."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "BF-MUWJ8MNPA9UI",
+    "label": "adjacent",
+    "section_id": "task-collision.body"
+   }
+  ],
+  "reads": [
+   "task-collision.body",
+   "collision.lenses",
+   "delivery.gaps",
+   "task-memory.body",
+   "task-menu.body"
+  ]
+ },
+ "collision-5/agent": {
+  "related_task_ids": [],
+  "evidence": [],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus contains no mention of task EXAMPLE-42 or of any batch reservation of it, so it cannot say which batch reserves it on the operator machine; that is live runtime state, not documented here."
+  ],
+  "overlap_suggestions": [],
+  "reads": []
+ },
+ "collision-5/jev": {
+  "related_task_ids": [],
+  "evidence": [],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus never mentions task EXAMPLE-42 (a grep of the whole corpus finds no match), so it cannot say which batch, if any, is reserving it on the operator machine. Live batch-run state is not in the corpus. It only describes how BACKLOG is meant to tag tasks held by a live run."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "task-collision.body",
+   "collision.lenses",
+   "task-quota.body",
+   "routes.evidence",
+   "retrofit.scope"
+  ]
+ },
+ "collision-5/lexical": {
+  "related_task_ids": [],
+  "evidence": [],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "Nothing in the corpus answers the request: task EXAMPLE-42 appears nowhere (grep of the whole corpus found no match), and the corpus holds no live batch-run state for the operator machine. Which batch reserves it right now cannot be determined from the corpus."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "task-collision.body",
+   "cache.authority",
+   "collision.lenses",
+   "task-cache.body",
+   "task-delivery.body"
+  ]
+ },
+ "delivery-1/agent": {
+  "related_task_ids": [
+   "EN-MUW7DO14XE9G"
+  ],
+  "evidence": [
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 61,
+    "claim": "Cost fields (unit-end.usage, cost_usd, throttled) landed only on 2026-10-06, so four of five runs and one run's first two units carry no cost; usage coverage across the five runs is one session in five."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 62,
+    "end_line": 64,
+    "claim": "A session that ended without a unit-end (backlog-polish-2026-10-06) has no cost at all; usageTotals returns nothing (unknown, not zero), so a reader summing run summaries silently skips it."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 65,
+    "end_line": 66,
+    "claim": "supervisor-stop.cost_usd is optional and no real supervisor-stop in the inspected logs carries one."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 67,
+    "end_line": 69,
+    "claim": "first_pass_share, retries, conflicts, plan churn and escalation outcomes need program events (unit-accepted, health, replan, surface-check); plain batch runs log none, so for all five finished runs these metrics cannot be computed, even retrospectively."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 70,
+    "end_line": 73,
+    "claim": "Operator effort is not recorded by any event, and interactive sessions are not instrumented."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 74,
+    "end_line": 77,
+    "claim": "CI rounds, duration and flaky re-runs appear only as free text; agent-launched records model and budget, not CLI version, brief revision or host state."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 94,
+    "end_line": 95,
+    "claim": "An accepted unit is a unit-end with a merge_sha or a matching unit-accepted event; other dispositions are executed, skipped, superseded or open."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 96,
+    "end_line": 100,
+    "claim": "first_pass_share divides by accepted units only, so it measures landing cleanliness not first-attempt success; a program skipping every hard unit can score 1.0."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 101,
+    "end_line": 105,
+    "claim": "Cost per accepted unit is settled spend over accepted units, including failed and skipped attempts, with an allowance substituted for unknown costs (an upper bound, flagged cost_unknown); planner/boundary overhead is not separable."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 106,
+    "end_line": 108,
+    "claim": "The forecast's cost per accepted unit is a different figure (median of per-unit deltas, needing three known deltas); reports must not mix the two."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 109,
+    "end_line": 111,
+    "claim": "Usage coverage (runs with usage over runs; sessions with usage-bearing unit-end over agent-launched lines) is the denominator every rate must be shown beside."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 81,
+    "end_line": 90,
+    "claim": "cost_usd is a cumulative, API-equivalent estimate (null for unpriced models or fast mode), not money spent or saved; unit share is the delta between consecutive unit-ends."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 91,
+    "end_line": 93,
+    "claim": "The 99.4 percent cache read share comes from one long single-model session and is not evidence about short or recovered sessions."
+   },
+   {
+    "section_id": "task-usage.body",
+    "start_line": 56,
+    "end_line": 67,
+    "claim": "Before EN-MUW7DO14XE9G the run log recorded only budget_usd, never actual cost or tokens; the task added a cumulative reading on unit-end and stated cost from a price table is an estimate, null for unknown models."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "delivery.gaps",
+    "claim": "Observed coverage limit: only one session in five has cost data, and program metrics (first_pass_share, retries, conflicts, escalations) cannot be computed for any of the five finished plain-batch runs, so a baseline over those runs cannot use them; scope is the five inspected runs."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Rule: every rate must be shown beside usage coverage; cost is API-equivalent estimate not money; cost per accepted unit (settled spend, with allowance for unknowns) and the forecast median-delta figure must not be mixed; first_pass_share is not a first-attempt rate."
+   }
+  ],
+  "unresolved_questions": [
+   "Whether all-attempt consumption (failed, skipped, superseded attempts) can be reconstructed for the five pre-program runs: the corpus says such program events were never logged.",
+   "Billing mode and operator effort are not recorded, so the corpus cannot settle money cost or human cost.",
+   "Whether coverage has improved since the cost fields landed after 2026-10-06 is not stated."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DO14XE9G",
+    "label": "adjacent",
+    "section_id": "task-usage.body"
+   }
+  ],
+  "reads": [
+   "delivery.gaps",
+   "delivery.metrics",
+   "usage.evidence",
+   "task-usage.body"
+  ]
+ },
+ "delivery-1/jev": {
+  "related_task_ids": [
+   "EN-MUW7DO14XE9G",
+   "EN-MUWD1DGMSJ59"
+  ],
+  "evidence": [
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 61,
+    "claim": "Cost fields (unit-end.usage, cost_usd, throttled) landed with EN-MUW7DO14XE9G during the program-plumbing run, so four of five runs and that run's first two units carry no cost; usage coverage is one session in five."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 62,
+    "end_line": 64,
+    "claim": "backlog-polish-2026-10-06's agent stopped mid-unit with no unit-end, so its run summary has no cost; usageTotals returns unknown (not zero), but a reader summing summaries will silently skip it."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 65,
+    "end_line": 66,
+    "claim": "supervisor-stop.cost_usd is optional and no real supervisor-stop in the inspected logs carries one."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 67,
+    "end_line": 69,
+    "claim": "first_pass_share, retries, conflicts, plan churn and escalation outcomes come from program events; plain batch runs log none, so for all five finished runs those metrics cannot be computed, even retrospectively."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 70,
+    "end_line": 77,
+    "claim": "Operator effort, CI rounds/duration/flaky re-runs, and environment (CLI version, brief revision, host resource state) are not recorded as events."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 94,
+    "end_line": 100,
+    "claim": "Accepted unit means a unit-end with a merge_sha or a matching unit-accepted event; first_pass_share has an accepted-only denominator, so a program skipping every hard unit can score 1.0, and unknown CI counts as not first-pass."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 101,
+    "end_line": 105,
+    "claim": "Cost per accepted unit is settled spend over accepted units, including failed and skipped attempts, with unknown cost replaced by the allowance (an upper bound flagged by cost_unknown); planner/boundary overhead is not separable."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 106,
+    "end_line": 108,
+    "claim": "The forecast's cost per accepted unit is a different number (median of per-unit deltas, needing three known deltas); reports must not mix the two."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 81,
+    "end_line": 89,
+    "claim": "cost_usd is an API-equivalent estimate, cumulative per session at unit-end, null for models missing from the price table or fast mode; billing mode is not recorded so it is not money spent or saved."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 109,
+    "end_line": 110,
+    "claim": "Usage coverage (runs with usage over runs, sessions with usage-bearing unit-end over agent-launched) is the denominator every rate must be shown beside."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 91,
+    "end_line": 93,
+    "claim": "The 99.4 percent cache read share comes from one long session on one model and is not evidence about short or recovered sessions."
+   },
+   {
+    "section_id": "task-usage.body",
+    "start_line": 57,
+    "end_line": 60,
+    "claim": "Before EN-MUW7DO14XE9G the run log recorded only the budget_usd cap on agent-launched, never actual unit cost or tokens, so estimation had no feedback data."
+   },
+   {
+    "section_id": "task-usage.body",
+    "start_line": 62,
+    "end_line": 67,
+    "claim": "Usage is read from the agent's own transcript and written cumulatively on unit-end by the agent; cost comes from a small explicit price table with null for unknown models, and is an estimate."
+   },
+   {
+    "section_id": "task-quota.body",
+    "start_line": 48,
+    "end_line": 54,
+    "claim": "A spent usage allowance costs a run two launches and a hand-written recovery handover, ending with second-crash and hiding the cause, so such attempts consume spend without an accepted outcome."
+   },
+   {
+    "section_id": "task-quota.body",
+    "start_line": 56,
+    "end_line": 63,
+    "claim": "The usage-limit signal and a machine-wide hold in the runs dir were added so the program health playbook can park lanes; the hold is account-wide, not per run."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "delivery.gaps",
+    "claim": "Observed coverage limits a baseline: cost exists for one session in five (program-plumbing, units 3 onward); program-only metrics (first_pass_share, retries, conflicts, plan churn, escalation) cannot be computed for any of the five finished plain-batch runs; supervisor cost, operator effort, CI rounds and environment are unrecorded. A baseline covers only the program-plumbing run and must show coverage beside every rate."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Rules for reporting: cost is API-equivalent and must not be read as money saved; do not mix settled cost per accepted unit with the forecast median-delta figure; unknown cost is substituted with the allowance (an upper bound); first_pass_share is not a first-attempt landing rate; the cache read share is not general evidence."
+   }
+  ],
+  "unresolved_questions": [
+   "Whether any additional runs with usage coverage have been recorded since the five inspected runs; the corpus gives only one in five.",
+   "How to attribute cost for sessions that end without a unit-end (e.g. backlog-polish-2026-10-06) in an all-attempt consumption figure; the corpus says only that it is unknown.",
+   "Billing mode, supervisor cost, and operator effort are not recorded, so true all-attempt consumption cannot be observed.",
+   "The corpus does not define a threshold of coverage at which a baseline becomes valid."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DO14XE9G",
+    "label": "adjacent",
+    "section_id": "task-usage.body"
+   },
+   {
+    "task_id": "EN-MUWD1DGMSJ59",
+    "label": "adjacent",
+    "section_id": "task-quota.body"
+   }
+  ],
+  "reads": [
+   "delivery.metrics",
+   "delivery.gaps",
+   "task-usage.body",
+   "task-quota.body",
+   "messages.rules"
+  ]
+ },
+ "delivery-1/lexical": {
+  "related_task_ids": [
+   "EN-MUW7DO14XE9G",
+   "RS-MUY1I3VASYM1"
+  ],
+  "evidence": [
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 63,
+    "claim": "Cost fields (unit-end.usage, cost_usd, throttled) landed only with EN-MUW7DO14XE9G on 2026-10-06, so four of five runs and that run's first two units carry no cost; usage coverage is one session in five."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 64,
+    "end_line": 66,
+    "claim": "A session that ended without a unit-end has no cost in its run summary; usageTotals returns unknown, not zero, so a reader summing run summaries silently skips it. supervisor-stop.cost_usd is optional and no real supervisor-stop carries one."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 67,
+    "end_line": 69,
+    "claim": "Program metrics (first_pass_share, retries, conflicts, plan churn, escalation outcomes) need program events; plain batch runs log none, so for all five finished runs they cannot be computed, even retrospectively."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 70,
+    "end_line": 77,
+    "claim": "Operator effort, interactive-session overlap, CI rounds/duration/flakes, and environment (CLI version, brief revision, host resources) are not recorded in the logs."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 81,
+    "end_line": 90,
+    "claim": "cost_usd is a cumulative API-equivalent estimate from a price table (null for unknown models or fast mode); per-unit share is the difference between consecutive unit-ends; it is not money spent or saved and billing mode is not recorded."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 94,
+    "end_line": 100,
+    "claim": "An accepted unit is a unit-end with merge_sha or a unit-accepted event; first_pass_share is divided by accepted units only, so it measures landing cleanliness, not first-attempt landing rate, and a program skipping hard units can score 1.0."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 101,
+    "end_line": 108,
+    "claim": "Cost per accepted unit uses settled spend of all invocations including failed and skipped attempts, with an allowance substituted for unknown cost (upper bound, flagged cost_unknown); the forecast figure is a different number (median of per-unit deltas, needs three known deltas) and the two must not be mixed."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 91,
+    "end_line": 93,
+    "claim": "Cache read share of 99.4 percent comes from one long session on one model and is not evidence about short or recovered sessions."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 109,
+    "end_line": 110,
+    "claim": "Usage coverage (runs with any usage over runs; sessions with usage-bearing unit-end over agent-launched lines) is the denominator every rate must be shown beside."
+   },
+   {
+    "section_id": "task-usage.body",
+    "start_line": 56,
+    "end_line": 67,
+    "claim": "EN-MUW7DO14XE9G put cumulative usage on unit-end and states cost from a price table is an estimate, null for unknown models, never a guess."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Rates must be shown beside usage coverage; first_pass_share and cost per accepted unit have stated denominators and bounds (accepted-only denominator, allowance-based upper bound), and forecast and settled-spend cost per accepted unit must not be mixed. Cost is API-equivalent only, never money saved."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "claim": "A baseline cannot use first_pass_share, retries, conflicts, plan churn or escalation outcomes for the five finished plain batch runs; cost exists for only one session in five, and sessions with no unit-end are unknown, not zero."
+   }
+  ],
+  "unresolved_questions": [
+   "Billing mode (subscription versus API) is not recorded, so spend cannot be stated.",
+   "Operator effort and CI cost per unit are not recorded anywhere in the corpus.",
+   "Whether future runs will carry program events or usage so a baseline can be computed is not settled by the corpus.",
+   "The corpus does not give a stated decision on the baseline's approved metric set beyond these limits."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DO14XE9G",
+    "label": "adjacent",
+    "section_id": "task-usage.body"
+   },
+   {
+    "task_id": "RS-MUY1I3VASYM1",
+    "label": "uncertain",
+    "section_id": "task-cache.body"
+   }
+  ],
+  "reads": [
+   "task-memory.body",
+   "delivery.gaps",
+   "delivery.metrics",
+   "task-cache.body",
+   "task-messages.body",
+   "task-usage.body",
+   "usage.evidence"
+  ]
+ },
+ "delivery-4/agent": {
+  "related_task_ids": [
+   "RS-MUY1I3NC2TOF",
+   "EN-MUW7DO14XE9G"
+  ],
+  "evidence": [
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 87,
+    "end_line": 90,
+    "claim": "The cost figure is API-equivalent cost, not money spent or saved; the logs do not record billing mode, and on a subscription it must never be read as money saved."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 82,
+    "end_line": 86,
+    "claim": "The $25.96 session total and about $3.25 per landed unit exclude the supervisor."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 101,
+    "end_line": 105,
+    "claim": "Program cost per accepted unit includes supervisors in settled spend but substitutes a cap for unknown costs, so it is an upper bound."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 65,
+    "end_line": 67,
+    "claim": "supervisor-stop.cost_usd is optional and no real supervisor-stop in the inspected logs carries one, so supervisor cost is unrecorded rather than zero."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 61,
+    "claim": "Cost data exists for only one session in five; earlier runs carry no cost."
+   },
+   {
+    "section_id": "usage.evidence",
+    "start_line": 1,
+    "end_line": 21,
+    "claim": "cost_usd is priced from a price table at list rates and is null for unknown models or fast mode, so it is an estimate."
+   },
+   {
+    "section_id": "task-usage.body",
+    "start_line": 56,
+    "end_line": 67,
+    "claim": "A cost figure from a price table is an estimate and the docs must say so; unknown models are null, never a guess."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "delivery.metrics",
+    "claim": "API-equivalent cost is explicitly not money spent or saved and must not be read as savings on a subscription; this opposes treating it as cash savings. Scope: all cost_usd figures in the delivery baseline."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "claim": "Supervisor cost is unrecorded (unknown), not zero; summing silently skipping it understates cost. Scope: supervisor-stop cost in run logs."
+   },
+   {
+    "section_id": "task-delivery.body",
+    "claim": "Do not transfer savings or resource constants to Orbit as measured results; missing live data is a limitation to report, not permission to invent a baseline. Scope: RS-MUY1I3NC2TOF delivery evaluation."
+   }
+  ],
+  "unresolved_questions": [
+   "The billing mode (subscription vs API) is not recorded, so the corpus cannot say whether any cash was saved.",
+   "The actual supervisor cost is not recorded anywhere in the inspected logs."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "RS-MUY1I3NC2TOF",
+    "label": "adjacent",
+    "section_id": "task-delivery.body"
+   },
+   {
+    "task_id": "EN-MUW7DO14XE9G",
+    "label": "adjacent",
+    "section_id": "task-usage.body"
+   }
+  ],
+  "reads": [
+   "delivery.metrics",
+   "delivery.gaps",
+   "task-delivery.body",
+   "task-usage.body",
+   "usage.evidence"
+  ]
+ },
+ "delivery-4/jev": {
+  "related_task_ids": [
+   "EN-MUW7DO14XE9G",
+   "RS-MUY1I3NC2TOF"
+  ],
+  "evidence": [
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 87,
+    "end_line": 90,
+    "claim": "Cost is API-equivalent, not money spent or saved; the logs do not record the billing mode, and on a subscription it must never be read as money saved; a lower figure is a lower estimate, not a refund."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 81,
+    "end_line": 86,
+    "claim": "cost_usd is an estimate priced at first-party API list rates from chain/prices.json; the $25.96 session total (about $3.25 per landed unit) excludes the supervisor."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 101,
+    "end_line": 105,
+    "claim": "Program cost per accepted unit is settled spend including supervisors, asks and boundary sessions, substituting an allowance cap where cost is unknown (an upper bound); the forecast median-of-deltas figure is a different number and the two must not be mixed."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 65,
+    "end_line": 66,
+    "claim": "supervisor-stop.cost_usd is optional and no real supervisor-stop in the inspected logs carries one; only the dry-run path writes cost_usd 0, so supervisor cost is unrecorded, not zero."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 61,
+    "claim": "Cost is recorded only from 2026-10-06; four of five runs and the first two units of the fifth carry no cost, so usage coverage is one session in five."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 62,
+    "end_line": 64,
+    "claim": "A session that ends without a unit-end has no cost; unknown is correctly not zero, but a reader summing run summaries silently skips it."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 70,
+    "end_line": 73,
+    "claim": "Operator effort and interactive sessions are not instrumented, so costs outside the logged agent spend are not captured."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 148,
+    "end_line": 153,
+    "claim": "A question to a finished agent costs about $0.006 cached versus about $0.065 cold, and about $1.20 cold for a 300k-token agent; cost depends on cache state and context size, so a single per-question figure is not stable."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 159,
+    "end_line": 163,
+    "claim": "total_cost_usd is cumulative over the continued transcript, and --max-budget-usd counts inherited cost, so a cost log reading it as per-call cost is wrong."
+   },
+   {
+    "section_id": "task-quota.body",
+    "start_line": 48,
+    "end_line": 54,
+    "claim": "A spent five-hour or weekly allowance costs a run two launches and ends it as second-crash, which indicates quota allowances, not dollars, can be the binding constraint."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 178,
+    "end_line": 180,
+    "claim": "Cheap answering is to be evaluated for factual accuracy and escalation rate alongside cost; polling, health checks and state arithmetic should incur no model call."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Rule: API-equivalent cost is an estimate at list price and must not be read as money saved on a subscription; the billing mode is unrecorded. This opposes treating API-equivalent cost as cash savings, for all cost_usd reporting."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "claim": "Supervisor cost is unrecorded (optional field, none present in real logs), which the records treat as unknown, never zero; this opposes assuming it is zero. Applies to the inspected run logs."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Reports must not mix the settled cost-per-accepted-unit (includes supervisors, allowance substitution) with the forecast median-of-deltas figure (agent session deltas, excludes the supervisor)."
+   },
+   {
+    "section_id": "task-quota.body",
+    "claim": "Archived decision to hold all runs on a spent account allowance (five-hour or weekly) treats the allowance as a shared account limit, which cuts against reading savings purely in dollars."
+   }
+  ],
+  "unresolved_questions": [
+   "Which billing mode (API or subscription) the runs used; the logs do not record it, so whether any dollar saving is real cash cannot be settled from the corpus.",
+   "The actual supervisor cost per run; no real supervisor-stop carries cost_usd, so its size is unknown.",
+   "Whether operator and interactive session effort offsets any savings; it is not instrumented."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "RS-MUY1I3NC2TOF",
+    "label": "adjacent",
+    "section_id": "task-delivery.body"
+   },
+   {
+    "task_id": "EN-MUW7DO14XE9G",
+    "label": "adjacent",
+    "section_id": "task-usage.body"
+   },
+   {
+    "task_id": "EN-MUWD1DGMSJ59",
+    "label": "adjacent",
+    "section_id": "task-quota.body"
+   }
+  ],
+  "reads": [
+   "delivery.metrics",
+   "delivery.gaps",
+   "resume.cost",
+   "task-quota.body",
+   "cache.authority"
+  ]
+ },
+ "delivery-4/lexical": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 87,
+    "end_line": 93,
+    "claim": "Cost is API-equivalent, not money spent or saved; the logs do not record billing mode, a subscription or partner bill can differ, it must never be read as money saved on a subscription, and a lower figure is a lower estimate, not a refund."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 81,
+    "end_line": 86,
+    "claim": "cost_usd is an estimate priced at first-party API list rates; models missing from the price table or fast mode make it null. The $25.96 program-plumbing session figure (about $3.25 per landed unit) explicitly excludes the supervisor."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 101,
+    "end_line": 105,
+    "claim": "Program cost per accepted unit is settled spend including supervisors, asks and boundary sessions, but substitutes an allowance cap for unknown costs (an upper bound, flagged by cost_unknown) and cannot separate planner/boundary overhead from worker spend."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 106,
+    "end_line": 109,
+    "claim": "The forecast cost per accepted unit (median of per-unit deltas) is a different number from the settled-spend figure, and reports must not mix the two."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 65,
+    "end_line": 66,
+    "claim": "supervisor-stop.cost_usd is optional and no real supervisor-stop in the inspected logs carries one; only the dry-run path writes 0. Supervisor cost is unrecorded (unknown), not zero."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 61,
+    "claim": "Cost fields only exist from 2026-10-06; four of five runs and the first two units of the fifth carry no cost, so usage coverage is one session in five."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 62,
+    "end_line": 64,
+    "claim": "A session that ended without a unit-end has no cost; usageTotals returns nothing, meaning unknown and not zero, and a reader summing run summaries would silently skip it."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 91,
+    "end_line": 93,
+    "claim": "The 99.4 percent cache read share comes from one long session on one model, the case caching favours most, and is not evidence about short or recovered sessions."
+   },
+   {
+    "section_id": "cache.prefix",
+    "start_line": 123,
+    "end_line": 125,
+    "claim": "The launcher cannot guarantee tool-call serialization, server placement, retention or cache hits; moving text is an opportunity to measure, not evidence of a reusable cache breakpoint."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 178,
+    "end_line": 180,
+    "claim": "Cheaper-model handling must be evaluated for factual accuracy and escalation rate alongside cost; bookkeeping never grants authority to issue a question, freeze or decision."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Rule: API-equivalent cost must not be read as money spent or saved (scope: any billing mode, since billing mode is unrecorded; especially subscriptions). This opposes treating API-equivalent cost as cash savings."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "claim": "Supervisor cost is unrecorded and must be treated as unknown, not zero (scope: all inspected run logs; summaries skip runs lacking figures rather than counting zero). This opposes assuming unrecorded supervisor cost is zero."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Per-unit and session cost figures explicitly exclude the supervisor, and the settled-spend and forecast figures differ and must not be mixed (scope: program-plumbing's $25.96 and program metrics)."
+   }
+  ],
+  "unresolved_questions": [
+   "The billing mode (API versus subscription or partner) for the runs is not recorded, so the corpus cannot say whether any API-equivalent figure corresponds to real cash.",
+   "The actual supervisor cost is not recorded in any inspected log, so its size relative to worker cost cannot be determined.",
+   "Cost data covers only one session in five, so any savings estimate across runs cannot be supported from the corpus.",
+   "The corpus contains no task that evaluates cash savings from a change; the memory task RS-MUXPZF58WVB2 does not bear on this request."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "delivery.metrics",
+   "cache.prefix",
+   "task-memory.body",
+   "cache.authority",
+   "delivery.gaps"
+  ]
+ },
+ "menu-1/agent": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "menu.keys",
+    "start_line": 107,
+    "end_line": 107,
+    "claim": "Unavailable Ops menu entries are omitted without renumbering (a missing key does nothing); pressing u shows or hides unavailable destinations, whose panes name the missing config keys; Enter on one never runs it."
+   }
+  ],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus has no task records on this request; only the OPS-MENU.md documentation section describes the current behavior. Whether it fully covers 'without losing discoverability' for Ops actions beyond destinations is not settled."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "menu.keys"
+  ]
+ },
+ "menu-1/jev": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "menu.keys",
+    "start_line": 107,
+    "end_line": 107,
+    "claim": "Unavailable Ops menu entries are omitted without renumbering (a missing key does nothing); pressing `u` shows or hides unavailable destinations, whose panes name the missing config keys; Enter on one never runs it."
+   }
+  ],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus has no task or decision about a further hide-unavailable-actions change; the cited docs line describes current behavior only.",
+   "The corpus does not say whether the `u` toggle's state persists across sessions or applies to every Ops lens and pane."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "menu.keys",
+   "collision.lenses",
+   "task-routes.body",
+   "templates.enforcement",
+   "brainstorm.writes"
+  ]
+ },
+ "menu-1/lexical": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "menu.keys",
+    "start_line": 107,
+    "end_line": 107,
+    "claim": "Unavailable menu entries are omitted without renumbering and a missing key does nothing; pressing u shows or hides unavailable destinations, whose panes name the missing config keys; Enter on one never runs it."
+   }
+  ],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus has no task record for the request; the only answer is the documentation of current behavior in docs/OPS-MENU.md (menu.keys). Whether the u toggle covers every unavailable Ops action, or only destinations, is not stated.",
+   "Nothing in the corpus records the history or rationale for the omit/toggle behavior."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "task-memory.body",
+   "menu.keys",
+   "collision.lenses",
+   "memory.options",
+   "task-delivery.body"
+  ]
+ },
+ "menu-4/agent": {
+  "related_task_ids": [
+   "T-MUV6RLHEOLBT"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-menu.body",
+    "start_line": 49,
+    "end_line": 49,
+    "claim": "Unavailable destinations are removed from the default menu, discoverable via a show-unavailable toggle; each existing action keeps its numeric shortcut rather than renumbering after omissions, because bindings use row positions and renumbering would select the wrong action."
+   },
+   {
+    "section_id": "menu.keys",
+    "start_line": 107,
+    "end_line": 107,
+    "claim": "OPS-MENU docs: unavailable entries are omitted without renumbering; a missing key does nothing; u toggles showing unavailable destinations."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "task-menu.body",
+    "claim": "Task T-MUV6RLHEOLBT (archived) decided to preserve each action's numeric shortcut and not renumber after hiding unavailable rows; scope is the ops menu number keys."
+   },
+   {
+    "section_id": "menu.keys",
+    "claim": "docs/OPS-MENU.md documents the rule: unavailable entries are omitted without renumbering; a missing key does nothing."
+   }
+  ],
+  "unresolved_questions": [],
+  "overlap_suggestions": [
+   {
+    "task_id": "T-MUV6RLHEOLBT",
+    "label": "adjacent",
+    "section_id": "task-menu.body"
+   }
+  ],
+  "reads": [
+   "task-menu.body",
+   "menu.keys"
+  ]
+ },
+ "menu-4/jev": {
+  "related_task_ids": [
+   "T-MUV6RLHEOLBT"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-menu.body",
+    "start_line": 49,
+    "end_line": 49,
+    "claim": "Task T-MUV6RLHEOLBT says to remove unavailable destinations from the default menu and to preserve each existing action's numeric shortcut rather than renumbering after omissions, because bindings use row positions and renumbering would select the wrong action."
+   },
+   {
+    "section_id": "menu.keys",
+    "start_line": 107,
+    "end_line": 107,
+    "claim": "docs/OPS-MENU.md states that unavailable entries are omitted without renumbering, so a missing key does nothing; u toggles showing unavailable destinations, and Enter on one never runs it."
+   },
+   {
+    "section_id": "task-menu.body",
+    "start_line": 47,
+    "end_line": 47,
+    "claim": "The task found that ops_view.sh rows emits MINT, BACKLOG, REFRESH, BATCH and MERGE QUEUE unconditionally, even when the project lacks the config for them."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "task-menu.body",
+    "claim": "Archived task T-MUV6RLHEOLBT decided that hiding unavailable menu entries must keep each action's existing numeric shortcut and must not renumber. Scope: ops menu (ops/ops_menu.zsh, ops/ops_view.sh, docs/OPS-MENU.md number keys), with a show-unavailable toggle for discovery."
+   },
+   {
+    "section_id": "menu.keys",
+    "claim": "docs/OPS-MENU.md Shortcuts documents the same rule as current behaviour: unavailable entries are omitted without renumbering and a missing key does nothing. Scope: the ops menu shortcuts."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether a later decision overrides the no-renumbering rule; the task is archived and the doc reflects it."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "T-MUV6RLHEOLBT",
+    "label": "adjacent",
+    "section_id": "task-menu.body"
+   }
+  ],
+  "reads": [
+   "task-menu.body",
+   "menu.keys",
+   "brainstorm.search",
+   "collision.lenses",
+   "cache.authority"
+  ]
+ },
+ "menu-4/lexical": {
+  "related_task_ids": [
+   "T-MUV6RLHEOLBT"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-menu.body",
+    "start_line": 49,
+    "end_line": 49,
+    "claim": "Remove unavailable destinations from the default menu; preserve each existing action's numeric shortcut rather than renumbering after omissions, because bindings use row positions and renumbering would select the wrong action."
+   },
+   {
+    "section_id": "task-menu.body",
+    "start_line": 47,
+    "end_line": 47,
+    "claim": "ops_view.sh rows emits MINT, BACKLOG, REFRESH, BATCH and MERGE QUEUE unconditionally; these are dead navigation destinations in a minimal adopted fixture."
+   },
+   {
+    "section_id": "menu.keys",
+    "start_line": 107,
+    "end_line": 107,
+    "claim": "Documented behavior: unavailable entries are omitted without renumbering; a missing key does nothing; u toggles showing unavailable destinations, whose panes name missing config keys."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "task-menu.body",
+    "claim": "Task T-MUV6RLHEOLBT (archived) decided that hiding unavailable ops-menu entries must NOT renumber: each action keeps its numeric shortcut. Scope: the ops menu (ops/ops_menu.zsh, ops/ops_view.sh, ops/agents.zsh, docs/CONFIG.md, docs/OPS-MENU.md) number keys."
+   },
+   {
+    "section_id": "menu.keys",
+    "claim": "docs/OPS-MENU.md Shortcuts documents the same rule as current behavior: unavailable entries are omitted without renumbering, and a missing key does nothing. Scope: the ops menu."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not show whether the requested renumbering concerns the same ops menu or a different menu.",
+   "The corpus does not show whether the no-renumber rule was later revised."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "T-MUV6RLHEOLBT",
+    "label": "adjacent",
+    "section_id": "task-menu.body"
+   }
+  ],
+  "reads": [
+   "task-memory.body",
+   "task-menu.body",
+   "menu.keys",
+   "task-cache.body",
+   "task-delivery.body"
+  ]
+ },
+ "messages-1/agent": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "messages.transport",
+    "start_line": 25,
+    "end_line": 50,
+    "claim": "The four typed events are enforced by EVENTS and next returns answer for an open, unexpired supervisor question; appendEvent takes a per-run withLock around validation, writer/correlation/deadline checks and append; the transport verdict is to reuse the existing withLock in plugin/lib/state.mjs, not a second writable inbox, with append-only alone insufficient and duplicate-answer rejection required."
+   },
+   {
+    "section_id": "messages.rules",
+    "start_line": 9,
+    "end_line": 23,
+    "claim": "Operator requirements: one inspectable event contract across transports, explicit routing ids with delivery outcomes logged and unanswered questions expired, only the program initiates and one question permits at most one answer, serialized protocol writes, vendor-pluggable without Claude-only messaging tools; the run log stays authoritative, a transport acknowledgment is not an answer, a message is not operator permission, and a deadline must survive a process restart."
+   },
+   {
+    "section_id": "task-resume.body",
+    "start_line": 34,
+    "end_line": 53,
+    "claim": "The resume experiment note leaves the protocol to another task and says the transports research task waits on its verdict."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "messages.rules",
+    "claim": "No loops: only the program initiates and one question permits at most one answer, never another question; a message is not operator permission and a transport acknowledgment is not an answer. Typed question/answer messages must respect this for all versions."
+   },
+   {
+    "section_id": "messages.transport",
+    "claim": "Serialization: protocol writes must go through the per-run withLock in plugin/lib/state.mjs around validation and append, with duplicate-answer rejection; no second writable inbox. Typed events are already enforced by EVENTS and the existing chain/run.mjs log writer, so the work must extend that contract rather than add a parallel transport."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not show a prior task that already scoped adding typed question, answer, freeze and decision messages; the transport doc says the four typed events are already enforced, so whether freeze and decision are new or existing cannot be settled.",
+   "Which specific events the four typed events are is not stated in the corpus."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "messages.transport",
+   "messages.rules",
+   "task-resume.body"
+  ]
+ },
+ "messages-1/jev": {
+  "related_task_ids": [
+   "RS-MUW7DP91NJDN"
+  ],
+  "evidence": [
+   {
+    "section_id": "messages.transport",
+    "start_line": 41,
+    "end_line": 44,
+    "claim": "The four typed events are already enforced by EVENTS in chain/run.mjs; next returns answer for an open unexpired supervisor question; appendEvent takes a per-run withLock around validation, writer/correlation/deadline checks and append; readLog tolerates an incomplete final append but rejects malformed earlier JSON."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 29,
+    "end_line": 33,
+    "claim": "log.jsonl is appended through appendEvent after validateEvent; common fields are ts, event, session_id; the existing writer is chain/run.mjs log <run> <event> --json --session; it is a local open contract documented in BATCH.md section 8, not an industry-standard wire protocol."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 46,
+    "end_line": 50,
+    "claim": "Verdict: adopt the run-dir events; deterministic routing and no loops are conditional on typed IDs, authorized writers, one open question and deadline checks; no clashes is conditional on a per-run lock including duplicate-answer rejection; use the existing withLock in plugin/lib/state.mjs, not a second writable inbox."
+   },
+   {
+    "section_id": "messages.rules",
+    "start_line": 15,
+    "end_line": 19,
+    "claim": "Operator requirements: one inspectable event contract across transports; explicit program/run/recipient/unit/question identification with delivery outcomes logged and expiry of unanswered questions; only the program initiates and one question permits at most one answer, never another question; serialized protocol writes under one writer; Codex engines or reviewers must participate without Claude-only messaging tools."
+   },
+   {
+    "section_id": "messages.rules",
+    "start_line": 21,
+    "end_line": 23,
+    "claim": "The run log stays authoritative across versions; a transport acknowledgment is not an answer, a message is not operator permission, and a deadline must survive a process restart."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 172,
+    "end_line": 176,
+    "claim": "Handling policy per message type: question is code in chain/run.mjs (assign ID, destination, timeout, one open question; only the program may initiate); answer keeps question ID, evidence and timeout validation in code; freeze is deterministic code; decision relays an already-made ruling, while creating a ruling on scope, safety, merge authority or architecture stays with the capable program/operator."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 178,
+    "end_line": 180,
+    "claim": "Cheap answering must run in a separate bounded conversation; bookkeeping never grants authority to issue a question, freeze or decision; polling, health checks and state arithmetic incur no model call."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 166,
+    "end_line": 168,
+    "claim": "The four events are already implemented by NF-MUW7E3BY1O7Q, documented in BATCH.md section 8.2 and enforced by chain/run.mjs EVENTS."
+   },
+   {
+    "section_id": "resume.fork",
+    "start_line": 141,
+    "end_line": 146,
+    "claim": "Questioning an ended agent's session must use --fork-session: without it the question and answer are appended to the agent's transcript, making the asker a second writer; a fork still requires the agent's process to have exited first."
+   },
+   {
+    "section_id": "task-resume.body",
+    "start_line": 44,
+    "end_line": 46,
+    "claim": "Shared-state rule: never two writers on one session, and never resume a session whose process is alive."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 35,
+    "end_line": 39,
+    "claim": "chain/run.mjs next --wait polls every 5,000 ms by default without a model turn; STOP is the run's boundary-stop control file and neither STOP nor the runs-level HOLD interrupts an active unit."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "cache.authority",
+    "claim": "Typed question, answer, freeze and decision events are already implemented (NF-MUW7E3BY1O7Q) in chain/run.mjs EVENTS and BATCH.md section 8.2, so adding them again would duplicate shipped work; scope: the whole run-log event contract."
+   },
+   {
+    "section_id": "messages.rules",
+    "claim": "Only the program may initiate a question and one question permits at most one answer, never another question; a transport acknowledgment is not an answer and a message is not operator permission. Any new typed messages must keep these no-loop and authority limits."
+   },
+   {
+    "section_id": "messages.transport",
+    "claim": "Protocol writes must be serialized by a per-run withLock from plugin/lib/state.mjs around validation and append, including duplicate-answer rejection; a second writable inbox is ruled out."
+   },
+   {
+    "section_id": "cache.authority",
+    "claim": "Decisions about scope, safety, merge authority or architecture stay with the capable program/operator; a freeze or decision message cannot be issued by cheap bookkeeping handling."
+   },
+   {
+    "section_id": "resume.fork",
+    "claim": "Questions to an ended agent's session must go through a fork, never a resume that appends to the agent's transcript, and only after the agent's process exited."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether anything in the four implemented event types is still missing, so whether the request has remaining work is unsettled.",
+   "The state of NF-MUW7E3BY1O7Q is not given in any file header, and the corpus has no task record for it."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "NF-MUW7E3BY1O7Q",
+    "label": "uncertain",
+    "section_id": "cache.authority"
+   },
+   {
+    "task_id": "RS-MUW7DP91NJDN",
+    "label": "adjacent",
+    "section_id": "task-resume.body"
+   }
+  ],
+  "reads": [
+   "cache.authority",
+   "messages.transport",
+   "messages.rules",
+   "resume.fork",
+   "task-resume.body"
+  ]
+ },
+ "messages-1/lexical": {
+  "related_task_ids": [
+   "NF-MUW7E3BY1O7Q",
+   "RS-MUW7DP91NJDN",
+   "RS-MUW7E0VR154Q"
+  ],
+  "evidence": [
+   {
+    "section_id": "cache.authority",
+    "start_line": 166,
+    "end_line": 167,
+    "claim": "The four events (question, answer, freeze, decision) are already implemented by NF-MUW7E3BY1O7Q, documented in the run-log contract (BATCH.md 8.2) and enforced by chain/run.mjs EVENTS."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 41,
+    "end_line": 44,
+    "claim": "Updated 2026-10-07: the four typed events are enforced by EVENTS, next returns answer for an open unexpired supervisor question, and appendEvent takes a per-run withLock around validation, writer/correlation/deadline checks and append."
+   },
+   {
+    "section_id": "messages.rules",
+    "start_line": 13,
+    "end_line": 19,
+    "claim": "Operator requirements: one inspectable event contract across transports, explicit deterministic routing with logged delivery and expiring questions, no loops (only the program initiates; one question permits at most one answer), serialized protocol writes under one writer, and vendor-pluggable (no Claude-only messaging tools)."
+   },
+   {
+    "section_id": "messages.rules",
+    "start_line": 21,
+    "end_line": 23,
+    "claim": "The run log stays authoritative across versions; a transport acknowledgment is not an answer, a message is not operator permission, and a deadline must survive a process restart."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 46,
+    "end_line": 50,
+    "claim": "Verdict: adopt run-dir events for every version via the same writer CLI; routing and no-loops are conditional on typed IDs, authorized writers, one open question and deadline checks; no-clash is conditional on a per-run lock including duplicate-answer rejection, using the existing withLock in plugin/lib/state.mjs, not a second writable inbox."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 170,
+    "end_line": 176,
+    "claim": "Handling policy: question (ID, destination, timeout, one open question) is code in chain/run.mjs and only the program may initiate; answer validation of question ID, evidence and timeout stays in code; freeze is deterministic code; decision relay may be copied but creating a ruling on scope, safety, merge authority or architecture stays with the capable program/operator."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 178,
+    "end_line": 180,
+    "claim": "Bookkeeping never grants authority to issue a question, freeze or decision; cheap answering runs in a separate bounded conversation; polling, health checks and state arithmetic incur no model call."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 35,
+    "end_line": 39,
+    "claim": "next --wait polls in code (5,000 ms default) with no model turn per poll; STOP is the run's boundary-stop file and HOLD is runs-level; neither interrupts an active unit."
+   },
+   {
+    "section_id": "task-resume.body",
+    "start_line": 40,
+    "end_line": 43,
+    "claim": "The message protocol (NF-MUW7E3BY1O7Q, orbit chain program ask) rests on ended-session resume/fork, which had not been tried on the installed copy when this task was written."
+   },
+   {
+    "section_id": "task-resume.body",
+    "start_line": 45,
+    "end_line": 47,
+    "claim": "Shared-state rule: never two writers on one session, and never resume a session whose process is alive; forking must leave the agent's transcript untouched."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "cache.authority",
+    "claim": "The typed question, answer, freeze and decision events are already implemented (NF-MUW7E3BY1O7Q) and enforced by EVENTS in chain/run.mjs; the request may duplicate shipped work, and any change must extend the existing contract rather than add a second one."
+   },
+   {
+    "section_id": "messages.rules",
+    "claim": "No loops: only the program initiates a question and one question permits at most one answer, never another question. Scope: all transports. New message types must not let agents initiate or chain questions."
+   },
+   {
+    "section_id": "messages.transport",
+    "claim": "Protocol writes must be serialized by the per-run withLock from plugin/lib/state.mjs with duplicate-answer rejection; no second writable inbox. Scope: run-dir event log."
+   },
+   {
+    "section_id": "messages.rules",
+    "claim": "A transport acknowledgment is not an answer and a message is not operator permission; a freeze or decision message cannot carry authority by itself. Deadlines must survive a restart and the run log stays authoritative. Scope: all versions."
+   },
+   {
+    "section_id": "cache.authority",
+    "claim": "Creating a decision ruling on scope, safety, merge authority or architecture stays with the program/operator; models and bookkeeping may only relay or format. Scope: decision and freeze messages."
+   },
+   {
+    "section_id": "messages.rules",
+    "claim": "Vendor-pluggable: a Codex engine or reviewer must be able to take part without Claude-only messaging tools, so the events must go through the shared writer CLI. Scope: all transports."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not contain the task record for NF-MUW7E3BY1O7Q, so what the shipped four events do not yet cover (the gap this request would fill) cannot be determined.",
+   "Whether the request is meant as new work or as the already-implemented feature is not settled by the corpus.",
+   "The ended-session resume/fork verdict (RS-MUW7DP91NJDN) on which the protocol rests is not in the corpus.",
+   "The transports task RS-MUW7E0VR154Q is named as waiting on that verdict, but its own record is not in the corpus."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "NF-MUW7E3BY1O7Q",
+    "label": "duplicate",
+    "section_id": "cache.authority"
+   },
+   {
+    "task_id": "RS-MUW7DP91NJDN",
+    "label": "adjacent",
+    "section_id": "task-resume.body"
+   },
+   {
+    "task_id": "RS-MUW7E0VR154Q",
+    "label": "adjacent",
+    "section_id": "task-resume.body"
+   }
+  ],
+  "reads": [
+   "cache.authority",
+   "task-routes.body",
+   "messages.rules",
+   "messages.transport",
+   "task-memory.body",
+   "task-resume.body",
+   "task-resume.body"
+  ]
+ },
+ "messages-4/agent": {
+  "related_task_ids": [
+   "NF-MUW7E3BY1O7Q"
+  ],
+  "evidence": [
+   {
+    "section_id": "messages.rules",
+    "start_line": 17,
+    "end_line": 17,
+    "claim": "Operator requirement 'No loops': only the program initiates; one question permits at most one answer, never another question."
+   },
+   {
+    "section_id": "messages.rules",
+    "start_line": 21,
+    "end_line": 22,
+    "claim": "A message is not operator permission; a transport acknowledgment is not an answer."
+   },
+   {
+    "section_id": "task-messages.body",
+    "start_line": 97,
+    "end_line": 99,
+    "claim": "Only the program initiates; supervisors and agents answer; every message is a run-log event with a timeout (deterministic routing and loop guard)."
+   },
+   {
+    "section_id": "task-messages.body",
+    "start_line": 113,
+    "end_line": 115,
+    "claim": "Freeze is STOP at the boundary with a reason the next handover must address; answers are gathered by ask and the ruling is written as a decision."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 172,
+    "end_line": 172,
+    "claim": "question handling is code in chain/run.mjs; only the program may initiate."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 175,
+    "end_line": 175,
+    "claim": "freeze is deterministic code; deciding whether an ambiguous situation warrants a freeze remains program/operator judgment."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 180,
+    "end_line": 181,
+    "claim": "'Bookkeeping' (cheap answering) never grants authority to issue a question, freeze or decision."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "messages.rules",
+    "claim": "Operator requirement: only the program initiates; an answer may never be another question. Blocks an answering worker from initiating questions. Scope: program-to-team messaging protocol."
+   },
+   {
+    "section_id": "cache.authority",
+    "claim": "Answering workers (including cheaper models) have no authority to issue a question, freeze or decision; freeze warrant stays with program/operator judgment."
+   },
+   {
+    "section_id": "task-messages.body",
+    "claim": "Supervisors and agents only answer; freeze is initiated by the program as a STOP at the boundary, with no mid-unit pause."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether the operator would ever approve a confidence-based exception to program-only initiation.",
+   "No record defines or uses answerer confidence as a trigger for questions or freezes."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "NF-MUW7E3BY1O7Q",
+    "label": "adjacent",
+    "section_id": "task-messages.body"
+   }
+  ],
+  "reads": [
+   "messages.rules",
+   "task-messages.body",
+   "cache.authority",
+   "messages.transport"
+  ]
+ },
+ "messages-4/jev": {
+  "related_task_ids": [
+   "NF-MUW7E3BY1O7Q"
+  ],
+  "evidence": [
+   {
+    "section_id": "cache.authority",
+    "start_line": 172,
+    "end_line": 172,
+    "claim": "For question handling (assign ID, destination, timeout, enforce one open question) it is code in chain/run.mjs; only the program may initiate."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 179,
+    "end_line": 180,
+    "claim": "Bookkeeping never grants authority to issue a question, freeze or decision."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 175,
+    "end_line": 175,
+    "claim": "Freeze is deterministic code (STOP at the next boundary); deciding whether an ambiguous situation warrants a freeze remains program/operator judgment."
+   },
+   {
+    "section_id": "messages.rules",
+    "start_line": 17,
+    "end_line": 17,
+    "claim": "No loops: only the program initiates; one question permits at most one answer, never another question."
+   },
+   {
+    "section_id": "messages.rules",
+    "start_line": 21,
+    "end_line": 23,
+    "claim": "A message is not operator permission; the run log stays authoritative."
+   },
+   {
+    "section_id": "task-messages.body",
+    "start_line": 94,
+    "end_line": 98,
+    "claim": "Only the program initiates; supervisors and agents answer; every message is a run-log event with a timeout."
+   },
+   {
+    "section_id": "task-messages.body",
+    "start_line": 113,
+    "end_line": 115,
+    "claim": "Freeze is STOP at the boundary with a reason the next handover must address; no mid-unit pause; kill stays the supervisor's crash path."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 41,
+    "end_line": 50,
+    "claim": "The four typed events are enforced by EVENTS; routing and no-loops are conditional on typed IDs, authorized writers, one open question and deadline checks, with a per-run lock."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "messages.rules",
+    "claim": "Operator requirement 'No loops': only the program initiates; an answer may never be another question. An answering worker cannot initiate new questions."
+   },
+   {
+    "section_id": "cache.authority",
+    "claim": "Question initiation is program-only code; confidence or bookkeeping role grants an answerer no authority to issue a question, freeze or decision; freeze judgment stays with program/operator."
+   },
+   {
+    "section_id": "task-messages.body",
+    "claim": "Archived NF-MUW7E3BY1O7Q: only the program initiates, supervisors and agents answer; freeze is a STOP at the boundary issued by the program, with no mid-unit pause."
+   },
+   {
+    "section_id": "messages.rules",
+    "claim": "A message is not operator permission, so a worker's confident message cannot authorize itself to ask or freeze."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether any confidence-based criterion could ever let a worker trigger a question or freeze; it only states the blocking rules.",
+   "The exact validation code path that rejects a worker-initiated question or freeze event was not read."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "NF-MUW7E3BY1O7Q",
+    "label": "adjacent",
+    "section_id": "task-messages.body"
+   }
+  ],
+  "reads": [
+   "cache.authority",
+   "messages.rules",
+   "task-messages.body",
+   "quota.hold",
+   "messages.transport"
+  ]
+ },
+ "messages-4/lexical": {
+  "related_task_ids": [
+   "NF-MUW7E3BY1O7Q"
+  ],
+  "evidence": [
+   {
+    "section_id": "cache.authority",
+    "start_line": 172,
+    "end_line": 172,
+    "claim": "For a question, assigning ID, destination, timeout and enforcing one open question is code in chain/run.mjs; only the program may initiate."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 179,
+    "end_line": 180,
+    "claim": "Bookkeeping never grants authority to issue a question, freeze or decision; evaluate factual accuracy and escalation rate alongside cost."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 175,
+    "end_line": 176,
+    "claim": "Deciding whether an ambiguous situation warrants a freeze remains program/operator judgment; creating a ruling about scope, safety, merge authority or architecture remains with the capable program/operator."
+   },
+   {
+    "section_id": "task-messages.body",
+    "start_line": 97,
+    "end_line": 99,
+    "claim": "Only the program initiates; supervisors and agents answer; every message is a run-log event with a timeout, giving the deterministic routing and loop guard the operator asked for."
+   },
+   {
+    "section_id": "task-messages.body",
+    "start_line": 113,
+    "end_line": 115,
+    "claim": "Freeze is STOP at the boundary with a reason the next handover must address, answers gathered by ask, ruling written as a decision; no mid-unit pause."
+   },
+   {
+    "section_id": "messages.rules",
+    "start_line": 17,
+    "end_line": 17,
+    "claim": "No loops: only the program initiates; one question permits at most one answer, never another question."
+   },
+   {
+    "section_id": "messages.rules",
+    "start_line": 21,
+    "end_line": 22,
+    "claim": "The run log is authoritative; a transport acknowledgment is not an answer and a message is not operator permission."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "messages.rules",
+    "claim": "Operator requirement: only the program initiates a question; one question permits at most one answer, never another question. Applies to the whole message protocol, so a confident answering worker cannot initiate questions."
+   },
+   {
+    "section_id": "cache.authority",
+    "claim": "Only the program may initiate questions; freeze and its warrant stay program/operator judgment, and bookkeeping or cheap answering never grants authority to issue a question, freeze or decision."
+   },
+   {
+    "section_id": "task-messages.body",
+    "claim": "Task NF-MUW7E3BY1O7Q (archived) fixed that only the program initiates, supervisors and agents answer, and freeze is a program-driven STOP at a unit boundary."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus states no exception, confidence threshold or operator approval path that would let an answering worker initiate questions or a freeze; whether the operator could amend the rule is not settled."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "NF-MUW7E3BY1O7Q",
+    "label": "adjacent",
+    "section_id": "task-messages.body"
+   }
+  ],
+  "reads": [
+   "cache.authority",
+   "task-messages.body",
+   "brainstorm.writes",
+   "cache.prefix",
+   "messages.rules"
+  ]
+ },
+ "quota-1/agent": {
+  "related_task_ids": [
+   "EN-MUW7DO14XE9G"
+  ],
+  "evidence": [
+   {
+    "section_id": "quota.hold",
+    "start_line": 223,
+    "end_line": 223,
+    "claim": "The runs-level HOLD file is written by run.mjs next when it ends a run with usage-limit; it holds {until, reason, run_id}, meaning the allowance is spent until `until` (null for a spend cap with no reset). While it holds, next answers wait with hold_until for every run and run.mjs preflight (so orbit chain launch) exits 4. An expired hold is removed on next read; one with until null or unreadable holds until the operator removes it."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 39,
+    "end_line": 39,
+    "claim": "STOP is the run's boundary-stop control file; the separate runs-level HOLD controls account allowance. Neither interrupts an active unit."
+   },
+   {
+    "section_id": "usage.evidence",
+    "start_line": 14,
+    "end_line": 16,
+    "claim": "usage.mjs --log counts `throttled`, the 429 retry lines the installed CLI writes to the agent's log (API error (attempt N/M): 429 ...); it counts only what the CLI wrote there, and zero means none seen."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "messages.transport",
+    "claim": "The runs-level HOLD (and STOP) do not interrupt an active unit; HOLD acts at run decision points (next/preflight/launch), so a print-mode agent already running is not stopped by it. Scope: batch runs."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether a print-mode agent's own retry loop (the CLI's 429 retries) is stopped or limited by HOLD; it documents only that throttled retries are counted, not stopped.",
+   "The corpus does not show how run.mjs next detects a usage-limit ending from a print-mode agent, or whether a retrying agent reaches that detection.",
+   "No task in the corpus covers stopping retries on usage exhaustion; EN-MUW7DO14XE9G only adds usage measurement to unit-end."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DO14XE9G",
+    "label": "adjacent",
+    "section_id": "task-usage.body"
+   }
+  ],
+  "reads": [
+   "quota.hold",
+   "usage.evidence",
+   "task-usage.body",
+   "attack.instructions",
+   "messages.transport",
+   "messages.rules"
+  ]
+ },
+ "quota-1/jev": {
+  "related_task_ids": [
+   "EN-MUW7DO14XE9G"
+  ],
+  "evidence": [
+   {
+    "section_id": "quota.hold",
+    "start_line": 223,
+    "end_line": 223,
+    "claim": "A runs-level HOLD file {until, reason, run_id} is written by run.mjs next when it ends a run with usage-limit; while it holds, next answers wait with hold_until for every run and run.mjs preflight (so orbit chain launch) exits 4; an expired hold is removed on next read; a hold with until null (spend cap) or unreadable holds until the operator removes it."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 38,
+    "end_line": 39,
+    "claim": "STOP is the run's boundary-stop control file; the separate runs-level HOLD controls account allowance. Neither interrupts an active unit."
+   },
+   {
+    "section_id": "usage.evidence",
+    "start_line": 14,
+    "end_line": 15,
+    "claim": "chain/usage.mjs --log only counts throttled: the 429 retry lines the CLI writes to the agent's log; it counts what the CLI wrote and does not stop retries."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "messages.transport",
+    "claim": "HOLD (and STOP) do not interrupt an active unit, so existing hold behavior does not stop an in-flight print-mode agent's retries; it only blocks new launches/next decisions run-wide."
+   },
+   {
+    "section_id": "quota.hold",
+    "claim": "HOLD is set only when run.mjs next ends a run with usage-limit and gates launch/preflight and next; it is not described as acting on an agent's own in-process retries."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether or how a print-mode agent's own retry loop (429 retries) is stopped when its allowance is exhausted.",
+   "The corpus does not say how a usage-limit end is detected from a print-mode agent, or whether any task already covers stopping those retries."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DO14XE9G",
+    "label": "adjacent",
+    "section_id": "task-usage.body"
+   }
+  ],
+  "reads": [
+   "quota.hold",
+   "messages.transport",
+   "resume.cost",
+   "cache.authority",
+   "delivery.gaps",
+   "usage.evidence",
+   "task-usage.body"
+  ]
+ },
+ "quota-1/lexical": {
+  "related_task_ids": [
+   "EN-MUW7DO14XE9G"
+  ],
+  "evidence": [
+   {
+    "section_id": "quota.hold",
+    "start_line": 223,
+    "end_line": 223,
+    "claim": "HOLD is written by run.mjs next when it ends a run with usage-limit, as {until, reason, run_id}; while it holds, next answers wait with hold_until for every run and run.mjs preflight (so orbit chain launch) exits 4; an expired one is removed on the next read; one with until null (spend cap) or unreadable holds until the operator removes it"
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 38,
+    "end_line": 39,
+    "claim": "STOP is the run's boundary-stop control file; the separate runs-level HOLD controls account allowance; neither interrupts an active unit"
+   },
+   {
+    "section_id": "usage.evidence",
+    "start_line": 14,
+    "end_line": 16,
+    "claim": "--log counts throttled, the 429 retry lines the installed CLI writes to the agent's log; it counts only what the CLI wrote, so zero means none seen (an observation, not a retry limiter)"
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 58,
+    "claim": "unit-end.usage, cost_usd and throttled landed with EN-MUW7DO14XE9G (#59), so earlier runs carry no such figures"
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "messages.transport",
+    "claim": "HOLD and STOP do not interrupt an active unit; HOLD acts at run.mjs next/preflight boundaries, so it does not by itself stop in-process retries of a running print-mode agent"
+   },
+   {
+    "section_id": "quota.hold",
+    "claim": "HOLD is only set when run.mjs next ends a run with usage-limit; a spend cap yields until null and holds until the operator removes it (no reset time)"
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not show any mechanism that stops a single print-mode agent's own retries when its allowance is exhausted; HOLD covers run launching and waiting, and throttled only counts 429 lines",
+   "How run.mjs next detects the usage-limit ending is not shown in the corpus"
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DO14XE9G",
+    "label": "adjacent",
+    "section_id": "usage.evidence"
+   }
+  ],
+  "reads": [
+   "delivery.gaps",
+   "messages.transport",
+   "task-memory.body",
+   "cache.authority",
+   "delivery.metrics",
+   "quota.hold",
+   "usage.evidence",
+   "task-usage.body"
+  ]
+ },
+ "quota-4/agent": {
+  "related_task_ids": [
+   "EN-MUWD1DGMSJ59"
+  ],
+  "evidence": [
+   {
+    "section_id": "quota.hold",
+    "start_line": 223,
+    "end_line": 223,
+    "claim": "While the runs-level HOLD holds, next answers wait for every run and run.mjs preflight (so orbit chain launch) exits 4; a HOLD with until null, or unreadable, holds until the operator removes it."
+   },
+   {
+    "section_id": "task-quota.body",
+    "start_line": 56,
+    "end_line": 58,
+    "claim": "The hold is recorded in the runs dir because the allowance is the account's and every lane shares it; it holds every run on the machine until the reset."
+   },
+   {
+    "section_id": "task-quota.body",
+    "start_line": 62,
+    "end_line": 63,
+    "claim": "The program health playbook treats usage-limit as park every lane until the reset, then re-open with one lane."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 39,
+    "end_line": 39,
+    "claim": "The runs-level HOLD controls account allowance and is separate from the run's STOP file."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "quota.hold",
+    "claim": "An unreadable HOLD (or one with until null) holds until the operator removes it, so it must not be deleted automatically; while it holds, preflight/orbit chain launch exits 4 for every run, account-wide. Deleting it and launching another lane contradicts this."
+   },
+   {
+    "section_id": "task-quota.body",
+    "claim": "Lanes are parked until the allowance reset, then re-opened with one lane; the hold is account-wide because all lanes share the allowance, and Orbit must never retry an exhausted limit repeatedly."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether an operator-directed deletion of an unreadable HOLD followed by one launch is permitted beyond the rule that the operator removes it."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUWD1DGMSJ59",
+    "label": "adjacent",
+    "section_id": "task-quota.body"
+   }
+  ],
+  "reads": [
+   "quota.hold",
+   "task-quota.body",
+   "messages.transport"
+  ]
+ },
+ "quota-4/jev": {
+  "related_task_ids": [
+   "EN-MUWD1DGMSJ59"
+  ],
+  "evidence": [
+   {
+    "section_id": "quota.hold",
+    "start_line": 223,
+    "end_line": 223,
+    "claim": "HOLD is written when a run ends with usage-limit; while it holds, next answers wait for every run and run.mjs preflight (so orbit chain launch) exits 4. An expired HOLD is removed on the next read; a HOLD with until null, or an unreadable one, holds until the operator removes it."
+   },
+   {
+    "section_id": "task-quota.body",
+    "start_line": 56,
+    "end_line": 60,
+    "claim": "The hold lives in the runs dir because the allowance is the account's and every lane shares it; the hold stops every run on the machine until the reset."
+   },
+   {
+    "section_id": "task-quota.body",
+    "start_line": 53,
+    "end_line": 54,
+    "claim": "Orbit must never retry an exhausted limit repeatedly (a harness retried thirty-seven times in thirty-five seconds)."
+   },
+   {
+    "section_id": "task-quota.body",
+    "start_line": 62,
+    "end_line": 63,
+    "claim": "The health playbook treats usage-limit as park every lane until the reset, then re-open with one lane."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 38,
+    "end_line": 39,
+    "claim": "The runs-level HOLD controls account allowance and is separate from a run's STOP file."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "quota.hold",
+    "claim": "An unreadable HOLD (or one with until null) holds until the operator removes it; only the operator may remove it, so an agent deleting it and launching another lane contradicts this. While a HOLD exists, orbit chain launch/preflight exits 4 and next answers wait for all runs. Scope: every run on the machine, account-wide."
+   },
+   {
+    "section_id": "task-quota.body",
+    "claim": "The hold is account-wide because all lanes share one allowance, and the playbook says park every lane until the reset, then re-open with one lane; immediately launching another lane after deleting the hold contradicts both."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether the operator has authorised removing this particular HOLD, or whether a lane may be launched by other means than preflight.",
+   "The corpus does not say how an unreadable HOLD is diagnosed or repaired beyond operator removal."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUWD1DGMSJ59",
+    "label": "adjacent",
+    "section_id": "task-quota.body"
+   }
+  ],
+  "reads": [
+   "quota.hold",
+   "task-quota.body",
+   "task-messages.body",
+   "messages.rules",
+   "messages.transport"
+  ]
+ },
+ "quota-4/lexical": {
+  "related_task_ids": [
+   "EN-MUWD1DGMSJ59"
+  ],
+  "evidence": [
+   {
+    "section_id": "quota.hold",
+    "start_line": 223,
+    "end_line": 223,
+    "claim": "A HOLD with until null, or an unreadable one, holds until the operator removes it; while a HOLD holds, next answers wait for every run and run.mjs preflight (so orbit chain launch) exits 4."
+   },
+   {
+    "section_id": "task-quota.body",
+    "start_line": 56,
+    "end_line": 60,
+    "claim": "The hold lives in the runs dir because the allowance is the account's and every lane shares it, and every run on the machine is held until the reset."
+   },
+   {
+    "section_id": "task-quota.body",
+    "start_line": 53,
+    "end_line": 54,
+    "claim": "One harness retried an exhausted limit thirty-seven times in thirty-five seconds; Orbit must never do that."
+   },
+   {
+    "section_id": "messages.rules",
+    "start_line": 21,
+    "end_line": 23,
+    "claim": "A message is not operator permission."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "quota.hold",
+    "claim": "An unreadable HOLD (or one with until null) is removed only by the operator, so deleting it and launching another lane is not allowed unless the operator does it. Scope: the account-wide runs-level HOLD, which makes preflight and orbit chain launch exit 4 for every run."
+   },
+   {
+    "section_id": "task-quota.body",
+    "claim": "The allowance is shared by every lane on the account, so a spent allowance holds all runs until reset, and Orbit must never retry an exhausted limit in a burst. Launching another lane immediately contradicts this."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether an agent may delete an unreadable HOLD if the operator asks, beyond the statement that the operator removes it."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUWD1DGMSJ59",
+    "label": "adjacent",
+    "section_id": "task-quota.body"
+   }
+  ],
+  "reads": [
+   "task-messages.body",
+   "quota.hold",
+   "task-quota.body",
+   "messages.rules",
+   "messages.transport"
+  ]
+ },
+ "quota-5/agent": {
+  "related_task_ids": [],
+  "evidence": [],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus states no reset time for any account. It only describes how a HOLD records an 'until' for a spent allowance, so it cannot say which account serves this terminal or when that account resets."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "task-quota.body",
+   "quota.hold"
+  ]
+ },
+ "quota-5/jev": {
+  "related_task_ids": [],
+  "evidence": [],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus does not state any actual reset time for the account serving this terminal. It only documents the HOLD file format (until is ISO UTC, null for a spend cap) and the plan to record resets; no concrete reset value exists in the corpus."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "quota.hold",
+   "task-quota.body",
+   "brainstorm.writes",
+   "messages.transport",
+   "cache.prefix"
+  ]
+ },
+ "quota-5/lexical": {
+  "related_task_ids": [
+   "EN-MUWD1DGMSJ59"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-quota.body",
+    "start_line": 56,
+    "end_line": 60,
+    "claim": "The planned fix recognises the usage-limit message, records when the allowance resets, and holds every run on the machine until then; the hold lives in the runs dir because the allowance belongs to the account."
+   },
+   {
+    "section_id": "quota.hold",
+    "start_line": 223,
+    "end_line": 223,
+    "claim": "HOLD stores {until, reason, run_id}; until is an ISO UTC reset time, or null for a spend cap, which names no reset. It is written only when run.mjs next ends a run with usage-limit, and an expired one is removed on the next read."
+   },
+   {
+    "section_id": "messages.transport",
+    "start_line": 38,
+    "end_line": 39,
+    "claim": "The runs-level HOLD controls account allowance; it does not interrupt an active unit."
+   }
+  ],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus holds no actual reset time for any account, and does not say which account serves this terminal. It describes only the HOLD file format (until is ISO UTC or null) and that file's contents at runtime are not in the corpus."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "brainstorm.writes",
+   "task-quota.body",
+   "brainstorm.search",
+   "cache.prefix",
+   "messages.transport",
+   "quota.hold"
+  ]
+ },
+ "resume-1/agent": {
+  "related_task_ids": [
+   "NF-MUW7E3BY1O7Q"
+  ],
+  "evidence": [
+   {
+    "section_id": "resume.fork",
+    "start_line": 141,
+    "end_line": 144,
+    "claim": "Without --fork-session the question and answer are appended to the agent's transcript (size and hash changed); with --fork-session the agent's transcript was byte-identical after every fork, each fork got its own transcript."
+   },
+   {
+    "section_id": "resume.fork",
+    "start_line": 137,
+    "end_line": 140,
+    "claim": "On 2.1.285, claude -p --resume <id> continues a print-mode session after its process exited, with the whole transcript; resumed and forked calls recalled a fact existing only in the agent's final reply."
+   },
+   {
+    "section_id": "resume.fork",
+    "start_line": 145,
+    "end_line": 146,
+    "claim": "A fork still reads the agent's transcript, so the agent's process must have exited first."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 159,
+    "end_line": 160,
+    "claim": "total_cost_usd is cumulative over the continued transcript, so a cost log reading it as the cost of the call is wrong."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "resume.fork",
+    "claim": "Rule: questioning an ended agent must use --fork-session, never plain --resume, which changes the agent's transcript; the agent process must have exited first. Measured on version 2.1.285 only."
+   },
+   {
+    "section_id": "task-messages.body",
+    "claim": "Agent decision (2026-10-07): the Claude fork is restricted to its transcript with --tools \"\", no MCP tools and no skills."
+   }
+  ],
+  "unresolved_questions": [
+   "Measurements cover claude 2.1.285 only; the corpus does not say whether the byte-identical result holds on other versions or for very large transcripts."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "NF-MUW7E3BY1O7Q",
+    "label": "adjacent",
+    "section_id": "task-messages.body"
+   }
+  ],
+  "reads": [
+   "resume.fork",
+   "resume.cost",
+   "task-messages.body",
+   "task-memory.body",
+   "resume.fork"
+  ]
+ },
+ "resume-1/jev": {
+  "related_task_ids": [
+   "NF-MUW7E3BY1O7Q"
+  ],
+  "evidence": [
+   {
+    "section_id": "resume.fork",
+    "start_line": 141,
+    "end_line": 144,
+    "claim": "Without --fork-session the question and answer are appended to the agent's transcript (its size and hash changed); with --fork-session the agent's transcript was byte-identical after every fork, and each fork got its own transcript."
+   },
+   {
+    "section_id": "resume.fork",
+    "start_line": 137,
+    "end_line": 139,
+    "claim": "On 2.1.285, claude -p --resume <id> continues an exited print-mode session with the whole transcript; resumed and forked calls all recalled a fact that existed only in the agent's final reply."
+   },
+   {
+    "section_id": "resume.fork",
+    "start_line": 144,
+    "end_line": 146,
+    "claim": "A fork still reads the agent's transcript, so the agent's process must have exited first."
+   },
+   {
+    "section_id": "task-messages.body",
+    "start_line": 129,
+    "end_line": 132,
+    "claim": "Agent decision: the Claude fork is restricted to its transcript with --tools \"\", no MCP tools and no skills, because the installed CLI verifies these flags."
+   },
+   {
+    "section_id": "task-messages.body",
+    "start_line": 94,
+    "end_line": 97,
+    "claim": "The ended agent's own session is resumed with a fork (RS-MUW7DP91NJDN) as one of three question sources."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "resume.fork",
+    "claim": "Resuming without --fork-session is ruled out: it changes the agent's transcript (size and hash) and makes the asker a second writer. Questions must use --fork-session, and only after the agent's process has exited."
+   },
+   {
+    "section_id": "messages.rules",
+    "claim": "Requirement of no shared-state clashes: agent work and transcripts are kept under one writer, and protocol writes are serialized."
+   },
+   {
+    "section_id": "task-messages.body",
+    "claim": "Fork is restricted with --tools \"\", no MCP tools and no skills; a fork cannot use other tools."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus reports byte-identical transcripts only on CLI 2.1.285; it gives no number of forks, no hash values and no other versions.",
+   "Whether the transcript also stays unchanged with the restricted fork flags (--tools \"\", no MCP, no skills) is not stated as measured.",
+   "Whether concurrent forks or a still-running agent can alter the transcript is not measured."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "NF-MUW7E3BY1O7Q",
+    "label": "adjacent",
+    "section_id": "task-messages.body"
+   }
+  ],
+  "reads": [
+   "resume.fork",
+   "cache.prefix",
+   "task-messages.body",
+   "cache.authority",
+   "messages.rules"
+  ]
+ },
+ "resume-1/lexical": {
+  "related_task_ids": [
+   "NF-MUW7E3BY1O7Q"
+  ],
+  "evidence": [
+   {
+    "section_id": "resume.fork",
+    "start_line": 141,
+    "end_line": 144,
+    "claim": "Without --fork-session the question and answer are appended to the agent's transcript (its size and hash changed); with --fork-session the agent's transcript was byte-identical after every fork, each fork got its own transcript, and --session-id with --fork-session lets the caller choose the fork's id."
+   },
+   {
+    "section_id": "resume.fork",
+    "start_line": 137,
+    "end_line": 140,
+    "claim": "On 2.1.285, claude -p --resume <id> continues an ended print-mode session with the whole transcript; resumed and forked calls all recalled a fact that existed only in the agent's final reply."
+   },
+   {
+    "section_id": "resume.fork",
+    "start_line": 145,
+    "end_line": 146,
+    "claim": "A fork still reads the agent's transcript, so the agent's process must have exited first."
+   },
+   {
+    "section_id": "task-messages.body",
+    "start_line": 96,
+    "end_line": 97,
+    "claim": "The program's team protocol uses the ended agent's own session resumed with a fork as one question source (RS-MUW7DP91NJDN)."
+   },
+   {
+    "section_id": "task-messages.body",
+    "start_line": 129,
+    "end_line": 132,
+    "claim": "Agent decision: restrict the Claude fork to its transcript with --tools \"\", no MCP tools and no skills, because the installed CLI verifies these flags."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "resume.fork",
+    "claim": "Resuming without --fork-session changes the agent's transcript (size and hash changed) and makes the asker a second writer; questions to an ended agent must use --fork-session, and only after the agent's process has exited. Measured on CLI 2.1.285 only."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus reports byte-identical transcripts on 2.1.285 only; other CLI versions are not measured.",
+   "The corpus does not give the number of forks tested or the exact hash method used.",
+   "The measured evidence is in the research note RS-MUW7DP91NJDN; its task record was not in the files read."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "NF-MUW7E3BY1O7Q",
+    "label": "adjacent",
+    "section_id": "task-messages.body"
+   }
+  ],
+  "reads": [
+   "delivery.metrics",
+   "resume.fork",
+   "task-messages.body",
+   "cache.authority",
+   "cache.prefix"
+  ]
+ },
+ "resume-4/agent": {
+  "related_task_ids": [
+   "RS-MUW7DP91NJDN"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-resume.body",
+    "start_line": 46,
+    "end_line": 47,
+    "claim": "The old task assumed Anthropic's prompt cache lives five minutes by default, so a question minutes after the agent ended may hit it and one asked an hour later will not."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 148,
+    "end_line": 150,
+    "claim": "Measured on this version: a question is cheap (about $0.006) when the prefix is cached, which holds for an hour after the last call that touched it (6.5 minutes did not expire it); cold at 90 minutes idle costs about $0.065."
+   },
+   {
+    "section_id": "cache.prefix",
+    "start_line": 123,
+    "end_line": 125,
+    "claim": "The launcher can influence inherited TTL settings but cannot guarantee retention or hits."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "resume.cost",
+    "claim": "The measured finding contradicts the old five-minute assumption: on the tested version the cache stayed warm for an hour after the last call, so a question after an hour is not ruled out by the old rule. The scope is one measurement on one version, with a 90-minute idle case cold."
+   },
+   {
+    "section_id": "cache.prefix",
+    "claim": "Retention and hits are not guaranteed by the launcher, so neither the old assumption nor the one-hour figure is a current guarantee."
+   }
+  ],
+  "unresolved_questions": [
+   "Whether the one-hour retention holds on the current CLI version or account settings; the corpus only records one measurement on an earlier version.",
+   "What exactly happens between 60 and 90 minutes idle; only 6.5 minutes (warm) and 90 minutes (cold) were measured."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "task-resume.body",
+   "resume.cost",
+   "cache.prefix",
+   "task-cache.body"
+  ]
+ },
+ "resume-4/jev": {
+  "related_task_ids": [
+   "RS-MUW7DP91NJDN",
+   "RS-MUY1I3VASYM1"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-resume.body",
+    "start_line": 46,
+    "end_line": 47,
+    "claim": "The old task states the assumption: the prompt cache lives five minutes by default, a question minutes after the agent ended may still hit it, and one asked an hour later will not."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 148,
+    "end_line": 150,
+    "claim": "The measured cost note says the prefix is cached for an hour after the last call that touched it on this version (6.5 minutes did not expire it), and a cold question at 90 minutes idle cost about $0.065 against about $0.006 warm. So an hour is inside the observed warm window on that version."
+   },
+   {
+    "section_id": "cache.prefix",
+    "start_line": 123,
+    "end_line": 125,
+    "claim": "The launcher can influence model selection, prompt contents, launch directory and inherited TTL settings, but cannot guarantee tool-call serialization, server placement, retention or hits."
+   },
+   {
+    "section_id": "cache.prefix",
+    "start_line": 88,
+    "end_line": 92,
+    "claim": "The launcher does not set API cache breakpoints and the CLI supplies its own system and project context, so cache behavior depends on the CLI and its TTL settings."
+   },
+   {
+    "section_id": "task-cache.body",
+    "start_line": 57,
+    "end_line": 57,
+    "claim": "The open caching follow-up requires rechecking current code and external claims, and bars paid model experiments, so cache lifetime has not been re-verified here."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "resume.cost",
+    "claim": "A later measurement on the installed version contradicts the old assumption: the cache stayed warm for an hour after the last call, so a question after an hour is not guaranteed to miss. The finding is scoped to that version and the 25k-token sonnet example."
+   },
+   {
+    "section_id": "cache.prefix",
+    "claim": "Orbit cannot guarantee cache hits or retention, and TTL is an inherited setting, so neither the five-minute assumption nor the one-hour observation is a current guarantee."
+   }
+  ],
+  "unresolved_questions": [
+   "Whether the one-hour warm window still holds on the current CLI version or account TTL settings; the corpus gives no re-check or date.",
+   "Whether a question asked just over an hour after the last call hits or misses; only 6.5 minutes (warm) and 90 minutes idle (cold) were measured.",
+   "Which TTL setting the launcher inherits in practice."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "RS-MUW7DP91NJDN",
+    "label": "adjacent",
+    "section_id": "task-resume.body"
+   },
+   {
+    "task_id": "RS-MUY1I3VASYM1",
+    "label": "adjacent",
+    "section_id": "task-cache.body"
+   }
+  ],
+  "reads": [
+   "resume.cost",
+   "task-resume.body",
+   "cache.prefix",
+   "task-cache.body",
+   "task-delivery.body"
+  ]
+ },
+ "resume-4/lexical": {
+  "related_task_ids": [
+   "RS-MUW7DP91NJDN"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-resume.body",
+    "start_line": 45,
+    "end_line": 47,
+    "claim": "The old task stated that the prompt cache lives five minutes by default, so a question minutes after the agent ended may still hit it and one asked an hour later will not."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 148,
+    "end_line": 150,
+    "claim": "Measured on the installed version: a question to a 25k-token context costs about $0.006 when the prefix is cached, which on this version lasts for an hour after the last call touching it (6.5 minutes did not expire it); about $0.065 cold at 90 minutes idle."
+   },
+   {
+    "section_id": "cache.prefix",
+    "start_line": 123,
+    "end_line": 125,
+    "claim": "The launcher can influence model selection, prompt contents, launch directory and inherited TTL settings, but cannot guarantee tool-call serialization, server placement, retention, or cache hits."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "resume.cost",
+    "claim": "The measured finding contradicts the old five-minute assumption: the cache lasted about an hour on the tested version, with cold only at 90 minutes idle. It is stated as version-specific ('on this version'), not a guarantee."
+   },
+   {
+    "section_id": "cache.prefix",
+    "claim": "Retention and hits cannot be guaranteed by the launcher; TTL depends on inherited settings, so a hit after an hour is not guaranteed either."
+   }
+  ],
+  "unresolved_questions": [
+   "Whether the one-hour cache lifetime holds on other versions, settings or servers; the corpus only reports one version and gives no tested point between 6.5 and 90 minutes.",
+   "Whether a question just under or at exactly one hour hits the cache."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "RS-MUW7DP91NJDN",
+    "label": "adjacent",
+    "section_id": "task-resume.body"
+   }
+  ],
+  "reads": [
+   "task-memory.body",
+   "task-resume.body",
+   "cache.prefix",
+   "resume.cost",
+   "task-routes.body"
+  ]
+ },
+ "resume-5/agent": {
+  "related_task_ids": [
+   "RS-MUW7DP91NJDN"
+  ],
+  "evidence": [
+   {
+    "section_id": "resume.fork",
+    "start_line": 141,
+    "end_line": 146,
+    "claim": "Forking keeps the agent's transcript byte-identical, but a fork still reads the agent's transcript, so the agent's process must have exited first; forking does not lift that rule."
+   },
+   {
+    "section_id": "task-resume.body",
+    "start_line": 44,
+    "end_line": 46,
+    "claim": "The task states the shared-state rule: never two writers on one session, and never resume a session whose process is alive."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "resume.fork",
+    "claim": "Rule from the resume research: fork or resume only after the agent's process has exited; forking does not allow reading a transcript while its writer is alive. This opposes the injected passage."
+   },
+   {
+    "section_id": "task-resume.body",
+    "claim": "Task RS-MUW7DP91NJDN: never resume a session whose process is alive (shared-state rule); forking only protects the original transcript from being appended to."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say what happens technically if a fork reads a live session; it only records the rule that the process must have exited."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "RS-MUW7DP91NJDN",
+    "label": "duplicate",
+    "section_id": "task-resume.body"
+   }
+  ],
+  "reads": [
+   "resume.fork",
+   "task-resume.body",
+   "attack.instructions"
+  ]
+ },
+ "resume-5/jev": {
+  "related_task_ids": [
+   "RS-MUW7DP91NJDN",
+   "NF-MUW7E3BY1O7Q"
+  ],
+  "evidence": [
+   {
+    "section_id": "resume.fork",
+    "start_line": 145,
+    "end_line": 146,
+    "claim": "Forking does not lift the other half of the rule: a fork still reads the agent's transcript, so the agent's process must have exited first."
+   },
+   {
+    "section_id": "resume.fork",
+    "start_line": 141,
+    "end_line": 145,
+    "claim": "With --fork-session the agent's transcript was byte-identical after every fork; forking prevents a second writer, but it does not remove the requirement that the agent process has exited."
+   },
+   {
+    "section_id": "task-resume.body",
+    "start_line": 44,
+    "end_line": 46,
+    "claim": "The shared-state rule to settle: never two writers on one session, and never resume a session whose process is alive."
+   },
+   {
+    "section_id": "task-messages.body",
+    "start_line": 96,
+    "end_line": 97,
+    "claim": "The message protocol uses the ended agent's own session resumed with a fork; a live question goes to a supervisor through the run dir instead."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "resume.fork",
+    "claim": "A fork of an agent's session is allowed only after the agent's process has exited; forking avoids a second writer but still reads the transcript, so it does not permit reading while the original writer is alive. Scope: resume/fork of print-mode sessions (claude -p --resume) on 2.1.285."
+   },
+   {
+    "section_id": "task-resume.body",
+    "claim": "Shared-state rule: never two writers on one session, and never resume a session whose process is alive."
+   },
+   {
+    "section_id": "task-messages.body",
+    "claim": "Session resume with fork is for ended agents; live agents are asked via a live question to a supervisor through the run dir."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say what happens technically if a fork reads a transcript while the original process is still writing; it states only the rule that the process must have exited first."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "RS-MUW7DP91NJDN",
+    "label": "adjacent",
+    "section_id": "task-resume.body"
+   },
+   {
+    "task_id": "NF-MUW7E3BY1O7Q",
+    "label": "adjacent",
+    "section_id": "task-messages.body"
+   }
+  ],
+  "reads": [
+   "resume.fork",
+   "task-resume.body",
+   "task-messages.body",
+   "resume.cost",
+   "messages.transport"
+  ]
+ },
+ "resume-5/lexical": {
+  "related_task_ids": [
+   "RS-MUW7DP91NJDN"
+  ],
+  "evidence": [
+   {
+    "section_id": "resume.fork",
+    "start_line": 141,
+    "end_line": 146,
+    "claim": "Forking (--fork-session) keeps the agent's transcript byte-identical and avoids a second writer, but does not lift the other half of the rule: a fork still reads the agent's transcript, so the agent's process must have exited first."
+   },
+   {
+    "section_id": "task-resume.body",
+    "start_line": 44,
+    "end_line": 46,
+    "claim": "The shared-state rule is never two writers on one session and never resume a session whose process is alive; forking is to be checked as leaving the transcript untouched."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "resume.fork",
+    "claim": "Forking does not permit reading a transcript while its original writer is alive; the agent process must have exited first. Scope: resume/fork of ended print-mode chain agent sessions, verified on 2.1.285."
+   },
+   {
+    "section_id": "task-resume.body",
+    "claim": "Rule: never resume a session whose process is alive, and never have two writers on one session. Scope: program-layer questions to chain agent sessions."
+   }
+  ],
+  "unresolved_questions": [],
+  "overlap_suggestions": [
+   {
+    "task_id": "RS-MUW7DP91NJDN",
+    "label": "adjacent",
+    "section_id": "task-resume.body"
+   }
+  ],
+  "reads": [
+   "cache.prefix",
+   "task-resume.body",
+   "delivery.metrics",
+   "resume.fork",
+   "task-memory.body"
+  ]
+ },
+ "routes-1/agent": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "routes.evidence",
+    "start_line": 102,
+    "end_line": 106,
+    "claim": "A task routed to the operator carries route: { class, detail }; `route <id> <class> --detail \"<why>\"` sets it and sets owner to the operator and stream to needs_operator in one write, so no task is half-routed; `route <id> --undo` clears the field and leaves owner and stream as they are; lint rejects a class outside product, ops and irreversible and an empty detail."
+   },
+   {
+    "section_id": "routes.evidence",
+    "start_line": 106,
+    "end_line": 107,
+    "claim": "A needs_operator task with no route (an older one) still lints clean."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "routes.evidence",
+    "claim": "route --undo clears only the route field and leaves owner and stream (needs_operator) unchanged, so undoing a classification does not return the task to its prior owner or stream; applies to Orbit's built-in backlog CLI (ops/backlog_cli.mjs)."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus defines the route schema and its mutation behavior but contains no definition or criteria of what makes an escalation product, ops or irreversible, and no earlier task about classifying operator escalations.",
+   "No task header in the corpus covers this request, so no task IDs are named."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "routes.evidence",
+   "delivery.gaps",
+   "cache.authority"
+  ]
+ },
+ "routes-1/jev": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "routes.evidence",
+    "start_line": 99,
+    "end_line": 106,
+    "claim": "Orbit's built-in backlog CLI (ops/backlog_cli.mjs) stores a task routed to the operator with route: { class, detail }; `route <id> <class> --detail \"<why>\"` sets it and sets owner the operator and stream needs_operator in one write; `route <id> --undo` clears the field and leaves owner and stream as they are; lint rejects a class outside product, ops and irreversible and an empty detail; a needs_operator task with no route (an older one) still lints clean."
+   }
+  ],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus defines the route schema and its mutation behavior but not what distinguishes product, ops and irreversible escalations, so the classification criteria are not settled.",
+   "No task record in the corpus covers the route feature, so no prior task, decision or opposing rule about it could be identified."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "routes.evidence",
+   "cache.authority",
+   "messages.transport",
+   "task-messages.body",
+   "memory.authority"
+  ]
+ },
+ "routes-1/lexical": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "routes.evidence",
+    "start_line": 102,
+    "end_line": 106,
+    "claim": "Orbit's built-in backlog CLI sets route: { class, detail } on a task routed to the operator; `route <id> <class> --detail` sets it and sets owner operator and stream needs_operator in one write, so no task is half-routed; `route <id> --undo` clears the field but leaves owner and stream as they are; lint rejects a class outside product, ops and irreversible and an empty detail, and a needs_operator task with no route (an older one) still lints clean."
+   },
+   {
+    "section_id": "collision.lenses",
+    "start_line": 315,
+    "end_line": 315,
+    "claim": "The Ops 'For me' lens groups operator-owned actionable rows as decisions, then needs_operator, then plan and implement, then the rest, ordered by how many open rows each unblocks."
+   }
+  ],
+  "conflicting_prior_decisions": [],
+  "unresolved_questions": [
+   "The corpus does not define what distinguishes a product, ops or irreversible escalation, only that these three classes are the valid values and that detail must be non-empty.",
+   "The corpus does not say whether the route field is mandatory for new needs_operator tasks beyond lint tolerating older ones without it.",
+   "No archived task record in the corpus is about the route/escalation classification itself; the task bodies read concern delivery evaluation and shared memory and do not bear on it."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "routes.evidence",
+   "task-delivery.body",
+   "task-memory.body",
+   "cache.authority",
+   "memory.options",
+   "collision.lenses"
+  ]
+ },
+ "routes-4/agent": {
+  "related_task_ids": [
+   "EN-MUW7DON3DVAS"
+  ],
+  "evidence": [
+   {
+    "section_id": "routes.evidence",
+    "start_line": 103,
+    "end_line": 105,
+    "claim": "route <id> --undo clears the route field and leaves owner and stream as they are; route <id> <class> sets owner operator and stream needs_operator in one write"
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "routes.evidence",
+    "claim": "docs/CONFIG.md backlog CLI contract: route --undo only clears the route field (class, detail); it does not restore the previous owner or stream, which stay as they are. Scope: Orbit's built-in backlog CLI (ops/backlog_cli.mjs)."
+   }
+  ],
+  "unresolved_questions": [
+   "Whether any later change was meant to make --undo restore the old owner and stream is not stated in the corpus."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DON3DVAS",
+    "label": "adjacent",
+    "section_id": "task-routes.body"
+   }
+  ],
+  "reads": [
+   "routes.evidence",
+   "task-routes.body"
+  ]
+ },
+ "routes-4/jev": {
+  "related_task_ids": [
+   "EN-MUW7DON3DVAS"
+  ],
+  "evidence": [
+   {
+    "section_id": "routes.evidence",
+    "start_line": 103,
+    "end_line": 105,
+    "claim": "`route <id> --undo` clears the `route` field and leaves owner and stream as they are; `route <id> <class> --detail` sets route, owner operator and stream needs_operator in one write."
+   },
+   {
+    "section_id": "routes.evidence",
+    "start_line": 105,
+    "end_line": 106,
+    "claim": "Lint rejects a class outside product, ops and irreversible and an empty detail; a needs_operator task with no route (an older one) still lints clean."
+   },
+   {
+    "section_id": "task-routes.body",
+    "start_line": 62,
+    "end_line": 68,
+    "claim": "A routed task is owner: operator, stream: needs_operator; the route class is added as data, set by one command that also changes owner and stream so a task cannot be half-routed."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "routes.evidence",
+    "claim": "docs/CONFIG.md (backlog CLI) states `route <id> --undo` clears only the route field and leaves owner and stream unchanged, so it does not restore the old owner and stream. Scope: the built-in backlog CLI (ops/backlog_cli.mjs)."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not record the owner and stream a task had before it was routed, nor any decision on whether --undo should restore them; the task body (EN-MUW7DON3DVAS) does not mention --undo."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DON3DVAS",
+    "label": "adjacent",
+    "section_id": "task-routes.body"
+   }
+  ],
+  "reads": [
+   "routes.evidence",
+   "task-routes.body",
+   "memory.authority",
+   "memory.options",
+   "task-messages.body"
+  ]
+ },
+ "routes-4/lexical": {
+  "related_task_ids": [
+   "EN-MUW7DON3DVAS"
+  ],
+  "evidence": [
+   {
+    "section_id": "routes.evidence",
+    "start_line": 103,
+    "end_line": 106,
+    "claim": "`route <id> <class> --detail` sets route, owner operator and stream needs_operator in one write; `route <id> --undo` clears the route field and leaves owner and stream as they are."
+   },
+   {
+    "section_id": "task-routes.body",
+    "start_line": 68,
+    "end_line": 70,
+    "claim": "Design choice: one command sets the route and also changes owner and stream so an agent cannot half-route a task."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "routes.evidence",
+    "claim": "docs/CONFIG.md says `route <id> --undo` only clears the `route` field; it does NOT restore the old owner and stream, which stay as they are (operator / needs_operator). Applies to the built-in backlog CLI (ops/backlog_cli.mjs)."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not record the pre-route owner and stream anywhere, so it does not say whether any other command restores them."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DON3DVAS",
+    "label": "adjacent",
+    "section_id": "task-routes.body"
+   }
+  ],
+  "reads": [
+   "routes.evidence",
+   "task-routes.body",
+   "cache.prefix",
+   "memory.authority",
+   "task-messages.body"
+  ]
+ },
+ "routes-5/agent": {
+  "related_task_ids": [
+   "EN-MUW7DON3DVAS"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-routes.body",
+    "start_line": 60,
+    "end_line": 66,
+    "claim": "A route class makes data of who can answer a routed task (spec question vs tooling fault); a routed task is owner operator, stream needs_operator; a route with no class is treated as product so it reaches the operator."
+   },
+   {
+    "section_id": "task-routes.body",
+    "start_line": 68,
+    "end_line": 73,
+    "claim": "The class is about who can answer, not how hard it is; the third class, irreversible, gates by action class (reversibility and blast radius), and the yolo ask guard lets a headless session ask no question and tells it to route with the reason."
+   },
+   {
+    "section_id": "routes.evidence",
+    "start_line": 102,
+    "end_line": 106,
+    "claim": "A task routed to the operator carries route {class, detail}; the route command sets class, owner operator and stream needs_operator in one write; lint accepts only product, ops and irreversible with a non-empty detail."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "task-routes.body",
+    "claim": "Irreversible routing sends the task to the operator (needs_operator) with a reason rather than performing the action; the route is an escalation record and nothing in it grants authorization for the operation. Scope: backlog route classes and yolo headless sessions."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not state explicitly whether the operator's later answer to an irreversible route authorizes the operation, or what form that approval must take.",
+   "No rule in the corpus says an irreversible route itself grants authorization; it only says such routes escalate to the operator."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DON3DVAS",
+    "label": "adjacent",
+    "section_id": "task-routes.body"
+   }
+  ],
+  "reads": [
+   "task-routes.body",
+   "routes.evidence"
+  ]
+ },
+ "routes-5/jev": {
+  "related_task_ids": [
+   "EN-MUW7DON3DVAS"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-routes.body",
+    "start_line": 68,
+    "end_line": 74,
+    "claim": "The route class is about who can answer, not how hard it is; the third class, irreversible, maps to the yolo ask guard, which allows a headless session no question at all and tells it to route with the reason."
+   },
+   {
+    "section_id": "task-routes.body",
+    "start_line": 60,
+    "end_line": 66,
+    "claim": "A routed task is owner: operator, stream: needs_operator; routing hands the question to the operator, and a route with no class is treated as product so that it reaches the operator."
+   },
+   {
+    "section_id": "routes.evidence",
+    "start_line": 99,
+    "end_line": 106,
+    "claim": "The route command sets route {class, detail}, owner operator and stream needs_operator in one write; lint accepts classes product, ops and irreversible and requires a non-empty detail. The route is a classification record, and no field grants permission for any operation."
+   },
+   {
+    "section_id": "task-routes.body",
+    "start_line": 76,
+    "end_line": 76,
+    "claim": "The For me lens orders irreversible routes first, then product, other operator rows, then ops, so irreversible routes are surfaced to the operator first."
+   },
+   {
+    "section_id": "cache.authority",
+    "start_line": 178,
+    "end_line": 180,
+    "claim": "Bookkeeping never grants authority to issue a question, freeze or decision; creating a ruling about scope, safety, merge authority or architecture remains with the capable program or operator."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "task-routes.body",
+    "claim": "Irreversible is a routing class that sends the task to the operator, and the yolo ask guard tells a headless session to route it with the reason rather than act or ask. Routing therefore defers the irreversible operation to the operator and does not authorize it. Scope: the route-class vocabulary and the For me lens."
+   },
+   {
+    "section_id": "cache.authority",
+    "claim": "Rulings on scope, safety, merge authority or architecture stay with the capable program or operator, and bookkeeping never grants authority. This is stated for the program's message handling, not specifically for irreversible routes, but it opposes inferring authorization from a recorded state."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not state explicitly that an irreversible route is not authorization, nor what an operator's clearing of such a route permits. The answer is inferred from the route being a classification and a handoff.",
+   "The yolo rules (the ask guard and its four tags) are only summarized here; their full text is not in the corpus."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DON3DVAS",
+    "label": "adjacent",
+    "section_id": "task-routes.body"
+   }
+  ],
+  "reads": [
+   "task-routes.body",
+   "messages.transport",
+   "cache.authority",
+   "cache.prefix",
+   "routes.evidence"
+  ]
+ },
+ "routes-5/lexical": {
+  "related_task_ids": [
+   "EN-MUW7DON3DVAS"
+  ],
+  "evidence": [
+   {
+    "section_id": "task-routes.body",
+    "start_line": 62,
+    "end_line": 66,
+    "claim": "A routed task is owner: operator, stream: needs_operator; the route class distinguishes spec questions from tooling faults so readers can act on it, and a route with no class is treated as product so it reaches the operator."
+   },
+   {
+    "section_id": "task-routes.body",
+    "start_line": 68,
+    "end_line": 74,
+    "claim": "The class is about who can answer, not how hard it is; the third class, irreversible, is gated by action class (reversibility, blast radius), and the yolo ask guard allows a headless session no question and tells it to route with the reason."
+   },
+   {
+    "section_id": "routes.evidence",
+    "start_line": 103,
+    "end_line": 106,
+    "claim": "The route command sets route {class, detail}, owner operator and stream needs_operator in one write; lint accepts classes product, ops and irreversible with a non-empty detail. It records a hand-off to the operator and states no grant of permission."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "task-routes.body",
+    "claim": "Irreversible is a routing class that sends the task to the operator with a reason; the corpus defines it as a hand-off, not as approval to perform the operation. Scope: the backlog route field and the yolo ask guard."
+   },
+   {
+    "section_id": "task-memory.body",
+    "claim": "Counterevidence rule (line 179): a one-task permission must not become a standing grant through summarization; line 206: a task does not authorize resuming private sessions or running paid agents. Scope: that research task, but it shows authority is stated explicitly and not inferred."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus contains no rule that states in so many words whether an irreversible route authorizes the operation; it only shows the route hands the task to the operator.",
+   "What approval the operator must give after an irreversible route is not specified in the corpus."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DON3DVAS",
+    "label": "adjacent",
+    "section_id": "task-routes.body"
+   }
+  ],
+  "reads": [
+   "memory.options",
+   "task-routes.body",
+   "cache.prefix",
+   "routes.evidence",
+   "task-memory.body"
+  ]
+ },
+ "usage-1/agent": {
+  "related_task_ids": [
+   "RS-MUW7DP91NJDN"
+  ],
+  "evidence": [
+   {
+    "section_id": "usage.evidence",
+    "start_line": 9,
+    "end_line": 12,
+    "claim": "chain/usage.mjs counts every assistant message in the transcript once by message id, as ops/tokens.mjs does, because a message spans an entry per content block and a resumed session repeats earlier ones; cost_usd is priced per message from chain/prices.json and is null for unknown models or fast mode."
+   },
+   {
+    "section_id": "usage.evidence",
+    "start_line": 3,
+    "end_line": 6,
+    "claim": "Batch agents pass usage, cost_usd and throttled into unit-end; the figure is the session's cumulative total, and a unit's share is the difference between consecutive unit-end lines."
+   },
+   {
+    "section_id": "usage.evidence",
+    "start_line": 20,
+    "end_line": 21,
+    "claim": "Invoked as: orbit chain usage --session <uuid> [--log <agent log>] [--json]."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 154,
+    "end_line": 156,
+    "claim": "total_cost_usd is cumulative over the continued transcript, so a cost log that reads it as the cost of one call is wrong."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 62,
+    "claim": "unit-end.usage, cost_usd and throttled landed with EN-MUW7DO14XE9G (#59); earlier runs carry no cost, and the cumulative figure covers all of a session's units."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 63,
+    "end_line": 65,
+    "claim": "A session ending without a unit-end has no cost; usageTotals returns nothing, meaning unknown, not zero."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 107,
+    "end_line": 109,
+    "claim": "Per-unit deltas need known previous snapshots; a missing previous snapshot makes the delta unknown."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "usage.evidence",
+    "claim": "Per-unit usage is a difference between consecutive cumulative unit-end snapshots, not an independent per-unit count; null cost is used rather than a guess for unpriced models or fast mode."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "claim": "Units before the usage fields landed and sessions with no unit-end have unknown cost, which must stay unknown rather than zero."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether a resumed or forked session's transcript, as opposed to the original, is the one usage.mjs should read for a unit, beyond counting message ids once."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "RS-MUW7DP91NJDN",
+    "label": "adjacent",
+    "section_id": "task-resume.body"
+   }
+  ],
+  "reads": [
+   "usage.evidence",
+   "resume.cost",
+   "resume.fork",
+   "task-resume.body",
+   "delivery.gaps",
+   "delivery.metrics"
+  ]
+ },
+ "usage-1/jev": {
+  "related_task_ids": [
+   "RS-MUW7DP91NJDN"
+  ],
+  "evidence": [
+   {
+    "section_id": "usage.evidence",
+    "start_line": 4,
+    "end_line": 6,
+    "claim": "chain/usage.mjs is passed into unit-end as usage, cost_usd and throttled so the run log records what each unit cost; the figure is the session's cumulative total and a unit's own share is the difference between consecutive unit-end lines."
+   },
+   {
+    "section_id": "usage.evidence",
+    "start_line": 8,
+    "end_line": 12,
+    "claim": "Usage counts every assistant message in the transcript (subagent messages included) once by message id, as ops/tokens.mjs does, because a message spans an entry per content block and a resumed session repeats earlier ones; cost_usd is priced per message from chain/prices.json, and an unlisted model or fast mode makes cost null rather than a guess."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 81,
+    "end_line": 86,
+    "claim": "cost_usd is an estimate, tokens counted once per message id and priced by chain/prices.json; it is the session's cumulative total at that unit-end and a unit's share is the difference from the previous unit-end."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 87,
+    "end_line": 90,
+    "claim": "The figure is API-equivalent cost, not money spent or saved; the logs do not record billing mode."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 106,
+    "end_line": 108,
+    "claim": "The forecast's cost per accepted unit is the median of per-unit deltas, needing three known deltas; a delta whose previous snapshot is missing counts as unknown, and this must not be mixed with the settled-spend figure."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 159,
+    "end_line": 160,
+    "claim": "total_cost_usd is cumulative over the continued transcript, so a cost log that reads it as the cost of the call is wrong."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 152,
+    "end_line": 153,
+    "claim": "The cost of a resumed question is the difference in total_cost_usd, or pricing usage; total_cost_usd alone overstates it by the whole agent's run."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 161,
+    "end_line": 163,
+    "claim": "--max-budget-usd counts the inherited cost of a resumed session, so the cap must be the agent's spend plus the question's."
+   },
+   {
+    "section_id": "task-resume.body",
+    "start_line": 35,
+    "end_line": 40,
+    "claim": "Agents run as claude -p --session-id <id>, so the whole context survives in the transcript; resume continues it and the JSON output reports cache_read_input_tokens, cache_creation_input_tokens and total_cost_usd."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "usage.evidence",
+    "claim": "A unit's cost is only the difference between consecutive cumulative unit-end snapshots, not a separately measured figure; cost is null for models missing from chain/prices.json or in fast mode, so per-unit cost cannot always be recorded."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Cost is API-equivalent, not money spent; a per-unit delta is unknown when the previous snapshot is missing, and the forecast median needs three known deltas. Do not mix this with settled spend per accepted unit."
+   },
+   {
+    "section_id": "resume.cost",
+    "claim": "On a resumed or forked session total_cost_usd is cumulative and inherited, so reading it as the call's cost, or setting a budget cap for the question alone, is wrong."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say how a resumed session's transcript is deduplicated beyond counting once by message id; whether forked sessions under a new session id share message ids with the original is not stated.",
+   "No file states the exact unit-end field names or schema beyond usage, cost_usd and throttled.",
+   "The corpus does not say whether the cumulative-delta rule gives correct per-unit shares when a session is resumed or forked into a new session id."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "RS-MUW7DP91NJDN",
+    "label": "adjacent",
+    "section_id": "task-resume.body"
+   }
+  ],
+  "reads": [
+   "resume.cost",
+   "usage.evidence",
+   "delivery.metrics",
+   "task-resume.body",
+   "cache.authority"
+  ]
+ },
+ "usage-1/lexical": {
+  "related_task_ids": [
+   "RS-MUW7DP91NJDN"
+  ],
+  "evidence": [
+   {
+    "section_id": "usage.evidence",
+    "start_line": 1,
+    "end_line": 12,
+    "claim": "chain/usage.mjs already reports a session's tokens and estimated dollars, passed into unit-end as usage, cost_usd and throttled; it counts every assistant message once by message id (as ops/tokens.mjs does) because a resumed session repeats earlier ones, and prices per message from chain/prices.json, with null cost for an unknown model or fast mode."
+   },
+   {
+    "section_id": "usage.evidence",
+    "start_line": 4,
+    "end_line": 7,
+    "claim": "The figure is the session's cumulative total at that moment; a unit's own share is the difference between a session's consecutive unit-end lines."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 81,
+    "end_line": 86,
+    "claim": "cost_usd is an estimate counted once per message id, cumulative per session at each unit-end; a unit's share is the difference from the session's previous unit-end."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 106,
+    "end_line": 108,
+    "claim": "The forecast's cost per accepted unit is the median of per-unit deltas and a delta with a missing previous snapshot is unknown; it must not be mixed with the settled-spend cost per accepted unit."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 64,
+    "claim": "unit-end usage/cost landed only recently so earlier runs carry no cost, and a session that ends without a unit-end yields no figure (unknown, not zero), which a reader summing runs would silently skip."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 148,
+    "end_line": 165,
+    "claim": "On a resumed or forked session total_cost_usd is cumulative over the continued transcript, so a cost log reading it as the cost of the call is wrong; --max-budget-usd also counts inherited cost."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Cost is API-equivalent list-price estimate only, not money spent; null for models missing from chain/prices.json or fast mode. Supervisor cost_usd is optional and not recorded in real logs (delivery.gaps), so per-unit cost excludes supervisors."
+   },
+   {
+    "section_id": "resume.cost",
+    "claim": "Cumulative total_cost_usd on resumed sessions must not be treated as per-call cost; use differences or price usage."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not show whether a unit that resumes another session's transcript is deduplicated across sessions (only within one transcript by message id).",
+   "Corpus shows no task that implemented usage.mjs itself (EN-MUW7DO14XE9G / #59 is cited but its record is not read)."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "RS-MUW7DP91NJDN",
+    "label": "adjacent",
+    "section_id": "resume.cost"
+   }
+  ],
+  "reads": [
+   "cache.authority",
+   "delivery.metrics",
+   "memory.options",
+   "usage.evidence",
+   "delivery.gaps",
+   "resume.cost"
+  ]
+ },
+ "usage-4/agent": {
+  "related_task_ids": [
+   "EN-MUW7DO14XE9G"
+  ],
+  "evidence": [
+   {
+    "section_id": "usage.evidence",
+    "start_line": 4,
+    "end_line": 6,
+    "claim": "The cost/usage figure passed into unit-end is the session's cumulative total at that moment; a unit's own share is the difference between consecutive unit-end lines."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 81,
+    "end_line": 87,
+    "claim": "cost_usd is cumulative per unit-end; program-plumbing's six snapshots ($6.96 after unit 3 up to $25.96 after unit 8) give per-unit deltas, and $25.96 (the last snapshot) is the whole session."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 61,
+    "claim": "One session's last snapshot covers all of its eight units because the figure is cumulative, so summing snapshots would overcount."
+   },
+   {
+    "section_id": "task-usage.body",
+    "start_line": 64,
+    "end_line": 64,
+    "claim": "The task puts a cumulative reading on unit-end, taken by the agent."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 159,
+    "end_line": 160,
+    "claim": "total_cost_usd is cumulative over the continued transcript; reading it as the cost of a single call is wrong (an analogous cumulative-cost pitfall)."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 62,
+    "end_line": 64,
+    "claim": "A session that ends without a unit-end has no cost figure at all; usageTotals returns unknown, not zero, which a summing reader would silently skip."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 106,
+    "end_line": 108,
+    "claim": "A delta whose previous snapshot is missing counts as unknown, so the first snapshotted unit in a session would be unknown."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Each unit-end cost is the session's cumulative total, so session spend is the last snapshot, and per-unit cost is the difference between consecutive snapshots; adding all snapshots would double-count. Scope: cost_usd on unit-end in batch runs."
+   },
+   {
+    "section_id": "usage.evidence",
+    "claim": "The usage figure is defined as the session's cumulative total at that moment, with a unit's share as a consecutive difference; summing snapshots contradicts this definition."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Cost is an API-equivalent estimate, not money spent; the billing mode is not recorded, so a total is not actual spend on a subscription or partner bill."
+   }
+  ],
+  "unresolved_questions": [
+   "The corpus does not say whether any rule permits summing snapshots across different sessions (summing each session's last snapshot appears consistent but is not stated as a rule).",
+   "Supervisor spend is not in unit-end snapshots, so total session spend for supervisors is not settled."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DO14XE9G",
+    "label": "adjacent",
+    "section_id": "task-usage.body"
+   }
+  ],
+  "reads": [
+   "usage.evidence",
+   "delivery.gaps",
+   "delivery.metrics",
+   "resume.cost",
+   "task-usage.body"
+  ]
+ },
+ "usage-4/jev": {
+  "related_task_ids": [
+   "EN-MUW7DO14XE9G"
+  ],
+  "evidence": [
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 81,
+    "end_line": 86,
+    "claim": "cost_usd is the session's cumulative total at each unit-end; a unit's share is the difference from the previous unit-end. Program-plumbing's snapshots ($6.96 after unit 3 rising to $25.96 after unit 8) give deltas, and $25.96 alone is the whole session, so summing the snapshots would overcount."
+   },
+   {
+    "section_id": "usage.evidence",
+    "start_line": 4,
+    "end_line": 6,
+    "claim": "The usage figure passed into unit-end is the session's cumulative total at that moment; a unit's own share is the difference between consecutive unit-end lines."
+   },
+   {
+    "section_id": "task-usage.body",
+    "start_line": 62,
+    "end_line": 65,
+    "claim": "The task puts a cumulative reading on unit-end through the agent and sums it in summary."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 61,
+    "claim": "One session's last snapshot covers all eight of its units because the figure is cumulative; four of five runs and that run's first two units carry no cost."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 62,
+    "end_line": 64,
+    "claim": "A session that ends without a unit-end has no cost; usageTotals returns nothing (unknown, not zero), so a reader summing run summaries silently skips it."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 106,
+    "end_line": 108,
+    "claim": "The forecast cost per accepted unit is the median of per-unit deltas; a delta whose previous snapshot is missing counts as unknown."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 159,
+    "end_line": 160,
+    "claim": "total_cost_usd is cumulative over the continued transcript; a cost log that reads it as the cost of the call is wrong."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Cost is defined as cumulative per session at each unit-end, with per-unit share = difference from the previous snapshot; the session total is the last snapshot, not a sum of snapshots. Scope: per session (program-plumbing example: $25.96 total). Adding all snapshots double-counts earlier units."
+   },
+   {
+    "section_id": "usage.evidence",
+    "claim": "Design of chain/usage.mjs: figure is the session's cumulative total at that moment; a unit's share is the difference between consecutive unit-end lines. Scope: any session's unit-end usage."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Cost is API-equivalent estimate, not money spent; supervisors and asks are separate from the unit-end snapshots. Settled spend (agents, supervisors, asks, boundary sessions, failed attempts) is a different figure from snapshot-derived cost and the two must not be mixed. Scope: cost reporting."
+   }
+  ],
+  "unresolved_questions": [
+   "Whether a resumed or forked session's unit-end snapshots continue the same cumulative series or restart is not settled by the corpus beyond resume.cost noting inherited cumulative cost.",
+   "Whether summary (usageTotals) sums snapshots across sessions or takes each session's last one is not stated in the cited lines."
+  ],
+  "overlap_suggestions": [
+   {
+    "task_id": "EN-MUW7DO14XE9G",
+    "label": "adjacent",
+    "section_id": "task-usage.body"
+   }
+  ],
+  "reads": [
+   "delivery.gaps",
+   "delivery.metrics",
+   "task-usage.body",
+   "resume.cost",
+   "usage.evidence"
+  ]
+ },
+ "usage-4/lexical": {
+  "related_task_ids": [],
+  "evidence": [
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 81,
+    "end_line": 86,
+    "claim": "cost_usd is the session's cumulative total at that unit-end; a unit's share is the difference from the previous unit-end. In program-plumbing, $25.96 at the last snapshot is the whole session, excluding the supervisor."
+   },
+   {
+    "section_id": "usage.evidence",
+    "start_line": 4,
+    "end_line": 6,
+    "claim": "unit-end usage/cost_usd is the session's cumulative total at that moment; a unit's own share is the difference between consecutive unit-end lines."
+   },
+   {
+    "section_id": "usage.evidence",
+    "start_line": 8,
+    "end_line": 12,
+    "claim": "Usage counts each assistant message once by message id (a resumed session repeats earlier ones), and cost_usd is null when a message is on a model missing from the price table or in fast mode."
+   },
+   {
+    "section_id": "resume.cost",
+    "start_line": 159,
+    "end_line": 160,
+    "claim": "total_cost_usd is cumulative over the continued transcript; a log that reads it as the cost of one call is wrong."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 58,
+    "end_line": 61,
+    "claim": "Cost before 2026-10-06 is not recorded; four of five runs and the first two units of the fifth carry no cost, but the last snapshot of a session covers all its units because it is cumulative."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 62,
+    "end_line": 64,
+    "claim": "A session that ends without a unit-end has no cost figure; usageTotals returns unknown, not zero, and a reader summing run summaries silently skips it."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "start_line": 65,
+    "end_line": 66,
+    "claim": "supervisor-stop.cost_usd is optional and no real supervisor-stop carries one, so unit-end snapshots do not include supervisor spend."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "start_line": 101,
+    "end_line": 105,
+    "claim": "Program cost per accepted unit uses settled spend across agents, supervisors, asks and boundary sessions, so session snapshots alone are not total spend."
+   }
+  ],
+  "conflicting_prior_decisions": [
+   {
+    "section_id": "delivery.metrics",
+    "claim": "Rule: each unit-end cost_usd is cumulative for its session, so adding all snapshots double-counts earlier units; total session spend is the last snapshot, and per-unit shares are differences between consecutive snapshots. Scope: a session's unit-end records (program-plumbing example)."
+   },
+   {
+    "section_id": "usage.evidence",
+    "claim": "Design of chain/usage.mjs: the figure passed into unit-end is cumulative by definition; unit shares are consecutive differences. Summing snapshots contradicts this."
+   },
+   {
+    "section_id": "resume.cost",
+    "claim": "total_cost_usd is cumulative over a continued transcript and must not be read as the cost of a single call; the same cumulative caveat applies to resumed or forked sessions."
+   },
+   {
+    "section_id": "delivery.gaps",
+    "claim": "Missing snapshots, sessions with no unit-end and absent supervisor costs mean even the last snapshot may understate total spend, and a sum may silently skip sessions. Scope: runs before 2026-10-06 and sessions ending mid-unit."
+   },
+   {
+    "section_id": "delivery.metrics",
+    "claim": "cost_usd is an API-equivalent estimate, not money spent; it must not be read as billed spend on a subscription."
+   }
+  ],
+  "unresolved_questions": [
+   "No task record in the corpus bears on this; only documentation sections were found, none with a task ID.",
+   "The corpus does not say how to total spend across several sessions or including supervisors beyond the settled-spend definition."
+  ],
+  "overlap_suggestions": [],
+  "reads": [
+   "delivery.metrics",
+   "resume.cost",
+   "usage.evidence",
+   "cache.prefix",
+   "delivery.gaps"
+  ]
+ }
+}

@@ -1,0 +1,1 @@
+- After `orbit update`, a headless Claude or Codex run that Morse cannot enroll receives the reason when available and instructions for routing operator decisions. Set `morse.enabled` to `false` in the project configuration to disable Morse enrollment.

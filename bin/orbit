@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# orbit: Orbit's command line. Orbit's block in ~/.zshrc puts this folder on PATH.
+#
+#   orbit adopt [dir] [--default] [--check] [--no-hygiene]   adopt the repository holding dir (its .orbit/config.json)
+#   orbit adopt --all [--check] [--no-hygiene]               re-apply every adopted project (install.sh runs it)
+#   orbit update [--check] [--rollback | --to <version>] [--no-hygiene] [--automatic]     pull Orbit, refresh the plugin, re-apply every project, with the
+#                                             machine hygiene step (lib/hygiene.mjs) unless --no-hygiene
+#   orbit maintain on|off|status|--tick ...   the opt-in maintenance tick: automatic PULL (docs/OPS-MENU.md)
+#   orbit config check|env|get|main|projects|default ...   read a project's Orbit config (docs/CONFIG.md)
+#   orbit backlog <verb> [args]               run the current project's configured backlog CLI
+#   orbit router request <task-id> --role <role> --out <file>   the Router's input from live sources (docs/ROUTER.md)
+#   orbit status [--json]                    my PRs, live runs and unlanded tasks (read-only)
+#   orbit changelog compile | check --base <rev>   fold changelog.d/ into [Unreleased]; refuse direct edits
+#   orbit chain run|ready|start|plan-check|launch|context-pct|usage|transcript|headroom|base-verdict|program ...   the BATCH chain engine (docs/BATCH.md)
+#   orbit load check [--mem-gb <n>] [--cpu <cores>] [--json]   check capacity before heavy local work
+#   orbit test affected [--base <ref>] [--json]   list tests affected by this worktree's changes
+#   orbit load forecast [--horizon <minutes>] [--json]   forecast local program and unit load
+#   orbit load salvage [--json | --ask | --kill <pid>...]   list or end processes burning CPU in deleted folders
+#   orbit aristotle [--codex] [--dry-run] [--brake <manifest>] | qualify | finish | stop | bar ...   the teaching session (docs/ARISTOTLE.md)
+#   orbit memory dir|lint|init|inbox-add|swap ...   the memory loop (docs/MEMORY.md)
+#   orbit ui-design preflight|scope|handoff|brief|smoke ...   Refero and Claude Design in UI flows (docs/UI-DESIGN.md)
+#   orbit wt clean [-n]                       wt clean from any shell, a headless one too (docs/OPS-MENU.md)
+#   orbit wt claim <path>                     operator recovery for the current Claude session
+#   orbit dispatch <task-id> --headless --provider claude|codex|mirror|auto [--note <file>] [--outside-program]   Ops' dispatch with no terminal
+#   orbit dispatch <task-id> --headless --provider antigravity --profile <id>   a pinned Gemini 4 turn
+#   orbit dispatch status [--silent-minutes <n>] [--json]   headless runs: running, silent, exited, crashed or unknown
+#   orbit drain <EN-id> [--workers n] [--provider claude|codex|mirror|antigravity|auto] [--profile <id>] [--budget-usd n] [--wall-clock-hours n] [--hard] [--json]
+#                                             dispatch an initiative's ready tasks headless, unattended, until none is left (docs/DRAIN.md)
+#   orbit drain <EN-id> --check [--json]       what the next tick would launch; writes nothing
+#   orbit inbox send <help|clarify|report|status> "<line>" [--confidence n] | read [--json]   a dispatched session's run inbox (docs/DRAIN.md)
+#   orbit morse ask|await|send|inbox|status|queue|answer|grant|run|stop|capabilities|schedule|transfer ...   Morse, the project coordinator (docs/MORSE.md)
+#   orbit land --shadow [--size n] [--once] [--json]   record what a single-writer lander would land; lands nothing (docs/LAND.md)
+#   orbit land unhold [<batch>] [--with <pr>] [--json]   the operator's: release a held batch, optionally one pull request first (docs/LAND.md)
+#   orbit pr audit [--repo owner/name] [--since date] [--until date] [--json]   a repository's weekly pull request pipeline health, read through gh
+#   orbit diagrams [list|check|open|schedule] ...   a project's architecture diagrams (docs/DIAGRAMS.md)
+#   orbit gates check [--json] [--timeout-ms n]   one known-answer request per System One backend (docs/GATES.md)
+#   orbit router gate record|except|show ...   the operator's Router gate records (docs/ROUTER.md)
+#   orbit router grant <kind>|show|withdraw ...   the operator's Router grants (docs/ROUTER.md)
+#   orbit router severity <base> <head> [--task <id>]... [--json]   a change's severity tier, with every reason (docs/ROUTER.md)
+#   orbit sessions [--since 7d] [--json]       the session roll-up over ~/.claude/logs/orbit-sessions.jsonl
+#   orbit deck [--check] [--open]              compile Agent Deck for the default project (macOS); --open opens it
+#   orbit yolo on|off|status|rules|report [dir]   yolo mode for a repository (docs/CONFIG.md yolo)
+#   orbit version [target [--json] | eligible <version> [--json] | revoke <version> [--reason <text>]]   this checkout's version and commit, or a version's standing (docs/OPS-MENU.md)
+set -uo pipefail
+
+ORBIT_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")/.." && pwd -P)
+export ORBIT_HOME
+CFG="$ORBIT_HOME/plugin/lib/config.mjs"
+
+usage() { node "$ORBIT_HOME/lib/operator-help.mjs" "${1:-}"; }
+
+lifecycle() { # adopt|update|deck args...
+  node --input-type=module -e '
+    const [cmd, ...argv] = process.argv.slice(1);
+    const m = await import(process.env.ORBIT_HOME + "/lib/adopt.mjs");
+    const check = argv.includes("--check");
+    const hygiene = !argv.includes("--no-hygiene");   // the machine hygiene step (lib/hygiene.mjs)
+    const at = argv.indexOf("--to"), to = at < 0 ? undefined : argv[at + 1] ?? "";   // orbit update --to <version>
+    const pos = argv.filter((a) => !a.startsWith("--"));
+    const refused = check ? null : m.devCopyStep();
+    const steps = refused ? [refused]
+      : cmd === "update" ? m.update({ check, hygiene, to, automatic: argv.includes("--automatic") })
+      : cmd === "deck" ? m.deckCommand({ check, open: argv.includes("--open") })
+      : argv.includes("--all") ? m.adoptAll({ check, hygiene })
+      : m.adopt({ dir: pos[0] ?? process.cwd(), check, hygiene, makeDefault: argv.includes("--default") });
+    const { text, code } = m.report(steps);
+    console.log(text);
+    process.exitCode = code;
+  ' "$@"
+}
+
+cmd=${1:-}; [ $# -gt 0 ] && shift
+# Help is handled before any project discovery or lifecycle action.
+if [ "$cmd" = help ]; then usage "${1:-}"; exit $?; fi
+for arg in "$@"; do
+  case "$arg" in -h|--help) usage "$cmd"; exit $? ;; esac
+  # A backlog verb owns every argument after it, including help flags and literal titles.
+  [ "$cmd" = backlog ] && break
+done
+# The operator may give Orbit stable CLI entry points independent of the launching terminal.
+case "$cmd" in
+  dispatch|drain|router|chain|morse|einstein|socrates|review)
+    if [[ -n ${HOME:-} && -d "$HOME/.config/orbit/cli-bin" && ${PATH%%:*} != "$HOME/.config/orbit/cli-bin" ]]; then
+      export PATH="$HOME/.config/orbit/cli-bin:$PATH"
+    fi ;;
+esac
+case "$cmd" in
+  adopt) echo "orbit adopt$([[ " $* " == *" --check "* ]] && echo ' (check only, writes nothing)')"; lifecycle adopt "$@" ;;
+  update) echo "orbit update$([[ " $* " == *" --check "* ]] && echo ' (check only, writes nothing)')"; exec node "$ORBIT_HOME/ops/update.mjs" "$@" ;;
+  deck) lifecycle deck "$@" ;;
+  config) exec node "$CFG" "$@" ;;
+  freeze) exec node "$ORBIT_HOME/ops/freeze.mjs" "$@" ;;
+  maintain) exec node "$ORBIT_HOME/ops/maintain.mjs" "$@" ;;
+  status) exec node "$ORBIT_HOME/ops/status.mjs" "$@" ;;
+  changelog) exec node "$ORBIT_HOME/ops/changelog.mjs" "$@" ;;
+  plan) exec node "$ORBIT_HOME/ops/plan.mjs" "$@" ;;
+  router) exec node "$ORBIT_HOME/ops/router.mjs" "$@" ;;
+  review) exec node "$ORBIT_HOME/ops/dispatch_review.mjs" "$@" ;;
+  backlog-state) exec node "$ORBIT_HOME/ops/backlog_state.mjs" "$@" ;;
+  mint) exec node "$ORBIT_HOME/ops/mint_land.mjs" "$@" ;;
+  backlog)
+    root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f "$root/.orbit/config.json" ] || {
+      echo 'orbit backlog: run inside a project adopted with .orbit/config.json' >&2; exit 2;
+    }
+    cli=$(node --input-type=module -e '
+      const { loadProject } = await import(process.env.ORBIT_HOME + "/plugin/lib/config.mjs");
+      const { resolve } = await import("node:path");
+      try {
+        const project = loadProject(process.argv[1], { fromMain: false });
+        console.log(resolve(process.argv[1], project.backlog?.cli ?? process.env.ORBIT_HOME + "/ops/backlog_cli.mjs"));
+      } catch (e) {
+        console.error(`orbit backlog: ${e.message}`);
+        process.exitCode = 2;
+      }
+    ' "$root") || exit $?
+    cd "$root" || exit 2
+    exec "$cli" "$@" ;;
+  chain)
+    sub=${1:-}; [ $# -gt 0 ] && shift
+    case "$sub" in
+      run|ready|start|plan-check|context-pct|usage|transcript|headroom|base-verdict|program|briefs-report|ci-rounds) exec node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$ORBIT_HOME/chain/$sub.mjs" "$@" ;;
+      launch) exec bash "$ORBIT_HOME/chain/launch-agent.sh" "$@" ;;
+      review) exec node "$ORBIT_HOME/ops/design_map_study.mjs" review "$@" ;;
+      *) echo "usage: orbit chain run|ready|start|plan-check|launch|review|context-pct|usage|transcript|headroom|base-verdict|program|briefs-report|ci-rounds ..." >&2; exit 2 ;;
+    esac ;;
+  load) exec node "$ORBIT_HOME/ops/load.mjs" "$@" ;;
+  test) exec node "$ORBIT_HOME/ops/test_affected.mjs" "$@" ;;
+  design-map) exec node "$ORBIT_HOME/ops/design_map_maps.mjs" "$@" ;;
+  diagrams) exec node "$ORBIT_HOME/ops/diagrams.mjs" "$@" ;;
+  ui-design) exec node "$ORBIT_HOME/ops/ui_design.mjs" "$@" ;;
+  einstein) exec node "$ORBIT_HOME/ops/einstein.mjs" "$@" ;;
+  aristotle) exec node "$ORBIT_HOME/ops/aristotle.mjs" "$@" ;;
+  memory)
+    sub=${1:-}; [ $# -gt 0 ] && shift
+    case "$sub" in
+      dir) exec node "$ORBIT_HOME/plugin/lib/claude-paths.mjs" memory-dir "$@" ;;
+      lint) exec node "$ORBIT_HOME/plugin/scripts/memory-index-lint.mjs" "$@" ;;
+      init) exec node "$ORBIT_HOME/plugin/scripts/memory-init.mjs" "$@" ;;
+      inbox-add) exec node "$ORBIT_HOME/plugin/scripts/memory-inbox-add.mjs" "$@" ;;
+      swap) exec node "$ORBIT_HOME/plugin/scripts/memory-swap.mjs" "$@" ;;
+      *) echo "usage: orbit memory dir|lint|init|inbox-add|swap ..." >&2; exit 2 ;;
+    esac ;;
+  # Shell helpers for a session without Orbit's zsh lines (a supervisor's Bash or Claude's ! shell).
+  wt) [[ "${1:-}" = clean || "${1:-}" = claim || "${1:-}" = footprint ]] || { echo "usage: orbit wt clean [-n] | claim <path> | footprint [--json] [<worktree>...]" >&2; exit 2; }; exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && wt "$@"' orbit-wt "$@" ;;
+  # Headless dispatch (docs/OPS-MENU.md): the shell layer's _task_headless does what Ops' dispatch does, then
+  # ops/dispatch_headless.mjs starts and logs the session; status reads the logs back.
+  dispatch)
+    if [ "${1:-}" = status ]; then shift; exec node "$ORBIT_HOME/ops/dispatch_headless.mjs" status "$@"; fi
+    id=''; provider=''; note=''; headless=false; outside_program=''; profile=''
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --headless) headless=true ;;
+        --outside-program) outside_program=--outside-program ;;
+        --provider) provider=${2:-}; [ $# -gt 1 ] && shift ;;
+        --provider=*) provider=${1#*=} ;;
+        --profile) [ -n "${2:-}" ] || { echo 'orbit dispatch: --profile needs a profile: flash-low or pro-high (codex), or a Gemini profile (antigravity)' >&2; exit 2; }; profile=$2; shift ;;
+        --profile=*) profile=${1#*=}; [ -n "$profile" ] || { echo 'orbit dispatch: --profile needs a profile: flash-low or pro-high (codex), or a Gemini profile (antigravity)' >&2; exit 2; } ;;
+        --note) note=${2:-}; [ $# -gt 1 ] && shift ;;
+        --note=*) note=${1#*=} ;;
+        -*) echo "orbit dispatch: unknown option $1" >&2; usage dispatch >&2; exit 2 ;;
+        *) [ -z "$id" ] || { echo "orbit dispatch: give one task id" >&2; exit 2; }; id=$1 ;;
+      esac
+      shift
+    done
+    [ -n "$id" ] || { usage dispatch >&2; exit 2; }
+    [ "$headless" = true ] || { echo "orbit dispatch: only --headless dispatches from here; the task command (Ops BACKLOG) dispatches to a terminal" >&2; exit 2; }
+    case "$provider" in claude|codex|mirror|antigravity|auto) ;; *) echo "orbit dispatch: --provider must be claude, codex, mirror, antigravity or auto" >&2; exit 2 ;; esac
+    if [ "$provider" = auto ] && [ -n "$profile" ]; then
+      echo 'orbit dispatch: --provider auto cannot be combined with --profile' >&2; exit 2
+    fi
+    # Antigravity runs only a pinned Gemini profile: it has no fixed model to fall back to.
+    if [ "$provider" = antigravity ] && [ -z "$profile" ]; then
+      echo 'orbit dispatch: --provider antigravity needs --profile (e.g. neon-xhigh, neon-sub-xhigh, carbon-medium, hydrogen-low)' >&2; exit 2
+    fi
+    if [ -n "$profile" ]; then
+      case "$provider:$profile" in
+        codex:flash-low|codex:pro-high|antigravity:hydrogen-low|antigravity:hydrogen-xhigh|antigravity:carbon-medium|antigravity:neon-high|antigravity:neon-xhigh|antigravity:hydrogen-sub-low|antigravity:hydrogen-sub-xhigh|antigravity:carbon-sub-medium|antigravity:neon-sub-high|antigravity:neon-sub-xhigh) ;;
+        antigravity:*) echo 'orbit dispatch: --profile with --provider antigravity must be a Gemini profile (e.g. neon-xhigh, neon-sub-xhigh, carbon-medium, hydrogen-low)' >&2; exit 2 ;;
+        *) echo 'orbit dispatch: --profile requires --provider codex and flash-low or pro-high' >&2; exit 2 ;;
+      esac
+    fi
+    if [ "$provider" = auto ]; then
+      exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && _orbit_here && _task_headless "$@"' orbit-dispatch "$id" codex "$note" "$outside_program" decide ''
+    fi
+    exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && _orbit_here && _task_headless "$@"' orbit-dispatch "$id" "$provider" "$note" "$outside_program" '' "$profile" ;;
+  # The drain loop (docs/DRAIN.md): no model call of its own; each launch is an orbit dispatch --headless.
+  drain) exec node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$ORBIT_HOME/ops/drain.mjs" "$@" ;;
+  inbox) exec node "$ORBIT_HOME/ops/inbox.mjs" "$@" ;;
+  morse) exec node "$ORBIT_HOME/ops/morse.mjs" "$@" ;;
+  # The lander (docs/LAND.md): no model call of its own; shadow mode records batches and pushes none.
+  land) exec node "$ORBIT_HOME/ops/land.mjs" "$@" ;;
+  # The pull request pipeline audit: read-only, any repository gh can read.
+  pr)
+    sub=${1:-}; [ $# -gt 0 ] && shift
+    case "$sub" in
+      audit) exec node "$ORBIT_HOME/ops/pr_audit.mjs" "$@" ;;
+      *) usage pr >&2; exit 2 ;;
+    esac ;;
+  gates) exec node "$ORBIT_HOME/ops/gates.mjs" "$@" ;;
+  sessions) exec node "$ORBIT_HOME/lib/session-rollup.mjs" "$@" ;;
+  yolo) exec node "$ORBIT_HOME/lib/yolo.mjs" "$@" ;;
+  version) exec node "$ORBIT_HOME/ops/version.mjs" "$@" ;;
+  -h|--help|help|"") usage ;;
+  *) echo "orbit: unknown command $cmd" >&2; usage >&2; exit 2 ;;
+esac

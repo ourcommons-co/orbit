@@ -1,0 +1,6 @@
+{
+  "ops/acceptance_evidence.mjs": "tests/acceptance-timeout.test.mjs",
+  "ops/backlog_cli.mjs": ["tests/acceptance-timeout.test.mjs", "tests/backlog-lint.test.mjs"],
+  "lib/check-timeout.mjs": ["tests/acceptance-evidence.test.mjs", "tests/backlog-lint.test.mjs"],
+  "tests/helpers/ops-fixture.mjs": "tests/acceptance-timeout.test.mjs"
+}

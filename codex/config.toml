@@ -1,0 +1,13 @@
+# Codex user config that Orbit's install.sh writes when ~/.codex/config.toml does not exist.
+# After that install.sh manages notify and the input theme (opt out with ORBIT_INPUT_THEME=off).
+notify = ["__HOME__/.codex/orbit-notify.sh"]
+model = "gpt-6-astra"
+model_reasoning_effort = "high"
+plan_mode_reasoning_effort = "high"
+personality = "pragmatic"
+sandbox_mode = "danger-full-access"
+approval_policy = "on-request"
+approvals_reviewer = "auto_review"
+
+[features]
+prevent_idle_sleep = true

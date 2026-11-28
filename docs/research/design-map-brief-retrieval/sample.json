@@ -1,0 +1,557 @@
+{
+  "seed": 20261027,
+  "size": 24,
+  "eligible": 40,
+  "excluded": [
+    {
+      "pr": 772,
+      "reason": "no task id in branch"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "EN-MVOFH45QHRNO",
+      "prs": [
+        755
+      ],
+      "base": "1aca04fe1456d0f557f397ca9df7e5013e331361",
+      "file": "backlog/en-mvofh45qhrno.md",
+      "record": [
+        {
+          "code": "PH8F96B317760A7804B37A-S1-LIVE_FIXTURES_ISOLATED_STUBBED",
+          "verdict": "applied"
+        },
+        {
+          "code": "PHC89AEDAE85289AE7BBC2-S1-PREVIEW_LINES_WITHIN_WIDTH",
+          "verdict": "applied"
+        },
+        {
+          "code": "SAHP-13-RESOURCE_BASED_CONTRACTS_ADDITIVE",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "EN-MVOFH50MV0LE",
+      "prs": [
+        760
+      ],
+      "base": "1693be93a04a8444c2a2ac3c5b7bf0d3a178cd6b",
+      "file": "backlog/en-mvofh50mv0le.md",
+      "record": [
+        {
+          "code": "PHDE391E17FBC34F7534C7-S1-NO_DONE_FROM_PROCESS_EVENTS",
+          "verdict": "applied"
+        },
+        {
+          "code": "SEAG-13B-REALISM_OVER_ISOLATION",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "T-MVNF9MQ53O29",
+      "prs": [
+        776
+      ],
+      "base": "6ec87767f2168ce2c9dd8d5b17f8249f7acb64bc",
+      "file": "backlog/t-mvnf9mq53o29.md",
+      "record": [
+        {
+          "code": "PHC0B8AB999EAED1E46A02-S1-KILL_RECHECKS_CANDIDATES_BEFORE_SIGNAL",
+          "verdict": "applied"
+        },
+        {
+          "code": "SEAG-13B-STUBBING_APPROPRIATE_USE",
+          "verdict": "applied"
+        },
+        {
+          "code": "POSD-10-MASKING_VS_AGGREGATION_PLACEMENT",
+          "verdict": "applied"
+        },
+        {
+          "code": "RI-S001-CLOSE_CLEANUP_CAN_THROW",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "EN-MVPY9810IFI4",
+      "prs": [
+        791
+      ],
+      "base": "86f9e2b5181a4dcf463177f4eca4a4e536405d94",
+      "file": "backlog/en-mvpy9810ifi4.md",
+      "record": [
+        {
+          "code": "PH98AA6062E67EC3E00C05-S1-OPS_PANE_SCROLL_RESET",
+          "verdict": "not-applicable"
+        },
+        {
+          "code": "PH5DB647463606B69D97E9-S1-PANE_BEFORE_GENERATION_INTERMEDIATE_READ",
+          "verdict": "not-applicable"
+        },
+        {
+          "code": "DDIA-13C-PROPAGATE_CHANGES_TO_END_USER_DEVICES",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "EN-MVOFH5ALM0M1",
+      "prs": [
+        763
+      ],
+      "base": "0663415f8dc12a05581afb3e67c399f548a19c0a",
+      "file": "backlog/en-mvofh5alm0m1.md",
+      "record": [
+        {
+          "code": "PHB91278CA8AE6B0A304CC-S1-DECK_IDENTITY_BY_PROJECT",
+          "verdict": "applied"
+        },
+        {
+          "code": "SEAG-13B-REALISM_OVER_ISOLATION",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "T-MVOORT34MAGE",
+      "prs": [
+        754
+      ],
+      "base": "80804e32ebde4896be25f7c90a633ac572381d62",
+      "file": "backlog/t-mvoort34mage.md",
+      "record": [
+        {
+          "code": "PHCF86BCBC8DC0C63A66E0-S1-ACCEPTANCE_EVIDENCE_NON_GATING",
+          "verdict": "applied"
+        },
+        {
+          "code": "CLAG-02-INTEGRATION_TEST_BUILT_BINARY",
+          "verdict": "applied"
+        },
+        {
+          "code": "FDSD-04A-USE_DEPENDENCY_MANAGER_NOT_COPY_PASTE",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "T-MVQAUW6U1FIL",
+      "prs": [
+        799
+      ],
+      "base": "9fbe4cd8df361b1ff95ebb52be56028409c47a04",
+      "file": "backlog/t-mvqauw6u1fil.md",
+      "record": [
+        {
+          "code": "SDAE-23-EXTERNALIZE_CONFIGURATION",
+          "verdict": "applied"
+        },
+        {
+          "code": "SDAE-19-SERIOUS_BUG_PREVENTION_RULE",
+          "verdict": "applied"
+        },
+        {
+          "code": "PHD6400551DA98580181F8-S1-NAME_EMBED_INTERPRETER_IN_CONFIG",
+          "verdict": "not-applicable"
+        },
+        {
+          "code": "FDSD-04A-USE_DEPENDENCY_MANAGER_NOT_COPY_PASTE",
+          "verdict": "not-applicable"
+        }
+      ]
+    },
+    {
+      "id": "T-MVP2VB9D7743",
+      "prs": [
+        771
+      ],
+      "base": "f5f562c29ce701d9aa46d9a9d2e1a00feaaca71d",
+      "file": "backlog/t-mvp2vb9d7743.md",
+      "record": [
+        {
+          "code": "PHCF86BCBC8DC0C63A66E0-S1-ACCEPTANCE_EVIDENCE_NON_GATING",
+          "verdict": "not-applicable"
+        },
+        {
+          "code": "PH95034514F3DECC15F6DD-S1-CI_SUITE_GATES_LANDING",
+          "verdict": "applied"
+        },
+        {
+          "code": "CLAG-01-FLAGS_ADD_OPTIONS_WITHOUT_BREAKING_DEFAU",
+          "verdict": "applied"
+        },
+        {
+          "code": "CLAG-04-TEST_HELPER_WITH_CLEANUP",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "T-MVOC83S8KFZ0",
+      "prs": [
+        738
+      ],
+      "base": "da3d4b7e8385b0ba8f1fd31da02d081d97e20bee",
+      "file": "backlog/t-mvoc83s8kfz0.md",
+      "record": [
+        {
+          "code": "PH6F1EBF693DC3EFFA392F-S1-NODE_PRODUCER_RESTORES_TERMINAL_MODES",
+          "verdict": "applied"
+        },
+        {
+          "code": "PHAAC5B4F3A74C59E5F6D6-S1-RE_SOURCE_RESTORES_REAL_PROBE",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "BF-MVLIG1Q261YW",
+      "prs": [
+        761
+      ],
+      "base": "a23665fbc9ef2608c057cfa0c612af5721d1b3c3",
+      "file": "backlog/bf-mvlig1q261yw.md",
+      "record": [
+        {
+          "code": "PH92FC285B9F4454E9B0DA-S1-CLAUDE_LIVE_TAB_FIRST_TITLE_TIMEOUT",
+          "verdict": "applied"
+        },
+        {
+          "code": "SEAG-11-SIZE_AND_SCOPE_DISTINCT",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "T-MVNM3OW5DXBU",
+      "prs": [
+        737
+      ],
+      "base": "1cbe8c79dd6dd0c998b43ac6417c2d7ebdaaa1be",
+      "file": "backlog/t-mvnm3ow5dxbu.md",
+      "record": [
+        {
+          "code": "PH6E13FB167D455DD3D9F8-S1-OPS_LOG_VIEW_ONLY_RECENT_TAIL",
+          "verdict": "not-applicable"
+        },
+        {
+          "code": "PH8016FB826DBB19ADE17A-S1-GIT_MAINTENANCE_REMOVED_FOLDERS",
+          "verdict": "not-applicable"
+        },
+        {
+          "code": "PH522DAF79496BC56386F3-S1-EXTEND_HEADROOM_READERS_NOT_SENSOR",
+          "verdict": "not-applicable"
+        },
+        {
+          "code": "PHCAEBB0A600AD10CA1C59-S1-DEAD_SUPERVISOR_SHOWN_LIVE",
+          "verdict": "not-applicable"
+        }
+      ]
+    },
+    {
+      "id": "T-MVQ5MDSUCZAU",
+      "prs": [
+        793
+      ],
+      "base": "4dae5f19c55e27a7ffb6d175e91ecf47d4b8e587",
+      "file": "backlog/t-mvq5mdsuczau.md",
+      "record": [
+        {
+          "code": "SEAG-11-SIZE_AND_SCOPE_DISTINCT",
+          "verdict": "applied"
+        },
+        {
+          "code": "PHA2D4B19133C04F6A59D1-S1-MEMBER_EVENTS_WITHOUT_SLOT_METADATA",
+          "verdict": "not-applicable"
+        }
+      ]
+    },
+    {
+      "id": "T-MVP6HLRJ45LB",
+      "prs": [
+        775
+      ],
+      "base": "967d11b437b2da7650b8578e98b1f3459475c428",
+      "file": "backlog/t-mvp6hlrj45lb.md",
+      "record": [
+        {
+          "code": "DDIA-01A-SYSTEM_OF_RECORD_VS_DERIVED",
+          "verdict": "applied"
+        },
+        {
+          "code": "REF-10A-PRESERVE_WHOLE_OBJECT",
+          "verdict": "applied"
+        },
+        {
+          "code": "SEAG-13B-INTERACTION_TEST_STATE_CHANGING_ONLY",
+          "verdict": "applied"
+        },
+        {
+          "code": "PH16F17AACEDFDC22916F8-S1-MISSING_MAP_OMITS_BRIEF_LINES",
+          "verdict": "applied"
+        },
+        {
+          "code": "PH26A16B761CE29F16D4C1-S1-DOCS_NAME_MAP_KEYS",
+          "verdict": "applied"
+        },
+        {
+          "code": "PH0FFE4AA33B2FC2153847-S1-CACHE_BOUNDARY_WALL_CLOCK_FLAKE",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "NF-MVOFH4FU2X33",
+      "prs": [
+        756
+      ],
+      "base": "a24787e867abac33623eee8991181ae1d3237eac",
+      "file": "backlog/nf-mvofh4fu2x33.md",
+      "record": [
+        {
+          "code": "PH7A8B0428DD42FBB84996-S1-SEEDLING_PICKER_BARE_O_OPENS_NOTES",
+          "verdict": "applied"
+        },
+        {
+          "code": "MSAD-11A-HELP_SOS_GUIDELINES",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "BF-MVOJTWXUUT3B",
+      "prs": [
+        750
+      ],
+      "base": "4801a158de8069017e0597bb5c10d3ea9e639d0c",
+      "file": "backlog/bf-mvojtwxuut3b.md",
+      "record": [
+        {
+          "code": "PHCC4DFD7D700432793ACF-S1-STALE_INDEX_REBUILD_IN_MEMORY",
+          "verdict": "applied"
+        },
+        {
+          "code": "BNR-S001-STATIC_BENCHMARK_LIMITATIONS",
+          "verdict": "applied"
+        },
+        {
+          "code": "POSD-09-ELIMINATE_DUPLICATION_CAREFULLY",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "T-MVOQ597P4KA1",
+      "prs": [
+        757
+      ],
+      "base": "ffdcaec4c6027a3effeaa4f253a8c5cc165a9062",
+      "file": "backlog/t-mvoq597p4ka1.md",
+      "record": [
+        {
+          "code": "PH7953911B8A030BE3EA4E-S1-BACKLOG_CLI_CREATE_AND_CLOSE",
+          "verdict": "applied"
+        },
+        {
+          "code": "WELC-02-TESTS_DETECT_CHANGE",
+          "verdict": "applied"
+        },
+        {
+          "code": "SEAG-09-CONSISTENCY_AIDS_TOOLING",
+          "verdict": "applied"
+        },
+        {
+          "code": "CLAG-02-ERRORS_TO_STDERR_NONZERO_EXIT",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "BF-MVOB4CL1FNYB",
+      "prs": [
+        730
+      ],
+      "base": "2787fd85710e84dc5da7d7056b9f8875ed82506c",
+      "file": "backlog/bf-mvob4cl1fnyb.md",
+      "record": [
+        {
+          "code": "PHA93E2460DBAAD1FEF9E4-S1-ROUTE_EDIT_REFUSES_UNSAFE_LAYOUT",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "T-MVOJH3U2TSXU",
+      "prs": [
+        748
+      ],
+      "base": "ef1c5a426866a1bb70ee2dd45f715f2886603d78",
+      "file": "backlog/t-mvojh3u2tsxu.md",
+      "record": [
+        {
+          "code": "PH30DE816294D2972DFF9A-S1-CODEX_LITERAL_STANDS_FOR_MANY_FACTS",
+          "verdict": "applied"
+        },
+        {
+          "code": "AAPW-01B-AVOID_AI_VENDOR_LOCK_IN",
+          "verdict": "applied"
+        },
+        {
+          "code": "AAEG-02-NORMALIZE_DONT_FLATTEN_CLIENT",
+          "verdict": "applied"
+        },
+        {
+          "code": "AAC-S006-STUB_SHOULD_ECHO_INPUT",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "EN-MVPY984P6XUS",
+      "prs": [
+        790
+      ],
+      "base": "e5da9f6cfb99827bd8031ec1873a2be8c22f6ea6",
+      "file": "backlog/en-mvpy984p6xus.md",
+      "record": [
+        {
+          "code": "PH3674B0E89ACF27E4AB5A-S1-CHANGE_PROBE_OVER_LONGER_TIMER",
+          "verdict": "applied"
+        },
+        {
+          "code": "PHE30DF37AA6AB9FAF457C-S1-INDEPENDENT_LOAD_WATCHER",
+          "verdict": "applied"
+        },
+        {
+          "code": "DDIA-13C-PROPAGATE_CHANGES_TO_END_USER_DEVICES",
+          "verdict": "not-applicable"
+        }
+      ]
+    },
+    {
+      "id": "T-MVP0WDNLFNWW",
+      "prs": [
+        766
+      ],
+      "base": "eb4b1103b6d4c8a783267103573584c7b7524762",
+      "file": "backlog/t-mvp0wdnlfnww.md",
+      "record": [
+        {
+          "code": "PH748AA4E69DC74FB437CD-S1-EARLY_READINESS_CONSUMED_TITLE_BUDGET",
+          "verdict": "applied"
+        },
+        {
+          "code": "SEAG-13B-PREFER_REAL_IMPLEMENTATIONS",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "RS-MVNHYCNWB8M8",
+      "prs": [
+        731
+      ],
+      "base": "b233ed1792edd5d964af08af8a0c72ad889707e7",
+      "file": "backlog/rs-mvnhycnwb8m8.md",
+      "record": [
+        {
+          "code": "AAEG-16-THREE_UX_SURFACES",
+          "verdict": "applied"
+        },
+        {
+          "code": "AAPW-04A-SEMANTIC_ACCESSIBLE_HTML_PROMPTING",
+          "verdict": "applied"
+        },
+        {
+          "code": "SDAE-01-TEN_STEP_SPEC_WORKFLOW",
+          "verdict": "applied"
+        },
+        {
+          "code": "SDAE-05-GIVEN_WHEN_THEN_CRITERIA",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "EN-MVOFH4QCJVDX",
+      "prs": [
+        758
+      ],
+      "base": "2edf258db33564f07d22c6c4a58edd5e2a2d2b09",
+      "file": "backlog/en-mvofh4qcjvdx.md",
+      "record": [
+        {
+          "code": "PHB1E386FE5AC641AE1C4A-S1-COLOUR_ESCAPES_SCATTERED_ACROSS_SURFACES",
+          "verdict": "applied"
+        },
+        {
+          "code": "PH5832C585D431F38316F1-S1-ESCAPE_LED_LINES_LEFT_ALONE",
+          "verdict": "applied"
+        },
+        {
+          "code": "MSAD-10A-COLOR_AFTER_FORMAT",
+          "verdict": "applied"
+        },
+        {
+          "code": "SEAG-13B-PREFER_REAL_IMPLEMENTATIONS",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "T-MVP5ADEIURL5",
+      "prs": [
+        774
+      ],
+      "base": "a7b87be3fd0e5708d2c89f73578aca6c89ef80f2",
+      "file": "backlog/t-mvp5adeiurl5.md",
+      "record": [
+        {
+          "code": "PH470130A121B8BA1DE751-S1-DESCENDANT_CLEANUP_ON_TIMEOUT_CONVENTION",
+          "verdict": "applied"
+        },
+        {
+          "code": "PP-08-POLICY_IS_METADATA",
+          "verdict": "applied"
+        },
+        {
+          "code": "CLAG-06B-MOCK_TIMEOUT_SIMULATION",
+          "verdict": "applied"
+        },
+        {
+          "code": "SEAG-13B-PREFER_REAL_IMPLEMENTATIONS",
+          "verdict": "applied"
+        }
+      ]
+    },
+    {
+      "id": "T-MVP7ZHS4YRQQ",
+      "prs": [
+        779
+      ],
+      "base": "950106778cb8d4b081d4deb4f97e2810a801c87d",
+      "file": "backlog/t-mvp7zhs4yrqq.md",
+      "record": [
+        {
+          "code": "PH5F403B1973082B92FE30-S1-SIMILAR_DESIGN_MAP_CLEANUP_FAILURE",
+          "verdict": "not-applicable"
+        },
+        {
+          "code": "DDIA-09C-DST_TESTS_REAL_CODE",
+          "verdict": "applied"
+        },
+        {
+          "code": "POSD-09-ELIMINATE_DUPLICATION_CAREFULLY",
+          "verdict": "not-applicable"
+        },
+        {
+          "code": "AAPM-S009-TIMEOUT_CANCELLATION_CLEANUP",
+          "verdict": "applied"
+        }
+      ]
+    }
+  ]
+}

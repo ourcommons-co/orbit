@@ -1,0 +1,4 @@
+{
+  "docs/research/morse-codex-steer/probe.mjs": "tests/morse-codex-steer.test.mjs",
+  "lib/morse/claude.mjs": "tests/morse-codex-steer.test.mjs"
+}

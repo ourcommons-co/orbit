@@ -1,0 +1,10 @@
+{
+  "bin/orbit": "tests/freeze.test.mjs",
+  "chain/start.mjs": "tests/freeze.test.mjs",
+  "lib/adopt.mjs": "tests/freeze.test.mjs",
+  "ops/ops_menu.zsh": "tests/freeze.test.mjs",
+  "ops/backlog_refresh.mjs": "tests/freeze.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/freeze.test.mjs",
+  "tests/helpers/child-status.mjs": "tests/freeze.test.mjs",
+  "tests/helpers/hermetic-git.mjs": "tests/freeze.test.mjs"
+}

@@ -1,0 +1,21 @@
+{
+  "about": "List prices for chain/usage.mjs, in US dollars per million tokens, keyed by model id prefix (the longest matching prefix wins). A model not listed is priced null, never guessed. Anthropic's first-party API rates as of 2026-10-06: a cache write is 1.25x input for the 5-minute TTL and 2x for the 1-hour TTL. Fast mode is not priced. A plan's real bill can differ (a subscription, a partner platform, a discount): a cost from this table is an estimate. Gemini 4 rows are Google's Gemini API Standard paid-tier rates (https://aistudio.google.com/docs/pricing, read 2026-11-26), thinking tokens billed as output; Carbon at its rate from 2026-12-01, the higher of the two then published. Gemini has no billed cache write, so both write rates are its input rate and go unused.",
+  "models": {
+    "claude-fable-5-1": { "input": 10, "cache_write_5m": 12.5, "cache_write_1h": 20, "cache_read": 0.25, "output": 50 },
+    "claude-mythos-5-1": { "input": 10, "cache_write_5m": 12.5, "cache_write_1h": 20, "cache_read": 0.25, "output": 50 },
+    "claude-fable-5": { "input": 10, "cache_write_5m": 12.5, "cache_write_1h": 20, "cache_read": 1, "output": 50 },
+    "claude-mythos-5": { "input": 10, "cache_write_5m": 12.5, "cache_write_1h": 20, "cache_read": 1, "output": 50 },
+    "claude-opus-5-5": { "input": 4, "cache_write_5m": 5, "cache_write_1h": 8, "cache_read": 0.2, "output": 20 },
+    "claude-opus-5": { "input": 5, "cache_write_5m": 6.25, "cache_write_1h": 10, "cache_read": 0.5, "output": 25 },
+    "claude-opus-4-8": { "input": 5, "cache_write_5m": 6.25, "cache_write_1h": 10, "cache_read": 0.5, "output": 25 },
+    "claude-opus-4-7": { "input": 5, "cache_write_5m": 6.25, "cache_write_1h": 10, "cache_read": 0.5, "output": 25 },
+    "claude-opus-4-6": { "input": 5, "cache_write_5m": 6.25, "cache_write_1h": 10, "cache_read": 0.5, "output": 25 },
+    "claude-sonnet-5-5": { "input": 2, "cache_write_5m": 2.5, "cache_write_1h": 4, "cache_read": 0.2, "output": 10 },
+    "claude-sonnet-5": { "input": 2, "cache_write_5m": 2.5, "cache_write_1h": 4, "cache_read": 0.2, "output": 10 },
+    "claude-sonnet-4-6": { "input": 3, "cache_write_5m": 3.75, "cache_write_1h": 6, "cache_read": 0.3, "output": 15 },
+    "claude-haiku-4-5": { "input": 1, "cache_write_5m": 1.25, "cache_write_1h": 2, "cache_read": 0.1, "output": 5 },
+    "gemini-4-neon": { "input": 3, "cache_write_5m": 3, "cache_write_1h": 3, "cache_read": 0.15, "output": 15 },
+    "gemini-4-carbon": { "input": 4, "cache_write_5m": 4, "cache_write_1h": 4, "cache_read": 0.2, "output": 20 },
+    "gemini-4-hydrogen": { "input": 1.5, "cache_write_5m": 1.5, "cache_write_1h": 1.5, "cache_read": 0.075, "output": 7.5 }
+  }
+}

@@ -1,0 +1,59 @@
+---
+id: EN-MWYQJ5VS8AMC
+title: Isolate remaining brainstorm test subprocess environments
+type: EN
+kind: refactor
+status: TODO
+owner: agent
+stream: implement
+points: 2
+depends_on: []
+blocked_reason: null
+created: 2026-11-27
+origin: { by: agent, run: bf-mwrsqzb0k6sp-20261127T084203Z-7332, unit: 1 }
+spec:
+  inputs:
+    - { kind: path, ref: tests/ops-brainstorm.test.mjs }
+    - { kind: path, ref: tests/helpers/hermetic-env.mjs }
+  outputs:
+    - { kind: path, ref: tests/ops-brainstorm.test.mjs, ac: [AC1] }
+  effects:
+    writes: [tests/ops-brainstorm.test.mjs]
+    changes: []
+  capabilities:
+    required: [node-tests]
+    tier_hint: standard
+  consequence: low
+  complexity: ordinary
+acceptance_criteria:
+  - id: AC1
+    covers: behaviour-unchanged
+    text: "Remaining brainstorm agent-guard and seedling metadata Node children construct environments with hermeticEnv; existing status, path-safety and diagnostic assertions pass unchanged, including with inherited conflicting color settings. A source-level pin prevents these calls from losing their explicit env."
+    check:
+      command: "env NO_COLOR=1 FORCE_COLOR=1 node --test tests/ops-brainstorm.test.mjs"
+      expected_exit: 0
+      timeout_s: 300
+  - id: AC2
+    covers: suite-green
+    text: The whole suite passes.
+    check:
+      command: npm test
+      expected_exit: 0
+---
+
+Sibling search for BF-MWRSQZB0K6SP found agent-guard and seedling metadata Node test children without explicit env in tests/ops-brainstorm.test.mjs. Build their environments with hermeticEnv and pin isolation without changing runtime behavior.
+
+
+## Evidence and scope
+
+BF-MWRSQZB0K6SP's sibling search found `agent-guard`'s spawnExited call and the
+seedling metadata race test's Node script call without env. Other child calls in this file also omit env;
+audit these and distinguish shell-only utilities from Node invocations while keeping runtime code unchanged.
+This is follow-up isolation work, not a demonstrated change in the runtime guard's decisions.
+
+## Tests that prove it
+
+Keep tests/ops-brainstorm.test.mjs's existing guard refusal, success and seedling metadata safety assertions
+unchanged. Add a source-level pin for explicit child environments, using tests/ops-backlog.test.mjs's
+one hand-out rule pattern as the refactor template suggests. Run the complete file under inherited
+NO_COLOR=1 and FORCE_COLOR=1, plus the affected tests; the whole suite is verified through CI.

@@ -1,0 +1,80 @@
+{
+  "task": "RS-MV82KBJH6R1B",
+  "registered_at": "2026-10-14T17:06:41.487Z",
+  "configuration": {
+    "candidate_scope": "held_out_only",
+    "fusion": "reciprocal-rank-k60",
+    "embed": {
+      "model": "intfloat/e5-base-v2",
+      "revision": "f52bf8ec8c7124536f0efb74aca902b2995e5bcd",
+      "queryPrefix": "query: ",
+      "passagePrefix": "passage: "
+    },
+    "rerank": {
+      "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+      "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+      "k": 50
+    },
+    "device": "cpu",
+    "threads": 1,
+    "warmup_query": "Offline retrieval warmup.",
+    "baseline": "recorded results.json"
+  },
+  "runtime": {
+    "python": "3.13.14",
+    "packages": {
+      "torch": "2.14.1",
+      "transformers": "5.19.0",
+      "sentence-transformers": "6.1.0"
+    },
+    "models": {
+      "intfloat/e5-base-v2": {
+        "revision": "f52bf8ec8c7124536f0efb74aca902b2995e5bcd",
+        "digests": {
+          "1_Pooling/config.json": "f586ab6c734af7b8d14d898bfa7faa886f23b46f86dd1730514309893af13d75",
+          "README.md": "127d92b493963c5e7f74fcad5190546e19e404e5ff5b5c0c606dbcda57ca530e",
+          "config.json": "01cc39aa39538a8179aa131c8a16adc03b506c92009f091502e4eb0c702f5f78",
+          "model.safetensors": "d0d559c47d5f71b1d280b13b62a2657f3e3bc70c0786f9ab91a36545e6a8f693",
+          "modules.json": "c6e29747481e8b5dd2b58401966aeac910de39092f90cda9a704b1545f902b04",
+          "sentence_bert_config.json": "948201d8329907aae938fa62f9ceeed53f5694dacc2b87b9f3b78b37ee986529",
+          "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+          "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+          "tokenizer_config.json": "ae83fa6ca0333117ff12606020af925d648667ef70d92ff7f27d781ba0ca4544",
+          "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+        }
+      },
+      "cross-encoder/ms-marco-MiniLM-L-6-v2": {
+        "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+        "digests": {
+          "config.json": "380e02c93f431831be65d99a4e7e5f67c133985bf2e77d9d4eba46847190bacc",
+          "model.safetensors": "821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae",
+          "special_tokens_map.json": "3c3507f36dff57bce437223db3b3081d1e2b52ec3e56ee55438193ecb2c94dd6",
+          "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+          "tokenizer_config.json": "a5c2e5a7b1a29a0702cd28c08a399b5ecc110c263009d17f7e3b415f25905fd8",
+          "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+        }
+      }
+    }
+  },
+  "digests": {
+    "docs/research/design-map-retrieval/queries.json": "de332b002de982eac773e051f4c334b51489d22dac4cd6905c7af38cfe312649",
+    "docs/research/design-map-retrieval/labels.json": "287d6a4395f6dd6e3f17cf574f4c2bfa97646cee6e4868a3cc5dac3a23717e62",
+    "docs/research/design-map-retrieval/results.json": "8c9e51b8386bf32c5ac88fe7a79309fc01e5542b544af280044eb85b3991ec15",
+    "docs/research/design-map-retrieval/evaluate.mjs": "8f41a2b474e1573576f2a22d9c330897ddc21fb033c60c805c10260508bb281b",
+    "ops/design_map.mjs": "7ecb51d6be0f13a4f9e2a2e0f1e66cba1006d09a2b5953732f38573f0d3b8828",
+    "ops/design_map_embeddings.mjs": "b3ad1d90fb8df0cbd8a9af59ca09b93f2582bd475b8d2e9c2665680c8ea380ac",
+    "ops/design_map_vectors.mjs": "0559f25d93c9a831271c3654191283ce4772881e5e217402b52a3e009f732684",
+    "ops/design_map_embed.py": "0ec11d6bb434fb62407a09c55348be9d157bb228f57f062df21630e69c11fc8b",
+    "ops/design_map_rerank.mjs": "b70019da221e2039400a25c368edb916ee73b92eaa2656be72307521277ca573",
+    "ops/design_map_rerank.py": "3cd47c7a0ca2487c7065de62fe6c5b35b46b5baca26080ccf495d9f7fdae9bb6",
+    "ops/design_map_resident.mjs": "4332cf3617eb5c69150e6653f9f053427c6c821b3db57799ed68232e5c1dea13",
+    "ops/design_map_confined.mjs": "25b86bc0b92a0654acbe0156eff2416df859da20dcf5b10c2207d76e9c651d04",
+    "ops/design_map_sources.mjs": "4bc87eaf1e26934a1c0d066060cc26639b891b77de3fc646bc0f3778e4f98d5d",
+    "ops/design_map_segment.mjs": "1c55ac26c0df63a8392260940462e4bf0ba41fe30ebed01f5482e8bbe5c96bbc",
+    "ops/design_map_rfc.mjs": "50f7151e560c83cbcdc7de8876dda18f930096ee79caf81972f54931902645f7",
+    "plugin/lib/config.mjs": "b6eb558c74a37f8735cb659502a263cbd331ac37ed52f586736e8e60576affdd",
+    "plugin/lib/state.mjs": "a9bbbe0c77d57ab09d64ee3f0d4321674f53e84ea2b1d637d0bd3a2d56b8b794",
+    "plugin/lib/paths.mjs": "f91e123a6098ca39548e17ca2ab8b746d9ab52c2c01ef2fc879ae3e9d940aa60",
+    "package-lock.json": "aeb2807b1643aec25de9ad3f4416735cefff38d3a4204e784cc76f07e85cc75c"
+  }
+}

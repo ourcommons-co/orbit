@@ -1,0 +1,1 @@
+- After the next `orbit update`, Router activation refuses to outlive a copied DeepSeek or Reflection paid bound (including free allowances); use the suggested shorter `--days` or renew the bound in settings. Earlier TypeSafe or G1 expiry warns about lost Jev advice or fixed routing.

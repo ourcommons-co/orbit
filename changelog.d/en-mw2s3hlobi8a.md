@@ -1,0 +1,1 @@
+- The next `orbit update` makes child route inputs read-only and records guarded child decisions, qualified fallbacks and durable holds under the launcher's existing grant. Use `router.mode: fixed` to keep child selection unchanged.

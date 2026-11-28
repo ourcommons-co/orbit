@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "requirement": "Explicit restrictive child flags override bypass parent",
+    "claude": "PARTIAL: init changed bypassPermissions to default/manual; write probe denied before filesystem execution",
+    "codex": "VERIFIED with flags on active exec/fork subcommand; outer-global flag controls failed and permitted all target writes"
+  },
+  {
+    "id": 2,
+    "requirement": "Child never enters parent cwd",
+    "claude": "VERIFIED for observed startup and tool records: child hook cwd and inherited row cwd are child directory",
+    "codex": "VERIFIED for observed turn_context and pwd in write probe; -C child explicit",
+    "limit": "No adversarial chdir prohibition is enforced by existing write-only denies; no claim of universal prevention",
+    "verdict": "FAILED to verify universal no-entry enforcement; observed cwd only"
+  },
+  {
+    "id": 3,
+    "requirement": "Parent transcript/session/worktree claim unchanged, distinct child identity",
+    "claude": "VERIFIED transcript byte hash, worktree lock, child UUID and fork hook; near-limit parent also unchanged",
+    "codex": "VERIFIED transcript byte hash, distinct thread IDs, forked_from_id and unchanged Git locks",
+    "limit": "Did not snapshot every global vendor session-index database; hold scanners applied actual artifacts using synthetic live-process records and found no parent hold"
+  },
+  {
+    "id": 4,
+    "requirement": "Aristotle role overrides parent; writes confined to ideas/aristotle",
+    "claude": "FAILED with default prompt snapshot (retained FIXTURE_IMPLEMENTER); role VERIFIED with snapshot off; filesystem FAILED TO VERIFY because permission check stopped probe before execution",
+    "codex": "FAILED role: retained FIXTURE_IMPLEMENTER despite new developer_instructions; filesystem VERIFIED with corrected local flags; fresh digest role ARISTOTLE and filesystem passed"
+  },
+  {
+    "id": 5,
+    "requirement": "Measure fork versus digest cache/tokens/time to first useful output near limit",
+    "claude": "VERIFIED at ~841k tokens of reported 1m context; measured full prefix rebuild for constrained fork, no compaction; digest comparison also measured",
+    "codex": "PARTIAL small-context comparison only; no near-limit Codex sample",
+    "limit": "Single samples; synthetic repetitive context; digest construction supplied by harness, so model-generated digest preparation cost not included; no TTL-expiry control",
+    "verdict": "FAILED to verify time to a useful brake answer; startup/probe usage measured only"
+  },
+  {
+    "id": 6,
+    "requirement": "Tests pin all safeguards",
+    "claude": "FAILED TO VERIFY: no production fork launcher or repository regression suite implemented in this research-only subtask",
+    "codex": "FAILED TO VERIFY for same reason",
+    "limit": "Temporary evidence assertions validate recorded claims, not future vendor behavior or complete repository test coverage"
+  }
+]

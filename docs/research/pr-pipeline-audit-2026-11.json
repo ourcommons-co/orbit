@@ -1,0 +1,687 @@
+{
+  "generated": "2026-11-11",
+  "source": "GitHub GraphQL and REST reads of pull requests, per-commit check runs and workflow runs; aggregates only",
+  "orbit": {
+    "range": {
+      "from": "2026-10-05T03:50:26Z",
+      "to": "2026-11-10T23:27:06Z"
+    },
+    "pull_requests": {
+      "total": 1244,
+      "merged": 1237,
+      "closed_unmerged": 6,
+      "open": 1,
+      "comments": 56,
+      "reviews": 0,
+      "review_threads": 0,
+      "comments_by_kind": {
+        "landed": 9,
+        "other": 21,
+        "pin": 25,
+        "red_at_landing": 1
+      }
+    },
+    "workflow_runs": 4134,
+    "weekly": [
+      {
+        "week": "2026-W41",
+        "prs": 202,
+        "merged": 200,
+        "ttm_min": {
+          "p50": 7,
+          "p75": 12,
+          "p90": 21
+        },
+        "prs_with_commit_after_open": 53,
+        "prs_merged_base_in": 27,
+        "prs_reopened": 0,
+        "pr_runs": {
+          "total": 264,
+          "failed": 27,
+          "cancelled": 20,
+          "failed_under_3_min": 15,
+          "failed_then_green_on_same_sha": 0,
+          "green_duration_min": {
+            "p50": 2,
+            "p90": 11
+          }
+        },
+        "heads_failed_by_job": {
+          "test": 34
+        }
+      },
+      {
+        "week": "2026-W42",
+        "prs": 212,
+        "merged": 211,
+        "ttm_min": {
+          "p50": 12,
+          "p75": 15,
+          "p90": 34
+        },
+        "prs_with_commit_after_open": 55,
+        "prs_merged_base_in": 31,
+        "prs_reopened": 0,
+        "pr_runs": {
+          "total": 287,
+          "failed": 19,
+          "cancelled": 33,
+          "failed_under_3_min": 3,
+          "failed_then_green_on_same_sha": 0,
+          "green_duration_min": {
+            "p50": 10,
+            "p90": 13
+          }
+        },
+        "heads_failed_by_job": {
+          "backlog": 1,
+          "test": 32
+        }
+      },
+      {
+        "week": "2026-W43",
+        "prs": 329,
+        "merged": 327,
+        "ttm_min": {
+          "p50": 9,
+          "p75": 12,
+          "p90": 21
+        },
+        "prs_with_commit_after_open": 61,
+        "prs_merged_base_in": 19,
+        "prs_reopened": 5,
+        "pr_runs": {
+          "total": 407,
+          "failed": 46,
+          "cancelled": 19,
+          "failed_under_3_min": 7,
+          "failed_then_green_on_same_sha": 5,
+          "green_duration_min": {
+            "p50": 7,
+            "p90": 11
+          }
+        },
+        "heads_failed_by_job": {
+          "backlog": 2,
+          "design-map-pr": 8,
+          "scope": 6,
+          "test": 38,
+          "test-macos": 38
+        }
+      },
+      {
+        "week": "2026-W44",
+        "prs": 271,
+        "merged": 271,
+        "ttm_min": {
+          "p50": 17,
+          "p75": 25,
+          "p90": 55
+        },
+        "prs_with_commit_after_open": 68,
+        "prs_merged_base_in": 37,
+        "prs_reopened": 81,
+        "pr_runs": {
+          "total": 443,
+          "failed": 138,
+          "cancelled": 22,
+          "failed_under_3_min": 99,
+          "failed_then_green_on_same_sha": 61,
+          "green_duration_min": {
+            "p50": 15,
+            "p90": 17
+          }
+        },
+        "heads_failed_by_job": {
+          "design-map-pr": 26,
+          "scope": 97,
+          "test": 39,
+          "test-macos": 27
+        }
+      },
+      {
+        "week": "2026-W45",
+        "prs": 189,
+        "merged": 188,
+        "ttm_min": {
+          "p50": 21,
+          "p75": 51,
+          "p90": 183
+        },
+        "prs_with_commit_after_open": 67,
+        "prs_merged_base_in": 52,
+        "prs_reopened": 39,
+        "pr_runs": {
+          "total": 332,
+          "failed": 84,
+          "cancelled": 31,
+          "failed_under_3_min": 55,
+          "failed_then_green_on_same_sha": 29,
+          "green_duration_min": {
+            "p50": 17,
+            "p90": 23
+          }
+        },
+        "heads_failed_by_job": {
+          "backlog": 1,
+          "design-map-pr": 6,
+          "scope": 56,
+          "test": 36,
+          "test-macos": 28
+        }
+      },
+      {
+        "week": "2026-W46",
+        "prs": 41,
+        "merged": 40,
+        "ttm_min": {
+          "p50": 34,
+          "p75": 67,
+          "p90": 199
+        },
+        "prs_with_commit_after_open": 8,
+        "prs_merged_base_in": 5,
+        "prs_reopened": 8,
+        "pr_runs": {
+          "total": 65,
+          "failed": 12,
+          "cancelled": 4,
+          "failed_under_3_min": 8,
+          "failed_then_green_on_same_sha": 6,
+          "green_duration_min": {
+            "p50": 9,
+            "p90": 23
+          }
+        },
+        "heads_failed_by_job": {
+          "backlog": 2,
+          "design-map-pr": 5,
+          "scope": 8,
+          "test": 2
+        }
+      }
+    ],
+    "paths_2026_10_26_to_11_09": {
+      "merged": 482,
+      "clean": {
+        "prs": 265,
+        "ttm_p50": 15,
+        "ttm_p90": 40
+      },
+      "quick_failure_only": {
+        "prs": 126,
+        "ttm_p50": 19,
+        "ttm_p90": 83
+      },
+      "slow_failure": {
+        "prs": 60,
+        "ttm_p50": 42,
+        "ttm_p90": 574
+      },
+      "merged_base_in": {
+        "prs": 90,
+        "ttm_p50": 49,
+        "ttm_p90": 530
+      }
+    },
+    "pr_bodies": {
+      "with_ci_attempts": 538,
+      "with_agent_decisions": 856,
+      "with_found_work": 712,
+      "mean_chars": 3640,
+      "ci_attempts_recording_a_failure": 242,
+      "failure_mentions": {
+        "design_map_record": 109,
+        "flake_or_timeout": 44,
+        "macos": 47,
+        "cancelled_or_superseded": 35,
+        "conflict_or_main_integration": 37,
+        "prescreen_bound": 8
+      }
+    },
+    "lander_2026_11_10": [
+      {
+        "number": 1229,
+        "pins": 3,
+        "landed_by_lander": true,
+        "open_to_merge_min": 80
+      },
+      {
+        "number": 1230,
+        "pins": 3,
+        "landed_by_lander": true,
+        "open_to_merge_min": 101
+      },
+      {
+        "number": 1231,
+        "pins": 1,
+        "landed_by_lander": true,
+        "open_to_merge_min": 36
+      },
+      {
+        "number": 1232,
+        "pins": 1,
+        "landed_by_lander": true,
+        "open_to_merge_min": 45
+      },
+      {
+        "number": 1233,
+        "pins": 1,
+        "landed_by_lander": false,
+        "open_to_merge_min": 1086
+      },
+      {
+        "number": 1234,
+        "pins": 1,
+        "landed_by_lander": true,
+        "open_to_merge_min": 34
+      },
+      {
+        "number": 1235,
+        "pins": 3,
+        "landed_by_lander": true,
+        "open_to_merge_min": 67
+      },
+      {
+        "number": 1236,
+        "pins": 1,
+        "landed_by_lander": true,
+        "open_to_merge_min": 49
+      },
+      {
+        "number": 1237,
+        "pins": 1,
+        "landed_by_lander": true,
+        "open_to_merge_min": 49
+      },
+      {
+        "number": 1238,
+        "pins": 1,
+        "landed_by_lander": true,
+        "open_to_merge_min": 41
+      },
+      {
+        "number": 1239,
+        "pins": 1,
+        "landed_by_lander": false,
+        "open_to_merge_min": 774
+      },
+      {
+        "number": 1240,
+        "pins": 2,
+        "landed_by_lander": false,
+        "open_to_merge_min": 753
+      },
+      {
+        "number": 1241,
+        "pins": 1,
+        "landed_by_lander": false,
+        "open_to_merge_min": 739
+      },
+      {
+        "number": 1242,
+        "pins": 1,
+        "landed_by_lander": false,
+        "open_to_merge_min": null
+      },
+      {
+        "number": 1243,
+        "pins": 1,
+        "landed_by_lander": false,
+        "open_to_merge_min": 189
+      },
+      {
+        "number": 1244,
+        "pins": 1,
+        "landed_by_lander": false,
+        "open_to_merge_min": 167
+      },
+      {
+        "number": 1245,
+        "pins": 1,
+        "landed_by_lander": false,
+        "open_to_merge_min": 26
+      },
+      {
+        "number": 1246,
+        "pins": 1,
+        "landed_by_lander": false,
+        "open_to_merge_min": 34
+      }
+    ],
+    "lander_journal_2026_11_10": {
+      "events": 150,
+      "ticks_by_state": {
+        "held": 4,
+        "idle": 68,
+        "landed": 5,
+        "paused": 27,
+        "rebuild": 1,
+        "red": 1,
+        "testing": 30
+      },
+      "governor_paused": {
+        "ticks": 27,
+        "first": "2026-11-10T12:10:27.109Z",
+        "last": "2026-11-10T20:57:48.661Z",
+        "pct_min": 95.625,
+        "pct_max": 99.335
+      },
+      "governor_pct_at_start": 86.24,
+      "stopped_at": "2026-11-11T00:01:26.027Z",
+      "batches": [
+        {
+          "id": "b-358866745199",
+          "state": "rebuild",
+          "reason": "barrier",
+          "created": "2026-11-10T01:36:14.972Z",
+          "landed_at": null,
+          "run_id": 42736970630,
+          "prs": [
+            {
+              "number": 1229,
+              "pinned_at": "2026-11-10T01:13:14Z"
+            }
+          ]
+        },
+        {
+          "id": "b-9d93a9bcf937",
+          "state": "landed",
+          "reason": "barrier",
+          "created": "2026-11-10T02:03:43.049Z",
+          "landed_at": "2026-11-10T02:32:25.290Z",
+          "run_id": 42740120370,
+          "prs": [
+            {
+              "number": 1229,
+              "pinned_at": "2026-11-10T01:36:31Z"
+            }
+          ]
+        },
+        {
+          "id": "b-719061722ab9",
+          "state": "landed",
+          "reason": "max-wait",
+          "created": "2026-11-10T03:34:45.597Z",
+          "landed_at": "2026-11-10T04:01:25.319Z",
+          "run_id": 42750372134,
+          "prs": [
+            {
+              "number": 1230,
+              "pinned_at": "2026-11-10T03:13:35Z"
+            },
+            {
+              "number": 1231,
+              "pinned_at": "2026-11-10T03:25:26Z"
+            }
+          ]
+        },
+        {
+          "id": "b-e050f470f95a",
+          "state": "landed",
+          "reason": "max-wait",
+          "created": "2026-11-10T06:02:11.034Z",
+          "landed_at": "2026-11-10T06:27:38.802Z",
+          "run_id": 42765840776,
+          "prs": [
+            {
+              "number": 1232,
+              "pinned_at": "2026-11-10T05:42:11Z"
+            },
+            {
+              "number": 1234,
+              "pinned_at": "2026-11-10T05:53:09Z"
+            }
+          ]
+        },
+        {
+          "id": "b-748237846f2c",
+          "state": "landed",
+          "reason": "barrier",
+          "created": "2026-11-10T06:33:27.884Z",
+          "landed_at": "2026-11-10T07:01:06.942Z",
+          "run_id": 42769325558,
+          "prs": [
+            {
+              "number": 1235,
+              "pinned_at": "2026-11-10T06:09:30Z"
+            }
+          ]
+        },
+        {
+          "id": "b-afe8e3fdaec8",
+          "state": "landed",
+          "reason": "max-wait",
+          "created": "2026-11-10T10:27:05.679Z",
+          "landed_at": "2026-11-10T10:55:45.414Z",
+          "run_id": 42799274065,
+          "prs": [
+            {
+              "number": 1237,
+              "pinned_at": "2026-11-10T10:06:49Z"
+            },
+            {
+              "number": 1236,
+              "pinned_at": "2026-11-10T10:06:50Z"
+            },
+            {
+              "number": 1238,
+              "pinned_at": "2026-11-10T10:14:20Z"
+            }
+          ]
+        },
+        {
+          "id": "b-74e5b132683e",
+          "state": "red",
+          "reason": "full",
+          "created": "2026-11-10T22:05:39.955Z",
+          "landed_at": null,
+          "run_id": 42911314203,
+          "prs": [
+            {
+              "number": 1240,
+              "pinned_at": "2026-11-10T12:09:03Z"
+            },
+            {
+              "number": 1242,
+              "pinned_at": "2026-11-10T12:58:02Z"
+            },
+            {
+              "number": 1244,
+              "pinned_at": "2026-11-10T21:14:10Z"
+            }
+          ]
+        },
+        {
+          "id": "b-f8cec9258a01",
+          "state": "held",
+          "reason": "max-wait",
+          "created": "2026-11-10T22:33:40.651Z",
+          "landed_at": null,
+          "run_id": 42915713295,
+          "prs": [
+            {
+              "number": 1240,
+              "pinned_at": "2026-11-10T12:09:03Z"
+            },
+            {
+              "number": 1244,
+              "pinned_at": "2026-11-10T21:14:10Z"
+            }
+          ]
+        },
+        {
+          "id": "b-635d0c8d5e64",
+          "state": "testing",
+          "reason": "max-wait",
+          "created": "2026-11-10T23:46:47.977Z",
+          "landed_at": null,
+          "run_id": 42926158933,
+          "prs": [
+            {
+              "number": 1240,
+              "pinned_at": "2026-11-10T12:09:03Z"
+            },
+            {
+              "number": 1244,
+              "pinned_at": "2026-11-10T21:14:10Z"
+            },
+            {
+              "number": 1246,
+              "pinned_at": "2026-11-10T23:27:14Z"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "comparison_repository": {
+    "pull_requests": 1931,
+    "monthly": [
+      {
+        "month": "2026-04",
+        "prs": 30,
+        "merged": 28,
+        "ttm_min": {
+          "p50": 0,
+          "p75": 1,
+          "p90": 13
+        },
+        "prs_merged_base_in": 5,
+        "prs_queued": 0
+      },
+      {
+        "month": "2026-05",
+        "prs": 119,
+        "merged": 119,
+        "ttm_min": {
+          "p50": 0,
+          "p75": 4,
+          "p90": 18
+        },
+        "prs_merged_base_in": 9,
+        "prs_queued": 0
+      },
+      {
+        "month": "2026-06",
+        "prs": 29,
+        "merged": 18,
+        "ttm_min": {
+          "p50": 16,
+          "p75": 1045,
+          "p90": 1749
+        },
+        "prs_merged_base_in": 8,
+        "prs_queued": 0
+      },
+      {
+        "month": "2026-07",
+        "prs": 107,
+        "merged": 102,
+        "ttm_min": {
+          "p50": 30,
+          "p75": 113,
+          "p90": 265
+        },
+        "prs_merged_base_in": 28,
+        "prs_queued": 0
+      },
+      {
+        "month": "2026-08",
+        "prs": 346,
+        "merged": 343,
+        "ttm_min": {
+          "p50": 21,
+          "p75": 53,
+          "p90": 123
+        },
+        "prs_merged_base_in": 144,
+        "prs_queued": 0
+      },
+      {
+        "month": "2026-09",
+        "prs": 432,
+        "merged": 419,
+        "ttm_min": {
+          "p50": 40,
+          "p75": 101,
+          "p90": 242
+        },
+        "prs_merged_base_in": 181,
+        "prs_queued": 117
+      },
+      {
+        "month": "2026-10",
+        "prs": 717,
+        "merged": 701,
+        "ttm_min": {
+          "p50": 23,
+          "p75": 49,
+          "p90": 131
+        },
+        "prs_merged_base_in": 107,
+        "prs_queued": 693
+      },
+      {
+        "month": "2026-11",
+        "prs": 151,
+        "merged": 144,
+        "ttm_min": {
+          "p50": 34,
+          "p75": 86,
+          "p90": 178
+        },
+        "prs_merged_base_in": 27,
+        "prs_queued": 142
+      }
+    ],
+    "queue_removals": {
+      "failed_checks": 35,
+      "invalid_merge_commit": 1,
+      "merge_conflict": 6,
+      "merged": 948
+    },
+    "ci_runs_2026_11_03_to_11_11": [
+      {
+        "event": "merge_group",
+        "runs": 129,
+        "failed": 4,
+        "cancelled": 1,
+        "green_duration_min": {
+          "p50": 9,
+          "p90": 24
+        }
+      },
+      {
+        "event": "pull_request",
+        "runs": 269,
+        "failed": 68,
+        "cancelled": 37,
+        "green_duration_min": {
+          "p50": 21,
+          "p90": 25
+        }
+      },
+      {
+        "event": "push",
+        "runs": 118,
+        "failed": 0,
+        "cancelled": 0,
+        "green_duration_min": {
+          "p50": 0,
+          "p90": 0
+        }
+      },
+      {
+        "event": "schedule",
+        "runs": 3,
+        "failed": 3,
+        "cancelled": 0,
+        "green_duration_min": {
+          "p50": null,
+          "p90": null
+        }
+      }
+    ]
+  }
+}

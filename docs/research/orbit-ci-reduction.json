@@ -1,0 +1,2609 @@
+{
+ "schema": "orbit-ci-reduction/1",
+ "generated": "2026-11-11",
+ "note": "Replay of every red run of the test workflow that was not a pull-request run, 2026-10-26 to 2026-11-11. Verdicts are read from the job logs and the commits that followed. Selection is replayed with the coverage map as it was at the merge, with the map on main today, and with recorded V8 coverage of each failing test file at today's tree.",
+ "summary": {
+  "window": {
+   "from": "2026-10-27T04:53:43Z",
+   "to": "2026-11-10T23:59:25Z",
+   "red_runs": 35
+  },
+  "verdicts": {
+   "flake": 21,
+   "interaction": 8,
+   "real": 1,
+   "environment": 3,
+   "cancelled": 2
+  },
+  "failing_file_in_merge_diff": 0,
+  "real_or_interaction": {
+   "runs": 9,
+   "caught_by_prescreen_on_pull_request_map_today": 5,
+   "missed_by_prescreen_map_today": 4,
+   "caught_by_recorded_coverage": 3,
+   "in_prescreen_floor": 4,
+   "macos_only": 1
+  },
+  "flakes": {
+   "runs": 21,
+   "macos_only": 8
+  },
+  "lane_changes": {
+   "runs": 2,
+   "real_or_interaction": 0
+  }
+ },
+ "recorded_coverage": {
+  "tests/ops-ui.test.mjs": {
+   "files_loaded": 194,
+   "node_processes": 1015
+  },
+  "tests/install.test.mjs": {
+   "files_loaded": 8,
+   "node_processes": 429
+  },
+  "tests/refresh-check-timeout.test.mjs": {
+   "files_loaded": 126,
+   "node_processes": 233
+  },
+  "tests/static-safety.test.mjs": {
+   "files_loaded": 0,
+   "node_processes": 1
+  },
+  "tests/no-clock-coordination.test.mjs": {
+   "files_loaded": 0,
+   "node_processes": 1
+  },
+  "tests/seedling-land.test.mjs": {
+   "files_loaded": 90,
+   "node_processes": 356
+  },
+  "tests/acceptance-timeout.test.mjs": {
+   "files_loaded": 85,
+   "node_processes": 48
+  },
+  "tests/mirror-dispatch.test.mjs": {
+   "files_loaded": 157,
+   "node_processes": 221
+  },
+  "tests/load-forecast.test.mjs": {
+   "files_loaded": 116,
+   "node_processes": 24
+  },
+  "tests/durable-plan-routing-continuity.test.mjs": {
+   "files_loaded": 76,
+   "node_processes": 6
+  },
+  "tests/drain.test.mjs": {
+   "files_loaded": 125,
+   "node_processes": 365
+  },
+  "tests/durable-plan-claude.test.mjs": {
+   "files_loaded": 20,
+   "node_processes": 115
+  },
+  "tests/operator-docs.test.mjs": {
+   "files_loaded": 167,
+   "node_processes": 15
+  },
+  "tests/durable-plan-fence.test.mjs": {
+   "files_loaded": 17,
+   "node_processes": 75
+  },
+  "tests/plan-select.test.mjs": {
+   "files_loaded": 123,
+   "node_processes": 61
+  },
+  "tests/router-gates.test.mjs": {
+   "files_loaded": 136,
+   "node_processes": 195
+  },
+  "tests/ops-pull-launch-lock.test.mjs": {
+   "files_loaded": 11,
+   "node_processes": 16
+  },
+  "tests/router-gate-exceptions.test.mjs": {
+   "files_loaded": 136,
+   "node_processes": 457
+  },
+  "tests/drain-report-back.test.mjs": {
+   "files_loaded": 145,
+   "node_processes": 113
+  }
+ },
+ "fall_open_reasons": {
+  "43005960714": [
+   "changed .github/workflows/test.yml"
+  ],
+  "42944359542": [
+   "changed .github/workflows/test.yml",
+   "over budget"
+  ],
+  "42936119339": [
+   "over budget"
+  ],
+  "42922528310": [
+   "changed .github/workflows/test.yml"
+  ],
+  "42820168293": [
+   "over budget"
+  ],
+  "42813751682": [
+   "over budget"
+  ],
+  "42766583133": [
+   "over budget"
+  ],
+  "42765234694": [
+   "over budget"
+  ],
+  "42721540827": [
+   "over budget"
+  ],
+  "42563898145": [
+   "over budget"
+  ],
+  "42561443332": [
+   "over budget"
+  ],
+  "42548060391": [
+   "unmapped runtime file",
+   "over budget"
+  ],
+  "42539333270": [
+   "over budget"
+  ],
+  "42538957042": [
+   "over budget"
+  ],
+  "42484316745": [
+   "over budget"
+  ],
+  "42483106644": [
+   "over budget"
+  ],
+  "42482471356": [
+   "over budget"
+  ],
+  "42481995388": [
+   "over budget"
+  ],
+  "42478383943": [
+   "over budget"
+  ],
+  "42477456911": [
+   "over budget"
+  ],
+  "42475982415": [
+   "over budget"
+  ],
+  "42475937260": [
+   "over budget"
+  ],
+  "42475523529": [
+   "over budget"
+  ],
+  "42475349317": [
+   "over budget"
+  ],
+  "42474651292": [
+   "over budget"
+  ],
+  "42474232789": [
+   "over budget"
+  ],
+  "42473814018": [
+   "over budget"
+  ],
+  "42473233654": [
+   "over budget"
+  ],
+  "42472174071": [
+   "over budget"
+  ],
+  "42399300024": [
+   "over budget"
+  ],
+  "42394872521": [
+   "over budget"
+  ],
+  "42390907771": [
+   "over budget"
+  ],
+  "42389295785": [
+   "over budget"
+  ],
+  "42388961255": [
+   "over budget"
+  ],
+  "42387215456": [
+   "over budget"
+  ],
+  "42375205418": [
+   "over budget"
+  ],
+  "42367900221": [
+   "over budget"
+  ],
+  "42367124646": [
+   "unmapped runtime file"
+  ],
+  "42337614464": [
+   "over budget"
+  ],
+  "42324637527": [
+   "over budget"
+  ],
+  "42315598933": [
+   "over budget"
+  ],
+  "42313076579": [
+   "changed .github/workflows/test.yml"
+  ],
+  "42223113991": [
+   "changed .github/workflows/test.yml"
+  ]
+ },
+ "replay": [
+  {
+   "run": 40452237211,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "86f9e2b5181a4dcf463177f4eca4a4e536405d94",
+   "pull_request": 788,
+   "created": "2026-10-27T04:53:43Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 24,
+   "failing_files": [
+    "tests/ops-ui.test.mjs"
+   ],
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test-macos",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/ops-ui.test.mjs"
+     ],
+     "first_errors": [
+      "process starts: opening Ops stays within 25 node and 25 git starts in ten seconds with every pane ready @ops-ui.test.mjs :: 'git exceeds 25 starts'"
+     ]
+    },
+    {
+     "job": "test (ubuntu-latest, 2)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/ops-ui.test.mjs"
+     ],
+     "first_errors": [
+      "process starts: opening Ops stays within 25 node and 25 git starts in ten seconds with every pane ready @ops-ui.test.mjs :: 'git exceeds 25 starts'"
+     ]
+    }
+   ],
+   "verdict": "interaction",
+   "cause": "ops-ui process-start budget exceeded on both platforms after the merge; the pull request's own full run was green; the budget was later retuned (f0ec370b)",
+   "fixed_by": "f0ec370b",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 43,
+     "predicted_s": 490,
+     "selects_every_failing_file": true
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 82,
+     "predicted_s": 881,
+     "selects_every_failing_file": true
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/ops-ui.test.mjs": true
+     },
+     "selects_every_failing_file": true
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "selected",
+    "test_selection_recorded": "selected",
+    "macos_placement": "in the Darwin subset"
+   }
+  },
+  {
+   "run": 40800541611,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "a4b8083fdc3a7802ed3d8cb06d0f9ce2046aa4f6",
+   "pull_request": 861,
+   "created": "2026-10-29T01:27:29Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 5,
+   "failing_files": [
+    "tests/install.test.mjs"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "macos_only": true,
+   "failures": [
+    {
+     "job": "test-macos",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/install.test.mjs"
+     ],
+     "first_errors": [
+      "long install steps draw labelled elapsed frames only on the terminal and keep their reports @install.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "install.test elapsed-frame timing assertion, macOS only (the October audit's timing class)",
+   "fixed_by": null,
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 14,
+     "predicted_s": 198,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 14,
+     "predicted_s": 198,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/install.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "in the Darwin subset"
+   }
+  },
+  {
+   "run": 40829163780,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "162fcb224808efdcebc7f952b12e0151807ace9a",
+   "pull_request": 880,
+   "created": "2026-10-29T06:25:55Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 5,
+   "failing_files": [
+    "tests/refresh-check-timeout.test.mjs"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "macos_only": true,
+   "failures": [
+    {
+     "job": "test-macos",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/refresh-check-timeout.test.mjs"
+     ],
+     "first_errors": [
+      "REFRESH SIGINT stops its active bounded check and descendants without closing @refresh-check-timeout.test.mjs :: 'child started'",
+      "REFRESH SIGTERM stops its active bounded check and descendants without closing @refresh-check-timeout.test.mjs :: 'child started'"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "refresh-check-timeout 'child started' readiness race, macOS only; the test later waits for descendant readiness (70cb968b)",
+   "fixed_by": "70cb968b",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 16,
+     "predicted_s": 139,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 17,
+     "predicted_s": 139,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/refresh-check-timeout.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "in the Darwin subset"
+   }
+  },
+  {
+   "run": 40848438563,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "77f3ae3aab6aa73972592eaa471dade65a45d49f",
+   "pull_request": 895,
+   "created": "2026-10-29T09:17:12Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 6,
+   "failing_files": [
+    "tests/refresh-check-timeout.test.mjs"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "macos_only": true,
+   "failures": [
+    {
+     "job": "test-macos",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/refresh-check-timeout.test.mjs"
+     ],
+     "first_errors": [
+      "REFRESH SIGINT stops its active bounded check and descendants without closing @refresh-check-timeout.test.mjs :: 'child started'",
+      "REFRESH SIGTERM stops its active bounded check and descendants without closing @refresh-check-timeout.test.mjs :: 'child started'"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "refresh-check-timeout 'child started' readiness race, macOS only; same as 40829163780",
+   "fixed_by": "70cb968b",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 13,
+     "predicted_s": 95,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 13,
+     "predicted_s": 95,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/refresh-check-timeout.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "in the Darwin subset"
+   }
+  },
+  {
+   "run": 40880816355,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "1d1a946a3770d504ed49558ade3d65667f5617e1",
+   "pull_request": 915,
+   "created": "2026-10-29T13:19:04Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 95,
+   "failing_files": [
+    "tests/static-safety.test.mjs"
+   ],
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test-macos",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/static-safety.test.mjs"
+     ],
+     "first_errors": [
+      "R2: fixture git is hermetic @static-safety.test.mjs :: |-"
+     ]
+    },
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/static-safety.test.mjs"
+     ],
+     "first_errors": [
+      "R2: fixture git is hermetic @static-safety.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "interaction",
+   "cause": "static-safety R2 (fixture git is hermetic), a repository-wide scanner rule that landed beside tests which broke it; both platforms",
+   "fixed_by": "beef3fce",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 86,
+     "predicted_s": 788,
+     "selects_every_failing_file": true
+    },
+    "map_today": {
+     "fall_open": true,
+     "reasons": [
+      "over budget"
+     ],
+     "selected": 162,
+     "predicted_s": 1482,
+     "selects_every_failing_file": true
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/static-safety.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "fell open to the full matrix",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "in the Darwin subset"
+   }
+  },
+  {
+   "run": 40932644944,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "3d97b9069716fb7f03d435066bc402dffa8ab724",
+   "pull_request": 928,
+   "created": "2026-10-29T18:38:03Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 10,
+   "failing_files": [
+    "tests/no-clock-coordination.test.mjs"
+   ],
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test-macos",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/no-clock-coordination.test.mjs"
+     ],
+     "first_errors": [
+      "R4: no test coordinates by the wall clock @no-clock-coordination.test.mjs :: |-"
+     ]
+    },
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/no-clock-coordination.test.mjs"
+     ],
+     "first_errors": [
+      "R4: no test coordinates by the wall clock @no-clock-coordination.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "interaction",
+   "cause": "no-clock-coordination R4, a repository-wide scanner rule, against a test that landed beside it; both platforms",
+   "fixed_by": "b5c43388",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 14,
+     "predicted_s": 103,
+     "selects_every_failing_file": true
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 24,
+     "predicted_s": 186,
+     "selects_every_failing_file": true
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/no-clock-coordination.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "outside the subset: the scheduled full run"
+   }
+  },
+  {
+   "run": 40952369257,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "67c4c2707fdb78012fa160e8a85163975c9d890d",
+   "pull_request": 931,
+   "created": "2026-10-29T20:48:58Z",
+   "conclusion": "cancelled",
+   "change_class": "runtime",
+   "changed_files": 16,
+   "failing_files": [],
+   "platforms": [
+    "macos"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test-macos",
+     "step": null,
+     "timed_out": false,
+     "setup": false,
+     "files": [],
+     "first_errors": []
+    }
+   ],
+   "verdict": "environment",
+   "cause": "macOS job hung for 360 minutes and was cancelled; no failing file; the hang is undiagnosed (October audit) and is why the 30-minute bound exists",
+   "fixed_by": null,
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 19,
+     "predicted_s": 369,
+     "selects_every_failing_file": null
+    },
+    "map_today": {
+     "fall_open": true,
+     "reasons": [
+      "over budget"
+     ],
+     "selected": 234,
+     "predicted_s": 2074,
+     "selects_every_failing_file": null
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {},
+     "selects_every_failing_file": null
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "no verdict",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "no verdict",
+    "test_selection_recorded": "no verdict",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 41035761218,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "40e8aa5386824d925c7e5f383244aa1ac7f4a5a8",
+   "pull_request": 983,
+   "created": "2026-10-30T09:45:35Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 12,
+   "failing_files": [
+    "tests/seedling-land.test.mjs"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "macos_only": true,
+   "failures": [
+    {
+     "job": "test-macos",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/seedling-land.test.mjs"
+     ],
+     "first_errors": [
+      "AC3 consent hangup: waiting declines; after yes each later step survives without merging @seedling-land.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "real",
+   "cause": "seedling consent hangup returned the wrong state, macOS only; fixed in code (1e4f0cb6)",
+   "fixed_by": "1e4f0cb6",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 47,
+     "predicted_s": 488,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 66,
+     "predicted_s": 639,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/seedling-land.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "outside the subset: the scheduled full run"
+   }
+  },
+  {
+   "run": 41046697328,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "0e3372602fe3608b516321380d658040bc9b75d3",
+   "pull_request": 994,
+   "created": "2026-10-30T11:14:51Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 7,
+   "failing_files": [
+    "tests/acceptance-timeout.test.mjs"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "macos_only": true,
+   "failures": [
+    {
+     "job": "test-macos",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/acceptance-timeout.test.mjs"
+     ],
+     "first_errors": [
+      "audit omission honors the caller timeout, records failure and stops owned children @acceptance-timeout.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "acceptance-timeout: an owned child still writing at teardown, macOS only; the runner was rerouted through sh (cd247128)",
+   "fixed_by": "cd247128",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 16,
+     "predicted_s": 204,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 16,
+     "predicted_s": 204,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/acceptance-timeout.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "outside the subset: the scheduled full run"
+   }
+  },
+  {
+   "run": 41053897098,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "ce50561dc6a137ef7977a8e5f260dbbc1e0a7c5c",
+   "pull_request": 999,
+   "created": "2026-10-30T12:14:50Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 9,
+   "failing_files": [],
+   "platforms": [],
+   "macos_only": false,
+   "failures": [],
+   "verdict": "environment",
+   "cause": "no job ran: the account's Actions halt of 2026-10-30 (billing restriction on the scope job)",
+   "fixed_by": null,
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 20,
+     "predicted_s": 219,
+     "selects_every_failing_file": null
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 24,
+     "predicted_s": 252,
+     "selects_every_failing_file": null
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {},
+     "selects_every_failing_file": null
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "no verdict",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "no verdict",
+    "test_selection_recorded": "no verdict",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 41768217044,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "5fbdd75f7ef1f4b0d830a10455fee86bebb08c86",
+   "pull_request": 1069,
+   "created": "2026-11-04T03:36:56Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 5,
+   "failing_files": [
+    "tests/mirror-dispatch.test.mjs",
+    "tests/load-forecast.test.mjs"
+   ],
+   "platforms": [
+    "linux",
+    "macos"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 2)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/mirror-dispatch.test.mjs"
+     ],
+     "first_errors": [
+      "a dispatched turn shows its steps as Mirror records them, then a summary, ahead of the interactive view @mirror-dispatch.test.mjs :: |-"
+     ]
+    },
+    {
+     "job": "test-macos",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/load-forecast.test.mjs"
+     ],
+     "first_errors": [
+      "R5: an append to a large scratch history holds the lock for less than 100 ms @load-forecast.test.mjs :: 'lock held 111.4 ms'"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "mirror-dispatch fixture contention (Linux) and load-forecast lock held 111 ms against a 100 ms rule (macOS); fixture fixed (11695b51)",
+   "fixed_by": "11695b51",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 16,
+     "predicted_s": 115,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 17,
+     "predicted_s": 123,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/mirror-dispatch.test.mjs": true,
+      "tests/load-forecast.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "in the Darwin subset"
+   }
+  },
+  {
+   "run": 41772826413,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "71ec65309b114c45ea5f11e1dd007f39b0d2d33b",
+   "pull_request": 1075,
+   "created": "2026-11-04T04:22:39Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 7,
+   "failing_files": [
+    "tests/mirror-dispatch.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 2)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/mirror-dispatch.test.mjs"
+     ],
+     "first_errors": [
+      "a dispatched turn shows its steps as Mirror records them, then a summary, ahead of the interactive view @mirror-dispatch.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "mirror-dispatch fixture contention, Linux; same as 41768217044",
+   "fixed_by": "11695b51",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 23,
+     "predicted_s": 168,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 30,
+     "predicted_s": 226,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/mirror-dispatch.test.mjs": true
+     },
+     "selects_every_failing_file": true
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 41933386027,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "2c56b5afb03bcc7b524d706a90b7a7198ef34b9f",
+   "pull_request": 1102,
+   "created": "2026-11-04T23:23:53Z",
+   "conclusion": "failure",
+   "change_class": "docs-only",
+   "changed_files": 4,
+   "failing_files": [
+    "tests/durable-plan-routing-continuity.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 3)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/durable-plan-routing-continuity.test.mjs"
+     ],
+     "first_errors": [
+      "AC2: a stored decision never routes past the router mode, and headless dispatch applies it with a separate rec @durable-plan-routing-continuity.test.mjs :: \"ENOTEMPTY: directory not empty, rmdir '/tmp/orbit-dispatch-klbabA/dispatch/t-first-20261104T232807Z-08e6'\""
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "durable-plan-routing-continuity ENOTEMPTY at teardown (a monitor still writing); fixed by reaping monitors first (4ed84549); the merge was docs only",
+   "fixed_by": "4ed84549",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 11,
+     "predicted_s": 92,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 11,
+     "predicted_s": 92,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/durable-plan-routing-continuity.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "found by the next scheduled full run",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42092006624,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "1253283be0443c63f77da6aa85c8aff3a66fec2c",
+   "pull_request": 1146,
+   "created": "2026-11-05T19:14:35Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 16,
+   "failing_files": [
+    "tests/drain.test.mjs",
+    "tests/durable-plan-claude.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/drain.test.mjs",
+      "tests/durable-plan-claude.test.mjs"
+     ],
+     "first_errors": [
+      "launch spacing: two launches in one tick are 5 s apart @drain.test.mjs :: |-",
+      "two simultaneous attached sessions both land their native tasks; an unattached session lands nothing @durable-plan-claude.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "drain launch spacing (timing) and durable-plan-claude concurrent sessions; both named flaky and fixed (0e2c294e)",
+   "fixed_by": "0e2c294e",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 62,
+     "predicted_s": 759,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 71,
+     "predicted_s": 834,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/drain.test.mjs": true,
+      "tests/durable-plan-claude.test.mjs": true
+     },
+     "selects_every_failing_file": true
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42093848283,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "f4420e0cb2850f0a16e8ab6bb0a1c5327f8c5163",
+   "pull_request": 1147,
+   "created": "2026-11-05T19:26:07Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 26,
+   "failing_files": [
+    "tests/operator-docs.test.mjs"
+   ],
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test-macos",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/operator-docs.test.mjs"
+     ],
+     "first_errors": [
+      "PROVIDERS pairs each launch-site flag with its file and line, and every fact row with a version @operator-docs.test.mjs :: '`ops/agents.zsh:2328`: --model is not within 20 lines of line 2328; move the line number'"
+     ]
+    },
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/operator-docs.test.mjs"
+     ],
+     "first_errors": [
+      "PROVIDERS pairs each launch-site flag with its file and line, and every fact row with a version @operator-docs.test.mjs :: '`ops/agents.zsh:2328`: --model is not within 20 lines of line 2328; move the line number'"
+     ]
+    }
+   ],
+   "verdict": "interaction",
+   "cause": "operator-docs PROVIDERS pin: a line number cited in docs moved when another pull request landed on ops/agents.zsh; both platforms; the pull request was green alone",
+   "fixed_by": "7f176c40",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 79,
+     "predicted_s": 920,
+     "selects_every_failing_file": true
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 95,
+     "predicted_s": 1045,
+     "selects_every_failing_file": true
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/operator-docs.test.mjs": true
+     },
+     "selects_every_failing_file": true
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "selected",
+    "test_selection_recorded": "selected",
+    "macos_placement": "outside the subset: the scheduled full run"
+   }
+  },
+  {
+   "run": 42202250367,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "370bee09c69b4826784e8cad20dda30a766576ea",
+   "pull_request": 1153,
+   "created": "2026-11-06T10:23:04Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 4,
+   "failing_files": [
+    "tests/drain.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 2)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/drain.test.mjs"
+     ],
+     "first_errors": [
+      "launch spacing: two launches in one tick are 5 s apart @drain.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "drain launch spacing (timing); fixed (0e2c294e)",
+   "fixed_by": "0e2c294e",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 15,
+     "predicted_s": 105,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 16,
+     "predicted_s": 113,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/drain.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42373161839,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "a8a3204307a5845de81a02e2e78f129f5a5006f8",
+   "pull_request": 1175,
+   "created": "2026-11-07T12:35:22Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 18,
+   "failing_files": [
+    "tests/durable-plan-routing-continuity.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 3)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/durable-plan-routing-continuity.test.mjs"
+     ],
+     "first_errors": [
+      "AC2: a stored decision never routes past the router mode, and headless dispatch applies it with a separate rec @durable-plan-routing-continuity.test.mjs :: \"ENOTEMPTY: directory not empty, rmdir '/tmp/orbit-dispatch-Vt0yoc/dispatch'\""
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "durable-plan-routing-continuity ENOTEMPTY at teardown; fixed (4ed84549)",
+   "fixed_by": "4ed84549",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 55,
+     "predicted_s": 1122,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 61,
+     "predicted_s": 1194,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/durable-plan-routing-continuity.test.mjs": true
+     },
+     "selects_every_failing_file": true
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42381750191,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "eb961f69c811fb111e46a70c11e9bf93f3cad9cd",
+   "pull_request": 1180,
+   "created": "2026-11-07T14:28:26Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 16,
+   "failing_files": [
+    "tests/durable-plan-fence.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 3)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/durable-plan-fence.test.mjs"
+     ],
+     "first_errors": [
+      "every changed input is named: task file, dependency status, base and kind template @durable-plan-fence.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "interaction",
+   "cause": "durable-plan-fence expects pack_revision, which a pull request landed just before changed; three consecutive merges red until 76bd7106",
+   "fixed_by": "76bd7106",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 16,
+     "predicted_s": 396,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 17,
+     "predicted_s": 408,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/durable-plan-fence.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42382931871,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "630ab4218bdb8647f40edf383f11e6036f508dcd",
+   "pull_request": 1181,
+   "created": "2026-11-07T14:43:30Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 11,
+   "failing_files": [
+    "tests/durable-plan-fence.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 3)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/durable-plan-fence.test.mjs"
+     ],
+     "first_errors": [
+      "every changed input is named: task file, dependency status, base and kind template @durable-plan-fence.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "interaction",
+   "cause": "durable-plan-fence, same break as 42381750191 (pre-existing red on main)",
+   "fixed_by": "76bd7106",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 40,
+     "predicted_s": 855,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 48,
+     "predicted_s": 950,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/durable-plan-fence.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42384783228,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "b4b31118418d3e5345bfae326a61761f8b5375e7",
+   "pull_request": 1182,
+   "created": "2026-11-07T15:06:54Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 13,
+   "failing_files": [
+    "tests/durable-plan-fence.test.mjs",
+    "tests/durable-plan-routing-continuity.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 3)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/durable-plan-fence.test.mjs",
+      "tests/durable-plan-routing-continuity.test.mjs"
+     ],
+     "first_errors": [
+      "every changed input is named: task file, dependency status, base and kind template @durable-plan-fence.test.mjs :: |-",
+      "AC2: a stored decision never routes past the router mode, and headless dispatch applies it with a separate rec @durable-plan-routing-continuity.test.mjs :: \"ENOTEMPTY: directory not empty, rmdir '/tmp/orbit-dispatch-1ygYL1/dispatch/t-first-20261107T151510Z-5c49'\""
+     ]
+    }
+   ],
+   "verdict": "interaction",
+   "cause": "durable-plan-fence, same break as 42381750191, plus the routing-continuity ENOTEMPTY flake",
+   "fixed_by": "76bd7106",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 37,
+     "predicted_s": 706,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 41,
+     "predicted_s": 754,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/durable-plan-fence.test.mjs": true,
+      "tests/durable-plan-routing-continuity.test.mjs": true
+     },
+     "selects_every_failing_file": true
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42395893380,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "6ec21bed5d317d9b267afc6ce9f8dd4b1d0a45db",
+   "pull_request": 1185,
+   "created": "2026-11-07T17:21:18Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 11,
+   "failing_files": [
+    "tests/drain.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 3)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/drain.test.mjs"
+     ],
+     "first_errors": [
+      "launch spacing: two launches in one tick are 5 s apart @drain.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "drain launch spacing (timing); the drain's worktree reads later stopped taking git's lock (bba025a3)",
+   "fixed_by": "bba025a3",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 23,
+     "predicted_s": 517,
+     "selects_every_failing_file": true
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 26,
+     "predicted_s": 553,
+     "selects_every_failing_file": true
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/drain.test.mjs": true
+     },
+     "selects_every_failing_file": true
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "selected",
+    "test_selection_recorded": "selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42401712946,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "bc0b2edd7924a099df44fccc000e9cca95bbe055",
+   "pull_request": 1187,
+   "created": "2026-11-07T18:31:30Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 17,
+   "failing_files": [
+    "tests/drain.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 3)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/drain.test.mjs"
+     ],
+     "first_errors": [
+      "launch spacing: two launches in one tick are 5 s apart @drain.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "drain launch spacing (timing); same as 42395893380",
+   "fixed_by": "bba025a3",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 60,
+     "predicted_s": 1167,
+     "selects_every_failing_file": true
+    },
+    "map_today": {
+     "fall_open": true,
+     "reasons": [
+      "over budget"
+     ],
+     "selected": 65,
+     "predicted_s": 1226,
+     "selects_every_failing_file": true
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/drain.test.mjs": true
+     },
+     "selects_every_failing_file": true
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "fell open to the full matrix",
+    "test_selection_recorded": "selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42471652760,
+   "event": "schedule",
+   "branch": "main",
+   "head_sha": "c16cd24b39f07e77b643e1e7c5dba46519b836e6",
+   "pull_request": 1194,
+   "created": "2026-11-08T10:29:47Z",
+   "conclusion": "failure",
+   "change_class": "backlog-only",
+   "changed_files": 1,
+   "failing_files": [
+    "tests/plan-select.test.mjs"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "macos_only": true,
+   "failures": [
+    {
+     "job": "test-macos-full",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/plan-select.test.mjs"
+     ],
+     "first_errors": [
+      "orbit drain writes the top three with their Pr to drain.json, re-plans at each report-back, and launches the s @plan-select.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "scheduled full macOS run: plan-select drain.json assertion; no fix landed and the next full runs on later tips were green",
+   "fixed_by": null,
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 10,
+     "predicted_s": 244,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 10,
+     "predicted_s": 244,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/plan-select.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "outside the subset: the scheduled full run"
+   }
+  },
+  {
+   "run": 42534741601,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "596ed78b0611ede87247164a880b1657bf989bf7",
+   "pull_request": 1205,
+   "created": "2026-11-08T23:20:56Z",
+   "conclusion": "failure",
+   "change_class": "docs-only",
+   "changed_files": 4,
+   "failing_files": [
+    "tests/router-gates.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/router-gates.test.mjs"
+     ],
+     "first_errors": [
+      "headless automatic: an expired or failed record runs fixed, naming the gate @router-gates.test.mjs :: \"ENOTEMPTY: directory not empty, rmdir '/tmp/router-site-i2vZOT'\""
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "router-gates ENOTEMPTY at teardown (a detached dispatch still writing); fixed by awaiting it (536d0e26); the merge was docs only",
+   "fixed_by": "536d0e26",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 10,
+     "predicted_s": 244,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 10,
+     "predicted_s": 244,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/router-gates.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "found by the next scheduled full run",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42542106571,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "106366d20e8fe3fec09c20162bc09d3555e8af6b",
+   "pull_request": 1206,
+   "created": "2026-11-09T00:47:44Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 13,
+   "failing_files": [
+    "tests/durable-plan-claude.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/durable-plan-claude.test.mjs"
+     ],
+     "first_errors": [
+      "two simultaneous attached sessions both land their native tasks; an unattached session lands nothing @durable-plan-claude.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "durable-plan-claude concurrent attached sessions; the same test as in 42092006624; no further fix",
+   "fixed_by": null,
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": true,
+     "reasons": [
+      "over budget"
+     ],
+     "selected": 61,
+     "predicted_s": 1297,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": true,
+     "reasons": [
+      "over budget"
+     ],
+     "selected": 63,
+     "predicted_s": 1321,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/durable-plan-claude.test.mjs": true
+     },
+     "selects_every_failing_file": true
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "fell open to the full matrix",
+    "test_selection_recorded": "selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42549602072,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "71ecf76ae2f3ee24cbaadf55e7347ada1e8c3fea",
+   "pull_request": 1207,
+   "created": "2026-11-09T02:12:10Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 14,
+   "failing_files": [
+    "tests/router-gates.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/router-gates.test.mjs"
+     ],
+     "first_errors": [
+      "headless automatic reads the store: a passing, unexpired G1-G4 applies the decision @router-gates.test.mjs :: \"ENOTEMPTY: directory not empty, rmdir '/tmp/router-site-w6werj'\""
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "router-gates ENOTEMPTY at teardown; fixed (536d0e26)",
+   "fixed_by": "536d0e26",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 59,
+     "predicted_s": 1137,
+     "selects_every_failing_file": true
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 59,
+     "predicted_s": 1137,
+     "selects_every_failing_file": true
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/router-gates.test.mjs": true
+     },
+     "selects_every_failing_file": true
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "selected",
+    "test_selection_recorded": "selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42566639936,
+   "event": "workflow_dispatch",
+   "branch": "main",
+   "head_sha": "d224ae851dc2e78b09ce635d9cacfbc65b235ec0",
+   "pull_request": 1208,
+   "created": "2026-11-09T05:19:31Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 95,
+   "failing_files": [
+    "tests/ops-pull-launch-lock.test.mjs"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "macos_only": true,
+   "failures": [
+    {
+     "job": "test-macos-full",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/ops-pull-launch-lock.test.mjs"
+     ],
+     "first_errors": [
+      "PULL reports launch.lock after its bounded wait and never steals it @ops-pull-launch-lock.test.mjs :: 'test timed out after 240000ms'"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "requested full macOS run: ops-pull-launch-lock timed out at 240 s; the test later stops sleeping through its wait (af775842)",
+   "fixed_by": "af775842",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": true,
+     "reasons": [
+      "over budget"
+     ],
+     "selected": 145,
+     "predicted_s": 2530,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": true,
+     "reasons": [
+      "over budget"
+     ],
+     "selected": 148,
+     "predicted_s": 2566,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/ops-pull-launch-lock.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "fell open to the full matrix",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "outside the subset: the scheduled full run"
+   }
+  },
+  {
+   "run": 42597657911,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "da5a40a6f2919eae080e90fc27d5a08d84bb7863",
+   "pull_request": 1218,
+   "created": "2026-11-09T10:00:21Z",
+   "conclusion": "cancelled",
+   "change_class": "runtime",
+   "changed_files": 7,
+   "failing_files": [],
+   "platforms": [
+    "macos",
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test-macos-subset",
+     "step": null,
+     "timed_out": false,
+     "setup": false,
+     "files": [],
+     "first_errors": []
+    },
+    {
+     "job": "test (ubuntu-latest, 3)",
+     "step": null,
+     "timed_out": false,
+     "setup": false,
+     "files": [],
+     "first_errors": []
+    },
+    {
+     "job": "test (ubuntu-latest, 2)",
+     "step": null,
+     "timed_out": false,
+     "setup": false,
+     "files": [],
+     "first_errors": []
+    },
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": null,
+     "timed_out": false,
+     "setup": false,
+     "files": [],
+     "first_errors": []
+    }
+   ],
+   "verdict": "cancelled",
+   "cause": "every job cancelled before a verdict; no failing file",
+   "fixed_by": null,
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 14,
+     "predicted_s": 268,
+     "selects_every_failing_file": null
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 17,
+     "predicted_s": 304,
+     "selects_every_failing_file": null
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {},
+     "selects_every_failing_file": null
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "no verdict",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "no verdict",
+    "test_selection_recorded": "no verdict",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42600776019,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "84fc6ed9e9ad8e8bd94f72c127fed71e1584dd66",
+   "pull_request": 1219,
+   "created": "2026-11-09T10:25:31Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 1,
+   "failing_files": [
+    "tests/router-gate-exceptions.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/router-gate-exceptions.test.mjs"
+     ],
+     "first_errors": [
+      "T47 headless on the excepted surface applies the decision and its run record names the excepted gates @router-gate-exceptions.test.mjs :: \"ENOTEMPTY: directory not empty, rmdir '/tmp/router-site-pMw2Oa'\""
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "router-gate-exceptions ENOTEMPTY at teardown; fixed by awaiting the fixture monitor (c7601078)",
+   "fixed_by": "c7601078",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 10,
+     "predicted_s": 244,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 10,
+     "predicted_s": 244,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/router-gate-exceptions.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42614202481,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "0ebf5316ed89cd9ae7c9ad3cfddfc7ebff40bf72",
+   "pull_request": 1221,
+   "created": "2026-11-09T12:06:09Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 11,
+   "failing_files": [
+    "tests/router-gate-exceptions.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/router-gate-exceptions.test.mjs"
+     ],
+     "first_errors": [
+      "a headless named gate file follows the same rule @router-gate-exceptions.test.mjs :: \"ENOTEMPTY: directory not empty, rmdir '/tmp/router-site-st80K8'\""
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "router-gate-exceptions ENOTEMPTY at teardown; same as 42600776019",
+   "fixed_by": "c7601078",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 34,
+     "predicted_s": 785,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 35,
+     "predicted_s": 797,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/router-gate-exceptions.test.mjs": true
+     },
+     "selects_every_failing_file": true
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "found by the next scheduled full run",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "not selected",
+    "test_selection_recorded": "selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42724958413,
+   "event": "workflow_dispatch",
+   "branch": "main",
+   "head_sha": "d44f5e5e1d8b465ac06db33cf04b4cf9a87ca646",
+   "pull_request": 1228,
+   "created": "2026-11-10T00:00:38Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 14,
+   "failing_files": [
+    "tests/drain-report-back.test.mjs"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "macos_only": true,
+   "failures": [
+    {
+     "job": "test-macos-full",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/drain-report-back.test.mjs"
+     ],
+     "first_errors": [
+      "a missing or invalid file is reported, changes no outcome and leaves the plan status alone @drain-report-back.test.mjs :: |-"
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "requested full macOS run: drain-report-back fixture after setup refusals; test fixed (75f1adea)",
+   "fixed_by": "75f1adea",
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": true,
+     "reasons": [
+      "over budget"
+     ],
+     "selected": 48,
+     "predicted_s": 1271,
+     "selects_every_failing_file": false
+    },
+    "map_today": {
+     "fall_open": true,
+     "reasons": [
+      "over budget"
+     ],
+     "selected": 51,
+     "predicted_s": 1307,
+     "selects_every_failing_file": false
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/drain-report-back.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "fell open to the full matrix",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "outside the subset: the scheduled full run"
+   }
+  },
+  {
+   "run": 42760677595,
+   "event": "workflow_dispatch",
+   "branch": "main",
+   "head_sha": "7b844bf72cb83ab0e90959df6977aab7f18c2320",
+   "pull_request": 1231,
+   "created": "2026-11-10T05:12:40Z",
+   "conclusion": "failure",
+   "change_class": "runtime",
+   "changed_files": 3,
+   "failing_files": [
+    "tests/drain.test.mjs"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "macos_only": true,
+   "failures": [
+    {
+     "job": "test-macos-full",
+     "step": "macOS functional suite",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/drain.test.mjs"
+     ],
+     "first_errors": [
+      "every end but a signal starts it: STOP, and an initiative that left the base @drain.test.mjs :: \"ENOTEMPTY: directory not empty, rmdir '/private/var/folders/h5/t85nd63d71x27_8gl5gw3l_w0000gn/T/orbit-backlog-D1a5E4/main/.git/objects'\""
+     ]
+    }
+   ],
+   "verdict": "flake",
+   "cause": "requested full macOS run: drain ENOTEMPTY at teardown of a fixture repository, macOS only",
+   "fixed_by": null,
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 19,
+     "predicted_s": 361,
+     "selects_every_failing_file": true
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 19,
+     "predicted_s": 361,
+     "selects_every_failing_file": true
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/drain.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "outside the subset: the scheduled full run"
+   }
+  },
+  {
+   "run": 42911314203,
+   "event": "push",
+   "branch": "land/b-74e5b132683e",
+   "head_sha": "65b4aef7ce38858053196355d4d68fe3c876538c",
+   "pull_request": 1244,
+   "created": "2026-11-10T22:05:50Z",
+   "conclusion": "failure",
+   "change_class": "backlog-only",
+   "changed_files": 1,
+   "failing_files": [
+    "tests/operator-docs.test.mjs"
+   ],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": "Ubuntu functional shard",
+     "timed_out": false,
+     "setup": false,
+     "files": [
+      "tests/operator-docs.test.mjs"
+     ],
+     "first_errors": [
+      "PROVIDERS pairs each launch-site flag with its file and line, and every fact row with a version @operator-docs.test.mjs :: '`ops/agents.zsh:2301`: --model is not within 20 lines of line 2301; move the line number'"
+     ]
+    }
+   ],
+   "verdict": "interaction",
+   "cause": "lander batch of two pull requests, each green alone: the PROVIDERS line pin broke together (the audit's 'red, one pull request evicted')",
+   "fixed_by": null,
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 10,
+     "predicted_s": 244,
+     "selects_every_failing_file": true
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 10,
+     "predicted_s": 244,
+     "selects_every_failing_file": true
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {
+      "tests/operator-docs.test.mjs": false
+     },
+     "selects_every_failing_file": false
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "caught on the pull request",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "selected",
+    "test_selection_recorded": "not selected",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42915713295,
+   "event": "push",
+   "branch": "land/b-f8cec9258a01",
+   "head_sha": "a587aa365f689bcd40bcdbe3589fcd0c23a41fb0",
+   "pull_request": 1244,
+   "created": "2026-11-10T22:33:51Z",
+   "conclusion": "failure",
+   "change_class": "backlog-only",
+   "changed_files": 1,
+   "failing_files": [],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": "install Linux encoder confinement runtime",
+     "timed_out": false,
+     "setup": true,
+     "files": [],
+     "first_errors": []
+    },
+    {
+     "job": "test (ubuntu-latest, 3)",
+     "step": "install Linux encoder confinement runtime",
+     "timed_out": false,
+     "setup": true,
+     "files": [],
+     "first_errors": []
+    },
+    {
+     "job": "test (ubuntu-latest, 2)",
+     "step": "install Linux encoder confinement runtime",
+     "timed_out": false,
+     "setup": true,
+     "files": [],
+     "first_errors": []
+    }
+   ],
+   "verdict": "environment",
+   "cause": "every shard died installing bubblewrap after the hosted ubuntu-latest image moved to 26.04 (the runner is pinned to 24.04 since)",
+   "fixed_by": null,
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 10,
+     "predicted_s": 244,
+     "selects_every_failing_file": null
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 10,
+     "predicted_s": 244,
+     "selects_every_failing_file": null
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {},
+     "selects_every_failing_file": null
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "no verdict",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "no verdict",
+    "test_selection_recorded": "no verdict",
+    "macos_placement": "not a macOS failure"
+   }
+  },
+  {
+   "run": 42927761305,
+   "event": "push",
+   "branch": "main",
+   "head_sha": "05b96c175a8857e65541ff091a0b03eaae8d9e83",
+   "pull_request": 1243,
+   "created": "2026-11-10T23:59:25Z",
+   "conclusion": "cancelled",
+   "change_class": "runtime",
+   "changed_files": 6,
+   "failing_files": [],
+   "platforms": [
+    "linux"
+   ],
+   "macos_only": false,
+   "failures": [
+    {
+     "job": "test (ubuntu-latest, 1)",
+     "step": null,
+     "timed_out": false,
+     "setup": false,
+     "files": [],
+     "first_errors": []
+    }
+   ],
+   "verdict": "cancelled",
+   "cause": "shard 1 cancelled before a verdict (the lander's stop at 00:01 UTC); no failing file",
+   "fixed_by": null,
+   "failing_file_in_merge_diff": false,
+   "selection": {
+    "map_at_merge": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 33,
+     "predicted_s": 970,
+     "selects_every_failing_file": null
+    },
+    "map_today": {
+     "fall_open": false,
+     "reasons": [],
+     "selected": 35,
+     "predicted_s": 994,
+     "selects_every_failing_file": null
+    },
+    "recorded_coverage": {
+     "failing_test_loads_a_changed_file": {},
+     "selects_every_failing_file": null
+    }
+   },
+   "candidates": {
+    "required_check_reduced": "no verdict",
+    "change_lanes": "not a lane change",
+    "test_selection_map": "no verdict",
+    "test_selection_recorded": "no verdict",
+    "macos_placement": "not a macOS failure"
+   }
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+  "chain/program-chain.mjs": [
+    "tests/ops-program-watch.test.mjs",
+    "tests/program.test.mjs"
+  ],
+  "chain/program-queue.mjs": [
+    "tests/program.test.mjs"
+  ]
+}

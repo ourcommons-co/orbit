@@ -1,0 +1,10 @@
+✔ PTY teardown: pty-run reports its deadline and reaps a writing session killed mid-exec (3050.111792ms)
+✔ PTY teardown: ops-ui reports its deadline and reaps a writing session killed mid-exec (3013.524ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6229.172667

@@ -1,0 +1,60 @@
+✖ resident missing startup acknowledgement reports only the watchdog failure (10979.921709ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11100.586292
+
+✖ failing tests:
+
+test at tests/design-map.test.mjs:1360:1
+✖ resident missing startup acknowledgement reports only the watchdog failure (10979.921709ms)
+  AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /unhandledRejection|asynchronous activity|embedding session closed/i. Input:
+
+  'TAP version 13\n' +
+    '# Subtest: resident missing startup acknowledgement reports only the watchdog failure\n' +
+    'not ok 1 - resident missing startup acknowledgement reports only the watchdog failure\n' +
+    '  ---\n' +
+    '  duration_ms: 10655.239917\n' +
+    "  type: 'test'\n" +
+    "  location: '<repo>/tests/design-map.test.mjs:1360:1'\n" +
+    "  failureType: 'testCodeFailure'\n" +
+    "  error: 'timed out waiting for resident request receipt'\n" +
+    "  code: 'ERR_ASSERTION'\n" +
+    "  name: 'AssertionError'\n" +
+    '  expected: true\n' +
+    '  actual: false\n' +
+    "  operator: '=='\n" +
+    '  stack: |-\n' +
+    '    residentWaitFor (file://<repo>/tests/design-map.test.mjs:1292:12)\n' +
+    '    async residentFailureFixture (file://<repo>/tests/design-map.test.mjs:1332:5)\n' +
+    '    async TestContext.<anonymous> (file://<repo>/tests/design-map.test.mjs:1365:5)\n' +
+    '    async Test.run (node:internal/test_runner/test:1389:7)\n' +
+    '    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n' +
+    '  ...\n' +
+    '# Error: Test "resident missing startup acknowledgement reports only the watchdog failure" at tests/design-map.test.mjs:1360:1 generated asynchronous activity after the test ended. This activity created the error "Error: embedding session closed" and would have caused the test to fail, but instead triggered an unhandledRejection event.\n' +
+    '1..1\n' +
+    '# tests 1\n' +
+    '# suites 0\n' +
+    '# pass 0\n' +
+    '# fail 1\n' +
+    '# cancelled 0\n' +
+    '# skipped 0\n' +
+    '# todo 0\n' +
+    '# duration_ms 10778.645\n'
+
+      at TestContext.<anonymous> (file://<repo>/tests/design-map.test.mjs:1385:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: `TAP version 13\n# Subtest: resident missing startup acknowledgement reports only the watchdog failure\nnot ok 1 - resident missing startup acknowledgement reports only the watchdog failure\n  ---\n  duration_ms: 10655.239917\n  type: 'test'\n  location: '<repo>/tests/design-map.test.mjs:1360:1'\n  failureType: 'testCodeFailure'\n  error: 'timed out waiting for resident request receipt'\n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: true\n  actual: false\n  operator: '=='\n  stack: |-\n    residentWaitFor (file://<repo>/tests/design-map.test.mjs:1292:12)\n    async residentFailureFixture (file://<repo>/tests/design-map.test.mjs:1332:5)\n    async TestContext.<anonymous> (file://<repo>/tests/design-map.test.mjs:1365:5)\n    async Test.run (node:internal/test_runner/test:1389:7)\n    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n  ...\n# Error: Test "resident missing startup acknowledgement reports only the watchdog failure" at tests/design-map.test.mjs:1360:1 generated asynchronous activity after the test ended. This activity created the error "Error: embedding session closed" and would have caused the test to fail, but instead triggered an unhandledRejection event.\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 10778.645\n`,
+    expected: /unhandledRejection|asynchronous activity|embedding session closed/i,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }

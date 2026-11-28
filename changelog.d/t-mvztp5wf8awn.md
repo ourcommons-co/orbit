@@ -1,0 +1,1 @@
+- The next `orbit update` makes `wt clean` and Ops CLEAN UP remove finished Claude Agent View rows with their worktrees, so they no longer appear in ⌘2; a row that cannot be removed keeps its worktree, branch and Orbit lock. There is nothing to opt out of.

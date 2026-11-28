@@ -1,0 +1,6 @@
+{
+  "name": "orbit",
+  "description": "Orbit's agent workflow for Claude Code: the operations-list hook, which gives each session the Orbit commands for minting a task, identifying work and the status of the operator's PRs and runs, the launch-checkout and worktree-isolation guards, the memory index guard and lint, the session log, the installed-copy guard, /memory-consolidate, /handoff, which saves a session's handoff so the session after /clear starts from it, and /unblock, a ranked Q&A that gets the operator's answers on what holds the backlog back and lands them as one backlog-only pull request. Every hook but the session log, the installed-copy guard and the handoff loader acts only in a repository that has adopted Orbit (.orbit/config.json).",
+  "author": { "name": "Orbit" },
+  "keywords": ["orbit", "workflow", "worktrees", "memory"]
+}

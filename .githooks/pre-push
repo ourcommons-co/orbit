@@ -1,0 +1,17 @@
+#!/bin/sh
+# pre-push for Orbit's own repository (npm ci points core.hooksPath at this folder; AGENTS.md): no push to main on
+# origin. main moves only by merging a pull request whose checks passed, since every machine's orbit update pulls it.
+# ORBIT_ALLOW_MAIN_PUSH=1 allows one push on purpose, as `orbit land` does on its fast-forward once the operator has set
+# landing.authority: lander (docs/LAND.md). Other remotes are not checked (the tests push to scratch ones).
+if [ "$1" != origin ]; then
+  same=$(node "$(dirname "$0")/../plugin/lib/push-target.mjs" "$2") || exit 1
+  [ "$same" = yes ] || exit 0
+fi
+[ "${ORBIT_ALLOW_MAIN_PUSH:-}" = 1 ] && exit 0
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    echo "pre-push: no pushes to main on origin; push a branch and open a pull request (AGENTS.md)." >&2
+    exit 1
+  fi
+done
+exit 0

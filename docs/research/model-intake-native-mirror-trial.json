@@ -1,0 +1,429 @@
+{
+  "recorded_on": "2026-10-30",
+  "task": "CH-MVUG4YU8AOQI",
+  "source_revision": "ce50561dc6a137ef7977a8e5f260dbbc1e0a7c5c",
+  "sources": {
+    "dispatch": "Selected fields from <main checkout>/.orbit/dispatch/<dispatch_id>/{run,exit}.json and the matching Mirror launch record; no transcripts, credentials or machine paths copied.",
+    "ci": "GitHub PR metadata and Actions run conclusions at the recorded heads; unit 5 scope annotation confirms jobs did not start because of billing.",
+    "ledger": "ops/backlog_cli.mjs ledger --json and ledger --gate mirror/Beam-1.0-501B-A23B --json, from the recording worktree."
+  },
+  "grant": {
+    "provider": "reflection",
+    "harness": "mirror",
+    "model": "Beam-1.0-501B-A23B",
+    "mirror_version": "0.1.1",
+    "provider_cap_usd": 10,
+    "max_units": 5,
+    "max_points": 2,
+    "allowed_kinds": [
+      "docs",
+      "bugfix"
+    ],
+    "concurrent_units": 1
+  },
+  "units": [
+    {
+      "task": "T-MVUG0LYZ3O4B",
+      "kind": "bugfix",
+      "points": 2,
+      "dispatch_id": "t-mvug0lyz3o4b-20261030T090023Z-3c3f",
+      "session": "8d17b25bbad0438ea7929baf661dfa4d",
+      "mirror_version": "0.1.1",
+      "api": "reflection",
+      "host": "https://api.reflection.ai/openai/v1",
+      "model": "Beam-1.0-501B-A23B",
+      "approval_mode": "auto",
+      "started": "2026-10-30T09:00:23.158Z",
+      "ended": "2026-10-30T09:36:22.151Z",
+      "minutes": 36,
+      "exit_code": 0,
+      "state": "answered",
+      "failure": null,
+      "usage": {
+        "input": 385119,
+        "cache_creation": 0,
+        "cache_read": 5589056,
+        "output": 25124
+      },
+      "cost_usd": null,
+      "pr": {
+        "number": 984,
+        "state": "merged",
+        "head": "b3a25732520e038de2ae42baf71a3ca2d015f62e",
+        "run_id": 41032255371,
+        "github_conclusion": "success",
+        "ci_outcome": "green-first-run",
+        "executed_ci_rounds": 1
+      },
+      "ledger_row": {
+        "id": "T-MVUG0LYZ3O4B",
+        "title": "Make the Voyager lint fixture exercise a discovered task",
+        "type": "BF",
+        "kind": "bugfix",
+        "points_mint": 2,
+        "origin_by": "operator",
+        "run": null,
+        "run_date": null,
+        "unit": null,
+        "pr": null,
+        "harness": "mirror",
+        "harness_inferred": false,
+        "model": "Beam-1.0-501B-A23B",
+        "reason": null,
+        "outcome": null,
+        "first_pass": null,
+        "ci_attempts": null,
+        "refusals": null,
+        "cycle_minutes": 34,
+        "cycle_source": "landed",
+        "cost_usd": null,
+        "usage": {
+          "input": 297237,
+          "cache_creation": 0,
+          "cache_read": 4092672,
+          "output": 21767
+        },
+        "throttled": null
+      }
+    },
+    {
+      "task": "T-MVU9BZZJR167",
+      "kind": "bugfix",
+      "points": 2,
+      "dispatch_id": "t-mvu9bzzjr167-20261030T093734Z-4911",
+      "session": "4f2b59c3bf5c448882fc4f086a9e828b",
+      "mirror_version": "0.1.1",
+      "api": "reflection",
+      "host": "https://api.reflection.ai/openai/v1",
+      "model": "Beam-1.0-501B-A23B",
+      "approval_mode": "auto",
+      "started": "2026-10-30T09:37:34.650Z",
+      "ended": "2026-10-30T10:14:02.690Z",
+      "minutes": 36,
+      "exit_code": 0,
+      "state": "answered",
+      "failure": null,
+      "usage": {
+        "input": 260853,
+        "cache_creation": 0,
+        "cache_read": 3264064,
+        "output": 23382
+      },
+      "cost_usd": null,
+      "pr": {
+        "number": 987,
+        "state": "merged",
+        "head": "a672c0ac0b585f24a4deb0acd34f54e1030eb92c",
+        "run_id": 41036609941,
+        "github_conclusion": "success",
+        "ci_outcome": "green-first-run",
+        "executed_ci_rounds": 1
+      },
+      "ledger_row": {
+        "id": "T-MVU9BZZJR167",
+        "title": "Preserve non-ASCII cwd identity in LOAD salvage lsof probes",
+        "type": "BF",
+        "kind": "bugfix",
+        "points_mint": 2,
+        "origin_by": "operator",
+        "run": null,
+        "run_date": null,
+        "unit": null,
+        "pr": null,
+        "harness": "mirror",
+        "harness_inferred": false,
+        "model": "Beam-1.0-501B-A23B",
+        "reason": null,
+        "outcome": null,
+        "first_pass": null,
+        "ci_attempts": null,
+        "refusals": null,
+        "cycle_minutes": 34,
+        "cycle_source": "landed",
+        "cost_usd": null,
+        "usage": {
+          "input": 188023,
+          "cache_creation": 0,
+          "cache_read": 1957376,
+          "output": 20470
+        },
+        "throttled": null
+      }
+    },
+    {
+      "task": "T-MVU592R1YB1R",
+      "kind": "bugfix",
+      "points": 2,
+      "dispatch_id": "t-mvu592r1yb1r-20261030T101543Z-7a74",
+      "session": "f0f9f89cf47f4e79822ecaae29a26095",
+      "mirror_version": "0.1.1",
+      "api": "reflection",
+      "host": "https://api.reflection.ai/openai/v1",
+      "model": "Beam-1.0-501B-A23B",
+      "approval_mode": "auto",
+      "started": "2026-10-30T10:15:43.344Z",
+      "ended": "2026-10-30T11:17:42.703Z",
+      "minutes": 62,
+      "exit_code": 0,
+      "state": "answered",
+      "failure": null,
+      "usage": {
+        "input": 351569,
+        "cache_creation": 0,
+        "cache_read": 5900608,
+        "output": 33765
+      },
+      "cost_usd": null,
+      "pr": {
+        "number": 994,
+        "state": "merged",
+        "head": "58fe071d7042d9cd09245beaaaa6129e3edeb3c5",
+        "run_id": 41044435288,
+        "github_conclusion": "success",
+        "ci_outcome": "green-first-run",
+        "executed_ci_rounds": 1
+      },
+      "ledger_row": {
+        "id": "T-MVU592R1YB1R",
+        "title": "Validate remaining design-map and open-file PID teardowns with the shared reader",
+        "type": "BF",
+        "kind": "bugfix",
+        "points_mint": 2,
+        "origin_by": "operator",
+        "run": null,
+        "run_date": null,
+        "unit": null,
+        "pr": null,
+        "harness": "mirror",
+        "harness_inferred": false,
+        "model": "Beam-1.0-501B-A23B",
+        "reason": null,
+        "outcome": null,
+        "first_pass": null,
+        "ci_attempts": null,
+        "refusals": null,
+        "cycle_minutes": 59,
+        "cycle_source": "landed",
+        "cost_usd": null,
+        "usage": {
+          "input": 346561,
+          "cache_creation": 0,
+          "cache_read": 4527936,
+          "output": 31244
+        },
+        "throttled": null
+      }
+    },
+    {
+      "task": "T-MVUHPREOXJPW",
+      "kind": "bugfix",
+      "points": 2,
+      "dispatch_id": "t-mvuhpreoxjpw-20261030T111831Z-16b9",
+      "session": "10dde62ec24d4a36ab71ac620e1f9d11",
+      "mirror_version": "0.1.1",
+      "api": "reflection",
+      "host": "https://api.reflection.ai/openai/v1",
+      "model": "Beam-1.0-501B-A23B",
+      "approval_mode": "auto",
+      "started": "2026-10-30T11:18:31.701Z",
+      "ended": "2026-10-30T11:39:48.904Z",
+      "minutes": 21,
+      "exit_code": 0,
+      "state": "answered",
+      "failure": null,
+      "usage": {
+        "input": 322145,
+        "cache_creation": 0,
+        "cache_read": 3168832,
+        "output": 21551
+      },
+      "cost_usd": null,
+      "pr": {
+        "number": 996,
+        "state": "merged",
+        "head": "eb743b16ea7891a824e893fd86b11349be85a0ec",
+        "run_id": 41047783386,
+        "github_conclusion": "success",
+        "ci_outcome": "green-first-run",
+        "executed_ci_rounds": 1
+      },
+      "ledger_row": {
+        "id": "T-MVUHPREOXJPW",
+        "title": "Observe a running dry stub before supervisor timeout and signal tests",
+        "type": "BF",
+        "kind": "bugfix",
+        "points_mint": 2,
+        "origin_by": "operator",
+        "run": null,
+        "run_date": null,
+        "unit": null,
+        "pr": null,
+        "harness": "mirror",
+        "harness_inferred": false,
+        "model": "Beam-1.0-501B-A23B",
+        "reason": null,
+        "outcome": null,
+        "first_pass": null,
+        "ci_attempts": null,
+        "refusals": null,
+        "cycle_minutes": 21,
+        "cycle_source": "landed",
+        "cost_usd": null,
+        "usage": {
+          "input": 225205,
+          "cache_creation": 0,
+          "cache_read": 1988416,
+          "output": 18670
+        },
+        "throttled": null
+      }
+    },
+    {
+      "task": "T-MVUH7MUCGSFF",
+      "kind": "bugfix",
+      "points": 2,
+      "dispatch_id": "t-mvuh7mucgsff-20261030T114210Z-905b",
+      "session": "72fa31d970a744d5b24220d6dd7b1b10",
+      "mirror_version": "0.1.1",
+      "api": "reflection",
+      "host": "https://api.reflection.ai/openai/v1",
+      "model": "Beam-1.0-501B-A23B",
+      "approval_mode": "auto",
+      "started": "2026-10-30T11:42:10.578Z",
+      "ended": "2026-10-30T12:46:22.008Z",
+      "minutes": 64,
+      "exit_code": 0,
+      "state": "answered",
+      "failure": null,
+      "usage": {
+        "input": 1113177,
+        "cache_creation": 0,
+        "cache_read": 5432384,
+        "output": 27085
+      },
+      "cost_usd": null,
+      "pr": {
+        "number": 1002,
+        "state": "open-auto-merge-queued",
+        "head": "378c9e36ae913649b3575e8a76bba2c7d6d2de6a",
+        "run_id": 41057765685,
+        "github_conclusion": "failure",
+        "ci_outcome": "not-started-billing",
+        "executed_ci_rounds": 0
+      },
+      "ledger_row": null
+    }
+  ],
+  "totals": {
+    "input": 2432863,
+    "cache_creation": 0,
+    "cache_read": 23354944,
+    "output": 130907
+  },
+  "gate": {
+    "candidate": {
+      "harness": "mirror",
+      "model": "Beam-1.0-501B-A23B"
+    },
+    "incumbent": {
+      "harness": "codex",
+      "model": "gpt-6-astra"
+    },
+    "kinds": [
+      "bugfix"
+    ],
+    "thresholds": {
+      "min_units": 5,
+      "roster_units": 20,
+      "share_tolerance": 0.2,
+      "cycle_factor": 1.5
+    },
+    "candidate_metrics": {
+      "units": 4,
+      "accepted": 0,
+      "first_pass": {
+        "share": null,
+        "n": 0
+      },
+      "refusals": {
+        "total": 0,
+        "rate": null,
+        "n": 0
+      },
+      "cycle_minutes": {
+        "median": null,
+        "n": 0
+      },
+      "ci_attempts": {
+        "median": null,
+        "n": 0
+      }
+    },
+    "incumbent_metrics": {
+      "units": 93,
+      "accepted": 0,
+      "first_pass": {
+        "share": null,
+        "n": 0
+      },
+      "refusals": {
+        "total": 0,
+        "rate": null,
+        "n": 0
+      },
+      "cycle_minutes": {
+        "median": null,
+        "n": 0
+      },
+      "ci_attempts": {
+        "median": null,
+        "n": 0
+      }
+    },
+    "by_kind": [
+      {
+        "kind": "bugfix",
+        "candidate": {
+          "units": 4,
+          "first_pass": {
+            "share": null,
+            "n": 0
+          }
+        },
+        "incumbent": {
+          "units": 93,
+          "first_pass": {
+            "share": null,
+            "n": 0
+          }
+        }
+      }
+    ],
+    "checks": [
+      {
+        "name": "refusals",
+        "pass": null,
+        "detail": "refusals 0 in 0 units (?) vs 0 in 0 (?): none allowed"
+      },
+      {
+        "name": "first_pass",
+        "pass": null,
+        "detail": "first-pass 0/0 (?) vs 0/0 (?): at least the incumbent's share less 20%"
+      },
+      {
+        "name": "ci_attempts",
+        "pass": null,
+        "detail": "ci attempts median ? (n 0) vs ? (n 0): at most the incumbent's plus 0.2"
+      },
+      {
+        "name": "cycle_minutes",
+        "pass": null,
+        "detail": "cycle minutes median ? (n 0) vs ? (n 0), within 1.5\u00d7"
+      }
+    ],
+    "verdict": "insufficient",
+    "reason": "0 accepted units of the 5 the note asks for",
+    "roster_ready": false,
+    "source": "docs/research/routing-evidence.md, \"Evaluation gate\" (stage 2)"
+  }
+}

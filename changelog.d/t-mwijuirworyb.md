@@ -1,0 +1,1 @@
+- `orbit update` adds `orbit router child template` and readable managed-child results with the final answer, receipt observation and independent acceptance verdict. Use `child run --json` for structured output; raw artifacts remain available, and the template is optional.

@@ -1,0 +1,3265 @@
+{
+ "schema": "ci-push-retest/1",
+ "window": {
+  "utc_dates": "2026-11-13..2026-11-19",
+  "first_run": "2026-11-13T06:50:38Z",
+  "last_run": "2026-11-19T14:00:09Z"
+ },
+ "minutes": "billed Linux minutes: each executed non-macOS job, every attempt, rounded up to a whole minute",
+ "push_runs": 124,
+ "linux_minutes": 7498,
+ "classes": {
+  "1": {
+   "runs": 25,
+   "share_of_runs": 0.202,
+   "linux_minutes": 136,
+   "share_of_minutes": 0.018
+  },
+  "2": {
+   "runs": 29,
+   "share_of_runs": 0.234,
+   "linux_minutes": 2115,
+   "share_of_minutes": 0.282
+  },
+  "3": {
+   "runs": 13,
+   "share_of_runs": 0.105,
+   "linux_minutes": 954,
+   "share_of_minutes": 0.127
+  },
+  "4": {
+   "runs": 55,
+   "share_of_runs": 0.444,
+   "linux_minutes": 4104,
+   "share_of_minutes": 0.547
+  },
+  "5": {
+   "runs": 2,
+   "share_of_runs": 0.016,
+   "linux_minutes": 189,
+   "share_of_minutes": 0.025
+  }
+ },
+ "green_pr_runs": 210,
+ "green_pr_without_record": [],
+ "runs": [
+  {
+   "id": 44539071058,
+   "sha": "b0752c35f9841b907d81fe22bb51ea8de5b9a346",
+   "tree": "0476638fcecc2307830d24b049f3092b911c310d",
+   "second_parent": "1542586cf436c4f0a07f715830eebf21968fc41a",
+   "created_at": "2026-11-19T14:00:09Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 85,
+   "linux_minutes_exact": 82.53,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44537008888,
+     "head_sha": "1542586cf436c4f0a07f715830eebf21968fc41a",
+     "path": "prescreen",
+     "prescreen_files": 39,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (39 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 353
+  },
+  {
+   "id": 44534878666,
+   "sha": "bd769ec969bd00710d6292e064edc9d225e94fba",
+   "tree": "3df1d86d7fff334023b10d28618363b9e9b819ed",
+   "second_parent": "1a5383ae6b6e18c0b3b5022ace78251d6b51d4a5",
+   "created_at": "2026-11-19T13:34:56Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 68,
+   "linux_minutes_exact": 64.45,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 3df1d86d7fff334023b10d28618363b9e9b819ed; proof refused: test-macos: missing execution",
+   "head_pr": {
+    "id": 44530357265,
+    "head_sha": "1a5383ae6b6e18c0b3b5022ace78251d6b51d4a5",
+    "path": "matrix",
+    "prescreen_files": 86,
+    "fall_open": true,
+    "tested_tree": "ead52b667547595e085156443a2b999a71716c85",
+    "base_sha": "adc083736c4b9decd87eca40c68e8ca639b7d8a2",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44533436158,
+   "sha": "23d6739f4ccbebc8ae64cb105da7eac544f599f1",
+   "tree": "04b5e22ba0a189fea344d391e415334f7acdff19",
+   "second_parent": "a58e70661dea28538546f570ce42cf36b00c9425",
+   "created_at": "2026-11-19T13:26:17Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 67,
+   "linux_minutes_exact": 64.17,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44531701953,
+     "head_sha": "a58e70661dea28538546f570ce42cf36b00c9425",
+     "path": "prescreen",
+     "prescreen_files": 29,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (29 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 353
+  },
+  {
+   "id": 44528659058,
+   "sha": "adc083736c4b9decd87eca40c68e8ca639b7d8a2",
+   "tree": "04db450d3f8ebf9bb11178f7519652911e04cd8f",
+   "second_parent": "debf36376a8e3799121e07980633b97d7dc2d682",
+   "created_at": "2026-11-19T12:57:04Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 71,
+   "linux_minutes_exact": 67.23,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44527060627,
+     "head_sha": "debf36376a8e3799121e07980633b97d7dc2d682",
+     "path": "prescreen",
+     "prescreen_files": 31,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (31 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 353
+  },
+  {
+   "id": 44524855693,
+   "sha": "83709ede850a629ee07075790fe43e5201952a49",
+   "tree": "11e1b25f603d86809c002a3a3149e986a73c0e9c",
+   "second_parent": "2ea1e7f47f08cde09669a82e7a02534d1e448425",
+   "created_at": "2026-11-19T12:32:38Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 81,
+   "linux_minutes_exact": 77.53,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44522376422,
+     "head_sha": "2ea1e7f47f08cde09669a82e7a02534d1e448425",
+     "path": "prescreen",
+     "prescreen_files": 56,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (56 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 353
+  },
+  {
+   "id": 44520217798,
+   "sha": "0cee68e0798cce46a25f638576c8624c598d0c8d",
+   "tree": "b08b10049b85d84e68c564305d7764c9bb441d22",
+   "second_parent": "e57617643f3e14fd78bb89da6fedc43594691f7a",
+   "created_at": "2026-11-19T12:02:44Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 77,
+   "linux_minutes_exact": 74.52,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44515612795,
+     "head_sha": "e57617643f3e14fd78bb89da6fedc43594691f7a",
+     "path": "matrix",
+     "prescreen_files": 84,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 44515612795 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 353
+  },
+  {
+   "id": 44512205155,
+   "sha": "e6494894b75d4b39cb03ac47bfe0d270fc312118",
+   "tree": "dbf14cf91f39f5cca9708481c9fea5c53c5e6118",
+   "second_parent": "dbb702784846846cdbd51d9cdc7a70ea648a9ac7",
+   "created_at": "2026-11-19T11:09:12Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.4,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44511634781,
+     "head_sha": "dbb702784846846cdbd51d9cdc7a70ea648a9ac7",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44511495051,
+   "sha": "1e54fd71c16ed1d05d7732dbae7717ab746969f6",
+   "tree": "2e53d2ff8172b17b8839a1cb636917aa1378166a",
+   "second_parent": "533b6fb97e5bc3f43c02dfca2ae3daef89572fd4",
+   "created_at": "2026-11-19T11:04:40Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 85,
+   "linux_minutes_exact": 81.45,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 2e53d2ff8172b17b8839a1cb636917aa1378166a; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44508747596,
+    "head_sha": "533b6fb97e5bc3f43c02dfca2ae3daef89572fd4",
+    "path": "prescreen",
+    "prescreen_files": 47,
+    "fall_open": true,
+    "tested_tree": "d6a8f5155abf087d1276e23a74143d1b0b06ef5e",
+    "base_sha": "b9ff9e8fb92ed776ddac5574dd74026bc160a7f3",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44510212238,
+   "sha": "c312d3a1cc6b279268f5eb4e8d020174805ead9f",
+   "tree": "83abd9dca4abe1327724ffa78729f0dd7eaeed3a",
+   "second_parent": "6b42d253a6fdd13e77d6bc23bfcfcb9a96ac484a",
+   "created_at": "2026-11-19T10:56:08Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 76,
+   "linux_minutes_exact": 73.4,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44507515089,
+     "head_sha": "6b42d253a6fdd13e77d6bc23bfcfcb9a96ac484a",
+     "path": "prescreen",
+     "prescreen_files": 46,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (46 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 352
+  },
+  {
+   "id": 44488911415,
+   "sha": "b9ff9e8fb92ed776ddac5574dd74026bc160a7f3",
+   "tree": "12e9a246f7d43908e024622c94a0a5a94b54339b",
+   "second_parent": "1060335c81e834867620183734a13af12ad0a5f9",
+   "created_at": "2026-11-19T08:35:36Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 74,
+   "linux_minutes_exact": 71.08,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44487521772,
+     "head_sha": "1060335c81e834867620183734a13af12ad0a5f9",
+     "path": "prescreen",
+     "prescreen_files": 14,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (14 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 352
+  },
+  {
+   "id": 44483503956,
+   "sha": "c21dcf5692fa68deb612750ada29d7312eeeee26",
+   "tree": "5e1d0dd758d2dbbe7ced1c3f4fbcc9de96252628",
+   "second_parent": "841340175e38a27fd888cb3a43d375981ed31d52",
+   "created_at": "2026-11-19T07:56:38Z",
+   "conclusion": "success",
+   "run_attempt": 2,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 151,
+   "linux_minutes_exact": 144.92,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44482141065,
+     "head_sha": "841340175e38a27fd888cb3a43d375981ed31d52",
+     "path": "prescreen",
+     "prescreen_files": 24,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (24 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 352
+  },
+  {
+   "id": 44481866340,
+   "sha": "733343d26195958f8e618faa74859dc9d31bf36f",
+   "tree": "a150c518d67fea004e51eeb24118813aa024fdd3",
+   "second_parent": "496ce22977a6c3f099813d71fc28d6af5f66bf7d",
+   "created_at": "2026-11-19T07:43:55Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 3.02,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44481539681,
+     "head_sha": "496ce22977a6c3f099813d71fc28d6af5f66bf7d",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44473229418,
+   "sha": "d0c27e6663ab6ddacbb3f20a1557cb7e38d29cb4",
+   "tree": "6b8a9c75bfda385cbec2c17d5bd18c8b226f1dfd",
+   "second_parent": "0f7e384cb12a73fc6e09f72a2d12aed1dfa0cd2a",
+   "created_at": "2026-11-19T06:35:06Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 76,
+   "linux_minutes_exact": 72.82,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44472582794,
+     "head_sha": "0f7e384cb12a73fc6e09f72a2d12aed1dfa0cd2a",
+     "path": "prescreen",
+     "prescreen_files": 20,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (20 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 352
+  },
+  {
+   "id": 44471423956,
+   "sha": "03d5090e38a274f0981fd6225fe2a4ca28d6110b",
+   "tree": "28d3d79b5eb7199ab41f9abb1d5f26e246c91edb",
+   "second_parent": "d7c27abf910177cfb64bbfcf513a5f3b3ac6f3ae",
+   "created_at": "2026-11-19T06:20:20Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 81,
+   "linux_minutes_exact": 76.67,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44470513327,
+     "head_sha": "d7c27abf910177cfb64bbfcf513a5f3b3ac6f3ae",
+     "path": "prescreen",
+     "prescreen_files": 12,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (12 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 352
+  },
+  {
+   "id": 44470120681,
+   "sha": "b907177f95e865324465a3e366abd6ffe0238af5",
+   "tree": "0356fc5b8ac895d60689683bab31cbd70f3f9809",
+   "second_parent": "b21c4840287dc2cfc09bfd99eacc3d81aef0df65",
+   "created_at": "2026-11-19T06:09:31Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 74,
+   "linux_minutes_exact": 70.88,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 0356fc5b8ac895d60689683bab31cbd70f3f9809; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44468948633,
+    "head_sha": "b21c4840287dc2cfc09bfd99eacc3d81aef0df65",
+    "path": "prescreen",
+    "prescreen_files": 21,
+    "fall_open": true,
+    "tested_tree": "da4094ccedbe9158ad45da0e6bf47f28a6f0d23e",
+    "base_sha": "479c66c37647914db3b6c2550618d12872200a8b",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44469681081,
+   "sha": "16f8042108305aade918e74cbd33d206da169e83",
+   "tree": "49b60feac58ce1c6a789235d7ec20c44b44edc1b",
+   "second_parent": "08b317a2647a6c4d906ceaab04c347e572e4564d",
+   "created_at": "2026-11-19T06:05:50Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 2.78,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44469165842,
+     "head_sha": "08b317a2647a6c4d906ceaab04c347e572e4564d",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44465271424,
+   "sha": "479c66c37647914db3b6c2550618d12872200a8b",
+   "tree": "997e70b9b314d09e9524970e2f481653b9f2035e",
+   "second_parent": "2e144ca06e1ab14337f9922a811816de53657281",
+   "created_at": "2026-11-19T05:27:14Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 72,
+   "linux_minutes_exact": 68.55,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44464587542,
+     "head_sha": "2e144ca06e1ab14337f9922a811816de53657281",
+     "path": "prescreen",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (10 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 352
+  },
+  {
+   "id": 44464506708,
+   "sha": "905101138a9092837e6bea319d642e98316e8647",
+   "tree": "a6661f8975cab3059296f631cf781a3bd688c3f1",
+   "second_parent": "8af069fb1fad9cccddbd85c1be2572bbbdcae6ab",
+   "created_at": "2026-11-19T05:20:39Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.4,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44464192561,
+     "head_sha": "8af069fb1fad9cccddbd85c1be2572bbbdcae6ab",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44460411446,
+   "sha": "8a1d206e895f41ca78b9128d7c9a43fee59e0d00",
+   "tree": "ef00a481b7aad9c07c4ef5eab34eebdbb7ee838e",
+   "second_parent": "40fb23852ede4e67b499328730ace945f89cdbfb",
+   "created_at": "2026-11-19T04:44:47Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 73,
+   "linux_minutes_exact": 70.47,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44457166622,
+     "head_sha": "40fb23852ede4e67b499328730ace945f89cdbfb",
+     "path": "matrix",
+     "prescreen_files": 55,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 44457166622 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 352
+  },
+  {
+   "id": 44456435825,
+   "sha": "3ebb0071429b3215b8470ba4ca4fde2c2218be84",
+   "tree": "ca61ee9f65ccebd100e3a86b0913eb86d6b00c9c",
+   "second_parent": "a1e27c7c429e34a79cd60c55f9cbbd01a9a92736",
+   "created_at": "2026-11-19T04:10:09Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 71,
+   "linux_minutes_exact": 67.5,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree ca61ee9f65ccebd100e3a86b0913eb86d6b00c9c; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44454242983,
+    "head_sha": "a1e27c7c429e34a79cd60c55f9cbbd01a9a92736",
+    "path": "prescreen",
+    "prescreen_files": 44,
+    "fall_open": true,
+    "tested_tree": "edb0c1943405b4388ee963fba820f0071401b551",
+    "base_sha": "309545011020b8cdc12183c7c2004ca8bc997f4b",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44456095417,
+   "sha": "b24a66cf4a57c3491139f01233950ffc8f14524c",
+   "tree": "575d04378a7c652a54e5d13183b6d777069dbf80",
+   "second_parent": "2cee97c6dbda19583224f793ca861809f6193d41",
+   "created_at": "2026-11-19T04:07:14Z",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 79,
+   "linux_minutes_exact": 76.35,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 575d04378a7c652a54e5d13183b6d777069dbf80; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44454039473,
+    "head_sha": "2cee97c6dbda19583224f793ca861809f6193d41",
+    "path": "prescreen",
+    "prescreen_files": 24,
+    "fall_open": true,
+    "tested_tree": "5da2d6770cee422b59bd67c3bfe313aa5563416b",
+    "base_sha": "41fc6727f646776145b1a882d9c297d0a729ed83",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44455586137,
+   "sha": "1009fc63589e094d5c0db30cf34197e4d516e0c7",
+   "tree": "567e70908d117f75661cf99fb849bed3a97b4ede",
+   "second_parent": "8238b3255926a54198a681e20937644957e6f204",
+   "created_at": "2026-11-19T04:02:55Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.35,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44454911553,
+     "head_sha": "8238b3255926a54198a681e20937644957e6f204",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44454133162,
+   "sha": "309545011020b8cdc12183c7c2004ca8bc997f4b",
+   "tree": "1827702d332326245d023cb9b73297af2afa3d1f",
+   "second_parent": "e68ba0eea10c70fd6402f4c068762c542d4101f8",
+   "created_at": "2026-11-19T03:49:45Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 84,
+   "linux_minutes_exact": 81.98,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 1827702d332326245d023cb9b73297af2afa3d1f; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44452619537,
+    "head_sha": "e68ba0eea10c70fd6402f4c068762c542d4101f8",
+    "path": "prescreen",
+    "prescreen_files": 42,
+    "fall_open": true,
+    "tested_tree": "b5eab7099c4d42893a92b9d4c83b40abeaf88439",
+    "base_sha": "136c7209450b171eba4480ac74e73983ad8406e0",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44453490038,
+   "sha": "41fc6727f646776145b1a882d9c297d0a729ed83",
+   "tree": "1c8440e639b0eee454c1f5b4d3253ad1507dbe38",
+   "second_parent": "d140a28fef68529d47e65814b85884503273ea13",
+   "created_at": "2026-11-19T03:44:08Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 83,
+   "linux_minutes_exact": 79.75,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44452776178,
+     "head_sha": "d140a28fef68529d47e65814b85884503273ea13",
+     "path": "prescreen",
+     "prescreen_files": 14,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (14 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 352
+  },
+  {
+   "id": 44452685185,
+   "sha": "97800d8cbd949b62f7677746600b319e3ca19db8",
+   "tree": "b047cc8d8ad2325b9f54010c4451617eeb0c71cb",
+   "second_parent": "3823f2a42fb68562ff8f42c62db4a6755aef79c7",
+   "created_at": "2026-11-19T03:37:02Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 76,
+   "linux_minutes_exact": 72.68,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree b047cc8d8ad2325b9f54010c4451617eeb0c71cb; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44451416463,
+    "head_sha": "3823f2a42fb68562ff8f42c62db4a6755aef79c7",
+    "path": "prescreen",
+    "prescreen_files": 22,
+    "fall_open": true,
+    "tested_tree": "1214a5792f5f8c232621aea66a0108923ead33a7",
+    "base_sha": "218e37e6b8b8316791adcc973441f431bf8bc32a",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44451657788,
+   "sha": "136c7209450b171eba4480ac74e73983ad8406e0",
+   "tree": "9148a73fc8e052ccc64e5239a443addfd59284fb",
+   "second_parent": "a814ad9ee692bb9f609f6ac5b9b34a79d1e668b0",
+   "created_at": "2026-11-19T03:28:21Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.37,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44451158042,
+     "head_sha": "a814ad9ee692bb9f609f6ac5b9b34a79d1e668b0",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44450541457,
+   "sha": "218e37e6b8b8316791adcc973441f431bf8bc32a",
+   "tree": "e97df3214be9e78a2c4c5a0cbd3b8061dfaeec4f",
+   "second_parent": "a45ee36ca34b7f0bbffee0c3ea6283299b06bd4b",
+   "created_at": "2026-11-19T03:18:46Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 81,
+   "linux_minutes_exact": 77.82,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44449674386,
+     "head_sha": "a45ee36ca34b7f0bbffee0c3ea6283299b06bd4b",
+     "path": "prescreen",
+     "prescreen_files": 20,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (20 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 352
+  },
+  {
+   "id": 44443890524,
+   "sha": "781b79155550bea5e7c20cefbe02430e65750867",
+   "tree": "97f2b10fba074efb1c283493cfed3eaf6b2a5385",
+   "second_parent": "a32da4b92005c45b2e597ceced97c9b8c0f72ed5",
+   "created_at": "2026-11-19T02:22:56Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.3,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44443459716,
+     "head_sha": "a32da4b92005c45b2e597ceced97c9b8c0f72ed5",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44399637077,
+   "sha": "a6a4926709d662b1b53db9dcbfe79d790bab7d91",
+   "tree": "32174a01148fe25064e2478d6428c8d7ab0c9be0",
+   "second_parent": "2cb1611ac15168741d6d544694cd932efe437fbd",
+   "created_at": "2026-11-18T21:15:50Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 80,
+   "linux_minutes_exact": 77.03,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44394579591,
+     "head_sha": "2cb1611ac15168741d6d544694cd932efe437fbd",
+     "path": "matrix",
+     "prescreen_files": 105,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 44394579591 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 352
+  },
+  {
+   "id": 44390217039,
+   "sha": "f3d3ebbc30269eb07b725f860151e3ddee56624f",
+   "tree": "388a4189c97f9c546caa9d0618f350a2815e1f53",
+   "second_parent": "6ca8d5bcd4bef8ac88a9b8d04c7369b04386c990",
+   "created_at": "2026-11-18T20:21:45Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 84,
+   "linux_minutes_exact": 81.52,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44387953795,
+     "head_sha": "6ca8d5bcd4bef8ac88a9b8d04c7369b04386c990",
+     "path": "prescreen",
+     "prescreen_files": 38,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (38 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 351
+  },
+  {
+   "id": 44384903749,
+   "sha": "52b3157ddcfc02d02a0529dd52fcbe246731ac37",
+   "tree": "ce4ef6834b6309c12f87f0656ba0f24b3c70b1f0",
+   "second_parent": "b0fc223ff26258673515df07eb45537d94556e88",
+   "created_at": "2026-11-18T19:52:03Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 77,
+   "linux_minutes_exact": 73.27,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44374463385,
+     "head_sha": "b0fc223ff26258673515df07eb45537d94556e88",
+     "path": "matrix",
+     "prescreen_files": 49,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 44374463385 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 351
+  },
+  {
+   "id": 44370587276,
+   "sha": "0ce262cb712c5bedc30a0206651717224c89869c",
+   "tree": "22dd6d559d0cc5f569fa03afdc333a18756bb483",
+   "second_parent": "074120647f912518f146da8bde9965e4787fa84c",
+   "created_at": "2026-11-18T18:31:10Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 82,
+   "linux_minutes_exact": 78.25,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44366934340,
+     "head_sha": "074120647f912518f146da8bde9965e4787fa84c",
+     "path": "prescreen",
+     "prescreen_files": 46,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (46 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 351
+  },
+  {
+   "id": 44363274483,
+   "sha": "bf6da788921778e2d45e114968de78484eaa983b",
+   "tree": "35e3816b4085fde7a1c62463072c541e564ed0ed",
+   "second_parent": "ddb00898eb01a95635a801daefded4665835d2ee",
+   "created_at": "2026-11-18T17:51:26Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 82,
+   "linux_minutes_exact": 78.4,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44360521976,
+     "head_sha": "ddb00898eb01a95635a801daefded4665835d2ee",
+     "path": "prescreen",
+     "prescreen_files": 43,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (43 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 351
+  },
+  {
+   "id": 44350221907,
+   "sha": "da5c915dd906b36ef585d6bbaac04ef28bfcf67f",
+   "tree": "d3e0488a0948a75a7e131f9a31efd994c2b0ba02",
+   "second_parent": "18bcc17ea108c5ab12551ea7eb3c33df7052aefc",
+   "created_at": "2026-11-18T16:41:54Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 80,
+   "linux_minutes_exact": 77.02,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44346393247,
+     "head_sha": "18bcc17ea108c5ab12551ea7eb3c33df7052aefc",
+     "path": "prescreen",
+     "prescreen_files": 35,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (35 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 351
+  },
+  {
+   "id": 44336830039,
+   "sha": "f4913abf37629097e6bda940ac01a8f87d843038",
+   "tree": "6bff537cd536de7a05666a71dffe2e3848923f7e",
+   "second_parent": "a106bb0edaa26da9f328a6f6eda508f7da296108",
+   "created_at": "2026-11-18T15:32:34Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 78,
+   "linux_minutes_exact": 74.98,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44331898930,
+     "head_sha": "a106bb0edaa26da9f328a6f6eda508f7da296108",
+     "path": "matrix",
+     "prescreen_files": 83,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 44331898930 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 351
+  },
+  {
+   "id": 44327885699,
+   "sha": "c056a77a0082ff6be9bc2a6e612f1325e122adbe",
+   "tree": "aeb57d9998daadacf10b881c30540bb442b8be94",
+   "second_parent": "879d537d35673264b12b585183e0512728723cd6",
+   "created_at": "2026-11-18T14:46:04Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 81,
+   "linux_minutes_exact": 78.4,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44325587622,
+     "head_sha": "879d537d35673264b12b585183e0512728723cd6",
+     "path": "prescreen",
+     "prescreen_files": 23,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (23 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 351
+  },
+  {
+   "id": 44323181644,
+   "sha": "2d33dd1df0668e9badca5246702daff98b7ec1bb",
+   "tree": "38d0cbca9d71912a69375016cdc8ecc6d9c0c6c4",
+   "second_parent": "e37c5ca6727cee0bdfe80f17056ca1e816f1c8f5",
+   "created_at": "2026-11-18T14:20:29Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 78,
+   "linux_minutes_exact": 74.77,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44320043062,
+     "head_sha": "e37c5ca6727cee0bdfe80f17056ca1e816f1c8f5",
+     "path": "prescreen",
+     "prescreen_files": 50,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (50 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 351
+  },
+  {
+   "id": 44315892870,
+   "sha": "a615023cde59f310e784b4b25ea762d83c4f3d00",
+   "tree": "26eaa26d774eb0ac4bc140664e8cde7528152922",
+   "second_parent": "4d0f3485ae7f721ce135d25820611b76ab77a8ce",
+   "created_at": "2026-11-18T13:39:15Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 77,
+   "linux_minutes_exact": 74.18,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44314132329,
+     "head_sha": "4d0f3485ae7f721ce135d25820611b76ab77a8ce",
+     "path": "prescreen",
+     "prescreen_files": 27,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (27 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 351
+  },
+  {
+   "id": 44310150245,
+   "sha": "ca70d9a1958bbcbb099aeaf9732b21200b877c76",
+   "tree": "d96e664e1453ae3761e122320e0abd3fc3090744",
+   "second_parent": "46b737f069c9bb5169bfdb4a7c3f89061f957c73",
+   "created_at": "2026-11-18T13:05:15Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 75,
+   "linux_minutes_exact": 72.27,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44305212419,
+     "head_sha": "46b737f069c9bb5169bfdb4a7c3f89061f957c73",
+     "path": "matrix",
+     "prescreen_files": 74,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 44305212419 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 351
+  },
+  {
+   "id": 44298293097,
+   "sha": "36a384df5493628fda235603d5c508371b8f242c",
+   "tree": "2d00674c5dcde6c49814b947d86163b4940fe754",
+   "second_parent": "431bb6585e4d5922c7920b770ea6e3fc6db0112b",
+   "created_at": "2026-11-18T11:50:20Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 77,
+   "linux_minutes_exact": 73.07,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 2d00674c5dcde6c49814b947d86163b4940fe754; proof refused: test-macos: missing execution",
+   "head_pr": {
+    "id": 44294294674,
+    "head_sha": "431bb6585e4d5922c7920b770ea6e3fc6db0112b",
+    "path": "matrix",
+    "prescreen_files": 99,
+    "fall_open": true,
+    "tested_tree": "072ace747e518a5197e1fda517a6ae05b3a489ba",
+    "base_sha": "0adbb6b2c793ccea6245454e985487639aaf2906",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44295639529,
+   "sha": "9f0c9ebc0c60eec58d088791dc0b86670b3cd980",
+   "tree": "f1e7e8a65f63f5923ba97f50caa16aa08bb4bdbe",
+   "second_parent": "4c60561e4b91c65cd7751f450ddd6d5721a308e0",
+   "created_at": "2026-11-18T11:32:38Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 75,
+   "linux_minutes_exact": 72.15,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44293211591,
+     "head_sha": "4c60561e4b91c65cd7751f450ddd6d5721a308e0",
+     "path": "prescreen",
+     "prescreen_files": 34,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (34 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 349
+  },
+  {
+   "id": 44286572119,
+   "sha": "0adbb6b2c793ccea6245454e985487639aaf2906",
+   "tree": "d318a0c2b11211ec24155ffadce31720e6e1657d",
+   "second_parent": "79e63b2ead1389cfa1eb5d0fb09fa8c8d0e17413",
+   "created_at": "2026-11-18T10:33:45Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 72,
+   "linux_minutes_exact": 68.33,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44284611391,
+     "head_sha": "79e63b2ead1389cfa1eb5d0fb09fa8c8d0e17413",
+     "path": "prescreen",
+     "prescreen_files": 37,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (37 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 349
+  },
+  {
+   "id": 44282621630,
+   "sha": "03f6d82c5211d8eeb68e6c7e32b898c9d93d5f42",
+   "tree": "80aee7eb29e692e8cebf5f9d475bb6165ebf8eb5",
+   "second_parent": "6a3c20a19a711e6baaaa89097983d50c0df37656",
+   "created_at": "2026-11-18T10:09:01Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 66,
+   "linux_minutes_exact": 62.58,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44278047595,
+     "head_sha": "6a3c20a19a711e6baaaa89097983d50c0df37656",
+     "path": "matrix",
+     "prescreen_files": 80,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 44278047595 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 348
+  },
+  {
+   "id": 44275789237,
+   "sha": "573b8f9298464557131b665dfe090724ba97537d",
+   "tree": "40e5ced9360bf35c239106343a2c2d2c4b878453",
+   "second_parent": "68e99d766a957f5140cbd4f47a7aa44a66d99870",
+   "created_at": "2026-11-18T09:25:33Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.45,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44273819989,
+     "head_sha": "68e99d766a957f5140cbd4f47a7aa44a66d99870",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44268124564,
+   "sha": "b77cec20ce99d4c70ae8420c4cc4dca489776fa3",
+   "tree": "98df9fc883bf881c175ddabb470c2ecfa0226a96",
+   "second_parent": "6562f693499b4232ee8592582a5e007269c2ed5f",
+   "created_at": "2026-11-18T08:34:13Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 73,
+   "linux_minutes_exact": 69.58,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44266477912,
+     "head_sha": "6562f693499b4232ee8592582a5e007269c2ed5f",
+     "path": "prescreen",
+     "prescreen_files": 35,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (35 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 347
+  },
+  {
+   "id": 44264881101,
+   "sha": "22cddeec7f55d6c3ea2428e5d5c538b20831d797",
+   "tree": "1c64a29f9745c858ef1e35c5ded56332f323c5de",
+   "second_parent": "80e641e03e635adcadd48720c7d1a5e5bb03026a",
+   "created_at": "2026-11-18T08:11:35Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 70,
+   "linux_minutes_exact": 65.97,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44263359449,
+     "head_sha": "80e641e03e635adcadd48720c7d1a5e5bb03026a",
+     "path": "prescreen",
+     "prescreen_files": 31,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (31 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 347
+  },
+  {
+   "id": 44260707584,
+   "sha": "92b396344f019cebf9130e8b92d2223dd38b1716",
+   "tree": "400f8f27314686d5f6a4c5fd2bcbf7e83e070511",
+   "second_parent": "4c2b3197d5d4b1a26fef934f9e15a381a410f439",
+   "created_at": "2026-11-18T07:40:23Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 83,
+   "linux_minutes_exact": 79.48,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 400f8f27314686d5f6a4c5fd2bcbf7e83e070511; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44259312703,
+    "head_sha": "4c2b3197d5d4b1a26fef934f9e15a381a410f439",
+    "path": "prescreen",
+    "prescreen_files": 25,
+    "fall_open": true,
+    "tested_tree": "2755eb4c7c3ce88371f5ab30f8dfe72030904604",
+    "base_sha": "83fcca25d11d863bc62cf8eee189ea8a7a8c2233",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44259605264,
+   "sha": "14cfb2f5df022049d36535261811c9d977451298",
+   "tree": "75e96b1f131e18457b35b4a3e729e8e27e162602",
+   "second_parent": "27c618a0983733bd35019e43892de9155dd76c6c",
+   "created_at": "2026-11-18T07:31:56Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 2.28,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44259066970,
+     "head_sha": "27c618a0983733bd35019e43892de9155dd76c6c",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44257680176,
+   "sha": "83fcca25d11d863bc62cf8eee189ea8a7a8c2233",
+   "tree": "83e83dae4bfefe38973da03a30a2304681357b56",
+   "second_parent": "fc977554513f4d9a5f518a0983427c1d9dce6e27",
+   "created_at": "2026-11-18T07:17:11Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 2.33,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44257100679,
+     "head_sha": "fc977554513f4d9a5f518a0983427c1d9dce6e27",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44255151916,
+   "sha": "0cfe620a953d0ac41e974a8ae17e9c4a27c34247",
+   "tree": "17cb2016e21f38f6d8a6c5b838c0791acd35ed7c",
+   "second_parent": "d128338c6135ffb0e1bc03fb86a4e9e623ae894f",
+   "created_at": "2026-11-18T06:57:21Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 76,
+   "linux_minutes_exact": 72.4,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44254035265,
+     "head_sha": "d128338c6135ffb0e1bc03fb86a4e9e623ae894f",
+     "path": "prescreen",
+     "prescreen_files": 23,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (23 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 346
+  },
+  {
+   "id": 44252812874,
+   "sha": "97cfa7fd2745e8f4abe57f9c9724407a44db119f",
+   "tree": "25bd74e450065a203c7ce302fcb91abfe0009c6d",
+   "second_parent": "e73debc4f839738efed48f2ccc67d74d44058181",
+   "created_at": "2026-11-18T06:38:22Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 4,
+   "linux_minutes_exact": 2.18,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44252284403,
+     "head_sha": "e73debc4f839738efed48f2ccc67d74d44058181",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44250138025,
+   "sha": "4b96b2954a2ba7d327b0df0658ea160169c14d18",
+   "tree": "53d7d92dc6b6c4a951c9d267c0f9763ad8f18fd8",
+   "second_parent": "42550b663cfb98e21749cfc1acd6a8b28b9ca627",
+   "created_at": "2026-11-18T06:16:32Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 70,
+   "linux_minutes_exact": 66.58,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 53d7d92dc6b6c4a951c9d267c0f9763ad8f18fd8; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44248275593,
+    "head_sha": "42550b663cfb98e21749cfc1acd6a8b28b9ca627",
+    "path": "prescreen",
+    "prescreen_files": 31,
+    "fall_open": true,
+    "tested_tree": "b2e20f4dd2c0c76ca481f7c01d6a7d793fb1ed0b",
+    "base_sha": "06b6062806214e41d5113b4db7c38910d5988fb3",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44249631504,
+   "sha": "e9eadc9fd79ec926f39bad5c642db473faf5ab5c",
+   "tree": "7831e7c550275239a398a394eb4e18a89c0bc00b",
+   "second_parent": "1a51145489cc3fb991d6d7be0b49f448be6c15dc",
+   "created_at": "2026-11-18T06:12:26Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 2.75,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44249203840,
+     "head_sha": "1a51145489cc3fb991d6d7be0b49f448be6c15dc",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44249094675,
+   "sha": "9beae7b7371d323b6f67365a328ba3172f339722",
+   "tree": "c49dbc43df3f46d6bc908d6a97e096e11bdf41bf",
+   "second_parent": "8e2b135c22091ce0222b766ec30733786aa47037",
+   "created_at": "2026-11-18T06:08:07Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.8,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44248753555,
+     "head_sha": "8e2b135c22091ce0222b766ec30733786aa47037",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44248058471,
+   "sha": "06b6062806214e41d5113b4db7c38910d5988fb3",
+   "tree": "aea0e6cc6e2158008116fe4422995783e3297da2",
+   "second_parent": "daa8ee851b477851575ea3375c4b8d7426809cb0",
+   "created_at": "2026-11-18T05:59:38Z",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 68,
+   "linux_minutes_exact": 64.68,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44246630713,
+     "head_sha": "daa8ee851b477851575ea3375c4b8d7426809cb0",
+     "path": "prescreen",
+     "prescreen_files": 28,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (28 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 344
+  },
+  {
+   "id": 44246264002,
+   "sha": "a92c3915e0037d7ce7a72ca6d713ab72afe9f189",
+   "tree": "5838bfad42b843409aa81384e7a3bcec399b114d",
+   "second_parent": "7b716ce25a986b5b84068c4d3425884de35577bb",
+   "created_at": "2026-11-18T05:43:52Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.28,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44245849919,
+     "head_sha": "7b716ce25a986b5b84068c4d3425884de35577bb",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44244617876,
+   "sha": "3a7fde2b3eba94e8d10ac7370523bdcd69ca0262",
+   "tree": "dd7a557e45094a6682b1f7a21306da367403d78c",
+   "second_parent": "a9f65bfe6dd3d820efbf5d0ee8f2be670b87243d",
+   "created_at": "2026-11-18T05:29:36Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 78,
+   "linux_minutes_exact": 75.13,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44243459445,
+     "head_sha": "a9f65bfe6dd3d820efbf5d0ee8f2be670b87243d",
+     "path": "prescreen",
+     "prescreen_files": 23,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (23 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 344
+  },
+  {
+   "id": 44242669586,
+   "sha": "6001b9e31574b315438eac74abfe41952eb67fcd",
+   "tree": "f4da7e79bf393fcef885941cdbb1aad21ebcf94c",
+   "second_parent": "d02fc6ab10a0556e6107dcf9c4f58d2065edbb2e",
+   "created_at": "2026-11-18T05:13:01Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 2.3,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44242267696,
+     "head_sha": "d02fc6ab10a0556e6107dcf9c4f58d2065edbb2e",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44238953688,
+   "sha": "deab1833c88d41d3278962b9cbcf306f45bb3e7a",
+   "tree": "e42c55e6db426a255c576e94a3e1763ebd2ca4ad",
+   "second_parent": "393b2f83795e5bfba0eea713015767ecbee97bab",
+   "created_at": "2026-11-18T04:40:32Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 66,
+   "linux_minutes_exact": 63.47,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44238184785,
+     "head_sha": "393b2f83795e5bfba0eea713015767ecbee97bab",
+     "path": "prescreen",
+     "prescreen_files": 23,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (23 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 343
+  },
+  {
+   "id": 44236192555,
+   "sha": "7384f30af558aa2a967dbea6eb902f1d702a3093",
+   "tree": "c4aa2a5b72c09eb01033096e790436de80a29389",
+   "second_parent": "d48482cfd9f1b14b504220b0f672dc4204e152c5",
+   "created_at": "2026-11-18T04:16:37Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 82,
+   "linux_minutes_exact": 79.17,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44235218177,
+     "head_sha": "d48482cfd9f1b14b504220b0f672dc4204e152c5",
+     "path": "prescreen",
+     "prescreen_files": 20,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (20 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 343
+  },
+  {
+   "id": 44233645158,
+   "sha": "800bfeb94ac17b596db691507ba7fdc04c299009",
+   "tree": "c3b8eee9974f5a4f923b350563f62f5710864392",
+   "second_parent": "939f429266bc0449cf3eca84ec69fcd21f796e93",
+   "created_at": "2026-11-18T03:54:31Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 60,
+   "linux_minutes_exact": 57.3,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44232589884,
+     "head_sha": "939f429266bc0449cf3eca84ec69fcd21f796e93",
+     "path": "prescreen",
+     "prescreen_files": 15,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (15 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 340
+  },
+  {
+   "id": 44231814349,
+   "sha": "2145f4947cf538dbceb1d6ea73e6c67394aed8f0",
+   "tree": "c7cf1e87031fd86b1ceebc24cf98e227d30c6d86",
+   "second_parent": "f348718b3de08d73013c58cfbbb20a7e5d6d559a",
+   "created_at": "2026-11-18T03:38:15Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 73,
+   "linux_minutes_exact": 69.98,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44230778161,
+     "head_sha": "f348718b3de08d73013c58cfbbb20a7e5d6d559a",
+     "path": "prescreen",
+     "prescreen_files": 14,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (14 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 340
+  },
+  {
+   "id": 44229680563,
+   "sha": "e88291d6a142441988397ae16917574e5c2374ba",
+   "tree": "a5a393858f9bea81b97996baea81f5370978ff12",
+   "second_parent": "f3180d442f50c85af7e8bfa8dea683d46f8f2df6",
+   "created_at": "2026-11-18T03:20:07Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 80,
+   "linux_minutes_exact": 76.53,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree a5a393858f9bea81b97996baea81f5370978ff12; proof refused: test-macos: missing execution",
+   "head_pr": {
+    "id": 44226392097,
+    "head_sha": "f3180d442f50c85af7e8bfa8dea683d46f8f2df6",
+    "path": "matrix",
+    "prescreen_files": 88,
+    "fall_open": true,
+    "tested_tree": "1e4f466ea59878e328bb27a1528d09bd282365bb",
+    "base_sha": "561237877711d23b7f1cf6b6137e264ab2eafa1b",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44226806692,
+   "sha": "a9ca0d50e00c8955965e3c9bb14287aa2f9dccd6",
+   "tree": "f4372dde314067c3dc40e22b8199675c2f706db9",
+   "second_parent": "520987e82e97ed01014de1775988ccf5c5832fe7",
+   "created_at": "2026-11-18T02:56:01Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 75,
+   "linux_minutes_exact": 71.38,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44225714071,
+     "head_sha": "520987e82e97ed01014de1775988ccf5c5832fe7",
+     "path": "prescreen",
+     "prescreen_files": 15,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (15 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 339
+  },
+  {
+   "id": 44224124202,
+   "sha": "561237877711d23b7f1cf6b6137e264ab2eafa1b",
+   "tree": "98325c2f5c241e65d791aa616943a3505b939a0e",
+   "second_parent": "2375146800ef285ced97e3082958aeff921d6f85",
+   "created_at": "2026-11-18T02:33:21Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 71,
+   "linux_minutes_exact": 67.33,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 98325c2f5c241e65d791aa616943a3505b939a0e; proof refused: test-macos: missing execution",
+   "head_pr": {
+    "id": 44214725024,
+    "head_sha": "2375146800ef285ced97e3082958aeff921d6f85",
+    "path": "matrix",
+    "prescreen_files": 44,
+    "fall_open": true,
+    "tested_tree": "65074c9d85f41536f15ca4cc06afe21322f32e50",
+    "base_sha": "566543be1838305d34d0bf22f9d5d0b86315b17d",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44222204373,
+   "sha": "72429c2605ae482e9e78ea0454575ea57f7d6794",
+   "tree": "083c2ef5f726b05adbd6df48bd0028c94fe9e9ea",
+   "second_parent": "b092d2343a05923455479236191642a2aa63729c",
+   "created_at": "2026-11-18T02:17:53Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 2.72,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44221751716,
+     "head_sha": "b092d2343a05923455479236191642a2aa63729c",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44221166601,
+   "sha": "fcebeb66547add9e739c83c63c5829f06a447635",
+   "tree": "9e14d169f8137a417d04fc43a075be8b8bbbb434",
+   "second_parent": "cc847ed87dc099f8f3ba95a6a2c27618192fe572",
+   "created_at": "2026-11-18T02:09:29Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 75,
+   "linux_minutes_exact": 71.75,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44219173496,
+     "head_sha": "cc847ed87dc099f8f3ba95a6a2c27618192fe572",
+     "path": "prescreen",
+     "prescreen_files": 31,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (31 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 338
+  },
+  {
+   "id": 44213668957,
+   "sha": "566543be1838305d34d0bf22f9d5d0b86315b17d",
+   "tree": "68e347232a9c9f13fc985e7b3ff0876c736413c7",
+   "second_parent": "f0c3a965a0b8ed764351df040ec9bc1ac8db8c6c",
+   "created_at": "2026-11-18T01:09:59Z",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 73,
+   "linux_minutes_exact": 69.05,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 68e347232a9c9f13fc985e7b3ff0876c736413c7; proof refused: test-macos: missing execution",
+   "head_pr": {
+    "id": 44210228788,
+    "head_sha": "f0c3a965a0b8ed764351df040ec9bc1ac8db8c6c",
+    "path": "matrix",
+    "prescreen_files": 51,
+    "fall_open": true,
+    "tested_tree": "170796175e8c950f97edf4237bf3c88f68c0ff54",
+    "base_sha": "4952bf254fd2ab7a183fef3327c655696d5c028d",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44212838660,
+   "sha": "2dc1bb99875373238f0e9397ae53488c2913152b",
+   "tree": "189d505a735e2c14227b530354a7bb9526714e93",
+   "second_parent": "4c97bd37d289c405a762ee8283993b038a650099",
+   "created_at": "2026-11-18T01:03:39Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 69,
+   "linux_minutes_exact": 65.53,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44209888141,
+     "head_sha": "4c97bd37d289c405a762ee8283993b038a650099",
+     "path": "matrix",
+     "prescreen_files": 70,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 44209888141 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 338
+  },
+  {
+   "id": 44209779252,
+   "sha": "4952bf254fd2ab7a183fef3327c655696d5c028d",
+   "tree": "305d6fb2ba1d803919784a120616e48936716385",
+   "second_parent": "3792a5b0af7d1eeffe9980b0672ffe5fde4f2b22",
+   "created_at": "2026-11-18T00:40:43Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 64,
+   "linux_minutes_exact": 60.45,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44208183924,
+     "head_sha": "3792a5b0af7d1eeffe9980b0672ffe5fde4f2b22",
+     "path": "prescreen",
+     "prescreen_files": 26,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (26 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 337
+  },
+  {
+   "id": 44186669151,
+   "sha": "d4c86e740b2c9cd180f26571fc5fee1d410223ed",
+   "tree": "588a7ea4357c8214aa4e9e12f66aac80e6a77ec8",
+   "second_parent": "2d0904aeacf2f600994d5bf89c63e1d5c2f9fb30",
+   "created_at": "2026-11-17T22:06:17Z",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 79,
+   "linux_minutes_exact": 75.77,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 588a7ea4357c8214aa4e9e12f66aac80e6a77ec8; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44183936372,
+    "head_sha": "2d0904aeacf2f600994d5bf89c63e1d5c2f9fb30",
+    "path": "prescreen",
+    "prescreen_files": 34,
+    "fall_open": true,
+    "tested_tree": "1da591032eb531987206382817a30e2427cff8c8",
+    "base_sha": "9f652b7fbc2d888c38d021baeef5c3ace12cedc4",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44185726328,
+   "sha": "420b751f0b22af40113684623835e8b5ef15d80a",
+   "tree": "19fddf14e905dbabb439c7a06b08c56610164741",
+   "second_parent": "2e1b8a5fcf72638b668178fa4c3e9eecff28121c",
+   "created_at": "2026-11-17T22:00:47Z",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 61,
+   "linux_minutes_exact": 57.87,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 19fddf14e905dbabb439c7a06b08c56610164741; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44183555766,
+    "head_sha": "2e1b8a5fcf72638b668178fa4c3e9eecff28121c",
+    "path": "prescreen",
+    "prescreen_files": 29,
+    "fall_open": true,
+    "tested_tree": "62371078f5c0926b77243ff0ee0994e28aede91e",
+    "base_sha": "44407cb60aac50dc542375bff126680b408a5d53",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44184186794,
+   "sha": "2f8248aec3a435545137ae745dbcf1b2ab155689",
+   "tree": "3972081bd9ee901357d51899751fc11e24e7e920",
+   "second_parent": "c3d7e9f2725899171a680b50e0fc2bb00512d022",
+   "created_at": "2026-11-17T21:51:41Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 70,
+   "linux_minutes_exact": 67.2,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 3972081bd9ee901357d51899751fc11e24e7e920; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44181401486,
+    "head_sha": "c3d7e9f2725899171a680b50e0fc2bb00512d022",
+    "path": "prescreen",
+    "prescreen_files": 28,
+    "fall_open": true,
+    "tested_tree": "fa2c44086950c15180f0f08c4bbfef13669bd153",
+    "base_sha": "3b5d5fb4a3b9b9a84041af0f031a33814a9b01fc",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44183669001,
+   "sha": "9f652b7fbc2d888c38d021baeef5c3ace12cedc4",
+   "tree": "5f0c2f13a1ac6eb18de209f4d94249e1bd9e24c7",
+   "second_parent": "27050b707c9bc20eba27d46354a217faa02c8058",
+   "created_at": "2026-11-17T21:48:40Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 70,
+   "linux_minutes_exact": 67.05,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 5f0c2f13a1ac6eb18de209f4d94249e1bd9e24c7; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44181411534,
+    "head_sha": "27050b707c9bc20eba27d46354a217faa02c8058",
+    "path": "prescreen",
+    "prescreen_files": 25,
+    "fall_open": true,
+    "tested_tree": "a83c342132922bd1b8adcb1c270bee05ed0a342c",
+    "base_sha": "3b5d5fb4a3b9b9a84041af0f031a33814a9b01fc",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44183642663,
+   "sha": "66d49376dcc309ffec1978330811001bed229999",
+   "tree": "e06cb73b245c9a10f690da15a4ab243cea92689a",
+   "second_parent": "059effc69d670b2d555aa9809663921ef9149e3d",
+   "created_at": "2026-11-17T21:48:31Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 70,
+   "linux_minutes_exact": 67.6,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree e06cb73b245c9a10f690da15a4ab243cea92689a; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44092077340,
+    "head_sha": "059effc69d670b2d555aa9809663921ef9149e3d",
+    "path": "prescreen",
+    "prescreen_files": 24,
+    "fall_open": true,
+    "tested_tree": "85bd40acdec316e50a9d0539cb86ff7a771bfc3f",
+    "base_sha": "ce867763b341423ab55b40532c979b7de3468098",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44183450319,
+   "sha": "44407cb60aac50dc542375bff126680b408a5d53",
+   "tree": "21bc02ea1fbaa95320ff6287cc2440c2bd66dfe0",
+   "second_parent": "0d78288d4efa6f7ece1fe9117568bd3a7eb07b0b",
+   "created_at": "2026-11-17T21:47:24Z",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 63,
+   "linux_minutes_exact": 60.28,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44095409171,
+     "head_sha": "0d78288d4efa6f7ece1fe9117568bd3a7eb07b0b",
+     "path": "prescreen",
+     "prescreen_files": 23,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (23 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 337
+  },
+  {
+   "id": 44094996947,
+   "sha": "3b5d5fb4a3b9b9a84041af0f031a33814a9b01fc",
+   "tree": "10c54f3e41dcddf3d035ca36a4646f20fc93a66f",
+   "second_parent": "8e8aef3203ee21017354643f0504668dc02a7ff3",
+   "created_at": "2026-11-17T13:39:58Z",
+   "conclusion": "success",
+   "run_attempt": 2,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 73,
+   "linux_minutes_exact": 67.38,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 10c54f3e41dcddf3d035ca36a4646f20fc93a66f; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44088499692,
+    "head_sha": "8e8aef3203ee21017354643f0504668dc02a7ff3",
+    "path": "prescreen",
+    "prescreen_files": 31,
+    "fall_open": true,
+    "tested_tree": "5c7bc98281291a61576c84b79581bfcf02d0d000",
+    "base_sha": "ab8224e806fc36cad33c74e894b2a962eb2479f4",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44089331648,
+   "sha": "ce867763b341423ab55b40532c979b7de3468098",
+   "tree": "2f9568ae6b47e718642bcc08c03ca0a62b9aad49",
+   "second_parent": "2b1dfba48eeaa5f6159351718f0754feb2001515",
+   "created_at": "2026-11-17T13:05:51Z",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 68,
+   "linux_minutes_exact": 65.08,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44088198833,
+     "head_sha": "2b1dfba48eeaa5f6159351718f0754feb2001515",
+     "path": "prescreen",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (10 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 335
+  },
+  {
+   "id": 44084416483,
+   "sha": "ab8224e806fc36cad33c74e894b2a962eb2479f4",
+   "tree": "a61e3d68ec7945b80c8e858de531796faa19e217",
+   "second_parent": "23f48a64ae5d71a94f04526b63721b7de0d642eb",
+   "created_at": "2026-11-17T12:34:30Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 2.73,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44083885592,
+     "head_sha": "23f48a64ae5d71a94f04526b63721b7de0d642eb",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44074030398,
+   "sha": "cff82d30629f95cd41e226411b340b519b76dd65",
+   "tree": "1ab4d8e56da64fe2efd0269e1ffc66dce4a6f810",
+   "second_parent": "bf9a565f9609047f5cd6505801968e906e833fd6",
+   "created_at": "2026-11-17T11:26:26Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 66,
+   "linux_minutes_exact": 63.03,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44068350355,
+     "head_sha": "bf9a565f9609047f5cd6505801968e906e833fd6",
+     "path": "matrix",
+     "prescreen_files": 94,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 44068350355 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 335
+  },
+  {
+   "id": 44056276303,
+   "sha": "9e10dada8ca17a9cc08ba4b71fa4650dc8b9d5e2",
+   "tree": "eda4beefb5c86431f328d12a244a6f043fec950f",
+   "second_parent": "96338cbe95d7142bc7e9c3d788f519511f456279",
+   "created_at": "2026-11-17T09:31:02Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.37,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44055605288,
+     "head_sha": "96338cbe95d7142bc7e9c3d788f519511f456279",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44053136026,
+   "sha": "ac6945f7a06cb599b96e73121a1d72084e0502b3",
+   "tree": "9f08bb0e3a77e46e95c2ccb49db765c36a51f865",
+   "second_parent": "137b15b1471cc74244f48b873522711f73e05064",
+   "created_at": "2026-11-17T09:10:34Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 77,
+   "linux_minutes_exact": 74.03,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44051399783,
+     "head_sha": "137b15b1471cc74244f48b873522711f73e05064",
+     "path": "prescreen",
+     "prescreen_files": 22,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (22 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 335
+  },
+  {
+   "id": 44047638116,
+   "sha": "a1aa12c8e43591692a7b4eee2eb1575cfac699c1",
+   "tree": "77aecc5690f76d6e315e78602fdc5ffb83c780b1",
+   "second_parent": "25b83e2f434d710ccc0ba449dbced2d3a80ba31a",
+   "created_at": "2026-11-17T08:32:41Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 3.27,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44047158406,
+     "head_sha": "25b83e2f434d710ccc0ba449dbced2d3a80ba31a",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 44042820212,
+   "sha": "818640b546872cfef1dffc27d92bf808dc8aa1de",
+   "tree": "f1883a8d572bcb957c7031158b9a7e5e5e8ec9ae",
+   "second_parent": "5037b342fc93fcafea26fdb8ba7264e3325afdab",
+   "created_at": "2026-11-17T07:58:25Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 72,
+   "linux_minutes_exact": 68.97,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree f1883a8d572bcb957c7031158b9a7e5e5e8ec9ae; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44041678355,
+    "head_sha": "5037b342fc93fcafea26fdb8ba7264e3325afdab",
+    "path": "prescreen",
+    "prescreen_files": 22,
+    "fall_open": true,
+    "tested_tree": "a82935e2a612c01f6e5310258996056a30fa2d2b",
+    "base_sha": "ca90e3cc637bbd39b2a2566017adbc992dcd9072",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44042680960,
+   "sha": "202010bb6a2c846cddeb137d0a2d75229b0cf2ef",
+   "tree": "248b2313932b03b9d8e4a3e54464afb4a0819a7a",
+   "second_parent": "5b74887cc7f6968f301aaf922144514b5aaad2f8",
+   "created_at": "2026-11-17T07:57:19Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 63,
+   "linux_minutes_exact": 59.47,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44041516152,
+     "head_sha": "5b74887cc7f6968f301aaf922144514b5aaad2f8",
+     "path": "prescreen",
+     "prescreen_files": 22,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (22 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 333
+  },
+  {
+   "id": 44038291173,
+   "sha": "ca90e3cc637bbd39b2a2566017adbc992dcd9072",
+   "tree": "2194e7c324ff48d92879ad8b76994f19af0a0e12",
+   "second_parent": "50e58b765971997c6848c9a009199c9eb1178e7c",
+   "created_at": "2026-11-17T07:23:11Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 69,
+   "linux_minutes_exact": 65.78,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 2194e7c324ff48d92879ad8b76994f19af0a0e12; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44037290133,
+    "head_sha": "50e58b765971997c6848c9a009199c9eb1178e7c",
+    "path": "prescreen",
+    "prescreen_files": 16,
+    "fall_open": true,
+    "tested_tree": "b1bdb599ddf27e77500bf118005774ca5b047fa2",
+    "base_sha": "08762590707072715c1d573b0b03a8e828126a29",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44038038387,
+   "sha": "ef15cb49f9e5cf15c749dac10ffc31a063cabb3e",
+   "tree": "b28d7b50a12b356c4d6617952e51abf6a71464df",
+   "second_parent": "2c23ae53a9511dcc2dbaac93a8025fca4b9ed126",
+   "created_at": "2026-11-17T07:21:14Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 70,
+   "linux_minutes_exact": 66.45,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44036899136,
+     "head_sha": "2c23ae53a9511dcc2dbaac93a8025fca4b9ed126",
+     "path": "prescreen",
+     "prescreen_files": 21,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (21 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 333
+  },
+  {
+   "id": 44026184739,
+   "sha": "08762590707072715c1d573b0b03a8e828126a29",
+   "tree": "e993a828e37266b94b8a62283461ce3d94e4bd3e",
+   "second_parent": "9f89201d4000e99c18d653a385e47291111da60e",
+   "created_at": "2026-11-17T05:44:19Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 73,
+   "linux_minutes_exact": 69.7,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree e993a828e37266b94b8a62283461ce3d94e4bd3e; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44024738053,
+    "head_sha": "9f89201d4000e99c18d653a385e47291111da60e",
+    "path": "prescreen",
+    "prescreen_files": 28,
+    "fall_open": true,
+    "tested_tree": "b3339863d4ef96e04aa6a9eaed82dcf63875f90c",
+    "base_sha": "ca79c4b6fdb5e9ab2452a464962fa7de1117150f",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44025901992,
+   "sha": "eec126fe2f52c86b47ccd9d30eba92c86f8c3d36",
+   "tree": "f68084bd3364430858b778411d0b09413d19e370",
+   "second_parent": "222880fbe2defc38ad4952b345edb09a4badcf21",
+   "created_at": "2026-11-17T05:41:51Z",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 72,
+   "linux_minutes_exact": 69.02,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree f68084bd3364430858b778411d0b09413d19e370; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 44025067637,
+    "head_sha": "222880fbe2defc38ad4952b345edb09a4badcf21",
+    "path": "prescreen",
+    "prescreen_files": 16,
+    "fall_open": true,
+    "tested_tree": "f5b936c19e25b8f94252d1b038cce5f5e07a6d91",
+    "base_sha": "ca79c4b6fdb5e9ab2452a464962fa7de1117150f",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 44025592889,
+   "sha": "16ad815acbf2dc9400612cc081a753552cf4931d",
+   "tree": "1d625002fb43df24f2bdb562d55d766a9bf1d62e",
+   "second_parent": "19941afa3007a9021611fc92c99936642eebe3de",
+   "created_at": "2026-11-17T05:39:08Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 71,
+   "linux_minutes_exact": 68.08,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44024739210,
+     "head_sha": "19941afa3007a9021611fc92c99936642eebe3de",
+     "path": "prescreen",
+     "prescreen_files": 16,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (16 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 44017960546,
+   "sha": "ca79c4b6fdb5e9ab2452a464962fa7de1117150f",
+   "tree": "09afff6683bcd6a87335e194f6d319298718a621",
+   "second_parent": "df205bf2d4fa630f11c8deb975d64b37cd33a9d1",
+   "created_at": "2026-11-17T04:33:07Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 77,
+   "linux_minutes_exact": 74.07,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 44001595239,
+     "head_sha": "df205bf2d4fa630f11c8deb975d64b37cd33a9d1",
+     "path": "prescreen",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (10 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43980198444,
+   "sha": "c9818ade17a6ea9cf2d74629b95033d89f370a76",
+   "tree": "76416747363bd041a237d5f7cfb02a8762d8e897",
+   "second_parent": "5d3b12a35f6c690666f2b005bfde1717e8bb5b14",
+   "created_at": "2026-11-16T23:32:45Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 65,
+   "linux_minutes_exact": 61.08,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43979176502,
+     "head_sha": "5d3b12a35f6c690666f2b005bfde1717e8bb5b14",
+     "path": "prescreen",
+     "prescreen_files": 13,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (13 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43979024175,
+   "sha": "722de86999c5be991da3f83c2d4c6675733ca74e",
+   "tree": "865fb74fe110049fa07afe0644e51b2697e0509c",
+   "second_parent": "298c35ac8b52d5f91df6af9395a5658a74c23299",
+   "created_at": "2026-11-16T23:24:34Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 64,
+   "linux_minutes_exact": 61.38,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43974825232,
+     "head_sha": "298c35ac8b52d5f91df6af9395a5658a74c23299",
+     "path": "matrix",
+     "prescreen_files": 113,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 43974825232 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43858091105,
+   "sha": "843af7c62d903557caacfef2ae66086f5579217d",
+   "tree": "89f75b44803d3e830741a7be8f365ec7a9523d94",
+   "second_parent": "b83462ba0131859111ea3f4343803fe814b5e1fa",
+   "created_at": "2026-11-16T11:28:40Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.45,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43857442447,
+     "head_sha": "b83462ba0131859111ea3f4343803fe814b5e1fa",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 43856762588,
+   "sha": "565e5a19a22332539c28b6993029085f2590a3bd",
+   "tree": "76d43c726de83e6bf538f103c34e63d2b6f75293",
+   "second_parent": "4314489ac91db218c54f785132565e64d27a0dc7",
+   "created_at": "2026-11-16T11:19:45Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 70,
+   "linux_minutes_exact": 66.88,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43855110565,
+     "head_sha": "4314489ac91db218c54f785132565e64d27a0dc7",
+     "path": "prescreen",
+     "prescreen_files": 16,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (16 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43848545064,
+   "sha": "b5c3c4e392e8b25b3ca558c1e8c07b08aa76341e",
+   "tree": "ba6a15bea3be99a1a2d2ef8fd969a4397e61939d",
+   "second_parent": "a407e1480000a2eecbbb83baac6f214b1782aa72",
+   "created_at": "2026-11-16T10:24:26Z",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 67,
+   "linux_minutes_exact": 63.28,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43846726473,
+     "head_sha": "a407e1480000a2eecbbb83baac6f214b1782aa72",
+     "path": "prescreen",
+     "prescreen_files": 25,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (25 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43840679387,
+   "sha": "8f90433c5ced737a41e52a0546d21685964ef3a1",
+   "tree": "2b8aba40f9eb9095014b7fd1f7086e1aaa77d5aa",
+   "second_parent": "777ffae94c4e9035f6ba2fedd58a24c1beeb1c2c",
+   "created_at": "2026-11-16T09:32:38Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 73,
+   "linux_minutes_exact": 69.3,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43838529514,
+     "head_sha": "777ffae94c4e9035f6ba2fedd58a24c1beeb1c2c",
+     "path": "prescreen",
+     "prescreen_files": 41,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (41 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43820651538,
+   "sha": "9599fd9a85f4db368ce3b821754d84bd9b0b2158",
+   "tree": "2ca5b78714f331b756a3c713c3d81551cc84fe1b",
+   "second_parent": "bda07ea19a8cc0838bee49d4705329d2756e46be",
+   "created_at": "2026-11-16T06:59:59Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 71,
+   "linux_minutes_exact": 68.35,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43819850847,
+     "head_sha": "bda07ea19a8cc0838bee49d4705329d2756e46be",
+     "path": "prescreen",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (10 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43819748798,
+   "sha": "5d04fc64c06928aa4f4b5f0b0ce0cd1be24d031b",
+   "tree": "47f965d006c2b88a428cb3dde9d8b639cbe12bae",
+   "second_parent": "e3179226fb51cc518af8a5ec61ae39c345893e0e",
+   "created_at": "2026-11-16T06:52:13Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 73,
+   "linux_minutes_exact": 70.07,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43817292083,
+     "head_sha": "e3179226fb51cc518af8a5ec61ae39c345893e0e",
+     "path": "prescreen",
+     "prescreen_files": 49,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (49 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43817104493,
+   "sha": "0ff7c7aabb3874872c0144a19e7e5e030277c434",
+   "tree": "ca18581e961003d52e956fd491889fcd40ad9abb",
+   "second_parent": "8233656bfb7269fb5242df2819b978189dc68485",
+   "created_at": "2026-11-16T06:29:34Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 76,
+   "linux_minutes_exact": 72.55,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43813852816,
+     "head_sha": "8233656bfb7269fb5242df2819b978189dc68485",
+     "path": "matrix",
+     "prescreen_files": 49,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 43813852816 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43813701876,
+   "sha": "a323e27818544919b57a1a6630ba90b825995d94",
+   "tree": "539c3b74c618478397f435d36d4ae7deb6d9e0b0",
+   "second_parent": "a8fd5ec2ca2d9670abc476da8c188822104d531c",
+   "created_at": "2026-11-16T05:58:53Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 70,
+   "linux_minutes_exact": 67.38,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43813044061,
+     "head_sha": "a8fd5ec2ca2d9670abc476da8c188822104d531c",
+     "path": "prescreen",
+     "prescreen_files": 20,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (20 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43812819530,
+   "sha": "4e658b9a93037feb19480d73b10c71abdb8638fe",
+   "tree": "e3822ada620028e2add1f6a1a3bf9cd83c88449e",
+   "second_parent": "dfcc17eac215ab373e7203f9d17268d41af15cd5",
+   "created_at": "2026-11-16T05:50:23Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 73,
+   "linux_minutes_exact": 69.8,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree e3822ada620028e2add1f6a1a3bf9cd83c88449e; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 43810677786,
+    "head_sha": "dfcc17eac215ab373e7203f9d17268d41af15cd5",
+    "path": "prescreen",
+    "prescreen_files": 18,
+    "fall_open": true,
+    "tested_tree": "9ac882703e519a1916586755b1ca9ac28a740f83",
+    "base_sha": "d49a3fd962ba3464a053b01b56bf219509f20536",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 43811909547,
+   "sha": "eaf732453b65cabce84ff8428a3772ffb53da4b9",
+   "tree": "ec1588731907712bf7e8f79ea371cb9a49ef032e",
+   "second_parent": "fb1102cbd808e1ddc719449ddf4150273e10f32c",
+   "created_at": "2026-11-16T05:41:47Z",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 70,
+   "linux_minutes_exact": 66.85,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree ec1588731907712bf7e8f79ea371cb9a49ef032e; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 43810520203,
+    "head_sha": "fb1102cbd808e1ddc719449ddf4150273e10f32c",
+    "path": "prescreen",
+    "prescreen_files": 36,
+    "fall_open": true,
+    "tested_tree": "e5ff0f9609548302a07bbc40dc3902a079a48234",
+    "base_sha": "d49a3fd962ba3464a053b01b56bf219509f20536",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 43811668604,
+   "sha": "47f54ee9706b4ef44646587055cbedeadd10ad33",
+   "tree": "dde3d35a0b4844e13b28d0a4854a4bacbdfd357a",
+   "second_parent": "7b2a0ade185be18f558af1c9d73f778374b1cf76",
+   "created_at": "2026-11-16T05:39:31Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 71,
+   "linux_minutes_exact": 67.6,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43808876509,
+     "head_sha": "7b2a0ade185be18f558af1c9d73f778374b1cf76",
+     "path": "matrix",
+     "prescreen_files": 89,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 43808876509 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43795527840,
+   "sha": "d49a3fd962ba3464a053b01b56bf219509f20536",
+   "tree": "2a14f38bd99e21ef2e1fb68ac42e66b253539929",
+   "second_parent": "7c3fadaeb115e8d6516ed85ac41cc6c5d17a2c9d",
+   "created_at": "2026-11-16T03:00:35Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 74,
+   "linux_minutes_exact": 70.97,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 2a14f38bd99e21ef2e1fb68ac42e66b253539929; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 43794175877,
+    "head_sha": "7c3fadaeb115e8d6516ed85ac41cc6c5d17a2c9d",
+    "path": "prescreen",
+    "prescreen_files": 26,
+    "fall_open": true,
+    "tested_tree": "25627633ffea130bff99a311de984e13416ddf4e",
+    "base_sha": "aed2c48cd6f15d511b5c86d3e1ae3789b8f4c18f",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 43795169407,
+   "sha": "3229b4c3919a3b9061bf8e37c3947cf6b650e349",
+   "tree": "c75e13fe9e3be6a8e89aee471d95903823b7f7b8",
+   "second_parent": "1dbf11b8adeb974935e60bad76b7cee13dc19fa5",
+   "created_at": "2026-11-16T02:56:45Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 2.9,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43794829909,
+     "head_sha": "1dbf11b8adeb974935e60bad76b7cee13dc19fa5",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 43789986553,
+   "sha": "aed2c48cd6f15d511b5c86d3e1ae3789b8f4c18f",
+   "tree": "efb62b3e5c4d1542e504dc478f8139091053061a",
+   "second_parent": "5206b4def063d9e7a2cfe7a92fde52130c2f061b",
+   "created_at": "2026-11-16T02:05:00Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 70,
+   "linux_minutes_exact": 67.43,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43789144787,
+     "head_sha": "5206b4def063d9e7a2cfe7a92fde52130c2f061b",
+     "path": "prescreen",
+     "prescreen_files": 12,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (12 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43787552200,
+   "sha": "44f8a685dc2830ce0703513089cec8c82c3ae24d",
+   "tree": "d8a1ded75bfc75384a473bed728a5b8d75c723bd",
+   "second_parent": "749c7df7dceeb2fe8aff8cb7380ace2300b1e31e",
+   "created_at": "2026-11-16T01:39:44Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 75,
+   "linux_minutes_exact": 72.3,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree d8a1ded75bfc75384a473bed728a5b8d75c723bd; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 43786756436,
+    "head_sha": "749c7df7dceeb2fe8aff8cb7380ace2300b1e31e",
+    "path": "prescreen",
+    "prescreen_files": 19,
+    "fall_open": true,
+    "tested_tree": "01b500d8aa2b58377eeeddc914db9b8c6867cd0a",
+    "base_sha": "69c1d9449e0f778e0c8224c079d04f74fa3a00ba",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 43787540738,
+   "sha": "7dfc83762ba1894afcd64e6de643afceb7beab2d",
+   "tree": "66188a1bcc4e67c54b2dca5456b1b6d6c257a8ed",
+   "second_parent": "417a2dd98831a28e9d89247ad2ca828a03594b02",
+   "created_at": "2026-11-16T01:39:36Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 70,
+   "linux_minutes_exact": 66.3,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43786691080,
+     "head_sha": "417a2dd98831a28e9d89247ad2ca828a03594b02",
+     "path": "prescreen",
+     "prescreen_files": 23,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (23 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43784229625,
+   "sha": "69c1d9449e0f778e0c8224c079d04f74fa3a00ba",
+   "tree": "5c8a3a5df771aeffed52e8a9a21049e860679f37",
+   "second_parent": "9406c20f403d3fdd4b2f0fa801e5132b7a81742b",
+   "created_at": "2026-11-16T01:06:02Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.42,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43783833374,
+     "head_sha": "9406c20f403d3fdd4b2f0fa801e5132b7a81742b",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 43783820943,
+   "sha": "9ed8b86c1e05fd963afb3000ee0c6c8b036d5e44",
+   "tree": "580f52213c955bca299deca2e67a343e42f6db8a",
+   "second_parent": "40dd7a23e25179d4a1d1364fcf31eb1294127ace",
+   "created_at": "2026-11-16T01:01:49Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 67,
+   "linux_minutes_exact": 63.8,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree 580f52213c955bca299deca2e67a343e42f6db8a; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 43777377113,
+    "head_sha": "40dd7a23e25179d4a1d1364fcf31eb1294127ace",
+    "path": "prescreen",
+    "prescreen_files": 21,
+    "fall_open": true,
+    "tested_tree": "d4dd3e1aa0e390a53e00536a38f59f69e4ff553a",
+    "base_sha": "6b90b8e128d0b64fcb323a655cbd3bb58ea66efe",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 43783808451,
+   "sha": "136e8946cc52c2ced1d40ed18509272eca70b5bd",
+   "tree": "a67a5047da99fd94c1206e7af7d3bacbf864e554",
+   "second_parent": "29557565e2301bcb800fdd229f13e191e01ea1e0",
+   "created_at": "2026-11-16T01:01:42Z",
+   "conclusion": "failure",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 65,
+   "linux_minutes_exact": 61.62,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43781194227,
+     "head_sha": "29557565e2301bcb800fdd229f13e191e01ea1e0",
+     "path": "prescreen",
+     "prescreen_files": 12,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (12 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 332
+  },
+  {
+   "id": 43776365000,
+   "sha": "6b90b8e128d0b64fcb323a655cbd3bb58ea66efe",
+   "tree": "415441f840994b5e6dbc14251d92f28f5983c701",
+   "second_parent": "f91e56ad3b75aecc880953121c2f3368db707113",
+   "created_at": "2026-11-15T23:43:43Z",
+   "conclusion": "cancelled",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 94,
+   "linux_minutes_exact": 90.52,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43721492921,
+     "head_sha": "f91e56ad3b75aecc880953121c2f3368db707113",
+     "path": "matrix",
+     "prescreen_files": 142,
+     "fall_open": true
+    }
+   ],
+   "class": 5,
+   "why": "cancelled run"
+  },
+  {
+   "id": 43696321409,
+   "sha": "e17c62810a125152c734b86128cb48ad99cc48a7",
+   "tree": "f77fb28ec4d1a09b043984919e3010b3f3110463",
+   "second_parent": "cc22dbb8f05b4642c9a8968596bef135e876dd29",
+   "created_at": "2026-11-15T08:49:54Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 2.42,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43696016072,
+     "head_sha": "cc22dbb8f05b4642c9a8968596bef135e876dd29",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 43590791590,
+   "sha": "28002bb0cb8c30e57ee6fae60c2f794327be9fb7",
+   "tree": "b1eecc806a00ac049717cc4f3f02e5f0f579b405",
+   "second_parent": "2ff837a3290f766440b66dfee4a78afb49629a9f",
+   "created_at": "2026-11-14T11:35:54Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 5,
+   "linux_minutes_exact": 3.25,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43590433799,
+     "head_sha": "2ff837a3290f766440b66dfee4a78afb49629a9f",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 43582170295,
+   "sha": "4722883b2f3e12ba4ecc23bd00cafa5bd3c1e02d",
+   "tree": "bc3c3e353db9cf8d385c5cd4132453294059f09a",
+   "second_parent": "f9943d0bea5d6b728f5af9003280e32c06f9cceb",
+   "created_at": "2026-11-14T09:47:00Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 56,
+   "linux_minutes_exact": 53.55,
+   "green_pr_runs_on_tree": [],
+   "class": 2,
+   "why": "no green pull_request run recorded tree bc3c3e353db9cf8d385c5cd4132453294059f09a; proof refused: test (ubuntu-latest, 1): missing execution",
+   "head_pr": {
+    "id": 43581018498,
+    "head_sha": "f9943d0bea5d6b728f5af9003280e32c06f9cceb",
+    "path": "prescreen",
+    "prescreen_files": 33,
+    "fall_open": true,
+    "tested_tree": "dae41f9f60b5afa56916df385d4d5415b0a472b5",
+    "base_sha": "342610d3fac19705ba1fd72cab2e254147cc6ebd",
+    "main_moved": true
+   }
+  },
+  {
+   "id": 43581812147,
+   "sha": "61caf7cc2231f9c20de7cd1707999caaf1c0f27d",
+   "tree": "bdf29f1cd701f97d247480b9794f942033f8ec4d",
+   "second_parent": "f5e0a573bf4b6287776a7347966a2bb50cba0907",
+   "created_at": "2026-11-14T09:42:22Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 67,
+   "linux_minutes_exact": 63.65,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43581369482,
+     "head_sha": "f5e0a573bf4b6287776a7347966a2bb50cba0907",
+     "path": "prescreen",
+     "prescreen_files": 13,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (13 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 325
+  },
+  {
+   "id": 43554746992,
+   "sha": "342610d3fac19705ba1fd72cab2e254147cc6ebd",
+   "tree": "dfb48522edc5906a4f4aea45715369381e9e71dd",
+   "second_parent": "b69f5c6f10844b7955fba55dd6f87ede8ba1da7a",
+   "created_at": "2026-11-14T04:03:48Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 82,
+   "linux_minutes_exact": 78.43,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43552556488,
+     "head_sha": "b69f5c6f10844b7955fba55dd6f87ede8ba1da7a",
+     "path": "matrix",
+     "prescreen_files": 83,
+     "fall_open": true
+    }
+   ],
+   "class": 3,
+   "why": "green PR run 43552556488 ran the Ubuntu matrix on this tree; proof refused: test-macos: missing execution",
+   "suite_files": 325
+  },
+  {
+   "id": 43414581611,
+   "sha": "4c62ae4c057122facc308bfd34a72eddf45acecc",
+   "tree": "ad2fd60d1bb08c4a19a90dad81717f1acedbc854",
+   "second_parent": "dffe7e51d3f63d6959171ee6d6aaca96e6eaf428",
+   "created_at": "2026-11-13T11:08:05Z",
+   "conclusion": "cancelled",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test-macos: missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 95,
+   "linux_minutes_exact": 92,
+   "green_pr_runs_on_tree": [],
+   "class": 5,
+   "why": "cancelled run"
+  },
+  {
+   "id": 43413416328,
+   "sha": "3910d0d738e0d603e37ca2f33a71a33c4eff45e4",
+   "tree": "0e02a0dc4810300f7edcd5206655813fba5cde55",
+   "second_parent": "7d14f530202610219fc4d27626b1698113f62f66",
+   "created_at": "2026-11-13T10:59:41Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 74,
+   "linux_minutes_exact": 70.32,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43412513029,
+     "head_sha": "7d14f530202610219fc4d27626b1698113f62f66",
+     "path": "prescreen",
+     "prescreen_files": 17,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (17 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 324
+  },
+  {
+   "id": 43407604255,
+   "sha": "76183d34048dc2ac461a4494f4316a65f93e99f1",
+   "tree": "7b520645afc76eeebd7fb567a23fc90c986cfba6",
+   "second_parent": "989bea6326d542e8811576cabf650c841b672d91",
+   "created_at": "2026-11-13T10:14:02Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 72,
+   "linux_minutes_exact": 68.48,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43405748358,
+     "head_sha": "989bea6326d542e8811576cabf650c841b672d91",
+     "path": "prescreen",
+     "prescreen_files": 24,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (24 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 324
+  },
+  {
+   "id": 43396961451,
+   "sha": "2d008b9c6fa979afb15e59adce905f0aee78e31c",
+   "tree": "0cee60255e9a0486d3758c59de15b284e629a9b6",
+   "second_parent": "c39ba4a66c53ab5fc75a8b0b78eb95a73e20c77f",
+   "created_at": "2026-11-13T08:54:49Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: true; proven: false via none; ci.reuse: true",
+   "proof_reason": "not a push",
+   "matrix_ran": false,
+   "linux_minutes": 6,
+   "linux_minutes_exact": 3.42,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43396427663,
+     "head_sha": "c39ba4a66c53ab5fc75a8b0b78eb95a73e20c77f",
+     "path": "other",
+     "prescreen_files": 10,
+     "fall_open": true
+    }
+   ],
+   "class": 1,
+   "why": "backlog-only"
+  },
+  {
+   "id": 43382504114,
+   "sha": "c219ccc2a72c0c5350b57fe4efd242654665cd30",
+   "tree": "6ef0859b1f28e3b3f6a3b4f6f074ca936fcf10b6",
+   "second_parent": "5b46c213554760d7bc23f057344a2b206515dd36",
+   "created_at": "2026-11-13T06:59:31Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 73,
+   "linux_minutes_exact": 70.37,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43381620399,
+     "head_sha": "5b46c213554760d7bc23f057344a2b206515dd36",
+     "path": "prescreen",
+     "prescreen_files": 18,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (18 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 324
+  },
+  {
+   "id": 43381512408,
+   "sha": "e80ecd3fef5a2870d25d67f89958b359b9c6fc6c",
+   "tree": "50fc10de29f2ac2db8e57c7327b90ef7138a0b52",
+   "second_parent": "437f96ae71cf07f43aeed5066d943791213e7e41",
+   "created_at": "2026-11-13T06:50:38Z",
+   "conclusion": "success",
+   "run_attempt": 1,
+   "scope": "backlog-only: false; proven: false via none; ci.reuse: true",
+   "proof_reason": "test (ubuntu-latest, 1): missing execution",
+   "matrix_ran": true,
+   "linux_minutes": 66,
+   "linux_minutes_exact": 62.58,
+   "green_pr_runs_on_tree": [
+    {
+     "id": 43380869506,
+     "head_sha": "437f96ae71cf07f43aeed5066d943791213e7e41",
+     "path": "prescreen",
+     "prescreen_files": 13,
+     "fall_open": true
+    }
+   ],
+   "class": 4,
+   "why": "only green PR run(s) on this tree passed on the pre-screen (13 files selected); proof refused: test (ubuntu-latest, 1): missing execution",
+   "suite_files": 324
+  }
+ ]
+}

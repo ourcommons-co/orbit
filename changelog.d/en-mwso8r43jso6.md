@@ -1,0 +1,1 @@
+- After the next `orbit update`, a drain says when a launch ran unrouted under automatic routing and lists it in its report; launches continue, and there is nothing to opt out of.

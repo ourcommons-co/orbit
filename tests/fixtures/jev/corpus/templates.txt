@@ -1,0 +1,58 @@
+# Task-kind templates
+
+Orbit's repeated agent jobs used to start from nothing: each minting session worked out again what good criteria
+look like for a bug fix or a new Ops view, and each dispatched agent decided alone which tests prove its work. A
+**kind template** fixes that once per kind of task.
+
+## What a template is
+
+One Markdown file per kind under `templates/kinds/<kind>.md`: `feature`, `bugfix`, `refactor`, `docs`, `hook`
+(plugin hooks and guards) and `ops-view` (Ops menu views and rows). Its YAML front matter gives
+
+- `kind`: the file's own name;
+- `required`: the criteria every task of that kind must carry, each `{ tag, text, check_hint }`. Every kind requires
+  `suite-green` (`npm test` passes); a bugfix also requires `regression-test` (a test that fails before the fix and
+  passes after it), and so on.
+
+Its body has two sections: **Acceptance criteria**, good and bad example criteria for the kind with their check
+commands, and **Tests that prove it**, the test shapes that work for the kind in this repository, naming real test
+files as models. `ops/templates.mjs` loads and validates them and exports the kind list; `tests/templates.test.mjs`
+checks every file.
+
+## How it is enforced
+
+On the built-in backlog (`ops/backlog_cli.mjs`; docs/CONFIG.md, "The built-in backlog"), `lint`:
+
+- requires `kind:`, a known kind, on every open task that has acceptance criteria (a freshly minted task, with none
+  yet, lints clean; archived tasks are not checked);
+- requires, for each tag the kind lists in `required`, some criterion that carries `covers: <tag>` (one tag, or a
+  list) and a check command;
+- refuses a `covers` naming a tag the kind does not have.
+
+Its two refusals for a missing kind or an uncovered tag end by naming the fix, `backlog_cli.mjs kind <id> <kind>`.
+That command retrofits an open task written before the templates (or before a kind gained a tag): it sets `kind:` and,
+for each tag the kind requires that no criterion with a check covers yet, appends a criterion
+`{ id: AC<n>, covers: <tag>, text, check: { command: <check_hint>, expected_exit: 0 } }`, numbered on from the task's
+last AC. A criterion already covering a tag is left as it is; a closed task or an unknown kind is refused. The task
+lints clean at once, but an appended criterion's text and check are the template's defaults (`check_hint` still has
+its `<placeholders>`), to be sharpened by hand for the task. `backlog_cli.mjs kind --untagged [--json]` lists every
+open task that fails these checks, with what each misses (`kind`, or the uncovered tags), and exits 0 either way.
+
+The mint brief has the minting session pick the kind, read its template and write the criteria from it as rules.
+The dispatch brief gives the agent its kind's "Tests that prove it" as the tests it must write. `npm test` runs the
+lint over Orbit's own backlog.
+
+## Adding or changing a kind
+
+A template is code: it changes only through an ordinary pull request, with its tests. To add a kind, add
+`templates/kinds/<kind>.md` with both sections and at least one required tag (with `suite-green`), name real test
+files as its models, and run `npm test`. A changed `required` list applies to every open task of that kind, so tag
+their criteria in the same pull request, or lint fails on them.
+
+## Suggestions go to memory, not to the template
+
+An agent that thinks a template is wrong or missing something does not edit it, in a mint or in a dispatched task
+that is not about templates. It records the observation as a memory (docs/MEMORY.md): a topic file, then
+`orbit memory inbox-add`. The operator reviews those and changes the template through a pull request.
+
+Templates are Orbit's only for now: a project-level override is left for later.

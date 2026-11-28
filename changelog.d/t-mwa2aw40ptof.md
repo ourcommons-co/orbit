@@ -1,0 +1,1 @@
+- After the next `orbit update`, completed BATCH runs and programs no longer produce false live-work warnings: update recognises their actual stop events and checks supervisor liveness. Live, uncertain and unreadable records still produce advisory warnings. This reporting fix has no opt-out.

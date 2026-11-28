@@ -1,0 +1,15 @@
+{
+  "ops/agent_holds.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/brainstorm.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/brainstorm_brief.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/clean_view.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/design_map_study.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/github_read_mcp.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/open_file.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/review_once.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/socrates.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/socrates_mcp.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/tab_status.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/ui_design.mjs": "tests/ops-stdin-siblings.test.mjs",
+  "ops/unblock_queue.mjs": "tests/ops-stdin-siblings.test.mjs"
+}

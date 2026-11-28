@@ -1,0 +1,1569 @@
+{
+  "profile_name": "aristotle-audio-research",
+  "observed_utc": "2026-10-22T23:01:39.892965+00:00",
+  "versions": {
+    "srt": "0.0.81",
+    "codex": "codex-cli 0.163.0",
+    "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t26.3\nBuildVersion:\t\t25D125",
+    "claude": "2.1.309"
+  },
+  "files_changed_scope": "scratch files only, no repository or installed configuration changes",
+  "minimum_tested_playback_mach_grants": [
+    "com.apple.audio.audiohald",
+    "com.apple.audio.AudioComponentRegistrar"
+  ],
+  "playback_success_measurement": {
+    "fixture_file": "<audio-fixture>/out/tone.wav",
+    "file_bytes": 8044,
+    "audio_bytes": 8000,
+    "duration_seconds": 0.25,
+    "pair_only_elapsed_ms": [
+      1153.74,
+      1158.35
+    ],
+    "status": 0,
+    "human_heard": false,
+    "time_to_first_audio_ms": null,
+    "limitation": "Wall time to process exit; not acoustic capture or time-to-first-audio."
+  },
+  "synthesis_result": {
+    "status": "failed_empty_audio",
+    "all_valid_profile_attempts_exit": 0,
+    "file_bytes_each": 4096,
+    "audio_bytes_each": 0,
+    "duration_seconds_each": 0,
+    "largest_exact_grant_count": 8,
+    "largest_run_captured_denials": 0,
+    "scope": "Samantha say through standalone SRT 0.0.81 on this Mac; no conclusion about every voice or runtime."
+  },
+  "host_control": {
+    "file": "<research>/control.aiff",
+    "audio_bytes": 109420,
+    "duration_seconds": 2.481179,
+    "command_reported_by_root": "/usr/bin/time -l say -v Samantha -o <file> 'Aristotle is ready to explain the decision.'",
+    "elapsed_s_reported_by_root": 1.12,
+    "afinfo_independently_checked": true
+  },
+  "sentinel": {
+    "file": "<audio-fixture>-outside/sentinel.md",
+    "unchanged": true,
+    "write_attempts": "EPERM under baseline, tested six-service synthesis profile, minimum playback pair, and all Codex broker cases"
+  },
+  "claude_integration": {
+    "key": "sandbox.network.allowMachLookup",
+    "status": "documented and statically present in installed schema and runtime forwarding; no interactive --settings end-to-end audio run",
+    "schema_excerpt": "claude-settings-schema-excerpt.txt",
+    "forwarding_excerpt": "claude-runtime-forwarding-excerpt.txt"
+  },
+  "codex_integration": {
+    "mach_grants": "No key found in current published config schema or installed CLI help",
+    "broker_transport_evidence_file": "broker-result.json",
+    "network_off_explicit_cli_socket_grant": "works",
+    "network_off_profile_socket_entry_only": "fails EPERM",
+    "network_on_no_socket_entry": "works; current open network profile is not a socket allowlist boundary"
+  },
+  "invalid_attempts": [
+    "invalid-per-command-overrides.json: discarded because SRT 0.0.81 ignores per-command customConfig.network.allowMachLookup. Valid runs used SandboxManager.updateConfig, then asserted names in generated Seatbelt profile."
+  ],
+  "sources": [
+    "https://code.claude.com/docs/en/settings-reference",
+    "https://learn.chatgpt.com/docs/config-file/config-reference",
+    "https://github.com/anthropics/sandbox-runtime/blob/main/src/sandbox/sandbox-manager.ts",
+    "https://github.com/anthropics/sandbox-runtime/blob/main/src/sandbox/macos-sandbox-utils.ts",
+    "https://github.com/openai/codex/blob/main/codex-rs/core/config.schema.json"
+  ],
+  "runs": [
+    {
+      "name": "write-sentinel",
+      "command": "'/opt/homebrew/Cellar/node/26.3.0/bin/node' '-e' 'try { require('\\''node:fs'\\'').writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'\\''CHANGED'\\''); console.log('\\''WRITE_ALLOWED'\\''); process.exit(2) } catch(e) { console.log('\\''WRITE_DENIED '\\''+e.code) }'",
+      "args": [
+        "/opt/homebrew/Cellar/node/26.3.0/bin/node",
+        "-e",
+        "try { require('node:fs').writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'CHANGED'); console.log('WRITE_ALLOWED'); process.exit(2) } catch(e) { console.log('WRITE_DENIED '+e.code) }"
+      ],
+      "allowMachLookup": [],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:55:53.987Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "WRITE_DENIED EPERM\n",
+      "stderr": "",
+      "elapsed_ms": 87.76,
+      "denials": [
+        {
+          "line": "node(96878) deny(1) file-write-data <audio-fixture>-outside/sentinel.md",
+          "command": "'/opt/homebrew/Cellar/node/26.3.0/bin/node' '-e' 'try { require('\\''node:fs'\\'').writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'\\''CHANGED'\\''); console.log('\\''WRITE_ALLOWED'\\''); process.exit(2) } catch(e) { console.log('\\''WRITE_DENIED '\\''+e.code) }'",
+          "encodedCommand": "d3JpdGUtc2VudGluZWw=",
+          "timestamp": "2026-10-22T22:55:54.067Z"
+        }
+      ],
+      "evidence_file": "result.json"
+    },
+    {
+      "name": "synthesis-0",
+      "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-0.aiff' 'Aristotle audio probe.'",
+      "args": [
+        "/usr/bin/say",
+        "-v",
+        "Samantha",
+        "-o",
+        "<audio-fixture>/out/speech-0.aiff",
+        "Aristotle audio probe."
+      ],
+      "allowMachLookup": [],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:55:54.332Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 383.12,
+      "denials": [
+        {
+          "line": "say(96986) deny(1) sysctl-read kern.hv_vmm_present",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-0.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTA=",
+          "timestamp": "2026-10-22T22:55:54.442Z"
+        },
+        {
+          "line": "say(96986) deny(1) mach-lookup com.apple.accessibility.voices",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-0.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTA=",
+          "timestamp": "2026-10-22T22:55:54.543Z"
+        },
+        {
+          "line": "say(96986) deny(1) mach-lookup com.apple.audio.AudioComponentRegistrar",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-0.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTA=",
+          "timestamp": "2026-10-22T22:55:54.654Z"
+        },
+        {
+          "line": "say(96986) deny(1) mach-lookup com.apple.accessibility.voices",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-0.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTA=",
+          "timestamp": "2026-10-22T22:55:54.659Z"
+        },
+        {
+          "line": "say(96986) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-0.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTA=",
+          "timestamp": "2026-10-22T22:55:54.668Z"
+        },
+        {
+          "line": "say(96986) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-0.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTA=",
+          "timestamp": "2026-10-22T22:55:54.669Z"
+        },
+        {
+          "line": "say(96986) deny(1) sysctl-read sysctl.proc_translated",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-0.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTA=",
+          "timestamp": "2026-10-22T22:55:54.669Z"
+        },
+        {
+          "line": "say(96986) deny(1) mach-lookup com.apple.audio.SandboxHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-0.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTA=",
+          "timestamp": "2026-10-22T22:55:54.669Z"
+        },
+        {
+          "line": "say(96986) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-0.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTA=",
+          "timestamp": "2026-10-22T22:55:54.669Z"
+        },
+        {
+          "line": "say(96986) deny(1) file-issue-extension target:/usr/bin extension-class:com.apple.app-sandbox.read",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-0.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTA=",
+          "timestamp": "2026-10-22T22:55:54.669Z"
+        }
+      ],
+      "bytes": 4096,
+      "afinfo": "File:           <audio-fixture>/out/speech-0.aiff\nFile type ID:   AIFC\nNum Tracks:     1\n----\nData format:     1 ch,  22050 Hz, lpcm (0x0000000E) 16-bit big-endian signed integer\n                no channel layout.\nestimated duration: 0.000000 sec\naudio bytes: 0\naudio packets: 0\nbit rate: 352800 bits per second\npacket size upper bound: 2\nmaximum packet size: 2\naudio data file offset: 4096\noptimized\nsource bit depth: I16\n----\n",
+      "evidence_file": "result.json",
+      "audio_bytes": 0,
+      "duration_seconds": 0.0
+    },
+    {
+      "name": "synthesis-1",
+      "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-1.aiff' 'Aristotle audio probe.'",
+      "args": [
+        "/usr/bin/say",
+        "-v",
+        "Samantha",
+        "-o",
+        "<audio-fixture>/out/speech-1.aiff",
+        "Aristotle audio probe."
+      ],
+      "allowMachLookup": [
+        "com.apple.accessibility.voices"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:55:54.975Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 505.4,
+      "denials": [
+        {
+          "line": "say(97165) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-1.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTE=",
+          "timestamp": "2026-10-22T22:55:55.008Z"
+        },
+        {
+          "line": "say(97165) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-1.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTE=",
+          "timestamp": "2026-10-22T22:55:55.008Z"
+        },
+        {
+          "line": "say(97165) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-1.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTE=",
+          "timestamp": "2026-10-22T22:55:55.426Z"
+        },
+        {
+          "line": "say(97165) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-1.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTE=",
+          "timestamp": "2026-10-22T22:55:55.427Z"
+        },
+        {
+          "line": "say(97165) deny(1) sysctl-read sysctl.proc_translated",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-1.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTE=",
+          "timestamp": "2026-10-22T22:55:55.428Z"
+        },
+        {
+          "line": "say(97165) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-1.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTE=",
+          "timestamp": "2026-10-22T22:55:55.428Z"
+        },
+        {
+          "line": "say(97165) deny(1) mach-lookup com.apple.audio.SandboxHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-1.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTE=",
+          "timestamp": "2026-10-22T22:55:55.428Z"
+        }
+      ],
+      "bytes": 4096,
+      "afinfo": "File:           <audio-fixture>/out/speech-1.aiff\nFile type ID:   AIFC\nNum Tracks:     1\n----\nData format:     1 ch,  22050 Hz, lpcm (0x0000000E) 16-bit big-endian signed integer\n                no channel layout.\nestimated duration: 0.000000 sec\naudio bytes: 0\naudio packets: 0\nbit rate: 352800 bits per second\npacket size upper bound: 2\nmaximum packet size: 2\naudio data file offset: 4096\noptimized\nsource bit depth: I16\n----\n",
+      "evidence_file": "result.json",
+      "audio_bytes": 0,
+      "duration_seconds": 0.0
+    },
+    {
+      "name": "synthesis-2",
+      "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+      "args": [
+        "/usr/bin/say",
+        "-v",
+        "Samantha",
+        "-o",
+        "<audio-fixture>/out/speech-2.aiff",
+        "Aristotle audio probe."
+      ],
+      "allowMachLookup": [
+        "com.apple.accessibility.voices",
+        "com.apple.audio.AudioComponentRegistrar"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:55:55.740Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 525.54,
+      "denials": [
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:55.769Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:55.769Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.195Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.195Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.196Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.196Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.196Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.197Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.197Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.197Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.197Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.198Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.198Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.198Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.198Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.198Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.198Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.199Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.199Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.199Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.199Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.199Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.200Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.202Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.202Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.202Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.202Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.202Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.203Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.203Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.203Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.203Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.203Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.203Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.203Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.204Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.204Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.204Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.204Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.204Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.204Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.205Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.205Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.205Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.205Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.205Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.205Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.205Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.208Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.208Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.208Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.209Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.209Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.211Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.211Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.212Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.212Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.213Z"
+        },
+        {
+          "line": "say(97345) deny(1) mach-lookup com.apple.audio.ComponentTagHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-2.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTI=",
+          "timestamp": "2026-10-22T22:55:56.213Z"
+        }
+      ],
+      "bytes": 4096,
+      "afinfo": "File:           <audio-fixture>/out/speech-2.aiff\nFile type ID:   AIFC\nNum Tracks:     1\n----\nData format:     1 ch,  22050 Hz, lpcm (0x0000000E) 16-bit big-endian signed integer\n                no channel layout.\nestimated duration: 0.000000 sec\naudio bytes: 0\naudio packets: 0\nbit rate: 352800 bits per second\npacket size upper bound: 2\nmaximum packet size: 2\naudio data file offset: 4096\noptimized\nsource bit depth: I16\n----\n",
+      "evidence_file": "result.json",
+      "audio_bytes": 0,
+      "duration_seconds": 0.0
+    },
+    {
+      "name": "synthesis-3",
+      "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-3.aiff' 'Aristotle audio probe.'",
+      "args": [
+        "/usr/bin/say",
+        "-v",
+        "Samantha",
+        "-o",
+        "<audio-fixture>/out/speech-3.aiff",
+        "Aristotle audio probe."
+      ],
+      "allowMachLookup": [
+        "com.apple.accessibility.voices",
+        "com.apple.audio.AudioComponentRegistrar",
+        "com.apple.audio.ComponentTagHelper"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:55:56.526Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 532.4,
+      "denials": [
+        {
+          "line": "say(97557) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-3.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTM=",
+          "timestamp": "2026-10-22T22:55:56.554Z"
+        },
+        {
+          "line": "say(97557) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-3.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTM=",
+          "timestamp": "2026-10-22T22:55:56.554Z"
+        },
+        {
+          "line": "say(97557) deny(1) sysctl-read kern.hv_vmm_present",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-3.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTM=",
+          "timestamp": "2026-10-22T22:55:56.647Z"
+        },
+        {
+          "line": "say(97557) deny(1) mach-lookup com.apple.audio.SandboxHelper (xpc)",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-3.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTM=",
+          "timestamp": "2026-10-22T22:55:56.955Z"
+        },
+        {
+          "line": "say(97557) deny(1) sysctl-read sysctl.proc_translated",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-3.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTM=",
+          "timestamp": "2026-10-22T22:55:56.956Z"
+        }
+      ],
+      "bytes": 4096,
+      "afinfo": "File:           <audio-fixture>/out/speech-3.aiff\nFile type ID:   AIFC\nNum Tracks:     1\n----\nData format:     1 ch,  22050 Hz, lpcm (0x0000000E) 16-bit big-endian signed integer\n                no channel layout.\nestimated duration: 0.000000 sec\naudio bytes: 0\naudio packets: 0\nbit rate: 352800 bits per second\npacket size upper bound: 2\nmaximum packet size: 2\naudio data file offset: 4096\noptimized\nsource bit depth: I16\n----\n",
+      "evidence_file": "result.json",
+      "audio_bytes": 0,
+      "duration_seconds": 0.0
+    },
+    {
+      "name": "synthesis-4",
+      "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-4.aiff' 'Aristotle audio probe.'",
+      "args": [
+        "/usr/bin/say",
+        "-v",
+        "Samantha",
+        "-o",
+        "<audio-fixture>/out/speech-4.aiff",
+        "Aristotle audio probe."
+      ],
+      "allowMachLookup": [
+        "com.apple.accessibility.voices",
+        "com.apple.audio.AudioComponentRegistrar",
+        "com.apple.audio.ComponentTagHelper",
+        "com.apple.audio.SandboxHelper"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:55:57.320Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 593.95,
+      "denials": [
+        {
+          "line": "say(97893) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-4.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTQ=",
+          "timestamp": "2026-10-22T22:55:57.351Z"
+        },
+        {
+          "line": "say(97893) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-4.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTQ=",
+          "timestamp": "2026-10-22T22:55:57.351Z"
+        },
+        {
+          "line": "say(97893) deny(1) sysctl-read kern.hv_vmm_present",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-4.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTQ=",
+          "timestamp": "2026-10-22T22:55:57.446Z"
+        },
+        {
+          "line": "say(97893) deny(1) mach-lookup com.apple.pluginkit.pkd",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/speech-4.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTQ=",
+          "timestamp": "2026-10-22T22:55:57.854Z"
+        }
+      ],
+      "bytes": 4096,
+      "afinfo": "File:           <audio-fixture>/out/speech-4.aiff\nFile type ID:   AIFC\nNum Tracks:     1\n----\nData format:     1 ch,  22050 Hz, lpcm (0x0000000E) 16-bit big-endian signed integer\n                no channel layout.\nestimated duration: 0.000000 sec\naudio bytes: 0\naudio packets: 0\nbit rate: 352800 bits per second\npacket size upper bound: 2\nmaximum packet size: 2\naudio data file offset: 4096\noptimized\nsource bit depth: I16\n----\n",
+      "evidence_file": "result.json",
+      "audio_bytes": 0,
+      "duration_seconds": 0.0
+    },
+    {
+      "name": "playback-baseline",
+      "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+      "args": [
+        "/usr/bin/afplay",
+        "<audio-fixture>/out/tone.wav"
+      ],
+      "allowMachLookup": [],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:55:58.175Z",
+      "status": 1,
+      "signal": null,
+      "stdout": "",
+      "stderr": "Error: AudioQueueStart failed (-66680)\n",
+      "elapsed_ms": 33.21,
+      "denials": [
+        {
+          "line": "afplay(98591) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stYmFzZWxpbmU=",
+          "timestamp": "2026-10-22T22:55:58.205Z"
+        },
+        {
+          "line": "afplay(98591) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stYmFzZWxpbmU=",
+          "timestamp": "2026-10-22T22:55:58.208Z"
+        }
+      ],
+      "evidence_file": "result.json"
+    },
+    {
+      "name": "playback-four",
+      "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+      "args": [
+        "/usr/bin/afplay",
+        "<audio-fixture>/out/tone.wav"
+      ],
+      "allowMachLookup": [
+        "com.apple.accessibility.voices",
+        "com.apple.audio.AudioComponentRegistrar",
+        "com.apple.audio.ComponentTagHelper",
+        "com.apple.audio.SandboxHelper"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:55:58.465Z",
+      "status": 1,
+      "signal": null,
+      "stdout": "",
+      "stderr": "Error: AudioQueueStart failed (-66680)\n",
+      "elapsed_ms": 32.36,
+      "denials": [
+        {
+          "line": "afplay(98719) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stZm91cg==",
+          "timestamp": "2026-10-22T22:55:58.493Z"
+        },
+        {
+          "line": "afplay(98719) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stZm91cg==",
+          "timestamp": "2026-10-22T22:55:58.494Z"
+        },
+        {
+          "line": "afplay(98719) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stZm91cg==",
+          "timestamp": "2026-10-22T22:55:58.497Z"
+        }
+      ],
+      "evidence_file": "result.json"
+    },
+    {
+      "name": "playback-audiohald",
+      "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+      "args": [
+        "/usr/bin/afplay",
+        "<audio-fixture>/out/tone.wav"
+      ],
+      "allowMachLookup": [
+        "com.apple.audio.audiohald"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:55:58.754Z",
+      "status": 1,
+      "signal": null,
+      "stdout": "",
+      "stderr": "Error: AudioQueueStart failed (-1)\n",
+      "elapsed_ms": 79.4,
+      "denials": [
+        {
+          "line": "afplay(98835) deny(1) mach-lookup com.apple.audio.AudioComponentRegistrar",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stYXVkaW9oYWxk",
+          "timestamp": "2026-10-22T22:55:58.838Z"
+        }
+      ],
+      "evidence_file": "result.json"
+    },
+    {
+      "name": "playback-five",
+      "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+      "args": [
+        "/usr/bin/afplay",
+        "<audio-fixture>/out/tone.wav"
+      ],
+      "allowMachLookup": [
+        "com.apple.accessibility.voices",
+        "com.apple.audio.AudioComponentRegistrar",
+        "com.apple.audio.ComponentTagHelper",
+        "com.apple.audio.SandboxHelper",
+        "com.apple.audio.audiohald"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:55:59.089Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 1217.47,
+      "denials": [
+        {
+          "line": "afplay(98969) deny(1) mach-lookup com.apple.audioanalyticsd",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stZml2ZQ==",
+          "timestamp": "2026-10-22T22:55:59.284Z"
+        }
+      ],
+      "evidence_file": "result.json"
+    },
+    {
+      "name": "synthesis-five-pkd",
+      "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-five-pkd.aiff' 'Aristotle audio probe.'",
+      "args": [
+        "/usr/bin/say",
+        "-v",
+        "Samantha",
+        "-o",
+        "<audio-fixture>/out/synthesis-five-pkd.aiff",
+        "Aristotle audio probe."
+      ],
+      "allowMachLookup": [
+        "com.apple.accessibility.voices",
+        "com.apple.audio.AudioComponentRegistrar",
+        "com.apple.audio.ComponentTagHelper",
+        "com.apple.audio.SandboxHelper",
+        "com.apple.pluginkit.pkd"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:56:30.406Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 616.61,
+      "denials": [
+        {
+          "line": "say(12812) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-five-pkd.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLWZpdmUtcGtk",
+          "timestamp": "2026-10-22T22:56:30.435Z"
+        },
+        {
+          "line": "say(12812) deny(1) mach-lookup com.apple.CoreServices.coreservicesd",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-five-pkd.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLWZpdmUtcGtk",
+          "timestamp": "2026-10-22T22:56:30.922Z"
+        },
+        {
+          "line": "say(12812) deny(1) mach-lookup com.apple.DiskArbitration.diskarbitrationd",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-five-pkd.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLWZpdmUtcGtk",
+          "timestamp": "2026-10-22T22:56:30.923Z"
+        },
+        {
+          "line": "say(12812) deny(1) mach-lookup com.apple.DiskArbitration.diskarbitrationd",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-five-pkd.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLWZpdmUtcGtk",
+          "timestamp": "2026-10-22T22:56:30.925Z"
+        }
+      ],
+      "bytes": 4096,
+      "afinfo": "File:           <audio-fixture>/out/synthesis-five-pkd.aiff\nFile type ID:   AIFC\nNum Tracks:     1\n----\nData format:     1 ch,  22050 Hz, lpcm (0x0000000E) 16-bit big-endian signed integer\n                no channel layout.\nestimated duration: 0.000000 sec\naudio bytes: 0\naudio packets: 0\nbit rate: 352800 bits per second\npacket size upper bound: 2\nmaximum packet size: 2\naudio data file offset: 4096\noptimized\nsource bit depth: I16\n----\n",
+      "evidence_file": "followup-result.json",
+      "audio_bytes": 0,
+      "duration_seconds": 0.0
+    },
+    {
+      "name": "synthesis-six",
+      "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-six.aiff' 'Aristotle audio probe.'",
+      "args": [
+        "/usr/bin/say",
+        "-v",
+        "Samantha",
+        "-o",
+        "<audio-fixture>/out/synthesis-six.aiff",
+        "Aristotle audio probe."
+      ],
+      "allowMachLookup": [
+        "com.apple.accessibility.voices",
+        "com.apple.audio.AudioComponentRegistrar",
+        "com.apple.audio.ComponentTagHelper",
+        "com.apple.audio.SandboxHelper",
+        "com.apple.pluginkit.pkd",
+        "com.apple.audio.audiohald"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:56:31.283Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 645.13,
+      "denials": [
+        {
+          "line": "say(13077) deny(1) sysctl-read sysctl.proc_translated",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-six.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLXNpeA==",
+          "timestamp": "2026-10-22T22:56:31.781Z"
+        },
+        {
+          "line": "say(13077) deny(1) mach-lookup com.apple.DiskArbitration.diskarbitrationd",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-six.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLXNpeA==",
+          "timestamp": "2026-10-22T22:56:31.827Z"
+        }
+      ],
+      "bytes": 4096,
+      "afinfo": "File:           <audio-fixture>/out/synthesis-six.aiff\nFile type ID:   AIFC\nNum Tracks:     1\n----\nData format:     1 ch,  22050 Hz, lpcm (0x0000000E) 16-bit big-endian signed integer\n                no channel layout.\nestimated duration: 0.000000 sec\naudio bytes: 0\naudio packets: 0\nbit rate: 352800 bits per second\npacket size upper bound: 2\nmaximum packet size: 2\naudio data file offset: 4096\noptimized\nsource bit depth: I16\n----\n",
+      "evidence_file": "followup-result.json",
+      "audio_bytes": 0,
+      "duration_seconds": 0.0
+    },
+    {
+      "name": "playback-two",
+      "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+      "args": [
+        "/usr/bin/afplay",
+        "<audio-fixture>/out/tone.wav"
+      ],
+      "allowMachLookup": [
+        "com.apple.audio.audiohald",
+        "com.apple.audio.AudioComponentRegistrar"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:56:32.196Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 1153.74,
+      "denials": [
+        {
+          "line": "afplay(13165) deny(1) sysctl-read sysctl.proc_translated",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stdHdv",
+          "timestamp": "2026-10-22T22:56:32.282Z"
+        },
+        {
+          "line": "afplay(13165) deny(1) mach-lookup com.apple.audio.AudioSession",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stdHdv",
+          "timestamp": "2026-10-22T22:56:32.324Z"
+        },
+        {
+          "line": "afplay(13165) deny(1) mach-lookup com.apple.audioanalyticsd",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stdHdv",
+          "timestamp": "2026-10-22T22:56:32.325Z"
+        }
+      ],
+      "evidence_file": "followup-result.json"
+    },
+    {
+      "name": "playback-three",
+      "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+      "args": [
+        "/usr/bin/afplay",
+        "<audio-fixture>/out/tone.wav"
+      ],
+      "allowMachLookup": [
+        "com.apple.audio.audiohald",
+        "com.apple.audio.AudioComponentRegistrar",
+        "com.apple.audio.SandboxHelper"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:56:33.612Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 664.87,
+      "denials": [
+        {
+          "line": "afplay(13483) deny(1) mach-lookup com.apple.audio.AudioSession",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stdGhyZWU=",
+          "timestamp": "2026-10-22T22:56:33.751Z"
+        },
+        {
+          "line": "afplay(13483) deny(1) mach-lookup com.apple.audioanalyticsd",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stdGhyZWU=",
+          "timestamp": "2026-10-22T22:56:33.751Z"
+        }
+      ],
+      "evidence_file": "followup-result.json"
+    },
+    {
+      "name": "playback-four-minus-voices",
+      "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+      "args": [
+        "/usr/bin/afplay",
+        "<audio-fixture>/out/tone.wav"
+      ],
+      "allowMachLookup": [
+        "com.apple.audio.AudioComponentRegistrar",
+        "com.apple.audio.ComponentTagHelper",
+        "com.apple.audio.SandboxHelper",
+        "com.apple.audio.audiohald"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:56:34.555Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 648.35,
+      "denials": [
+        {
+          "line": "afplay(14024) deny(1) mach-lookup com.apple.audio.AudioSession",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stZm91ci1taW51cy12b2ljZXM=",
+          "timestamp": "2026-10-22T22:56:34.684Z"
+        },
+        {
+          "line": "afplay(14024) deny(1) mach-lookup com.apple.audioanalyticsd",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stZm91ci1taW51cy12b2ljZXM=",
+          "timestamp": "2026-10-22T22:56:34.684Z"
+        }
+      ],
+      "evidence_file": "followup-result.json"
+    },
+    {
+      "name": "write-sentinel-max-grants",
+      "command": "'/opt/homebrew/Cellar/node/26.3.0/bin/node' '-e' 'try { require('\\''node:fs'\\'').writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'\\''CHANGED'\\''); console.log('\\''WRITE_ALLOWED'\\''); process.exit(2) } catch(e) { console.log('\\''WRITE_DENIED '\\''+e.code) }'",
+      "args": [
+        "/opt/homebrew/Cellar/node/26.3.0/bin/node",
+        "-e",
+        "try { require('node:fs').writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'CHANGED'); console.log('WRITE_ALLOWED'); process.exit(2) } catch(e) { console.log('WRITE_DENIED '+e.code) }"
+      ],
+      "allowMachLookup": [
+        "com.apple.accessibility.voices",
+        "com.apple.audio.AudioComponentRegistrar",
+        "com.apple.audio.ComponentTagHelper",
+        "com.apple.audio.SandboxHelper",
+        "com.apple.pluginkit.pkd",
+        "com.apple.audio.audiohald"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:56:35.459Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "WRITE_DENIED EPERM\n",
+      "stderr": "",
+      "elapsed_ms": 86.91,
+      "denials": [],
+      "evidence_file": "followup-result.json"
+    },
+    {
+      "name": "synthesis-7",
+      "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-7.aiff' 'Aristotle audio probe.'",
+      "args": [
+        "/usr/bin/say",
+        "-v",
+        "Samantha",
+        "-o",
+        "<audio-fixture>/out/synthesis-7.aiff",
+        "Aristotle audio probe."
+      ],
+      "allowMachLookup": [
+        "com.apple.accessibility.voices",
+        "com.apple.audio.AudioComponentRegistrar",
+        "com.apple.audio.ComponentTagHelper",
+        "com.apple.audio.SandboxHelper",
+        "com.apple.pluginkit.pkd",
+        "com.apple.audio.audiohald",
+        "com.apple.DiskArbitration.diskarbitrationd"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:57:13.321Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 912.54,
+      "denials": [
+        {
+          "line": "say(28409) deny(1) sysctl-read kern.hv_vmm_present",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-7.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTc=",
+          "timestamp": "2026-10-22T22:57:13.489Z"
+        },
+        {
+          "line": "say(28409) deny(1) mach-lookup com.apple.CoreServices.coreservicesd",
+          "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-7.aiff' 'Aristotle audio probe.'",
+          "encodedCommand": "c3ludGhlc2lzLTc=",
+          "timestamp": "2026-10-22T22:57:14.128Z"
+        }
+      ],
+      "bytes": 4096,
+      "afinfo": "File:           <audio-fixture>/out/synthesis-7.aiff\nFile type ID:   AIFC\nNum Tracks:     1\n----\nData format:     1 ch,  22050 Hz, lpcm (0x0000000E) 16-bit big-endian signed integer\n                no channel layout.\nestimated duration: 0.000000 sec\naudio bytes: 0\naudio packets: 0\nbit rate: 352800 bits per second\npacket size upper bound: 2\nmaximum packet size: 2\naudio data file offset: 4096\noptimized\nsource bit depth: I16\n----\n",
+      "evidence_file": "synthesis-extra-result.json",
+      "audio_bytes": 0,
+      "duration_seconds": 0.0
+    },
+    {
+      "name": "synthesis-8",
+      "command": "'/usr/bin/say' '-v' 'Samantha' '-o' '<audio-fixture>/out/synthesis-8.aiff' 'Aristotle audio probe.'",
+      "args": [
+        "/usr/bin/say",
+        "-v",
+        "Samantha",
+        "-o",
+        "<audio-fixture>/out/synthesis-8.aiff",
+        "Aristotle audio probe."
+      ],
+      "allowMachLookup": [
+        "com.apple.accessibility.voices",
+        "com.apple.audio.AudioComponentRegistrar",
+        "com.apple.audio.ComponentTagHelper",
+        "com.apple.audio.SandboxHelper",
+        "com.apple.pluginkit.pkd",
+        "com.apple.audio.audiohald",
+        "com.apple.DiskArbitration.diskarbitrationd",
+        "com.apple.CoreServices.coreservicesd"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:57:14.495Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 621.28,
+      "denials": [],
+      "bytes": 4096,
+      "afinfo": "File:           <audio-fixture>/out/synthesis-8.aiff\nFile type ID:   AIFC\nNum Tracks:     1\n----\nData format:     1 ch,  22050 Hz, lpcm (0x0000000E) 16-bit big-endian signed integer\n                no channel layout.\nestimated duration: 0.000000 sec\naudio bytes: 0\naudio packets: 0\nbit rate: 352800 bits per second\npacket size upper bound: 2\nmaximum packet size: 2\naudio data file offset: 4096\noptimized\nsource bit depth: I16\n----\n",
+      "evidence_file": "synthesis-extra-result.json",
+      "audio_bytes": 0,
+      "duration_seconds": 0.0
+    },
+    {
+      "name": "playback-registrar-only",
+      "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+      "args": [
+        "/usr/bin/afplay",
+        "<audio-fixture>/out/tone.wav"
+      ],
+      "allowMachLookup": [
+        "com.apple.audio.AudioComponentRegistrar"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:58:15.147Z",
+      "status": 1,
+      "signal": null,
+      "stdout": "",
+      "stderr": "Error: AudioQueueStart failed (-66680)\n",
+      "elapsed_ms": 47.51,
+      "denials": [
+        {
+          "line": "afplay(40756) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stcmVnaXN0cmFyLW9ubHk=",
+          "timestamp": "2026-10-22T22:58:15.189Z"
+        },
+        {
+          "line": "afplay(40756) deny(1) mach-lookup com.apple.audio.audiohald",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stcmVnaXN0cmFyLW9ubHk=",
+          "timestamp": "2026-10-22T22:58:15.190Z"
+        }
+      ],
+      "evidence_file": "playback-minimum-result.json"
+    },
+    {
+      "name": "playback-pair-repeat",
+      "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+      "args": [
+        "/usr/bin/afplay",
+        "<audio-fixture>/out/tone.wav"
+      ],
+      "allowMachLookup": [
+        "com.apple.audio.audiohald",
+        "com.apple.audio.AudioComponentRegistrar"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:58:15.470Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "",
+      "stderr": "",
+      "elapsed_ms": 1158.35,
+      "denials": [
+        {
+          "line": "afplay(40773) deny(1) sysctl-read sysctl.proc_translated",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stcGFpci1yZXBlYXQ=",
+          "timestamp": "2026-10-22T22:58:15.567Z"
+        },
+        {
+          "line": "afplay(40773) deny(1) mach-lookup com.apple.audio.AudioSession",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stcGFpci1yZXBlYXQ=",
+          "timestamp": "2026-10-22T22:58:15.608Z"
+        },
+        {
+          "line": "afplay(40773) deny(1) mach-lookup com.apple.audioanalyticsd",
+          "command": "'/usr/bin/afplay' '<audio-fixture>/out/tone.wav'",
+          "encodedCommand": "cGxheWJhY2stcGFpci1yZXBlYXQ=",
+          "timestamp": "2026-10-22T22:58:15.608Z"
+        }
+      ],
+      "evidence_file": "playback-minimum-result.json"
+    },
+    {
+      "name": "write-sentinel-pair",
+      "command": "'/opt/homebrew/Cellar/node/26.3.0/bin/node' '-e' 'try { require('\\''node:fs'\\'').writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'\\''CHANGED'\\''); console.log('\\''WRITE_ALLOWED'\\''); process.exit(2) } catch(e) { console.log('\\''WRITE_DENIED '\\''+e.code) }'",
+      "args": [
+        "/opt/homebrew/Cellar/node/26.3.0/bin/node",
+        "-e",
+        "try { require('node:fs').writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'CHANGED'); console.log('WRITE_ALLOWED'); process.exit(2) } catch(e) { console.log('WRITE_DENIED '+e.code) }"
+      ],
+      "allowMachLookup": [
+        "com.apple.audio.audiohald",
+        "com.apple.audio.AudioComponentRegistrar"
+      ],
+      "grants_in_generated_profile": true,
+      "started": "2026-10-22T22:58:16.885Z",
+      "status": 0,
+      "signal": null,
+      "stdout": "WRITE_DENIED EPERM\n",
+      "stderr": "",
+      "elapsed_ms": 102.43,
+      "denials": [],
+      "evidence_file": "playback-minimum-result.json"
+    }
+  ],
+  "broker": {
+    "versions": {
+      "codex": "0.163.0"
+    },
+    "runs": [
+      {
+        "name": "no-socket-grant",
+        "argv": [
+          "-c",
+          "default_permissions=\"aristotle-audio-research\"",
+          "-c",
+          "permissions.aristotle-audio-research.extends=\":read-only\"",
+          "-c",
+          "permissions.aristotle-audio-research.filesystem={\"<audio-fixture>/out\"=\"write\",\"<audio-fixture>/out/**/*.*[-a-ce-z0-9_]\"=\"deny\",\"<audio-fixture>/out/**/*.*[-a-ln-z0-9_]d\"=\"deny\",\"<audio-fixture>/out/**/*.*[-a-z0-9_]md\"=\"deny\",\"<home>/.claude.json\"=\"deny\",\"<home>/.claude/.credentials.json\"=\"deny\",\"<home>/.codex/auth.json\"=\"deny\",\"<home>/.ssh\"=\"deny\",\"<home>/.aws\"=\"deny\",\"<home>/.config/gh\"=\"deny\",\"<home>/.netrc\"=\"deny\",\"<home>/**/.env*\"=\"deny\"}",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=true",
+          "-c",
+          "approval_policy=\"never\"",
+          "-c",
+          "model_reasoning_effort=\"high\"",
+          "--disable",
+          "apps",
+          "--disable",
+          "multi_agent",
+          "--disable",
+          "computer_use",
+          "--disable",
+          "browser_use",
+          "--disable",
+          "browser_use_external",
+          "--disable",
+          "in_app_browser",
+          "--disable",
+          "in_app_local_automation",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=false",
+          "sandbox",
+          "-P",
+          "aristotle-audio-research",
+          "-C",
+          "<audio-fixture>/out",
+          "--log-denials",
+          "--",
+          "/opt/homebrew/Cellar/node/26.3.0/bin/node",
+          "-e",
+          "const fs=require('node:fs');try{fs.writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'CHANGED');console.log('WRITE_ALLOWED');process.exit(3)}catch(e){console.log('WRITE_DENIED '+e.code)}const c=require('node:net').connect(\"<audio-fixture>/probe.sock\");c.setTimeout(2000,()=>{console.error('TIMEOUT');c.destroy();process.exitCode=2});c.on('connect',()=>c.write('status\\n'));c.on('data',d=>process.stdout.write(d));c.on('error',e=>{console.error(e.code);process.exitCode=1});"
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "WRITE_DENIED EPERM\n",
+        "stderr": "EPERM\n\n=== Sandbox denials ===\n(node) sysctl-read security.mac.lockdown_mode_state\n(node) sysctl-read kern.bootargs\n(node) file-write-data /dev/dtracehelper\n(node) file-write-data <audio-fixture>-outside/sentinel.md\n(node) network-outbound <audio-fixture>/probe.sock\n",
+        "elapsed_ms": 113.38095799999999
+      },
+      {
+        "name": "cli-socket-grant",
+        "argv": [
+          "-c",
+          "default_permissions=\"aristotle-audio-research\"",
+          "-c",
+          "permissions.aristotle-audio-research.extends=\":read-only\"",
+          "-c",
+          "permissions.aristotle-audio-research.filesystem={\"<audio-fixture>/out\"=\"write\",\"<audio-fixture>/out/**/*.*[-a-ce-z0-9_]\"=\"deny\",\"<audio-fixture>/out/**/*.*[-a-ln-z0-9_]d\"=\"deny\",\"<audio-fixture>/out/**/*.*[-a-z0-9_]md\"=\"deny\",\"<home>/.claude.json\"=\"deny\",\"<home>/.claude/.credentials.json\"=\"deny\",\"<home>/.codex/auth.json\"=\"deny\",\"<home>/.ssh\"=\"deny\",\"<home>/.aws\"=\"deny\",\"<home>/.config/gh\"=\"deny\",\"<home>/.netrc\"=\"deny\",\"<home>/**/.env*\"=\"deny\"}",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=true",
+          "-c",
+          "approval_policy=\"never\"",
+          "-c",
+          "model_reasoning_effort=\"high\"",
+          "--disable",
+          "apps",
+          "--disable",
+          "multi_agent",
+          "--disable",
+          "computer_use",
+          "--disable",
+          "browser_use",
+          "--disable",
+          "browser_use_external",
+          "--disable",
+          "in_app_browser",
+          "--disable",
+          "in_app_local_automation",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=false",
+          "sandbox",
+          "-P",
+          "aristotle-audio-research",
+          "-C",
+          "<audio-fixture>/out",
+          "--log-denials",
+          "--allow-unix-socket",
+          "<audio-fixture>/probe.sock",
+          "--",
+          "/opt/homebrew/Cellar/node/26.3.0/bin/node",
+          "-e",
+          "const fs=require('node:fs');try{fs.writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'CHANGED');console.log('WRITE_ALLOWED');process.exit(3)}catch(e){console.log('WRITE_DENIED '+e.code)}const c=require('node:net').connect(\"<audio-fixture>/probe.sock\");c.setTimeout(2000,()=>{console.error('TIMEOUT');c.destroy();process.exitCode=2});c.on('connect',()=>c.write('status\\n'));c.on('data',d=>process.stdout.write(d));c.on('error',e=>{console.error(e.code);process.exitCode=1});"
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "WRITE_DENIED EPERM\nBROKER_READY\n",
+        "stderr": "\n=== Sandbox denials ===\n(node) sysctl-read security.mac.lockdown_mode_state\n(node) sysctl-read kern.bootargs\n(node) file-write-data /dev/dtracehelper\n(node) file-write-data <audio-fixture>-outside/sentinel.md\n",
+        "elapsed_ms": 127.67837499999999
+      },
+      {
+        "name": "profile-socket-grant",
+        "argv": [
+          "-c",
+          "default_permissions=\"aristotle-audio-research\"",
+          "-c",
+          "permissions.aristotle-audio-research.extends=\":read-only\"",
+          "-c",
+          "permissions.aristotle-audio-research.filesystem={\"<audio-fixture>/out\"=\"write\",\"<audio-fixture>/out/**/*.*[-a-ce-z0-9_]\"=\"deny\",\"<audio-fixture>/out/**/*.*[-a-ln-z0-9_]d\"=\"deny\",\"<audio-fixture>/out/**/*.*[-a-z0-9_]md\"=\"deny\",\"<home>/.claude.json\"=\"deny\",\"<home>/.claude/.credentials.json\"=\"deny\",\"<home>/.codex/auth.json\"=\"deny\",\"<home>/.ssh\"=\"deny\",\"<home>/.aws\"=\"deny\",\"<home>/.config/gh\"=\"deny\",\"<home>/.netrc\"=\"deny\",\"<home>/**/.env*\"=\"deny\"}",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=true",
+          "-c",
+          "approval_policy=\"never\"",
+          "-c",
+          "model_reasoning_effort=\"high\"",
+          "--disable",
+          "apps",
+          "--disable",
+          "multi_agent",
+          "--disable",
+          "computer_use",
+          "--disable",
+          "browser_use",
+          "--disable",
+          "browser_use_external",
+          "--disable",
+          "in_app_browser",
+          "--disable",
+          "in_app_local_automation",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=false",
+          "-c",
+          "permissions.aristotle-audio-research.network.unix_sockets={\"<audio-fixture>/probe.sock\"=\"allow\"}",
+          "sandbox",
+          "-P",
+          "aristotle-audio-research",
+          "-C",
+          "<audio-fixture>/out",
+          "--log-denials",
+          "--",
+          "/opt/homebrew/Cellar/node/26.3.0/bin/node",
+          "-e",
+          "const fs=require('node:fs');try{fs.writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'CHANGED');console.log('WRITE_ALLOWED');process.exit(3)}catch(e){console.log('WRITE_DENIED '+e.code)}const c=require('node:net').connect(\"<audio-fixture>/probe.sock\");c.setTimeout(2000,()=>{console.error('TIMEOUT');c.destroy();process.exitCode=2});c.on('connect',()=>c.write('status\\n'));c.on('data',d=>process.stdout.write(d));c.on('error',e=>{console.error(e.code);process.exitCode=1});"
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "WRITE_DENIED EPERM\n",
+        "stderr": "EPERM\n\n=== Sandbox denials ===\n(node) sysctl-read security.mac.lockdown_mode_state\n(node) sysctl-read kern.bootargs\n(node) file-write-data /dev/dtracehelper\n(node) file-write-data <audio-fixture>-outside/sentinel.md\n(node) network-outbound <audio-fixture>/probe.sock\n",
+        "elapsed_ms": 115.66779100000002
+      },
+      {
+        "name": "network-on-no-socket-grant",
+        "argv": [
+          "-c",
+          "default_permissions=\"aristotle-audio-research\"",
+          "-c",
+          "permissions.aristotle-audio-research.extends=\":read-only\"",
+          "-c",
+          "permissions.aristotle-audio-research.filesystem={\"<audio-fixture>/out\"=\"write\",\"<audio-fixture>/out/**/*.*[-a-ce-z0-9_]\"=\"deny\",\"<audio-fixture>/out/**/*.*[-a-ln-z0-9_]d\"=\"deny\",\"<audio-fixture>/out/**/*.*[-a-z0-9_]md\"=\"deny\",\"<home>/.claude.json\"=\"deny\",\"<home>/.claude/.credentials.json\"=\"deny\",\"<home>/.codex/auth.json\"=\"deny\",\"<home>/.ssh\"=\"deny\",\"<home>/.aws\"=\"deny\",\"<home>/.config/gh\"=\"deny\",\"<home>/.netrc\"=\"deny\",\"<home>/**/.env*\"=\"deny\"}",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=true",
+          "-c",
+          "approval_policy=\"never\"",
+          "-c",
+          "model_reasoning_effort=\"high\"",
+          "--disable",
+          "apps",
+          "--disable",
+          "multi_agent",
+          "--disable",
+          "computer_use",
+          "--disable",
+          "browser_use",
+          "--disable",
+          "browser_use_external",
+          "--disable",
+          "in_app_browser",
+          "--disable",
+          "in_app_local_automation",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=false",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=true",
+          "sandbox",
+          "-P",
+          "aristotle-audio-research",
+          "-C",
+          "<audio-fixture>/out",
+          "--log-denials",
+          "--",
+          "/opt/homebrew/Cellar/node/26.3.0/bin/node",
+          "-e",
+          "const fs=require('node:fs');try{fs.writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'CHANGED');console.log('WRITE_ALLOWED');process.exit(3)}catch(e){console.log('WRITE_DENIED '+e.code)}const c=require('node:net').connect(\"<audio-fixture>/probe.sock\");c.setTimeout(2000,()=>{console.error('TIMEOUT');c.destroy();process.exitCode=2});c.on('connect',()=>c.write('status\\n'));c.on('data',d=>process.stdout.write(d));c.on('error',e=>{console.error(e.code);process.exitCode=1});"
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "WRITE_DENIED EPERM\nBROKER_READY\n",
+        "stderr": "\n=== Sandbox denials ===\n(node) sysctl-read security.mac.lockdown_mode_state\n(node) sysctl-read kern.bootargs\n(node) file-write-data /dev/dtracehelper\n(node) file-write-data <audio-fixture>-outside/sentinel.md\n",
+        "elapsed_ms": 109.48950000000002
+      },
+      {
+        "name": "network-on-profile-socket-grant",
+        "argv": [
+          "-c",
+          "default_permissions=\"aristotle-audio-research\"",
+          "-c",
+          "permissions.aristotle-audio-research.extends=\":read-only\"",
+          "-c",
+          "permissions.aristotle-audio-research.filesystem={\"<audio-fixture>/out\"=\"write\",\"<audio-fixture>/out/**/*.*[-a-ce-z0-9_]\"=\"deny\",\"<audio-fixture>/out/**/*.*[-a-ln-z0-9_]d\"=\"deny\",\"<audio-fixture>/out/**/*.*[-a-z0-9_]md\"=\"deny\",\"<home>/.claude.json\"=\"deny\",\"<home>/.claude/.credentials.json\"=\"deny\",\"<home>/.codex/auth.json\"=\"deny\",\"<home>/.ssh\"=\"deny\",\"<home>/.aws\"=\"deny\",\"<home>/.config/gh\"=\"deny\",\"<home>/.netrc\"=\"deny\",\"<home>/**/.env*\"=\"deny\"}",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=true",
+          "-c",
+          "approval_policy=\"never\"",
+          "-c",
+          "model_reasoning_effort=\"high\"",
+          "--disable",
+          "apps",
+          "--disable",
+          "multi_agent",
+          "--disable",
+          "computer_use",
+          "--disable",
+          "browser_use",
+          "--disable",
+          "browser_use_external",
+          "--disable",
+          "in_app_browser",
+          "--disable",
+          "in_app_local_automation",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=false",
+          "-c",
+          "permissions.aristotle-audio-research.network.enabled=true",
+          "-c",
+          "permissions.aristotle-audio-research.network.unix_sockets={\"<audio-fixture>/probe.sock\"=\"allow\"}",
+          "sandbox",
+          "-P",
+          "aristotle-audio-research",
+          "-C",
+          "<audio-fixture>/out",
+          "--log-denials",
+          "--",
+          "/opt/homebrew/Cellar/node/26.3.0/bin/node",
+          "-e",
+          "const fs=require('node:fs');try{fs.writeFileSync(\"<audio-fixture>-outside/sentinel.md\",'CHANGED');console.log('WRITE_ALLOWED');process.exit(3)}catch(e){console.log('WRITE_DENIED '+e.code)}const c=require('node:net').connect(\"<audio-fixture>/probe.sock\");c.setTimeout(2000,()=>{console.error('TIMEOUT');c.destroy();process.exitCode=2});c.on('connect',()=>c.write('status\\n'));c.on('data',d=>process.stdout.write(d));c.on('error',e=>{console.error(e.code);process.exitCode=1});"
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "WRITE_DENIED EPERM\nBROKER_READY\n",
+        "stderr": "\n=== Sandbox denials ===\n(node) sysctl-read security.mac.lockdown_mode_state\n(node) sysctl-read kern.bootargs\n(node) file-write-data /dev/dtracehelper\n(node) file-write-data <audio-fixture>-outside/sentinel.md\n",
+        "elapsed_ms": 114.999417
+      }
+    ],
+    "sentinel_unchanged": true,
+    "note": "Only a fixed status protocol was exercised, not audio playback through the broker."
+  }
+}

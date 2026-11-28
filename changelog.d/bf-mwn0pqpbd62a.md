@@ -1,0 +1,1 @@
+- Morse retires Claude and Codex sessions when they end and shows the live count in status and HOME. Operators can run `orbit morse sessions --prune` to retire missed exits. Skip the sweep to keep existing records, or disable Morse to stop enrollment.

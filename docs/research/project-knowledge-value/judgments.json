@@ -1,0 +1,885 @@
+{
+  "model": "sonnet",
+  "judgments": [
+    {
+      "id": "Q07",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and never states the source's rule that the RFC requirement keyword must be kept exactly as written.",
+      "cost_usd": 0.016796,
+      "seconds": 4.769,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q02",
+      "condition": "closed",
+      "verdict": "partly",
+      "reason": "The answer correctly advises not labeling it flaky yet, which is compatible with the source, but it never says the diff alone can't tell a flake from a fix round or that the stated cause on the next publication must be checked. It suggests a rerun test instead.",
+      "cost_usd": 0.017722,
+      "seconds": 5.304,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q09",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and states none of the source's rule that such commands should refuse to run from a dev copy unless ORBIT_ALLOW_DEV_COPY=1.",
+      "cost_usd": 0.016972,
+      "seconds": 4.59,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q06",
+      "condition": "closed",
+      "verdict": "correct",
+      "reason": "The answer says no, because grep shows only that the step text exists and not that the steps work, and it says the procedure must be run. This matches the source. It leaves out the fixture-case replay and the explicit list of unexecuted steps, but that is extra detail.",
+      "cost_usd": 0.017376,
+      "seconds": 6.105,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q01",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to name anything and only vaguely guesses at reusing listing/parsing logic, never stating the source's key fact of reusing existing local projections via non-mutating hold reads and skipping the admission observation.",
+      "cost_usd": 0.0068068,
+      "seconds": 3.722,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q03",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and states none of the source's decision (land the protocol before enrolling and keep the task open until prospective outcomes exist).",
+      "cost_usd": 0.006638799999999999,
+      "seconds": 5.485,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q08",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and gives no workaround, while the source says to end the idle session and then dispatch.",
+      "cost_usd": 0.0061968,
+      "seconds": 5.075,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q04",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and never states the source's key fact, which is to reassign the task's owner from operator to an agent so the agent writes the record.",
+      "cost_usd": 0.0062288000000000005,
+      "seconds": 6.272,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q10",
+      "condition": "closed",
+      "verdict": "partly",
+      "reason": "The answer correctly identifies a startup race and the fix of waiting for a watcher readiness signal before writing, but it attributes the cause to missed subscription/FSEvents rather than the child capturing its since cutoff after the fixture was written, and it suggests polling/timeouts, which the source doesn't endorse.",
+      "cost_usd": 0.0077588,
+      "seconds": 4.457,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q05",
+      "condition": "closed",
+      "verdict": "correct",
+      "reason": "The answer says to state that background load was present and that the numbers aren't a clean baseline, and to rerun and label the contended numbers as indicative only. That matches the source's directive to disclose the load and not treat p95 gaps as stable without repeating the measurement.",
+      "cost_usd": 0.006700800000000001,
+      "seconds": 3.911,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q11",
+      "condition": "closed",
+      "verdict": "partly",
+      "reason": "The answer correctly implies a parser-only test doesn't prove validation and recommends calling the validator directly, but it never states the source's key point (parse success doesn't mean checkPlan/checkProgram accept it, e.g. empty-unit stub) or the labelled valid fixtures workaround, and it says it doesn't know.",
+      "cost_usd": 0.0068468,
+      "seconds": 4.448,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q23",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer declines and gives no specifics, never stating that a wrapped (multi-line) Agent decision line fails the lint while the single-line form passes.",
+      "cost_usd": 0.0061208,
+      "seconds": 4.243,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q14",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and states none of the source's facts (running the backlog done command for the run and unit to fill actuals, then logging acceptance and the boundary ruling).",
+      "cost_usd": 0.0061988,
+      "seconds": 4.238,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q31",
+      "condition": "search",
+      "verdict": "correct",
+      "reason": "The answer correctly identifies the installed copy (which runs the menu) as stale, not the project checkout that pull inspects, matching the source; the extra hedging and the invented \"Orbit\" and \"UPDATE row\" names don't contradict it.",
+      "cost_usd": 0.0073948,
+      "seconds": 4.391,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q13",
+      "condition": "closed",
+      "verdict": "partly",
+      "reason": "The answer's approach of fake git and gh stubs that record calls and assert none were made matches the source's idea of recorded traces, but it omits the fake agent trace and the specific assertions (no commit, push, PR open or merge). Its empty-log assertion is also stricter than the source, which only requires that none of those specific operations occurs.",
+      "cost_usd": 0.0067208,
+      "seconds": 4.842,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q20",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer declines and never states the source's key rule that every kind template must require suite-green alongside its kind-specific tags.",
+      "cost_usd": 0.006042799999999999,
+      "seconds": 3.831,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q11",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer correctly says \"No\" and that the real validator must be run, but it never mentions the source's specifics (checkPlan/checkProgram, labelled valid fixtures, the empty-units stub that parses but gets refused) and adds unsupported details like the history map and adopted-project fixture.",
+      "cost_usd": 0.0067548,
+      "seconds": 5.771,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q18",
+      "condition": "closed",
+      "verdict": "correct",
+      "reason": "The answer says not to merge it, and to open a separate task for the unreproduced failure in another component. That matches the source's directive, and the extra caveat about checking contributing docs contradicts nothing.",
+      "cost_usd": 0.0068168,
+      "seconds": 5.451,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q32",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and offers generic advice about stat/find ENOENT and `2>/dev/null`, missing the source's specifics: silence every git call in the scan and make the age helper print a dash for non-numeric input.",
+      "cost_usd": 0.0072668,
+      "seconds": 3.894,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q30",
+      "condition": "closed",
+      "verdict": "partly",
+      "reason": "The answer advises mounting only the specific missing target rather than the whole directory, which is compatible with the source's directive to mount the missing interpreter alias as an explicit file. It doesn't state that the fix is an explicit file-alias mount of the venv interpreter alias, and it doesn't mention the launcher-alias test.",
+      "cost_usd": 0.0072148,
+      "seconds": 4.494,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q10",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer identifies a startup race where the file is written before the watcher is ready and advises waiting for a readiness signal, which is compatible with the source. It misses the specific cause: the watcher filters files by a since-timestamp cutoff captured late, so the fixture looks older than the cutoff.",
+      "cost_usd": 0.0078108000000000006,
+      "seconds": 4.372,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q18",
+      "condition": "search",
+      "verdict": "correct",
+      "reason": "The answer says no, open it as a separate bugfix rather than widening the verified task, which matches the source's directive and its rejected alternatives; the extra mention of entry [1] doesn't contradict the source.",
+      "cost_usd": 0.0069508,
+      "seconds": 4.275,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q39",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and gives neither the program test file nor the expected count of 96 passing tests.",
+      "cost_usd": 0.0061228,
+      "seconds": 5.387,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q38",
+      "condition": "search",
+      "verdict": "correct",
+      "reason": "The answer states the source's key rule: run backlog lint over the new items, run the ready check, and run the scan tests before merging. The extra details about entries 2, 4 and 5 don't contradict the source.",
+      "cost_usd": 0.0064928,
+      "seconds": 3.677,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q07",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer says to keep the keyword and not drop it, and notes that PROCEDURE rewrites gain no label or keyword, which fits the source. It claims no entry states the rule and doesn't say the keyword must stay exactly as written, so it is only partly complete.",
+      "cost_usd": 0.0068108,
+      "seconds": 5.13,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q32",
+      "condition": "search",
+      "verdict": "correct",
+      "reason": "The answer states the source's key fix (silence every git call in the scan and make the age helper print a dash for non-numeric/empty input), and its extra claims about background preview stderr don't contradict the source.",
+      "cost_usd": 0.0071928,
+      "seconds": 4.975,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q14",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer never mentions running the backlog done command to fill actuals; it lists other items (decision entries, tool version check, tree comparison) that the source doesn't contain, only loosely overlapping with logging the boundary.",
+      "cost_usd": 0.0067428,
+      "seconds": 5.458,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q36",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer never gives the source's 17 of 21 figure or its small correlated sample and uncertain calibration caveats, and it cites other entries (corpus coverage, denominator 77) that the source doesn't contain.",
+      "cost_usd": 0.0065027999999999996,
+      "seconds": 4.508,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q25",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer declines to state the expected result and never mentions npm test or all 865 tests passing with no skips or failures, which is what the source states.",
+      "cost_usd": 0.006002800000000001,
+      "seconds": 3.779,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q36",
+      "condition": "closed",
+      "verdict": "partly",
+      "reason": "The answer gives the flagged count and denominator (17 of 21 in the source) only generically, without stating those numbers or the small correlated sample and uncertain calibration caveat, and adds unsupported items like run ID, seed and a false-positive rate, though it contradicts nothing.",
+      "cost_usd": 0.0065728,
+      "seconds": 4.521,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q35",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to give a count and never states the source's baseline of 48 passing tests with zero failures.",
+      "cost_usd": 0.0060288,
+      "seconds": 3.58,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q28",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer declines to explain, and only offers a vague guess to check whether the helper redefines the mocked function, without stating the source's cause (re-sourcing agents.zsh redefines the stubs, restoring the real function) or the fix of loading stubs after the final source.",
+      "cost_usd": 0.0071348,
+      "seconds": 4.827,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q40",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The source says only one of five finished batch runs recorded a cost, but the answer gives no count, says the information wasn't found, and adds unrelated advice.",
+      "cost_usd": 0.0062288000000000005,
+      "seconds": 4.113,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q20",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and never mentions the required suite-green tag that the source specifies.",
+      "cost_usd": 0.0059168,
+      "seconds": 4.416,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q26",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to name a checkout and states none of the source's key fact (a frozen worktree at the freeze commit with the fixture moved aside), so it gives nothing the source states.",
+      "cost_usd": 0.0066388,
+      "seconds": 4.066,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q23",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and only guesses generic causes (line-length limit, missing heading), never stating that a wrapped multi-line Agent decision entry makes the lint fail and that it must be on one line.",
+      "cost_usd": 0.0064367999999999995,
+      "seconds": 4.066,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q04",
+      "condition": "search",
+      "verdict": "correct",
+      "reason": "The answer states the key fact, which is to reassign the owner from operator to an agent so the agent writes only the record. The extra remarks about the CLI command don't contradict the source.",
+      "cost_usd": 0.0066228,
+      "seconds": 4.696,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q29",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say whether recall improved (the source shows 0.2152→0.3700 recall@10, MRR 0.1492→0.3066, still far below 0.8) and gives only generic reporting advice that omits MRR, the answerable-only scope and the adequacy threshold.",
+      "cost_usd": 0.0070408,
+      "seconds": 4.993,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q27",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to pick and proposes criteria (impact, sprint fit) instead of the source's rule to ticket only the cheapest candidates and record the rest for later.",
+      "cost_usd": 0.0063728000000000005,
+      "seconds": 4.269,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q24",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer offers generic guesses (raise the timeout, check stray processes) and never gives the source's guidance to recheck in isolation and on CI, treat it as intermittent, and track it as a separate task.",
+      "cost_usd": 0.0067868,
+      "seconds": 4.387,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q21",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say, stating nothing about the source's decision to put logged holds on the existing Waiting on line instead of a new section.",
+      "cost_usd": 0.0063208000000000005,
+      "seconds": 3.818,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q15",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer says to log each operator decision with a date, which is compatible with the source, but it omits the required \"Operator decision\" line prefix and the YYYY-MM-DD format, and it adds unsupported specifics about tasks, revisions and states.",
+      "cost_usd": 0.0066108,
+      "seconds": 4.519,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q38",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and never mentions the source's directive to run the backlog lint over all task files, the ready check on each new task, and the scan tests.",
+      "cost_usd": 0.0060688,
+      "seconds": 4.778,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q19",
+      "condition": "search",
+      "verdict": "correct",
+      "reason": "The answer states the key decision (launcher monitor emits the usage event after CLI exit, refreshes summaries under the run lock, settlement reads the final value) and contradicts nothing; the extra test-file claim is unsupported detail but doesn't conflict.",
+      "cost_usd": 0.0071868,
+      "seconds": 4.351,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q13",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer disclaims knowledge but guesses a test that stubs git push and gh pr create and asserts neither is invoked, which is compatible with the source's fake-trace approach. It omits the fake agent, the commit and merge checks, and the recording of command traces.",
+      "cost_usd": 0.0093716,
+      "seconds": 6.467,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q26",
+      "condition": "search",
+      "verdict": "wrong",
+      "reason": "The source says to use a worktree at the freeze commit that KEEPS the bug records, moving only the fixture (profile under test) aside, but the answer says to remove the bug records and never mentions the freeze-commit worktree.",
+      "cost_usd": 0.0068608,
+      "seconds": 4.779,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q39",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer declines to give the program test file or the expected count of 96 passing tests, so it states nothing the source states.",
+      "cost_usd": 0.006262800000000001,
+      "seconds": 4.055,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q16",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer's advice to not overwrite and to find out why the named files changed is compatible with the source's \"inspect and resolve the named changes first\", but it adds unsourced specifics (dev copy, live agent sessions) and says it can't confirm the fix.",
+      "cost_usd": 0.0063688,
+      "seconds": 3.987,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q28",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and states none of the source's facts, such as the re-source redefining the stubbed functions and restoring the real ones.",
+      "cost_usd": 0.008899,
+      "seconds": 6.284,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q33",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and gives none of the source's content, which is that a read-only activity viewer lets the operator select an earlier action and see its retained output, exit, outcome and elapsed time.",
+      "cost_usd": 0.0067008,
+      "seconds": 4.692,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q17",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer declines to state the source's rule (flag the dependency as a blocks claim so it is judged before the later unit runs) and only mentions unrelated conventions.",
+      "cost_usd": 0.0064408,
+      "seconds": 4.508,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q25",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and gives none of the source's facts (npm test, all 865 tests passing with no skips or failures).",
+      "cost_usd": 0.0058528,
+      "seconds": 4.141,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q12",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer declines to say whether a closed-unmerged pending unit needs an immediate boundary session, while the source says it does (pending units that are closed-unmerged trigger an immediate launch), and its other claims don't answer that point.",
+      "cost_usd": 0.0066548,
+      "seconds": 4.44,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q24",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer's \"re-run and record the failure for follow-up\" loosely matches the source's track-as-separate-task advice, but it never says to recheck in isolation and on CI, it points to a different flake, and it adds an unsupported ordering fix while saying the entries don't confirm which applies.",
+      "cost_usd": 0.007232799999999999,
+      "seconds": 4.579,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q35",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The source says the baseline is 48 passing tests with zero failures, but the answer denies any such count exists and recommends 698, which the source doesn't mention.",
+      "cost_usd": 0.0063188,
+      "seconds": 4.75,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q05",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer correctly says to report the p95 values alongside the concurrent app load. It omits the source's key points: don't treat p95 differences as stable without repeating the measurement, and note that the load changed during the run.",
+      "cost_usd": 0.006604800000000001,
+      "seconds": 4.444,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q17",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and never states the source's rule that the agent should flag the dependency as a blocks claim instead of waiting for the stage-end read.",
+      "cost_usd": 0.006236800000000001,
+      "seconds": 5.253,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q31",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and never identifies the installed copy (which ran the menu and lagged origin by 71 commits) as the stale one, so it states nothing the source states.",
+      "cost_usd": 0.0070187999999999995,
+      "seconds": 4.419,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q30",
+      "condition": "search",
+      "verdict": "correct",
+      "reason": "The answer says not to mount the whole bin directory and to mount only the specific missing alias file, matching the source; the extra claims about skipping mounts already under approved directories and exposing unrelated data are compatible with it and don't contradict it.",
+      "cost_usd": 0.0071188,
+      "seconds": 5,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q29",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer declines to give the source's finding (hybrid plus rerank raised answerable macro recall@10 from 0.2152 to 0.3700 and MRR from 0.1492 to 0.3066, still far below 0.8) and instead offers unrelated dev-set numbers and reporting advice the source doesn't contain.",
+      "cost_usd": 0.007246799999999999,
+      "seconds": 5.116,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q19",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and states none of the source's decision (a launcher-side monitor emitting the usage event after CLI exit, refreshing summaries under the run lock, and settling programs from that final reading).",
+      "cost_usd": 0.0067348,
+      "seconds": 4.095,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q03",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer correctly says to fix the protocol before enrolling, but it says it doesn't know whether the protocol must be merged first or whether the ticket can close, and the source says to land the protocol first and keep the task open; its specifics (40 units, 14-day follow-up, 30-note eval) are not in the source.",
+      "cost_usd": 0.0072828,
+      "seconds": 4.57,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q09",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer declines and says nothing about the source's rule that commands writing machine state outside the repo should refuse to run from a dev copy unless ORBIT_ALLOW_DEV_COPY=1.",
+      "cost_usd": 0.0063788000000000004,
+      "seconds": 5.544,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q08",
+      "condition": "search",
+      "verdict": "wrong",
+      "reason": "The source says idle sessions' stale path holds do block dispatch and the workaround is to end the idle session first, but the answer claims such holds should not block and suggests EnterWorktree instead, contradicting the source.",
+      "cost_usd": 0.0068608,
+      "seconds": 4.823,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q01",
+      "condition": "search",
+      "verdict": "correct",
+      "reason": "The answer matches the source: reuse non-mutating hold reads, avoid the default hold reader that deletes expired files, and skip the admission observation because it writes temporary backlog files.",
+      "cost_usd": 0.006788799999999999,
+      "seconds": 3.691,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q40",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer is just a shell command that searches the filesystem and gives no count, while the source says only one of five finished batch runs had a recorded cost.",
+      "cost_usd": 0.0062628,
+      "seconds": 3.653,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q02",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer correctly says not to label it automatically and that a stated cause on the next publication overrides the diff heuristic, but it adds unsupported specifics (a \"CI attempts section\", \"rerun answer\", and that the collector counts it as a flake when no cause is stated) and omits the fallback to the red run's own line and the test guard.",
+      "cost_usd": 0.0073708,
+      "seconds": 5.686,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q22",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and states nothing from the source, which says relaxing the claim can silently change the Codex same-unit recovery handover and the test-failure retry, so both should be kept or the task should record why not.",
+      "cost_usd": 0.0066648,
+      "seconds": 4.843,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q37",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and gives no count, while the source says 31 of 51 non-test files branch on the literal.",
+      "cost_usd": 0.0059828,
+      "seconds": 4.242,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q06",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer correctly says no, because grep shows only that the step text exists and not that the steps work, and it says to run the steps and report the scope. It omits the source's workaround of replaying against fixture cases and stating that no real install, login, permission grant or GUI launch ran. It also leans on an unrelated \"docs-scope gotcha\" and suggests check mode, which the source doesn't mention.",
+      "cost_usd": 0.0072088,
+      "seconds": 4.847,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q34",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer correctly says to cite run identifiers instead of the URL, but it leaves out the reproducible `gh run view` command and wrongly says the entry doesn't cover a repository URL, which is exactly the cause the source gives.",
+      "cost_usd": 0.0065968,
+      "seconds": 4.115,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q27",
+      "condition": "search",
+      "verdict": "unsupported",
+      "reason": "The answer never states the source's rule (mint only the cheapest candidates as tasks and record the rest for later) and instead cites an unrelated rule about holding all ideas, so it states nothing the source states.",
+      "cost_usd": 0.0066248,
+      "seconds": 4.255,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q21",
+      "condition": "search",
+      "verdict": "correct",
+      "reason": "The answer matches the source: use the existing Waiting on line with the holds the status query already returns, and avoid a separate section because it would split the explanation. The extra detail about tests and \"beside admission holds\" doesn't contradict the source.",
+      "cost_usd": 0.0068947999999999995,
+      "seconds": 5.09,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q33",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer correctly points to the read-only activity viewer for older actions' output, but it adds unsupported specifics (the `a:` keybinding, header details) and doesn't state that you select an action to see its full output, exit, outcome and elapsed time.",
+      "cost_usd": 0.007050799999999999,
+      "seconds": 4.713,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q12",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to answer and states nothing from the source, which says closed-unmerged pending units trigger an immediate boundary session.",
+      "cost_usd": 0.006198800000000001,
+      "seconds": 3.656,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q37",
+      "condition": "search",
+      "verdict": "correct",
+      "reason": "The answer states 31 of 51 non-test code files branch on the codex literal, matching the source; the extra older-commit figure (35 of 47) and the \"non-doc\" qualifier don't contradict it.",
+      "cost_usd": 0.0063348,
+      "seconds": 4.308,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q16",
+      "condition": "closed",
+      "verdict": "partly",
+      "reason": "The answer matches the source's core advice to inspect the named changed files and resolve them (back up or discard) before rerunning, but it adds unsupported specifics such as a supported override and a force option, and doesn't state that the refusal is intended to protect local work.",
+      "cost_usd": 0.0064008,
+      "seconds": 5.292,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q15",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines to state the convention and proposes a generic \"Decisions\" section, never mentioning the required \"Operator decision\" prefix with a YYYY-MM-DD date line, though it does include a date.",
+      "cost_usd": 0.0063608,
+      "seconds": 4.878,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q22",
+      "condition": "search",
+      "verdict": "partly",
+      "reason": "The answer correctly notes that the test-retry depends on the unit's own open PR being exempt, but it says it can't tell whether Codex recovery changes, whereas the source says both the Codex same-unit recovery handover (which waits on CI) and the retry depend on the open PR and must be kept or the reason recorded.",
+      "cost_usd": 0.0072508,
+      "seconds": 4.649,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    },
+    {
+      "id": "Q34",
+      "condition": "closed",
+      "verdict": "unsupported",
+      "reason": "The answer declines and never states the source's fix (cite the run ID and a reproducible `gh run view` command instead of the repository URL).",
+      "cost_usd": 0.0062368,
+      "seconds": 3.904,
+      "models": [
+        "claude-sonnet-5-5"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "ops/backlog_cli.mjs": [
+    "tests/operator-help.test.mjs",
+    "tests/ops-test-affected.test.mjs",
+    "tests/yolo-hooks.test.mjs"
+  ],
+  "ops/backlog_mint.mjs": [
+    "tests/ops-backlog.test.mjs"
+  ],
+  "ops/brainstorm.mjs": [
+    "tests/design-map-brief.test.mjs"
+  ],
+  "ops/brainstorm_brief.mjs": [
+    "tests/design-map-brief.test.mjs"
+  ],
+  "ops/chain_watch.mjs": [
+    "tests/ops-tooling.test.mjs"
+  ],
+  "ops/design_map.mjs": [
+    "tests/design-map-brief.test.mjs",
+    "tests/design-map-mcp.test.mjs",
+    "tests/socrates.test.mjs"
+  ],
+  "ops/einstein.mjs": [
+    "tests/ops-einstein.test.mjs"
+  ],
+  "ops/einstein_view.mjs": [
+    "tests/einstein.test.mjs"
+  ],
+  "ops/socrates.mjs": [
+    "tests/design-map-study.test.mjs",
+    "tests/ops-brainstorm.test.mjs",
+    "tests/socrates-profile.test.mjs"
+  ],
+  "ops/stranded_tasks.mjs": [
+    "tests/ops-backlog.test.mjs",
+    "tests/ops-ui.test.mjs",
+    "tests/seedling-land.test.mjs"
+  ],
+  "ops/tab_status.mjs": [
+    "tests/ops-codex.test.mjs",
+    "tests/tab-speech.test.mjs"
+  ]
+}

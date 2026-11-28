@@ -1,0 +1,1 @@
+- HOME keeps providers visible when cached limits reset or no percentage is available, distinguishing unavailable usage from recorded usage without a limit. No configuration change is needed; account refreshes can still be disabled with `planFetchMinutes: 0` in the machine tokens config.

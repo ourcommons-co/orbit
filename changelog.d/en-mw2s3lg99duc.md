@@ -1,0 +1,1 @@
+- After updating, writable unattended Router parents can request an isolated Codex child and receive a checked Git patch. Opt in with a qualified exact-build managed boundary carrying `writable: true`. Omit that permission for read-only children or use `router.mode: fixed` to disable routing.

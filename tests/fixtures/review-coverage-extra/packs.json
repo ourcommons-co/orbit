@@ -1,0 +1,19 @@
+{
+  "batches/DRAIN-NOTE.md": ["tests/packs.test.mjs"],
+  "ops/task_brief.mjs": ["tests/packs.test.mjs"],
+  "ops/templates.mjs": ["tests/packs.test.mjs"],
+  "packs/implement-bugfix.md": ["tests/packs.test.mjs"],
+  "packs/implement-docs.md": ["tests/packs.test.mjs"],
+  "packs/implement-feature.md": ["tests/packs.test.mjs"],
+  "packs/implement-hook.md": ["tests/packs.test.mjs"],
+  "packs/implement-ops-view.md": ["tests/packs.test.mjs"],
+  "packs/implement-refactor.md": ["tests/packs.test.mjs"],
+  "packs/land.md": ["tests/packs.test.mjs"],
+  "plugin/lib/autonomy.mjs": ["tests/packs.test.mjs"],
+  "templates/kinds/bugfix.md": ["tests/packs.test.mjs"],
+  "templates/kinds/docs.md": ["tests/packs.test.mjs"],
+  "templates/kinds/feature.md": ["tests/packs.test.mjs"],
+  "templates/kinds/hook.md": ["tests/packs.test.mjs"],
+  "templates/kinds/ops-view.md": ["tests/packs.test.mjs"],
+  "templates/kinds/refactor.md": ["tests/packs.test.mjs"]
+}

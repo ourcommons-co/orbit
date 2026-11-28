@@ -1,0 +1,4 @@
+- `orbit update` adds four Orbit entries to Ghostty's command palette (Cmd+Shift+P): **Orbit: Ops (HOME)**, **Orbit: Claude**, **Orbit: Codex** and **Orbit: focus the other split**.
+  - Each one only navigates; none types into a pane.
+  - The shipped config now states `focus-follows-mouse = false` explicitly. To have focus follow the mouse, add `focus-follows-mouse = true` to `~/.config/ghostty/local.ghostty`.
+  - To drop the entries, override them in `local.ghostty`.

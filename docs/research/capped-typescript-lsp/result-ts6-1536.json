@@ -1,0 +1,210 @@
+{
+  "argv": [
+    "--server",
+    "/tmp/rs-lsp/tools/node_modules/.bin/typescript-language-server",
+    "--root",
+    "/tmp/rs-lsp/vscode",
+    "--open",
+    "src/vs/workbench/workbench.desktop.main.ts",
+    "--open",
+    "src/vs/workbench/services/editor/common/editorService.ts",
+    "--open",
+    "src/vs/platform/instantiation/common/instantiation.ts",
+    "--hover",
+    "src/vs/workbench/services/editor/common/editorService.ts:17:31",
+    "--refs",
+    "src/vs/platform/instantiation/common/instantiation.ts:103:17",
+    "--init",
+    "{\"maxTsServerMemory\":1536}",
+    "--hold",
+    "30",
+    "--diag-timeout",
+    "120",
+    "--out",
+    "docs/research/capped-typescript-lsp/result-ts6-1536.json"
+  ],
+  "initializationOptions": {
+    "maxTsServerMemory": 1536
+  },
+  "initialize": {
+    "ms": 146,
+    "error": null,
+    "serverInfo": null,
+    "pullDiagnostics": false
+  },
+  "firstDiagnostics": null,
+  "hover": {
+    "ms": 0,
+    "timedOut": false,
+    "error": {
+      "message": "server exited"
+    },
+    "text": null
+  },
+  "references": {
+    "ms": 0,
+    "timedOut": false,
+    "error": {
+      "message": "server exited"
+    },
+    "count": null
+  },
+  "peakTreeMb": 2079,
+  "peakAtSeconds": 6.6,
+  "processes": [
+    {
+      "pid": 80304,
+      "role": "typescript-language-server",
+      "rssKb": 65536,
+      "maxOldSpace": null,
+      "firstSeen": 0.6,
+      "rssMb": 64
+    },
+    {
+      "pid": 80423,
+      "role": "tsserver (semantic)",
+      "rssKb": 1756816,
+      "maxOldSpace": "1536",
+      "firstSeen": 0.6,
+      "rssMb": 1716
+    },
+    {
+      "pid": 80489,
+      "role": "typingsInstaller",
+      "rssKb": 90288,
+      "maxOldSpace": null,
+      "firstSeen": 0.6,
+      "rssMb": 88
+    },
+    {
+      "pid": 80421,
+      "role": "tsserver (syntax)",
+      "rssKb": 215872,
+      "maxOldSpace": "1536",
+      "firstSeen": 0.6,
+      "rssMb": 211
+    }
+  ],
+  "tsserverPids": [
+    80423,
+    80421
+  ],
+  "events": [
+    {
+      "t": 0.1,
+      "kind": "window/logMessage",
+      "detail": "Using Typescript version (bundled) 6.0.3 from path \"/private/tmp/rs-lsp/tools/node_modules/typescript/lib/tsserver.js\""
+    },
+    {
+      "t": 9.3,
+      "kind": "stderr",
+      "detail": "file:///private/tmp/rs-lsp/tools/node_modules/typescript-language-server/lib/cli.mjs:25518\n          throw new Error(message);\n                ^\n\nError: tsserver process has exited (exit code: null, signal: SIGABRT). Stopping the server.\n    at file:///private/tmp/rs-lsp/tools/node_modules/typescript-language-server/lib/cli.mjs:25518:17\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n\nNode.js v26.10.0\n"
+    },
+    {
+      "t": 9.3,
+      "kind": "server-exit",
+      "detail": {
+        "code": 1,
+        "signal": null
+      }
+    }
+  ],
+  "samples": [
+    {
+      "t": 0.6,
+      "treeKb": 451552,
+      "n": 4
+    },
+    {
+      "t": 1.1,
+      "treeKb": 506624,
+      "n": 4
+    },
+    {
+      "t": 1.6,
+      "treeKb": 599888,
+      "n": 4
+    },
+    {
+      "t": 2.1,
+      "treeKb": 748352,
+      "n": 4
+    },
+    {
+      "t": 2.6,
+      "treeKb": 919872,
+      "n": 4
+    },
+    {
+      "t": 3.1,
+      "treeKb": 1090592,
+      "n": 4
+    },
+    {
+      "t": 3.6,
+      "treeKb": 1254224,
+      "n": 4
+    },
+    {
+      "t": 4.1,
+      "treeKb": 1421472,
+      "n": 4
+    },
+    {
+      "t": 4.6,
+      "treeKb": 1600016,
+      "n": 4
+    },
+    {
+      "t": 5.1,
+      "treeKb": 1791376,
+      "n": 4
+    },
+    {
+      "t": 5.6,
+      "treeKb": 1982336,
+      "n": 4
+    },
+    {
+      "t": 6.1,
+      "treeKb": 2059024,
+      "n": 4
+    },
+    {
+      "t": 6.6,
+      "treeKb": 2128512,
+      "n": 4
+    },
+    {
+      "t": 7.2,
+      "treeKb": 2075504,
+      "n": 4
+    },
+    {
+      "t": 7.7,
+      "treeKb": 1882912,
+      "n": 4
+    },
+    {
+      "t": 8.1,
+      "treeKb": 1877408,
+      "n": 4
+    },
+    {
+      "t": 8.6,
+      "treeKb": 1877792,
+      "n": 4
+    },
+    {
+      "t": 9.1,
+      "treeKb": 1880496,
+      "n": 4
+    }
+  ],
+  "shutdown": {
+    "ms": 0,
+    "timedOut": false,
+    "killedAfterExit": 0
+  },
+  "survivors": []
+}

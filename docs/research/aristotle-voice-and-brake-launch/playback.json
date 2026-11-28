@@ -1,0 +1,43 @@
+{
+  "muted": true,
+  "inferenceConcurrent": false,
+  "description": "afplay consumes pre-generated PCM at real-time rate; not an audibility or acoustic-onset test",
+  "runs": [
+    {
+      "engine": "kokoro",
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/usr/bin/afplay",
+        "-v",
+        "0",
+        "<clip.wav>"
+      ],
+      "code": 0,
+      "elapsedMs": 35321.663917,
+      "playerCpuPercent": 0.7080147267063155,
+      "playerPeakRssBytes": 19267584,
+      "residentModelCpuPercent": 0.5778408414722701,
+      "residentModelRssBytes": 454426624,
+      "rawTime": "35.31 real         0.18 user         0.07 sys\n            19267584  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1398  page reclaims\n                 301  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 162  voluntary context switches\n                5335  involuntary context switches\n           352061428  instructions retired\n           468745821  cycles elapsed\n             6473088  peak memory footprint"
+    },
+    {
+      "engine": "ava",
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/usr/bin/afplay",
+        "-v",
+        "0",
+        "<clip.wav>"
+      ],
+      "code": 0,
+      "elapsedMs": 35991.430166000006,
+      "playerCpuPercent": 0.5836575875486383,
+      "playerPeakRssBytes": 19398656,
+      "residentModelCpuPercent": 0.016567832877152692,
+      "residentModelRssBytes": 437796864,
+      "rawTime": "35.98 real         0.17 user         0.04 sys\n            19398656  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1519  page reclaims\n                   1  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   4  voluntary context switches\n                5295  involuntary context switches\n           254404305  instructions retired\n           386010950  cycles elapsed\n             6620608  peak memory footprint"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+- After `orbit update`, the Mirror adapter accepts `--isolated-executor <UUID>@<created_at>` for an explicitly selected Reflection tool VM on macOS arm64. It refuses a stale or unverifiable VM before submitting the task. Omit the option for the existing unrestricted launch.

@@ -1,0 +1,1 @@
+- `orbit update` adds `p` to the Ops menu: on a row whose view tells you a command to run by hand (NOT LANDED's `wt stranded`, MORSE's status, grant, run and stop, a Morse transfer's abort), `p` leaves the menu and places that command on the next prompt to read, edit and submit; nothing runs. `y` copies the same command. Nothing to configure; keys you never press change nothing.

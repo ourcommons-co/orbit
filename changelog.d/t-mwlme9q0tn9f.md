@@ -1,0 +1,1 @@
+- `orbit update` lets a headless Codex app-server dispatch open Default-mode questions on any client build whose `orbit morse probe codex capture` is recorded on the machine, not only codex-cli 0.169.0; the run's `stderr.log` names the missing probe otherwise. To keep the old behaviour, record no capture probe for the build.

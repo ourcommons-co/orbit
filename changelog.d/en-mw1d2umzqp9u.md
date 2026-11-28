@@ -1,0 +1,1 @@
+- After the next `orbit update`, `orbit memory inbox-add` prints one warning on stderr, still adding the row and exiting 0, when the topic file's body names no task id, pull request, run id or repository path as the lesson's source; the hook rules are unchanged. There is nothing to opt out of: cite the source in the body to silence it.

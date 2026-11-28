@@ -1,0 +1,5 @@
+{
+  "ops/backlog_ledger_ci.mjs": ["tests/chain-ci-rounds.test.mjs", "tests/program-runtime.test.mjs", "tests/run.test.mjs"],
+  "tests/helpers/child-status.mjs": "tests/chain-ci-rounds.test.mjs",
+  "tests/helpers/hermetic-env.mjs": "tests/chain-ci-rounds.test.mjs"
+}

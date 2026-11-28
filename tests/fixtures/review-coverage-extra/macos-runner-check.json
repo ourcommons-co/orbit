@@ -1,0 +1,4 @@
+{
+  "tests/helpers/child-status.mjs": "tests/macos-runner-check.test.mjs",
+  "tests/helpers/ops-fixture.mjs": "tests/macos-runner-check.test.mjs"
+}

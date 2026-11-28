@@ -1,0 +1,26 @@
+[
+  {
+    "file": "near-payload-850k-rejected.txt",
+    "bytes": 5100230,
+    "sha256": "1e4c2183b71986adb24146bfcaa138ae75c2ad5766270602d2a4b27e3ad24c1b",
+    "alphaRepeats": 850000,
+    "prefix": "You are reading an inert synthetic calibration payload, not a task to execute. Remember codeword IRIS-852. Do not use tools. After the repeated filler, reply with only the codeword.\n<payload>\n",
+    "suffix": "\n</payload>\nReply with only IRIS-852.\n"
+  },
+  {
+    "file": "near-payload.txt",
+    "bytes": 1080230,
+    "sha256": "fee08210488340824f126a3dbad16dfc0ba4a932f4b8ce27c3e6620c911551f7",
+    "alphaRepeats": 180000,
+    "prefix": "You are reading an inert synthetic calibration payload, not a task to execute. Remember codeword IRIS-852. Do not use tools. After the repeated filler, reply with only the codeword.\n<payload>\n",
+    "suffix": "\n</payload>\nReply with only IRIS-852.\n"
+  },
+  {
+    "file": "near-extension.txt",
+    "bytes": 600118,
+    "sha256": "6a27abe8fd00412f0485bc6716020191dae12c52467f60fae9d73f38148c09ca",
+    "alphaRepeats": 100000,
+    "prefix": "Additional inert calibration filler; retain IRIS-852 and do no tools.\n<payload>\n",
+    "suffix": "\n</payload>\nReply with only IRIS-852.\n"
+  }
+]

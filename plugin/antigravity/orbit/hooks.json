@@ -1,0 +1,34 @@
+{
+  "orbit-session-start": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./hooks/session-start.mjs",
+        "timeout": 10
+      }
+    ]
+  },
+  "orbit-pre-tool": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/pre-tool.mjs",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  },
+  "orbit-pre-invocation": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "./hooks/pre-invocation.mjs",
+        "timeout": 10
+      }
+    ]
+  }
+}

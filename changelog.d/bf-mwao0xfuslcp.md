@@ -1,0 +1,1 @@
+- `/unblock` same-day reuse now fetches origin and reports how many commits its branch is behind without moving it or its answers; a failed fetch warns and reuse continues offline. Nothing to opt out of.

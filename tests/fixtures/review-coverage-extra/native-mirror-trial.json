@@ -1,0 +1,7 @@
+{
+  "backlog/rs-mwn3d3dx7o4o.md": "tests/operator-docs.test.mjs",
+  "docs/research/mirror-isolated-executor-receipt.json": "tests/operator-docs.test.mjs",
+  "docs/research/model-intake-native-mirror-trial.json": "tests/operator-docs.test.mjs",
+  "lib/router/launch.mjs": "tests/operator-docs.test.mjs",
+  "ops/backlog_ledger.mjs": "tests/operator-docs.test.mjs"
+}

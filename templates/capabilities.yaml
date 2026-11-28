@@ -1,0 +1,149 @@
+# The capability catalogue (docs/TEMPLATES.md, "The typed spec block"; ops/task-spec.mjs loads and validates it).
+# A task's `spec.capabilities.required` and `spec.effects.changes` draw on the ids here, and backlog lint refuses any
+# other. It changes through an ordinary pull request. tests/backlog-spec.test.mjs pins `routes` to chain/harnesses.mjs,
+# so a new harness or model row fails the test until it has a route here.
+
+# What a task can need. `provided_by` says where it comes from: `machine`, the shell any session on the machine has;
+# `route`, the harness a session runs on, so only the routes whose `tools` list it have it.
+capabilities:
+  node-tests: { provided_by: machine, text: Runs the repository's tests with node --test }
+  gh-api: { provided_by: machine, text: Reaches GitHub through an authenticated gh }
+  shell-zsh: { provided_by: machine, text: Runs zsh for the shell layer's own code }
+  macos-only: { provided_by: machine, text: Can only be proved on macOS }
+  design-map: { provided_by: machine, text: Searches the installed design and project maps }
+  browser: { provided_by: route, text: Drives a real browser in the session }
+  plugin-hooks: { provided_by: route, text: Holds Orbit's rules through the Claude plugin's hooks in the session }
+  session-resume: { provided_by: route, text: Resumes the session to answer a question }
+
+# The named surfaces a task's work changes: `spec.effects.changes`, for overlap and ordering.
+surfaces:
+  backlog-schema: The fields of a task file, and what lint and ready say about them
+  chain-brief: A brief under chain/briefs/, or the handover that renders it
+  ci-workflow: A file under .github/workflows/, or what CI selects to run
+  cli-surface: An orbit command, its flags or its printed output
+  config-schema: A key of .orbit/config.json or its default
+  ops-view: A view or row of the Ops menu
+  plugin-hook: A Claude plugin hook or guard
+  run-log: The shape of a run, program or drain log
+
+# One row per (harness, model) in chain/harnesses.mjs MODELS. `efforts` holds the harness's effort_values, each of which
+# makes a (harness, model, effort) route with the same facts; an empty list means the harness has no effort setting.
+#   hooks        the harness's guards are 'plugin-hooks'.
+#   metering     how the route is metered: the harness's, or metered-dollars when the row names a hosted provider.
+#   resume       whether a session can be resumed.
+#   max_context  the context window in tokens where Orbit fixes it (a [1m] model); null when the harness reports it at
+#                run time.
+#   tools        the capabilities with provided_by: route that the route has.
+routes:
+  - harness: claude
+    model: claude-opus-5-5[1m]
+    efforts: []
+    hooks: true
+    metering: dollars
+    resume: true
+    max_context: 1000000
+    tools: [browser, plugin-hooks, session-resume]
+  - harness: claude
+    model: claude-fable-5-1[1m]
+    efforts: []
+    hooks: true
+    metering: dollars
+    resume: true
+    max_context: 1000000
+    tools: [browser, plugin-hooks, session-resume]
+  - harness: codex
+    model: gpt-6.1-sol
+    efforts: &codex-efforts [minimal, low, medium, high, xhigh, max, ultra]
+    hooks: false
+    metering: tokens
+    resume: false
+    max_context: null
+    tools: []
+  - harness: codex
+    model: gpt-6-astra
+    efforts: *codex-efforts
+    hooks: false
+    metering: tokens
+    resume: false
+    max_context: null
+    tools: []
+  - harness: codex
+    model: deepseek-flash
+    efforts: [none, low, high, max]
+    hooks: false
+    metering: metered-dollars
+    resume: false
+    max_context: 1048576
+    tools: []
+  - harness: codex
+    model: deepseek-v4-pro
+    efforts: [none, low, high, max]
+    hooks: false
+    metering: metered-dollars
+    resume: false
+    max_context: 1048576
+    tools: []
+  - harness: codex
+    model: reflection/beam-1.0-501b-a23b
+    efforts: *codex-efforts
+    hooks: false
+    metering: metered-dollars
+    resume: false
+    max_context: null
+    tools: []
+  - harness: mirror
+    model: reflection/beam-1.0-501b-a23b
+    efforts: &mirror-efforts [none, low, medium, high, xhigh, max]
+    hooks: false
+    metering: metered-dollars
+    resume: false
+    max_context: null
+    tools: []
+  - harness: mirror
+    model: Beam-1.0-501B-A23B
+    efforts: *mirror-efforts
+    hooks: false
+    metering: metered-dollars
+    resume: false
+    max_context: null
+    tools: []
+  - harness: antigravity
+    model: gemini-4-hydrogen-low
+    efforts: &antigravity-efforts [low, medium, high, xhigh, max]
+    hooks: false
+    metering: metered-dollars
+    resume: false
+    max_context: null
+    tools: []
+  - harness: antigravity
+    model: gemini-4-hydrogen-xhigh
+    efforts: *antigravity-efforts
+    hooks: false
+    metering: metered-dollars
+    resume: false
+    max_context: null
+    tools: []
+  - harness: antigravity
+    model: gemini-4-carbon-medium
+    efforts: *antigravity-efforts
+    hooks: false
+    metering: metered-dollars
+    resume: false
+    max_context: null
+    tools: []
+  - harness: antigravity
+    model: gemini-4-neon-high
+    efforts: *antigravity-efforts
+    hooks: false
+    metering: metered-dollars
+    resume: false
+    max_context: null
+    tools: []
+  - harness: antigravity
+    model: gemini-4-neon-xhigh
+    efforts: *antigravity-efforts
+    hooks: false
+    metering: metered-dollars
+    resume: false
+    max_context: null
+    tools: []

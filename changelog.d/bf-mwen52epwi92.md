@@ -1,0 +1,1 @@
+- `orbit update` lets by-path worktree holds lapse after a session moves to a later turn and leaves the worktree untouched for 30 minutes. Folder and child-process holds stay protected, unreadable timing retains a hold, and non-git `-C` commands no longer create one. There is no configuration opt-out; keep a session or child process in a worktree to retain its hold.

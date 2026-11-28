@@ -1,0 +1,150 @@
+{
+  "chain/harnesses.mjs": [
+    "tests/morse-capabilities.test.mjs",
+    "tests/morse-host.test.mjs"
+  ],
+  "ops/for_you.mjs": [
+    "tests/morse-attention.test.mjs"
+  ],
+  "ops/morse_home.mjs": "tests/morse-operator.test.mjs",
+  "ops/morse_row.mjs": "tests/morse-operator.test.mjs",
+  "plugin/lib/state.mjs": "tests/morse-host.test.mjs",
+  "ops/morse.mjs": [
+    "tests/morse-admission.test.mjs",
+    "tests/morse-capabilities.test.mjs",
+    "tests/morse-codex.test.mjs",
+    "tests/morse-host.test.mjs",
+    "tests/morse-probe.test.mjs"
+  ],
+  "plugin/lib/worktree-owner.mjs": [
+    "tests/morse-transfer.test.mjs"
+  ],
+  "lib/inbox.mjs": [
+    "tests/morse-host.test.mjs"
+  ],
+  "lib/morse/admission.mjs": [
+    "tests/morse-admission.test.mjs",
+    "tests/morse-host.test.mjs"
+  ],
+  "lib/morse/attention.mjs": [
+    "tests/morse-attention.test.mjs",
+    "tests/morse-host.test.mjs"
+  ],
+  "lib/morse/broker.mjs": [
+    "tests/morse-attention.test.mjs",
+    "tests/morse-broker.test.mjs",
+    "tests/morse-claude.test.mjs",
+    "tests/morse-codex.test.mjs",
+    "tests/morse-host.test.mjs",
+    "tests/morse-transfer.test.mjs"
+  ],
+  "lib/morse/capabilities.mjs": [
+    "tests/morse-capabilities.test.mjs",
+    "tests/morse-claude.test.mjs",
+    "tests/morse-host.test.mjs",
+    "tests/morse-probe.test.mjs",
+    "tests/morse-transfer.test.mjs"
+  ],
+  "lib/morse/claude.mjs": [
+    "tests/morse-claude.test.mjs"
+  ],
+  "lib/morse/codex-client.mjs": [
+    "tests/morse-codex.test.mjs",
+    "tests/morse-transfer.test.mjs"
+  ],
+  "lib/morse/codex.mjs": [
+    "tests/morse-codex.test.mjs"
+  ],
+  "lib/morse/grant.mjs": [
+    "tests/morse-admission.test.mjs",
+    "tests/morse-host.test.mjs",
+    "tests/morse-transfer.test.mjs"
+  ],
+  "lib/morse/host.mjs": [
+    "tests/morse-admission.test.mjs",
+    "tests/morse-attention.test.mjs",
+    "tests/morse-claude.test.mjs",
+    "tests/morse-host.test.mjs"
+  ],
+  "lib/morse/launch.mjs": [
+    "tests/dispatch-headless.test.mjs",
+    "tests/morse-claude.test.mjs"
+  ],
+  "lib/morse/reasoning.mjs": [
+    "tests/morse-host.test.mjs"
+  ],
+  "lib/morse/schedule.mjs": [
+    "tests/morse-admission.test.mjs"
+  ],
+  "lib/morse/session.mjs": [
+    "tests/dispatch-headless.test.mjs",
+    "tests/morse-claude.test.mjs",
+    "tests/yolo-hooks.test.mjs"
+  ],
+  "lib/morse/store.mjs": [
+    "tests/morse-admission.test.mjs",
+    "tests/morse-attention.test.mjs",
+    "tests/morse-broker.test.mjs",
+    "tests/morse-claude.test.mjs",
+    "tests/morse-codex.test.mjs",
+    "tests/morse-host.test.mjs",
+    "tests/morse-transfer.test.mjs"
+  ],
+  "lib/morse/transfer.mjs": [
+    "tests/morse-probe.test.mjs",
+    "tests/morse-transfer.test.mjs"
+  ],
+  "lib/morse/triage.mjs": [
+    "tests/morse-host.test.mjs"
+  ],
+  "tests/helpers/hermetic-git.mjs": [
+    "tests/morse-capabilities.test.mjs",
+    "tests/morse-claude.test.mjs",
+    "tests/morse-host.test.mjs",
+    "tests/morse-probe.test.mjs",
+    "tests/morse-transfer.test.mjs"
+  ],
+  "tests/helpers/ops-fixture.mjs": [
+    "tests/morse-capabilities.test.mjs",
+    "tests/morse-claude.test.mjs",
+    "tests/morse-host.test.mjs",
+    "tests/morse-probe.test.mjs"
+  ],
+  "tests/helpers/child-status.mjs": [
+    "tests/morse-capabilities.test.mjs",
+    "tests/morse-claude.test.mjs",
+    "tests/morse-host.test.mjs",
+    "tests/morse-operator.test.mjs",
+    "tests/morse-probe.test.mjs",
+    "tests/morse-transfer.test.mjs"
+  ],
+  "tests/helpers/hermetic-env.mjs": [
+    "tests/autonomy-flags.test.mjs",
+    "tests/morse-codex.test.mjs",
+    "tests/morse-host.test.mjs",
+    "tests/morse-transfer.test.mjs"
+  ],
+  "tests/helpers/morse.mjs": [
+    "tests/morse-broker.test.mjs",
+    "tests/morse-claude.test.mjs",
+    "tests/morse-codex.test.mjs"
+  ],
+  "lib/morse/contracts.mjs": [
+    "tests/morse-host.test.mjs"
+  ],
+  "ops/backlog_cli.mjs": [
+    "tests/morse-admission.test.mjs"
+  ],
+  "tests/helpers/backlog-fixture.mjs": [
+    "tests/morse-admission.test.mjs"
+  ],
+  "lib/morse/reconcile.mjs": [
+    "tests/morse-host.test.mjs"
+  ],
+  "lib/morse/client-version.mjs": [
+    "tests/morse-probe.test.mjs"
+  ],
+  "tests/helpers/pty-run.mjs": [
+    "tests/morse-operator.test.mjs"
+  ]
+}
