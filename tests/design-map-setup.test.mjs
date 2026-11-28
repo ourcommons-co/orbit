@@ -475,19 +475,13 @@ test('R2: a loaded library that cannot be granted, inside the map, makes setup a
   assert.deepEqual(snapshot(f.root),before);assert.equal(lstatSafe(f.manifest),null);
 });
 
-test('setup registers the reranker key in Codex env_vars only with Jev on', t => {
+test('setup registers no external reranker env_vars in Codex registration', t => {
   const f = fixture(t);
-  f.ready(); f.config.designMap.rerank.jev = true; f.saveConfig();
-  const stale = f.run(['--check']); assert.equal(stale.status, 1); status(stale, 'Codex', 'stale');
   f.ready();
   const registration = () => {
     const r = spawnExited(join(f.bin, 'codex'), ['mcp', 'get', 'design-map', '--json'], { env: f.env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout).transport;
   };
-  const saved = registration();
-  assert.deepEqual(saved.env_vars, ['TYPESAFE_API_KEY']);
-  assert.equal(Object.hasOwn(saved.env, 'TYPESAFE_API_KEY'), false);
-  const checked = f.run(['--check']); assert.equal(checked.status, 0, checked.stdout + checked.stderr);
-  f.config.designMap.rerank.jev = false; f.saveConfig(); f.ready();
   assert.deepEqual(registration().env_vars ?? [], []);
+  const checked = f.run(['--check']); assert.equal(checked.status, 0, checked.stdout + checked.stderr);
 });

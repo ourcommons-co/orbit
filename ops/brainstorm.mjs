@@ -90,7 +90,6 @@ import { prepareTaskLock } from './backlog_cli.mjs';
 import { landingPaths } from './seedling_land.mjs';
 import { IDEAS_DIR, notePath, renderBrief } from './brainstorm_brief.mjs';
 import { domainArgs, hasBuiltMap } from '../lib/design-map-brief.mjs';
-import { rerankBackend } from '../lib/gates/systemone-client.mjs';
 import { runtimeManifestPath } from './design_map_confined.mjs';
 import { researchServers, researchTransport, uiDesignConfig, uiScope } from '../lib/ui-design.mjs';
 import { loadAdapter } from './project.mjs';
@@ -193,7 +192,7 @@ const DESIGN_MAP_TIMEOUT_SEC = 180;
  * variable (keyEnv, the project's rerank backend) is named for it, never its value; Claude's server inherits it. The project map and query log follow the
  * project the server runs in: both agents start it in the session's folder, a worktree of the main checkout.
  */
-export function designMapServer({ dir, env = process.env, keyEnv = rerankBackend(null).keyEnv }) {
+export function designMapServer({ dir, env = process.env, keyEnv = null }) {
   const manifest = runtimeManifestPath(env);
   return {
     command: 'node', args: ['{ops}/design_map.mjs', 'mcp', '--dir', dir],
@@ -209,7 +208,7 @@ export function designMapServer({ dir, env = process.env, keyEnv = rerankBackend
 export function seedlingServers(project = {}, { env = process.env } = {}) {
   const own = project.servers ?? {}, dir = project.designMap?.dir;
   if (own[DESIGN_MAP_SERVER] || !dir || !hasBuiltMap(dir)) return own;
-  return { ...own, [DESIGN_MAP_SERVER]: designMapServer({ dir, env, keyEnv: rerankBackend(project).keyEnv }) };
+  return { ...own, [DESIGN_MAP_SERVER]: designMapServer({ dir, env }) };
 }
 
 /**

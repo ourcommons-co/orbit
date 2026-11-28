@@ -9,11 +9,15 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { appendsAtTail } from '../lib/durable-plan-fence.mjs';
 import { planIdentity, planPaths } from '../lib/durable-plan-store.mjs';
-import { decisionsFile } from '../lib/gates/decide.mjs';
-import { evaluate, repeatRate } from '../lib/gates/registry.mjs';
 import { ciState } from '../lib/status.mjs';
 import { mainCheckout } from '../plugin/lib/config.mjs';
 import { writeAtomic } from '../plugin/lib/state.mjs';
+
+const decisionsFile = (env = process.env) => join(env.XDG_CONFIG_HOME || join(env.HOME || homedir(), '.config'), 'orbit', 'gates', 'decisions.jsonl');
+const repeatRate = (causes) => {
+  if (!Array.isArray(causes) || !causes.length) return 0;
+  return (causes.length - new Set(causes).size) / causes.length;
+};
 
 export const RULE = Object.freeze({ occurrences: 3, tasks: 2, days: 30 });
 // The causes `## CI attempts` lines carry (tests/helpers/ci-evidence.mjs reads the same seven; a test holds them equal).
@@ -128,7 +132,8 @@ function pullFindings(pulls, cutoff, now, malformed) {
     const { rows } = parsed;
     if (!rows.length) continue;
     const causes = rows.map((r) => r.cause);
-    rrr.push({ pr: pr.number, task, causes, rrr: repeatRate(causes), repeating: evaluate('stuck-worker', { causes }).rule === 'causes-repeat' });
+    const rate = repeatRate(causes);
+    rrr.push({ pr: pr.number, task, causes, rrr: rate, repeating: causes.length >= 2 && rate >= 0.5 });
     rows.forEach(({ cause, result }, i) => {
       if (cause === 'main integration') add({ pattern_key: 'orchestrator:catch-up-merge', kind: 'orchestrator', event: 'catch-up-merge' });
       else if (cause !== 'first') add({ pattern_key: `ci-cause:${slug(cause)}`, kind: 'ci-cause' });

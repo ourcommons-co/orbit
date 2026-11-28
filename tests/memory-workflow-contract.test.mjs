@@ -7,55 +7,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
-const guard = read('plugin/hooks/memory-index-guard.sh');
-const hooks = JSON.parse(read('plugin/hooks/hooks.json')).hooks;
 const consolidate = read('plugin/commands/memory-consolidate.md');
-
-test('guard: the only environment names expanded are HOME, CLAUDE_PROJECT_DIR, CLAUDE_PLUGIN_ROOT and PWD (path resolution)', () => {
-  const names = new Set([...guard.matchAll(/\$\{?([A-Z_][A-Z0-9_]*)/g)].map((m) => m[1]));
-  assert.deepEqual([...names].sort(), ['CLAUDE_PLUGIN_ROOT', 'CLAUDE_PROJECT_DIR', 'HOME', 'PWD']);
-});
-
-test('guard: no environment value selects allow versus block', () => {
-  // An escape hatch looks like: test an env var, then exit 0. None may exist.
-  assert.doesNotMatch(guard, /\[\s*"\$\{?[A-Z_]+[^\]]*\]\s*(&&|\|\|)\s*exit 0/);
-  assert.doesNotMatch(guard, /\$\{?[A-Z_]*(SKIP|ALLOW|BYPASS|OVERRIDE|DISABLE)[A-Z_]*/);
-  assert.doesNotMatch(guard, /ORBIT_MEMORY_INDEX_EDIT/);
-});
-
-test('guard: documents the enforcement boundary and residual bypasses', () => {
-  for (const phrase of ['fail-open', 'interpreter program', 'shell variable', 'built at run time', 'script file run by path', 'rsync', 'ln -f', 'git checkout|restore', 'MCP', 'predates this hook', 'NotebookEdit', 'No user-level guard', 'human terminal', 'not a security boundary', 'case-insensitive']) {
-    assert.ok(guard.includes(phrase), `guard header should mention "${phrase}"`);
-  }
-});
-
-test('guard: block message names the topic file, the Write tool, the inbox CLI, who commits and "do not retry"', () => {
-  for (const phrase of ['Do not retry', 'topic file', 'with the Write tool', 'memory-inbox-add.mjs', '3. inbox-add commits the topic and its row', 'memory-consolidate']) {
-    assert.ok(guard.includes(phrase), `block message should contain "${phrase}"`);
-  }
-});
-
-test('step 3 of the procedure is inbox-add\'s: the guard header and the script header agree', () => {
-  assert.match(guard, /^# {3}3\. inbox-add commits both in the memory repo$/m);
-  assert.match(read('plugin/scripts/memory-inbox-add.mjs'), /^\/\/ {3}3\. inbox-add commits both in the memory repo/m);
-});
-
-test('guard: executable and registered by the plugin for Edit|Write|MultiEdit and Bash', () => {
-  const mode = statSync(join(root, 'plugin/hooks/memory-index-guard.sh')).mode & 0o111;
-  assert.ok(mode, 'memory-index-guard.sh must be executable');
-  const groups = hooks.PreToolUse;
-  const cmd = '"${CLAUDE_PLUGIN_ROOT}/hooks/memory-index-guard.sh"';
-  const matchersWithGuard = groups.filter((g) => (g.hooks ?? []).some((h) => h.command === cmd)).map((g) => g.matcher);
-  assert.ok(matchersWithGuard.includes('Edit|Write|MultiEdit'), 'registered for Edit|Write|MultiEdit');
-  assert.ok(matchersWithGuard.includes('Bash'), 'registered for Bash');
-});
 
 test('no code path inserts a row into MEMORY.md; only the inbox CLI writes, and only to the inbox', () => {
   const cli = read('plugin/scripts/memory-inbox-add.mjs');
@@ -121,12 +80,6 @@ test('/memory-consolidate: retention uses priority before section order and pres
   assert.match(consolidate, /cap binds, low rows.*first.*archive list/);
   assert.match(consolidate, /Preserve.*priority.*proposed index/);
   assert.match(consolidate, /retention.*not landing speed/);
-});
-
-test('wiring: the guard spec runs in the hook suite, and the SessionStart lint and the guard are the plugin\'s', () => {
-  assert.match(read('tests/hooks.test.mjs'), /tests\/hooks/);
-  const starts = hooks.SessionStart.flatMap((g) => g.hooks.map((h) => h.command));
-  assert.ok(starts.includes('"${CLAUDE_PLUGIN_ROOT}/hooks/memory-index-lint.sh"'));
 });
 
 // identity-allow: this test reads the command file's swap text and runs no git commit.

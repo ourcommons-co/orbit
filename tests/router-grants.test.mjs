@@ -634,7 +634,7 @@ test('reflection and deepseek are optional like google', t => {
   assert.equal(mirrorless.ready, true, mirrorless.blockers.join('; '));
   assert.deepEqual(mirrorless.record.left_out, ['reflection', 'google']);
   assert.deepEqual(named(mirrorless.record), { profiles: [...ids('deepseek'), ...core.map(p => p.id)], harnesses: ['claude', 'codex'], gates: ['claude', 'codex'], builds: ['claude', 'codex'],
-    bounds: ['typesafe', 'deepseek'], homes: ['openai', 'deepseek'], recovery: [...ids('deepseek'), ...core.map(p => p.id)].sort(),
+    bounds: ['deepseek'], homes: ['openai', 'deepseek'], recovery: [...ids('deepseek'), ...core.map(p => p.id)].sort(),
     qualified: [...ids('deepseek'), ...core.map(p => p.id)], excepted: [...ids('deepseek'), ...core.map(p => p.id)].map(id => PROFILES.find(p => p.id === id).model) });
   assert.equal(mirrorless.warnings.length, 1);
   for (const text of ['reflection: left out', 'bounds.reflection', 'beam-low']) assert.ok(mirrorless.warnings[0].includes(text), mirrorless.warnings[0]);
@@ -670,7 +670,7 @@ test('reflection and deepseek are optional like google', t => {
   assert.deepEqual(openaiOnly.record.left_out, ['deepseek', 'google']);
   const kept = [...core.map(p => p.id), 'beam-low'];
   assert.deepEqual(named(openaiOnly.record), { profiles: kept, harnesses: ['claude', 'codex', 'mirror'], gates: ['claude', 'codex', 'mirror'], builds: ['claude', 'codex', 'mirror'],
-    bounds: ['typesafe', 'reflection'], homes: ['openai'], recovery: [...kept].sort(), qualified: kept, excepted: kept.map(id => PROFILES.find(p => p.id === id).model) });
+    bounds: ['reflection'], homes: ['openai'], recovery: [...kept].sort(), qualified: kept, excepted: kept.map(id => PROFILES.find(p => p.id === id).model) });
   for (const text of ['deepseek: left out', 'homes.deepseek or bounds.deepseek', ...ids('deepseek')]) assert.ok(openaiOnly.warnings[0].includes(text), openaiOnly.warnings[0]);
 
   // Both out: Claude and Codex on OpenAI alone, and everything shared is still required.
@@ -679,7 +679,6 @@ test('reflection and deepseek are optional like google', t => {
   assert.deepEqual(bare.record.profiles, core.map(p => p.id));
   assert.deepEqual(bare.record.left_out, ['deepseek', 'reflection', 'google']);
   assert.deepEqual(neither.preview({ settings: { verification: without(neither.settings.verification, 'paid-budget') } }).blockers, ['paid-budget: policy-specific compatibility evidence required']);
-  assert.deepEqual(neither.preview({ settings: { bounds: {} } }).record.bounds.typesafe.kind, 'bounded-request', 'TypeSafe keeps its built-in bound');
   assert.deepEqual(neither.preview({ gates: { ...neither.gates, codex: {} } }).blockers, ['codex: G1 control evidence missing or expired']);
 
   // Through the command, on what each HOME and gate store really hold: --check previews and writes nothing.

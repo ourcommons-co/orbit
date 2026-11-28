@@ -24,16 +24,6 @@ const PRESCREEN_WORKFLOW = '.github/workflows/test.yml';
 export const PRESCREEN_BUDGET_MS = 1_200_000;
 const TIMINGS = 'tests/fixtures/ci-timings.json';
 
-/** Shared with the manual-only guard: a reference outside its experiment, tests and research allowlist. */
-export function referencesJev(file, text) {
-  return !/^experiments\/jev\//.test(file) && !/^tests\/(jev-|helpers\/jev-|fixtures\/review-coverage-extra\/jev-)/.test(file)
-    && !file.startsWith('backlog/') && !/^docs\/research\/(?:design-map-jev-rerank-(?:fresh|larger)|morse-impact|morse-sentences)/.test(file)
-    && !['docs/research/jev-results.md', 'docs/research/jev-citations.md', 'docs/research/design-map-jev-rerank.md',
-      'docs/research/design-map-brief-gate.md', 'docs/superpowers/plans/2026-10-28-brief-gate.md', 'docs/superpowers/plans/2026-11-24-morse-alignment-checks.md', 'docs/superpowers/plans/2026-11-24-morse-sentences-check.md',
-      'tests/operator-docs.test.mjs', 'tests/operator-help.test.mjs'].includes(file)
-    && /experiments\/jev|jev\/cli\.mjs/.test(text);
-}
-
 // Mask comments and regexps while keeping string literals intact so import specifiers are never blanked.
 function stripNonImportNoise(source) {
   return source.replace(
@@ -232,14 +222,6 @@ export function affectedTests({ cwd = process.cwd(), base } = {}) {
   const backlogDir = typeof config?.backlog?.dir === 'string' ? config.backlog.dir : null;
   const staticCoverage = staticImportCoverage(root);
   const selected = selectAffected(changed, coverage, previous, readExtra(root, fork), { backlogDir, staticCoverage });
-  for (const file of changed) {
-    let text;
-    try { text = readFileSync(join(root, file), 'utf8'); } catch { continue; }
-    if (!text.includes('\0') && referencesJev(file, text)) {
-      selected.tests = [...new Set([...selected.tests, 'tests/jev-retrieval.test.mjs'])].sort();
-      break;
-    }
-  }
   return {
     ...selected,
     tests: selected.tests.filter(file => existsSync(join(root, file))),

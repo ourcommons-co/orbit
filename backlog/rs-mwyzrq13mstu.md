@@ -2,7 +2,7 @@
 id: RS-MWYZRQ13MSTU
 title: "Measure the proposed lesson schema on Orbit's own memory store"
 type: RS
-status: DONE
+status: WONTFIX
 owner: agent
 stream: plan
 kind: docs

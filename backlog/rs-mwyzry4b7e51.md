@@ -2,7 +2,7 @@
 id: RS-MWYZRY4B7E51
 title: "Run the lesson selectors offline and apply the selection verdict script"
 type: RS
-status: TODO
+status: WONTFIX
 owner: agent
 stream: plan
 kind: docs

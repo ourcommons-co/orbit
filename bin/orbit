@@ -196,7 +196,6 @@ case "$cmd" in
       audit) exec node "$ORBIT_HOME/ops/pr_audit.mjs" "$@" ;;
       *) usage pr >&2; exit 2 ;;
     esac ;;
-  gates) exec node "$ORBIT_HOME/ops/gates.mjs" "$@" ;;
   sessions) exec node "$ORBIT_HOME/lib/session-rollup.mjs" "$@" ;;
   yolo) exec node "$ORBIT_HOME/lib/yolo.mjs" "$@" ;;
   version) exec node "$ORBIT_HOME/ops/version.mjs" "$@" ;;

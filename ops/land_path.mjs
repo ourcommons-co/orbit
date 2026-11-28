@@ -38,9 +38,27 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { decide } from '../lib/gates/decide.mjs';
 import { writeAtomic } from '../plugin/lib/state.mjs';
 import { gitIn, lastLine, LABEL, must, nextBatch, readPulls, SPEND_HOLD_PCT, spendingLine, triage } from './land.mjs';
+
+/** Deterministic red-batch classification (no external model call). */
+function classifyRed(gateId, state, project) {
+  const mode = project?.gates?.modes?.[gateId] ?? 'audit';
+  const files = state.failing_tests ?? [];
+  let verdict = 'abstain', rule = null;
+  if (gateId === 'macos-only-class') {
+    const q = new Set(state.darwin_quarantined_tests ?? []);
+    if (files.length && files.every((f) => q.has(f))) { verdict = 'timing-flake'; rule = 'all-darwin-quarantined'; }
+  } else if (state.runner_acquire_error) {
+    verdict = 'infrastructure'; rule = 'runner-acquire-error';
+  } else if (files.length) {
+    const q = new Set(state.quarantined_tests ?? []), tip = new Set(state.tip_failing_tests ?? []), added = new Set(state.added_tests ?? []);
+    if (files.every((f) => q.has(f))) { verdict = 'flake'; rule = 'all-quarantined'; }
+    else if (files.every((f) => tip.has(f))) { verdict = 'pre-existing'; rule = 'all-tip-failing'; }
+    else if (files.every((f) => added.has(f))) { verdict = 'regression'; rule = 'all-added-tests'; }
+  }
+  return { verdict, mode, rule, policy_version: 'deterministic-v1' };
+}
 
 // Each tree's reruns share this bound; a red batch is two trees, so ten minutes, with the lease renewed between them.
 const RERUN_MS = 5 * 60_000;
@@ -428,7 +446,7 @@ function judgeRed(ctx, record, run, records) {
   const gateId = red.macosOnly ? 'macos-only-class' : 'ci-failure-class';
   const state = red.macosOnly ? { failing_tests: red.files, darwin_quarantined_tests: quarantined }
     : { runner_acquire_error: red.neverRan, failing_tests: red.files, quarantined_tests: quarantined, tip_failing_tests: base?.failing ?? [], added_tests: added };
-  const gate = decide(gateId, state, { project: ctx.project, env: ctx.env });
+  const gate = classifyRed(gateId, state, ctx.project);
   const facts = { red: { run_id: run.databaseId, run_url: view.url ?? null, files: red.files, steps: red.steps, setup: red.setup, macos_only: red.macosOnly, batch_failing: batch?.failing ?? null, base_failing: base?.failing ?? null, oracle_error: batch?.error ?? base?.error ?? null,
     gate: { id: gateId, verdict: gate.verdict, mode: gate.mode, rule: gate.rule, policy_version: gate.policy_version } } };
   Object.assign(record, facts);

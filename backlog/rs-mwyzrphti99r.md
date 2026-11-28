@@ -2,7 +2,7 @@
 id: RS-MWYZRPHTI99R
 title: "Fill gate A and apply its outcome rule"
 type: RS
-status: TODO
+status: WONTFIX
 owner: agent
 stream: plan
 kind: docs

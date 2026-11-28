@@ -11,7 +11,6 @@ import { spawnExited } from './helpers/child-status.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { gitIn, pinOf, spendingGovernor, triage } from '../ops/land.mjs';
 import { failingFiles, isRepeatRed, landTick, readRed, redAction, redBaseVerdict, WATCH_PULLS_EVERY } from '../ops/land_path.mjs';
-import { decisionsFile } from '../lib/gates/decide.mjs';
 import { billingMonth } from '../ops/tokens.mjs';
 import { configNotes, validate } from '../plugin/lib/config.mjs';
 
@@ -231,7 +230,6 @@ test('a batch run without a macOS job is judged on its Ubuntu jobs', (t) => {
   assert.equal(record.red.gate.id, 'ci-failure-class');
   assert.deepEqual(record.red.batch_failing, ['checks/two.test.mjs']);
   assert.deepEqual(q.writes('rerun'), [], 'no Darwin job to wait for, rerun or quarantine');
-  assert.ok(!q.decisions().some((d) => d.gate === 'macos-only-class'));
   assert.deepEqual(q.writes('unlabel').map((w) => w.number), [2]);
 });
 
@@ -357,11 +355,6 @@ function lander(t, { landing = {}, gates, trunkName } = {}) {
       self.run(`land/${batch.batch}`, { databaseId: 500, headSha: batch.tip_sha, conclusion: 'failure', jobs: failedJobs(job), log: tapLog(job, files) });
     },
     green: (batch, databaseId = 400) => self.run(`land/${batch.batch}`, { databaseId, headSha: batch.tip_sha, conclusion: 'success', jobs: [] }),
-    decisions() {
-      let text = '';
-      try { text = readFileSync(decisionsFile(env), 'utf8'); } catch { /* no gate asked yet */ }
-      return text.split('\n').filter(Boolean).map((l) => JSON.parse(l));
-    },
   };
   // The config the batches are built on, so a tip's own tree carries it.
   if (read('status', '--porcelain').stdout.trim()) {
@@ -1034,7 +1027,6 @@ test('a red batch reruns its failing files on the batch and the base, asks ci-fa
   assert.equal(told.number, 2);
   assert.match(told.body, /^red-at-landing: batch/);
   assert.ok(told.body.includes('checks/two.test.mjs'));
-  assert.ok(p.decisions().some((d) => d.gate === 'ci-failure-class' && d.verdict === 'regression'), 'the ledger has the gate\'s row');
   assert.equal(p.has(`refs/heads/land/${batch.batch}`), false);
   const next = p.tick().json;
   assert.deepEqual(next.prs, [1, 3], 'the rest rebuild');
@@ -1133,7 +1125,6 @@ test('a job that fails before its test step is retried once, then held with the 
   assert.equal(retried.status, 0, retried.stderr);
   assert.deepEqual([retried.json.state, retried.json.reason], ['testing', 'infrastructure']);
   assert.deepEqual(p.writes('rerun').map((w) => w.run), [600]);
-  assert.deepEqual(p.decisions().filter((d) => d.gate === 'ci-failure-class').length, 1, 'the gate is asked, as for any red run');
   p.run(`land/${batch.batch}`, { databaseId: 600, headSha: batch.tip_sha, conclusion: 'failure', attempt: 2, jobs, log: setupLog(SHARDS) });
   const held = p.tick();
   assert.equal(held.status, 0, held.stderr);
@@ -1284,8 +1275,6 @@ test('macOS-only: the macos-only-class gate is asked, and with no macOS to rerun
   assert.equal(r.json.state, 'held');
   assert.equal(r.json.reason, 'no-macos-rerun');
   assert.equal(p.record(batch.batch).red.gate.id, 'macos-only-class');
-  assert.ok(p.decisions().some((d) => d.gate === 'macos-only-class'));
-  assert.ok(!p.decisions().some((d) => d.gate === 'ci-failure-class'));
 });
 
 test('macOS-only: reproduced on macOS and not quarantined is the pull request\'s, and it is evicted', (t) => {

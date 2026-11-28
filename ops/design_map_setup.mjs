@@ -7,7 +7,6 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { loadProject, expandHome, DEFAULT_DESIGN_MAP_EMBED } from '../plugin/lib/config.mjs';
-import { rerankBackend } from '../lib/gates/systemone-client.mjs';
 import { installedCopies, resolvePath } from '../plugin/lib/installed.mjs';
 import { withLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { embeddingPrefixes, mapHash, readMap, writeIndexes } from './design_map.mjs';
@@ -217,11 +216,10 @@ export function setupMain(argv) {
     const copies=installedCopies(),installed=copies.find(copy=>{
       const bin=join(copy,'bin','orbit');return executable(bin)&&contains(copy,realpathSync(bin));
     });
-    const {keyEnv}=rerankBackend(project);
     // One user-scope registration serves every repository: it names only the shared design map. The server reads
     // the project map and query log from the project its session runs in, never the project setup ran in.
     const expected={command:installed?join(installed,'bin','orbit'):'',args:['design-map','mcp','--dir',dir],
-      env:{ORBIT_DESIGN_MAP_RUNTIME:manifest},env_vars:rerank.jev&&keyEnv?[keyEnv]:[]};
+      env:{ORBIT_DESIGN_MAP_RUNTIME:manifest},env_vars:[]};
     const state={python,models,embed,rerank,previous,map,manifest,dir,expected};
     let inspection=inspect(state);
     if(!installed)inspection.rows['installed Orbit']=missing('install Orbit, then rerun setup');

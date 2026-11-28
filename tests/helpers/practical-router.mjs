@@ -60,7 +60,7 @@ export function fixtureActivation(root, home, { fallbacks, stubs = true, publish
     gates[h] = { G1: gateRecord({ gate: 'G1', verdict: 'pass', evidence: 'fixture-only', expires: future, surface: h, now }) };
     appendGateRecord(f.root, gates[h].G1);
   }
-  const bounds = Object.fromEntries(['typesafe', ...(deepseek ? ['deepseek'] : []), ...(reflection ? ['reflection'] : []), ...(google ? ['google'] : [])].map(p => [p, { usd: 1, kind: 'provider-allowance', reference: 'fixture-only', expires_at: future }]));
+  const bounds = Object.fromEntries([...(deepseek ? ['deepseek'] : []), ...(reflection ? ['reflection'] : []), ...(google ? ['google'] : [])].map(p => [p, { usd: 1, kind: 'provider-allowance', reference: 'fixture-only', expires_at: future }]));
   const verification = Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', ...(deepseek ? ['deepseek-tools'] : []), ...(reflection ? ['mirror-profile'] : []), ...(google ? ['antigravity-profile'] : [])]
     .map(s => [s, { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' }]));
   const boundaries = [['claude', 'native'], ['codex', 'managed']].map(([harness, mechanism]) => ({ harness, mechanism, build: builds[harness], ...(harness === 'codex' && writableBoundary && { writable: true }), status: 'qualified', reference: 'fixture-only' }));
