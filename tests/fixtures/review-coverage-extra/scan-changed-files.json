@@ -1,5 +1,0 @@
-{
-  "tests/helpers/child-status.mjs": "tests/scan.test.mjs",
-  "tests/helpers/hermetic-git.mjs": "tests/scan.test.mjs",
-  "tests/helpers/ops-fixture.mjs": "tests/scan.test.mjs"
-}

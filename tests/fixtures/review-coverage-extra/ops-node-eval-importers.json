@@ -1,4 +1,0 @@
-{
-  "ops/backlog_cli.mjs": "tests/ops-brainstorm.test.mjs",
-  "ops/stranded_tasks.mjs": "tests/backlog-cli.test.mjs"
-}

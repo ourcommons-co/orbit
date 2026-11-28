@@ -1,6 +1,0 @@
-{
-  "ops/seedling_land.mjs": [
-    "tests/ops-brainstorm.test.mjs",
-    "tests/ops-ui.test.mjs"
-  ]
-}

@@ -1,5 +1,0 @@
-{
-  "ops/backlog_refresh.mjs": "tests/refresh-check-timeout.test.mjs",
-  "lib/check-timeout.mjs": "tests/refresh-check-timeout.test.mjs",
-  "tests/helpers/ops-fixture.mjs": "tests/refresh-check-timeout.test.mjs"
-}

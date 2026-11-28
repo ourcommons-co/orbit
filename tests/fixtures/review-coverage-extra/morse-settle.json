@@ -1,4 +1,0 @@
-{
-  "lib/morse/contracts.mjs": ["tests/morse-attention.test.mjs"],
-  "lib/morse/schedule.mjs": ["tests/morse-host.test.mjs"]
-}

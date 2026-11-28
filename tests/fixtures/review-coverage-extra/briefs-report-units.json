@@ -1,4 +1,0 @@
-{
-  "tests/helpers/ops-fixture.mjs": "tests/batch-briefs.test.mjs",
-  "tests/helpers/project.mjs": "tests/batch-briefs.test.mjs"
-}

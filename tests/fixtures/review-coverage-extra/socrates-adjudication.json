@@ -1,4 +1,0 @@
-{
-  "ops/socrates_eval.mjs": "tests/design-map-study.test.mjs",
-  "ops/socrates_eval_freeze.mjs": "tests/design-map-study.test.mjs"
-}

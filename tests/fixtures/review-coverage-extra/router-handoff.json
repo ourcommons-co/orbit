@@ -1,4 +1,0 @@
-{
-  "docs/superpowers/specs/2026-11-02-model-routing-design.md": "tests/operator-docs.test.mjs",
-  "lib/router/eligibility.mjs": "tests/operator-docs.test.mjs"
-}

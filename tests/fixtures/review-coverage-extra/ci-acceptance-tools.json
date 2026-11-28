@@ -1,4 +1,0 @@
-{
-  ".github/workflows/test.yml": "tests/ci-acceptance-tools.test.mjs",
-  "ops/acceptance_evidence.mjs": "tests/ci-acceptance-tools.test.mjs"
-}

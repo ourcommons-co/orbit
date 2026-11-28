@@ -1,5 +1,0 @@
-{
-  "lib/router/activation.mjs": "tests/orbit-status.test.mjs",
-  "lib/router/profiles.mjs": "tests/orbit-status.test.mjs",
-  "ops/router.mjs": "tests/orbit-status.test.mjs"
-}

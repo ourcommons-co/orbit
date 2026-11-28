@@ -1,5 +1,0 @@
-{
-  "lib/morse/settings.mjs": ["tests/morse-schedule.test.mjs", "tests/morse-transfer.test.mjs"],
-  "lib/morse/session.mjs": ["tests/morse-transfer.test.mjs"],
-  "ops/morse.mjs": ["tests/morse-transfer.test.mjs"]
-}

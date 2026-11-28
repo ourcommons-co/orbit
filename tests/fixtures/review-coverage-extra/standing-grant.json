@@ -1,4 +1,0 @@
-{
-  "batches/STANDING-GRANT.md": ["tests/batch-briefs.test.mjs", "tests/program-pm-practice.test.mjs"],
-  "tests/fixtures/review-coverage-extra/standing-grant.json": ["tests/review-inventory.test.mjs", "tests/operator-docs.test.mjs", "tests/ops-test-affected.test.mjs", "tests/test-affected.test.mjs"]
-}

@@ -1,6 +1,0 @@
-{
-  "lib/router/children.mjs": ["tests/hooks.test.mjs", "tests/router-launch-sites.test.mjs"],
-  "lib/router/launch-log.mjs": ["tests/router-launch-sites.test.mjs"],
-  "lib/router/profiles.mjs": ["tests/router-launch-sites.test.mjs"],
-  "tests/helpers/practical-router.mjs": ["tests/hooks.test.mjs", "tests/router-launch-sites.test.mjs"]
-}

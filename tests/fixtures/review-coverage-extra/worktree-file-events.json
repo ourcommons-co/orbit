@@ -1,6 +1,0 @@
-{
-  "bin/orbit": ["tests/adopt.test.mjs", "tests/worktree-footprint.test.mjs"],
-  "lib/adopt.mjs": "tests/machine-hygiene.test.mjs",
-  "lib/hygiene.mjs": "tests/adopt.test.mjs",
-  "ops/agents.zsh": ["tests/dispatch-headless.test.mjs", "tests/ops-backlog.test.mjs", "tests/ops-brainstorm.test.mjs", "tests/ops-worktrees.test.mjs", "tests/worktree-footprint.test.mjs"]
-}

@@ -1,6 +1,0 @@
-{
-  "docs/research/operations-routing.run.mjs": "tests/operations-routing-stdin.test.mjs",
-  "lib/codex-agents.mjs": "tests/operations-routing-stdin.test.mjs",
-  "lib/is-main.mjs": "tests/operations-routing-stdin.test.mjs",
-  "plugin/lib/installed.mjs": "tests/operations-routing-stdin.test.mjs"
-}

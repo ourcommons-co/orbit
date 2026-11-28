@@ -1,7 +1,0 @@
-{
-  "chain/harnesses.mjs": "tests/router-report.test.mjs",
-  "lib/router/profiles.mjs": "tests/router-report.test.mjs",
-  "ops/dispatch_headless.mjs": "tests/router-dispatch-choice.test.mjs",
-  "ops/router_dispatch_choice.mjs": "tests/ops-backlog.test.mjs",
-  "tests/helpers/router-site.mjs": "tests/router-dispatch-choice.test.mjs"
-}

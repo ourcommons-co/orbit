@@ -1,5 +1,0 @@
-{
-  "plugin/lib/config.mjs": ["tests/diagrams.test.mjs"],
-  "tests/helpers/hermetic-env.mjs": ["tests/diagrams.test.mjs"],
-  "tests/helpers/hermetic-git.mjs": ["tests/diagrams.test.mjs"]
-}

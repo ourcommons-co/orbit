@@ -1,6 +1,0 @@
-{
-  "lib/proxy-fetch.mjs": ["tests/design-map-jev-proxy.test.mjs", "tests/plan-limits.test.mjs", "tests/jev-client.test.mjs", "tests/design-map-depth-audit.test.mjs"],
-  "ops/design_map_jev.mjs": ["tests/design-map-jev-proxy.test.mjs"],
-  "tests/helpers/fake-proxy.mjs": ["tests/proxy-fetch.test.mjs", "tests/design-map-jev-proxy.test.mjs", "tests/plan-limits.test.mjs", "tests/jev-client.test.mjs"],
-  "tests/helpers/no-direct-dns.mjs": ["tests/proxy-fetch.test.mjs", "tests/design-map-jev-proxy.test.mjs", "tests/plan-limits.test.mjs", "tests/jev-client.test.mjs"]
-}

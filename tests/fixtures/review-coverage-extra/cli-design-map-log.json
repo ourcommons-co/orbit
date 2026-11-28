@@ -1,9 +1,0 @@
-{
-  "lib/design-map-brief.mjs": "tests/design-map.test.mjs",
-  "ops/design_map.mjs": "tests/design-map-project.test.mjs",
-  "ops/design_map_log.mjs": [
-    "tests/design-map-mcp.test.mjs",
-    "tests/ops-brainstorm.test.mjs"
-  ],
-  "ops/design_map_maps.mjs": "tests/design-map.test.mjs"
-}

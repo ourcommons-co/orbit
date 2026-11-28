@@ -1,5 +1,0 @@
-{
-  "docs/research/design-map-fusion.md": "tests/design-map-dev.test.mjs",
-  "docs/research/design-map-dev/compare-fusion.mjs": "tests/design-map-dev.test.mjs",
-  "docs/research/design-map-dev/results-fusion.json": "tests/design-map-dev.test.mjs"
-}

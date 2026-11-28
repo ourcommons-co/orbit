@@ -1,6 +1,0 @@
-{
-  "tests/helpers/open_view_processes.py": ["tests/open-view-teardown.test.mjs", "tests/program-pty-teardown.test.mjs"],
-  "tests/helpers/program-fixture.mjs": "tests/program-pty-teardown.test.mjs",
-  "tests/helpers/program-refresh-pty.py": ["tests/program-pty-teardown.test.mjs", "tests/ops-program-refresh.test.mjs"],
-  "tests/helpers/program-scroll-pty.py": ["tests/program-pty-teardown.test.mjs", "tests/ops-program-watch.test.mjs"]
-}

@@ -1,6 +1,0 @@
-{
-  "docs/research/router-routed-vs-default.md": ["tests/operator-docs.test.mjs", "tests/operator-help.test.mjs"],
-  "docs/research/router-routed-vs-default.json": "tests/operator-docs.test.mjs",
-  "lib/router/report.mjs": "tests/operator-docs.test.mjs",
-  "lib/router/report-cache.mjs": "tests/operator-docs.test.mjs"
-}

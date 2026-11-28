@@ -1,5 +1,0 @@
-{
-  "lib/morse/attention.mjs": ["tests/ops-worktrees.test.mjs"],
-  "lib/morse/contracts.mjs": ["tests/ops-worktrees.test.mjs"],
-  "lib/morse/store.mjs": ["tests/ops-worktrees.test.mjs"]
-}

@@ -1,4 +1,0 @@
-{
-  "lib/router/report-cache.mjs": ["tests/router-dispatch-decision.test.mjs", "tests/router-launch-ledger.test.mjs"],
-  "tests/helpers/router-request-fixture.mjs": "tests/router-launch-ledger.test.mjs"
-}

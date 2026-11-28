@@ -1,7 +1,0 @@
-{
-  "lib/durable-plan.mjs": "tests/durable-plan-fence.test.mjs",
-  "lib/durable-plan-store.mjs": "tests/durable-plan-fence.test.mjs",
-  "lib/backlog-source.mjs": "tests/durable-plan-fence.test.mjs",
-  "ops/plan.mjs": "tests/durable-plan-fence.test.mjs",
-  "tests/helpers/durable-plan-fixture.mjs": "tests/durable-plan-fence.test.mjs"
-}

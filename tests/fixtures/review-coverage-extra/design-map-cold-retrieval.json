@@ -1,4 +1,0 @@
-{
-  "plugin/lib/generality.mjs": ["tests/scan.test.mjs", "tests/design-map-mcp.test.mjs", "tests/design-map-project.test.mjs"],
-  "tests/helpers/project-map-corpus.mjs": "tests/design-map-mcp.test.mjs"
-}

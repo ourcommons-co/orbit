@@ -1,4 +1,0 @@
-{
-  "lib/router/requalify.mjs": "tests/router-practical.test.mjs",
-  "lib/router/probes/native.mjs": "tests/router-practical.test.mjs"
-}

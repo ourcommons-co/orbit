@@ -1,7 +1,0 @@
-{
-  "lib/router/controller.mjs": "tests/router-child-request.test.mjs",
-  "lib/router/dispatch-keys.mjs": "tests/router-child-request.test.mjs",
-  "lib/router/fallback.mjs": "tests/router-child-request.test.mjs",
-  "tests/helpers/ops-fixture.mjs": "tests/router-child-request.test.mjs",
-  "tests/helpers/child-status.mjs": "tests/router-child-request.test.mjs"
-}

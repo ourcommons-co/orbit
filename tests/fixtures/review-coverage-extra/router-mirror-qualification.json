@@ -1,8 +1,0 @@
-{
-  "chain/usage.mjs": "tests/router-eligibility.test.mjs",
-  "docs/research/model-intake-native-mirror-trial.json": "tests/router-eligibility.test.mjs",
-  "lib/router/acceptance.mjs": "tests/router-eligibility.test.mjs",
-  "lib/router/activation.mjs": "tests/router-launch-sites.test.mjs",
-  "lib/router/launch-log.mjs": "tests/router-eligibility.test.mjs",
-  "lib/router/profiles.mjs": "tests/router-eligibility.test.mjs"
-}
