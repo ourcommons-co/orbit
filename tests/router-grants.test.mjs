@@ -576,7 +576,7 @@ test('google bound caps the activation like deepseek', t => {
   const file = join(base, 'settings.json');
   writeFileSync(file, JSON.stringify({ ...settings, bounds: { ...settings.bounds, google: { ...settings.bounds.google, expires_at } } }));
   let out = '', err = '';
-  const io = { env, cwd: main, out: s => { out += s; }, err: s => { err += s; } };
+  const io = { env, now, cwd: main, out: s => { out += s; }, err: s => { err += s; } };
   assert.equal(routerCommand(['activate', '--check', '--policy', POLICY_VERSION, '--settings', file, '--days', '7'], io), 0, err);
   const checked = JSON.parse(out);
   assert.equal(checked.ready, false);
