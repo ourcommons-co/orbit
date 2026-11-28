@@ -87,6 +87,9 @@ test('check CLI: fits at capacity, refuses memory pressure or excess GB/idle cor
   assert.equal((await run(['check', '--mem-gb', '2'], linux)).code, 0);
   assert.equal((await run(['check', '--mem-gb', '2.001'], linux)).code, 1);
   assert.equal((await run(['check', '--cpu', '0.01'], { ...fine(), cpu_idle_pct: 0 })).code, 1);
+  const saturated = checkLoad({ ...fine(), cpu_idle_pct: 0 });
+  assert.equal(saturated.verdict, 'refuse', 'critical CPU saturation fails closed even without --cpu');
+  assert.equal(saturated.refusals[0].resource, 'cpu');
 });
 
 test('check CLI: unknown never refuses, names every unreadable resource, and handles partial memory/CPU data', async () => {

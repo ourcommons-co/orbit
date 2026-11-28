@@ -27,12 +27,12 @@
 # provider's windows from local files, gh through its one-a-minute cache) and the row carries the worst provider.
 
 _OPS_RECHECK=60    # seconds between origin/$ORBIT_BASE re-checks while the menu is open (the tab badge's: 300)
-_OPS_LOCAL_POLL=10 # seconds between local snapshots; the existing builder owns one collection at a time
+_OPS_LOCAL_POLL=30 # seconds between local snapshots; the existing builder owns one collection at a time
 _OPS_LOCAL_TIMEOUT=25 # leave time to publish unavailable before the 30-second freshness boundary
-_OPS_TICK=0.6      # seconds between fzf ticks: PULL's flash, a reload after a re-check, a loader redraw
-_OPS_CHAIN_POLL=3  # seconds between chain tile rebuilds while the menu is open
-_OPS_MQ_POLL=2     # seconds between MERGE QUEUE pane rebuilds (and the full-screen view's redraws): its loaders turn
-_OPS_TOKENS_POLL=10  # seconds between TOKENS pane rebuilds (and its full-screen view's redraws)
+_OPS_TICK=1.5      # seconds between fzf ticks: PULL's flash, a reload after a re-check, a loader redraw
+_OPS_CHAIN_POLL=5  # seconds between chain tile rebuilds while the menu is open
+_OPS_MQ_POLL=5     # seconds between MERGE QUEUE pane rebuilds (and the full-screen view's redraws): its loaders turn
+_OPS_TOKENS_POLL=30  # seconds between TOKENS/LOAD pane rebuilds (and their full-screen view redraws)
 
 # Missing config keys, by semantic action key. Existing runs remain inspectable without chain config.
 _ops_capabilities() {

@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
-import { checkFreezes, freezeDecision, freezeFile, freezeLog, longBlocks, processHolder, readFreezes, SCOPES } from '../lib/freeze.mjs';
+import { checkFreezes, freezeDecision, freezeFile, freezeLog, longBlocks, processHolder, pruneDeadFreezes, readFreezes, SCOPES } from '../lib/freeze.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const NOW = Date.parse('2026-01-02T00:00:00Z');
@@ -213,4 +213,27 @@ test('default project follows the current repository even when the shell carries
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).project, realpathSync(fx.main));
   assert.equal(fx.cli('check', '--scope', 'pull').status, 1);
+});
+
+test('pruneDeadFreezes and checkFreezes garbage-collect dead holder PIDs and expired freezes', t => {
+  const fx = fixture(t);
+  const live = fx.cli('set', '--scope', 'update', '--owner', 'agent', '--holder', String(process.pid), '--holder-bound', '--reason', 'live holder', '--json');
+  assert.equal(live.status, 0, live.stderr);
+  const liveRec = JSON.parse(live.stdout);
+  const deadRec = {
+    id: 'dead-holder-1', scope: 'update', owner: 'agent', reason: 'stale worker', project: null,
+    created_at: '2026-01-01T00:00:00.000Z', expires_at: null, holder_bound: true,
+    holder: { pid: 99999999, started_at: '2026-01-01T00:00:00.000Z' },
+  };
+  const expiredRec = {
+    id: 'expired-1', scope: 'pull', owner: 'operator', reason: 'old window', project: null,
+    created_at: '2026-01-01T00:00:00.000Z', expires_at: '2026-01-01T01:00:00.000Z', holder_bound: false, holder: null,
+  };
+  writeFileSync(freezeFile(fx.home), JSON.stringify({ version: 1, records: [liveRec, deadRec, expiredRec] }));
+  const pruned = pruneDeadFreezes({ home: fx.home, now: Date.parse('2026-01-02T00:00:00.000Z') });
+  assert.deepEqual(pruned.sort(), ['dead-holder-1', 'expired-1']);
+  assert.deepEqual(readFreezes({ home: fx.home }).records.map(r => r.id), [liveRec.id]);
+  const events = readFileSync(freezeLog(fx.home), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(events.at(-1).event, 'gc');
+  assert.equal(events.at(-1).count, 2);
 });

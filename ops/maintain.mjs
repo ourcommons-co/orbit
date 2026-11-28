@@ -5,13 +5,13 @@
 // what changed or why it refused in the Ops activity log. A tick that changes nothing, and a refusal already
 // recorded, write nothing; a refusal that outlasts the long-block limit is recorded once more as a long block.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { devCopyStep } from '../lib/adopt.mjs';
-import { LONG_BLOCK_MS } from '../lib/freeze.mjs';
+import { LONG_BLOCK_MS, pruneDeadFreezes } from '../lib/freeze.mjs';
 import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { withLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { appendActivity } from './activity.mjs';
@@ -71,9 +71,37 @@ async function pullOne(main, env) {
   } finally { rmSync(scratch, { recursive: true, force: true }); }
 }
 
-export async function tick({ env = process.env, now = Date.now, limitMs = LONG_BLOCK_MS } = {}) {
+const STALE_STATE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Remove stale snapshot and rate-probe files older than maxAgeMs under ~/.config/orbit/. */
+export function cleanStaleState({ env = process.env, home = env.HOME || homedir(), now = Date.now(), maxAgeMs = STALE_STATE_MS } = {}) {
+  const orbitDir = join(env.XDG_CONFIG_HOME || join(home, '.config'), 'orbit');
+  const removed = [];
+  const pruneOlder = (dir, match) => {
+    if (!existsSync(dir)) return;
+    let names;
+    try { names = readdirSync(dir); } catch { return; }
+    for (const name of names) {
+      if (!match(name)) continue;
+      const full = join(dir, name);
+      try {
+        const st = statSync(full);
+        if (st.isFile() && now - st.mtimeMs > maxAgeMs) { rmSync(full, { force: true }); removed.push(full); }
+      } catch { /* vanished or unreadable */ }
+    }
+  };
+  pruneOlder(join(orbitDir, 'worktree-snap'), () => true);
+  pruneOlder(orbitDir, name => /^\.rate\./.test(name));
+  return removed;
+}
+
+export async function tick({ env = process.env, now = Date.now, limitMs = LONG_BLOCK_MS, autoClean = true } = {}) {
   const p = maintainPaths(env);
   if (!readScheduleState(p.schedule, 'maintenance schedule')) return { opted_in: false, projects: [] };
+  const home = env.HOME || homedir();
+  let prunedFreezes = 0;
+  try { prunedFreezes = pruneDeadFreezes({ home, now: now(), env }).length; } catch { /* unreadable store still fails closed in pullOne */ }
+  const cleanedState = autoClean ? cleanStaleState({ env, home, now: now() }).length : 0;
   const rows = [];
   for (const main of readProjects(p)) {
     const before = head(main, env);
@@ -103,7 +131,7 @@ export async function tick({ env = process.env, now = Date.now, limitMs = LONG_B
     });
     rows.push(row);
   }
-  return { opted_in: true, projects: rows };
+  return { opted_in: true, projects: rows, pruned_freezes: prunedFreezes, cleaned_state: cleanedState };
 }
 
 function schedule(cadence, { check, env, platform }) {
@@ -115,15 +143,16 @@ function schedule(cadence, { check, env, platform }) {
     lockFile: platform === 'linux' ? join(home, '.cache', 'orbit', 'einstein-crontab.lock') : join(p.dir, 'schedule.lock') }, { env, platform });
 }
 
-const USAGE = 'usage: orbit maintain on [--project <dir>] [--check] | off [--project <dir> | --machine] [--check] | status [--json] | --tick [--json]';
+const USAGE = 'usage: orbit maintain on [--project <dir>] [--check] | off [--project <dir> | --machine] [--check] | status [--json] | --tick [--no-auto-clean] [--json]';
 
 export async function main(argv = process.argv.slice(2), { env = process.env, platform = process.platform } = {}) {
   let o, verb, rest;
   try {
     ({ values: o, positionals: [verb, ...rest] } = parseArgs({ args: argv, allowPositionals: true, options: {
-      tick: { type: 'boolean' }, project: { type: 'string' }, machine: { type: 'boolean' }, check: { type: 'boolean' }, json: { type: 'boolean' } } }));
+      tick: { type: 'boolean' }, project: { type: 'string' }, machine: { type: 'boolean' }, check: { type: 'boolean' }, json: { type: 'boolean' }, 'no-auto-clean': { type: 'boolean' } } }));
     if (rest.length || (o.tick ? verb : !['on', 'off', 'status'].includes(verb)) || (o.machine && (o.project || verb !== 'off'))
-      || (o.project && !['on', 'off'].includes(verb)) || (o.check && !['on', 'off'].includes(verb))) throw new Error('bad arguments');
+      || (o.project && !['on', 'off'].includes(verb)) || (o.check && !['on', 'off'].includes(verb))
+      || (o['no-auto-clean'] && !o.tick)) throw new Error('bad arguments');
   } catch { console.error(USAGE); return 64; }
   const home = env.HOME || homedir(), p = maintainPaths(env);
   try {
@@ -132,7 +161,7 @@ export async function main(argv = process.argv.slice(2), { env = process.env, pl
       if (refused) { console.error(`maintain: ${refused.detail}`); return 1; }
     }
     if (o.tick) {
-      const result = await tick({ env });
+      const result = await tick({ env, autoClean: !o['no-auto-clean'] });
       if (o.json) console.log(JSON.stringify(result, null, 2));
       else if (!result.opted_in) console.log('maintain: this machine has not opted in (orbit maintain on); nothing to do');
       else for (const r of result.projects) console.log(`${r.main}: ${r.result}`);

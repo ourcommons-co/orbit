@@ -337,14 +337,14 @@ export function parseLand(argv) {
     return { action, batch: positionals[0] ?? null, with: o.with == null ? null : Number(o.with.replace('#', '')), json: Boolean(o.json) };
   }
   try {
-    ({ values: o } = parseArgs({ args: argv, options: { shadow: { type: 'boolean' }, size: { type: 'string' }, once: { type: 'boolean' }, json: { type: 'boolean' }, now: { type: 'boolean' } } }));
+    ({ values: o } = parseArgs({ args: argv, options: { shadow: { type: 'boolean' }, size: { type: 'string' }, once: { type: 'boolean' }, json: { type: 'boolean' }, now: { type: 'boolean' }, daemon: { type: 'boolean' } } }));
   } catch (e) { return { error: `${e.message}\n${USAGE}` }; }
-  if (['status', 'stop'].includes(action) && (o.shadow || o.size != null || o.once)) return { error: `${action} accepts only ${action === 'stop' ? '--now and --json' : '--json'}` };
+  if (['status', 'stop'].includes(action) && (o.shadow || o.size != null || o.once || o.daemon)) return { error: `${action} accepts only ${action === 'stop' ? '--now and --json' : '--json'}` };
   if (o.now && action !== 'stop') return { error: `--now belongs to stop\n${USAGE}` };
   if (action === 'stop') return { action, now: Boolean(o.now), json: Boolean(o.json) };
   const size = o.size == null ? SIZE.start : Number(o.size);
   if (!Number.isInteger(size) || size < SIZE.min || size > SIZE.max) return { error: `--size is a whole number from ${SIZE.min} to ${SIZE.max}, not ${o.size}` };
-  return { shadow: Boolean(o.shadow), size, once: Boolean(o.once), json: Boolean(o.json), ...(action ? { action } : {}) };
+  return { shadow: Boolean(o.shadow), size, once: Boolean(o.once), json: Boolean(o.json), ...(o.daemon ? { daemon: true } : {}), ...(action ? { action } : {}) };
 }
 
 const summary = (t) => {
@@ -436,7 +436,16 @@ export async function main(argv, env = process.env) {
     process.stdout.write(args.json ? `${JSON.stringify(out)}\n` : `${text}\n`);
     return 0;
   }
-  if (!args.shadow && project.landing?.authority !== 'lander') return refuse(`landing is off: this project's landing.authority is not lander (docs/LAND.md). Name --shadow to record what would land\n${USAGE}`);
+  if (!args.shadow && project.landing?.authority !== 'lander') {
+    if (args.daemon || env.ORBIT_LAND_DAEMON === '1') {
+      mkdirSync(dir, { recursive: true });
+      const disabled = { pid: null, mode: 'disabled', reason: 'landing.authority is not lander', ended: iso(), ended_by: 'disabled' };
+      writeAtomic(join(dir, 'lander.json'), `${JSON.stringify(disabled, null, 2)}\n`);
+      if (args.json) process.stdout.write(`${JSON.stringify(disabled)}\n`);
+      return 0;
+    }
+    return refuse(`landing is off: this project's landing.authority is not lander (docs/LAND.md). Name --shadow to record what would land\n${USAGE}`);
+  }
   const mode = args.shadow ? 'shadow' : 'land';
   // Only a landing run loads the landing path: a shadow run has no code that could push a tip.
   const tick = args.shadow ? shadowTick : (await import('./land_path.mjs')).landTick;

@@ -2,13 +2,13 @@
 // schedulers. Each case asserts what the tick printed, where the main checkout's HEAD is and what Ops activity holds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
-import { tick } from '../ops/maintain.mjs';
+import { cleanStaleState, tick } from '../ops/maintain.mjs';
 
 const root = resolve(import.meta.dirname, '..'), orbit = join(root, 'bin', 'orbit');
 const noZsh = spawnExited('sh', ['-c', 'command -v zsh'], { env: withoutOrbitEnv() }).status !== 0;
@@ -171,4 +171,23 @@ test('a refusal that outlasts the long-block limit is recorded once more as a lo
   for (let i = 0; i < 3; i++) seen.push((await tick({ env, limitMs: -1 })).projects[0].recorded);
   assert.deepEqual(seen, ['refused', 'long-block', null]);
   assert.match(f.activity(), /long block \(0h\): not pulled: local changes/);
+});
+
+test('cleanStaleState prunes old worktree-snap and .rate.* files while keeping fresh files intact', t => {
+  const f = fixture(t);
+  const orbitDir = join(f.home, '.config', 'orbit');
+  const snapDir = join(orbitDir, 'worktree-snap');
+  mkdirSync(snapDir, { recursive: true });
+  const oldSnap = join(snapDir, 'old.json'), freshSnap = join(snapDir, 'fresh.json');
+  const oldRate = join(orbitDir, '.rate.old'), keep = join(orbitDir, 'freezes.json');
+  for (const file of [oldSnap, freshSnap, oldRate, keep]) writeFileSync(file, '{}');
+  const now = Date.now(), tenDaysAgo = new Date(now - 10 * 24 * 60 * 60 * 1000);
+  utimesSync(oldSnap, tenDaysAgo, tenDaysAgo);
+  utimesSync(oldRate, tenDaysAgo, tenDaysAgo);
+  const removed = cleanStaleState({ env: f.env, home: f.home, now });
+  assert.deepEqual(removed.sort(), [oldRate, oldSnap].sort());
+  assert.equal(existsSync(oldSnap), false);
+  assert.equal(existsSync(oldRate), false);
+  assert.equal(existsSync(freshSnap), true);
+  assert.equal(existsSync(keep), true);
 });
