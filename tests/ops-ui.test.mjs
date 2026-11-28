@@ -980,7 +980,7 @@ const MENU = read(MENU_FILE);
 const NO_PTY = NO_ZSH || (onPath('python3') ? false : 'python3 is not installed here (it drives the pseudo-terminal)');
 const view = (args, env = {}) => spawnExited('sh', [VIEW, ...args], { encoding: 'utf8', env: childEnv({ ...env }) });
 const menuBody = (name) => MENU.match(new RegExp(`^${name}\\(\\) \\{[^\\n]*\\n([\\s\\S]*?)^\\}$`, 'm'))?.[1] ?? assert.fail(`ops_menu.zsh defines ${name}()`);
-const ROW_KEYS = ['__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__morse__', '__batch__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__memory__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
+const ROW_KEYS = ['__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__batch__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__memory__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
 const actionRows = rows => rows.filter(row => !/^__(?:sep|spacer)_/.test(row));
 // rows with a live pane of their own (a watch job beside the builder), not built by _ops_cache_build
 const LIVE_KEYS = ['__batch__', '__mq__', '__tokens__', '__load__', '__einstein__'];
@@ -2310,12 +2310,9 @@ for (const age of [5, 10]) test(`preview reads cache: the preview command only r
   assert.doesNotMatch(MENU.slice(MENU.indexOf('sel=$(ops_fzf'), MENU.indexOf('_ops_cache_stop   #')).split('\n').filter(l => l.includes('--preview=') || l.includes('every(')).join('\n'), /source|_ops_preview/, 'fzf never sources agents.zsh for the menu');
   const build = menuBody('_ops_cache_build');
   const built = [...build.matchAll(/for k in ([_a-z ]+); do \{? ?_ops_cache_put/g)].flatMap((m) => m[1].trim().split(/\s+/));
-  built.push('__backlog__', '__memory__', '__worktrees__', '__pull__', '__stranded__', '__aristotle__', '__morse__', '__keep_awake__');
+  built.push('__backlog__', '__memory__', '__worktrees__', '__pull__', '__stranded__', '__aristotle__', '__keep_awake__');
   assert.match(build, /_ops_aristotle_put "\$c"/);
   assert.match(menuBody('_ops_aristotle_put'), /_ops_state_request "\$c" aristotle/);
-  // MORSE's pane shares the same publisher, so opening Ops starts no Node for it.
-  assert.match(build, /_ops_morse_put "\$c"/);
-  assert.match(menuBody('_ops_morse_put'), /_ops_state_request "\$c" morse/);
   assert.match(menuBody('_ops_local_collect'), /_backlog_pane "\$c"/);
   for (const key of ['__memory__', '__worktrees__']) assert.ok(menuBody('_ops_local_collect').includes(`_ops_preview ${key} "$c"`));
   for (const key of ['__pull__', '__stranded__']) assert.ok(menuBody('_ops_remote_collect').includes(`_ops_cache_put "$c" ${key}`));
@@ -5246,7 +5243,7 @@ test('UNBLOCK ends WORK with a cached label, and is unavailable without backlog'
   writeFileSync(join(c, 'unblock.row'), 'UNBLOCK · 3 holds · frees 7\n');
   let rows = view(['rows', '0', '0', 'on', '1', '', '', '', '', '', c]).stdout.trimEnd().split('\n');
   const workEnd = rows.findIndex(row => row.startsWith('__sep_maintain__\t'));
-  assert.deepEqual(rows.slice(workEnd - 6, workEnd).map(s => s.split('\t')[0]), ['__einstein__', '__aristotle__', '__morse__', '__batch__', '__drain__', '__unblock__']);
+  assert.deepEqual(rows.slice(workEnd - 5, workEnd).map(s => s.split('\t')[0]), ['__einstein__', '__aristotle__', '__batch__', '__drain__', '__unblock__']);
   assert.equal(plain(rows.find(l => l.startsWith('__unblock__'))), '__unblock__\t  🔓  UNBLOCK · 3 holds · frees 7');
   writeFileSync(join(c, 'unavailable'), '__unblock__\tbacklog\n');
   assert.doesNotMatch(view(['rows', '0', '0', 'on', '0', '', '', '', '', '', c]).stdout, /__unblock__/);
@@ -5290,71 +5287,6 @@ test('UNBLOCK real row, full-screen view and n dry run leave branches and worktr
   assert.equal(fx.calls('claude').length, 0);
 });
 
-// EN-MWLHOZK9WX26 AC3: the Agent Deck's Ops tab opens the Morse console in a right split of about 40%, m moves between
-// the two, and anywhere the split cannot open the MORSE row runs the console full height.
-test('Ops opens the Morse console in a right split beside HOME, and falls back to full height', () => {
-  const split = menuBody('_ops_morse_split'), focus = menuBody('_ops_morse_focus'), open = menuBody('_ops_morse_open');
-  // Only in an Agent Deck Ops tab, with morse.enabled, in Ghostty, at 100 columns or more.
-  assert.match(split, /\[\[ \$_AGENT_DECK_ROLE == ops && -n \$ORBIT_MORSE_ENABLED && \$\{TERM_PROGRAM:l\} == ghostty && -n \$tty \]\] \|\| return 1/);
-  assert.match(split, /\(\( \$\{COLUMNS:-0\} >= 100 \)\) \|\| return 1/);
-  // Ops's own terminal by its tty, split right with the console told Ops's tty, the divider moved, HOME kept focused.
-  assert.match(split, /set opsTerminal to first terminal whose tty is/);
-  assert.match(split, /split opsTerminal direction right with configuration \{initial working directory:.*command:.*environment variables:\{.*ORBIT_MORSE_PEER_TTY=\$tty/);
-  assert.match(split, /morse\.mjs console/);
-  assert.match(split, /amount=\$\(\( COLUMNS \* cw \/ 10 \)\)/, 'a tenth of the window: half less a tenth leaves the console about 40%');
-  assert.match(split, /perform action \$\(_ops_as_string "resize_split:right,\$amount"\) on consoleTerminal/);
-  assert.match(split, /focus opsTerminal/);
-  assert.match(split, /print -r -- "\$id" > "\$file"/, 'the console\'s terminal id is recorded for m');
-  // m and the MORSE row focus the split; without one, the console opens here full height.
-  assert.match(focus, /focus \(first terminal whose id is/);
-  assert.match(open, /_ops_morse_focus \|\| .*node "\$OPS_DIR\/morse\.mjs" console/);
-  assert.match(MENU, /\[\[ -n \$ORBIT_MORSE_ENABLED \]\] && binds\+=",m:execute\(source \$\{\(q\)OPS_DIR\}\/agents\.zsh; _ops_morse_open \$\{\(q\)_OPS_CACHE\}\/backlog\/live\.json\)"/);
-  assert.match(MENU, /^ {2}_ops_morse_split {3}# the Morse console beside Ops/m, 'ops opens the split once, before its loop');
-  // Enter on the MORSE row is the console (T-MWRO4WZKCKM5); the panel is `orbit morse`, or `,` in the console.
-  assert.match(MENU, /__morse__\)[^\n]*\n\s*\{ _ops_morse_open "\$morse_discovery"/);
-  // The dimming is Ghostty's own: the deck's config already dims an unfocused split.
-  assert.match(read(join(ROOT, 'ghostty/config.ghostty')), /^unfocused-split-opacity = 0\.6$/m);
-  // The console's m goes back to Ops by the tty Ops gave it.
-  const consoleSource = read(join(ROOT, 'ops/morse_console.mjs'));
-  assert.match(consoleSource, /focus \(first terminal whose tty is "\$\{tty\}"\)/);
-  assert.match(consoleSource, /env\.ORBIT_MORSE_PEER_TTY/);
-});
-
-test('the split opens only where it can, and records the console for m', { skip: NO_ZSH }, (t) => {
-  const fx = zshFixture(t);
-  // osascript answers as Ghostty would: no recorded split yet, then the new console terminal's id.
-  fakeBin(fx.bin, 'osascript', `const fs = require('fs');\nfs.appendFileSync(process.env.OPS_LOG, JSON.stringify({ tool: 'osascript', argv: process.argv.slice(2) }) + '\\n');\nconst s = process.argv.slice(2).join(' ');\nprocess.stdout.write(/count of/.test(s) ? '0' : /split opsTerminal/.test(s) ? 'term-console-1' : '');`);
-  const splits = join(fx.base, 'splits');
-  // The shell layer exports ORBIT_MORSE_ENABLED from the project's config (plugin/lib/config.mjs), so the key is set there.
-  const configFile = join(fx.main, '.orbit', 'config.json');
-  const config = JSON.parse(read(configFile));
-  const morse = (enabled) => writeFileSync(configFile, JSON.stringify({ ...config, morse: { enabled } }));
-  const go = (extra) => fx.run('_ops_morse_split; print -r -- "status $?"', { _AGENT_DECK_ROLE: 'ops', TERM_PROGRAM: 'ghostty', _OPS_TTY: '/dev/ttys042', COLUMNS: '120',
-    OPS_MORSE_CELL_WIDTH: '8', OPS_MORSE_SPLIT_DIR: splits, OPS_DIR: join(ROOT, 'ops'), ...extra });
-  // Without the key: no split.
-  morse(false);
-  assert.match(go({}).stdout, /status 1/, 'Morse off: no split');
-  // Not in Agent Deck's Ops tab, not Ghostty, or under 100 columns: no split either. None of them asks Ghostty anything.
-  morse(true);
-  for (const extra of [{ _AGENT_DECK_ROLE: 'claude' }, { TERM_PROGRAM: 'Apple_Terminal' }, { COLUMNS: '99' }]) {
-    const r = go(extra);
-    assert.match(r.stdout, /status 1/, `${JSON.stringify(extra)}: no split`);
-  }
-  assert.equal(fx.calls('osascript').length, 0, 'nothing was asked of Ghostty');
-  // Where it can: one split to the right, a 96-pixel move (120 columns × 8 px ÷ 10), HOME kept, the console recorded.
-  const r = go({});
-  assert.match(r.stdout, /status 0/, `${r.stdout}\n${r.stderr}\n${JSON.stringify(fx.calls('osascript'))}`);
-  const script = fx.calls('osascript').map((c) => c.argv.join(' ')).find((s) => /split opsTerminal/.test(s));
-  assert.ok(script, 'Ghostty was asked to split');
-  assert.match(script, /first terminal whose tty is "\/dev\/ttys042"/);
-  assert.match(script, /direction right/);
-  assert.match(script, /environment variables:\{"ORBIT_MORSE_PEER_TTY=\/dev\/ttys042"\}/);
-  assert.match(script, /morse\.mjs console/);
-  assert.match(script, /perform action "resize_split:right,96" on consoleTerminal/);
-  assert.match(script, /focus opsTerminal/);
-  assert.equal(read(join(splits, 'morse-split.dev_ttys042')).trim(), 'term-console-1');
-});
-
 // EN-MWLIA2KXVLJT: OSC 8 links on Orbit's own ids, pull requests and paths (ops/style.mjs), drawn only to a terminal
 // with colour on, never from a URL in task or worker text, and invisible to every width rule.
 test('Orbit links ids, pull requests and paths without changing their width', async () => {
@@ -5362,7 +5294,6 @@ test('Orbit links ids, pull requests and paths without changing their width', as
   const { fitRow } = await import('../ops/menu_sections.mjs');
   const { textCols } = await import('../ops/markdown_view.mjs');
   const { previewText } = await import('../ops/backlog_view.mjs');
-  const { consolePane } = await import('../ops/morse_home.mjs');
   const repo = 'owner/project', main = '/work/main', on = true;
   const hrefs = (s) => [...s.matchAll(/\x1b\]8;;([^\x1b]*)\x1b\\/g)].map((m) => m[1]).filter(Boolean);
   const plainOf = (s) => s.replace(style.ansiPattern, '');
@@ -5373,18 +5304,18 @@ test('Orbit links ids, pull requests and paths without changing their width', as
   assert.deepEqual(hrefs(style.taskLink(id, { repo, on })), ['https://github.com/owner/project/blob/HEAD/backlog/t-mwm592452m7z.md']);
   assert.deepEqual(hrefs(style.taskLink(id, { main, on })), ['file:///work/main/backlog/t-mwm592452m7z.md']);
   assert.deepEqual(hrefs(style.prLink(1336, { repo, on })), ['https://github.com/owner/project/pull/1336']);
-  assert.deepEqual(hrefs(style.pathLink('ops/morse_home.mjs', { main, on })), ['file:///work/main/ops/morse_home.mjs']);
+  assert.deepEqual(hrefs(style.pathLink('ops/for_you.mjs', { main, on })), ['file:///work/main/ops/for_you.mjs']);
   assert.deepEqual(hrefs(style.pathLink('/work/wt/feat-a', { on, text: '~/wt/feat-a' })), ['file:///work/wt/feat-a']);
   // Not Orbit's own: plain, whatever it looks like.
   for (const s of [style.taskLink('not-an-id', { repo, on }), style.prLink('12; rm', { repo, on }), style.pathLink('../escape', { main, on }), style.prLink(5, { on }),
     style.link('x', 'javascript:alert(1)', { on }), style.link('x', 'http://insecure.example/', { on })]) assert.deepEqual(hrefs(s), [], JSON.stringify(s));
 
   // The visible text and its cells are unchanged; a cut inside a link closes it.
-  for (const [linked, text] of [[style.taskLink(id, { repo, on }), id], [style.prLink(1336, { repo, on }), '#1336'], [style.pathLink('ops/morse_home.mjs', { main, on }), 'ops/morse_home.mjs']]) {
+  for (const [linked, text] of [[style.taskLink(id, { repo, on }), id], [style.prLink(1336, { repo, on }), '#1336'], [style.pathLink('ops/for_you.mjs', { main, on }), 'ops/for_you.mjs']]) {
     assert.equal(plainOf(linked), text);
     assert.equal(textCols(linked), textCols(text));
   }
-  const row = `  ✓ landed in ${style.prLink(1336, { repo, on })} · ${style.pathLink('ops/morse_home.mjs', { main, on })}`;
+  const row = `  ✓ landed in ${style.prLink(1336, { repo, on })} · ${style.pathLink('ops/for_you.mjs', { main, on })}`;
   for (const width of [40, 24, 18, 12]) {
     const cut = fitRow(row, width);
     assert.ok(textCols(cut) <= width, `fits ${width}`);
@@ -5397,15 +5328,6 @@ test('Orbit links ids, pull requests and paths without changing their width', as
   const preview = previewText(hostile, { rows: [hostile], blockers: [], unblockers: [] }, 100, null, { main, on });
   assert.deepEqual(hrefs(preview), ['file:///work/main/backlog/t-mwm592452m7z.md']);
   assert.match(plainOf(preview), /evil\.example\/steal/, 'the title is still shown, as text');
-  // The Morse console links the task id Orbit put first in a row, not a URL or id in the worker's question.
-  const m = { status: { key: 'running', glyph: '●', role: 'ok', word: 'running', reason: null }, stage: { key: 'observe', text: 'suggestions only' }, grant: { key: 'active', role: 'ok', text: 'grant active' },
-    budget: { turns: 0, limit: 20, pct: 0, usd: 0, dollarLimit: 10, role: 'ok' }, thinking: null, handling: 0, sessions: { connected: 1, unconnected: 0 }, guidance: 0, recent: [], queue: [], upNext: [],
-    decisions: { grant: 1, guidance: 0, decisions: 0 }, talk: { key: 'ready', reason: null },
-    needs: [{ id: 'q-1', kind: 'question', glyph: '✋', role: 'input', text: `codex · ${id} · open https://evil.example/x or T-AAAAAAAAAA?`, task: id, author: 'worker · unverified', age: '1m' }],
-    trails: [{ id: 'q-1', task: id, text: 'parser?', at: new Date().toISOString(), receipts: { asked: true } }] };
-  const pane = consolePane(m, { width: 120, height: 40, links: { repo, on } });
-  assert.deepEqual([...new Set(hrefs(pane))], ['https://github.com/owner/project/blob/HEAD/backlog/t-mwm592452m7z.md']);
-  for (const line of pane.split('\n')) assert.ok(textCols(line) <= 120);
 
   // Under NO_COLOR, and to a pipe, nothing is linked: the default decides from the real stdout.
   const probe = (env) => spawnExited(process.execPath, ['--input-type=module', '-e', `const s = await import(${JSON.stringify(join(OPS, 'style.mjs'))}); process.stdout.write(JSON.stringify([s.linksOn(), s.taskLink('${id}', { repo: '${repo}' })]));`],
@@ -5522,7 +5444,6 @@ test('a clicked hint maps to its key, and a lens name to its lens (no fzf)', (t)
 // EN-MWLIA2ZWJSCA: y copies a row's main value through OSC 52 (ops/copy.mjs), only to a terminal, never a secret.
 import { copy, copyPlan, credentialShaped, forYouValue, fzfToast, writeClipboard } from '../ops/copy.mjs';
 import { CLIPBOARD_MAX, clipboardSequence, clipboardText } from '../ops/style.mjs';
-import { messagesPane, selectedExchange } from '../ops/morse_home.mjs';
 test('y copies the row value and refuses a secret', (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-copy-')));
   const pty = ptyRunFixture(base);
@@ -5590,121 +5511,18 @@ test('y copies the row value and refuses a secret', (t) => {
   const question = onTerminal(['--fzf', 'for-you', cache, `${rowId}\tlabel`], { OPS_NOW_MS: String(now) });
   assert.ok(question.includes(osc52('Ship the split?\nWhich width?')));
   assert.match(question, /✓ copied question Q-1/);
-
-  // Morse MESSAGES: the selected exchange's body (newest first, as drawn), its y hint and the toast above the hints.
-  const rows = [
-    { id: 'm-1', at: '2026-11-19T01:00:00Z', from: 'worker:a', to: 'operator', kind: 'message', task: 'T-A', body: 'older body', receipt: 'read' },
-    { id: 'm-2', at: '2026-11-19T02:00:00Z', from: 'worker:b', to: 'operator', kind: 'message', task: 'T-B', body: 'newer body', receipt: 'read' },
-  ];
-  assert.equal(selectedExchange(rows, 0).body, 'newer body');
-  assert.equal(selectedExchange(rows, 1).body, 'older body');
-  assert.equal(selectedExchange([], 0), null);
-  const pane = plain(messagesPane(rows, { width: 100, height: 20, selected: 0, notice: '✓ copied message m-2' }));
-  assert.match(pane, /y copy/);
-  assert.match(pane, /✓ copied message m-2\n.*esc back/);
-  assert.doesNotMatch(plain(messagesPane([], { width: 100, height: 20 })), /y copy/, 'no hint with nothing to copy');
-  const consoleSrc = read(join(OPS, 'morse_console.mjs'));
-  assert.match(consoleSrc, /text === 'y' && ui\.view === 'messages'/);
-  assert.match(consoleSrc, /selectedExchange\(exchanges\(currentState\(\), \{ log: \[\] \}\), ui\.viewSelected, \{ filter: ui\.filter \}\)/);
-  assert.match(consoleSrc, /copy\(r \? `message \$\{r\.id\}` : '', r\?\.body \?\? ''/);
-});
-
-// EN-MWLIA2AQF8G2: Ghostty has no quick-terminal command (`command` applies to every new terminal), but it marks the
-// quick terminal's shell GHOSTTY_QUICK_TERMINAL=1, so the shell layer opens the console there and nowhere else.
-test('the quick terminal opens the Morse console', () => {
-  const src = read(AGENTS);
-  assert.match(src, /if \[\[ \$GHOSTTY_QUICK_TERMINAL == 1 && -z \$AGENT_RUN && \$ORBIT_QUICK_CONSOLE != off \]\]; then\n {4}autoload -Uz add-zsh-hook && add-zsh-hook precmd _ops_quick_console_once/,
-    'only the quick terminal, never a launched tab, and an opt-out');
-  assert.match(src, /\[\[ \$_AGENT_DECK_ROLE == ops \]\] && _ops_note_project "\$PWD"/, 'an Ops tab records its project');
-  assert.match(src, /\( builtin cd -q -- "\$dir" && "\$\{OPS_DIR:h\}\/bin\/orbit" morse console \)/, 'the command: orbit morse console, in the project');
-  assert.match(src, /"\$\{OPS_DIR:h\}\/bin\/orbit" config get morse\.enabled 2>\/dev\/null \) == true \]\] \|\| return 0/, 'only where the project uses Morse');
-  assert.match(read(join(ROOT, 'ghostty/config.ghostty')), /^keybind = global:ctrl\+grave_accent=toggle_quick_terminal$/m);
-  // The fallback: the focused deck window's project, else the last project an Ops tab recorded.
-  assert.match(src, /working directory of focused terminal of selected tab of front window/);
-  assert.match(src, /last=\$\(<"\$\(_ops_last_project_file\)"\)/);
-});
-
-test('the quick terminal finds its project and opens the console once (zsh)', { skip: NO_ZSH }, (t) => {
-  const fx = zshFixture(t);
-  const lastFile = join(fx.base, 'last-project'), other = join(fx.base, 'other');
-  mkdirSync(other);
-  // a repository, but no Orbit project
-  assert.equal(spawnExited('git', ['init', '-q', other], { env: fx.env }).status, 0); hermeticGit(other);
-  // The orbit the hook runs, stubbed: it logs its arguments and the folder it ran in.
-  const fakeOps = join(fx.base, 'fake', 'ops'), fakeOrbit = join(fx.base, 'fake', 'bin');
-  mkdirSync(fakeOps, { recursive: true }); mkdirSync(fakeOrbit);
-  // `config get morse.enabled` answers FAKE_MORSE (default true).
-  fakeBin(fakeOrbit, 'orbit', `const a = process.argv.slice(2);\nif (a[0] === 'config') { process.stdout.write((process.env.FAKE_MORSE ?? 'true') + '\\n'); process.exit(0); }\nrequire('fs').appendFileSync(process.env.OPS_LOG, JSON.stringify({ tool: 'orbit', argv: a, cwd: process.cwd() }) + '\\n');`);
-  // osascript answers with the focused deck terminal's folder (OSA_WD).
-  fakeBin(fx.bin, 'osascript', `process.stdout.write(process.env.OSA_WD ?? '');`);
-  const env = { ORBIT_LAST_PROJECT_FILE: lastFile };
-
-  // An Ops tab's project is recorded (its repository root).
-  assert.equal(fx.run(`_ops_note_project ${JSON.stringify(join(fx.main, 'scripts'))}`, env).status, 0);
-  assert.equal(read(lastFile).trim(), fx.main);
-  // Outside a repository nothing is recorded, and the shell is never failed.
-  assert.equal(fx.run(`_ops_note_project ${JSON.stringify(fx.base)}`, env).status, 0);
-  assert.equal(read(lastFile).trim(), fx.main);
-
-  const project = (extra) => fx.run('_ops_quick_project; print -r -- "status $?"', { ...env, ...extra }).stdout.trim().split('\n');
-  // The focused Agent Deck window's project wins; a focused folder that is no Orbit project falls back to the last one.
-  writeFileSync(lastFile, `${other}\n`);
-  assert.deepEqual(project({ TERM_PROGRAM: 'ghostty', OSA_WD: fx.main }), [fx.main, 'status 0']);
-  writeFileSync(lastFile, `${fx.main}\n`);
-  assert.deepEqual(project({ TERM_PROGRAM: 'ghostty', OSA_WD: other }), [fx.main, 'status 0'], 'not an Orbit project: the last one');
-  assert.deepEqual(project({ TERM_PROGRAM: '' }), [fx.main, 'status 0'], 'outside Ghostty: the last one');
-  rmSync(lastFile);
-  assert.deepEqual(project({ TERM_PROGRAM: '' }), ['status 1'], 'no project at all');
-
-  // At the first prompt: the console, in the project; with no project, a line saying how, and no console.
-  const once = (extra) => fx.run(`autoload -Uz add-zsh-hook; add-zsh-hook precmd _ops_quick_console_once; OPS_DIR=${JSON.stringify(fakeOps)}; _ops_quick_console_once; print -r -- "hooks \${precmd_functions[(I)_ops_quick_console_once]:-0}"`, { ...env, ...extra });
-  const none = once({ TERM_PROGRAM: '' });
-  assert.match(none.stdout, /no Orbit project yet/);
-  assert.match(none.stdout, /hooks 0/, 'runs once');
-  assert.deepEqual(fx.calls('orbit'), []);
-  writeFileSync(lastFile, `${fx.main}\n`);
-  // A project that does not use Morse keeps a plain shell: no console, no line.
-  const off = once({ TERM_PROGRAM: '', FAKE_MORSE: 'false' });
-  assert.doesNotMatch(off.stdout, /Morse console/);
-  assert.deepEqual(fx.calls('orbit'), []);
-  const opened = once({ TERM_PROGRAM: '' });
-  assert.match(opened.stdout, /Morse console closed\. orbit morse console reopens it/);
-  assert.deepEqual(fx.calls('orbit').map((c) => [c.argv, realpathSync(c.cwd)]), [[['morse', 'console'], fx.main]]);
-
-  // An interactive shell registers the hook only in the quick terminal, never in a launched tab or with the opt-out.
-  const hooked = (extra) => {
-    const r = spawnExited('zsh', ['-f', '-i', '-c', `source ${JSON.stringify(AGENTS)}; print -r -- "hooked \${precmd_functions[(I)_ops_quick_console_once]:-0}"`],
-      { cwd: fx.main, encoding: 'utf8', timeout: 60_000, env: { ...fx.env, ...env, ...extra } });
-    return r.stdout.match(/hooked (\d+)/)?.[1] !== '0';
-  };
-  assert.equal(hooked({ GHOSTTY_QUICK_TERMINAL: '1' }), true);
-  assert.equal(hooked({}), false, 'any other terminal: a plain shell');
-  assert.equal(hooked({ GHOSTTY_QUICK_TERMINAL: '1', ORBIT_QUICK_CONSOLE: 'off' }), false);
-  assert.equal(hooked({ GHOSTTY_QUICK_TERMINAL: '1', AGENT_RUN: 'ops' }), false, 'a launched tab keeps its own command');
 });
 
 // EN-MWLIA34E7PDU: p places a row's hand-run command on the next prompt (ops/pretype.mjs, print -z); nothing runs.
 import { ID as PRETYPE_ID, pretypeCommand, pretypeTable } from '../ops/pretype.mjs';
 test('p pretypes the row command and runs nothing', (t) => {
   const now = Date.now();
-  const transfer = (id, ticket, worktree = '/wt/a') => ({ id, kind: 'morse-transfer', morseId: ticket, worktree, state: 'waiting' });
-  const snap = (items) => ({ version: 1, capturedAt: now, freshness: { morse: { capturedAt: now, available: true } }, items });
-  const one = snap([transfer('__for_you_morse_TR-1__', 'TR-1')]);
-  // Each listed view: built from Orbit's own row ids and pattern-checked ids only.
+  const snap = (items) => ({ version: 1, capturedAt: now, freshness: {}, items });
+  const one = snap([]);
   assert.equal(pretypeCommand('__stranded__'), 'wt stranded', 'NOT LANDED');
-  assert.equal(pretypeCommand('__morse__'), 'orbit morse status', 'MORSE (its actions pretype grant, run and stop)');
-  assert.equal(pretypeCommand('__for_you_morse_TR-1__', { snapshot: one, now }), 'orbit morse transfer abort TR-1', 'a FOR YOU transfer row');
-  assert.equal(pretypeCommand('__worktrees__', { snapshot: one, now }), 'orbit morse transfer abort TR-1', 'WORKTREES with one transfer waiting');
-  assert.equal(pretypeCommand('__worktrees__', { snapshot: snap([transfer('a', 'TR-1'), transfer('b', 'TR-2')]), now }), null, 'two: no single command');
-  assert.equal(pretypeCommand('__for_you_morse_TR-1__', { snapshot: one, now: now + 24 * 3600_000 }), null, 'a stale snapshot: none');
   // A row with no hand-run command, or text that is not Orbit's: none.
   for (const id of ['__unblock__', '__mq__', '__backlog__', '__home__', '__for_you_agent_x__']) assert.equal(pretypeCommand(id, { snapshot: one, now }), null, id);
-  // A hostile ticket is refused by the id pattern.
-  for (const ticket of ['TR-1; rm -rf ~', '$(touch /tmp/x)', '-rf', 'a b', '`id`', '', 'x'.repeat(81)]) {
-    assert.equal(PRETYPE_ID.test(ticket), false, ticket);
-    assert.equal(pretypeCommand('__for_you_morse_h__', { snapshot: snap([transfer('__for_you_morse_h__', ticket)]), now }), null, ticket);
-  }
-  assert.deepEqual(pretypeTable(['__home__', '__stranded__', '__morse__', '__unblock__']), [['__stranded__', 'wt stranded'], ['__morse__', 'orbit morse status']]);
+  assert.deepEqual(pretypeTable(['__home__', '__stranded__', '__unblock__']), [['__stranded__', 'wt stranded']]);
 
   // The menu: p records the row and accepts only where there is a command; the p hint shows only on such a row.
   const pick = MENU.match(/--bind="p:transform:node \$\{\(q\)OPS_DIR\}\/pretype\.mjs pick \$\{\(q\)_OPS_CACHE\} \{1\}"/);
@@ -5712,13 +5530,12 @@ test('p pretypes the row command and runs nothing', (t) => {
   assert.match(MENU, /--bind="focus:transform-footer:awk -F '\\t' -v k=\{1\} -v h=\\"\\\$OPS_FZF_HINTS\\" '\\\$1 == k \{ f = 1 \} END \{ print f \? h \\" · p pretype\\" : h \}' \$\{\(q\)_OPS_CACHE\}\/pretype\.tsv"/);
   assert.match(MENU, /node "\$OPS_DIR\/pretype\.mjs" table "\$_OPS_CACHE" >\| "\$_OPS_CACHE\/pretype\.tsv"/);
   assert.match(MENU, /if _ops_pretype "\$_OPS_CACHE"; then _ops_cache_stop; _ops_terminal; return 0; fi/);
-  // MORSE has no picker of its own any more (T-MWRO4WZKCKM5): its p is this one, pretyping `orbit morse status`.
   assert.doesNotMatch(MENU, /_ops_morse_menu/);
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-pretype-')));
   t.after(() => rmSync(base, { recursive: true, force: true }));
-  writeFileSync(join(base, 'menu.on'), ['__home__\tHOME', '__stranded__\tNOT LANDED', '__morse__\tMORSE', '__unblock__\tUNBLOCK', ''].join('\n'));
+  writeFileSync(join(base, 'menu.on'), ['__home__\tHOME', '__stranded__\tNOT LANDED', '__unblock__\tUNBLOCK', ''].join('\n'));
   const cli = (...args) => spawnExited(process.execPath, [join(OPS, 'pretype.mjs'), ...args], { encoding: 'utf8', env: childEnv() });
-  assert.equal(cli('table', base).stdout, '__stranded__\twt stranded\n__morse__\torbit morse status\n');
+  assert.equal(cli('table', base).stdout, '__stranded__\twt stranded\n');
   assert.deepEqual([cli('pick', base, '__unblock__\tUNBLOCK').stdout, existsSync(join(base, 'pretype.pick'))], ['', false], 'p on a row with none does nothing');
   assert.equal(cli('pick', base, '__stranded__\tNOT LANDED').stdout, 'accept\n');
   assert.equal(read(join(base, 'pretype.pick')).trim(), '__stranded__');

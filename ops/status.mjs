@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadProject, mainCheckout, projects, topLevel, readConfig } from '../plugin/lib/config.mjs';
 import { landerState } from '../plugin/lib/lander-state.mjs';
-import { pullRequests, liveRuns, strandedTasks, renderStatus, routerStatus, morseHarnesses, morseStatus, lapsedQualifications, morseUpdateSteps } from '../lib/status.mjs';
+import { pullRequests, liveRuns, strandedTasks, renderStatus, routerStatus } from '../lib/status.mjs';
 import { readActivationRecord } from '../lib/router/activation.mjs';
 
 const unavailable = error => ({ unavailable: error.message || String(error) });
@@ -55,52 +55,6 @@ async function readVersions(root) {
     const run = runner(root);
     return { hold: readHold(run, readFacts(run)) };
   } catch (error) { return unavailable(error); }
-}
-
-/**
- * Morse's state for a project (lib/status.mjs, morseStatus), or undefined when the project does not enable it: by its
- * `morse.enabled` key, or by the local setup Start Morse saves, unless the key is false. Reads the journal and this
- * machine's qualifications and asks the installed clients their version; writes nothing, not even the version cache.
- */
-export async function readMorse(main, { env = process.env, home = env.HOME ?? homedir(), now = Date.now() } = {}) {
-  const configured = readConfig(main)?.morse;
-  if (configured?.enabled === false) return undefined;
-  const { morseDir, readState } = await import('../lib/morse/store.mjs');
-  const { state, error } = readState(morseDir(main, env));
-  if (error) return configured?.enabled === true ? morseStatus({ error }) : undefined;
-  if (configured?.enabled !== true && state?.settings?.enabled !== true) return undefined;
-  const [{ hostLive }, { grantProblem }, { morseConfig }, { readQualifications }, { clientVersion }, { hostProcessAlive }] = await Promise.all([
-    import('../lib/morse/host.mjs'), import('../lib/morse/grant.mjs'), import('../lib/morse/session.mjs'),
-    import('../lib/morse/capabilities.mjs'), import('../lib/morse/client-version.mjs'), import('../lib/morse/process.mjs')]);
-  const cfg = morseConfig(main, env);
-  const versions = Object.fromEntries(morseHarnesses(cfg.codex).map(h => [h, clientVersion(h, { env, home, cwd: main, cache: false })]));
-  const processAlive = hostProcessAlive(state?.host);
-  return morseStatus({ state, processAlive, live: hostLive(state, { now, isAlive: () => processAlive }), stage: cfg.stage,
-    grantProblem: state?.grant ? grantProblem(state, { now }) : null, versions, probes: readQualifications(home), codex: cfg.codex });
-}
-
-/**
- * The steps `orbit update` ends with for Morse (lib/status.mjs, morseUpdateSteps), over every registered project that
- * enables it: none when no project does. `began` is when the update started, `moved` whether it moved the checkout.
- * Reads only: it changes no Morse state.
- */
-export async function morseUpdateReport({ began, moved, check, env = process.env, home = env.HOME ?? homedir() }) {
-  // A shell's ORBIT_MORSE_DIR names one project's folder; each project here reads its own.
-  const { ORBIT_MORSE_DIR: _ignored, ...own } = env;
-  const rows = [];
-  for (const main of projects(env, home)) {
-    const project = main === home || main.startsWith(`${home}/`) ? `~${main.slice(home.length)}` : main;
-    try {
-      const morse = await readMorse(main, { env: own, home });
-      if (morse) rows.push({ project, morse });
-    } catch (error) { rows.push({ project, morse: unavailable(error) }); }
-  }
-  if (!rows.length) return [];
-  const { readQualifications } = await import('../lib/morse/capabilities.mjs');
-  const { clientVersion } = await import('../lib/morse/client-version.mjs');
-  const probes = readQualifications(home);
-  const versions = Object.fromEntries([...new Set(probes.map(p => p.harness))].map(h => [h, clientVersion(h, { env, home, cache: false })]));
-  return morseUpdateSteps({ projects: rows, moved, began, check, lapsed: lapsedQualifications(probes, versions) });
 }
 
 function readStates(root, kind, marker, read) {
@@ -180,10 +134,8 @@ export async function status(root = topLevel()) {
       return routerStatus(mode, mode === 'automatic' ? attempt(() => readActivationRecord(main)) : null);
     } catch (error) { return routerStatus('automatic', unavailable(error)); }
   })();
-  let morse;
-  try { morse = await readMorse(main); } catch (error) { morse = unavailable(error); }
   const versions = await readVersions(root);
-  return { prs, runs, stranded, ...(lander ? { lander } : {}), ...(router ? { router } : {}), ...(morse ? { morse } : {}), ...(versions ? { versions } : {}) };
+  return { prs, runs, stranded, ...(lander ? { lander } : {}), ...(router ? { router } : {}), ...(versions ? { versions } : {}) };
 }
 
 export async function main(argv) {

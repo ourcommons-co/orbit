@@ -10,7 +10,6 @@ import { orbitStateDir } from "../plugin/lib/autonomy.mjs";
 import { askingInProse, claimAsk, judgeAsk } from "../plugin/lib/yolo-asks.mjs";
 import { hermeticEnv } from "./helpers/hermetic-env.mjs";
 import { spawnExited } from './helpers/child-status.mjs';
-import { keepCredential, sessionsFolder } from "../lib/morse/session.mjs";
 
 const HOOKS = join(import.meta.dirname, "..", "plugin", "hooks");
 // CI sets CI=true, which the ask guard reads as headless: the tests clear it and set it only where they mean to.
@@ -87,23 +86,6 @@ test("ask-guard: a corrupt count file denies a tagged ask (the cap fails closed)
   assert.equal(r.status, 2);
   assert.match(r.stderr, /exception questions/);
   assert.equal(readLog(nameOf(w), { env: w.env, home: w.home }).find((e) => e.event === "ask-denied")["count-failed"], true);
-});
-
-test("ask-guard: the ask guard names orbit morse ask for an enrolled interactive session", (t) => {
-  const w = yoloWorld(t); w.on();
-  // The plugin enrolled the session at start and kept its credential by session id; the hook has no ORBIT_MORSE_TOKEN.
-  keepCredential("S1", { dir: join(w.home, "morse"), token: "tok", address: "claude:S1" }, w.home);
-  const ask = (session) => runHook(w, "ask-guard.mjs", { hook_event_name: "PreToolUse", tool_name: "AskUserQuestion", tool_input: { questions: [q("Approach")] }, cwd: w.main, session_id: session }, { ORBIT_MORSE_TOKEN: "" });
-  const enrolled = ask("S1");
-  assert.equal(enrolled.status, 2);
-  assert.match(enrolled.stderr, /Yolo: do not ask/);
-  assert.match(enrolled.stderr, /orbit morse ask/);
-  const unenrolled = ask("S2");
-  assert.equal(unenrolled.status, 2);
-  assert.match(unenrolled.stderr, /Yolo: do not ask/);
-  assert.doesNotMatch(unenrolled.stderr, /morse/i, "an unenrolled session's message is unchanged");
-  writeFileSync(join(sessionsFolder(w.home), "S3.json"), "not json");
-  assert.doesNotMatch(ask("S3").stderr, /morse/i, "an unreadable kept credential is no enrollment");
 });
 
 test("askingInProse: a final permission question, unless tagged", () => {

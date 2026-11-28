@@ -25,9 +25,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { band, openIn, parse, render, transferMarker, TRANSFER_PENDING, visibleWidth } from '../ops/clean_view.mjs';
-import { attentionOf } from '../lib/morse/attention.mjs';
-import { TRANSFER_STATES } from '../lib/morse/contracts.mjs';
-import { emptyState, transact } from '../lib/morse/store.mjs';
 import * as cleanView from '../ops/clean_view.mjs';
 import { backgroundLabel, headlessOrigin } from '../ops/agent_labels.mjs';
 import * as resume from '../ops/stranded_resume.mjs';
@@ -762,80 +759,6 @@ test('wt clean: _wt_whois names the agent in either ps rendering, and a ps that 
 
 const TICKET = (id, worktree, state, reason) => ({ v: 1, id, worktree, predecessor: 'morse:claude:a', successor: 'morse:codex:b', expected: 'orbit:session=a@1',
   state, writer_stop: null, snapshot: null, acknowledged: null, reason, requested: new Date(NOW * 1000).toISOString() });
-
-test('a worktree row shows its pending transfer: the successor and the ticket state; released shows assigned; aborted leaves the row unchanged', () => {
-  const text = [
-    'WT\t/w/pending\tfeat/pending\t0\t\t1h\t1h\tnot yet\t\tlocked\x1forbit:session=a@1\tunmerged\x1f2',
-    'WT\t/w/released\tfeat/released\t0\t\t1h\t1h\tnot yet\t\tlocked\x1forbit:transfer=tr-2\tunmerged\x1f1',
-    'WT\t/w/aborted\tfeat/aborted\t0\t\t1h\t1h\tnot yet\t\tunmerged\x1f1',
-    'WT\t/w/none\tfeat/none\t0\t\t1h\t1h\tnot yet\t\tunmerged\x1f1',
-    'MAIN\t/w/main\tmain\t0\t0',
-  ].join('\n');
-  // the attention summary's shape, from the real reducer over fixture tickets (lib/morse/attention.mjs)
-  const state = emptyState();
-  for (const t of [TICKET('tr-1', '/w/pending', 'pausing', 'waiting for the owner to pause and release'),
-    TICKET('tr-2', '/w/released', 'assigned', 'waiting for morse:codex:b to acknowledge the snapshot'),
-    TICKET('tr-3', '/w/aborted', 'aborted', 'cancelled'),
-    TICKET('tr-4', '/w/none', 'acknowledged', null)]) state.transfers[t.id] = t;
-  const { transfers } = attentionOf(state, { now: NOW * 1000 });
-  assert.deepEqual(transfers.map((t) => t.id), ['tr-1', 'tr-2'], 'attention hands the view only the tickets still under way');
-
-  // the pure marker over fixture rows
-  const wts = parse(text).wts;
-  const at = (p) => wts.find((w) => w.path === p);
-  assert.deepEqual(transferMarker(at('/w/pending'), transfers), { id: 'tr-1', successor: 'morse:codex:b', predecessor: 'morse:claude:a', state: 'pausing',
-    body: '→ morse:codex:b · pausing: waiting for the owner to pause and release' }, 'pending: the successor and the state');
-  assert.equal(transferMarker(at('/w/released'), transfers).body, '→ morse:codex:b · assigned: waiting for morse:codex:b to acknowledge the snapshot', 'released: the lock has moved, the successor has not acknowledged');
-  assert.equal(transferMarker(at('/w/aborted'), transfers), null, 'aborted: no marker');
-  assert.equal(transferMarker(at('/w/none'), transfers), null, 'acknowledged: no marker');
-  // raw tickets straight from the journal state, and the states the contract names, read the same
-  const raw = Object.values(state.transfers);
-  assert.equal(transferMarker(at('/w/pending'), raw).state, 'pausing');
-  assert.equal(transferMarker(at('/w/aborted'), raw), null);
-  for (const st of TRANSFER_PENDING) assert.ok(TRANSFER_STATES.includes(st), `${st} is a ticket state`);
-  assert.deepEqual(TRANSFER_STATES.filter((st) => !TRANSFER_PENDING.includes(st)), ['acknowledged', 'aborted'], 'every other state is pending');
-
-  // the rendered view: a `transfer` line under the worktree, none elsewhere, and the no-transfer rows unchanged
-  const ls = render({ text, width: 110, git: () => '', now: NOW, transfers }).split('\n').map(plain);
-  const rowAt = (re) => { const i = ls.findIndex((l) => re.test(l)); assert.ok(i >= 0, `no line matches ${re}\n${ls.join('\n')}`); return i; };
-  const pending = rowAt(/feat\/pending /);
-  assert.ok(ls.slice(pending + 1, pending + 4).some((l) => /^transfer {2}→ morse:codex:b · pausing: waiting for the owner to pause and release$/.test(l.replace(/^[│ ]+/, ''))),
-    `pending marker under its row\n${ls.slice(pending, pending + 4).join('\n')}`);
-  const released = rowAt(/feat\/released /);
-  assert.ok(ls.slice(released + 1, released + 4).some((l) => /transfer {2}→ morse:codex:b · assigned: /.test(l)), 'released marker names assigned');
-  assert.equal(ls.filter((l) => /transfer {2}→/.test(l)).length, 2, 'two markers in all: aborted and acknowledged tickets draw nothing');
-  const without = render({ text, width: 110, git: () => '', now: NOW }).split('\n').map(plain);
-  const block = (lines, name) => { const i = lines.findIndex((l) => l.includes(`feat/${name} `)); return lines.slice(i, i + 3).join('\n'); };
-  assert.equal(block(ls, 'aborted'), block(without, 'aborted'), 'an aborted ticket leaves the row as it was');
-  assert.equal(block(ls, 'none'), block(without, 'none'), 'no ticket, no change');
-  assert.equal(without.filter((l) => /transfer {2}→/.test(l)).length, 0, 'without transfers the view draws no marker');
-  // the bar explains the marker
-  const tips = render({ text, width: 110, git: () => '', now: NOW, transfers, tips: true }).split('\n');
-  assert.ok(tips.some((l) => l.includes('Morse transfer tr-1: going to morse:codex:b, pausing.')), 'the row tip names the ticket, successor and state');
-});
-
-test('a worktree row shows its pending transfer: the view reads Morse\'s journal for the MAIN checkout and writes nothing', (t) => {
-  // source: the renderer's CLI reads the attention summary (never throwing) for the MAIN record's path
-  const src = readFileSync(join(OPS, 'clean_view.mjs'), 'utf8');
-  assert.match(src, /import \{ readAttention \} from '\.\.\/lib\/morse\/attention\.mjs'/, 'clean_view reads attention through lib/morse/attention.mjs');
-  assert.match(src, /readAttention\(parsed\.main\?\.path \|\| null, \{ env \}\)\.transfers/, 'for the MAIN checkout, honouring ORBIT_MORSE_DIR');
-  // the real CLI over a journal with one pending ticket: the marker shows; the journal folder is untouched
-  const home = mkdtempSync(join(tmpdir(), 'wt-transfer-'));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
-  const morse = join(home, 'morse');
-  transact(morse, (s, emit) => emit('transfer.recorded', { ticket: TICKET('tr-9', '/w/handed', 'stopped', 'the lock is moving') }));
-  const digest = () => readdirSync(morse).sort().map((f) => `${f}:${readFileSync(join(morse, f))}`).join('\n');
-  const before = digest();
-  const text = ['WT\t/w/handed\tfeat/handed\t0\t\t1h\t1h\tnot yet\t\tunmerged\x1f1', 'WT\t/w/other\tfeat/other\t0\t\t1h\t1h\tnot yet\t\tunmerged\x1f1', `MAIN\t${home}\tmain\t0\t0`].join('\n');
-  const run = (env) => spawnExited(process.execPath, [join(OPS, 'clean_view.mjs')], { input: text, encoding: 'utf8', env: childEnv({ HOME: home, OPS_VIEW_WIDTH: '110', ...env }) });
-  const shown = run({ ORBIT_MORSE_DIR: morse });
-  assert.equal(shown.status, 0, shown.stderr);
-  assert.match(plain(shown.stdout), /transfer {2}→ morse:codex:b · stopped: the lock is moving/, 'the pending ticket shows on its worktree');
-  assert.equal(digest(), before, 'the view writes nothing to the journal');
-  const silent = run({ ORBIT_MORSE_DIR: join(home, 'no-such-journal') });
-  assert.equal(silent.status, 0, silent.stderr);
-  assert.doesNotMatch(plain(silent.stdout), /transfer {2}→/, 'no journal, no marker, no error');
-});
 
 // ── one judge (AC5) ──
 

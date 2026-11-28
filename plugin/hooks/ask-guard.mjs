@@ -27,11 +27,5 @@ if (verdict.allow) {
   process.exit(0);
 }
 logEvent(a.name, "ask-denied", { session, role: a.role, why: verdict.why, questions: text, ...(countFailed ? { "count-failed": true } : {}) });
-// An enrolled worker has a typed route instead (docs/MORSE.md): Morse answers what its grant covers, or hands it on.
-// A launched worker has ORBIT_MORSE_TOKEN; a session the plugin enrolled keeps its credential by session id, since
-// hooks do not see what a SessionStart hook exports. A failed lookup only drops the hint, never the denial.
-let enrolled = Boolean(process.env.ORBIT_MORSE_TOKEN);
-if (!enrolled) { try { enrolled = Boolean((await import("../../lib/morse/session.mjs")).keptCredential(session)); } catch { enrolled = false; } }
-const morse = enrolled ?' This session is enrolled with Morse: ask it with `orbit morse ask "<question>" [--option <label>]...`, whose output is the answer.' : "";
-process.stderr.write(`${DENY[verdict.why]}${morse}\n`);
+process.stderr.write(`${DENY[verdict.why]}\n`);
 process.exit(2);

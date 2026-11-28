@@ -20,15 +20,12 @@ import { section, TEMPLATES, templatePath } from './templates.mjs';
 import { designMapConsultation } from '../lib/design-map-brief.mjs';
 import { STATE_RECORD_BRIEF } from '../lib/state-record.mjs';
 import { inboxBrief } from '../lib/inbox.mjs';
-import { morseBrief, morseConfig } from '../lib/morse/session.mjs';
 import { uiDesignBrief, uiScope } from '../lib/ui-design.mjs';
 import { optionalProject } from '../plugin/lib/config.mjs';
 
 const [id, mode, repo, branch = '', worktree = '', fresh = '', inside = '', headless = ''] = process.argv.slice(2);
 const base = process.env.ORBIT_BASE || 'main';
 const project = process.env.ORBIT_PROJECT || 'this';
-/** Found work where Morse is on and the session may not mint it: the operator decides, through MINT. */
-const MORSE_MINT_STEP = 'Where your found-work authorisation does not let you mint, and in a project with Morse on, propose it instead: `orbit morse propose-mint --title "<title>" --summary "<what and why>" [--why "<evidence>"] [--type EN|BF|NF|...]`. Only the operator decides it (Mint it, Edit first or Discard), and the outcome reaches you as a Morse message.';
 
 const rows = JSON.parse(readFileSync(0, 'utf8')).data ?? [];
 const task = rows.find((t) => t.id === id);
@@ -123,7 +120,7 @@ const opening = headless
     : `You are working on backlog task ${task.id} in the ${project} repository, dispatched from the Ops menu. ` +
     (claude ? 'The operator watches this session in agent view and can answer questions there' : 'The operator is at this terminal and can answer questions') +
     ', but work as independently as you can and ask only when a decision is genuinely theirs.';
-const runInbox = headless ? inboxBrief(mode, morseConfig(repo).enabled) : '';
+const runInbox = headless ? inboxBrief(mode, false) : '';
 console.log([
   opening,
   `## Objective\n${task.title}${task.summary ? `\n\n${task.summary}` : ''}${task.spec ? `\n\nSpec: ${typeof task.spec === 'string' ? task.spec : `\n\`\`\`yaml\n${stringifyYaml(task.spec).trimEnd()}\n\`\`\``}` : ''}`,
@@ -137,11 +134,7 @@ console.log([
   ...(uiSection ? [uiSection] : []),
   `## Where to work\n${where}`,
   ...(runInbox ? [runInbox] : []),
-  // Headless dispatch calls morseLaunch for Claude and Codex. Mirror uses its native monitor.
-  ...(headless && (claude || mode === 'codex') && morseConfig(repo).enabled ? [morseBrief()] : []),
-  `## Found work\nFollow the repository's found-work authorisation; in yolo, mint without asking. ${FOUND_WORK_STEP}\nKind templates: ${templatePath('<kind>')} (choose the new task's kind).`
-    // Claude's SessionStart hook enrolls interactive sessions; headless dispatch enrolls Claude and Codex.
-    + ((claude || (headless && mode === 'codex')) && morseConfig(repo).enabled ? `\n${MORSE_MINT_STEP}` : ''),
+  `## Found work\nFollow the repository's found-work authorisation; in yolo, mint without asking. ${FOUND_WORK_STEP}\nKind templates: ${templatePath('<kind>')} (choose the new task's kind).`,
   '## How to finish\n' + [
     `Read ${rules} first and follow it; its rules override anything here.`,
     YOLO_POINTER,

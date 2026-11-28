@@ -27,15 +27,6 @@ try {
     const m = await import('../lib/adopt.mjs');
     const refused = check ? null : m.devCopyStep();
     const steps = refused ? [refused] : m.update({ check, to, automatic: args.includes('--automatic'), rollback: args.includes('--rollback'), hygiene: !args.includes('--no-hygiene') });
-    // Last, from the code the update installed: a Morse host still running the old code, and qualifications the
-    // installed clients no longer match (docs/MORSE.md, "Turning it on"). Advice only: it changes no Morse state. An
-    // older version moved to with --to may not have the report.
-    if (!refused) {
-      try {
-        const { morseUpdateReport } = await import('./status.mjs');
-        if (typeof morseUpdateReport === 'function') steps.push(...await morseUpdateReport({ began, check, moved: steps.some(s => s.step === 'pull' && s.status === 'set') }));
-      } catch (e) { steps.push({ status: 'warn', step: 'morse', detail: `Morse's state could not be read: ${e.message}` }); }
-    }
     const result = m.report(steps);
     console.log(result.text); process.exitCode = result.code;
   }

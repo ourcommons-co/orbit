@@ -331,21 +331,6 @@ _ops_quick_project() {
   return 1
 }
 
-# _ops_quick_console_once: at the quick terminal's first prompt, open the Morse console for _ops_quick_project, where
-# that project has morse.enabled (a project that does not use Morse keeps a plain shell). A project whose Morse is not
-# set up yet shows the console's not-started state. Quitting the console leaves this shell.
-_ops_quick_console_once() {
-  add-zsh-hook -d precmd _ops_quick_console_once
-  local dir
-  if ! dir=$(_ops_quick_project); then
-    print -r -- "Morse console: no Orbit project yet. Open a project's Agent Deck, then pull this down again and run: orbit morse console"
-    return 0
-  fi
-  [[ $( builtin cd -q -- "$dir" && "${OPS_DIR:h}/bin/orbit" config get morse.enabled 2>/dev/null ) == true ]] || return 0
-  ( builtin cd -q -- "$dir" && "${OPS_DIR:h}/bin/orbit" morse console )
-  print -r -- "Morse console closed. orbit morse console reopens it (in $dir)."
-}
-
 # AGENT_DECK_ROLE is a launcher-only marker, consumed with the command and terminal handoff.
 # Non-exported shell context survives ops/wt re-sourcing, but cannot turn child/task shells persistent.
 if [[ -o interactive ]]; then
@@ -366,12 +351,6 @@ if [[ -o interactive ]]; then
     [[ $_AGENT_DECK_ROLE == ops ]] && _ops_note_project "$PWD"
   fi
   [[ -n $AGENT_TERM_FILE ]] && typeset -g _AGENT_TERM_FILE=$AGENT_TERM_FILE
-  # The quick terminal (ctrl+` in ghostty/config.ghostty): Ghostty marks each of its shells GHOSTTY_QUICK_TERMINAL=1,
-  # and keeps the surface between pull-downs, so the console started here is what every pull-down returns to.
-  # Not in a launched tab, and ORBIT_QUICK_CONSOLE=off (set before Orbit's lines in ~/.zshrc) keeps a plain shell.
-  if [[ $GHOSTTY_QUICK_TERMINAL == 1 && -z $AGENT_RUN && $ORBIT_QUICK_CONSOLE != off ]]; then
-    autoload -Uz add-zsh-hook && add-zsh-hook precmd _ops_quick_console_once
-  fi
 fi
 unset AGENT_INPUT AGENT_RUN AGENT_TERM_FILE AGENT_DECK_ROLE AGENT_DECK_STATE_FILE AGENT_DECK_TOKEN
 
@@ -640,16 +619,9 @@ _wt_mint_desc() {
 _wt_mint() {
   local main=$ORBIT_MAIN title desc type='' json id branch dir brief header
   local d_title='' d_desc='' d_type='' d_unreviewed='' d_origin=''
-  local -a flags fields
+  local -a flags
   _orbit_has mint && _orbit_has mint_brief || { print -u2 "wt mint: the project's config names no mint and mintBrief commands (docs/CONFIG.md)"; return 1; }
-  # A Morse mint proposal the operator chose to mint (ops/morse_mint.mjs): every step starts from its draft and is
-  # still the operator's to edit and confirm; the task records the proposal as its origin.
-  if [[ -n $ORBIT_MINT_DRAFT ]]; then
-    fields=("${(@0)$(node "$OPS_DIR/morse_mint.mjs" fields "$ORBIT_MINT_DRAFT")}") || { print -u2 "wt mint: the draft $ORBIT_MINT_DRAFT is unreadable"; return 1; }
-    d_title=$fields[1] d_desc=$fields[2] d_type=$fields[3] d_unreviewed=$fields[4] d_origin=$fields[5]
-  fi
   header="$(_ops_preview __mint__)"
-  [[ -n $d_title ]] && header="📨 Drafted by an agent through Morse${d_unreviewed:+ · unreviewed: edit it before minting}"$'\n\n'"$header"
   if command -v fzf >/dev/null; then
     title=$(ops_fzf --title 'mint a backlog task' --prompt 'task name' --mode input \
       --header="$header" --keys='enter next,esc cancel' -- \

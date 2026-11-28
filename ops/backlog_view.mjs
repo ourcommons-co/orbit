@@ -965,7 +965,7 @@ export async function main(argv, { stdin = () => readFileSync(0, 'utf8') } = {})
     // task's routed model (the dispatch chooser's own bounded preview): the review, and the ids to start beside it.
     const { readiness } = await import('./readiness.mjs');
     const { readGrant } = await import('./drain.mjs');
-    const { liveRuns } = await import('../lib/morse/admission.mjs');
+    const { liveRuns } = await import('../lib/admission.mjs');
     const { loadProject } = await import('../plugin/lib/config.mjs');
     const requireSpec = loadProject(repo).backlog?.requireSpec === true;
     const grant = readGrant(repo);

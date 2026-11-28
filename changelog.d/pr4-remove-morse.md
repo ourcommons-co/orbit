@@ -1,0 +1,1 @@
+- Removed the Morse coordinator runtime (`lib/morse/`, `ops/morse*.mjs`, `plugin/hooks/morse.mjs`, Ops MORSE row/console/notifications, and Morse status/update hooks) while preserving shared headless launch admission in `lib/admission.mjs`. Existing `.orbit/config.json` files with a legacy `morse` block remain accepted without breaking updates.

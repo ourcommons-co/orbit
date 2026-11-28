@@ -65,7 +65,6 @@ import { baseBranch, trunkRef } from './project.mjs';
 import { TYPES } from './backlog_cli.mjs';
 import { newestRuns } from '../lib/status.mjs';
 import { worktreeContext } from './stranded_resume.mjs';
-import { readAttention } from '../lib/morse/attention.mjs';
 import { isMirrorCommand } from './mirror_dispatch.mjs';
 
 const paint = (code) => (s) => stylePaint(code, s);
@@ -696,10 +695,8 @@ if (isMain(import.meta.url)) {
     try { prs = JSON.parse(readFileSync(env.OPS_PRS_FILE ?? '', 'utf8')); } catch { /* no gh, or not yet fetched */ }
     const width = Number(env.OPS_VIEW_WIDTH || env.FZF_PREVIEW_COLUMNS || env.COLUMNS) || 100;
     const parsed = parse(text);
-    // Morse's pending transfers for the MAIN checkout: read-only, and never an error (an unreadable journal is FOR YOU's row).
-    const transfers = readAttention(parsed.main?.path || null, { env }).transfers;
     process.stdout.write(`${render({ text, width, prs, git: defaultGit, tips: env.OPS_VIEW_TIPS === '1', self: env.OPS_VIEW_SELF ?? '',
-      actions: env.OPS_VIEW_ACTIONS === '1', terminals: savedTerminals(parsed.procs, env), transfers,
+      actions: env.OPS_VIEW_ACTIONS === '1', terminals: savedTerminals(parsed.procs, env), transfers: [],
       contextFor: dir => { try { return worktreeContext(dir, { withAge: true }); } catch { return { source: 'task' }; } } })}\n`);
   }
 }
