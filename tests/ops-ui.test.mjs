@@ -986,7 +986,7 @@ const actionRows = rows => rows.filter(row => !/^__(?:sep|spacer)_/.test(row));
 const LIVE_KEYS = ['__batch__', '__mq__', '__tokens__', '__load__', '__einstein__'];
 
 test('process starts: shared readers, staggered startup and idle deadlines retain the polling limits (source)', () => {
-  for (const [name, seconds] of [['CHAIN', 3], ['MQ', 2], ['TOKENS', 10], ['LOCAL', 10], ['RECHECK', 60]]) {
+  for (const [name, seconds] of [['CHAIN', 5], ['MQ', 5], ['TOKENS', 30], ['LOCAL', 10], ['RECHECK', 60]]) {
     assert.match(MENU, new RegExp(`_OPS_${name}${name === 'RECHECK' ? '' : '_POLL'}=${seconds}\\b`));
   }
   for (const [job, delay] of [['chain', '0.1'], ['mq', '0.2'], ['tokens', '0.3'], ['load', '0.4'], ['einstein', '0.5']]) {
