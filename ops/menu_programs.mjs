@@ -27,15 +27,16 @@ do {
   // With no live run and every program ended, a reading changes only when a record is written. Reading and
   // evaluating every run and program each pass was a tenth of a core for two open menus
   // (docs/research/machine-throttle.md), so a quiet reading stands until a record's stamp changes, for a minute.
-  const at = Date.now(), stamp = inputsStamp([runs, programs]);
+  const at = Date.now(), hasPrograms = existsSync(programs);
+  const stamp = inputsStamp(hasPrograms ? [runs, programs] : [runs]);
   if (!reuseReading(kept, stamp, at)) {
     const tiles = observe(readRuns(runs, { root: main }), { at });
-    const statuses = await readProgramStatuses(programs, { root: main, runRoot: runs, at });
+    const statuses = hasPrograms ? await readProgramStatuses(programs, { root: main, runRoot: runs, at }) : [];
     kept = { at, stamp, tiles, summary: programSummary(statuses), quiet: quietReading(tiles, statuses) };
   }
   const { tiles, summary } = kept, { live, needs } = counts(tiles);
-  // Headroom has its own ten-second cadence and uses only account caches.
-  if (at - sampled >= 10_000) {
+  // Headroom has its own thirty-second cadence and uses only account caches.
+  if (at - sampled >= 30_000) {
     headroom = headroomLine(await readHeadroom({ readers: machineReaders({ main, cachedOnly: true }) }), thresholdsFrom(CHAIN.headroom), { compact: true });
     sampled = at;
   }

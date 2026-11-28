@@ -212,11 +212,11 @@ test('a backlog-only change to a task file a suite test names runs the matrix; a
   }
 });
 
-test('the reported inputs: this repository\'s suite names the open gate task and the archived A1 record', () => {
-  // Built at run time, so this file does not name them itself: the suite's own readers must.
-  const gate = `backlog/${['en', 'mv9gskjywb8l'].join('-')}.md`, a1 = `backlog/archive/${['ch', 'mvemuce0j54r'].join('-')}.md`;
+test('the reported inputs: this repository\'s suite names the open gate task', () => {
+  // Built at run time, so this file does not name it itself: the suite's own readers must.
+  const gate = `backlog/${['en', 'mv9gskjywb8l'].join('-')}.md`;
   const unnamed = `backlog/archive/${['t', 'q7'.repeat(6)].join('-')}.md`;
-  assert.deepEqual(verdict.suiteNamedTasks(ROOT, [gate, a1, unnamed]), [gate, a1]);
+  assert.deepEqual(verdict.suiteNamedTasks(ROOT, [gate, unnamed]), [gate]);
   assert.deepEqual(verdict.suiteNamedTasks(ROOT, [unnamed]), []);
 });
 

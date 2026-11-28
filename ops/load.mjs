@@ -390,6 +390,10 @@ export function checkLoad(r, { memGb = null, cpu = null } = {}, t = DEFAULT_THRE
     if (cap.value === null && !unknown(r.memory)) unreadable.push({ resource: 'memory', reason: cap.reason });
     else if (cap.value !== null && memGb > cap.value) refusals.push({ resource: 'memory', reason: `${fmt(memGb)} GB requested exceeds ${fmt(cap.value)} GB ${cap.kind}` });
   }
+  const load = loadVerdict(r, t);
+  if (cpu === null && !unknown(r.cpu_idle_pct) && r.cpu_idle_pct <= 0) {
+    refusals.push({ resource: 'cpu', reason: `CPU saturation (${r.cpu_idle_pct}% idle)` });
+  }
   if (cpu !== null && !unknown(r.cpu_idle_pct)) {
     if (!Number.isFinite(r.cpu_cores) || r.cpu_cores <= 0) unreadable.push({ resource: 'cpu', reason: reason(r.cpu_cores, 'CPU core count unavailable') });
     else {
@@ -397,7 +401,7 @@ export function checkLoad(r, { memGb = null, cpu = null } = {}, t = DEFAULT_THRE
       if (cpu > idle) refusals.push({ resource: 'cpu', reason: `${fmt(cpu)} cores requested exceeds ${fmt(idle)} idle cores` });
     }
   }
-  return { verdict: refusals.length ? 'refuse' : 'fit', refusals, unreadable, load: loadVerdict(r, t) };
+  return { verdict: refusals.length ? 'refuse' : 'fit', refusals, unreadable, load };
 }
 
 // ── salvage: CPU held by processes nothing needs any more ──

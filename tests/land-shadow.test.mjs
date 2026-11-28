@@ -868,6 +868,11 @@ test('a run outside an adopted project, without --shadow or with no origin refus
   const bare = spawnExited(process.execPath, [LAND], { cwd: p.main, env: p.env, encoding: 'utf8' });
   assert.equal(bare.status, 2);
   assert.match(bare.stderr, /landing is off/);
+  const daemon = spawnExited(process.execPath, [LAND, '--daemon', '--json'], { cwd: p.main, env: p.env, encoding: 'utf8' });
+  assert.equal(daemon.status, 0, daemon.stderr);
+  assert.equal(JSON.parse(daemon.stdout).mode, 'disabled');
+  const envDaemon = spawnExited(process.execPath, [LAND], { cwd: p.main, env: { ...p.env, ORBIT_LAND_DAEMON: '1' }, encoding: 'utf8' });
+  assert.equal(envDaemon.status, 0, envDaemon.stderr);
   const outside = join(p.base, 'outside');
   mkdirSync(outside);
   const away = p.land(['--once'], {}, outside);
