@@ -15,25 +15,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cachedItem } from './for_you.mjs';
-import { morseCommand } from './morse_row.mjs';
 
-/** An id a command may carry: Orbit's own shapes (a Morse ticket, a task id), nothing a shell would read. */
+/** An id a command may carry: Orbit's own shapes (a task id), nothing a shell would read. */
 export const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
 
 /** The command for one row (an Ops menu row id), or null. `snapshot` is FOR YOU's for_you.json. */
-export function pretypeCommand(rowId, { snapshot = null, now = Date.now() } = {}) {
-  const abort = (ticket) => (ID.test(String(ticket ?? '')) ? `orbit morse transfer abort ${ticket}` : null);
+export function pretypeCommand(rowId) {
   if (rowId === '__stranded__') return 'wt stranded';
-  if (rowId === '__morse__') return morseCommand('status');
-  if (rowId === '__worktrees__') {
-    // WORKTREES' transfer: only when exactly one is waiting, so the command names the one its pane shows.
-    const transfers = (snapshot?.items ?? []).filter((i) => i.kind === 'morse-transfer' && cachedItem(snapshot, i.id, now));
-    return transfers.length === 1 ? abort(transfers[0].morseId) : null;
-  }
-  if (String(rowId).startsWith('__for_you_morse_')) {
-    const item = cachedItem(snapshot, rowId, now);
-    return item?.kind === 'morse-transfer' ? abort(item.morseId) : null;
-  }
   return null;
 }
 

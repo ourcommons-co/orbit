@@ -88,12 +88,7 @@ import { ensureTaskPlan, stageReceipt } from '../lib/durable-plan-dispatch.mjs';
 import { dispatchedActuals } from './task_actuals.mjs';
 import { PACK_DELIVERY, PACK_FILE, prependPack, recordDelivery } from '../lib/pack-delivery.mjs';
 import { INBOX_DELIVERY } from '../lib/inbox.mjs';
-import { finishMorseLaunch, launchMode, morseLaunch, unenrolledBrief } from '../lib/morse/launch.mjs';
-import { morseConfig } from '../lib/morse/session.mjs';
-import { appServerSettings, runManagedSession, userInputGate } from '../lib/morse/codex-client.mjs';
-import { readQualifications } from '../lib/morse/capabilities.mjs';
-import { mainCheckout } from '../plugin/lib/config.mjs';
-import { admit } from '../lib/morse/admission.mjs';
+import { admit } from '../lib/admission.mjs';
 
 const HERE = fileURLToPath(import.meta.url);
 export const SILENT_MINUTES = 20;
@@ -125,14 +120,6 @@ export const routeEnv = (provider, route) => adapter(provider, route)?.env ?? {}
 
 const OFFLINE_CONFIG = { 'sandbox_workspace_write.network_access': false, 'sandbox_workspace_write.writable_roots': [],
   'sandbox_workspace_write.exclude_slash_tmp': true, 'sandbox_workspace_write.exclude_tmpdir_env_var': true };
-
-function serverSettings(flags, route) {
-  const settings = appServerSettings([...flags, ...(adapter('codex', route)?.args ?? [])]);
-  if (route?.sandbox !== 'workspace-write') return settings;
-  if (flags.length) throw new Error('bounded Codex launch has incompatible explicit flags');
-  return { ...settings, sandbox: 'workspace-write', approvalPolicy: 'never',
-    config: { ...settings.config, ...OFFLINE_CONFIG } };
-}
 
 /**
  * The provider's argv: print mode with its event stream on stdout, the permission flags, then the brief. A routed
@@ -477,12 +464,8 @@ function launchActivated({ task, provider, dir, brief, flags = [], route = null,
       // The Ops dispatch's record: the conversation a closure or resume reads, under the state folder's mirror/.
       mirror = prepareMirror({ task, worktree: dir, brief, root: mirrorDir({ state: resolve(root, '..') }), provider: route?.assignment.provider ?? BEAM.provider, model: route?.assignment.model ?? BEAM.model, now });
     }
-    // Codex under morse.codex app-server: the words the managed client cannot carry refuse here, before anything starts.
-    const morse = provider === 'codex' ? morseConfig(context.main) : null;
-    const codexMode = morse?.enabled && launchMode(provider, morse) === 'app-server' ? 'app-server' : null;
-    if (codexMode) serverSettings(flags, route);
-    // A launcher that names itself (drain, Morse) is admitted under the project's one lock until its run folder exists
-    // (lib/morse/admission.mjs): one live run per task, and every live run against the launcher's ceiling.
+    // A launcher that names itself (drain) is admitted under the project's one lock until its run folder exists
+    // (lib/admission.mjs): one live run per task, and every live run against the launcher's ceiling.
     admission = admit({ task, root, env, now: +now });
     id = `${task.toLowerCase()}-${now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')}-${randomUUID().slice(0, 4)}`;
     const runDir = join(root, id);
@@ -515,7 +498,7 @@ function launchActivated({ task, provider, dir, brief, flags = [], route = null,
     // Claude's session id is chosen here, so `claude --resume <session>` can reopen the run; Codex names its own thread,
     // Mirror its own conversation (recorded once printed; its hosted provider, model and endpoint are named now)
     const launched = { harness: provider, model: route?.assignment.model ?? fixed.model, effort: route?.assignment.effort ?? null, model_provider: route?.assignment.provider ?? (provider === 'mirror' ? BEAM.provider : null) };
-    const run = { id, task, provider, requested, launched, worktree: resolve(dir), flags, child_caps: caps, session: provider === 'claude' ? randomUUID() : null, started: now.toISOString(), pid: null, ...(codexMode ? { codex_mode: codexMode } : {}),
+    const run = { id, task, provider, requested, launched, worktree: resolve(dir), flags, child_caps: caps, session: provider === 'claude' ? randomUUID() : null, started: now.toISOString(), pid: null,
       ...(mirror ? { harness: 'mirror', model: route?.assignment.model ?? BEAM.model, model_provider: route?.assignment.provider ?? BEAM.provider, host: hostOf(route?.assignment.provider ?? BEAM.provider), record: join(mirror.dir, 'record.json') } : {}), ...(route ? { route } : {}), ...(delivery ? { pack_delivery: delivery } : {}), inbox_delivery: INBOX_DELIVERY[provider],
       ...(route && decision?.plan ? { stage: decision.plan } : {}),
       ...(paidReservation ? { paid_reservation: paidReservation } : {}),
@@ -663,54 +646,6 @@ async function monitorAntigravity(runDir, run, brief, release) {
   ended(outcome, { started: Boolean(handle.pid) && outcome.failure?.kind !== 'startup' });
 }
 
-/**
- * The Codex app-server monitor (morse.codex: app-server): the brief's turn through runManagedSession, enrolled
- * in Morse as an app-server session. The thread's model and effort are the Router's (thread/start.model and
- * thread/start.config.model_reasoning_effort); on a build Default-mode questions were observed on, listed or with a
- * capture probe recorded on this machine (userInputGate), the thread's config opts into the user-input feature, and each
- * request becomes a Morse question answered while it is pending. On any other build the session asks with
- * `orbit morse ask`, as under exec. SIGTERM interrupts the turn (turn/interrupt), which ends
- * it as interrupted: a failed run, never a successful one. Messages that arrive during a turn are its next turn; a
- * transfer of the worktree is paused and released here. exit.json is written only once the app-server has exited.
- */
-async function monitorCodexServer(runDir, run, brief, morse, env) {
-  const err = openSync(join(runDir, 'stderr.log'), 'a'), events = openSync(join(runDir, 'events.jsonl'), 'a');
-  const say = line => writeSync(err, `dispatch: ${line}\n`);
-  const patchRun = patch => writeAtomic(join(runDir, 'run.json'), `${JSON.stringify({ ...readJson(join(runDir, 'run.json')), ...patch }, null, 2)}\n`);
-  const trust = trustSnapshot(run.worktree, { env });
-  const settings = serverSettings([...(run.flags ?? []), ...(run.child_caps?.args ?? [])], run.route ?? null);
-  const gate = userInputGate(morse.version, readQualifications(env.HOME));
-  const userInput = gate.supported;
-  if (!userInput) say(gate.reason);
-  const stop = new AbortController(), end = () => stop.abort();
-  process.on('SIGTERM', end); process.on('SIGINT', end);
-  const r = await runManagedSession({ dir: morse.dir, credential: morse.token, cwd: run.worktree, brief, ...settings, userInput, env, home: env.HOME, stderr: err, signal: stop.signal,
-    main: mainCheckout(run.worktree), adopt: true,
-    onMessage: m => writeSync(events, `${JSON.stringify(m)}\n`), onThread: thread => patchRun({ session: thread }), note: say });
-  finishMorseLaunch(morse, `app-server exited: ${r.status}${r.thread ? '' : ', no thread to resume'}`, { resumable: Boolean(r.thread), warn: say });
-  process.off('SIGTERM', end); process.off('SIGINT', end);
-  const restored = restoreTrust(trust);
-  if (restored.error) say(`codex trust entry kept: ${restored.error}`);
-  if (r.error) say(`codex app-server turn ${r.status}: ${r.error}`);
-  closeSync(events); closeSync(err);
-  const record = { ...run, session: r.thread ?? null };
-  const actuals = dispatchedActuals({ task: run.task, cwd: run.worktree,
-    env: { ...env, ORBIT_STATE_DIR: resolve(runDir, '../..'), ORBIT_DISPATCH_RUN: basename(runDir) },
-    warn: message => writeFileSync(join(runDir, 'stderr.log'), `dispatch: ${message}\n`, { flag: 'a' }) });
-  const ended = new Date().toISOString();
-  writeAtomic(join(runDir, 'evidence.json'), `${JSON.stringify({ provider: 'codex', model: actuals?.model ?? r.observed?.model ?? run.route?.assignment?.model,
-    ...(actuals?.usage ? { tokens: actuals.usage } : {}), ...(actuals?.cost_usd !== undefined ? { cost_usd: actuals.cost_usd } : {}),
-    ...(actuals?.context_pct !== undefined ? { context_pct: actuals.context_pct } : {}), ended })}\n`);
-  // What applied: the rollout's turn context when Codex wrote one, else what thread/start reported.
-  let observed = sessionObservation('codex', r.thread, { env });
-  observed ??= r.observed?.model ? { model: r.observed.model, effort: r.observed.effort, ...(r.observed.provider ? { provider: r.observed.provider } : {}) } : null;
-  const code = r.status === 'completed' ? 0 : 1, signal = stop.signal.aborted ? 'SIGTERM' : null;
-  endLaunch(runDir, record, actuals?.usage, { observed, outcome: code === 0 ? 'exited-successfully' : 'failed', paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, subscription_estimate_usd: !run.paid_reservation && authMode('codex', env) === 'login' ? actuals?.cost_usd ?? null : null });
-  writeAtomic(join(runDir, 'final.md'), `${(r.final ?? '').trim()}\n`);
-  writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ code, signal, ended, mode: 'app-server', state: r.status, thread: r.thread, turn: r.turn, error: r.error, process: r.exit })}\n`);
-  completeWorker(runDir, record, brief, { code, signal, usage: actuals?.usage, paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, env });
-}
-
 /** The run's end line in the launch log (lib/router/launch-log.mjs), before exit.json says the run is over. */
 function endLaunch(runDir, run, usage, extra = {}) {
   const warn = message => writeFileSync(join(runDir, 'stderr.log'), `dispatch: ${message}\n`, { flag: 'a' });
@@ -772,19 +707,11 @@ function monitorActivated(runDir, release) {
   const out = openSync(join(runDir, 'events.jsonl'), 'a'), err = openSync(join(runDir, 'stderr.log'), 'a');
   let done = false;
   // Codex under yolo's sandbox bypass persists trust for the worktree in the operator's config: undo it on exit.
-  // A project that enables Morse enrolls the session before it starts (lib/morse/launch.mjs); one Morse cannot enroll starts as before.
-  const morse = morseLaunch(run);
-  if (morse?.error) writeFileSync(join(runDir, 'stderr.log'), `dispatch: Morse could not enroll this run: ${morse.error}\n`, { flag: 'a' });
-  const env = { ...providerEnv(run.route?.assignment.provider, process.env, { dir: run.worktree }), ...run.child_caps?.env, ...routeEnv(run.provider, run.route ?? null), ...(morse?.env ?? {}) };
-  if (run.codex_mode === 'app-server') {
-    if (morse?.mode === 'app-server' && morse.token) { closeSync(out); closeSync(err); return monitorCodexServer(runDir, run, brief, morse, env); }
-    writeFileSync(join(runDir, 'stderr.log'), 'dispatch: this run was launched for codex app-server, but Morse did not enroll it there: it runs under codex exec\n', { flag: 'a' });
-  }
+  const env = { ...providerEnv(run.route?.assignment.provider, process.env, { dir: run.worktree }), ...run.child_caps?.env, ...routeEnv(run.provider, run.route ?? null) };
   const trust = run.provider === 'codex' ? trustSnapshot(run.worktree, { env }) : null;
   const finish = (code, signal) => {   // once: a provider that cannot start emits error, and may emit exit too
     if (done) return;
     done = true;
-    finishMorseLaunch(morse, `provider exited: ${signal ?? code}`, { warn: message => writeSync(err, `dispatch: ${message}\n`) });
     if (trust) { const r = restoreTrust(trust); if (r.error) writeFileSync(join(runDir, 'stderr.log'), `dispatch: codex trust entry kept: ${r.error}\n`, { flag: 'a' }); }
     closeSync(out); closeSync(err);
     let events = '';
@@ -811,11 +738,8 @@ function monitorActivated(runDir, release) {
     writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ code, signal, ended })}\n`);
     completeWorker(runDir, run, brief, { code, signal, usage: actuals?.usage, paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, env });
   };
-  // A bounded successor gets the saved brief in completeWorker and makes its own enrollment attempt.
-  const providerBrief = morse?.token ? brief : unenrolledBrief(brief, morse?.error ?? null);
-  if (providerBrief !== brief) writeSync(err, 'dispatch: the Morse section was replaced in the provider brief because this run is unenrolled\n');
-  const argv = providerArgs(run.provider, { brief: providerBrief, runDir, flags: run.flags ?? [], childArgs: run.child_caps?.args ?? [], route: run.route ?? null, ...(run.session ? { session: run.session } : {}) });
-  const child = spawn(run.provider, morse ? morse.args(argv) : argv,
+  const argv = providerArgs(run.provider, { brief, runDir, flags: run.flags ?? [], childArgs: run.child_caps?.args ?? [], route: run.route ?? null, ...(run.session ? { session: run.session } : {}) });
+  const child = spawn(run.provider, argv,
     { cwd: run.worktree, env, stdio: ['ignore', out, err] });
   child.on('error', (e) => { if (!done) writeFileSync(join(runDir, 'stderr.log'), `dispatch: could not start ${run.provider}: ${e.message}\n`, { flag: 'a' }); finish(127, null); });
   child.on('exit', (code, signal) => finish(code, signal));

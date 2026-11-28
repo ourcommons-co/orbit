@@ -261,26 +261,6 @@ ROWS
   if [ "$einstate" = live ]; then printf "%s\t  ${OPS_BOLD_SPINNER}🔬  %s${OPS_RESET}\n" __einstein__ "$einrow"
   else printf '%s\t  🔬  %s\n' __einstein__ "$einrow"; fi
   printf '%s\t  🧠  ARISTOTLE: open a teaching session\n' __aristotle__
-  # MORSE (no key): from <cache>/morse.row ("<level><TAB><label>", ops/morse_row.mjs through the menu publisher). A dead
-  # host or a question for you uses input red; a running host the spinner colour; stopped, or before the journal is
-  # read, plain. Without morse.enabled the row is unavailable (ops_menu.zsh, _ops_capabilities) and hidden until u.
-  morselevel=idle morserow='MORSE · reading the journal'
-  if [ -n "$cache" ] && [ -r "$cache/morse.row" ]; then IFS='	' read -r morselevel morserow < "$cache/morse.row" || :; fi
-  unavailable=''
-  if [ -n "$cache" ] && [ -r "$cache/unavailable" ]; then
-    while IFS='	' read -r unavailable_key unavailable_value; do
-      [ "$unavailable_key" != __morse__ ] || { unavailable=$unavailable_value; break; }
-    done < "$cache/unavailable"
-  fi
-  if [ -z "$unavailable" ] || [ -f "$cache/show-unavailable" ]; then
-    case "$morselevel" in
-      needs) morserow="${OPS_BOLD_INPUT}📨  $morserow ${OPS_RESET}" ;;
-      live) morserow="${OPS_BOLD_SPINNER}📨  $morserow${OPS_RESET}" ;;
-      *) morserow="📨  $morserow" ;;
-    esac
-    [ -z "$unavailable" ] || morserow="$morserow · unavailable: $unavailable"
-    printf '%s\t  %s\n' __morse__ "$morserow"
-  fi
   if [ "$stranded" -gt 0 ] 2>/dev/null; then
     noun=tasks; [ "$stranded" -eq 1 ] && noun=task
     printf '%s\t  %s\n' __stranded__ "${OPS_BOLD_WARN}📤  $stranded $noun not landed${OPS_RESET}"
@@ -382,7 +362,7 @@ name() {
     __pull__) echo "PULL $(base_name "${2:-}")" ;; __worktrees__) echo WORKTREES ;; __brainstorm__) echo 'SEEDLING (brainstorm)' ;;
     __mint__) echo MINT ;; __backlog__) echo BACKLOG ;; __refresh__) echo REFRESH ;;
     __terminal__) echo TERMINAL ;; __batch__) echo PROGRAMS ;; __drain__) echo DRAIN ;; __mq__) echo 'MERGE QUEUE' ;; __memory__) echo MEMORY ;; __diagrams__) echo DIAGRAMS ;;
-    __einstein__) echo EINSTEIN ;; __aristotle__) echo ARISTOTLE ;; __morse__) echo MORSE ;; __unblock__) echo UNBLOCK ;; __load__) echo LOAD ;; __tokens__) echo TOKENS ;; __stranded__) echo 'NOT LANDED' ;; __update__) echo 'UPDATE Orbit' ;; __rollback__) echo 'ROLL BACK Orbit' ;; __yolo__) echo YOLO ;;
+    __einstein__) echo EINSTEIN ;; __aristotle__) echo ARISTOTLE ;; __unblock__) echo UNBLOCK ;; __load__) echo LOAD ;; __tokens__) echo TOKENS ;; __stranded__) echo 'NOT LANDED' ;; __update__) echo 'UPDATE Orbit' ;; __rollback__) echo 'ROLL BACK Orbit' ;; __yolo__) echo YOLO ;;
     *) echo "$1" ;;
   esac
 }

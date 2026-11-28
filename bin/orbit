@@ -186,7 +186,6 @@ case "$cmd" in
   # The drain loop (docs/DRAIN.md): no model call of its own; each launch is an orbit dispatch --headless.
   drain) exec node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$ORBIT_HOME/ops/drain.mjs" "$@" ;;
   inbox) exec node "$ORBIT_HOME/ops/inbox.mjs" "$@" ;;
-  morse) exec node "$ORBIT_HOME/ops/morse.mjs" "$@" ;;
   # The lander (docs/LAND.md): no model call of its own; shadow mode records batches and pushes none.
   land) exec node "$ORBIT_HOME/ops/land.mjs" "$@" ;;
   # The pull request pipeline audit: read-only, any repository gh can read.

@@ -9,80 +9,6 @@ import { fitRow } from './menu_sections.mjs';
 import { status as keepAwakeStatus } from './keep_awake.mjs';
 import { summary as keepAwakeSummary, row as keepAwakeRow, pane as keepAwakePane } from './keep_awake_view.mjs';
 import { hasDetail, parseLive, previewText } from './backlog_view.mjs';
-import { readMorse, transferWaits } from '../lib/morse/attention.mjs';
-import { morseConfig } from '../lib/morse/session.mjs';
-import { homeBlock, morseModel, needsYouItems, shortAddress } from './morse_home.mjs';
-
-/**
- * The collection's one Morse read (lib/morse/attention.mjs readMorse): FOR YOU's attention summary and, from the same
- * state, HOME's Morse model (ops/morse_home.mjs morseModel), which the MORSE block and NEEDS YOU draw from. A project
- * with no journal and Morse off has no model, so HOME shows no MORSE block.
- */
-export function morseSource(main, { env = process.env, now = Date.now() } = {}) {
-  const { attention, state, error } = readMorse(main, { env, now });
-  const home = state || error || morseConfig(main, env).enabled ? morseModel(state, { error, now }) : null;
-  // Sessions waiting on a transfer for ten minutes or more, for the notifications below (T-MWRO4WZKCKM5).
-  return { ...attention, home, waits: state ? transferWaits(state, { now }) : [] };
-}
-
-/** Morse's desktop notifications unless the project sets morse.notify (docs/CONFIG.md). */
-export const NOTIFY_DEFAULTS = Object.freeze({ enabled: true, afterSeconds: 30, perHour: 6 });
-const HOUR_MS = 3_600_000, WEEK_MS = 7 * 24 * HOUR_MS;
-const cut120 = (s) => { const t = String(s ?? '').replace(/[\x00-\x1f\x7f-\x9f]+/g, ' ').replace(/\s+/g, ' ').trim(); return t.length > 120 ? `${t.slice(0, 119)}…` : t; };
-
-/**
- * Which Morse questions to notify the operator of now: { send: [{ id, title, body }], record }. A question qualifies
- * once it needs the operator (attention's `operator`) and has waited `afterSeconds`; one answered sooner has left the
- * list and is never notified. `record` ({ sent: { id: at }, times: [at], held }) is what was sent: a question in it
- * is never sent again, which is how a restart repeats nothing. At most `perHour` go out in a rolling hour; a question
- * past the limit is held, counted into the next one's `and N more`, and never sent on its own. Pure: the clock is
- * injected. The title is `Morse · <asker> · <task>`; the body the question, then `Morse suggests <answer>` when there
- * is one, each part cut to 120 characters with control characters removed. Only the question's own text is sent.
- * `waits` (lib/morse/attention.mjs transferWaits) are sessions waiting on a transfer: each ticket's wait notifies once
- * per state, `Morse · <session> · <task>` / `Waiting on a transfer for N minutes.`, from what the hour has left after
- * the questions; one past the limit is not marked sent, so it goes out once the hour allows.
- */
-export function notifyPlan(questions, record = {}, { now = Date.now(), enabled = true, afterSeconds = 30, perHour = 6, waits = [] } = {}) {
-  const sent = Object.fromEntries(Object.entries(record.sent ?? {}).filter(([, at]) => now - at < WEEK_MS));
-  let times = (record.times ?? []).filter((at) => now - at < HOUR_MS), held = record.held ?? 0;
-  if (!enabled) return { send: [], record: { sent, times, held } };
-  const due = (questions ?? []).filter((q) => q.operator && !(q.id in sent) && now - Date.parse(q.opened) >= afterSeconds * 1000)
-    .sort((a, b) => Date.parse(a.opened) - Date.parse(b.opened));
-  const send = [];
-  for (const q of due) {
-    sent[q.id] = now;
-    if (times.length >= perHour) { held += 1; continue; }
-    const answer = q.recommendation ? Object.values(q.recommendation.answers ?? {}).join(' / ') : '';
-    const body = [cut120(q.items?.[0]?.question), answer ? cut120(`Morse suggests ${answer}`) : '', held ? `and ${held} more` : ''].filter(Boolean).join(' · ');
-    send.push({ id: q.id, title: cut120(`Morse · ${q.provider ?? 'worker'} · ${q.task ?? 'project'}`), body });
-    times = [...times, now];
-    held = 0;
-  }
-  for (const w of waits ?? []) {
-    const key = `transfer:${w.ticket}:${w.state}`;
-    if (key in sent || times.length >= perHour) continue;
-    sent[key] = now;
-    send.push({ id: key, title: cut120(`Morse · ${shortAddress(w.session)} · ${w.task ?? 'project'}`), body: [`Waiting on a transfer for ${w.minutes} minutes.`, cut120(`${w.worktree} · from ${shortAddress(w.from)}`)].join(' · ') });
-    times = [...times, now];
-  }
-  return { send, record: { sent, times, held } };
-}
-
-/**
- * The collection's notifications: plan them from attention's questions, write each as OSC 777 to the Ops pane's own
- * terminal (`tty`), so a click focuses the Ops menu, and keep the record in `file` (the menu cache, outlasting a
- * restart). The record is saved before anything is written to the terminal, so a crash repeats nothing.
- */
-export function notifyMorse(questions, { file, tty, now = Date.now(), notify = NOTIFY_DEFAULTS, waits = [] } = {}) {
-  if (!file || !tty) return [];
-  const plan = notifyPlan(questions, json(file) ?? {}, { now, ...NOTIFY_DEFAULTS, ...notify, waits });
-  writeFileSync(`${file}.new`, JSON.stringify({ v: 1, ...plan.record }));
-  renameSync(`${file}.new`, file);
-  if (plan.send.length) {
-    try { writeFileSync(tty, plan.send.map((n) => notifySequence(n.title, n.body)).join(''), { flag: 'a' }); } catch { /* the pane's terminal is gone */ }
-  }
-  return plan.send;
-}
 
 export const MAX_AGE = 30_000;
 const read = file => { try { return readFileSync(file, 'utf8'); } catch { return null; } };
@@ -471,10 +397,6 @@ function needsYou(snapshot, data, now) {
     else if (item.kind === 'merge-queue') items.push({ urgent: true, glyph: '✋', role: 'input',
       text: `MERGE QUEUE · ${flat(item.level)} · ${flat(item.summary) || 'blocked'}`, view: '↓ FOR YOU' });
   }
-  // Morse: one item per kind (ops/morse_home.mjs needsYouItems), urgent only when a question is the operator's alone,
-  // each naming the MORSE row. FOR YOU's own Morse rows stay in FOR YOU; HOME counts them here.
-  const morse = homeMorse(snapshot, now);
-  if (morse) items.push(...needsYouItems(morse).map(i => ({ ...i, text: flat(i.text) })));
   const unblock = unblockCounts(data.unblock);
   if (unblock?.toAnswer > 0) items.push({ urgent: true, glyph: '✋', role: 'input',
     text: `answer ${plural(unblock.toAnswer, 'question')} · frees ${plural(unblock.frees, 'task')}`, view: 'UNBLOCK' });
@@ -489,18 +411,6 @@ function needsYou(snapshot, data, now) {
   if (backlog?.forYou > 0) items.push({ urgent: false, glyph: '▸', role: 'accent', text: `${plural(backlog.forYou, 'task')} for you`, view: 'BACKLOG' });
   // Limits and machine pressure join the same list; a stable sort keeps urgent ones first, in their order.
   return [...items, ...headroomNeeds(data, now)].sort((a, b) => Number(b.urgent) - Number(a.urgent));
-}
-
-/** HOME's Morse model from the snapshot while the Morse source is fresh or last known (morseSource), else null. */
-function homeMorse(snapshot, now) {
-  if (!snapshot?.morse) return null;
-  return sourceState(snapshot, 'morse', now) === 'ok' || lastKnown(snapshot, 'morse', now) ? snapshot.morse : null;
-}
-
-/** HOME's MORSE section (ops/morse_home.mjs homeBlock), or nothing where Morse is off. */
-function morseBlock(snapshot, now, width) {
-  const m = homeMorse(snapshot, now);
-  return m ? homeBlock(m, { width }) : { full: [], compact: [] };
 }
 
 function needsBlock(snapshot, data, now, width) {
@@ -820,21 +730,17 @@ export function renderHome(snapshot, data = {}, { now = snapshot?.capturedAt ?? 
   const blocks = {
     header: { full: [header, tint('border', '─'.repeat(width))], compact: [header] },
     needs: needsBlock(snapshot, data, now, width),
-    morse: morseBlock(snapshot, now, width),
     backlog: backlogBlock(snapshot, data, now, width),
     agents: agentsBlock(snapshot, data, now, width),
     systems: systemsBlock(snapshot, data, now, width),
     headroom: headroomBlock(data, now, width),
   };
-  const order = ['header', 'needs', 'morse', 'backlog', 'agents', 'systems', 'headroom'];
+  const order = ['header', 'needs', 'backlog', 'agents', 'systems', 'headroom'];
   const shown = Object.fromEntries(order.map(k => [k, blocks[k].full]));
-  // Under 50 columns the console replaces the split (design/handoffs/EN-MWLHOZK9WX26), and HOME keeps Morse's tally.
-  if (width < 50) shown.morse = blocks.morse.compact;
   let gaps = true;
   const lines = () => order.filter(k => shown[k]?.length).flatMap((k, i) => [...(i && gaps ? [''] : []), ...shown[k]]);
-  // MORSE compacts just before AGENTS does, and is dropped just before BACKLOG is.
-  const steps = [['morse', 'compact'], ['agents', 'compact'], ['backlog', 'compact'], ['headroom', 'compact'], ['systems', 'compact'],
-    ['agents', null], ['morse', null], ['backlog', null], ['headroom', null], ['systems', null], ['needs', 'compact'], ['header', 'compact'], ['gaps', null]];
+  const steps = [['agents', 'compact'], ['backlog', 'compact'], ['headroom', 'compact'], ['systems', 'compact'],
+    ['agents', null], ['backlog', null], ['headroom', null], ['systems', null], ['needs', 'compact'], ['header', 'compact'], ['gaps', null]];
   for (const [key, form] of steps) {
     if (lines().length <= height) break;
     if (key === 'gaps') gaps = false;
@@ -941,20 +847,15 @@ export function main([command, cache, arg, extra, width], { now = Date.now() } =
     // collectedAt: when the slow part (backlog, memory, tabs) finished; capturedAt stays the start, as freshness needs.
     const sources = { project: width, collectedAt: now, agents: available(live), ledger: available(json(join(cache, 'backlog', 'ledger.json'))),
       terminals: available(existsSync(join(cache, 'tabs')) ? terminalMappings(live, tabs, records) : null),
-      memory: available(read(join(cache, 'memory.count'))), morse: available(width ? morseSource(width) : null) };
+      memory: available(read(join(cache, 'memory.count'))) };
     writeFileSync(join(cache, 'sources.json'), JSON.stringify(sources));
-    // Morse's desktop notifications ride this same collection, from the read just made: no process of their own.
-    // The menu names its own terminal and the record file (ops/ops_menu.zsh _ops_local_collect).
-    if (width && sources.morse.data?.questions) {
-      try { notifyMorse(sources.morse.data.questions, { file: process.env.OPS_MORSE_NOTIFY_FILE, tty: process.env.OPS_MORSE_NOTIFY_TTY, now, notify: morseConfig(width).notify ?? {}, waits: sources.morse.data.waits ?? [] }); } catch { /* a notification never fails the collection */ }
-    }
   } else if (command === 'publish-local') {
     const next = join(cache, '.local.next');
     symlinkSync(basename(arg), next);
     renameSync(next, join(cache, 'local'));
   } else if (command === 'unavailable') {
     const capturedAt = Number(arg);
-    writeFileSync(join(cache, 'sources.json'), JSON.stringify(Object.fromEntries(['agents', 'ledger', 'terminals', 'memory', 'morse']
+    writeFileSync(join(cache, 'sources.json'), JSON.stringify(Object.fromEntries(['agents', 'ledger', 'terminals', 'memory']
       .map(key => [key, { capturedAt, available: false, data: null }]))));
   } else if (command === 'expired') {
     const snapshot = json(join(cache, 'for_you.json'));

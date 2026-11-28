@@ -18,27 +18,6 @@ if (owner > 0) setInterval(() => {
 
 const [cache, command, ...args] = process.argv.slice(2);
 const read = file => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
-// The local poll also republishes this preview after a sweep from a panel or another terminal.
-async function publishMorse() {
-  const [{ morseDir, readState }, { morseRow }, { morseModel, morsePreview }] = await Promise.all([
-    import('../lib/morse/store.mjs'), import('./morse_row.mjs'), import('./morse_home.mjs'),
-  ]);
-  let text = 'Morse: not in a repository', row = null;
-  if (process.env.ORBIT_MAIN) {
-    const dir = morseDir(process.env.ORBIT_MAIN);
-    const { state, error } = readState(dir);
-    // The preview (1b of design/handoffs/T-MWRO4WZKCKM5), drawn at the pane's width; an unreadable journal says so.
-    const width = Number(process.env.FZF_PREVIEW_COLUMNS) || 80;
-    text = morsePreview(morseModel(state, { error }), { width, height: 40 }).trimEnd();
-    row = error ? 'needs\tMORSE · ✗ status unavailable' : morseRow(state);
-  }
-  const pane = join(cache, 'pane.__morse__'), generation = join(cache, 'gen.__morse__');
-  if (read(pane) !== `${text}\n`) {
-    writeAtomic(pane, `${text}\n`);
-    writeAtomic(generation, String(Number(read(generation)) + 1));
-  }
-  if (row && read(join(cache, 'morse.row')) !== `${row}\n`) writeAtomic(join(cache, 'morse.row'), `${row}\n`);
-}
 let lastRefs;
 async function request(command, args) {
   if (command === 'attention') {
@@ -63,7 +42,6 @@ async function request(command, args) {
     attention(['publish', cache, ...args]);
   } else if (command === 'local') {
     attention(['publish-local', cache, ...args]);
-    if (process.env.ORBIT_MORSE_ENABLED) await publishMorse();
   } else if (command === 'aristotle') {
     // One background cache build, using this existing process rather than another Node startup.
     const { readAristotleSnapshot, buildAristotleView, previewText } = await import('./aristotle_view.mjs');
@@ -75,8 +53,6 @@ async function request(command, args) {
     const pane = join(cache, 'pane.__aristotle__');
     writeFileSync(`${pane}.new`, `${text}\n`);
     renameSync(`${pane}.new`, pane);
-  } else if (command === 'morse') {
-    await publishMorse();
   } else if (command === 'wrap') {
     const lines = await wrapViewportLines(read(join(cache, '.batch.tmp')), Number(args[0]));
     writeFileSync(join(cache, '.batch.wrapped'), `${lines.join('\n')}\n`);

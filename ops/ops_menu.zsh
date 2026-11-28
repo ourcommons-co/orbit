@@ -43,7 +43,6 @@ _ops_capabilities() {
   [[ -n $ORBIT_BACKLOG_CLI ]] || print -r -- $'__backlog__\tbacklog'
   [[ -n $ORBIT_BACKLOG_CLI ]] || print -r -- $'__unblock__\tbacklog'
   [[ -n $ORBIT_BACKLOG_CLI ]] || print -r -- $'__drain__\tbacklog'
-  [[ -n $ORBIT_MORSE_ENABLED ]] || print -r -- $'__morse__\tmorse.enabled'
   _orbit_has refresh || print -r -- $'__refresh__\tcommands.refresh'
   _orbit_has merge_status || print -r -- $'__mq__\tcommands.mergeStatus'
   [[ -n $ORBIT_DIAGRAMS ]] || print -r -- $'__diagrams__\tdiagrams'
@@ -104,8 +103,6 @@ _ops_preview() {
       print "\n${OPS_DIM}re-checked every ${_OPS_RECHECK}s while the menu is open; last $(strftime %H:%M:%S $EPOCHSECONDS)${OPS_RESET}" ;;
     __einstein__)
       node "$OPS_DIR/einstein_view.mjs" preview --main "$main" --width "${FZF_PREVIEW_COLUMNS:-80}" ;;
-    __morse__)
-      node "$OPS_DIR/morse.mjs" overview ;;
     __aristotle__)
       node "$OPS_DIR/aristotle_view.mjs" preview --main "$main" --width "${FZF_PREVIEW_COLUMNS:-80}" ;;
     __brainstorm__)
@@ -362,7 +359,7 @@ _ops_menu_state() {
   {
     print -r -- "$w $OPS_LIST_LINES $behind $ahead $stranded"
     print -rl -- "$backlog" "$batch" "$mq" "$memory" "$tokens"
-    for f in for_you.rows pane.size load.row keep-awake.row unblock.row drain.row einstein.row morse.row yolo.row update.row unavailable; do
+    for f in for_you.rows pane.size load.row keep-awake.row unblock.row drain.row einstein.row yolo.row update.row unavailable; do
       print -r -- "$f"; [[ -r $c/$f ]] && print -r -- "$(<"$c/$f")"
     done
     [[ -e $c/show-unavailable ]] && print show-unavailable
@@ -600,124 +597,6 @@ _ops_aristotle_put() {
   } always { zsystem flock -u "$pane_lock"; }
 }
 
-# MORSE's pane through the same menu publisher as ARISTOTLE's: no Node startup of its own as the menu opens. The
-# publisher writes the row too (<cache>/morse.row, ops/morse_row.mjs), so the rows are drawn again once it is there.
-_ops_morse_put() {
-  local c=$1 pane_lock
-  zmodload zsh/system || return 1
-  : >> "$c/.menu.lock" || return 1
-  zsystem flock -f pane_lock "$c/.menu.lock" || return 1
-  { _ops_state_request "$c" morse || return 1
-  } always { zsystem flock -u "$pane_lock"; }
-  [[ -r $c/morse.row ]] && _ops_menu_state "$c" >/dev/null
-  return 0
-}
-
-# The Morse console in a right split beside Ops (docs/OPS-MENU.md, "Morse"; design/handoffs/EN-MWLHOZK9WX26). Only in
-# an Agent Deck Ops tab (_AGENT_DECK_ROLE=ops, which ops/agents.zsh keeps from the launcher) of a project with
-# morse.enabled, in Ghostty, at 100 columns or more: Ops finds its own terminal by its tty, splits it to the right with
-# `orbit morse console` (told Ops's tty, so its m comes back here), moves the divider so the console takes about 40%,
-# keeps HOME focused and records the console's terminal id, so m and the MORSE row focus it. The unfocused split dims
-# through ghostty/config.ghostty's unfocused-split-opacity. Anything missing means no split, and the MORSE row opens
-# the console full height instead.
-# _OPS_TTY and OPS_MORSE_CELL_WIDTH stand in for the terminal's tty and cell width where there is no terminal (tests).
-_ops_morse_split_file() {
-  local tty=${_OPS_TTY:-$TTY}
-  print -r -- "${OPS_MORSE_SPLIT_DIR:-$HOME/Library/Caches/orbit/decks}/morse-split.${${tty//\//_}#_}"
-}
-# An AppleScript string literal: backslashes and double quotes escaped.
-_ops_as_string() { local s=${1//\\/\\\\}; print -r -- "\"${s//\"/\\\"}\""; }
-_ops_morse_split() {
-  local tty=${_OPS_TTY:-$TTY} file id cw=${OPS_MORSE_CELL_WIDTH:-} reply amount=0 cmd node_bin
-  [[ $_AGENT_DECK_ROLE == ops && -n $ORBIT_MORSE_ENABLED && ${TERM_PROGRAM:l} == ghostty && -n $tty ]] || return 1
-  (( ${COLUMNS:-0} >= 100 )) || return 1
-  command -v osascript >/dev/null || return 1
-  node_bin=$(command -v node) || return 1
-  file=$(_ops_morse_split_file)
-  # A split this tab already has stays: m focuses it.
-  if [[ -r $file ]] && id=$(<$file) && [[ -n $id ]]; then
-    [[ $(osascript -e "tell application \"Ghostty\" to return (count of (terminals whose id is $(_ops_as_string "$id")))" 2>/dev/null) == <1-> ]] && return 0
-  fi
-  # The cell width in pixels (OPS_QUERY_CELL_SIZE in style.sh), so the divider moves by about a tenth of the window.
-  if [[ -z $cw && -n $OPS_QUERY_CELL_SIZE && -t 0 && -t 1 ]]; then
-    print -rn -- "$OPS_QUERY_CELL_SIZE" > "$tty"
-    read -rs -t 0.3 -d t reply < "$tty" && cw=${reply##*;}
-  fi
-  [[ $cw == <1-> ]] && amount=$(( COLUMNS * cw / 10 ))
-  cmd="${(q)node_bin} ${(q)OPS_DIR}/morse.mjs console"
-  id=$(osascript -e "tell application \"Ghostty\"
-  set opsTerminal to first terminal whose tty is $(_ops_as_string "$tty")
-  set consoleTerminal to split opsTerminal direction right with configuration {initial working directory:$(_ops_as_string "${ORBIT_MAIN:-$PWD}"), command:$(_ops_as_string "$cmd"), environment variables:{$(_ops_as_string "ORBIT_MORSE_PEER_TTY=$tty")}}
-  if $amount > 0 then perform action $(_ops_as_string "resize_split:right,$amount") on consoleTerminal
-  focus opsTerminal
-  return id of consoleTerminal
-end tell" 2>/dev/null) || return 1
-  [[ -n $id ]] || return 1
-  mkdir -p -- "${file:h}" && print -r -- "$id" > "$file"
-}
-
-# _ops_morse_focus: focus the console's split (m in Ops, and the MORSE row's open); status 1 when there is none, and
-# a record of one that has closed is dropped.
-_ops_morse_focus() {
-  local file id
-  file=$(_ops_morse_split_file)
-  [[ -r $file ]] && id=$(<$file) && [[ -n $id ]] || return 1
-  command -v osascript >/dev/null || return 1
-  osascript -e "tell application \"Ghostty\" to focus (first terminal whose id is $(_ops_as_string "$id"))" >/dev/null 2>&1 && return 0
-  rm -f -- "$file"
-  return 1
-}
-
-# Direct interactive Morse calls bypass _ops_run's output pipe. Keep operator settings,
-# repairing only the four flags needed by the command and the menu on its return.
-_ops_morse_terminal() {
-  local morse_tty='' morse_rc=0
-  if [[ -t 0 && -t 1 ]]; then
-    stty opost onlcr icanon echo 2>/dev/null </dev/tty
-    morse_tty=$(stty -g 2>/dev/null </dev/tty)
-  fi
-  {
-    (cd "$ORBIT_MAIN" && "$@")
-    morse_rc=$?
-  } always {
-    [[ -n $morse_tty ]] && stty "$morse_tty" 2>/dev/null </dev/tty
-  }
-  return $morse_rc
-}
-
-# _ops_morse_open [discovery-file]: the console beside Ops when it is there, else here, full height, from the main checkout (as respond is).
-_ops_morse_open() {
-  local discovery=''
-  [[ -n $1 && -f $1 && -r $1 ]] && discovery=$1
-  _ops_morse_focus || ORBIT_MORSE_DISCOVERY="$discovery" _ops_morse_terminal node "$OPS_DIR/morse.mjs" console || _ops_morse_failed
-}
-
-# _ops_morse_failed: keep a refusal or a transfer status visible before the menu paints over it.
-# Wait for a key, as a failed action's toast does. A key already waiting is not the answer.
-_ops_morse_failed() {
-  local k
-  _ops_drain
-  print -n -- "  ${OPS_DIM}press any key for the menu${OPS_RESET}"
-  read -s -k 1 k
-  print
-  _ops_drain
-}
-
-# _ops_morse_host start|stop: the MORSE row's ctrl-s and ctrl-x (docs/OPS-MENU.md, "Morse"; T-MWRO4WZKCKM5). After a
-# one-line confirm in the operator's own terminal, start the host in the background or stop it (workers and the
-# journal stay), from the main checkout, as the console and respond run. No answer, or any key but y, does nothing.
-_ops_morse_host() {
-  local ask
-  case $1 in
-    start) ask='Start Morse in the background? [y/N] ' ;;
-    stop) ask='Stop the Morse host? Workers and the journal stay. [y/N] ' ;;
-    *) return 1 ;;
-  esac
-  if ! read -q -u 0 "?$ask"; then print; return 0; fi
-  print
-  (cd "$ORBIT_MAIN" && node "$OPS_DIR/morse.mjs" "$1")
-}
-
 # _ops_pane_width: the preview's width in columns, FZF_PREVIEW_COLUMNS as fzf gives it in the shared style's
 # wide layout: 62% of the width inside the frame, less the pane's left border and gap (measured with fzf
 # 0.74.4 through ops_fzf --size wide). With no terminal, zsh's COLUMNS is 0: then a 120-column one.
@@ -762,15 +641,7 @@ _ops_local_collect() {
   _backlog_pane "$c" > "$c/pane.__backlog__" 2>&1
   _ops_preview __memory__ "$c" > "$c/pane.__memory__" 2>&1
   _ghostty_tabs --identities > "$c/tabs" 2>/dev/null || rm -f "$c/tabs"
-  # Morse's notifications go to this pane's own terminal, so a click lands on Ops; the record of what was sent outlives
-  # the cache, so a restart repeats none (ops/for_you.mjs notifyMorse). Only where Morse is on, and only on a terminal.
-  local notify_tty='' notify_file=''
-  if [[ -n $ORBIT_MORSE_ENABLED && -n $TTY && -w $TTY ]]; then
-    notify_tty=$TTY
-    notify_file="$HOME/Library/Caches/orbit/morse-notified.${${ORBIT_MAIN//\//_}#_}.json"
-    mkdir -p -- "${notify_file:h}"
-  fi
-  OPS_MORSE_NOTIFY_TTY=$notify_tty OPS_MORSE_NOTIFY_FILE=$notify_file node "$OPS_DIR/for_you.mjs" local "$c" "$captured" "$_OPS_TABS" "$ORBIT_MAIN" || return 1
+  node "$OPS_DIR/for_you.mjs" local "$c" "$captured" "$_OPS_TABS" "$ORBIT_MAIN" || return 1
   _ops_preview __worktrees__ "$c" > "$c/pane.__worktrees__" 2>&1
 }
 
@@ -813,7 +684,7 @@ _ops_cache_build() {
   local c=$1 k local_pid='' remote_pid='' stage='' now local_at=0 remote_at=0 expired=0 pane_size=''
   export FZF_PREVIEW_COLUMNS=$(_ops_pane_width)
   mkdir -p "$c/tmp" && export TMPDIR=$c/tmp   # temp files go with the cache when the menu stops this job
-  { for k in __brainstorm__ __mint__ __terminal__ __refresh__ __yolo__ __diagrams__; do _ops_cache_put "$c" $k; done; _ops_aristotle_put "$c"; _ops_morse_put "$c"; } &   # EINSTEIN: _ops_einstein_watch
+  { for k in __brainstorm__ __mint__ __terminal__ __refresh__ __yolo__ __diagrams__; do _ops_cache_put "$c" $k; done; _ops_aristotle_put "$c"; } &   # EINSTEIN: _ops_einstein_watch
   # DRAIN-TRIAL: DRAIN's row and pane are built once as the menu opens, as UNBLOCK's are. PROGRAMS polls its pane every
   # _OPS_CHAIN_POLL seconds; decide after the first real drain whether DRAIN needs a poll too, and at what interval.
   for k in __unblock__ __drain__; do { _ops_cache_put "$c" $k; _ops_menu_state "$c" >/dev/null; } & done   # the rows get their counts
@@ -1561,24 +1432,13 @@ ops() {
     path=("$HOME/.config/orbit/cli-bin" "${path[@]}")
   fi
   local -x FORCE_COLOR=${FORCE_COLOR-1}   # cache builders and fzf children render for this terminal
-  local sel binds='' missing help=0 attention_target='' morse_id morse_host morse_discovery=''
-  local -a morse_binds
+  local sel binds='' missing help=0 attention_target=''
   typeset -ga _OPS_LAST; _OPS_LAST=()   # a fresh ops starts with no result line; the loop keeps it
-  _ops_morse_split   # the Morse console beside Ops, where it can open (_ops_morse_split says when)
   while true; do
     source "$OPS_DIR/agents.zsh" --defer-project-load   # pick up edits without restarting the shell (never needs exec zsh)
     _orbit_here || return 1
     _ops_cache_start || return 1
     binds=$(_ops_menu_bindings "$_OPS_CACHE")
-    # m focuses the Morse console (its split, else here full height); only where Morse is on.
-    [[ -n $ORBIT_MORSE_ENABLED ]] && binds+=",m:execute(source ${(q)OPS_DIR}/agents.zsh; _ops_morse_open ${(q)_OPS_CACHE}/backlog/live.json)"
-    # ctrl-s and ctrl-x on the MORSE row start and stop the host, each after a confirm once the menu has closed
-    # (_ops_morse_host below); on any other row they do nothing. Only where Morse is on.
-    rm -f "$_OPS_CACHE/morse.host"
-    morse_binds=()
-    [[ -n $ORBIT_MORSE_ENABLED ]] && morse_binds=(
-      --bind="ctrl-s:transform:[ {1} = __morse__ ] && echo start >| ${(q)_OPS_CACHE}/morse.host && echo accept"
-      --bind="ctrl-x:transform:[ {1} = __morse__ ] && echo stop >| ${(q)_OPS_CACHE}/morse.host && echo accept")
     help=0; (( $+functions[_ops_help] )) && help=1
     # p pretypes a row's hand-run command (ops/pretype.mjs): the rows that have one, for the footer's p hint
     rm -f "$_OPS_CACHE/pretype.pick"
@@ -1597,26 +1457,12 @@ ops() {
           --bind="p:transform:node ${(q)OPS_DIR}/pretype.mjs pick ${(q)_OPS_CACHE} {1}" \
           --bind="focus:transform-footer:awk -F '\t' -v k={1} -v h=\"\$OPS_FZF_HINTS\" '\$1 == k { f = 1 } END { print f ? h \" · p pretype\" : h }' ${(q)_OPS_CACHE}/pretype.tsv" \
           --bind="?:execute(source ${(q)OPS_DIR}/agents.zsh; _ops_help {1})" \
-          "${morse_binds[@]}" \
           < "$_OPS_CACHE/menu.on")
     # p: the row's command goes on the next prompt to read, edit and submit; nothing runs, and the menu is left
     if _ops_pretype "$_OPS_CACHE"; then _ops_cache_stop; _ops_terminal; return 0; fi
-    # ctrl-s or ctrl-x on MORSE: start or stop the host after its confirm, then the menu opens again
-    if [[ -r $_OPS_CACHE/morse.host ]]; then
-      morse_host=$(<"$_OPS_CACHE/morse.host"); rm -f "$_OPS_CACHE/morse.host"
-      _ops_cache_stop; _ops_morse_host "$morse_host"; continue
-    fi
     missing=$(awk -F '\t' -v k="${sel%%$'\t'*}" '$1 == k {print $2}' "$_OPS_CACHE/unavailable")
     attention_target=''
     [[ $sel == __for_you_agent_* ]] && attention_target=$(node "$OPS_DIR/for_you.mjs" target "$_OPS_CACHE" "${sel%%$'\t'*}")
-    # The row outlives this cache; keep only its discovery file, with its age intact for the panel's stale warning.
-    morse_discovery=''
-    if [[ ${sel%%$'\t'*} == __morse__ && -z $missing && -f $_OPS_CACHE/backlog/live.json && -r $_OPS_CACHE/backlog/live.json ]]; then
-      morse_discovery=$(mktemp "${TMPDIR:-/tmp}/ops-morse-discovery.XXXXXX")
-      if [[ -n $morse_discovery ]] && ! cp -p "$_OPS_CACHE/backlog/live.json" "$morse_discovery"; then
-        rm -f -- "$morse_discovery"; morse_discovery=''
-      fi
-    fi
     _ops_cache_stop   # the actions change what the panes show: the next open builds them again
     if [[ -n $missing ]]; then print -r -- "Unavailable: configure $missing (docs/CONFIG.md)."; continue; fi
     case ${sel%%$'\t'*} in
@@ -1627,24 +1473,12 @@ ops() {
         else print 'Attention snapshot unavailable; refresh and use its existing terminal.'; fi ;;
       __for_you_mq__) _ops_mq_view ;;
       __for_you_memory__) _ops_run MEMORY _ops_memory ;;
-      __for_you_morse_attention__) _ops_run MORSE node "$OPS_DIR/morse.mjs" status ;;
-      __for_you_morse_*__)   # a Morse question or transfer: its id is the row's (ops/for_you.mjs morseItemId)
-        morse_id=${${sel%%$'\t'*}#__for_you_morse_}
-        # respond is the panel's picker: it runs on the terminal as open does, never through the logging pipe, from the
-        # main checkout, so it reads the journal the row came from (ops/for_you.mjs morseSource reads $ORBIT_MAIN's)
-        # A transfer prints status instead of opening the picker: keep it readable even on success.
-        if ! _ops_morse_terminal node "$OPS_DIR/morse.mjs" respond "${morse_id%__}" || [[ $morse_id == tr-* ]]; then
-          _ops_morse_failed
-        fi ;;
       __pull__) _ops_run "PULL $ORBIT_BASE" _ops_pull ;;
       __update__) _ops_run "UPDATE Orbit" "$ORBIT_HOME/bin/orbit" update ;;
       __rollback__) _ops_run "ROLL BACK Orbit" _ops_rollback ;;
       __worktrees__) _wt_view ;;   # a viewer: opening it removes nothing; its c key runs CLEAN UP
       __einstein__) _ops_einstein ;;
       __aristotle__) _ops_aristotle ;;
-      __morse__)   # enter: the console (its split, else here full height), from the main checkout, in every host state
-        { _ops_morse_open "$morse_discovery"
-        } always { [[ -n $morse_discovery ]] && rm -f -- "$morse_discovery"; } ;;
       __brainstorm__) _ops_run 'SEEDLING (brainstorm)' _wt_brainstorm ;;
       __mint__) _ops_run MINT _wt_mint ;;
       __backlog__) _ops_run BACKLOG _ops_backlog ;;

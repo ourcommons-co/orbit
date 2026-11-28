@@ -32,7 +32,6 @@
   "landing": { "authority": "agents", "direct": "when-idle" },
   "yolo": { "migrations": "none" },
   "drain": { "grant": { "file": "batches/DRAIN-GRANT.md", "terms": { "atMost": { "workers": 2 } } }, "note": "batches/DRAIN-NOTE.md" },
-  "morse": { "enabled": true, "stage": "transfer" },
   "commands": {
     "mint": "node ops/backlog_mint.mjs",
     "mintBrief": "node ops/backlog_mint_brief.mjs",

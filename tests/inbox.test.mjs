@@ -281,29 +281,22 @@ test('the brief tells each harness how its notices come: a hook, prose, or not a
   assert.deepEqual(INBOX_DELIVERY, { claude: 'hook', codex: 'prose', mirror: 'none', antigravity: 'none' });
 });
 
-test('the brief says help and clarify open a question where Morse is on, and a note is status', (t) => {
+test('the brief says help and clarify go to the drain log and report, and a note is status', (t) => {
   const repo = realpathSync(mkdtempSync(join(tmpdir(), 'inbox-brief-')));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   mkdirSync(join(repo, '.orbit'));
   const row = { id: 'T-7K3M9P2Q4R5W', title: 'Fixture', status: 'TODO', owner: 'agent', acceptance_criteria: [] };
   for (const setting of [true, false, 'malformed']) {
-    const enabled = setting === true;
-    writeFileSync(join(repo, '.orbit', 'config.json'), setting === 'malformed' ? '{' : JSON.stringify({ orbit: 1, name: 'fixture', morse: { enabled } }));
+    writeFileSync(join(repo, '.orbit', 'config.json'), setting === 'malformed' ? '{' : JSON.stringify({ orbit: 1, name: 'fixture', morse: { enabled: setting } }));
     for (const mode of ['claude', 'codex', 'mirror']) {
       const r = spawnExited(process.execPath, [join(ROOT, 'ops', 'task_brief.mjs'), row.id, mode, repo, 'feat/x', repo, '', 'inside', 'headless'],
         { input: JSON.stringify({ data: [row] }), encoding: 'utf8', env: withoutOrbitEnv() });
       assert.equal(r.status, 0, r.stderr);
       if (mode === 'mirror') { assert.doesNotMatch(r.stdout, /## Run inbox/); continue; }
       const section = r.stdout.split('## Run inbox\n')[1]?.split('\n\n## ')[0];
-      assert.ok(section, `${mode}, Morse ${setting}`);
-      if (enabled) {
-        assert.match(section, /`help` and `clarify` open a question that waits for an answer and may reach the operator/);
-        assert.match(section, /answer comes back as a notice in this run's inbox/);
-        assert.doesNotMatch(section, /nobody answers/);
-      } else {
-        assert.match(section, /nobody answers during the run/);
-        assert.doesNotMatch(section, /open a question/);
-      }
+      assert.ok(section, `${mode}, legacy morse ${setting}`);
+      assert.match(section, /nobody answers during the run/);
+      assert.doesNotMatch(section, /open a question/);
       assert.match(section, /orbit inbox send status/);
       assert.match(section, /a note nobody has to answer \(progress, a handover note, work left for an operator's route\)/);
       assert.match(section, /never an approval/);

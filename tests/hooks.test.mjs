@@ -35,7 +35,7 @@ test("every script hooks.json runs is committed executable", () => {
   const { hooks } = JSON.parse(readFileSync(join(DIR, "../../plugin/hooks/hooks.json"), "utf8"));
   const scripts = [...new Set(Object.values(hooks).flat().flatMap((entry) => entry.hooks)
     .map((hook) => hook.command.match(/^"\$\{CLAUDE_PLUGIN_ROOT\}\/(hooks\/[^"]+)"/)?.[1]).filter(Boolean))].sort();
-  assert.ok(scripts.includes("hooks/morse.mjs"), `hooks.json commands not parsed: ${scripts}`);
+  assert.ok(scripts.includes("hooks/rule-bypass-guard.mjs"), `hooks.json commands not parsed: ${scripts}`);
   const r = spawnExited("git", ["ls-files", "-s", "--", ...scripts.map((script) => `plugin/${script}`)], { cwd: join(DIR, "../.."), encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   const modes = Object.fromEntries(r.stdout.trim().split("\n").map((line) => [line.split("\t")[1], line.split(" ")[0]]));

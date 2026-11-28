@@ -42,11 +42,6 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/pack-delivery.mjs\"",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/morse.mjs\"",
-            "timeout": 15
           }
         ]
       },
@@ -65,11 +60,6 @@
       {
         "matcher": "",
         "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/morse.mjs\"",
-            "timeout": 15
-          },
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/worktree-release.mjs\"",
@@ -142,16 +132,6 @@
             "timeout": 5
           }
         ]
-      },
-      {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/morse.mjs\"",
-            "timeout": 120
-          }
-        ]
       }
     ],
     "PostToolUse": [
@@ -162,11 +142,6 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/inbox-delivery.mjs\"",
             "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/morse.mjs\"",
-            "timeout": 15
           }
         ]
       },
@@ -199,11 +174,6 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/inbox-delivery.mjs\"",
             "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/morse.mjs\"",
-            "timeout": 15
           }
         ]
       },
@@ -235,11 +205,6 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/inbox-delivery.mjs\"",
             "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/morse.mjs\"",
-            "timeout": 15
           }
         ]
       }
