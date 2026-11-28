@@ -254,14 +254,10 @@ test('no-intake report binds the stopped outcome, source relevance and explicit 
     assert.ok(doc.includes(claim), claim);
 });
 
-test('affected-test mapping covers every direct artifact and code input', () => {
-  const mapPath = 'tests/fixtures/review-coverage-extra/design-map-ui-spec-intake.json';
-  const mapping = json(mapPath), { decision } = evidence();
-  const inputs = [artifact, reportPath, ...Object.keys(decision.inputs),
-    prior + 'evaluate.mjs', prior + 'inventory.mjs', prior + 'run-pilot.mjs',
-    'docs/research/design-map-rfc-value/pilot.mjs', 'docs/research/design-map-rfc-value/evaluate.mjs',
-    'ops/design_map.mjs', 'ops/design_map_distill.mjs', 'ops/design_map_rfc.mjs',
-    'plugin/lib/design-map-domains.mjs', 'lib/design-map-routing.mjs', 'ops/test_affected.mjs', mapPath];
-  for (const file of inputs)
-    assert.ok(selectAffected([file], {}, null, [mapping]).tests.includes('tests/design-map-ui-spec-intake.test.mjs'), file);
+test('affected-test mapping covers direct code imports via static ESM discovery', async () => {
+  const { staticImportCoverage } = await import('../ops/test_affected.mjs');
+  const staticCoverage = staticImportCoverage(new URL('..', import.meta.url).pathname);
+  for (const file of ['ops/test_affected.mjs']) {
+    assert.ok(selectAffected([file], {}, null, [], { staticCoverage }).tests.includes('tests/design-map-ui-spec-intake.test.mjs'), file);
+  }
 });

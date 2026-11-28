@@ -1,5 +1,0 @@
-{
-  "tests/helpers/trash-recovery.mjs": "tests/ops-worktrees.test.mjs",
-  "tests/helpers/owned-processes.mjs": "tests/ops-worktrees.test.mjs",
-  "tests/helpers/resident-cleanup.mjs": "tests/ops-worktrees.test.mjs"
-}

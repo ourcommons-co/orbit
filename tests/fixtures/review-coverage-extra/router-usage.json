@@ -1,6 +1,0 @@
-{
-  "ops/tokens.mjs": "tests/router-usage.test.mjs",
-  "lib/router/budget.mjs": "tests/router-usage.test.mjs",
-  "ops/for_you.mjs": "tests/router-usage.test.mjs",
-  "lib/router/jev-meter.mjs": "tests/router-usage.test.mjs"
-}

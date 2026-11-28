@@ -1,6 +1,0 @@
-{
-  "lib/lane-outcomes.mjs": "tests/ops-tooling.test.mjs",
-  "ops/dispatch_tab.mjs": "tests/ops-tooling.test.mjs",
-  "ops/dispatch_headless.mjs": "tests/lane-outcomes.test.mjs",
-  "lib/state-record.mjs": "tests/lane-outcomes.test.mjs"
-}

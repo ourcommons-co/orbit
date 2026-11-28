@@ -1,8 +1,0 @@
-{
-  "ops/design_map_maps.mjs": "tests/design-map-library-sections.test.mjs",
-  "ops/design_map_segment.mjs": "tests/design-map-library-sections.test.mjs",
-  "ops/design_map_sections.mjs": "tests/design-map-library-sections.test.mjs",
-  "tests/helpers/child-status.mjs": "tests/design-map-library-sections.test.mjs",
-  "tests/helpers/ops-fixture.mjs": "tests/design-map-library-sections.test.mjs",
-  "tests/helpers/hermetic-git.mjs": "tests/design-map-library-sections.test.mjs"
-}

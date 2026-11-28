@@ -1,3 +1,0 @@
-{
-  "chain/launch.mjs": ["tests/launch-agent.test.mjs", "tests/program-check.test.mjs", "tests/program-state.test.mjs"]
-}

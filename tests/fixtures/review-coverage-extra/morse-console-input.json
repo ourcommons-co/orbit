@@ -1,8 +1,0 @@
-{
-  "ops/markdown_view.mjs": [
-    "tests/morse-console.test.mjs"
-  ],
-  "tests/helpers/ops-menu-pty.mjs": [
-    "tests/ops-morse.test.mjs"
-  ]
-}

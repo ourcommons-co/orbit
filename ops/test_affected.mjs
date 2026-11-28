@@ -1,5 +1,6 @@
-// Read-only local test selection. The runtime roots match tests/review-inventory.test.mjs;
-// a project's coverage map can additionally name files outside those roots.
+// Read-only local test selection. Runtime roots match tests/review-inventory.test.mjs;
+// static ESM import discovery maps test files to their transitive runtime and helper dependencies,
+// while tests/fixtures/review-coverage.json supplies overrides for shell scripts and non-ESM files.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
@@ -7,30 +8,19 @@ import { fileURLToPath } from 'node:url';
 import { readConfig, mainCheckout, validBranch } from '../plugin/lib/config.mjs';
 
 const MAP = 'tests/fixtures/review-coverage.json';
-// Further tests that also read a file, one test or a list per row: a second map, so an older `orbit test affected`
-// that reads only MAP, and requires one test per row there, keeps working on a checkout that has it.
-// The extra rows' own form: a directory of small maps, unioned, so pull requests that each add a file never conflict
-// and two that name one path both select.
+// Optional directory of small override maps (retained for adopter compatibility; Orbit itself uses static ESM tracing).
 const EXTRA_DIR = 'tests/fixtures/review-coverage-extra';
 const runtime = /^(?:install\.sh$|(?:bin|ops|chain|lib|plugin|claude|codex|zsh|\.githooks)\/)/;
 const testFile = /^tests\/.+\.test\.[cm]?[jt]sx?$/;
-// Every unit edits task files (it closes its task, mints found work), and the map's keys are runtime files, so a
-// rule, not a row, selects the lint for a change under backlog.dir; a project without this test selects nothing.
 const BACKLOG_LINT = 'tests/backlog-lint.test.mjs';
-// Static safety discovers sources independently of the maps, so mapped edits need it as well as new files.
 const STATIC_SAFETY = 'tests/static-safety.test.mjs';
 const TEST_SCANNERS = Object.freeze(['tests/review-inventory.test.mjs', 'tests/child-status.test.mjs', STATIC_SAFETY, 'tests/no-clock-coordination.test.mjs',
   'tests/env-isolation.test.mjs', 'tests/chain-env-isolation.test.mjs']);
-// The pull-request pre-screen (.github/workflows/test.yml) always runs these: the repository-wide rules a selection
-// from changed paths cannot reach, and the two CLIs most changes pass through.
+// The pull-request pre-screen (.github/workflows/test.yml) always runs these repository-wide guards and core CLIs.
 export const PRESCREEN_FLOOR = Object.freeze(['tests/review-inventory.test.mjs', 'tests/child-status.test.mjs', STATIC_SAFETY,
   'tests/no-clock-coordination.test.mjs', BACKLOG_LINT, 'tests/scan.test.mjs', 'tests/env-isolation.test.mjs',
   'tests/operator-docs.test.mjs', 'tests/backlog-cli.test.mjs', 'tests/harnesses.test.mjs']);
-// A change to the workflow that defines the pre-screen is not judged by the pre-screen alone.
 const PRESCREEN_WORKFLOW = '.github/workflows/test.yml';
-// The job's bound is 25 minutes, with about a minute of setup. The runner has two CPUs, so node runs one file at a time
-// and the selection takes the sum of its files' times. The three shards finish in about 22 minutes, so past this budget
-// one runner is no faster than the matrix; a selection it cannot finish would time out on every push, which no fix could clear.
 export const PRESCREEN_BUDGET_MS = 1_200_000;
 const TIMINGS = 'tests/fixtures/ci-timings.json';
 
@@ -44,35 +34,123 @@ export function referencesJev(file, text) {
     && /experiments\/jev|jev\/cli\.mjs/.test(text);
 }
 
+// Mask comments and regexps while keeping string literals intact so import specifiers are never blanked.
+function stripNonImportNoise(source) {
+  return source.replace(
+    /\/\/[^\n]*|\/\*[\s\S]*?\*\/|(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/(?:\\[^\r\n]|\[(?:\\.|[^\]\\\r\n])*\]|[^/\\[\r\n])+\/[dgimsuvy]*/g,
+    (m, quote) => (quote ? m : ' '.repeat(m.length)),
+  );
+}
+
+const RELATIVE_IMPORT = /(?<![\w$.])(?:(?:import|export)\s+(?:[\w$*{},\s]+\s+from\s+)?['"](\.\.?\/[^'"]+)['"]|import\s*\(\s*['"](\.\.?\/[^'"]+)['"]\s*[,)])/g;
+const OPS_SPAWN = /\bops\/[\w.-]+\.mjs\b/g;
+const OPS_JOIN_SPAWN = /\bjoin\(\s*OPS\s*,\s*['"]([\w.-]+\.mjs)['"]\s*\)/g;
+
+/** Direct relative ESM specifiers resolved to repo-relative POSIX paths for one JS/MJS file. */
+export function extractRelativeImports(source, selfPath) {
+  const clean = stripNonImportNoise(source);
+  const out = [];
+  for (const m of clean.matchAll(RELATIVE_IMPORT)) {
+    const spec = m[1] || m[2];
+    if (!spec || spec.includes('..') && !spec.startsWith('.')) continue;
+    const resolved = posix.normalize(posix.join(posix.dirname(selfPath), spec));
+    if (!resolved.startsWith('..')) out.push(resolved);
+  }
+  return out;
+}
+
+/** Collect test files under `tests/` recursively (skipping fixtures and node_modules). */
+function walkTestFiles(root, dir = 'tests', out = []) {
+  const full = join(root, dir);
+  if (!existsSync(full)) return out;
+  for (const entry of readdirSync(full, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'fixtures' || entry.name === '.git') continue;
+    const rel = posix.join(dir, entry.name);
+    if (entry.isDirectory()) walkTestFiles(root, rel, out);
+    else if (testFile.test(rel)) out.push(rel);
+  }
+  return out;
+}
+
+/**
+ * Discover static ESM import coverage: returns `{ [repoRelPath]: string[] }` mapping every imported
+ * runtime/helper/script module (transitively up to `maxDepth`) to the tests that import it.
+ */
+export function staticImportCoverage(root, { maxDepth = 4 } = {}) {
+  const tests = walkTestFiles(root).sort();
+  const importCache = new Map();
+  const importsOf = (rel) => {
+    if (importCache.has(rel)) return importCache.get(rel);
+    const full = join(root, rel);
+    let list = [];
+    if (existsSync(full) && /\.[cm]?[jt]sx?$/.test(rel)) {
+      try { list = extractRelativeImports(readFileSync(full, 'utf8'), rel).filter(p => existsSync(join(root, p))); }
+      catch { list = []; }
+    }
+    importCache.set(rel, list);
+    return list;
+  };
+  const coverage = new Map();
+  const add = (target, t) => {
+    let set = coverage.get(target);
+    if (!set) { set = new Set(); coverage.set(target, set); }
+    set.add(t);
+  };
+  for (const t of tests) {
+    // Also detect direct ops/*.mjs script spawns in tests so CLI spawn tests auto-select without JSON maps.
+    try {
+      const src = stripNonImportNoise(readFileSync(join(root, t), 'utf8'));
+      for (const m of src.matchAll(OPS_SPAWN)) {
+        if (existsSync(join(root, m[0]))) add(m[0], t);
+      }
+      for (const m of src.matchAll(OPS_JOIN_SPAWN)) {
+        const rel = `ops/${m[1]}`;
+        if (existsSync(join(root, rel))) add(rel, t);
+      }
+    } catch { /* unreadable test skipped */ }
+    const seen = new Set([t]);
+    let frontier = importsOf(t);
+    for (let depth = 1; depth <= maxDepth && frontier.length; depth++) {
+      const next = [];
+      for (const dep of frontier) {
+        if (seen.has(dep)) continue;
+        seen.add(dep);
+        add(dep, t);
+        if (depth < maxDepth) next.push(...importsOf(dep));
+      }
+      frontier = next;
+    }
+  }
+  return Object.fromEntries([...coverage.entries()].map(([k, v]) => [k, [...v].sort()]));
+}
+
 /** Select from repository-relative paths; filesystem/deletion handling belongs to the caller. */
-export function selectAffected(changed, coverage, previous = null, extra = [], { backlogDir = null } = {}) {
+export function selectAffected(changed, coverage, previous = null, extra = [], { backlogDir = null, staticCoverage = null } = {}) {
   const tests = new Set(), unmapped = new Set();
   const backlog = backlogDir ? `${posix.normalize(backlogDir).replace(/\/+$/, '')}/` : null;
+  const allMaps = [previous, coverage, staticCoverage, ...extra];
   for (const file of changed) {
     if (testFile.test(file)) {
       tests.add(file);
-      // The R16 doc-read guard reads every tracked test, including ones without map rows, and these scanners hold
-      // a rule over every test file (raw runners, inherited PATH and fixture repositories, wall-clock pauses, an
-      // inherited process.env, CHAIN_* cleared before a chain import).
       for (const scanner of TEST_SCANNERS) tests.add(scanner);
     }
     if (backlog && file.startsWith(backlog)) tests.add(BACKLOG_LINT);
     if (runtime.test(file)) tests.add(STATIC_SAFETY);
-    // Every extra map is read by these tests, including new maps without a row naming themselves.
     if (file.startsWith(`${EXTRA_DIR}/`)) {
-      for (const reader of ['tests/review-inventory.test.mjs', 'tests/operator-docs.test.mjs',
-        'tests/ops-test-affected.test.mjs', 'tests/test-affected.test.mjs']) tests.add(reader);
+      for (const reader of ['tests/review-inventory.test.mjs', 'tests/ops-test-affected.test.mjs', 'tests/test-affected.test.mjs']) {
+        tests.add(reader);
+      }
     }
-    // The docs test walks every chain module recursively; exact-path rows cannot cover the next new module.
-    // Its filter is the name ending in .mjs alone, so a bare chain/.mjs is read too.
-    if (/^chain\/.*\.mjs$/.test(file)) tests.add('tests/operator-docs.test.mjs');
-    // Its link check also reads README and every Markdown doc, including new docs without map rows.
-    if (file === 'README.md' || /^docs\/.*\.md$/.test(file)) tests.add('tests/operator-docs.test.mjs');
-    for (const map of [previous, coverage, ...extra]) {
+    // Structural doc checks cover README, top-level docs/*.md (excluding docs/research/** & docs/superpowers/**), bin/orbit and .orbit/config.json.
+    if (file === 'README.md' || /^docs\/[^/]+\.md$/.test(file) || file === 'bin/orbit' || file === '.orbit/config.json') {
+      tests.add('tests/operator-docs.test.mjs');
+    }
+    for (const map of allMaps) {
       if (map && Object.hasOwn(map, file)) for (const covering of [map[file]].flat()) tests.add(covering);
     }
-    if (!(coverage && Object.hasOwn(coverage, file))
-      && (runtime.test(file) || (previous && Object.hasOwn(previous, file)))) unmapped.add(file);
+    const mappedNow = (coverage && Object.hasOwn(coverage, file))
+      || (staticCoverage && Object.hasOwn(staticCoverage, file));
+    if (!mappedNow && (runtime.test(file) || (previous && Object.hasOwn(previous, file)))) unmapped.add(file);
   }
   return { tests: [...tests].sort(), unmapped: [...unmapped].sort() };
 }
@@ -94,7 +172,7 @@ function parseMap(text, { lists = false } = {}) {
 /** Each *.json file a listing of EXTRA_DIR names, by name. */
 const extraPaths = names => names.filter(name => name.endsWith('.json')).sort().map(name => `${EXTRA_DIR}/${name}`);
 
-/** A working tree's extra maps, in extraPaths order; an absent file or directory adds none. */
+/** A working tree's optional extra maps, in extraPaths order; an absent file or directory adds none. */
 export function extraMaps(root) {
   let names = [];
   try { names = readdirSync(join(root, EXTRA_DIR)); }
@@ -145,8 +223,6 @@ export function affectedTests({ cwd = process.cwd(), base } = {}) {
   let coverage = null, previous = null;
   try {
     coverage = parseMap(readFileSync(join(root, MAP), 'utf8'));
-    // Inventory requires removing deleted runtime rows. Preserve their old dependents, and both
-    // targets of a changed mapping, while a project with no current map still gets changed tests only.
     if (git(root, 'ls-tree', '--name-only', fork, '--', MAP).trim()) {
       previous = parseMap(git(root, 'show', `${fork}:${MAP}`));
     }
@@ -154,8 +230,8 @@ export function affectedTests({ cwd = process.cwd(), base } = {}) {
     if (e.code !== 'ENOENT') throw new Error(`${MAP}: ${e.message}`);
   }
   const backlogDir = typeof config?.backlog?.dir === 'string' ? config.backlog.dir : null;
-  const selected = selectAffected(changed, coverage, previous, readExtra(root, fork), { backlogDir });
-  // A text reference can appear at any path. Read only changed working files; deletion and binary data add none.
+  const staticCoverage = staticImportCoverage(root);
+  const selected = selectAffected(changed, coverage, previous, readExtra(root, fork), { backlogDir, staticCoverage });
   for (const file of changed) {
     let text;
     try { text = readFileSync(join(root, file), 'utf8'); } catch { continue; }
@@ -166,9 +242,7 @@ export function affectedTests({ cwd = process.cwd(), base } = {}) {
   }
   return {
     ...selected,
-    // Deleted tests (including a removed map target) cannot be run by node.
     tests: selected.tests.filter(file => existsSync(join(root, file))),
-    // Removing an old runtime row is normal only when the file itself was removed.
     unmapped: selected.unmapped.filter(file => existsSync(join(root, file))
       || !(previous && Object.hasOwn(previous, file))),
     mapAbsent: coverage === null,
@@ -213,7 +287,6 @@ export function main(argv) {
   if (command === 'prescreen') {
     const plan = prescreen({ base });
     for (const reason of plan.reasons) console.error(`test affected: ${reason}`);
-    // Key=value lines, for the scope job to append to $GITHUB_OUTPUT.
     console.log(`fall_open=${plan.fallOpen}\ntests=${JSON.stringify(plan.tests)}`);
     return;
   }

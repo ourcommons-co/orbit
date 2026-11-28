@@ -1,8 +1,0 @@
-{
-  "docs/research/design-map-consultation-ab.md": "tests/operator-docs.test.mjs",
-  "docs/research/design-map-consultation-ab/verdict.mjs": "tests/operator-docs.test.mjs",
-  "docs/research/design-map-consultation-ab/outcomes.json": "tests/operator-docs.test.mjs",
-  "docs/research/design-map-consultation-ab/use.mjs": "tests/operator-docs.test.mjs",
-  "docs/research/design-map-consultation-ab/use.json": "tests/operator-docs.test.mjs",
-  "docs/research/design-map-test-validity/power.mjs": "tests/operator-docs.test.mjs"
-}

@@ -1,4 +1,0 @@
-{
-  "chain/run.mjs": "tests/program-pm-practice.test.mjs",
-  "chain/start.mjs": "tests/program-pm-practice.test.mjs"
-}

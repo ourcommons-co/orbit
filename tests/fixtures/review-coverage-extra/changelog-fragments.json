@@ -1,8 +1,0 @@
-{
-  "AGENTS.md": "tests/changelog-fragments.test.mjs",
-  "CHANGELOG.md": "tests/changelog-fragments.test.mjs",
-  ".github/workflows/test.yml": "tests/changelog-fragments.test.mjs",
-  "tests/helpers/child-status.mjs": "tests/changelog-fragments.test.mjs",
-  "tests/helpers/hermetic-git.mjs": "tests/changelog-fragments.test.mjs",
-  "tests/helpers/ops-fixture.mjs": "tests/changelog-fragments.test.mjs"
-}

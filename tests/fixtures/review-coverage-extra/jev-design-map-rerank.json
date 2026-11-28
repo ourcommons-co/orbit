@@ -1,4 +1,0 @@
-{
-  "docs/research/design-map-jev-rerank.md": "tests/jev-design-map-rerank.test.mjs",
-  "docs/research/design-map-retrieval/queries.json": "tests/jev-design-map-rerank.test.mjs"
-}

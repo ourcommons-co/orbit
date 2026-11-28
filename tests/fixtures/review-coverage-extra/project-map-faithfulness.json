@@ -1,6 +1,0 @@
-{
-  "ops/design_map.mjs": "tests/project-map-faithfulness.test.mjs",
-  "ops/design_map_distill.mjs": "tests/project-map-faithfulness.test.mjs",
-  "ops/design_map_project.mjs": "tests/project-map-faithfulness.test.mjs",
-  "ops/design_map_segment.mjs": "tests/project-map-faithfulness.test.mjs"
-}

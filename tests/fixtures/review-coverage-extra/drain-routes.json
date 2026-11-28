@@ -1,7 +1,0 @@
-{
-  "ops/drain_routes.mjs": "tests/drain-routes.test.mjs",
-  "ops/drain.mjs": "tests/drain-routes.test.mjs",
-  "tests/fixtures/drain/gh-stub.mjs": "tests/drain-routes.test.mjs",
-  "lib/backlog-source.mjs": "tests/drain-routes.test.mjs",
-  "tests/helpers/drain-fixture.mjs": "tests/drain-routes.test.mjs"
-}

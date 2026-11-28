@@ -1,8 +1,0 @@
-{
-  "ops/design_map_maps.mjs": "tests/design-map-check-pr.test.mjs",
-  "ops/design_map_study.mjs": "tests/design-map-check-pr.test.mjs",
-  ".github/workflows/test.yml": "tests/design-map-check-pr.test.mjs",
-  ".github/workflows/design-map-pr.yml": "tests/design-map-check-pr.test.mjs",
-  "docs/DESIGN-MAP.md": "tests/design-map-check-pr.test.mjs",
-  "lib/design-map-routing.mjs": "tests/design-map-check-pr.test.mjs"
-}

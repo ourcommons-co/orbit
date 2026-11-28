@@ -1,5 +1,0 @@
-{
-  "lib/router/profiles.mjs": "tests/socrates.test.mjs",
-  "tests/helpers/practical-router.mjs": "tests/socrates.test.mjs",
-  "tests/helpers/project.mjs": "tests/socrates.test.mjs"
-}

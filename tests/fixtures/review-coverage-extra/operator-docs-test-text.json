@@ -1,8 +1,0 @@
-{
-  "tests/config.test.mjs": "tests/operator-docs.test.mjs",
-  "tests/ops-chain-watch.test.mjs": "tests/operator-docs.test.mjs",
-  "tests/program.test.mjs": "tests/operator-docs.test.mjs",
-  "tests/ready.test.mjs": "tests/operator-docs.test.mjs",
-  "tests/scan.test.mjs": "tests/operator-docs.test.mjs",
-  "tests/fixtures/review-coverage-extra/operator-docs-test-text.json": ["tests/review-inventory.test.mjs", "tests/operator-docs.test.mjs", "tests/ops-test-affected.test.mjs"]
-}

@@ -1,6 +1,0 @@
-{
-  "ops/tab_status.mjs": "tests/agent-tab-glyphs.test.mjs",
-  "ops/agents.zsh": ["tests/agent-tab-glyphs.test.mjs", "tests/ops-ui.test.mjs"],
-  "ghostty/config.ghostty": "tests/agent-tab-glyphs.test.mjs",
-  "docs/OPS-MENU.md": "tests/agent-tab-glyphs.test.mjs"
-}

@@ -1,8 +1,0 @@
-{
-  "experiments/jev/cli.mjs": "tests/jev-client.test.mjs",
-  "experiments/jev/design-map-brief-gate.mjs": "tests/jev-client.test.mjs",
-  "experiments/jev/design-map-rerank.mjs": "tests/jev-client.test.mjs",
-  "experiments/jev/design-map-rerank-fresh.mjs": "tests/jev-client.test.mjs",
-  "experiments/jev/design-map-rerank-larger.mjs": "tests/jev-client.test.mjs",
-  "docs/research/design-map-depth/audit.mjs": "tests/jev-client.test.mjs"
-}

@@ -1,0 +1,1 @@
+- Replaced the 273 hand-maintained `tests/fixtures/review-coverage-extra/*.json` files with automatic static ESM import discovery in `orbit test affected`, and narrowed `tests/operator-docs.test.mjs` to structural link/CLI/config checks (unpinning `docs/research/` from CI prose assertions; no opt-out required).

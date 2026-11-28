@@ -1,7 +1,0 @@
-{
-  "lib/status.mjs": "tests/orbit-versions.test.mjs",
-  "plugin/lib/config.mjs": "tests/orbit-versions.test.mjs",
-  "tests/helpers/child-status.mjs": "tests/orbit-versions.test.mjs",
-  "tests/helpers/hermetic-git.mjs": "tests/orbit-versions.test.mjs",
-  "tests/helpers/ops-fixture.mjs": "tests/orbit-versions.test.mjs"
-}

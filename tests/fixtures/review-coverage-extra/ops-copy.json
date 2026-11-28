@@ -1,5 +1,0 @@
-{
-  "ops/help_view.mjs": [
-    "tests/ops-ui.test.mjs"
-  ]
-}

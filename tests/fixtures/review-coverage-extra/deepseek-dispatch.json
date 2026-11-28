@@ -1,7 +1,0 @@
-{
-  "docs/ROUTER.md": "tests/operator-docs.test.mjs",
-  "lib/router/activation.mjs": "tests/dispatch-headless.test.mjs",
-  "lib/router/budget.mjs": "tests/dispatch-headless.test.mjs",
-  "lib/router/profiles.mjs": "tests/dispatch-headless.test.mjs",
-  "tests/helpers/practical-router.mjs": "tests/dispatch-headless.test.mjs"
-}
