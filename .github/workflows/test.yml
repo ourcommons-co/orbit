@@ -415,7 +415,8 @@ jobs:
   # The whole suite on macOS, twice a day and on request. A failure in a file outside the subset's list is the signal to
   # add that file (docs/REVIEW.md).
   test-macos-full:
-    timeout-minutes: 30
+    # Unsharded 376-file suite on 3-vCPU hosted macos-latest takes ~45m; keep a 60m ceiling against stuck runs.
+    timeout-minutes: 60
     needs: scope
     # With a custom CI_MACOS_RUNNER a request runs only on main; the schedule always runs on the default branch.
     if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (vars.CI_MACOS_RUNNER == '' || github.ref == 'refs/heads/main'))) && needs.scope.outputs.macos_full == 'true'

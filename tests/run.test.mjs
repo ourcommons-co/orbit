@@ -558,19 +558,27 @@ exit 3
 });
 
 test("launcher: caps the agent's subagents and processes from chain.launch, or its defaults, and a dry launch shows them", () => {
+  const effectiveCap = (want) => {
+    const r = spawnExited("bash", ["-c", 'ulimit -S -u "$1" 2>/dev/null && ulimit -S -u', "_", String(want)], { encoding: "utf8" }); // safety-allow: constant shell probe for host RLIMIT_NPROC ceiling
+    return r.status === 0 && /^\d+$/.test(r.stdout.trim()) ? r.stdout.trim() : String(want);
+  };
   const caps = (r) => [/ subagents=(\d+) subagent_depth=(\d+) processes=(\d+)$/m.exec(r.res.stdout)?.slice(1),
     /^dry-agent: limits subagents=(\d+) subagent_depth=(\d+) processes=(\d+)$/m.exec(readFileSync(path.join(r.dir, `agent-1-${r.session}.log`), "utf8"))?.slice(1)];
   const def = launchDry("caps-default");
-  assert.deepEqual(caps(def), [["5", "1", "2000"], ["5", "1", "2000"]], "the defaults reach the agent: its environment and its own ulimit -u");
+  const defProcs = effectiveCap(2000);
+  assert.deepEqual(caps(def), [["5", "1", defProcs], ["5", "1", defProcs]], "the defaults reach the agent: its environment and its own ulimit -u");
 
   const file = path.join(PROJECT, ".orbit", "config.json");
   const was = readFileSync(file, "utf8");
   try {
     const c = JSON.parse(was);
     // ulimit -u counts every process of the user, so a value below the machine's own count leaves the agent unable to fork.
-    c.chain = { ...c.chain, launch: { subagents: 2, subagentDepth: 0, processes: 1500 } };
+    // Pick a configured limit below the host's effective cap so smaller hosted macOS VMs still prove lowering.
+    const custom = Math.min(1500, Math.max(256, Number(defProcs) - 100));
+    c.chain = { ...c.chain, launch: { subagents: 2, subagentDepth: 0, processes: custom } };
     writeFileSync(file, JSON.stringify(c));
-    assert.deepEqual(caps(launchDry("caps-set")), [["2", "0", "1500"], ["2", "0", "1500"]], "the project's own values");
+    const customProcs = effectiveCap(custom);
+    assert.deepEqual(caps(launchDry("caps-set")), [["2", "0", customProcs], ["2", "0", customProcs]], "the project's own values");
   } finally { writeFileSync(file, was); }
 });
 

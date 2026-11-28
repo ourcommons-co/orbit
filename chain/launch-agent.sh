@@ -112,6 +112,8 @@ MODEL=$(kv model); BUDGET=$(kv budget_usd); PLAN=$(kv plan); BRIEF=$(kv handover
 SUBAGENTS=$(kv subagents); DEPTH=$(kv subagent_depth); PROCS=$(kv processes); STUDY=$(kv study)
 HARD=$(ulimit -H -u)
 [ "$HARD" = unlimited ] || [ "$PROCS" -le "$HARD" ] || PROCS=$HARD
+# macOS can silently clamp soft RLIMIT_NPROC to kern.maxprocperuid below ulimit -H -u (e.g. 1333 on 7 GB hosted VMs).
+if EFFECTIVE=$( (ulimit -S -u "$PROCS" 2>/dev/null && ulimit -S -u) ); then PROCS=$EFFECTIVE; fi
 
 SESSION=$(node -e 'process.stdout.write(crypto.randomUUID())')
 AGENT_LOG="$RUN_DIR/agent-$UNIT-$SESSION.log"
