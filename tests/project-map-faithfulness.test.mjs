@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { allocate, decide, gradeOf, missVerdict, opaqueId, pick, rank, renderResults, summarize, window, CORE, ENTRY_SAMPLE, GRADES,
   KIND_FLOOR, MISS_SAMPLE, RULE, SEED } from '../docs/research/project-map-faithfulness/audit.mjs';
-import { sha } from '../docs/research/design-map-faithfulness/audit.mjs';
 import { PROJECT_KINDS } from '../ops/design_map_project.mjs';
+
+const sha = s => createHash('sha256').update(s).digest('hex');
 
 const dir = 'docs/research/project-map-faithfulness';
 const read = name => readFileSync(`${dir}/${name}.json`, 'utf8');

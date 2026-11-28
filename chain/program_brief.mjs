@@ -8,7 +8,6 @@ import { loadProject } from '../plugin/lib/config.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { unattendedMintDefault } from './program-check.mjs';
 import { TEMPLATE_POINTER } from '../ops/templates.mjs';
-import { designMapBrief } from '../lib/design-map-brief.mjs';
 import { programDir, programsDir } from './program-paths.mjs';
 
 export function workspace(p, date = new Date().toISOString().slice(0, 10)) {
@@ -23,15 +22,11 @@ export function workspace(p, date = new Date().toISOString().slice(0, 10)) {
 export function programBrief(p, { branch, worktree, program = null }) {
   const file = p.chain?.briefs?.program ? path.join(p.main, p.chain.briefs.program) : path.join(import.meta.dirname, 'briefs', 'PROGRAM.md');
   const mintDefault = unattendedMintDefault(p.chain?.programGrant);
-  // A program enrolled in a design-map study keeps the map out of its planner's brief in both arms.
-  const study = program && existsSync(path.join(programDir(program, programsDir(p.main)), 'study.json'));
   return `${readFileSync(file, 'utf8').trimEnd()}\n\n## Entry facts\n\n` +
     `Project: ${p.name}. Main: ${p.main}. Base: ${p.base}.\n` +
     `Orbit reference: ${path.join(import.meta.dirname, '..', 'docs', 'PROGRAM.md')}.\n` +
     `Branch: ${branch}. Worktree: ${worktree}. Do not call EnterWorktree; work only here.\n` +
     `Backlog CLI: ${p.backlog?.cli ?? 'orbit config get backlog.cli'}. Plans: ${p.chain?.plans ?? '<chain.plans>'}.\n` +
-    // Planning is where "we tried that" matters most: the project map comes first in the pointer.
-    (study ? '' : designMapBrief(p, { first: 'project', flow: 'program' })) +
     (builtinBacklog(p.main, p.backlog) ? `${TEMPLATE_POINTER}\n` : '') +
     `Program grant: ${p.chain?.programGrant?.file ?? 'none configured; land explicit authorisation.md beside PROGRAM.md'}.\n` +
     (program ? '' : mintDefault === null ? 'No grant mint maximum; authorise an explicit limit.\n'

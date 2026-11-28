@@ -494,8 +494,6 @@ test('CI job timeouts bound a stuck process while leaving the aggregate able to 
   assert.equal(wf.jobs['test-macos-subset']['timeout-minutes'], 15);
   for (const name of ['scope', 'ci-ok']) assert.equal(wf.jobs[name]['timeout-minutes'], 5);
   assert.equal(wf.jobs.backlog['timeout-minutes'], 10);
-  const body = parse(readFileSync(join(ROOT, '.github/workflows/design-map-pr.yml'), 'utf8'));
-  assert.equal(body.jobs['design-map-pr']['timeout-minutes'], 5);
   assert.equal(wf.jobs['ci-ok'].if, 'always()');
 });
 
@@ -1102,53 +1100,8 @@ test('timing log capture preserves runner failure and the advisory writes unavai
   assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /unavailable/i);
 });
 
-// T-MW2ALAIIIM2N: the scope job linted the body the pull_request event carried, which a re-run replays, so a corrected
-// body took a new commit or a close and reopen (docs/research/pr-pipeline-audit-2026-11.md). The step now reads the
-// pull request's current body, and the same run, re-run, accepts the correction. The step is run here against a
-// fake gh that serves a body from a file, with no commit between the two runs.
-test('a corrected design-map record needs no new commit', t => {
-  const step = wf.jobs.scope.steps.find(s => s.name === 'lint design-map PR record');
-  assert.equal(step.if, "github.event_name == 'pull_request'");
-  assert.ok(!step.run.includes('GITHUB_EVENT_PATH'), 'the required check no longer reads the event body');
-  assert.deepEqual(step.env, { GH_TOKEN: '${{ github.token }}', PR_NUMBER: '${{ github.event.pull_request.number }}' });
-  // The scope token stays read-only: the one scope added is the read the live body needs.
-  assert.deepEqual(wf.jobs.scope.permissions, { contents: 'read', actions: 'read', 'pull-requests': 'read' });
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-ci-dm-')));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  mkdirSync(join(dir, 'bin'));
-  writeFileSync(join(dir, 'bin/gh'), `#!/usr/bin/env node
-const fs=require('fs'),p=require('path'),home=process.env.HOME;
-fs.appendFileSync(p.join(home,'gh-calls'),JSON.stringify(process.argv.slice(2))+'\\n');
-if(fs.existsSync(p.join(home,'gh-down'))){process.stderr.write('gh: HTTP 502\\n');process.exit(1);}
-console.log(JSON.stringify({number:7,body:fs.readFileSync(p.join(home,'body.md'),'utf8')}));
-`, { mode: 0o755 });
-  const script = join(dir, 'step.sh');
-  writeFileSync(script, step.run);
-  const env = { PATH: `${join(dir, 'bin')}:${process.env.PATH}`, HOME: dir, GH_TOKEN: 'fixture', PR_NUMBER: '7', GITHUB_REPOSITORY: 'example/project', GITHUB_RUN_ID: '4242' }; // path-allow: bash and node execute the workflow step against the fake gh
-  const run = () => spawnExited('bash', ['--noprofile', '--norc', '-eo', 'pipefail', script], { cwd: ROOT, encoding: 'utf8', env });
-  // The body as the event carried it: the record pasted with the brief's fence.
-  writeFileSync(join(dir, 'body.md'), '## Summary\nx\n\n## Design map\n```text\nDomains: testing-and-verification\nQueries: "check"\n- GEN-5-ONE_JUDGE: applied: the parser\n```\n');
-  const first = run();
-  assert.equal(first.status, 1);
-  assert.match(first.stderr, /line 5: .*code fence/);
-  assert.match(first.stderr, /edit the pull request body.*gh run rerun 4242/s, 'the failure says the fix needs no commit');
-  // The body after an edit on the same head: the same run, re-run, reads it and passes.
-  writeFileSync(join(dir, 'body.md'), '## Summary\nx\n\n## Design map\nDomains: testing-and-verification\nQueries: "check"\n- GEN-5-ONE_JUDGE: applied: the parser\n');
-  const second = run();
-  assert.equal(second.status, 0, second.stderr);
-  assert.match(second.stdout, /design-map check-pr: ok \(format only\)/);
-  const calls = readFileSync(join(dir, 'gh-calls'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
-  assert.deepEqual(calls, [['api', 'repos/example/project/pulls/7'], ['api', 'repos/example/project/pulls/7']]);
-  // An unreadable pull request fails the step and says so; it never falls back to a body the lint cannot vouch for.
-  writeFileSync(join(dir, 'gh-down'), '');
-  const down = run();
-  assert.equal(down.status, 1);
-  assert.match(down.stderr, /design-map check-pr: .*pull request #7.*HTTP 502/);
-  assert.doesNotMatch(down.stderr, /ok \(format only\)|no verdict entries/);
-  // The body-edit workflow still lints the edit's own payload, which is current by construction.
-  const edit = parse(readFileSync(join(ROOT, '.github/workflows/design-map-pr.yml'), 'utf8'));
-  assert.deepEqual(edit.on.pull_request.types, ['edited']);
-  assert.ok(edit.jobs['design-map-pr'].steps.some(s => s.run === 'node ops/design_map_check_pr.mjs --event "$GITHUB_EVENT_PATH" --format-only'));
+test('scope job no longer runs the retired design-map PR record lint', () => {
+  assert.equal(wf.jobs.scope.steps.find(s => s.name === 'lint design-map PR record'), undefined);
 });
 
 test('backlog.preflight and lint cover every backlog CI check', () => {

@@ -7,7 +7,7 @@ brainstorm, a task's specification, its implementation and its checks. They are 
 design map supplies engineering constraints, Refero supplies contemporary visual, screen and flow references, and
 Claude Design supplies inspectable alternatives and the selected target. None of them is verification: functional
 and accessibility checks need their own evidence. The decision and its evidence are in
-[design-map-ui-spec-coverage.md](research/design-map-ui-spec-coverage.md), "Proposed Claude Design and Refero
+design-map-ui-spec-coverage.md (retired research doc), "Proposed Claude Design and Refero
 integration"; this page is what shipped.
 
 | Checked against | Date | Live documentation |

@@ -170,17 +170,6 @@ test('CLI query log fallback session lasts one process and differs between proce
   assert.notEqual(rows[0].session_id,rows[2].session_id);
 });
 
-test('a logging-enabled brief supplies one session value that joins its separate CLI searches',async t=>{
-  const f=queryLogFixture(t);ok(f.run('hash'));
-  const {designMapBrief}=await import('../lib/design-map-brief.mjs');
-  const project={designMap:{dir:f.dir,log:f.log}};
-  const brief=designMapBrief(project),session=brief.match(/ORBIT_DESIGN_MAP_SESSION=([a-f0-9-]{36})/);
-  assert.ok(session,brief);f.env.ORBIT_DESIGN_MAP_SESSION=session[1];
-  ok(f.search('readiness'));ok(f.search('identity'));
-  assert.deepEqual(f.rows().map(row=>row.session_id),[session[1],session[1]]);
-  assert.notEqual(designMapBrief(project).match(/ORBIT_DESIGN_MAP_SESSION=([a-f0-9-]{36})/)[1],session[1]);
-});
-
 test('CLI query logging writes nothing when designMap.log is unset, including with explicit dir',t=>{
   const f=queryLogFixture(t,{log:null}),before=readdirSync(join(f.root,'.orbit'));
   for(const args of [[],['--dir',f.dir]]) {
@@ -2166,18 +2155,6 @@ test('rerank sorts only the candidate prefix, preserves fused ties and tail, and
   for(const scores of [[NaN],[Infinity],['1'],[null],Array(7).fill(0)])assert.throws(()=>rerankCandidates(hits,scores),/scores/);
 });
 
-test('rerank research text arms send the exact stub or five fields for the same top fifty',async()=>{
-  const {inputRequest}=await import('../docs/research/design-map-dev/compare-rerank-inputs.mjs');
-  const {rerankRequest}=await import('../ops/design_map_rerank.mjs');
-  const entry={title:'Title',directive:'Directive',problem:'Problem',applies_when:'Applies',
-    does_not_apply_when:'Excludes',tags:['tag'],rationale:'Omit rationale',citations:['Omit citations']};
-  const hits=Array.from({length:51},()=>entry);
-  const stub=inputRequest('query',hits,'stub','model'),full=inputRequest('query',hits,'full','model');
-  assert.deepEqual(stub,rerankRequest('query',hits,{model:'model',k:50}));
-  assert.deepEqual(stub.texts,Array(50).fill('Title\nDirective\nApplies\ntag'));
-  assert.deepEqual(full,{model:'model',query:'query',texts:Array(50).fill('Title\nDirective\nProblem\nApplies\nExcludes')});
-});
-
 test('rerank CLI scores the fused candidate pool before max, respects k and transports query as data',t=>{
   const f=fixture(t),embed=embeddingStub(f),rerank=rerankStub(f);
   embedConfig(f,{command:embed.command});ok(f.run('embed'));
@@ -2312,8 +2289,6 @@ test('distill requests two situation queries in its provider turn and publishes 
   const prompts=readFileSync(f.prompts,'utf8').trim().split('\n').map(JSON.parse);assert.equal(prompts.length,1);
   const schema=JSON.parse(prompts[0].args[prompts[0].args.indexOf('--json-schema')+1]);
   assert.ok(schema.properties.units.items.required.includes('eval_queries'));assert.match(prompts[0].prompt,/eval_queries/);
-  const r=JSON.parse(ok(f.run('eval','--dir',out,'--known-item','--batch','FB','--json')));
-  assert.equal(r.query_count,1);assert.equal(r.original.hit10,1);assert.equal(r.original.mrr,1);
 });
 test('merge preserves canonical evaluation queries without sending held-back queries to its provider; old raw remains readable',t=>{
   const f=mergeFixture(t);f.setReply({entries:[{...f.reply.entries[0],merged_from:f.units.slice(0,2).map(u=>u.code)}],disagreements:[]});
@@ -2790,8 +2765,6 @@ test('validation record: no read writes or repairs it',t=>{
     ok(f.run('search','validation','--json'));ok(f.run('list'));ok(f.run('render','directives','--domain','reliability-and-operations','--max','2'));
     ok(f.node(cli,'lint','--dir',f.dir));
     ok(spawnExited(join(repo,'bin/orbit'),['design-map','search','--map','all','validation','--json'],{env:f.env,cwd:f.root,encoding:'utf8'}));
-    const brief=spawnExited(process.execPath,[join(repo,'ops/task_brief.mjs'),task.id,'--design-map',f.root],{env:f.env,cwd:f.root,input:JSON.stringify({data:[task]}),encoding:'utf8'});
-    assert.equal(brief.status,0,brief.stderr);assert.match(brief.stdout,/--map project/);
     const session=spawnExited(process.execPath,[cli,'mcp','--dir',f.dir,'--project-dir',f.pdir],{env:f.env,cwd:f.root,input:mcp.map(m=>JSON.stringify(m)).join('\n')+'\n',encoding:'utf8'});
     assert.equal(session.status,0,session.stderr);
     for(const line of session.stdout.trim().split('\n').slice(1))assert.equal(JSON.parse(line).result.isError,false,line);

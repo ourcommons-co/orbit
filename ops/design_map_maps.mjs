@@ -65,7 +65,6 @@ export function collectLogMain(args, { env = process.env } = {}) {
 
 export async function mapsMain(argv, { env = process.env } = {}) {
   if (argv[0] === 'library-sections') return import('./design_map_library_sections.mjs').then(m => m.librarySectionsMain(argv.slice(1)));
-  if (argv[0] === 'check-pr') return import('./design_map_check_pr.mjs').then(m => m.checkPrMain(argv.slice(1)));
   const started=performance.now();let record;
   let flag;
   try { flag = mapFlag(argv); } catch (error) { console.error(`design-map: ${clean(error.message)}`); return 1; }

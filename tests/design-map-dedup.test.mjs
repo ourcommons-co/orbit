@@ -8,7 +8,6 @@ import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { readMap, mapHash } from '../ops/design_map.mjs';
 import { writeEmbeddings } from '../ops/design_map_vectors.mjs';
-import { designMapBrief } from '../lib/design-map-brief.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
 const repo=resolve(import.meta.dirname,'..');
@@ -83,10 +82,9 @@ test('equal confidence keeps the earlier code and never creates a duplicate chai
   assert.deepEqual(retired.map(e=>[e.code,e.duplicate_of]),[['TEST-2-COPY','TEST-1-KEEP'],['TEST-3-NEAR','TEST-1-KEEP']]);
 });
 
-test('applied duplicate is absent from search, directives and study snippets while MCP get retains it',t=>{
+test('applied duplicate is absent from search and directives while MCP get retains it',t=>{
   const f=fixture(t);ok(f.run('hash'));ok(f.run('dedup','--apply'));
-  for(const output of [ok(f.run('search','readiness','--json')),ok(f.run('render','directives','--domain','concurrency','--max','20')),
-    designMapBrief({designMap:{dir:f.dir}},{domains:['concurrency'],snippet:true})])assert.doesNotMatch(output,/TEST-2-COPY/);
+  for(const output of [ok(f.run('search','readiness','--json')),ok(f.run('render','directives','--domain','concurrency','--max','20'))])assert.doesNotMatch(output,/TEST-2-COPY/);
   const messages=[{jsonrpc:'2.0',id:0,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'fixture',version:'1'}}},
     {jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'get',arguments:{code:'TEST-2-COPY'}}}];
   const r=spawnExited(join(repo,'bin/orbit'),['design-map','mcp','--dir',f.dir],{env:f.env,cwd:f.root,input:messages.map(JSON.stringify).join('\n')+'\n',encoding:'utf8'});

@@ -145,26 +145,15 @@ test('Socrates: one turn from the other model, through the seedling\'s authentic
   }
 });
 
-test('the design map: with a map, both agents consult through the server\'s tools first and the CLI only when the server is absent; with none, neither is mentioned', (t) => {
+test('the design map: brainstorm briefs no longer inject design-map consultation pointers', (t) => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'brief-map-')));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   cpSync(join(import.meta.dirname, '..', 'templates', 'design-map'), dir, { recursive: true });
   writeFileSync(join(dir, 'index.json'), '[]\n');
-  const logs = [], silence = t.mock.method(console, 'error', (line) => logs.push(line));
   for (const agent of ['claude', 'codex']) {
-    const part = (b) => b.slice(b.indexOf('## How to work'), b.indexOf('## Yolo'));
-    const withMap = part(brief(agent, { ...PROJECT, designMap: { dir } }));
-    assert.ok(withMap.includes(`Design map: ${dir}; search: orbit design-map search <terms>.`), `${agent}: the pointer names the CLI`);
-    assert.ok(withMap.includes("Consult the design map through the `search`, `get` and `directives` tools of Orbit's `design-map` MCP server first."), `${agent}: the tools come first`);
-    assert.ok(withMap.includes('The server runs on the host side, outside this sandbox, so its reranker has the network and its query log is written; that log is the only thing it changes.'), `${agent}: why`);
-    assert.ok(withMap.includes('Use the CLI search above only when that server is absent from this session.'), `${agent}: the CLI is the fallback`);
-    assert.ok(withMap.indexOf('search: orbit design-map search') < withMap.indexOf('Consult the design map'), `${agent}: "above" is true`);
-    // A folder with no built map renders no pointer, so nothing speaks of a server the launch did not add.
-    const without = brief(agent, { ...PROJECT, designMap: { dir: join(dir, 'absent') } });
-    assert.doesNotMatch(without, /design-map|design map/i, `${agent}: no map, no consultation`);
+    const withMap = brief(agent, { ...PROJECT, designMap: { dir } });
+    assert.doesNotMatch(withMap, /Design map:.*orbit design-map search/, `${agent}: no design-map pointer injected`);
   }
-  silence.mock.restore();
-  assert.ok(logs.every((line) => /^design-map brief: /.test(line)), 'the absent map is reported, by the brief\'s own line');
 });
 
 test('ending: a ready idea becomes a draft task and an offer to mint it; dependencies stay with the mint flow', () => {

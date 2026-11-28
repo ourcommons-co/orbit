@@ -1,0 +1,1 @@
+- Removed the `## Design map` pull request lint workflow (`.github/workflows/design-map-pr.yml` and CI step), design-map brief consultation injection, consultation studies, and research suites while preserving `project-map` search/refresh/MCP intact pending Experiment 2; legacy `designMap` config keys remain accepted without breaking `orbit update`.

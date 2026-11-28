@@ -14,7 +14,7 @@ Relative paths resolve from the main checkout; absolute paths and `~/` are suppo
 A map built outside the repository reaches no brief until this setting names it: a missing map logs one
 diagnostic line to standard error and the brief carries no map content. Orbit's own config names
 `~/orbit-design-map-live`, an assembled map (the book entries after the faithfulness repair, the RFC intake and
-the fourth intake of 2026-10-22 recorded in [design-map-build-batch4.md](research/design-map-build-batch4.md),
+the fourth intake of 2026-10-22 recorded in design-map-build-batch4.md (retired research doc),
 joined by `orbit design-map assemble` and put in place by `orbit design-map swap`), and the embedding
 and rerank models only, with no command: every machine serves the map through the runtime
 `orbit design-map setup --install` prepares under `~/.orbit/design-map/`, so the tracked config names no
@@ -414,7 +414,7 @@ adding embeddings: AIE-07A-START_RAG_WITH_TERM_BASED, AIE-06A-TERM_VS_EMBEDDING_
 BAAA-06-BM25_FULL_TEXT_MEMORY. [RS-MV7QZUNAGBTT](../backlog/archive/rs-mv7qzunagbtt.md) records held-out queries,
 relevance labels, precision/recall at 5 and 10, and MRR on a frozen map hash. Its pre-registered hybrid gate is
 **recall at 10 below 0.8, or at least a fifth of misses classified as paraphrases the term index cannot reach**.
-The [completed evaluation](research/design-map-retrieval.md) meets both triggers: recall at 10 is 0.2152,
+The completed evaluation (retired research doc) meets both triggers: recall at 10 is 0.2152,
 and 32 of 77 misses are unreachable paraphrases. This measures a held-out candidate corpus with 35 answerable
 questions out of 40, not full-map production ranking. It opens the hybrid-layer task; it does not measure
 embedding quality or establish that a particular hybrid improves retrieval.
@@ -427,7 +427,7 @@ AIE-06A-TERM_VS_EMBEDDING_TRADEOFF). The RS-MV7QZUNAGBTT gate above authorizes t
 `search` and directive rendering still use BM25. The gate is evaluation evidence, not a command-time threshold.
 
 The default model is **`intfloat/e5-base-v2`**, an open-weight 768-dimensional encoder chosen by the
-[development comparison](research/design-map-dev.md#cpu-embedding-model-comparison). Its default query and passage prefixes
+development comparison (retired research doc). Its default query and passage prefixes
 are `"query: "` and `"passage: "`; other models default to empty prefixes. Explicit prefix configuration wins,
 including an empty string, even when `--model` overrides the model. Hybrid prefix defaults follow the
 **saved** model, so an existing unprefixed MiniLM index remains usable after the global default changes.
@@ -504,7 +504,7 @@ attend best to the start and end. Static confidence and book count are ordering 
 ## Design-map study
 
 `ops/design_map_study.mjs` (NF-MV8141ZZ99FM) prepares and runs the exposure side of the
-[prospective measurement protocol](research/design-map-measurement.md): a program's units split into control A and
+prospective measurement protocol (retired research doc): a program's units split into control A and
 treatment B, recorded per launch. It is opt-in per program and changes nothing else: ordinary map commands,
 briefs, the source map, the configured map, the installed copy and the project's config are untouched, and a
 program without an enrolment launches exactly as before. Its commands, in order:
@@ -655,7 +655,7 @@ key (for example `kind:feature`); see [config syntax and validation](CONFIG.md#d
 | `flow:mint`, `flow:program` | process-and-delivery, architecture-and-boundaries | topic domains |
 | `flow:einstein` | none fixed | topic domains |
 
-These are the [consultation research defaults](research/design-map-consultation.md#kind-to-domain-routing),
+These are the consultation research defaults (retired research doc),
 with Einstein treated as investigation: it derives queries from its question. Topic domains can be any taxonomy
 value. The pure module returns `required` and `onTag` lists; `onTag` lists are scope suggestions, not always-on
 filters. Brief pointers name required domains plus explicit canonical domain tags (case-insensitive), and mint
@@ -671,13 +671,13 @@ copies can continue reading its config during a program.
 
 ## Deployment layers, in cost order
 
-The [measurement report](research/design-map-measurement.md) records a critic comparison that gave one Codex
+The measurement report (retired research doc) records a critic comparison that gave one Codex
 reviewer a rendered map profile, with read access to the training corpus, on 20 one-sentence planted flaws. It found
 no net gain (18/20 in each arm) and more irrelevant findings on flawed notes with the map (96 versus 71). Its
 adjudication is provisional, the run deviated from its registration three ways, and its gate had no headroom: the
 plain reviewer's 18/20 left room for a gain of 2, below the +3 the rule required. The delivery comparison never ran,
-so nothing reached an implementer's brief and the report makes no adoption claim; [what the earlier tests can
-support](research/design-map-test-validity.md) reads it no further than that. Ordinary briefs carry the pointer only
+so nothing reached an implementer's brief and the report makes no adoption claim; what the earlier tests can
+support (retired research doc) reads it no further than that. Ordinary briefs carry the pointer only
 because the directive snippet has no measured benefit and costs prompt bytes in every brief.
 Study profiles and snippets require a separate
 training-only snapshot: the renderer does not automatically exclude the metadata's `held_out` entries,
@@ -1404,7 +1404,7 @@ with holes disclosed; a blocked or unreadable distill headroom reading ends the 
 ## Faithfulness repair
 
 A built map's entries can say more than their books do: the first audit (RS-MV82K9IPPN2P,
-[design-map-faithfulness.md](research/design-map-faithfulness.md)) found a possibility made categorical, a dropped
+design-map-faithfulness.md (retired research doc)) found a possibility made categorical, a dropped
 condition or an invented justification in about a third of a 200-entry sample. `orbit design-map repair` grades
 each entry against the source lines it cites and makes the smallest edit that restores what the source says.
 
@@ -1494,16 +1494,16 @@ over the entries this run revised (with the map's `segments.json` when it has on
 quotation exits 1.
 
 **What it measured.** The paired re-audit (RS-MV85NF5KKJWY,
-[design-map-faithfulness.md](research/design-map-faithfulness.md#paired-results)) graded the same 150 entries
+design-map-faithfulness.md (retired research doc)) graded the same 150 entries
 before and after the repair, in fresh sessions with the condition masked: fully faithful rose from 39.3 to 58.0
 percent, and unsupported plus contradicted fell from 4.7 to 2.7 percent. The first run (2026-10-15, the script this
 command ports) processed 5,430 of the first build's 10,991 entries before the Codex weekly window reached its gate:
 revise 3,699, keep 1,722, drop 9. The command completed the remaining 5,561 on 2026-10-22 to 2026-10-23; totals
 over all 10,991 first-build entries are revise 7,437, keep 3,534, drop 20, refused fields 31, verified events
 5,533 and no entries skipped for missing sources. The script-graded 5,430 still have no `verified` event.
-The [completion record](research/design-map-build.md#faithfulness-repair-completion) gives the retry, usage,
+The completion record (retired research doc) gives the retry, usage,
 lint cleanup and swap to the served map of 17,072 entries, hash `23718074`. The fourth intake's run over 4,044 entries
-([design-map-build-batch4.md](research/design-map-build-batch4.md#faithfulness-repair)) moved Codex's weekly window
+(design-map-build-batch4.md (retired research doc)) moved Codex's weekly window
 about 0.6 points per 100 entries.
 
 ## Models and allowance
@@ -1538,7 +1538,7 @@ switch to a paid batch API. The historical costs above describe the first build 
 
 ## Development retrieval benchmark
 
-Use the [300-question development set](research/design-map-dev.md) to tune retrieval before the once-only
+Use the 300-question development set (retired research doc) to tune retrieval before the once-only
 frozen evaluation. Its known-item metrics use the complete map as candidates and exclude held-out entries
 only as question targets. With `MAP_DIR` set to the expanded configured map folder, run:
 
@@ -1623,7 +1623,7 @@ only to rescored entries. A failed scorer warns once and returns the unchanged f
 The cached local default is `cross-encoder/ms-marco-MiniLM-L-6-v2`; `--rerank-model` and `--rerank-command`
 override [configuration](CONFIG.md). The bundled Python adapter requires Sentence Transformers, loads
 local files only with remote code disabled and forces CPU execution. It never installs or downloads anything.
-The [development experiment](research/design-map-dev.md#cpu-cross-encoder-reranking-predeclared-rule)
+The development experiment (retired research doc)
 records the adoption decision. MCP reranks by default with a resident cross-encoder, and briefs advertise
 `--hybrid --rerank` when embeddings are current. Brief generation only inspects metadata; it does not load
 a model or inject domain directives. Explicit CLI searches keep reranking opt-in.
@@ -1632,7 +1632,7 @@ a model or inject domain directives. Explicit CLI searches keep reranking opt-in
 
 A project can have the design map's reranked searches scored by Jev 1.14 through OpenRouter instead of the local
 cross-encoder, with the cross-encoder as the fallback. The larger pre-registered study
-([design-map-jev-rerank-larger.md](research/design-map-jev-rerank-larger.md), T-MVSRHPC595QM) is the evidence:
+(design-map-jev-rerank-larger.md (retired research doc), T-MVSRHPC595QM) is the evidence:
 on 160 fresh design-scoped agent queries, Jev at window 50 raised hit@5 from 70 to 101 of 160 (36 gained, 5 lost,
 exact McNemar p = 7.8e-7) and nDCG@5 from 0.468 to 0.803 over the production hybrid plus MiniLM, at an end-to-end
 p95 of 928 ms with 50 requests in flight and USD 0.00096 per query. Every registered condition held, so the study's

@@ -17,7 +17,6 @@ import { stringify as stringifyYaml } from 'yaml';
 import { TASK_ID } from './backlog_cli.mjs';
 import { FOUND_WORK_STEP, YOLO_POINTER } from '../plugin/lib/autonomy.mjs';
 import { section, TEMPLATES, templatePath } from './templates.mjs';
-import { designMapConsultation } from '../lib/design-map-brief.mjs';
 import { STATE_RECORD_BRIEF } from '../lib/state-record.mjs';
 import { inboxBrief } from '../lib/inbox.mjs';
 import { uiDesignBrief, uiScope } from '../lib/ui-design.mjs';
@@ -70,31 +69,8 @@ where += ' Never cd into, or run git -C against, another task\'s worktree: Orbit
 // not in "How to finish", which the land pack takes over when T-MW63KVBA41KD's trigger holds: this line outlives that prose.
 if (mode === 'codex' && Object.hasOwn(TEMPLATES, task.kind ?? '')) where += ' Re-read `.orbit/pack.md` before every push and after any context summary: dispatch wrote the rules for this task\'s kind there.';
 
-// BATCH calls the same renderer. Its existing run context selects the frozen exposure, never an arm flag.
-async function consultationForTask() {
-  const runId = process.env.CHAIN_RUN_ID, unit = Number(process.env.CHAIN_UNIT);
-  // Ops can inherit a caller's run variables while constructing a new dispatch brief. Only BATCH requests
-  // consultation-only output; ordinary dispatches are outside the program study.
-  if (mode === '--design-map' && (runId || process.env.CHAIN_UNIT)) {
-    if (!runId || !Number.isSafeInteger(unit) || unit < 1) throw new Error('consultation needs valid CHAIN_RUN_ID and CHAIN_UNIT');
-    const { loadRun, repoRoot } = await import('../chain/run.mjs');
-    const { programsDir } = await import('../chain/program-paths.mjs');
-    const { unitEntryFor } = await import('../chain/plan-check.mjs');
-    const { readEnrolment, studyUnit, treatmentBrief } = await import('./design_map_study.mjs');
-    const ctx = loadRun(runId), programsRoot = programsDir(repoRoot());
-    if (ctx.run.program && readEnrolment(ctx.run.program, programsRoot)) {
-      const entry = unitEntryFor(ctx.plan, unit);
-      if (!entry) throw new Error(`no plan unit ${unit}`);
-      const { study, row } = studyUnit({ program: ctx.run.program, plan: ctx.run.plan, unit: entry.id, programsRoot, scope: 'arm' });
-      return row.arm === 'B' ? treatmentBrief(study, row.domains, row).brief : '';
-    }
-  }
-  return designMapConsultation(repo || process.cwd(), { task });
-}
-let map;
-try { map = (await consultationForTask()).trimEnd(); }
-catch (error) { console.error(`task_brief: ${error.message}`); process.exit(1); }
-if (mode === '--design-map') { process.stdout.write(map ? `${map}\n` : ''); process.exit(0); }
+if (mode === '--design-map') process.exit(0);
+const map = '';
 // A UI-scoped task (an explicit `ui` tag, or one of the project's uiDesign.tags): the UI tools, the handoff record
 // and the evidence record for this provider (docs/UI-DESIGN.md). Rendering a brief probes no tool and asks no login.
 let uiDesign;

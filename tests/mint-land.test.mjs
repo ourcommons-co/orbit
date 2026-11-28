@@ -297,13 +297,12 @@ test('preflight config is the main checkout project configuration, never the dra
   const r = fx.run(['--check']); ok(r); assert.match(r.stdout, /project-owned: passed\nmain-config/); fx.clean();
 });
 
-test('required design-map record is valid before publishing the pull request body', async t => {
+test('mint PR body omits retired design-map ceremony even when legacy requirePrRecord is set', t => {
   const fx = fixture(t); fx.config.designMap = { requirePrRecord: true };
   writeFileSync(join(fx.main, '.orbit/config.json'), JSON.stringify(fx.config));
   ok(fx.run(['--json']));
-  const { lintDesignMapRecord } = await import('../lib/design-map-pr.mjs');
   const body = fx.calls().find(c => c.argv[1] === 'create').body;
-  assert.match(body, /## Design map/); assert.equal(lintDesignMapRecord(body).ok, true);
+  assert.doesNotMatch(body, /## Design map/);
 });
 
 test('a committed attempt with failed push appears in NOT LANDED and resumes without another commit', t => {

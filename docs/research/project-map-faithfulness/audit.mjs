@@ -1,6 +1,7 @@
 // Research utility: seeded selection, isolated grading turns and arithmetic for a project-history map audit.
 // Entry and source text stay in the private work folder; the repository files carry opaque ids, verdicts and counts.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,7 +9,13 @@ import { createMapSearcher, mapHash, readMap } from '../../../ops/design_map.mjs
 import { runTurn } from '../../../ops/design_map_distill.mjs';
 import { PROJECT_FIELDS } from '../../../ops/design_map_project.mjs';
 import { sourceLines } from '../../../ops/design_map_segment.mjs';
-import { sha, wilson } from '../design-map-faithfulness/audit.mjs';
+
+export const sha = s => createHash('sha256').update(s).digest('hex');
+export function wilson(k, n) {
+  if (!Number.isInteger(k) || !Number.isInteger(n) || n < 1 || k < 0 || k > n) throw new Error('invalid binomial count');
+  const z = 1.959963984540054, p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, m = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return { k, n, rate: p, low: Math.max(0, c - m), high: Math.min(1, c + m) };
+}
 
 export const SEED = 'T-MVRHF8ZAA0AI-project-map-faithfulness-20261028';
 export const ENTRY_SAMPLE = 50, KIND_FLOOR = 5, MISS_SAMPLE = 20, CONTEXT = 20, REVIEW_EXTRA = 5;

@@ -533,12 +533,9 @@ const sameFolder=(a,b)=>{try {return realpathSync(a)===realpathSync(b);}catch {r
 export async function main(argv,{onSearch}={}) {
   if(argv[0]==='dedup')return import('./design_map_dedup.mjs').then(m=>m.dedupMain(argv.slice(1))).catch(err=>{console.error(`design-map: ${clean(err.message)}`);return 1;});
   if(argv[0]==='setup')return import('./design_map_setup.mjs').then(m=>m.setupMain(argv.slice(1)));
-  if(argv[0]==='eval')return import('./design_map_eval.mjs').then(m=>m.evalMain(argv.slice(1))).catch(err=>{console.error(`design-map: ${clean(err.message)}`);return 1;});
-  if(argv[0]==='study')return import('./design_map_study.mjs').then(m=>m.studyMain(argv.slice(1)));
   if(argv[0]==='mcp')return import('./design_map_mcp.mjs').then(m=>m.mcpMain(argv.slice(1)));
   if(['segment','distill','merge','shorten','pipeline'].includes(argv[0]))return import('./design_map_build.mjs').then(m=>m.buildMain(argv)).catch(err=>{console.error(`design-map: ${err.message}`);return 1;});
   if(argv[0]==='repair')return import('./design_map_repair.mjs').then(m=>m.repairMain(argv.slice(1))).catch(err=>{console.error(`design-map: ${clean(err.message)}`);return 1;});
-  if(['assemble','swap'].includes(argv[0]))return import('./design_map_assemble.mjs').then(m=>m.assembleMain(argv)).catch(err=>{console.error(`design-map: ${clean(err.message)}`);return 1;});
   const started=performance.now();let record,parameters,top10=[],rankings=null;
   try {
     const {flags,pos}=parseArguments(argv);

@@ -73,7 +73,7 @@
 import { isMain } from '../lib/is-main.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,8 +89,20 @@ import { cutMintWorktree, slugOf } from './backlog_mint.mjs';
 import { prepareTaskLock } from './backlog_cli.mjs';
 import { landingPaths } from './seedling_land.mjs';
 import { IDEAS_DIR, notePath, renderBrief } from './brainstorm_brief.mjs';
-import { domainArgs, hasBuiltMap } from '../lib/design-map-brief.mjs';
 import { runtimeManifestPath } from './design_map_confined.mjs';
+
+function hasBuiltMap(dir) {
+  try { return lstatSync(join(dir, 'index.json')).isFile(); } catch { return false; }
+}
+function domainArgs(argv) {
+  const args = [], domains = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] !== '--domain') { args.push(argv[i]); continue; }
+    if (!argv[i + 1] || argv[i + 1].startsWith('--')) throw new Error('--domain needs a value');
+    domains.push(argv[++i]);
+  }
+  return { args, domains: [...new Set(domains)] };
+}
 import { researchServers, researchTransport, uiDesignConfig, uiScope } from '../lib/ui-design.mjs';
 import { loadAdapter } from './project.mjs';
 import { GH_TOKEN_VARS } from './github_read_mcp.mjs';

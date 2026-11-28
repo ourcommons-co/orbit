@@ -14,7 +14,6 @@ import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { acquireHeldLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
-import { lintDesignMapRecord } from '../lib/design-map-pr.mjs';
 import { findPullRequest, github, repository, publishPullRequest, landPullRequest } from '../lib/backlog-land.mjs';
 import { backlogOf, create, originOf, parseTask, TYPES } from './backlog_cli.mjs';
 import { cutMintWorktree, slugOf } from './backlog_mint.mjs';
@@ -192,10 +191,7 @@ export function mintFrom({ from, check = false, json = false, cwd = process.cwd(
     }
     repo ??= repository(p.main); api ??= github(p.main, repo.nameWithOwner);
     if (!lookedUp) pr = findPullRequest(api, record.branch, record.base);
-    let body = `Mint ${record.id}: ${parsed.fm.title}\n`;
-    if (p.designMap?.requirePrRecord) body += '\n## Design map\nDomains: not applicable\nQueries: not applicable\n- not applicable: publishing a finished backlog draft; no implementation changes\n';
-    const verdict = lintDesignMapRecord(body);
-    if (p.designMap?.requirePrRecord && !verdict.ok) throw new Error(verdict.errors.join('\n'));
+    const body = `Mint ${record.id}: ${parsed.fm.title}\n`;
     const bodyFile = join(paths.dir, `${paths.key}-body.md`); writeFileSync(bodyFile, body);
     git(record.worktree, 'add', '--', record.file);
     confine(record);
