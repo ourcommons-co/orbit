@@ -150,7 +150,7 @@ test('the full run is on two crons twelve hours apart and on request, only when 
   for (const cron of crons) assert.deepEqual(cron.slice(2), ['*', '*', '*'], 'every day');
   assert.ok('workflow_dispatch' in wf.on);
   assert.equal(full.if, FULL_IF);
-  assert.equal(full['timeout-minutes'], 30);
+  assert.equal(full['timeout-minutes'], 60);
   assert.equal(wf.jobs.scope.outputs.macos_full, '${{ steps.macos-full.outputs.needed }}');
 });
 

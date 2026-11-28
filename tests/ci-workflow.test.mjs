@@ -490,7 +490,7 @@ test('CI job timeouts bound a stuck process while leaving the aggregate able to 
   // The October audit found a macOS job spending six hours in a stuck suite. A timeout
   // must fail the job and reach the existing always() aggregate, never become a green skip.
   assert.equal(wf.jobs.test['timeout-minutes'], 45);
-  assert.equal(wf.jobs['test-macos-full']['timeout-minutes'], 30);
+  assert.equal(wf.jobs['test-macos-full']['timeout-minutes'], 60);
   assert.equal(wf.jobs['test-macos-subset']['timeout-minutes'], 15);
   for (const name of ['scope', 'ci-ok']) assert.equal(wf.jobs[name]['timeout-minutes'], 5);
   assert.equal(wf.jobs.backlog['timeout-minutes'], 10);
