@@ -32,7 +32,8 @@ Found during BF-MV3K4HKXAPYN's sibling search. `ops/project.mjs` returns early f
 
 Use temporary adopted Git repositories and a temporary HOME to reproduce a fully populated foreign environment through the real helper (and a consuming helper where useful). Cover an external linked worktree of the same repository, and a malformed target config that must report its error instead of accepting foreign facts. Keep explicit unscoped overrides compatible. Follow the bugfix kind template: record the root-cause hypothesis, observe the regression failing before implementation, fix the source and run the whole suite.
 
-Agent decision (2026-10-13, yolo): mint the shared-helper defect separately. Why: it is the same stale-environment assumption in a different entry point, whose contract and callers deserve their own regression and fix. Alternatives: widening unit 1 would couple the backlog CLI fix to every Ops helper; dropping it would leave the evidence untracked. Reserved through program mint slot 16.
+Agent decision (2026-10-13, yolo): mint the shared-helper defect separately. Why: it is the same stale-environment assumption in a different entry point, whose contract and callers deserve their own regression and fix. Alternatives: widening unit 1 (rejected: would couple the backlog CLI fix to every Ops helper); dropping it (rejected: would leave the evidence untracked).
+Reserved through program mint slot 16.
 
 Root-cause hypothesis (2026-10-23): `ops/project.mjs:26` treats a complete fact group as authoritative without checking its Git identity, and lines 30–37 retain foreign values even when loading the target config. A real-helper regression with two adopted repositories should return the foreign facts before the fix; a malformed target config should also be hidden. Comparing main checkouts before the fast path and replacing the foreign fact group should resolve both, while preserving same-repository and unscoped overrides.
 

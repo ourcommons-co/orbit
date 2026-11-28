@@ -34,7 +34,8 @@ Root-cause hypothesis: color-specific fixtures inherit the launcher's preference
 
 Existing discoveries cover the other failures from the same initial suite: BF-MV4W0O4DCB86 covers token color fixtures and BF-MV3UXFSPDEY4 covers inherited Codex provider in context fixtures. Do not duplicate their scope.
 
-Agent decision (2026-10-13, yolo): mint only the uncovered Ops menu/UI color fixtures. Why: the initial suite produced evidence here while the token/provider defects already have tasks; fixing test isolation is outside the backlog CLI unit. Alternatives: duplicating the existing tasks would split ownership; changing production NO_COLOR behavior would break its public contract. Program mint slot 17.
+Agent decision (2026-10-13, yolo): mint only the uncovered Ops menu/UI color fixtures. Why: the initial suite produced evidence here while the token/provider defects already have tasks; fixing test isolation is outside the backlog CLI unit. Alternatives: duplicating the existing tasks (rejected: would split ownership); changing production NO_COLOR behavior (rejected: would break its public contract).
+Program mint slot 17.
 
 Implemented together with BF-MV7SME3O93PA: tests/helpers/ansi-env.mjs clears inherited NO_COLOR before
 production imports and shell children in the three Ops ANSI fixture files. Production styling is unchanged.

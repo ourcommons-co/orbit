@@ -91,4 +91,4 @@ It changes hooks every session loads: land it when no long program run is mid-fl
 Source: draft D1 of the 2026-10-10 triage brainstorm. BF-MV3B56KUB30J (DONE) was its precondition: a yolo brainstorm
 can now write its own backlog worktree.
 
-Agent decision (2026-10-13, yolo): clear inherited session roles at shared tab/process boundaries and at direct execution entries. Why: every caller receives the execute default, including future execution tabs, with a small reversible change; only the three scoping launchers declare scoping. Alternatives: repeat clearing in every tab command (easier to miss a caller); infer the role from activity (contradicts the operator's launcher-owned role).
+Agent decision (2026-10-13, yolo): clear inherited session roles at shared tab/process boundaries and at direct execution entries. Why: every caller receives the execute default, including future execution tabs, with a small reversible change; only the three scoping launchers declare scoping. Alternatives: repeat clearing in every tab command (rejected: easier to miss a caller); infer the role from activity (rejected: contradicts the operator's launcher-owned role).

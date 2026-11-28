@@ -33,6 +33,9 @@ test('a failed child always gives a reason', async t => {
   await t.test('shared helper: spawn, stderr, stdout, silent exit and signal', async () => {
     const { reason } = await import('../lib/child-reason.mjs');
     assert.equal(reason({ error: new Error('spawn git ENOENT'), stdout: null, stderr: null, status: null }), 'spawn git ENOENT');
+    assert.equal(reason({ error: Object.assign(new Error('spawnSync /bin/sh EPIPE'), { code: 'EPIPE' }), stdout: '', stderr: '', status: 3 }), 'exited 3');
+    assert.equal(reason({ error: Object.assign(new Error('spawnSync /bin/sh EPIPE'), { code: 'EPIPE' }), stdout: '', stderr: 'bad flag\n', status: 2 }), 'bad flag');
+    assert.equal(reason({ error: Object.assign(new Error('spawnSync /bin/sh EPIPE'), { code: 'EPIPE' }), stdout: null, stderr: null, status: null }), 'spawnSync /bin/sh EPIPE');
     assert.equal(reason({ error: new Error('  '), stderr: ' warning ', stdout: marker, status: 3 }), 'warning');
     assert.equal(reason({ stderr: ' \n', stdout: marker, status: 3 }), marker);
     assert.equal(reason({ stdout: '', stderr: '', status: 3 }), 'exited 3');

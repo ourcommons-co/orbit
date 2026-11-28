@@ -285,9 +285,9 @@ the suite timing advisory in [BATCH.md](../BATCH.md).
 
 ## Repository claim checks
 
-Each claim above about the workflow or runner, paired with the check that finds it. The snapshot-source check
-reads the revision introduced by #438: this study's measurements describe that historical partition, while later
-timing refreshes replace the live snapshot. T-MW4MLJPKIKXI has since moved macOS off pull requests, so the two placement
+Each claim above about the workflow or runner, paired with the check that finds it. The historical #438 timing
+snapshot (`post-F-timings-39255978401`) predates the clean-slate public repository history, so only live repository
+claims remain in the executed block. T-MW4MLJPKIKXI has since moved macOS off pull requests, so the two placement
 checks read today's placement.
 
 ```sh
@@ -304,5 +304,4 @@ grep -n 'name: Ubuntu functional shard' .github/workflows/test.yml              
 grep -n 'name: macOS functional suite' .github/workflows/test.yml                                   # its macOS counterpart
 grep -nF 'parallelism: availableParallelism()' tests/helpers/ci-shard.mjs                          # the printed parallelism
 ! grep -n 'test-concurrency' .github/workflows/test.yml package.json tests/helpers/ci-shard.mjs     # Node's default concurrency
-git show 42d0c515d4776c1d5e2ea79e8486ea1bf39b365e:tests/fixtures/ci-timings.json | grep -o '"run_id": 39255978401'  # the study's historical refreshed partition (#438)
 ```
