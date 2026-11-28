@@ -701,7 +701,7 @@ test('design-map server: with a built map, both agents start it pre-approved, wi
   assert.ok(claude.allow.includes('mcp__design-map'), 'pre-approved like the project\'s servers');
   assert.ok(!claude.deny.some((tool) => tool.startsWith('mcp__design-map')), 'it has no tool to deny: search, get and directives change nothing');
   const codex = fx.codexConfig(fx.launched('codex', project));
-  assert.ok(codex.includes(`mcp_servers.design-map={command="node",args=${JSON.stringify(args)},default_tools_approval_mode="approve",env={ORBIT_DESIGN_MAP_RUNTIME=${JSON.stringify(fx.manifest)}},env_vars=["TYPESAFE_API_KEY"],tool_timeout_sec=180}`), codex.join('\n'));
+  assert.ok(codex.includes(`mcp_servers.design-map={command="node",args=${JSON.stringify(args)},default_tools_approval_mode="approve",env={ORBIT_DESIGN_MAP_RUNTIME=${JSON.stringify(fx.manifest)}},env_vars=[],tool_timeout_sec=180}`), codex.join('\n'));
   assert.ok(!codex.includes('mcp_servers.design-map.enabled=false'), 'kept on');
   assert.ok(codex.includes('mcp_servers.law-index={command="node",args=["/h/project/scripts/index/mcp-server.mjs"],default_tools_approval_mode="approve"}'), 'a project\'s server gains none of these fields');
   // Reading the brief's server list as data would send a seedling to the map for "real data".

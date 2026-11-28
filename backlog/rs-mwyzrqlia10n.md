@@ -2,7 +2,7 @@
 id: RS-MWYZRQLIA10N
 title: "Prepare the lesson selection study: sample, selectors, verdict script and registration"
 type: RS
-status: DONE
+status: WONTFIX
 owner: agent
 stream: plan
 kind: docs

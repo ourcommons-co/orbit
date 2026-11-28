@@ -6,7 +6,6 @@ import { dirname, join } from 'node:path';
 import { deepseekCredit, routerUsage } from '../ops/router-usage.mjs';
 import { budgetFile, reservePaid, settlePaid } from '../lib/router/budget.mjs';
 import { atLimit, headroomSnapshot, judge, renderPane } from '../ops/tokens.mjs';
-import { recordJevUsage } from '../lib/router/jev-meter.mjs';
 import { renderHome } from '../ops/for_you.mjs';
 
 const now = Date.UTC(2026, 10, 9, 12);
@@ -72,14 +71,12 @@ test('router usage separates settled dollars, unknown exposure and local-day pre
   const before = readFileSync(budgetFile(env), 'utf8');
   const providers = await routerUsage({ env, now, minutes: 0 });
   assert.match(providers.find(p => p.name === 'beam').summary, /\$30.00 reserved · 1 usage unknown/);
-  assert.match(providers.find(p => p.name === 'jev').summary, /^\$0.00 this month · no allowance set$/, 'Jev reads its meter, not the advice ledger');
   const budget = providers.find(p => p.name === 'router');
   assert.equal(budget.windows[0].used, 30.003, 'yesterday unresolved exposure remains charged today');
   assert.equal(budget.windows[0].pct, 120); assert.equal(budget.windows[1].pct, 40);
   assert.equal(judge([budget]).level, 'warn', 'the day target is a preference, not a stop');
   const data = { providers }, rendered = renderPane(data, { width: 160, now });
-  assert.match(rendered, /DeepSeek/); assert.match(rendered, /Beam/); assert.match(rendered, /Jev/);
-  assert.match(rendered, /TypeSafe reports no usage/);
+  assert.match(rendered, /DeepSeek/); assert.match(rendered, /Beam/);
   assert.equal(budget.summary, undefined, 'the router\'s bars say its spend; no second line repeats it');
   assert.match(budget.windows[1].spend, /^\$30.003 of \$75.00 · 1 usage unknown$/);
   const snapshot = headroomSnapshot(data, now);
@@ -112,21 +109,6 @@ test('a stated DeepSeek budget turns a fresh USD balance into a bar; a stale or 
   assert.deepEqual(plain.windows, []);
 });
 
-test('Jev bars its metered month against a stated allowance and resets on the stated day', async t => {
-  const env = fixture(t), at = new Date(2026, 10, 9, 12).getTime();
-  recordJevUsage(50_000_000, { env, now: at });
-  recordJevUsage(10_000_000, { env, now: new Date(2026, 9, 30).getTime() });
-  const plain = (await routerUsage({ env, now: at, minutes: 0 })).find(p => p.name === 'jev');
-  assert.equal(plain.summary, '$2.10 this month · no allowance set');
-  assert.match(plain.note, /50.0M tokens in 1 requests/);
-  const jev = (await routerUsage({ env, now: at, minutes: 0, accounts: { typesafe: { usd: 10, resets_day: 15 } } })).find(p => p.name === 'jev');
-  assert.deepEqual(jev.windows, [{ label: 'mo', used: 2.1, limit: 10, pct: 21, spend: '$2.10 of $10.00',
-    resets_at: new Date(2026, 10, 15).getTime(), warn_only: true }]);
-  const later = (await routerUsage({ env, now: new Date(2026, 10, 20).getTime(), minutes: 0, accounts: { typesafe: { usd: 10 } } })).find(p => p.name === 'jev');
-  assert.equal(later.windows[0].resets_at, new Date(2026, 11, 1).getTime());
-  assert.equal(atLimit(jev).text, 'then credits');
-});
-
 test('Beam counts today\'s settled receipt tokens from 00:00 UTC against a stated daily allowance', async t => {
   const env = fixture(t);
   const bound = { kind: 'provider-free-allowance', usd: 0, reference: 'fixture', expires_at: new Date(now + 86400000).toISOString() };
@@ -142,16 +124,14 @@ test('Beam counts today\'s settled receipt tokens from 00:00 UTC against a state
 
 test('HOME draws one row per router provider: bars with the at-limit text, no repeated summary row', async t => {
   const env = fixture(t);
-  reservePaid({ id: 'r', project: '/fixture', provider: 'typesafe', env, now,
-    bound: { kind: 'provider-allowance', usd: 1, reference: 'fixture', expires_at: new Date(now + 86400000).toISOString() } });
-  recordJevUsage(1_000_000, { env, now });
-  const providers = await routerUsage({ env, now, minutes: 15, accounts: { deepseek: { budget_usd: 20 }, typesafe: { usd: 1 } },
+  reservePaid({ id: 'r', project: '/fixture', provider: 'deepseek', env, now,
+    bound: { kind: 'provider-allowance', usd: 20, reference: 'fixture', expires_at: new Date(now + 86400000).toISOString() } });
+  const providers = await routerUsage({ env, now, minutes: 15, accounts: { deepseek: { budget_usd: 20 } },
     fetcher: async () => reply(true, '15.00') });
   const text = renderHome({ capturedAt: now }, { tokensHeadroom: headroomSnapshot({ providers }, now) }, { now, width: 140, height: 200 })
     .replace(/\x1b\[[0-9;]*m/g, '');
   const limits = text.slice(text.indexOf('LIMITS'));
   assert.match(limits, /deepseek\s+cr\s+█+░+\s+25% · \$15.00 left of \$20.00.*then subscriptions/);
-  assert.match(limits, /jev\s+mo\s+█*░+\s+4% · \$0.042 of \$1.00 · 1 usage unknown.*then credits/);
   assert.match(limits, /beam\s+no local router usage recorded/);
   assert.equal((limits.match(/^\s+. router\s/gm) ?? []).length, 1, 'the router has one row, its bars');
 });

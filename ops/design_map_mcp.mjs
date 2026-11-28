@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { expandHome, loadProject, optionalProject } from '../plugin/lib/config.mjs';
 import { CODE_PATTERN, DOMAINS, readMap, searchMap, searchEntries, createMapSearcher, renderDirectives, trustTier, entryStatus, entryScanFaults } from './design_map.mjs';
-import { jevSettings } from './design_map_jev.mjs';
 import { createQueryLogger, rankingFields } from './design_map_log.mjs';
 import { searchRow } from '../lib/design-map-search-row.mjs';
 import { createSectionSearcher, renderSection } from './design_map_sections.mjs';
@@ -267,7 +266,7 @@ export async function mcpMain(argv) {
     projectDir=flags['--project-dir']?resolve(expandHome(flags['--project-dir'])):project?.projectMap?.dir??null;
     log=flags['--log']?resolve(expandHome(flags['--log'])):config?.log;
     sections=config?.sections===true;
-    jev=config?.rerank?.jev===true?jevSettings(project):false;
+    jev=false;
   }catch(error) { dir=error; }
   await serve(dir,{log,projectDir,jev,sections});
   return 0;

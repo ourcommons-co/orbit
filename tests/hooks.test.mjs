@@ -55,15 +55,6 @@ import { tmpdir } from 'node:os';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { yoloWorld } from './helpers/yolo.mjs';
-test('R16: the memory lint SessionStart wrapper executes in an adopted fixture', t => {
-  const root = mkdtempSync(join(tmpdir(), 'orbit-lint-hook-')); t.after(() => rmSync(root, { recursive: true, force: true }));
-  mkdirSync(join(root, '.orbit')); writeFileSync(join(root, '.orbit/config.json'), '{}');
-  const r = spawnExited('bash', [join(DIR, '../../plugin/hooks/memory-index-lint.sh')], {
-    cwd: root, input: '{}', encoding: 'utf8', env: hermeticEnv({ HOME: root, CLAUDE_CONFIG_DIR: join(root, '.claude'), CLAUDE_PROJECT_DIR: root, CLAUDE_PLUGIN_ROOT: join(DIR, '../../plugin') }),
-  });
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /MEMORY|memory/i);
-});
 
 // EN-MVHOHDFNT08E: the operations-list SessionStart hook, run as Claude Code runs it (stdin JSON, a throwaway HOME).
 const OPS_HOOK = join(DIR, '../../plugin/hooks/operations-list.mjs');

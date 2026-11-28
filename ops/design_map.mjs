@@ -17,7 +17,6 @@ import { readEmbeddings, writeEmbeddings } from './design_map_vectors.mjs';
 import { confinedSettings, prepareConfinedLaunch, selectConfinedReranker } from './design_map_confined.mjs';
 import { createResidentEmbedder } from './design_map_resident.mjs';
 import { createReranker, createResidentReranker } from './design_map_rerank.mjs';
-import { createJevReranker, jevSettings, JEV_KEY_ENV } from './design_map_jev.mjs';
 import { preparedProvider } from './design_map_provider.mjs';
 import { cliQueryLog, cliSearchProject } from './design_map_log.mjs';
 import { DOMAINS } from '../plugin/lib/design-map-domains.mjs';
@@ -406,13 +405,6 @@ export function createMapSearcher(dir,options={}) {
         ?{launch:()=>prepareConfinedLaunch(settings,dir,{kind:'rerank'})}:{})});
     }catch(error) {unranked(error);}
   }
-  // The design map's Jev leg (docs/DESIGN-MAP.md, Jev reranking) needs a fused list to rank; it never runs on
-  // BM25 alone. `jev: true` reads the key from the process environment; an object brings its settings (a project's
-  // jevSettings) or injects env and transport.
-  if(semantic&&options.jev) {
-    const settings=object(options.jev)?options.jev:{};
-    jev=createJevReranker({apiKey:(settings.env??process.env)[JEV_KEY_ENV]??null,...settings});
-  }
   return {
     async search(query,{max=20,domain,onTrace}={}) {
       if(closed)throw new Error('search session closed');
@@ -606,11 +598,8 @@ export async function main(argv,{onSearch}={}) {
     }
     if(cmd==='split')console.log(JSON.stringify(splitMap(dir,map,split),null,2));
     if(cmd==='search') {
-      // The Jev leg is the design map's alone: the folder the project names, under the flags that rerank.
-      const jev=flags['--hybrid']&&flags['--rerank']&&project?.designMap.rerank.jev===true&&sameFolder(dir,project.designMap.dir);
       const hits=await searchMap(dir,map,parameters.query,{max:limit,domain:parameters.domain,hybrid:flags['--hybrid'],flags,
-        ...((record||onSearch)?{onTrace:(rows,ranking)=>{top10=rows;rankings={design:ranking};}}:{}),
-        ...(jev?{jev:createJevReranker(jevSettings(project))}:{})});
+        ...((record||onSearch)?{onTrace:(rows,ranking)=>{top10=rows;rankings={design:ranking};}}:{})});
       record?.(top10,undefined,rankings);
       if(onSearch)onSearch({hits,top10,parameters,rankings});
       else {

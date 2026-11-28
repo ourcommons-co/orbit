@@ -6,26 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
-import { referencesJev, selectAffected, staticImportCoverage } from '../ops/test_affected.mjs';
-
-test('brief gate research references stay manual while runtime and other docs remain guarded', () => {
-  const text = ['experiments', 'jev', 'design-map-brief-gate.mjs'].join('/');
-  for (const path of ['docs/research/design-map-brief-gate.md', 'docs/superpowers/plans/2026-10-28-brief-gate.md']) {
-    assert.equal(referencesJev(path, text), false);
-  }
-  for (const path of ['ops/task_brief.mjs', 'lib/design-map-brief.mjs', 'docs/OPS-MENU.md']) {
-    assert.equal(referencesJev(path, text), true);
-  }
-});
-
-test('the fresh and larger Jev rerank studies stay manual: their reports and scripts may name the experiment, other research may not', () => {
-  const text = ['experiments', 'jev', 'design-map-rerank-fresh.mjs'].join('/');
-  for (const path of ['docs/research/design-map-jev-rerank-fresh.md', 'docs/research/design-map-jev-rerank-fresh/metrics.mjs',
-    'docs/research/design-map-jev-rerank-larger.md', 'docs/research/design-map-jev-rerank-larger/judge.mjs']) {
-    assert.equal(referencesJev(path, text), false, path);
-  }
-  assert.equal(referencesJev('docs/research/design-map-retrieval-fresh/metrics.mjs', text), true);
-});
+import { selectAffected, staticImportCoverage } from '../ops/test_affected.mjs';
 
 const orbit = resolve(import.meta.dirname, '../bin/orbit');
 const coverage = {
@@ -176,19 +157,6 @@ test('CLI selects committed, staged, unstaged and untracked changes against conf
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, 'tests/alpha.test.mjs\ntests/beta.test.mjs\ntests/new.test.mjs\n');
   assert.equal(r.stderr, '');
-});
-
-test('CLI handles jev guard references, exclusions, and allowlist', t => {
-  const p = project(t);
-  const ref = ['experiments', 'jev', 'cli.mjs'].join('/');
-  p.write('tests/jev-retrieval.test.mjs', '// guard\n');
-  p.git('add', '.'); p.git('commit', '-qm', 'guard fixture');
-  p.git('update-ref', 'refs/remotes/origin/staging', 'HEAD');
-  p.write('docs/new-reference.md', `Run ${ref} manually.\n`);
-  assert.deepEqual(JSON.parse(p.cli(['--json']).stdout), ['tests/jev-retrieval.test.mjs']);
-  rmSync(join(p.root, 'docs/new-reference.md'));
-  p.write('docs/research/jev-results.md', `${ref}\n`);
-  assert.deepEqual(JSON.parse(p.cli(['--json']).stdout), []);
 });
 
 test('CLI uses the merge base, explicit --base, handles renames/deletes, and validates maps/args', t => {

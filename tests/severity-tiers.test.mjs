@@ -378,7 +378,7 @@ test('this repository lists its own High and Medium paths, and each entry names 
   const high = {
     guards: ['.githooks/pre-commit', '.githooks/pre-push', 'plugin/lib/rule-guard.mjs', 'plugin/lib/installed.mjs'],
     hooks: ['plugin/hooks/hooks.json', 'plugin/hooks/installed-copy-guard.mjs', 'plugin/hooks/rule-bypass-guard.mjs', '.claude/settings.json'],
-    CI: ['.github/workflows/test.yml', 'ops/test_affected.mjs', 'ops/land.mjs', 'lib/gates/check.mjs'],
+    CI: ['.github/workflows/test.yml', 'ops/test_affected.mjs', 'ops/land.mjs'],
     'Router authority': ['lib/router/controller.mjs', 'lib/router/eligibility.mjs', 'lib/router/grants.mjs', 'ops/router.mjs', '.orbit/config.json'],
   };
   const medium = {

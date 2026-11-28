@@ -12,14 +12,14 @@
       }
     ] },
   "projectMap": { "dir": "~/orbit-project-map-live" },
-  "designMap": { "sections": true, "requirePrRecord": true, "dir": "~/orbit-design-map-live", "log": ".orbit/design-map-queries.jsonl", "embed": { "model": "intfloat/e5-base-v2" }, "rerank": { "model": "cross-encoder/ms-marco-MiniLM-L-6-v2", "jev": true } },
+  "designMap": { "sections": true, "requirePrRecord": true, "dir": "~/orbit-design-map-live", "log": ".orbit/design-map-queries.jsonl", "embed": { "model": "intfloat/e5-base-v2" }, "rerank": { "model": "cross-encoder/ms-marco-MiniLM-L-6-v2" } },
   "router": {
     "mode": "automatic",
     "policy": "orbit-best-guess-v1",
     "severity": {
       "high": [
         ".githooks/**", "plugin/hooks/**", "plugin/lib/rule-guard.mjs", "plugin/lib/installed.mjs", ".claude/settings.json",
-        ".github/workflows/**", "ops/test_affected.mjs", "ops/land*.mjs", "lib/gates/**", "ops/gates.mjs",
+        ".github/workflows/**", "ops/test_affected.mjs", "ops/land*.mjs",
         "lib/router/**", "ops/router*.mjs", ".orbit/config.json"
       ],
       "medium": [

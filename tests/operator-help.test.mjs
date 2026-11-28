@@ -79,18 +79,6 @@ test('RFC procedure repair command family uses the published assemble and swap s
   assert.match(doc, /orbit design-map swap "\$NEXT" "\$LIVE_MAP"/);
 });
 
-test('citation research command options match the offline CLI help', () => {
-  const r = spawnExited(process.execPath, ['experiments/jev/cli.mjs', 'citations', '--help'], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-  const doc = readFileSync('docs/research/jev-citations.md', 'utf8');
-  for (const flag of ['--evaluate', '--mode', '--allow-send', '--prices', '--max-requests', '--max-input-tokens', '--max-usd', '--out', '--replay', '--json']) {
-    assert.ok(doc.includes(flag), flag);
-    assert.ok(r.stdout.includes(flag), flag);
-  }
-  assert.match(r.stdout, /at most 300 requests and USD 2/);
-  assert.match(r.stdout, /re-run the bundle's evaluation from its recorded responses/);
-});
-
 test('orbit help deck lists --open, and that the app carries Orbit\'s icon', () => {
   const deck = operatorHelp('deck');
   assert.match(deck.split('\n')[0], /^orbit deck \[--check\] \[--open\]$/);

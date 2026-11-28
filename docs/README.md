@@ -173,7 +173,6 @@ For contributors and implementation agents:
 - [Durable live plans](research/durable-plan.md) — Claude/Codex reset probes, native goals, in-tab progress and proposed build tasks.
 - [Seedling sandbox review](research/seedling-sandbox.md) — what the seedling's walls are for, every refusal recorded in past seedlings, three options compared for Claude and Codex, and the follow-up tasks.
 - [Dispatched refusal evidence](research/dispatched-refusal-evidence.md) — why dispatched rows have no refusal observation, the sources compared, the implemented and proposed evidence contracts, and the decisions a gate verdict needs.
-- [Bounded consolidation audit](research/design-map-depth/audit.md) — seeded candidate and link review, frozen top-five lists, privacy checks and explicit unresolved denominators.
 - [October Actions cost investigation](research/actions-cost-2026-10.md): retained billing evidence, runtime bounds and owned-runner qualification.
 - [Pull request pipeline audit](research/pr-pipeline-audit-2026-11.md) — every pull request and run to 2026-11-10: time to merge by week, what failed and why, the lander's one live day, a merge-queue comparison, the landing decision put to the operator, and what was measured after the operator's answer.
 - [Orbit CI reduction options](research/orbit-ci-reduction.md) — November's bill by repository and runner, the cost of each run path in the current regime, a replay of every red run on `main` against the pre-screen, change lanes, recorded coverage and the Darwin subset, ten options costed from that baseline, and the decision put to the operator; no setting changed.
@@ -224,10 +223,6 @@ Add each new top-level guide or appendix directory to this index with its readin
 
 
 - [Design-map depth study](research/design-map-depth.md) — reviewed S4 pilot verdict, paired and stratified results, coverage, sizing, limitations and S5 gates.
-- [Depth pilot registration](research/design-map-depth/registration.md) — prospective allocation, model pins, budgets, analysis rules and pre-answer stop evidence.
-- [Fresh follow-up registration](research/design-map-depth/confirmation-registration.md) — S5 operator continuation, clean-section allocation, bounded authoring and the remaining pre-answer gates.
-
-- [Design-map depth recovery closeout](research/design-map-depth/closeout.md): S4 inconclusive, S5 interrupted and deferred, later trials and parked research; verified preservation and cleanup boundary.
 
 ### Architecture rollout
 

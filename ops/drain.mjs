@@ -1086,14 +1086,6 @@ async function drainEnded({ id, main, env }, endedBy, say, deps) {
   } catch (e) { say(`project-map refresh not started: ${e.message}`); }
 }
 
-/** The drain's start warns about a Jev it cannot reach (docs/GATES.md) and carries on: no fault here holds a drain back. */
-async function gatesWarning(project, { env, say, log }) {
-  try {
-    const { drainStartCheck } = await import('../lib/gates/check.mjs');
-    await drainStartCheck(project, { env, say, log });
-  } catch (e) { say(`warning: gates check did not run: ${e.message}`); }
-}
-
 export async function main(argv, env = process.env, deps = {}) {
   const args = parseDrain(argv);
   if (args.error) return refuse(args.error);
@@ -1169,7 +1161,6 @@ export async function main(argv, env = process.env, deps = {}) {
   say(`${prior ? 'resumed' : 'started'} for ${args.initiative}: ${first.scope.members.length} member(s), ${first.scope.folded.length} folded in, ${args.limits.workers} worker(s), state ${dir}`);
 
   releaseActivation(); releaseStartup();
-  await gatesWarning(project, { env, say, log });
 
   const refusals = new Map();
   const tickMs = knob(env, 'ORBIT_DRAIN_TICK_SECONDS', DEFAULTS.tickSeconds) * 1000, spacingMs = knob(env, 'ORBIT_DRAIN_SPACING_SECONDS', DEFAULTS.spacingSeconds) * 1000;

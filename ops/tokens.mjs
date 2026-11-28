@@ -34,7 +34,6 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_PLAN_FETCH_MINUTES, fetchPlanLimits, planCacheFile, readPlanCache } from './plan-limits.mjs';
 
 import { writeAtomic } from '../plugin/lib/state.mjs';
-import { readGateStates } from '../lib/gates/check.mjs';
 import { routerUsage } from './router-usage.mjs';
 
 const HOUR = 3600_000, DAY = 24 * HOUR, WEEK = 7 * DAY;
@@ -703,7 +702,7 @@ export async function build({ env = process.env, now = Date.now(), planFetch = {
     ...config.providers.map((p) => commandProvider(p, { budgets: config.budgets, env, now })),
   ]);
   const providers = [...local, ...remote.flat()];
-  return { config: at.config.replace(at.home, '~'), warn: config.warn, stop: config.stop, errors: config.errors, providers, row: judge(providers, config), jev: readGateStates(env) };
+  return { config: at.config.replace(at.home, '~'), warn: config.warn, stop: config.stop, errors: config.errors, providers, row: judge(providers, config) };
 }
 
 const num = (n) => (n < 1e3 ? String(n) : n < 1e6 ? `${(n / 1e3).toFixed(1)}K` : n < 1e9 ? `${(n / 1e6).toFixed(1)}M` : `${(n / 1e9).toFixed(1)}B`);

@@ -2,7 +2,7 @@
 id: RS-MWYZRGNATMHE
 title: "Register gate A: replay the two eligible memory families at their parent commits"
 type: RS
-status: DONE
+status: WONTFIX
 owner: agent
 stream: plan
 kind: docs

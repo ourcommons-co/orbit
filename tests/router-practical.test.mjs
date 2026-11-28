@@ -12,8 +12,6 @@ import { characterizeWork, offlineSmallTask } from '../lib/router/characterizati
 import { practicalPredictor } from '../lib/router/policy.mjs';
 import { route } from '../lib/router/controller.mjs';
 import { reservePaid, settlePaid, budgetSummary, readBudget, reconcilePaid } from '../lib/router/budget.mjs';
-import { jevMonth } from '../lib/router/jev-meter.mjs';
-import { routingAdvice, boundedJevRequest } from '../lib/router/advice.mjs';
 import { activationPreview, writeActivation, readActivation, activationFile, activationGates, profileReadiness } from '../lib/router/activation.mjs';
 import { readAttempts, recoveryDecision, beginAttempt, completeAttempt, completeBatchAttempt } from '../lib/router/attempts.mjs';
 import { verifyCompletion, freezeAcceptance } from '../lib/router/completion.mjs';
@@ -460,168 +458,6 @@ test('unknown usage and reservations survive restart and midnight; recovery shar
   assert.equal(readBudget({ env }).reservations.first.spent, 10);
   assert.equal(reservePaid({ id: 'unknown', project: 'a', provider: 'deepseek', bound: null, env }).reason, 'paid-exposure-unbounded');
 });
-test('Jev makes one bounded request, respects confidence/margin, caches and rejects malformed output', async t => {
-  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' };
-  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
-  assert.equal(work.classification, 'unknown');
-  let calls = 0;
-  const transport = async (_url, req) => {
-    calls++; assert.ok(req.signal); assert.equal(typeof req.body, 'string');
-    assert.equal(JSON.parse(req.body).questions.ordinary.type, 'noul');
-    return { status: 200, text: async () => JSON.stringify({ model: 'jev-1.14.0', answers: Object.fromEntries(work.eligible_classes.map(c => [c, { type: 'noul', noul: c === 'ordinary' ? 0.95 : 0.05 }])) }) };
-  };
-  const options = { env, transport, bound: bound(0.01) };
-  const first = await routingAdvice(work, options);
-  assert.equal(first.classification, 'ordinary'); assert.equal(calls, 1);
-  assert.equal((await routingAdvice(work, options)).cached, true); assert.equal(calls, 1);
-  const bad = await routingAdvice({ ...work, summary: 'another task' }, { ...options, transport: async () => ({ status: 200, text: async () => '{}' }) });
-  assert.equal(bad.classification, null); assert.equal(bad.reason, 'unexpected-model');
-  assert.equal((await routingAdvice(work, { env: fixture(t) })).reason, 'missing-credentials');
-  assert.equal(budgetSummary({ env }).unresolved, 2);
-});
-test('Jev timeout and insufficient margin retain the default without a retry', async t => {
-  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' }, work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
-  let calls = 0;
-  const timed = await routingAdvice(work, { env, bound: bound(0.01), timeoutMs: 5, transport: async () => { calls++; return new Promise(() => {}); } });
-  assert.equal(timed.reason, 'timeout'); assert.equal(calls, 1);
-});
-test('Jev advice settles at its billed input tokens and meters them; a response without usage stays reserved', async t => {
-  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' }, now = Date.parse('2026-11-09T12:00:00Z');
-  t.mock.method(Date, 'now', () => now);
-  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
-  const answers = Object.fromEntries(work.eligible_classes.map(c => [c, { type: 'noul', noul: c === 'ordinary' ? 0.95 : 0.05 }]));
-  const transport = usage => async () => ({ status: 200, text: async () => JSON.stringify({ model: 'jev-1.14.0', answers, ...(usage ? { usage } : {}) }) });
-  const metered = await routingAdvice(work, { env, now, transport: transport({ input_tokens: 20000, output_tokens: 12 }) });
-  assert.equal(metered.paid_usd, 0.00084);
-  const row = readBudget({ env }).reservations[metered.reservation];
-  assert.equal(row.state, 'settled'); assert.equal(row.spent, 0.00084);
-  assert.deepEqual(row.tokens, { input: 20000, cache_creation: 0, cache_read: 0, output: 0 });
-  assert.deepEqual(jevMonth({ env, now }), { month: '2026-11', input_tokens: 20000, requests: 1, usd: 0.00084 });
-  const unmetered = await routingAdvice({ ...work, summary: 'another task' }, { env, now, transport: transport(null) });
-  assert.equal(unmetered.paid_usd, null);
-  assert.equal(readBudget({ env }).reservations[unmetered.reservation].state, 'reserved');
-  assert.equal(jevMonth({ env, now }).requests, 1);
-});
-test('Jev reserves its enforced single-request maximum without a vendor account cap', async t => {
-  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' }, now = Date.parse('2026-11-09T12:00:00Z');
-  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
-  let calls = 0;
-  const transport = async (_url, req) => {
-    calls++;
-    assert.equal(req.headers['TypeSafe-Danger-Zone-Long-Context'], undefined);
-    assert.equal(budgetSummary({ env, now }).reserved_usd, 0.003, 'reserve before transport');
-    return { status: 529, text: async () => '{}' };
-  };
-  const result = await routingAdvice(work, { env, now, transport });
-  assert.equal(calls, 1); assert.equal(result.paid_usd, null);
-  assert.equal(budgetSummary({ env, now }).reserved_usd, 0.003, 'unknown usage stays reserved');
-  assert.equal((await routingAdvice(work, { env, now, transport, bound: { ...boundedJevRequest(undefined, now), usd: 0.001 } })).reason, 'paid-exposure-unbounded');
-  assert.equal((await routingAdvice(work, { env, now: Date.parse('2026-12-10'), transport })).reason, 'paid-exposure-unbounded');
-  assert.equal((await routingAdvice({ ...work, summary: 'x'.repeat(32769) }, { env, now, transport })).reason, 'advice-input-too-large');
-  assert.equal(boundedJevRequest({ door: 'typesafe', endpoint: 'https://other.example', model: 'jev-1.14.0', snapshot: 'jev-1.14.0' }, now), null);
-  assert.equal(calls, 1);
-  // DeepSeek is opted in by its home alone here: TypeSafe's bound is built in, a paid provider's never is.
-  const preview = activationPreview(env.HOME, { env, now, builds: {}, gates: {}, settings: { homes: { deepseek: join(env.HOME, 'deepseek') } } });
-  assert.equal(preview.record.bounds.typesafe.usd, 0.003);
-  assert.ok(!preview.blockers.some(b => b.startsWith('typesafe:')));
-  assert.ok(preview.blockers.some(b => b.startsWith('deepseek:')));
-});
-function renewedJevBound() {
-  return {
-    kind: 'bounded-request', usd: 0.004, reference: 'fixture:December pricing review',
-    expires_at: '2027-01-07T00:00:00.000Z',
-    evidence: {
-      checked_on: '2026-12-08', door: 'typesafe', endpoint: 'https://api.typesafe.ai/v1/systemone',
-      model: 'jev-1.14.0', snapshot: 'jev-1.14.0', context_tokens: 65536,
-      input_usd_per_million: 0.05, output_usd_per_million: 0,
-      limits_url: 'https://docs.typesafe.ai/models',
-      pricing_url: 'https://help.typesafe.ai/articles/5187202169-how-much-does-jev-cost',
-    },
-  };
-}
-test('a current operator TypeSafe bound renews the bounded request after its built-in date', async t => {
-  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' }, now = Date.parse('2026-12-10T12:00Z');
-  const bound = renewedJevBound();
-  const preview = activationPreview(env.HOME, { env, now, builds: {}, gates: {}, settings: { bounds: { typesafe: bound } } });
-  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
-  let calls = 0, reserved;
-  const transport = async () => {
-    calls++;
-    reserved = Object.values(readBudget({ env }).reservations)[0];
-    return { status: 200, text: async () => JSON.stringify({ model: 'jev-1.14.0', usage: { input_tokens: 1000 },
-      answers: Object.fromEntries(work.eligible_classes.map(c => [c, { type: 'noul', noul: c === 'ordinary' ? 1 : 0 }])) }) };
-  };
-  const advice = await routingAdvice(work, { env, now, transport, bound: preview.record.bounds.typesafe });
-  assert.deepEqual([preview.blockers.filter(b => b.startsWith('typesafe:')), advice.reason], [[], 'jev-confident']);
-  assert.equal(calls, 1);
-  assert.equal(reserved.state, 'reserved');
-  assert.equal(reserved.amount, bound.usd);
-  assert.deepEqual(reserved.bound, bound);
-  assert.equal(advice.paid_usd, 0.00005);
-  assert.equal(readBudget({ env }).reservations[advice.reservation].spent, advice.paid_usd);
-  const expired = await routingAdvice(work, { env, now: Date.parse(bound.expires_at), transport, bound });
-  assert.equal(expired.reason, 'paid-exposure-unbounded', 'the cached answer cannot outlive the qualification');
-  assert.equal(calls, 1);
-});
-test('a stale, over-long or mispinned operator TypeSafe bound is refused', async t => {
-  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' }, now = Date.parse('2026-12-10T12:00Z');
-  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
-  const valid = renewedJevBound();
-  const evidence = changes => ({ evidence: { ...valid.evidence, ...changes } });
-  let calls = 0;
-  const transport = async () => { calls++; return { status: 529, text: async () => '{}' }; };
-  for (const [why, changes] of [
-    ['stale check', evidence({ checked_on: '2026-11-09' })],
-    ['future check', evidence({ checked_on: '2026-12-11' })],
-    ['missing date', evidence({ checked_on: null })],
-    ['impossible date', evidence({ checked_on: '2026-11-31' })],
-    ['over 30 days by one millisecond', { expires_at: '2027-01-07T00:00:00.001Z' }],
-    ['already expired', { expires_at: '2026-12-10T11:59:59.999Z' }],
-    ['wrong door', evidence({ door: 'openrouter' })],
-    ['wrong endpoint', evidence({ endpoint: 'https://other.example' })],
-    ['floating model', evidence({ model: 'jev' })],
-    ['missing snapshot', evidence({ snapshot: null })],
-    ['reserve below the reviewed maximum', { usd: 0.003 }],
-    ['larger context exceeds reserve', evidence({ context_tokens: 131072 })],
-    ['no reference', { reference: '  ' }],
-    ['no evidence', { evidence: undefined }],
-    ['no provider limits page', evidence({ limits_url: '' })],
-    ['wrong pricing page', evidence({ pricing_url: 'https://other.example' })],
-    ['missing context limit', evidence({ context_tokens: null })],
-    ['missing input price', evidence({ input_usd_per_million: null })],
-    ['output is billed', evidence({ output_usd_per_million: 0.05 })],
-  ]) {
-    const bound = { ...valid, ...changes };
-    const preview = activationPreview(env.HOME, { env, now, builds: {}, gates: {}, settings: { bounds: { typesafe: bound } } });
-    assert.ok(preview.blockers.includes('typesafe: current provider-enforced allowance required'), why);
-    const advice = await routingAdvice(work, { env, now, bound, transport });
-    assert.equal(advice.reason, 'paid-exposure-unbounded', why);
-    assert.equal(calls, 0, why);
-    assert.deepEqual(readBudget({ env }).reservations, {}, why);
-  }
-});
-test('without an operator TypeSafe bound the built-in expiry still applies', async t => {
-  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture-only' };
-  const expiry = '2026-12-09T00:00:00.000Z', cutoff = Date.parse(expiry);
-  const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] } });
-  const preview = now => activationPreview(env.HOME, { env, now, builds: {}, gates: {} });
-  let calls = 0;
-  const transport = async () => { calls++; return { status: 529, text: async () => '{}' }; };
-  const before = preview(cutoff - 1), legacy = before.record.bounds.typesafe;
-  assert.equal(legacy.expires_at, expiry);
-  assert.ok(!before.blockers.some(b => b.startsWith('typesafe:')));
-  const advice = await routingAdvice(work, { env, now: cutoff - 1, transport });
-  assert.equal(readBudget({ env }).reservations[advice.reservation].amount, 0.003);
-  assert.deepEqual(boundedJevRequest(undefined, cutoff - 1, { ...legacy }), legacy, 'existing saved bound');
-  assert.equal(boundedJevRequest(undefined, cutoff - 1, { ...legacy, evidence: {} }), null, 'explicit invalid renewal');
-  assert.equal(boundedJevRequest(undefined, cutoff), null);
-  assert.ok(preview(cutoff).blockers.includes('typesafe: current provider-enforced allowance required'));
-  assert.equal((await routingAdvice(work, { env, now: cutoff, transport })).reason, 'paid-exposure-unbounded');
-  const backend = { ...renewedJevBound().evidence, endpoint: 'https://other.example', keyEnv: 'TYPESAFE_API_KEY', enabled: true };
-  assert.equal((await routingAdvice(work, { env, now: cutoff, transport, backend, bound: renewedJevBound() })).reason, 'paid-exposure-unbounded');
-  assert.equal(calls, 1);
-  assert.equal(Object.keys(readBudget({ env }).reservations).length, 1);
-});
 test('recovery survives restart, transfers the contract and consumes exactly one shared retry', t => {
   const env = fixture(t), main = env.HOME, artifact = '/fixture/worktree:T-POLICY';
   const acceptance = task.acceptance_criteria, first = profileConfig(profileById('sol-medium'));
@@ -749,7 +585,9 @@ test('every provider named keeps the activation record unchanged', async t => {
   t.after(() => removeFixture(root));
   const f = fixtureActivation(root, join(root, 'operator'), { publish: false, now });
   const written = readFileSync(new URL('./fixtures/router-activation-record-04ca2f4f.json', import.meta.url), 'utf8');
-  assert.equal(`${JSON.stringify(f.record, null, 2).replaceAll(root, '<root>')}\n`, written);
+  const expected = JSON.parse(written);
+  delete expected.bounds.typesafe;
+  assert.equal(`${JSON.stringify(f.record, null, 2).replaceAll(root, '<root>')}\n`, `${JSON.stringify(expected, null, 2)}\n`);
 
   // A record written before the change still reads, routes and renews.
   const before = JSON.parse(written.replaceAll('<root>', root));
@@ -826,14 +664,14 @@ test('a provider left out of the activation hands its tier to the next profile',
     /router budget: paid-exposure-unbounded/);
 });
 
-test('a TypeSafe bound or G1 that lapses first is a warning', t => {
+test('a G1 that lapses first is a warning', t => {
   const options = activationInputs(t), { env, now } = options;
   const preview = changes => activationPreview(env.HOME, { ...options, ...changes });
   assert.deepEqual(preview().warnings, []);
   const expires_at = new Date(now + 86400000).toISOString();
-  for (const which of ['typesafe', 'claude', 'codex', 'mirror']) {
+  for (const which of ['claude', 'codex', 'mirror']) {
     const settings = structuredClone(options.settings), gates = structuredClone(options.gates);
-    const record = which === 'typesafe' ? settings.bounds.typesafe : gates[which].G1;
+    const record = gates[which].G1;
     record.expires_at = expires_at;
     const p = preview({ settings, gates });
     assert.equal(p.ready, true);
@@ -841,7 +679,7 @@ test('a TypeSafe bound or G1 that lapses first is a warning', t => {
     assert.equal(p.warnings.length, 1);
     const warning = p.warnings[0];
     for (const text of [which, expires_at, p.record.expires_at]) assert.ok(warning.includes(text), warning);
-    assert.match(warning, which === 'typesafe' ? /Jev advice stops/ : /G1.*fixed configuration.*G1 is recorded again/);
+    assert.match(warning, /G1.*fixed configuration.*G1 is recorded again/);
     for (const offset of [0, 1]) {
       record.expires_at = new Date(now + 20 * 86400000 + offset).toISOString();
       assert.deepEqual(preview({ settings, gates }).warnings, []);
@@ -854,15 +692,6 @@ test('a TypeSafe bound or G1 that lapses first is a warning', t => {
       assert.deepEqual(expired.warnings, []);
     }
   }
-  const settings = structuredClone(options.settings);
-  delete settings.bounds.typesafe;
-  const builtin = preview({ settings, days: 30 });
-  assert.equal(builtin.ready, true);
-  assert.equal(builtin.warnings.length, 1);
-  assert.match(builtin.warnings[0], /typesafe.*2026-12-09T00:00:00.000Z/);
-  settings.bounds.typesafe = renewedJevBound();
-  assert.equal(preview({ settings, now: Date.parse('2026-12-08T20:46:31Z'), days: 30 }).ready, true);
-  assert.equal(preview({ settings, now: Date.parse('2026-12-08T20:46:31Z'), days: 30 }).warnings.length, 1);
 });
 
 test('activation CLI exposes warnings in check JSON and emits them before recording', t => {
@@ -889,7 +718,7 @@ test('activation CLI exposes warnings in check JSON and emits them before record
   assert.equal(invoke(['--check']), 0);
   const checked = JSON.parse(output);
   assert.equal(checked.ready, true);
-  assert.equal(checked.warnings.length, 4);
+  assert.equal(checked.warnings.length, 3);
   assert.equal(errors, '');
   assert.equal(existsSync(activationFile(main, env)), false);
   output = '';

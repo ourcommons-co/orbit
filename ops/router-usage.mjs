@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { proxyFetch } from '../lib/proxy-fetch.mjs';
 import { withLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { readBudget, budgetSummary } from '../lib/router/budget.mjs';
-import { jevMonth } from '../lib/router/jev-meter.mjs';
 import { providerKey } from '../lib/router/provider-key.mjs';
 
 const TTL = 15 * 60_000;
@@ -101,15 +100,7 @@ export async function routerUsage(options = {}) {
     `${count(today)} of ${count(accounts.reflection.tokens)} tokens${unknown(beamRows)}`, { resets_at: nextUtcMidnight(now) })];
   else beam.summary = beamRows.length ? `${count(today)} tokens today · ${money(beamRows)}` : receipts(beamRows);
 
-  // Jev: this machine's meter of billed input tokens this month, against the allowance the operator states.
-  const month = jevMonth({ env, now }), jevRows = own('typesafe'), allowance = accounts.typesafe;
-  const jev = { name: 'jev', title: 'Jev', status: 'ok', windows: [],
-    note: `Local meter of TypeSafe input tokens at USD0.042/M on this machine, ${count(month.input_tokens)} tokens in ${month.requests} requests; TypeSafe reports no usage.` };
-  if (allowance) jev.windows = [window('mo', month.usd, allowance.usd, `${usd(month.usd)} of ${usd(allowance.usd)}${unknown(jevRows)}`,
-    { resets_at: nextMonthReset(now, allowance.resets_day ?? 1) })];
-  else jev.summary = month.requests || jevRows.length ? `${usd(month.usd)} this month${unknown(jevRows)} · no allowance set` : 'no Jev usage metered this month';
-
-  const providers = [deepseek, beam, jev];
+  const providers = [deepseek, beam];
   if (rows.length) {
     const s = budgetSummary({ state, now }), open = s.unresolved ? ` · ${s.unresolved} usage unknown` : '';
     const day = s.today_usd + s.reserved_usd, total = s.spent_usd + s.reserved_usd;
