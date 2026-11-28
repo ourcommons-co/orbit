@@ -120,7 +120,7 @@ const opening = headless
     : `You are working on backlog task ${task.id} in the ${project} repository, dispatched from the Ops menu. ` +
     (claude ? 'The operator watches this session in agent view and can answer questions there' : 'The operator is at this terminal and can answer questions') +
     ', but work as independently as you can and ask only when a decision is genuinely theirs.';
-const runInbox = headless ? inboxBrief(mode, false) : '';
+const runInbox = headless ? inboxBrief(mode) : '';
 console.log([
   opening,
   `## Objective\n${task.title}${task.summary ? `\n\n${task.summary}` : ''}${task.spec ? `\n\nSpec: ${typeof task.spec === 'string' ? task.spec : `\n\`\`\`yaml\n${stringifyYaml(task.spec).trimEnd()}\n\`\`\``}` : ''}`,
