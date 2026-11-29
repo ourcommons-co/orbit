@@ -1,0 +1,11 @@
+# Deterministic 20-task replay for Orbit's 2-harness × 3-tier simple router ($0 live API cost).
+# Run manually: npx promptfoo eval -c evals/promptfoo/router-3tier-replay.yaml
+description: "Orbit 2-harness × 3-tier simple-router deterministic 20-task replay"
+
+prompts:
+  - "{{task_json}}"
+
+providers:
+  - file://router-provider.mjs
+
+tests: file://fixtures/router-20-tasks.json

@@ -83,6 +83,7 @@ import { GEMINI_PROFILES, listRuns, pinnedProfileReady, runOver } from './dispat
 import { checkWellScoped } from '../lib/task-readiness.mjs';
 import { quarantineClosure } from '../lib/tripwires.mjs';
 import { autoHarnesses } from '../lib/router/simple-router.mjs';
+import { checkSocratesGate, readSocratesReview } from '../lib/socrates-incorporation.mjs';
 
 // SIGHUP is a closed terminal tab; use the same signals for setup and cleanup.
 const DRAIN_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
@@ -513,7 +514,7 @@ export function noteFor({ drain, task, attempt, grantFile, projectNote = '', lan
 // ── the loop ──
 
 function usage() {
-  return `usage: orbit drain <EN-id> [--workers n] [--provider ${DRAIN_PROVIDERS.join('|')}] [--profile <id>] [--budget-usd n] [--budget-tokens n] [--budget-wall-minutes n] [--wall-clock-hours n] [--hard] [--land-routes] [--json] | orbit drain <EN-id> --check [--json]`;
+  return `usage: orbit drain <EN-id> [--workers n] [--provider ${DRAIN_PROVIDERS.join('|')}] [--profile <id>] [--budget-usd n] [--budget-tokens n] [--budget-wall-minutes n] [--wall-clock-hours n] [--socrates-review <file>] [--skip-socrates] [--hard] [--land-routes] [--json] | orbit drain <EN-id> --check [--json]`;
 }
 
 /** Parse the command line: { initiative, limits, check, json, landRoutes } or { error }. */
@@ -522,6 +523,7 @@ export function parseDrain(argv) {
   try {
     ({ values: o, positionals: pos } = parseArgs({ args: argv, allowPositionals: true, options: {
       workers: { type: 'string' }, provider: { type: 'string' }, profile: { type: 'string' }, 'budget-usd': { type: 'string' }, 'budget-tokens': { type: 'string' }, 'budget-wall-minutes': { type: 'string' }, 'wall-clock-hours': { type: 'string' },
+      'socrates-review': { type: 'string' }, 'skip-socrates': { type: 'boolean' },
       'land-routes': { type: 'boolean' }, hard: { type: 'boolean' }, json: { type: 'boolean' }, check: { type: 'boolean' } } }));
   } catch (e) { return { error: `${e.message}\n${usage()}` }; }
   if (pos.length !== 1) return { error: usage() };
@@ -543,7 +545,10 @@ export function parseDrain(argv) {
     }
     const budgetTokens = number('budget-tokens', { whole: true });
     const budgetWallMinutes = number('budget-wall-minutes');
+    const socratesReview = o['socrates-review'] ? resolve(o['socrates-review']) : null;
+    const skipSocrates = Boolean(o['skip-socrates']);
     return { initiative: String(pos[0]).toUpperCase(), check: Boolean(o.check), json: Boolean(o.json), landRoutes: Boolean(o['land-routes']),
+      ...(socratesReview ? { socratesReview } : {}), ...(skipSocrates ? { skipSocrates } : {}),
       limits: {
         workers: number('workers', { whole: true }) ?? DEFAULTS.workers, provider,
         ...(profile ? { profile } : {}),
@@ -1087,10 +1092,15 @@ async function check(ctx, json) {
   const { states, order } = judge(ctx, facts, attempts, new Map());
   const grant = readGrant(ctx.main);
   const harnesses = ctx.limits.provider === 'auto' ? autoHarnesses(ctx.env) : [ctx.limits.provider];
+  const byId = new Map(facts.ledger.rows.map((r) => [r.id, r]));
+  const memberTasks = facts.scope.members.map((m) => byId.get(m)).filter(Boolean);
+  const socratesRecord = ctx.socratesReview ? readSocratesReview(ctx.socratesReview) : null;
+  const socratesGate = checkSocratesGate({ tasks: memberTasks, reviewRecord: socratesRecord, skip: Boolean(ctx.skipSocrates), defaultAuthor: ctx.limits.provider === 'codex' ? 'codex' : 'claude' });
   const plan = {
     drain: ctx.id, initiative: facts.scope.initiative, state: ctx.dir, provider: ctx.limits.provider,
     ...(ctx.limits.profile ? { profile: ctx.limits.profile } : {}),
     harnesses,
+    socrates_gate: socratesGate,
     grant: grant.problem ? { problem: grant.problem } : { file: grant.file, sha256: grant.sha256, workers: grant.workers },
     scope: { members: facts.scope.members, folded_in: facts.scope.folded, missing: facts.scope.missing },
     launch: order, compiled: await compiledOrder(ctx, facts, states, order), projected_plans: await projectedPlans(ctx, facts, states, attempts), tasks: [...states.values()].map((s) => ({ id: s.id, state: s.state, reasons: s.reasons })), stop: existsSync(join(ctx.dir, 'STOP')),
@@ -1153,6 +1163,7 @@ export async function main(argv, env = process.env, deps = {}) {
   const say = (line) => process.stderr.write(`drain ${id}: ${line}\n`);
   const ctx = {
     id, initiative: args.initiative, main: main_, base: project.base, env, childEnv, orbit: 'orbit', dir, dispatch: join(root, 'dispatch'), limits: args.limits,
+    socratesReview: args.socratesReview ?? null, skipSocrates: Boolean(args.skipSocrates),
     rule: await handOutRule(project), prs: new Map(), planHolds: new Map(), prWaitMs: knob(env, 'ORBIT_DRAIN_PR_WAIT_MINUTES', DEFAULTS.prWaitMinutes) * 60_000,
     atPhase: deps.atPhase ?? (() => {}),   // the tests' seam: called as a launch passes each phase (drain-phase-kill.mjs)
     selectPlans: deps.selectPlans,         // the tests' seam: a selector that fails (drain-select-fault.mjs)
@@ -1188,6 +1199,14 @@ export async function main(argv, env = process.env, deps = {}) {
   if (interrupted) return refuse('interrupted during startup');
   if (!first.scope) return refuse(`no task ${args.initiative} in the backlog or its archive`);
   if (first.scope.missing.length) return refuse(`${args.initiative}'s delivery map names ${first.scope.missing.join(', ')}, in neither the backlog folder nor its archive: fix the initiative's file first`);
+  if ((args.socratesReview || env.ORBIT_DRAIN_SOCRATES_GATE === '1') && !args.skipSocrates) {
+    const byId = new Map(first.ledger.rows.map((r) => [r.id, r]));
+    const memberTasks = first.scope.members.map((m) => byId.get(m)).filter(Boolean);
+    const reviewRecord = args.socratesReview ? readSocratesReview(args.socratesReview) : null;
+    if (args.socratesReview && !reviewRecord) return refuse(`cannot read --socrates-review file: ${args.socratesReview}`);
+    const gate = checkSocratesGate({ tasks: memberTasks, reviewRecord, defaultAuthor: args.limits.provider === 'codex' ? 'codex' : 'claude' });
+    if (!gate.ok) return refuse(`Socrates gate refused launch (${gate.code}): ${gate.detail}`);
+  }
 
   mkdirSync(join(dir, 'notes'), { recursive: true });
   mkdirSync(join(dir, 'plans'), { recursive: true });
