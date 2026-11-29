@@ -2,7 +2,7 @@
 id: EN-MWX9MLTC7AZK
 title: Serve both maps from one embedder and one reranker in a design-map server
 type: EN
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: refactor

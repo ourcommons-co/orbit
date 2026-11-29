@@ -3,7 +3,7 @@ id: T-MVWG0O2H80PW
 title: Handle named XHTML entities in canonical EPUB conversion
 type: BF
 kind: bugfix
-status: DEFERRED
+status: WONTFIX
 owner: agent
 stream: implement
 points: 3

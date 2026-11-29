@@ -2,7 +2,7 @@
 id: BF-MW3DJJ51O5FS
 title: "Fix the review findings on #1125, which merged with them open: the design map server a seedling reaches"
 type: BF
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: bugfix

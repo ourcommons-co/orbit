@@ -2,7 +2,7 @@
 id: BF-MWYSQM0I17YD
 title: Stop Morse relaunching a task whose run has ended while its pull request is open or merged
 type: BF
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: bugfix

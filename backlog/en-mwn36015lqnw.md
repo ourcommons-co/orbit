@@ -2,7 +2,7 @@
 id: EN-MWN36015LQNW
 title: "Morse rollout hardening: the fixes that must land before Orbit's own repository raises Morse past observe"
 type: EN
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: docs

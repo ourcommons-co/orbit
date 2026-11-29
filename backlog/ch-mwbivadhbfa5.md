@@ -2,7 +2,7 @@
 id: CH-MWBIVADHBFA5
 title: Register an owned Mac as the macOS runner and set CI_MACOS_RUNNER
 type: CH
-status: TODO
+status: WONTFIX
 owner: operator
 stream: implement
 kind: docs

@@ -2,7 +2,7 @@
 id: NF-MWU26XEE22IT
 title: Send Morse questions to the operator's phone and take the answers back over the chosen channel
 type: NF
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: feature

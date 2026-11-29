@@ -3,7 +3,7 @@ id: T-MVVZKNIS2F01
 title: S1 — canonical source layer + section index for the study books and probe sources
 type: RS
 kind: feature
-status: IN_REVIEW
+status: WONTFIX
 owner: agent
 stream: implement
 points: 5

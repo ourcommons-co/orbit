@@ -2,7 +2,7 @@
 id: EN-MWX9JP9EST01
 title: Stop the design-map server's embed and rerank children after an idle period and restart them on the next search
 type: EN
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: feature

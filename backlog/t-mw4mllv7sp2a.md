@@ -2,7 +2,7 @@
 id: T-MW4MLLV7SP2A
 title: Activate decision-model gates after bounded functional acceptance
 type: T
-status: DEFERRED
+status: WONTFIX
 owner: agent
 stream: implement
 kind: feature

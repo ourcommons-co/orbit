@@ -2,7 +2,7 @@
 id: NF-MVX0V9MXZ89H
 title: Take the CI/CD and testing library into the shared design map
 type: CH
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 kind: docs

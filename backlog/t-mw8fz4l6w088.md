@@ -2,7 +2,7 @@
 id: T-MW8FZ4L6W088
 title: Let the design-map recovery verifier accept later edits to files it published
 type: BF
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: bugfix

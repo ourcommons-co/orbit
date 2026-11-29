@@ -3,7 +3,7 @@ id: T-MVVZKOB7KTH7
 title: S5 — disposition and conditional fresh confirmation
 type: RS
 kind: feature
-status: DEFERRED
+status: WONTFIX
 owner: agent
 stream: implement
 points: 5

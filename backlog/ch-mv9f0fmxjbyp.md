@@ -2,14 +2,14 @@
 id: CH-MV9F0FMXJBYP
 title: "The Ubuntu jobs run on a self-hosted ephemeral Linux runner chosen by the CI_RUNNER repository variable, with the provisioning doc and a check script for the box"
 type: CH
-status: DEFERRED
+status: WONTFIX
 owner: agent
 stream: implement
 kind: feature
 points: 5
 depends_on:
   - RS-MVA7HZQGJ4PK
-blocked_reason: "Conditional option: await RS-MVA7HZQGJ4PK evidence that additional CPU capacity is needed and operator selection of self-hosting. No VM purchase is authorised."
+blocked_reason: null
 created: 2026-10-15
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-10-15-modernised-validation-architecture.md", session: "e9be1203-9873-4b26-9484-dd461a2365ed" }
 acceptance_criteria:

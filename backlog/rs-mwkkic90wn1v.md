@@ -2,7 +2,7 @@
 id: RS-MWKKIC90WN1V
 title: Audit Jev on whether a closable row's recorded evidence supports the criterion it claims
 type: RS
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: docs
