@@ -467,7 +467,7 @@ an Ops menu to refresh. It writes nothing and never silently treats an unknown s
 **Orbit's versions.** A version names one commit on `main`, as `YYYY.MM.DD-N`: the UTC date CI tagged it and that
 date's counter. `orbit version` prints the checkout's version and commit, or `untagged` and the commit when no
 version sits exactly on it. `.github/workflows/version.yml` runs after a scheduled or requested test run on `main`
-finishes, twice a day, and tags the commit only when that run's `ci-ok` and all three `test-macos-full` shards (or a
+finishes, hourly, and tags the commit only when that run's `ci-ok` and all three `test-macos-full` shards (or a
 legacy single `test-macos-full` job) passed and the commit's
 own push run passed `ci-ok`. A push run's Darwin subset (`MACOS_ON_LANDING` in `test.yml`) is no proof for a version tag, so a Darwin defect outside that list cannot reach a
 machine. When the full suite was skipped because an earlier scheduled or requested run passed all three shards on the same commit,
@@ -476,7 +476,7 @@ commit a newer version already contains gets none either, so versions follow `ma
 last. The workflow is separate from the test workflow so that a failed tag never reads as a red `main`.
 
 GitHub delays and drops scheduled runs, so `.github/workflows/full-run-watch.yml` ticks hourly and after every
-finished `main` push run (`ops/full_run_watch.mjs`). When a slot is two hours old (`FULL_RUN_GRACE_MS`), `main`'s head
+finished `main` push run (`ops/full_run_watch.mjs`). When a slot is twenty minutes old (`FULL_RUN_GRACE_MS`), `main`'s head
 has no version, no full run is queued or going, none is green on the head and none has started since the slot, it
 requests one full run on `main` and says why in its summary. Any full run started after the slot serves it, a red one
 included, so the watch requests at most one run per slot. When the last full run failed, the tick's `no version`
