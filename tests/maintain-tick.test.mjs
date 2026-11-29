@@ -9,6 +9,7 @@ import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { cleanStaleState, tick } from '../ops/maintain.mjs';
+import { readHealthScorecard, scorecardFile, scorecardHistoryFile } from '../ops/health_scorecard.mjs';
 
 const root = resolve(import.meta.dirname, '..'), orbit = join(root, 'bin', 'orbit');
 const noZsh = spawnExited('sh', ['-c', 'command -v zsh'], { env: withoutOrbitEnv() }).status !== 0;
@@ -190,4 +191,41 @@ test('cleanStaleState prunes old worktree-snap and .rate.* files while keeping f
   assert.equal(existsSync(oldRate), false);
   assert.equal(existsSync(freshSnap), true);
   assert.equal(existsSync(keep), true);
+});
+
+test('tick runs at most one daily reconcile + BAU health scorecard per UTC day and honours --no-scorecard', { skip: noZsh }, async t => {
+  const f = fixture(t);
+  f.on();
+  const env = { ...f.env, ORBIT_HOME: root };
+  const stateDir = join(f.main, '.orbit');
+
+  // Opt-out via --no-scorecard leaves scorecard.json untouched while pull still runs.
+  const optedOut = f.cli('maintain', '--tick', '--no-scorecard', '--json');
+  assert.equal(optedOut.status, 0, optedOut.stderr);
+  assert.equal(JSON.parse(optedOut.stdout).scorecards.length, 0);
+  assert.equal(existsSync(scorecardFile(stateDir)), false);
+
+  // First tick on day 1 runs reconcile (non-fatal if it throws offline) and writes scorecard + 1 history line.
+  let reconcileCalls = 0;
+  const failingReconcile = () => { reconcileCalls += 1; throw new Error('offline'); };
+  const day1 = Date.parse('2026-11-29T09:00:00Z');
+  const first = await tick({ env, now: () => day1, reconcile: failingReconcile });
+  assert.equal(first.scorecards.length, 1);
+  assert.equal(first.scorecards[0].skipped, false);
+  assert.equal(first.scorecards[0].date, '2026-11-29');
+  assert.equal(readHealthScorecard(stateDir).date, '2026-11-29');
+
+  // Second tick on the same UTC day is throttled (skipped) and writes no duplicate history line.
+  const callsAfterFirst = reconcileCalls;
+  const sameDay = await tick({ env, now: () => day1 + 3600_000, reconcile: failingReconcile });
+  assert.equal(sameDay.scorecards[0].skipped, true);
+  assert.equal(reconcileCalls, callsAfterFirst);
+  assert.equal(readFileSync(scorecardHistoryFile(stateDir), 'utf8').trim().split('\n').length, 1);
+
+  // Next UTC day runs again and appends a second history entry.
+  const day2 = Date.parse('2026-11-30T01:00:00Z');
+  const nextDay = await tick({ env, now: () => day2, reconcile: failingReconcile });
+  assert.equal(nextDay.scorecards[0].skipped, false);
+  assert.equal(nextDay.scorecards[0].date, '2026-11-30');
+  assert.equal(readFileSync(scorecardHistoryFile(stateDir), 'utf8').trim().split('\n').length, 2);
 });

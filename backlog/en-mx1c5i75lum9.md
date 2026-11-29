@@ -2,7 +2,7 @@
 id: EN-MX1C5I75LUM9
 title: Add BAU health scorecard and daily backlog reconcile to orbit maintain and orbit status
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,18 +13,21 @@ created: 2026-11-29
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`ops/health_scorecard.mjs` computes a deterministic, zero-LLM BAU health scorecard from local project state (post-exit telemetry completeness over the last 40 closed tasks, dead-PID freeze and stale-state hygiene counters, 7-day drain human-escalation/tripwire/quarantine counts, and Socrates diff-incorporation ratio), writes `<state>/health/scorecard.json` atomically, appends at most one UTC-daily snapshot to `<state>/health/scorecard-history.jsonl`, and `tests/health-scorecard.test.mjs` proves threshold evaluation and missing/malformed-state tolerance."
     check:
       command: "test -f tests/health-scorecard.test.mjs && node --test tests/health-scorecard.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "`ops/maintain.mjs` `tick()` runs at most one daily `reconcileBacklog` + `computeHealthScorecard` pass per opted-in project (throttled by UTC day, isolated from pull outcomes, and skippable via `--no-scorecard`), and `ops/status.mjs` + `lib/status.mjs` (`orbit status` and `orbit status --json`) surface a read-only 1-line `health:` rollup from `<state>/health/scorecard.json` without mutating or initialising state."
     check:
-      command: "grep -q 'computeHealthScorecard' ops/maintain.mjs && grep -q 'healthLine' lib/status.mjs && node --test tests/maintain.test.mjs tests/status.test.mjs tests/health-scorecard.test.mjs"
+      command: "grep -q 'computeHealthScorecard' ops/maintain.mjs && grep -q 'healthLine' lib/status.mjs && node --test tests/maintain-tick.test.mjs tests/orbit-status.test.mjs tests/health-scorecard.test.mjs"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: docs-updated
     text: "`docs/OPS-MENU.md` documents the daily reconcile and BAU health scorecard under `orbit maintain` and the read-only `health:` line under `orbit status`, and `tests/operator-docs.test.mjs` passes."
     check:

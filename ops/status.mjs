@@ -10,6 +10,7 @@ import { loadProject, mainCheckout, projects, topLevel, readConfig } from '../pl
 import { landerState } from '../plugin/lib/lander-state.mjs';
 import { pullRequests, liveRuns, strandedTasks, renderStatus, routerStatus } from '../lib/status.mjs';
 import { readActivationRecord } from '../lib/router/activation.mjs';
+import { readHealthScorecard, stateDirOf } from './health_scorecard.mjs';
 
 const unavailable = error => ({ unavailable: error.message || String(error) });
 const attempt = fn => { try { return fn(); } catch (error) { return unavailable(error); } };
@@ -135,7 +136,8 @@ export async function status(root = topLevel()) {
     } catch (error) { return routerStatus('automatic', unavailable(error)); }
   })();
   const versions = await readVersions(root);
-  return { prs, runs, stranded, ...(lander ? { lander } : {}), ...(router ? { router } : {}), ...(versions ? { versions } : {}) };
+  const health = readHealthScorecard(stateDirOf(main, process.env));
+  return { prs, runs, stranded, ...(lander ? { lander } : {}), ...(router ? { router } : {}), ...(versions ? { versions } : {}), ...(health ? { health } : {}) };
 }
 
 export async function main(argv) {

@@ -819,8 +819,10 @@ overrides). Program state comes from local lifecycle records, without refreshing
 Unreadable sources report `{ unavailable: "reason" }`, never an empty list; partial stranded scans also
 retain `tasks`, and unreadable run entries identify their `kind` and `id`. Source failures exit 0.
 The command writes nothing: no fetch, reconciliation, locks or caches. An empty array means the source
-was read successfully and has no matching entries. Invalid arguments exit 2. A project that enables Morse
-also gets a `morse:` line, and `morse` in `--json` (docs/MORSE.md, "Turning it on").
+was read successfully and has no matching entries. Invalid arguments exit 2. When a project has a BAU health
+scorecard at `<state>/health/scorecard.json` (written by `orbit maintain --tick`), `orbit status` also prints a
+read-only 1-line `health:` summary (overall status, telemetry completeness %, 7-day human escalations, quarantined
+tasks, and scorecard date/staleness) and includes `health` in `--json` (or `{ unavailable }` if malformed).
 
 **The NOT LANDED row (stranded tasks).** `p` on the row places `wt stranded` at the prompt ("p pretype", in Keys and
 glossary). Dispatch works from the tasks on `origin/<base>`, so a task
@@ -873,12 +875,21 @@ orbit maintain on --check      # print the scheduled job; writes nothing
 orbit maintain status [--json] # on or off, the opted-in projects and their standing refusals
 orbit maintain off             # opt this project out; the last one removes the tick
 orbit maintain off --machine   # remove the tick and every project's opt-in
-orbit maintain --tick [--json] # one tick now
+orbit maintain --tick [--no-auto-clean] [--no-scorecard] [--json] # one tick now
 ```
 
 `--project <directory>` names another project. The machine is off until the first `orbit maintain on`; with no tick
 installed, `--tick` does nothing. `on`, `off` and `--tick` refuse from a dev copy (AGENTS.md); `--check` and
 `status` still run. The opt-ins live in `~/.config/orbit/maintain/`.
+
+**Daily backlog reconcile and BAU health scorecard.** After its per-project pull loop, `orbit maintain --tick` runs at
+most one daily pass per UTC day per opted-in project (throttled by the `date` field of `<state>/health/scorecard.json`,
+and skippable via `--no-scorecard`). Each daily pass runs `reconcileBacklog` (non-fatal when offline or when a project
+has no built-in backlog), then computes a deterministic, zero-LLM BAU health scorecard (`ops/health_scorecard.mjs`)
+rolling up freeze/stale-state hygiene, last-40 closed-task telemetry completeness (`>= 95%` target and `0`
+`shared-session` duplicates), 7-day drain human escalations (`< 2/week` target), tripwire fires, quarantined tasks, and
+Socrates diff-incorporation ratio. It writes `<state>/health/scorecard.json` atomically and appends at most one UTC-daily
+snapshot to `<state>/health/scorecard-history.jsonl`, isolated from pull outcomes.
 
 **What a tick refuses.** Everything PULL refuses, and it changes nothing when it does: a dirty checkout, local
 commits, a checkout off the base branch, a held git index lock (it never offers to remove a stale one), and a PULL
