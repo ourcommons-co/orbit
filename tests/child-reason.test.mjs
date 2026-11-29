@@ -66,16 +66,3 @@ test('a failed child always gives a reason', async t => {
     assert.match(why, mode === 'stdout' ? new RegExp(marker) : mode === 'silent' ? /exited 3/ : /spawnSync git ENOENT/);
   });
 });
-
-test('a data stdout never reaches the message', async t => {
-  for (const [file, name, call, prefix] of [
-    ['ops/design_map_embeddings.mjs', 'embedTexts', 'embedTexts(["private task"], options)', 'embedding command failed: '],
-    ['ops/design_map_rerank.mjs', 'scoreCandidates', 'scoreCandidates({model:"fixture",texts:["private task"]}, options)', 'rerank command failed: '],
-  ]) for (const output of ['', 'private-vector-json']) await t.test(`${name}: ${output || 'silent'}`, t => {
-    const p = fixture(t);
-    const command = `printf '${output}'; exit 3`;
-    const r = p.run(`import {${name}} from ${JSON.stringify(join(ROOT, file))}; const options={model:'fixture',command:${JSON.stringify(command)},cwd:process.cwd()}; try { ${call}; process.exitCode=9; } catch(e) { console.log(e.message); }`);
-    assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout.trim(), prefix + 'exited 3');
-  });
-});

@@ -33,7 +33,6 @@ import { startMemberRun } from '../chain/program-start.mjs';
 import { ledgerRows } from '../ops/backlog_ledger.mjs';
 import { dispatchedActuals } from '../ops/task_actuals.mjs';
 import { DEFAULT_THRESHOLDS, headroomLine, judgeHeadroom, meteredCaveat, modelAdvice } from '../chain/headroom.mjs';
-import { executionPolicy } from '../ops/design_map_execution.mjs';
 import { actualsOf } from '../ops/backlog_cli.mjs';
 import { PROVIDERS, providerArgs } from '../ops/dispatch_headless.mjs';
 import { CAPABILITIES, HOSTED_PROVIDERS } from '../lib/mirror-adapter.mjs';
@@ -402,8 +401,6 @@ test('AC4: unwired seats refuse Mirror before launch rather than running Claude:
   assert.match(claudeOnlySeatProblem(BEAM_MODEL), /is a Codex or Mirror model .*this seat runs on Claude Code only/, 'every harness serving the slug outside Claude is named');
   assert.match(claudeOnlySeatProblem('gpt-6.1-sol'), /is a Codex model/);
   assert.equal(claudeOnlySeatProblem('opus'), null); assert.equal(claudeOnlySeatProblem('claude-opus-5-5[1m]'), null); assert.equal(claudeOnlySeatProblem(undefined), null);
-  assert.throws(() => executionPolicy('mirror'), /--provider mirror has no qualified read-only mode: the design-map refresh runs on claude or codex/);
-  assert.equal(executionPolicy('codex').provider, 'codex'); assert.equal(executionPolicy('claude').provider, 'claude');
   assert.throws(() => providerArgs('mirror', { brief: 'b', runDir: '/tmp' }), /mirror has no argv here: its launch is the adapter's/);
   const root = makeProject(), home = join(root, 'home'); mkdirSync(home);
   t.after(() => rmSync(root, { recursive: true, force: true }));

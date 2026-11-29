@@ -261,7 +261,7 @@ comes from a schema-constrained output file and is validated again before use. I
 Codex's persisted session quota evidence remains available to the fresh weekly gate.
 
 The caller bounds serial launches and the process-group timeout, reads Codex headroom before every turn, and
-keeps unreported dollar cost unknown. See [project refresh budgets and resume](DESIGN-MAP.md#keeping-the-project-map-current)
+keeps unreported dollar cost unknown. See [project refresh budgets and resume](DESIGN-MAP.md)
 for the 24-turn, 120000 ms per-turn and 600000 ms invocation ceilings and provider/model provenance rules.
 The launch follows the [official non-interactive CLI contract](https://learn.chatgpt.com/docs/non-interactive-mode).
 

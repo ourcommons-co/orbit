@@ -124,7 +124,6 @@ case "$cmd" in
     esac ;;
   load) exec node "$ORBIT_HOME/ops/load.mjs" "$@" ;;
   test) exec node "$ORBIT_HOME/ops/test_affected.mjs" "$@" ;;
-  design-map) exec node "$ORBIT_HOME/ops/design_map_maps.mjs" "$@" ;;
   diagrams) exec node "$ORBIT_HOME/ops/diagrams.mjs" "$@" ;;
   ui-design) exec node "$ORBIT_HOME/ops/ui_design.mjs" "$@" ;;
   einstein) exec node "$ORBIT_HOME/ops/einstein.mjs" "$@" ;;

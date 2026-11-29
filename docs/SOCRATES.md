@@ -137,7 +137,7 @@ refuses an existing profile so stale examples cannot survive a refresh.
 
 `--domain <domain>` filters the entries before selection. `--max <n>` limits review questions and their
 anti-pattern examples, defaulting to 40; zero emits no questions or examples while retaining the corpus reference.
-Entries use the same static ranking as [directive snippets](DESIGN-MAP.md#directive-snippets): stated confidence,
+Entries use the same static ranking as [directive snippets](DESIGN-MAP.md): stated confidence,
 then distinct citing-book count descending, then code ascending. Questions stay in rank order. The full map
 remains available on demand even when the questions are filtered or bounded. For reproducible experiments,
 record the map hash separately and keep its contents fixed during the review.

@@ -13,7 +13,7 @@
 //   - confidence is the checks that could be run on the proposal's evidence (confidenceOf), never the model's own
 //     probability, which the request never asks for; `unverified` where none could run.
 // A failed model call is reported and leaves REFRESH on its plain piles.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -561,20 +561,35 @@ export function writeProposal(text, pr) {
 
 // ── The model and check boundaries REFRESH uses ──
 
+const CLAUDE_ISOLATION = ['--setting-sources', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--no-session-persistence', '--no-chrome', '--tools', ''];
+const drafterProviderEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !/^(CHAIN_|ORBIT_|CLAUDE_CODE_|CLAUDECODE)/.test(k)));
+function executeIsolated(binary, args, { input = '', env = process.env, cwd, timeout = 10 * 60 * 1000 } = {}) {
+  return new Promise((yes, no) => {
+    const child = spawn(binary, args, { env, cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '', timedOut = false, overflow = false;
+    const timer = setTimeout(() => { timedOut = true; try { child.kill('SIGKILL'); } catch { /* exited */ } }, timeout);
+    child.on('error', (e) => { clearTimeout(timer); no(e); });
+    child.stdout.on('data', (x) => { stdout += x; if (stdout.length > 16 * 1024 * 1024) { overflow = true; try { child.kill('SIGKILL'); } catch { /* exited */ } } });
+    child.stderr.on('data', (x) => { stderr = (stderr + x).slice(-8192); });
+    child.stdin.on('error', () => {}); child.stdin.end(input);
+    child.on('close', (code) => { clearTimeout(timer); yes({ stdout, stderr: timedOut ? 'provider timeout' : overflow ? 'provider output too large' : stderr, code: timedOut || overflow ? 1 : code }); });
+  });
+}
+
 /**
  * The model boundary: one isolated Claude turn (no tools, no servers, no session kept, an empty working folder) that
  * answers SCHEMA. Throws with the reason when the turn fails or gives no structured answer.
  */
 export function claudeDrafter({ dir, model = 'sonnet', claude = 'claude', timeoutMs = 10 * 60 * 1000 } = {}) {
   return async (req) => {
-    const [{ CLAUDE_ISOLATION, execute, providerEnv }, { prepareUnattended }] = await Promise.all([import('./design_map_distill.mjs'), import('../lib/router/unattended.mjs')]);
+    const { prepareUnattended } = await import('../lib/router/unattended.mjs');
     const cwd = mkdtempSync(join(tmpdir(), 'orbit-refresh-propose-'));
     try {
       const routed = prepareUnattended({ dir, role: 'review', fixed: { harness: 'claude', model, effort: null },
         args: ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(SCHEMA), '--model', model, ...CLAUDE_ISOLATION],
-        env: providerEnv(), summary: 'Draft advisory backlog fills for REFRESH', scope: ['provided-source'] });
+        env: drafterProviderEnv(), summary: 'Draft advisory backlog fills for REFRESH', scope: ['provided-source'] });
       // The prompt goes on stdin: CLAUDE_ISOLATION ends with a variadic --tools that would swallow an argument.
-      const r = await execute(claude, routed.args, { input: JSON.stringify(req), env: routed.env, cwd, timeout: timeoutMs });
+      const r = await executeIsolated(claude, routed.args, { input: JSON.stringify(req), env: routed.env, cwd, timeout: timeoutMs });
       routed.finish({ outcome: r.code === 0 ? 'exited-successfully' : 'failed' });
       let body = null;
       try { body = JSON.parse(r.stdout); } catch { /* no answer */ }

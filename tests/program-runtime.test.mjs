@@ -9,22 +9,12 @@ import { queryProgram, stopProgram } from '../chain/program.mjs';
 import { boundaryProgram, needsSession, programEnded } from '../chain/program-runtime.mjs';
 import { boundary } from '../chain/run.mjs';
 
-test('a recorded program still starts the project-map refresh when it ends, only with the schedule on, logged to program-end.log', async t => {
+test('programEnded resolves cleanly without spawning retired project-map refresh', async t => {
   const f = await programFixture(t), state = path.join(f.root, 'scratch-state'), spawned = [];
   const spawn = (bin, args, options) => { spawned.push({ args, options }); return { on() {}, unref() {} }; };
   const ctx = { state: { program: 'p1', terminal: { reason: 'program-complete' } } };
-  const end = () => programEnded(ctx, { root: f.root, env: { ORBIT_STATE_DIR: state }, spawn });
-
-  await end();
-  assert.deepEqual(spawned, [], 'schedule off: nothing starts');
-
-  mkdirSync(path.join(state, 'project-map'), { recursive: true });
-  writeFileSync(path.join(state, 'project-map', 'schedule.json'), JSON.stringify({ cadence: 'weekly', label: 'fixture', platform: 'darwin' }));
-  await end();
-  assert.equal(spawned.length, 1);
-  assert.deepEqual(spawned[0].args.slice(1), ['refresh', '--class', 'project', '--scheduled', '--trigger', 'program-end']);
-  assert.equal(spawned[0].options.detached, true);
-  assert.match(readFileSync(path.join(state, 'project-map', 'program-end.log'), 'utf8'), /program p1 ended \(program-complete\)/);
+  assert.equal(await programEnded(ctx, { root: f.root, env: { ORBIT_STATE_DIR: state }, spawn }), false);
+  assert.deepEqual(spawned, []);
 });
 
 const merged = { state: 'MERGED', mergeCommit: { oid: 'merged-sha' }, statusCheckRollup: [

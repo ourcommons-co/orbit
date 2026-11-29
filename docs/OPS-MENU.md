@@ -785,7 +785,7 @@ Its CLI, `ops/backlog_mint_brief.mjs <id> <branch> <worktree> <title> [descripti
 `--domain <canonical-domain>` flags, before or after the optional description, for a small directives snippet.
 A project's `commands.mintBrief` may include those flags. Without them MINT carries the pointer only.
 The pointer and snippet share a 1,200-character budget; unavailable or invalid maps add no content.
-See [design-map domains and selection](DESIGN-MAP.md#deployment-layers-in-cost-order).
+See [design-map domains and selection](DESIGN-MAP.md).
 
 **The MINT type.** When the project mints with Orbit's `backlog_mint.mjs`, MINT then asks for the work type, a
 picker of the codes and their labels (`backlog_mint.mjs --types`) with untyped (`T`) first, and passes the choice
@@ -2934,7 +2934,7 @@ tried, so treat a keychain login as not proven to be behind this wall.
 brief. `ops/brainstorm.mjs command` and `ops/brainstorm_brief.mjs` accept repeated
 `--domain <canonical-domain>` flags to include directives for those domains. The normal menu launch has
 no domains and carries the pointer only. The pointer and snippet together stay within 1,200 characters;
-a missing or invalid map contributes no content. See [domain selection](DESIGN-MAP.md#deployment-layers-in-cost-order).
+a missing or invalid map contributes no content. See [domain selection](DESIGN-MAP.md).
 
 **The design-map server.** When the project has a built map (`index.json` in `designMap.dir`), a seedling's servers
 include `design-map`, for both agents: `ops/design_map.mjs mcp --dir <map>`, whose `search`, `get` and `directives`

@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEFAULT_HARNESS, HARNESSES, HARNESS_IDS, MORSE_CAPABILITIES, claudeOnlySeatProblem, harness, isHarness, metering } from '../chain/harnesses.mjs';
-import { executionPolicy } from '../ops/design_map_execution.mjs';
 import { DEFAULT_CODEX_MODEL, DEFAULT_MODEL, agentAllowance } from '../chain/plan-check.mjs';
 import { validateEvent } from '../chain/run.mjs';
 import { resume } from '../chain/transports/run-dir.mjs';
@@ -213,8 +212,6 @@ test('antigravity harness row describes agy', () => {
   for (const id of ['gemini-4-argon-high', 'gemini-3.8-flash-medium', 'gemini-4-neon', 'gpt-6.1-sol']) assert.equal(acceptsModel('antigravity', id), false, id);
   assert.equal(row.default_model, 'gemini-4-carbon-medium');
   assert.ok(acceptsModel('antigravity', row.default_model));
-  // A read-only seat (the design-map refresh) refuses it by name before launch, never through another harness's branch.
-  assert.throws(() => executionPolicy('antigravity'), /--provider antigravity has no qualified read-only mode/);
   // Run-log provider fields accept the id once the row exists.
   assert.equal(isHarness('antigravity'), true);
   assert.equal(metering('antigravity'), 'metered-dollars');
