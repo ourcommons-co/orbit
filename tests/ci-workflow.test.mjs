@@ -502,13 +502,14 @@ test('macOS placement matches the aggregate flag, with every fallback covered in
   const flags = wf.jobs['ci-ok'].steps[0].env;
   const trial = flags.MACOS_ON_PR === 'true', landing = flags.MACOS_ON_LANDING === 'true';
   // Pull requests too (the trial), landing trees only, or nowhere: the job's condition follows the two flags.
-  const owned = " && vars.CI_MACOS_RUNNER == ''"; // an owned runner never runs the subset, whatever the flags say
-  assert.equal(subset.if, trial ? "needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven != 'true'" + owned
-    : landing ? `((github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha'${owned})`
-      : `false && ((github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha'${owned})`);
+  assert.equal(subset.if, trial ? "needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven != 'true'"
+    : landing ? "((github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha')"
+      : "false && ((github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha')");
+  const rawWorkflow = readFileSync(join(ROOT, '.github/workflows/test.yml'), 'utf8');
+  assert.doesNotMatch(rawWorkflow, /\b(CI_MACOS_RUNNER|MACOS_OWNED)\b/, 'public repo uses hosted macos-latest directly with no self-hosted runner branching');
   for (const job of [subset, wf.jobs['test-macos-full']]) {
     assert.equal(job.needs, 'scope');
-    assert.equal(job['runs-on'], "${{ vars.CI_MACOS_RUNNER || 'macos-latest' }}", 'the repository variable picks a self-hosted runner; unset keeps hosted macOS');
+    assert.equal(job['runs-on'], 'macos-latest', 'macOS jobs run directly on GitHub-hosted macos-latest');
     assert.ok(!job.strategy);
     assert.equal(job.steps.find(s => s.uses?.startsWith('actions/checkout'))?.with?.['fetch-depth'], 0);
     assert.equal(job.steps.find(s => s.uses?.startsWith('actions/setup-node'))?.with?.['node-version'], 22);
@@ -572,7 +573,6 @@ test('ci-ok executes every event/scope/result combination and accepts only its s
     GH_TOKEN: '${{ github.token }}',
     MACOS_ON_PR: step.env.MACOS_ON_PR,
     MACOS_ON_LANDING: step.env.MACOS_ON_LANDING,
-    MACOS_OWNED: "${{ vars.CI_MACOS_RUNNER != '' }}",
     EVENT: '${{ github.event_name }}',
     SCOPE_RESULT: '${{ needs.scope.result }}',
     BACKLOG_ONLY: '${{ needs.scope.outputs.backlog_only }}',

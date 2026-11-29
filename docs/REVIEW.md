@@ -329,7 +329,7 @@ no shards and proves nothing. The one judge is `judgeProof` in
 back to the full matrix, and `ci-ok`'s `reuse-verified` step names the proving run in the job summary.
 `tests/ci-reuse-sha.test.mjs` pins the order and each refusal.
 
-macOS is checked after review, in two sizes, and since 2026-11-11 only the full suite runs: the subset is built and switched
+macOS is checked after review on GitHub-hosted `macos-latest` runners, in two sizes, and since 2026-11-11 only the full suite runs: the subset is built and switched
 off. `tests/ci-macos-placement.test.mjs` pins both placements.
 
 - **The Darwin subset**, job `test-macos-subset`, runs the files `tests/fixtures/darwin-tests.json` lists on every push

@@ -162,17 +162,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
-          EVENT: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-          OWNED_RUNNER: ${{ vars.CI_MACOS_RUNNER }}
         run: |
-          # An owned runner runs only code already on main (docs/BATCH.md, "Switching on an owned macOS runner"): a
-          # request on any other ref is unreviewed code, so the job is skipped and ci-ok wants it skipped.
-          if [ "$EVENT" = workflow_dispatch ] && [ -n "$OWNED_RUNNER" ] && [ "$REF" != refs/heads/main ]; then
-            echo "::notice title=full macOS run skipped::CI_MACOS_RUNNER names an owned runner, which runs only code already on main, and this request is on $REF. Dispatch it on main."
-            echo "needed=false" | tee -a "$GITHUB_OUTPUT"
-            exit 0
-          fi
           needed=true
           root="repos/$GITHUB_REPOSITORY/actions"
           if runs=$(gh api "$root/workflows/test.yml/runs?head_sha=$SHA&per_page=100" \
@@ -375,16 +365,12 @@ jobs:
   # main or land/** and a merge group pass ci-ok on scope and the three Ubuntu shards. macOS evidence is the full suite
   # on the schedule and on request, which every version tag still needs (.github/workflows/version.yml). To put the
   # subset back on every landing tree, set MACOS_ON_LANDING 'true' and delete the leading 'false && ' from this condition
-  # (tests/ci-macos-placement.test.mjs pins both placements). Pull requests run no macOS in either. With a custom
-  # CI_MACOS_RUNNER the subset runs nowhere, whatever the flags say: a pull request, a land/** push and a merge group are
-  # code nobody has merged, and ci-ok (MACOS_OWNED) then wants the job skipped. Leave MACOS_ON_LANDING 'false' with an
-  # owned runner, since chain/base-verdict.mjs cannot see the variable.
+  # (tests/ci-macos-placement.test.mjs pins both placements). Pull requests run no macOS in either.
   test-macos-subset:
     timeout-minutes: 15
     needs: scope
-    if: false && ((github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha' && vars.CI_MACOS_RUNNER == '')
-    # An unset variable selects hosted macOS; an offline custom label does not fall back automatically.
-    runs-on: ${{ vars.CI_MACOS_RUNNER || 'macos-latest' }}
+    if: false && ((github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha')
+    runs-on: macos-latest
     steps:
       - name: require a macOS runner
         shell: bash
@@ -410,10 +396,8 @@ jobs:
     # Unsharded 376-file suite on 3-vCPU hosted macos-latest takes ~45m; keep a 60m ceiling against stuck runs.
     timeout-minutes: 60
     needs: scope
-    # With a custom CI_MACOS_RUNNER a request runs only on main; the schedule always runs on the default branch.
-    if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (vars.CI_MACOS_RUNNER == '' || github.ref == 'refs/heads/main'))) && needs.scope.outputs.macos_full == 'true'
-    # An unset variable selects hosted macOS; an offline custom label does not fall back automatically.
-    runs-on: ${{ vars.CI_MACOS_RUNNER || 'macos-latest' }}
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.macos_full == 'true'
+    runs-on: macos-latest
     steps:
       - name: require a macOS runner
         shell: bash
@@ -469,8 +453,6 @@ jobs:
           # Whether a push to main or land/** and a merge group run the Darwin subset. Its reversal is this value and
           # test-macos-subset.if; chain/base-verdict.mjs reads it from the judged commit's copy of this file.
           MACOS_ON_LANDING: 'false'
-          # Whether CI_MACOS_RUNNER names an owned runner. It runs no subset, so every placement wants that job skipped.
-          MACOS_OWNED: ${{ vars.CI_MACOS_RUNNER != '' }}
           EVENT: ${{ github.event_name }}
           SCOPE_RESULT: ${{ needs.scope.result }}
           BACKLOG_ONLY: ${{ needs.scope.outputs.backlog_only }}
@@ -504,12 +486,11 @@ jobs:
           # The Darwin subset on a landing tree (a push or a merge group): required in the MACOS_ON_LANDING placement, and
           # otherwise never started, so anything but a skip is a job this placement does not know.
           landing_macos() {
-            if [ "$MACOS_ON_LANDING" = true ] && [ "${MACOS_OWNED:-false}" != true ]; then [ "$MACOS_RESULT" = success ]; else [ "$MACOS_RESULT" = skipped ]; fi
+            if [ "$MACOS_ON_LANDING" = true ]; then [ "$MACOS_RESULT" = success ]; else [ "$MACOS_RESULT" = skipped ]; fi
           }
           echo "scope=$SCOPE_RESULT backlog_only=$BACKLOG_ONLY proven=$PROVEN via=$PROVEN_VIA backlog=$BACKLOG_RESULT fall_open=$FALL_OPEN prescreen=$PRESCREEN_RESULT test=$TEST_RESULT macos=$MACOS_RESULT macos_on_landing=$MACOS_ON_LANDING macos_full=$MACOS_FULL macos_full_result=$MACOS_FULL_RESULT event=$EVENT"
           case "$MACOS_ON_PR" in true|false) ;; *) echo "MACOS_ON_PR is '$MACOS_ON_PR', not true or false"; exit 1 ;; esac
           case "$MACOS_ON_LANDING" in true|false) ;; *) echo "MACOS_ON_LANDING is '$MACOS_ON_LANDING', not true or false"; exit 1 ;; esac
-          case "${MACOS_OWNED:-false}" in true|false) ;; *) echo "MACOS_OWNED is '$MACOS_OWNED', not true or false"; exit 1 ;; esac
           [ "$SCOPE_RESULT" = success ]
           case "$EVENT" in
             pull_request|push|merge_group) [ "$MACOS_FULL_RESULT" = skipped ] ;;
@@ -549,7 +530,7 @@ jobs:
               linux=$TEST_RESULT
               [ "$PRESCREEN_RESULT" = skipped ]
             fi
-            if [ "$EVENT" = pull_request ] && { [ "$MACOS_ON_PR" = false ] || [ "${MACOS_OWNED:-false}" = true ]; }; then
+            if [ "$EVENT" = pull_request ] && [ "$MACOS_ON_PR" = false ]; then
               [ "$MACOS_RESULT" = skipped ]
             elif [ "$EVENT" = pull_request ] && [ "$linux" = success ] \
               && { [ "$MACOS_RESULT" = abandoned ] || [ "$MACOS_RESULT" = cancelled ]; } && macos_never_acquired; then

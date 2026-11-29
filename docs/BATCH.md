@@ -47,67 +47,18 @@ and on request. The Darwin subset, `test-macos-subset`, sits behind `MACOS_ON_LA
 `'true'` and restore the job's `if:` to put the subset back on every landing tree. Those
 two crons have their own concurrency group, so a main push never queues behind one. Only a pull request's run is cancelled
 by a newer one; a `land/**` run keeps going, since it is the verdict on the tree a lander is about to land.
-The macOS runner is selectable with `${{ vars.CI_MACOS_RUNNER || 'macos-latest' }}`. An unset or empty
-repository variable keeps GitHub-hosted macOS; a custom value is one exclusive macOS runner label (not JSON or
-a comma-separated label list). The first step of both jobs checks `RUNNER_OS` and Darwin before checkout; checkout does
-not persist its token. A pull request with no macOS execution is not tested-tree proof, so main runs its shards after
+Both macOS jobs (`test-macos-subset` and `test-macos-full`) run directly on GitHub-hosted `macos-latest` runners.
+The first step of both jobs checks `RUNNER_OS` and Darwin before checkout; checkout does not persist its token.
+A pull request with no macOS execution is not tested-tree proof, so main runs its shards after
 every one, a fall-open run included. (Until 2026-11-06 macOS ran on every pull request, and GitHub's hosted-Mac capacity
 bounded how many could be in flight; neither placement since puts a Mac on a pull request.)
-Changing the runner does not relax `chain/base-verdict.mjs`, job-level skipping or the single `ci-ok` verdict.
-No runner or variable is provisioned by this workflow change.
 
-Full suite jobs have a 30-minute execution limit; `scope`, `ci-ok` and PR-body lint have five
-minutes, and backlog checks ten. Recent suite p90s were 13–17 minutes; the cap bounds a measured six-hour hang
+Full suite jobs have a 45-minute Ubuntu / 60-minute unsharded macOS execution limit; `scope`, `ci-ok` and PR-body lint have five
+minutes, and backlog checks ten. The cap bounds a measured six-hour hang
 without turning timeout into success. Investigate legitimate overruns before changing the bound. These are
 execution limits, not queue deadlines or monthly budgets. See the [October cost audit](research/actions-cost-2026-10.md).
 
-With a custom label the workflow keeps unreviewed code off the machine. `test-macos-full` runs on the schedule and on a
-`workflow_dispatch` whose ref is `refs/heads/main`; a dispatch on any other ref is skipped, `scope` prints a notice
-saying why, and `ci-ok` accepts the skip. `test-macos-subset` never runs while the label is custom, whatever
-`MACOS_ON_PR` and `MACOS_ON_LANDING` say, so a pull request, a `land/**` push and a merge group never reach the
-machine and `ci-ok` does not wait for a job that was never started (it reads the variable as `MACOS_OWNED`). Leave
-`MACOS_ON_LANDING` at `'false'` with an owned runner: `chain/base-verdict.mjs` reads that flag from the file and cannot
-see the variable. With the variable unset every rule is as before. (tests/ci-macos-placement.test.mjs evaluates both
-conditions over every event, ref and flag.)
-
-#### Switching on an owned macOS runner
-
-The full suite is about 18 runs in 4.5 days at about 19 minutes each (measured 2026-11-06 to 2026-11-11), well inside
-one machine, and GitHub [does not bill self-hosted runner usage](https://docs.github.com/en/actions/concepts/billing-and-usage);
-hardware, maintenance and the remaining hosted Linux jobs still cost money. Hosted macOS for that suite is about $52 a
-month on the schedule and $89 on request at that pace (job minutes at $0.062, not billing figures). Do the steps in
-this order; the variable comes last, so nothing runs on the machine before it has passed.
-
-1. **A dedicated account or a rebuilt machine.** A dedicated user and `--ephemeral` registration alone do not isolate
-   a job: an ephemeral runner serves one job and unregisters, but does not wipe the host. Use a disposable VM or a
-   machine you can rebuild, with no operator home, keychain, SSH agent, cloud credentials, production access or peer
-   worktrees on it. Only code already on `main` runs there, but the suite executes that code's scripts.
-2. **One exclusive label.** Register one macOS runner under a label no other runner carries (for example
-   `orbit-mac`). The variable takes that one label, not JSON or a comma-separated list.
-3. **A runner group restricted to this repository**, holding the runner.
-4. **Run `node ops/macos_runner_check.mjs` on the machine**, as the runner's account, from a checkout of Orbit
-   (`--work <folder>` names the runner's work folder, default `~/actions-runner/_work`; `--json` prints the same as one
-   object). It exits 0 only when the machine qualifies and otherwise names each failed requirement on its own line:
-   Darwin; Node 22 or newer, git, zsh, Python 3, ripgrep and ShellCheck on PATH; `osascript` compiles a script;
-   `sandbox-exec` runs a child under a deny-default profile; an empty work folder; and none of the operator's account
-   on it: no installed Orbit copy, no `gh` login, no SSH agent socket, no Claude or Codex credentials folder.
-5. **Set `chain.headroom.macosConcurrency` in `.orbit/config.json` to the number of owned runners** (one), so the
-   pre-flight's `ciWarnRuns`, derived from it, stops assuming five hosted jobs.
-6. **Set the variable last:** `gh variable set CI_MACOS_RUNNER --body orbit-mac`.
-7. **Watch the first scheduled run** (or dispatch one on `main`): that `test-macos-full` starts on the machine, passes
-   in about the hosted time, and leaves the work folder to be cleaned before the next job.
-8. **The way back is unsetting the variable:** `gh variable delete CI_MACOS_RUNNER`. Future runs select hosted macOS
-   again; changing it does not reroute a job already queued, so cancel those and start a fresh run on the same head.
-   Never treat a cancelled or pending run as green.
-
-There is **no automatic availability fallback**, and an offline runner costs less than it did while macOS ran on every
-pull request. An unavailable label queues the full-suite job for up to
-[24 hours](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#routing-precedence-for-self-hosted-runners).
-Version tags wait, since each needs a green full macOS run. `ci-ok` and the lander do not: a pull request, a landing
-tree and a merge group run no macOS job, so merges are not held by the runner. A scheduled or requested run's `ci-ok`
-waits on its `test-macos-full`, which is the only thing waiting. Hosted fallback also needs available Actions billing
-capacity. The independent placement rollback (`MACOS_ON_PR`, `test-macos-subset.if`) stays the documented two-line
-change; do not combine it with runner qualification.
+(tests/ci-macos-placement.test.mjs pins the hosted `macos-latest` placement and evaluates both job conditions over every event.)
 
 Ubuntu setup suspends needrestart during the apt install because the apparmor upgrade on the hosted ubuntu-24.04 image makes it restart php8.3-fpm, which times out after 90 s; nothing the suite uses is restarted, and the step reloads the bwrap profile itself.
 A main push without verified reuse or merge group runs scope and all three Ubuntu shards, then `ci-ok`: five executed
