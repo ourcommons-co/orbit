@@ -236,10 +236,14 @@ test('custom backlog briefs and bugfix dispatch retain the baseline apart from m
   // (brainstorm-brief.test.mjs pins the words). EN-MW2WV8NHSRBN moves only the noWorktree digest: Claude writes the
   // note with Write or Edit, and "No edits" says "No code edits" (brainstorm-brief.test.mjs pins the words). All other
   // briefs retain their exact digests.
-  const guidance = '\nBefore capture: a repeated multi-step procedure → a skill; a stable repository fact → docs; a violated invariant → a test or guard; only a lesson that is none of those → memory.';
+  // Removing the retired Memory Inbox drops its template-observation sentence from dispatch briefs;
+  // restore only that baseline sentence so the old digests keep proving every unrelated byte.
+  const noTemplateEdit = 'Do not edit the kind templates (templates/kinds/) unless this task is about them.';
+  const baselineTemplateEdit = `${noTemplateEdit} An observation about a template goes to memory: a topic file, then \`orbit memory inbox-add\` (docs/MEMORY.md).`;
   for (const name of ['dispatchClaude', 'dispatchCodex']) {
-    assert.equal(fixture.texts[name].split(guidance).length - 1, 1);
-    fixture.texts[name] = fixture.texts[name].replace(guidance, '');
+    assert.doesNotMatch(fixture.texts[name], /orbit memory inbox-add/, `${name}: retired memory inbox is absent`);
+    assert.equal(fixture.texts[name].split(noTemplateEdit).length - 1, 1, `${name}: one template-edit rule`);
+    fixture.texts[name] = fixture.texts[name].replace(noTemplateEdit, baselineTemplateEdit);
     // EN-MV3G8P0X9CBE adds one discovery step; yolo-briefs.test.mjs checks its complete contract.
     // Keep the original digests proving that every byte outside the new section is unchanged.
     const found = fixture.texts[name].match(/\n\n## Found work\n[\s\S]*?(?=\n\n## )/g);
@@ -249,10 +253,9 @@ test('custom backlog briefs and bugfix dispatch retain the baseline apart from m
     fixture.texts[name] = fixture.texts[name].replace(found[0], '');
     // EN-MV3G8REXSNH5 adds one end-of-task lesson step; yolo-briefs.test.mjs checks its contract.
     // Retain the old hashes for every byte outside that intentionally added instruction.
-    const lesson = fixture.texts[name].match(/^- At the end, consider at most one lesson[^\n]*\n/gm);
+    const lesson = fixture.texts[name].match(/^- At the end, consider whether a durable lesson[^\n]*\n/gm);
     assert.equal(lesson?.length, 1, `${name}: one new lesson step`);
-    assert.match(lesson[0], /--topic-file/);
-    assert.match(lesson[0], /Lesson: none/);
+    assert.match(lesson[0], /a repeated multi-step procedure belongs in a skill/);
     fixture.texts[name] = fixture.texts[name].replace(lesson[0], '');
     // EN-MV9GSKJYWB8L replaces the local suite obligation with affected tests and PR CI evidence.
     // Normalize only that bullet so the old digests still protect every unrelated byte.
