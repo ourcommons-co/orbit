@@ -2,7 +2,7 @@
 id: CH-MX04OIV660DS
 title: Upgrade workflow GitHub Actions to Node 24-native major versions
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,12 +13,14 @@ created: 2026-11-28
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "Every `actions/checkout`, `actions/setup-node`, and `actions/upload-artifact` reference across `.github/workflows/*.yml` is upgraded off the Node 20 `@v4` majors to Node 24-native versions (e.g. `actions/checkout@v5+`, `actions/setup-node@v5+`, `actions/upload-artifact@v5+` — verify the current Node 24-native majors on GitHub before pinning), and `tests/ci-workflow.test.mjs` pins that no workflow references `@v4` for those actions."
     check:
       command: "! grep -rqE 'uses: actions/(checkout|setup-node|upload-artifact)@v4\\b' .github/workflows/ && node --test tests/ci-workflow.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-updated
     text: "Any workflow/CI doc or test comments mentioning `@v4` action pins are updated to match, and `tests/operator-docs.test.mjs` passes."
     check:
