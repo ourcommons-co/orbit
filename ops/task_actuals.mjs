@@ -1,5 +1,6 @@
 // Session actuals for ordinary task closure. BATCH owns its separate run/unit accounting.
 import { closeSync, openSync, readdirSync, readFileSync, readSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { jsonLines, codexTranscript } from '../chain/codex.mjs';
@@ -68,7 +69,9 @@ export function sessionActuals(provider, session, text) {
 }
 
 /** Allocate only counters not already recorded on other tasks of this session. Missing or regressed
- * counters are unknown; context is a reading at closure rather than an additive measurement. */
+ * counters are unknown; context is a reading at closure rather than an additive measurement.
+ * On shared sessions (previous.length > 0), stamps cost_attribution: 'shared-session' and never
+ * falls back to full cumulative session cost when delta attribution cannot be isolated. */
 export function sessionGrowth(actuals, previous) {
   const result = { ...actuals };
   const remaining = (value, values) => {
@@ -79,6 +82,7 @@ export function sessionGrowth(actuals, previous) {
   delete result.cost_usd;
   const cost = remaining(actuals.cost_usd, previous.map(a => a.cost_usd));
   if (cost !== undefined) result.cost_usd = cost;
+  else if (previous.length > 0 && actuals.cost_usd !== undefined) result.cost_attribution = 'shared-session';
   delete result.usage;
   const usage = {};
   for (const key of USAGE_FIELDS) {
@@ -87,6 +91,34 @@ export function sessionGrowth(actuals, previous) {
   }
   if (Object.keys(usage).length) result.usage = usage;
   return result;
+}
+
+// Claude projects directories inside isolated router worker homes (~/.orbit/router/workers/<name>/.claude/projects).
+export function workerClaudeTranscripts(session, env = process.env) {
+  if (!SESSION_ID.test(session ?? '')) return [];
+  const home = env.HOME || homedir();
+  const workersDir = join(home, '.orbit', 'router', 'workers');
+  const out = [];
+  let workers = [];
+  try { workers = readdirSync(workersDir, { withFileTypes: true }); } catch { return out; }
+  for (const w of workers) {
+    if (!w.isDirectory()) continue;
+    const projects = join(workersDir, w.name, '.claude', 'projects');
+    let dirs = [];
+    try { dirs = readdirSync(projects, { withFileTypes: true }); } catch { continue; }
+    for (const d of dirs) {
+      if (d.isDirectory()) out.push(join(projects, d.name, `${session}.jsonl`));
+    }
+  }
+  return out;
+}
+
+/** Read the final on-disk transcript text for a provider/session across primary and worker homes, falling back to log. */
+export function transcriptForSession(provider, session, { cwd = process.cwd(), main = mainCheckout(cwd), env = process.env, log = '' } = {}) {
+  const files = provider === 'claude'
+    ? [...transcriptCandidates(session, { cwd, main, env }), ...workerClaudeTranscripts(session, env)]
+    : [codexTranscript(session, env)];
+  return files.map(read).find(Boolean) || log || '';
 }
 
 /** Dispatch history can outlive its worktree or transcript. In an interactive close, any launch for
@@ -169,10 +201,7 @@ export function dispatchedActuals({ env = process.env, cwd = process.cwd(), task
     if (!actuals.usage) warn(`session usage unavailable for mirror ${at.session}; closing with unknown measurements`);
     return actuals;
   }
-  const files = at.provider === 'claude'
-    ? transcriptCandidates(at.session, { cwd, main: mainCheckout(cwd), env })
-    : [codexTranscript(at.session, env)];
-  const text = files.map(read).find(Boolean) || at.log || '';
+  const text = transcriptForSession(at.provider, at.session, { cwd, main: mainCheckout(cwd), env, log: at.log || '' });
   const actuals = sessionActuals(at.provider, at.session, text);
   if (!actuals.usage && actuals.cost_usd === undefined) warn(`session usage unavailable for ${at.provider} ${at.session}; closing with unknown measurements`);
   return actuals;
@@ -235,7 +264,7 @@ export function sessionStarts({ main, cwd, env = process.env }) {
     }
     if (!SESSION_ID.test(session ?? '')) return null;
     const files = harness === 'claude'
-      ? [...transcriptCandidates(session, { main, cwd, env }), ...worktreeFolders(id).map((dir) => join(dir, `${session}.jsonl`))]
+      ? [...transcriptCandidates(session, { main, cwd, env }), ...worktreeFolders(id).map((dir) => join(dir, `${session}.jsonl`)), ...workerClaudeTranscripts(session, env)]
       : harness === 'codex' ? [codexTranscript(session, env)] : [];
     for (const file of files) {
       const at = file ? transcriptStart(file) : null;

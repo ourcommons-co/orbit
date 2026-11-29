@@ -1456,7 +1456,7 @@ test('actuals: lint accepts the block and refuses a malformed one; a task withou
     '{ run: r-1, unit: 2, model: gpt-test, harness: codex, reason: "quota: claude at 92%", outcome: skipped, refusals: 0 }']) put(ok);
   assert.deepEqual(lint(p.b), []);
   const bad = {
-    '[r-1]': /actuals: \{ run, unit, model\?, harness\?, reason\?, pr\?, cost_usd\?, cycle_minutes\?, ci_attempts\?, first_pass\?, outcome\?, refusals\?, intake_rejections\? \}/,
+    '[r-1]': /actuals: \{ run, unit, model\?, harness\?, reason\?, pr\?, cost_usd\?, cycle_minutes\?, ci_attempts\?, first_pass\?, outcome\?, refusals\?, intake_rejections\?, cost_attribution\?, failure_class\? \}/,
     '{ unit: 2 }': /actuals\.run: the run id, required/,
     '{ run: r-1 }': /actuals\.unit: a whole number above 0, required/,
     '{ run: r-1, unit: 2, cost_usd: -1 }': /actuals\.cost_usd: a number of dollars, 0 or more/,
@@ -2399,14 +2399,20 @@ test('actuals: session schema allows partial usage but rejects unknown identity 
   ]) assert.match(actualsErrors({ session: DISPATCH_SESSION, harness: 'claude', ...extra }).join('\n'), pattern);
 });
 
-test('lint refuses run-only fields on a session actuals block', () => {
-  // The reported input: a hand-edited zero on a dispatched block would reach the gate as an observed refusal count.
-  assert.match(actualsErrors({ session: DISPATCH_SESSION, harness: 'claude', refusals: 0 }).join('\n'), /actuals: refusals .*session/);
-  for (const [key, value] of [['pr', 12], ['outcome', 'accepted'], ['ci_attempts', 1], ['first_pass', true], ['cycle_minutes', 30], ['reason', 'gate-trial']]) {
+test('lint refuses BATCH seat-only fields on a session actuals block while allowing post-exit outcome fields', () => {
+  // BATCH seat-only fields stay rejected on session actuals blocks.
+  for (const [key, value] of [['refusals', 0], ['intake_rejections', 0], ['reason', 'gate-trial']]) {
     const errs = actualsErrors({ session: DISPATCH_SESSION, harness: 'codex', [key]: value });
     assert.equal(errs.length, 1, `${key}: ${errs.join('; ')}`);
     assert.match(errs[0], new RegExp(`actuals: ${key} .*session`));
   }
+  // Post-exit reconciled outcome and attribution fields are allowed on session blocks and type-checked.
+  assert.deepEqual(actualsErrors({
+    session: DISPATCH_SESSION, harness: 'codex', pr: 12, outcome: 'accepted', ci_attempts: 1,
+    first_pass: true, cycle_minutes: 30, cost_attribution: 'subscription', failure_class: 'none',
+  }), []);
+  assert.match(actualsErrors({ session: DISPATCH_SESSION, harness: 'codex', cost_attribution: 'bogus' }).join('\n'), /actuals\.cost_attribution/);
+  assert.match(actualsErrors({ session: DISPATCH_SESSION, harness: 'codex', failure_class: 'bogus' }).join('\n'), /actuals\.failure_class/);
   assert.deepEqual(actualsErrors({ session: DISPATCH_SESSION, harness: 'claude', model: 'claude-opus-5-5', cost_usd: 0.5, usage: { input: 1 } }), []);
   assert.deepEqual(actualsErrors({ run: '2026-10-23-1-project-map-0-1', unit: 5, refusals: 0, pr: 12, outcome: 'accepted', ci_attempts: 1, first_pass: true, cycle_minutes: 30, reason: 'gate-trial' }), []);
 });

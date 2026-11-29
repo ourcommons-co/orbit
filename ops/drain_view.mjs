@@ -252,7 +252,32 @@ const TASK = {
   landed: ['✓', 'ok'], running: ['⠋', 'spinner'], 'waiting-pr': ['⏳', 'warn'], retry: ['↻', 'accent'], failed: ['✗', 'fail'],
   free: ['▸', 'accent'], waiting: ['○', 'dim'], blocked: ['⚠', 'warn'],
 };
-const costOf = (a) => Number(readJson(join(a.run_dir ?? '', 'evidence.json'))?.cost_usd) || 0;
+const evidenceOf = (a) => (a.run_dir ? readJson(join(a.run_dir, 'evidence.json')) : null);
+const costOf = (a) => {
+  const c = evidenceOf(a)?.cost_usd;
+  return typeof c === 'number' && Number.isFinite(c) ? c : null;
+};
+const tokensOfAttempt = (a) => {
+  const u = evidenceOf(a)?.usage;
+  if (!u || typeof u !== 'object') return 0;
+  return ['input', 'cache_creation', 'cache_read', 'output'].reduce((n, k) => n + (Number.isFinite(u[k]) ? u[k] : 0), 0);
+};
+const isSubscriptionAttempt = (a) => {
+  if (costOf(a) !== null) return false;
+  return ['codex', 'antigravity'].includes(a.provider) || tokensOfAttempt(a) > 0;
+};
+export function formatSpend(attempts) {
+  let usd = 0, metered = false, sub = false, tokens = 0;
+  for (const a of attempts) {
+    const c = costOf(a);
+    if (c !== null) { usd += c; metered = true; }
+    else if (isSubscriptionAttempt(a)) sub = true;
+    tokens += tokensOfAttempt(a);
+  }
+  const tokStr = tokens > 0 ? ` · ${tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(2)}M` : tokens >= 1_000 ? `${Math.round(tokens / 1_000)}k` : tokens} tok` : '';
+  if (!metered && sub) return { usd: 0, metered: false, sub: true, tokens, label: `— (sub)${tokStr}` };
+  return { usd, metered, sub, tokens, label: `USD ${usd.toFixed(2)}${sub ? ' + sub' : ''}${tokStr}` };
+}
 
 /** One task's line in the live detail: its state from the tick's snapshot, its attempts from attempts.jsonl. */
 function taskLine(t, attempts, { now }) {
@@ -262,8 +287,9 @@ function taskLine(t, attempts, { now }) {
   const facts = [];
   if (t.state === 'running' && last) facts.push(`attempt ${last.attempt}${last.attempt > 1 ? ', continuing in its worktree' : ''}`, minutes(now - Date.parse(last.at)));
   else if (mine.length) facts.push(plural(mine.length, 'run'));
-  const usd = mine.reduce((n, a) => n + costOf(a), 0);
-  if (usd) facts.push(`USD ${usd.toFixed(2)}`);
+  const sp = formatSpend(mine);
+  if (sp.metered && sp.usd > 0) facts.push(`USD ${sp.usd.toFixed(2)}`);
+  else if (sp.sub) facts.push('— (sub)');
   if (['waiting-pr', 'blocked', 'waiting', 'failed'].includes(t.state) && t.reasons?.length) facts.push(t.reasons.map((r) => r.detail).join('; '));
   const flag = t.state === 'failed' || t.state === 'blocked' ? ` ${paint('boldInput', '✋ needs you')}` : '';
   return `${paint(role, g)} ${t.id.padEnd(16)} ${paint(role, t.state.padEnd(11))}${flag} ${paint('dim', facts.join(' · '))}`;
@@ -272,7 +298,8 @@ function taskLine(t, attempts, { now }) {
 /** The detail of a drain whose loop has not ended. */
 export function liveDetail(d, state, { now = Date.now() } = {}) {
   const meta = d.meta ?? {};
-  const spend = d.attempts.reduce((n, a) => n + costOf(a), 0);
+  const sp = formatSpend(d.attempts);
+  const spend = sp.usd;
   const limits = meta.limits ?? {};
   const lines = [
     paint('bold', `Drain ${d.id}: ${meta.initiative ?? ''}`),
@@ -280,7 +307,7 @@ export function liveDetail(d, state, { now = Date.now() } = {}) {
     // or read it from the backlog here, once the trial shows which the operator needs.
     '',
     `${paint('info', 'Landed ')}  ${bar(state.landed, state.total ?? 0, 28)}  ${state.total != null ? `${state.landed}/${state.total}` : `${state.landed} landed`}`,
-    `${paint('info', 'Spend  ')}  ${limits.budget_usd ? bar(spend, limits.budget_usd, 28) : paint('dim', '░'.repeat(28))}  USD ${spend.toFixed(2)}${limits.budget_usd ? ` of ${limits.budget_usd}` : paint('dim', ' · no budget set')}`,
+    `${paint('info', 'Spend  ')}  ${limits.budget_usd ? bar(spend, limits.budget_usd, 28) : paint('dim', '░'.repeat(28))}  ${sp.label}${limits.budget_usd ? ` of ${limits.budget_usd}` : paint('dim', ' · no budget set')}`,
     '',
     `${paint('info', 'State:')} ${stateLabel(state)}: ${state.why}${meta.started ? paint('dim', ` · since ${meta.started} · ${minutes(now - Date.parse(meta.started))}`) : ''}`,
     `${paint('info', 'Heartbeat:')} tick ${meta.ticks ?? 0} ${paint('dim', '·')} ${meta.last_tick ? ago(meta.last_tick, now) : 'none yet'}${Number.isInteger(meta.pid) ? paint('dim', ` · loop pid ${meta.pid}`) : ''}`,
