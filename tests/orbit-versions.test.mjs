@@ -68,8 +68,21 @@ test('the config check accepts the retired update.soak with any value, and refus
 
 test('checks are green only with ci-ok and the full macOS suite on the commit, and its push run\'s ci-ok', () => {
   const list = over => Object.entries({ 'ci-ok': 'success', 'test-macos-full': 'success', ...over }).map(([name, conclusion]) => ({ name, conclusion }));
+  const sharded = over => Object.entries({
+    'ci-ok': 'success',
+    'test-macos-full (1)': 'success',
+    'test-macos-full (2)': 'success',
+    'test-macos-full (3)': 'success',
+    ...over,
+  }).map(([name, conclusion]) => ({ name, conclusion }));
   const push = (conclusion = 'success') => [{ name: 'ci-ok', conclusion }, { name: 'test-macos-subset', conclusion: 'success' }];
-  assert.deepEqual(checksFromJobs(list(), push()), { green: true, macos: 'full' });
+  assert.deepEqual(checksFromJobs(sharded(), push()), { green: true, macos: 'full' });
+  assert.deepEqual(checksFromJobs(list(), push()), { green: true, macos: 'full' }, 'legacy single-job full run remains readable');
+  assert.equal(checksFromJobs(sharded({ 'test-macos-full (2)': 'failure' }), push()).green, false, 'failed macOS shard refuses');
+  assert.equal(checksFromJobs(sharded({ 'test-macos-full (3)': 'skipped' }), push()).green, false, 'skipped macOS shard refuses');
+  assert.equal(checksFromJobs(sharded().filter(j => j.name !== 'test-macos-full (3)'), push()).green, false, 'missing macOS shard refuses');
+  assert.equal(checksFromJobs([...sharded(), { name: 'test-macos-full (4)', conclusion: 'success' }], push()).green, false, 'unexpected extra shard refuses');
+  assert.equal(checksFromJobs([...sharded(), { name: 'test-macos-full', conclusion: 'success' }], push()).green, false, 'mixed legacy and sharded jobs refuse');
   assert.equal(checksFromJobs(list({ 'ci-ok': 'failure' }), push()).green, false);
   assert.match(checksFromJobs(list({ 'test-macos-full': 'skipped' }), push()).reason, /full macOS suite did not run/);
   assert.match(checksFromJobs(list(), push('failure')).reason, /its push run's ci-ok is failure/);

@@ -14,7 +14,14 @@ import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const FULL = { jobs: [{ name: 'ci-ok', conclusion: 'success' }, { name: 'test-macos-full', conclusion: 'success' }] };
+const FULL = {
+  jobs: [
+    { name: 'ci-ok', conclusion: 'success' },
+    { name: 'test-macos-full (1)', conclusion: 'success' },
+    { name: 'test-macos-full (2)', conclusion: 'success' },
+    { name: 'test-macos-full (3)', conclusion: 'success' },
+  ],
+};
 const PUSH = { jobs: [{ name: 'ci-ok', conclusion: 'success' }] };
 const HOURS_AGO = hours => new Date(Date.now() - hours * 3_600_000).toISOString();
 
@@ -49,8 +56,8 @@ function world(t) {
     return run(dev, 'rev-parse', 'HEAD');
   };
   /** CI's cut on this commit, its tag dated this many hours ago. */
-  const cut = (sha, hours = 2) => {
-    writeFileSync(join(dir, 'full.json'), JSON.stringify(FULL));
+  const cut = (sha, hours = 2, jobs = FULL) => {
+    writeFileSync(join(dir, 'full.json'), JSON.stringify(jobs));
     writeFileSync(join(dir, 'push.json'), JSON.stringify(PUSH));
     const r = spawnExited('node', [join(dev, 'ops/version.mjs'), 'cut', '--commit', sha, '--run-id', '7', '--jobs', join(dir, 'full.json'), '--push-jobs', join(dir, 'push.json')],
       { cwd: dev, env: { ...env, GITHUB_ACTIONS: 'true', ORBIT_HOME: dev, GIT_COMMITTER_DATE: HOURS_AGO(hours) }, encoding: 'utf8' });
@@ -58,6 +65,12 @@ function world(t) {
     const name = r.stdout.match(/^cut (\S+) on /)?.[1];
     assert.ok(name, r.stdout);
     return name;
+  };
+  const tryCut = (sha, jobs = FULL) => {
+    writeFileSync(join(dir, 'full.json'), JSON.stringify(jobs));
+    writeFileSync(join(dir, 'push.json'), JSON.stringify(PUSH));
+    return spawnExited('node', [join(dev, 'ops/version.mjs'), 'cut', '--commit', sha, '--run-id', '7', '--jobs', join(dir, 'full.json'), '--push-jobs', join(dir, 'push.json')],
+      { cwd: dev, env: { ...env, GITHUB_ACTIONS: 'true', ORBIT_HOME: dev }, encoding: 'utf8' });
   };
   const installMachine = () => { run(dir, 'clone', '-q', '--no-hardlinks', origin, machine); hermeticGit(machine, { env }); copyUpdateRuntime(machine); };
   /** update() from this checkout, run as a child on the scratch copy, as bin/orbit's lifecycle runs it. */
@@ -73,8 +86,18 @@ function world(t) {
     return r.stdout.trim();
   };
   const head = () => run(machine, 'rev-parse', 'HEAD');
-  return { dir, env, dev, machine, bin, origin, run, commit, cut, installMachine, update, updateCLI, refreshCache, head };
+  return { dir, env, dev, machine, bin, origin, run, commit, cut, tryCut, installMachine, update, updateCLI, refreshCache, head };
 }
+
+test('version cut requires all three sharded test-macos-full jobs to pass and refuses partial shard lists', t => {
+  const w = world(t);
+  const sha = w.commit('sharded full macOS test');
+  const missingShard = w.tryCut(sha, { jobs: FULL.jobs.filter(j => j.name !== 'test-macos-full (3)') });
+  assert.equal(missingShard.status, 0, missingShard.stderr);
+  assert.match(missingShard.stdout, /no version for .*did not run all 3 shards/);
+  const version = w.cut(sha, 0, FULL);
+  assert.match(version, /^\d{4}\.\d{2}\.\d{2}-\d+$/);
+});
 
 test('update moves to the newest eligible version, one tagged seconds ago, and says so, never past it to main\'s head', t => {
   const w = world(t);

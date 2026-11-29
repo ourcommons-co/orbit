@@ -347,13 +347,16 @@ test('CH-MV7I005ZYOSR: Ubuntu shards cover every index and the full macOS run ta
   assert.deepEqual(macos, []);
   assert.equal(entries.length, ubuntu.length);
   const linux = job.steps.find((s) => s.name === 'Ubuntu functional shard');
-  const mac = wf.jobs['test-macos-full']?.steps.find((s) => s.name === 'macOS functional suite');
+  const macJob = wf.jobs['test-macos-full'];
+  const mac = macJob?.steps.find((s) => s.name === 'macOS functional suite');
   assert.equal(linux?.if, "matrix.os == 'ubuntu-latest'");
   assert.equal(mac?.if, undefined);
-  const reporters = '--test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tests/helpers/ci-timings.mjs --test-reporter-destination=stdout';
+  assert.equal(macJob.name, 'test-macos-full (${{ matrix.shard }})');
+  assert.equal(macJob.strategy['fail-fast'], false);
+  assert.deepEqual(macJob.strategy.matrix.include, [{ shard: 1, total: 3 }, { shard: 2, total: 3 }, { shard: 3, total: 3 }]);
   assert.equal(linux.shell, 'bash', 'explicit bash enables pipefail when capturing timings');
   assert.ok(linux.run.includes(`node tests/helpers/ci-shard.mjs \${{ matrix.shard }}/\${{ matrix.total }} "\${files[@]}" | tee ci-timings.log`));
-  assert.equal(mac.run.trim().split('\n').at(-1), `node --import ./tests/helpers/backlog-read-audit.mjs --test ${reporters} tests/*.test.mjs`);
+  assert.equal(mac.run.trim().split('\n').at(-1), 'node tests/helpers/ci-shard.mjs ${{ matrix.shard }}/${{ matrix.total }} tests/*.test.mjs');
 });
 
 test('CH-MVFUHYUBL1CI: macOS prints runner parallelism and default test concurrency before the unchanged suite', () => {
@@ -382,8 +385,8 @@ test('suite steps cover every file exactly once per platform; isolated performan
   // Expand the real workflow glob without running the suite. An unseen file must also be selected.
   const current = [...files, 'tests/new-unmeasured.test.mjs'].sort();
   for (const file of current) writeFileSync(join(dir, file), '');
-  const argsOf = step => {
-    const script = step.run.replaceAll('${{ matrix.shard }}', '1').replaceAll('${{ matrix.total }}', '6');
+  const argsOf = (step, total = 6) => {
+    const script = step.run.replaceAll('${{ matrix.shard }}', '1').replaceAll('${{ matrix.total }}', String(total));
     const result = spawnExited('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c',
       `node() { "$SELECTION_NODE" -e 'console.log(JSON.stringify(process.argv.slice(1)))' -- "$@"; };\n${script}`],
     { cwd: dir, env: { ...withoutOrbitEnv(), HOME: dir, SELECTION_NODE: process.execPath }, encoding: 'utf8' });
@@ -399,16 +402,16 @@ test('suite steps cover every file exactly once per platform; isolated performan
     ['Ubuntu', wf.jobs.test, 'Ubuntu functional shard'],
     ['macOS', wf.jobs['test-macos-full'], 'macOS functional suite'],
   ]) {
+    const shardCount = job.strategy.matrix.include.length;
     const functional = job.steps.find(s => s.name === functionalName);
-    const args = argsOf(functional);
+    const args = argsOf(functional, shardCount);
     const selected = args.filter(a => a.startsWith('tests/') && a.endsWith('.test.mjs'));
     assert.notEqual(functional.env?.ORBIT_PERF_CHECK, '1');
     const named = job.steps.filter(s => /^node --test tests\/[^/]+\.test\.mjs$/.test(s.run ?? ''));
     for (const step of named) assert.equal(step.if, platform === 'Ubuntu' ? 'matrix.shard == 1' : undefined);
-    const namedFiles = named.flatMap(s => argsOf(s).filter(a => a.endsWith('.test.mjs')));
+    const namedFiles = named.flatMap(s => argsOf(s, shardCount).filter(a => a.endsWith('.test.mjs')));
     assert.deepEqual(namedFiles.sort(), platform === 'Ubuntu' ? [...acceptance].sort() : []);
-    const functionalFiles = platform === 'Ubuntu'
-      ? partition(selected, {}, job.strategy.matrix.include.length).flatMap(s => s.files) : selected;
+    const functionalFiles = partition(selected, {}, shardCount).flatMap(s => s.files);
     assert.deepEqual([...namedFiles, ...functionalFiles].sort(), current, `${platform}: no missing or duplicate suite files`);
     assert.deepEqual(job.steps.filter(s => s.env?.ORBIT_PERF_CHECK === '1').map(s => s.name), budgets);
     for (const name of budgets) {
@@ -431,7 +434,7 @@ test('isolated performance budgets run once per OS, before the suite and never o
     assert.equal(steps[0].if, once, cmd);
     const mac = wf.jobs['test-macos-full']?.steps.filter((s) => s.run === cmd);
     assert.equal(mac?.length, 1, cmd);
-    assert.equal(mac[0].if, undefined);
+    assert.equal(mac[0].if, once, `${cmd}: macOS isolated budget runs on shard 1 only`);
     if (cmd.includes('--test-name-pattern')) {
       assert.equal(mac[0].env?.ORBIT_PERF_CHECK, '1');
       assert.ok(wf.jobs['test-macos-full'].steps.indexOf(mac[0]) < wf.jobs['test-macos-full'].steps.findIndex(s => s.name === 'macOS functional suite'));
@@ -494,7 +497,7 @@ test('CI job timeouts bound a stuck process while leaving the aggregate able to 
   // The October audit found a macOS job spending six hours in a stuck suite. A timeout
   // must fail the job and reach the existing always() aggregate, never become a green skip.
   assert.equal(wf.jobs.test['timeout-minutes'], 45);
-  assert.equal(wf.jobs['test-macos-full']['timeout-minutes'], 60);
+  assert.equal(wf.jobs['test-macos-full']['timeout-minutes'], 30);
   assert.equal(wf.jobs['test-macos-subset']['timeout-minutes'], 15);
   for (const name of ['scope', 'ci-ok']) assert.equal(wf.jobs[name]['timeout-minutes'], 5);
   assert.equal(wf.jobs.backlog['timeout-minutes'], 10);
@@ -514,7 +517,8 @@ test('macOS placement matches the aggregate flag, with every fallback covered in
   for (const job of [subset, wf.jobs['test-macos-full']]) {
     assert.equal(job.needs, 'scope');
     assert.equal(job['runs-on'], 'macos-latest', 'macOS jobs run directly on GitHub-hosted macos-latest');
-    assert.ok(!job.strategy);
+    if (job === subset) assert.ok(!job.strategy);
+    else assert.deepEqual(job.strategy.matrix.include, [{ shard: 1, total: 3 }, { shard: 2, total: 3 }, { shard: 3, total: 3 }]);
     assert.equal(job.steps.find(s => s.uses?.startsWith('actions/checkout'))?.with?.['fetch-depth'], 0);
     assert.equal(job.steps.find(s => s.uses?.startsWith('actions/setup-node'))?.with?.['node-version'], 22);
     assert.ok(job.steps.some(s => s.run === 'npm ci --no-audit --no-fund'));

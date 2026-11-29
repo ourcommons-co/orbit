@@ -115,7 +115,10 @@ test('the full run is on two crons twelve hours apart and on request, only when 
   for (const cron of crons) assert.deepEqual(cron.slice(2), ['*', '*', '*'], 'every day');
   assert.ok('workflow_dispatch' in wf.on);
   assert.equal(full.if, FULL_IF);
-  assert.equal(full['timeout-minutes'], 60);
+  assert.equal(full.name, 'test-macos-full (${{ matrix.shard }})');
+  assert.equal(full['timeout-minutes'], 30);
+  assert.equal(full.strategy['fail-fast'], false);
+  assert.deepEqual(full.strategy.matrix.include, [{ shard: 1, total: 3 }, { shard: 2, total: 3 }, { shard: 3, total: 3 }]);
   assert.equal(wf.jobs.scope.outputs.macos_full, '${{ steps.macos-full.outputs.needed }}');
 });
 
@@ -194,13 +197,18 @@ process.stdout.write(typeof body === 'string' ? body : JSON.stringify(body));
 }
 const runRow = (id, event) => ({ id, event });
 const jobPage = (name, conclusion) => ({ jobs: [{ name: 'scope', conclusion: 'success' }, { name, conclusion }] });
+const shardPage = (conclusions = ['success', 'success', 'success']) => ({
+  jobs: [{ name: 'scope', conclusion: 'success' }, ...conclusions.map((conclusion, i) => ({ name: `test-macos-full (${i + 1})`, conclusion }))],
+});
 
 test('scope skips the full run only on a tip whose own earlier full run went green', t => {
-  const green = askScope(t, { runs: { workflow_runs: [runRow(7, 'schedule')] }, jobs: { 7: jobPage('test-macos-full', 'success') } });
-  assert.equal(green.needed, 'needed=false');
-  assert.match(green.log, /run 7 already passed the full macOS suite/);
-  assert.match(green.calls[0], new RegExp(`head_sha=${TIP}`), 'asks about this exact commit');
-  const requested = askScope(t, { runs: { workflow_runs: [runRow(7, 'schedule'), runRow(8, 'workflow_dispatch')] }, jobs: { 7: jobPage('test-macos-full', 'failure'), 8: jobPage('test-macos-full', 'success') } });
+  const sharded = askScope(t, { runs: { workflow_runs: [runRow(9, 'schedule')] }, jobs: { 9: shardPage() } });
+  assert.equal(sharded.needed, 'needed=false');
+  assert.match(sharded.log, /run 9 already passed the full macOS suite/);
+  assert.match(sharded.calls[0], new RegExp(`head_sha=${TIP}`), 'asks about this exact commit');
+  const legacy = askScope(t, { runs: { workflow_runs: [runRow(7, 'schedule')] }, jobs: { 7: jobPage('test-macos-full', 'success') } });
+  assert.equal(legacy.needed, 'needed=false', 'legacy single-job full run remains readable');
+  const requested = askScope(t, { runs: { workflow_runs: [runRow(7, 'schedule'), runRow(8, 'workflow_dispatch')] }, jobs: { 7: shardPage(['success', 'failure', 'success']), 8: shardPage() } });
   assert.equal(requested.needed, 'needed=false', 'a run on request counts, and a red one before it does not hide it');
 });
 
@@ -211,6 +219,9 @@ test('scope runs the full suite on a new tip, a red or skipped full run and any 
     'a red full run': { runs: { workflow_runs: [runRow(7, 'schedule')] }, jobs: { 7: jobPage('test-macos-full', 'failure') } },
     'a cancelled full run': { runs: { workflow_runs: [runRow(7, 'schedule')] }, jobs: { 7: jobPage('test-macos-full', 'cancelled') } },
     'a skipped full run': { runs: { workflow_runs: [runRow(7, 'schedule')] }, jobs: { 7: jobPage('test-macos-full', 'skipped') } },
+    'a missing third macOS shard': { runs: { workflow_runs: [runRow(7, 'schedule')] }, jobs: { 7: shardPage(['success', 'success']) } },
+    'a red second macOS shard': { runs: { workflow_runs: [runRow(7, 'schedule')] }, jobs: { 7: shardPage(['success', 'failure', 'success']) } },
+    'a skipped third macOS shard': { runs: { workflow_runs: [runRow(7, 'schedule')] }, jobs: { 7: shardPage(['success', 'success', 'skipped']) } },
     'unreadable jobs': { runs: { workflow_runs: [runRow(7, 'schedule')] }, jobs: { 7: null } },
     'malformed jobs': { runs: { workflow_runs: [runRow(7, 'schedule')] }, jobs: { 7: 'not json' } },
   };

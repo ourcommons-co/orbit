@@ -339,12 +339,12 @@ macOS is checked after review on GitHub-hosted `macos-latest` runners, in two si
   subset off landing trees, set `MACOS_ON_LANDING` to `'false'` and prefix `test-macos-subset.if` with `false && (...)`.
   The list holds what depends on Darwin (Seatbelt confinement, the AppleScript deck, BSD process tools, `install.sh`,
   the zsh layer) and the timing tests that have failed on macOS alone.
-- **The full macOS suite**, job `test-macos-full`, runs on two cron slots, 03:17 and 15:17 UTC, and on request
-  (`gh workflow run test.yml`, about 20 minutes to an answer). GitHub starts the cron slots late: 4 to 8.5 hours after the
+- **The full macOS suite**, job `test-macos-full`, runs sharded across three hosted `macos-latest` runners (`test-macos-full (1)` through `test-macos-full (3)` via `tests/helpers/ci-shard.mjs`, with the two isolated performance budgets on shard 1 only and a 30-minute per-shard timeout) on two cron slots, 03:17 and 15:17 UTC, and on request
+  (`gh workflow run test.yml`, about 15 minutes to an answer). GitHub starts the cron slots late: 4 to 8.5 hours after the
   slot, with gaps of 9 to 16 hours between runs observed 2026-11-06 to 2026-11-10, so a Darwin defect on `main` waits that
-  long for the schedule, or 20 minutes for a request. `scope` skips the suite when a full run on the same commit has
-  already passed; to run it again on that commit, re-run that job. The base verdict reads no scheduled run, so a red one
-  does not stop a unit. It is the macOS evidence every version tag needs (`.github/workflows/version.yml`,
+  long for the schedule, or 15 minutes for a request. `scope` skips the suite when a full run on the same commit has
+  already passed all three shards (or a legacy single `test-macos-full` job); to run it again on that commit, re-run that job. The base verdict reads no scheduled run, so a red one
+  does not stop a unit. All three `test-macos-full` shards are the macOS evidence every version tag needs (`.github/workflows/version.yml`,
   `lib/versions.mjs`): `orbit update` never moves a machine to a commit the full suite has not passed, whatever the
   landing placement.
 

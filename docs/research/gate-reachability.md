@@ -296,7 +296,7 @@ grep -n 'raw: f' chain/base-verdict.mjs                                         
 grep -n "export const REQUIRED_JOBS = .*'test-macos'" chain/base-verdict.mjs                      # the base gate requires macOS
 grep -q "scan for project-specific names and secrets" .github/workflows/test.yml && grep -c 'if: matrix.shard == 1' .github/workflows/test.yml  # shard 1 alone runs the named steps
 node --test --test-name-pattern='suite steps cover every file' tests/ci-workflow.test.mjs          # Ubuntu named steps plus the filtered functional shards cover the glob exactly once
-grep -qF -- '--test-reporter-destination=stdout tests/*.test.mjs' .github/workflows/test.yml && node --test --test-name-pattern='suite steps cover every file' tests/ci-workflow.test.mjs  # macOS runs the whole glob once, with no named acceptance steps
+grep -qF -- 'node tests/helpers/ci-shard.mjs ${{ matrix.shard }}/${{ matrix.total }} tests/*.test.mjs' .github/workflows/test.yml && node --test --test-name-pattern='suite steps cover every file' tests/ci-workflow.test.mjs  # macOS shards the whole glob once, with no named acceptance steps
 grep -n 'needs: \[scope, backlog, prescreen, test, test-macos-subset, test-macos-full\]' .github/workflows/test.yml   # ci-ok waits on macOS
 grep -n "MACOS_ON_PR: 'false'" .github/workflows/test.yml                                          # macOS off pull requests
 grep -n 'runs-on: macos-latest' .github/workflows/test.yml                                         # the hosted macOS runner
