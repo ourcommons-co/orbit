@@ -65,19 +65,12 @@ test('orbit help deck lists --open, and that the app carries Orbit\'s icon', () 
 test('orbit help aristotle pins the shipped entry points and the dry-run example', () => {
   const help = operatorHelp('aristotle');
   assert.match(help.split('\n')[0], /^orbit aristotle \[--codex \| --provider claude\|codex\] \[--dry-run\] \[--brake <manifest\.json>\]/);
-  for (const line of ['orbit aristotle qualify [--codex] [--force]', 'orbit aristotle finish --session <id> [--drop-answer]', 'orbit aristotle stop', 'orbit aristotle open|bar|brake-manifest']) assert.ok(help.includes(line), line);
+  for (const line of ['orbit aristotle qualify [--codex] [--force]', 'orbit aristotle finish --session <id> [--drop-answer]', 'orbit aristotle stop']) assert.ok(help.includes(line), line);
   assert.match(help, /Example: orbit aristotle --dry-run; orbit aristotle --codex; orbit aristotle finish --session/);
   assert.match(help, /Reference: docs\/ARISTOTLE\.md/);
   assert.match(readFileSync('bin/orbit', 'utf8'), /\n  aristotle\) exec node "\$ORBIT_HOME\/ops\/aristotle\.mjs" "\$@" ;;/);
   const launcher = readFileSync('ops/aristotle.mjs', 'utf8');
-  for (const route of ["command === 'stop'", "command === 'finish'", "command === 'qualify'", "['bar', 'open', 'brake-manifest'].includes(command)", 'options.dryRun', "flag === '--brake'", "flag === '--codex'", "flag === '--drop-answer'"]) assert.ok(launcher.includes(route), route);
-  const qualification = readFileSync('docs/ARISTOTLE.md', 'utf8').split('### Live qualification\n')[1]?.split('\n## ')[0];
-  assert.ok(qualification?.includes('orbit aristotle open --provider codex --parent-terminal <id>'));
-  const bar = readFileSync('ops/aristotle_bar.mjs', 'utf8');
-  for (const flag of ['--provider', '--parent-terminal', '--transcript']) {
-    assert.ok(help.includes(flag), `inline-control help lacks ${flag}`);
-    assert.ok(bar.includes(`flag === '${flag}'`), `bar parser lacks ${flag}`);
-  }
+  for (const route of ["command === 'stop'", "command === 'finish'", "command === 'qualify'", 'options.dryRun', "flag === '--brake'", "flag === '--codex'", "flag === '--drop-answer'"]) assert.ok(launcher.includes(route), route);
   assert.ok(operatorHelp().includes('orbit aristotle ['), 'the family list names it');
 });
 

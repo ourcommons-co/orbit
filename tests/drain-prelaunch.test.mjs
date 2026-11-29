@@ -457,7 +457,11 @@ test('a drain with --provider auto leaves each launch to the Router and records 
   assert.equal(check.status, 0, check.stderr);
   const plan = report(check);
   assert.equal(plan.provider, 'auto');
-  assert.ok(Array.isArray(plan.harnesses) && plan.harnesses.includes('antigravity') && plan.harnesses.includes('codex'));
+  assert.deepEqual(plan.harnesses, ['claude', 'codex'], 'default auto routing restricts to the 2-harness contract');
+  const expCheck = await p.drain(['--check', '--provider', 'auto', '--json'], { ORBIT_EXPERIMENTAL_HARNESSES: '1' });
+  assert.equal(expCheck.status, 0, expCheck.stderr);
+  const expPlan = report(expCheck);
+  assert.ok(Array.isArray(expPlan.harnesses) && expPlan.harnesses.includes('antigravity') && expPlan.harnesses.includes('codex'));
   p.plan({ a: [{ launched: 'claude' }], b: [{ launched: 'antigravity' }] });
   const r = await p.drain(['--provider', 'auto', '--json']);
   assert.equal(r.status, 0, r.stderr);

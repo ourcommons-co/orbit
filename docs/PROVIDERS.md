@@ -93,7 +93,6 @@ identity, root/helper ownership, discovery and recovery for each family.
 | SEEDLING new/reopen, Einstein qualification | Claude/Codex scoped interactive | `ops/brainstorm.mjs::launch`, shell `_wt_brainstorm` and `ops/einstein.zsh::_ops_einstein_qualify`; shared read-only snapshot, separate writable artifacts, `_agent_tab`. |
 | Einstein manual/scheduled and Socrates review/eval | Claude/Codex bounded print/exec | `ops/einstein.mjs::agentTurn`, `ops/socrates.mjs::reviewTurn`; caller/run outputs. Einstein's manual runner can itself have a tab (`ops/einstein.zsh`). |
 | Aristotle chat/quiz/brake and qualification | Claude/Codex fresh restricted turns | `ops/aristotle.mjs::planSession/runAristotle`, `ops/aristotle_session.mjs::launchSession/probeSession`, `ops/brainstorm.mjs::aristotleProfile`; host in current shell or Ops tab, provider turns in neutral cwd. |
-| Aristotle inline control | No provider in bar; launches preceding row | `ops/aristotle_bar.mjs::openBar` validates parent terminal/session, creates native split; its `ghostty.tab` opens brake session tab. |
 | Headless dispatch | Claude/Codex/Mirror unattended | `_task_headless` → `ops/dispatch_headless.mjs`; detached monitor and run folder, no terminal required. |
 | BATCH supervisor and units, including PROGRAM members | Claude supervisors; Claude/Codex/Mirror units | `chain/start.mjs` native supervisor tab; `chain/program-start.mjs` headless member supervisor; `chain/launch-agent.sh` units. Fixed units start at main and the brief assigns creation/reuse of their unit worktree. Router-enabled task units prepare the declared unit worktree before deciding and start there. |
 | PROGRAM boundary and question fork | Claude headless boundary; Claude-only question helper | `chain/program-runtime.mjs`, `chain/transports/run-dir.mjs`; program workspace/logs and bounded fork response respectively. A fork is not worker re-entry. |
@@ -101,8 +100,8 @@ identity, root/helper ownership, discovery and recovery for each family.
 | Persistent deck roles | Ops, Claude Agent View and WORKTREES viewers | `ops/agent-deck.applescript::recoverDeck/createRole`; validated project role identities. The WORKTREES role is not itself a Codex task. |
 | Provider subagents, host daemons, timers, map/audio workers | Helpers/infrastructure | `ops/agent_holds.mjs` distinguishes roots/helpers/infrastructure. Provider children inherit provider scope; grouping is not worktree ownership. |
 
-The three native task-tab openers still use `new tab in front window`: `_agent_tab` in `ops/agents.zsh`,
-`ghosttyTab` in `chain/start.mjs`, and `ghostty.tab` in `ops/aristotle_bar.mjs`. Deck recovery already
+The two native task-tab openers still use `new tab in front window`: `_agent_tab` in `ops/agents.zsh` and
+`ghosttyTab` in `chain/start.mjs`. Deck recovery already
 targets validated role identities. The study proposes routing improvements; none are shipped by this
 documentation change. Adopter-supplied commands and manual provider launches can have their own routes.
 

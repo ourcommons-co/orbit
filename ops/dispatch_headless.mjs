@@ -89,6 +89,7 @@ import { dispatchedActuals } from './task_actuals.mjs';
 import { PACK_DELIVERY, PACK_FILE, prependPack, recordDelivery } from '../lib/pack-delivery.mjs';
 import { INBOX_DELIVERY } from '../lib/inbox.mjs';
 import { admit } from '../lib/admission.mjs';
+import { sanitizeWorkerEnv } from '../lib/safety-wrapper.mjs';
 
 const HERE = fileURLToPath(import.meta.url);
 export const SILENT_MINUTES = 20;
@@ -163,7 +164,8 @@ const NOT_INHERITED = new Set(['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'ORBIT_SE
  * yolo-asks.mjs), without the caller's batch run, session markers or role, which are not this session's.
  */
 export function sessionEnv(env, runId) {
-  const out = Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith('CHAIN_') && !NOT_INHERITED.has(k)));
+  const { env: safe } = sanitizeWorkerEnv(env);
+  const out = Object.fromEntries(Object.entries(safe).filter(([k]) => !k.startsWith('CHAIN_') && !NOT_INHERITED.has(k)));
   return { ...out, CI: 'true', ORBIT_HEADLESS: '1', ORBIT_DISPATCH_RUN: runId, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0' };
 }
 
