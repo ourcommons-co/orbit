@@ -6,7 +6,7 @@
     {
       "name": "orbit",
       "source": "./plugin",
-      "description": "Orbit's generic hooks (launch-checkout and worktree-isolation guards, memory index guard and lint, session log, installed-copy guard, handoff loader), /memory-consolidate and /handoff."
+      "description": "Orbit's generic hooks (launch-checkout and worktree-isolation guards, session log, installed-copy guard, handoff loader), /unblock and /handoff."
     }
   ]
 }

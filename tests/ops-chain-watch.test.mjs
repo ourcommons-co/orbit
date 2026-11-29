@@ -1,7 +1,7 @@
-// Chain runs in the Ops menu (docs/OPS-MENU.md, "Chain watch" and "PROGRAMS: live chain run tiles").
+// Chain watch (docs/OPS-MENU.md, "Chain watch").
 // A supervisor once hand-built a Ghostty tab that tailed a chain run's log.jsonl through jq, one short line
 // per event, because the orchestrator's agents run where nobody watches. ops/chain_watch.mjs keeps that view
-// (`wt chain`), and the Ops PROGRAMS pane shows each run as a live tile:
+// (`wt chain`):
 //   renders one line per event          the hand-built watch's fields from a fixture log, through the module and
 //                                       the command, reading only fields the run-log contract promises
 //   derives every chain state           building, pushing, needs you, handing over, finished and stopped from
@@ -12,8 +12,7 @@
 //   lock held by the unit agent         the badge for a held, a foreign-held and a stale lock, and through the
 //                                       real process tree
 //   renders live runs as a grid         one, two, four and five runs at a wide and a narrow width, the command,
-//                                       the pane republished only when it changed and the tick redrawing it; with
-//                                       the menu open, a live run's tile appearing and moving by itself
+//                                       and the shared tick redrawing a focused pane only on new generations.
 // CI's runner has no zsh, so the menu wiring is pinned twice: source-level assertions that always run, and
 // the real builder against a throwaway main checkout wherever zsh exists.
 import './helpers/no-chain-env.mjs';
@@ -332,31 +331,6 @@ test('lock held by the unit agent: a badge while one of the run\'s agents holds 
   assert.equal(badge().state, 'needs-you', 'an idle supervisor on a live run');
 });
 
-test('lock held by the unit agent: the menu reads the lock from the main checkout, whatever the shell\'s cwd', { skip: NO_ZSH }, (t) => {
-  // the shell loads the project once, and wt cds it into worktrees
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-chain-lockdir-')));
-  t.after(() => rmSync(base, { recursive: true, force: true }));
-  const main = join(base, 'main'), runs = join(main, '.orbit', 'chain'), elsewhere = join(base, 'elsewhere'), cache = join(base, 'cache');
-  for (const d of [join(runs, 'r'), elsewhere, cache]) mkdirSync(d, { recursive: true });
-  spawnSync('git', ['init', '-q', '-b', 'staging', main]); hermeticGit(main);
-  adoptFixture(main, { backlog: false });
-  const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  writeFileSync(join(runs, 'r', 'run.json'), JSON.stringify(runJson(3, 12)));
-  writeFileSync(join(runs, 'r', 'authorisation.md'), 'granted\n');
-  const r = spawnExited('zsh', ['-f', '-c', [
-    `source ${JSON.stringify(AGENTS)}`,
-    // the "agent" is this shell: its pid is launched, and it holds the lock
-    `print -r -- '{"ts":"${now}","event":"supervisor-start","session_id":"${SUP}","run_id":"r","first_unit":1}' > ${runs}/r/log.jsonl`,
-    `print -r -- '{"ts":"${now}","event":"agent-launched","session_id":"${A1}","unit":1,"pid":'$$',"model":"opus","budget_usd":60}' >> ${runs}/r/log.jsonl`,
-    `print -r -- '{"ts":"${now}","event":"unit-start","session_id":"${A1}","unit":1,"plan_unit":"u1"}' >> ${runs}/r/log.jsonl`,
-    `print -r -- '{"pid":'$$',"pr":1150,"startedAt":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}' > ${main}/.orbit/merge-coordinator.lock`,
-    `_orbit_load ${main}; unset CHAIN_RUNS_DIR ORBIT_STATE_DIR; cd ${elsewhere}`,
-    `FZF_PREVIEW_COLUMNS=60 _ops_preview __batch__ ${cache}`,
-  ].join('\n')], { encoding: 'utf8', timeout: 60_000, env: hermeticEnv({ HOME: base, OPS_CLAUDE_SESSIONS: join(base, 'none') }) });
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(plain(r.stdout), /│ 🚀 pushing +🔒 lock │\n[^\n]*\n│ unit 1 · PR #1150 · u1 +│/, r.stdout);
-});
-
 // ── renders live runs as a grid (AC5) ──
 
 test('renders live runs as a grid: up to four tiles, two per row when they fit, one per row when narrow, the rest one line each', (t) => {
@@ -412,20 +386,7 @@ test('renders live runs as a grid: up to four tiles, two per row when they fit, 
   assert.ok(readRuns(ended)[0].authorised, 'readRuns reads the grant');
 });
 
-test('renders live runs as a grid: the PROGRAMS pane is rebuilt every few seconds, published whole and only when it changed, and the tick redraws it (source)', (t) => {
-  // the chain watch rebuilds PROGRAMS's pane (tiles first) and its counts; the builder no longer builds it
-  const put = body(MENU, '_ops_chain_put');
-  assert.match(put, /if cmp -s "\$c\/\.batch\.tmp" "\$c\/pane\.__batch__"; then rm -f "\$c\/\.batch\.tmp"/, 'an unchanged wrapped pane is not republished');
-  assert.match(put, /mv -f "\$c\/\.batch\.tmp" "\$c\/pane\.__batch__"\n {4}zsh -f "\$OPS_DIR\/program_viewport.zsh" clamp "\$c" \|\| return 1\n[^\n]*\n {4}print -r -- \$\(\( \$\{gen:-0\} \+ 1 \)\) > "\$c\/\.batch\.gen\.tmp" && mv -f "\$c\/\.batch\.gen\.tmp" "\$c\/gen\.__batch__"/, 'a changed one clamps the viewport before atomically publishing its new generation');
-  assert.match(put, /else mv -f "\$c\/batch\.count\.new" "\$c\/batch\.count"; _ops_menu_state "\$c" >\/dev\/null; fi/, 'new counts redraw the rows');
-  assert.match(body(MENU, '_ops_preview'), /cat "\$2\/batch\.panel"/, 'the shared reader supplies the tiles');
-  assert.match(body(MENU, '_ops_chain_watch'), /node "\$OPS_DIR\/menu_programs\.mjs" "\$c" "\$_OPS_CHAIN_POLL"/);
-  assert.ok(Number(MENU.match(/^_OPS_CHAIN_POLL=(\d+)/m)?.[1]) <= 5, 'updates arrive within seconds');
-  const start = body(MENU, '_ops_cache_start');
-  assert.match(start, /_ops_chain_watch "\$_OPS_CACHE" >\/dev\/null 2>&1 <\/dev\/null &!\n {2}typeset -g _OPS_CHAINER=\$!/);
-  assert.match(body(MENU, '_ops_cache_stop'), /for job in [^\n]*\$_OPS_CHAINER[^\n]*; do _ops_stop_tree "\$job"; done/, 'closing the menu stops it (its tree frozen first, then ended)');
-  const build = body(MENU, '_ops_cache_build');
-  assert.doesNotMatch(build, /_ops_chain|__batch__/, 'the builder neither builds PROGRAMS nor waits on the chain watch');
+test('ops tick refreshes a focused pane once per new generation and leaves other rows alone', (t) => {
   assert.match(MENU, /--bind="every\(\$_OPS_TICK\):bg-transform:sh \$\{\(q\)OPS_DIR\}\/ops_view\.sh tick \$\{\(q\)_OPS_CACHE\} \{1\} \{\*f\}"/, 'the tick knows the focused row');
 
   // the tick refreshes the focused row's pane once per new generation of it, and leaves other rows alone
@@ -433,15 +394,15 @@ test('renders live runs as a grid: the PROGRAMS pane is rebuilt every few second
   t.after(() => rmSync(c, { recursive: true, force: true }));
   const view = (...a) => spawnSync('sh', [VIEW, ...a], { encoding: 'utf8' }).stdout;
   writeFileSync(join(c, 'menu.gen'), '1\n'); writeFileSync(join(c, 'menu.seen'), '1\n');
-  writeFileSync(join(c, 'pane.__batch__'), 'TILES v1\n'); writeFileSync(join(c, 'gen.__batch__'), '1\n');
-  assert.equal(view('tick', c, '__batch__').trim(), 'refresh-preview', 'a pane built since it was last shown');
-  assert.equal(view('pane', c, '__batch__'), 'TILES v1\n');
-  assert.equal(view('tick', c, '__batch__'), '', 'shown: nothing to do');
-  writeFileSync(join(c, 'pane.__batch__'), 'TILES v2\n'); writeFileSync(join(c, 'gen.__batch__'), '2\n');
+  writeFileSync(join(c, 'pane.__mq__'), 'QUEUE v1\n'); writeFileSync(join(c, 'gen.__mq__'), '1\n');
+  assert.equal(view('tick', c, '__mq__').trim(), 'refresh-preview', 'a pane built since it was last shown');
+  assert.equal(view('pane', c, '__mq__'), 'QUEUE v1\n');
+  assert.equal(view('tick', c, '__mq__'), '', 'shown: nothing to do');
+  writeFileSync(join(c, 'pane.__mq__'), 'QUEUE v2\n'); writeFileSync(join(c, 'gen.__mq__'), '2\n');
   assert.equal(view('tick', c, '__pull__'), '', 'another row is focused: no redraw');
-  assert.equal(view('tick', c, '__batch__').trim(), 'refresh-preview');
-  assert.equal(view('pane', c, '__batch__'), 'TILES v2\n');
-  assert.equal(view('tick', c, '__batch__'), '');
+  assert.equal(view('tick', c, '__mq__').trim(), 'refresh-preview');
+  assert.equal(view('pane', c, '__mq__'), 'QUEUE v2\n');
+  assert.equal(view('tick', c, '__mq__'), '');
   assert.equal(view('tick', c), '', 'no key (an older menu): as before');
 });
 
@@ -455,109 +416,6 @@ test('renders live runs as a grid: the pane is as wide as fzf draws the preview,
   const tops = (w) => plain(renderPanel([tile(run, { at: AT }), tile({ ...run, run: 's' }, { at: AT })], { width: w, at: AT })).split('\n')[1].match(/╭/g).length;
   assert.deepEqual([tops(68), tops(56)], [2, 1]);
 });
-
-for (const { delay, age, aged } of [
-  { delay: 0, age: 'just now', aged: '1m ago' },
-  { delay: 61_000, age: '1m ago', aged: '2m ago' },
-]) {
-test(`renders live runs as a grid: with the menu open, a live run's tile appears in the PROGRAMS pane by itself and moves with the run despite delayed generation publication${delay ? ' (delayed-age across a minute)' : ''}`, { skip: NO_ZSH }, (t) => {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-chain-menu-')));
-  t.after(() => rmSync(base, { recursive: true, force: true, maxRetries: 3 }));
-  const main = join(base, 'main'), bin = join(base, 'bin'), home = join(base, 'home'), runs = join(base, 'runs');
-  for (const d of [main, bin, home, join(base, 'tmp'), join(runs, 'live-run')]) mkdirSync(d, { recursive: true });
-  const env = {
-    PATH: `${bin}:${dirname(process.execPath)}:${process.env.PATH}`, HOME: home, TMPDIR: join(base, 'tmp'), TERM_PROGRAM: '', // path-allow: git, zsh and node run the scratch chain watcher with stubbed providers
-    ORBIT_MAIN: main, ORBIT_WT: join(base, 'wt'), CHAIN_RUNS_DIR: runs, GIT_CONFIG_NOSYSTEM: '1', COLUMNS: '200',
-    GIT_CONFIG_GLOBAL: join(home, '.gitconfig'), OPS_PROGRESS_TTY: '/dev/null', OPS_ACTIVITY_LOG: join(base, 'activity.log'),
-  };
-  writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\n\tname = Ops Test\n\temail = ops@example.invalid\n');
-  // .orbit/ is ignored, as in a project: the open menu's MERGE QUEUE watch keeps its status caches there; and
-  // the project adopts Orbit (its config and stand-in adapter live there too, so the tree stays clean)
-  writeFileSync(join(main, '.gitignore'), '.orbit/\ndocs/\n');
-  adoptFixture(main, { backlog: false });
-  for (const a of [['init', '-q', '-b', 'staging', main], ['-C', main, 'config', 'maintenance.auto', 'false'], ['-C', main, 'config', 'gc.auto', '0'], ['-C', main, 'add', '.gitignore'], ['-C', main, 'commit', '-q', '-m', 'fixture']]) {
-    assert.equal(spawnExited('git', a, { env }).status, 0);
-  }
-  writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho "[]"\n'); chmodSync(join(bin, 'gh'), 0o755);
-  const now = Math.floor(Date.now() / 1000) * 1000;
-  const clock = readerClock(base, join(OPS, 'menu_programs.mjs'), now + delay, { continuous: true });
-  const at = (m) => new Date(now + m * 60_000).toISOString().replace(/\.\d+Z$/, 'Z');
-  const log = join(runs, 'live-run', 'log.jsonl');
-  const initialLog = jsonl([...START, ev.unitStart(1, 5)].map((e, i) => ({ ...e, ts: at(i - 10) })));
-  writeFileSync(log, initialLog);
-  writeFileSync(join(runs, 'live-run', 'run.json'), JSON.stringify({ ...runJson(3, 12), run_id: 'live-run' }));
-  writeFileSync(join(runs, 'live-run', 'authorisation.md'), 'granted\n');
-  const line = (e) => JSON.stringify({ ...e, ts: at(0) });
-  const wait = (pattern, file) => `for i in {1..160}; do grep -q ${JSON.stringify(pattern)} ${file} 2>/dev/null && break; sleep 0.25; done`;
-  const r = spawnExited('zsh', ['-f', '-c', [
-    `source ${JSON.stringify(AGENTS)}`, clock.shell,
-    '_agent_roots() { return 0; }', '_bg_sessions() { return 0; }', '_agent_jobs() { return 0; }', '_agent_holds() { return 0; }',
-    `mv() {
-      command mv "$@" || return
-      if [[ $* == *pane.__batch__* && ! -e $_OPS_CACHE/fixture.pane-published ]] && grep -q pushing "$_OPS_CACHE/pane.__batch__"; then
-        cat "$_OPS_CACHE/gen.__batch__" > "$_OPS_CACHE/fixture.held-generation"
-        : > "$_OPS_CACHE/fixture.pane-published"
-        local gate_deadline=$(( SECONDS + 130 )); while [[ ! -e $_OPS_CACHE/fixture.release-generation && -d "$_OPS_CACHE" ]] && (( SECONDS < gate_deadline )); do command sleep 0.01; done; [[ -e $_OPS_CACHE/fixture.release-generation ]] || exit 1
-      fi
-    }`,
-    '_OPS_CHAIN_POLL=0.2; _ops_cache_start; c=$_OPS_CACHE',
-    wait('building', '$c/pane.__batch__'), wait('1 live', '$c/menu.on'),
-    'g0=$(<$c/gen.__batch__)',
-    'print -r -- "BUILDING<<$(<$c/pane.__batch__)>> gen=$g0 row=$(grep __batch__ $c/menu.on)"',
-    `print -r -- ${JSON.stringify(line(ev.prOpened(1, 1141, 0)))} >> ${JSON.stringify(log)}`,
-    wait('pushing', '$c/pane.__batch__'),
-    // The pane is visible before its generation: release that publication gap,
-    // then wait for both content and generation. No refresh still fails below.
-    'for i in {1..160}; do [[ -e $c/fixture.pane-published ]] && break; sleep 0.25; done',
-    'print -r -- "GAP=$(<$c/gen.__batch__) HELD=$(<$c/fixture.held-generation)"',
-    ': > "$c/fixture.release-generation"',
-    'for i in {1..160}; do g1=$(<$c/gen.__batch__); (( ${g1:-0} > $(<$c/fixture.held-generation) )) && grep -q pushing $c/pane.__batch__ && break; sleep 0.25; done',
-    'print -r -- "PUSHING<<$(<$c/pane.__batch__)>> gen=$g1"',
-    // No new event: the real watch must publish the changed age and generation.
-    clock.set(now + delay + 61_000),
-    `for i in {1..160}; do g2=$(<$c/gen.__batch__); grep -q "pr-opened · ${aged}" $c/pane.__batch__ 2>/dev/null && (( \${g2:-0} > g1 )) && break; sleep 0.25; done`,
-    'print -r -- "AGED<<$(<$c/pane.__batch__)>> gen=$g2"',
-    `print -r -- ${JSON.stringify(line(ev.supStop('operator: stopped by hand', 0)))} >> ${JSON.stringify(log)}`,
-    wait('stopped', '$c/pane.__batch__'),
-    'for i in {1..160}; do grep -q "PROGRAMS: status" $c/menu.on && break; sleep 0.25; done',
-    'print -r -- "STOPPED<<$(<$c/pane.__batch__)>> row=$(grep __batch__ $c/menu.on) header=$(<$c/header)"',
-    // No content change: the shared reader must notice the viewport width and refit the cached pane.
-    'before_resize=$(<$c/gen.__batch__); print -r -- "40 12" > "$c/pane.size"',
-    'for i in {1..160}; do (( $(<$c/gen.__batch__) > before_resize )) && break; sleep 0.25; done',
-    'print -r -- "RESIZED<<$(<$c/pane.__batch__)>> before=$before_resize after=$(<$c/gen.__batch__)"',
-    '_ops_cache_stop',
-  ].join('\n')], { cwd: main, encoding: 'utf8', timeout: 120_000, env });
-  assert.equal(r.status, 0, r.stderr);
-  const pane = (tag) => plain(r.stdout.match(new RegExp(`${tag}<<([\\s\\S]*?)>>`))?.[1] ?? assert.fail(`${tag}: ${r.stdout}`));
-  assert.match(pane('BUILDING'), /^Chain runs {2}1 live\n╭─ live-run ─+╮\n│ 🔨 building +│\n│ ░+ 0\/3 {3}0% │\n│ unit 1 · u1 +│\n│ unit-start · \d+m ago +│\n╰─+╯\n\nHeadroom  (ok|warn|BLOCK) · memory [\s\S]+? ·\s+CI\s+[^\n]+\nPrograms are retired/,
-    'the tiles, then the headroom line, then the row\'s text');
-  assert.match(plain(r.stdout), /row=__batch__\t {2}🧭 {2}PROGRAMS · 1 live runs\n/, 'the row flags the live run');
-  const assertRefresh = (text, generation, previous, expectedAge) => {
-    assert.match(text, new RegExp(`│ 🚀 pushing +│\\n[^\\n]*\\n│ unit 1 · PR #1141 · u1 +│\\n│ pr-opened · ${expectedAge} +│`), 'current phase, PR and exact event age');
-    assert.ok(generation > previous, 'the current pane has a newer generation');
-  };
-  const [g1, g2] = [r.stdout.match(/BUILDING<<[\s\S]*?>> gen=(\d+)/)[1], r.stdout.match(/PUSHING<<[\s\S]*?>> gen=(\d+)/)[1]].map(Number);
-  const [, gap, held] = r.stdout.match(/GAP=(\d+) HELD=(\d+)/).map(Number);
-  assert.equal(gap, held, 'the generation at the barrier stays unchanged until publication resumes');
-  assert.ok(g2 > held, 'release publishes the generation for the held pane');
-  assertRefresh(pane('PUSHING'), g2, g1, age);
-  const g3 = Number(r.stdout.match(/AGED<<[\s\S]*?>> gen=(\d+)/)?.[1]);
-  assertRefresh(pane('AGED'), g3, g2, aged);
-  assert.equal(read(log), `${initialLog}${line(ev.prOpened(1, 1141, 0))}\n${line(ev.supStop('operator: stopped by hand', 0))}\n`, 'advancing the reader clock leaves event timestamps and bytes unchanged');
-  assert.throws(() => assertRefresh(pane('BUILDING'), g2, g1, age), assert.AssertionError, 'stale phase and missing PR are rejected even with a newer generation');
-  assert.throws(() => assertRefresh(pane('PUSHING'), g3, g2, aged), assert.AssertionError, 'cached pane from before the clock advance is rejected');
-  assert.throws(() => assertRefresh(pane('AGED'), g2, g2, aged), assert.AssertionError, 'correct pane without a refresh is rejected');
-  assert.match(pane('STOPPED'), /^Chain runs {2}none live\n[\s\S]*│ ✗ stopped · operator: stopped by hand +│/, 'it ended: the tile stays, stopped, with its reason');
-  const [, beforeResize, afterResize] = r.stdout.match(/RESIZED<<[\s\S]*?>> before=(\d+) after=(\d+)/).map(Number);
-  assert.ok(afterResize > beforeResize, 'resizing alone republishes the cached pane');
-  for (const line of pane('RESIZED').split('\n')) assert.ok(visibleWidth(line) <= 40, `refitted line: ${line}`);
-  const wordmark = readFileSync(new URL('../assets/wordmark.txt', import.meta.url), 'utf8').trimEnd();
-  assert.match(plain(r.stdout), /row=__batch__\t {2}🧭 {2}PROGRAMS: status and run history header=/);
-  assert.ok(plain(r.stdout).includes(wordmark.trim().split('\n')[0]));
-  assert.doesNotMatch(r.stdout, /main checkout:/);
-  assert.equal(spawnSync('git', ['-C', main, 'status', '--porcelain'], { env, encoding: 'utf8' }).stdout, '', 'the watch wrote nothing in the main checkout');
-});
-}
 
 import { browserRows, browserDetail } from '../ops/chain_watch.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -627,6 +485,4 @@ test('a quiet reading of the run and program records is reused until a record ch
   assert.equal(QUIET.reuseReading(kept, 'changed', 2000), false);
   assert.equal(QUIET.reuseReading({ ...kept, quiet: false }, 's', 2000), false);
   assert.equal(QUIET.reuseReading(null, 's', 2000), false); assert.equal(QUIET.reuseReading(kept, 's', 999), false, 'a clock that stepped back');
-  const reader = readFileSync(join(OPS, 'menu_programs.mjs'), 'utf8');
-  assert.match(reader, /if \(!reuseReading\(kept, stamp, at\)\) \{[\s\S]*?readRuns\([\s\S]*?readProgramStatuses\(/, 'the pane reads the records only when the kept reading does not stand');
 });

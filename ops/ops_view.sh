@@ -100,7 +100,7 @@ backlog_counts() {
 }
 
 raw_rows() {
-  behind=${1:-0} ahead=${2:-0} lit=$3 stranded=${4:-0} backlog=${5:-} batch=${6:-} mq=${7:-} memory=${8:-} tokens=${9:-} base=$(base_name)
+  behind=${1:-0} ahead=${2:-0} lit=$3 stranded=${4:-0} backlog=${5:-} mq=${7:-} tokens=${9:-} base=$(base_name)
   checkout=${ORBIT_MAIN:-}
   # shellcheck disable=SC2088 # A literal tilde is the home-relative display, not a shell path.
   case "$checkout" in "$HOME") checkout='~' ;; "$HOME"/*) checkout='~/'${checkout#"$HOME"/} ;; esac
@@ -113,18 +113,6 @@ raw_rows() {
     if [ "$lit" = on ]; then pull="${OPS_REVERSE_ACCENT}⬇   $pulltext${OPS_RESET}"
     else pull="${OPS_BOLD_ACCENT}⬇   $pulltext${OPS_RESET}"; fi
   else pull="${OPS_DIM}⬇   $pulltext${OPS_RESET}"; fi
-  # PROGRAMS: live/needs-you run counts, followed by the pure program summary when some await a start.
-  live=0 needs=0 batchrow='' waiting='' batchtext=''
-  case "$batch" in [0-9]*' '[0-9]*) live=${batch%% *} rest=${batch#* } needs=${rest%% *}
-    case "$rest" in *' '*) waiting=${rest#* } ;; esac ;;
-  esac
-  case "$live$needs" in *[!0-9]*) live=0 needs=0 ;; esac
-  [ "$live" -gt 0 ] || needs=0
-  [ "$live" -eq 0 ] || batchtext=" · $live live runs"
-  [ "$needs" -eq 0 ] || batchtext="$batchtext · $needs needs you"
-  [ -z "$waiting" ] || batchtext="$batchtext · $waiting"
-  if [ "$needs" -gt 0 ]; then batchrow="${OPS_BOLD_INPUT}🧭  PROGRAMS$batchtext ${OPS_RESET}"
-  elif [ -n "$batchtext" ]; then batchrow="${OPS_BRIGHT_SPINNER}🧭  PROGRAMS$batchtext${OPS_RESET}"; fi
   # MERGE QUEUE: the advisory's level, then its short text; reverse amber while PR flow is stopped, plain before
   # the first status build
   mqrow='' mqshort=''
@@ -137,16 +125,6 @@ raw_rows() {
     ready) mqrow="${OPS_OK}🚦  MERGE QUEUE · ready$mqshort${OPS_RESET}" ;;
     unknown) mqrow="${OPS_SPINNER_COLOR}🚦  MERGE QUEUE · unknown$mqshort${OPS_RESET}" ;;
   esac
-  # MEMORY: inbox rows pending against the /memory-consolidate trigger; flashes like PULL once it is reached,
-  # and says so while a proposal waits for review
-  memrow='' pending='' trigger='' waiting=''
-  case "$memory" in [0-9]*' '[0-9]*' '[01]) pending=${memory%% *} waiting=${memory##* } trigger=${memory#* } trigger=${trigger%% *} ;; esac
-  if [ -n "$pending" ]; then
-    note=''; [ "$waiting" = 1 ] && note=' · proposal waiting'
-    if [ "$pending" -ge "$trigger" ] && [ "$lit" = on ]; then memrow="${OPS_REVERSE_SPINNER}🧠  MEMORY · $pending/$trigger · consolidate$note ${OPS_RESET}"
-    elif [ "$pending" -ge "$trigger" ]; then memrow="${OPS_BOLD_SPINNER}🧠  MEMORY · $pending/$trigger · consolidate$note ${OPS_RESET}"
-    else memrow="${OPS_SPINNER_COLOR}🧠  MEMORY · $pending/$trigger$note${OPS_RESET}"; fi
-  fi
   # TOKENS: the provider nearest its limit and how near; yellow from the warn threshold, amber from stop. It never
   # flashes, and reads as plain before the first build or while no provider has a percentage ("none").
   tokrow="${OPS_BRIGHT_ACCENT}📊  TOKENS: model and GitHub budgets${OPS_RESET}" tp=${tokens#* }
@@ -191,9 +169,7 @@ raw_rows() {
       [ -z "$width" ] || counts=$(backlog_counts $(( width - 15 )) "$backlog")
       if [ -n "$counts" ]; then label="${OPS_WARN}📋  BACKLOG  ${OPS_RESET}${OPS_DIM}$counts${OPS_RESET}"; else label="${OPS_WARN}📋  BACKLOG${OPS_RESET}"; fi
     fi
-    [ "$key" = __batch__ ] && [ -n "$batchrow" ] && label=$batchrow
     [ "$key" = __mq__ ] && [ -n "$mqrow" ] && label=$mqrow
-    [ "$key" = __memory__ ] && [ -n "$memrow" ] && label=$memrow
     [ "$key" = __diagrams__ ] && [ -n "$diagramsrow" ] && label=$diagramsrow
     [ -z "$unavailable" ] || label="$label · unavailable: $unavailable"
     printf '%s\t  %s\n' "$key" "$label"
@@ -206,9 +182,7 @@ __mint__	${OPS_OK}＋  MINT a new backlog task${OPS_RESET}
 __backlog__	${OPS_WARN}📋  BACKLOG: ready to dispatch, for me, in flight${OPS_RESET}
 __refresh__	${OPS_ACCENT}♻   REFRESH stale backlog rows${OPS_RESET}
 __terminal__	${OPS_FOREGROUND}⌨   TERMINAL: the Ops pane's shell${OPS_RESET}
-__batch__	${OPS_BRIGHT_SPINNER}🧭  PROGRAMS: status and run history${OPS_RESET}
 __mq__	${OPS_INFO}🚦  MERGE QUEUE: prepares, the queue and an advisory${OPS_RESET}
-__memory__	${OPS_SPINNER_COLOR}🧠  MEMORY: consolidate, review and swap${OPS_RESET}
 __diagrams__	${OPS_INFO}🗺   DIAGRAMS: architecture, checked against the code${OPS_RESET}
 ROWS
   # Cache-backed labels are grouped by menu_sections.mjs after the shell renders them.
@@ -361,7 +335,7 @@ name() {
     __home__) echo HOME ;; __keep_awake__) echo 'KEEP AWAKE' ;;
     __pull__) echo "PULL $(base_name "${2:-}")" ;; __worktrees__) echo WORKTREES ;; __brainstorm__) echo 'SEEDLING (brainstorm)' ;;
     __mint__) echo MINT ;; __backlog__) echo BACKLOG ;; __refresh__) echo REFRESH ;;
-    __terminal__) echo TERMINAL ;; __batch__) echo PROGRAMS ;; __drain__) echo DRAIN ;; __mq__) echo 'MERGE QUEUE' ;; __memory__) echo MEMORY ;; __diagrams__) echo DIAGRAMS ;;
+    __terminal__) echo TERMINAL ;; __drain__) echo DRAIN ;; __mq__) echo 'MERGE QUEUE' ;; __diagrams__) echo DIAGRAMS ;;
     __einstein__) echo EINSTEIN ;; __aristotle__) echo ARISTOTLE ;; __unblock__) echo UNBLOCK ;; __load__) echo LOAD ;; __tokens__) echo TOKENS ;; __stranded__) echo 'NOT LANDED' ;; __update__) echo 'UPDATE Orbit' ;; __rollback__) echo 'ROLL BACK Orbit' ;; __yolo__) echo YOLO ;;
     *) echo "$1" ;;
   esac
@@ -390,7 +364,7 @@ pane() {
       if [ -r "$cache/pane.$key" ]; then cat "$cache/pane.$key"
       else printf 'HOME overview unavailable.\n'; fi
       return $? ;;
-    __for_you_agent_*__|__for_you_mq__|__for_you_memory__)
+    __for_you_agent_*__|__for_you_mq__)
       [ ! -e "$cache/loading" ] || rm -f "$cache/loading"
       if [ -r "$cache/pane.$key" ]; then cat "$cache/pane.$key"
       elif [ -r "$cache/pane.unavailable" ]; then cat "$cache/pane.unavailable"
@@ -398,7 +372,7 @@ pane() {
       return $? ;;
   esac
   case "$key" in
-    __backlog__|__worktrees__|__memory__)
+    __backlog__|__worktrees__)
       if [ -s "$cache/unavailable.$key" ]; then
         [ ! -e "$cache/loading" ] || rm -f "$cache/loading"
         cat "$cache/unavailable.$key"
@@ -419,8 +393,6 @@ pane() {
       t0=$(cat "$cache/anim.$key" 2>/dev/null) || t0=''
       e=0; [ -n "$t0" ] && e=$(( $(date +%s) - t0 ))
       sed -e "s/{{spin}}/$(frame "$n")/g" -e "s/{{elapsed}}/$(secs "$e")/g" "$cache/pane.$key"
-    elif [ "$key" = __batch__ ]; then
-      zsh -f "$(dirname "$0")/program_viewport.zsh" render "$cache" || return $?
     else
       cat "$cache/pane.$key"
     fi

@@ -1,23 +1,39 @@
 // The open menu's publisher. Requests are serialized by the shell's menu lock;
 // one process shares attention and grouping reads across all background jobs.
-import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, realpathSync, writeFileSync, renameSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { main as attention } from './for_you.mjs';
 import { groupRows, parseRows } from './menu_sections.mjs';
-import { writeAtomic } from '../plugin/lib/state.mjs';
-import { wrapViewportLines } from './preview_scroll.mjs';
 
-// A terminal can disappear without running the shell's normal cache teardown.
-// The inherited FIFO writer otherwise keeps the publisher alive indefinitely.
-const owner = Number(process.env.OPS_MENU_PARENT);
-if (owner > 0) setInterval(() => {
-  try { process.kill(owner, 0); } catch (e) { if (e.code === 'ESRCH') process.exit(0); }
-}, 1000).unref();
+const read = file => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
+const readJson = file => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
+const canon = p => { try { return realpathSync(p); } catch { return resolve(p); } };
+
+/** True when `orbit maintain` is scheduled for `main` and has no open pull refusal. */
+export function maintainAutoActive(main, env = process.env) {
+  if (!main) return false;
+  const home = env.HOME || homedir();
+  const dir = join(env.XDG_CONFIG_HOME || join(home, '.config'), 'orbit', 'maintain');
+  const schedule = readJson(join(dir, 'schedule.json'));
+  if (!schedule || typeof schedule.cadence !== 'string' || !schedule.cadence || schedule.cadence === 'off') return false;
+  const listed = readJson(join(dir, 'projects.json'));
+  if (listed?.version !== 1 || !Array.isArray(listed.projects)) return false;
+  const target = canon(main);
+  if (!listed.projects.some(p => typeof p === 'string' && canon(p) === target)) return false;
+  const outcomes = readJson(join(dir, 'outcomes.json'));
+  if (outcomes?.version === 1 && outcomes.projects && typeof outcomes.projects === 'object') {
+    for (const [k, v] of Object.entries(outcomes.projects)) {
+      if (v && canon(k) === target) return false;
+    }
+  }
+  return true;
+}
 
 const [cache, command, ...args] = process.argv.slice(2);
-const read = file => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
 let lastRefs;
 async function request(command, args) {
   if (command === 'attention') {
@@ -38,6 +54,7 @@ async function request(command, args) {
       writeFileSync(join(cache, 'main.state'), `${behind}\t${ahead}\n`);
       lastRefs = r.status === 0 ? refs : undefined;
     }
+    writeFileSync(join(cache, 'maintain.auto'), `${maintainAutoActive(process.env.ORBIT_MAIN) ? '1' : '0'}\n`);
     // The published overview must include the refs collected by this request.
     attention(['publish', cache, ...args]);
   } else if (command === 'local') {
@@ -53,9 +70,6 @@ async function request(command, args) {
     const pane = join(cache, 'pane.__aristotle__');
     writeFileSync(`${pane}.new`, `${text}\n`);
     renameSync(`${pane}.new`, pane);
-  } else if (command === 'wrap') {
-    const lines = await wrapViewportLines(read(join(cache, '.batch.tmp')), Number(args[0]));
-    writeFileSync(join(cache, '.batch.wrapped'), `${lines.join('\n')}\n`);
   } else if (command === 'group') {
     const palette = process.env.NO_COLOR ? {} : Object.fromEntries(['info', 'input', 'accent', 'border', 'dim']
       .map(role => [role, process.env[`OPS_HEX_${role.toUpperCase()}`]]).filter(([, value]) => value));
@@ -67,10 +81,18 @@ async function request(command, args) {
     }
   } else throw new Error(`unknown menu state request: ${command}`);
 }
-if (command === '--serve') {
-  for await (const line of createInterface({ input: process.stdin })) {
-    const [token, cmd, ...argv] = line.split('\t');
-    try { await request(cmd, argv); process.stdout.write(`${token} ok\n`); }
-    catch (e) { process.stderr.write(`${e.message}\n`); process.stdout.write(`${token} failed\n`); }
-  }
-} else await request(command, args);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // A terminal can disappear without running the shell's normal cache teardown.
+  // The inherited FIFO writer otherwise keeps the publisher alive indefinitely.
+  const owner = Number(process.env.OPS_MENU_PARENT);
+  if (owner > 0) setInterval(() => {
+    try { process.kill(owner, 0); } catch (e) { if (e.code === 'ESRCH') process.exit(0); }
+  }, 1000).unref();
+  if (command === '--serve') {
+    for await (const line of createInterface({ input: process.stdin })) {
+      const [token, cmd, ...argv] = line.split('\t');
+      try { await request(cmd, argv); process.stdout.write(`${token} ok\n`); }
+      catch (e) { process.stderr.write(`${e.message}\n`); process.stdout.write(`${token} failed\n`); }
+    }
+  } else await request(command, args);
+}

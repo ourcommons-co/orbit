@@ -113,26 +113,20 @@ test('terminal hint uses only fresh verified mappings, including last-tab semant
   }
 });
 
-test('queue stop and memory proposal explain the blocking fact and next step', () => {
+test('queue stop explains the blocking fact and next step', () => {
   const f = fixture(); f.id = '__for_you_mq__';
   assert.match(plain(render(f)), /stop · queue paused after failed merge/);
   assert.match(plain(render(f)), /[Ee]nter opens MERGE QUEUE/);
   assert.match(plain(render(f)), /resolve the stop/);
-  f.id = '__for_you_memory__';
-  assert.match(plain(render(f)), /20\/20 · proposal waiting/);
-  assert.match(plain(render(f)), /[Ee]nter opens MEMORY · review the proposal/);
-  f.snapshot.items.find(i => i.kind === 'memory').proposal = false;
-  assert.match(plain(render(f)), /consolidate the inbox/);
 });
 
 test('overview uses cached adapters, ten-cell labels and the injected local clock at the bottom', () => {
   const out = lines(render(fixture(), { height: 40 }));
   assert.equal(out.length, 40);
-  assert.equal(out[31], '── overview · sample-project · 12:04 ──');
-  assert.match(out[32], /^agents {4}1 active · 1 waiting/);
-  assert.equal(out[33], 'keep awake Unknown · Orbit assertion');
-  assert.equal(out[34], 'backlog   12 ready · 9 for you · 3 in flight, 1 waiting on you · 2 blocked');
-  assert.match(out[35], /^programs {2}2 live · ✋ 1 needs you · 1 program waiting/);
+  assert.equal(out[32], '── overview · sample-project · 12:04 ──');
+  assert.match(out[33], /^agents {4}1 active · 1 waiting/);
+  assert.equal(out[34], 'keep awake Unknown · Orbit assertion');
+  assert.equal(out[35], 'backlog   12 ready · 9 for you · 3 in flight, 1 waiting on you · 2 blocked');
   assert.equal(out[36], 'merge q   stop · queue paused after failed merge');
   assert.equal(out[37], 'budgets   codex 87% · warn');
   assert.equal(out[38], 'machine   ok resources available');
@@ -142,8 +136,8 @@ test('overview uses cached adapters, ten-cell labels and the injected local cloc
 test('absent, malformed, partial and stale sources remain unavailable instead of zero', () => {
   const f = fixture(); f.data = { project: 'sample-project' };
   let out = plain(render(f));
-  for (const label of ['agents', 'backlog', 'programs', 'merge q', 'budgets', 'machine', 'main']) assert.match(out, new RegExp(`${label} +unavailable`));
-  for (const key of ['batchCount', 'tokensRow', 'mainState']) f.data[key] = 'broken';
+  for (const label of ['agents', 'backlog', 'merge q', 'budgets', 'machine', 'main']) assert.match(out, new RegExp(`${label} +unavailable`));
+  for (const key of ['tokensRow', 'mainState']) f.data[key] = 'broken';
   assert.doesNotThrow(() => render(f));
   const stale = fixture(); stale.snapshot.freshness.ledger.capturedAt -= 30_001;
   out = plain(render(stale)); assert.match(out, /Task detail unavailable/); assert.match(out, /backlog +unavailable/);
@@ -155,9 +149,8 @@ test('absent, malformed, partial and stale sources remain unavailable instead of
 });
 
 test('budgets none and credits, zero known counts, partial live cache and absent project', () => {
-  const f = fixture(); f.data.tokensRow = 'none'; f.data.batchCount = '0 0';
+  const f = fixture(); f.data.tokensRow = 'none';
   assert.match(plain(render(f)), /budgets +unavailable: no percentage/);
-  assert.match(plain(render(f)), /programs +0 live · 0 needs you/);
   f.data.tokensRow = 'warn codex on credits'; f.data.live = {};
   assert.match(plain(render(f)), /budgets +codex on credits · warn/);
   assert.match(plain(render(f)), /agents +unavailable/);
@@ -177,8 +170,8 @@ test('wide glyphs, long criteria and paths stay bounded across tall, short and r
     assert.ok(ls.every(l => displayCells(l) <= width), `${width}x${height}: ${ls.filter(l => displayCells(l) > width)}`);
     if (width >= 50) {
       const overview = ls.findIndex(l => l.startsWith('── overview'));
-      assert.equal(overview, height - Math.min(9, Math.max(1, height - 4)));
-      if (height >= 13) assert.match(ls.at(-1), /^main /);
+      assert.equal(overview, height - Math.min(8, Math.max(1, height - 4)));
+      if (height >= 12) assert.match(ls.at(-1), /^main /);
       if (height >= 6 && height <= 24) assert.match(out, /omitted/);
     }
   }
@@ -248,7 +241,7 @@ test('viewing probes nothing and writes nothing in fixture repository, including
 
 test('ordinary non-attention cached previews retain their content and behavior', t => {
   const cache = temp(t);
-  for (const key of ['__mq__', '__memory__', '__backlog__', '__terminal__', '__tokens__', '__load__']) {
+  for (const key of ['__mq__', '__backlog__', '__terminal__', '__tokens__', '__load__']) {
     const text = `ordinary ${key}\nsecond line\n`; writeFileSync(join(cache, `pane.${key}`), text);
     assert.equal(pane(cache, key), text);
   }
@@ -259,7 +252,8 @@ test('menu source pins cached ref/project adapters and routes all attention kind
   const state = menu.split('_ops_menu_state() {')[1].split('\n}\n')[0];
   assert.match(state, /main\.state/); assert.match(menu.split('_ops_cache_start() {')[1].split('\n}\n')[0], /\/project/);
   const view = readFileSync(join(ROOT, 'ops/ops_view.sh'), 'utf8').split('pane() {')[1].split('\n}\n')[0];
-  assert.match(view, /__for_you_agent_\*__\|__for_you_mq__\|__for_you_memory__/);
+  assert.match(view, /__for_you_agent_\*__\|__for_you_mq__/);
+  assert.doesNotMatch(view, /__for_you_memory__/);
   assert.doesNotMatch(view, /backlog_view\.mjs/);
 });
 

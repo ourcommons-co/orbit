@@ -13,9 +13,8 @@
 // ops/aristotle_session.mjs: each reply is one headless provider run carrying the brief and the bounded
 // conversation so far, from the neutral directory, with the bounded Aristotle tools and nothing else. The host
 // prints each completed reply, speaks it through the optional Kokoro worker, reads the operator's next line,
-// and on /done runs the explicit host finish: profile and note persisted under <ideas>/aristotle/, memory
-// proposals queued through orbit memory inbox-add, and in a brake session the addressed answer package shown
-// for manual transfer. Nothing is typed into the parent session.
+// and on /done runs the explicit host finish: profile and note persisted under <ideas>/aristotle/,
+// and in a brake session the addressed answer package shown for manual transfer. Nothing is typed into the parent session.
 //
 // Per-machine state lives in ORBIT_ARISTOTLE_HOME (default ~/.orbit/aristotle): the neutral directory, the
 // qualification receipts, live records and the brake bars' records. Test seams, read only here and never

@@ -82,22 +82,19 @@ For the operator running daily work:
   Start with [Daily work](OPS-MENU.md#daily-work) and [Recovery](OPS-MENU.md#recovery).
   Inspect [BACKLOG](OPS-MENU.md#backlog-the-backlog-in-six-lenses),
   [WORKTREES](OPS-MENU.md#worktrees-map-and-clean-up),
-  [PROGRAMS status and run history](OPS-MENU.md#programs-status-and-run-history),
-  [live runs](OPS-MENU.md#programs-live-chain-run-tiles),
   [MERGE QUEUE](OPS-MENU.md#merge-queue-the-merge-queue-at-a-glance),
-  [MEMORY](OPS-MENU.md#memory-browse-the-loaded-index-inbox-and-attention),
   [UNBLOCK](OPS-MENU.md#unblock-what-holds-the-backlog-back),
   [LOAD](OPS-MENU.md#load-machine-load), [TOKENS](OPS-MENU.md#tokens-model-and-github-budgets),
   [Chain watch](OPS-MENU.md#chain-watch) and [SEEDLING](OPS-MENU.md#seedling-brainstorm-a-read-only-sandbox-for-idea-sessions).
-- [MEMORY.md](MEMORY.md) — queue useful memory, review a consolidation proposal and perform the operator-only swap.
+- [MEMORY.md](MEMORY.md) — retired; kept as a short record of the removal and backward-compatible config key.
 - [SOCRATES.md](SOCRATES.md) — shape one-turn critiques with named practices, examples, skills and reference profiles.
 - [EINSTEIN.md](EINSTEIN.md) — investigate problems on demand in a headless sandbox and retain proposals for operator qualification.
 - [BATCH.md](BATCH.md) — plan and supervise batches, read their logs, and stop or hand over at unit boundaries.
 - [PROGRAM.md](PROGRAM.md) — coordinate stages and lanes; its reading guide distinguishes shipped runtime from proposed design.
 - [DIAGRAMS.md](DIAGRAMS.md) — a project's architecture diagrams, checked against its code by its own command with no model: the config contract, `orbit diagrams`, the daily check and the Ops DIAGRAMS row.
-- [GATES.md](GATES.md) — the five gates, their rules and ledger, audit before enforce; and is Jev answering: `orbit gates check`, its states, the System One doors and where the last state is recorded.
+- [GATES.md](GATES.md) — retired; kept as a short record of the removal and backward-compatible config key.
 - [DRAIN.md](DRAIN.md) — work through an initiative's tasks unattended with `orbit drain`: its grant, selection rule, state folder, STOP, limits, fold-in and report.
-- [MORSE.md](MORSE.md) — Morse, the project coordinator: enrolled sessions' questions and messages, its stages, grant, triage, reasoning turn, harness capabilities, FOR YOU rows, shared launch admission and cooperative worktree transfers (`orbit morse`).
+- [MORSE.md](MORSE.md) — retired; kept as a short record of the removal and backward-compatible config key.
 - [Codex app-server protocol spike](research/morse-codex-app-server.md) — observed input answers, interrupt, persisted-thread resume and injected turns on client 0.169.0; raw exchanges and constraints for Morse's proposed managed launch and messaging.
 - [LAND.md](LAND.md) — the single-writer lander, `orbit land`: its shadow mode, lease and batch record, and the landing path behind `landing.authority`: the fast-forward and the red-batch rules.
 - [Test efficiency](research/test-efficiency.md) — execution inventory, measured fixture costs and bounded qualification before capacity decisions.
@@ -108,7 +105,6 @@ The Claude plugin's command briefs define the session actions:
 
 - [/handoff](../plugin/commands/handoff.md) — save a self-contained handoff; in Claude Code the operator then types `/clear` to load it once in a new session, and the save says what was saved, copied and what to do next (a manual recovery in Codex).
 - [/unblock](../plugin/commands/unblock.md) — rank backlog holds, collect operator answers and land the resulting task changes.
-- [/memory-consolidate](../plugin/commands/memory-consolidate.md) — propose an index under the memory cap; the operator reviews and swaps it.
 
 `orbit help`, `wt --help` and `task --help` list commands without starting work. `orbit update` advances the installed
 Orbit copy and refreshes its plugin; Ops PULL advances a project's base checkout. See the Ops recovery section for

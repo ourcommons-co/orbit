@@ -45,9 +45,6 @@ export const IDEAS_DIR = process.env.ORBIT_IDEAS || join(homedir(), 'orbit-ideas
 // The idea note's sections, in order. tests/brainstorm-brief.test.mjs pins every name.
 export const NOTE_SECTIONS = ['Idea', 'Who it is for', 'Verdict', 'Decisions', 'What already exists', 'Related task ids', 'Open questions', 'Socrates'];
 
-// Follows the map pointer, whichever agent reads it. The CLI stays the fallback for a server that did not start.
-export const DESIGN_MAP_TOOLS = "Consult the design map through the `search`, `get` and `directives` tools of Orbit's `design-map` MCP server first. The server runs on the host side, outside this sandbox, so its reranker has the network and its query log is written; that log is the only thing it changes. Use the CLI search above only when that server is absent from this session.";
-
 const OTHER = { claude: 'codex', codex: 'claude' };
 const NAME = { claude: 'Claude', codex: 'Codex' };
 
@@ -96,7 +93,6 @@ export function renderBrief({ agent, topic, sha, note, ops, main, name = 'projec
   const reads = ['this repo', backlog && 'the backlog', `cross-session memory (${join(projectDir(main), 'memory')}/)`,
     servers.length && `the read-only MCP servers (${servers.join(', ')})`, 'context7 (library docs)'].filter(Boolean).join(', ');
   const research = bw ? `mint it as an RS task in the backlog worktree below` : 'draft it as an RS task in the note (title, question, sources to start from) for Ops → MINT';
-  const map = '';
   // A UI-scoped brainstorm (a #ui topic tag or --ui): the UI tools, the handoff and the evidence record (docs/UI-DESIGN.md).
   const uiSection = ui ? uiDesignBrief({ flow: 'brainstorm', provider: agent, topic, handoffs: uiDesign?.handoffs, by: uiBy ?? 'flag' }) : '';
   const standard = [
@@ -129,7 +125,6 @@ export function renderBrief({ agent, topic, sha, note, ops, main, name = 'projec
 - Size by relative effort, never time.
 - The superpowers brainstorming skill is fine for its questions, not its ending: here you never write a design doc, spec or plan into the repo and never commit. The idea note is the only output.`,
 
-    ...(map ? [`${map}\n${DESIGN_MAP_TOOLS}`] : []),
     ...(uiSection ? [uiSection] : []),
     `## Yolo\n${YOLO_POINTER}`,
 

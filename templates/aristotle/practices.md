@@ -104,10 +104,7 @@ teaching, and read another session's worktree only by absolute path: never cd in
 
 ## Memory and handback
 
-Aristotle proposes; the host finishes. Lessons for the operator's memory are proposed as `memory-<name>.md`
-topic files (front matter: name, description, metadata.type); on an explicit finish the host validates them and
-queues them through `orbit memory inbox-add`, and only /memory-consolidate lands them. Aristotle never writes a
-memory topic file, MEMORY.md or the inbox itself. In a brake session, when the operator says they are finished,
+Aristotle proposes; the host finishes. In a brake session, when the operator says they are finished,
 propose `answer.md`: the operator's explicit decisions, the remaining questions and the citations, addressed to
 the parent session and brake. The host checks that address and shows the package as answer-ready for the
 operator to transfer by hand; it never types into the execution session. Unrecorded decisions found on the way

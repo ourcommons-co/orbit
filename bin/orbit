@@ -16,8 +16,7 @@
 #   orbit test affected [--base <ref>] [--json]   list tests affected by this worktree's changes
 #   orbit load forecast [--horizon <minutes>] [--json]   forecast local program and unit load
 #   orbit load salvage [--json | --ask | --kill <pid>...]   list or end processes burning CPU in deleted folders
-#   orbit aristotle [--codex] [--dry-run] [--brake <manifest>] | qualify | finish | stop | bar ...   the teaching session (docs/ARISTOTLE.md)
-#   orbit memory dir|lint|init|inbox-add|swap ...   the memory loop (docs/MEMORY.md)
+#   orbit aristotle [--codex] [--dry-run] [--brake <manifest>] | qualify | finish | stop ...   the teaching session (docs/ARISTOTLE.md)
 #   orbit ui-design preflight|scope|handoff|brief|smoke ...   Refero and Claude Design in UI flows (docs/UI-DESIGN.md)
 #   orbit wt clean [-n]                       wt clean from any shell, a headless one too (docs/OPS-MENU.md)
 #   orbit wt claim <path>                     operator recovery for the current Claude session
@@ -28,12 +27,10 @@
 #                                             dispatch an initiative's ready tasks headless, unattended, until none is left (docs/DRAIN.md)
 #   orbit drain <EN-id> --check [--json]       what the next tick would launch; writes nothing
 #   orbit inbox send <help|clarify|report|status> "<line>" [--confidence n] | read [--json]   a dispatched session's run inbox (docs/DRAIN.md)
-#   orbit morse ask|await|send|inbox|status|queue|answer|grant|run|stop|capabilities|schedule|transfer ...   Morse, the project coordinator (docs/MORSE.md)
 #   orbit land --shadow [--size n] [--once] [--json]   record what a single-writer lander would land; lands nothing (docs/LAND.md)
 #   orbit land unhold [<batch>] [--with <pr>] [--json]   the operator's: release a held batch, optionally one pull request first (docs/LAND.md)
 #   orbit pr audit [--repo owner/name] [--since date] [--until date] [--json]   a repository's weekly pull request pipeline health, read through gh
 #   orbit diagrams [list|check|open|schedule] ...   a project's architecture diagrams (docs/DIAGRAMS.md)
-#   orbit gates check [--json] [--timeout-ms n]   one known-answer request per System One backend (docs/GATES.md)
 #   orbit router gate record|except|show ...   the operator's Router gate records (docs/ROUTER.md)
 #   orbit router grant <kind>|show|withdraw ...   the operator's Router grants (docs/ROUTER.md)
 #   orbit router severity <base> <head> [--task <id>]... [--json]   a change's severity tier, with every reason (docs/ROUTER.md)
@@ -79,7 +76,7 @@ for arg in "$@"; do
 done
 # The operator may give Orbit stable CLI entry points independent of the launching terminal.
 case "$cmd" in
-  dispatch|drain|router|chain|morse|einstein|socrates|review)
+  dispatch|drain|router|chain|einstein|socrates|review)
     if [[ -n ${HOME:-} && -d "$HOME/.config/orbit/cli-bin" && ${PATH%%:*} != "$HOME/.config/orbit/cli-bin" ]]; then
       export PATH="$HOME/.config/orbit/cli-bin:$PATH"
     fi ;;
@@ -128,16 +125,6 @@ case "$cmd" in
   ui-design) exec node "$ORBIT_HOME/ops/ui_design.mjs" "$@" ;;
   einstein) exec node "$ORBIT_HOME/ops/einstein.mjs" "$@" ;;
   aristotle) exec node "$ORBIT_HOME/ops/aristotle.mjs" "$@" ;;
-  memory)
-    sub=${1:-}; [ $# -gt 0 ] && shift
-    case "$sub" in
-      dir) exec node "$ORBIT_HOME/plugin/lib/claude-paths.mjs" memory-dir "$@" ;;
-      lint) exec node "$ORBIT_HOME/plugin/scripts/memory-index-lint.mjs" "$@" ;;
-      init) exec node "$ORBIT_HOME/plugin/scripts/memory-init.mjs" "$@" ;;
-      inbox-add) exec node "$ORBIT_HOME/plugin/scripts/memory-inbox-add.mjs" "$@" ;;
-      swap) exec node "$ORBIT_HOME/plugin/scripts/memory-swap.mjs" "$@" ;;
-      *) echo "usage: orbit memory dir|lint|init|inbox-add|swap ..." >&2; exit 2 ;;
-    esac ;;
   # Shell helpers for a session without Orbit's zsh lines (a supervisor's Bash or Claude's ! shell).
   wt) [[ "${1:-}" = clean || "${1:-}" = claim || "${1:-}" = footprint ]] || { echo "usage: orbit wt clean [-n] | claim <path> | footprint [--json] [<worktree>...]" >&2; exit 2; }; exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && wt "$@"' orbit-wt "$@" ;;
   # Headless dispatch (docs/OPS-MENU.md): the shell layer's _task_headless does what Ops' dispatch does, then

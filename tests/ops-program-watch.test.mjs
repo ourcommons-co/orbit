@@ -128,40 +128,6 @@ test('PROGRAMS refresh reports a stalled preview position and cleans up its chil
   await programScroll(t, { stall: true });
 });
 
-test('PROGRAMS cached pane keeps its viewport across rebuilds, clamps shrink and resets on a new row', { skip: NO_ZSH }, t => {
-  const cache = mkdtempSync(path.join(tmpdir(), 'program-scroll-'));
-  t.after(() => rmSync(cache, { recursive: true, force: true }));
-  const state = path.join(cache, 'scroll.programs'), pane = path.join(cache, 'pane.__batch__');
-  const content = n => Array.from({ length: n }, (_, i) => `line ${i}`).join('\n') + '\n';
-  const draw = () => {
-    const r = spawnExited('sh', [path.join(ORBIT, 'ops/ops_view.sh'), 'pane', cache, '__batch__'], {
-      env: hermeticEnv({ FZF_PREVIEW_LINES: '6', FZF_PREVIEW_COLUMNS: '50' }), encoding: 'utf8' });
-    assert.equal(r.status, 0, r.stderr);
-    return plain(r.stdout);
-  };
-  const move = action => {
-    const r = spawnExited('zsh', ['-f', path.join(ORBIT, 'ops/program_viewport.zsh'), 'move', cache, '__batch__', action], { encoding: 'utf8' });
-    assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout, 'refresh-preview\n');
-  };
-  writeFileSync(pane, content(30));
-  assert.match(draw(), /^line 0\nline 1\nline 2\nline 3\nline 4\n1–5 \/ 30\n$/);
-  move('page-down'); move('page-down');
-  assert.match(draw(), /^line 10\n/);
-  writeFileSync(pane, content(40));
-  assert.match(draw(), /^line 10\n/, 'new generation retains a position past the first screen');
-  move('bottom'); assert.match(draw(), /^line 35\n[\s\S]*line 39\n36–40 \/ 40 · following/);
-  writeFileSync(pane, content(45));
-  assert.match(draw(), /^line 40\n[\s\S]*line 44\n41–45 \/ 45 · following/);
-  move('up'); assert.match(draw(), /^line 39\n/);
-  writeFileSync(pane, content(50));
-  assert.match(draw(), /^line 39\n/, 'scrolling up releases the bottom pin');
-  writeFileSync(pane, content(3));
-  assert.equal(draw(), 'line 0\nline 1\nline 2\n');
-  const other = spawnExited(process.execPath, [path.join(ORBIT, 'ops/preview_scroll.mjs'), 'render', state, 'another-program'], {
-    input: content(50), env: hermeticEnv({ FZF_PREVIEW_LINES: '6', FZF_PREVIEW_COLUMNS: '50' }), encoding: 'utf8' });
-  assert.equal(other.status, 0, other.stderr); assert.match(plain(other.stdout), /^line 0\n/);
-});
-
 test('PROGRAMS viewport reports malformed state without replacing it and leaves other menu panes native', t => {
   const cache = mkdtempSync(path.join(tmpdir(), 'program-scroll-invalid-')), state = path.join(cache, 'scroll');
   t.after(() => rmSync(cache, { recursive: true, force: true }));
@@ -175,50 +141,7 @@ test('PROGRAMS viewport reports malformed state without replacing it and leaves 
   assert.equal(readFileSync(state, 'utf8'), '{bad');
 });
 
-test('Ops viewport reads without a lock, preserves styles, serializes keys and clamps a rebuild', { skip: NO_ZSH }, async t => {
-  const cache = mkdtempSync(path.join(tmpdir(), 'ops viewport ')), script = path.join(ORBIT, 'ops/program_viewport.zsh');
-  t.after(() => rmSync(cache, { recursive: true, force: true }));
-  const pane = path.join(cache, 'pane.__batch__'), state = path.join(cache, 'scroll.programs.ops');
-  writeFileSync(path.join(cache, 'pane.size'), '50 6\n');
-  writeFileSync(pane, '\x1b[31m' + Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n') + '\x1b[0m\n');
-  const run = (...args) => spawnExited('zsh', ['-f', script, args[0], cache, ...args.slice(1)], {
-    env: hermeticEnv({ FZF_PREVIEW_LINES: '6', FZF_PREVIEW_COLUMNS: '50' }), encoding: 'utf8', timeout: 2000 });
-  const lock = spawn('zsh', ['-f', '-c', 'zmodload zsh/system; : >>"$1"; zsystem flock -f lock "$1" || exit 2; print READY; read -r reply', 'fixture', `${state}.lock`]);
-  t.after(() => lock.kill('SIGKILL'));
-  await once(lock.stdout, 'data');
-  const before = treeSnapshot(cache), draw = run('render');
-  assert.equal(draw.status, 0, draw.stderr);
-  assert.match(plain(draw.stdout), /^line 0\n/);
-  assert.deepEqual(treeSnapshot(cache), before, 'focus writes nothing and does not wait for a movement lock');
-  const exited = once(lock, 'exit'); lock.kill('SIGKILL'); await exited;
-  await Promise.all([1, 2].map(() => new Promise((resolve, reject) => {
-    const mover = spawn('zsh', ['-f', script, 'move', cache, '__batch__', 'down']);
-    t.after(() => mover.kill('SIGKILL'));
-    let error = ''; mover.stderr.on('data', chunk => { error += chunk; }); mover.stdout.resume();
-    mover.once('error', reject); mover.once('exit', code => code === 0 ? resolve() : reject(new Error(error)));
-  })));
-  assert.equal(readFileSync(state, 'utf8'), '2 0\n');
-  assert.match(run('render').stdout, /\x1b\[31mline 2\n/, 'inherits the colour opened above the viewport');
-  writeFileSync(pane, 'short\n');
-  assert.equal(run('clamp').status, 0);
-  assert.equal(readFileSync(state, 'utf8'), '0 0\n');
-  assert.equal(plain(run('render').stdout), 'short\n');
-  const native = run('move', '__tokens__', 'wheel-up');
-  assert.equal(native.stdout, 'preview-up\n');
-  const source = readFileSync(path.join(ORBIT, 'ops/agents.zsh'), 'utf8');
-  const binding = '_wt_preview_scroll_bindings() {' + source.split('_wt_preview_scroll_bindings() {')[1].split('\n}\n')[0] + '\n}';
-  const wired = spawnExited('zsh', ['-f', '-c', `${binding}\nOPS_DIR=$1; _wt_preview_scroll_bindings "$2/scroll.programs" __batch__`, 'fixture', path.join(ORBIT, 'ops'), cache], { encoding: 'utf8' });
-  assert.equal(wired.status, 0, wired.stderr);
-  assert.doesNotMatch(wired.stdout, /node/);
-  const command = wired.stdout.split('shift-down:transform(')[1].split('),')[0].replace('{1}', '__batch__');
-  const key = spawnExited('sh', ['-c', command], { encoding: 'utf8' });
-  assert.equal(key.status, 0, key.stderr); assert.equal(key.stdout, 'refresh-preview\n', 'real binding quotes a cache path with spaces');
-  writeFileSync(state, '{bad');
-  assert.equal(run('move', '__batch__', 'down').status, 2);
-  assert.equal(readFileSync(state, 'utf8'), '{bad');
-});
-
-test('builder wraps the complete PROGRAMS pane before publishing, including indented static help', async () => {
+test('preview scroll wraps indented lines before rendering', async () => {
   const { wrapViewportLines } = await import('../ops/preview_scroll.mjs');
   const text = '\x1b[2m    Preview with long indented words across a narrow pane\x1b[0m\n';
   const lines = await wrapViewportLines(text, 26);
@@ -229,10 +152,6 @@ test('builder wraps the complete PROGRAMS pane before publishing, including inde
   }
   const r = spawnExited(process.execPath, [path.join(ORBIT, 'ops/preview_scroll.mjs'), 'wrap', '26'], { input: text, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout, lines.join('\n') + '\n');
-  const menu = readFileSync(path.join(ORBIT, 'ops/ops_menu.zsh'), 'utf8').split('_ops_chain_put() {')[1].split('\n}\n')[0];
-  assert.ok(menu.indexOf('_ops_state_request "$c" wrap') < menu.indexOf('cmp -s'));
-  assert.doesNotMatch(menu, /node.*preview_scroll\.mjs/, 'the shared publisher wraps without another Node start');
-  assert.ok(menu.indexOf('program_viewport.zsh') < menu.indexOf('gen.__batch__'));
 });
 
 test('PROGRAMS viewport preserves indented details and releases a canceled preview lock', { skip: NO_ZSH, timeout: 10_000 }, async t => {
@@ -600,56 +519,14 @@ test('PROGRAMS counts a logged hold among waiting reasons', async t => {
   assert.equal(plain(programSummary(statuses)), '1 waiting to start · 1 stalled (no waiter)');
 });
 
-test('PROGRAMS header and menu row include waiting reasons alongside live run counts', async t => {
+test('PROGRAMS summary includes waiting reasons', async t => {
   const p = await programFixture(t); memoryHold(p);
   p.edit(s => { s.worktree_wait = { session_id: 'planner', pid: 1234, held_since: new Date(p.opts.at).toISOString(), rechecks: 0, parked: false }; });
   const summary = programSummary(await readProgramStatuses(p.opts.programsRoot, p.opts));
   assert.equal(summary, '1 waiting to start (memory, worktree) · 1 stalled (no waiter)');
-  for (const counts of ['0 0', '0 3', '2 1']) {
-    const r = spawnExited('sh', [path.join(ORBIT, 'ops/ops_view.sh'), 'rows', '0', '0', 'off', '0', '', `${counts} ${summary}`], { env: p.env, encoding: 'utf8' });
-    assert.equal(r.status, 0, r.stderr);
-    assert.match(plain(r.stdout), counts.startsWith('0 ') ? /PROGRAMS · 1 waiting to start \(memory, worktree\) · 1 stalled \(no waiter\)/ : /PROGRAMS · 2 live runs · 1 needs you · 1 waiting to start \(memory, worktree\) · 1 stalled \(no waiter\)/);
-    if (counts.startsWith('0 ')) assert.doesNotMatch(r.stdout.split('\n').find(l => l.startsWith('__batch__')), /7;31m|needs you/, 'stale needs-you counts cannot highlight waiting programs');
-  }
   const cli = spawnExited(process.execPath, [WATCH, '--repo', p.root, '--summary'], { cwd: p.home, env: p.env, encoding: 'utf8' });
   assert.equal(cli.status, 0, cli.stderr);
   assert.equal(plain(cli.stdout), `PROGRAMS · ${summary}\n\n`);
-});
-
-test('PROGRAMS waiting count is wired through preview cache and row refresh (source)', () => {
-  const source = readFileSync(path.join(ORBIT, 'ops/ops_menu.zsh'), 'utf8');
-  const body = name => source.match(new RegExp(`^${name}\\(\\) \\{[^\\n]*\\n([\\s\\S]*?)^\\}$`, 'm'))?.[1] ?? assert.fail(name);
-  const reader = readFileSync(path.join(ORBIT, 'ops/menu_programs.mjs'), 'utf8');
-  assert.match(reader, /readProgramStatuses\(programs, \{ root: main, runRoot: runs, at \}\)/);
-  assert.match(reader, /programSummary\(statuses\)/);
-  assert.match(reader, /writeFileSync\(join\(cache, 'batch.count.new'\), count\)/);
-  assert.match(body('_ops_chain_put'), /\[\[ \$2 == ready \]\] \|\| .*menu_programs\.mjs/);
-  assert.match(body('_ops_chain_watch'), /_ops_chain_put "\$c" ready/);
-  assert.match(body('_ops_chain_put'), /mv -f "\$c\/batch.count.new" "\$c\/batch.count"; _ops_menu_state/);
-  assert.match(body('_ops_menu_state'), /batch=\$\(<"\$c\/batch.count"\)/);
-});
-
-test('PROGRAMS waiting count reaches the real zsh pane and row and clears on terminal', { skip: NO_ZSH }, async t => {
-  const p = await programFixture(t); memoryHold(p);
-  const cache = mkdtempSync(path.join(tmpdir(), 'ops-program-cache-')); t.after(() => rmSync(cache, { recursive: true, force: true }));
-  const run = () => spawnExited('zsh', ['-f', '-c', `
-source "$ORBIT_HOME/ops/agents.zsh"
-_ops_list_width() { print 200; }
-_ops_chain_put "$PROGRAM_CACHE"
-cat "$PROGRAM_CACHE/pane.__batch__"
-cat "$PROGRAM_CACHE/menu.off"
-`], { cwd: p.root, env: { ...p.env, ORBIT_HOME: ORBIT, ORBIT_MAIN: p.root, PROGRAM_CACHE: cache }, encoding: 'utf8', timeout: 30_000 });
-  const before = treeSnapshot(p.root), r = run();
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(plain(r.stdout), /^PROGRAMS · 1 waiting to start \(memory\) · 1 stalled \(no waiter\)$/m);
-  assert.match(plain(r.stdout), /__batch__\t .*PROGRAMS · 1 waiting to start \(memory\) · 1 stalled \(no waiter\)/);
-  assert.equal(readFileSync(path.join(cache, 'batch.count'), 'utf8').trim(), '0 0 1 waiting to start (memory) · 1 stalled (no waiter)');
-  assert.deepEqual(treeSnapshot(p.root), before);
-  p.edit(s => { s.terminal = { reason: 'operator' }; });
-  const ended = run(); assert.equal(ended.status, 0, ended.stderr);
-  assert.doesNotMatch(plain(ended.stdout), /waiting to start|stalled/);
-  assert.match(plain(ended.stdout), /PROGRAMS: status and run history/);
-  assert.equal(readFileSync(path.join(cache, 'batch.count'), 'utf8').trim(), '0 0');
 });
 
 test('retired programs empty rows and detail point to DRAIN without writing', async t => {

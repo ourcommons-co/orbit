@@ -284,22 +284,6 @@ export function rowAction(wt, { agents = new Map(), holds = new Map(), procs = [
   return { kind: 'resume', tip: `r restores ${source}. R starts fresh from the task record / worktree brief. Landing consent is still required.` };
 }
 
-/** Transfer states that are still under way: the ticket's worktree is changing hands (lib/morse/contracts.mjs). */
-export const TRANSFER_PENDING = Object.freeze(['requested', 'pausing', 'stopped', 'assigned']);
-
-/**
- * The transfer marker for one worktree: the pending Morse ticket whose worktree is this one, as
- * { id, successor, predecessor, state, body } where body is the `transfer` line's text, or null when no
- * transfer is under way there (none, acknowledged or aborted), so the row is unchanged. Pure over the
- * attention summary's transfers (lib/morse/attention.mjs).
- */
-export function transferMarker(wt, transfers = []) {
-  const t = (transfers ?? []).find((x) => x.worktree === wt.path && TRANSFER_PENDING.includes(x.state));
-  if (!t) return null;
-  const body = `→ ${t.successor} · ${t.state}${t.reason ? `: ${t.reason}` : ''}`;
-  return { id: t.id, successor: t.successor, predecessor: t.predecessor ?? null, state: t.state, body };
-}
-
 const targetToken = target => Buffer.from(JSON.stringify(target)).toString('base64url');
 
 function savedTerminals(procs, env) {
@@ -473,7 +457,7 @@ const KEPT_WORDS = {
  * pid of the shell drawing it (OPS_VIEW_SELF), whose process tree is never shown.
  */
 export function render({ text, width = 100, prs = null, git, now = Math.floor(Date.now() / 1000), tips = false, self = '',
-  actions = false, contextFor = () => ({ source: 'task' }), terminals = new Map(), transfers = [] }) {
+  actions = false, contextFor = () => ({ source: 'task' }), terminals = new Map() }) {
   const W = Math.max(60, width);
   const parsed = parse(text);
   const { wts, spaces, agents, holds } = parsed;
@@ -505,8 +489,6 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
   const openText = (o) => [...o.tabs.map((t) => `tab ${t}`), o.shells && `${o.shells} shell${o.shells === 1 ? '' : 's'}`].filter(Boolean).join(', ');
   const procText = (o) => o.active.map((p) => `${p.cmd} ${p.pid}`).join(', ');
   const factLines = (wt, sub) => {
-    const tr = transferMarker(wt, transfers);
-    if (tr) push(detail(sub, ' ', 'transfer', tr.body));
     const parent = ownerOf(wt.path, paths, { self: false });
     if (parent) push(detail(sub, ' ', 'inside', nameOf(parent)));
     const o = open.get(wt.path);
@@ -523,7 +505,6 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
     const available = rowAction(wt, facts);
     const action = available.kind === 'resume' ? rowAction(wt, { ...facts, context: contextFor(wt.path) }) : available;
     const o = open.get(wt.path);
-    const tr = transferMarker(wt, transfers);
     const kinds = [...new Set(wt.blockers.filter((b) => b.kind !== 'rest').map((b) => KEPT_WORDS[b.kind] ?? b.kind))];
     return tipOf([
       `📁 ${short(wt.path)}${wt.branch ? `  ·  ${wt.branch}` : '  ·  no branch (detached HEAD)'}`,
@@ -532,7 +513,6 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
       openText(o) && `Open: ${openText(o)}. Tabs and shells never keep a worktree.`,
       o.active.length && (wt.eligible ? `Still running here: ${procText(o)}. A warning only: the clean removes the folder anyway, so stop it first if it matters.`
         : `Running here: ${procText(o)}.`),
-      tr && `Morse transfer ${tr.id}: going to ${tr.successor}, ${tr.state}. The owner stays the owner until it releases; orbit morse transfer status shows it.`,
       wt.branch && `Open it: wt ${wt.branch}`,
       action.tip,
     ]);
@@ -696,7 +676,7 @@ if (isMain(import.meta.url)) {
     const width = Number(env.OPS_VIEW_WIDTH || env.FZF_PREVIEW_COLUMNS || env.COLUMNS) || 100;
     const parsed = parse(text);
     process.stdout.write(`${render({ text, width, prs, git: defaultGit, tips: env.OPS_VIEW_TIPS === '1', self: env.OPS_VIEW_SELF ?? '',
-      actions: env.OPS_VIEW_ACTIONS === '1', terminals: savedTerminals(parsed.procs, env), transfers: [],
+      actions: env.OPS_VIEW_ACTIONS === '1', terminals: savedTerminals(parsed.procs, env),
       contextFor: dir => { try { return worktreeContext(dir, { withAge: true }); } catch { return { source: 'task' }; } } })}\n`);
   }
 }

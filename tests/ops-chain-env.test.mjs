@@ -10,7 +10,7 @@ import { spawnExited } from './helpers/child-status.mjs';
 test('Ops fixtures clear inherited chain variables before loading modules or spawning shells', () => {
   // Pin the entry-point boundary even on runners without zsh/Python. Explicit fixture CHAIN_* values can
   // still be supplied later; removing this import must not silently restore the caller's live defaults.
-  for (const file of ['ops-tooling.test.mjs', 'ops-ui.test.mjs', 'ops-memory-view.test.mjs']) {
+  for (const file of ['ops-tooling.test.mjs', 'ops-ui.test.mjs']) {
     const source = readFileSync(join(import.meta.dirname, file), 'utf8');
     assert.equal(source.match(/^import .*$/m)?.[0], "import './helpers/no-chain-env.mjs';", file);
   }

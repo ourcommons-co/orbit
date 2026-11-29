@@ -80,11 +80,3 @@ export function siblingPicker(fx, { producer = '', shellProducer, command, setup
   assert.deepEqual(result.events.slice(0, 2), ['producer-started-before-raw', 'producer-exited-after-raw']);
   return result;
 }
-
-export function memorySnapshot(fx) {
-  mkdirSync(fx.cache, { recursive: true });
-  writeFileSync(join(fx.cache, 'snapshot.json'), JSON.stringify({ files: {
-    'MEMORY.md': { text: '## Reference\n[Fixture](topic.md) - open this topic\n' },
-    'topic.md': { text: '---\nname: Fixture\ndescription: Fixture topic\nmetadata:\n  type: reference\n---\nMEMORY_BODY\n' },
-  } }));
-}

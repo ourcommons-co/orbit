@@ -93,7 +93,6 @@ New Claude sessions load the refreshed plugin; the shell reads the checkout live
 
 - `/handoff` — save this session for `/clear`; see [Run it](docs/README.md#run-it).
 - `/unblock` — resolve what holds the backlog back; see [Run it](docs/README.md#run-it).
-- `/memory-consolidate` — propose a smaller memory index; see [Run it](docs/README.md#run-it).
 
 Change Orbit in a dev copy, on a branch, through a pull request. Follow the rules and validation links in
 [Change it](docs/README.md#change-it).

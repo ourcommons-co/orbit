@@ -71,7 +71,7 @@ const lacks = (text, ...phrases) => { const head = text.split('\n## Method')[0];
 
 test('AC1 practices retain the original sections and add the research-backed ones', () => {
   for (const s of PRACTICE_SECTIONS) assert.match(PRACTICES, new RegExp(`^## ${s}$`, 'm'));
-  has(PRACTICES, 'Kokoro', 'docs/ARISTOTLE-VOICE.md', 'ops/stranded_tasks.mjs', 'git worktree list --porcelain', 'origin/<base>', 'orbit memory inbox-add', '/memory-consolidate', 'answer.md', 'never types into the execution session', 'macOS Dictation');
+  has(PRACTICES, 'Kokoro', 'docs/ARISTOTLE-VOICE.md', 'ops/stranded_tasks.mjs', 'git worktree list --porcelain', 'origin/<base>', 'answer.md', 'never types into the execution session', 'macOS Dictation');
   lacks(PRACTICES, 'Ava', 'Speechify');
 });
 
@@ -104,7 +104,7 @@ test('AC1 both modes state the silent-record rule, citations on request, the not
     const brief = renderAristotleBrief({ dir: f.dir, project: f.project, main: f.main, date: '2026-10-29', session: '2026-10-29-chat-ab12' });
     has(brief, 'say "the record doesn\'t say"', 'what was decided, when, where', 'guess only when asked and label it "my guess, not recorded"', 'add the gap to Unrecorded decisions');
     has(brief, 'Citations come on request, from sources kept as you go', `The session note is ${join(f.dir, 'notes', '2026-10-29-chat-ab12.md')} (YYYY-MM-DD-<slug>.md)`, 'topics taught, each with its area, the level pitched, the key claims and their citations');
-    has(brief, `Every write goes in the aristotle folder ${f.dir}, through the propose tool, and the host applies it on finish`, 'profile.md (one JSON block', 'expectedProfileHash', 'memory-<name>.md', 'never writes a memory topic file, MEMORY.md or the inbox', 'Aristotle mints nothing');
+    has(brief, `Every write goes in the aristotle folder ${f.dir}, through the propose tool, and the host applies it on finish`, 'profile.md (one JSON block', 'expectedProfileHash', 'Aristotle mints nothing');
   }
 });
 

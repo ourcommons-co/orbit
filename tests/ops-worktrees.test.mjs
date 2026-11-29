@@ -24,7 +24,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { band, openIn, parse, render, transferMarker, TRANSFER_PENDING, visibleWidth } from '../ops/clean_view.mjs';
+import { band, openIn, parse, render, visibleWidth } from '../ops/clean_view.mjs';
 import * as cleanView from '../ops/clean_view.mjs';
 import { backgroundLabel, headlessOrigin } from '../ops/agent_labels.mjs';
 import * as resume from '../ops/stranded_resume.mjs';
@@ -752,13 +752,6 @@ test('wt clean: _wt_whois names the agent in either ps rendering, and a ps that 
     '_wt_alive() { return 0; }; _wt_signal() { print -r -- "signal $*"; }\n_wt_end /w claude:4242; print -r -- "end=$?"', { PATH: failed, LC_ALL: 'C' });
   assert.equal(r.stdout, 'whois=1\nend=1\n', r.stderr);
 });
-
-// ── a worktree row shows its pending transfer (EN-MWK1WL0D7XVX) ──
-// docs/MORSE.md ("Operator surfaces"): a pending transfer shows on its worktree in the worktrees pane. The marker is
-// transferMarker, pure over the attention summary's transfers; render draws it as a plain `transfer` line.
-
-const TICKET = (id, worktree, state, reason) => ({ v: 1, id, worktree, predecessor: 'morse:claude:a', successor: 'morse:codex:b', expected: 'orbit:session=a@1',
-  state, writer_stop: null, snapshot: null, acknowledged: null, reason, requested: new Date(NOW * 1000).toISOString() });
 
 // ── one judge (AC5) ──
 
@@ -1632,32 +1625,6 @@ test('a reservation and a clean-up never both win a worktree', { skip: NO_ZSH },
   assert.equal(reclaimed.status, 0, reclaimed.stderr + reclaimed.stdout);
   assert.match(plain(reclaimed.stdout), /chore\/blocked +✓ removed\n/);
   assert.ok(!existsSync(blocked) && !existsSync(join(common, 'orbit-owner.lock')));
-});
-
-test('clean-up leaves a transfer lock alone', { skip: NO_ZSH }, (t) => {
-  const fx = fixture(t);
-  const lockAs = (dir, reason) => { fx.git('-C', fx.main, 'worktree', 'lock', '--reason', reason, dir); return dir; };
-  const moving = lockAs(fx.add('moving'), 'orbit:transfer=TK1'), mine = lockAs(fx.add('mine'), 'orbit:session=old@1');
-  const gone = lockAs(fx.add('gone'), 'orbit:transfer=TK2');
-  rmSync(gone, { recursive: true });   // deleted by hand while it changes owner
-  const r = fx.run('_wt_clean');
-  assert.equal(r.status, 0, r.stderr + r.stdout);
-  const out = plain(r.stdout);
-  assert.ok(existsSync(moving), `a worktree changing owner stays\n${out}`);
-  assert.equal(lockOf(fx, moving), 'orbit:transfer=TK1', 'and keeps its transfer lock');
-  assert.match(out, /chore\/moving +· keep: locked \(a Morse transfer, ticket TK1\)\n/);
-  assert.equal(lockOf(fx, gone), 'orbit:transfer=TK2', 'a gone folder keeps its transfer registration');
-  assert.match(out, /chore\/gone +· gone already; kept: its lock is a Morse transfer's \(TK2\)\n/);
-  assert.ok(!existsSync(mine), `a session's own lock is released as before\n${out}`);
-  assert.match(out, /chore\/mine +✓ removed\n/);
-
-  // _wt_unlock_orbit itself refuses a transfer lock, in both forms, with its own status
-  const u = fx.run([
-    `_wt_unlock_orbit ${JSON.stringify(moving)}; print -r -- "plain=$?"`,
-    `_wt_unlock_orbit ${JSON.stringify(moving)} orbit:transfer=TK1; print -r -- "judged=$?"`,
-  ].join('\n'));
-  assert.equal(u.stdout, 'TK1\nplain=4\nTK1\njudged=4\n', u.stderr);
-  assert.equal(lockOf(fx, moving), 'orbit:transfer=TK1');
 });
 
 // ── the newWorktree contract (BF-MVSY10WTO40E, AC4) ──

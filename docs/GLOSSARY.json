@@ -51,12 +51,6 @@
       "text": "The Ops pane's own shell. esc from the menu goes here."
     },
     {
-      "term": "PROGRAMS",
-      "where": "Ops · WORK",
-      "short": "Plan and track multi-stage work",
-      "text": "Plan and track multi-stage work. Stages start batch runs in lanes under a recorded program grant. Inspect status, runs and holds that need the operator."
-    },
-    {
       "term": "DRAIN",
       "where": "Ops · WORK / FOR YOU when a drain needs you / orbit drain",
       "short": "Work through an initiative unattended",
@@ -64,7 +58,7 @@
     },
     {
       "term": "BATCH",
-      "where": "PROGRAMS · chain",
+      "where": "wt chain --browse · chain",
       "short": "Supervised run of units, one agent each",
       "text": "A supervised run of backlog units, one agent per unit, inside a recorded grant: budget, unit cap and wall-clock limit."
     },
@@ -73,12 +67,6 @@
       "where": "Ops · MAINTAIN / FOR YOU when attention is needed",
       "short": "Pull requests waiting to land",
       "text": "Inspect the project’s merge status and advisory: ready, busy, wait, fix, stale, unknown or stop. Stop means PR flow is halted. The project defines the rules behind each level."
-    },
-    {
-      "term": "MEMORY",
-      "where": "Ops · MAINTAIN / FOR YOU at the inbox trigger",
-      "short": "Consolidate the agents' shared memory",
-      "text": "The agents' shared memory. When the inbox reaches its trigger, consolidate: review the proposed index, then swap it in."
     },
     {
       "term": "DIAGRAMS",
@@ -141,12 +129,6 @@
       "text": "Preview the saved learner profile, then choose Claude or Codex to open orbit aristotle in a new tab. It teaches the repository from its record: a baseline quiz on the first session, then a chat, over the restricted session host and optional local voice worker. The command also supports a fresh session fed the digest of a brake. See docs/ARISTOTLE.md for qualification and voice setup."
     },
     {
-      "term": "MORSE",
-      "where": "Ops · WORK",
-      "short": "Questions, conversation and connected sessions",
-      "text": "Open the project coordinator to answer worker questions, discuss the project, record guidance and follow activity. Start reviews local settings and a grant; closing the panel leaves the background host running. Morse cannot approve permissions."
-    },
-    {
       "term": "Agent Deck",
       "where": "the window",
       "short": "Orbit's three-tab Ghostty window",
@@ -187,12 +169,6 @@
       "where": "Claude",
       "short": "Save a session for a fresh one",
       "text": "Save context for a fresh Claude session. After /clear, the handoff loader can restore that context once; exact-session resume is a separate path."
-    },
-    {
-      "term": "/memory-consolidate",
-      "where": "Claude",
-      "short": "Propose a smaller memory index",
-      "text": "Propose a smaller memory index for you to review and swap."
     },
     {
       "term": "UPDATE",

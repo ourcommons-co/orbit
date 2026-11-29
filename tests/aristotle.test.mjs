@@ -146,7 +146,7 @@ for (const provider of ['claude', 'codex']) {
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /🧠 Reply 1\./); assert.match(r.stdout, /🧠 Reply 2\./);
     const out = report(r.stdout);
-    assert.equal(out.state, 'finished'); assert.equal(out.published, 1); assert.deepEqual(out.profileSections.missing, []); assert.equal(out.answer, null);
+    assert.equal(out.state, 'finished'); assert.equal(out.published, 0); assert.deepEqual(out.profileSections.missing, []); assert.equal(out.answer, null);
     const log = f.log();
     assert.equal(log.length, 3, 'opening turn, the question, the finishing turn');
     for (const row of log) {
@@ -165,7 +165,6 @@ for (const provider of ['claude', 'codex']) {
     assert.match(profile, /## Quiz history/); assert.match(profile, /\| Watcher \| ops\/tab_status\.mjs \| L2 \|/);
     const notes = readdirSync(join(f.aristotle, 'notes'));
     assert.equal(notes.length, 1); assert.match(notes[0], /^\d{4}-\d{2}-\d{2}-baseline-[a-f0-9]{4}\.md$/);
-    assert.match(readFileSync(join(f.memory, 'MEMORY.inbox.md'), 'utf8'), /Aristotle lesson/);
     assert.equal(readFileSync(join(f.memory, 'MEMORY.md'), 'utf8'), '# Existing index\n');
     assert.equal(existsSync(join(f.aristotle, 'snapshots')) && readdirSync(join(f.aristotle, 'snapshots')).length > 0, false, 'snapshots are removed on finish');
     assert.equal(existsSync(join(f.ahome, 'live')) && readdirSync(join(f.ahome, 'live')).length > 0, false);
@@ -302,28 +301,19 @@ test('AC5 a changed brake refuses the handback, --drop-answer keeps the lesson, 
   const kept = run(f, ['finish', '--session', id, '--drop-answer']);
   assert.equal(kept.status, 0, kept.stderr);
   const out = report(kept.stdout);
-  assert.equal(out.state, 'finished'); assert.equal(out.answer, null); assert.equal(out.published, 1);
+  assert.equal(out.state, 'finished'); assert.equal(out.answer, null); assert.equal(out.published, 0);
   assert.ok(existsSync(join(f.aristotle, 'PROFILE.md')));
-  const inbox = readFileSync(join(f.memory, 'MEMORY.inbox.md'), 'utf8');
   const again = run(f, ['finish', '--session', id]);
-  assert.equal(again.status, 0, again.stderr); assert.equal(report(again.stdout).published, 1);
-  assert.equal(readFileSync(join(f.memory, 'MEMORY.inbox.md'), 'utf8'), inbox);
+  assert.equal(again.status, 0, again.stderr); assert.equal(report(again.stdout).published, 0);
   assert.equal(run(f, ['finish', '--session', 'no-such-session']).status, 1);
   assert.equal(run(f, ['finish']).status, 64);
 });
 
-test('AC5 a refused inbox leaves the finish pending and retryable; a profile conflict is refused rather than overwritten', t => {
+test('AC5 a profile conflict is refused rather than overwritten', t => {
   const f = fixture(t);
   qualify(f);
-  f.script({ memory: true, proposeAt: 0 });
-  const refusing = join(f.root, 'refuse'); writeFileSync(refusing, '#!/bin/sh\necho unavailable >&2\nexit 2\n', { mode: 0o755 });
-  const r = run(f, [], { input: '/done\n', env: { ...f.env, ORBIT_ARISTOTLE_ORBIT: refusing } });
-  assert.equal(r.status, 1); assert.match(r.stderr, /inbox refused/); assert.match(r.stderr, /Retry with: orbit aristotle finish --session/);
-  const id = /finish --session (\S+)/.exec(r.stderr)[1];
-  assert.equal(JSON.parse(readFileSync(join(f.ahome, 'neutral', id, 'finish.json'), 'utf8')).state, 'pending');
-  assert.equal(existsSync(join(f.memory, 'MEMORY.inbox.md')), false);
-  assert.equal(run(f, ['finish', '--session', id]).status, 0);
-  assert.ok(existsSync(join(f.memory, 'MEMORY.inbox.md')));
+  f.script({ proposeAt: 0 });
+  assert.equal(run(f, [], { input: '/done\n' }).status, 0);
   rmSync(join(f.neutral, 'provider-log.jsonl'), { force: true });
   const pending = run(f, [], { input: '/quit\n' });
   assert.equal(pending.status, 1);

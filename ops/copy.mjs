@@ -5,15 +5,13 @@
 // one-line toast (docs/STYLE.md, "Toasts").
 //
 //   node copy.mjs value <label> [text...]       copy the text (stdin when none), confirming with the label
-//   node copy.mjs for-you <cache> <row id>      an Ops menu row: a FOR YOU Morse question's text, else the command
-//                                               p would pretype there (ops/pretype.mjs)
+//   node copy.mjs for-you <cache> <row id>      an Ops menu row: the command p would pretype there (ops/pretype.mjs)
 // --fzf first prints the toast as fzf actions, ahead of the picker's hints (OPS_FZF_HINTS), for a transform binding.
 import { closeSync, openSync, readFileSync, writeSync } from 'node:fs';
 import { isatty } from 'node:tty';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { redactActivity } from './activity.mjs';
-import { cachedItem } from './for_you.mjs';
 import { pretypeCommand } from './pretype.mjs';
 import { clipboardSequence, clipboardText } from './style.mjs';
 
@@ -52,13 +50,6 @@ export function copy(label, value, { write = writeClipboard } = {}) {
   return write(plan.text) ? plan.toast : '✗ not copied: no terminal to copy through';
 }
 
-/** FOR YOU's copy value for a row: a Morse question's text (each item's question, one per line), while still fresh. */
-export function forYouValue(snapshot, rowId, now = Date.now()) {
-  const item = cachedItem(snapshot, rowId, now);
-  if (item?.kind !== 'morse') return { label: '', value: '' };
-  return { label: `question ${item.morseId}`, value: (item.items ?? []).map((i) => i.question).filter(Boolean).join('\n') };
-}
-
 /** The toast as fzf actions: shown in the footer, ahead of the picker's own hints. */
 export const fzfToast = (toast, hints = process.env.OPS_FZF_HINTS ?? '') => `change-footer:${[toast, hints].filter(Boolean).join(' · ')}`;
 
@@ -72,10 +63,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     let snapshot = null;
     try { snapshot = JSON.parse(readFileSync(join(a, 'for_you.json'), 'utf8')); } catch { /* no snapshot: nothing to copy */ }
     const rowId = String(rest[0] ?? '').split('\t')[0], now = Number(process.env.OPS_NOW_MS) || Date.now();
-    let { label, value } = forYouValue(snapshot, rowId, now);
     // A row whose view tells the operator a command to run (p pretypes it) copies that command.
-    if (!value) { value = pretypeCommand(rowId, { snapshot, now }) ?? ''; label = value ? 'command' : ''; }
-    toast = copy(label, value);
+    const value = pretypeCommand(rowId, { snapshot, now }) ?? '';
+    toast = copy(value ? 'command' : '', value);
   } else {
     process.stderr.write('usage: node copy.mjs [--fzf] value <label> [text...] | for-you <cache> <row id>\n');
     process.exit(2);

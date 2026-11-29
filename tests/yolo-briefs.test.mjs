@@ -13,7 +13,7 @@ import { spawnExited } from './helpers/child-status.mjs';
 const ROOT = join(import.meta.dirname, "..");
 const read = (p) => readFileSync(join(ROOT, p), "utf8");
 
-test('every dispatched task ends with at most one gated lesson for either provider, even without a kind', t => {
+test('every dispatched task ends with durable lesson guidance for either provider, even without a kind', t => {
   const home = mkdtempSync(join(tmpdir(), 'orbit-task-lesson-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   for (const provider of ['claude', 'codex']) for (const kind of ['feature', undefined]) {
@@ -24,10 +24,9 @@ test('every dispatched task ends with at most one gated lesson for either provid
     assert.equal(r.status, 0, r.stderr);
     const ending = r.stdout.split('## How to finish')[1];
     assert.ok(ending, 'lesson belongs at the end');
-    for (const rule of ['at most one lesson', 'a repeated multi-step procedure → a skill',
-      'a stable repository fact → docs', 'a violated invariant → a test or guard',
-      'only a lesson that is none of those → memory', '--topic-file', 'Lesson: none',
-      'PR body', 'Never edit the memory folder directly']) assert.ok(ending.includes(rule), `${provider}, ${kind}: ${rule}`);
+    for (const rule of ['durable lesson', 'a repeated multi-step procedure belongs in a skill',
+      'a stable repository fact in docs', 'a violated invariant in a test or guard']) assert.ok(ending.includes(rule), `${provider}, ${kind}: ${rule}`);
+    assert.doesNotMatch(ending, /orbit memory inbox-add|--topic-file/);
   }
 });
 
@@ -80,8 +79,8 @@ test('runtime found-work rules preserve BATCH mint authorisation and program cap
   assert.match(found, /cursor/);
 });
 
-test('dispatch and mint briefs give the four-way memory test on one line', () => {
-  const guidance = 'a repeated multi-step procedure → a skill; a stable repository fact → docs; a violated invariant → a test or guard; only a lesson that is none of those → memory.';
+test('dispatch and mint briefs give the three-way lesson guidance on one line without memory inbox', () => {
+  const guidance = 'a repeated multi-step procedure belongs in a skill, a stable repository fact in docs, and a violated invariant in a test or guard.';
   const row = { id: 'EN-ABCDEFGHIJKL', kind: 'feature', title: 'Do it', acceptance_criteria: [] };
   const briefs = [mintBrief({ id: row.id, branch: 'b', worktree: '/w', title: row.title })];
   for (const provider of ['claude', 'codex']) {
@@ -91,7 +90,10 @@ test('dispatch and mint briefs give the four-way memory test on one line', () =>
     assert.equal(r.status, 0, r.stderr);
     briefs.push(r.stdout);
   }
-  for (const brief of briefs) assert.ok(brief.split('\n').some(line => line.includes(guidance)), brief);
+  for (const brief of briefs) {
+    assert.ok(brief.split('\n').some(line => line.toLowerCase().includes(guidance)), brief);
+    assert.doesNotMatch(brief, /orbit memory inbox-add/);
+  }
 });
 
 // EN-MW1S8FDF8MPS: the three places an agent reads the CI recovery policy say the same thing. Content pins only.

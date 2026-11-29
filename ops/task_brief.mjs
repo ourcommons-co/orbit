@@ -8,9 +8,6 @@
 //       prints the brief; inside = the session is launched in <worktree> (so must not enter another); headless =
 //       `orbit dispatch --headless` started it, with no operator at a terminal to answer
 //
-//   <backlog CLI> list --json | node task_brief.mjs <id> --design-map <repo>
-//       prints only consultation for a BATCH approach; existing CHAIN_RUN_ID/CHAIN_UNIT select study enrolment
-//
 // ORBIT_BASE and ORBIT_PROJECT (the shell layer exports them) name the base branch and the project.
 import { readFileSync } from 'node:fs';
 import { stringify as stringifyYaml } from 'yaml';
@@ -69,8 +66,6 @@ where += ' Never cd into, or run git -C against, another task\'s worktree: Orbit
 // not in "How to finish", which the land pack takes over when T-MW63KVBA41KD's trigger holds: this line outlives that prose.
 if (mode === 'codex' && Object.hasOwn(TEMPLATES, task.kind ?? '')) where += ' Re-read `.orbit/pack.md` before every push and after any context summary: dispatch wrote the rules for this task\'s kind there.';
 
-if (mode === '--design-map') process.exit(0);
-const map = '';
 // A UI-scoped task (an explicit `ui` tag, or one of the project's uiDesign.tags): the UI tools, the handoff record
 // and the evidence record for this provider (docs/UI-DESIGN.md). Rendering a brief probes no tool and asks no login.
 let uiDesign;
@@ -114,9 +109,7 @@ console.log([
   ...(task.kind === 'bugfix' ? [`## How (a bugfix)\n${section('bugfix', 'How')}`] : []),
   // A row whose kind has a template (templates.mjs) gets the tests that prove that kind; a row with none, as before.
   ...(Object.hasOwn(TEMPLATES, task.kind ?? '') ? [`## Tests that prove it (a ${task.kind})\nWrite the tests this kind needs, from its template (${templatePath(task.kind)}):\n\n${section(task.kind, 'Tests that prove it')}\n\n` +
-    'Do not edit the kind templates (templates/kinds/) unless this task is about them. An observation about a template goes to memory: a topic file, then `orbit memory inbox-add` (docs/MEMORY.md).\n' +
-    'Before capture: a repeated multi-step procedure → a skill; a stable repository fact → docs; a violated invariant → a test or guard; only a lesson that is none of those → memory.'] : []),
-  ...(map ? [map] : []),
+    'Do not edit the kind templates (templates/kinds/) unless this task is about them.'] : []),
   ...(uiSection ? [uiSection] : []),
   `## Where to work\n${where}`,
   ...(runInbox ? [runInbox] : []),
@@ -125,7 +118,7 @@ console.log([
     `Read ${rules} first and follow it; its rules override anything here.`,
     YOLO_POINTER,
     "Run `orbit test affected` as you work and once after the last change. From the repository root run the listed files with `node --test <files>`; an empty list means no test run (never invoke bare `node --test`). Run targeted test files outside the slot. Run each non-suite acceptance criterion's check command before you finish. The pull request's `ci-ok` run is the suite-green evidence: name its run id in the pull request body, with the final PR head SHA and result; keep suite-green pending until it passes, and replace superseded evidence after every push. In the pull request body, keep a `## CI attempts` section: every ordinary pull-request run of this pull request, oldest first, one line each as `- run <id>, head <sha>, <success|failure>, <cause>`, the cause one of `first`, `fix round`, `flaky retry`, `flaky republication`, `main integration`, `conflict` or `evidence`. The CI evidence collector reads it, so a flake and a fix round are told apart. A rerun of CI on unchanged code is a recovery rerun (cause `flaky retry`), apart from the two fix rounds: at most two for this task's work, across agents and replacement pull requests. Before one, count the reruns already used from this section and the run's attempts (`gh run view <run> --json attempt`) and record the request here first; a second needs new evidence of a transient cause, and when the recovery history is unknown, route the task with the gap instead of rerunning (docs/BATCH.md, \"CI recovery allowance\"). Do not run the project's full test command locally. Leave suite-green criterion commands unchanged and discharge them through CI.",
-    'At the end, consider at most one lesson from this task. Before capture: a repeated multi-step procedure → a skill; a stable repository fact → docs; a violated invariant → a test or guard; only a lesson that is none of those → memory. If none qualifies, put `Lesson: none` in the PR body. Otherwise draft a topic file inside your task worktree with YAML front matter (`name`, `description`, `metadata.type`), then publish it through `orbit memory inbox-add --topic-file <worktree topic path> --section <Feedback|Procedural|Reference|Episodic|Project> --file <topic.md> --name "<short name>" --hook "<when to open it, at most 80 characters>"` (docs/MEMORY.md). Never edit the memory folder directly for this step. List the captured name under `Lesson` in the PR body. A capture refusal means `Lesson: none`, with its reason; do not bypass the gate or invent a lesson.',
+    'At the end, consider whether a durable lesson came out of this task: a repeated multi-step procedure belongs in a skill, a stable repository fact in docs, and a violated invariant in a test or guard.',
     // A backlog CLI that keeps tasks in the repository says how to mark a criterion done (mark_with) and how to
     // close the task (close_with), so the marks and the close travel on the branch and land in the PR that does
     // the work: progress costs no pull request or CI run of its own. A CLI with no `ac` gives no mark_with.
