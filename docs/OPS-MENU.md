@@ -1021,25 +1021,19 @@ SYSTEMS
 
 - The header carries YOLO only while it is on, as a standing mode rather than an item to act on, plus the
   local snapshot's state and the clock.
-- **NEEDS YOU** is one ranked list: waiting agents, a merge queue at `fix` or `stop` and UNBLOCK questions to answer
-  (urgent), then MEMORY due, NOT LANDED tasks and tasks for you. Each item names the row that acts on it. Only an
-  urgent top item is drawn in reverse video. An empty list reads `✓ nothing needs you` and points at BACKLOG's
-  ready count. It is not ranked from a snapshot older than 30 seconds. **Morse is in it**: one item per kind
-  (`ops/morse_home.mjs needsYouItems`), each naming the MORSE row: questions that need the operator
-  (`✋ Morse · 2 questions need you · 1 only you can decide`), urgent only when one is the operator's alone (a
-  permission or failure question); actions to check; and `✗ Morse · status unavailable` for a journal it cannot
-  read, never an empty Morse.
-- **MORSE** sits between NEEDS YOU and BACKLOG where the project has Morse (a journal, or `morse.enabled`):
-  `homeBlock()` in `ops/morse_home.mjs`, its host state, stage and grant, the questions that need the operator with
-  Morse's suggestion and their age, what Morse is doing and the hour's turns. It reads `✗ status unavailable` for an
-  unreadable journal and `MORSE row to start` before Morse first runs. HOME starts no reader for it: the menu's
-  attention collection (`ops/for_you.mjs morseSource`) reads the journal once for FOR YOU's rows and HOME's model,
-  and the model rides in `for_you.json` as `morse`.
+- **NEEDS YOU** is one ranked list: waiting agents, a merge queue at `fix` or `stop`, UNBLOCK questions to answer,
+  DRAIN needing attention (including live worker `help`/`clarify` run-inbox questions), lander holds/pauses/stops,
+  unreadable or >24h long-blocked freezes, long-blocked `maintain` pull refusals, expired/missing Router activations,
+  and silent (>20m) or crashed headless dispatches (urgent), followed by non-urgent `maintain` pull refusals,
+  expiring Router activations (≤3d), BAU health scorecard warnings, NOT LANDED tasks, and tasks for you. Each item
+  names the menu row or CLI command that acts on it. Only an urgent top item is drawn in reverse video. An empty list
+  reads `✓ nothing needs you` and points at BACKLOG's ready count. It is not ranked from a snapshot older than 30 seconds.
 - **BACKLOG** draws a bar per stage, one block per task while they fit and to scale beyond, from BACKLOG's lens
   counts, the NOT LANDED scan and UNBLOCK's holds.
 - **AGENTS** is one line per worktree (or folder, outside every worktree): its most urgent session's state
   (`✋` waiting on you, `⠿` working, `○` idle or done, `·` unknown), who is there (`2 claude`), and its task with
-  the ledger's title. The ledger holds open tasks only, so a linked task it no longer holds reads `not open`.
+  the ledger's title. Standalone running headless dispatches (`orbit dispatch --headless`) whose worktree has no
+  interactive session also appear here. The ledger holds open tasks only, so a linked task it no longer holds reads `not open`.
   Root sessions are counted as the attention rows count them; helpers and chain children are not.
 - **Slow refreshes.** Facts count their age from a collection's start, so a local collection slower than half the
   30-second window leaves the snapshot stale before the next one lands. AGENTS and BACKLOG then keep their
@@ -1050,6 +1044,10 @@ SYSTEMS
   `sources.json`; `collection` in `for_you.json`, an optional field).
 - **SYSTEMS** marks every fact: `●` known, `⠿` reading (never yet read), `○` stale (with its last value, "was"),
   `✗` failed, `·` not set up, naming the configuration that would turn it on (from the menu's capability gates).
+  Alongside `main`, `keep awake`, `merge q`, `budgets`, and `machine`, the local collector (`ops/systems_state.mjs`,
+  written atomically to `local/systems.json` with zero network calls) surfaces `maintain` (schedule & open refusals),
+  `health` (the daily BAU scorecard from `<state>/health/scorecard.json`), and—only when configured—`lander`
+  (`landing.authority: lander`) and `router` (`router.mode: automatic`).
   Unknown never reads as zero, and a view this project has not configured never waits for a refresh.
 - **HEADROOM** (machine): CPU busy and memory pressure over the last hour in 15 buckets (a bucket with no sample
   stays blank), the load average, the heavy slot's holder while its process lives, and CPU split between programs

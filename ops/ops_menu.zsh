@@ -547,14 +547,18 @@ _ops_now() { local -i now_ms=$(( EPOCHREALTIME * 1000 )); print -r -- "$now_ms";
 # them with FOR YOU and the WORKTREES pane. No network work belongs here.
 _ops_local_collect() {
   local c=$1 captured=$2
+  local -a drains=( ${ORBIT_STATE_DIR:-$ORBIT_MAIN/.orbit}/drain/*/drain.json(N) )
   _backlog_pane "$c" > "$c/pane.__backlog__" 2>&1
   _ghostty_tabs --identities > "$c/tabs" 2>/dev/null || rm -f "$c/tabs"
   node "$OPS_DIR/for_you.mjs" local "$c" "$captured" "$_OPS_TABS" "$ORBIT_MAIN" || return 1
   _ops_preview __worktrees__ "$c" > "$c/pane.__worktrees__" 2>&1
+  if (( $#drains )); then
+    _ops_preview __drain__ "$c" > "$c/pane.__drain__" 2>&1
+  fi
 }
 
 _ops_local_publish() {
-  local c=$1 stage=$2 f old=''
+  local c=$1 stage=$2 f old='' dgen=0
   [[ -d $c && -f $stage/sources.json ]] || return 1
   [[ -L $c/local ]] && old=$(readlink "$c/local")
   local publication_lock
@@ -566,6 +570,14 @@ _ops_local_publish() {
   for f in backlog backlog.count pane.__backlog__ pane.__worktrees__; do
     [[ -L $c/$f ]] || { rm -f "$c/$f"; ln -s "local/$f" "$c/$f"; }
   done
+  if [[ -f $stage/pane.__drain__ ]]; then
+    if ! cmp -s "$stage/pane.__drain__" "$c/pane.__drain__" 2>/dev/null; then
+      cp -f "$stage/pane.__drain__" "$c/.__drain__.tmp" && mv -f "$c/.__drain__.tmp" "$c/pane.__drain__"
+      [[ -r $c/gen.__drain__ ]] && dgen=$(<"$c/gen.__drain__")
+      print -r -- $(( ${dgen:-0} + 1 )) > "$c/.drain.gen.tmp" && mv -f "$c/.drain.gen.tmp" "$c/gen.__drain__"
+    fi
+    [[ -f $stage/drain.row ]] && cp -f "$stage/drain.row" "$c/.drain.row.tmp" && mv -f "$c/.drain.row.tmp" "$c/drain.row"
+  fi
   _ops_menu_state "$c" >/dev/null
   [[ $old == .local-* ]] && rm -rf "$c/$old"
   return 0
