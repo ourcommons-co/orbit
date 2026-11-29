@@ -9,6 +9,7 @@ import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { exited, spawnExited } from './helpers/child-status.mjs';
 import { endGroups } from './helpers/owned-processes.mjs';
+import { landPullRequest } from '../lib/backlog-land.mjs';
 
 const CLI = join(import.meta.dirname, '../ops/seedling_land.mjs');
 const TASK_ID = 'NF-123456789ABC';
@@ -639,4 +640,40 @@ for (const yolo of [false, true]) test(`seedling lander pins ready-to-land only 
     assert.equal(fx.remote().label, 'ready-to-land');
     assert.equal(fx.remote().pin, `ready-to-land: ${fx.git('rev-parse', fx.branch)}`);
   } else { assert.equal(fx.remote().label, undefined); assert.equal(fx.remote().pin, undefined); }
+});
+
+test('landPullRequest writes completion log lines before publishing terminal state', () => {
+  const repo = { nameWithOwner: 'example/repo', mergeCommitAllowed: true };
+  const pr = { number: 42, url: 'https://example.invalid/pull/42' };
+  const head = 'a'.repeat(40);
+  const cases = [
+    { name: 'proposed', yolo: false, authority: 'agents', required: false, state: 'proposed', pattern: /awaits your review/ },
+    { name: 'lander-queued', yolo: true, authority: 'lander', required: false, state: 'lander-queued', pattern: /pinned at/ },
+    { name: 'merge-queued', yolo: true, authority: 'agents', required: true, state: 'merge-queued', pattern: /✓ merge queued/ },
+    { name: 'merged', yolo: true, authority: 'agents', required: false, state: 'merged', pattern: /✓ merged/ },
+  ];
+  for (const c of cases) {
+    const events = [];
+    const api = {
+      checked: () => '',
+      run: () => ({ status: 0, stdout: JSON.stringify(c.required ? [{ name: 'ci-ok', bucket: 'pending' }] : []), stderr: '' }),
+      json: args => {
+        if (args[0] === 'api') return [];
+        if (args[1] === 'checks') return [{ name: 'ci-ok', bucket: 'pass' }];
+        if (args[1] === 'view') return { mergeStateStatus: 'CLEAN' };
+        return {};
+      },
+    };
+    const report = {
+      line: text => events.push({ kind: 'line', text }),
+      update: fields => events.push({ kind: 'update', fields }),
+    };
+    landPullRequest({ api, repo, pr, base: 'main', branch: 'chore/test', head, yolo: c.yolo, authority: c.authority, report });
+    const last = events.at(-1);
+    const prev = events.at(-2);
+    assert.equal(last?.kind, 'update', `${c.name}: terminal event must be status update`);
+    assert.equal(last?.fields?.state, c.state, `${c.name}: terminal state`);
+    assert.equal(prev?.kind, 'line', `${c.name}: completion log line must precede terminal state update`);
+    assert.match(prev?.text ?? '', c.pattern, `${c.name}: completion log line content`);
+  }
 });

@@ -20,7 +20,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1536,8 +1536,13 @@ test('a killed test leaves no waiting shell behind', { skip: NO_ZSH, timeout: 30
   }
   child.kill('SIGKILL');
   assert.deepEqual(await gone, [null, 'SIGKILL'], 'the test parent was killed while its shell was waiting');
-  rmSync(fx.base, { recursive: true, force: true, maxRetries: 3 });
+  // Rename atomically hides fx.base from the orphaned wait_gate without racing concurrent writes from the dying shell
+  // (rmSync alone can fail with ENOTEMPTY on macOS while the shell writes dry.out/refused.out).
+  const removed = `${fx.base}.removed`;
+  t.after(() => rmSync(removed, { recursive: true, force: true }));
+  renameSync(fx.base, removed);
   await waitForExit(fx.base, { tries: 100, intervalMs: 80, what: 'orphaned gate shell' });
+  rmSync(removed, { recursive: true, force: true });
 });
 
 test('a killed holder leaves no orphaned git wrapper after the gate deadline', { skip: NO_ZSH, timeout: 30_000 }, async t => {
