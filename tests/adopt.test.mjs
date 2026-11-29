@@ -409,5 +409,7 @@ test('update selects the Codex input theme and retires ANSI red, previews withou
   env.ORBIT_INPUT_THEME = 'off';
   assert.equal(apply(false)[0].step, 'input-theme');
   assert.equal(readFileSync(claude, 'utf8'), '{"theme":"light"}\n');
-  assert.equal(readFileSync(codex, 'utf8'), '[tui]\ntheme="chosen"\n');
+  const afterCodex = readFileSync(codex, 'utf8');
+  assert.ok(afterCodex.startsWith('[tui]\ntheme="chosen"\n'), afterCodex);
+  assert.doesNotMatch(afterCodex, /orbit-input/, 'input-theme opt-out keeps operator theme');
 });

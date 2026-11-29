@@ -22,7 +22,7 @@ import { spawnExited } from './helpers/child-status.mjs';
 
 const ORBIT = fileURLToPath(new URL("..", import.meta.url));
 const INSTALL = join(ORBIT, "install.sh");
-const STEPS = ["homebrew", "brew-bundle", "npm-globals", "orbit-deps", "ghostty", "zshrc", "status-line", "claude-plugins", "claude-settings", "context7-mcp", "codex-notifier", "codex-config", "codex-skills", "codex-agents", "projects"];
+const STEPS = ["homebrew", "brew-bundle", "npm-globals", "orbit-deps", "ghostty", "zshrc", "status-line", "claude-plugins", "claude-settings", "context7-mcp", "codex-notifier", "codex-config", "codex-skills", "codex-agents", "codex-hooks", "projects"];
 // projects is ok on a machine with no adopted project: the steps that change something on a first run
 const FIRST_RUN_SETS = STEPS.slice(1).filter((s) => s !== "projects");
 

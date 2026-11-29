@@ -66,7 +66,7 @@ worktree still reads as untouched. A failed write is one stderr line: the brief 
 | Harness | `pack_delivery` | How the session gets the pack |
 |---|---|---|
 | Claude | `hook` | `plugin/hooks/pack-delivery.mjs`, below |
-| Codex | `prose` | Codex has no hooks: the brief and the Orbit-managed block in `~/.codex/AGENTS.md` tell it to re-read `.orbit/pack.md` before every push and after any context summary |
+| Codex | `prose` (+ user hooks) | `install.sh` (`codex-hooks`) installs `SessionStart` and `PreCompact` hooks (`codex/hooks/`) into `~/.codex/hooks.json` to inject `.orbit/pack.md` and write `.orbit/checkpoint.md`; the brief and `~/.codex/AGENTS.md` keep the re-read instruction as fallback |
 | Mirror | `prepend` | the whole pack starts its one `mirror exec` turn, with nothing to re-read |
 
 The hook acts only in a worktree that has `.orbit/pack.md`, and always exits 0:
