@@ -2,7 +2,7 @@
 id: T-MW0M9CJ9YSMX
 title: Launch the design-map consultation A/B on the next program and fill its outcomes record
 type: T
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 kind: docs

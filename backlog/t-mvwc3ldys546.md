@@ -3,7 +3,7 @@ id: T-MVWC3LDYS546
 title: "Canonical layer: resolve remaining structural flags for the study sources"
 type: T
 kind: feature
-status: DEFERRED
+status: WONTFIX
 owner: agent
 stream: implement
 points: 5

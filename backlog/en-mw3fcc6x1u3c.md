@@ -2,7 +2,7 @@
 id: EN-MW3FCC6X1U3C
 title: Re-point the design-map consultation A/B cohort from the next program to task ids read at headless dispatch
 type: EN
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: feature

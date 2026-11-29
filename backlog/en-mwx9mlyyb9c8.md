@@ -2,7 +2,7 @@
 id: EN-MWX9MLYYB9C8
 title: "Cut what the design-map server's node process holds after a search: the section index, entry bytes and the load's high-water"
 type: EN
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: refactor

@@ -35,16 +35,14 @@ spec:
     - { kind: path, ref: .github/workflows/test.yml }
     - { kind: path, ref: .github/workflows/version.yml }
     - { kind: path, ref: .github/workflows/full-run-watch.yml }
-    - { kind: path, ref: .github/workflows/design-map-pr.yml }
     - { kind: path, ref: tests/ci-workflow.test.mjs }
   outputs:
-    - { kind: path, ref: .github/workflows/test.yml, ac: [AC1] }
+    - { kind: path, ref: .github/workflows/test.yml, ac: [AC1, AC2] }
     - { kind: path, ref: .github/workflows/version.yml, ac: [AC1] }
     - { kind: path, ref: .github/workflows/full-run-watch.yml, ac: [AC1] }
-    - { kind: path, ref: .github/workflows/design-map-pr.yml, ac: [AC1] }
-    - { kind: path, ref: tests/ci-workflow.test.mjs, ac: [AC1] }
+    - { kind: path, ref: tests/ci-workflow.test.mjs, ac: [AC1, AC2] }
   effects:
-    writes: [".github/workflows/test.yml", ".github/workflows/version.yml", ".github/workflows/full-run-watch.yml", ".github/workflows/design-map-pr.yml", "tests/ci-workflow.test.mjs"]
+    writes: [".github/workflows/test.yml", ".github/workflows/version.yml", ".github/workflows/full-run-watch.yml", "tests/ci-workflow.test.mjs"]
     changes: [ci-workflow]
   capabilities:
     required: [node-tests]
@@ -53,11 +51,11 @@ spec:
   complexity: small
 ---
 
-Every GitHub Actions run currently emits deprecation annotations because `.github/workflows/{test,version,full-run-watch,design-map-pr}.yml` pin `actions/checkout@v4`, `actions/setup-node@v4`, and `actions/upload-artifact@v4` (Node 20 runtime forced onto Node 24).
+Every GitHub Actions run currently emits deprecation annotations because `.github/workflows/{test,version,full-run-watch}.yml` pin `actions/checkout@v4`, `actions/setup-node@v4`, and `actions/upload-artifact@v4` (Node 20 runtime forced onto Node 24).
 
 ## What to build
 
-- Check the latest Node 24-native major tags for `actions/checkout`, `actions/setup-node`, and `actions/upload-artifact` and update all 20 occurrences across `.github/workflows/test.yml`, `.github/workflows/version.yml`, `.github/workflows/full-run-watch.yml`, and `.github/workflows/design-map-pr.yml`.
+- Check the latest Node 24-native major tags for `actions/checkout`, `actions/setup-node`, and `actions/upload-artifact` and update all occurrences across `.github/workflows/test.yml`, `.github/workflows/version.yml`, and `.github/workflows/full-run-watch.yml` (`.github/workflows/design-map-pr.yml` was retired in PR #9).
 - Verify `tests/ci-workflow.test.mjs` (including `actions/checkout` `fetch-depth: 0` assertions and `upload-artifact` assertions) still matches and add a pin refusing Node 20 `@v4` action pins.
 - Confirm the PR's GitHub Actions run completes without the Node 20 deprecation warning annotation.
 

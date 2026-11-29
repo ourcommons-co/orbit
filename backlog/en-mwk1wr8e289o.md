@@ -2,14 +2,14 @@
 id: EN-MWK1WR8E289O
 title: "Morse: a managed Mirror path (ACP) that follows the Codex app-server integration"
 type: EN
-status: DEFERRED
+status: WONTFIX
 owner: agent
 stream: implement
 kind: feature
 points: 8
 depends_on:
   - EN-MWK1WK3VX0R0
-blocked_reason: "Deferred until the Codex app-server integration is qualified on the installed client; it is the pattern this follows."
+blocked_reason: null
 created: 2026-11-17
 origin: { by: operator }
 acceptance_criteria:

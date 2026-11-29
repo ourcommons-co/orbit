@@ -3,7 +3,7 @@ id: T-MVWH9ZD52U86
 title: Report empty heading references in canonical corpus residual flags
 type: BF
 kind: bugfix
-status: DEFERRED
+status: WONTFIX
 owner: agent
 stream: implement
 points: 3

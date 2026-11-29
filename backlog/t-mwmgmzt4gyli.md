@@ -2,7 +2,7 @@
 id: T-MWMGMZT4GYLI
 title: Verify the quick terminal's Morse console live in Ghostty
 type: T
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 kind: feature

@@ -3,7 +3,7 @@ id: T-MVUWA6LTM8DF
 title: Fix Aristotle's Ghostty input text targets for split and launch
 type: BF
 kind: bugfix
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 points: 3
