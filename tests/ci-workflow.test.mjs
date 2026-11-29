@@ -320,7 +320,7 @@ test('reuse-verified is a step of ci-ok, after its verdict, printing the carried
   const r = spawnExited('bash', ['-e', '-c', marker.run], { encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_STEP_SUMMARY: summary, PROOF: JSON.stringify(p) } }); // path-allow: bash, git and node execute workflow snippets against scratch repositories
   assert.equal(r.status, 0, r.stderr); assert.deepEqual(JSON.parse(r.stdout), p);
   const upload = wf.jobs.scope.steps.find(s => s.with?.name === 'tested-tree');
-  assert.equal(upload?.uses, 'actions/upload-artifact@v4'); assert.equal(upload?.with?.overwrite, true);
+  assert.equal(upload?.uses, 'actions/upload-artifact@v7'); assert.equal(upload?.with?.overwrite, true);
   assert.equal(upload?.if, "github.event_name == 'pull_request'");
 });
 
@@ -973,7 +973,7 @@ test('NF-MV9GSKK3617S: the acceptance-evidence audit runs after the suite on Ubu
     assert.ok(!s['continue-on-error']);
     assert.doesNotMatch(s.if, /failure\(\)|always\(\)/);
   }
-  assert.equal(steps[upload].uses, 'actions/upload-artifact@v4');
+  assert.equal(steps[upload].uses, 'actions/upload-artifact@v7');
   assert.deepEqual(steps[upload].with, { name: 'acceptance-evidence', path: 'acceptance-evidence.json' });
   // The audit reads its own environment as the suite's: the suite step sets none, and nothing on the job or
   // workflow sets a variable a criterion may require unset.
@@ -1110,6 +1110,24 @@ test('timing log capture preserves runner failure and the advisory writes unavai
 
 test('scope job no longer runs the retired design-map PR record lint', () => {
   assert.equal(wf.jobs.scope.steps.find(s => s.name === 'lint design-map PR record'), undefined);
+});
+
+test('CH-MX04OIV660DS: workflow actions use Node 24-native majors with no Node 20 @v4 pins', () => {
+  const dir = join(ROOT, '.github/workflows');
+  const files = readdirSync(dir).filter(f => f.endsWith('.yml') || f.endsWith('.yaml')).sort();
+  assert.ok(files.length >= 3, 'expected test, version, and full-run-watch workflows');
+  for (const file of files) {
+    const raw = readFileSync(join(dir, file), 'utf8');
+    assert.doesNotMatch(raw, /uses:\s*actions\/(?:checkout|setup-node|upload-artifact)@v[1-4]\b/,
+      `${file}: refuses Node 20 @v4 (or older) GitHub Action pins`);
+    const parsed = parse(raw);
+    for (const [jobName, job] of Object.entries(parsed.jobs ?? {})) {
+      for (const step of job.steps ?? []) {
+        const m = /^actions\/(checkout|setup-node|upload-artifact)@v(\d+)$/.exec(step.uses ?? '');
+        if (m) assert.ok(Number(m[2]) >= 6, `${file} ${jobName}: ${step.uses} must be Node 24-native (>= v6)`);
+      }
+    }
+  }
 });
 
 test('backlog.preflight and lint cover every backlog CI check', () => {
