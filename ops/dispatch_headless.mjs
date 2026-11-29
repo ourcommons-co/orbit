@@ -125,9 +125,11 @@ const OFFLINE_CONFIG = { 'sandbox_workspace_write.network_access': false, 'sandb
  * The provider's argv: print mode with its event stream on stdout, the permission flags, then the brief. A routed
  * launch (`route`, from a Router decision) adds its adapter's arguments before the brief; an unrouted one is unchanged.
  */
-export function providerArgs(provider, { brief, runDir, flags = [], session = randomUUID(), route = null, childArgs = [] }) {
+export function providerArgs(provider, { brief, runDir, flags = [], session = randomUUID(), route = null, childArgs = [], strictMcp = false }) {
   const routed = adapter(provider, route)?.args ?? [];
-  if (provider === 'claude') return ['-p', '--output-format', 'stream-json', '--verbose', '--session-id', session, ...flags, ...routed, brief];
+  const hasMcp = flags.some((f) => f === '--mcp-config' || f === '--strict-mcp-config' || String(f).startsWith('--mcp-config='));
+  const mcpArgs = strictMcp && !hasMcp ? ['--strict-mcp-config', '{"mcpServers":{}}'] : [];
+  if (provider === 'claude') return ['-p', '--output-format', 'stream-json', '--verbose', '--session-id', session, ...mcpArgs, ...flags, ...routed, brief];
   if (provider === 'codex' && route?.sandbox === 'workspace-write') {
     if (flags.length) throw new Error('bounded Codex launch has incompatible explicit flags');
     flags = ['--sandbox', 'workspace-write', '-c', 'approval_policy="never"', ...Object.entries(OFFLINE_CONFIG).flatMap(([key, value]) => ['-c', `${key}=${JSON.stringify(value)}`])];
@@ -738,7 +740,8 @@ function monitorActivated(runDir, release) {
     writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ code, signal, ended })}\n`);
     completeWorker(runDir, run, brief, { code, signal, usage: actuals?.usage, paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, env });
   };
-  const argv = providerArgs(run.provider, { brief, runDir, flags: run.flags ?? [], childArgs: run.child_caps?.args ?? [], route: run.route ?? null, ...(run.session ? { session: run.session } : {}) });
+  const strictMcp = Boolean(process.env.ORBIT_DRAIN_ID && process.env.ORBIT_ALLOW_MCP !== '1');
+  const argv = providerArgs(run.provider, { brief, runDir, flags: run.flags ?? [], childArgs: run.child_caps?.args ?? [], route: run.route ?? null, strictMcp, ...(run.session ? { session: run.session } : {}) });
   const child = spawn(run.provider, argv,
     { cwd: run.worktree, env, stdio: ['ignore', out, err] });
   child.on('error', (e) => { if (!done) writeFileSync(join(runDir, 'stderr.log'), `dispatch: could not start ${run.provider}: ${e.message}\n`, { flag: 'a' }); finish(127, null); });

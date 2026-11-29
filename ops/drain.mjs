@@ -80,6 +80,8 @@ import { handOut as defaultHandOut } from './hand_out.mjs';
 import { readiness } from './readiness.mjs';
 import { publishRoutes } from './drain_routes.mjs';
 import { GEMINI_PROFILES, listRuns, pinnedProfileReady, runOver } from './dispatch_headless.mjs';
+import { checkWellScoped } from '../lib/task-readiness.mjs';
+import { quarantineClosure } from '../lib/tripwires.mjs';
 
 // SIGHUP is a closed terminal tab; use the same signals for setup and cleanup.
 const DRAIN_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
@@ -144,16 +146,22 @@ export const incompleteFields = (row, options) => readiness(row, options).reason
  * @returns {Map<string, {id, state, step?: string, reasons: {code, detail}[], prs?: object[]}>}
  */
 export function classify({ scope, rows, statusOf, attempts = [], holds = () => [], prs = { error: null, open: () => [] }, merged = () => null, refusals = () => 0,
-  planHolds = () => null, requireSpec = false, now = Date.now(), prWaitMs = DEFAULTS.prWaitMinutes * 60_000, rule = defaultHandOut, maxRefusals = DEFAULTS.refusals,
+  planHolds = () => null, quarantined = null, requireSpec = false, now = Date.now(), prWaitMs = DEFAULTS.prWaitMinutes * 60_000, rule = defaultHandOut, maxRefusals = DEFAULTS.refusals,
   landing = { authority: null, running: false } } = {}) {
   const ids = [...scope.members, ...scope.folded, ...(scope.kept ?? [])], inScope = new Set(ids);
   const byId = new Map(rows.map((r) => [r.id, r]));
+  const qMap = quarantined ? quarantineClosure(quarantined, rows) : new Map();
   const out = new Map();
   const set = (id, state, reasons = [], extra = {}) => out.set(id, { id, state, reasons, ...extra });
   for (const id of ids) {
     const row = byId.get(id) ?? null;
     if (!row) { set(id, 'blocked', [{ code: 'not_found', detail: 'in neither the backlog folder nor its archive' }]); continue; }
     if (row.status === 'DONE') { set(id, 'landed'); continue; }
+    if (qMap.has(id)) {
+      const q = qMap.get(id);
+      set(id, 'blocked', [{ code: 'quarantined', detail: q.reason }], { step: 'quarantine' });
+      continue;
+    }
     const mine = attempts.filter((a) => a.task === id && COUNTED.has(a.outcome));
     // A row still at `launching` is a dispatch that may yet start its run (the loop was killed mid-launch).
     if (mine.some((a) => a.outcome === 'live') || attempts.some((a) => a.task === id && a.outcome === 'launching')) { set(id, 'running'); continue; }
@@ -1306,8 +1314,23 @@ export async function main(argv, env = process.env, deps = {}) {
     }
 
     let launched = 0;
+    const launchedWrites = [];
     for (const task of judged.order) {
       if (live() + launched >= args.limits.workers || interrupted || existsSync(join(dir, 'STOP'))) break;
+      // Write-set disjointness & BARRIER_FILES serialization against live workers (lib/task-readiness.mjs).
+      const row = facts.ledger.all.find((r) => r.id === task);
+      if (row?.spec?.effects?.writes?.length) {
+        const activeWrites = [
+          ...attempts.rows().filter((a) => a.outcome === 'live' || a.outcome === 'launching').map((a) => ({
+            task: a.task,
+            writes: facts.ledger.all.find((r) => r.id === a.task)?.spec?.effects?.writes ?? [],
+          })),
+          ...launchedWrites,
+        ];
+        const scoped = checkWellScoped(row, { liveWrites: activeWrites, liveCount: live() + launched, harness: ctx.limits.provider });
+        const deferReason = scoped.reasons.find((r) => r.code === 'write_overlap' || r.code === 'barrier_serialization');
+        if (deferReason) continue;
+      }
       // Paid readiness before each Gemini launch: hold while own runs hold the ceiling, stop when nothing is live or the bound expired.
       const profileCheck = checkProfileReady(ctx);
       if (!profileCheck.ok && (profileCheck.code === 'paid_ceiling' || profileCheck.code === 'paid_bound')) {
@@ -1336,7 +1359,11 @@ export async function main(argv, env = process.env, deps = {}) {
       ctx.atPhase('prelaunch', task);
       const ok = await launch(ctx, { task, facts, attempts, refusals, grant, log, say, prOfDone, replan: plan.replan, capacity: { load: load.verdict, ci: ci.verdict } });
       lastLaunch = Date.now();
-      if (ok) launched++;
+      if (ok) {
+        launched++;
+        const w = row?.spec?.effects?.writes;
+        if (Array.isArray(w) && w.length) launchedWrites.push({ task, writes: w });
+      }
     }
     if (paidStop) {
       if (!live()) { endedBy = 'paid-bound'; break; }
@@ -1412,8 +1439,10 @@ async function launch(ctx, { task, facts, attempts, refusals, grant, log, say, p
 
   // ORBIT_ADMISSION_BY: the dispatch admits this launch under the lock Morse's launches share (lib/morse/admission.mjs),
   // so a task Morse started meanwhile is refused rather than started twice. The drain keeps its own worker count.
+  const taskRow = facts.ledger.all.find((x) => x.id === task);
+  const needsMcp = Array.isArray(taskRow?.spec?.capabilities?.required) && taskRow.spec.capabilities.required.some((c) => /mcp|browser/i.test(String(c)));
   const dispatchArgs = ['dispatch', task, '--headless', '--provider', ctx.limits.provider, ...(ctx.limits.profile ? ['--profile', ctx.limits.profile] : []), '--note', note];
-  const r = await run(ctx.orbit, dispatchArgs, { cwd: ctx.main, env: { ...ctx.childEnv, ORBIT_DRAIN_PLAN: plan, ORBIT_ADMISSION_BY: 'drain' } });
+  const r = await run(ctx.orbit, dispatchArgs, { cwd: ctx.main, env: { ...ctx.childEnv, ORBIT_DRAIN_PLAN: plan, ORBIT_ADMISSION_BY: 'drain', ...(needsMcp ? { ORBIT_ALLOW_MCP: '1' } : {}) } });
   // The launch's own line names the run (dispatch_headless.mjs: "run=<run> pid=<pid> log=<folder>"); the run folders
   // are read either way, so a dispatch that said nothing, or failed after starting one, is still found.
   const named = /^run=(\S+) pid=\d+ log=(.+)$/m.exec(r.stdout); // safety-allow: regular-expression match, no child process

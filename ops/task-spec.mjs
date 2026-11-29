@@ -12,8 +12,9 @@ import { coversOf } from './kind-gaps.mjs';
 export const CATALOGUE_FILE = fileURLToPath(new URL('../templates/capabilities.yaml', import.meta.url));
 export const REF_KINDS = Object.freeze(['path', 'interface', 'fixture', 'doc']);
 export const TIER_HINTS = Object.freeze(['cheap', 'standard', 'frontier']);
+export const AUTONOMY_MODES = Object.freeze(['strict-execute', 'bounded-adapt', 'challenge-first']);
 const PROVIDED_BY = ['machine', 'route'];
-const FIELDS = ['inputs', 'outputs', 'effects', 'capabilities', 'consequence', 'complexity'];
+const FIELDS = ['inputs', 'outputs', 'effects', 'capabilities', 'consequence', 'complexity', 'autonomy', 'constraints', 'verified_at'];
 // Missing blocks become lint errors only for tasks minted from this date; readiness has no date exemption.
 export const SPEC_LINT_ROLLOUT = '2026-11-27';
 
@@ -106,6 +107,9 @@ export function specErrors(fm, { catalogue = CATALOGUE, open = true } = {}) {
   const unfilled = (v) => (v === UNFILLED ? 'the starter is unfilled: ' : '');
   if (spec.consequence !== undefined && !CONSEQUENCES.includes(spec.consequence)) err(`spec.consequence: ${unfilled(spec.consequence)}one of ${CONSEQUENCES.join(', ')}`);
   if (spec.complexity !== undefined && !SPEC_COMPLEXITIES.includes(spec.complexity)) err(`spec.complexity: ${unfilled(spec.complexity)}one of ${SPEC_COMPLEXITIES.join(', ')}`);
+  if (spec.autonomy !== undefined && !AUTONOMY_MODES.includes(spec.autonomy)) err(`spec.autonomy: one of ${AUTONOMY_MODES.join(', ')}`);
+  if (spec.constraints !== undefined && !(Array.isArray(spec.constraints) && spec.constraints.every(nonEmpty))) err('spec.constraints: a list of non-empty strings');
+  if (spec.verified_at !== undefined && !(typeof spec.verified_at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(spec.verified_at))) err('spec.verified_at: YYYY-MM-DD date');
 
   if (open) {
     for (const id of unknownCapabilities(spec, catalogue)) err(`spec.capabilities.required: ${id} is not in templates/capabilities.yaml`);

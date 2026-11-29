@@ -23,7 +23,7 @@ pre-flight apply:
 - `authorisation.merge` other than `lander`, `authorisation.migrations` other than `none`, or
   `authorisation.mint` other than `none` (found work is listed for the operator, not minted unattended).
 - `limits.budget_usd_per_agent` above 50, `limits.unit_cap` above 10, `limits.wall_clock_hours` above 24,
-  `handover.pct` above 60, `limits.ack_timeout_minutes` above 10 or `limits.hang_minutes` above 60.
+  `handover.pct` above 35, `limits.ack_timeout_minutes` above 10 or `limits.hang_minutes` above 60.
 
 ## Never, under any grant
 
