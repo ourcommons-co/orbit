@@ -22,7 +22,7 @@ import { spawnExited } from './helpers/child-status.mjs';
 
 const ORBIT = fileURLToPath(new URL("..", import.meta.url));
 const INSTALL = join(ORBIT, "install.sh");
-const STEPS = ["homebrew", "brew-bundle", "npm-globals", "orbit-deps", "ghostty", "zshrc", "status-line", "claude-plugins", "claude-settings", "context7-mcp", "codex-notifier", "codex-config", "codex-skills", "codex-agents", "projects"];
+const STEPS = ["homebrew", "brew-bundle", "npm-globals", "orbit-deps", "ghostty", "zshrc", "status-line", "claude-plugins", "claude-settings", "context7-mcp", "codex-notifier", "codex-config", "codex-skills", "codex-agents", "codex-hooks", "projects"];
 // projects is ok on a machine with no adopted project: the steps that change something on a first run
 const FIRST_RUN_SETS = STEPS.slice(1).filter((s) => s !== "projects");
 
@@ -578,4 +578,27 @@ test('input theme opt-out preserves an existing operator palette and both select
   assert.ok(readFileSync(join(m.home, '.codex/config.toml'), 'utf8').includes('[tui]\ntheme = "chosen"\n'));
   assert.equal(readFileSync(join(m.home, '.config/ghostty/config.ghostty'), 'utf8'), ghostty);
   assert.ok(!existsSync(join(m.home, '.codex/themes/orbit-input.tmTheme')));
+});
+
+test('Antigravity plugin: install.sh registers ~/.gemini/config/plugins.json when agy or ~/.gemini is present', t => {
+  const m = machine();
+  t.after(() => rmSync(m.base, { recursive: true, force: true }));
+  // Without agy or ~/.gemini, agy-plugin skips cleanly without creating ~/.gemini.
+  const withoutAgy = run(m, ['--check']);
+  assert.match(line(withoutAgy, 'agy-plugin'), /^\s+ok\s+agy-plugin\s+Antigravity not installed/);
+  assert.equal(existsSync(join(m.home, '.gemini')), false);
+
+  // Once ~/.gemini exists, --check reports would, apply registers Orbit, and repeat runs are ok.
+  mkdirSync(join(m.home, '.gemini'), { recursive: true });
+  const check = run(m, ['--check']);
+  assert.match(line(check, 'agy-plugin'), /^\s+would\s+agy-plugin\s+/);
+  assert.equal(existsSync(join(m.home, '.gemini/config/plugins.json')), false);
+
+  const first = run(m);
+  assert.match(line(first, 'agy-plugin'), /^\s+set\s+agy-plugin\s+/);
+  const plugins = readJson(join(m.home, '.gemini/config/plugins.json'));
+  assert.deepEqual(plugins.entries, [{ path: join(ORBIT.replace(/\/$/, ''), 'plugin/antigravity') }]);
+
+  const again = run(m);
+  assert.match(line(again, 'agy-plugin'), /^\s+ok\s+agy-plugin\s+/);
 });

@@ -34,6 +34,10 @@
 #   codex-skills    ~/.agents/skills/orbit-mint links to the plugin's shared skill; conflicts are manual
 #   codex-agents    Orbit's operations block in ~/.codex/AGENTS.md (lib/codex-agents.mjs): only the block
 #                   between Orbit's markers is written; an AGENTS.override.md is manual
+#   codex-hooks     Orbit's user hooks in ~/.codex/hooks.json (lib/codex-hooks.mjs): installed-copy and
+#                   rule-bypass guards, worktree claim, yolo rules, pack/checkpoint and inbox delivery
+#   agy-plugin      Orbit's Antigravity plugin registered in ~/.gemini/config/plugins.json when agy or
+#                   ~/.gemini is present (lib/antigravity-plugin.mjs)
 #   input-theme     palette and Codex theme: ORBIT_INPUT_THEME=off preserves operator choices
 #   projects        every adopted project re-applied (orbit adopt --all): the machine hygiene step (Time
 #                   Machine and Spotlight kept out of its worktree folders and ~/.cache/wt-trash, git
@@ -54,7 +58,7 @@ for arg in "$@"; do
   case "$arg" in
     --check) CHECK=1 ;;
     --no-hygiene) NO_HYGIENE=--no-hygiene ;;
-    -h|--help) sed -n '3,44p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,48p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "usage: $0 [--check] [--no-hygiene]" >&2; exit 1 ;;
   esac
 done
@@ -345,6 +349,28 @@ step_codex_agents() {
   esac
 }
 
+step_codex_hooks() {
+  local out status detail
+  if ! have node; then report manual codex-hooks "node not found: brew-bundle installs it, then re-run"; return; fi
+  if [ "$CHECK" = 1 ]; then out=$(node "$ORBIT/lib/codex-hooks.mjs" --check "$ORBIT"); else out=$(node "$ORBIT/lib/codex-hooks.mjs" "$ORBIT"); fi
+  status=${out%%$'\t'*}; detail=${out#*$'\t'}
+  case "$status" in
+    ok|set|would|manual) report "$status" codex-hooks "$detail" ;;
+    *) report FAIL codex-hooks "${detail:-could not install Orbit Codex hooks in ~/.codex/hooks.json}" ;;
+  esac
+}
+
+step_agy_plugin() {
+  local out status detail
+  if ! have node; then report manual agy-plugin "node not found: brew-bundle installs it, then re-run"; return; fi
+  if [ "$CHECK" = 1 ]; then out=$(node "$ORBIT/lib/antigravity-plugin.mjs" --check "$ORBIT"); else out=$(node "$ORBIT/lib/antigravity-plugin.mjs" "$ORBIT"); fi
+  status=${out%%$'\t'*}; detail=${out#*$'\t'}
+  case "$status" in
+    ok|set|would|manual) report "$status" agy-plugin "$detail" ;;
+    *) report FAIL agy-plugin "${detail:-could not register the Orbit Antigravity plugin in ~/.gemini/config/plugins.json}" ;;
+  esac
+}
+
 step_input_theme() {
   if ! have node; then report manual input-theme "node not found: brew-bundle installs it, then re-run"; return; fi
   local out status step detail
@@ -492,6 +518,8 @@ step_codex_notifier
 step_codex_config
 step_codex_skills
 step_codex_agents
+step_codex_hooks
+step_agy_plugin
 step_input_theme
 step_projects
 manual_steps
