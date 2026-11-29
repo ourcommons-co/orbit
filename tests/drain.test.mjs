@@ -485,53 +485,10 @@ test('SIGINT during the initial base fetch unwinds both startup locks before any
   assert.deepEqual(p.calls(), []);
 });
 
-// ── what a drain's end starts: the loop runs for real, its background spawn is recorded and never run ──
-
-test('a drain that ends with the refresh schedule on starts the scheduled project-map refresh, logged to drain-end.log', async (t) => {
-  const p = drainProject(t, { tasks: [{ key: 'a' }] });
-  p.refreshSchedule();
-  const r = await p.recording(['--json']).done;
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(report(r).ended_by, 'drained');
-  const [start, ...more] = p.spawned();
-  assert.deepEqual(more, [], 'one start');
-  assert.equal(start.bin, process.execPath);
-  assert.deepEqual(start.args.slice(1), ['refresh', '--class', 'project', '--scheduled', '--trigger', 'drain-end']);
-  assert.ok(existsSync(start.args[0]), 'the script it starts exists');
-  assert.equal(start.cwd, p.main);
-  assert.equal(start.detached, true, 'it outlives the loop, so it never holds the end up');
-  assert.match(readFileSync(p.endLog, 'utf8'), new RegExp(`drain ${p.en.toLowerCase()} ended \\(drained\\): starting the scheduled project-map refresh`));
-});
-
-test('a drain that ends with the refresh schedule off starts nothing', async (t) => {
-  const p = drainProject(t, { tasks: [{ key: 'a' }] });
-  const r = await p.recording(['--json']).done;
-  assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(p.spawned(), []);
-  assert.equal(existsSync(p.endLog), false);
-});
-
-test('a signal starts no refresh, schedule on: a signal is the restart path', async (t) => {
-  const p = drainProject(t, { tasks: [{ key: 'a' }] });
-  p.refreshSchedule();
-  p.plan({ a: [{ hold: 'release' }] });
-  const loop = p.recording(['--json']);
-  await p.until(() => p.attempts()[0]?.outcome === 'live', 'the launch');
-  loop.child.kill('SIGTERM');
-  const r = await loop.done;
-  p.put('release');
-  assert.equal(report(r).ended_by, 'signal');
-  assert.deepEqual(p.spawned(), []);
-  assert.equal(existsSync(p.endLog), false);
-  // The released agent outlives the signalled loop and commits in its worktree: wait for it to end, or the fixture's
-  // teardown races its writes (ENOTEMPTY removing the worktree).
-  const run = p.attempts().find((a) => a.run_dir)?.run_dir;
-  await p.until(() => run && existsSync(join(run, 'exit.json')), 'the released agent to end');
-});
+// ── drain shutdown on signal ──
 
 test('a closed terminal (SIGHUP) ends the loop with its report', async (t) => {
   const p = drainProject(t, { tasks: [{ key: 'a' }] });
-  p.refreshSchedule();
   p.plan({ a: [{ hold: 'release' }] });
   const loop = p.recording(['--json']);
   await p.until(() => p.attempts()[0]?.outcome === 'live', 'the launch');
@@ -552,64 +509,6 @@ test('a closed terminal (SIGHUP) ends the loop with its report', async (t) => {
   assert.deepEqual(tasksOf(p), ['a'], 'no further launch');
   assert.deepEqual(p.spawned(), []);
   assert.equal(existsSync(p.endLog), false);
-});
-
-test('every end but a signal starts it: STOP, and an initiative that left the base', async (t) => {
-  const stopped = drainProject(t, { tasks: [{ key: 'a' }] });
-  stopped.refreshSchedule();
-  stopped.plan({ a: [{ hold: 'release' }] });
-  const first = stopped.recording(['--json']);
-  await stopped.until(() => stopped.attempts()[0]?.outcome === 'live', 'the launch');
-  writeFileSync(join(stopped.dir, 'STOP'), '');
-  stopped.put('release');
-  const s = await first.done;
-  assert.equal(report(s).ended_by, 'stop');
-  assert.equal(stopped.spawned().length, 1);
-  assert.match(readFileSync(stopped.endLog, 'utf8'), /ended \(stop\)/);
-
-  const gone = drainProject(t, { tasks: [{ key: 'a' }] });
-  gone.refreshSchedule();
-  gone.plan({ a: [{ hold: 'release' }] });
-  const loop = gone.recording(['--json']);
-  await gone.until(() => gone.attempts()[0]?.outcome === 'live', 'the launch');
-  // From a clone of its own: the loop is syncing the main checkout.
-  const clone = join(gone.base, 'elsewhere');
-  gone.git('clone', '-q', '--no-hardlinks', gone.git('-C', gone.main, 'remote', 'get-url', 'origin').trim(), clone); hermeticGit(clone);
-  gone.git('-C', clone, 'rm', '-q', join('backlog', `${gone.en.toLowerCase()}.md`));
-  gone.git('-C', clone, 'commit', '-q', '-m', 'the initiative leaves the base');
-  gone.git('-C', clone, 'push', '-q', 'origin', `HEAD:${gone.config.branches.base}`);
-  const r = await loop.done;
-  gone.put('release');
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /is no longer in the backlog or its archive/);
-  assert.equal(gone.spawned().length, 1);
-  assert.match(readFileSync(gone.endLog, 'utf8'), /ended \(initiative-missing\)/);
-  // Both released agents outlive their loops and commit in worktrees sharing main's .git: wait for each to end, or the
-  // fixture's teardown races their writes (ENOTEMPTY removing main/.git/objects).
-  for (const p of [stopped, gone]) {
-    const run = p.attempts().find((a) => a.run_dir)?.run_dir;
-    await p.until(() => run && existsSync(join(run, 'exit.json')), 'the released agent to end');
-  }
-});
-
-test('a refresh that cannot start never costs the drain its end: the report stands and the loop says so', async (t) => {
-  const p = drainProject(t, { tasks: [{ key: 'a' }] });
-  p.refreshSchedule();
-  const r = await p.recording(['--json'], { DRAIN_SPAWN_FAILS: 'no such file' }).done;
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(report(r).complete, true);
-  assert.equal(p.json('report.json').ended_by, 'drained');
-  assert.match(r.stderr, /project-map refresh not started: no such file/);
-});
-
-test('an unreadable refresh schedule counts as off: nothing starts and the drain ends as it would', async (t) => {
-  const p = drainProject(t, { tasks: [{ key: 'a' }] });
-  p.refreshSchedule('{ not json');
-  const r = await p.recording(['--json']).done;
-  assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(p.spawned(), []);
-  assert.equal(existsSync(p.endLog), false);
-  assert.doesNotMatch(r.stderr, /refresh not started/, 'off, not a failed start');
 });
 
 // ── the rules, over hand-built rows in the shape the ledger gives ──

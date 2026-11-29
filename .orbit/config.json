@@ -11,8 +11,6 @@
         "deps": true
       }
     ] },
-  "projectMap": { "dir": "~/orbit-project-map-live" },
-  "designMap": { "sections": true, "dir": "~/orbit-design-map-live", "log": ".orbit/design-map-queries.jsonl", "embed": { "model": "intfloat/e5-base-v2" }, "rerank": { "model": "cross-encoder/ms-marco-MiniLM-L-6-v2" } },
   "router": {
     "mode": "automatic",
     "policy": "orbit-best-guess-v1",

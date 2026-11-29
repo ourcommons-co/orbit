@@ -73,7 +73,7 @@ regression, and only if it beats both Haiku and the rules on cost per correct ve
 ## The door
 
 Jev answers through a System One door. Orbit reaches every door through one client,
-`lib/gates/systemone-client.mjs`: the design-map rerank ([DESIGN-MAP.md](DESIGN-MAP.md#jev-reranking)) runs on it today,
+`lib/gates/systemone-client.mjs`: the design-map rerank ([DESIGN-MAP.md](DESIGN-MAP.md)) runs on it today,
 and no gate decision does yet ([plans/target-architecture.md](plans/target-architecture.md), section 3). This page is
 the visible half: a Jev that stops answering leaves a search on its fallback order and looks like a map ranking a little
 worse, so Orbit checks the door directly and keeps the last state where you can see it.

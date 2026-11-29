@@ -56,41 +56,6 @@ console.log(JSON.stringify(${reviewer === 'codex' ? "{ type: 'item.completed', i
   });
 }
 
-for (const reviewer of ['codex','claude']) test(`rendered map profile lists and supplies an external corpus to ${reviewer}`,t=>{
-  const root=realpathSync(mkdtempSync(join(tmpdir(),'socrates-map-')));
-  t.after(()=>rmSync(root,{recursive:true,force:true}));
-  const context=join(root,'repo'),corpus=join(root,'map'),bin=join(root,'bin'),ideas=join(root,'ideas');
-  for(const dir of [context,bin,ideas])mkdirSync(dir);
-  const env={PATH:`${bin}:${dirname(process.execPath)}:${process.env.PATH}`,HOME:root,CODEX_HOME:root,ORBIT_IDEAS:ideas,LOG:join(root,'calls')}; // path-allow: git inspects the scratch context with fixture reviewer executables
-  assert.equal(spawnExited('git',['init','-q',context],{env}).status,0);hermeticGit(context);
-  mkdirSync(join(context,'.orbit'));
-  writeFileSync(join(context,'.orbit/config.json'),JSON.stringify({orbit:1,name:'fixture',branches:{base:'main',protected:['main']}}));
-  cpSync(join(ops,'../templates/design-map'),corpus,{recursive:true});
-  const profile=join(context,'.orbit/socrates/design');
-  const render=spawnExited(process.execPath,[join(ops,'design_map.mjs'),'render','profile','--dir',corpus,'--out',profile],{env,encoding:'utf8'});
-  assert.equal(render.status,0,render.stderr);
-  const cli=(...args)=>spawnExited(process.execPath,[join(ops,'socrates.mjs'),...args,'--context',context],{env,encoding:'utf8'});
-  const listing=cli('profiles','--json');assert.equal(listing.status,0,listing.stderr);
-  const listed=JSON.parse(listing.stdout).find(p=>p.name==='design');
-  assert.deepEqual(listed.parts,['practices','examples','corpus']);assert.match(listed.hash,/^[a-f0-9]{64}$/);
-  writeFileSync(join(corpus,'intake.md'),'New reference material.');
-  const changed=cli('profiles','--json');assert.equal(changed.status,0,changed.stderr);
-  assert.equal(JSON.parse(changed.stdout).find(p=>p.name==='design').hash,listed.hash);
-  writeFileSync(join(bin,reviewer),`#!${process.execPath}
-const fs=require('fs'),args=process.argv.slice(2);
-if(args.includes('mcp')) { console.log('[]');process.exit(0); }
-fs.writeFileSync(process.env.LOG,JSON.stringify({args,input:fs.readFileSync(0,'utf8')}));
-console.log(JSON.stringify(${reviewer==='claude'?"{subtype:'success',result:'Map-informed critique.'}":"{type:'item.completed',item:{type:'agent_message',text:'Map-informed critique.'}}"}));
-`);
-  chmodSync(join(bin,reviewer),0o755);
-  const file=join(ideas,'proposal.md');writeFileSync(file,'# Proposed work');
-  const review=cli('--reviewer',reviewer,'--file',file,'--profile','design');assert.equal(review.status,0,review.stderr);
-  const call=JSON.parse(readFileSync(env.LOG,'utf8'));
-  assert.equal(call.args[call.args.indexOf('--add-dir')+1],corpus);
-  assert.ok(call.input.includes(`Reference documents are available read-only under ${corpus}.`));
-  assert.ok(readFileSync(review.stdout.trim(),'utf8').includes(`SHA-256: ${listed.hash}`));
-});
-
 function routedReviewerFixture(t, { workerServer = '', failInventory = false } = {}) {
   const context = makeProject({ patch: c => ({ ...c, router: { mode: 'automatic', policy: POLICY_VERSION } }) });
   t.after(() => rmSync(context, { recursive: true, force: true }));

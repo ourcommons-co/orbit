@@ -96,7 +96,7 @@ and auto-mode rules.
 | `einstein.agentMinutes` | no | Codex Einstein process-group time cap, default `60`; positive, at most `1440`. The launcher terminates the agent and descendant critics at the cap. |
 | `einstein.maxOpenProposals` | no | Positive safe integer, default `10`; scheduled runs skip at this many unqualified pool problems. On-demand runs ignore it. See [Einstein scheduling](EINSTEIN.md#schedule). |
 | `einstein.socratesProfile` | no | Profile for the one cross-provider Socrates critique; omitted means `socrates.defaultProfile`. |
-| `projectMap.dir` | no | External folder for this project's history map and immutable `sources/` snapshot. Required for project intake unless `--sources` is supplied. `~` expands to HOME; configured relative paths resolve from the main checkout. Intake refuses a folder inside the repository. See [Project-history intake](DESIGN-MAP.md#project-history-intake). |
+| `projectMap.dir` | no | External folder for this project's history map and immutable `sources/` snapshot. Required for project intake unless `--sources` is supplied. `~` expands to HOME; configured relative paths resolve from the main checkout. Intake refuses a folder inside the repository. See [Project-history intake](DESIGN-MAP.md). |
 | `projectMap.memory` | no | An optional separate committed memory repository to snapshot. Configured relative paths resolve from the main checkout. Defaults to the project's Orbit memory folder when present; in-repository `memory/**/*.md` topics are also included. Index files are excluded. |
 | `memory.staleMonths` | no | Positive whole months before MEMORY Attention flags a topic as stale, from its committed last change in the memory repo. Default `6`; untracked or locally edited topics are not tagged stale. |
 | `autoMode` | no | `{ "environment": [...], "soft_deny": [...], "allow": [...] }`: Claude Code auto-mode rules for this project. Claude Code reads auto mode only from user settings, so `orbit adopt` writes them into `~/.claude/settings.json` (every adopted project's together), replacing only the rules it wrote before. |
@@ -579,12 +579,12 @@ Keys use `kind:<kind>` (lowercase), `type:<TYPE>` (uppercase), or `flow:brainsto
 
 Each value replaces the whole route for that key; omitted `required` or `onTag` arrays are empty.
 An empty object or two empty arrays clear a route. Other keys retain their defaults. Every domain must be
-one of the [design-map taxonomy values](DESIGN-MAP.md#unit-format); `orbit config check` rejects unknown nested
+one of the [design-map taxonomy values](DESIGN-MAP.md); `orbit config check` rejects unknown nested
 fields, while runtime loading ignores them with the update warning described above.
 Matching routes merge in kind, type, flow order, with duplicates removed. `required` names the default search
 domains; `onTag` suggests extra domains when tags or scope name them. Explicit canonical domain tags can add
 scope beyond the defaults. This stage names domains in the brief pointer; it adds no mandatory consultation.
-See [routing defaults](DESIGN-MAP.md#domain-routing) for the table and optional research/docs behavior.
+See [routing defaults](DESIGN-MAP.md) for the table and optional research/docs behavior.
 Filter CLI results with `orbit design-map search <terms> --domain security --domain performance` (either domain),
 also with `--map`, `--hybrid`, `--rerank` and `--json`. Filtering follows full-corpus fusion and precedes reranking
 and the result limit. Orbit's own config deliberately omits `designMap.routing`: installed copies predating
@@ -594,7 +594,7 @@ this key reject it, so projects should update Orbit before setting an override.
 Relative paths resolve from the main checkout; absolute and `~/` paths are accepted.
 `designMap.log` optionally names a local JSONL query log for the MCP server; it is off when unset.
 Its paths resolve the same way as `dir`. The log records calls, parameters, top-ten candidate ranks and
-scores, latency and a server-session ID; see [Design maps](DESIGN-MAP.md#optional-query-log).
+scores, latency and a server-session ID; see [Design maps](DESIGN-MAP.md).
 Rerun `orbit design-map setup` after changing it to refresh both client registrations.
 `designMap.sections` is a boolean, **off by default**. Set it to `true` to add up to two complete source
 segments alongside the MCP `search` card previews; `get` still reads the full cards on request. The first text
@@ -617,7 +617,7 @@ setting `designMap.sections` to `false` or removing it. CLI search is unchanged.
 `designMap.requirePrRecord` is a boolean, **off by default**. Set it to `true` in a project whose CI lints the
 pull request body's `## Design map` record. The rule-bypass guard then lints the body of a `gh pr create` or
 `gh pr edit` it can read, with the lint CI runs, and refuses a failing record before it is published
-([Design maps](DESIGN-MAP.md#checking-the-pr-consultation-record)). Unset or `false`, the guard reads no body.
+([Design maps](DESIGN-MAP.md)). Unset or `false`, the guard reads no body.
 
 `designMap.embed` optionally configures local embeddings:
 
@@ -668,11 +668,11 @@ The default command uses `python3` and the quoted absolute adapter path. Overrid
 MCP `search`) scored by Jev 1.14 through TypeSafe directly with the key in `TYPESAFE_API_KEY` (or the backend `gates.rerank`
 names, [GATES.md](GATES.md)), falling back to this
 cross-encoder's order whenever Jev cannot answer; the project map is never sent. Only the design-map query and the
-window's candidate passages leave the machine. See [Jev reranking](DESIGN-MAP.md#jev-reranking) for what is sent,
+window's candidate passages leave the machine. See [Jev reranking](DESIGN-MAP.md) for what is sent,
 the fallback and the evidence. Orbit's own config sets it.
 Configuration alone does not enable reranking for a plain CLI search. Brief search pointers include
 `--rerank` with current embeddings. MCP enables resident reranking from its separate trusted runtime
-manifest and ignores project rerank commands; see [the confined runtime setup](DESIGN-MAP.md#local-mcp-server). The command accepts a JSON line `{model,query,texts}`
+manifest and ignores project rerank commands; see [the confined runtime setup](DESIGN-MAP.md). The command accepts a JSON line `{model,query,texts}`
 and returns `{scores}` with one finite number per text, in input order. Texts are the same entry fields as
 embeddings, without embedding-model prefixes. The bundled adapter loads only cached weights on CPU,
 with remote code disabled, and supports repeated lines while keeping one model loaded. Custom commands

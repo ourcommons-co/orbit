@@ -319,12 +319,9 @@ async function chainAfterEnd(options) {
   try { return await chainTick(options); }
   catch (error) { console.error(`program chain: ${error?.message ?? String(error)}`); return { action: 'error', error: error?.message ?? String(error) }; }
 }
-/** The project map's scheduled refresh starts when a program ends (docs/DESIGN-MAP.md); it never holds the end up.
- * The refresh module loads here, not at import, so the chain runtime's own module graph stays as it was. */
-export function programEnded(ctx, { root = repoRoot(), env = process.env, spawn: start } = {}) {
-  const { program } = ctx.state, reason = ctx.state.terminal?.reason;
-  return import('../ops/design_map_refresh.mjs').then(m => m.refreshAfterProgram(mainCheckout(root), { program, reason, env }, { spawn: start }))
-    .catch(error => console.error(`program end: project-map refresh not started: ${error.message}`));
+/** Post-program hook kept as a clean no-op after project-map refresh retirement (PR-5b). */
+export function programEnded() {
+  return Promise.resolve(false);
 }
 
 export function spawnWaiter({ id, generation, env }) {

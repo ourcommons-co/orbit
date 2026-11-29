@@ -62,8 +62,6 @@ const RAW_SPAWNS = {
   'child-status.test.mjs': [4, "signal and ENOENT reproductions, plus explicit exited pass-through"],
   'ci-workflow.test.mjs': [4, "optional ShellCheck ENOENT probes; started children pass through exited"],
   'config.test.mjs': [4, "availability probes, delays or best-effort cleanup; output or pid only"],
-  'design-map-repair.test.mjs': [2, "output or pid only"],
-  'design-map-setup.test.mjs': [2, "output or pid only"],
   'dispatch-headless.test.mjs': [6, "output or pid only; availability probes"],
   'einstein-schedule.test.mjs': [2, "discarded setup results"],
   'einstein.test.mjs': [2, "discarded setup results"],

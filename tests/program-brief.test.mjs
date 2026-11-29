@@ -6,8 +6,6 @@ import path from 'node:path';
 import { workspace, programBrief } from '../chain/program_brief.mjs';
 import { programFixture } from './helpers/program-fixture.mjs';
 import { loadProject } from '../plugin/lib/config.mjs';
-import { commandHash } from '../ops/design_map_embeddings.mjs';
-import { mapHash, readMap } from '../ops/design_map.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const brief = readFileSync(path.join(root, 'chain/briefs/PROGRAM.md'), 'utf8').replace(/\s+/g, ' ');

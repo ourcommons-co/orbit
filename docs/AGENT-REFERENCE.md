@@ -106,7 +106,7 @@ Quick reference for changing Orbit itself. [AGENTS.md](../AGENTS.md) holds the r
   Refero skill and read-only research, the handoff record (`orbit ui-design handoff init|select|check --task <id>`) and
   the UI evidence record ([UI-DESIGN.md](UI-DESIGN.md)). Not UI-scoped: nothing of this.
 - **Why something is the way it is:** the project map, when the project configures one:
-  `orbit design-map search --map project <terms>` ([Serving the project map](DESIGN-MAP.md#serving-the-project-map)).
+  `orbit design-map search --map project <terms>` ([Serving the project map](DESIGN-MAP.md)).
   Otherwise `git log` on the file and the closed task files under `backlog/` (older ones under `backlog/archive/`,
   frozen history).
 - **Every guide:** [the documentation index](README.md).

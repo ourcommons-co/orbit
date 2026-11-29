@@ -1129,7 +1129,7 @@ function liveLoop(meta, initiative) {
  * schedule is on, in the background, never holding the end up. A signal is the restart path, so it starts nothing.
  * The refresh module loads here, not at import, so a fault in it can only cost this start.
  */
-async function drainEnded({ id, main, env }, endedBy, say, deps, attempts = null) {
+async function drainEnded({ id, main, env }, endedBy, say, _deps, attempts = null) {
   if (endedBy === 'signal') return;
   if (attempts) {
     try {
@@ -1138,10 +1138,6 @@ async function drainEnded({ id, main, env }, endedBy, say, deps, attempts = null
       if (rows.length) reconcileDrain(main, rows, { env });
     } catch (e) { say(`post-exit reconciliation skipped: ${e.message}`); }
   }
-  try {
-    const { refreshAfterDrain } = await import('./design_map_refresh.mjs');
-    refreshAfterDrain(main, { drain: id, reason: endedBy, env }, deps);
-  } catch (e) { say(`project-map refresh not started: ${e.message}`); }
 }
 
 export async function main(argv, env = process.env, deps = {}) {

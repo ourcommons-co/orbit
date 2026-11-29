@@ -33,12 +33,12 @@ export const FORMAT = 1;
 
 export const DEFAULT_DESIGN_MAP_EMBED = {
   model: "intfloat/e5-base-v2",
-  command: `python3 '${fileURLToPath(new URL('../../ops/design_map_embed.py', import.meta.url)).replaceAll("'", "'\\''")}'`,
+  command: "",
 };
 
 export const DEFAULT_DESIGN_MAP_RERANK = {
   model: "cross-encoder/ms-marco-MiniLM-L-6-v2",
-  command: `python3 '${fileURLToPath(new URL('../../ops/design_map_rerank.py', import.meta.url)).replaceAll("'", "'\\''")}'`,
+  command: "",
   k: 50,
 };
 

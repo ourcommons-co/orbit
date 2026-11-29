@@ -179,7 +179,7 @@ is shown under an unknown pack.
 ## Method
 
 The brief names [the researched method](research/einstein-method.md), and, when the project configures a design
-map, a `## Maps` pointer that puts the project map first ([Serving the project map](DESIGN-MAP.md#serving-the-project-map)).
+map, a `## Maps` pointer that puts the project map first ([Serving the project map](DESIGN-MAP.md)).
 Start with a cheap signal scan,
 then weigh signal strength against recent lens coverage from the ledger. Before probing a candidate,
 check open and archived tasks and previous pool runs, including rejected and refuted hypotheses. The

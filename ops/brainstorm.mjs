@@ -89,11 +89,7 @@ import { cutMintWorktree, slugOf } from './backlog_mint.mjs';
 import { prepareTaskLock } from './backlog_cli.mjs';
 import { landingPaths } from './seedling_land.mjs';
 import { IDEAS_DIR, notePath, renderBrief } from './brainstorm_brief.mjs';
-import { runtimeManifestPath } from './design_map_confined.mjs';
 
-function hasBuiltMap(dir) {
-  try { return lstatSync(join(dir, 'index.json')).isFile(); } catch { return false; }
-}
 function domainArgs(argv) {
   const args = [], domains = [];
   for (let i = 0; i < argv.length; i++) {
@@ -191,36 +187,9 @@ export function socratesServer({ main, ideas, ops = OPS, review }) {
 }
 const isSocrates = (ops) => (t) => t.command === 'node' && (t.args ?? [])[0] === join(ops, 'socrates_mcp.mjs');
 
-// The design map as a seedling's server (design_map_mcp.mjs: search, get and directives, which write only the query
-// log): started by the agent on the host side, outside the shell sandbox, as socrates and supabase-mcp are, so its
-// search has the network and the key and its log is written where every other session writes it.
-export const DESIGN_MAP_SERVER = 'design-map';
-// Codex stops waiting for a tool call after 60 s by default; a cold search with the Jev leg's retries can pass that.
-const DESIGN_MAP_TIMEOUT_SEC = 180;
-
-/**
- * The server for a map folder, as `orbit design-map setup` registers it. Without the manifest in its environment the
- * server falls back to BM25 alone. Codex hands a stdio server only a short list of variables, so the Jev leg's key
- * variable (keyEnv, the project's rerank backend) is named for it, never its value; Claude's server inherits it. The project map and query log follow the
- * project the server runs in: both agents start it in the session's folder, a worktree of the main checkout.
- */
-export function designMapServer({ dir, env = process.env, keyEnv = null }) {
-  const manifest = runtimeManifestPath(env);
-  return {
-    command: 'node', args: ['{ops}/design_map.mjs', 'mcp', '--dir', dir],
-    ...(existsSync(manifest) ? { env: { ORBIT_DESIGN_MAP_RUNTIME: manifest } } : {}),
-    codexEnvVars: keyEnv ? [keyEnv] : [], codexToolTimeoutSec: DESIGN_MAP_TIMEOUT_SEC,
-  };
-}
-
-/**
- * The servers a seedling launches with: the project's, plus the design map when it has a built one. A definition of
- * its own under brainstorm.mcpServers (the opt-in that came first) stands.
- */
-export function seedlingServers(project = {}, { env = process.env } = {}) {
-  const own = project.servers ?? {}, dir = project.designMap?.dir;
-  if (own[DESIGN_MAP_SERVER] || !dir || !hasBuiltMap(dir)) return own;
-  return { ...own, [DESIGN_MAP_SERVER]: designMapServer({ dir, env }) };
+/** The servers a seedling launches with: the project's configured brainstorm.mcpServers. */
+export function seedlingServers(project = {}) {
+  return project.servers ?? {};
 }
 
 /**
@@ -859,10 +828,8 @@ if (isMain(import.meta.url)) {
         checkCodexSeedling({ config: result.config, dir: args.dir, main: args.main, servers, ui: result.ui, uiDesign: project.uiDesign,
           resume: context.source === 'conversation' ? context.session : null });
       }
-      // Save the agent's status before any host step; a failed collection, import or land must not replace it in the tab.
-      const collect = !!project.designMap?.log;
-      if (backlog || collect || tmp) result.command += '; _seedling_agent_status=$?';
-      if (collect) result.command += `; ${['node', join(OPS, 'design_map_maps.mjs'), 'collect-log', '--main', args.main, '--ideas', args.ideas].map(sq).join(' ')}`;
+      // Save the agent's status before any host step; a failed import or land must not replace it in the tab.
+      if (backlog || tmp) result.command += '; _seedling_agent_status=$?';
       if (einstein) {
         const receipt = prepareQualification({ main: args.main, ideas: args.ideas, state: einstein.state, run: einstein.run, note: result.note, worktree: backlog.worktree, session: result.launch });
         const host = ['node', join(OPS, 'einstein_qualify.mjs'), '--main', args.main, '--ideas', args.ideas, '--state', einstein.state, '--receipt', receipt];
@@ -873,7 +840,7 @@ if (isMain(import.meta.url)) {
         result.command += `; ${host.map(sq).join(' ')}`;
       }
       if (tmp) result.command += `; rm -rf -- ${sq(tmp)}`;
-      if (backlog || collect || tmp) result.command += '; (exit "$_seedling_agent_status")';
+      if (backlog || tmp) result.command += '; (exit "$_seedling_agent_status")';
       writeSeedlingHeader({ note: result.note, ideas: args.ideas, main: args.main, topic: args.topic, provider: agent,
         session: result.session, launch: result.launch, backlogWt: backlog?.worktree });
     } catch (e) { console.error(`brainstorm: ${e.message}`); process.exit(1); }
