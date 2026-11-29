@@ -109,11 +109,11 @@ test('preflight passes a prepared worker home, the pinned agy and a key, and rea
   const f = fixture(t);
   assert.deepEqual(preflight(f.selection()), []);
   assert.equal(f.calls().length, 0, 'a version probe is not a launch');
-  assert.equal(AGY_CHECKED.version, '1.5.18');
+  assert.equal(AGY_CHECKED.version, '1.5.20');
   assert.ok(Object.values(AGY_CHECKED.facts).every(v => v === 'observed'), JSON.stringify(AGY_CHECKED.facts));
   assert.equal(AGY_CHECKED.command, 'agy');
-  assert.equal(parseVersion('1.5.18\n'), '1.5.18', 'agy --version prints the bare number');
-  assert.equal(parseVersion('Antigravity CLI v1.5.18 (stable, darwin-arm64)\n'), '1.5.18', 'a packaging label around the number is not another build');
+  assert.equal(parseVersion('1.5.20\n'), '1.5.20', 'agy --version prints the bare number');
+  assert.equal(parseVersion('Antigravity CLI v1.5.20 (stable, darwin-arm64)\n'), '1.5.20', 'a packaging label around the number is not another build');
   assert.equal(parseVersion('command not found'), null);
 });
 
@@ -121,13 +121,13 @@ test('preflight refuses, naming the fix, when agy is missing or is not the check
   const f = fixture(t);
   const missing = preflight(f.selection({ env: { ...f.env, PATH: join(f.base, 'empty') } }));
   assert.deepEqual(codes(missing), ['executable']);
-  assert.match(missing[0].message, /agy is not on the launch PATH.*install Antigravity CLI 1\.5\.18/);
+  assert.match(missing[0].message, /agy is not on the launch PATH.*install Antigravity CLI 1\.5\.20/);
   const notExecutable = preflight(f.selection({ executable: join(f.base, 'calls.log') }));
   assert.deepEqual(codes(notExecutable), ['executable']);
   for (const version of ['1.4.0', '1.5.16', '1.5.17', '1.5.19', 'no version here']) {
     const wrong = preflight(f.selection({ env: { ...f.env, STUB_VERSION: version } }));
     assert.deepEqual(codes(wrong), ['version'], version);
-    assert.match(wrong[0].message, /checked against agy 1\.5\.18.*install that release/, version);
+    assert.match(wrong[0].message, /checked against agy 1\.5\.20.*install that release/, version);
   }
   assert.equal(f.calls().length, 0);
 });
@@ -210,7 +210,7 @@ test('the launch plan is agy -p in stream-json mode with the model, its effort a
   assert.equal(plan.env.AGY_CLI_DISABLE_AUTO_UPDATE, 'true', 'the checked release is kept');
   assert.equal(plan.env.PATH, f.env.PATH);
   // The record a consumer keeps names what was launched and never the key.
-  assert.deepEqual(plan.record, { harness: 'antigravity', version: '1.5.18', provider: 'google', model: MODEL, effort: 'low', permission_mode: 'unattended', worktree: f.worktree, worker_home: f.workerHome });
+  assert.deepEqual(plan.record, { harness: 'antigravity', version: '1.5.20', provider: 'google', model: MODEL, effort: 'low', permission_mode: 'unattended', worktree: f.worktree, worker_home: f.workerHome });
   assert.doesNotMatch(JSON.stringify({ args: plan.args, record: plan.record }), /fixture-key-not-real/);
   // The effort defaults to the one the slug carries, and a time bound is passed through.
   assert.deepEqual(launchPlan(f.selection({ effort: null, printTimeout: '45m' })).args.slice(6), ['--effort', 'low', '--dangerously-skip-permissions', '--print-timeout', '45m']);

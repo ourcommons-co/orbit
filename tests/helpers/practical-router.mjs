@@ -53,7 +53,7 @@ export function fixtureActivation(root, home, { fallbacks, stubs = true, publish
   if (google) prepareGoogleHome({ env, home: homes.google });
   writeFileSync(join(homes.openai, 'auth.json'), JSON.stringify({ tokens: { account_id: 'fixture-only' } }));
   if (deepseek) writeFileSync(join(homes.deepseek, 'models.json'), JSON.stringify(deepseekCatalogue()));
-  const builds = { claude: 'fixture', codex: 'fixture', ...(reflection ? { mirror: 'mirror 0.1.1' } : {}), ...(google ? { antigravity: '1.5.18' } : {}) }, gates = {};
+  const builds = { claude: 'fixture', codex: 'fixture', ...(reflection ? { mirror: 'mirror 0.1.1' } : {}), ...(google ? { antigravity: '1.5.20' } : {}) }, gates = {};
   const future = '2099-01-01T00:00:00Z';
   for (const [h, version] of Object.entries(builds)) {
     if (stubs) writeFileSync(join(bin, h === 'antigravity' ? 'agy' : h), `#!/bin/sh\nif [ "$1" = --version ]; then printf '%s\\n' '${version}'; exit 0; fi\nexit 99\n`, { mode: 0o755 });
