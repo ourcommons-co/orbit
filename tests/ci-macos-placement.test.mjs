@@ -256,24 +256,24 @@ test('ci-ok on a scheduled or requested run accepts exactly the suite scope aske
   assert.equal(check({ ...pr, MACOS_RESULT: 'success' }), 1, 'a macOS job on a pull request is unexpected');
 });
 
-const mainRun = over => ({ id: 60, event: 'push', status: 'completed', conclusion: 'success', createdAt: '2026-11-06T00:00:00Z', jobs: ['ci-ok', ...required.slice(0, 3), 'test-macos-subset'], ...over });
+const mainRun = over => ({ id: 60, event: 'push', status: 'completed', conclusion: 'success', createdAt: '2026-11-06T00:00:00Z', jobs: ['ci-ok', ...required.slice(0, 6), 'test-macos-subset'], ...over });
 const onTip = r => ({ reuse: { enabled: false, state: 'disabled' }, now: '2026-11-06T00:05:00Z', chain: [{ sha: TIP, runs: [r] }] });
 
-test('the reader is green on a main run with the three shards and the subset, and without either it is not', () => {
+test('the reader is green on a main run with the six shards and the subset, and without either it is not', () => {
   assert.equal(judge(onTip(mainRun())).status, 'green');
   assert.equal(judge(onTip(mainRun({ jobs: ['ci-ok', ...required] }))).status, 'green', 'a project, or an older tip, still on test-macos');
   // Facts without a placement are a workflow with no flag: a macOS job stays required. tests/base-verdict.test.mjs has the flag's own cases.
-  assert.equal(judge({ ...onTip(mainRun({ jobs: ['ci-ok', ...required.slice(0, 3)] })), macos: { onLanding: false, state: 'false' } }).status, 'green', 'landing runs no macOS');
-  assert.equal(judge(onTip(mainRun({ jobs: ['ci-ok', ...required.slice(0, 3)] }))).status, 'unknown', 'no macOS evidence');
-  assert.equal(judge(onTip(mainRun({ jobs: ['ci-ok', ...required.slice(0, 2), 'test-macos-subset'] }))).status, 'unknown', 'a missing shard');
+  assert.equal(judge({ ...onTip(mainRun({ jobs: ['ci-ok', ...required.slice(0, 6)] })), macos: { onLanding: false, state: 'false' } }).status, 'green', 'landing runs no macOS');
+  assert.equal(judge(onTip(mainRun({ jobs: ['ci-ok', ...required.slice(0, 6)] }))).status, 'unknown', 'no macOS evidence');
+  assert.equal(judge(onTip(mainRun({ jobs: ['ci-ok', ...required.slice(0, 5), 'test-macos-subset'] }))).status, 'unknown', 'a missing shard');
   assert.equal(judge(onTip(mainRun({ status: 'in_progress', conclusion: null, jobs: [], executing: true }))).status, 'pending');
 });
 
 test('a subset GitHub never placed reads as retryable, and one that ran and failed as red', () => {
-  const jobs = over => [...required.slice(0, 3).map(name => ({ name, status: 'completed', conclusion: 'success' })),
+  const jobs = over => [...required.slice(0, 6).map(name => ({ name, status: 'completed', conclusion: 'success' })),
     { id: 123, name: 'test-macos-subset', status: 'completed', conclusion: 'cancelled', runner_id: 0, steps: [], ...over },
     { name: 'ci-ok', status: 'completed', conclusion: 'failure' }];
-  const failed = (list, annotations) => mainRun({ conclusion: 'failure', jobs: required.slice(0, 3), raw: { jobPages: [{ jobs: list }], macosAnnotations: { jobId: 123, annotations } } });
+  const failed = (list, annotations) => mainRun({ conclusion: 'failure', jobs: required.slice(0, 6), raw: { jobPages: [{ jobs: list }], macosAnnotations: { jobId: 123, annotations } } });
   const notPlaced = [{ annotation_level: 'failure', message: 'The job was not acquired by Runner of type hosted even after multiple attempts' }];
   assert.equal(judge(onTip(failed(jobs(), notPlaced))).status, 'unknown');
   assert.equal(judge(onTip(failed(jobs({ conclusion: 'failure', runner_id: 7, steps: [{ name: 'Set up job' }] }), notPlaced))).status, 'red');
@@ -281,7 +281,7 @@ test('a subset GitHub never placed reads as retryable, and one that ran and fail
 });
 
 test('a red scheduled run on main\'s tip does not turn the reader red, since it reads only push and merge-group runs', () => {
-  const pushJobs = ['ci-ok', ...required.slice(0, 3), 'test-macos-subset'].map(name => ({ name, status: 'completed', conclusion: 'success' }));
+  const pushJobs = ['ci-ok', ...required.slice(0, 6), 'test-macos-subset'].map(name => ({ name, status: 'completed', conclusion: 'success' }));
   const before = { id: 60, head_sha: TIP, event: 'push', status: 'completed', conclusion: 'success', run_attempt: 1, updated_at: '2026-11-06T00:04:00Z' };
   const sh = (cmd, args) => {
     const out = stdout => ({ code: 0, stdout, stderr: '' });

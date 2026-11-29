@@ -40,7 +40,7 @@ docs/CONFIG.md) and its adapter (docs/ADAPTER.md), and everything batch-specific
 Orbit's own workflow (`.github/workflows/test.yml`) runs once per merge commit on `main` and once per push on a
 branch, and merges to `main` are serialised, so at most two `main` runs overlap: the tail of the previous merge's
 run and the new one. A normal pull request runs `scope`, `prescreen` and `ci-ok`: three executed jobs, one at a time. `prescreen` is one Ubuntu runner, bounded at 25 minutes, over what `orbit test affected` selects, every
-changed test file and the floor (docs/REVIEW.md); selection that falls open replaces it with the three Ubuntu shards. The Ubuntu setup installs zsh beside ShellCheck so `static-safety.test.mjs` parses the
+changed test file and the floor (docs/REVIEW.md); selection that falls open replaces it with the six Ubuntu shards. The Ubuntu setup installs zsh beside ShellCheck so `static-safety.test.mjs` parses the
 zsh layer before merge. macOS runs no pull request (`MACOS_ON_PR: 'false'`) and, with `MACOS_ON_LANDING: 'true'`, runs
 the Darwin subset (`test-macos-subset`) on every landing tree (`main` / `land/**` pushes and merge groups) beside the
 Linux matrix, while `test-macos-full` runs the whole suite on the schedule and on request (docs/REVIEW.md). Setting
@@ -62,8 +62,8 @@ execution limits, not queue deadlines or monthly budgets. See the [October cost 
 (tests/ci-macos-placement.test.mjs pins the hosted `macos-latest` placement and evaluates both job conditions over every event.)
 
 Ubuntu setup suspends needrestart during the apt install because the apparmor upgrade on the hosted ubuntu-24.04 image makes it restart php8.3-fpm, which times out after 90 s; nothing the suite uses is restarted, and the step reloads the bwrap profile itself.
-A main push without verified reuse or merge group runs scope, all three Ubuntu shards and `test-macos-subset`, then `ci-ok`:
-six executed jobs in total, at most four at once (five and three if `MACOS_ON_LANDING` is set to `'false'`).
+A main push without verified reuse or merge group runs scope, all six Ubuntu shards and `test-macos-subset`, then `ci-ok`:
+nine executed jobs in total, at most seven at once (eight and six if `MACOS_ON_LANDING` is set to `'false'`).
 Ubuntu shard 1 keeps the named scan, adopt and propagation acceptance
 steps for separate failure labels. Each Ubuntu functional step expands `tests/*.test.mjs` and excludes exactly
 `tests/scan.test.mjs`, `tests/adopt.test.mjs` and `tests/propagation.test.mjs`, which those named steps already run.
@@ -72,7 +72,7 @@ overlap the rest of the suite instead of adding serial work. Suite steps therefo
 per platform. The two isolated performance budgets still run once per OS, on Ubuntu shard 1 and in the full macOS run; their
 `ORBIT_PERF_CHECK` runs of named tests are outside that suite-file count. They run before the functional
 suites and acceptance audit: an interrupted check can leave detached descendants alive after its parent exits.
-The three Ubuntu shards use `tests/helpers/ci-shard.mjs`: sort the remaining current files by descending recorded duration
+The six Ubuntu shards use `tests/helpers/ci-shard.mjs`: sort the remaining current files by descending recorded duration
 (`tests/fixtures/ci-timings.json`), then put each on the lightest shard, including shard 1's recorded fixed overhead
 in that shard's starting load. The separate `shard1_overhead` record is 78 seconds from one observation:
 ordinary unit-2 PR run `39418033060`, Ubuntu shard 1 job `118611813253`, after the
@@ -249,7 +249,7 @@ No checkout sets `ref`. The record's `base_sha` and `head_sha` are that merge's 
 the event payload's, whose base can name an older main than the one GitHub merged onto; a checkout that is not
 exactly a two-parent merge writes no record, so main runs in full.
 
-`MACOS_ON_PR` is `'false'`: a pull request passes `ci-ok` on the pre-screen, or on all three Ubuntu shards when selection
+`MACOS_ON_PR` is `'false'`: a pull request passes `ci-ok` on the pre-screen, or on all six Ubuntu shards when selection
 fell open, with every macOS job skipped. `MACOS_ON_LANDING` is `'true'`: every other non-backlog push and every merge
 group runs the full Linux matrix plus `test-macos-subset`, and `ci-ok` requires the subset to succeed there unless an
 exact-SHA run proved the push (with `MACOS_ON_LANDING: 'false'`, `ci-ok` requires `test-macos-subset` skipped). A value that is neither fails every run, and is never
@@ -258,7 +258,7 @@ read as off. A scheduled or requested run starts only scope and, when scope asks
 backlog, reuse-verified, pre-screen, the matrix (plus the subset where placed), or that full run. A failed scope, inconsistent selection or
 unexpected skip fails the aggregate. Tree reuse still requires a real successful `test-macos` execution on the pull
 request, which no pull request has now, so on Orbit's own pushes only exact-SHA reuse fires; an
-exact-SHA run proves the push on its three shards and `test-macos-subset` (or on its shards alone for older tips with
+exact-SHA run proves the push on its six shards and `test-macos-subset` (or on its shards alone for older tips with
 `MACOS_ON_LANDING: 'false'`), and `chain/base-verdict.mjs` reads that placement from the judged
 commit's own `test.yml` (`node chain/base-verdict.mjs macos-placement --tip <commit>`), never the checkout's: a workflow
 with no flag, one it cannot read, or a flag that is neither value keeps a macOS job required, so a project's own workflow
@@ -458,7 +458,7 @@ and shared by scope and the reader; `gatherProof` collects facts through injecta
 
 | Verdict | Evidence | Gate |
 |---|---|---|
-| `green` | the tip's newest completed successful push or merge-group run executed all three Ubuntu shards, and macOS (`test-macos-subset`, or `test-macos` where a project or an older tip still runs it) unless the tip's own `test.yml` says `MACOS_ON_LANDING: 'false'`; a completed successful main run has reuse-verified and ci-ok; or the shared judge proves sha/tree/tree-backlog reuse | go on |
+| `green` | the tip's newest completed successful push or merge-group run executed all six Ubuntu shards, and macOS (`test-macos-subset`, or `test-macos` where a project or an older tip still runs it) unless the tip's own `test.yml` says `MACOS_ON_LANDING: 'false'`; a completed successful main run has reuse-verified and ci-ok; or the shared judge proves sha/tree/tree-backlog reuse | go on |
 | `pending` | newest main is active without proof, or is executing its own matrix regardless of PR proof; past_bound after 35 minutes by default | poll once a minute; stop with base-pending at the bound |
 | `green` through a version (`via: tag`) | the verdict below was `red`, and on `main` the last eligible version (`orbit version target`, docs/OPS-MENU.md "Orbit's versions") is followed by exactly one red commit, on a first attempt | go on |
 | `red` | newest main failed/timed out/failed to start (except a proven never-acquired macOS runner), or pinned-tip backlog lint or scan failed; unreadable runner-shortage evidence leaves a failed run red | stop with base-red |
@@ -1006,7 +1006,7 @@ that changes run state goes through `orbit chain run` (chain/run.mjs).
    stay outside the heavy slot. Unit agents do not run the full suite locally. Backlog edits (closing the task,
    minting found work) are covered by that run, with no separate lint step: a change under `backlog.dir`
    selects `tests/backlog-lint.test.mjs`, which runs the backlog lint on the checkout.
-2. **Presubmit:** the runner executes the pre-screen, or the full suite across three Ubuntu shards when selection
+2. **Presubmit:** the runner executes the pre-screen, or the full suite across six Ubuntu shards when selection
    fell open, on the pull request; no macOS.
    The required `ci-ok` is the merge gate and the unit's suite-green evidence. Name its run id, final PR head
    SHA and result in the pull request body; pending or superseded runs are not proof. Leave suite-green
@@ -1015,7 +1015,7 @@ that changes run state goes through `orbit chain run` (chain/run.mjs).
    commit. Local criteria are marked normally. A failed run leaves closure unaccepted until repaired or routed.
    On a queued handover the supervisor updates the PR's pending evidence when checks finish; the accepting
    program boundary reconciles final-head run evidence if the supervisor ended first.
-3. **Post-submit:** the main run executes the three Ubuntu shards, unless an exact-SHA run proved the push; the
+3. **Post-submit:** the main run executes the six Ubuntu shards, unless an exact-SHA run proved the push; the
    Darwin subset joins only where `MACOS_ON_LANDING` places it. macOS in full is the scheduled or requested run,
    which every version tag needs (docs/REVIEW.md). This follow-up does not replace the Linux evidence required
    before merge.

@@ -312,7 +312,7 @@ base that cannot be found, runs the matrix. The lander applies the same rule to 
 backlog-only ones at once (docs/LAND.md, "Which batch"). `tests/ci-workflow.test.mjs` runs the scope step for each case.
 
 A push does not repeat what already passed on its commit: exact-SHA reuse takes precedence over tree reuse. When an earlier `push` or
-`merge_group` run on the very commit the push delivered, looked up by `head_sha`, succeeded with all three Ubuntu shards
+`merge_group` run on the very commit the push delivered, looked up by `head_sha`, succeeded with all six Ubuntu shards
 really executed (and the Darwin subset too, where `MACOS_ON_LANDING` places it), `scope` marks the push proven by that
 run and the shards do not run again. That is what makes a fast-forward landing free: the `land/**` run has already tested main's new commit. A
 pull-request run never counts, since it tested its merge ref and not its `head_sha`, and a run that itself reused
@@ -320,7 +320,7 @@ proves nothing, since its shards were skipped. The base verdict alone, walking b
 path, may read the same evidence for an ancestor (`sha-backlog`): the diff from that commit directly to the tip must be
 backlog-only and pass the pinned checks (docs/BATCH.md). Only when no run proves the exact commit does tree reuse, the
 slower and weaker path, get a turn: a pull-request run whose recorded tested tree equals the landed tree and whose
-three Ubuntu shards really executed and succeeded, with the Darwin subset still run on the push where the placement runs it.
+six Ubuntu shards really executed and succeeded, with the Darwin subset still run on the push where the placement runs it.
 Since BF-MWTVSZRV9P0Q those shards are the whole of it only where the judged commit's own workflow places macOS on neither
 pull requests nor landings (`MACOS_ON_PR` and `MACOS_ON_LANDING` both `'false'`); with `MACOS_ON_LANDING` `'true'` (as now) or any placement
 that cannot be read, a pull request without `test-macos` cannot prove the push on Ubuntu alone, so the push runs its matrix and Darwin subset. A pre-screened pull request ran
@@ -333,7 +333,7 @@ macOS is checked after review on GitHub-hosted `macos-latest` runners, in two si
 
 - **The Darwin subset**, job `test-macos-subset`, runs the files `tests/fixtures/darwin-tests.json` lists on every push
   to `main` and `land/**` and in a merge group when `MACOS_ON_LANDING` in `ci-ok`'s env is `'true'` (as now). A landing
-  tree passes `ci-ok` on `scope`, the three Ubuntu shards, and `test-macos-subset`; the base verdict and exact-SHA reuse
+  tree passes `ci-ok` on `scope`, the six Ubuntu shards, and `test-macos-subset`; the base verdict and exact-SHA reuse
   (`chain/base-verdict.mjs`, which reads the flag from the judged commit's own workflow) require both the Ubuntu shards
   and `test-macos-subset` (while older tips with `MACOS_ON_LANDING: 'false'` stay green on Ubuntu alone). To take the
   subset off landing trees, set `MACOS_ON_LANDING` to `'false'` and prefix `test-macos-subset.if` with `false && (...)`.

@@ -14,7 +14,7 @@ import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { required } from './helpers/proof-fixture.mjs';
 
 const TIP = 'e'.repeat(40), TREE = 'b'.repeat(40), PARENT = 'c'.repeat(40), PARENT_TREE = 'd'.repeat(40);
-const SHARDS = required.slice(0, 3), EXECUTED = [...SHARDS, 'test-macos-subset'];
+const SHARDS = required.slice(0, 6), EXECUTED = [...SHARDS, 'test-macos-subset'];
 const NOW = '2026-11-06T09:05:00Z';
 
 /** A settled run on `sha` with the named jobs executed; every job and attempt agrees with it, as the API reports them. */

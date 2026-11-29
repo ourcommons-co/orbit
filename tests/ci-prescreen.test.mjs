@@ -90,7 +90,7 @@ test('one pre-screen job, on a pull request alone, on one Ubuntu runner, within 
 
 test('the Linux matrix runs on a push and a merge group, and on a pull request only when selection falls open', () => {
   assert.deepEqual(wf.jobs.test.strategy.matrix.include.map(e => [e.os, e.shard, e.total]),
-    [['ubuntu-latest', 1, 3], ['ubuntu-latest', 2, 3], ['ubuntu-latest', 3, 3]]);
+    [1, 2, 3, 4, 5, 6].map(shard => ['ubuntu-latest', shard, 6]));
   assert.equal(wf.jobs.test.if, "(github.event_name == 'push' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.scope.outputs.fall_open != 'false')) && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven != 'true'");
   assert.ok('push' in wf.on && 'merge_group' in wf.on);
 });

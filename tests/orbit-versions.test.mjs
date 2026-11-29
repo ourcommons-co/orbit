@@ -89,7 +89,7 @@ test('a version still needs the full macOS suite beyond the landing Darwin subse
   for (const guard of ["workflow_run.event == 'schedule'", "workflow_run.event == 'workflow_dispatch'"]) assert.ok(version.jobs.tag.if.includes(guard), guard);
   assert.doesNotMatch(version.jobs.tag.if, /event == 'push'/, 'a push run, which holds no macOS now, never tags');
   // The gate's own rule over the job lists GitHub gives it: a landing run is the Linux half, the full suite on the commit the other.
-  const shards = ['test (ubuntu-latest, 1)', 'test (ubuntu-latest, 2)', 'test (ubuntu-latest, 3)'];
+  const shards = ['test (ubuntu-latest, 1)', 'test (ubuntu-latest, 2)', 'test (ubuntu-latest, 3)', 'test (ubuntu-latest, 4)', 'test (ubuntu-latest, 5)', 'test (ubuntu-latest, 6)'];
   const landing = [{ name: 'ci-ok', conclusion: 'success' }, ...shards.map(name => ({ name, conclusion: 'success' }))];
   const full = [{ name: 'ci-ok', conclusion: 'success' }, { name: 'test-macos-full', conclusion: 'success' }];
   assert.deepEqual(checksFromJobs(full, landing), { green: true, macos: 'full' });

@@ -259,16 +259,20 @@ test('only a non-backlog push merging the exact head tree skips the matrix', (t)
   }
 });
 
-test('three Ubuntu executions are required by the proof, scope reuse and the reader', t => {
-  const required = ['test (ubuntu-latest, 1)', 'test (ubuntu-latest, 2)', 'test (ubuntu-latest, 3)', 'test-macos'];
+test('six Ubuntu executions are required by the proof, scope reuse and the reader', t => {
+  const required = [
+    'test (ubuntu-latest, 1)', 'test (ubuntu-latest, 2)', 'test (ubuntu-latest, 3)',
+    'test (ubuntu-latest, 4)', 'test (ubuntu-latest, 5)', 'test (ubuntu-latest, 6)',
+    'test-macos',
+  ];
   const f = proofFacts();
   const proof = verdict.judgeProof(f);
   assert.equal(proof.proven, true, proof.reason);
   assert.deepEqual(proof.executions.map(j => j.name), required);
   for (const conclusion of ['missing', 'failure', 'cancelled', 'skipped']) {
     const mutate = facts => {
-      facts.jobPages[0].jobs = facts.jobPages[0].jobs.filter(j => j.name !== required[2]);
-      if (conclusion !== 'missing') facts.jobPages[0].jobs.push({ ...facts.jobPages[0].jobs[1], id: 15, name: required[2], conclusion });
+      facts.jobPages[0].jobs = facts.jobPages[0].jobs.filter(j => j.name !== required[5]);
+      if (conclusion !== 'missing') facts.jobPages[0].jobs.push({ ...facts.jobPages[0].jobs[1], id: 25, name: required[5], conclusion });
       facts.jobPages[0].total_count = facts.jobPages[0].jobs.length;
     };
     const bad = structuredClone(f); mutate(bad);
@@ -278,8 +282,8 @@ test('three Ubuntu executions are required by the proof, scope reuse and the rea
   const run = { id: 55, status: 'completed', conclusion: 'success', jobs: ['ci-ok', ...required] };
   const facts = { reuse: { enabled: false, state: 'disabled' }, chain: [{ sha: f.target.sha, runs: [run] }] };
   assert.equal(verdict.judge(facts).status, 'green');
-  run.jobs = run.jobs.filter(name => name !== required[2]);
-  assert.equal(verdict.judge(facts).status, 'unknown', 'a successful aggregate alone cannot replace shard 3 evidence');
+  run.jobs = run.jobs.filter(name => name !== required[5]);
+  assert.equal(verdict.judge(facts).status, 'unknown', 'a successful aggregate alone cannot replace shard 6 evidence');
 });
 
 // BF-MWTVSZRV9P0Q: where the merged tree's own workflow places macOS on neither pull requests nor landings, scope proves a
@@ -337,7 +341,7 @@ test('CH-MV7I005ZYOSR: Ubuntu shards cover every index and the full macOS run ta
   assert.ok(entries, 'explicit matrix entries avoid multiplying macOS across Ubuntu shards');
   const ubuntu = entries.filter((e) => e.os === 'ubuntu-latest');
   const macos = entries.filter((e) => e.os === 'macos-latest');
-  assert.equal(ubuntu.length, 3, 'three shards share the recorded serial Ubuntu workload');
+  assert.equal(ubuntu.length, 6, 'six shards share the recorded serial Ubuntu workload');
   assert.deepEqual(ubuntu.map((e) => e.shard), Array.from({ length: ubuntu.length }, (_, i) => i + 1));
   assert.ok(ubuntu.every((e) => e.total === ubuntu.length), 'every shard uses the same total');
   assert.deepEqual(macos, []);
@@ -379,7 +383,7 @@ test('suite steps cover every file exactly once per platform; isolated performan
   const current = [...files, 'tests/new-unmeasured.test.mjs'].sort();
   for (const file of current) writeFileSync(join(dir, file), '');
   const argsOf = step => {
-    const script = step.run.replaceAll('${{ matrix.shard }}', '1').replaceAll('${{ matrix.total }}', '3');
+    const script = step.run.replaceAll('${{ matrix.shard }}', '1').replaceAll('${{ matrix.total }}', '6');
     const result = spawnExited('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c',
       `node() { "$SELECTION_NODE" -e 'console.log(JSON.stringify(process.argv.slice(1)))' -- "$@"; };\n${script}`],
     { cwd: dir, env: { ...withoutOrbitEnv(), HOME: dir, SELECTION_NODE: process.execPath }, encoding: 'utf8' });
@@ -765,13 +769,13 @@ test('new files use the active measured median, deleted files never run, and eve
   for (const value of [0, -1, '5', NaN, Infinity]) assert.throws(() => partition(['a', 'b'], { a: value }, 2));
 });
 
-test('recorded timings produce a balanced complete three-shard partition of the current suite', async () => {
+test('recorded timings produce a balanced complete six-shard partition of the current suite', async () => {
   const partition = await shardPartition();
   const timing = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/ci-timings.json'), 'utf8'));
   assert.ok(timing.source.run_id && timing.source.commit, 'timings are traceable to a hosted run');
   const files = readdirSync(join(ROOT, 'tests')).filter(f => f.endsWith('.test.mjs')).map(f => `tests/${f}`).sort();
   const entries = wf.jobs.test.strategy.matrix.include;
-  assert.deepEqual(entries.map(e => [e.shard, e.total]), [[1, 3], [2, 3], [3, 3]]);
+  assert.deepEqual(entries.map(e => [e.shard, e.total]), [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 6]]);
   const shards = partition(files, timing.duration_ms, entries[0].total);
   assert.deepEqual(shards.flatMap(s => s.files).sort(), files);
   const totals = shards.map(s => s.duration_ms);
@@ -816,7 +820,7 @@ test('the recorded shard-1 offset balances the current functional selection and 
   assert.equal(overhead.duration_ms, overhead.observations.reduce((sum, o) => sum + o.duration_ms, 0) / overhead.observations.length);
   const named = new Set(['tests/scan.test.mjs', 'tests/adopt.test.mjs', 'tests/propagation.test.mjs']);
   const files = readdirSync(join(ROOT, 'tests')).filter(f => f.endsWith('.test.mjs')).map(f => `tests/${f}`).filter(f => !named.has(f)).sort();
-  const shards = partition(files, timing.duration_ms, 3, overhead.duration_ms);
+  const shards = partition(files, timing.duration_ms, 6, overhead.duration_ms);
   assert.deepEqual(shards.flatMap(s => s.files).sort(), files);
   const functional = shards.map(s => s.duration_ms);
   const combined = functional.map((ms, i) => ms + (i === 0 ? overhead.duration_ms : 0));
@@ -1083,7 +1087,7 @@ test('timing log capture preserves runner failure and the advisory writes unavai
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const env = { ...withoutOrbitEnv(), HOME: dir, GITHUB_STEP_SUMMARY: join(dir, 'summary') };
   const functional = wf.jobs.test.steps.find(s => s.name === 'Ubuntu functional shard');
-  const script = functional.run.replaceAll('${{ matrix.shard }}', '1').replaceAll('${{ matrix.total }}', '3');
+  const script = functional.run.replaceAll('${{ matrix.shard }}', '1').replaceAll('${{ matrix.total }}', '6');
   assert.match(script, /tee ci-timings.log/);
   // A child standing in for the runner fails after producing output. The runner's
   // explicit bash invocation must retain its exit, rather than tee's success.

@@ -76,7 +76,7 @@ In a yolo session (`orbit yolo rules` prints rules), those rules are the operato
    bash file, run `shellcheck -S warning <file>` (a zsh file: `zsh -n <file>`; ShellCheck does not read zsh). CI gates
    a pull request on a pre-screen: one Ubuntu runner, bounded at 25 minutes, runs the files `orbit test affected`
    selects, every changed test file and the floor (`PRESCREEN_FLOOR` in `ops/test_affected.mjs`). An unmapped runtime
-   file, a change to `.github/workflows/test.yml`, a failed selection or one predicted over `PRESCREEN_BUDGET_MS` falls open to the three Ubuntu shards with zsh
+   file, a change to `.github/workflows/test.yml`, a failed selection or one predicted over `PRESCREEN_BUDGET_MS` falls open to the six Ubuntu shards with zsh
    and ShellCheck installed, which also run the full suite on main pushes without verified tested-tree reuse, on land/**
    pushes and on merge groups. macOS runs no pull request (`MACOS_ON_PR` `'false'`) and, with `MACOS_ON_LANDING` `'true'` in `test.yml`, runs the Darwin
    subset (`tests/fixtures/darwin-tests.json`) on `main`/`land/**` pushes and merge groups; the full macOS suite runs on the schedule and on request and gates every version tag (docs/REVIEW.md);

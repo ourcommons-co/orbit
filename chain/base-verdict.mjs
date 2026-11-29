@@ -17,15 +17,19 @@ export const MATRIX_JOB = 'ci-ok';
 // These tests read task paths from docs, research fixtures or repository discovery, beyond literal ids in tests/.
 export const BACKLOG_INTEGRITY_TESTS = [
   'tests/program-spec.test.mjs', 'tests/program-pm-practice.test.mjs', 'tests/operator-docs.test.mjs',
-  'tests/static-safety.test.mjs', 'tests/design-map-retrieval.test.mjs',
+  'tests/static-safety.test.mjs',
 ];
 export const DEFAULT_BOUND_MINUTES = 35, DEFAULT_DEPTH = 3;
 // How many of main's commits after the last eligible version the gate reads; more than this and a red stays red.
 export const AFTER_TAG_COMMITS = 50;
-export const REQUIRED_JOBS = ['test (ubuntu-latest, 1)', 'test (ubuntu-latest, 2)', 'test (ubuntu-latest, 3)', 'test-macos'];
+export const REQUIRED_JOBS = [
+  'test (ubuntu-latest, 1)', 'test (ubuntu-latest, 2)', 'test (ubuntu-latest, 3)',
+  'test (ubuntu-latest, 4)', 'test (ubuntu-latest, 5)', 'test (ubuntu-latest, 6)',
+  'test-macos',
+];
 // A main run's macOS evidence: the Darwin subset, or the whole suite under the older job name a project may still run.
 export const MAIN_MACOS_JOBS = ['test-macos-subset', 'test-macos'];
-const MAIN_UBUNTU_JOBS = REQUIRED_JOBS.slice(0, 3);
+const MAIN_UBUNTU_JOBS = REQUIRED_JOBS.slice(0, 6);
 // A step of ci-ok, after its verdict, and before that a job of its own: either way a run that took the reuse path.
 const REUSE_MARKER = 'reuse-verified';
 // A pull request's head_sha is not what it tested (GitHub runs its merge ref), so only these runs tested their own commit.

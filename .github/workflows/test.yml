@@ -210,7 +210,7 @@ jobs:
           node --input-type=module -e 'import { BACKLOG_INTEGRITY_TESTS } from "./chain/base-verdict.mjs"; import { spawnSync } from "node:child_process"; const r = spawnSync(process.execPath, ["--test", "--test-reporter=tap", ...BACKLOG_INTEGRITY_TESTS], { stdio: "inherit" }); process.exit(r.status ?? 1);'
   # A pull request's Linux gate: the files `orbit test affected` selects, every changed test file and the floor
   # (PRESCREEN_FLOOR in ops/test_affected.mjs) on one runner. It is not full-suite evidence: chain/base-verdict.mjs
-  # requires the three shards, so the push run on the merge commit runs them.
+  # requires the six shards, so the push run on the merge commit runs them.
   prescreen:
     timeout-minutes: 25
     needs: scope
@@ -251,21 +251,33 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # CH-MVEUZHEKMQSH: greedily assign measured longest files to the lightest of three shards.
+        # Greedily assign measured longest files to the lightest of six shards.
         # Retain per-file timings to compare predictions with actual runner durations.
         include:
           - os: ubuntu-latest
             runner: ubuntu-24.04
             shard: 1
-            total: 3
+            total: 6
           - os: ubuntu-latest
             runner: ubuntu-24.04
             shard: 2
-            total: 3
+            total: 6
           - os: ubuntu-latest
             runner: ubuntu-24.04
             shard: 3
-            total: 3
+            total: 6
+          - os: ubuntu-latest
+            runner: ubuntu-24.04
+            shard: 4
+            total: 6
+          - os: ubuntu-latest
+            runner: ubuntu-24.04
+            shard: 5
+            total: 6
+          - os: ubuntu-latest
+            runner: ubuntu-24.04
+            shard: 6
+            total: 6
     # os names the job (required checks and the lander read it); runner pins the image, as the pre-screen does.
     runs-on: ${{ matrix.runner }}
     steps:
@@ -300,7 +312,7 @@ jobs:
         env:
           ORBIT_PERF_CHECK: '1'
         run: node --test --test-name-pattern='map runs in well under a second' tests/backlog-cli.test.mjs
-      # static-safety.test.mjs discovers every tracked shell script; all three Ubuntu shards have
+      # static-safety.test.mjs discovers every tracked shell script; all six Ubuntu shards have
       # shellcheck and zsh so the PR gate parses the zsh layer too.
       # Ubuntu keeps named acceptance steps; the full macOS run has these files inside its functional suite.
       # Isolated performance budgets run on Ubuntu shard 1 and in the full macOS run; only the Ubuntu suite is sharded.
