@@ -264,12 +264,17 @@ export function planInput(row, drainId) {
     goal: { text: `${row.id}: ${row.title}`.slice(0, 4096), source: { kind: 'task', ref: row.id } }, bindings: [{ kind: 'task', id: row.id }], steps };
 }
 
-/** The limits a drain has reached: [{ kind, detail }]. A limit warns; under --hard it stops launches as STOP does. */
-export function limitsReached({ limits, started, now = Date.now(), spendUsd = 0, members = 0, folded = 0 }) {
+/** The limits a drain has reached: [{ kind, detail }]. A limit warns; under --hard it stops launches as STOP does.
+ * Triple-axis budget enforcement: budget_usd (metered), budget_tokens (all providers including Codex/sub), and wall clock. */
+export function limitsReached({ limits, started, now = Date.now(), spendUsd = 0, spendTokens = 0, members = 0, folded = 0 }) {
   const out = [];
   if (limits.budget_usd != null && spendUsd >= limits.budget_usd) out.push({ kind: 'budget-usd', detail: `spent USD ${spendUsd.toFixed(2)} of ${limits.budget_usd}` });
-  const hours = (now - Date.parse(started)) / 3_600_000;
+  if (limits.budget_tokens != null && spendTokens >= limits.budget_tokens) out.push({ kind: 'budget-tokens', detail: `used ${spendTokens} tokens of ${limits.budget_tokens}` });
+  const elapsedMs = now - Date.parse(started);
+  const hours = elapsedMs / 3_600_000;
   if (limits.wall_clock_hours != null && hours >= limits.wall_clock_hours) out.push({ kind: 'wall-clock-hours', detail: `${hours.toFixed(2)} h since it started, over ${limits.wall_clock_hours}` });
+  const mins = elapsedMs / 60_000;
+  if (limits.budget_wall_minutes != null && mins >= limits.budget_wall_minutes) out.push({ kind: 'budget-wall-minutes', detail: `${mins.toFixed(1)} min since it started, over ${limits.budget_wall_minutes}` });
   if (folded > members) out.push({ kind: 'fold-in', detail: `${folded} folded-in task(s) outnumber the initiative's ${members} member(s)` });
   return out;
 }
@@ -499,7 +504,7 @@ export function noteFor({ drain, task, attempt, grantFile, projectNote = '', lan
 // ── the loop ──
 
 function usage() {
-  return `usage: orbit drain <EN-id> [--workers n] [--provider ${DRAIN_PROVIDERS.join('|')}] [--profile <id>] [--budget-usd n] [--wall-clock-hours n] [--hard] [--land-routes] [--json] | orbit drain <EN-id> --check [--json]`;
+  return `usage: orbit drain <EN-id> [--workers n] [--provider ${DRAIN_PROVIDERS.join('|')}] [--profile <id>] [--budget-usd n] [--budget-tokens n] [--budget-wall-minutes n] [--wall-clock-hours n] [--hard] [--land-routes] [--json] | orbit drain <EN-id> --check [--json]`;
 }
 
 /** Parse the command line: { initiative, limits, check, json, landRoutes } or { error }. */
@@ -507,7 +512,7 @@ export function parseDrain(argv) {
   let o, pos;
   try {
     ({ values: o, positionals: pos } = parseArgs({ args: argv, allowPositionals: true, options: {
-      workers: { type: 'string' }, provider: { type: 'string' }, profile: { type: 'string' }, 'budget-usd': { type: 'string' }, 'wall-clock-hours': { type: 'string' },
+      workers: { type: 'string' }, provider: { type: 'string' }, profile: { type: 'string' }, 'budget-usd': { type: 'string' }, 'budget-tokens': { type: 'string' }, 'budget-wall-minutes': { type: 'string' }, 'wall-clock-hours': { type: 'string' },
       'land-routes': { type: 'boolean' }, hard: { type: 'boolean' }, json: { type: 'boolean' }, check: { type: 'boolean' } } }));
   } catch (e) { return { error: `${e.message}\n${usage()}` }; }
   if (pos.length !== 1) return { error: usage() };
@@ -527,8 +532,18 @@ export function parseDrain(argv) {
     } else if (profile !== null) {
       throw new Error('--profile is only supported with --provider antigravity');
     }
+    const budgetTokens = number('budget-tokens', { whole: true });
+    const budgetWallMinutes = number('budget-wall-minutes');
     return { initiative: String(pos[0]).toUpperCase(), check: Boolean(o.check), json: Boolean(o.json), landRoutes: Boolean(o['land-routes']),
-      limits: { workers: number('workers', { whole: true }) ?? DEFAULTS.workers, provider, ...(profile ? { profile } : {}), budget_usd: number('budget-usd'), wall_clock_hours: number('wall-clock-hours'), hard: Boolean(o.hard) } };
+      limits: {
+        workers: number('workers', { whole: true }) ?? DEFAULTS.workers, provider,
+        ...(profile ? { profile } : {}),
+        budget_usd: number('budget-usd'),
+        ...(budgetTokens != null ? { budget_tokens: budgetTokens } : {}),
+        ...(budgetWallMinutes != null ? { budget_wall_minutes: budgetWallMinutes } : {}),
+        wall_clock_hours: number('wall-clock-hours'),
+        hard: Boolean(o.hard),
+      } };
   } catch (e) { return { error: `${e.message}\n${usage()}` }; }
 }
 
@@ -795,7 +810,24 @@ const evidenceOf = (a) => {
   return { run: a.run, run_dir: a.run_dir, attempt: a.attempt, outcome: a.outcome, exit_code: a.exit_code ?? null, report_back: a.report_back ?? null, ...(said.length ? { inbox: said } : {}), ...(e ?? { evidence: 'none recorded' }),
     ...(a.run_dir ? refusedSkills(join(a.run_dir, 'events.jsonl')) : {}) };
 };
-const spendOf = (attempts) => attempts.rows().reduce((n, a) => n + (Number(a.run_dir ? readJson(join(a.run_dir, 'evidence.json'))?.cost_usd : 0) || 0), 0);
+const spendOf = (attempts) => attempts.rows().reduce((n, a) => {
+  const c = a.run_dir ? readJson(join(a.run_dir, 'evidence.json'))?.cost_usd : null;
+  return n + (typeof c === 'number' && Number.isFinite(c) ? c : 0);
+}, 0);
+
+/** Sum tokens across all attempts (including subscription/Codex runs whose cost_usd is null). */
+export function tokensOf(attempts) {
+  const rows = typeof attempts?.rows === 'function' ? attempts.rows() : Array.isArray(attempts) ? attempts : [];
+  let total = 0;
+  for (const a of rows) {
+    const u = a.run_dir ? readJson(join(a.run_dir, 'evidence.json'))?.usage : null;
+    if (!u || typeof u !== 'object') continue;
+    for (const k of ['input', 'cache_creation', 'cache_read', 'output']) {
+      if (Number.isFinite(u[k]) && u[k] > 0) total += u[k];
+    }
+  }
+  return total;
+}
 
 /** One tick's judgement over the gathered facts: the states, the launch order and what holds each never-launched task. */
 function judge(ctx, facts, attempts, refusals) {
@@ -1078,8 +1110,15 @@ function liveLoop(meta, initiative) {
  * schedule is on, in the background, never holding the end up. A signal is the restart path, so it starts nothing.
  * The refresh module loads here, not at import, so a fault in it can only cost this start.
  */
-async function drainEnded({ id, main, env }, endedBy, say, deps) {
+async function drainEnded({ id, main, env }, endedBy, say, deps, attempts = null) {
   if (endedBy === 'signal') return;
+  if (attempts) {
+    try {
+      const { reconcileDrain } = await import('./reconcile_actuals.mjs');
+      const rows = typeof attempts.rows === 'function' ? attempts.rows() : [];
+      if (rows.length) reconcileDrain(main, rows, { env });
+    } catch (e) { say(`post-exit reconciliation skipped: ${e.message}`); }
+  }
   try {
     const { refreshAfterDrain } = await import('./design_map_refresh.mjs');
     refreshAfterDrain(main, { drain: id, reason: endedBy, env }, deps);
@@ -1205,9 +1244,13 @@ export async function main(argv, env = process.env, deps = {}) {
       }
     }
 
-    const reached = limitsReached({ limits: args.limits, started: meta.started, spendUsd: spendOf(attempts), members: facts.scope.members.length, folded: facts.scope.folded.length });
+    const reached = limitsReached({ limits: args.limits, started: meta.started, spendUsd: spendOf(attempts), spendTokens: tokensOf(attempts), members: facts.scope.members.length, folded: facts.scope.folded.length });
     for (const w of reached) {
-      const limit = w.kind === 'budget-usd' ? args.limits.budget_usd : w.kind === 'wall-clock-hours' ? args.limits.wall_clock_hours : facts.scope.members.length;
+      const limit = w.kind === 'budget-usd' ? args.limits.budget_usd
+        : w.kind === 'budget-tokens' ? args.limits.budget_tokens
+          : w.kind === 'budget-wall-minutes' ? args.limits.budget_wall_minutes
+            : w.kind === 'wall-clock-hours' ? args.limits.wall_clock_hours
+              : facts.scope.members.length;
       const key = `${w.kind}:${limit}:${args.limits.hard ? 1 : 0}`;
       if (warned.has(key)) continue;
       warned.add(key);
@@ -1325,7 +1368,7 @@ export async function main(argv, env = process.env, deps = {}) {
   const c = report.counts;
   process.stdout.write(args.json ? `${JSON.stringify(report, null, 2)}\n`
     : `drain ${id} ${report.complete ? 'complete' : 'not complete'} (${endedBy}): ${c.landed} landed, ${c.blocked} blocked, ${c.failed} failed, ${c.pending} pending\n${join(dir, 'REPORT.md')}\n`);
-  await drainEnded(ctx, endedBy, say, deps);
+  await drainEnded(ctx, endedBy, say, deps, attempts);
   return report.complete ? 0 : 1;
   } finally {
     updateFreeze?.release(); releaseActivation(); releaseStartup();

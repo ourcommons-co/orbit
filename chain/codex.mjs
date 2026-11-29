@@ -61,15 +61,24 @@ export function measureCodex(text, window = null) {
   return result;
 }
 
-/** Exact thread ID only: never pick another worker's newest rollout in a shared checkout. */
+/** Exact thread ID only: never pick another worker's newest rollout in a shared checkout. Scans primary and worker homes. */
 export function codexTranscript(session, env = process.env) {
   if (!/^[0-9a-f-]{36}$/i.test(session)) return null;
-  const root = env.OPS_CODEX_SESSIONS || path.join(env.CODEX_HOME || path.join(env.HOME || homedir(), '.codex'), 'sessions');
+  const home = env.HOME || homedir();
+  const roots = [env.OPS_CODEX_SESSIONS || path.join(env.CODEX_HOME || path.join(home, '.codex'), 'sessions')];
+  const workersDir = path.join(home, '.orbit', 'router', 'workers');
   try {
-    for (const name of readdirSync(root, { recursive: true })) {
-      if (name.endsWith(`-${session}.jsonl`)) return path.join(root, name);
+    for (const entry of readdirSync(workersDir, { withFileTypes: true })) {
+      if (entry.isDirectory()) roots.push(path.join(workersDir, entry.name, 'sessions'));
     }
-  } catch { /* no rollout yet */ }
+  } catch { /* no worker homes */ }
+  for (const root of roots) {
+    try {
+      for (const name of readdirSync(root, { recursive: true })) {
+        if (name.endsWith(`-${session}.jsonl`)) return path.join(root, name);
+      }
+    } catch { /* no rollout yet in this root */ }
+  }
   return null;
 }
 

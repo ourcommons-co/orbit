@@ -542,8 +542,10 @@ export function chainUnit(env = process.env, cwd = process.cwd()) {
   return { run, unit: started?.unit ?? launched, dir };
 }
 
-export const ACTUALS_FIELDS = Object.freeze(['run', 'unit', 'model', 'harness', 'reason', 'pr', 'cost_usd', 'cycle_minutes', 'ci_attempts', 'first_pass', 'outcome', 'refusals', 'intake_rejections', 'session', 'usage', 'context_pct']);
+export const ACTUALS_FIELDS = Object.freeze(['run', 'unit', 'model', 'harness', 'reason', 'pr', 'cost_usd', 'cycle_minutes', 'ci_attempts', 'first_pass', 'outcome', 'refusals', 'intake_rejections', 'session', 'usage', 'context_pct', 'cost_attribution', 'failure_class']);
 export const ACTUALS_OUTCOMES = Object.freeze(['accepted', 'executed', 'skipped', 'routed']);
+export const COST_ATTRIBUTIONS = Object.freeze(['exclusive', 'shared-session', 'subscription']);
+export const FAILURE_CLASSES = Object.freeze(['none', 'code-fix', 'flake', 'conflict', 'billing-halt', 'infra']);
 
 /**
  * What one unit of a batch run cost and took, from its run log (and its program's, for a member run): the `actuals` a
@@ -641,9 +643,9 @@ export function closeActuals(env = process.env, cwd = process.cwd(), { run = nul
   return actualsOf({ runs: runsDirOf(env, cwd), programs: programsDirOf(env, cwd), run: at.run, unit: at.unit });
 }
 
-// Fields only a run/unit block may carry: outcomes a program seat observes, which no dispatched session records.
-const RUN_ONLY_FIELDS = Object.freeze(['reason', 'pr', 'cycle_minutes', 'ci_attempts', 'first_pass', 'outcome', 'refusals', 'intake_rejections']);
-const ACTUALS_SHAPE = 'actuals: { run, unit, model?, harness?, reason?, pr?, cost_usd?, cycle_minutes?, ci_attempts?, first_pass?, outcome?, refusals?, intake_rejections? } or { session, harness, model?, cost_usd?, usage?, context_pct? }';
+// Dispatched and drain closes may carry post-exit reconciled outcome fields; only BATCH seat counters stay run-only.
+const RUN_ONLY_FIELDS = Object.freeze(['reason', 'refusals', 'intake_rejections']);
+const ACTUALS_SHAPE = 'actuals: { run, unit, model?, harness?, reason?, pr?, cost_usd?, cycle_minutes?, ci_attempts?, first_pass?, outcome?, refusals?, intake_rejections?, cost_attribution?, failure_class? } or { session, harness, model?, cost_usd?, usage?, context_pct?, pr?, cycle_minutes?, ci_attempts?, first_pass?, outcome?, cost_attribution?, failure_class? }';
 
 /** What is wrong with an actuals block, as lint words it: [] when it is well formed. */
 export function actualsErrors(a) {
@@ -681,6 +683,8 @@ export function actualsErrors(a) {
   bad('cycle_minutes', (v) => Number.isInteger(v) && v >= 0, 'a whole number, 0 or more');
   bad('ci_attempts', positive, 'a whole number above 0');
   bad('first_pass', (v) => typeof v === 'boolean', 'true or false');
+  bad('cost_attribution', (v) => COST_ATTRIBUTIONS.includes(v), COST_ATTRIBUTIONS.join(', ').replace(/, ([^,]+)$/, ' or $1'));
+  bad('failure_class', (v) => FAILURE_CLASSES.includes(v), FAILURE_CLASSES.join(', ').replace(/, ([^,]+)$/, ' or $1'));
   return errs;
 }
 
@@ -1338,7 +1342,7 @@ async function main(argv) {
   const [cmd, ...rest] = argv;
   const { values: o, positionals: pos } = parseArgs({
     args: rest, allowPositionals: true,
-    options: { detail: { type: 'string' }, ci: { type: 'boolean' }, json: { type: 'boolean' }, actionable: { type: 'boolean' }, type: { type: 'string' }, owner: { type: 'string' }, stream: { type: 'string' }, points: { type: 'string' }, 'depends-on': { type: 'string' }, summary: { type: 'string' }, reason: { type: 'string' }, untagged: { type: 'boolean' }, undo: { type: 'boolean' }, run: { type: 'string' }, unit: { type: 'string' }, mermaid: { type: 'boolean' }, width: { type: 'string' }, kind: { type: 'string' }, origin: { type: 'string' }, since: { type: 'string' }, gate: { type: 'string' }, incumbent: { type: 'string' }, 'run-checks': { type: 'boolean' }, strict: { type: 'boolean' } },
+    options: { detail: { type: 'string' }, ci: { type: 'boolean' }, json: { type: 'boolean' }, actionable: { type: 'boolean' }, type: { type: 'string' }, owner: { type: 'string' }, stream: { type: 'string' }, points: { type: 'string' }, 'depends-on': { type: 'string' }, summary: { type: 'string' }, reason: { type: 'string' }, untagged: { type: 'boolean' }, undo: { type: 'boolean' }, run: { type: 'string' }, unit: { type: 'string' }, mermaid: { type: 'boolean' }, width: { type: 'string' }, kind: { type: 'string' }, origin: { type: 'string' }, since: { type: 'string' }, gate: { type: 'string' }, incumbent: { type: 'string' }, 'run-checks': { type: 'boolean' }, strict: { type: 'boolean' }, last: { type: 'string' }, 'dry-run': { type: 'boolean' } },
   });
   const b = backlogOf();
   const out = (data, text) => (o.json ? JSON.stringify({ ok: true, data }) : text);
@@ -1416,6 +1420,13 @@ async function main(argv) {
     case 'actuals': {
       const rows = actualsReport(b, { kind: o.kind, origin: o.origin });
       return out(rows, actualsText(rows));
+    }
+    case 'reconcile': {
+      const { reconcileBacklog, reconcileText } = await import('./reconcile_actuals.mjs');
+      const last = o.last == null ? 40 : Number(o.last);
+      if (!Number.isInteger(last) || last < 1) throw new Error('--last must be a positive integer');
+      const report = reconcileBacklog(b, { last, dryRun: Boolean(o['dry-run']), ids: pos.map((x) => x.toUpperCase()) });
+      return out(report, reconcileText(report));
     }
     case 'ledger': {
       const rows = routingLedger(b, { since: o.since ?? null, ci: o.ci ?? false });
