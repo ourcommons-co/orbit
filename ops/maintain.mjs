@@ -15,7 +15,10 @@ import { LONG_BLOCK_MS, pruneDeadFreezes } from '../lib/freeze.mjs';
 import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { withLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { appendActivity } from './activity.mjs';
+import { backlogOf } from './backlog_cli.mjs';
 import { installSchedule, ORBIT, readScheduleState } from './einstein_schedule.mjs';
+import { computeHealthScorecard, readHealthScorecard, stateDirOf, writeHealthScorecard } from './health_scorecard.mjs';
+import { reconcileBacklog } from './reconcile_actuals.mjs';
 
 export const LABEL = 'org.orbit.maintain';
 export const CADENCE = 'quarter-hourly';
@@ -95,15 +98,16 @@ export function cleanStaleState({ env = process.env, home = env.HOME || homedir(
   return removed;
 }
 
-export async function tick({ env = process.env, now = Date.now, limitMs = LONG_BLOCK_MS, autoClean = true } = {}) {
+export async function tick({ env = process.env, now = Date.now, limitMs = LONG_BLOCK_MS, autoClean = true, scorecard = true, reconcile = reconcileBacklog } = {}) {
   const p = maintainPaths(env);
   if (!readScheduleState(p.schedule, 'maintenance schedule')) return { opted_in: false, projects: [] };
   const home = env.HOME || homedir();
   let prunedFreezes = 0;
   try { prunedFreezes = pruneDeadFreezes({ home, now: now(), env }).length; } catch { /* unreadable store still fails closed in pullOne */ }
   const cleanedState = autoClean ? cleanStaleState({ env, home, now: now() }).length : 0;
+  const listed = readProjects(p);
   const rows = [];
-  for (const main of readProjects(p)) {
+  for (const main of listed) {
     const before = head(main, env);
     const run = existsSync(join(main, '.orbit', 'config.json')) ? await pullOne(main, env)
       : { rc: 1, result: 'not pulled: the project is gone or no longer adopted', output: '', seconds: 0 };
@@ -131,7 +135,39 @@ export async function tick({ env = process.env, now = Date.now, limitMs = LONG_B
     });
     rows.push(row);
   }
-  return { opted_in: true, projects: rows, pruned_freezes: prunedFreezes, cleaned_state: cleanedState };
+  const scorecards = [];
+  if (scorecard) {
+    const today = new Date(now()).toISOString().slice(0, 10);
+    for (const main of listed) {
+      if (!existsSync(join(main, '.orbit', 'config.json'))) continue;
+      const stateDir = stateDirOf(main, env);
+      const existing = readHealthScorecard(stateDir);
+      if (existing && !existing.unavailable && existing.date === today) {
+        scorecards.push({ main, date: today, skipped: true });
+        continue;
+      }
+      let reconciled = false;
+      try {
+        const b = backlogOf(main, env);
+        reconcile(b, { last: 40, dryRun: false, env });
+        reconciled = true;
+      } catch { /* non-fatal offline, missing gh, or absent backlog */ }
+      try {
+        const card = computeHealthScorecard({
+          main,
+          env,
+          now: now(),
+          stateDir,
+          hygiene: { pruned_freezes: prunedFreezes, cleaned_state: cleanedState },
+        });
+        writeHealthScorecard(stateDir, card);
+        scorecards.push({ main, date: card.date, status: card.status, reconciled, skipped: false });
+      } catch (e) {
+        scorecards.push({ main, date: today, error: e.message || String(e), reconciled, skipped: false });
+      }
+    }
+  }
+  return { opted_in: true, projects: rows, pruned_freezes: prunedFreezes, cleaned_state: cleanedState, scorecards };
 }
 
 function schedule(cadence, { check, env, platform }) {
@@ -143,16 +179,17 @@ function schedule(cadence, { check, env, platform }) {
     lockFile: platform === 'linux' ? join(home, '.cache', 'orbit', 'einstein-crontab.lock') : join(p.dir, 'schedule.lock') }, { env, platform });
 }
 
-const USAGE = 'usage: orbit maintain on [--project <dir>] [--check] | off [--project <dir> | --machine] [--check] | status [--json] | --tick [--no-auto-clean] [--json]';
+const USAGE = 'usage: orbit maintain on [--project <dir>] [--check] | off [--project <dir> | --machine] [--check] | status [--json] | --tick [--no-auto-clean] [--no-scorecard] [--json]';
 
 export async function main(argv = process.argv.slice(2), { env = process.env, platform = process.platform } = {}) {
   let o, verb, rest;
   try {
     ({ values: o, positionals: [verb, ...rest] } = parseArgs({ args: argv, allowPositionals: true, options: {
-      tick: { type: 'boolean' }, project: { type: 'string' }, machine: { type: 'boolean' }, check: { type: 'boolean' }, json: { type: 'boolean' }, 'no-auto-clean': { type: 'boolean' } } }));
+      tick: { type: 'boolean' }, project: { type: 'string' }, machine: { type: 'boolean' }, check: { type: 'boolean' }, json: { type: 'boolean' },
+      'no-auto-clean': { type: 'boolean' }, 'no-scorecard': { type: 'boolean' } } }));
     if (rest.length || (o.tick ? verb : !['on', 'off', 'status'].includes(verb)) || (o.machine && (o.project || verb !== 'off'))
       || (o.project && !['on', 'off'].includes(verb)) || (o.check && !['on', 'off'].includes(verb))
-      || (o['no-auto-clean'] && !o.tick)) throw new Error('bad arguments');
+      || (o['no-auto-clean'] && !o.tick) || (o['no-scorecard'] && !o.tick)) throw new Error('bad arguments');
   } catch { console.error(USAGE); return 64; }
   const home = env.HOME || homedir(), p = maintainPaths(env);
   try {
@@ -161,7 +198,7 @@ export async function main(argv = process.argv.slice(2), { env = process.env, pl
       if (refused) { console.error(`maintain: ${refused.detail}`); return 1; }
     }
     if (o.tick) {
-      const result = await tick({ env, autoClean: !o['no-auto-clean'] });
+      const result = await tick({ env, autoClean: !o['no-auto-clean'], scorecard: !o['no-scorecard'] });
       if (o.json) console.log(JSON.stringify(result, null, 2));
       else if (!result.opted_in) console.log('maintain: this machine has not opted in (orbit maintain on); nothing to do');
       else for (const r of result.projects) console.log(`${r.main}: ${r.result}`);

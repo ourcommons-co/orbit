@@ -10,7 +10,7 @@ import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { activationFile, readActivation } from '../lib/router/activation.mjs';
 import { POLICY_VERSION } from '../lib/router/profiles.mjs';
-import { routerStatus, routerLine } from '../lib/status.mjs';
+import { routerStatus, routerLine, healthLine } from '../lib/status.mjs';
 
 const orbit = resolve('bin/orbit');
 const check = (name, status, conclusion = '') => ({ __typename: 'CheckRun', name, status, conclusion });
@@ -407,4 +407,45 @@ test('router activate days controls the preview duration and rejects grants outs
     const r = run(days); assert.equal(r.status, 1, r.stderr); assert.match(r.stderr, /activation expiry must be within 30 days/);
   }
   assert.equal(digest(f.root), before, 'activation previews must write nothing');
+});
+
+test('status surfaces a strictly read-only health line and JSON field when scorecard.json exists or is malformed', t => {
+  const f = fixture(t);
+  const healthDir = join(f.repo, '.orbit', 'health');
+  mkdirSync(healthDir, { recursive: true });
+  const card = {
+    version: 1,
+    date: new Date().toISOString().slice(0, 10),
+    generated_at: new Date().toISOString(),
+    status: 'ok',
+    telemetry: { available: true, scanned: 20, complete: 20, completeness_pct: 100, shared_session_duplicates: 0, status: 'ok' },
+    hygiene: { pruned_freezes: 0, cleaned_state: 0, active_freezes: 0, long_blocks: 0, freeze_errors: 0, status: 'ok' },
+    drain: { window_days: 7, human_escalations: 0, tripwire_fires: 0, quarantined_tasks: 0, status: 'ok' },
+    socrates: { reviews: 0, accepted_findings: 0, verified_findings: 0, mean_incorporation_ratio: null, status: 'ok' },
+  };
+  const file = join(healthDir, 'scorecard.json');
+  writeFileSync(file, JSON.stringify(card, null, 2) + '\n');
+  const before = digest(f.root);
+
+  const jsonRes = f.cli(['--json']);
+  assert.equal(jsonRes.status, 0, jsonRes.stderr);
+  const parsed = JSON.parse(jsonRes.stdout);
+  assert.equal(parsed.health.status, 'ok');
+  assert.equal(parsed.health.telemetry.completeness_pct, 100);
+
+  const textRes = f.cli([]);
+  assert.equal(textRes.status, 0, textRes.stderr);
+  assert.ok(textRes.stdout.includes(healthLine(card)), textRes.stdout);
+  assert.equal(digest(f.root), before, 'orbit status must never modify health state');
+
+  // Corrupt scorecard reports unavailable cleanly with exit 0 and zero writes.
+  writeFileSync(file, '{broken');
+  const beforeBad = digest(f.root);
+  const badJson = f.cli(['--json']);
+  assert.equal(badJson.status, 0, badJson.stderr);
+  assert.ok(JSON.parse(badJson.stdout).health.unavailable);
+  const badText = f.cli([]);
+  assert.equal(badText.status, 0, badText.stderr);
+  assert.match(badText.stdout, /health: unavailable \(/);
+  assert.equal(digest(f.root), beforeBad);
 });
