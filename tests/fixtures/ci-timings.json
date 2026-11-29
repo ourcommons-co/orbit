@@ -15,7 +15,6 @@
     "tests/agent-deck-recovery.test.mjs": 17015.882317,
     "tests/agent-deck.test.mjs": 91.79935,
     "tests/agent-tab-glyphs.test.mjs": 3766.995329,
-    "tests/aristotle-bar.test.mjs": 5173.458529,
     "tests/aristotle-brief.test.mjs": 88.673811,
     "tests/aristotle-research.test.mjs": 96.251612,
     "tests/aristotle-session.test.mjs": 1609.151927,
@@ -70,44 +69,6 @@
     "tests/context-pct-env.test.mjs": 434.446242,
     "tests/context-pct.test.mjs": 323.348748,
     "tests/delivery-map.test.mjs": 2305.797741,
-    "tests/design-map-assemble.test.mjs": 7656.592017,
-    "tests/design-map-brief-retrieval.test.mjs": 52.49221,
-    "tests/design-map-brief.test.mjs": 13417.415587,
-    "tests/design-map-check-pr.test.mjs": 2750.878785,
-    "tests/design-map-combined.test.mjs": 1052.966164,
-    "tests/design-map-dedup.test.mjs": 3883.730735,
-    "tests/design-map-depth-analysis.test.mjs": 3943.469827,
-    "tests/design-map-depth-audit.test.mjs": 1127.674026,
-    "tests/design-map-depth-beam.test.mjs": 161.735815,
-    "tests/design-map-depth-confirmation.test.mjs": 247.299684,
-    "tests/design-map-depth-corpus.test.mjs": 1049.109356,
-    "tests/design-map-depth-final.test.mjs": 43.152505,
-    "tests/design-map-depth-freeze.test.mjs": 222.392766,
-    "tests/design-map-depth-recovery.test.mjs": 5919.675137,
-    "tests/design-map-depth-run.test.mjs": 6159.173569,
-    "tests/design-map-depth-section-index.test.mjs": 73.711056,
-    "tests/design-map-depth-selection.test.mjs": 28.179519,
-    "tests/design-map-depth-source.test.mjs": 9335.339363,
-    "tests/design-map-depth-substitution.test.mjs": 417.18241,
-    "tests/design-map-dev.test.mjs": 33794.820685,
-    "tests/design-map-eval.test.mjs": 6956.775178,
-    "tests/design-map-faithfulness.test.mjs": 294.268014,
-    "tests/design-map-jev-production.test.mjs": 6869.960549,
-    "tests/design-map-jev-proxy.test.mjs": 3161.223325,
-    "tests/design-map-library-sections.test.mjs": 2967.924672,
-    "tests/design-map-mcp.test.mjs": 93186.600419,
-    "tests/design-map-project.test.mjs": 64332.584357,
-    "tests/design-map-repair.test.mjs": 2045.48476,
-    "tests/design-map-retrieval-fresh.test.mjs": 44.991894,
-    "tests/design-map-retrieval.test.mjs": 479.020503,
-    "tests/design-map-rfc-citation-ranges.test.mjs": 123.274859,
-    "tests/design-map-rfc-procedure-repair.test.mjs": 602.973361,
-    "tests/design-map-rfc-value.test.mjs": 200.58546,
-    "tests/design-map-setup.test.mjs": 44198.548323,
-    "tests/design-map-study.test.mjs": 41154.448751,
-    "tests/design-map-ui-spec-coverage.test.mjs": 119.669649,
-    "tests/design-map-ui-spec-intake.test.mjs": 120.406009,
-    "tests/design-map.test.mjs": 113944.634382,
     "tests/diagrams.test.mjs": 360.688791,
     "tests/dispatch-evidence.test.mjs": 3640.723627,
     "tests/dispatch-headless.test.mjs": 43212.536209,
@@ -145,8 +106,6 @@
     "tests/for-you.test.mjs": 11044.187231,
     "tests/found-reconcile.test.mjs": 16314.10547,
     "tests/freeze.test.mjs": 6114.420445,
-    "tests/gates-check.test.mjs": 4367.772769,
-    "tests/gates-registry.test.mjs": 68.19201,
     "tests/handoff-delivery.test.mjs": 995.050503,
     "tests/handoff-diagnostics.test.mjs": 3432.932192,
     "tests/handoff-docs.test.mjs": 348.183005,
@@ -160,18 +119,6 @@
     "tests/install.test.mjs": 35341.374497,
     "tests/installed-behind.test.mjs": 6355.20033,
     "tests/installed-copy.test.mjs": 3099.031518,
-    "tests/jev-citations-live.test.mjs": 200.26239,
-    "tests/jev-citations.test.mjs": 1378.414375,
-    "tests/jev-client.test.mjs": 7227.697249,
-    "tests/jev-design-map-brief-gate.test.mjs": 262.164192,
-    "tests/jev-design-map-rerank-fresh.test.mjs": 1036.53295,
-    "tests/jev-design-map-rerank-larger.test.mjs": 2105.23323,
-    "tests/jev-design-map-rerank.test.mjs": 974.464626,
-    "tests/jev-evaluation.test.mjs": 1292.505697,
-    "tests/jev-fixtures.test.mjs": 481.847452,
-    "tests/jev-meter.test.mjs": 22.50324,
-    "tests/jev-results.test.mjs": 7284.567875,
-    "tests/jev-retrieval.test.mjs": 5647.322683,
     "tests/keep-awake.test.mjs": 12977.688073,
     "tests/land-cost.test.mjs": 155.931024,
     "tests/land-path.test.mjs": 32204.699819,
@@ -252,7 +199,6 @@
     "tests/program-spec.test.mjs": 20.004372,
     "tests/program-state.test.mjs": 49651.447419,
     "tests/program.test.mjs": 156696.497742,
-    "tests/project-map-faithfulness.test.mjs": 45.657257,
     "tests/propagation.test.mjs": 7000,
     "tests/proxy-fetch.test.mjs": 2479.933416,
     "tests/pty-run-teardown.test.mjs": 7960.771684,
@@ -332,7 +278,7 @@
   },
   "ceilings": {
     "version": 1,
-    "reason": "Refresh by `node tests/helpers/ci-timings-budget.mjs refresh` from push run 43003215548 (attempt 1, head 94c44c38f1ff920f516ac7972349bf67099a3104), all 3 Ubuntu shards: 321 files, 4088.3 s serial sum (previous snapshot: run 42217018439, 275 files, 3293.3 s). Named-only scan, adopt and propagation rows from the same run's step timestamps (141.0 s, 9.0 s, 7.0 s; one-second resolution). Dropped deleted files: none. Current files this run did not measure: 0. Every ceiling recomputed from this snapshot with the unchanged calibration; files over their previous ceiling: tests/adopt.test.mjs, tests/aristotle-bar.test.mjs, tests/backlog-cli.test.mjs, tests/backlog-close-in-place.test.mjs, tests/codex-trust-write.test.mjs, tests/delivery-map.test.mjs, tests/design-map-brief-retrieval.test.mjs, tests/design-map-check-pr.test.mjs, tests/design-map-depth-final.test.mjs, tests/design-map-retrieval-fresh.test.mjs, tests/dispatch-evidence.test.mjs, tests/dispatch-headless.test.mjs, tests/dispatch-review.test.mjs, tests/drain-scope.test.mjs, tests/drain-stop.test.mjs, tests/drain-view.test.mjs, tests/drain.test.mjs, tests/durable-plan-claude-capability.test.mjs, tests/durable-plan-codex-capability.test.mjs, tests/durable-plan-routing-continuity.test.mjs, tests/durable-plan-view.test.mjs, tests/einstein-schedule.test.mjs, tests/for-you-preview.test.mjs, tests/found-reconcile.test.mjs, tests/installed-copy.test.mjs, tests/ops-stdin-siblings.test.mjs, tests/orbit-backlog.test.mjs, tests/path-safety.test.mjs, tests/program-pty-teardown.test.mjs, tests/router-delegation-guard.test.mjs, tests/router-dispatch-decision.test.mjs, tests/router-launch-claude.test.mjs, tests/unblock.test.mjs; serial sum within the previous ceiling. shard1_overhead unchanged.",
+    "reason": "Pruned 54 stale deleted test entries from run 43003215548 snapshot (267 active files, 3578.6 s serial sum) while expanding the Ubuntu matrix to 6 shards (CH-MX04OIL50TEL); unchanged calibration and shard1_overhead.",
     "measured_source": {
       "run_id": 43003215548,
       "commit": "94c44c38f1ff920f516ac7972349bf67099a3104",
@@ -347,9 +293,9 @@
       "derivation": "Landed-C3 ordinary Ubuntu runs (#405/#407/#409/#411/#413) span 976.4–1344.3 s; docs/research/validation-after-optimisation.md, Execution remains dominant. Use (max−min)/min = 367.9/976.4 = 0.3767922982384269 for total, per-file and advisory shard margins. Round each added margin up to a whole millisecond. This observed cross-revision envelope includes runner noise and suite changes; it is not a confidence interval or a measured per-file distribution."
     },
     "serial_total": {
-      "snapshot_ms": 4088347.6776780034,
-      "margin_ms": 1540458,
-      "ceiling_ms": 5628805.677678004
+      "snapshot_ms": 3578638.7154730028,
+      "margin_ms": 1348404,
+      "ceiling_ms": 4927042.715473003
     },
     "per_file": {
       "tests/acceptance-evidence.test.mjs": {
@@ -386,11 +332,6 @@
         "snapshot_ms": 3766.995329,
         "margin_ms": 1420,
         "ceiling_ms": 5186.995328999999
-      },
-      "tests/aristotle-bar.test.mjs": {
-        "snapshot_ms": 5173.458529,
-        "margin_ms": 1950,
-        "ceiling_ms": 7123.458529
       },
       "tests/aristotle-brief.test.mjs": {
         "snapshot_ms": 88.673811,
@@ -662,196 +603,6 @@
         "margin_ms": 869,
         "ceiling_ms": 3174.797741
       },
-      "tests/design-map-assemble.test.mjs": {
-        "snapshot_ms": 7656.592017,
-        "margin_ms": 2885,
-        "ceiling_ms": 10541.592016999999
-      },
-      "tests/design-map-brief-retrieval.test.mjs": {
-        "snapshot_ms": 52.49221,
-        "margin_ms": 20,
-        "ceiling_ms": 72.49221
-      },
-      "tests/design-map-brief.test.mjs": {
-        "snapshot_ms": 13417.415587,
-        "margin_ms": 5056,
-        "ceiling_ms": 18473.415587
-      },
-      "tests/design-map-check-pr.test.mjs": {
-        "snapshot_ms": 2750.878785,
-        "margin_ms": 1037,
-        "ceiling_ms": 3787.878785
-      },
-      "tests/design-map-combined.test.mjs": {
-        "snapshot_ms": 1052.966164,
-        "margin_ms": 397,
-        "ceiling_ms": 1449.966164
-      },
-      "tests/design-map-dedup.test.mjs": {
-        "snapshot_ms": 3883.730735,
-        "margin_ms": 1464,
-        "ceiling_ms": 5347.730735
-      },
-      "tests/design-map-depth-analysis.test.mjs": {
-        "snapshot_ms": 3943.469827,
-        "margin_ms": 1486,
-        "ceiling_ms": 5429.469827
-      },
-      "tests/design-map-depth-audit.test.mjs": {
-        "snapshot_ms": 1127.674026,
-        "margin_ms": 425,
-        "ceiling_ms": 1552.674026
-      },
-      "tests/design-map-depth-beam.test.mjs": {
-        "snapshot_ms": 161.735815,
-        "margin_ms": 61,
-        "ceiling_ms": 222.735815
-      },
-      "tests/design-map-depth-confirmation.test.mjs": {
-        "snapshot_ms": 247.299684,
-        "margin_ms": 94,
-        "ceiling_ms": 341.299684
-      },
-      "tests/design-map-depth-corpus.test.mjs": {
-        "snapshot_ms": 1049.109356,
-        "margin_ms": 396,
-        "ceiling_ms": 1445.109356
-      },
-      "tests/design-map-depth-final.test.mjs": {
-        "snapshot_ms": 43.152505,
-        "margin_ms": 17,
-        "ceiling_ms": 60.152505
-      },
-      "tests/design-map-depth-freeze.test.mjs": {
-        "snapshot_ms": 222.392766,
-        "margin_ms": 84,
-        "ceiling_ms": 306.392766
-      },
-      "tests/design-map-depth-recovery.test.mjs": {
-        "snapshot_ms": 5919.675137,
-        "margin_ms": 2231,
-        "ceiling_ms": 8150.675137
-      },
-      "tests/design-map-depth-run.test.mjs": {
-        "snapshot_ms": 6159.173569,
-        "margin_ms": 2321,
-        "ceiling_ms": 8480.173568999999
-      },
-      "tests/design-map-depth-section-index.test.mjs": {
-        "snapshot_ms": 73.711056,
-        "margin_ms": 28,
-        "ceiling_ms": 101.711056
-      },
-      "tests/design-map-depth-selection.test.mjs": {
-        "snapshot_ms": 28.179519,
-        "margin_ms": 11,
-        "ceiling_ms": 39.179519
-      },
-      "tests/design-map-depth-source.test.mjs": {
-        "snapshot_ms": 9335.339363,
-        "margin_ms": 3518,
-        "ceiling_ms": 12853.339363
-      },
-      "tests/design-map-depth-substitution.test.mjs": {
-        "snapshot_ms": 417.18241,
-        "margin_ms": 158,
-        "ceiling_ms": 575.18241
-      },
-      "tests/design-map-dev.test.mjs": {
-        "snapshot_ms": 33794.820685,
-        "margin_ms": 12734,
-        "ceiling_ms": 46528.820685
-      },
-      "tests/design-map-eval.test.mjs": {
-        "snapshot_ms": 6956.775178,
-        "margin_ms": 2622,
-        "ceiling_ms": 9578.775178
-      },
-      "tests/design-map-faithfulness.test.mjs": {
-        "snapshot_ms": 294.268014,
-        "margin_ms": 111,
-        "ceiling_ms": 405.268014
-      },
-      "tests/design-map-jev-production.test.mjs": {
-        "snapshot_ms": 6869.960549,
-        "margin_ms": 2589,
-        "ceiling_ms": 9458.960549
-      },
-      "tests/design-map-jev-proxy.test.mjs": {
-        "snapshot_ms": 3161.223325,
-        "margin_ms": 1192,
-        "ceiling_ms": 4353.223325
-      },
-      "tests/design-map-library-sections.test.mjs": {
-        "snapshot_ms": 2967.924672,
-        "margin_ms": 1119,
-        "ceiling_ms": 4086.924672
-      },
-      "tests/design-map-mcp.test.mjs": {
-        "snapshot_ms": 93186.600419,
-        "margin_ms": 35112,
-        "ceiling_ms": 128298.600419
-      },
-      "tests/design-map-project.test.mjs": {
-        "snapshot_ms": 64332.584357,
-        "margin_ms": 24241,
-        "ceiling_ms": 88573.584357
-      },
-      "tests/design-map-repair.test.mjs": {
-        "snapshot_ms": 2045.48476,
-        "margin_ms": 771,
-        "ceiling_ms": 2816.4847600000003
-      },
-      "tests/design-map-retrieval-fresh.test.mjs": {
-        "snapshot_ms": 44.991894,
-        "margin_ms": 17,
-        "ceiling_ms": 61.991894
-      },
-      "tests/design-map-retrieval.test.mjs": {
-        "snapshot_ms": 479.020503,
-        "margin_ms": 181,
-        "ceiling_ms": 660.020503
-      },
-      "tests/design-map-rfc-citation-ranges.test.mjs": {
-        "snapshot_ms": 123.274859,
-        "margin_ms": 47,
-        "ceiling_ms": 170.274859
-      },
-      "tests/design-map-rfc-procedure-repair.test.mjs": {
-        "snapshot_ms": 602.973361,
-        "margin_ms": 228,
-        "ceiling_ms": 830.973361
-      },
-      "tests/design-map-rfc-value.test.mjs": {
-        "snapshot_ms": 200.58546,
-        "margin_ms": 76,
-        "ceiling_ms": 276.58546
-      },
-      "tests/design-map-setup.test.mjs": {
-        "snapshot_ms": 44198.548323,
-        "margin_ms": 16654,
-        "ceiling_ms": 60852.548323
-      },
-      "tests/design-map-study.test.mjs": {
-        "snapshot_ms": 41154.448751,
-        "margin_ms": 15507,
-        "ceiling_ms": 56661.448751
-      },
-      "tests/design-map-ui-spec-coverage.test.mjs": {
-        "snapshot_ms": 119.669649,
-        "margin_ms": 46,
-        "ceiling_ms": 165.669649
-      },
-      "tests/design-map-ui-spec-intake.test.mjs": {
-        "snapshot_ms": 120.406009,
-        "margin_ms": 46,
-        "ceiling_ms": 166.40600899999998
-      },
-      "tests/design-map.test.mjs": {
-        "snapshot_ms": 113944.634382,
-        "margin_ms": 42934,
-        "ceiling_ms": 156878.63438200002
-      },
       "tests/diagrams.test.mjs": {
         "snapshot_ms": 360.688791,
         "margin_ms": 136,
@@ -1037,16 +788,6 @@
         "margin_ms": 2304,
         "ceiling_ms": 8418.420445
       },
-      "tests/gates-check.test.mjs": {
-        "snapshot_ms": 4367.772769,
-        "margin_ms": 1646,
-        "ceiling_ms": 6013.772769
-      },
-      "tests/gates-registry.test.mjs": {
-        "snapshot_ms": 68.19201,
-        "margin_ms": 26,
-        "ceiling_ms": 94.19201
-      },
       "tests/handoff-delivery.test.mjs": {
         "snapshot_ms": 995.050503,
         "margin_ms": 375,
@@ -1111,66 +852,6 @@
         "snapshot_ms": 3099.031518,
         "margin_ms": 1168,
         "ceiling_ms": 4267.031518
-      },
-      "tests/jev-citations-live.test.mjs": {
-        "snapshot_ms": 200.26239,
-        "margin_ms": 76,
-        "ceiling_ms": 276.26239
-      },
-      "tests/jev-citations.test.mjs": {
-        "snapshot_ms": 1378.414375,
-        "margin_ms": 520,
-        "ceiling_ms": 1898.414375
-      },
-      "tests/jev-client.test.mjs": {
-        "snapshot_ms": 7227.697249,
-        "margin_ms": 2724,
-        "ceiling_ms": 9951.697249
-      },
-      "tests/jev-design-map-brief-gate.test.mjs": {
-        "snapshot_ms": 262.164192,
-        "margin_ms": 99,
-        "ceiling_ms": 361.164192
-      },
-      "tests/jev-design-map-rerank-fresh.test.mjs": {
-        "snapshot_ms": 1036.53295,
-        "margin_ms": 391,
-        "ceiling_ms": 1427.53295
-      },
-      "tests/jev-design-map-rerank-larger.test.mjs": {
-        "snapshot_ms": 2105.23323,
-        "margin_ms": 794,
-        "ceiling_ms": 2899.23323
-      },
-      "tests/jev-design-map-rerank.test.mjs": {
-        "snapshot_ms": 974.464626,
-        "margin_ms": 368,
-        "ceiling_ms": 1342.464626
-      },
-      "tests/jev-evaluation.test.mjs": {
-        "snapshot_ms": 1292.505697,
-        "margin_ms": 488,
-        "ceiling_ms": 1780.505697
-      },
-      "tests/jev-fixtures.test.mjs": {
-        "snapshot_ms": 481.847452,
-        "margin_ms": 182,
-        "ceiling_ms": 663.847452
-      },
-      "tests/jev-meter.test.mjs": {
-        "snapshot_ms": 22.50324,
-        "margin_ms": 9,
-        "ceiling_ms": 31.50324
-      },
-      "tests/jev-results.test.mjs": {
-        "snapshot_ms": 7284.567875,
-        "margin_ms": 2745,
-        "ceiling_ms": 10029.567875
-      },
-      "tests/jev-retrieval.test.mjs": {
-        "snapshot_ms": 5647.322683,
-        "margin_ms": 2128,
-        "ceiling_ms": 7775.322683
       },
       "tests/keep-awake.test.mjs": {
         "snapshot_ms": 12977.688073,
@@ -1571,11 +1252,6 @@
         "snapshot_ms": 156696.497742,
         "margin_ms": 59043,
         "ceiling_ms": 215739.497742
-      },
-      "tests/project-map-faithfulness.test.mjs": {
-        "snapshot_ms": 45.657257,
-        "margin_ms": 18,
-        "ceiling_ms": 63.657257
       },
       "tests/propagation.test.mjs": {
         "snapshot_ms": 7000,

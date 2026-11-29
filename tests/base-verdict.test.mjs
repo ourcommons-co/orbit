@@ -18,7 +18,7 @@ const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/base-verdict
 test('partial rerun deduplicates carried listings, deriving executing attempts from timestamps', () => {
   const f = proofFacts(), p = proof(f);
   assert.equal(p.proven, true, p.reason);
-  assert.deepEqual(p.executions.map(j => j.attempt), [1, 1, 1, 2]);
+  assert.deepEqual(p.executions.map(j => j.attempt), [1, 1, 1, 1, 1, 1, 2]);
   assert.deepEqual(p.executions[0].job_ids, [2, 12]);
   assert.equal(p.tested_tree, TREE); assert.equal(p.workflow_blob, BLOB);
   assert.equal(p.switch, 'enabled'); assert.deepEqual(p.raw.jobPages, f.jobPages);
@@ -80,7 +80,7 @@ test('R-BF-MWTVSZRV9P0Q: full-Ubuntu PR evidence on the identical tree proves it
   const p = proof(ubuntuOnly());
   assert.equal(p.proven, true, p.reason);
   assert.equal(p.via, 'tree');
-  assert.deepEqual(p.executions.map(j => j.name), required.slice(0, 3));
+  assert.deepEqual(p.executions.map(j => j.name), required.slice(0, 6));
   assert.equal(p.tested_tree, TREE); assert.equal(p.workflow_blob, BLOB);
   const f = ubuntuOnly(); f.target.tree = BASE; f.allowBacklog = true; f.paths = ['backlog/task.md']; f.suiteReads = [];
   f.tipValidation = { sha: f.target.sha, lint: 'success', scan: 'success' };
@@ -116,15 +116,15 @@ test('with ci.reuse false, the reader falls open to main\'s own full matrix over
   const p = ubuntuOnly(); p.reuse = { enabled: false, state: 'disabled' };
   const f = { reuse: p.reuse, macos: NO_MACOS, chain: [{ sha: p.target.sha, tree: p.target.tree, runs: [], proof: p }], now: '2026-10-15T09:10:00Z' };
   assert.equal(verdict.judge(f).status, 'unknown');
-  f.chain[0].runs = [{ id: 56, status: 'completed', conclusion: 'success', createdAt: '2026-10-15T09:00:00Z', event: 'push', jobs: ['ci-ok', ...required.slice(0, 3)] }];
-  assert.equal(verdict.judge(f).via, 'run', 'main\'s own three shards decide');
+  f.chain[0].runs = [{ id: 56, status: 'completed', conclusion: 'success', createdAt: '2026-10-15T09:00:00Z', event: 'push', jobs: ['ci-ok', ...required.slice(0, 6)] }];
+  assert.equal(verdict.judge(f).via, 'run', 'main\'s own six shards decide');
 });
 
 test('full rerun chooses latest completed execution, including a new failure', () => {
   const f = proofFacts();
   for (const j of f.jobPages[0].jobs.filter(j => j.run_attempt === 2)) Object.assign(j, { started_at: '2026-10-15T08:31:00Z', completed_at: '2026-10-15T08:39:00Z' });
   f.record.writer_attempt = 2;
-  assert.deepEqual(proof(f).executions.map(j => j.attempt), [2, 2, 2, 2]);
+  assert.deepEqual(proof(f).executions.map(j => j.attempt), [2, 2, 2, 2, 2, 2, 2]);
   f.jobPages[0].jobs[5].conclusion = 'failure'; assert.equal(proof(f).proven, false);
 });
 
@@ -168,7 +168,7 @@ const OFF = { onLanding: false, state: 'false' }, ON = { onLanding: true, state:
 /** Main's own run alone, with no proof to lean on and reuse off, under one placement reading (none: facts with no flag). */
 const ownRun = (r, macos) => { const f = facts([r]); delete f.chain[0].proof; f.reuse = { enabled: false, state: 'disabled' }; if (macos) f.macos = macos; return f; };
 test('a main run without macOS is full evidence only when landing runs no macOS', () => {
-  const shards = run({ event: 'push', jobs: ['ci-ok', ...required.slice(0, 3)] });
+  const shards = run({ event: 'push', jobs: ['ci-ok', ...required.slice(0, 6)] });
   const off = verdict.judge(ownRun(shards, OFF));
   assert.equal(off.status, 'green', off.detail);
   assert.match(off.detail, /landing runs no macOS/);
@@ -176,10 +176,10 @@ test('a main run without macOS is full evidence only when landing runs no macOS'
   for (const macos of [undefined, { onLanding: true, state: 'absent' }, { onLanding: true, state: 'unreadable' }, { onLanding: true, state: 'malformed' }]) {
     assert.equal(verdict.judge(ownRun(shards, macos)).status, 'unknown', `no clear flag keeps macOS required: ${JSON.stringify(macos)}`);
   }
-  const missing = run({ event: 'push', jobs: ['ci-ok', ...required.slice(0, 2)] });
+  const missing = run({ event: 'push', jobs: ['ci-ok', ...required.slice(0, 5)] });
   for (const macos of [OFF, ON]) assert.equal(verdict.judge(ownRun(missing, macos)).status, 'unknown', `a missing shard is refused under ${macos.state}`);
   assert.equal(verdict.judge(ownRun(run({ event: 'push' }), OFF)).status, 'green', 'a macOS job that ran anyway is not held against the run');
-  assert.equal(verdict.judge(ownRun(run({ event: 'push', conclusion: 'failure', jobs: required.slice(0, 3) }), OFF)).status, 'red', 'a red run is red under either');
+  assert.equal(verdict.judge(ownRun(run({ event: 'push', conclusion: 'failure', jobs: required.slice(0, 6) }), OFF)).status, 'red', 'a red run is red under either');
 });
 test('the placement is read from the judged tip\'s workflow, by the module and its command, and anything unclear keeps macOS required', t => {
   const s = scratch(t);
@@ -217,7 +217,7 @@ test('the placement is read from the judged tip\'s workflow, by the module and i
 });
 test('gather carries the tip\'s placement to the judge', () => {
   for (const [workflow, status] of [["  MACOS_ON_LANDING: 'false'\n", 'green'], ["  MACOS_ON_LANDING: 'true'\n", 'unknown'], ['name: test\n', 'unknown']]) {
-    const shards = [...required.slice(0, 3), 'ci-ok'].map(name => ({ name, status: 'completed', conclusion: 'success' }));
+    const shards = [...required.slice(0, 6), 'ci-ok'].map(name => ({ name, status: 'completed', conclusion: 'success' }));
     const own = { id: 55, head_sha: SHA, event: 'push', status: 'completed', conclusion: 'success', run_attempt: 1, updated_at: '2026-10-15T09:02:00Z' };
     const sh = (cmd, args) => {
       const ok = value => ({ code: 0, stdout: typeof value === 'string' ? value : JSON.stringify(value), stderr: '' });
@@ -236,11 +236,11 @@ test('gather carries the tip\'s placement to the judge', () => {
 });
 function neverAcquiredRun() {
   const jobs = [
-    ...required.slice(0, 3).map(name => ({ name, status: 'completed', conclusion: 'success' })),
+    ...required.slice(0, 6).map(name => ({ name, status: 'completed', conclusion: 'success' })),
     { id: 123, name: 'test-macos', status: 'completed', conclusion: 'cancelled', runner_id: 0, steps: [], check_run_url: 'https://api.github.com/repos/example/project/check-runs/456' },
     { name: 'ci-ok', status: 'completed', conclusion: 'failure' },
   ];
-  return run({ event: 'push', conclusion: 'failure', jobs: required.slice(0, 3), raw: {
+  return run({ event: 'push', conclusion: 'failure', jobs: required.slice(0, 6), raw: {
     jobPages: [{ total_count: jobs.length, jobs }],
     macosAnnotations: { jobId: 123, annotations: [{ annotation_level: 'failure', message: 'The job was not acquired by Runner of type hosted even after multiple attempts' }] },
   } });
@@ -255,13 +255,14 @@ test('a never-acquired macOS job on a main push is not base-red', () => {
   assert.equal(verdict.judge(facts([r])).status, 'red', 'missing annotation reading preserves failure');
 });
 test('runner shortage requires unambiguous evidence and never masks another failure', () => {
+  const mac = r => r.raw.jobPages[0].jobs.find(j => j.name === 'test-macos');
   const cases = {
     'Ubuntu failure': r => { r.raw.jobPages[0].jobs[0].conclusion = 'failure'; },
     'another failed job': r => { r.raw.jobPages[0].jobs.push({ name: 'lint', status: 'completed', conclusion: 'failure' }); },
-    'assigned runner': r => { r.raw.jobPages[0].jobs[3].runner_id = 789; },
-    'executed step': r => { r.raw.jobPages[0].jobs[3].steps = [{ name: 'setup', conclusion: 'success' }]; },
-    'missing steps': r => { delete r.raw.jobPages[0].jobs[3].steps; },
-    'ambiguous macOS jobs': r => { r.raw.jobPages[0].jobs.push({ ...r.raw.jobPages[0].jobs[3] }); },
+    'assigned runner': r => { mac(r).runner_id = 789; },
+    'executed step': r => { mac(r).steps = [{ name: 'setup', conclusion: 'success' }]; },
+    'missing steps': r => { delete mac(r).steps; },
+    'ambiguous macOS jobs': r => { r.raw.jobPages[0].jobs.push({ ...mac(r) }); },
     'another check annotation': r => { r.raw.macosAnnotations.jobId++; },
     'unrelated annotation': r => { r.raw.macosAnnotations.annotations[0].message = 'A test failed'; },
     'warning annotation': r => { r.raw.macosAnnotations.annotations[0].annotation_level = 'warning'; },
@@ -327,7 +328,7 @@ function scratch(t, overrides = {}) {
   mkdirSync(join(dir, 'ops')); mkdirSync(join(dir, 'tests'));
   writeFileSync(join(dir, 'ops/backlog_cli.mjs'), `import {existsSync} from 'node:fs'; const fail=existsSync('backlog/lint-fail'); console.log(JSON.stringify(fail?{ok:false,errors:['bad backlog']}:{ok:true}));process.exit(fail?1:0);`);
   writeFileSync(join(dir, 'tests/scan.test.mjs'), `import {test} from 'node:test'; import {existsSync} from 'node:fs'; test('scan',()=>{if(existsSync('backlog/scan-fail'))throw Error('scan failure');});`);
-  for (const file of ['program-spec', 'program-pm-practice', 'operator-docs', 'static-safety', 'design-map-retrieval'])
+  for (const file of ['program-spec', 'program-pm-practice', 'operator-docs', 'static-safety'])
     writeFileSync(join(dir, `tests/${file}.test.mjs`), `import {test} from 'node:test'; test('integrity',()=>{});`);
   for (const [file, text] of Object.entries(overrides.files ?? {})) {
     mkdirSync(join(dir, file, '..'), { recursive: true }); writeFileSync(join(dir, file), text);

@@ -17,7 +17,7 @@ import { proofFacts, required } from './helpers/proof-fixture.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const wf = parse(readFileSync(join(ROOT, '.github/workflows/test.yml'), 'utf8'));
 const TIP = 'e'.repeat(40), TREE = 'b'.repeat(40);
-const LANDING_JOBS = [...required.slice(0, 3), 'test-macos-subset'];
+const LANDING_JOBS = [...required.slice(0, 6), 'test-macos-subset'];
 
 function landingRun(sha = TIP, over = {}, names = LANDING_JOBS) {
   const run = { id: 70, event: 'push', path: '.github/workflows/test.yml', head_sha: sha, status: 'completed', conclusion: 'success',
@@ -275,7 +275,7 @@ test('ci-ok on an exact-SHA proof wants nothing else run; a tested tree still wa
 
 test('with landing running no macOS, an exact-SHA run proves the commit on its Ubuntu shards alone', () => {
   const off = { macos: { onLanding: false, state: 'false' } };
-  const shardsOnly = landingRun(TIP, {}, required.slice(0, 3));
+  const shardsOnly = landingRun(TIP, {}, required.slice(0, 6));
   assert.equal(judgeProof(exactFacts(shardsOnly)).proven, false, 'facts with no placement still want a macOS job');
   for (const macos of [{ onLanding: true, state: 'absent' }, { onLanding: true, state: 'unreadable' }, { onLanding: true, state: 'malformed' }, { onLanding: true, state: 'true' }]) {
     assert.equal(judgeProof({ ...exactFacts(shardsOnly), macos }).proven, false, JSON.stringify(macos));
@@ -283,25 +283,25 @@ test('with landing running no macOS, an exact-SHA run proves the commit on its U
   const p = judgeProof({ ...exactFacts(shardsOnly), ...off });
   assert.equal(p.proven, true, p.reason);
   assert.equal(p.via, 'sha');
-  assert.deepEqual(p.executions.map(e => e.name), required.slice(0, 3));
-  assert.deepEqual(judgeProof({ ...exactFacts(landingRun()), ...off }).executions.map(e => e.name), required.slice(0, 3), 'a subset that ran is not asked for');
-  const missing = landingRun(TIP, {}, required.slice(0, 2));
+  assert.deepEqual(p.executions.map(e => e.name), required.slice(0, 6));
+  assert.deepEqual(judgeProof({ ...exactFacts(landingRun()), ...off }).executions.map(e => e.name), required.slice(0, 6), 'a subset that ran is not asked for');
+  const missing = landingRun(TIP, {}, required.slice(0, 5));
   assert.equal(judgeProof({ ...exactFacts(missing), ...off }).proven, false, 'a missing shard still refuses');
-  const failed = landingRun(TIP, {}, required.slice(0, 3)); job(failed, required[1]).conclusion = 'failure';
+  const failed = landingRun(TIP, {}, required.slice(0, 6)); job(failed, required[1]).conclusion = 'failure';
   assert.equal(judgeProof({ ...exactFacts(failed), ...off }).proven, false, 'a failed shard still refuses');
 });
 
 // BF-MWTVSZRV9P0Q: the PR flag decides only what a tested tree's PR run owes; a run on the exact commit was a landing run.
 test('the pull-request placement leaves exact-SHA proof as it was, and a pull request run is still no exact proof', () => {
-  const shardsOnly = landingRun(TIP, {}, required.slice(0, 3));
+  const shardsOnly = landingRun(TIP, {}, required.slice(0, 6));
   const placement = (onLanding, onPr) => ({ macos: { onLanding, state: String(!onLanding ? false : true), onPr, prState: String(onPr) } });
   assert.equal(judgeProof({ ...exactFacts(shardsOnly), ...placement(false, true) }).via, 'sha', 'macOS on PRs alone asks a landing run for nothing');
   assert.equal(judgeProof({ ...exactFacts(shardsOnly), ...placement(false, false) }).via, 'sha');
   const refused = judgeProof({ ...exactFacts(shardsOnly), ...placement(true, false) });
   assert.equal(refused.proven, false, 'with the subset on landing, its run must carry it, whatever the PR flag says');
-  const pr = landingRun(TIP, { event: 'pull_request' }, required.slice(0, 3)); pr.runAfter.event = 'pull_request';
+  const pr = landingRun(TIP, { event: 'pull_request' }, required.slice(0, 6)); pr.runAfter.event = 'pull_request';
   assert.equal(judgeProof({ ...exactFacts(pr), ...placement(false, false) }).proven, false, 'a pull request run tested its merge ref, not this commit');
-  const skipped = landingRun(TIP, {}, required.slice(0, 3)); job(skipped, required[0]).conclusion = 'skipped';
+  const skipped = landingRun(TIP, {}, required.slice(0, 6)); job(skipped, required[0]).conclusion = 'skipped';
   assert.equal(judgeProof({ ...exactFacts(skipped), ...placement(false, false) }).proven, false, 'a proven run\'s skipped shards prove nothing');
 });
 
@@ -309,7 +309,7 @@ test('gatherProof reads the placement from the judged commit\'s workflow: with l
   const flag = value => `name: test\njobs:\n  ci-ok:\n    steps:\n      - env:\n          MACOS_ON_LANDING: '${value}'\n`;
   for (const [workflow, proven] of [[flag('false'), true], [flag('true'), false], [null, false], ['name: test\n', false], [flag('maybe'), false]]) {
     const s = scratch(t, { workflow });
-    const { sh } = ghStub(s, [landingRun(s.sha, {}, required.slice(0, 3))]);
+    const { sh } = ghStub(s, [landingRun(s.sha, {}, required.slice(0, 6))]);
     const f = gatherProof({ main: s.repo, tip: s.sha, sh });
     assert.equal(f.macos.onLanding, workflow === flag('false') ? false : true, JSON.stringify(workflow));
     assert.equal(judgeProof(f).proven, proven, `${JSON.stringify(workflow)}: ${judgeProof(f).reason}`);

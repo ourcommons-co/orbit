@@ -45,12 +45,12 @@ An adopting project owns its CI workflow and chooses the checks its product need
 interface and the `baseCiStatus` re-export, not a generated workflow or a remote runner. The default adapter result,
 green with “not checked”, is not platform evidence. A project re-exporting Orbit's judge must implement its evidence
 contract: `.github/workflows/test.yml`, the `tested-tree` artifact with schema `tested-tree/1`, and successful
-executions named `test (ubuntu-latest, 1)`, `test (ubuntu-latest, 2)`, `test (ubuntu-latest, 3)` and `test-macos` (on a main run, `test-macos-subset` also counts as macOS). Otherwise supply a project-specific
+executions named `test (ubuntu-latest, 1)` through `test (ubuntu-latest, 6)` and `test-macos` (on a main run, `test-macos-subset` also counts as macOS). Otherwise supply a project-specific
 `baseCiStatus` implementation and test its failure and incomplete-evidence cases. See
 [the reference workflow](../.github/workflows/test.yml), [the proof reader](../chain/base-verdict.mjs) and
 [the base-verdict contract](BATCH.md).
 
-The current reference workflow's job definitions are `scope`, `backlog`, `prescreen`, `test` (three
+The current reference workflow's job definitions are `scope`, `backlog`, `prescreen`, `test` (six
 Ubuntu shards), `test-macos-subset`, `test-macos-full` and the required `ci-ok` aggregate. Their paths are:
 
 | Change/event | Validation path |

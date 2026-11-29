@@ -2,7 +2,7 @@
 id: CH-MX04OIL50TEL
 title: Increase Ubuntu full-matrix shards from three to six
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,12 +13,14 @@ created: 2026-11-28
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "In .github/workflows/test.yml, the Ubuntu `test` matrix runs 6 shards (`shard: 1..6`, `total: 6`), `chain/base-verdict.mjs` (`REQUIRED_JOBS` / Ubuntu shard list) expects all 6 Ubuntu shard jobs on full-matrix runs, and `tests/helpers/ci-shard.mjs` partitions `tests/*.test.mjs` across all 6 shards with shard 1 overhead weighted. PR pre-screen stays unchanged on one Ubuntu runner. `tests/ci-workflow.test.mjs`, `tests/base-verdict.test.mjs`, and `tests/ci-timings-budget.test.mjs` pass."
     check:
       command: "node --input-type=module -e \"import { readFileSync } from 'node:fs'; import { parse } from 'yaml'; const wf = parse(readFileSync('.github/workflows/test.yml', 'utf8')); const inc = wf.jobs.test?.strategy?.matrix?.include ?? []; if (inc.length !== 6 || inc.some((r, i) => r.shard !== i + 1 || r.total !== 6)) process.exit(1);\" && node --test tests/ci-workflow.test.mjs tests/base-verdict.test.mjs tests/ci-timings-budget.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-updated
     text: "AGENTS.md, docs/BATCH.md, and docs/REVIEW.md describe six Ubuntu shards (leaving historical research snapshots intact and keeping `tests/operator-docs.test.mjs` green)."
     check:

@@ -166,9 +166,9 @@ test('a later under-ceiling refresh remains valid after a historical reasoned ra
   p.commit(); r = p.run('check'); assert.equal(r.status, 0, r.stderr);
 });
 
-// Refresh: all three Ubuntu shards' CI_TIMING rows of one run, the named-only rows from that run's step
+// Refresh: all six Ubuntu shards' CI_TIMING rows of one run, the named-only rows from that run's step
 // timestamps, the overhead record kept, deleted files dropped. gh is the process boundary and is stubbed.
-const RUN = 777, JOBS = { 1: 11, 2: 12, 3: 13 }, REPO = 'example/project';
+const RUN = 777, JOBS = { 1: 11, 2: 12, 3: 13, 4: 14, 5: 15, 6: 16 }, REPO = 'example/project';
 const NAMED_STEPS = [['scan for project-specific names and secrets', 'tests/scan.test.mjs', 147],
   ['adopt a scratch repository', 'tests/adopt.test.mjs', 5], ['a change reaches every adopted project', 'tests/propagation.test.mjs', 7]];
 const ceiled = durations => {
@@ -186,7 +186,7 @@ function previousSnapshot() {
 }
 function shardLog(index, rows) {
   const stamp = line => `test (ubuntu-latest, ${index})\tUbuntu functional shard\t2026-11-10T10:03:00.0000000Z ${line}`;
-  return [stamp('# CI_SHARD ' + JSON.stringify({ index, total: 3, files: rows.map(r => r[0]), duration_ms: 1, overhead_ms: 0, predicted_total_ms: 1, parallelism: 4 })),
+  return [stamp('# CI_SHARD ' + JSON.stringify({ index, total: 6, files: rows.map(r => r[0]), duration_ms: 1, overhead_ms: 0, predicted_total_ms: 1, parallelism: 4 })),
     stamp('TAP version 13'), ...rows.map(([file, duration_ms, success = true]) => stamp('CI_TIMING ' + JSON.stringify({ file, duration_ms, success })))].join('\n') + '\n';
 }
 function refreshResponses() {
@@ -199,10 +199,13 @@ function refreshResponses() {
   return {
     [key('repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner')]: REPO,
     [key('api', `repos/${REPO}/actions/runs/${RUN}`)]: { id: RUN, event: 'push', head_branch: 'main', head_sha: 'c'.repeat(40), conclusion: 'success', run_attempt: 1, run_started_at: '2026-11-10T09:58:00Z' },
-    [key('api', `repos/${REPO}/actions/runs/${RUN}/jobs?per_page=100`)]: { total_count: 4, jobs: [{ id: 1, name: 'scope', conclusion: 'success', steps: [] }, job(1, named), job(2, skipped), job(3, skipped)] },
+    [key('api', `repos/${REPO}/actions/runs/${RUN}/jobs?per_page=100`)]: { total_count: 7, jobs: [{ id: 1, name: 'scope', conclusion: 'success', steps: [] }, job(1, named), job(2, skipped), job(3, skipped), job(4, skipped), job(5, skipped), job(6, skipped)] },
     [key('run', 'view', String(RUN), '--repo', REPO, '--log', '--job', String(JOBS[1]))]: shardLog(1, [['tests/a.test.mjs', 150]]),
     [key('run', 'view', String(RUN), '--repo', REPO, '--log', '--job', String(JOBS[2]))]: shardLog(2, [['tests/b.test.mjs', 250], ['tests/deleted.test.mjs', 60]]),
     [key('run', 'view', String(RUN), '--repo', REPO, '--log', '--job', String(JOBS[3]))]: shardLog(3, [['tests/c.test.mjs', 40]]),
+    [key('run', 'view', String(RUN), '--repo', REPO, '--log', '--job', String(JOBS[4]))]: shardLog(4, [['tests/d.test.mjs', 30]]),
+    [key('run', 'view', String(RUN), '--repo', REPO, '--log', '--job', String(JOBS[5]))]: shardLog(5, [['tests/e.test.mjs', 20]]),
+    [key('run', 'view', String(RUN), '--repo', REPO, '--log', '--job', String(JOBS[6]))]: shardLog(6, [['tests/f.test.mjs', 10]]),
   };
 }
 const key = (...args) => JSON.stringify(args);
@@ -213,7 +216,7 @@ function refreshProject(t, mutate = () => {}) {
   const gh = join(p.cwd, '..', 'gh');
   writeFileSync(gh, `#!${process.execPath}\nimport fs from 'node:fs';\nconst args=process.argv.slice(2);\nconst responses=JSON.parse(fs.readFileSync(process.env.CI_RESPONSES));\nconst key=JSON.stringify(args);\nif(!(key in responses)){console.error('Unexpected gh call: '+key);process.exit(7);}\nconst value=responses[key];\nprocess.stdout.write(typeof value==='string'?value:JSON.stringify(value)+'\\n');\n`);
   writeFileSync(join(p.cwd, '..', 'package.json'), '{"type":"module"}'); chmodSync(gh, 0o755);
-  for (const name of ['a', 'b', 'c', 'new', 'scan', 'adopt', 'propagation']) writeFileSync(join(p.cwd, `tests/${name}.test.mjs`), '');
+  for (const name of ['a', 'b', 'c', 'd', 'e', 'f', 'new', 'scan', 'adopt', 'propagation']) writeFileSync(join(p.cwd, `tests/${name}.test.mjs`), '');
   p.write(previousSnapshot()); p.commit();
   const env = { ...p.env, PATH: [join(p.cwd, '..'), p.env.PATH ?? process.env.PATH].join(':'), CI_RESPONSES: file }; // path-allow: git commits and checks the scratch repository beside the gh stub
   const run = (...args) => spawnExited(process.execPath, [MODULE, ...args], { cwd: p.cwd, env, encoding: 'utf8', timeout: 30000 });
@@ -225,6 +228,7 @@ test('refresh rewrites the snapshot from one run: shard rows replaced, named-onl
   const r = p.run('refresh', String(RUN)); assert.equal(r.status, 0, r.stderr);
   const written = p.read();
   assert.deepEqual(written.duration_ms, { 'tests/a.test.mjs': 150, 'tests/adopt.test.mjs': 5000, 'tests/b.test.mjs': 250, 'tests/c.test.mjs': 40,
+    'tests/d.test.mjs': 30, 'tests/e.test.mjs': 20, 'tests/f.test.mjs': 10,
     'tests/propagation.test.mjs': 7000, 'tests/scan.test.mjs': 147000 });
   assert.deepEqual(Object.keys(written), ['source', 'duration_ms', 'ceilings', 'shard1_overhead']);
   assert.deepEqual(written.source, { run_id: RUN, commit: 'c'.repeat(40), tested_merge_commit: 'c'.repeat(40), date: '2026-11-10', platform: 'ubuntu-latest', unit: 'milliseconds' });

@@ -25,7 +25,7 @@ export const NAMED_STEPS = {
   'a change reaches every adopted project': 'tests/propagation.test.mjs',
 };
 const SHARD_JOB = /^test \(ubuntu-latest, ([1-9]\d*)\)$/;
-const SHARDS = 3;
+const SHARDS = 6;
 
 export function validateBudget(snapshot, previous) {
   const errors = [];
