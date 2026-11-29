@@ -2,7 +2,7 @@
 id: CH-MX04OIG70XTM
 title: Re-enable MACOS_ON_LANDING Darwin subset on landing trees
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,12 +13,14 @@ created: 2026-11-28
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "In .github/workflows/test.yml, `MACOS_ON_LANDING` is `'true'` and `test-macos-subset`'s `if:` no longer carries the leading `false && `, so pushes to `main` and `land/**` and `merge_group` runs execute the Darwin subset (`tests/fixtures/darwin-tests.json`) and `ci-ok` requires it, while pull requests stay Ubuntu-only (`MACOS_ON_PR: 'false'`). `tests/ci-macos-placement.test.mjs`, `tests/ci-workflow.test.mjs`, and `tests/base-verdict.test.mjs` pass."
     check:
       command: "grep -q \"MACOS_ON_LANDING: 'true'\" .github/workflows/test.yml && ! grep -q '^    if: false &&' .github/workflows/test.yml && node --test tests/ci-macos-placement.test.mjs tests/ci-workflow.test.mjs tests/base-verdict.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-updated
     text: "AGENTS.md, docs/REVIEW.md, and docs/BATCH.md reflect `MACOS_ON_LANDING` `'true'` (Darwin subset runs on landing trees; pull requests remain Ubuntu-only pre-screen)."
     check:

@@ -80,11 +80,11 @@ test('checks are green only with ci-ok and the full macOS suite on the commit, a
   assert.equal(checksFromJobs(list(), undefined).green, false);
 });
 
-test('a version still needs the full macOS suite when landing runs no macOS', () => {
+test('a version still needs the full macOS suite beyond the landing Darwin subset', () => {
   const tested = parse(readFileSync(join(ROOT, '.github/workflows/test.yml'), 'utf8'));
   const version = parse(readFileSync(join(ROOT, '.github/workflows/version.yml'), 'utf8'));
-  assert.equal(tested.jobs['ci-ok'].steps[0].env.MACOS_ON_LANDING, 'false', 'the Darwin subset is off the landing path');
-  assert.match(tested.jobs['test-macos-subset'].if, /^false && /, 'the Darwin subset is switched off in its own condition');
+  assert.equal(tested.jobs['ci-ok'].steps[0].env.MACOS_ON_LANDING, 'true', 'the Darwin subset runs on landing trees');
+  assert.doesNotMatch(tested.jobs['test-macos-subset'].if, /^false && /, 'the Darwin subset is active on landing trees');
   assert.equal(tested.jobs['test-macos-full'].if, "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.macos_full == 'true'", 'the full suite still runs on the schedule and on request');
   for (const guard of ["workflow_run.event == 'schedule'", "workflow_run.event == 'workflow_dispatch'"]) assert.ok(version.jobs.tag.if.includes(guard), guard);
   assert.doesNotMatch(version.jobs.tag.if, /event == 'push'/, 'a push run, which holds no macOS now, never tags');

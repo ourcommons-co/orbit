@@ -212,7 +212,8 @@ test('the placement is read from the judged tip\'s workflow, by the module and i
   assert.deepEqual(verdict.readMacosPlacement(s.dir, 'f'.repeat(40)), unreadable, 'a commit git cannot show');
   assert.deepEqual(verdict.macosPlacementOf(null), { onLanding: true, state: 'malformed', onPr: true, prState: 'malformed' });
   assert.deepEqual(verdict.readMacosPlacement(join(ROOT, 'chain/base-verdict.mjs'), 'HEAD'), unreadable, 'the real module, read from a path that is no repository');
-  assert.deepEqual(verdict.macosPlacementOf(readFileSync(join(ROOT, '.github/workflows/test.yml'), 'utf8')), NO_MACOS, 'Orbit\'s own workflow places macOS on neither');
+  assert.deepEqual(verdict.macosPlacementOf(readFileSync(join(ROOT, '.github/workflows/test.yml'), 'utf8')),
+    { onLanding: true, state: 'true', onPr: false, prState: 'false' }, 'Orbit\'s own workflow places macOS on landing trees only');
 });
 test('gather carries the tip\'s placement to the judge', () => {
   for (const [workflow, status] of [["  MACOS_ON_LANDING: 'false'\n", 'green'], ["  MACOS_ON_LANDING: 'true'\n", 'unknown'], ['name: test\n', 'unknown']]) {

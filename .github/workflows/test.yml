@@ -360,16 +360,16 @@ jobs:
         if: always() && matrix.os == 'ubuntu-latest' && matrix.shard == 1
         continue-on-error: true
         run: node tests/helpers/ci-timings-budget.mjs report ci-timings.log >> "$GITHUB_STEP_SUMMARY"
-  # The landing trees' macOS check: the files tests/fixtures/darwin-tests.json lists (docs/REVIEW.md). Off since
-  # 2026-11-11 (CH-MWBIV9JIE0RZ): MACOS_ON_LANDING in ci-ok is 'false' and this condition is false with it, so a push to
-  # main or land/** and a merge group pass ci-ok on scope and the three Ubuntu shards. macOS evidence is the full suite
-  # on the schedule and on request, which every version tag still needs (.github/workflows/version.yml). To put the
-  # subset back on every landing tree, set MACOS_ON_LANDING 'true' and delete the leading 'false && ' from this condition
-  # (tests/ci-macos-placement.test.mjs pins both placements). Pull requests run no macOS in either.
+  # The landing trees' macOS check: the files tests/fixtures/darwin-tests.json lists (docs/REVIEW.md). Enabled with
+  # MACOS_ON_LANDING: 'true' in ci-ok, so every non-backlog push to main or land/** and every merge group runs the
+  # Darwin subset unless an exact-SHA run already proved the commit. Pull requests run no macOS (MACOS_ON_PR: 'false').
+  # Full macOS evidence runs on the schedule and on request, which every version tag needs (.github/workflows/version.yml).
+  # To take the subset off landing trees, set MACOS_ON_LANDING 'false' and wrap this condition with 'false && (...)'
+  # (tests/ci-macos-placement.test.mjs pins both placements).
   test-macos-subset:
     timeout-minutes: 15
     needs: scope
-    if: false && ((github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha')
+    if: (github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha'
     runs-on: macos-latest
     steps:
       - name: require a macOS runner
@@ -452,7 +452,7 @@ jobs:
           MACOS_ON_PR: 'false' # placement rollback changes only this flag and test-macos-subset.if
           # Whether a push to main or land/** and a merge group run the Darwin subset. Its reversal is this value and
           # test-macos-subset.if; chain/base-verdict.mjs reads it from the judged commit's copy of this file.
-          MACOS_ON_LANDING: 'false'
+          MACOS_ON_LANDING: 'true'
           EVENT: ${{ github.event_name }}
           SCOPE_RESULT: ${{ needs.scope.result }}
           BACKLOG_ONLY: ${{ needs.scope.outputs.backlog_only }}
