@@ -41,10 +41,11 @@ Orbit's own workflow (`.github/workflows/test.yml`) runs once per merge commit o
 branch, and merges to `main` are serialised, so at most two `main` runs overlap: the tail of the previous merge's
 run and the new one. A normal pull request runs `scope`, `prescreen` and `ci-ok`: three executed jobs, one at a time. `prescreen` is one Ubuntu runner, bounded at 25 minutes, over what `orbit test affected` selects, every
 changed test file and the floor (docs/REVIEW.md); selection that falls open replaces it with the three Ubuntu shards. The Ubuntu setup installs zsh beside ShellCheck so `static-safety.test.mjs` parses the
-zsh layer before merge. macOS runs no pull request and, since 2026-11-11, no landing tree either (docs/REVIEW.md): a push
-to `main` or `land/**` and a merge group run the Linux matrix, and `test-macos-full` runs the whole suite on the schedule
-and on request. The Darwin subset, `test-macos-subset`, sits behind `MACOS_ON_LANDING` in `ci-ok`'s env, `'false'`; set it
-`'true'` and restore the job's `if:` to put the subset back on every landing tree. Those
+zsh layer before merge. macOS runs no pull request (`MACOS_ON_PR: 'false'`) and, with `MACOS_ON_LANDING: 'true'`, runs
+the Darwin subset (`test-macos-subset`) on every landing tree (`main` / `land/**` pushes and merge groups) beside the
+Linux matrix, while `test-macos-full` runs the whole suite on the schedule and on request (docs/REVIEW.md). Setting
+`MACOS_ON_LANDING` to `'false'` and gating `test-macos-subset.if` with `false && (...)` takes the subset off landing
+trees. Those
 two crons have their own concurrency group, so a main push never queues behind one. Only a pull request's run is cancelled
 by a newer one; a `land/**` run keeps going, since it is the verdict on the tree a lander is about to land.
 Both macOS jobs (`test-macos-subset` and `test-macos-full`) run directly on GitHub-hosted `macos-latest` runners.
@@ -61,8 +62,8 @@ execution limits, not queue deadlines or monthly budgets. See the [October cost 
 (tests/ci-macos-placement.test.mjs pins the hosted `macos-latest` placement and evaluates both job conditions over every event.)
 
 Ubuntu setup suspends needrestart during the apt install because the apparmor upgrade on the hosted ubuntu-24.04 image makes it restart php8.3-fpm, which times out after 90 s; nothing the suite uses is restarted, and the step reloads the bwrap profile itself.
-A main push without verified reuse or merge group runs scope and all three Ubuntu shards, then `ci-ok`: five executed
-jobs in total, at most three at once (six and four with the Darwin subset placed on landing by `MACOS_ON_LANDING`).
+A main push without verified reuse or merge group runs scope, all three Ubuntu shards and `test-macos-subset`, then `ci-ok`:
+six executed jobs in total, at most four at once (five and three if `MACOS_ON_LANDING` is set to `'false'`).
 Ubuntu shard 1 keeps the named scan, adopt and propagation acceptance
 steps for separate failure labels. Each Ubuntu functional step expands `tests/*.test.mjs` and excludes exactly
 `tests/scan.test.mjs`, `tests/adopt.test.mjs` and `tests/propagation.test.mjs`, which those named steps already run.
@@ -249,15 +250,16 @@ the event payload's, whose base can name an older main than the one GitHub merge
 exactly a two-parent merge writes no record, so main runs in full.
 
 `MACOS_ON_PR` is `'false'`: a pull request passes `ci-ok` on the pre-screen, or on all three Ubuntu shards when selection
-fell open, with every macOS job skipped. `MACOS_ON_LANDING` is `'false'` too: every other non-backlog push and every merge
-group runs the full Linux matrix, and `ci-ok` requires `test-macos-subset` skipped there; with it `'true'` the subset must
-succeed on those events unless an exact-SHA run proved the push. A value that is neither fails every run, and is never
+fell open, with every macOS job skipped. `MACOS_ON_LANDING` is `'true'`: every other non-backlog push and every merge
+group runs the full Linux matrix plus `test-macos-subset`, and `ci-ok` requires the subset to succeed there unless an
+exact-SHA run proved the push (with `MACOS_ON_LANDING: 'false'`, `ci-ok` requires `test-macos-subset` skipped). A value that is neither fails every run, and is never
 read as off. A scheduled or requested run starts only scope and, when scope asks for it, `test-macos-full`; its
 `ci-ok` accepts that suite's success, or the skip scope asked for on a tip with a green full run. ci-ok accepts exactly one of
 backlog, reuse-verified, pre-screen, the matrix (plus the subset where placed), or that full run. A failed scope, inconsistent selection or
 unexpected skip fails the aggregate. Tree reuse still requires a real successful `test-macos` execution on the pull
-request, which no pull request has now, so on Orbit's own pushes only exact-SHA reuse fires; with the subset off landing, an
-exact-SHA run proves the push on its three shards alone, and `chain/base-verdict.mjs` reads that placement from the judged
+request, which no pull request has now, so on Orbit's own pushes only exact-SHA reuse fires; an
+exact-SHA run proves the push on its three shards and `test-macos-subset` (or on its shards alone for older tips with
+`MACOS_ON_LANDING: 'false'`), and `chain/base-verdict.mjs` reads that placement from the judged
 commit's own `test.yml` (`node chain/base-verdict.mjs macos-placement --tip <commit>`), never the checkout's: a workflow
 with no flag, one it cannot read, or a flag that is neither value keeps a macOS job required, so a project's own workflow
 reads as it did. A project still running `test-macos` on its pull requests keeps its tree reuse.

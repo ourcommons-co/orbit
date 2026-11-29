@@ -503,7 +503,7 @@ test('macOS placement matches the aggregate flag, with every fallback covered in
   const trial = flags.MACOS_ON_PR === 'true', landing = flags.MACOS_ON_LANDING === 'true';
   // Pull requests too (the trial), landing trees only, or nowhere: the job's condition follows the two flags.
   assert.equal(subset.if, trial ? "needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven != 'true'"
-    : landing ? "((github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha')"
+    : landing ? "(github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha'"
       : "false && ((github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha')");
   const rawWorkflow = readFileSync(join(ROOT, '.github/workflows/test.yml'), 'utf8');
   assert.doesNotMatch(rawWorkflow, /\b(CI_MACOS_RUNNER|MACOS_OWNED)\b/, 'public repo uses hosted macos-latest directly with no self-hosted runner branching');

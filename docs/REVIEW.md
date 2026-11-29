@@ -322,26 +322,23 @@ backlog-only and pass the pinned checks (docs/BATCH.md). Only when no run proves
 slower and weaker path, get a turn: a pull-request run whose recorded tested tree equals the landed tree and whose
 three Ubuntu shards really executed and succeeded, with the Darwin subset still run on the push where the placement runs it.
 Since BF-MWTVSZRV9P0Q those shards are the whole of it only where the judged commit's own workflow places macOS on neither
-pull requests nor landings (`MACOS_ON_PR` and `MACOS_ON_LANDING` both `'false'`, as now); any other placement, or one
-that cannot be read, still asks that run for `test-macos`, so the push runs its matrix. A pre-screened pull request ran
+pull requests nor landings (`MACOS_ON_PR` and `MACOS_ON_LANDING` both `'false'`); with `MACOS_ON_LANDING` `'true'` (as now) or any placement
+that cannot be read, a pull request without `test-macos` cannot prove the push on Ubuntu alone, so the push runs its matrix and Darwin subset. A pre-screened pull request ran
 no shards and proves nothing. The one judge is `judgeProof` in
 `chain/base-verdict.mjs`, for `scope` and the base verdict alike; `ci.reuse` turns both off, an unreadable answer falls
 back to the full matrix, and `ci-ok`'s `reuse-verified` step names the proving run in the job summary.
 `tests/ci-reuse-sha.test.mjs` pins the order and each refusal.
 
-macOS is checked after review on GitHub-hosted `macos-latest` runners, in two sizes, and since 2026-11-11 only the full suite runs: the subset is built and switched
-off. `tests/ci-macos-placement.test.mjs` pins both placements.
+macOS is checked after review on GitHub-hosted `macos-latest` runners, in two sizes: the Darwin subset runs on every landing tree (`MACOS_ON_LANDING: 'true'`), and the full suite runs on the schedule and on request. Pull requests stay Ubuntu-only (`MACOS_ON_PR: 'false'`). `tests/ci-macos-placement.test.mjs` pins both placements.
 
 - **The Darwin subset**, job `test-macos-subset`, runs the files `tests/fixtures/darwin-tests.json` lists on every push
-  to `main` and `land/**` and in a merge group **only when `MACOS_ON_LANDING` in `ci-ok`'s env is `'true'`**. It is
-  `'false'`, and the job's `if:` is `false` with it: a landing tree passes `ci-ok` on `scope` and the three Ubuntu shards,
-  the base verdict and exact-SHA reuse (`chain/base-verdict.mjs`, which reads the flag from the judged commit's own
-  workflow) take a `main` run with those four jobs as full evidence, and the lander judges a batch run by its Ubuntu
-  jobs. The reversal is that one value and the job's `if:` (the expression is in the comment above the job). In 77
-  executed subset jobs (2026-11-06 to 2026-11-11) it caught nothing, and the one Darwin-only product defect since
-  2026-10-26 was in a file outside its list, so the hosted Mac on every landing was spend without a catch. The list still
-  holds what depends on Darwin (Seatbelt confinement, the AppleScript deck, BSD process tools, `install.sh`, the zsh
-  layer) and the timing tests that have failed on macOS alone, for the day it is switched back on.
+  to `main` and `land/**` and in a merge group when `MACOS_ON_LANDING` in `ci-ok`'s env is `'true'` (as now). A landing
+  tree passes `ci-ok` on `scope`, the three Ubuntu shards, and `test-macos-subset`; the base verdict and exact-SHA reuse
+  (`chain/base-verdict.mjs`, which reads the flag from the judged commit's own workflow) require both the Ubuntu shards
+  and `test-macos-subset` (while older tips with `MACOS_ON_LANDING: 'false'` stay green on Ubuntu alone). To take the
+  subset off landing trees, set `MACOS_ON_LANDING` to `'false'` and prefix `test-macos-subset.if` with `false && (...)`.
+  The list holds what depends on Darwin (Seatbelt confinement, the AppleScript deck, BSD process tools, `install.sh`,
+  the zsh layer) and the timing tests that have failed on macOS alone.
 - **The full macOS suite**, job `test-macos-full`, runs on two cron slots, 03:17 and 15:17 UTC, and on request
   (`gh workflow run test.yml`, about 20 minutes to an answer). GitHub starts the cron slots late: 4 to 8.5 hours after the
   slot, with gaps of 9 to 16 hours between runs observed 2026-11-06 to 2026-11-10, so a Darwin defect on `main` waits that

@@ -78,9 +78,8 @@ In a yolo session (`orbit yolo rules` prints rules), those rules are the operato
    selects, every changed test file and the floor (`PRESCREEN_FLOOR` in `ops/test_affected.mjs`). An unmapped runtime
    file, a change to `.github/workflows/test.yml`, a failed selection or one predicted over `PRESCREEN_BUDGET_MS` falls open to the three Ubuntu shards with zsh
    and ShellCheck installed, which also run the full suite on main pushes without verified tested-tree reuse, on land/**
-   pushes and on merge groups. macOS runs no pull request and, with `MACOS_ON_LANDING` `'false'` in `test.yml`, no
-   landing tree: the full macOS suite runs on the schedule and on request and gates every version tag; the Darwin
-   subset (`tests/fixtures/darwin-tests.json`) returns to those pushes and merge groups only with that flag `'true'` (docs/REVIEW.md);
+   pushes and on merge groups. macOS runs no pull request (`MACOS_ON_PR` `'false'`) and, with `MACOS_ON_LANDING` `'true'` in `test.yml`, runs the Darwin
+   subset (`tests/fixtures/darwin-tests.json`) on `main`/`land/**` pushes and merge groups; the full macOS suite runs on the schedule and on request and gates every version tag (docs/REVIEW.md);
    backlog-only PRs and pushes run lint and scan unless reuse is disabled, inheriting platform evidence only from a proven base.
    When changing a chain brief, change one brief section per pull request so `orbit chain briefs-report` can
    attribute observed outcomes to that change; compare versions pairwise before retaining or reverting it.

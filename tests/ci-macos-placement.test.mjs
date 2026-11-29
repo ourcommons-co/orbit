@@ -41,11 +41,11 @@ test('pull requests run no macOS: MACOS_ON_PR is false and no macOS job accepts 
 // run on this exact commit proved it. With the flag 'false' the job's condition is false and ci-ok wants it skipped.
 const LANDING_IF = "(github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha'";
 
-test('landing trees run no macOS unless MACOS_ON_LANDING is true', t => {
+test('landing trees run the Darwin subset when MACOS_ON_LANDING is true', t => {
   const step = wf.jobs['ci-ok'].steps[0];
-  assert.equal(step.env.MACOS_ON_LANDING, 'false', 'the placement since 2026-11-11: the subset is off the landing path');
+  assert.equal(step.env.MACOS_ON_LANDING, 'true', 'public repo runs the Darwin subset on landing trees');
   assert.deepEqual(wf.on.push.branches, ['main', 'land/**']);
-  assert.equal(subset.if, step.env.MACOS_ON_LANDING === 'true' ? `(${LANDING_IF})` : `false && (${LANDING_IF})`, 'the job\'s own condition follows the flag');
+  assert.equal(subset.if, step.env.MACOS_ON_LANDING === 'true' ? LANDING_IF : `false && (${LANDING_IF})`, 'the job\'s own condition follows the flag');
   assert.equal(subset.needs, 'scope');
   assert.equal(subset['timeout-minutes'], 15);
   assert.ok(!subset.steps.some(s => s.env?.ORBIT_PERF_CHECK), 'the isolated budgets stay with the full run');
@@ -96,17 +96,15 @@ test('both macOS jobs run directly on hosted macos-latest with no self-hosted ru
   assert.ok(!('MACOS_OWNED' in wf.jobs['ci-ok'].steps[0].env), 'ci-ok drops MACOS_OWNED');
   const ask = wf.jobs.scope.steps.find(s => s.id === 'macos-full');
   assert.ok(!('OWNED_RUNNER' in (ask.env ?? {})), 'scope drops OWNED_RUNNER');
-  const subsetOn = String(subset.if).replace(/^false && /, '');
-  assert.notEqual(subsetOn, String(subset.if), 'off by default, behind one leading "false && "');
+  assert.doesNotMatch(String(subset.if), /^false && /, 'subset is enabled on landing trees while MACOS_ON_LANDING is true');
   const events = ['pull_request', 'push', 'merge_group', 'schedule', 'workflow_dispatch'];
   for (const event of events) {
-    assert.equal(evalIf(String(subset.if), { event }), false, `${event}: subset is off while MACOS_ON_LANDING is false`);
-    assert.equal(evalIf(subsetOn, { event }), event === 'push' || event === 'merge_group', `${event}: subset runs on landing events when enabled`);
+    assert.equal(evalIf(String(subset.if), { event }), event === 'push' || event === 'merge_group', `${event}: subset runs on landing events`);
     assert.equal(evalIf(full.if, { event }), event === 'schedule' || event === 'workflow_dispatch', `${event}: full run runs on schedule and workflow_dispatch`);
   }
   assert.equal(evalIf(full.if, { event: 'schedule', macosFull: 'false' }), false);
-  assert.equal(evalIf(subsetOn, { event: 'push', backlogOnly: 'true' }), false);
-  assert.equal(evalIf(subsetOn, { event: 'push', provenVia: 'sha' }), false);
+  assert.equal(evalIf(String(subset.if), { event: 'push', backlogOnly: 'true' }), false);
+  assert.equal(evalIf(String(subset.if), { event: 'push', provenVia: 'sha' }), false);
 });
 
 test('the full run is on two crons twelve hours apart and on request, only when scope asks for it', () => {
