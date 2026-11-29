@@ -299,7 +299,7 @@ node --test --test-name-pattern='suite steps cover every file' tests/ci-workflow
 grep -qF -- '--test-reporter-destination=stdout tests/*.test.mjs' .github/workflows/test.yml && node --test --test-name-pattern='suite steps cover every file' tests/ci-workflow.test.mjs  # macOS runs the whole glob once, with no named acceptance steps
 grep -n 'needs: \[scope, backlog, prescreen, test, test-macos-subset, test-macos-full\]' .github/workflows/test.yml   # ci-ok waits on macOS
 grep -n "MACOS_ON_PR: 'false'" .github/workflows/test.yml                                          # macOS off pull requests
-grep -n 'vars.CI_MACOS_RUNNER' .github/workflows/test.yml                                          # the macOS runner
+grep -n 'runs-on: macos-latest' .github/workflows/test.yml                                         # the hosted macOS runner
 grep -n 'name: Ubuntu functional shard' .github/workflows/test.yml                                  # the functional step measured
 grep -n 'name: macOS functional suite' .github/workflows/test.yml                                   # its macOS counterpart
 grep -nF 'parallelism: availableParallelism()' tests/helpers/ci-shard.mjs                          # the printed parallelism

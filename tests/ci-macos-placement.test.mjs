@@ -39,7 +39,7 @@ test('pull requests run no macOS: MACOS_ON_PR is false and no macOS job accepts 
 
 // The subset's condition in the MACOS_ON_LANDING placement: every push to main or land/** and every merge group, unless a
 // run on this exact commit proved it. With the flag 'false' the job's condition is false and ci-ok wants it skipped.
-const LANDING_IF = "(github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha' && vars.CI_MACOS_RUNNER == ''";
+const LANDING_IF = "(github.event_name == 'push' || github.event_name == 'merge_group') && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven_via != 'sha'";
 
 test('landing trees run no macOS unless MACOS_ON_LANDING is true', t => {
   const step = wf.jobs['ci-ok'].steps[0];
@@ -79,67 +79,34 @@ test('landing trees run no macOS unless MACOS_ON_LANDING is true', t => {
   }
 });
 
-const FULL_IF = "(github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (vars.CI_MACOS_RUNNER == '' || github.ref == 'refs/heads/main'))) && needs.scope.outputs.macos_full == 'true'";
+const FULL_IF = "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.macos_full == 'true'";
 
-// A job condition evaluated the way Actions does for the names these two jobs use: an unset variable is an empty string.
-function evalIf(expr, { event, ref = 'refs/heads/main', runner = '', backlogOnly = 'false', provenVia = 'none', macosFull = 'true' }) {
-  const ctx = { 'github.event_name': event, 'github.ref': ref, 'vars.CI_MACOS_RUNNER': runner,
+// A job condition evaluated the way Actions does for the names these two jobs use.
+function evalIf(expr, { event, backlogOnly = 'false', provenVia = 'none', macosFull = 'true' }) {
+  const ctx = { 'github.event_name': event,
     'needs.scope.outputs.backlog_only': backlogOnly, 'needs.scope.outputs.proven_via': provenVia, 'needs.scope.outputs.macos_full': macosFull };
   const js = expr.replace(/\b(?:github|vars|needs)\.[\w.]+/g, name => { assert.ok(name in ctx, `${name} is outside what this test evaluates`); return `ctx[${JSON.stringify(name)}]`; })
     .replace(/==/g, '===').replace(/!=/g, '!==');
   return new Function('ctx', `return (${js});`)(ctx);
 }
 
-test('an owned macOS runner runs only code already on main', () => {
-  const OWNED = 'orbit-mac';
+test('both macOS jobs run directly on hosted macos-latest with no self-hosted runner branching', () => {
+  assert.equal(subset['runs-on'], 'macos-latest');
+  assert.equal(full['runs-on'], 'macos-latest');
+  assert.ok(!('MACOS_OWNED' in wf.jobs['ci-ok'].steps[0].env), 'ci-ok drops MACOS_OWNED');
+  const ask = wf.jobs.scope.steps.find(s => s.id === 'macos-full');
+  assert.ok(!('OWNED_RUNNER' in (ask.env ?? {})), 'scope drops OWNED_RUNNER');
   const subsetOn = String(subset.if).replace(/^false && /, '');
   assert.notEqual(subsetOn, String(subset.if), 'off by default, behind one leading "false && "');
   const events = ['pull_request', 'push', 'merge_group', 'schedule', 'workflow_dispatch'];
-  const refs = ['refs/heads/main', 'refs/heads/land/batch-1', 'refs/heads/feat/x', 'refs/pull/9/merge'];
-  for (const event of events) for (const ref of refs) for (const MACOS_ON_LANDING of ['false', 'true']) {
-    const landingOn = MACOS_ON_LANDING === 'true';
-    // The workflow as shipped: the subset is off; with the flag on it follows the landing rule, and a custom label overrides it.
-    const placed = over => evalIf(landingOn ? subsetOn : String(subset.if), { event, ref, ...over });
-    assert.equal(placed({ runner: OWNED }), false, `custom label, ${event} on ${ref}, landing ${MACOS_ON_LANDING}: no subset, so ci-ok has nothing to wait for`);
-    assert.equal(placed({ runner: '' }), landingOn && (event === 'push' || event === 'merge_group'), `hosted, ${event}, landing ${MACOS_ON_LANDING}: as before`);
-    // The full run: always on the schedule; on a request, anywhere when hosted and only on main when owned.
-    const ran = runner => evalIf(full.if, { event, ref, runner });
-    assert.equal(ran(''), event === 'schedule' || event === 'workflow_dispatch', `hosted, ${event} on ${ref}`);
-    assert.equal(ran(OWNED), event === 'schedule' || (event === 'workflow_dispatch' && ref === 'refs/heads/main'), `custom label, ${event} on ${ref}`);
+  for (const event of events) {
+    assert.equal(evalIf(String(subset.if), { event }), false, `${event}: subset is off while MACOS_ON_LANDING is false`);
+    assert.equal(evalIf(subsetOn, { event }), event === 'push' || event === 'merge_group', `${event}: subset runs on landing events when enabled`);
+    assert.equal(evalIf(full.if, { event }), event === 'schedule' || event === 'workflow_dispatch', `${event}: full run runs on schedule and workflow_dispatch`);
   }
-  // Scope still has to ask for the run, and a pull-request-trial subset carries the same guard.
   assert.equal(evalIf(full.if, { event: 'schedule', macosFull: 'false' }), false);
-  assert.match(subsetOn, /vars\.CI_MACOS_RUNNER == ''/);
-  assert.match(String(wf.jobs['ci-ok'].steps[0].env.MACOS_OWNED), /vars\.CI_MACOS_RUNNER != ''/);
-});
-
-test('a request on another ref with an owned runner is skipped with its reason, and ci-ok on a land/** push does not wait for the subset', t => {
-  const { dir, env } = scratch(t);
-  // scope's step: gh must not be reached, and the reason is a workflow notice.
-  const ask = wf.jobs.scope.steps.find(s => s.id === 'macos-full');
-  const out = join(dir, 'out');
-  const bin = join(dir, 'bin'); mkdirSync(bin);
-  writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho gh called >&2\nexit 9\n', { mode: 0o755 });
-  const run = over => { writeFileSync(out, ''); const r = bash(ask.run, dir, { ...env, PATH: `${bin}:${env.PATH}`, GITHUB_OUTPUT: out, GITHUB_REPOSITORY: 'o/r', SHA: TIP, ...over }, dir); return { ...r, output: readFileSync(out, 'utf8') }; };
-  const other = run({ EVENT: 'workflow_dispatch', REF: 'refs/heads/feat/x', OWNED_RUNNER: 'orbit-mac' });
-  assert.equal(other.status, 0);
-  assert.match(other.output, /needed=false/);
-  assert.match(String(other.stdout), /::notice title=full macOS run skipped::.*owned runner.*refs\/heads\/feat\/x/);
-  assert.doesNotMatch(String(other.stderr), /gh called/);
-  assert.match(run({ EVENT: 'workflow_dispatch', REF: 'refs/heads/main', OWNED_RUNNER: 'orbit-mac' }).stderr, /gh called|could not read/, 'on main the earlier-run read still happens');
-  assert.match(run({ EVENT: 'workflow_dispatch', REF: 'refs/heads/feat/x', OWNED_RUNNER: '' }).stderr, /gh called|could not read/, 'hosted: any ref asks');
-  // ci-ok: a land/** push with the landing flag on and a custom label wants the subset skipped, never success.
-  const step = wf.jobs['ci-ok'].steps[0];
-  const base = { ...env, MACOS_ON_PR: 'false', SCOPE_RESULT: 'success', BACKLOG_ONLY: 'false', PROVEN: 'false', PROVEN_VIA: 'none', FALL_OPEN: '',
-    BACKLOG_RESULT: 'skipped', PRESCREEN_RESULT: 'skipped', TEST_RESULT: 'success', MACOS_FULL_RESULT: 'skipped', MACOS_FULL: 'false' };
-  const check = over => bash(step.run, dir, { ...base, ...over }, dir).status;
-  for (const EVENT of ['push', 'merge_group']) {
-    assert.equal(check({ EVENT, MACOS_ON_LANDING: 'true', MACOS_OWNED: 'true', MACOS_RESULT: 'skipped' }), 0, `${EVENT}: owned, landing on, no subset`);
-    assert.equal(check({ EVENT, MACOS_ON_LANDING: 'true', MACOS_OWNED: 'true', MACOS_RESULT: 'success' }), 1, `${EVENT}: a subset on an owned runner is unexpected`);
-    assert.equal(check({ EVENT, MACOS_ON_LANDING: 'true', MACOS_OWNED: 'false', MACOS_RESULT: 'skipped' }), 1, `${EVENT}: hosted, landing on still wants it`);
-  }
-  assert.equal(check({ EVENT: 'pull_request', FALL_OPEN: 'true', MACOS_ON_PR: 'true', MACOS_ON_LANDING: 'false', MACOS_OWNED: 'true', MACOS_RESULT: 'skipped' }), 0, 'a pull request on an owned runner runs no macOS even in the trial placement');
-  assert.equal(check({ EVENT: 'push', MACOS_ON_LANDING: 'false', MACOS_OWNED: 'maybe', MACOS_RESULT: 'skipped' }), 1, 'a flag that is neither value passes nothing');
+  assert.equal(evalIf(subsetOn, { event: 'push', backlogOnly: 'true' }), false);
+  assert.equal(evalIf(subsetOn, { event: 'push', provenVia: 'sha' }), false);
 });
 
 test('the full run is on two crons twelve hours apart and on request, only when scope asks for it', () => {

@@ -2,7 +2,7 @@
 id: CH-MX04OIQ6KM1J
 title: Drop CI_MACOS_RUNNER self-hosted runner branching on public repo
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,12 +13,14 @@ created: 2026-11-28
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`.github/workflows/test.yml` runs `test-macos-subset` and `test-macos-full` directly on `macos-latest` with no `vars.CI_MACOS_RUNNER` or `MACOS_OWNED` branching, and `tests/ci-workflow.test.mjs` and `tests/ci-macos-placement.test.mjs` pin the simplified hosted-only placement."
     check:
       command: "! grep -q 'CI_MACOS_RUNNER\\|MACOS_OWNED' .github/workflows/test.yml && node --test tests/ci-workflow.test.mjs tests/ci-macos-placement.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-updated
     text: "`docs/BATCH.md`, `docs/REVIEW.md`, and `docs/research/gate-reachability.md`'s claim checks are updated for hosted `macos-latest` with no stale `vars.CI_MACOS_RUNNER` workflow claim, and `tests/operator-docs.test.mjs` passes."
     check:

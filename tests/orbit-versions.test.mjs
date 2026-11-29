@@ -85,7 +85,7 @@ test('a version still needs the full macOS suite when landing runs no macOS', ()
   const version = parse(readFileSync(join(ROOT, '.github/workflows/version.yml'), 'utf8'));
   assert.equal(tested.jobs['ci-ok'].steps[0].env.MACOS_ON_LANDING, 'false', 'the Darwin subset is off the landing path');
   assert.match(tested.jobs['test-macos-subset'].if, /^false && /, 'the Darwin subset is switched off in its own condition');
-  assert.equal(tested.jobs['test-macos-full'].if, "(github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (vars.CI_MACOS_RUNNER == '' || github.ref == 'refs/heads/main'))) && needs.scope.outputs.macos_full == 'true'", 'the full suite still runs on the schedule and on request');
+  assert.equal(tested.jobs['test-macos-full'].if, "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.macos_full == 'true'", 'the full suite still runs on the schedule and on request');
   for (const guard of ["workflow_run.event == 'schedule'", "workflow_run.event == 'workflow_dispatch'"]) assert.ok(version.jobs.tag.if.includes(guard), guard);
   assert.doesNotMatch(version.jobs.tag.if, /event == 'push'/, 'a push run, which holds no macOS now, never tags');
   // The gate's own rule over the job lists GitHub gives it: a landing run is the Linux half, the full suite on the commit the other.
