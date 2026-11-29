@@ -8,6 +8,7 @@ import { autoHarnesses, admitHarness, isExperimentalHarness, tierFor, selectRout
 import { sessionEnv } from '../ops/dispatch_headless.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
+import { hermeticEnv } from './helpers/hermetic-env.mjs';
 
 test('sanitizeWorkerEnv strips host secrets by default and honors allowlist / ORBIT_WORKER_ENV_ALLOW', () => {
   const input = {
@@ -82,14 +83,14 @@ test('pre-commit hook refuses protected-path commits from unattended workers unl
   assert.equal(spawnExited('git', ['-C', repo, 'add', '.github/workflows/ci.yml']).status, 0);
 
   const hook = resolve('.githooks/pre-commit');
-  const blocked = spawnExited('sh', [hook], { cwd: repo, env: { ...process.env, ORBIT_DISPATCH_RUN: 'run-abc', HOME: repo }, encoding: 'utf8' });
+  const blocked = spawnExited('sh', [hook], { cwd: repo, env: hermeticEnv({ ORBIT_DISPATCH_RUN: 'run-abc', HOME: repo }), encoding: 'utf8' });
   assert.equal(blocked.status, 1);
   assert.match(blocked.stderr, /unattended worker \(run-abc\) cannot commit protected paths/);
 
-  const allowed = spawnExited('sh', [hook], { cwd: repo, env: { ...process.env, ORBIT_DISPATCH_RUN: 'run-abc', ORBIT_ALLOW_PROTECTED_PATHS: '1', HOME: repo }, encoding: 'utf8' });
+  const allowed = spawnExited('sh', [hook], { cwd: repo, env: hermeticEnv({ ORBIT_DISPATCH_RUN: 'run-abc', ORBIT_ALLOW_PROTECTED_PATHS: '1', HOME: repo }), encoding: 'utf8' });
   assert.equal(allowed.status, 0, allowed.stderr);
 
-  const operator = spawnExited('sh', [hook], { cwd: repo, env: { ...process.env, ORBIT_DISPATCH_RUN: '', HOME: repo }, encoding: 'utf8' });
+  const operator = spawnExited('sh', [hook], { cwd: repo, env: hermeticEnv({ ORBIT_DISPATCH_RUN: '', HOME: repo }), encoding: 'utf8' });
   assert.equal(operator.status, 0, operator.stderr);
 });
 
