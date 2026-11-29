@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { aggregate, agentGroups, backlogCounts, main as forYouMain, notSetUp, publish, renderPreview, renderRows, systemFacts } from '../ops/for_you.mjs';
+import { aggregate, agentGroups, backlogCounts, main as forYouMain, notSetUp, publish, renderPreview, renderRows, systemFacts, systemNeeds } from '../ops/for_you.mjs';
 import { groupRows, isSeparator, navigation, parseRows, reloadTarget, rowId, sectionPosition } from '../ops/menu_sections.mjs';
 import { keyEntries, helpPreview, termForAction } from '../ops/help_view.mjs';
 import { textCols } from '../ops/markdown_view.mjs';
@@ -598,4 +598,77 @@ test('the local collection records when it finished, beside when it started', t 
   forYouMain(['local', dir, String(NOW - 20_000), join(dir, 'tabs.d'), 'fixture'], { now: NOW });
   const sources = JSON.parse(readFileSync(join(dir, 'sources.json'), 'utf8'));
   assert.deepEqual([sources.agents.capturedAt, sources.collectedAt], [NOW - 20_000, NOW]);
+});
+
+test('HOME surfaces maintain, health, conditional lander/router, freezes, and headless runs in SYSTEMS, AGENTS, and NEEDS YOU', () => {
+  const f = base();
+  f.data.systems = {
+    version: 1,
+    capturedAt: NOW,
+    maintain: { optedIn: true, enrolled: true, cadence: 'quarter-hourly', refusal: null, error: null },
+    health: {
+      present: true, status: 'ok', date: '2026-10-30', stale: false,
+      telemetryPct: 100, duplicates: 0, escalations: 0, quarantined: 0, tripwires: 0, longBlocks: 0, socratesRatio: 1,
+      warnings: [], unavailable: null,
+    },
+    lander: null,
+    router: null,
+    freezes: { active: 0, longBlocks: [], errors: [] },
+    headless: {
+      running: [{ id: 'run-ag', task: 'T-HEADLESS1', provider: 'antigravity', started: '2026-10-30T11:55:00Z', worktree: '/p/wt/ag-run' }],
+      silent: [],
+      crashed: [],
+    },
+  };
+  const okFacts = Object.fromEntries(systemFacts(f.snapshot, f.data, NOW));
+  assert.deepEqual(okFacts.maintain, ['ok', 'on · quarter-hourly']);
+  assert.deepEqual(okFacts.health, ['ok', 'ok · telemetry 100% · 0 esc/7d · 0 quar · 2026-10-30']);
+  assert.equal(okFacts.lander, undefined);
+  assert.equal(okFacts.router, undefined);
+  assert.deepEqual(systemNeeds(f.data), []);
+  const okOut = home(f, { height: 50 });
+  assert.match(okOut, /● maintain +on · quarter-hourly/);
+  assert.match(okOut, /● health +ok · telemetry 100% · 0 esc\/7d · 0 quar · 2026-10-30/);
+  assert.match(okOut, /AGENTS +3 sessions · 1 waiting/);
+  assert.match(okOut, /⠿ ag-run +antigravity · headless +T-HEADLESS1/);
+
+  // Operator-input alerts & conditional lander/router
+  f.data.systems = {
+    version: 1,
+    capturedAt: NOW,
+    maintain: { optedIn: true, enrolled: true, cadence: 'quarter-hourly', refusal: { result: 'not pulled: local changes', since: '2026-10-28T00:00:00Z', ageHours: 60, longBlock: true }, error: null },
+    health: {
+      present: true, status: 'warn', date: '2026-10-27', stale: true,
+      telemetryPct: 88, duplicates: 1, escalations: 2, quarantined: 1, tripwires: 2, longBlocks: 1, socratesRatio: 0.5,
+      warnings: ['telemetry 88% (<95%)', '1 quarantined'], unavailable: null,
+    },
+    lander: { state: 'stopped', since: '2026-10-30T10:00:00Z', stopRequested: false, detail: null, held: { batch: 'b-123', reason: 'ci-red', waiting: 2, heldAt: null }, pause: null },
+    router: { state: 'expired', expiresAt: '2026-10-29T00:00:00Z', daysLeft: 0, detail: null },
+    freezes: { active: 1, longBlocks: [{ id: 'fz-1', scope: 'pull', reason: 'stuck', ageHours: 30 }], errors: [] },
+    headless: {
+      running: [],
+      silent: [{ id: 'run-s', task: 'T-SILENT', provider: 'mirror', silentMinutes: 25 }],
+      crashed: [{ id: 'run-c', task: 'T-CRASH', provider: 'codex' }],
+    },
+  };
+  const warnFacts = Object.fromEntries(systemFacts(f.snapshot, f.data, NOW));
+  assert.deepEqual(warnFacts.maintain, ['failed', 'refused · not pulled: local changes']);
+  assert.deepEqual(warnFacts.health, ['stale', 'warn · telemetry 88% (1 dup) · 2 esc/7d · 1 quar · 2026-10-27 (stale)']);
+  assert.deepEqual(warnFacts.lander, ['failed', 'held · b-123 (ci-red)']);
+  assert.deepEqual(warnFacts.router, ['failed', 'expired · orbit router activate']);
+
+  const needs = systemNeeds(f.data);
+  assert.ok(needs.some(n => n.urgent && n.text.includes('lander · batch b-123 held (ci-red)') && n.view === 'orbit land unhold'));
+  assert.ok(needs.some(n => n.urgent && n.text.includes('lander · stopped') && n.view === 'orbit land start'));
+  assert.ok(needs.some(n => n.urgent && n.text.includes('freeze · 1 freeze long-blocked (>24h)') && n.view === 'orbit freeze list'));
+  assert.ok(needs.some(n => n.urgent && n.text.includes('maintain · long block (60h): not pulled: local changes') && n.view === 'PULL'));
+  assert.ok(needs.some(n => n.urgent && n.text.includes('router · activation expired') && n.view === 'orbit router activate'));
+  assert.ok(needs.some(n => !n.urgent && n.text.includes('health · telemetry 88% (<95%) · 1 quarantined') && n.view === 'orbit status'));
+  assert.ok(needs.some(n => n.urgent && n.text.includes('dispatch · T-SILENT silent 25m (mirror)') && n.view === 'orbit dispatch status'));
+  assert.ok(needs.some(n => n.urgent && n.text.includes('dispatch · T-CRASH crashed (codex)') && n.view === 'orbit dispatch status'));
+
+  for (const width of [40, 60, 100]) {
+    const out = home(f, { width, height: 60 });
+    for (const line of out.trimEnd().split('\n')) assert.ok(textCols(line) <= width, line);
+  }
 });

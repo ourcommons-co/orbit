@@ -1,37 +1,16 @@
 // The open menu's publisher. Requests are serialized by the shell's menu lock;
 // one process shares attention and grouping reads across all background jobs.
-import { existsSync, readFileSync, realpathSync, writeFileSync, renameSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { main as attention } from './for_you.mjs';
 import { groupRows, parseRows } from './menu_sections.mjs';
+import { maintainAutoActive } from './systems_state.mjs';
+export { maintainAutoActive } from './systems_state.mjs';
 
 const read = file => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
-const readJson = file => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
-const canon = p => { try { return realpathSync(p); } catch { return resolve(p); } };
-
-/** True when `orbit maintain` is scheduled for `main` and has no open pull refusal. */
-export function maintainAutoActive(main, env = process.env) {
-  if (!main) return false;
-  const home = env.HOME || homedir();
-  const dir = join(env.XDG_CONFIG_HOME || join(home, '.config'), 'orbit', 'maintain');
-  const schedule = readJson(join(dir, 'schedule.json'));
-  if (!schedule || typeof schedule.cadence !== 'string' || !schedule.cadence || schedule.cadence === 'off') return false;
-  const listed = readJson(join(dir, 'projects.json'));
-  if (listed?.version !== 1 || !Array.isArray(listed.projects)) return false;
-  const target = canon(main);
-  if (!listed.projects.some(p => typeof p === 'string' && canon(p) === target)) return false;
-  const outcomes = readJson(join(dir, 'outcomes.json'));
-  if (outcomes?.version === 1 && outcomes.projects && typeof outcomes.projects === 'object') {
-    for (const [k, v] of Object.entries(outcomes.projects)) {
-      if (v && canon(k) === target) return false;
-    }
-  }
-  return true;
-}
 
 const [cache, command, ...args] = process.argv.slice(2);
 let lastRefs;

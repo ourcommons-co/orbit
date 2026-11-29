@@ -76,6 +76,13 @@ export function loopAlive(meta, initiative = meta?.initiative) {
 // ── judging ──
 
 const LIVE = new Set(['live', 'launching']);
+const TRIPWIRE_CODES = new Set([
+  'repeated_failure',
+  'high_churn_no_progress',
+  'protected_scope_escape',
+  'token_velocity_exceeded',
+  'silent_or_wedged',
+]);
 
 /** The hold the log leaves open: a `hold` with no `hold-cleared`, `resume` or `end` after it. */
 export function openHold(log) {
@@ -85,6 +92,70 @@ export function openHold(log) {
     else if (['hold-cleared', 'resume', 'start', 'end'].includes(e.event)) hold = null;
   }
   return hold;
+}
+
+/** Worker `help` or `clarify` inbox messages for tasks that have not landed yet. */
+export function openInboxQuestions(d) {
+  const landed = new Set(
+    (d.states?.states ?? []).filter((s) => s.state === 'landed').map((s) => s.id)
+      .concat((d.attempts ?? []).filter((a) => a.outcome === 'landed').map((a) => a.task)),
+  );
+  const seen = new Set();
+  const out = [];
+  for (const e of d.log ?? []) {
+    if (e?.event !== 'inbox' || e.direction !== 'from-worker' || !['help', 'clarify'].includes(e.kind)) continue;
+    if (e.task && landed.has(e.task)) continue;
+    const key = e.messageId || `${e.task ?? ''}:${e.kind}:${e.text ?? ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ task: e.task ?? 'unknown', kind: e.kind, text: String(e.text ?? '').replace(/\s+/g, ' ').trim(), run: e.run ?? null });
+  }
+  return out;
+}
+
+const isQuarantinedTask = (t) => t?.step === 'quarantine' || Boolean(t?.reasons?.some((r) => r?.code === 'quarantined'));
+
+/** Quarantined task IDs recorded in states.json, drain.json or log.jsonl. */
+export function quarantinedTasks(d) {
+  const ids = new Set();
+  for (const s of d.states?.states ?? []) if (isQuarantinedTask(s) && s.id) ids.add(String(s.id));
+  const q = d.meta?.quarantined;
+  if (Array.isArray(q)) {
+    for (const item of q) {
+      const id = typeof item === 'string' ? item : item?.task ?? item?.id;
+      if (id) ids.add(String(id));
+    }
+  } else if (q && typeof q === 'object') {
+    for (const id of Object.keys(q)) ids.add(String(id));
+  }
+  for (const e of d.log ?? []) {
+    if (!e || typeof e !== 'object') continue;
+    const kind = String(e.event ?? e.type ?? e.kind ?? '');
+    const code = String(e.code ?? e.reason ?? '');
+    if (/quarantin/i.test(kind) || e.step === 'quarantine' || code === 'quarantined') {
+      const id = e.task ?? e.task_id ?? e.id;
+      if (id) ids.add(String(id));
+    }
+  }
+  return [...ids];
+}
+
+/** Tripwire events logged by the drain. */
+export function tripwireEvents(d) {
+  const out = [];
+  for (const e of d.log ?? []) {
+    if (!e || typeof e !== 'object') continue;
+    const kind = String(e.event ?? e.type ?? e.kind ?? '');
+    const code = String(e.code ?? e.reason ?? '');
+    if (/tripwire/i.test(kind) || TRIPWIRE_CODES.has(code) || (Array.isArray(e.trips) && e.trips.length > 0)) {
+      out.push({
+        task: e.task ?? e.task_id ?? null,
+        code: code || (Array.isArray(e.trips) ? e.trips.map((t) => t.code ?? t).join(', ') : kind),
+        detail: e.detail ?? e.reason ?? '',
+      });
+    }
+  }
+  return out;
 }
 
 /** Landed and total, from the freshest record there is: the report, the tick's snapshot, else the attempts. */
@@ -167,6 +238,13 @@ export function drainState(d, { alive = false, byId } = {}) {
   }
   if (!alive) return { word: 'stalled', ...base, why: `loop gone${Number.isInteger(meta.pid) ? ` (pid ${meta.pid})` : ''}` };
   if (d.stop) return { word: 'stopping', ...base, why: `${plural(live, 'run')} finishing` };
+  const questions = openInboxQuestions(d);
+  if (questions.length) {
+    const first = questions[0];
+    const clip = first.text.length > 60 ? `${first.text.slice(0, 59)}…` : first.text;
+    const why = questions.length === 1 ? `${first.kind} (${first.task}): ${clip || 'worker asked for input'}` : `${questions.length} worker questions`;
+    return { word: 'needs you', ...base, why, questions };
+  }
   const hold = openHold(d.log);
   if (hold) return { word: 'holding', ...base, why: (hold.reasons ?? []).join('; ') || 'capacity refused a launch', since: hold.at };
   if (live) return { word: 'working', ...base, why: `${live} live` };
@@ -216,7 +294,13 @@ export function drainPane(judged, { grant = null } = {}) {
   ];
   if (!judged.length) lines.push(paint('dim', '  none yet: enter, then New drain'));
   for (const { d, state } of judged) {
-    lines.push(`${glyph(state)} ${d.id}  ${stateLabel(state)} ${paint('dim', `· ${fraction(state)}${state.live ? ` · ${state.live} live` : ''}`)}`);
+    const quar = quarantinedTasks(d), trips = tripwireEvents(d);
+    const extras = [
+      state.live ? `${state.live} live` : '',
+      quar.length ? `${quar.length} quarantined` : '',
+      trips.length ? `${plural(trips.length, 'tripwire')}` : '',
+    ].filter(Boolean).join(' · ');
+    lines.push(`${glyph(state)} ${d.id}  ${stateLabel(state)} ${paint('dim', `· ${fraction(state)}${extras ? ` · ${extras}` : ''}`)}`);
     if (state.total) lines.push(`  ${bar(state.landed, state.total, 26)}  ${paint('dim', `${Math.round((state.landed / state.total) * 100)}%`)}`);
     if (STATES[state.word].level === 'needs') lines.push(`  ${paint('warn', state.why)}`);
   }
@@ -250,7 +334,7 @@ const ago = (at, now) => {
 };
 const TASK = {
   landed: ['✓', 'ok'], running: ['⠋', 'spinner'], 'waiting-pr': ['⏳', 'warn'], retry: ['↻', 'accent'], failed: ['✗', 'fail'],
-  free: ['▸', 'accent'], waiting: ['○', 'dim'], blocked: ['⚠', 'warn'],
+  quarantined: ['⊘', 'fail'], free: ['▸', 'accent'], waiting: ['○', 'dim'], blocked: ['⚠', 'warn'],
 };
 const evidenceOf = (a) => (a.run_dir ? readJson(join(a.run_dir, 'evidence.json')) : null);
 const costOf = (a) => {
@@ -281,7 +365,8 @@ export function formatSpend(attempts) {
 
 /** One task's line in the live detail: its state from the tick's snapshot, its attempts from attempts.jsonl. */
 function taskLine(t, attempts, { now }) {
-  const [g, role] = TASK[t.state] ?? ['·', 'dim'];
+  const displayState = isQuarantinedTask(t) ? 'quarantined' : t.state;
+  const [g, role] = TASK[displayState] ?? ['·', 'dim'];
   const mine = attempts.filter((a) => a.task === t.id && ['live', 'ended', 'landed'].includes(a.outcome));
   const last = mine.at(-1);
   const facts = [];
@@ -290,9 +375,9 @@ function taskLine(t, attempts, { now }) {
   const sp = formatSpend(mine);
   if (sp.metered && sp.usd > 0) facts.push(`USD ${sp.usd.toFixed(2)}`);
   else if (sp.sub) facts.push('— (sub)');
-  if (['waiting-pr', 'blocked', 'waiting', 'failed'].includes(t.state) && t.reasons?.length) facts.push(t.reasons.map((r) => r.detail).join('; '));
-  const flag = t.state === 'failed' || t.state === 'blocked' ? ` ${paint('boldInput', '✋ needs you')}` : '';
-  return `${paint(role, g)} ${t.id.padEnd(16)} ${paint(role, t.state.padEnd(11))}${flag} ${paint('dim', facts.join(' · '))}`;
+  if (['waiting-pr', 'blocked', 'waiting', 'failed', 'quarantined'].includes(displayState) && t.reasons?.length) facts.push(t.reasons.map((r) => r.detail).join('; '));
+  const flag = t.state === 'failed' || t.state === 'blocked' || displayState === 'quarantined' ? ` ${paint('boldInput', '✋ needs you')}` : '';
+  return `${paint(role, g)} ${t.id.padEnd(16)} ${paint(role, displayState.padEnd(11))}${flag} ${paint('dim', facts.join(' · '))}`;
 }
 
 /** The detail of a drain whose loop has not ended. */
@@ -315,6 +400,11 @@ export function liveDetail(d, state, { now = Date.now() } = {}) {
   if (state.word === 'stalled') lines.push(`${paint('info', 'Next:')} enter resumes it: the same command picks up its state folder`);
   else if (state.word === 'stopping') lines.push(`${paint('info', 'Next:')} live runs finish, then the loop writes its report`);
   else if (d.states?.order?.length) lines.push(`${paint('info', 'Next:')} launch ${d.states.order.join(', ')} as workers free up`);
+  const questions = openInboxQuestions(d);
+  if (questions.length) {
+    lines.push('', paint('boldInput', `Inbox questions · ${questions.length}`));
+    for (const q of questions) lines.push(`  ${paint('input', '✋')} ${q.task} ${paint('dim', `[${q.kind}]`)} ${q.text}`);
+  }
   lines.push('', paint('info', 'Tasks'));
   if (d.states?.states?.length) for (const t of d.states.states) lines.push(taskLine(t, d.attempts, { now }));
   else {
@@ -328,9 +418,28 @@ export function liveDetail(d, state, { now = Date.now() } = {}) {
   }
   const hold = openHold(d.log);
   lines.push('', `${paint('info', 'Holds:')} ${hold ? paint('warn', `${(hold.reasons ?? []).join('; ')} since ${hold.at}`) : 'none'}`);
-  lines.push(`${paint('info', 'Limits:')} ${paint('dim', `budget ${limits.budget_usd ?? 'none'} · wall clock ${limits.wall_clock_hours ?? 'none'} h · workers ${limits.workers ?? '?'} · --hard ${limits.hard ? 'on' : 'off'}`)}`);
+  const quar = quarantinedTasks(d), trips = tripwireEvents(d);
+  if (quar.length || trips.length) {
+    const parts = [quar.length ? `${quar.length} quarantined (${quar.join(', ')})` : '', trips.length ? `${plural(trips.length, 'tripwire')} (${[...new Set(trips.map((t) => t.code))].join(', ')})` : ''].filter(Boolean);
+    lines.push(`${paint('info', 'Safety:')} ${paint('warn', parts.join(' · '))}`);
+  }
+  const limitParts = [
+    `budget ${limits.budget_usd ?? 'none'}`,
+    ...(limits.budget_tokens != null ? [`tokens ${sp.tokens}/${limits.budget_tokens}`] : []),
+    ...(limits.budget_wall_minutes != null ? [`wall ${limits.budget_wall_minutes} m`] : []),
+    `wall clock ${limits.wall_clock_hours ?? 'none'} h`,
+    `workers ${limits.workers ?? '?'}`,
+    `--hard ${limits.hard ? 'on' : 'off'}`,
+  ];
+  lines.push(`${paint('info', 'Limits:')} ${paint('dim', limitParts.join(' · '))}`);
   const warnings = d.log.filter((e) => e.event === 'limit-warning');
   for (const w of warnings) lines.push(`  ${paint('warn', '⚠')} ${w.kind}: ${w.detail}`);
+  const gate = d.meta?.socrates_gate ?? d.states?.socrates_gate ?? null;
+  if (gate && typeof gate === 'object') {
+    const gateRole = gate.ok ? 'ok' : gate.skipped ? 'dim' : 'warn';
+    const gateLabel = gate.ok ? 'passed' : gate.skipped ? 'skipped' : `blocked (${gate.reason ?? 'review required'})`;
+    lines.push(`${paint('info', 'Socrates gate:')} ${paint(gateRole, gateLabel)}`);
+  }
   lines.push(`${paint('info', 'Grant:')} ${meta.grant ?? 'unknown'}${d.log.some((e) => e.grant_changed_from) ? paint('warn', ' · changed between runs') : paint('dim', ' · unchanged since start')}`);
   return lines.join('\n');
 }
@@ -375,9 +484,12 @@ export function reportDetail(d, state, { now = Date.now() } = {}) {
     for (const f of r.found) for (const l of f.lines) lines.push(`${paint('dim', `from ${f.task}:`)} ${l}`);
   }
   lines.push('', paint('info', 'Holds and limits'));
+  const quar = quarantinedTasks(d), trips = tripwireEvents(d);
+  if (quar.length) lines.push(`${paint('fail', '⊘')} quarantined: ${quar.join(', ')}`);
+  for (const t of trips) lines.push(`${paint('warn', '⚠')} tripwire ${t.code}${t.task ? ` (${t.task})` : ''}${t.detail ? ` · ${t.detail}` : ''}`);
   for (const h of r.holds ?? []) lines.push(`${paint('warn', '⚠')} ${h.at} → ${h.cleared_at ?? 'the end'} ${paint('dim', `· ${(h.reasons ?? []).join('; ')}`)}`);
   for (const w of r.limit_warnings ?? []) lines.push(`${paint('warn', '⚠')} ${w.kind}: ${w.detail}${w.hard ? ' (hard: launches stopped)' : ''}`);
-  if (!(r.holds?.length || r.limit_warnings?.length)) lines.push(paint('dim', 'no holds · no limit warnings'));
+  if (!(r.holds?.length || r.limit_warnings?.length || quar.length || trips.length)) lines.push(paint('dim', 'no holds · no limit warnings'));
   lines.push('', paint('dim', `Full report: ${join(d.dir, 'REPORT.md')}`));
   return lines.join('\n');
 }

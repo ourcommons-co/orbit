@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { drainRow, drainState, initiativeChoices, openHold, progress, drainRows, drainPane, liveDetail, reportDetail, judgeAll } from '../ops/drain_view.mjs';
+import { drainRow, drainState, initiativeChoices, openHold, openInboxQuestions, progress, quarantinedTasks, tripwireEvents, drainRows, drainPane, liveDetail, reportDetail, judgeAll } from '../ops/drain_view.mjs';
 import { drainProject } from './helpers/drain-fixture.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
@@ -267,4 +267,71 @@ test('the CLI: an ended drain whose leftover landed later reads complete without
   assert.match(detail.stdout, new RegExp(`✓ ${p.ids.c} landed since the drain ended`));
   assert.doesNotMatch(detail.stdout, /orbit backlog route/);
   assert.deepEqual(readFileSync(report), before);
+});
+
+test('drain view: worker help/clarify inbox messages promote a live drain to needs you and surface in FOR YOU and detail', () => {
+  const d = record({
+    attempts: [{ task: 'T-Q1', attempt: 1, outcome: 'live', at: '2026-11-05T04:10:00Z' }],
+    states: { order: [], states: [{ id: 'T-Q1', state: 'running' }] },
+    log: [
+      { event: 'inbox', direction: 'from-worker', task: 'T-Q1', run: 'r1', messageId: 'm1', kind: 'status', text: 'working on tests' },
+      { event: 'inbox', direction: 'from-worker', task: 'T-Q1', run: 'r1', messageId: 'm2', kind: 'clarify', text: 'Should retries cap at 2 or 3?' },
+    ],
+  });
+  assert.equal(openInboxQuestions(d).length, 1);
+  const st = drainState(d, { alive: true });
+  assert.equal(st.word, 'needs you');
+  assert.match(st.why, /clarify \(T-Q1\): Should retries cap at 2 or 3\?/);
+  assert.match(drainRow([{ d, state: st }]), /^needs\tDRAIN · needs you · en-x · clarify \(T-Q1\): Should retries cap at 2 or 3\?$/);
+  const detail = plain(liveDetail(d, st, { now: Date.parse('2026-11-05T04:20:00Z') }));
+  assert.match(detail, /Inbox questions · 1\n {2}✋ T-Q1 \[clarify\] Should retries cap at 2 or 3\?/);
+  const pane = plain(drainPane([{ d, state: st }], { grant: { file: 'batches/DRAIN-GRANT.md', workers: 2 } }));
+  assert.match(pane, /clarify \(T-Q1\): Should retries cap at 2 or 3\?/);
+
+  // Once the task lands, its question clears and the drain returns to waiting/working.
+  const landed = record({
+    ...d,
+    attempts: [{ task: 'T-Q1', attempt: 1, outcome: 'landed', at: '2026-11-05T04:10:00Z' }],
+    states: { order: [], states: [{ id: 'T-Q1', state: 'landed' }] },
+  });
+  assert.equal(openInboxQuestions(landed).length, 0);
+  assert.equal(drainState(landed, { alive: true }).word, 'waiting');
+});
+
+test('drain view: quarantined tasks, tripwires, triple-axis budgets, and Socrates gate appear in pane and details', () => {
+  const d = record({
+    meta: {
+      initiative: 'EN-X', pid: 4242, started: '2026-11-05T04:00:00Z', ticks: 4,
+      limits: { workers: 2, budget_usd: 20, budget_tokens: 500000, budget_wall_minutes: 90, wall_clock_hours: 4, hard: true },
+      quarantined: { 'T-QUAR': { reason: 'repeated_failure' } },
+      socrates_gate: { ok: true },
+    },
+    attempts: [{ task: 'T-RUN', attempt: 1, outcome: 'live', at: '2026-11-05T04:10:00Z' }],
+    states: {
+      order: [],
+      states: [
+        { id: 'T-RUN', state: 'running' },
+        { id: 'T-QUAR', state: 'blocked', step: 'quarantine', reasons: [{ code: 'quarantined', detail: 'repeated_failure (2 attempts)' }] },
+      ],
+    },
+    log: [{ event: 'tripwire', task: 'T-QUAR', code: 'repeated_failure', detail: '2 consecutive failures' }],
+  });
+  assert.deepEqual(quarantinedTasks(d), ['T-QUAR']);
+  assert.equal(tripwireEvents(d).length, 1);
+  const st = drainState(d, { alive: true });
+  const pane = plain(drainPane([{ d, state: st }], { grant: { file: 'batches/DRAIN-GRANT.md', workers: 2 } }));
+  assert.match(pane, /1 quarantined · 1 tripwire/);
+  const detail = plain(liveDetail(d, st, { now: Date.parse('2026-11-05T04:20:00Z') }));
+  assert.match(detail, /⊘ T-QUAR +quarantined +✋ needs you repeated_failure \(2 attempts\)/);
+  assert.match(detail, /Safety: 1 quarantined \(T-QUAR\) · 1 tripwire \(repeated_failure\)/);
+  assert.match(detail, /Limits: budget 20 · tokens 0\/500000 · wall 90 m · wall clock 4 h · workers 2 · --hard on/);
+  assert.match(detail, /Socrates gate: passed/);
+  const endedDrain = record({
+    ...d,
+    meta: { ...d.meta, ended: '2026-11-05T05:00:00Z', ended_by: 'drained' },
+    report: { ended: '2026-11-05T05:00:00Z', complete: false, spend_usd: 2, counts: { landed: 0, failed: 0, blocked: 1, pending: 0 }, landed: [], failed: [], blocked: [{ id: 'T-QUAR', reasons: [{ code: 'quarantined', detail: 'repeated_failure' }] }], pending: [] },
+  });
+  const rep = plain(reportDetail(endedDrain, drainState(endedDrain)));
+  assert.match(rep, /⊘ quarantined: T-QUAR/);
+  assert.match(rep, /⚠ tripwire repeated_failure \(T-QUAR\)/);
 });

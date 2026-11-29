@@ -9,6 +9,7 @@ import { fitRow } from './menu_sections.mjs';
 import { status as keepAwakeStatus } from './keep_awake.mjs';
 import { summary as keepAwakeSummary, row as keepAwakeRow, pane as keepAwakePane } from './keep_awake_view.mjs';
 import { hasDetail, parseLive, previewText } from './backlog_view.mjs';
+import { collectSystemsState } from './systems_state.mjs';
 
 export const MAX_AGE = 30_000;
 const read = file => { try { return readFileSync(file, 'utf8'); } catch { return null; } };
@@ -355,6 +356,63 @@ function rootAgents(live) {
   return [...roots.values()];
 }
 
+/** Operator-input alerts from the local systems snapshot (maintain, health, lander, router, freezes, headless). */
+export function systemNeeds(data) {
+  const s = data?.systems;
+  if (!s || s.version !== 1) return [];
+  const items = [];
+  const l = s.lander;
+  if (l) {
+    if (l.held) items.push({ urgent: true, glyph: '✋', role: 'input',
+      text: `lander · batch ${flat(l.held.batch)} held (${flat(l.held.reason)})`, view: 'orbit land unhold' });
+    if (l.pause) items.push({ urgent: true, glyph: '⚠', role: 'fail',
+      text: `lander · paused${l.pause.pct != null ? ` at ${l.pause.pct}% Actions` : ''}`, view: 'orbit land status' });
+    if (l.state === 'stopped') items.push({ urgent: true, glyph: '⚠', role: 'fail',
+      text: 'lander · stopped', view: 'orbit land start' });
+    else if (l.state === 'unavailable') items.push({ urgent: true, glyph: '⚠', role: 'fail',
+      text: `lander · unavailable (${flat(l.detail || 'read error')})`, view: 'orbit land status' });
+  }
+  const f = s.freezes;
+  if (f) {
+    if (array(f.errors).length) items.push({ urgent: true, glyph: '⚠', role: 'fail',
+      text: 'freeze · state unreadable (automation stopped)', view: 'orbit freeze list' });
+    if (array(f.longBlocks).length) items.push({ urgent: true, glyph: '⚠', role: 'fail',
+      text: `freeze · ${plural(f.longBlocks.length, 'freeze')} long-blocked (>24h)`, view: 'orbit freeze list' });
+  }
+  const m = s.maintain;
+  if (m) {
+    if (m.error) items.push({ urgent: true, glyph: '⚠', role: 'fail',
+      text: `maintain · ${flat(m.error)}`, view: 'orbit maintain status' });
+    else if (m.refusal) items.push({ urgent: Boolean(m.refusal.longBlock), glyph: '⚠',
+      role: m.refusal.longBlock ? 'fail' : 'warn',
+      text: `maintain · ${m.refusal.longBlock ? `long block (${m.refusal.ageHours}h): ` : ''}${flat(m.refusal.result)}`, view: 'PULL' });
+  }
+  const r = s.router;
+  if (r) {
+    if (['expired', 'none', 'unavailable'].includes(r.state)) items.push({ urgent: true, glyph: '✋', role: 'input',
+      text: `router · activation ${flat(r.state)}`, view: 'orbit router activate' });
+    else if (r.state === 'expiring') items.push({ urgent: false, glyph: '⚠', role: 'warn',
+      text: `router · activation expires in ${plural(r.daysLeft ?? 0, 'day')}`, view: 'orbit router activate' });
+  }
+  const h = s.health;
+  if (h) {
+    if (h.status === 'unavailable') items.push({ urgent: false, glyph: '⚠', role: 'warn',
+      text: `health · ${flat(h.unavailable || 'unreadable scorecard')}`, view: 'orbit status' });
+    else if (h.status === 'warn') items.push({ urgent: false, glyph: '⚠', role: 'warn',
+      text: `health · ${array(h.warnings).map(flat).join(' · ') || 'check scorecard'}`, view: 'orbit status' });
+    else if (h.present && h.stale && m?.optedIn && m?.enrolled) items.push({ urgent: false, glyph: '⚠', role: 'warn',
+      text: `health · scorecard stale (${flat(h.date)})`, view: 'orbit status' });
+  }
+  const hd = s.headless;
+  if (hd) {
+    for (const run of array(hd.silent)) items.push({ urgent: true, glyph: '✋', role: 'input',
+      text: `dispatch · ${flat(run.task || run.id)} silent ${run.silentMinutes ?? 20}m (${flat(run.provider || 'headless')})`, view: 'orbit dispatch status' });
+    for (const run of array(hd.crashed)) items.push({ urgent: true, glyph: '⚠', role: 'fail',
+      text: `dispatch · ${flat(run.task || run.id)} crashed (${flat(run.provider || 'headless')})`, view: 'orbit dispatch status' });
+  }
+  return items;
+}
+
 /** Everything that needs the operator, most urgent first. Each names the menu row that acts on it. */
 function needsYou(snapshot, data, now) {
   const items = [];
@@ -375,8 +433,8 @@ function needsYou(snapshot, data, now) {
     text: `${plural(stranded, 'task')} not landed · inspect worktree, branch and PR`, view: 'NOT LANDED' });
   const backlog = sourceState(snapshot, 'ledger', now) === 'ok' || lastKnown(snapshot, 'ledger', now) ? backlogCounts(data.backlogCount) : null;
   if (backlog?.forYou > 0) items.push({ urgent: false, glyph: '▸', role: 'accent', text: `${plural(backlog.forYou, 'task')} for you`, view: 'BACKLOG' });
-  // Limits and machine pressure join the same list; a stable sort keeps urgent ones first, in their order.
-  return [...items, ...headroomNeeds(data, now)].sort((a, b) => Number(b.urgent) - Number(a.urgent));
+  // Limits, machine pressure and local system holds join the same list; a stable sort keeps urgent ones first.
+  return [...items, ...systemNeeds(data), ...headroomNeeds(data, now)].sort((a, b) => Number(b.urgent) - Number(a.urgent));
 }
 
 function needsBlock(snapshot, data, now, width) {
@@ -484,21 +542,33 @@ function agentsBlock(snapshot, data, now, width) {
   }
   const stale = state !== 'ok';
   const ledgerKnown = sourceState(snapshot, 'ledger', now) === 'ok' || lastKnown(snapshot, 'ledger', now);
-  const groups = agentGroups(data.live, ledgerKnown && Array.isArray(data.ledger?.rows) ? data.ledger.rows : null);
-  const sessions = groups.reduce((n, g) => n + g.sessions, 0), waiting = groups.reduce((n, g) => n + g.waiting, 0);
+  const ledgerRows = ledgerKnown && Array.isArray(data.ledger?.rows) ? data.ledger.rows : null;
+  const groups = agentGroups(data.live, ledgerRows);
+  const existingWorktrees = new Set(groups.map(g => g.name));
+  const headless = array(data.systems?.headless?.running).filter(r => !r.worktree || !existingWorktrees.has(basename(flat(r.worktree))));
+  const sessions = groups.reduce((n, g) => n + g.sessions, 0) + headless.length;
+  const waiting = groups.reduce((n, g) => n + g.waiting, 0);
   const summary = `${plural(sessions, 'session')} · ${waiting} waiting`;
   const head = heading('AGENTS', stale ? `was ${summary} · ${ageText(snapshot, 'agents', now)} ago` : summary, width);
   // Columns: state, worktree (as wide as the widest, within reason), who and how, then the task, which may clip.
-  const nameW = Math.min(26, Math.max(8, ...groups.map(g => textWidth(g.name))));
+  const allNames = [...groups.map(g => g.name), ...headless.map(r => basename(flat(r.worktree || r.id || 'headless')))];
+  const nameW = Math.min(26, Math.max(8, ...allNames.map(n => textWidth(n))));
   const lines = groups.map(g => {
     const look = SESSION[g.state], who = Object.entries(g.tools).map(([tool, n]) => `${n} ${tool}`).join(' ');
     const name = textWidth(g.name) > nameW ? `${[...g.name].slice(0, nameW - 1).join('')}…` : g.name.padEnd(nameW);
     const word = `${who} · ${look.word}`;
     const task = g.task.id ? `${tint(stale ? 'dim' : 'accent', taskLink(flat(g.task.id), { main: process.env.ORBIT_MAIN ?? null }))}${g.task.text ? tint('dim', ` · ${g.task.text}`) : ''}`
       : tint('dim', g.task.text);
-    const line = `  ${tint(look.role, look.glyph)} ${tint(stale ? 'dim' : 'info', name)}  ${tint(stale ? 'dim' : g.state === 'waiting' ? 'input' : 'secondary', word.padEnd(22))}  ${task}`;
-    return line;
+    return `  ${tint(look.role, look.glyph)} ${tint(stale ? 'dim' : 'info', name)}  ${tint(stale ? 'dim' : g.state === 'waiting' ? 'input' : 'secondary', word.padEnd(22))}  ${task}`;
   });
+  for (const r of headless) {
+    const rawName = basename(flat(r.worktree || r.id || 'headless'));
+    const name = textWidth(rawName) > nameW ? `${[...rawName].slice(0, nameW - 1).join('')}…` : rawName.padEnd(nameW);
+    const word = `${flat(r.provider || 'headless')} · headless`;
+    const row = r.task ? ledgerRows?.find(x => x?.id === r.task) : null;
+    const task = r.task ? `${tint(stale ? 'dim' : 'accent', taskLink(flat(r.task), { main: process.env.ORBIT_MAIN ?? null }))}${row?.title ? tint('dim', ` · ${flat(row.title)}`) : ''}` : tint('dim', 'no task linked');
+    lines.push(`  ${tint('spinner', '⠿')} ${tint(stale ? 'dim' : 'info', name)}  ${tint(stale ? 'dim' : 'secondary', word.padEnd(22))}  ${task}`);
+  }
   return { full: [head, ...(lines.length ? lines : [`  ${tint('dim', '· no sessions running')}`])], compact: [head] };
 }
 
@@ -512,7 +582,7 @@ export function systemFacts(snapshot, data, now) {
   const queueText = queue ? `${queue[1]}${queue[2] ? ` · ${queue[2]}` : ''}` : '';
   const tokens = flat(data.tokensRow).match(/^(ok|warn|stop) (\S+) (\d+(?:\.\d+)?|on credits)$/);
   const machine = flat(data.loadRow).match(/^LOAD · (.+)$/);
-  return [
+  const rows = [
     ['main', main && flat(data.base) ? ['ok', `${flat(data.base)} · ${main[1]} behind · ${main[2]} ahead`] : ['reading', 'reading']],
     ['keep awake', [/^Failed/.test(awake) ? 'failed' : /^Unknown/.test(awake) ? 'reading' : 'ok', awake]],
     ['merge q', off.__mq__ ? ['off', `not set up · ${off.__mq__}`]
@@ -523,6 +593,44 @@ export function systemFacts(snapshot, data, now) {
       : flat(data.tokensRow) === 'none' ? ['off', 'no percentage reported'] : ['reading', 'reading']],
     ['machine', machine ? ['ok', machine[1]] : ['reading', 'reading']],
   ];
+  const s = data?.systems;
+  if (s?.version === 1) {
+    const m = s.maintain;
+    if (m) {
+      rows.push(['maintain', m.error ? ['failed', flat(m.error)]
+        : m.refusal ? ['failed', `refused · ${flat(m.refusal.result)}`]
+        : m.optedIn && m.enrolled ? ['ok', `on · ${flat(m.cadence)}`]
+        : ['off', 'off · orbit maintain on']]);
+    }
+    const h = s.health;
+    if (h) {
+      if (h.status === 'unavailable') rows.push(['health', ['failed', `unavailable · ${flat(h.unavailable || 'unreadable')}`]]);
+      else if (!h.present) rows.push(['health', ['off', 'not recorded yet · orbit maintain on']]);
+      else {
+        const pct = h.telemetryPct != null ? `${h.telemetryPct}%` : 'n/a';
+        const dup = h.duplicates > 0 ? ` (${h.duplicates} dup)` : '';
+        const text = `${h.status} · telemetry ${pct}${dup} · ${h.escalations ?? 0} esc/7d · ${h.quarantined ?? 0} quar · ${flat(h.date)}${h.stale ? ' (stale)' : ''}`;
+        rows.push(['health', [h.status === 'warn' || h.stale ? 'stale' : 'ok', text]]);
+      }
+    }
+    const l = s.lander;
+    if (l) {
+      rows.push(['lander', l.held ? ['failed', `held · ${flat(l.held.batch)} (${flat(l.held.reason)})`]
+        : l.pause ? ['stale', `paused · ${l.pause.pct != null ? `${l.pause.pct}% Actions` : flat(l.pause.reason)}`]
+        : l.state === 'running' ? ['ok', 'running']
+        : l.state === 'unavailable' ? ['failed', `unavailable · ${flat(l.detail || 'read error')}`]
+        : l.state === 'stopped' ? ['stale', 'stopped · orbit land start']
+        : ['off', 'not started · orbit land start']]);
+    }
+    const r = s.router;
+    if (r) {
+      const exp = r.expiresAt ? flat(r.expiresAt).slice(0, 10) : '';
+      rows.push(['router', r.state === 'current' ? ['ok', `automatic${exp ? ` · expires ${exp}` : ''}`]
+        : r.state === 'expiring' ? ['stale', `expiring in ${plural(r.daysLeft ?? 0, 'day')} · orbit router activate`]
+        : ['failed', `${flat(r.state)} · orbit router activate`]]);
+    }
+  }
+  return rows;
 }
 
 function systemsBlock(snapshot, data, now, width) {
@@ -745,7 +853,7 @@ export function renderPreview(snapshot, id, data = {}, { now = snapshot?.capture
 /** Only reads supplied files. The rows worker owns collection, refreshing and cleanup. */
 function previewData(cache) {
   const data = { ledger: json(join(cache, 'backlog', 'ledger.json')), live: json(join(cache, 'backlog', 'live.json')),
-    keepAwake: json(join(cache, 'local', 'keep-awake.json')) };
+    keepAwake: json(join(cache, 'local', 'keep-awake.json')), systems: json(join(cache, 'local', 'systems.json')) };
   for (const [key, file] of Object.entries({ project: 'project', base: 'base', backlogCount: 'backlog.count',
     queueRow: 'mq.row', tokensRow: 'tokens.row', loadRow: 'load.row', mainState: 'main.state',
     yolo: 'yolo.row', stranded: 'stranded.count', unblock: 'unblock.row', drain: 'drain.row', unavailable: 'unavailable' })) data[key] = read(join(cache, file));
@@ -829,8 +937,14 @@ export function main([command, cache, arg, extra, width], { now = Date.now() } =
 export async function collectKeepAwake(cache, options = {}) {
   writeFileSync(join(cache, 'keep-awake.json'), JSON.stringify(await keepAwakeStatus(options)));
 }
+export function collectSystems(cache, mainDir, options = {}) {
+  writeFileSync(join(cache, 'systems.json'), JSON.stringify(collectSystemsState(mainDir, options)));
+}
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv[2] === 'local') await collectKeepAwake(process.argv[3]);
+  if (process.argv[2] === 'local') {
+    await collectKeepAwake(process.argv[3]);
+    collectSystems(process.argv[3], process.argv[6] || process.env.ORBIT_MAIN || '', { now: Number(process.env.OPS_NOW_MS) || Date.now() });
+  }
   try { process.stdout.write(main(process.argv.slice(2), { now: Number(process.env.OPS_NOW_MS) || Date.now() })); }
   catch (e) { process.stderr.write(`for_you: ${e.message}\n`); process.exitCode = 1; }
 }
