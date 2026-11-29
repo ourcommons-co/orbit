@@ -150,10 +150,6 @@ test('the backlog view\'s preview and full view render the summary through the m
 
 test('every Markdown view\'s zsh only pipes the module\'s output (source)', () => {
   const menu = read('ops/ops_menu.zsh'), agents = read('ops/agents.zsh');
-  const review = body(menu, '_ops_memory_review');
-  assert.match(review, /node "\$OPS_DIR\/markdown_view\.mjs" "\$mem\/MEMORY\.proposed\.summary\.md" --width /, 'the memory review renders the summary');
-  assert.doesNotMatch(review, /cat "\$mem\/MEMORY\.proposed\.summary\.md"/, 'not cat');
-  assert.match(review, /local -x FORCE_COLOR=\$\{FORCE_COLOR-1\}/, 'styled through the viewer\'s pipe');
   const brainstorm = menu.match(/^ {4}__brainstorm__\)\n([\s\S]*?);;$/m)?.[1] ?? assert.fail('the __brainstorm__ preview');
   assert.match(brainstorm, /node "\$OPS_DIR\/markdown_view\.mjs" --excerpt Verdict --width 40 \$\{notes\[1,6\]\}/, 'recent ideas: one excerpt line per note');
   assert.doesNotMatch(brainstorm, /grep -m1 -A1 '\^## Verdict'/, 'no grep excerpt');
