@@ -107,12 +107,13 @@ test('both macOS jobs run directly on hosted macos-latest with no self-hosted ru
   assert.equal(evalIf(String(subset.if), { event: 'push', provenVia: 'sha' }), false);
 });
 
-test('the full run is on two crons twelve hours apart and on request, only when scope asks for it', () => {
+test('the full run is on an hourly cron and on request, only when scope asks for it', () => {
   const crons = wf.on.schedule.map(s => s.cron.split(' '));
-  assert.equal(crons.length, 2);
-  assert.deepEqual(crons.map(c => c[0]), [crons[0][0], crons[0][0]], 'the same minute');
-  assert.equal(Math.abs(Number(crons[0][1]) - Number(crons[1][1])), 12);
-  for (const cron of crons) assert.deepEqual(cron.slice(2), ['*', '*', '*'], 'every day');
+  assert.equal(crons.length, 1);
+  assert.match(crons[0][0], /^\d{1,2}$/);
+  assert.ok(Number(crons[0][0]) >= 0 && Number(crons[0][0]) <= 59, 'valid minute');
+  assert.equal(crons[0][1], '*', 'runs hourly');
+  assert.deepEqual(crons[0].slice(2), ['*', '*', '*'], 'every day');
   assert.ok('workflow_dispatch' in wf.on);
   assert.equal(full.if, FULL_IF);
   assert.equal(full.name, 'test-macos-full (${{ matrix.shard }})');

@@ -1,6 +1,6 @@
 name: version
 run-name: version for full run ${{ github.event.workflow_run.id }}
-# Tags a main commit YYYY.MM.DD-N (UTC) once the full macOS suite has passed on it, twice a day or on request, and its
+# Tags a main commit YYYY.MM.DD-N (UTC) once the full macOS suite has passed on it, hourly or on request, and its
 # push run passed too: docs/OPS-MENU.md, "Orbit's versions". A workflow of its own, not a job in test.yml: the green-base gates read that run's conclusion, so a failed
 # tag there would read as a red main and stall every unit. It runs main's own script on the commit's facts and never
 # executes the tagged commit.

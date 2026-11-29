@@ -6,10 +6,9 @@ on:
     branches: [main, 'land/**']
   pull_request:
   merge_group:   # a merge queue, once the repository enables one, runs the same checks on each group
-  # The full macOS suite, about twelve hours apart; `scope` skips it on a tip that already has a green one.
+  # The full macOS suite, hourly; `scope` skips it on a tip that already has a green one.
   schedule:
-    - cron: '17 3 * * *'
-    - cron: '17 15 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 # A new run on a pull request cancels the one still going there (a fix pushed on top). No other event does.
 # On main the group is the merge commit, so every merge keeps its own run and none queues behind the run before it:
@@ -408,7 +407,7 @@ jobs:
       - name: Darwin subset
         run: |
           node -e 'const { readFileSync } = require("node:fs"); const files = Object.keys(JSON.parse(readFileSync("tests/fixtures/darwin-tests.json", "utf8"))); const r = require("node:child_process").spawnSync(process.execPath, ["tests/helpers/ci-shard.mjs", "1/1", ...files], { stdio: "inherit" }); process.exit(r.status ?? 1);'
-  # The whole suite on macOS across three hosted shards, twice a day and on request. A failure in a file outside the
+  # The whole suite on macOS across three hosted shards, hourly and on request. A failure in a file outside the
   # subset's list is the signal to add that file (docs/REVIEW.md).
   test-macos-full:
     # Sharded across 3 hosted macos-latest runners (~15m each); 30m ceiling per shard against stuck runs.

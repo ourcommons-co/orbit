@@ -365,8 +365,13 @@ const need = over => fullRunNeed({ now: Date.parse('2026-11-10T05:30:00Z'), slot
 
 test('the watch reads test.yml\'s daily slots and finds the newest one at or before now', () => {
   assert.deepEqual(SLOTS, [197, 917]);
-  assert.deepEqual(readSlots(ROOT), SLOTS, 'the watch reads the schedule test.yml carries');
-  for (const bad of [[], ['*/5 * * * *'], ['17 3 * * 1'], ['60 3 * * *'], null]) assert.equal(dailySlots(bad), null, JSON.stringify(bad));
+  const hourly = dailySlots(['17 * * * *']);
+  assert.equal(hourly.length, 24);
+  assert.equal(hourly[0], 17);
+  assert.equal(hourly.at(-1), 23 * 60 + 17);
+  assert.deepEqual(dailySlots(['17 */4 * * *']), [17, 257, 497, 737, 977, 1217]);
+  assert.deepEqual(readSlots(ROOT), hourly, 'the watch reads the hourly schedule test.yml carries');
+  for (const bad of [[], ['*/5 * * * *'], ['17 */5 * * *'], ['17 3 * * 1'], ['60 3 * * *'], null]) assert.equal(dailySlots(bad), null, JSON.stringify(bad));
   assert.equal(new Date(lastSlot(Date.parse('2026-11-10T05:30:00Z'), SLOTS)).toISOString(), '2026-11-10T03:17:00.000Z');
   assert.equal(new Date(lastSlot(Date.parse('2026-11-10T02:00:00Z'), SLOTS)).toISOString(), '2026-11-09T15:17:00.000Z', 'before the first slot, yesterday\'s last');
 });
@@ -381,7 +386,7 @@ test('R: the 2026-11-10 03:17 slot that never fired, with main untagged, starts 
 
 test('the watch starts nothing inside the grace, on a tagged tip, beside a run still going or green on the tip, or for a served slot', () => {
   const cases = {
-    'inside the grace': [{ now: Date.parse('2026-11-10T05:00:00Z') }, /under 120 minutes old/],
+    'inside the grace': [{ now: Date.parse('2026-11-10T03:30:00Z') }, /under 20 minutes old/],
     'a tagged tip': [{ tagged: TIP }, /already has a version/],
     'a run in progress': [{ runs: [fullRun({ id: 9, status: 'in_progress', created_at: '2026-11-10T01:00:00Z' }), fullRun()] }, /full run 9 is in_progress/],
     'a queued run': [{ runs: [fullRun({ id: 9, status: 'queued' })] }, /full run 9 is queued/],
@@ -524,15 +529,15 @@ test('a job log with colour codes is read on a gh that refuses them by default, 
 test('the watch workflow ticks hourly and after each main push run, alone, and may request runs', () => {
   const watcher = parse(readFileSync(join(ROOT, '.github/workflows/full-run-watch.yml'), 'utf8'));
   const tested = parse(readFileSync(join(ROOT, '.github/workflows/test.yml'), 'utf8'));
-  assert.equal(dailySlots(watcher.on.schedule.map(s => s.cron)), null, 'not a daily slot: it ticks hourly');
   assert.equal(watcher.on.schedule[0].cron, '47 * * * *');
+  assert.equal(dailySlots(watcher.on.schedule.map(s => s.cron))?.length, 24, 'ticks hourly');
   assert.deepEqual(watcher.on.workflow_run, { workflows: [tested.name], types: ['completed'], branches: ['main'] });
   assert.match(watcher.jobs.watch.if, /workflow_run\.event == 'push'/, 'its own requested runs do not tick it');
   assert.ok('workflow_dispatch' in tested.on, 'the test workflow takes a request');
   assert.deepEqual(watcher.concurrency, { group: 'full-run-watch', 'cancel-in-progress': false });
   assert.deepEqual(watcher.jobs.watch.permissions, { contents: 'read', actions: 'write' });
   assert.equal(watcher.jobs.watch.steps.at(-1).run, 'node ops/full_run_watch.mjs watch');
-  assert.ok(FULL_RUN_GRACE_MS < 12 * HOUR, 'the grace ends before the next slot');
+  assert.ok(FULL_RUN_GRACE_MS < HOUR, 'the grace ends before the next hourly slot');
 });
 
 // Historical shapes: three Linux shards, the second cancelled; later full run skips an earlier macOS pass.
