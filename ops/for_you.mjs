@@ -941,10 +941,8 @@ export function collectSystems(cache, mainDir, options = {}) {
   writeFileSync(join(cache, 'systems.json'), JSON.stringify(collectSystemsState(mainDir, options)));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv[2] === 'local') {
-    await collectKeepAwake(process.argv[3]);
-    collectSystems(process.argv[3], process.argv[6] || process.env.ORBIT_MAIN || '', { now: Number(process.env.OPS_NOW_MS) || Date.now() });
-  }
+  if (process.argv[2] === 'local') await collectKeepAwake(process.argv[3]);
+  if (process.argv[2] === 'local') collectSystems(process.argv[3], process.argv[6] || process.env.ORBIT_MAIN || '', { now: Number(process.env.OPS_NOW_MS) || Date.now() });
   try { process.stdout.write(main(process.argv.slice(2), { now: Number(process.env.OPS_NOW_MS) || Date.now() })); }
   catch (e) { process.stderr.write(`for_you: ${e.message}\n`); process.exitCode = 1; }
 }
