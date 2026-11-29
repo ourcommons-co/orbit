@@ -331,7 +331,7 @@ export function checkPlanObject(fm, body, { planPath = null, root = REPO_ROOT, f
         ack_timeout_minutes: limits.ack_timeout_minutes ?? 10,
         hang_minutes: limits.hang_minutes ?? 45,
       },
-      handover: { pct: handover.pct ?? 60, max_lines: handover.max_lines ?? 60 },
+      handover: { pct: handover.pct ?? 35, max_lines: handover.max_lines ?? 60 },
       stop: { extra: extraStops.map((s) => ({ code: s.code, when: s.when })) },
       engine: { provider, model: engine.model ?? row.default_model,
         ...(engine.reasoning_effort !== undefined ? { reasoning_effort: engine.reasoning_effort } : {}),

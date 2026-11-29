@@ -97,9 +97,19 @@ const opening = headless
     (claude ? 'The operator watches this session in agent view and can answer questions there' : 'The operator is at this terminal and can answer questions') +
     ', but work as independently as you can and ask only when a decision is genuinely theirs.';
 const runInbox = headless ? inboxBrief(mode) : '';
+const AUTONOMY_GUIDANCE = {
+  'strict-execute': 'Follow the objective, spec, and constraints verbatim. Do not widen scope or invent workarounds; route any ambiguity or blocked premise to the operator.',
+  'bounded-adapt': 'Adapt implementation details inside spec.effects.writes and spec.constraints without expanding the write set or relaxing acceptance criteria.',
+  'challenge-first': 'Before editing code, verify the premise and assumptions in the spec; if a premise is flawed or contradicts the codebase, stop and route with concrete evidence.',
+};
+const autonomyMode = typeof task.spec === 'object' ? task.spec?.autonomy : null;
+const autonomySection = autonomyMode && Object.hasOwn(AUTONOMY_GUIDANCE, autonomyMode)
+  ? `## Autonomy (${autonomyMode})\n${AUTONOMY_GUIDANCE[autonomyMode]}`
+  : '';
 console.log([
   opening,
   `## Objective\n${task.title}${task.summary ? `\n\n${task.summary}` : ''}${task.spec ? `\n\nSpec: ${typeof task.spec === 'string' ? task.spec : `\n\`\`\`yaml\n${stringifyYaml(task.spec).trimEnd()}\n\`\`\``}` : ''}`,
+  ...(autonomySection ? [autonomySection] : []),
   `## Acceptance criteria (the Definition of Done)\n${acs || '- (none recorded: agree the done condition with the operator first, unless `orbit yolo rules` prints rules)'}`,
   ...(task.kind === 'bugfix' ? [`## How (a bugfix)\n${section('bugfix', 'How')}`] : []),
   // A row whose kind has a template (templates.mjs) gets the tests that prove that kind; a row with none, as before.

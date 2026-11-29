@@ -45,7 +45,7 @@
       "file": "batches/STANDING-GRANT.md",
       "terms": {
         "exactly": { "authorisation.merge": "lander", "authorisation.migrations": "none", "authorisation.mint": "none" },
-        "atMost": { "limits.budget_usd_per_agent": 50, "limits.unit_cap": 10, "limits.wall_clock_hours": 24, "handover.pct": 60, "limits.ack_timeout_minutes": 10, "limits.hang_minutes": 60 }
+        "atMost": { "limits.budget_usd_per_agent": 50, "limits.unit_cap": 10, "limits.wall_clock_hours": 24, "handover.pct": 35, "limits.ack_timeout_minutes": 10, "limits.hang_minutes": 60 }
       }
     },
     "programGrant": {
