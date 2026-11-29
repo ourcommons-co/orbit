@@ -7,7 +7,7 @@ import { copyHolding, installedCopies, resolvePath } from '../../../lib/installe
 import { context, judge } from '../../../lib/rule-guard.mjs';
 import { claudePid } from '../../../lib/worktree-owner.mjs';
 import { CONFIG_FILE, mainCheckout } from '../../../lib/config.mjs';
-import { evaluateCodexCommand } from '../../../../lib/router/codex-controls.mjs';
+import { evaluateCodexCommand, evaluateCodexFileEdit } from '../../../../lib/router/codex-controls.mjs';
 
 const deny = (reason) => {
   process.stdout.write(`${JSON.stringify({ decision: 'deny', reason })}\n`);
@@ -67,6 +67,23 @@ if (main && existsSync(join(main, CONFIG_FILE))) {
 if (tool === 'run_command') {
   try {
     const verdict = evaluateCodexCommand(cwd, String(args.CommandLine ?? ''), { sessionId: session });
+    if (verdict.decision === 'deny') deny(verdict.reason);
+  } catch (e) {
+    deny(`BLOCKED: project .codex control check failed (${e?.message ?? e}).`);
+  }
+} else if (EDIT_TOOLS.has(tool)) {
+  try {
+    const filePath = String(args.TargetFile || args.file_path || '');
+    const content = tool === 'write_to_file'
+      ? String(args.CodeContent ?? '')
+      : Array.isArray(args.ReplacementChunks)
+        ? args.ReplacementChunks.map(c => String(c?.ReplacementContent ?? '')).join('\n')
+        : String(args.ReplacementContent ?? '');
+    const verdict = evaluateCodexFileEdit(cwd, {
+      toolName: tool === 'write_to_file' ? 'Write' : 'Edit',
+      filePath,
+      content,
+    }, { sessionId: session });
     if (verdict.decision === 'deny') deny(verdict.reason);
   } catch (e) {
     deny(`BLOCKED: project .codex control check failed (${e?.message ?? e}).`);

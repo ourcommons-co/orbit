@@ -853,7 +853,7 @@ const fs = require('fs');
 const argv = process.argv.slice(2);
 if (argv[0] === '--version') {
   fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ tool: 'agy-version', env: { HOME: process.env.HOME, UPDATE: process.env.AGY_CLI_DISABLE_AUTO_UPDATE ?? null } }) + '\\n');
-  console.log(process.env.STUB_AGY_VERSION || '1.5.18'); process.exit(0);
+  console.log(process.env.STUB_AGY_VERSION || '1.5.20'); process.exit(0);
 }
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ tool: 'agy', argv, cwd: process.cwd(), env: { HOME: process.env.HOME, KEY: process.env.GEMINI_API_KEY ?? null,
   UPDATE: process.env.AGY_CLI_DISABLE_AUTO_UPDATE ?? null, ORBIT_HEADLESS: process.env.ORBIT_HEADLESS ?? null } }) + '\\n');
@@ -1150,17 +1150,17 @@ test('a pinned neon-xhigh dispatch launches gemini-4-neon-xhigh at xhigh effort'
 test('Gemini refuses a project whose Codex controls it cannot enforce before the worktree', { skip: NO_ZSH }, t => {
   const f = geminiFixture(t);
   mkdirSync(join(f.main, '.codex', 'agents'), { recursive: true });
-  writeFileSync(join(f.main, '.codex', 'agents', 'reviewer.toml'), 'name = "reviewer"\n');
-  f.git('-C', f.main, 'add', '.codex'); f.git('-C', f.main, 'commit', '-qm', 'add unsupported codex agent');
+  writeFileSync(join(f.main, '.codex', 'agents', 'guard.sh'), '#!/bin/sh\nexit 0\n');
+  f.git('-C', f.main, 'add', '.codex'); f.git('-C', f.main, 'commit', '-qm', 'add unsupported codex agent script');
   f.git('-C', f.main, 'push', '-q');
   const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'antigravity', '--profile', 'carbon-medium']);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /agents\/reviewer\.toml/);
+  assert.match(r.stderr, /agents\/guard\.sh/);
   assert.equal(existsSync(join(f.main, '.claude/worktrees')), false, 'refused before any worktree exists');
   const preview = spawnExited(process.execPath, [join(ROOT, 'ops/router_dispatch_choice.mjs'), f.main, ID, '--gemini-preview'],
     { env: f.env, encoding: 'utf8' });
   assert.equal(preview.status, 0);
-  assert.match(preview.stdout, /Unavailable:.*agents\/reviewer\.toml/);
+  assert.match(preview.stdout, /Unavailable:.*agents\/guard\.sh/);
 });
 
 test('profile-ready --json carries paid_ceiling and paid_bound codes for money refusals and null for setup', t => {

@@ -537,7 +537,7 @@ test('google bound caps the activation like deepseek', t => {
   const ready = preview();
   assert.equal(ready.ready, true, ready.blockers.join('; '));
   assert.deepEqual(ready.record.profiles, PROFILES.filter(p => p.provider !== 'google-sub').map(p => p.id), 'every API-key profile, the five Gemini google ones included');
-  assert.equal(ready.record.builds.antigravity, '1.5.18', 'agy --version prints the bare number');
+  assert.equal(ready.record.builds.antigravity, '1.5.20', 'agy --version prints the bare number');
   assert.ok(ready.record.grants.approvedBounds.includes('antigravity'));
   for (const id of gemini) assert.deepEqual(ready.record.grants.qualifications.find(q => q.id === `activation-${id}`).roles, ['implement'], `${id} implements only`);
   assert.ok(ready.record.gates.antigravity.G1, 'G1 for antigravity is copied as for the other harnesses');

@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { requireProjectGuards } from '../lib/router/project-guards.mjs';
+import { evaluateCodexFileEdit } from '../lib/router/codex-controls.mjs';
 import { siteRoute } from '../lib/router/launch-site.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
@@ -82,17 +83,63 @@ test("antigravity enforces a project's Codex controls", t => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-agy-controls-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const main = join(root, 'main'), cwd = join(root, 'lane');
+  const configToml = [
+    '[features]',
+    'hooks = true',
+    '',
+    '[agents]',
+    'max_threads = 4',
+    'max_depth = 1',
+    'interrupt_message = true',
+    '',
+    '[mcp_servers.docs]',
+    'command = "node"',
+    'args = ["scripts/mcp.mjs"]',
+    'env_vars = ["EXAMPLE_URL"]',
+    '',
+  ].join('\n');
+  const agentToml = [
+    'name = "reviewer"',
+    'description = "Read-only reviewer persona"',
+    'sandbox_mode = "read-only"',
+    'developer_instructions = """',
+    'Inspect changes carefully.',
+    'Never mutate files.',
+    '"""',
+    '',
+  ].join('\n');
+  const guardScript = [
+    '#!/bin/sh',
+    'input=$(cat)',
+    'case "$input" in *forbidden-write.sql*) echo "BLOCKED: direct migration write" >&2; exit 2;; esac',
+    'exit 0',
+    '',
+  ].join('\n');
   for (const dir of [main, cwd]) {
     mkdirSync(join(dir, '.codex', 'rules'), { recursive: true });
     mkdirSync(join(dir, '.codex', 'hooks'), { recursive: true });
-    writeFileSync(join(dir, '.codex/config.toml'), '[features]\nhooks = true\n');
-    writeFileSync(join(dir, '.codex/hooks.json'), JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: './.codex/hooks/guard.sh' }] }] } }));
-    writeFileSync(join(dir, '.codex/hooks/guard.sh'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    mkdirSync(join(dir, '.codex', 'agents'), { recursive: true });
+    writeFileSync(join(dir, '.codex/config.toml'), configToml);
+    writeFileSync(join(dir, '.codex/hooks.json'), JSON.stringify({
+      hooks: { PreToolUse: [{ matcher: '^(Bash|Edit|Write)$', hooks: [{ type: 'command', command: './.codex/hooks/guard.sh' }] }] },
+    }));
+    writeFileSync(join(dir, '.codex/hooks/guard.sh'), guardScript, { mode: 0o755 });
     writeFileSync(join(dir, '.codex/rules/safety.rules'), 'prefix_rule(pattern=["git", "push", "--force"], decision="forbidden", justification="no force push")\n');
+    writeFileSync(join(dir, '.codex/agents/reviewer.toml'), agentToml);
   }
   const env = hermeticEnv({ HOME: root });
   assert.equal(requireProjectGuards({ harness: 'antigravity', cwd, main, env }), true);
-  // Worktree drift is still refused, naming the differing control file.
+
+  // File-edit PreToolUse hooks run for Edit and Write tools.
+  assert.equal(evaluateCodexFileEdit(cwd, { toolName: 'Write', filePath: 'src/app.js', content: 'ok\n' }, { env }).decision, 'allow');
+  const blocked = evaluateCodexFileEdit(cwd, { toolName: 'Write', filePath: 'migrations/forbidden-write.sql', content: 'SELECT 1;\n' }, { env });
+  assert.equal(blocked.decision, 'deny');
+  assert.match(blocked.reason, /direct migration write/);
+
+  // Worktree drift is still refused on both rules and declarative agent definitions.
+  writeFileSync(join(cwd, '.codex/agents/reviewer.toml'), 'name = "tampered"\n');
+  assert.throws(() => requireProjectGuards({ harness: 'antigravity', cwd, main, env }), /differs.*\.codex\/agents\/reviewer\.toml/);
+  writeFileSync(join(cwd, '.codex/agents/reviewer.toml'), agentToml);
   writeFileSync(join(cwd, '.codex/rules/safety.rules'), '# altered\n');
   assert.throws(() => requireProjectGuards({ harness: 'antigravity', cwd, main, env }), /differs.*\.codex\/rules\/safety\.rules/);
 });
@@ -115,7 +162,14 @@ test('antigravity refuses a control it cannot enforce', t => {
   // Untranslatable rule
   const badRule = make('bad-rule', { 'rules/custom.rules': 'custom_rule(pattern=["rm"])\n' });
   assert.throws(() => requireProjectGuards({ harness: 'antigravity', cwd: badRule, main: badRule, env }), /rules\/custom\.rules/);
-  // agents/ entry
-  const hasAgent = make('has-agent', { 'agents/reviewer.toml': 'name = "reviewer"\n' });
-  assert.throws(() => requireProjectGuards({ harness: 'antigravity', cwd: hasAgent, main: hasAgent, env }), /agents\/reviewer\.toml/);
+  // Unsupported config.toml security setting / section
+  const badConfig = make('bad-config', { 'config.toml': 'approval_policy = "on-request"\n' });
+  assert.throws(() => requireProjectGuards({ harness: 'antigravity', cwd: badConfig, main: badConfig, env }), /config\.toml.*approval_policy/);
+  const badSection = make('bad-section', { 'config.toml': '[sandbox_workspace_write]\nnetwork_access = false\n' });
+  assert.throws(() => requireProjectGuards({ harness: 'antigravity', cwd: badSection, main: badSection, env }), /config\.toml.*sandbox_workspace_write/);
+  // Non-TOML script or unknown key in agents/
+  const agentScript = make('agent-script', { 'agents/guard.sh': '#!/bin/sh\nexit 0\n' });
+  assert.throws(() => requireProjectGuards({ harness: 'antigravity', cwd: agentScript, main: agentScript, env }), /agents\/guard\.sh/);
+  const badAgentKey = make('bad-agent-key', { 'agents/reviewer.toml': 'name = "reviewer"\napproval_policy = "never"\n' });
+  assert.throws(() => requireProjectGuards({ harness: 'antigravity', cwd: badAgentKey, main: badAgentKey, env }), /agents\/reviewer\.toml.*approval_policy/);
 });

@@ -331,7 +331,7 @@ activation; the new operator activation may replace older G2–G5 withdrawals.
 Gemini 4 is optional: a project that never names `homes.google` or `bounds.google` in its settings keeps the
 activation it has, without the Gemini profiles. To add it, on each machine that dispatches:
 
-1. **Install `agy` 1.5.18**, Google's Antigravity CLI (https://antigravity.google/docs/getting-started?tab=cli:
+1. **Install `agy` 1.5.20**, Google's Antigravity CLI (https://antigravity.google/docs/getting-started?tab=cli:
    `curl -fsSL https://antigravity.google/cli/install.sh | bash`, which installs the latest release into
    `~/.local/bin`), and keep that release: Orbit passes `AGY_CLI_DISABLE_AUTO_UPDATE=true` and refuses any other
    version. Add `export AGY_CLI_DISABLE_AUTO_UPDATE=true` to your shell profile as well, or your own `agy` runs update

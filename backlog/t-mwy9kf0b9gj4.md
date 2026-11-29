@@ -3,7 +3,7 @@ id: T-MWY9KF0B9GJ4
 title: Let Gemini write in a project that has Codex controls, enforcing them
 type: EN
 kind: feature
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 8
