@@ -8,6 +8,8 @@ import { installedCopies, copyHolding, resolvePath } from '../../../lib/installe
 import { installedBehind, refreshInstalledBehind, updateContext } from '../../../lib/installed-behind.mjs';
 import { CONFIG_FILE, mainCheckout } from '../../../lib/config.mjs';
 import { renderOperations } from '../../../lib/operations.mjs';
+import { autonomy, yoloRules } from '../../../lib/autonomy.mjs';
+import { logEvent } from '../../../lib/yolo-log.mjs';
 import { claim, claudePid, listTrees, owner, standing, treeAt } from '../../../lib/worktree-owner.mjs';
 
 let payload = {};
@@ -52,6 +54,14 @@ if (main && existsSync(join(main, CONFIG_FILE))) {
   try {
     const refPath = fileURLToPath(new URL('../../../../docs/AGENT-REFERENCE.md', import.meta.url));
     messages.push(renderOperations({ reference: existsSync(refPath) ? refPath : null }));
+  } catch { /* non-blocking */ }
+
+  try {
+    const a = autonomy(cwd);
+    if (a.yolo) {
+      logEvent(a.name, 'session', { session, role: a.role, cwd, source: 'antigravity' });
+      messages.push(yoloRules(a));
+    }
   } catch { /* non-blocking */ }
 
   try {

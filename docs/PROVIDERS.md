@@ -520,7 +520,12 @@ reservation and the google bound cap the spend in API-key mode, `--print-timeout
 the operator in a headless turn; no unattended resume (interactive resume opens `agy --resume <id>` in a new tab
 under the dedicated worker home without `--dangerously-skip-permissions`); no read-only mode; no Router children.
 Orbit's Antigravity plugin (`plugin/antigravity/orbit/`) provides `SessionStart`, `PreToolUse` and `PreInvocation`
-hooks for `.codex` project controls and installed-copy/rule-bypass guards in worker homes.
+hooks for `.codex` project controls, installed-copy and rule-bypass guards (covering `run_command`, `write_file`,
+`edit_file`, `write_to_file`, `replace_file_content` and `multi_replace_file_content`), worktree claims, operations
+list, yolo rules and pack delivery. Worker homes register it through `ensureAntigravityPlugin`
+(`lib/antigravity-adapter.mjs`), and `install.sh` (step `agy-plugin`) and `orbit update` (`lib/antigravity-plugin.mjs`)
+register the same plugin in the operator's personal `~/.gemini/config/plugins.json` whenever `agy` or `~/.gemini` is
+present so interactive `agy` sessions receive the same guards.
 Session identity is the `conversation_id` the stream names, recorded in run.json. Yolo applies through
 `plugin/lib/autonomy.mjs`'s `--dangerously-skip-permissions`, and the pinned dispatch refuses where yolo is off. The
 brief carries Orbit's rules; whether `agy` reads AGENTS.md itself is not checked (see [MORSE.md](MORSE.md) for the retired Morse capability table).

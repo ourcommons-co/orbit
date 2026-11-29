@@ -579,3 +579,26 @@ test('input theme opt-out preserves an existing operator palette and both select
   assert.equal(readFileSync(join(m.home, '.config/ghostty/config.ghostty'), 'utf8'), ghostty);
   assert.ok(!existsSync(join(m.home, '.codex/themes/orbit-input.tmTheme')));
 });
+
+test('Antigravity plugin: install.sh registers ~/.gemini/config/plugins.json when agy or ~/.gemini is present', t => {
+  const m = machine();
+  t.after(() => rmSync(m.base, { recursive: true, force: true }));
+  // Without agy or ~/.gemini, agy-plugin skips cleanly without creating ~/.gemini.
+  const withoutAgy = run(m, ['--check']);
+  assert.match(line(withoutAgy, 'agy-plugin'), /^\s+ok\s+agy-plugin\s+Antigravity not installed/);
+  assert.equal(existsSync(join(m.home, '.gemini')), false);
+
+  // Once ~/.gemini exists, --check reports would, apply registers Orbit, and repeat runs are ok.
+  mkdirSync(join(m.home, '.gemini'), { recursive: true });
+  const check = run(m, ['--check']);
+  assert.match(line(check, 'agy-plugin'), /^\s+would\s+agy-plugin\s+/);
+  assert.equal(existsSync(join(m.home, '.gemini/config/plugins.json')), false);
+
+  const first = run(m);
+  assert.match(line(first, 'agy-plugin'), /^\s+set\s+agy-plugin\s+/);
+  const plugins = readJson(join(m.home, '.gemini/config/plugins.json'));
+  assert.deepEqual(plugins.entries, [{ path: join(ORBIT.replace(/\/$/, ''), 'plugin/antigravity') }]);
+
+  const again = run(m);
+  assert.match(line(again, 'agy-plugin'), /^\s+ok\s+agy-plugin\s+/);
+});

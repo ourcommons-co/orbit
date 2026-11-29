@@ -26,11 +26,13 @@ const tool = input.toolCall?.name || '';
 const args = input.toolCall?.args || {};
 const session = input.conversationId || 'antigravity';
 
-const EDIT_TOOLS = new Set(['write_to_file', 'replace_file_content', 'multi_replace_file_content']);
+const WRITE_TOOLS = new Set(['write_file', 'write_to_file']);
+const EDIT_TOOLS = new Set(['write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']);
+const targetPath = (a) => a.Path || a.TargetFile || a.file_path || '';
 
 // 1. Installed-copy guard on file edits (every session on the machine)
 if (EDIT_TOOLS.has(tool)) {
-  const target = args.TargetFile || args.file_path;
+  const target = targetPath(args);
   if (target) {
     try {
       const copies = installedCopies();
@@ -51,7 +53,7 @@ if (main && existsSync(join(main, CONFIG_FILE))) {
     if (tool === 'run_command') {
       mapped = { tool_name: 'Bash', tool_input: { command: String(args.CommandLine ?? '') }, cwd, session_id: session };
     } else if (EDIT_TOOLS.has(tool)) {
-      mapped = { tool_name: 'Edit', tool_input: { file_path: args.TargetFile || args.file_path || '' }, cwd, session_id: session };
+      mapped = { tool_name: WRITE_TOOLS.has(tool) ? 'Write' : 'Edit', tool_input: { file_path: targetPath(args) }, cwd, session_id: session };
     }
     if (mapped) {
       const ctx = context({ cwd, session, pid: claudePid });
@@ -73,14 +75,16 @@ if (tool === 'run_command') {
   }
 } else if (EDIT_TOOLS.has(tool)) {
   try {
-    const filePath = String(args.TargetFile || args.file_path || '');
-    const content = tool === 'write_to_file'
-      ? String(args.CodeContent ?? '')
-      : Array.isArray(args.ReplacementChunks)
-        ? args.ReplacementChunks.map(c => String(c?.ReplacementContent ?? '')).join('\n')
-        : String(args.ReplacementContent ?? '');
+    const filePath = String(targetPath(args));
+    const content = WRITE_TOOLS.has(tool)
+      ? String(args.Content ?? args.CodeContent ?? '')
+      : tool === 'edit_file'
+        ? String(args.Replacement ?? '')
+        : Array.isArray(args.ReplacementChunks)
+          ? args.ReplacementChunks.map(c => String(c?.ReplacementContent ?? '')).join('\n')
+          : String(args.ReplacementContent ?? '');
     const verdict = evaluateCodexFileEdit(cwd, {
-      toolName: tool === 'write_to_file' ? 'Write' : 'Edit',
+      toolName: WRITE_TOOLS.has(tool) ? 'Write' : 'Edit',
       filePath,
       content,
     }, { sessionId: session });
