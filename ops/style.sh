@@ -34,9 +34,6 @@ ops_sgr() {
 }
 
 OPS_CLEAR_LINE=$(printf '\033[K')
-# XTWINOPS 16, the cell size in pixels (the answer is ESC[6;<height>;<width>t): Ops sizes the Morse split by it.
-# shellcheck disable=SC2034 # read by ops/ops_menu.zsh _ops_morse_split, which sources this file
-OPS_QUERY_CELL_SIZE=$(printf '\033[16t')
 OPS_SGR_0=$(ops_sgr "0")
 OPS_SGR_1=$(ops_sgr "1")
 OPS_SGR_1_32=$(ops_sgr "1;32")

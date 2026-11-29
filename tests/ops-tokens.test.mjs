@@ -835,10 +835,9 @@ test('config: accounts states the router providers\' own limits and rejects what
   assert.match(loadConfig(write(join(w.base, 'array.json'), JSON.stringify({ accounts: [] }))).errors[0], /accounts must be an object/);
 });
 
-test('at limit: router providers fall back to subscriptions and a spent Jev allowance draws on credits', () => {
+test('at limit: router providers fall back to subscriptions', () => {
   assert.deepEqual(atLimit({ name: 'deepseek' }), { outcome: 'falls-back', text: 'then subscriptions' });
   assert.deepEqual(atLimit({ name: 'router' }), { outcome: 'falls-back', text: 'then subscriptions' });
-  assert.deepEqual(atLimit({ name: 'jev' }), { outcome: 'credits', text: 'then credits' });
 });
 
 test('BF-MV87G0PX1TNK: a delayed command still supplies its windows', async (t) => {

@@ -160,11 +160,11 @@ test('sibling timing calibration rejects idle overruns and invalid or failed syn
   }
 });
 
-test('Ops attention, source and PROGRAMS panes read published files without node, under 60 ms per focus', t => {
+test('Ops attention and source panes read published files without node, under 60 ms per focus', t => {
   const c = realpathSync(mkdtempSync(join(tmpdir(), 'ops-latency-pane-')));
   t.after(() => rmSync(c, { recursive: true, force: true }));
   const now = Date.now(), source = data => ({ capturedAt: now, available: true, data });
-  const sources = { queue: source('fix checks failed'), memory: source('20 20 0'),
+  const sources = { queue: source('fix checks failed'),
     agents: source({ agents: [], worktrees: [] }) };
   mkdirSync(join(c, 'local'));
   writeFileSync(join(c, 'local/sources.json'), JSON.stringify(sources));
@@ -172,28 +172,19 @@ test('Ops attention, source and PROGRAMS panes read published files without node
   const snapshot = aggregate(sources, { now });
   snapshot.items.unshift({ id: '__for_you_agent_fixture__', kind: 'agent', tool: 'codex', taskId: 'T-1', title: 'Fixture', worktree: '/fixture', status: 'waiting' });
   publish(c, snapshot);
-  for (const key of ['__backlog__', '__worktrees__', '__memory__', '__batch__']) {
+  for (const key of ['__backlog__', '__worktrees__']) {
     writeFileSync(join(c, `pane.${key}`), Array.from({ length: 60 }, (_, i) => `line ${i + 1}`).join('\n') + '\n');
   }
-  writeFileSync(join(c, 'gen.__batch__'), '1\n');
   const shim = nodeShim(c), env = { ...shim.env, FZF_PREVIEW_LINES: '20', FZF_PREVIEW_COLUMNS: '60', OPS_NOW_MS: String(now) };
-  for (const key of [...snapshot.items.map(i => i.id), '__backlog__', '__worktrees__', '__memory__', ...(!NO_ZSH ? ['__batch__'] : [])]) {
+  for (const key of [...snapshot.items.map(i => i.id), '__backlog__', '__worktrees__']) {
     const result = timedCalibrated(RUNS, 'sh', [VIEW, 'pane', c, key], { env });
     assert.equal(result.last.status, 0, result.last.stderr);
     assert.ok(result.last.stdout.length, key);
-    const before = key === '__batch__' ? 391.7 : key.startsWith('__for_you_') ? 154.6
-      : key === '__backlog__' ? 172.2 : key === '__worktrees__' ? 190.7 : 292.9;
+    const before = key.startsWith('__for_you_') ? 154.6 : key === '__backlog__' ? 172.2 : 190.7;
     console.log(`  Ops ${key} pane: pre-change path median ${ms(before)} → ${ms(result.median)} (min ${ms(result.min)}, max ${ms(result.max)}), budget 60 ms ×${result.calibration.scale}; local control ${ms(result.calibration.nodeStart)}, normalized ${ms(result.calibration.normalizedMedian)}; ${RUNS} runs`);
     assertBudget(result, 60, key);
   }
-  if (!NO_ZSH) {
-    const move = timedCalibrated(RUNS, 'zsh', ['-f', join(OPS, 'program_viewport.zsh'), 'move', c, '__batch__', 'down'], { env });
-    assert.equal(move.last.status, 0, move.last.stderr);
-    assert.equal(move.last.stdout, 'refresh-preview\n');
-    console.log(`  Ops PROGRAMS scroll key: ${ms(move.median)} (25 runs), control ${ms(move.calibration.nodeStart)}, normalized ${ms(move.calibration.normalizedMedian)}; no node`);
-    assertBudget(move, 60, 'PROGRAMS scroll');
-  }
-  assert.deepEqual(shim.calls(), [], 'no node in any focus or scroll key');
+  assert.deepEqual(shim.calls(), [], 'no node in any focus key');
 });
 
 // ── Ops cursor move ──

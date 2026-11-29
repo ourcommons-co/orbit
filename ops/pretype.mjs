@@ -14,7 +14,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cachedItem } from './for_you.mjs';
 
 /** An id a command may carry: Orbit's own shapes (a task id), nothing a shell would read. */
 export const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;

@@ -41,8 +41,8 @@ test('two providers, duplicate holds, root sessions and project scoping', () => 
   const result = aggregate(f);
   assert.equal(result.version, 1);
   assert.equal(result.capturedAt, NOW);
-  assert.deepEqual(result.items.map(i => i.kind), ['agent', 'agent', 'merge-queue', 'memory']);
-  assert.equal(new Set(result.items.map(i => i.id)).size, 4);
+  assert.deepEqual(result.items.map(i => i.kind), ['agent', 'agent', 'merge-queue']);
+  assert.equal(new Set(result.items.map(i => i.id)).size, 3);
   const rows = plain(attention.renderRows(result));
   assert.match(rows, /✋  Claude · T-1 waiting on you/);
   assert.match(rows, /✋  Codex · T-1 waiting on you/);
@@ -58,32 +58,32 @@ test('unknown task remains actionable; hostile label text is flattened and never
   assert.equal(row.taskId, null);
   assert.equal(row.terminalId, null);
   assert.match(row.id, /^__for_you_agent_[A-Za-z0-9_-]+__$/);
-  assert.equal(attention.renderRows(result).split('\n').filter(Boolean).length, 4);
+  assert.equal(attention.renderRows(result).split('\n').filter(Boolean).length, 3);
   assert.doesNotMatch(attention.renderRows(result), /\x1b\]0/);
 });
 
-test('queue only fix/stop; memory positive trigger, exact boundary and malformed counts', () => {
+test('queue only fix/stop; retired memory and morse sources produce no attention items', () => {
   for (const level of ['fix', 'stop', 'wait', 'busy', 'ready', 'unknown', 'stale', '']) {
     const f = fixture(); f.queue.data = `${level} summary`;
     assert.equal(aggregate(f).items.some(i => i.kind === 'merge-queue'), ['fix', 'stop'].includes(level), level);
   }
-  for (const [count, expected] of [['19 20 1', false], ['20 20 1', true], ['21 20 0', true],
-    ['0 0 0', false], ['20 nope 0', false], ['-1 20 0', false], ['20 20 2', false], ['20 20 0 extra', false]]) {
-    const f = fixture(); f.memory.data = count;
-    assert.equal(aggregate(f).items.some(i => i.kind === 'memory'), expected, count);
-  }
+  const f = fixture();
+  f.memory = source('20 20 1');
+  f.morse = source({ host: null, questions: [{ id: 'q-1', class: 'ownership', items: [{ question: 'retired' }] }], transfers: [], failures: [], error: null });
+  const result = aggregate(f);
+  assert.equal(result.items.some(i => i.kind === 'memory' || i.kind?.startsWith('morse')), false);
 });
 
 test('freshness uses an injected clock: expired and failed sources are unavailable, never healthy', () => {
-  assert.equal(aggregate(fixture(), NOW + 30_000).items.length, 4);
+  assert.equal(aggregate(fixture(), NOW + 30_000).items.length, 3);
   const expired = aggregate(fixture(), NOW + 30_001);
   assert.deepEqual(expired.items, []);
   assert.equal(expired.freshness.agents.available, false);
-  assert.equal(expired.freshness.memory.reason, 'expired');
-  const f = fixture(); f.agents.available = false; f.queue.available = false; f.memory.data = 'bad';
+  assert.equal(expired.freshness.queue.reason, 'expired');
+  const f = fixture(); f.agents.available = false; f.queue.available = false;
   const failed = aggregate(f);
   assert.deepEqual(failed.items, []);
-  assert.equal(failed.freshness.memory.available, false);
+  assert.equal(failed.freshness.queue.available, false);
 });
 
 test('terminal join requires matching session/start identity; 9th non-last and 10th last tab hints', () => {
@@ -158,20 +158,20 @@ test('publication includes bounded attention panes and source availability in th
     assert.equal(text, attention.renderPreview(first, item.id, {}, { width: 60, height: 18, now: NOW }));
     assert.equal(text.trimEnd().split('\n').length, 18);
   }
-  for (const key of ['__backlog__', '__worktrees__', '__memory__']) {
+  for (const key of ['__backlog__', '__worktrees__']) {
     assert.equal(readFileSync(join(cache, `unavailable.${key}`), 'utf8'), '');
   }
   attention.publish(cache, aggregate(f, NOW + attention.MAX_AGE + 1));
   assert.equal(existsSync(join(cache, `pane.${first.items[0].id}`)), false, 'removed rows cannot show old detail');
   assert.match(readFileSync(join(cache, 'pane.unavailable'), 'utf8'), /Attention snapshot unavailable/);
-  for (const key of ['__backlog__', '__worktrees__', '__memory__']) {
+  for (const key of ['__backlog__', '__worktrees__']) {
     assert.match(readFileSync(join(cache, `unavailable.${key}`), 'utf8'), /snapshot unavailable/);
   }
   writeFileSync(join(cache, 'pane.size'), '24 12\n');
   attention.publish(cache, first);
   assert.equal(readFileSync(join(cache, `pane.${first.items[0].id}`), 'utf8'),
     attention.renderPreview(first, first.items[0].id, {}, { width: 24, height: 12, now: NOW }), 'reappearing row and resize use the new publication');
-  assert.equal(readFileSync(join(cache, 'unavailable.__memory__'), 'utf8'), '', 'recovery clears the stale message');
+  assert.equal(readFileSync(join(cache, 'unavailable.__backlog__'), 'utf8'), '', 'recovery clears the stale message');
 });
 
 test('terminal mapping joins live shell birth and session, rejects stale shell records and closed terminals', () => {
@@ -403,63 +403,35 @@ test('overlapping interactive BACKLOG collections feed their own completed recor
   for (const name of ['first', 'second']) assert.equal(readFileSync(join(cache, `${name}.seen`), 'utf8'), `AGENT ${name}\nHOLD ${name}\n`);
 });
 
-test('BF-MWQ2Y1GMR9DA: a withdrawn Morse question is absent from FOR YOU once the Morse source refreshes, and a stale row is no Enter target', () => {
-  const now = 1_700_000_000_000, id = 'q-5058c2f0-4aa5-4fb1-96ef-8b77d0962b16';
-  const body = 'Should I push both worktrees now, or wait for the other session? [Push both now (Recommended: it is merged, and any next staging push applies it) | Wait: the T-XJPV7E50Q4Y2 session applies its own first | Defer my staging apply until after my PR merges]';
-  const waiting = { id, class: 'ownership', authority: 'morse', state: 'open', delivery: null, task: 'T-N69RAQ8GG6H5', session: 'morse:claude:a58384ac', operator: true, opened: new Date(now - 60_000).toISOString(),
-    items: [{ question: body, options: ['Push both now (Recommended: it is merged, and any next staging push applies it)', 'Wait: the T-XJPV7E50Q4Y2 session applies its own first', 'Defer my staging apply until after my PR merges'] }] };
-  const collected = attention.aggregate({ morse: { capturedAt: now - 10_000, available: true, data: { host: null, questions: [waiting], transfers: [], failures: [], error: null } } }, { now: now - 10_000 });
-  const rowId = attention.morseItemId(id);
-  assert.equal(collected.items.find(i => i.kind === 'morse')?.id, rowId, 'before the withdrawal the row is listed under its question id');
-  assert.match(attention.renderRows(collected).replace(/\x1b\[[0-9;]*m/g, ''), /MORSE · ownership · for you · T-N69RAQ8GG6H5 · /);
-  // The asker withdraws it: the next collection's attention summary has no question (lib/morse/attention.mjs attentionOf).
-  const refreshed = attention.aggregate({ morse: { capturedAt: now, available: true, data: { host: null, questions: [], transfers: [], failures: [], error: null } } }, { now });
-  assert.equal(refreshed.items.some(i => i.kind.startsWith('morse')), false, 'the refreshed snapshot lists nothing for Morse');
-  assert.equal(attention.renderRows(refreshed), '', 'so FOR YOU draws no Morse row');
-  assert.equal(attention.cachedItem(refreshed, rowId, now), null, 'and the old row id resolves to nothing in it');
-  // A snapshot that was never refreshed keeps the row only within MAX_AGE: past it, Enter has no target.
-  assert.equal(attention.cachedItem(collected, rowId, now - 10_000)?.id, rowId);
-  assert.equal(attention.cachedItem(collected, rowId, now - 10_000 + attention.MAX_AGE + 1), null, 'an expired snapshot offers no row to act on');
-});
-
 // T-MWSLKL8D2YLQ: FOR YOU and HOME's NEEDS YOU show a drain from one parse of <cache>/drain.row.
-const publishWith = (t, drainRow, items = []) => {
+const publishWith = (t, drainRow, { queue = 'ready' } = {}) => {
   const cache = temp(t);
   if (drainRow !== null) writeFileSync(join(cache, 'drain.row'), drainRow);
   writeFileSync(join(cache, 'pane.size'), '120 40\n');
-  const morse = { host: null, questions: items, transfers: [], failures: [], error: null };
-  const f = { ...fixture(), agents: source({ agents: [], worktrees: [], holds: [], processes: [] }), morse: source(morse) };
-  if (!items.length) f.queue = source('ready');
-  if (!items.length) f.memory = source('0 20 0');
+  const f = { ...fixture(), agents: source({ agents: [], worktrees: [], holds: [], processes: [] }), queue: source(queue) };
   attention.publish(cache, aggregate(f));
   const rows = readFileSync(join(cache, 'for_you.rows'), 'utf8').split('\n').filter(Boolean);
   const home = plain(readFileSync(join(cache, 'pane.__home__'), 'utf8'));
   return { cache, rows, home, homeDrain: home.split('\n').find(line => /DRAIN · /.test(line)) };
 };
-const operatorQuestion = { id: 'q-1', class: 'ownership', authority: 'operator', state: 'open', delivery: null, task: 'T-1', session: 'morse:claude:1',
-  operator: true, opened: new Date(NOW - 60_000).toISOString(), items: [{ question: 'Which parser?', options: ['yaml', 'json'] }] };
 
 test("FOR YOU: a drain that needs you gets a row, as HOME's NEEDS YOU does", t => {
   for (const label of ['DRAIN · 4 needs you', 'DRAIN · stalled · en-1 · the loop is gone', 'DRAIN · unreadable · en-1 · drain.json could not be read']) {
-    const { rows, homeDrain } = publishWith(t, `needs\t${label}\n`, [operatorQuestion]);
-    // The fixture's memory is at its trigger, so the row before MEMORY is the third.
-    assert.deepEqual(rows.map(row => row.split('\t')[0]),
-      ['__for_you_mq__', attention.morseItemId('q-1'), '__for_you_drain__', '__for_you_memory__'], label);
-    assert.equal(plain(rows[2]).split('\t')[1].trim(), `✋  ${label}`);
+    const { rows, homeDrain } = publishWith(t, `needs\t${label}\n`, { queue: 'fix check' });
+    assert.deepEqual(rows.map(row => row.split('\t')[0]), ['__for_you_mq__', '__for_you_drain__'], label);
+    assert.equal(plain(rows[1]).split('\t')[1].trim(), `✋  ${label}`);
     assert.ok(homeDrain?.includes(label), `HOME lists ${label}`);
   }
-  // The report: one merge-queue fix and one operator Morse question, memory below its trigger.
   const cache = temp(t);
   writeFileSync(join(cache, 'drain.row'), 'needs\tDRAIN · 4 needs you\n');
-  const f = { ...fixture(), agents: source({ agents: [], worktrees: [], holds: [], processes: [] }), memory: source('0 20 0'),
-    morse: source({ host: null, questions: [operatorQuestion], transfers: [], failures: [], error: null }) };
+  const f = { ...fixture(), agents: source({ agents: [], worktrees: [], holds: [], processes: [] }) };
   const snapshot = aggregate(f);
-  assert.deepEqual(snapshot.items.map(i => i.kind), ['merge-queue', 'morse']);
+  assert.deepEqual(snapshot.items.map(i => i.kind), ['merge-queue']);
   attention.publish(cache, snapshot);
   const rows = readFileSync(join(cache, 'for_you.rows'), 'utf8').split('\n').filter(Boolean);
-  assert.equal(rows.length, 3);
-  assert.equal(rows[2].split('\t')[0], '__for_you_drain__');
-  assert.match(plain(groupRows(['__backlog__\tBACKLOG'], rows).join('\n')), /FOR YOU {2}3 waiting/);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1].split('\t')[0], '__for_you_drain__');
+  assert.match(plain(groupRows(['__backlog__\tBACKLOG'], rows).join('\n')), /FOR YOU {2}2 waiting/);
   // Input red, through the real CLI with colour on.
   mkdirSync(join(cache, 'local')); writeFileSync(join(cache, 'local/sources.json'), JSON.stringify(f));
   const r = spawnExited(process.execPath, [join(ROOT, 'ops/for_you.mjs'), 'publish', cache, String(NOW)], {

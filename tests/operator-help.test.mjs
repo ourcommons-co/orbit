@@ -83,7 +83,7 @@ test('help works outside a project and cannot invoke lifecycle tools or mutate f
   const env = { PATH: `${bin}:${process.env.PATH}`, HOME: home, ORBIT_MAIN: home, ORBIT_BASE: 'main' }; // path-allow: bash and node run the help command while service CLIs are refusal stubs
   const orbit = resolve('bin/orbit');
   const before = readdirSync(home, { recursive: true });
-  for (const family of ['adopt', 'update', 'deck', 'config', 'status', 'plan', 'chain', 'test', 'memory', 'router', 'sessions', 'yolo', 'version', 'wt', 'task', 'backlog', 'ui-design', 'aristotle']) {
+  for (const family of ['adopt', 'update', 'deck', 'config', 'status', 'plan', 'chain', 'test', 'router', 'sessions', 'yolo', 'version', 'wt', 'task', 'backlog', 'ui-design', 'aristotle']) {
     for (const args of [['help', family], ...(family === 'wt' || family === 'task' ? [] : [[family, '--help']])]) {
       const r = spawnExited(orbit, args, { cwd: home, env, encoding: 'utf8' });
       assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout.trim(), operatorHelp(family));
@@ -126,7 +126,7 @@ test('chain help retires program planning and points to DRAIN with a project gra
   assert.match(help, /Programs are retired/);
   assert.match(help, /Ops → DRAIN or orbit drain <EN-id>/);
   assert.match(help, /Each project needs its own drain\.grant/);
-  assert.match(help, /Program status or Run history/);
+  assert.match(help, /wt chain --browse/);
   assert.match(help, /orbit chain program check\|ready\|init/);
   assert.match(help, /BATCH remain available/);
   assert.doesNotMatch(help, /New program/);

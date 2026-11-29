@@ -1557,7 +1557,6 @@ test('the mint brief: the file to fill, isolation, one blocking question with la
   assert.match(brief, /templates\/kinds\/<kind>\.md/);
   assert.match(brief, /as rules, not suggestions: every tag its `required` lists is covered by a criterion that carries `covers: <tag>` and a check command/);
   assert.match(brief, /Never change a template in a mint/);
-  assert.match(brief, /goes into the memory system: write a topic file, then `orbit memory inbox-add` following `\$ORBIT_HOME\/docs\/MEMORY\.md`/);
   const withDesc = mintBrief({ id: 'T-ABCDEFGHIJKL', branch: 'b', worktree: '/w', title: 'X', description: 'It breaks.\nFix it.' }, env);
   assert.match(withDesc, /> It breaks\.\n> Fix it\./);
   assert.doesNotMatch(brief, /mid-word/, 'no description, nothing that could be cut');
@@ -1617,7 +1616,6 @@ test("the dispatch brief adds only the assigned kind's method and tests, with fo
   assert.ok(m[0].includes(section('bugfix', 'Tests that prove it')), "the kind's own section, whole");
   assert.match(m[0], /templates\/kinds\/bugfix\.md/);
   assert.match(m[0], /Do not edit the kind templates \(templates\/kinds\/\) unless this task is about them/);
-  assert.match(m[0], /`orbit memory inbox-add` \(docs\/MEMORY\.md\)/);
   const withoutMethod = typed.replace(/\n\n## How \(a bugfix\)\n[\s\S]*?(?=\n\n## Tests that prove it)/, '');
   assert.equal(withoutMethod.replace(m[0], '\n\n'), before, 'only the kind tests and bugfix method are added');
   assert.equal(brief({ ...row, kind: 'no-such-kind' }), before, 'a kind with no template: as before');

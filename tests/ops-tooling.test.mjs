@@ -20,20 +20,14 @@
 //      finished interactive session); no session is ended without a merged PR that carried the branch's HEAD
 //      (merged pr guard); the view and wt clean -n name the session (interactive stop note); and the tab Ops
 //      opened closes once the agent has exited (closes agent tab).
-//  10. Chain runs live in PROGRAMS: the menu header has the wordmark, main checkout line and last result only (header carries no chain band),
-//      and the PROGRAMS row flags live runs and any that need you (batch row flags a run that needs you). The tiles
-//      themselves: ops-chain-watch.test.mjs. And the BACKLOG pick syncs first: _task_select fetches and
+//  10. Header carries no chain band: the menu header has the wordmark, main checkout line and last result only.
+//      The tiles themselves: ops-chain-watch.test.mjs. And the BACKLOG pick syncs first: _task_select fetches and
 //      fast-forwards the main checkout before the view draws, whichever agent the pick goes to; a checkout it
 //      cannot sync opens for inspection only, and the pick dispatches nothing from it.
 //  11. Ops → MERGE QUEUE: in MAINTAIN carries the project's mergeStatus advisory level, in reverse red while PR flow is
 //      stopped; its pane (mergeStatus --pane) is built by its own watch job beside the background build, never by
 //      fzf, and enter opens a full-screen view that redraws itself until esc (ops menu offers MERGE QUEUE).
-//  12. Ops → MEMORY: in MAINTAIN shows the inbox against the /memory-consolidate trigger and flashes like PULL
-//      once it is reached; NOT LANDED remains conditional in MAINTAIN (ops menu offers MEMORY); its pane shows the lint, the last
-//      swap and a waiting proposal's numbers and writes nothing to the memory folder (MEMORY pane reads the lint
-//      and the proposal); consolidate opens Claude on /memory-consolidate; review only reads. The swap script:
-//      memory-swap.test.mjs. Every memory folder here is a temporary one (OPS_MEMORY_DIR), never the real one.
-//  13. Ops → TOKENS: in CONFIG reads the provider nearest its limit, yellow at warn and amber at stop, and NOT
+//  12. Ops → TOKENS: in CONFIG reads the provider nearest its limit, yellow at warn and amber at stop, and NOT
 //      LANDED stays in MAINTAIN; its pane (ops/tokens.mjs --pane) is built by its own watch job, never by fzf, and enter
 //      opens a full-screen view (ops menu offers TOKENS). tokens.mjs itself: ops-tokens.test.mjs.
 // The WORKTREES row itself: ops-worktrees.test.mjs. agent_holds.mjs alone: ops-tooling-agent-holds.test.mjs.
@@ -291,9 +285,7 @@ test('menu fixture reads only its own runs: direct zsh children', { skip: NO_ZSH
   const fx = fixture();
   t.after(fx.cleanup);
   fixtureChainRun(join(fx.main, '.orbit', 'chain'), FIXTURE_RUN);
-  const cache = join(fx.base, 'chain-preview');
-  mkdirSync(cache);
-  const r = zsh(fx, `_ops_preview __batch__ ${JSON.stringify(cache)}`);
+  const r = zsh(fx, 'node "$OPS_DIR/chain_watch.mjs" --tiles --runs "$ORBIT_MAIN/.orbit/chain"');
   assert.equal(r.status, 0, r.stderr);
   assert.ok(r.stdout.includes(FIXTURE_RUN), r.stdout);
   assert.ok(!r.stdout.includes(LIVE_RUN_SENTINEL), r.stdout);
@@ -645,7 +637,6 @@ for (const [label, action, answers, failedPrompt] of [
   ['brainstorm topic', '_wt_brainstorm', ['Fixture idea', 'codex'], 1],
   ['brainstorm agent', '_wt_brainstorm', ['Fixture idea', 'codex'], 2],
   ['program action', '_wt_batch', ['run_status'], 1],
-  ['memory action', '_ops_memory', ['review'], 1],
 ]) {
   test(`no-fzf ${label}: a failed prompt cancels before acting on a partial answer`, { skip: NO_ZSH }, t => {
     const fx = fixture(); t.after(fx.cleanup);
@@ -660,14 +651,12 @@ for (const [label, action, answers, failedPrompt] of [
       '_wt_mint_desc() { print unexpected-description; return 1; }',
       '_bs_refresh() { print -u2 unexpected-refresh; return 1; }',
       '_wt_batch_status() { print unexpected-run; }',
-      '_ops_memory_review() { print unexpected-review; }',
       `${action}; print -r -- "rc=$?"`,
-    ].join('\n'), { env: { TMPDIR: temp, OPS_MEMORY_DIR: join(fx.base, 'memory'), OPS_RESULT_FILE: result } });
+    ].join('\n'), { env: { TMPDIR: temp, OPS_RESULT_FILE: result } });
     assert.equal(r.status, 0, r.stderr + r.stdout);
     assert.equal(existsSync(result) && readFileSync(result, 'utf8').trim(), 'cancelled');
     assert.match(r.stdout, /rc=0/);
     assert.doesNotMatch(r.stdout + r.stderr, /unexpected-/);
-    assert.deepEqual(readdirSync(temp).filter(s => s.startsWith('ops-memory.')), [], 'the cancelled memory browser releases its temporary cache');
   });
 }
 
@@ -676,11 +665,9 @@ test('no-fzf action prompts dispatch the answer returned by _ops_vared', { skip:
   const r = zsh(fx, [
     'function command { [[ $1 == -v && $2 == fzf ]] && return 1; builtin command "$@"; }',
     '_ops_vared() { REPLY=run_status; }; _wt_batch_status() { print selected-run; }; _wt_batch',
-    '_ops_vared() { REPLY=review; }; _ops_memory_review() { print selected-review; }; _ops_memory',
-  ].join('\n'), { env: { OPS_MEMORY_DIR: join(fx.base, 'memory') } });
+  ].join('\n'));
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, /^selected-run$/m);
-  assert.match(r.stdout, /^selected-review$/m);
 });
 
 // ── 6. The CLEAN UP view ──
@@ -1321,8 +1308,7 @@ test('PROGRAMS retains status and history without planning (source)', () => {
   assert.match(fn('_wt_batch'), /program_status\) _wt_program_status/);
   assert.match(fn('_wt_batch'), /run_status\) _wt_batch_status/);
   for (const text of [SRC, MENU]) assert.doesNotMatch(text, /New program/);
-  assert.match(MENU, /Programs are retired/);
-  assert.match(MENU, /DRAIN \(orbit drain\)/);
+  assert.doesNotMatch(MENU, /__batch__/);
 });
 
 for (const configured of [false, true]) test(`PROGRAMS offers only status and history with planning config ${configured}`, { skip: NO_ZSH }, t => {
@@ -1401,41 +1387,21 @@ test('Program status and Run history tick through the change probe, not a timed 
   }
 });
 
-// ── 10. Chain runs live in PROGRAMS, not the header ──
+// ── 10. Header carries no chain band ──
 const menuFn = (name) => MENU.match(new RegExp(`^${name}\\(\\) \\{[^\\n]*\\n([\\s\\S]*?)^\\}$`, 'm'))?.[1] ?? assert.fail(`ops_menu.zsh defines ${name}()`);
-const SUPERVISOR = 'f0a3b2c1-0000-4000-8000-00000000000a';
 
-// chainRun(dir, run, {authorised}): a live chain run as run.mjs leaves it, in unit 1 of a three-unit plan.
-function chainRun(dir, run, { authorised = true } = {}) {
-  const at = (m) => new Date(Date.now() - m * 60_000).toISOString().replace(/\.\d+Z$/, 'Z');
-  mkdirSync(join(dir, run), { recursive: true });
-  writeFileSync(join(dir, run, 'log.jsonl'), `${[
-    { ts: at(10), event: 'supervisor-start', session_id: SUPERVISOR, run_id: run, first_unit: 1 },
-    { ts: at(9), event: 'agent-launched', session_id: 'agent-1', unit: 1, pid: 4242, model: 'opus', budget_usd: 60 },
-    { ts: at(5), event: 'unit-start', session_id: 'agent-1', unit: 1, plan_unit: 'u1' },
-  ].map((e) => JSON.stringify(e)).join('\n')}\n`);
-  writeFileSync(join(dir, run, 'run.json'), JSON.stringify({ run_id: run, first_unit: 1, supervisor_pid: process.pid, supervisor_started_at: at(0), plan_snapshot: { units: [{ id: 'u1' }, { id: 'u2' }, { id: 'u3' }], limits: { unit_cap: 12, wall_clock_hours: 6 } } }));
-  if (authorised) writeFileSync(join(dir, run, 'authorisation.md'), 'granted\n');
-}
-
-test('header carries no chain band: the menu header keeps its centred identity, and chain status lives in the PROGRAMS pane (source)', () => {
+test('header carries no chain band: the menu header keeps its centred identity (source)', () => {
   const VIEW_SRC = readFileSync(join(OPS, 'ops_view.sh'), 'utf8'), WATCH_SRC = readFileSync(join(OPS, 'chain_watch.mjs'), 'utf8');
   // the menu writes its header once: the wordmark, checkout and last result (ops-ui.test.mjs)
   assert.deepEqual(MENU.match(/> "\$_OPS_CACHE\/header"/g), ['> "$_OPS_CACHE/header"'], 'one write to the header');
   assert.match(menuFn('_ops_cache_start'), /^ {2}\{\n {4}OPS_LIST_COLUMNS=\$\(_ops_list_width\) sh "\$OPS_DIR\/ops_view\.sh" header\n {4}if \(\( \$#_OPS_LAST \)\); then [^\n]*; fi\n {2}\} > "\$_OPS_CACHE\/header"$/m);
   assert.match(menuFn('ops'), /--header="\$\(<"\$_OPS_CACHE\/header"\)"/);
-  // the chain watch job builds PROGRAMS's pane; no band, no header generation, no redraw of the header
-  const put = menuFn('_ops_chain_put');
-  assert.match(put, /_ops_preview __batch__ "\$c"/);
-  assert.doesNotMatch(put, /header|--live/, '_ops_chain_put never writes the header');
   assert.doesNotMatch(MENU, /header\.gen|header\.seen|header\.base|chain_watch\.mjs" --live/, 'ops_menu.zsh has no header band');
   assert.doesNotMatch(menuFn('ops'), /transform-header/, 'the main menu never transforms its header; subviews can report their actions');
   assert.doesNotMatch(VIEW_SRC, /header\.gen|header\.seen|header\.base/, 'ops_view.sh keeps no header generation');
   const tick = VIEW_SRC.slice(VIEW_SRC.indexOf('\ntick() {'), VIEW_SRC.indexOf('\n}\n', VIEW_SRC.indexOf('\ntick() {')));
   assert.doesNotMatch(tick, /header/, 'the menu tick never redraws the header (the BACKLOG view\'s regen redraws its own)');
   assert.doesNotMatch(WATCH_SRC, /--live|liveBand/, 'chain_watch.mjs has no band to give');
-  assert.match(menuFn('_ops_preview'), /cat "\$2\/batch\.panel"/, 'the shared reader heads the PROGRAMS pane');
-  assert.match(menuFn('_ops_chain_watch'), /node "\$OPS_DIR\/menu_programs\.mjs" "\$c" "\$_OPS_CHAIN_POLL"/, 'one process owns both run and program reads');
 });
 
 // The first row can appear before the builder's other startup publishers have finished. A slow
@@ -1443,14 +1409,14 @@ test('header carries no chain band: the menu header keeps its centred identity, 
 // real job's first poll boundary; the builder reaches it only after waiting for its child panes.
 // Keep every production job, watch/put function and renderer running. These wrappers add markers
 // only; a subshell's sleeps cannot mark its parent's startup complete.
-const CACHE_JOBS = ['cache_build', 'chain_watch', 'mq_watch', 'tokens_watch', 'load_watch'];
+const CACHE_JOBS = ['cache_build', 'mq_watch', 'tokens_watch', 'load_watch'];
 function watcherStartup(delayedRow = '') {
   return [
     ...CACHE_JOBS.flatMap(job => [
       `functions[_fixture_${job}]=$functions[_ops_${job}]`,
       `_ops_${job}() { local _fixture_job=${job} _fixture_level=$ZSH_SUBSHELL; _fixture_${job} "$@"; local rc=$?; : > "$1/fixture.${job}.ready"; return $rc; }`,
     ]),
-    ...['chain', 'mq', 'tokens', 'load'].flatMap(job => [
+    ...['mq', 'tokens', 'load'].flatMap(job => [
       `functions[_fixture_${job}_put]=$functions[_ops_${job}_put]`,
       `_ops_${job}_put() { _fixture_${job}_put "$@"; : > "$1/fixture.${job}_watch.ready"; }`,
     ]),
@@ -1478,77 +1444,6 @@ const watcherReady = [
 ].join('\n');
 const watcherCaptured = 'for i in {1..160}; do [[ -e $c/fixture.captured ]] && break; command sleep 0.25; done; [[ -e $c/fixture.captured ]] || { _ops_cache_stop; exit 1; }';
 
-test('header carries no chain band: with a chain run live and the menu open, the header keeps the wordmark', { skip: NO_ZSH }, (t) => {
-  const fx = fixture();
-  t.after(fx.cleanup);
-  const runs = join(fx.base, 'runs'), staged = join(fx.base, 'staged');
-  chainRun(runs, 'live-run'); chainRun(staged, 'late-run');
-  const r = zsh(fx, [
-    watcherStartup(),
-    '_OPS_CHAIN_POLL=0.2; _ops_cache_start; c=$_OPS_CACHE',
-    watcherReady,
-    'for i in {1..160}; do grep -q "live-run" $c/pane.__batch__ 2>/dev/null && break; sleep 0.25; done',
-    // More watch rounds, observed: a later round picks up a second run moved into place, where a pause proved nothing.
-    `mv ${JSON.stringify(join(staged, 'late-run'))} ${JSON.stringify(join(runs, 'late-run'))}`,
-    'for i in {1..160}; do grep -q "late-run" $c/pane.__batch__ 2>/dev/null && break; sleep 0.25; done',
-    'print -r -- "HEADER<<$(<$c/header)>> gen=$([[ -e $c/header.gen ]] && print yes || print none)"',
-    'print -r -- "PANE<<$(<$c/pane.__batch__)>>"',
-    '_ops_cache_stop',
-  ].join('\n'), { env: { CHAIN_RUNS_DIR: runs, COLUMNS: '200' } });
-  assert.equal(r.status, 0, r.stderr);
-  const wordmark = readFileSync(new URL('../assets/wordmark.txt', import.meta.url), 'utf8').trimEnd();
-  const header = plain(r.stdout).match(/HEADER<<([\s\S]*?)>> gen=none/)[1];
-  assert.equal(header.split('\n').map(l => l.trim()).join('\n'), wordmark.split('\n').map(l => l.trim()).join('\n'));
-  assert.doesNotMatch(header, /main checkout:/);
-  const pane = plain(r.stdout.match(/PANE<<([\s\S]*?)>>/)[1]);
-  assert.match(pane, /^Chain runs {2}2 live\n/, 'both runs are in the PROGRAMS pane');
-  for (const run of ['live-run', 'late-run']) assert.match(pane, new RegExp(`╭─ ${run} ─+╮`), run);   // two tiles share a row
-  assert.match(pane, /│ 🔨 building +│/);
-});
-
-test('batch row flags a run that needs you: "PROGRAMS · N live runs · N needs you", highlighted while any run needs you, plain with none live', () => {
-  const batch = (counts, lit = 'on') => spawnExited('sh', [join(OPS, 'ops_view.sh'), 'rows', '0', '0', lit, '0', '', counts], { encoding: 'utf8' })
-    .stdout.split('\n').find((l) => l.startsWith('__batch__\t'));
-  const label = (counts) => plain(batch(counts)).split('\t')[1];
-  assert.equal(label('2 1'), '  🧭  PROGRAMS · 2 live runs · 1 needs you ');
-  assert.match(batch('2 1'), /\x1b\[1;38;2;247;118;142m🧭 {2}PROGRAMS · 2 live runs · 1 needs you \x1b\[0m$/, 'highlighted: input red');
-  assert.equal(label('2 0'), '  🧭  PROGRAMS · 2 live runs');
-  assert.doesNotMatch(batch('2 0'), /38;2;247;118;142m/, 'live, nobody needed: not highlighted');
-  for (const none of ['', '0 0', '0 3', '2', 'x y']) assert.equal(label(none), '  🧭  PROGRAMS: status and run history', `plain for ${JSON.stringify(none)}`);
-  assert.equal(batch('2 1', 'on'), batch('2 1', 'off'), 'it never flashes');
-  // the rows carry the chain counts the chain watch writes; only a change in them redraws the rows
-  const state = menuFn('_ops_menu_state');
-  assert.match(state, /\[\[ -r \$c\/batch\.count \]\] && batch=\$\(<"\$c\/batch\.count"\)/);
-  for (const lit of ['off', 'on']) assert.ok(state.includes(`rows "\${behind:-0}" "\${ahead:-0}" ${lit} "\${stranded:-0}" "$backlog" "$batch"`), `the ${lit} frame gets them`);
-  assert.match(menuFn('_ops_chain_put'), /if \[\[ \$\(<"\$c\/batch\.count\.new"\) == "\$was" \]\]; then rm -f "\$c\/batch\.count\.new"\n {2}else mv -f "\$c\/batch\.count\.new" "\$c\/batch\.count"; _ops_menu_state "\$c" >\/dev\/null; fi/);
-});
-
-test('batch row flags a run that needs you: with the menu open, the row lights while the supervisor waits on you and calms when it works', { skip: NO_ZSH }, (t) => {
-  const fx = fixture();
-  t.after(fx.cleanup);
-  const runs = join(fx.base, 'runs'), sessions = join(fx.base, 'sessions');
-  chainRun(runs, 'asking-run');
-  mkdirSync(sessions);
-  // Claude Code's registry record for the supervisor: a live pid (this test's), waiting on a permission prompt
-  const record = (status) => JSON.stringify({ pid: process.pid, sessionId: SUPERVISOR, status });
-  writeFileSync(join(sessions, `${process.pid}.json`), record('waiting'));
-  const r = zsh(fx, [
-    watcherStartup(),
-    '_OPS_CHAIN_POLL=0.2; _ops_cache_start; c=$_OPS_CACHE',
-    watcherReady,
-    'for i in {1..160}; do grep -q "needs you" $c/menu.on 2>/dev/null && break; sleep 0.25; done',
-    'print -r -- "ASKING<<$(grep __batch__ $c/menu.on)>> count=$(<$c/batch.count)"',
-    `print -r -- ${JSON.stringify(record('busy'))} > ${JSON.stringify(join(sessions, `${process.pid}.json`))}`,   // you answered
-    'for i in {1..160}; do grep -q "needs you" $c/menu.on 2>/dev/null || break; sleep 0.25; done',
-    'print -r -- "WORKING<<$(grep __batch__ $c/menu.on)>> count=$(<$c/batch.count)"',
-    '_ops_cache_stop',
-  ].join('\n'), { env: { CHAIN_RUNS_DIR: runs, OPS_CLAUDE_SESSIONS: sessions, FORCE_COLOR: '1' } });   // ops selects colour for its cache
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(plain(r.stdout), /ASKING<<__batch__\t {2}🧭 {2}PROGRAMS · 1 live runs · 1 needs you >> count=1 1/);
-  assert.match(r.stdout, /ASKING<<[^\n]*\x1b\[1;38;2;247;118;142m/, 'highlighted');
-  assert.match(plain(r.stdout), /WORKING<<__batch__\t {2}🧭 {2}PROGRAMS · 1 live runs>> count=1 0/);
-});
-
 // ── 11. Ops → MERGE QUEUE: the merge coordinator at a glance ──
 const VIEW_SH = join(OPS, 'ops_view.sh');
 const mqRow = (advisory, lit = 'on') => spawnExited('sh', [VIEW_SH, 'rows', '0', '0', lit, '0', '', '', advisory], { encoding: 'utf8' })
@@ -1571,7 +1466,7 @@ test('ops menu offers MERGE QUEUE: in MAINTAIN carries the advisory level, stand
   // the rows carry the advisory the watch writes; a change in it redraws them
   const state = menuFn('_ops_menu_state');
   assert.match(state, /\[\[ -r \$c\/mq\.row \]\] && mq=\$\(<"\$c\/mq\.row"\)/);
-  for (const lit of ['off', 'on']) assert.ok(state.includes(`rows "\${behind:-0}" "\${ahead:-0}" ${lit} "\${stranded:-0}" "$backlog" "$batch" "$mq"`), `the ${lit} frame gets it`);
+  for (const lit of ['off', 'on']) assert.ok(state.includes(`rows "\${behind:-0}" "\${ahead:-0}" ${lit} "\${stranded:-0}" "$backlog" '' "$mq"`), `the ${lit} frame gets it`);
   assert.match(menuFn('_ops_mq_put'), /mv -f "\$c\/mq\.row\.new" "\$c\/mq\.row"/);
   assert.match(menuFn('_ops_mq_put'), /_ops_queue_source "\$c" ok/);
   assert.match(menuFn('_ops_mq_put'), /_ops_queue_source "\$c" failed/);
@@ -1643,185 +1538,7 @@ console.log(\`\${level === 'ready' ? '✓' : '↻'} MERGE QUEUE · \${level}\\n 
   assert.ok(lines.every((l) => l.endsWith(`state=${join(fx.main, '.orbit')}`)), 'run with the main checkout\'s .orbit as its state dir');
 });
 
-// ── 12. Ops → MEMORY: consolidate, review and swap, from a temporary memory folder ──
-const INBOX_HEADER = '# Memory inbox: pending index rows, drained only by /memory-consolidate';   // memory-row-validator.mjs
-const memRows = (view = VIEW_SH, memory = '', lit = 'on', stranded = '0') => spawnExited('sh', [view, 'rows', '0', '0', lit, stranded, '', '', '', memory], { encoding: 'utf8' })
-  .stdout.split('\n').filter(Boolean);
-
-// memFixture(fx, {pending, proposal}): a memory folder (its own git repo, last swapped 2026-09-23) whose inbox holds
-// `pending` valid rows; with `proposal`, the three files /memory-consolidate writes. snapshot() reads every file
-// (content and mtime) and the repo's HEAD and status, to prove nothing was written.
-function memFixture(fx, { pending = 3, proposal = false } = {}) {
-  const dir = join(fx.base, 'memory');
-  mkdirSync(join(dir, '_archive'), { recursive: true });
-  const topic = (f) => writeFileSync(join(dir, f), `---\nname: ${f}\ndescription: ${f}\nmetadata:\n  type: procedural\n---\nbody\n`);
-  topic('feedback-alpha.md'); topic('procedural-beta.md');
-  const head = ['# Project: Cross-Session Memory', '> Index only: one row per memory, detail lives in the topic file.', ''];
-  const index = [...head, '## Feedback', '- [alpha](feedback-alpha.md) - Before filing a finding', '', '## Procedural', '- [beta](procedural-beta.md) - When running beta', ''];
-  writeFileSync(join(dir, 'MEMORY.md'), index.join('\n'));
-  const rows = [];
-  for (let i = 1; i <= pending; i += 1) { topic(`procedural-r${i}.md`); rows.push(`- [r${i}](procedural-r${i}.md) - When r${i} applies`); }
-  writeFileSync(join(dir, 'MEMORY.inbox.md'), [INBOX_HEADER, '', '## Procedural', ...rows, ''].join('\n'));
-  const git = (...a) => fx.git('-C', dir, ...a);
-  git('init', '-q', '-b', 'main', dir); hermeticGit(dir);
-  git('add', '.');
-  spawnExited('git', ['-C', dir, 'commit', '-q', '-m', 'memory-consolidate: swap in 2026-09-22 proposal'],
-    { env: { ...fx.env, GIT_AUTHOR_DATE: '2026-09-23T10:00:00Z', GIT_COMMITTER_DATE: '2026-09-23T10:00:00Z' } });
-  if (proposal) {
-    writeFileSync(join(dir, 'MEMORY.proposed.md'), [...index.slice(0, -1), ...rows, ''].join('\n'));
-    writeFileSync(join(dir, '_archive', 'ARCHIVE.proposed.md'), '# Archive list (proposed)\n');
-    const sha = createHash('sha256').update(readFileSync(join(dir, 'MEMORY.inbox.md'))).digest('hex');
-    writeFileSync(join(dir, 'MEMORY.proposed.summary.md'), `# Memory consolidation proposal\n\n## Baseline (MEMORY.md)\n- 2 rows, 0 dangling\n\n## After (MEMORY.proposed.md)\n- ${2 + pending} rows, 0 dangling\n\n## Rows added (${pending})\n\n## Swap commands\n\n` +
-      `test "$(cat MEMORY.inbox.md 2>/dev/null | shasum -a 256 | cut -d' ' -f1)" = "${sha}" || exit 1\ncp MEMORY.md _archive/MEMORY.2026-10-04.md\n`);
-    git('add', '.'); git('commit', '-q', '-m', 'memory-consolidate: proposal');
-  }
-  const snapshot = () => {
-    const files = {};
-    const walk = (d) => { for (const n of readdirSync(d, { withFileTypes: true })) {
-      if (n.name === '.git') continue;
-      const f = join(d, n.name);
-      if (n.isDirectory()) walk(f); else files[f.slice(dir.length)] = `${readFileSync(f, 'utf8')}@${statSync(f).mtimeMs}`;
-    } };
-    walk(dir);
-    return { files, head: git('rev-parse', 'HEAD'), status: git('status', '--porcelain') };
-  };
-  return { dir, snapshot };
-}
-
-test('ops menu offers MEMORY: in MAINTAIN shows the inbox against the trigger and flashes like PULL once due; NOT LANDED stays reachable (source)', () => {
-  const label = (memory, lit = 'on') => plain(memRows(VIEW_SH, memory, lit).find((l) => l.startsWith('__memory__\t'))).split('\t')[1];
-  const raw = (memory, lit) => memRows(VIEW_SH, memory, lit).find((l) => l.startsWith('__memory__\t'));
-  assert.ok(memRows().some(l => l.startsWith('__sep_maintain__\t')));
-  assert.equal(label(''), '  🧠  MEMORY: consolidate, review and swap', 'before the count is known');
-  assert.equal(label('12 25 0'), '  🧠  MEMORY · 12/25');
-  assert.equal(raw('12 25 0', 'on'), raw('12 25 0', 'off'), 'under the trigger it never flashes');
-  assert.equal(label('31 25 0'), '  🧠  MEMORY · 31/25 · consolidate ');
-  assert.match(raw('31 25 0', 'on'), /\x1b\[1;7;35m🧠 {2}MEMORY · 31\/25 · consolidate \x1b\[0m$/, 'lit: reverse video');
-  assert.notEqual(raw('31 25 0', 'on'), raw('31 25 0', 'off'), 'at or over the trigger the two frames differ: it flashes');
-  assert.equal(label('25 25 0'), '  🧠  MEMORY · 25/25 · consolidate ', 'the trigger itself is due (/memory-consolidate: 25 or more)');
-  assert.equal(label('31 25 1'), '  🧠  MEMORY · 31/25 · consolidate · proposal waiting ');
-  assert.equal(label('3 25 1'), '  🧠  MEMORY · 3/25 · proposal waiting');
-  // NOT LANDED and MERGE QUEUE remain reachable in MAINTAIN.
-  const withStranded = memRows(VIEW_SH, '31 25 0', 'on', '2');
-  assert.equal(plain(withStranded.find(l => l.startsWith('__stranded__'))), '__stranded__\t  📤  2 tasks not landed');
-  assert.match(plain(withStranded.find(l => l.startsWith('__mq__'))), /^__mq__\t {2}🚦/);
-  // the menu: the count reaches the rows and the flash, the pane is built in the background, enter runs _ops_memory
-  const state = menuFn('_ops_menu_state');
-  assert.match(state, /\[\[ -r \$c\/memory\.count \]\] && memory=\$\(<"\$c\/memory\.count"\)/);
-  for (const lit of ['off', 'on']) assert.ok(state.includes(`rows "\${behind:-0}" "\${ahead:-0}" ${lit} "\${stranded:-0}" "$backlog" "$batch" "$mq" "$memory"`));
-  assert.match(state, /m\[2\] > 0 && m\[1\] >= m\[2\]/, 'only a positive memory trigger flashes the menu like PULL');
-  assert.match(menuFn('_ops_local_collect'), /_ops_preview __memory__ "\$c"/, 'built by the shared local collector, never by fzf');
-  assert.match(menuFn('_ops_cache_build'), /_ops_local_collect "\$stage" "\$local_at"/, 'the existing background worker owns collection');
-  assert.match(menuFn('ops'), /^ {6}__memory__\) _ops_run MEMORY _ops_memory ;;$/m);
-  for (const line of ['consolidate) _ops_memory_consolidate ;;', 'review) _ops_memory_review ;;', 'swap) _ops_memory_swap ;;']) assert.ok(menuFn('_ops_memory').includes(line), line);
-});
-
-test('MEMORY pane reads the lint and the proposal: the lint line, the last swap, a waiting proposal\'s numbers, the flash, and nothing written to the memory folder', { skip: NO_ZSH }, (t) => {
-  const fx = fixture();
-  t.after(fx.cleanup);
-  const mem = memFixture(fx, { pending: 26, proposal: true });
-  const before = mem.snapshot();
-  const r = zsh(fx, ['c=$(mktemp -d); _ops_cache_put $c __memory__', 'print -r -- "PANE<<$(<$c/pane.__memory__)>>"',
-    'print -r -- "COUNT=$(<$c/memory.count)"', 'COLUMNS=300; _ops_menu_state $c >/dev/null',
-    'print -r -- "FLASH=$([[ -f $c/menu.flash ]] && print 1 || print 0) ROW=$(grep __memory__ $c/menu.on)"', 'rm -rf $c'].join('\n'),
-  { env: { OPS_MEMORY_DIR: mem.dir } });
-  assert.equal(r.status, 0, r.stderr);
-  const pane = plain(r.stdout.match(/PANE<<([\s\S]*?)>>/)[1]);
-  // BF-MV8ZQSFVSX1Y: the preview said 'Enter: consolidate (a Claude tab), review ..., or swap', the Enter-to-choose flow
-  // of 2026-10-05; Enter opens the topic browser and the actions are its chords, which a waiting proposal names first.
-  assert.match(pane, /^A proposal is waiting for review: Enter, then ctrl-s \(or alt-s\) swaps it in; ctrl-v \(or alt-r\) reads it\.$/m, 'while a proposal waits, the first line says so and names the swap key');
-  assert.equal(pane.indexOf('A proposal is waiting for review:'), 0, 'it is the first line');
-  assert.match(pane, /Enter opens the topic\s+browser; its keys: ctrl-t \(or alt-c\) consolidate/, 'Enter opens the browser; consolidate, review and swap are its keys');
-  assert.doesNotMatch(pane, /Enter: consolidate/);
-  assert.match(pane, /^memory-index-lint .*2 rows.*inbox 26 rows pending$/m, 'the lint line: rows, dangling links, orphans, inbox pending');
-  assert.match(pane, /^last swap: 2026-09-23$/m, "the memory repo's last swap commit");
-  assert.match(pane, /The waiting proposal \(MEMORY\.proposed\.summary\.md\):\n[\s\S]*## Baseline \(MEMORY\.md\)\n {2}- 2 rows, 0 dangling\n {2}## After \(MEMORY\.proposed\.md\)\n {2}- 28 rows, 0 dangling/, 'its before and after numbers');
-  assert.match(r.stdout, /^COUNT=26 25 1$/m);
-  assert.match(plain(r.stdout), /FLASH=1 ROW=__memory__\t {2}🧠 {2}MEMORY · 26\/25 · consolidate · proposal waiting/);
-  assert.deepEqual(mem.snapshot(), before, 'building the pane wrote nothing to the memory folder');
-  // under the trigger, with no proposal: no flash
-  const calm = memFixture({ ...fx, base: join(fx.base, 'calm') }, { pending: 4 });
-  const c = zsh(fx, 'c=$(mktemp -d); _ops_cache_put $c __memory__; _ops_menu_state $c >/dev/null; print -r -- "COUNT=$(<$c/memory.count) FLASH=$([[ -f $c/menu.flash ]] && print 1 || print 0)"; print -r -- "FIRST=$(head -1 $c/pane.__memory__)"; rm -rf $c',
-    { env: { OPS_MEMORY_DIR: calm.dir } });
-  assert.match(c.stdout, /COUNT=4 25 0 FLASH=0/);
-  assert.match(plain(c.stdout), /^FIRST=Claude's cross-session memory/m, 'with no proposal the preview opens on what memory is');
-});
-
-test('MEMORY consolidate opens Claude on /memory-consolidate in a new tab; with a proposal waiting it starts no second run and points at swap and review', { skip: NO_ZSH }, (t) => {
-  const fx = fixture();
-  t.after(fx.cleanup);
-  const tab = join(fx.base, 'tab');
-  const stub = `_agent_tab() { print -rl -- "$@" > ${JSON.stringify(tab)}; }`;
-  const fresh = memFixture({ ...fx, base: join(fx.base, 'fresh') }, { pending: 30 });
-  let before = fresh.snapshot();
-  const r = zsh(fx, `${stub}\n_ops_memory_consolidate`, { env: { OPS_MEMORY_DIR: fresh.dir } });
-  assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(readFileSync(tab, 'utf8').trim().split('\n'), ['claude', fx.main, '🧠 memory-consolidate', 'claude /memory-consolidate'],
-    'Claude, in the main checkout, on the unchanged command');
-  assert.match(r.stdout, /writes only the three proposal files/);
-  assert.deepEqual(fresh.snapshot(), before, 'starting it wrote nothing to the memory folder');
-  rmSync(tab);
-  const waiting = memFixture({ ...fx, base: join(fx.base, 'waiting') }, { pending: 30, proposal: true });
-  before = waiting.snapshot();
-  const w = zsh(fx, `${stub}\n_ops_memory_consolidate`, { env: { OPS_MEMORY_DIR: waiting.dir } });
-  assert.equal(w.status, 0, w.stderr);
-  assert.equal(existsSync(tab), false, 'no second consolidation');
-  assert.match(plain(w.stdout), /^A proposal is already waiting: swap it in .* or review it /m);
-  assert.deepEqual(waiting.snapshot(), before);
-  // the command it opens is the repo's own, which writes only the proposal (memory-workflow-contract.test.mjs pins it)
-  assert.match(readFileSync(join(OPS, '..', 'plugin', 'commands', 'memory-consolidate.md'), 'utf8'), /the only outputs are the four proposal artefacts/);
-});
-
-// BF-MV8ZQSFVSX1Y: with a proposal waiting, consolidate re-printed the whole summary and diff under fzf's execute, which
-// the browser redrew over at once, so the key looked dead (the operator pressed it four times, then swapped from a shell).
-test('MEMORY consolidate with a proposal waiting: one line naming the swap and review keys, no summary or diff, result "proposal waiting: swap or review it"', { skip: NO_ZSH }, (t) => {
-  const fx = fixture();
-  t.after(fx.cleanup);
-  const tab = join(fx.base, 'tab'), result = join(fx.base, 'result');
-  const stub = `_agent_tab() { print -rl -- "$@" > ${JSON.stringify(tab)}; }`;
-  const waiting = memFixture(fx, { pending: 30, proposal: true });
-  const before = waiting.snapshot();
-  const w = zsh(fx, `${stub}\n_ops_memory_consolidate`, { env: { OPS_MEMORY_DIR: waiting.dir, OPS_RESULT_FILE: result } });
-  assert.equal(w.status, 0, w.stderr);
-  assert.equal(existsSync(tab), false, 'no second consolidation');
-  const lines = plain(w.stdout).trim().split('\n');
-  assert.equal(lines.length, 1, `one line, not the review dump:\n${plain(w.stdout)}`);
-  assert.equal(lines[0], 'A proposal is already waiting: swap it in (ctrl-s or alt-s) or review it (ctrl-v or alt-r) before consolidating again.');
-  assert.doesNotMatch(plain(w.stdout), /MEMORY\.proposed\.summary\.md|^diff |^\+- \[r1\]/m, 'neither the summary nor the diff');
-  assert.equal(readFileSync(result, 'utf8'), 'proposal waiting: swap or review it\n');
-  assert.deepEqual(waiting.snapshot(), before, 'wrote nothing to the memory folder');
-  // the pause that keeps the line on screen under fzf's redraw is tty-guarded: without a terminal (here) it does not wait
-  assert.match(menuFn('_ops_memory_consolidate'), /\[\[ -t 0 \]\]/);
-});
-
-test('MEMORY review is read-only: the summary and the diff of the proposal against MEMORY.md, or that none is waiting; and swap through Ops refuses without a terminal', { skip: NO_ZSH }, (t) => {
-  const fx = fixture();
-  t.after(fx.cleanup);
-  const mem = memFixture(fx, { pending: 2, proposal: true });
-  const before = mem.snapshot();
-  const r = zsh(fx, '_ops_memory_review --plain', { env: { OPS_MEMORY_DIR: mem.dir } });
-  assert.equal(r.status, 0, r.stderr);
-  const out = plain(r.stdout);
-  assert.match(out, /^MEMORY\.proposed\.summary\.md\n# Memory consolidation proposal\n/);
-  assert.match(out, /^diff MEMORY\.md MEMORY\.proposed\.md\n/m);
-  assert.match(out, /^\+- \[r1\]\(procedural-r1\.md\) - When r1 applies$/m, 'the diff shows the rows the proposal adds');
-  assert.deepEqual(mem.snapshot(), before, 'review wrote nothing');
-  // swap from Ops runs the reviewed script, which refuses here: no terminal to read a typed confirmation from
-  const procs = join(fx.base, 'memory-procs.json'); writeFileSync(procs, '[]'); // the subprocess must not scan the host's agents
-  const s = zsh(fx, '_ops_memory_swap; print -r -- "rc=$?"', { env: { OPS_MEMORY_DIR: mem.dir, OPS_PROCS: procs } });
-  assert.match(s.stdout, /rc=1/);
-  assert.match(s.stdout + s.stderr, /terminal/);
-  assert.deepEqual(mem.snapshot(), before, 'the refused swap changed nothing');
-  assert.match(menuFn('_ops_memory_swap'), /node "\$ORBIT_HOME\/plugin\/scripts\/memory-swap\.mjs" --dir "\$\(_ops_memory_dir\)"/);
-  // nothing in the review writes: no redirect, move, copy or removal
-  assert.doesNotMatch(menuFn('_ops_memory_review'), /(^|[^<2&])>\s*["$]|\bmv\b|\bcp\b|\brm\b|\btee\b/m);
-  const none = memFixture({ ...fx, base: join(fx.base, 'none') }, { pending: 2 });
-  const n = zsh(fx, '_ops_memory_review --plain', { env: { OPS_MEMORY_DIR: none.dir } });
-  assert.match(n.stdout, /No proposal is waiting in .*: run consolidate first\./);
-});
-
-
-// ── 13. Ops → TOKENS: model and GitHub budgets at a glance ──
+// ── 12. Ops → TOKENS: model and GitHub budgets at a glance ──
 const tokRows = (tokens, lit = 'on', stranded = '0') => spawnExited('sh', [VIEW_SH, 'rows', '0', '0', lit, stranded, '', '', '', '', tokens], { encoding: 'utf8' })
   .stdout.split('\n').filter(Boolean);
 const tokRow = (tokens, lit) => tokRows(tokens, lit).find((l) => l.startsWith('__tokens__\t'));
@@ -1843,7 +1560,7 @@ test('ops menu offers TOKENS: in CONFIG reads the worst provider, yellow at warn
   // the rows carry the level the watch writes; a change in it redraws them
   const state = menuFn('_ops_menu_state');
   assert.match(state, /\[\[ -r \$c\/tokens\.row \]\] && tokens=\$\(<"\$c\/tokens\.row"\)/);
-  for (const lit of ['off', 'on']) assert.ok(state.includes(`rows "\${behind:-0}" "\${ahead:-0}" ${lit} "\${stranded:-0}" "$backlog" "$batch" "$mq" "$memory" "$tokens"`), `the ${lit} frame gets it`);
+  for (const lit of ['off', 'on']) assert.ok(state.includes(`rows "\${behind:-0}" "\${ahead:-0}" ${lit} "\${stranded:-0}" "$backlog" '' "$mq" '' "$tokens"`), `the ${lit} frame gets it`);
   assert.match(menuFn('_ops_tokens_put'), /if \[\[ -r \$c\/tokens\.row && \$\(<"\$c\/tokens\.row\.new"\) == \$\(<"\$c\/tokens\.row"\) \]\]; then rm -f "\$c\/tokens\.row\.new"\n {2}else mv -f "\$c\/tokens\.row\.new" "\$c\/tokens\.row"; _ops_menu_state "\$c" >\/dev\/null; fi/);
   // the pane: tokens.mjs at the preview's width, given the cache; built by its watch job, never by fzf or the builder
   assert.match(menuFn('_ops_preview'), /^ {4}__tokens__\)\n(?: {6}#.*\n)* {6}\[\[ -n \$2 \]\] && node "\$OPS_DIR\/tokens\.mjs" --pane --width="\$\{FZF_PREVIEW_COLUMNS:-80\}" --row-file "\$2\/tokens\.row\.new"/m);

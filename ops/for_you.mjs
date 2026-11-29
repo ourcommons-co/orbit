@@ -22,8 +22,6 @@ const rgb = role => `38;2;${palette[role].slice(1).match(/../g).map(v => parseIn
 /** The legacy key still joins HOLD records; attention additionally pins process birth and session. */
 export const agentIdentity = a => `${a.key}:${a.processStarted || a.started || 0}:${a.session || ''}`;
 export const itemId = key => `__for_you_agent_${Buffer.from(key).toString('base64url')}__`;
-/** A Morse question or ticket id is already a token: the row id carries it as it is, for the menu's Enter. */
-export const morseItemId = id => `__for_you_morse_${String(id).replace(/[^\w-]/g, '-')}__`;
 
 export function freshness(source, now) {
   const capturedAt = source?.capturedAt;
@@ -33,30 +31,22 @@ export function freshness(source, now) {
   return { capturedAt: Number.isFinite(capturedAt) ? capturedAt : null, available: !reason, ...(reason ? { reason } : {}) };
 }
 
-export function memoryCount(text) {
-  const m = typeof text === 'string' && text.trim().match(/^(\d+) (\d+) ([01])$/);
-  if (!m) return null;
-  const [pending, trigger, proposal] = m.slice(1).map(Number);
-  return Number.isSafeInteger(pending) && Number.isSafeInteger(trigger) && trigger > 0
-    ? { pending, trigger, proposal: Boolean(proposal) } : null;
-}
-
 /** DRAIN's row (drain_view.mjs, "<level><TAB><label>") as a FOR YOU item: a drain ended not complete, stalled or unreadable. */
 export function drainItem(row) {
   const [level, label] = String(row ?? '').split('\t').map(flat);
   return level === 'needs' && label ? { id: '__for_you_drain__', kind: 'drain', label } : null;
 }
 
-/** The snapshot's items with the drain's, before MEMORY. `drain.row` has no collection time, so no snapshot holds it. */
+/** The snapshot's items with the drain's. `drain.row` has no collection time, so no snapshot holds it. */
 export function withDrain(snapshot, row) {
-  const drain = drainItem(row), items = snapshot.items;
+  const drain = drainItem(row);
   if (!drain) return snapshot;
-  return { ...snapshot, items: [...items.filter(i => i.kind !== 'memory'), drain, ...items.filter(i => i.kind === 'memory')] };
+  return { ...snapshot, items: [...snapshot.items, drain] };
 }
 
 /** Pure versioned aggregation. Missing/failed/expired sources contribute no invented facts. */
 export function aggregate(sources = {}, { now = Date.now() } = {}) {
-  const freshnessBySource = Object.fromEntries(['agents', 'ledger', 'terminals', 'queue', 'memory', 'morse']
+  const freshnessBySource = Object.fromEntries(['agents', 'ledger', 'terminals', 'queue']
     .map(key => [key, freshness(sources[key], now)]));
   const data = key => freshnessBySource[key].available ? sources[key].data : null;
   const items = [], live = data('agents');
@@ -91,18 +81,9 @@ export function aggregate(sources = {}, { now = Date.now() } = {}) {
   }
   const queue = typeof data('queue') === 'string' ? data('queue').trim().match(/^(\S+)(?:\s+([\s\S]*))?$/) : null;
   if (queue && ['fix', 'stop'].includes(queue[1])) items.push({ id: '__for_you_mq__', kind: 'merge-queue', level: queue[1], summary: flat(queue[2]) });
-  // Morse (lib/morse/attention.mjs): one row per unresolved question, each pending transfer, and Morse's own failures.
-  const morse = data('morse');
-  for (const q of morse?.questions ?? []) items.push({ ...q, morseId: q.id, id: morseItemId(q.id), kind: 'morse' });
-  for (const tr of morse?.transfers ?? []) items.push({ ...tr, morseId: tr.id, id: morseItemId(tr.id), kind: 'morse-transfer' });
-  if (morse?.error || morse?.failures?.length) items.push({ id: '__for_you_morse_attention__', kind: 'morse-attention', error: morse.error ?? null, failures: morse.failures ?? [] });
-  const memory = memoryCount(data('memory'));
-  if (freshnessBySource.memory.available && !memory) freshnessBySource.memory = { ...freshnessBySource.memory, available: false, reason: 'malformed' };
-  if (memory && memory.pending >= memory.trigger) items.push({ id: '__for_you_memory__', kind: 'memory', ...memory });
   const started = sources.agents?.capturedAt, finished = sources.collectedAt;
   const collection = Number.isFinite(started) && Number.isFinite(finished) && finished >= started ? { startedAt: started, finishedAt: finished } : undefined;
-  // HOME's Morse model rides in the snapshot beside the rows it came from (morseSource), read by renderHome.
-  return { version: 1, capturedAt: now, freshness: freshnessBySource, items, ...(collection ? { collection } : {}), ...(morse?.home ? { morse: morse.home } : {}) };
+  return { version: 1, capturedAt: now, freshness: freshnessBySource, items, ...(collection ? { collection } : {}) };
 }
 
 export function terminalHint(item) {
@@ -122,17 +103,6 @@ export function renderRows(snapshot, { width = 0 } = {}) {
       role = 'input'; label = `🚦  MERGE QUEUE · ${flat(item.level)} · ${flat(item.summary)}`;
     } else if (item.kind === 'drain') {
       role = 'input'; label = `✋  ${item.label}`;
-    } else if (item.kind === 'memory') {
-      role = 'input'; label = `🧠  MEMORY · ${item.pending}/${item.trigger} · consolidate${item.proposal ? ' · proposal waiting' : ''}`;
-    } else if (item.kind === 'morse') {
-      role = item.operator ? 'input' : 'info';
-      label = `📨  MORSE · ${flat(item.class)}${item.operator ? ' · for you' : ' · Morse on it'} · ${flat(item.task || item.session)} · ${flat(item.items?.[0]?.question).slice(0, 80)}`;
-    } else if (item.kind === 'morse-transfer') {
-      role = 'input'; label = `🔁  MORSE TRANSFER · ${flat(item.state)} · ${flat(basename(item.worktree || ''))}${item.reason ? ` · ${flat(item.reason)}` : ''}`;
-    } else if (item.kind === 'morse-attention') {
-      const stores = item.failures.filter(f => f.kind === 'store'), actions = item.failures.length - stores.length;
-      role = 'input'; label = item.error ? `📨  MORSE · state unreadable · ${flat(item.error).slice(0, 80)}`
-        : [`📨  MORSE`, ...(actions ? [`${actions} action(s) need attention`] : []), ...(stores.length ? [`${stores.map(s => flat(s.target)).join(', ')} over ${stores.length === 1 ? 'its cap' : 'their caps'}`] : [])].join(' · ');
     } else return [];
     return [`${item.id}\t${fitRow(`  ${paint(`${item.kind === 'agent' ? '' : '1;'}${rgb(role)}`, label)}`, width)}\n`];
   }).join('');
@@ -192,11 +162,11 @@ export function publish(cache, snapshot, options = {}) {
     files.push(file);
     writeFileSync(join(dir, file), renderPreview(snapshot, item.id, data, preview));
   }
-  for (const [key, source] of [['__backlog__', 'agents'], ['__worktrees__', 'agents'], ['__memory__', 'memory']]) {
+  for (const [key, source] of [['__backlog__', 'agents'], ['__worktrees__', 'agents']]) {
     const file = `unavailable.${key}`;
     files.push(file);
     writeFileSync(join(dir, file), snapshot.freshness[source]?.available ? ''
-      : `${source === 'memory' ? 'Memory' : 'Local'} snapshot unavailable; waiting for a local refresh.\n`);
+      : 'Local snapshot unavailable; waiting for a local refresh.\n');
   }
   const next = `${dir}.link`;
   symlinkSync(basename(dir), next);
@@ -222,8 +192,8 @@ export function publish(cache, snapshot, options = {}) {
 export function cachedItem(snapshot, id, now) {
   if (snapshot?.version !== 1 || !freshness({ capturedAt: snapshot.capturedAt, available: true }, now).available) return null;
   const item = snapshot.items?.find(i => i.id === id);
-  const source = item?.kind === 'agent' ? 'agents' : item?.kind === 'merge-queue' ? 'queue' : item?.kind?.startsWith('morse') ? 'morse' : 'memory';
-  return item && freshness(snapshot.freshness?.[source], now).available ? item : null;
+  const source = item?.kind === 'agent' ? 'agents' : item?.kind === 'merge-queue' ? 'queue' : null;
+  return item && source && freshness(snapshot.freshness?.[source], now).available ? item : null;
 }
 
 export function detail(snapshot, id, { now = Date.now() } = {}) {
@@ -312,7 +282,6 @@ function overviewValues(snapshot, data, now) {
     }
     agents = `${roots.size} active · ${[...roots.values()].filter(a => a.status === 'waiting').length} waiting`;
   }
-  const batch = flat(data.batchCount).match(/^(\d+) (\d+)(?:\s+(.*))?$/);
   const queue = freshSource(snapshot, 'queue', now) && flat(data.queueRow).match(/^(fix|stop|wait|busy|ready|unknown|stale)(?:\s+(.*))?$/);
   const tokens = flat(data.tokensRow).match(/^(ok|warn|stop) (\S+) (\d+(?:\.\d+)?|on credits)$/);
   const machine = flat(data.loadRow).match(/^LOAD · (.+)$/);
@@ -321,7 +290,6 @@ function overviewValues(snapshot, data, now) {
     ['agents', agents],
     ['keep awake', keepAwakeSummary(data.keepAwake, now)],
     ['backlog', freshSource(snapshot, 'ledger', now) && flat(data.backlogCount) || unavailable],
-    ['programs', batch ? `${batch[1]} live · ${Number(batch[2]) ? tint('input', `✋ ${batch[2]} needs you`) : '0 needs you'}${batch[3] ? ` ${batch[3]}` : ''}` : unavailable],
     ['merge q', queue ? `${queue[1]}${queue[2] ? ` · ${queue[2]}` : ''}` : unavailable],
     ['budgets', tokens ? `${tokens[2]} ${tokens[3]}${tokens[3] === 'on credits' ? '' : '%'} · ${tokens[1]}`
       : flat(data.tokensRow) === 'none' ? 'unavailable: no percentage reported' : unavailable],
@@ -402,8 +370,6 @@ function needsYou(snapshot, data, now) {
     text: `answer ${plural(unblock.toAnswer, 'question')} · frees ${plural(unblock.frees, 'task')}`, view: 'UNBLOCK' });
   const drain = drainItem(data.drain);   // the same parse FOR YOU's row is drawn from (publish)
   if (drain) items.push({ urgent: true, glyph: '✋', role: 'input', text: drain.label, view: '↓ FOR YOU' });
-  for (const item of snapshot?.items ?? []) if (item.kind === 'memory' && cachedItem(snapshot, item.id, now)) items.push({
-    urgent: false, glyph: '✋', role: 'input', text: `MEMORY · ${item.pending}/${item.trigger} · ${item.proposal ? 'review the proposal' : 'consolidate'}`, view: '↓ FOR YOU' });
   const stranded = count(data.stranded);
   if (stranded > 0) items.push({ urgent: false, glyph: '⚠', role: 'warn',
     text: `${plural(stranded, 'task')} not landed · inspect worktree, branch and PR`, view: 'NOT LANDED' });
@@ -541,7 +507,6 @@ export function systemFacts(snapshot, data, now) {
   const off = notSetUp(data.unavailable);
   const main = String(data.mainState ?? '').trim().match(/^(\d+)\t(\d+)$/);
   const awake = keepAwakeSummary(data.keepAwake, now);
-  const batch = flat(data.batchCount).match(/^(\d+) (\d+)(?:\s+(.*))?$/);
   const queueState = sourceState(snapshot, 'queue', now);
   const queue = flat(data.queueRow).match(/^(fix|stop|wait|busy|ready|unknown|stale)(?:\s+(.*))?$/);
   const queueText = queue ? `${queue[1]}${queue[2] ? ` · ${queue[2]}` : ''}` : '';
@@ -550,8 +515,6 @@ export function systemFacts(snapshot, data, now) {
   return [
     ['main', main && flat(data.base) ? ['ok', `${flat(data.base)} · ${main[1]} behind · ${main[2]} ahead`] : ['reading', 'reading']],
     ['keep awake', [/^Failed/.test(awake) ? 'failed' : /^Unknown/.test(awake) ? 'reading' : 'ok', awake]],
-    ['programs', off.__batch__ ? ['off', `not set up · ${off.__batch__}`]
-      : batch ? ['ok', `${batch[1]} live · ${batch[2]} need you${batch[3] ? ` ${batch[3]}` : ''}`] : ['reading', 'reading']],
     ['merge q', off.__mq__ ? ['off', `not set up · ${off.__mq__}`]
       : queueState === 'ok' && queue ? ['ok', queueText]
       : queueState === 'stale' ? ['stale', queueText ? `stale · was ${queueText}` : 'stale']
@@ -762,16 +725,11 @@ export function renderPreview(snapshot, id, data = {}, { now = snapshot?.capture
     lines: [tint('input', '🚦 MERGE QUEUE · waiting on you'), `${flat(item.level)} · ${flat(item.summary) || 'blocking reason unavailable'}`],
     action: `Enter opens MERGE QUEUE · ${item.level === 'stop' ? 'resolve the stop before merging' : 'inspect and fix the failing checks'}`,
   };
-  else if (item?.kind === 'memory') detail = {
-    lines: [tint('input', '🧠 MEMORY · waiting on you'), `${item.pending}/${item.trigger} · ${item.proposal ? 'proposal waiting' : 'inbox reached its consolidation trigger'}`],
-    action: `Enter opens MEMORY · ${item.proposal ? 'review the proposal before swapping' : 'consolidate the inbox'}`,
-  };
-  else if (item?.kind?.startsWith('morse')) detail = morseDetail(item, now);
   const date = new Date(now), clock = Number.isFinite(date.getTime())
     ? `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}` : 'unavailable';
   const overview = [tint('dim', `── overview · ${flat(data.project) || 'project unavailable'} · ${clock} ──`),
     ...overviewValues(snapshot, data, now).map(([label, value]) => tint('info', label.padEnd(10) + (label === 'keep awake' ? ' ' : '')) + value)]
-    .slice(0, Math.min(9, Math.max(1, height - 4)));
+    .slice(0, Math.min(8, Math.max(1, height - 4)));
   const room = height - overview.length;
   let body = detail.lines;
   if (room === 1) body = [body[0] + (body.length > 1 || detail.action ? ' …' : '')];
@@ -784,38 +742,12 @@ export function renderPreview(snapshot, id, data = {}, { now = snapshot?.capture
     .map(line => fitPreviewLine(line, width)).join('\n') + '\n';
 }
 
-/** A Morse row's preview: the exact question, its age, who decides it, Morse's recommendation and what Enter does. */
-export function morseDetail(item, now) {
-  if (item.kind === 'morse-transfer') return {
-    lines: [tint('input', '🔁 MORSE TRANSFER · waiting'), `${flat(item.worktree)}`, `${flat(item.predecessor)} → ${flat(item.successor)} · ${flat(item.state)}`, ...(item.reason ? [flat(item.reason)] : [])],
-    action: `Enter shows orbit morse transfer status · orbit morse transfer abort ${item.morseId} cancels it`,
-  };
-  if (item.kind === 'morse-attention') return {
-    lines: [tint('input', '📨 MORSE · needs attention'), ...(item.error ? [`journal unreadable: ${flat(item.error)}`, 'Nothing is read as an empty queue: inspect the journal before Morse runs again.']
-      : item.failures.map(f => `${flat(f.id)} · ${flat(f.kind)} ${flat(f.target)} · ${flat(f.state)}${f.reason ? ` · ${flat(f.reason)}` : ''}`))],
-    action: !item.error && item.failures.some(f => f.kind !== 'store')
-      ? 'orbit morse settle <action-id> applied|failed · Enter shows orbit morse status'
-      : 'Enter shows orbit morse status',
-  };
-  const minutes = Math.max(0, Math.round((now - Date.parse(item.opened)) / 60_000));
-  const rec = item.recommendation;
-  return {
-    lines: [tint('input', `📨 MORSE · ${flat(item.class)} · ${item.authority === 'operator' ? 'only you decide this' : item.operator ? 'waiting on you' : 'Morse is answering'}`),
-      `${flat(item.provider || 'Worker')} · ${flat(item.task || 'project')} · ${minutes < 60 ? `${minutes}m` : `${Math.round(minutes / 60)}h`} waiting${item.blocked ? ` · blocks ${flat(item.blocked)}` : ''}`,
-      ...item.items.flatMap(i => [`? ${flat(i.question)}`, ...(i.options.length ? [`  ${i.options.map(flat).join(' | ')}`] : [])]),
-      ...(rec ? [`Morse recommends: ${Object.values(rec.answers).map(flat).join(' / ')} (${flat(rec.rationale)})`] : []),
-      ...(item.escalation ? [`for you: ${flat(item.escalation)}`] : []),
-      ...(item.delivery && !['none', 'pending'].includes(item.delivery) ? [flat(item.label ?? 'Waiting for worker confirmation')] : [])],
-    action: 'Enter opens the answer picker · Review and confirm to save · Esc leaves it waiting',
-  };
-}
-
 /** Only reads supplied files. The rows worker owns collection, refreshing and cleanup. */
 function previewData(cache) {
   const data = { ledger: json(join(cache, 'backlog', 'ledger.json')), live: json(join(cache, 'backlog', 'live.json')),
     keepAwake: json(join(cache, 'local', 'keep-awake.json')) };
   for (const [key, file] of Object.entries({ project: 'project', base: 'base', backlogCount: 'backlog.count',
-    batchCount: 'batch.count', queueRow: 'mq.row', tokensRow: 'tokens.row', loadRow: 'load.row', mainState: 'main.state',
+    queueRow: 'mq.row', tokensRow: 'tokens.row', loadRow: 'load.row', mainState: 'main.state',
     yolo: 'yolo.row', stranded: 'stranded.count', unblock: 'unblock.row', drain: 'drain.row', unavailable: 'unavailable' })) data[key] = read(join(cache, file));
   // LOAD's and TOKENS's own ten-second builds write these beside their rows; HOME only reads them.
   data.loadHeadroom = json(join(cache, 'load.headroom.json'));
@@ -844,10 +776,9 @@ export function main([command, cache, arg, extra, width], { now = Date.now() } =
       const started = Date.parse(read(join(extra, `${p.pid}.start`))?.trim() ?? '') / 1000;
       if (terminalId && Number.isFinite(started)) records[String(p.pid)] = { terminalId, started };
     }
-    // collectedAt: when the slow part (backlog, memory, tabs) finished; capturedAt stays the start, as freshness needs.
+    // collectedAt: when the slow part (backlog, tabs) finished; capturedAt stays the start, as freshness needs.
     const sources = { project: width, collectedAt: now, agents: available(live), ledger: available(json(join(cache, 'backlog', 'ledger.json'))),
-      terminals: available(existsSync(join(cache, 'tabs')) ? terminalMappings(live, tabs, records) : null),
-      memory: available(read(join(cache, 'memory.count'))) };
+      terminals: available(existsSync(join(cache, 'tabs')) ? terminalMappings(live, tabs, records) : null) };
     writeFileSync(join(cache, 'sources.json'), JSON.stringify(sources));
   } else if (command === 'publish-local') {
     const next = join(cache, '.local.next');
@@ -855,7 +786,7 @@ export function main([command, cache, arg, extra, width], { now = Date.now() } =
     renameSync(next, join(cache, 'local'));
   } else if (command === 'unavailable') {
     const capturedAt = Number(arg);
-    writeFileSync(join(cache, 'sources.json'), JSON.stringify(Object.fromEntries(['agents', 'ledger', 'terminals', 'memory']
+    writeFileSync(join(cache, 'sources.json'), JSON.stringify(Object.fromEntries(['agents', 'ledger', 'terminals']
       .map(key => [key, { capturedAt, available: false, data: null }]))));
   } else if (command === 'expired') {
     const snapshot = json(join(cache, 'for_you.json'));
@@ -876,8 +807,8 @@ export function main([command, cache, arg, extra, width], { now = Date.now() } =
     now, width: Number(process.env.FZF_PREVIEW_COLUMNS ?? 80), height: Number(process.env.FZF_PREVIEW_LINES ?? 24),
   });
   else if (command === 'source-pane') {
-    const sources = supplied(cache), source = arg === '__memory__' ? 'memory' : 'agents';
-    if (!freshness(sources[source], now).available) return `${source === 'memory' ? 'Memory' : 'Local'} snapshot unavailable; waiting for a local refresh.\n`;
+    const sources = supplied(cache);
+    if (!freshness(sources.agents, now).available) return 'Local snapshot unavailable; waiting for a local refresh.\n';
     return read(join(cache, `pane.${arg}`)) || 'Snapshot unavailable; waiting for a local refresh.\n';
   }
   else if (command === 'target') {
@@ -889,9 +820,7 @@ export function main([command, cache, arg, extra, width], { now = Date.now() } =
   } else if (command === 'worktrees') {
     const sources = supplied(cache), state = freshness(sources.agents, now);
     if (!state.available) return 'Worktree snapshot unavailable; waiting for a local refresh.\n';
-    const transfers = freshness(sources.morse, now).available ? sources.morse.data?.transfers ?? [] : [];
-    return (sources.agents.data.worktrees ?? []).map(w => `${flat(w.path)} · ${(sources.agents.data.agents ?? []).filter(a => within(a.cwd, w.path)).map(a => `${a.tool} ${a.status || 'unknown'}`).join(', ') || 'no agent in this folder'}`
-      + transfers.filter(tr => tr.worktree === w.path).map(tr => ` · Morse transfer ${flat(tr.state)} to ${flat(tr.successor)}`).join('')).join('\n') + '\nEnter opens WORKTREES; cleanup checks run there.\n';
+    return (sources.agents.data.worktrees ?? []).map(w => `${flat(w.path)} · ${(sources.agents.data.agents ?? []).filter(a => within(a.cwd, w.path)).map(a => `${a.tool} ${a.status || 'unknown'}`).join(', ') || 'no agent in this folder'}`).join('\n') + '\nEnter opens WORKTREES; cleanup checks run there.\n';
   } else throw new Error(`unknown for_you command: ${command}`);
   return '';
 }

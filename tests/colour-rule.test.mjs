@@ -90,8 +90,6 @@ test('needs-you rows and counts use input; failed rows use amber and a cross', t
   assert.match(out.home, /\x1b\[1;38;2;247;118;142m[^\n]*waiting on you/);
   assert.ok(out.programDetail.includes(`${INPUT}✋ needs you`));
   assert.equal(out.attention.split(INPUT).length - 1, 2, 'both waiting providers, never the failed agent');
-  assert.ok(out.overview.includes(`${INPUT}✋ 1 needs you`));
-  assert.ok(out.menu.split('\n').find(row => row.startsWith('__batch__')).includes(BOLD_INPUT));
   assert.ok(!out.menu.split('\n').find(row => row.startsWith('__mq__')).includes('247;118;142'));
   assert.ok(out.sections.includes(`${BOLD_INPUT}FOR YOU`));
   // Native window titles have no ANSI styling: a red emoji is allowed here only for input.

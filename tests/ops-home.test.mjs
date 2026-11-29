@@ -86,7 +86,7 @@ for (const kind of ['empty', 'populated', 'stale', 'unavailable']) test(`HOME pu
       if (kind === 'stale') { assert.match(out, /not ranked/); if (width >= 60) assert.match(out, /AGENTS +was 0 sessions · 0 waiting · \d+s ago/, 'briefly stale agents stay, aged'); }
       if (kind === 'unavailable') {
         assert.match(out, /reading the local snapshot/);
-        for (const label of ['main', 'programs', 'merge q', 'budgets', 'machine']) assert.match(out, new RegExp(`${label} +reading`));
+        for (const label of ['main', 'merge q', 'budgets', 'machine']) assert.match(out, new RegExp(`${label} +reading`));
       }
       if (kind === 'populated') { assert.match(out, /▶ ✋ MERGE QUEUE · stop · paused/); assert.match(out, /merge q +stop · paused/); }
     }
@@ -322,20 +322,18 @@ test('HOME AGENTS shows one line per worktree with its sessions, state and task'
 
 test('HOME SYSTEMS marks each fact: known, reading, stale, failed, or not set up with the config that turns it on', () => {
   const f = base();
-  f.data.unavailable = '__mq__\tcommands.mergeStatus\n__batch__\tchain.plans\nnot a gate\n';
-  assert.deepEqual(notSetUp(f.data.unavailable), { __mq__: 'commands.mergeStatus', __batch__: 'chain.plans' });
+  f.data.unavailable = '__mq__\tcommands.mergeStatus\nnot a gate\n';
+  assert.deepEqual(notSetUp(f.data.unavailable), { __mq__: 'commands.mergeStatus' });
   let out = home(f);
-  assert.match(out, /· programs +not set up · chain\.plans/);
   assert.match(out, /· merge q +not set up · commands\.mergeStatus/);
   assert.match(out, /● main +main · 2 behind · 0 ahead/);
   assert.match(out, /● budgets +codex 73% · ok/);
+  assert.doesNotMatch(out, /programs/);
   f.data.unavailable = '';
   out = home(f);
-  assert.match(out, /● programs +0 live · 0 need you/, 'a known zero is a fact');
   assert.match(out, /● merge q +ready · clear/);
-  f.data.batchCount = null; f.data.tokensRow = 'none';
+  f.data.tokensRow = 'none';
   out = home(f);
-  assert.match(out, /⠿ programs +reading/);
   assert.match(out, /· budgets +no percentage reported/);
   const stale = base(); stale.snapshot.freshness.queue.capturedAt -= 30_001;
   assert.deepEqual(Object.fromEntries(systemFacts(stale.snapshot, stale.data, NOW))['merge q'], ['stale', 'stale · was ready · clear']);

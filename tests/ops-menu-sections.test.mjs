@@ -25,8 +25,8 @@ function fixture(t) {
   const rows = (env = {}) => run(['rows', '3', '0', 'on', '2', '', '', '', '', '', c], env);
   return { c, run, rows };
 }
-const work = ['__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__batch__', '__drain__', '__unblock__'];
-const maintain = ['__pull__', '__worktrees__', '__mq__', '__refresh__', '__memory__', '__diagrams__', '__stranded__', '__update__', '__rollback__'];
+const work = ['__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__'];
+const maintain = ['__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__stranded__', '__update__', '__rollback__'];
 const config = ['__tokens__', '__load__', '__keep_awake__', '__terminal__', '__yolo__'];
 const ids = s => s.trimEnd().split('\n').map(l => l.split('\t')[0]);
 

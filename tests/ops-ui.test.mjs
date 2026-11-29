@@ -980,21 +980,21 @@ const MENU = read(MENU_FILE);
 const NO_PTY = NO_ZSH || (onPath('python3') ? false : 'python3 is not installed here (it drives the pseudo-terminal)');
 const view = (args, env = {}) => spawnExited('sh', [VIEW, ...args], { encoding: 'utf8', env: childEnv({ ...env }) });
 const menuBody = (name) => MENU.match(new RegExp(`^${name}\\(\\) \\{[^\\n]*\\n([\\s\\S]*?)^\\}$`, 'm'))?.[1] ?? assert.fail(`ops_menu.zsh defines ${name}()`);
-const ROW_KEYS = ['__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__batch__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__memory__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
+const ROW_KEYS = ['__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
 const actionRows = rows => rows.filter(row => !/^__(?:sep|spacer)_/.test(row));
 // rows with a live pane of their own (a watch job beside the builder), not built by _ops_cache_build
-const LIVE_KEYS = ['__batch__', '__mq__', '__tokens__', '__load__', '__einstein__'];
+const LIVE_KEYS = ['__mq__', '__tokens__', '__load__', '__einstein__'];
 
 test('process starts: shared readers, staggered startup and idle deadlines retain the polling limits (source)', () => {
-  for (const [name, seconds] of [['CHAIN', 5], ['MQ', 5], ['TOKENS', 30], ['LOCAL', 10], ['RECHECK', 60]]) {
+  for (const [name, seconds] of [['MQ', 5], ['TOKENS', 30], ['LOCAL', 10], ['RECHECK', 60]]) {
     assert.match(MENU, new RegExp(`_OPS_${name}${name === 'RECHECK' ? '' : '_POLL'}=${seconds}\\b`));
   }
-  for (const [job, delay] of [['chain', '0.1'], ['mq', '0.2'], ['tokens', '0.3'], ['load', '0.4'], ['einstein', '0.5']]) {
+  for (const [job, delay] of [['mq', '0.2'], ['tokens', '0.3'], ['load', '0.4'], ['einstein', '0.5']]) {
     assert.ok(menuBody(`_ops_${job}_watch`).includes(`sleep ${delay}`), `${job} first read has its own phase`);
   }
   assert.match(menuBody('_ops_cache_start'), /menu_state\.mjs.*--serve/);
   assert.match(menuBody('_ops_cache_stop'), /_OPS_STATER/);
-  assert.match(menuBody('_ops_chain_watch'), /menu_programs\.mjs.*_OPS_CHAIN_POLL/);
+  assert.doesNotMatch(MENU, /menu_programs\.mjs|_ops_chain_watch/);
   assert.doesNotMatch(menuBody('_ops_preview'), /node.*(?:chain_watch|program_watch|headroom)\.mjs/);
   assert.match(menuBody('_ops_cache_build'), /attention\.expires/);
   assert.doesNotMatch(menuBody('_ops_cache_build'), /for_you\.mjs.*expired/);
@@ -1013,7 +1013,7 @@ test('process starts: opening Ops stays within 25 node and 25 git starts in ten 
   const r = fx.run([
     `export OPS_STARTS=${quote(log)}`,
     't0=$EPOCHREALTIME; print -r -- "start=$t0"',
-    '_ops_cache_start; c=$_OPS_CACHE; publisher=$_OPS_STATER; programs=$_OPS_CHAINER',
+    '_ops_cache_start; c=$_OPS_CACHE; publisher=$_OPS_STATER',
     'typeset -A observed_panes',
     'while (( EPOCHREALTIME - t0 < 10 )); do for pane in $c/pane.*(N:t); do observed_panes[$pane]=1; done; sleep 0.05; done',
     'print -r -- "PANES=${(j: :)${(k)observed_panes}}"',
@@ -1021,8 +1021,8 @@ test('process starts: opening Ops stays within 25 node and 25 git starts in ten 
     '_ops_cache_stop',
     // Shutdown sends signals; the scheduler can reap the disowned readers just after it returns.
     // Require actual disappearance within a bound, rather than immediate kill(0) failure.
-    'for i in {1..40}; do ! kill -0 $publisher 2>/dev/null && ! kill -0 $programs 2>/dev/null && break; sleep 0.05; done',
-    'print -r -- "stopped=$([[ ! -d $c ]] && ! kill -0 $publisher 2>/dev/null && ! kill -0 $programs 2>/dev/null && print yes)"',
+    'for i in {1..40}; do ! kill -0 $publisher 2>/dev/null && break; sleep 0.05; done',
+    'print -r -- "stopped=$([[ ! -d $c ]] && ! kill -0 $publisher 2>/dev/null && print yes)"',
   ].join('\n'));
   assert.equal(r.status, 0, r.stderr);
   const start = Number(r.stdout.match(/^start=(.*)$/m)?.[1]);
@@ -1043,9 +1043,11 @@ test('process starts: opening Ops stays within 25 node and 25 git starts in ten 
   }
   assert.match(plain(r.stdout), /__backlog__\t/);
   assert.match(r.stdout, /stopped=yes/);
-  for (const script of ['menu_state.mjs', 'menu_programs.mjs', 'tokens.mjs', 'load.mjs', 'einstein_view.mjs']) {
+  for (const script of ['menu_state.mjs', 'tokens.mjs', 'load.mjs', 'einstein_view.mjs']) {
     assert.equal(starts.filter(x => x.tool === 'node' && x.args.split(' ')[0].endsWith(`/${script}`)).length, 1, `${script} starts once`);
   }
+  assert.equal(starts.filter(x => x.tool === 'node' && x.args.split(' ')[0].endsWith('/menu_programs.mjs')).length, 0,
+    'retired PROGRAMS watcher never starts');
   assert.equal(starts.filter(x => x.tool === 'node' && x.args.split(' ')[0].endsWith('/aristotle_view.mjs')).length, 0,
     'Aristotle shares the menu publisher rather than adding a Node startup');
   const queue = starts.filter(x => x.tool === 'node' && x.args.startsWith('scripts/merge-status.mjs'));
@@ -1056,7 +1058,7 @@ test('process starts: opening Ops stays within 25 node and 25 git starts in ten 
 test('shared menu publisher invalidates Git counts for local commits, packed refs and a changed HEAD', { skip: NO_ZSH }, t => {
   const fx = zshFixture(t);
   const r = fx.run([
-    ...['cache_build', 'chain_watch', 'mq_watch', 'tokens_watch', 'load_watch', 'einstein_watch'].map(job => `_ops_${job}() { :; }`),
+    ...['cache_build', 'mq_watch', 'tokens_watch', 'load_watch', 'einstein_watch'].map(job => `_ops_${job}() { :; }`),
     '_ops_cache_start; c=$_OPS_CACHE',
     '_ops_menu_state "$c" >/dev/null; print -r -- "INITIAL=$(<$c/main.state) GEN=$(<$c/menu.gen)"',
     'print -r -- "44 20" > "$c/pane.size"; _ops_menu_state "$c" >/dev/null; print -r -- "RESIZE_GEN=$(<$c/menu.gen)"',
@@ -1104,18 +1106,13 @@ async function waitMenuReaders(pids, { group, timeout = 5000, inspect = readPs }
 test('shared menu readers exit when the owning shell disappears without cache teardown', { skip: NO_ZSH }, async t => {
   const fx = zshFixture(t);
   const r = fx.run([
-    // This case owns the two readers. A pane render in the chain wrapper can wait on the publisher's FIFO
-    // after the owner exits; unrelated startup/rendering work is not part of the readers' exit deadline.
-    ...['cache_build', 'chain_put', 'mq_watch', 'tokens_watch', 'load_watch', 'einstein_watch'].map(job => `_ops_${job}() { :; }`),
+    ...['cache_build', 'mq_watch', 'tokens_watch', 'load_watch', 'einstein_watch'].map(job => `_ops_${job}() { :; }`),
     '_ops_cache_start; c=$_OPS_CACHE',
-    'deadline=$(( EPOCHREALTIME + 5 ))',
-    'while [[ ! -e $c/batch.ready ]] && (( EPOCHREALTIME < deadline )); do sleep 0.02; done',
-    '[[ -e $c/batch.ready ]] || { print -u2 -- "stage=chain-reader-ready owner=$$ publisher=$_OPS_STATER chain=$_OPS_CHAINER"; exit 1; }',
-    'print -r -- "READERS=$_OPS_STATER $_OPS_CHAINER"',
+    'print -r -- "READERS=$_OPS_STATER"',
   ].join('\n'));
   assert.equal(r.status, 0, r.stderr);
-  const pids = r.stdout.match(/READERS=(\d+) (\d+)/)?.slice(1).map(Number);
-  assert.equal(pids?.length, 2, r.stdout);
+  const pids = r.stdout.match(/READERS=(\d+)/)?.slice(1).map(Number);
+  assert.equal(pids?.length, 1, r.stdout);
   await waitMenuReaders(pids, { group: r.pid });
 });
 
@@ -1129,13 +1126,10 @@ import json, os, subprocess, sys
 owner = subprocess.Popen(['sleep', '60'])
 env = dict(os.environ, OPS_MENU_PARENT=str(owner.pid))  # env-allow: fixture environment from Node
 readers = [subprocess.Popen([sys.argv[1], sys.argv[2] + '/menu_state.mjs', sys.argv[3], '--serve'],
-                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env),
-           subprocess.Popen([sys.argv[1], sys.argv[2] + '/menu_programs.mjs', sys.argv[3], '1'],
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)]
+                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)]
 readers[0].stdin.write(b'ready\\tgroup\\n')
 readers[0].stdin.flush()
 assert readers[0].stdout.readline() == b'ready ok\\n', 'FIFO reader did not answer'
-assert readers[1].stdout.readline() == b'changed\\n', 'chain reader did not publish'
 print(json.dumps({'owner': owner.pid, 'holder': os.getpid(), 'readers': [p.pid for p in readers]}), flush=True)
 sys.stdin.readline()  # Node records the live identities before allowing the owner to exit.
 owner.terminate()
@@ -1158,19 +1152,19 @@ finally:
     const ids = JSON.parse(output);
     const live = readPs(ids.readers, { fields: ['pid', 'ppid', 'pgid', 'uid', 'stat', 'command'] });
     assert.equal(live.state, 'alive', live.detail);
-    assert.equal(live.rows.length, 2, live.detail);
+    assert.equal(live.rows.length, 1, live.detail);
     assert.ok(live.rows.every(row => !row.stat.startsWith('Z') && Number(row.ppid) === holder.pid), live.detail);
     t.diagnostic(JSON.stringify({ stage: 'owner-alive-readers-ready', ...ids, reading: live }));
     holder.stdin.write('\n');
     let reading;
     for (const until = Date.now() + 5000; Date.now() < until;) {
       reading = readPs(ids.readers, { fields: ['pid', 'ppid', 'pgid', 'uid', 'stat', 'command'] });
-      if (reading.state === 'alive' && reading.rows.length === 2 && reading.rows.every(row => row.stat.startsWith('Z'))) break;
+      if (reading.state === 'alive' && reading.rows.length === 1 && reading.rows.every(row => row.stat.startsWith('Z'))) break;
       assert.notEqual(reading.state, 'unknown', reading.detail);
       await sleep(50);
     }
     t.diagnostic(JSON.stringify({ stage: 'owner-exited-reap-held', ...ids, reading }));
-    assert.equal(reading.rows.length, 2, reading.detail);
+    assert.equal(reading.rows.length, 1, reading.detail);
     assert.ok(reading.rows.every(row => row.stat.startsWith('Z') && Number(row.ppid) === ids.holder), reading.detail);
     for (const pid of ids.readers) assert.doesNotThrow(() => process.kill(pid, 0), 'signal-0 still sees the unreaped reader');
     await waitMenuReaders(ids.readers, { group: holder.pid });
@@ -1544,9 +1538,7 @@ for (const harness of ['pty-run', 'ops-ui']) {
 test('menu fixture reads only its own runs: inherited PTY environment', { skip: NO_PTY }, (t) => {
   const fx = zshFixture(t);
   fixtureChainRun(join(fx.main, '.orbit', 'chain'), FIXTURE_RUN);
-  const cache = join(fx.base, 'chain-preview');
-  mkdirSync(cache);
-  const r = onTty(t, `cd ${JSON.stringify(fx.main)}; _orbit_load ${JSON.stringify(fx.main)}; _ops_preview __batch__ ${JSON.stringify(cache)}`, [], fx.env);
+  const r = onTty(t, `cd ${JSON.stringify(fx.main)}; _orbit_load ${JSON.stringify(fx.main)}; node ${JSON.stringify(join(OPS, 'chain_watch.mjs'))}`, [], fx.env);
   assert.ok(!r.out.includes(LIVE_RUN_SENTINEL), r.out);
   assert.ok(r.out.includes(FIXTURE_RUN), r.out);
 });
@@ -1600,7 +1592,7 @@ test('menu state: a missing menu.gen defaults to generation 0 before publishing'
 });
 
 const PANE_PUBLISHERS = [
-  ['_ops_chain_put', 'batch'], ['_ops_mq_put', 'mq'], ['_ops_tokens_put', 'tokens'],
+  ['_ops_mq_put', 'mq'], ['_ops_tokens_put', 'tokens'],
   ['_ops_einstein_put', 'einstein'], ['_ops_load_put', 'load'],
 ];
 
@@ -2256,11 +2248,11 @@ test('pane reads attention publications and source availability without starting
   fakeBin(join(cache, '..', 'bin'), 'node', LOGGER('node', 97));
   const body = readFileSync(VIEW, 'utf8').split('pane() {')[1].split('\n}\n')[0];
   assert.doesNotMatch(body, /\bnode\b|for_you\.mjs|preview_scroll\.mjs/);
-  for (const key of ['__home__', '__for_you_agent_fixture__', '__for_you_mq__', '__for_you_memory__', '__backlog__', '__worktrees__', '__memory__']) {
+  for (const key of ['__home__', '__for_you_agent_fixture__', '__for_you_mq__', '__backlog__', '__worktrees__']) {
     const text = `published ${key}\n`;
     writeFileSync(join(cache, `pane.${key}`), text);
     assert.equal(run(['pane', cache, key]).stdout, text);
-    if (['__backlog__', '__worktrees__', '__memory__'].includes(key)) {
+    if (['__backlog__', '__worktrees__'].includes(key)) {
       writeFileSync(join(cache, `unavailable.${key}`), 'Snapshot unavailable\n');
       assert.equal(run(['pane', cache, key]).stdout, 'Snapshot unavailable\n');
       writeFileSync(join(cache, `unavailable.${key}`), '');
@@ -2272,8 +2264,6 @@ test('pane reads attention publications and source availability without starting
   assert.deepEqual(logged(calls, 'node'), []);
   assert.equal(readFileSync(join(cache, 'pane.size'), 'utf8'), '60 21\n');
   assert.match(menuBody('_ops_cache_build'), /pane\.size[\s\S]*_ops_menu_state/, 'worker republishes after dimensions change');
-  const bindings = readFileSync(join(OPS, 'agents.zsh'), 'utf8').split('_wt_preview_scroll_bindings() {')[1].split('\n}\n')[0];
-  assert.match(bindings, /only == __batch__[\s\S]*program_viewport\.zsh move/);
 });
 
 for (const age of [5, 10]) test(`preview reads cache: the preview command only reads the cache (git, gh and lsof shimmed to fail), with a centred loader at controlled age ${age}s`, (t) => {
@@ -2310,14 +2300,13 @@ for (const age of [5, 10]) test(`preview reads cache: the preview command only r
   assert.doesNotMatch(MENU.slice(MENU.indexOf('sel=$(ops_fzf'), MENU.indexOf('_ops_cache_stop   #')).split('\n').filter(l => l.includes('--preview=') || l.includes('every(')).join('\n'), /source|_ops_preview/, 'fzf never sources agents.zsh for the menu');
   const build = menuBody('_ops_cache_build');
   const built = [...build.matchAll(/for k in ([_a-z ]+); do \{? ?_ops_cache_put/g)].flatMap((m) => m[1].trim().split(/\s+/));
-  built.push('__backlog__', '__memory__', '__worktrees__', '__pull__', '__stranded__', '__aristotle__', '__keep_awake__');
+  built.push('__backlog__', '__worktrees__', '__pull__', '__stranded__', '__aristotle__', '__keep_awake__');
   assert.match(build, /_ops_aristotle_put "\$c"/);
   assert.match(menuBody('_ops_aristotle_put'), /_ops_state_request "\$c" aristotle/);
   assert.match(menuBody('_ops_local_collect'), /_backlog_pane "\$c"/);
-  for (const key of ['__memory__', '__worktrees__']) assert.ok(menuBody('_ops_local_collect').includes(`_ops_preview ${key} "$c"`));
+  assert.ok(menuBody('_ops_local_collect').includes('_ops_preview __worktrees__ "$c"'));
   for (const key of ['__pull__', '__stranded__']) assert.ok(menuBody('_ops_remote_collect').includes(`_ops_cache_put "$c" ${key}`));
   assert.deepEqual([...built].sort(), [...ROW_KEYS.filter((k) => !LIVE_KEYS.includes(k)), '__stranded__', '__yolo__'].sort(), 'every row is built in the background, NOT LANDED and YOLO too');
-  assert.match(menuBody('_ops_chain_put'), /_ops_preview __batch__ "\$c" > "\$c\/\.batch\.tmp"/, 'and PROGRAMS by the chain watch beside it, which keeps its tiles live (T-HDYVW150YN6S)');
   assert.match(menuBody('_ops_mq_put'), /_ops_preview __mq__ "\$c" > "\$c\/\.mq\.tmp"/, 'and MERGE QUEUE by its own watch, which keeps its status live (T-7Y4ZNZRW9Y8V)');
   assert.match(menuBody('_ops_einstein_put'), /einstein_view\.mjs" pane --main [^\n]*> "\$c\/\.einstein\.tmp"/, 'and EINSTEIN by its own watch, which follows a live run (EN-MV8RNF07TBVL)');
   assert.match(menuBody('_ops_einstein_watch'), /\(\( was \)\); then _ops_einstein_put "\$c"; was=0/, 'its first pass builds the pane even with nothing live');
@@ -2405,7 +2394,7 @@ test('cache stop: a child forked while the tree is listed is ended too (freeze, 
   assert.ok(n('control') >= 1, `the fixture reproduces the race: the one-shot kill leaves children forked during the listing (${r.stdout})`);
   assert.equal(n('stopped_root'), 0, r.stdout);
   assert.equal(n('stopped'), 0, `_ops_stop_tree leaves no survivor: ${r.stdout}`);
-  assert.match(menuBody('_ops_cache_stop'), /for job in \$_OPS_BUILDER \$_OPS_CHAINER \$_OPS_MQER \$_OPS_TOKENER \$_OPS_LOADER \$_OPS_EINSTEINER \$_OPS_BACKLOGGER \$_OPS_STATER; do _ops_stop_tree "\$job"; done/, 'every job is stopped this way');
+  assert.match(menuBody('_ops_cache_stop'), /for job in \$_OPS_BUILDER \$_OPS_MQER \$_OPS_TOKENER \$_OPS_LOADER \$_OPS_EINSTEINER \$_OPS_BACKLOGGER \$_OPS_STATER; do _ops_stop_tree "\$job"; done/, 'every job is stopped this way');
   assert.match(menuBody('_ops_stop_tree'), /kill -STOP \$pids[\s\S]*kill -TERM \$pids[\s\S]*kill -CONT \$pids/, 'freeze, end, continue');
 });
 
@@ -3171,8 +3160,7 @@ test('unavailable destinations are hidden without changing section shortcut mean
   const out = fx.run('_ops_capabilities > "$CAP/unavailable"; _ops_menu_state "$CAP" >/dev/null; cat "$CAP/menu.on"; sh "$OPS_DIR/ops_view.sh" pick "$CAP" 3; sh "$OPS_DIR/ops_view.sh" pick "$CAP" 1', { CAP: c });
   assert.equal(out.status, 0, out.stderr);
   const keys = out.stdout.split('\n').filter(s => s.startsWith('__')).map(s => s.split('\t')[0]);
-  // MORSE needs morse.enabled (tests/ops-morse.test.mjs), which this fixture does not set
-  assert.deepEqual(keys, ['__sep_home__', '__home__', '__sep_work__', '__brainstorm__', '__einstein__', '__aristotle__', '__sep_maintain__', '__pull__', '__worktrees__', '__memory__', '__sep_config__', '__tokens__', '__load__', '__keep_awake__', '__terminal__']);
+  assert.deepEqual(keys, ['__sep_home__', '__home__', '__sep_work__', '__brainstorm__', '__einstein__', '__aristotle__', '__sep_maintain__', '__pull__', '__worktrees__', '__sep_config__', '__tokens__', '__load__', '__keep_awake__', '__terminal__']);
   assert.match(out.stdout, /pos\(8\)/); // MAINTAIN starts at PULL in this displayed fixture
   assert.doesNotMatch(out.stdout, /accept/, 'section navigation never executes');
   const toggled = fx.run('COLUMNS=400; _ops_toggle_unavailable "$CAP"; cat "$CAP/menu.on"; _ops_preview __mint__', { CAP: c });
@@ -3180,16 +3168,6 @@ test('unavailable destinations are hidden without changing section shortcut mean
   assert.match(toggled.stdout, /Unavailable: configure commands.mint, commands.mintBrief/);
   const back = fx.run('_ops_toggle_unavailable "$CAP"; cat "$CAP/menu.on"', { CAP: c });
   assert.doesNotMatch(back.stdout, /__mint__/);
-  const runs = join(fx.base, 'runs'); mkdirSync(join(runs, 'old'), { recursive: true });
-  writeFileSync(join(runs, 'old', 'run.json'), '{}');
-  const partial = fx.run('_ops_capabilities; _wt_batch_choices', { CHAIN_RUNS_DIR: runs });
-  assert.doesNotMatch(partial.stdout, /__batch__|^plan\t|^start\t/m);
-  assert.match(partial.stdout, /run_status\t/);
-  const programs = join(fx.base, 'programs'); mkdirSync(join(programs, 'old'), { recursive: true });
-  writeFileSync(join(programs, 'old', 'program.json'), '{}');
-  const programOnly = fx.run('_ops_capabilities; _wt_batch_choices', { CHAIN_PROGRAMS_DIR: programs });
-  assert.doesNotMatch(programOnly.stdout, /__batch__|^program_plan\t/m, 'existing programs remain inspectable without chain config');
-  assert.match(programOnly.stdout, /program_status\t/);
 });
 
 test('presentation outcomes preserve raw cleanup states and distinguish non-actions', { skip: NO_ZSH }, t => {
@@ -3566,24 +3544,7 @@ test('LOAD real menu builds the local preview and row and Enter opens the full-s
 
 import { openViewFixture } from './helpers/open-view-fixture.mjs';
 import { remainingProducerFixture, worktreeRefreshPicker } from './helpers/worktree-refresh-fixture.mjs';
-import { memorySnapshot, NO_SIBLING_PTY, shellQuote, siblingPicker } from './helpers/sibling-producer-fixture.mjs';
-
-test('sibling producer: MEMORY topic retains raw mode after its Node producer exits and Escape returns', { skip: NO_SIBLING_PTY }, t => {
-  const fx = openViewFixture(t);
-  memorySnapshot(fx);
-  const r = siblingPicker(fx, { producer: 'memory_view.mjs', command: `_ops_memory_open ${shellQuote(fx.cache)} 0`,
-    keys: [{ after: 'MEMORY_BODY', send: '\x1b' }] });
-  assert.match(r.output, /MEMORY_BODY/);
-  assert.deepEqual(fx.paths(), []);
-});
-
-test('sibling producer: MEMORY missing snapshot reports its error and Escape takes no action', { skip: NO_SIBLING_PTY }, t => {
-  const fx = openViewFixture(t);
-  const r = siblingPicker(fx, { producer: 'memory_view.mjs', command: `_ops_memory_open ${shellQuote(fx.cache)} 0`,
-    producerExit: 1, keys: [{ after: 'memory topic', send: '\x1b' }] });
-  assert.match(r.output, /MEMORY: ENOENT/);
-  assert.deepEqual(fx.paths(), []);
-});
+import { NO_SIBLING_PTY, shellQuote, siblingPicker } from './helpers/sibling-producer-fixture.mjs';
 
 function siblingStrandedFixture(t) {
   const fx = openViewFixture(t);
@@ -3724,32 +3685,6 @@ test('remaining producer: ACTIVITY all, project and refresh reload real rows and
     ] });
   assert.deepEqual(r.publications.map(row => row.marker), ['ACTIVITY_LOAD_1', 'ACTIVITY_LOAD_2', 'ACTIVITY_LOAD_3', 'ACTIVITY_LOAD_4']);
   assert.doesNotMatch(r.output, /O1_DETAIL/, 'no reload lost the focused row');
-});
-
-// MEMORY's proposal viewer streams the summary (the real markdown_view.mjs) and the index diff into fzf before it
-// starts, like ACTIVITY's rows. The summary and the proposed index each carry one marker, so the viewer's output
-// shows which producer drew; the fixture's opener records any file the view opens.
-function memoryProposalPicker(t, { producerExit = 0 } = {}) {
-  const fx = openViewFixture(t);
-  writeFileSync(join(fx.memory, 'MEMORY.proposed.md'), '# fixture\nPROPOSAL_INDEX_ROW\n');
-  if (producerExit) rmSync(fx.summary);   // markdown_view.mjs fails on the missing summary; the diff still draws
-  else writeFileSync(fx.summary, '# fixture\n\nPROPOSAL_SUMMARY_BODY\n');
-  const r = siblingPicker(fx, { producer: 'markdown_view.mjs', command: '_ops_memory_review', producerExit,
-    keys: [{ after: '+PROPOSAL_INDEX_ROW', send: '\x1b' }] });
-  assert.match(r.output, /diff MEMORY\.md MEMORY\.proposed\.md/);
-  assert.deepEqual(fx.paths(), [], 'Escape opens no file');
-  return r;
-}
-
-test('remaining producer: MEMORY proposal stays raw after its real Node producer exits; Escape returns', { skip: NO_SIBLING_PTY }, t => {
-  const r = memoryProposalPicker(t);
-  assert.match(r.output, /PROPOSAL_SUMMARY_BODY/, 'the real summary reaches the viewer');
-});
-
-test('remaining producer: MEMORY proposal producer failure stays visible and Escape returns without work', { skip: NO_SIBLING_PTY }, t => {
-  const r = memoryProposalPicker(t, { producerExit: 1 });
-  assert.doesNotMatch(r.output, /PROPOSAL_SUMMARY_BODY/);
-  assert.match(r.output, /MEMORY\.proposed\.summary\.md/, 'the viewer still opens on the diff');
 });
 
 test('worktree picker refresh: delayed real enumeration publishes repeated rows and Escape restores the terminal', { skip: NO_SIBLING_PTY }, t => {
@@ -4432,25 +4367,22 @@ test('remaining producer: configured Node MERGE QUEUE rejects a failed reload wi
   assert.deepEqual(mq.fx.paths(), []);
 });
 
-test('file opener keys keep recent ideas, memory review and NOT LANDED open with their result bar', { skip: NO_ZSH }, async t => {
+test('file opener keys keep recent ideas and NOT LANDED open with their result bar', { skip: NO_ZSH }, async t => {
   const fx = openViewFixture(t);
-  fx.check(fx.run('_ops_memory_review'), /Opened/);
-  await fx.waitOpened([[fx.summary]]);
-  assert.deepEqual(fx.paths(), [[fx.summary]]);
   fx.check(fx.run('_wt_stranded', `T-1\tTask description\t${fx.file}`), /Opened/);
-  await fx.waitOpened([[fx.summary], [fx.file]]);
+  await fx.waitOpened([[fx.file]]);
   assert.deepEqual(fx.paths().at(-1), [fx.file]);
   fx.check(fx.run('_wt_stranded', 'T-2\tOnly on a branch\t'), /no file/i);
-  assert.equal(fx.paths().length, 2);
+  assert.equal(fx.paths().length, 1);
   fx.check(fx.run(`_wt_brainstorm`, `${fx.note}\tIdea`), /Opened/);
-  await fx.waitOpened([[fx.summary], [fx.file], [fx.note]]);
+  await fx.waitOpened([[fx.file], [fx.note]]);
   assert.deepEqual(fx.paths().at(-1), [fx.note]);
   fx.check(fx.run(`_wt_brainstorm`, '__new__\tNew seedling'), /no file/i);
-  assert.equal(fx.paths().length, 3);
+  assert.equal(fx.paths().length, 2);
 });
 
-test('file opener keys are advertised in all three pickers and only change the result bar (source)', () => {
-  for (const src of [read(AGENTS).match(/^_wt_stranded\(\) \{[\s\S]*?^\}/m)[0], read(AGENTS).match(/^_wt_brainstorm\(\) \{[\s\S]*?^\}/m)[0], menuBody('_ops_memory_review')]) {
+test('file opener keys are advertised in both pickers and only change the result bar (source)', () => {
+  for (const src of [read(AGENTS).match(/^_wt_stranded\(\) \{[\s\S]*?^\}/m)[0], read(AGENTS).match(/^_wt_brainstorm\(\) \{[\s\S]*?^\}/m)[0]]) {
     assert.match(src, /o open file/);
     assert.match(src, /o:transform-header:[^\n]*open_file\.mjs/);
   }
@@ -5243,7 +5175,7 @@ test('UNBLOCK ends WORK with a cached label, and is unavailable without backlog'
   writeFileSync(join(c, 'unblock.row'), 'UNBLOCK · 3 holds · frees 7\n');
   let rows = view(['rows', '0', '0', 'on', '1', '', '', '', '', '', c]).stdout.trimEnd().split('\n');
   const workEnd = rows.findIndex(row => row.startsWith('__sep_maintain__\t'));
-  assert.deepEqual(rows.slice(workEnd - 5, workEnd).map(s => s.split('\t')[0]), ['__einstein__', '__aristotle__', '__batch__', '__drain__', '__unblock__']);
+  assert.deepEqual(rows.slice(workEnd - 4, workEnd).map(s => s.split('\t')[0]), ['__einstein__', '__aristotle__', '__drain__', '__unblock__']);
   assert.equal(plain(rows.find(l => l.startsWith('__unblock__'))), '__unblock__\t  🔓  UNBLOCK · 3 holds · frees 7');
   writeFileSync(join(c, 'unavailable'), '__unblock__\tbacklog\n');
   assert.doesNotMatch(view(['rows', '0', '0', 'on', '0', '', '', '', '', '', c]).stdout, /__unblock__/);
@@ -5442,7 +5374,7 @@ test('a clicked hint maps to its key, and a lens name to its lens (no fzf)', (t)
 });
 
 // EN-MWLIA2ZWJSCA: y copies a row's main value through OSC 52 (ops/copy.mjs), only to a terminal, never a secret.
-import { copy, copyPlan, credentialShaped, forYouValue, fzfToast, writeClipboard } from '../ops/copy.mjs';
+import { copy, copyPlan, credentialShaped, fzfToast, writeClipboard } from '../ops/copy.mjs';
 import { CLIPBOARD_MAX, clipboardSequence, clipboardText } from '../ops/style.mjs';
 test('y copies the row value and refuses a secret', (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-copy-')));
@@ -5497,20 +5429,16 @@ test('y copies the row value and refuses a secret', (t) => {
   assert.ok(!refused.includes('\x1b]52;'), 'a secret never reaches the terminal');
   assert.match(refused, /✗ not copied: it looks like a credential/);
 
-  // FOR YOU (the Ops menu's y): a Morse question row's text, while the snapshot is fresh; any other row has none.
+  // FOR YOU (the Ops menu's y): copies the row's pretype command when one exists; nothing otherwise.
   assert.match(read(join(OPS, 'ops_menu.zsh')), /--bind="y:transform:node \$\{\(q\)OPS_DIR\}\/copy\.mjs --fzf for-you \$\{\(q\)_OPS_CACHE\} \{1\}"/);
-  const now = Date.now(), rowId = '__for_you_morse_Q-1__';
-  const snapshot = { version: 1, capturedAt: now, freshness: { morse: { capturedAt: now, available: true } },
-    items: [{ id: rowId, kind: 'morse', morseId: 'Q-1', items: [{ question: 'Ship the split?' }, { question: 'Which width?' }] }] };
-  assert.deepEqual(forYouValue(snapshot, rowId, now), { label: 'question Q-1', value: 'Ship the split?\nWhich width?' });
-  assert.deepEqual(forYouValue(snapshot, rowId, now + 24 * 3600_000), { label: '', value: '' }, 'a stale snapshot copies nothing');
-  assert.deepEqual(forYouValue(snapshot, '__home__', now), { label: '', value: '' });
   const cache = join(base, 'cache');
   mkdirSync(cache);
-  writeFileSync(join(cache, 'for_you.json'), JSON.stringify(snapshot));
-  const question = onTerminal(['--fzf', 'for-you', cache, `${rowId}\tlabel`], { OPS_NOW_MS: String(now) });
-  assert.ok(question.includes(osc52('Ship the split?\nWhich width?')));
-  assert.match(question, /✓ copied question Q-1/);
+  const cmd = onTerminal(['--fzf', 'for-you', cache, '__stranded__\tNOT LANDED']);
+  assert.ok(cmd.includes(osc52('wt stranded')));
+  assert.match(cmd, /✓ copied command/);
+  const none = onTerminal(['--fzf', 'for-you', cache, '__home__\tHOME']);
+  assert.ok(!none.includes('\x1b]52;'));
+  assert.match(none, /○ nothing to copy on this row/);
 });
 
 // EN-MWLIA34E7PDU: p places a row's hand-run command on the next prompt (ops/pretype.mjs, print -z); nothing runs.
@@ -5546,7 +5474,7 @@ test('p pretypes the row command and runs nothing', (t) => {
   assert.equal(footer('__unblock__'), '↑↓ move · esc terminal', 'no command, no p hint');
   // y on a row with a command copies that command (EN-MWLIA2ZWJSCA carried here), through the same copy path.
   const src = read(join(OPS, 'copy.mjs'));
-  assert.match(src, /if \(!value\) \{ value = pretypeCommand\(rowId, \{ snapshot, now \}\) \?\? ''; label = value \? 'command' : ''; \}/);
+  assert.match(src, /const value = pretypeCommand\(rowId, \{ snapshot, now \}\) \?\? '';/);
 });
 
 // The prompt side: _ops_pretype places the command with print -z and runs it nowhere; history and project unchanged.
@@ -5568,4 +5496,45 @@ test('p places the command on the prompt with print -z and runs nothing (zsh)', 
   const none = fx.run(`_ops_pretype ${JSON.stringify(cache)}; print -r -- "rc $?"`);
   assert.match(none.stdout, /rc 1/);
   assert.equal(fx.run(`_ops_pretype ${JSON.stringify(cache)}; print -r -- "rc $?"`).stdout.trim(), 'rc 1', 'no pick: nothing');
+});
+
+import { maintainAutoActive } from '../ops/menu_state.mjs';
+test('PULL stops flashing when orbit maintain is actively handling automatic pulls for the project', { skip: NO_ZSH }, (t) => {
+  const fx = zshFixture(t);
+  const env = { HOME: fx.base, XDG_CONFIG_HOME: join(fx.base, 'xdg') };
+  const mdir = join(env.XDG_CONFIG_HOME, 'orbit', 'maintain');
+  // Unit checks for maintainAutoActive
+  assert.equal(maintainAutoActive(fx.main, env), false, 'off when no schedule exists');
+  mkdirSync(mdir, { recursive: true });
+  writeFileSync(join(mdir, 'schedule.json'), JSON.stringify({ cadence: 'quarter-hourly' }));
+  writeFileSync(join(mdir, 'projects.json'), JSON.stringify({ version: 1, projects: [join(fx.base, 'other')] }));
+  assert.equal(maintainAutoActive(fx.main, env), false, 'off when another project is enrolled');
+  writeFileSync(join(mdir, 'projects.json'), JSON.stringify({ version: 1, projects: [fx.main] }));
+  assert.equal(maintainAutoActive(fx.main, env), true, 'on when scheduled and enrolled with no refusal');
+  writeFileSync(join(mdir, 'outcomes.json'), JSON.stringify({ version: 1, projects: { [fx.main]: { result: 'not pulled: local changes', since: '2026-11-29T00:00:00Z', noticed: false } } }));
+  assert.equal(maintainAutoActive(fx.main, env), false, 'off when automatic pull has an open refusal');
+  rmSync(join(mdir, 'outcomes.json'));
+
+  // Advance origin/staging by 1 commit so main is behind with 0 local commits ahead.
+  assert.equal(spawnExited('git', ['-C', fx.main, 'commit', '--allow-empty', '-qm', 'upstream'], { env: fx.env }).status, 0);
+  assert.equal(spawnExited('git', ['-C', fx.main, 'update-ref', 'refs/remotes/origin/staging', 'HEAD'], { env: fx.env }).status, 0);
+  assert.equal(spawnExited('git', ['-C', fx.main, 'reset', '--hard', '-q', 'HEAD~1'], { env: fx.env }).status, 0);
+
+  const cache = join(fx.base, 'flash-cache');
+  mkdirSync(cache);
+  // 1. Enrolled and healthy: behind=1, ahead=0, maintain.auto=1 -> no menu.flash
+  let r = fx.run(`_ops_menu_state ${JSON.stringify(cache)} >/dev/null; print -r -- "auto=$(<${JSON.stringify(join(cache, 'maintain.auto'))}) flash=$([[ -e ${JSON.stringify(join(cache, 'menu.flash'))} ]] && print yes || print no)"`, { XDG_CONFIG_HOME: env.XDG_CONFIG_HOME });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'auto=1 flash=no', 'healthy maintain suppresses PULL flash');
+  // 2. Open refusal: maintain.auto=0 -> menu.flash returns
+  writeFileSync(join(mdir, 'outcomes.json'), JSON.stringify({ version: 1, projects: { [fx.main]: { result: 'not pulled: local changes', since: '2026-11-29T00:00:00Z', noticed: false } } }));
+  r = fx.run(`_ops_menu_state ${JSON.stringify(cache)} >/dev/null; print -r -- "auto=$(<${JSON.stringify(join(cache, 'maintain.auto'))}) flash=$([[ -e ${JSON.stringify(join(cache, 'menu.flash'))} ]] && print yes || print no)"`, { XDG_CONFIG_HOME: env.XDG_CONFIG_HOME });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'auto=0 flash=yes', 'refused maintain restores PULL flash');
+  // 3. Maintain off: menu.flash returns
+  rmSync(join(mdir, 'outcomes.json'));
+  rmSync(join(mdir, 'schedule.json'));
+  r = fx.run(`_ops_menu_state ${JSON.stringify(cache)} >/dev/null; print -r -- "auto=$(<${JSON.stringify(join(cache, 'maintain.auto'))}) flash=$([[ -e ${JSON.stringify(join(cache, 'menu.flash'))} ]] && print yes || print no)"`, { XDG_CONFIG_HOME: env.XDG_CONFIG_HOME });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'auto=0 flash=yes', 'maintain off flashes PULL as before');
 });

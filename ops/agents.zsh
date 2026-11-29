@@ -783,13 +783,13 @@ _wt_brainstorm() {
     ops_result "opened with $agent in a new tab"
 }
 
-# _wt_batch: the Ops PROGRAMS row. Keep the internal key for existing shortcuts and cached panes.
+# _wt_batch: wt chain / wt batch CLI chooser.
 # Programs are retired; their records and all batch runs remain inspectable here.
 _wt_batch() {
   local what
   if command -v fzf >/dev/null; then
     what=$(_wt_batch_choices |
-      ops_fzf --title 'programs' --prompt programs --header="$(_ops_preview __batch__)" --keys='enter choose,esc cancel' -- \
+      ops_fzf --title 'programs' --prompt programs --header="Programs are retired. Inspect program records and chain run history here; new unattended work runs through DRAIN (orbit drain)." --keys='enter choose,esc cancel' -- \
         --delimiter=$'\t' --with-nth=2 --no-sort | cut -f1)
   else
     _ops_vared "${OPS_BOLD}program_status or run_status:${OPS_RESET} " || { ops_result cancelled; return 0; }
@@ -813,8 +813,6 @@ _wt_batch_choices() {
 _wt_preview_scroll_bindings() {
   local state=$1 only=$2 key move out='' cmd
   cmd="node ${(q)OPS_DIR}/preview_scroll.mjs move ${(q)state} {1}"
-  # Ops already has a width-fitted pane from its builder; its keys need no renderer process.
-  [[ $only == __batch__ ]] && cmd="zsh -f ${(q)OPS_DIR}/program_viewport.zsh move ${(q)state:h} {1}"
   for key move in shift-up up shift-down down preview-scroll-up wheel-up preview-scroll-down wheel-down \
       shift-page-up page-up shift-page-down page-down ctrl-home top ctrl-end bottom; do
     out+="${out:+,}${key}:transform($cmd $move ${(q)only})"
@@ -1217,12 +1215,11 @@ _wt_transition() {
 # the transition finds the worktree gone, never reserved and then trashed. A failure prints why dir stays; a folder
 # that cannot be moved gets its judged lock back.
 _wt_retire() {
-  local transfer; transfer=$(_wt_unlock_orbit "$1" "$2")
+  _wt_unlock_orbit "$1" "$2" >/dev/null
   case $? in
     0) ;;
     2) print -r -- 'its lock changed after it was judged'; return 1 ;;
     3) print -r -- 'cannot read its lock'; return 1 ;;
-    4) print -r -- "its lock is a Morse transfer's ($transfer): it is changing owner"; return 1 ;;
     *) print -r -- 'could not release its lock'; return 1 ;;
   esac
   # claude rm can already have deleted a worktree it created. Still compare its lock before pruning.
@@ -1253,13 +1250,9 @@ _wt_remove_rows() {
 }
 
 # _wt_forget <dir>: a worktree folder deleted by hand, run inside _wt_transition: release its Orbit lock, so prune
-# drops the registration. Prints why the registration stays when its lock is a Morse transfer's.
+# drops the registration.
 _wt_forget() {
-  local transfer; transfer=$(_wt_unlock_orbit "$1")
-  case $? in
-    0) git -C "$ORBIT_MAIN" worktree prune ;;
-    4) print -r -- "its lock is a Morse transfer's ($transfer)" ;;
-  esac
+  _wt_unlock_orbit "$1" >/dev/null && git -C "$ORBIT_MAIN" worktree prune
   return 0
 }
 
@@ -1431,8 +1424,6 @@ _wt_clean() {
     [[ -z $wbranch ]] && why+=(detached)
     # An Orbit session lock (or an expired launch's) is released below; a launch still starting keeps its folder.
     if (( wlocked )) && [[ $wlockwhy != orbit:* ]]; then why+=("locked"$'\x1f'"$wlockwhy")
-    # A Morse transfer's lock (lib/morse/transfer.mjs): the worktree is changing owner, so it stays.
-    elif [[ $wlockwhy == orbit:transfer=* ]]; then why+=("locked"$'\x1f'"a Morse transfer, ticket ${wlockwhy#orbit:transfer=}")
     elif [[ $wlockwhy == orbit:launch=* && $(_wt_owner "$wpath") == (launch|) ]]; then why+=("locked"$'\x1f'"launching")   # empty: the owner query failed, so keep it
     fi
     [[ -n ${busy[$wpath]} ]] && why+=("agent"$'\x1f'"${busy[$wpath]}")
@@ -2670,8 +2661,6 @@ _agent_reserve() {
 }
 # _wt_unlock_orbit <dir> [judged reason]: drop an Orbit lock (orbit:*) before cleanup moves or prunes the folder;
 # other locks stay. The unlock's status for an Orbit lock; 0 when there is no lock or another kind.
-# A Morse transfer's lock (orbit:transfer=<ticket>) always stays: the worktree is changing owner (status 4, the
-# ticket on stdout).
 # With the reason clean-up judged ('' for no lock), compare and unlock: a lock that is no longer that one stays
 # (status 2: a launch or another session took the worktree since), and so does one that cannot be read (status 3).
 # A lock that has gone since is no lock (0). Clean-up runs it inside _wt_transition, so no reservation lands between
@@ -2682,7 +2671,6 @@ _wt_unlock_orbit() {
   reason=$(print -r -- "$list" | awk -v wt="$1" '$1 == "worktree" { cur = substr($0, 10) } $1 == "locked" && cur == wt { print "=" substr($0, 8); exit }')
   [[ -n $reason ]] || return 0
   reason=${reason#=}
-  [[ $reason == orbit:transfer=* ]] && { print -r -- "${reason#orbit:transfer=}"; return 4; }
   if (( $# > 1 )); then [[ $reason == orbit:* && $reason == "$2" ]] || return 2
   else [[ $reason == orbit:* ]] || return 0; fi
   git -C "$ORBIT_MAIN" worktree unlock "$1" 2>/dev/null

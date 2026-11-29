@@ -12,11 +12,8 @@
 # background, which writes every row's pane into a cache folder, and the fzf preview (ops_view.sh pane)
 # only reads it, showing a centred loader until the pane is built.
 #
-# The chain tiles: the PROGRAMS pane shows a tile per chain run (state, units done of planned, current unit
-# and PR, lock badge, last event's age), rebuilt every _OPS_CHAIN_POLL seconds by _ops_chain_watch beside
-# the builder, and the PROGRAMS row flags live runs and any that need you. The header starts with the wordmark
-# centred when it fits, and under it the last action's result (ops_view.sh last)
-# once this call of ops has run one; it is written once as the menu opens, and nothing redraws it.
+# The header starts with the wordmark centred when it fits, and under it the last action's result
+# (ops_view.sh last) once this call of ops has run one; it is written once as the menu opens, and nothing redraws it.
 #
 # MERGE QUEUE is built the same way: _ops_mq_watch rebuilds its pane every _OPS_MQ_POLL seconds (the
 # project's mergeStatus command with --pane: its advisory, a loader per waiting enqueue, the lock, the queue
@@ -30,13 +27,12 @@ _OPS_RECHECK=60    # seconds between origin/$ORBIT_BASE re-checks while the menu
 _OPS_LOCAL_POLL=10 # seconds between local snapshots (must stay under the 30-second freshness boundary)
 _OPS_LOCAL_TIMEOUT=25 # leave time to publish unavailable before the 30-second freshness boundary
 _OPS_TICK=1.5      # seconds between fzf ticks: PULL's flash, a reload after a re-check, a loader redraw
-_OPS_CHAIN_POLL=5  # seconds between chain tile rebuilds while the menu is open
 _OPS_MQ_POLL=5     # seconds between MERGE QUEUE pane rebuilds (and the full-screen view's redraws): its loaders turn
 _OPS_TOKENS_POLL=30  # seconds between TOKENS/LOAD pane rebuilds (and their full-screen view redraws)
 
-# Missing config keys, by semantic action key. Existing runs remain inspectable without chain config.
+# Missing config keys, by semantic action key.
 _ops_capabilities() {
-  local -a missing runs programs
+  local -a missing
   missing=(); _orbit_has mint || missing+=(commands.mint)
   _orbit_has mint_brief || missing+=(commands.mintBrief)
   (( $#missing )) && print -r -- "__mint__"$'\t'"${(j:, :)missing}"
@@ -46,11 +42,6 @@ _ops_capabilities() {
   _orbit_has refresh || print -r -- $'__refresh__\tcommands.refresh'
   _orbit_has merge_status || print -r -- $'__mq__\tcommands.mergeStatus'
   [[ -n $ORBIT_DIAGRAMS ]] || print -r -- $'__diagrams__\tdiagrams'
-  runs=( ${CHAIN_RUNS_DIR:-$ORBIT_MAIN/.orbit/chain}/*/run.json(N) )
-  programs=( ${CHAIN_PROGRAMS_DIR:-$ORBIT_MAIN/.orbit/programs}/*/program.json(N) )
-  if [[ -z $ORBIT_CHAIN_PLANS ]] && (( ! $#runs && ! $#programs )); then
-    print -r -- $'__batch__\tchain.plans'
-  fi
   return 0
 }
 
@@ -154,16 +145,6 @@ _ops_preview() {
       print "no, and it stops at the commit. The task reaches BACKLOG's Ready to dispatch only"
       print "once it has landed; until then the tab reads 📤 not landed rather than ✅ done, and"
       print "it is listed under NOT LANDED (and tagged stranded in BACKLOG's All open)." ;;
-    __batch__)
-      if [[ -n $2 ]]; then
-        [[ -r $2/batch.panel ]] || CHAIN_REPO_ROOT=$main node "$OPS_DIR/menu_programs.mjs" "$2" >/dev/null
-        cat "$2/batch.panel"
-      fi
-      print "Programs are retired; existing records and batch runs remain inspectable."
-      print "Use DRAIN (orbit drain) to run a set of tasks; the project needs its own drain.grant."
-      print "\n  📊 Program status: decisions, budget, next wake and waiter health."
-      print "  📊 Run history: member runs and older standalone runs, with live detail."
-      print "     Ctrl-r refreshes either view." ;;
     __mq__)
       _orbit_has merge_status || { print "${OPS_WARN}This project's Orbit config names no mergeStatus command (docs/CONFIG.md).${OPS_RESET}"; return 0; }
       # given the cache (_ops_mq_put): the live status first, and the row's "<level> <short>" for _ops_menu_state
@@ -200,27 +181,6 @@ _ops_preview() {
       # given the cache (_ops_tokens_put): the providers and the legend, and the row's "<level> <provider> <pct>" for
       # _ops_menu_state. The description is the full-screen view's (_ops_tokens_view), where there is room for it.
       [[ -n $2 ]] && node "$OPS_DIR/tokens.mjs" --pane --width="${FZF_PREVIEW_COLUMNS:-80}" --row-file "$2/tokens.row.new" ;;
-    __memory__)
-      # read only: the lint, the memory repo's log and the proposal summary; nothing is written to the memory folder
-      local mem=$(_ops_memory_dir) count last lint
-      # A waiting proposal comes first, with the key that lands it: the swap is the one step only the operator takes.
-      if [[ -f $mem/MEMORY.proposed.md ]]; then
-        print "${OPS_BOLD_SPINNER}A proposal is waiting for review:${OPS_RESET} Enter, then ctrl-s (or alt-s) swaps it in; ctrl-v (or alt-r) reads it.\n"
-      fi
-      print "Claude's cross-session memory: sessions queue lessons in MEMORY.inbox.md, and rows reach"
-      print "the index only through a /memory-consolidate proposal that you swap in. Enter opens the topic"
-      print "browser; its keys: ctrl-t (or alt-c) consolidate in a Claude tab, ctrl-v (or alt-r) review the"
-      print "waiting proposal (read only), ctrl-s (or alt-s) swap it in on a typed confirmation.\n"
-      lint=$(node "$ORBIT_HOME/plugin/scripts/memory-index-lint.mjs" --file "$mem/MEMORY.md" --one-line --with-counts 2>&1)
-      count=${lint%%$'\n'*}
-      print -r -- "${lint#*$'\n'}" | head -3
-      [[ -n $2 && $count == <->' '<-> ]] && print -r -- "$count $([[ -f $mem/MEMORY.proposed.md ]] && print 1 || print 0)" > "$2/memory.count"
-      last=$(git --no-optional-locks -C "$mem" log -1 --format=%cs --grep='^memory-consolidate: swap' 2>/dev/null)
-      print "last swap: ${last:-none recorded in the memory repo}"
-      if [[ -f $mem/MEMORY.proposed.md ]]; then
-        print "\n${OPS_BOLD_SPINNER}The waiting proposal${OPS_RESET} (MEMORY.proposed.summary.md):"
-        awk '/^#+ /{show = ($0 ~ /[Bb]aseline|[Bb]efore|[Aa]fter/)} show && NF' "$mem/MEMORY.proposed.summary.md" 2>/dev/null | head -14 | sed 's/^/  /'
-      fi ;;
     __diagrams__)
       # read only: the status the last `orbit diagrams check` wrote (no Node start, no project command run)
       local dstate=${ORBIT_STATE_DIR:-$ORBIT_MAIN/.orbit}/diagrams
@@ -334,7 +294,7 @@ _ops_state_request() {
 # _ops_menu_state <cache>: the menu rows from the local refs (menu.on / menu.off: PULL lit and unlit,
 # menu.flash while it flashes), a new rows generation for the tick to reload; prints the behind count.
 _ops_menu_state() {
-  local c=$1 main=$ORBIT_MAIN behind ahead gen stranded=0 backlog='' batch='' mq='' memory='' tokens='' v=$OPS_DIR/ops_view.sh t w=$(_ops_list_width)
+  local c=$1 main=$ORBIT_MAIN behind ahead gen stranded=0 backlog='' mq='' tokens='' maintain_auto=0 v=$OPS_DIR/ops_view.sh t w=$(_ops_list_width)
   # Every watch and the startup builder can publish rows. Lock BEFORE reading
   # their inputs: a delayed older snapshot must never overwrite a newer menu.
   local menu_lock
@@ -345,11 +305,10 @@ _ops_menu_state() {
   # Publish the refs, attention details and availability before the menu rows/generation.
   _ops_state_request "$c" attention "$(_ops_now)" "$w" || return 1
   IFS=$'\t' read -r behind ahead < "$c/main.state"
+  [[ -r $c/maintain.auto ]] && maintain_auto=$(<"$c/maintain.auto")
   [[ -r $c/stranded.count ]] && stranded=$(<"$c/stranded.count")   # NOT LANDED's scan, once it has run
   [[ -r $c/backlog.count ]] && backlog=$(<"$c/backlog.count")      # BACKLOG's lens counts, likewise
-  [[ -r $c/batch.count ]] && batch=$(<"$c/batch.count")            # live and needs-you chain runs (_ops_chain_put)
   [[ -r $c/mq.row ]] && mq=$(<"$c/mq.row")                         # MERGE QUEUE's advisory (_ops_mq_put)
-  [[ -r $c/memory.count ]] && memory=$(<"$c/memory.count")         # MEMORY's inbox count, once its pane is built
   [[ -r $c/tokens.row ]] && tokens=$(<"$c/tokens.row")             # TOKENS's worst provider (_ops_tokens_put)
   # The view consumes for_you.rows without collecting or interpreting attention data.
   local -x OPS_LIST_LINES=$(_ops_list_height) ORBIT_MAIN=$main
@@ -357,8 +316,8 @@ _ops_menu_state() {
   # A renewed source timestamp is not a changed row. Keep its attention snapshot
   # fresh above, but rebuild frames only when their actual inputs differ.
   {
-    print -r -- "$w $OPS_LIST_LINES $behind $ahead $stranded"
-    print -rl -- "$backlog" "$batch" "$mq" "$memory" "$tokens"
+    print -r -- "$w $OPS_LIST_LINES $behind $ahead $stranded $maintain_auto"
+    print -rl -- "$backlog" "$mq" "$tokens"
     for f in for_you.rows pane.size load.row keep-awake.row unblock.row drain.row einstein.row yolo.row update.row unavailable; do
       print -r -- "$f"; [[ -r $c/$f ]] && print -r -- "$(<"$c/$f")"
     done
@@ -368,69 +327,19 @@ _ops_menu_state() {
   if [[ -r $c/menu.on && -r $c/menu.off ]] && cmp -s "$c/.menu.inputs" "$c/menu.inputs"; then
     print -r -- "${behind:-0}"; return 0
   fi
-  # temp names of its own: the builder and the chain watch can both redraw the rows
+  # temp names of its own: the builder and watches can both redraw the rows
   t=$(mktemp "$c/.menu.XXXXXX") || return 1
-  OPS_LIST_COLUMNS=$w ORBIT_BASE=$ORBIT_BASE sh "$v" raw_rows "${behind:-0}" "${ahead:-0}" off "${stranded:-0}" "$backlog" "$batch" "$mq" "$memory" "$tokens" "$c" > "$t.off" && mv -f "$t.off" "$c/raw.off"
-  OPS_LIST_COLUMNS=$w ORBIT_BASE=$ORBIT_BASE sh "$v" raw_rows "${behind:-0}" "${ahead:-0}" on "${stranded:-0}" "$backlog" "$batch" "$mq" "$memory" "$tokens" "$c" > "$t.on" && mv -f "$t.on" "$c/raw.on"
+  OPS_LIST_COLUMNS=$w ORBIT_BASE=$ORBIT_BASE sh "$v" raw_rows "${behind:-0}" "${ahead:-0}" off "${stranded:-0}" "$backlog" '' "$mq" '' "$tokens" "$c" > "$t.off" && mv -f "$t.off" "$c/raw.off"
+  OPS_LIST_COLUMNS=$w ORBIT_BASE=$ORBIT_BASE sh "$v" raw_rows "${behind:-0}" "${ahead:-0}" on "${stranded:-0}" "$backlog" '' "$mq" '' "$tokens" "$c" > "$t.on" && mv -f "$t.on" "$c/raw.on"
   _ops_state_request "$c" group "$w" "$_OPS_LIST_HEIGHT" || return 1
   mv -f "$c/.menu.inputs" "$c/menu.inputs"
   rm -f "$t"
-  # flash while PULL is only behind, or while the memory inbox has reached the /memory-consolidate trigger
-  local -a m=(${=memory})
-  if (( ${behind:-0} > 0 && ${ahead:-0} == 0 )) || { [[ $memory == <->' '<->' '[01] ]] && (( m[2] > 0 && m[1] >= m[2] )); }; then : > "$c/menu.flash"; else rm -f "$c/menu.flash"; fi
+  # flash while PULL is only behind and orbit maintain is not actively handling automatic pulls for this project
+  if (( ${behind:-0} > 0 && ${ahead:-0} == 0 && ! maintain_auto )); then : > "$c/menu.flash"; else rm -f "$c/menu.flash"; fi
   [[ -r $c/menu.gen ]] && gen=$(<"$c/menu.gen")
   print -r -- $(( ${gen:-0} + 1 )) > "$t.gen" && mv -f "$t.gen" "$c/menu.gen"
   print -r -- "${behind:-0}"
   } always { zsystem flock -u "$menu_lock"; }
-}
-
-# _ops_chain_put <cache>: the PROGRAMS pane, its chain tiles above the row's text, published whole with a new pane
-# generation for the tick only when it changed (an idle run redraws once a minute, as its age moves on); and
-# when run counts or waiting program counts/reasons change, the menu rows again. Never the main menu header.
-_ops_chain_put() {
-  local c=$1 gen was='0 0' width height
-  local -x FZF_PREVIEW_COLUMNS=${FZF_PREVIEW_COLUMNS:-80}
-  if [[ -r $c/pane.size ]]; then
-    read -r width height < "$c/pane.size"
-    [[ $width == <-> ]] && (( width > 0 )) && FZF_PREVIEW_COLUMNS=$width
-  fi
-  # The stream has already read both views. Direct refreshes still take a fresh snapshot.
-  [[ $2 == ready ]] || CHAIN_REPO_ROOT=$ORBIT_MAIN node "$OPS_DIR/menu_programs.mjs" "$c" >/dev/null
-  _ops_preview __batch__ "$c" > "$c/.batch.tmp" 2>&1
-  # Wrap once per builder draw, including the static help, so cached scrolling counts visible lines.
-  # The publisher's FIFO is shared with menu updates, so serialize the wrapping request too.
-  local wrap_lock
-  zmodload zsh/system || return 1
-  : >> "$c/.menu.lock" || return 1
-  zsystem flock -f wrap_lock "$c/.menu.lock" || return 1
-  { _ops_state_request "$c" wrap "$FZF_PREVIEW_COLUMNS" || return 1
-  } always { zsystem flock -u "$wrap_lock"; }
-  mv -f "$c/.batch.wrapped" "$c/.batch.tmp"
-  if cmp -s "$c/.batch.tmp" "$c/pane.__batch__"; then rm -f "$c/.batch.tmp"
-  else
-    mv -f "$c/.batch.tmp" "$c/pane.__batch__"
-    zsh -f "$OPS_DIR/program_viewport.zsh" clamp "$c" || return 1
-    [[ -r $c/gen.__batch__ ]] && gen=$(<"$c/gen.__batch__")
-    print -r -- $(( ${gen:-0} + 1 )) > "$c/.batch.gen.tmp" && mv -f "$c/.batch.gen.tmp" "$c/gen.__batch__"
-  fi
-  [[ -r $c/batch.count.new ]] || return 0
-  # A first count of "0 0" leaves the rows as they read, but HOME needs the file to know the count is known.
-  [[ -r $c/batch.count || $(<"$c/batch.count.new") != "$was" ]] || { mv -f "$c/batch.count.new" "$c/batch.count"; return 0; }
-  [[ -r $c/batch.count ]] && was=$(<"$c/batch.count")
-  if [[ $(<"$c/batch.count.new") == "$was" ]]; then rm -f "$c/batch.count.new"
-  else mv -f "$c/batch.count.new" "$c/batch.count"; _ops_menu_state "$c" >/dev/null; fi
-}
-
-# _ops_chain_watch <cache>: keep the PROGRAMS pane and row current every _OPS_CHAIN_POLL seconds until the menu
-# closes. Its own job, beside _ops_cache_build: the builder's wait for its panes must neither hold it back nor
-# wait on it. The pane is as wide as fzf will draw it.
-_ops_chain_watch() {
-  local c=$1
-  if grep -q '^__batch__' "$c/unavailable" 2>/dev/null; then _ops_cache_put "$c" __batch__; return; fi
-  sleep 0.1   # stagger first reads; rows are already visible
-  export FZF_PREVIEW_COLUMNS=$(_ops_pane_width)
-  CHAIN_REPO_ROOT=$ORBIT_MAIN node "$OPS_DIR/menu_programs.mjs" "$c" "$_OPS_CHAIN_POLL" |
-    while read -r; do [[ -d $c ]] || break; _ops_chain_put "$c" ready; : > "$c/batch.ready"; done
 }
 
 # _ops_mq_status <flags...>: the merge queue's status (the project's mergeStatus command) in the main checkout,
@@ -466,8 +375,8 @@ _ops_mq_put() {
   _ops_menu_state "$c" >/dev/null
 }
 
-# _ops_mq_watch <cache>: keep MERGE QUEUE's pane and row current every _OPS_MQ_POLL seconds until the menu closes,
-# a job of its own like _ops_chain_watch. GitHub is read only when a status cache has expired.
+# _ops_mq_watch <cache>: keep MERGE QUEUE's pane and row current every _OPS_MQ_POLL seconds until the menu closes.
+# GitHub is read only when a status cache has expired.
 _ops_mq_watch() {
   local c=$1
   if ! _orbit_has merge_status; then _ops_cache_put "$c" __mq__; return; fi
@@ -639,7 +548,6 @@ _ops_now() { local -i now_ms=$(( EPOCHREALTIME * 1000 )); print -r -- "$now_ms";
 _ops_local_collect() {
   local c=$1 captured=$2
   _backlog_pane "$c" > "$c/pane.__backlog__" 2>&1
-  _ops_preview __memory__ "$c" > "$c/pane.__memory__" 2>&1
   _ghostty_tabs --identities > "$c/tabs" 2>/dev/null || rm -f "$c/tabs"
   node "$OPS_DIR/for_you.mjs" local "$c" "$captured" "$_OPS_TABS" "$ORBIT_MAIN" || return 1
   _ops_preview __worktrees__ "$c" > "$c/pane.__worktrees__" 2>&1
@@ -655,7 +563,7 @@ _ops_local_publish() {
   zsystem flock -f publication_lock "$c/.menu.lock" || return 1
   { _ops_state_request "$c" local "$stage" || return 1
   } always { zsystem flock -u "$publication_lock"; }
-  for f in backlog backlog.count memory.count pane.__backlog__ pane.__memory__ pane.__worktrees__; do
+  for f in backlog backlog.count pane.__backlog__ pane.__worktrees__; do
     [[ -L $c/$f ]] || { rm -f "$c/$f"; ln -s "local/$f" "$c/$f"; }
   done
   _ops_menu_state "$c" >/dev/null
@@ -696,9 +604,8 @@ _ops_cache_build() {
           kill -KILL $(_ops_tree "$local_pid") 2>/dev/null
           node "$OPS_DIR/for_you.mjs" unavailable "$stage" "$now"
           print 'Backlog snapshot unavailable; local collection failed or timed out.' > "$stage/pane.__backlog__"
-          print 'Memory snapshot unavailable; local collection failed or timed out.' > "$stage/pane.__memory__"
           print 'Worktree snapshot unavailable; local collection failed or timed out.' > "$stage/pane.__worktrees__"
-          rm -f "$stage/memory.count" "$stage/backlog.count" "$stage/backlog/live.json"
+          rm -f "$stage/backlog.count" "$stage/backlog/live.json"
         fi
         wait "$local_pid" 2>/dev/null
         _ops_local_publish "$c" "$stage"
@@ -831,8 +738,6 @@ _ops_cache_start() {
   cp "$_OPS_CACHE/menu.gen" "$_OPS_CACHE/menu.seen"
   _ops_cache_build "$_OPS_CACHE" >/dev/null 2>&1 </dev/null &!
   typeset -g _OPS_BUILDER=$!
-  _ops_chain_watch "$_OPS_CACHE" >/dev/null 2>&1 </dev/null &!
-  typeset -g _OPS_CHAINER=$!
   _ops_mq_watch "$_OPS_CACHE" >/dev/null 2>&1 </dev/null &!
   typeset -g _OPS_MQER=$!
   _ops_tokens_watch "$_OPS_CACHE" >/dev/null 2>&1 </dev/null &!
@@ -873,7 +778,7 @@ _ops_stop_tree() {
 
 _ops_cache_stop() {
   local job
-  for job in $_OPS_BUILDER $_OPS_CHAINER $_OPS_MQER $_OPS_TOKENER $_OPS_LOADER $_OPS_EINSTEINER $_OPS_BACKLOGGER $_OPS_STATER; do _ops_stop_tree "$job"; done
+  for job in $_OPS_BUILDER $_OPS_MQER $_OPS_TOKENER $_OPS_LOADER $_OPS_EINSTEINER $_OPS_BACKLOGGER $_OPS_STATER; do _ops_stop_tree "$job"; done
   # kill only signals: a watch's last write can land while rm walks the folder ("Directory not empty"), so retry
   local -i i
   if [[ -n $_OPS_CACHE && -d $_OPS_CACHE ]]; then
@@ -882,7 +787,7 @@ _ops_cache_stop() {
   [[ -n $_OPS_STATE_IN ]] && exec {_OPS_STATE_IN}>&-
   [[ -n $_OPS_STATE_OUT ]] && exec {_OPS_STATE_OUT}>&-
   typeset -g _OPS_STATER='' _OPS_STATE_IN='' _OPS_STATE_OUT=''
-  typeset -g _OPS_BUILDER='' _OPS_CHAINER='' _OPS_MQER='' _OPS_TOKENER='' _OPS_LOADER='' _OPS_EINSTEINER='' _OPS_BACKLOGGER='' _OPS_CACHE=''
+  typeset -g _OPS_BUILDER='' _OPS_MQER='' _OPS_TOKENER='' _OPS_LOADER='' _OPS_EINSTEINER='' _OPS_BACKLOGGER='' _OPS_CACHE=''
   return 0
 }
 
@@ -1262,148 +1167,6 @@ _ops_drain_report() {
   ${=PAGER:-less -R} "$report"
 }
 
-# ── MEMORY: the memory loop (docs/MEMORY.md; the plugin's /memory-consolidate command) ──
-# _ops_memory_dir: the memory folder (claude-paths.mjs memory-dir); OPS_MEMORY_DIR points it elsewhere (the tests).
-_ops_memory_dir() { print -r -- "${OPS_MEMORY_DIR:-$(node "$ORBIT_HOME/plugin/lib/claude-paths.mjs" memory-dir "$ORBIT_MAIN")}"; }
-
-# _ops_memory: MEMORY's enter, the topic browser. Consolidate opens Claude on /memory-consolidate in a new tab; review
-# is read only; swap is the plugin's memory-swap.mjs, which asks you for a typed confirmation on this terminal. Nothing
-# here writes the memory folder itself: the index and the inbox change only through that swap
-# (memory-workflow-contract.test.mjs). The browser filters on typed text, so each action is a chord, never a bare
-# letter (BF-MV8PYLJ9WKRV): a ctrl chord, which every terminal delivers, and an alt chord, which needs Option sent as
-# alt (Ghostty's `macos-option-as-alt = left` makes only the left Option key alt; the right one typed ç into the
-# filter, BF-MV8ZQSFVSX1Y). Each ctrl chord triggers its alt binding (fzf's trigger, 0.65), so an action has one definition.
-_ops_memory() {
-  local c mem=$(_ops_memory_dir) src="source ${(q)OPS_DIR}/agents.zsh" view="sh ${(q)OPS_DIR}/ops_view.sh"
-  c=$(mktemp -d "${TMPDIR:-/tmp}/ops-memory.XXXXXX") || return 1
-  node "$OPS_DIR/memory_view.mjs" snapshot --dir "$mem" --repo "$ORBIT_MAIN" > "$c/snapshot.json" || { rm -rf "$c"; return 1; }
-  print loaded > "$c/lens"
-  _ops_memory_rows "$c" >/dev/null
-  if command -v fzf >/dev/null; then
-    { cat "$c/rows" | ops_fzf --title memory --prompt memory --header="$(<"$c/header")" --size wide \
-        --keys='enter read topic,ctrl-t alt-c consolidate,ctrl-v alt-r review,ctrl-s alt-s swap,tab next lens,shift-tab previous lens,ctrl-r rescan,esc back' \
-        --preview="$view task ${(q)c} {1} \$FZF_PREVIEW_COLUMNS || node ${(q)OPS_DIR}/memory_view.mjs preview --snapshot ${(q)c}/snapshot.json --id {1} --width \$FZF_PREVIEW_COLUMNS" -- \
-        --delimiter=$'\t' --with-nth=3.. --nth=2 --no-sort \
-        --bind="enter:execute($src; _ops_memory_open ${(q)c} {1})" \
-        --bind="tab:transform:$view lens ${(q)c} next || { $src; _ops_memory_rows ${(q)c} next; }" \
-        --bind="shift-tab:transform:$view lens ${(q)c} prev || { $src; _ops_memory_rows ${(q)c} prev; }" \
-        --bind="resize:transform:$src; _ops_memory_rows ${(q)c}" \
-        --bind="ctrl-r:transform:$src; _ops_memory_rows ${(q)c} refresh" \
-        --bind="alt-c:execute($src; _ops_memory_consolidate)+transform($src; _ops_memory_rows ${(q)c} refresh)" \
-        --bind="ctrl-t:trigger(alt-c)" \
-        --bind="alt-r:execute($src; _ops_memory_review)" \
-        --bind="ctrl-v:trigger(alt-r)" \
-        --bind="alt-s:execute($src; _ops_memory_swap ${(q)c})+transform($src; _ops_memory_rows ${(q)c} refresh)" \
-        --bind="ctrl-s:trigger(alt-s)"; } >/dev/null
-  else
-    cat "$c/header" "$c/rows"
-    local what
-    _ops_vared "${OPS_BOLD}consolidate, review or swap:${OPS_RESET} " || { rm -rf "$c"; ops_result cancelled; return 0; }
-    what=$REPLY
-    case $what in
-      consolidate) _ops_memory_consolidate ;;
-      review) _ops_memory_review ;;
-      swap) _ops_memory_swap ;;
-    esac
-  fi
-  rm -rf "$c"
-  return 0
-}
-
-# _ops_memory_rows <cache> [next|prev|refresh]: a draw (memory_view.mjs draw) into the view's temporary cache, the
-# only thing written: every lens (rows.<lens>, header.<lens>, their order in lenses) and every row's preview at the
-# pane's width (preview.<id>, pwidth) beside the lens on screen (lens, rows, header), then the actions that show it.
-# tab, shift-tab and the preview serve those files with sh (ops_view.sh lens and task; the budgets in docs/OPS-MENU.md,
-# tests/ops-memory-view.test.mjs) and run this only as their fallback, for a file the draw did not leave; the first
-# draw, a resize, ctrl-r (refresh: a new snapshot first) and the actions' redraws run it. A swap can remove the
-# Proposal lens: the draw normalises it back to Loaded.
-_ops_memory_rows() {
-  local c=$1 step=$2 lens mem=$(_ops_memory_dir) width=${FZF_COLUMNS:-${COLUMNS:-80}}
-  local -a how=()
-  if [[ $step == refresh ]]; then
-    node "$OPS_DIR/memory_view.mjs" snapshot --dir "$mem" --repo "$ORBIT_MAIN" > "$c/snapshot.next" || return 1
-    mv "$c/snapshot.next" "$c/snapshot.json"
-  elif [[ $step == next || $step == prev ]]; then how=(--step "$step")
-  fi
-  [[ -r $c/lens ]] && lens=$(<"$c/lens")
-  node "$OPS_DIR/memory_view.mjs" draw --snapshot "$c/snapshot.json" --cache "$c" --lens "${lens:-loaded}" --cols "$width" "${how[@]}" >/dev/null || return 1
-  print -r -- "transform-header(cat ${(q)c}/header)+reload-sync(cat ${(q)c}/rows)+refresh-preview"
-}
-
-# Enter opens the complete cached topic in a read-only viewer, back to the same lens on esc.
-_ops_memory_open() {
-  local c=$1 id=$2 width=${FZF_COLUMNS:-${COLUMNS:-80}}
-  (( width > 0 )) || width=80
-  width=$(( width > 16 ? width - 6 : 10 ))
-  # Node must not save terminal modes before fzf goes raw; errors still reach the terminal.
-  { node "$OPS_DIR/memory_view.mjs" full --snapshot "$c/snapshot.json" --id "$id" --width "$width" </dev/null 2> >(cat >&2) |
-      ops_fzf --title 'memory topic' --mode view --keys='esc q enter or ← back' -- \
-        --no-sort --bind='enter:abort,q:abort,left:abort'; } >/dev/null
-  return 0
-}
-
-# _ops_memory_consolidate: a Claude session on /memory-consolidate, unchanged, in a new tab in the main checkout.
-# While a proposal already waits it starts no second run: one line names the swap and review keys, then it waits for
-# a key so the line outlives fzf's redraw after execute (BF-MV8ZQSFVSX1Y: it re-printed the whole review here, which
-# the browser drew over at once, so the key looked dead). Without a terminal (the tests) it does not wait.
-_ops_memory_consolidate() {
-  local mem=$(_ops_memory_dir) k
-  if [[ -f $mem/MEMORY.proposed.md ]]; then
-    print -P "${OPS_WARN}A proposal is already waiting: swap it in (ctrl-s or alt-s) or review it (ctrl-v or alt-r) before consolidating again.${OPS_RESET}"
-    if [[ -t 0 ]]; then print -n -- "  ${OPS_DIM}press any key for the browser${OPS_RESET}"; read -s -k 1 k; print; _ops_drain; fi
-    ops_result 'proposal waiting: swap or review it'; return 0
-  fi
-  _agent_tab claude "$ORBIT_MAIN" "🧠 memory-consolidate" "claude /memory-consolidate" || { ops_result 'no tab opened'; return 1; }
-  print "a /memory-consolidate session opened in a new tab; it writes only the three proposal files"
-  ops_result 'consolidation started'
-}
-
-# _ops_memory_review [--plain]: the waiting proposal, read only: its summary, then the diff of the proposed index
-# against MEMORY.md. In a terminal with fzf it opens as a viewer. The summary is Markdown, drawn by markdown_view.mjs
-# at the viewer's width.
-_ops_memory_review() {
-  local mem=$(_ops_memory_dir)
-  if [[ ! -f $mem/MEMORY.proposed.md ]]; then
-    print "No proposal is waiting in ${mem/#$HOME/~}: run consolidate first."
-    ops_result 'no proposal waiting'; return 0
-  fi
-  _ops_memory_proposal() {
-    print -P "${OPS_BOLD}MEMORY.proposed.summary.md${OPS_UNDIM}"
-    node "$OPS_DIR/markdown_view.mjs" "$mem/MEMORY.proposed.summary.md" --width $(( COLUMNS > 24 ? COLUMNS - 4 : 80 )) 2>/dev/null
-    print -P "\n${OPS_BOLD}diff MEMORY.md MEMORY.proposed.md${OPS_UNDIM}"; diff -u "$mem/MEMORY.md" "$mem/MEMORY.proposed.md"
-    return 0
-  }
-  if [[ $1 == --plain || ! -t 1 ]] || ! command -v fzf >/dev/null; then _ops_memory_proposal
-  else
-    local -x FORCE_COLOR=${FORCE_COLOR-1}   # the summary reaches the viewer through a pipe
-    # Detach the producer from the terminal: markdown_view.mjs restores its stdin's modes on exit, under the live view
-    # otherwise (BF-MVRMUA1PVTPB, as T-MVKEMZVU3KWT did for ACTIVITY). Its stderr is already /dev/null.
-    { _ops_memory_proposal </dev/null | ops_fzf --title 'memory proposal' --mode view --keys='o open file,esc q enter or ← back' -- \
-        --no-sort --bind='enter:abort,q:abort,left:abort' \
-        --bind="o:transform-header:node ${(q)OPS_DIR}/open_file.mjs --bar --memory-root ${(q)mem} ${(q)mem}/MEMORY.proposed.summary.md"; } >/dev/null   # braced like _wt_view's: esc must not end ops
-  fi
-  ops_result 'reviewed the proposal'
-}
-
-# _ops_memory_swap: the plugin's memory-swap.mjs on this terminal. It checks the inbox snapshot, the strict lint and
-# the archive targets, then reads your typed confirmation from the terminal (never stdin), so an agent cannot run it.
-_ops_memory_swap() {
-  setopt localoptions pipefail
-  local c=$1 refusal rc=0 message
-  refusal=$(mktemp "${TMPDIR:-/tmp}/ops-memory-swap.XXXXXX") || return 1
-  node "$ORBIT_HOME/plugin/scripts/memory-swap.mjs" --dir "$(_ops_memory_dir)" 2>&1 | tee "$refusal" || rc=$?
-  # Keep the refusal after fzf redraws, while tee shows live work before the terminal prompt.
-  local lines=$(awk '/^memory-swap:/ && !/^memory-swap: preflight ok/' "$refusal")
-  print -r -- "$lines" > "$refusal"
-  message=$(head -n 1 "$refusal")
-  if [[ -n $c ]]; then
-    if (( rc )); then cp "$refusal" "$c/swap-refusal"; else rm -f "$c/swap-refusal"; fi
-  fi
-  rm -f "$refusal"
-  if (( rc )); then ops_result "${message:-not swapped}"; return 1; fi
-  ops_result 'swapped the proposal in'
-}
-
 # _ops_backlog: BACKLOG. The view on Ready to dispatch (backlog.zsh), then Claude in the background or Codex in
 # a new tab, exactly as the task command does.
 _ops_backlog() {
@@ -1449,7 +1212,6 @@ ops() {
           --keys="$(sh ${(q)OPS_DIR}/ops_view.sh keys $(_ops_list_width) $help)" \
           --preview="sh ${(q)OPS_DIR}/ops_view.sh pane ${(q)_OPS_CACHE} {1}" -- \
           --delimiter=$'\t' --with-nth=2.. --no-sort --track --id-nth=1 --bind="$binds" \
-          --bind="$(_wt_preview_scroll_bindings "$_OPS_CACHE/scroll.programs" __batch__)" \
           --bind="every($_OPS_TICK):bg-transform:sh ${(q)OPS_DIR}/ops_view.sh tick ${(q)_OPS_CACHE} {1} {*f}" \
           --bind="u:transform:source ${(q)OPS_DIR}/agents.zsh; _ops_toggle_unavailable ${(q)_OPS_CACHE} {1} \"\$FZF_POS\" {*f}" \
           --bind="a:execute(source ${(q)OPS_DIR}/agents.zsh; _ops_activity)" \
@@ -1472,7 +1234,6 @@ ops() {
         if [[ -n $attention_target ]]; then _wt_agent_go '' "$attention_target"
         else print 'Attention snapshot unavailable; refresh and use its existing terminal.'; fi ;;
       __for_you_mq__) _ops_mq_view ;;
-      __for_you_memory__) _ops_run MEMORY _ops_memory ;;
       __pull__) _ops_run "PULL $ORBIT_BASE" _ops_pull ;;
       __update__) _ops_run "UPDATE Orbit" "$ORBIT_HOME/bin/orbit" update ;;
       __rollback__) _ops_run "ROLL BACK Orbit" _ops_rollback ;;
@@ -1483,9 +1244,7 @@ ops() {
       __mint__) _ops_run MINT _wt_mint ;;
       __backlog__) _ops_run BACKLOG _ops_backlog ;;
       __refresh__) _ops_run REFRESH _ops_refresh ;;
-      __batch__) _wt_batch ;;
       __mq__) _ops_mq_view ;;   # a viewer too: it refreshes itself until esc
-      __memory__) _ops_run MEMORY _ops_memory ;;
       __diagrams__) _ops_diagrams_view ;;   # a viewer: c runs the check, Enter renders and opens one
       __unblock__) _ops_unblock_view ;;
       __drain__|__for_you_drain__) _ops_drain_view ;;   # a viewer: starting a drain asks first, and STOP asks too

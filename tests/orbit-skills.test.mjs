@@ -87,10 +87,9 @@ test('skill commands run in an adopted scratch project and its criteria cover ev
   // Each command mentioned by the skill has an actual invocation here; adding one requires proof.
   const commands = new Set([...body.matchAll(/`(orbit [^`]+)`/g)].map(m => m[1]));
   assert.deepEqual([...commands].sort(), ['orbit backlog lint', 'orbit backlog lint --run-checks <id>', 'orbit backlog list', 'orbit backlog new "<title>"',
-    'orbit backlog ready <id>', 'orbit config get backlog.dir', 'orbit memory inbox-add', 'orbit yolo rules'].sort());
+    'orbit backlog ready <id>', 'orbit config get backlog.dir', 'orbit yolo rules'].sort());
   assert.equal(orbit('config', 'get', 'backlog.dir'), 'backlog');
   orbit('yolo', 'rules');
-  orbit('memory', 'inbox-add', '--help');
   orbit('backlog', 'list');
   let strengthTask;
   for (const kind of KINDS) {

@@ -639,8 +639,6 @@ export function atLimit(p) {
     return { outcome: 'stops', text: 'then stops' };
   }
   if (p.name === 'claude-plan' || p.name === 'claude') return { outcome: 'stops', text: 'then stops' };
-  // A spent Jev allowance draws on TypeSafe's prepaid credits; the router routes around any other spent paid limit.
-  if (p.name === 'jev') return { outcome: 'credits', text: 'then credits' };
   if (ROUTER_PROVIDERS.has(p.name)) return { outcome: 'falls-back', text: 'then subscriptions' };
   return { outcome: 'unknown', text: '' };
 }
@@ -784,23 +782,6 @@ function wrap(text, width) {
   return out;
 }
 
-const JEV_COLOR = { ok: '32', cooldown: '33', timeout: '33', disabled: 'dim' };
-/** The `jev:` line's parts, one group per backend with a record (docs/GATES.md): state, why and how long ago. No record, no line. */
-function jevLine(states, now) {
-  const rows = Object.entries(states ?? {});
-  if (!rows.length) return null;
-  const parts = [['jev: ', '']];
-  rows.forEach(([name, r], i) => {
-    const at = toMs(r.at), until = toMs(r.until);
-    if (i) parts.push([' · ', 'dim']);
-    if (rows.length > 1) parts.push([`${name} `, '']);
-    parts.push([String(r.state), JEV_COLOR[r.state] ?? 'fail']);
-    const words = [until && until > now ? `until ${when(until, now)}` : '', r.cause ?? '', r.snapshot ?? '', isNum(at) ? `${age(Math.max(0, now - at))} ago` : ''].filter(Boolean);
-    if (words.length) parts.push([` ${words.join('  ')}`, 'dim']);
-  });
-  return parts;
-}
-
 /**
  * The pane: each provider a header (level mark, title, state, and a stale reading's age) and a line per window,
  * a blank line between providers, then the legend. A window with a percentage has a bar, one width for the whole
@@ -874,8 +855,6 @@ export function renderPane(data, { width = 80, now = Date.now(), about = false }
     }
   });
   out.push('');
-  const jev = jevLine(data.jev, now);
-  if (jev) { line(...jev); out.push(''); }
   // the legend: what the colours mean, then the machine file where it fits
   const where = ` · ${data.config ?? 'tokens.json'}`;
   const legend = `yellow from ${warn}%, amber from ${stop}%`;

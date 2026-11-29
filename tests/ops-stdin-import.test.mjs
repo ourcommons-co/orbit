@@ -105,9 +105,9 @@ test('stranded_tasks: CLI reports an unreadable repository instead of an empty s
 test('for_you: file entry still renders its cached-source fallback', t => {
   const { root, run } = fixture(t);
   const before = snapshot(root);
-  const result = run([fileURLToPath(moduleURL('for_you')), 'source-pane', root, '__memory__']);
+  const result = run([fileURLToPath(moduleURL('for_you')), 'source-pane', root, '__keep_awake__']);
   assert.equal(result.status, 0, result.stderr || String(result.error));
   assert.equal(result.stderr, '');
-  assert.match(result.stdout, /Memory snapshot unavailable/);
+  assert.match(result.stdout, /Local snapshot unavailable/);
   assert.deepEqual(snapshot(root), before);
 });

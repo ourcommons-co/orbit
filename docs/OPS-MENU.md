@@ -73,7 +73,7 @@ launching it; validation does not require installing a development checkout.
 
 | Intent | Menu or command | What happens |
 |---|---|---|
-| Bring the project base current | PULL | Fetch, then fast-forward a clean main checkout. This does not update Orbit itself. |
+| Bring the project base current | PULL | Fetch, then fast-forward a clean main checkout (stops flashing when `orbit maintain` is actively scheduled and enrolled for the project). This does not update Orbit itself. |
 | Bring Orbit's tools current | UPDATE Orbit | Appears while the installed copy is behind origin. Enter runs `orbit update`; local changes or commits point to AGENTS.md's recovery steps. |
 | Take Orbit's tools back a version | ROLL BACK Orbit | Appears beside UPDATE when an eligible version older than the installed copy's exists. Enter asks first, then runs `orbit update --to <that version>`. |
 | Inspect/open existing work | WORKTREES / `wt map`; `wt` to open | Enter locates a live agent; `r` resumes idle work, `R` starts fresh. `c` cleans; `n` previews cleanup. |
@@ -81,12 +81,11 @@ launching it; validation does not require installing a development checkout.
 | Create a task | MINT / `wt mint` | Name, optional description, then an interview; the session asks for landing consent. |
 | Dispatch work | BACKLOG / `task` | Tab/shift-tab changes lens, typing filters, Enter opens the full task view; `d` there selects an agent. In-flight work is continued or its holder identified. |
 | Close stale backlog rows | REFRESH | Runs the project's refresh command, when configured. On the built-in backlog, `ops/backlog_refresh.mjs`: pick closable (IN_REVIEW, every AC done) and unblockable (BLOCKED, every dependency DONE) rows, confirm once, and it applies them on `chore/refresh-<YYYY-MM-DD>` and lands one backlog-only close-out PR. With `--propose`, an advisory proposal step offers drafted summaries, criteria and edges to accept one by one. |
-| Inspect programs and batch runs | PROGRAMS / `wt chain --browse` | Programs are retired; **Program status**, **Run history**, and live batch tiles remain. Use **DRAIN** / `orbit drain` for a set of tasks, with the project’s own `drain.grant`. Ctrl-r refreshes; back keys leave without a toast. |
+| Inspect historical programs and batch runs | `wt chain --browse` | Programs are retired from Ops; historical **Program status** and **Run history** remain inspectable from the CLI. Use **DRAIN** / `orbit drain` for a set of tasks, with the project’s own `drain.grant`. |
 | Inspect PR flow | MERGE QUEUE | The project's advisory, queue and lock; Enter opens the live view. |
 | Inspect account limits | TOKENS | Read model and GitHub budgets; Enter opens the live provider view. |
 | Inspect backlog holds | UNBLOCK | Read the ranked queue, preview a dry run, or start /unblock. |
 | Inspect machine load | LOAD | Read memory, CPU, GPU and process headroom; Enter opens the live machine view. |
-| Curate memory | MEMORY | Consolidate opens a proposal session; review reads it; swap requires the operator's typed confirmation. |
 | Recover an unlanded task | NOT LANDED / `wt stranded` | `r` resumes selected work; BACKLOG's stranded rows use `ctrl-o`. No push or merge is authorized by resuming. |
 | Switch yolo mode | YOLO / `orbit yolo on\|off` | The row reads `🔥 YOLO · on` or `· off`. Enter switches it off at once, or on after a typed `y`. Reads `· not allowed here` until the repository allows yolo (`yolo` in `.orbit/config.json`). |
 | Use the shell / inspect past actions | TERMINAL or Esc / `a` | Exit the menu, or open activity by project and inspect the full retained output of an action. Type `ops` to return. |
@@ -242,8 +241,8 @@ cost no attention between actions.
 |---|---|---|
 | 1 | HOME | Permanent project home base (what needs you, backlog, agents, systems), selected on a fresh Ops open |
 | — | FOR YOU | Attention rows below HOME; omitted when empty |
-| 2 | WORK | BACKLOG, MINT, SEEDLING, EINSTEIN, ARISTOTLE, MORSE, PROGRAMS, DRAIN, UNBLOCK |
-| 3 | MAINTAIN | PULL, WORKTREES, MERGE QUEUE, REFRESH, MEMORY, DIAGRAMS, conditional NOT LANDED, UPDATE and ROLL BACK |
+| 2 | WORK | BACKLOG, MINT, SEEDLING, EINSTEIN, ARISTOTLE, DRAIN, UNBLOCK |
+| 3 | MAINTAIN | PULL, WORKTREES, MERGE QUEUE, REFRESH, DIAGRAMS, conditional NOT LANDED, UPDATE and ROLL BACK |
 | 4 | CONFIG | TOKENS, LOAD, KEEP AWAKE, TERMINAL, YOLO |
 
 Press `1` to select HOME without running an action; Enter on HOME keeps the overview
@@ -257,8 +256,7 @@ whose previews name missing configuration. Those rows cannot execute.
 
 NOT LANDED appears only for stranded tasks; UPDATE only when the installed Orbit
 copy is behind; ROLL BACK only when an eligible version older than the installed copy's is known. YOLO appears after its cached status is read, including where it is
-not allowed. Existing project capability guards still apply. PROGRAMS remains
-inspectable for existing runs even without `chain.plans`. MORSE needs `morse.enabled` ("Morse" below).
+not allowed. Existing project capability guards still apply.
 
 The centred wordmark has no checkout subtitle. PULL carries the configured base,
 origin/base counts and home-relative checkout path. Dividers use bold info (FOR YOU

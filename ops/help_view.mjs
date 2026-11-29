@@ -11,17 +11,16 @@ export const glossary = JSON.parse(readFileSync(new URL('../docs/GLOSSARY.json',
 const actionTerms = {
   __home__: 'HOME',
   __pull__: 'PULL', __worktrees__: 'WORKTREES', __brainstorm__: 'SEEDLING', __mint__: 'MINT',
-  __backlog__: 'BACKLOG', __refresh__: 'REFRESH', __terminal__: 'TERMINAL', __batch__: 'PROGRAMS',
-  __mq__: 'MERGE QUEUE', __memory__: 'MEMORY', __tokens__: 'TOKENS', __load__: 'LOAD', __keep_awake__: 'KEEP AWAKE',
+  __backlog__: 'BACKLOG', __refresh__: 'REFRESH', __terminal__: 'TERMINAL',
+  __mq__: 'MERGE QUEUE', __tokens__: 'TOKENS', __load__: 'LOAD', __keep_awake__: 'KEEP AWAKE',
   __unblock__: 'UNBLOCK', __einstein__: 'EINSTEIN', __stranded__: 'NOT LANDED', __yolo__: 'YOLO', __update__: 'UPDATE', __rollback__: 'UPDATE',
   __aristotle__: 'ARISTOTLE', __drain__: 'DRAIN', __diagrams__: 'DIAGRAMS',
-  __for_you_mq__: 'MERGE QUEUE', __for_you_memory__: 'MEMORY', __for_you_drain__: 'DRAIN',
+  __for_you_mq__: 'MERGE QUEUE', __for_you_drain__: 'DRAIN',
 };
 
 /** Semantic owner, never a dynamic agent ID or a divider masquerading as a glossary term. */
 export function termForAction(id = '') {
   if (isSeparator(id)) return null;
-  if (id.startsWith('__for_you_morse_')) return 'MORSE';
   if (id.startsWith('__for_you_agent_')) return 'Agent Deck';
   return actionTerms[id] ?? (glossary.terms.some(t => t.term === id) ? id : null);
 }
@@ -45,15 +44,10 @@ export function keyEntries() {
     ['↑↓ / home / end', 'Move between actions', 'Agent Deck'],
     ['enter', 'HOME stays in Ops; actions run; FOR YOU agents jump to their terminal', 'Agent Deck'],
     ['u', 'Show or hide unavailable actions', 'Agent Deck'], ['a', 'Recent activity', 'Agent Deck'],
-    ['y', 'Copy a FOR YOU Morse question\'s text, or the row\'s command', 'MORSE'],
+    ['y', 'Copy the row\'s command', 'Agent Deck'],
     ['p', 'Pretype the row\'s command at the prompt (nothing runs)', 'Agent Deck'],
     ['?', 'keys & glossary', 'Agent Deck'], ['esc', 'Return to the Ops shell', 'TERMINAL'],
   ].map(([key, action, term]) => ({ group: 'ops', key, action, term })));
-  entries.push(...[
-    ['shift-up', 'Scroll preview up'], ['shift-down', 'Scroll preview down'],
-    ['shift-page-up', 'Previous preview page'], ['shift-page-down', 'Next preview page'],
-    ['ctrl-home', 'Preview top'], ['ctrl-end', 'Follow preview bottom'], ['mouse wheel', 'Scroll preview'],
-  ].map(([key, action]) => ({ group: 'ops', key, action, term: 'PROGRAMS' })));
   entries.push(...backlogKeys.map(([key, action, term]) => ({ group: 'task', key, action, term })),
     ...[['d (full view)', 'Dispatch or continue the open task'], ['o (full view)', 'Open task file'],
       ['esc / ← (full)', 'Back to the task list']].map(([key, action]) => ({ group: 'task', key, action, term: 'BACKLOG' })));

@@ -523,8 +523,7 @@ Orbit's Antigravity plugin (`plugin/antigravity/orbit/`) provides `SessionStart`
 hooks for `.codex` project controls and installed-copy/rule-bypass guards in worker homes.
 Session identity is the `conversation_id` the stream names, recorded in run.json. Yolo applies through
 `plugin/lib/autonomy.mjs`'s `--dangerously-skip-permissions`, and the pinned dispatch refuses where yolo is off. The
-brief carries Orbit's rules; whether `agy` reads AGENTS.md itself is not checked. Morse's row
-(`MORSE_CAPABILITIES.antigravity`) covers `discover` and `evidence` only ([MORSE.md](MORSE.md#antigravity)).
+brief carries Orbit's rules; whether `agy` reads AGENTS.md itself is not checked (see [MORSE.md](MORSE.md) for the retired Morse capability table).
 
 [tests/antigravity-adapter.test.mjs](../tests/antigravity-adapter.test.mjs) drives the adapter against a fixture
 `agy`; the pinned dispatch is in [tests/dispatch-headless.test.mjs](../tests/dispatch-headless.test.mjs). None of it

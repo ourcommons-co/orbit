@@ -217,26 +217,6 @@ test('AC3 audio authorization, stop/replacement and exit drive real worker/playe
   await assert.rejects(audio.request({session:session.id,sequence:4,action:'stop'}),/closed/);
 });
 
-test('AC4 memory finish validates, retains a refusal, recovers once and never edits consolidated memory', async t => {
-  const {m,session,root,home,env}=await prepared(t), memory=join(root,'memory');mkdirSync(memory);
-  // The inbox initializes a git repository; the host strips inherited GIT_* settings.
-  writeFileSync(join(home,'.gitconfig'),'[user]\nname = Aristotle fixture\nemail = aristotle@example.invalid\nuseConfigOnly = true\n[commit]\ngpgsign = false\n');
-  writeFileSync(join(memory,'MEMORY.md'),'# Existing index\n');
-  const proposal=join(session.output,'memory-lesson.md');writeFileSync(proposal,'invalid');
-  assert.throws(()=>m.finishSession(session,{finish:true,env,memoryDir:memory}),/memory proposal invalid/);
-  const valid='---\nname: Boundary lesson\ndescription: Remember the exact learner question\nmetadata:\n  type: episodic\n---\n\nKeep the source citation.\n';
-  writeFileSync(proposal,valid);
-  const refused=join(root,'refuse');writeFileSync(refused,'#!/bin/sh\necho unavailable >&2\nexit 2\n',{mode:0o755});
-  assert.throws(()=>m.finishSession(session,{finish:true,env,memoryDir:memory,orbit:refused}),/inbox refused/);
-  assert.equal(JSON.parse(readFileSync(join(session.host,'finish.json'))).state,'pending');
-  const saved=m.finishSession(session,{finish:true,env,memoryDir:memory});
-  assert.equal(saved.state,'finished');assert.equal(saved.published.length,1);
-  const inbox=readFileSync(join(memory,'MEMORY.inbox.md'),'utf8');
-  assert.deepEqual(m.finishSession(session,{finish:true,env,memoryDir:memory}),saved);
-  assert.equal(readFileSync(join(memory,'MEMORY.inbox.md'),'utf8'),inbox);
-  assert.equal(readFileSync(join(memory,'MEMORY.md'),'utf8'),'# Existing index\n');
-});
-
 test('AC5 newest note, unresolved pointers, three-note and byte caps preserve archives and quizzes', async t => {
   const {m,session}=await prepared(t);
   for(let i=0;i<5;i++) {
@@ -307,20 +287,6 @@ test('AC1 proposal authority rejects a replaced ancestor instead of following it
   rmSync(sessions,{recursive:true});symlinkSync(other,sessions);mkdirSync(join(other,session.id));
   assert.throws(()=>m.createTools(session)('propose',{name:'note.md',markdown:'escape'}),/symlink|changed/);
   assert.equal(existsSync(join(other,session.id,'note.md')),false);
-});
-
-test('AC4 publication recovery freezes validated bytes before an inbox failure', async t => {
-  const {m,session,root,env}=await prepared(t),memory=join(root,'memory');mkdirSync(memory);
-  const file=join(session.output,'memory-lesson.md');
-  const original='---\nname: Original lesson\ndescription: Original evidence\nmetadata:\n  type: episodic\n---\n\nOriginal bytes.\n';writeFileSync(file,original);
-  const refused=join(root,'refuse');writeFileSync(refused,'#!/bin/sh\nexit 2\n',{mode:0o755});
-  assert.throws(()=>m.finishSession(session,{finish:true,env,memoryDir:memory,orbit:refused}),/inbox refused/);
-  writeFileSync(file,original.replace('Original bytes.','Changed after validation.'));
-  const result=m.finishSession(session,{finish:true,env,memoryDir:memory});
-  const {readdirSync}=await import('node:fs');
-  const topic=readdirSync(memory).find(x=>x.startsWith('aristotle-'));
-  assert.equal(readFileSync(join(memory,topic),'utf8'),original);
-  assert.equal(result.state,'finished');
 });
 
 test('AC4 finished handbacks still reject changed identity and future or invalid timestamps', async t => {
@@ -394,16 +360,6 @@ test('AC2 launcher leaves a real parent transcript, git worktree lock and reposi
   assert.notEqual(result.session,'parent-1');assert.equal(result.events[0].cwd,session.neutral);
   assert.equal(readFileSync(transcript,'utf8'),parentText);
   assert.deepEqual({trees:git('worktree','list','--porcelain'),head:git('rev-parse','HEAD'),status:git('status','--porcelain'),code:readFileSync(join(wt,'code.md'),'utf8')},before);
-});
-
-test('AC4 neutral host publishes to the project memory inbox, never neutral-directory memory', async t => {
-  const {m,session,env}=await prepared(t);
-  const {projectSlug}=await import('../plugin/lib/claude-paths.mjs');
-  const expected=join(session.home,'.claude','projects',projectSlug(session.main),'memory');mkdirSync(expected,{recursive:true});
-  writeFileSync(join(session.output,'memory-target.md'),'---\nname: Project lesson\ndescription: A project boundary fact\nmetadata:\n  type: episodic\n---\n\nEvidence.\n');
-  m.finishSession(session,{finish:true,env});
-  assert.ok(existsSync(join(expected,'MEMORY.inbox.md')));
-  assert.equal(existsSync(join(session.home,'.claude','projects',projectSlug(session.neutral),'memory','MEMORY.inbox.md')),false);
 });
 
 test('AC4 an invalid profile is correctable before the finish package is frozen', async t => {
