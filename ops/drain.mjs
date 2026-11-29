@@ -82,6 +82,7 @@ import { publishRoutes } from './drain_routes.mjs';
 import { GEMINI_PROFILES, listRuns, pinnedProfileReady, runOver } from './dispatch_headless.mjs';
 import { checkWellScoped } from '../lib/task-readiness.mjs';
 import { quarantineClosure } from '../lib/tripwires.mjs';
+import { autoHarnesses } from '../lib/router/simple-router.mjs';
 
 // SIGHUP is a closed terminal tab; use the same signals for setup and cleanup.
 const DRAIN_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
@@ -1085,7 +1086,7 @@ async function check(ctx, json) {
   if (!facts.scope) return refuse(`no task ${ctx.initiative} in the backlog or its archive`);
   const { states, order } = judge(ctx, facts, attempts, new Map());
   const grant = readGrant(ctx.main);
-  const harnesses = ctx.limits.provider === 'auto' ? ['claude', 'codex', 'mirror', 'antigravity'] : [ctx.limits.provider];
+  const harnesses = ctx.limits.provider === 'auto' ? autoHarnesses(ctx.env) : [ctx.limits.provider];
   const plan = {
     drain: ctx.id, initiative: facts.scope.initiative, state: ctx.dir, provider: ctx.limits.provider,
     ...(ctx.limits.profile ? { profile: ctx.limits.profile } : {}),

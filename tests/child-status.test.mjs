@@ -50,7 +50,6 @@ test('child status: a child that exited passes through unchanged, whatever its s
 const RAW_SPAWNS = {
   'adopt.test.mjs': [2, "availability probes, delays or best-effort cleanup"],
   'agent-deck-recovery.test.mjs': [2, "availability probes, delays or best-effort cleanup"],
-  'aristotle-bar.test.mjs': [2, "discarded setup results"],
   'aristotle.test.mjs': [4, "discarded setup results"],
   'autonomy-flags.test.mjs': [19, "availability probes, delays or best-effort cleanup; discarded setup results; output or pid only"],
   'autonomy.test.mjs': [3, "discarded setup results; stdout-only CLI runner"],

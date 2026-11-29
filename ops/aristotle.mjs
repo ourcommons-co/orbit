@@ -6,7 +6,6 @@
 //   orbit aristotle qualify [--codex] [--force]      run the live probe, write the receipt for review
 //   orbit aristotle finish --session <id> [--drop-answer]   repeat or complete a session's host finish
 //   orbit aristotle stop                            stop the live session's speech
-//   orbit aristotle bar|open|brake-manifest ...     the inline brake control (ops/aristotle_bar.mjs)
 //
 // With no PROFILE.md in <ideas>/aristotle/ the session is the baseline quiz; with one it is the chat; with
 // --brake it is a fresh session fed the host-built digest of that brake. Every launch is fresh: nothing is
@@ -323,7 +322,6 @@ const sessionFrom = (id, { env, home }) => {
 
 export async function main(argv, { env = process.env, input = process.stdin, output = process.stdout } = {}) {
   const [command, ...rest] = argv;
-  if (['bar', 'open', 'brake-manifest'].includes(command)) return (await import('./aristotle_bar.mjs')).main(argv, { env, output });
   const home = env.HOME ?? homedir();
   try {
     const named = ['qualify', 'finish', 'stop'].includes(command);

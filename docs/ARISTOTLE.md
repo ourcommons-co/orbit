@@ -80,79 +80,9 @@ landed base SHA, the diff stat, bounded recent transcript turns and pointers. Th
 safeguards failed the portable gate, so the fork remains a proposal: no `--resume`, `--fork-session` or
 Codex fork path exists, and none should be added until the full gate passes on qualified versions.
 
-## The inline control at a brake
+## The inline control at a brake (removed)
 
-**Live status:** the shipped split and launch scripts failed on Ghostty 1.4.0; see
-[Live qualification](#live-qualification) below. The following describes the intended, fixture-tested flow.
-
-`orbit aristotle open --provider <p> --parent-terminal <id> --transcript <path>` attaches a compact Ghostty
-split under an execution tab and runs the bar in it. The bar polls the parent's transcript by absolute path,
-shows 🧠 Aristotle only while a brake is current (Claude's pending AskUserQuestion, Codex's pending
-request_user_input, or a turn that completed on a question; arbitrary idle text is never a question), and
-one SGR press and release on the button writes the frozen manifest and opens a new tab running
-`orbit aristotle --brake <manifest>`. It launches once per brake: repeated clicks, a changed brake, a stale
-session and a destroyed parent tab cannot launch or answer the wrong parent. `open` is idempotent: it
-preserves a split that still exists (Agent Deck reusing the tab) and restores one when the parent tab was
-recreated. The split takes Ghostty's measured minimum height, three rows in the research window, rather than
-the one or two rows first hoped for; the bar renders into whatever height it gets. The control is
-provider-neutral and needs no Claude-only mod. Nothing starts the bar automatically yet; the Ops row
-opens a fresh teaching session without a parent brake.
-
-### Live qualification
-
-**2026-10-30: not qualified on Ghostty 1.4.0**, macOS 26.6.2 (25G83). The version came from:
-
-```sh
-/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' /Applications/Ghostty.app/Contents/Info.plist
-```
-
-The run used the unchanged `bin/orbit` and `ops/aristotle_bar.mjs` at commit
-`7376b532005b292321191aa8bfc310febbae5dd7`, with the real `/usr/bin/osascript` and installed Ghostty.
-The execution process had no `GHOSTTY_TERMINAL_ID` or controlling terminal, so the parent was a disposable
-Ghostty window on a scratch adopted repository. Its transcript was a copy of
-`tests/fixtures/aristotle-brake-codex.jsonl` with the scratch repository as its cwd; no live provider or
-operator question was involved. [The observation record](research/aristotle-inline-bar-qualification.json)
-preserves the outcomes and their limits.
-
-The worktree's CLI ran this command with the disposable parent's actual terminal ID and absolute paths:
-
-```sh
-orbit aristotle open --provider codex --parent-terminal <id> --parent-session <session> --transcript <path> --worktree <scratch-repository>
-```
-
-It exited **1**. The parent lookup, `new_split:down` and `resize_split:down,10000` reached a new bottom split
-in the same tab. Reading both terminals' TTY sizes with `TIOCGWINSZ` measured **3 rows × 186 columns** for
-the split and **38 rows × 186 columns** for the parent. This agrees with the research's three-row minimum
-in this window; it is not a height guarantee for other windows. The script's `input text` did **not** start
-the bar, and no bar record was written. Its exact stderr was:
-
-```text
-aristotle open: osascript: 695:722: execution error: Ghostty got an error: Some parameter is missing for input text. (-1701)
-```
-
-To exercise one click independently, the unchanged `orbit aristotle bar` command was started manually in
-the surviving split, with the same parent, session and transcript and stderr captured to a scratch file.
-Setup used `input text … to terminal id …` followed by `send key "enter"`; this did not repair or rerun
-the failed `open` script. The bar's own render event reported 3 rows, 186 columns and `state: ready`.
-One left press/release was sent through Ghostty's mouse API at terminal-local pixel (20, 10), on the
-button. This was an API-generated click, not a physical mouse check. The bar wrote a frozen brake
-manifest, opened and selected a new tab titled `🧠 Aristotle · branch staging`, then emitted:
-
-```json
-{"event":"refused","reason":"launch failed: osascript: 257:284: execution error: Ghostty got an error: Some parameter is missing for input text. (-1701)"}
-```
-
-The launch tab remained a zsh shell: `input text` did **not** start the teaching session, no `launch`
-event was emitted, and the bar returned to `ready`. A separate inspection using a global `tab id`
-specifier failed with `47:49: execution error: Ghostty got an error: Can’t get tab id "<disposable-tab-id>". (-1728)`
-(only the generated ID is elided here); enumeration through windows and their tabs supplied the observations
-above. The manual bar was stopped with `q` and the disposable window was closed.
-
-Both shipped routes remain **not working in this live run**. Their scripts were left unchanged; the bar's
-fixture tests remain the only passing evidence for the complete orchestration. The fake
-`tests/fixtures/aristotle-ghostty.mjs` matches script fragments and does not validate Ghostty's required
-AppleScript parameters. The separate bugfix is **T-MVUWA6LTM8DF**. Provider qualification, physical clicking
-and attachment to the operator's existing execution tab were not tested here.
+The experimental Ghostty inline bar (`orbit aristotle open|bar|brake-manifest`, `ops/aristotle_bar.mjs`) failed live qualification on Ghostty 1.4.0 and has been removed so Aristotle remains a standalone, uncoupled manual tutor (`orbit aristotle [--codex] [--brake <manifest.json>]`). Historical qualification observations remain in `docs/research/aristotle-inline-bar-qualification.json`.
 
 ## Profile, notes and pruning
 
@@ -199,10 +129,7 @@ record does not support is a bug against Aristotle, not a score to average.
 ## Verification
 
 ```sh
-node --test tests/aristotle-brief.test.mjs tests/aristotle.test.mjs tests/aristotle-bar.test.mjs
+node --test tests/aristotle-brief.test.mjs tests/aristotle.test.mjs
 ```
 
-These run the brief renderer over fixture projects (with a backlog, without one, with a design map), the
-launcher as a child process on a scratch project with a fake provider, and the bar against a fake Ghostty.
-Live qualification of the provider, the Ghostty split orchestration and the Kokoro worker on a Mac stays
-separate from these fixtures.
+These run the brief renderer over fixture projects (with a backlog, without one) and the launcher as a child process on a scratch project with a fake provider. Live qualification of the provider and the Kokoro worker on a Mac stays separate from these fixtures.

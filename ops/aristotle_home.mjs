@@ -1,5 +1,4 @@
-// Where Aristotle keeps its per-machine state: the neutral directory, qualification receipts, live records and
-// the brake bars' records. Shared by the launcher (ops/aristotle.mjs) and the bar (ops/aristotle_bar.mjs).
+// Where Aristotle keeps its per-machine state: the neutral directory, qualification receipts, and live records.
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 

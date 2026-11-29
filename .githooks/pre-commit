@@ -15,4 +15,12 @@ if [ "$(git symbolic-ref --short -q HEAD)" = main ] && [ "${ORBIT_ALLOW_MAIN_COM
   echo "pre-commit: no commits on main; a change reaches it through a pull request. 'git switch -c <branch>' carries your staged changes over (AGENTS.md)." >&2
   exit 1
 fi
+if [ -n "${ORBIT_DISPATCH_RUN:-}" ] && [ "${ORBIT_ALLOW_PROTECTED_PATHS:-}" != 1 ]; then
+  blocked=$(git diff --cached --name-only | grep -E '^(\.githooks/|\.github/workflows/|plugin/lib/installed\.mjs$)' || true)
+  if [ -n "$blocked" ]; then
+    echo "pre-commit: unattended worker ($ORBIT_DISPATCH_RUN) cannot commit protected paths without ORBIT_ALLOW_PROTECTED_PATHS=1:" >&2
+    printf '%s\n' "$blocked" >&2
+    exit 1
+  fi
+fi
 exit 0
