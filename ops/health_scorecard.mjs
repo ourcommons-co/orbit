@@ -60,7 +60,7 @@ function readJsonLines(file) {
   return { rows, malformed };
 }
 
-function telemetryMetrics({ main, env }) {
+function telemetryMetrics({ main, env, reconciled = null }) {
   let all;
   try {
     const b = backlogOf(main, env);
@@ -78,13 +78,23 @@ function telemetryMetrics({ main, env }) {
       detail: e.message || 'backlog unavailable',
     };
   }
-  const closed = all.filter((r) => CLOSED.includes(r.status)).slice(-TELEMETRY_WINDOW);
+  const reconciledById = new Map();
+  for (const item of reconciled?.tasks ?? []) {
+    if (item?.id && item.actuals && typeof item.actuals === 'object') {
+      reconciledById.set(item.id, item.actuals);
+    }
+  }
+  const closed = all
+    .filter((r) => CLOSED.includes(r.status))
+    .sort((a, b) => String(a.created ?? '').localeCompare(String(b.created ?? '')) || String(a.id).localeCompare(String(b.id)))
+    .slice(-TELEMETRY_WINDOW);
   let complete = 0;
   let sharedSessionDuplicates = 0;
   const paidSessions = new Set();
 
   for (const row of closed) {
-    const a = row.actuals && typeof row.actuals === 'object' ? row.actuals : null;
+    const rawActuals = reconciledById.get(row.id) ?? row.actuals;
+    const a = rawActuals && typeof rawActuals === 'object' ? rawActuals : null;
     if (a && a.usage != null && a.pr != null && a.ci_attempts != null && a.outcome != null) {
       complete += 1;
     }
@@ -281,10 +291,10 @@ function socratesMetrics({ stateDir }) {
 /**
  * Compute a deterministic, zero-LLM BAU health scorecard from local project state.
  */
-export function computeHealthScorecard({ main, env = process.env, now = Date.now(), hygiene = null, stateDir = null } = {}) {
+export function computeHealthScorecard({ main, env = process.env, now = Date.now(), hygiene = null, stateDir = null, reconciled = null } = {}) {
   const at = typeof now === 'function' ? now() : now;
   const resolvedState = stateDir ?? stateDirOf(main, env);
-  const telemetry = telemetryMetrics({ main, env });
+  const telemetry = telemetryMetrics({ main, env, reconciled });
   const hygieneOut = hygieneMetrics({ env, now: at, hygiene });
   const drain = drainMetrics({ stateDir: resolvedState, now: at });
   const socrates = socratesMetrics({ stateDir: resolvedState });

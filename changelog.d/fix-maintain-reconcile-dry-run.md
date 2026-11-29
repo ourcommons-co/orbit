@@ -1,0 +1,1 @@
+- `orbit maintain --tick`'s daily telemetry pass now runs `reconcileBacklog` in read-only dry-run mode and feeds reconciled actuals into `<state>/health/scorecard.json` in memory without modifying tracked backlog files on the main checkout (so automatic `PULL` stays clean).
