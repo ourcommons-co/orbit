@@ -229,3 +229,58 @@ test('tick runs at most one daily reconcile + BAU health scorecard per UTC day a
   assert.equal(nextDay.scorecards[0].date, '2026-11-30');
   assert.equal(readFileSync(scorecardHistoryFile(stateDir), 'utf8').trim().split('\n').length, 2);
 });
+
+test('tick invokes reconcile in dryRun mode and leaves tracked backlog files clean for future automatic pulls', { skip: noZsh }, async t => {
+  const f = fixture(t);
+  const remote = join(f.dir, 'remote');
+  // Commit a tracked closed task with session actuals on origin/staging so the tick pulls it cleanly and reconciles it.
+  mkdirSync(join(remote, 'docs', 'backlog'), { recursive: true });
+  mkdirSync(join(remote, 'scripts'), { recursive: true });
+  writeFileSync(join(remote, 'scripts', 'backlog.sh'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  writeFileSync(join(remote, 'docs', 'backlog', 't-dryrun000001.md'), '---\nid: T-DRYRUN000001\ntitle: Closed task\ntype: T\nstatus: DONE\nowner: agent\ncreated: 2026-11-28\nactuals: { harness: codex, session: 00000000-0000-4000-8000-000000000001, usage: { input_tokens: 10, output_tokens: 5 } }\n---\n\nDone.\n');
+  f.git(remote, 'add', 'docs/backlog', 'scripts/backlog.sh');
+  f.git(remote, 'commit', '-qm', 'add tracked backlog task');
+  f.git(f.main, 'pull', '--ff-only');
+  adoptFixture(f.main, { backlog: true, adapter: false, chain: false, commands: {} });
+  f.on();
+
+  const seenOpts = [];
+  const spyReconcile = (b, opts) => {
+    seenOpts.push(opts);
+    return {
+      reconciled: 1,
+      scanned: 1,
+      dry_run: opts.dryRun,
+      tasks: [{
+        id: 'T-DRYRUN000001',
+        actuals: {
+          harness: 'codex',
+          session: '00000000-0000-4000-8000-000000000001',
+          usage: { input_tokens: 10, output_tokens: 5 },
+          pr: 99,
+          ci_attempts: 1,
+          outcome: 'accepted',
+          cost_attribution: 'subscription',
+        },
+      }],
+    };
+  };
+
+  const env = { ...f.env, ORBIT_HOME: root };
+  const res = await tick({ env, now: () => Date.parse('2026-11-29T10:00:00Z'), reconcile: spyReconcile });
+  assert.equal(seenOpts.length, 1);
+  assert.equal(seenOpts[0].dryRun, true, 'maintain tick must pass dryRun: true to reconcileBacklog');
+  assert.equal(res.scorecards[0].reconciled, true);
+  const card = readHealthScorecard(join(f.main, '.orbit'));
+  assert.equal(card.telemetry.completeness_pct, 100, 'in-memory reconciled actuals flow into scorecard');
+  assert.equal(f.git(f.main, 'status', '--porcelain'), '', 'tracked main checkout must remain clean');
+
+  // A subsequent upstream commit still fast-forwards cleanly on the next tick.
+  writeFileSync(join(remote, 'next-commit'), 'clean pull\n');
+  f.git(remote, 'add', 'next-commit');
+  f.git(remote, 'commit', '-qm', 'next upstream commit');
+  const nextHead = f.git(remote, 'rev-parse', 'HEAD');
+  const second = await tick({ env, now: () => Date.parse('2026-11-30T10:00:00Z'), reconcile: spyReconcile });
+  assert.equal(second.projects[0].moved, true);
+  assert.equal(f.head(), nextHead, 'clean checkout allows future automatic pulls');
+});

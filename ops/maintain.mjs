@@ -147,9 +147,12 @@ export async function tick({ env = process.env, now = Date.now, limitMs = LONG_B
         continue;
       }
       let reconciled = false;
+      let reconcileReport = null;
       try {
         const b = backlogOf(main, env);
-        reconcile(b, { last: 40, dryRun: false, env });
+        // Never mutate tracked backlog files on the main checkout during an automatic tick;
+        // feed the in-memory reconciled actuals directly into the health scorecard instead.
+        reconcileReport = reconcile(b, { last: 40, dryRun: true, env });
         reconciled = true;
       } catch { /* non-fatal offline, missing gh, or absent backlog */ }
       try {
@@ -159,6 +162,7 @@ export async function tick({ env = process.env, now = Date.now, limitMs = LONG_B
           now: now(),
           stateDir,
           hygiene: { pruned_freezes: prunedFreezes, cleaned_state: cleanedState },
+          reconciled: reconcileReport,
         });
         writeHealthScorecard(stateDir, card);
         scorecards.push({ main, date: card.date, status: card.status, reconciled, skipped: false });

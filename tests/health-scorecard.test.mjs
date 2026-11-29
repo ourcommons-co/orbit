@@ -218,3 +218,29 @@ test('computeHealthScorecard tolerates missing backlog and corrupt drain/socrate
   assert.equal(card.socrates.malformed_records, 1);
   assert.equal(card.status, 'warn');
 });
+
+test('computeHealthScorecard overlays in-memory reconciled actuals without mutating tracked backlog files', (t) => {
+  const fx = makeProject(t);
+  const id = 'CH-RECON0000001';
+  const taskPath = join(fx.main, 'docs', 'backlog', `${id.toLowerCase()}.md`);
+  writeClosedTask(fx.main, id, {
+    session: '00000000-0000-4000-8000-000000000001',
+    harness: 'codex',
+    usage: { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+  });
+  const beforeDisk = readFileSync(taskPath, 'utf8');
+
+  const withoutOverlay = computeHealthScorecard({ main: fx.main, env: fx.env, now: Date.parse('2026-11-29T12:00:00Z'), stateDir: fx.stateDir });
+  assert.equal(withoutOverlay.telemetry.completeness_pct, 0);
+
+  const withOverlay = computeHealthScorecard({
+    main: fx.main,
+    env: fx.env,
+    now: Date.parse('2026-11-29T12:00:00Z'),
+    stateDir: fx.stateDir,
+    reconciled: { tasks: [{ id, actuals: COMPLETE_ACTUALS(1) }] },
+  });
+  assert.equal(withOverlay.telemetry.completeness_pct, 100);
+  assert.equal(withOverlay.telemetry.status, 'ok');
+  assert.equal(readFileSync(taskPath, 'utf8'), beforeDisk, 'on-disk task file must remain untouched');
+});

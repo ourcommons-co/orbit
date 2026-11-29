@@ -884,9 +884,10 @@ installed, `--tick` does nothing. `on`, `off` and `--tick` refuse from a dev cop
 
 **Daily backlog reconcile and BAU health scorecard.** After its per-project pull loop, `orbit maintain --tick` runs at
 most one daily pass per UTC day per opted-in project (throttled by the `date` field of `<state>/health/scorecard.json`,
-and skippable via `--no-scorecard`). Each daily pass runs `reconcileBacklog` (non-fatal when offline or when a project
-has no built-in backlog), then computes a deterministic, zero-LLM BAU health scorecard (`ops/health_scorecard.mjs`)
-rolling up freeze/stale-state hygiene, last-40 closed-task telemetry completeness (`>= 95%` target and `0`
+and skippable via `--no-scorecard`). Each daily pass runs `reconcileBacklog` in read-only dry-run mode (non-fatal when
+offline or when a project has no built-in backlog, and never modifying tracked backlog files on the main checkout), then
+computes a deterministic, zero-LLM BAU health scorecard (`ops/health_scorecard.mjs`) using those in-memory reconciled
+actuals to roll up freeze/stale-state hygiene, last-40 closed-task telemetry completeness (`>= 95%` target and `0`
 `shared-session` duplicates), 7-day drain human escalations (`< 2/week` target), tripwire fires, quarantined tasks, and
 Socrates diff-incorporation ratio. It writes `<state>/health/scorecard.json` atomically and appends at most one UTC-daily
 snapshot to `<state>/health/scorecard-history.jsonl`, isolated from pull outcomes.
