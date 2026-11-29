@@ -154,7 +154,7 @@ jobs:
           if ! node ops/test_affected.mjs prescreen --base "$BASE_REF" | tee -a "$GITHUB_OUTPUT"; then
             echo fall_open=true | tee -a "$GITHUB_OUTPUT"
           fi
-      # Only a read that names a green test-macos-full on this exact commit skips the suite; anything else runs it.
+      # Only a read that names a green full macOS suite (all three shards, or a legacy single job) on this exact commit skips it; anything else runs it.
       - id: macos-full
         name: ask whether this tip already has a green full macOS run
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -169,7 +169,13 @@ jobs:
             | jq -r '.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | .id'); then
             for run in $runs; do
               if gh api "$root/runs/$run/jobs?filter=latest&per_page=100" \
-                | jq -e 'any(.jobs[]; .name == "test-macos-full" and .conclusion == "success")' >/dev/null; then
+                | jq -e '
+                  .jobs as $jobs | ($jobs | type == "array") and (
+                    (($jobs | map(select(.name == "test-macos-full" and .conclusion == "success")) | length) == 1)
+                    or (["test-macos-full (1)", "test-macos-full (2)", "test-macos-full (3)"]
+                      | all(.[]; . as $n | ($jobs | map(select(.name == $n and .conclusion == "success")) | length) == 1))
+                  )
+                ' >/dev/null; then
                 echo "run $run already passed the full macOS suite on $SHA"
                 needed=false
                 break
@@ -314,8 +320,8 @@ jobs:
         run: node --test --test-name-pattern='map runs in well under a second' tests/backlog-cli.test.mjs
       # static-safety.test.mjs discovers every tracked shell script; all six Ubuntu shards have
       # shellcheck and zsh so the PR gate parses the zsh layer too.
-      # Ubuntu keeps named acceptance steps; the full macOS run has these files inside its functional suite.
-      # Isolated performance budgets run on Ubuntu shard 1 and in the full macOS run; only the Ubuntu suite is sharded.
+      # Ubuntu keeps named acceptance steps; the full macOS run has these files inside its sharded functional suite.
+      # Isolated performance budgets run on Ubuntu shard 1 and macOS shard 1.
       # The acceptance checks, as steps of their own so a run names them: Orbit holds nothing project-specific or
       # secret; a scratch repository adopts Orbit with one command plus its config; a change committed in Orbit
       # reaches two adopted projects after `orbit update`.
@@ -402,13 +408,24 @@ jobs:
       - name: Darwin subset
         run: |
           node -e 'const { readFileSync } = require("node:fs"); const files = Object.keys(JSON.parse(readFileSync("tests/fixtures/darwin-tests.json", "utf8"))); const r = require("node:child_process").spawnSync(process.execPath, ["tests/helpers/ci-shard.mjs", "1/1", ...files], { stdio: "inherit" }); process.exit(r.status ?? 1);'
-  # The whole suite on macOS, twice a day and on request. A failure in a file outside the subset's list is the signal to
-  # add that file (docs/REVIEW.md).
+  # The whole suite on macOS across three hosted shards, twice a day and on request. A failure in a file outside the
+  # subset's list is the signal to add that file (docs/REVIEW.md).
   test-macos-full:
-    # Unsharded 376-file suite on 3-vCPU hosted macos-latest takes ~45m; keep a 60m ceiling against stuck runs.
-    timeout-minutes: 60
+    # Sharded across 3 hosted macos-latest runners (~15m each); 30m ceiling per shard against stuck runs.
+    timeout-minutes: 30
+    name: test-macos-full (${{ matrix.shard }})
     needs: scope
     if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.macos_full == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            total: 3
+          - shard: 2
+            total: 3
+          - shard: 3
+            total: 3
     runs-on: macos-latest
     steps:
       - name: require a macOS runner
@@ -425,21 +442,24 @@ jobs:
           node-version: 22
       - name: npm ci
         run: npm ci --no-audit --no-fund
-      # Run budgets before tests/audits: a timed-out test can leave detached PTY workers alive.
+      # Run budgets before tests/audits on shard 1 only: a timed-out test can leave detached PTY workers alive.
       # A completed suite command alone does not prove the runner is free of its descendants.
       - name: token pane performance (isolated 500 ms budget)
+        if: matrix.shard == 1
         env:
           ORBIT_PERF_CHECK: '1'
         run: node --test --test-name-pattern='building the pane' tests/ops-tokens.test.mjs
       - name: backlog map performance (isolated 1000 ms budget)
+        if: matrix.shard == 1
         env:
           ORBIT_PERF_CHECK: '1'
         run: node --test --test-name-pattern='map runs in well under a second' tests/backlog-cli.test.mjs
-      # The complete glob includes scan, adopt and propagation, with no duplicate named acceptance steps.
+      # The complete glob includes scan, adopt and propagation, partitioned across the three macOS shards via ci-shard.mjs.
       - name: macOS functional suite
+        shell: bash
         run: |
           node -e 'const parallelism = require("node:os").availableParallelism(); console.log("# CI_MACOS " + JSON.stringify({ parallelism, test_concurrency: Math.max(1, parallelism - 1) }));'
-          node --import ./tests/helpers/backlog-read-audit.mjs --test --test-reporter=tap --test-reporter-destination=stdout --test-reporter=./tests/helpers/ci-timings.mjs --test-reporter-destination=stdout tests/*.test.mjs
+          node tests/helpers/ci-shard.mjs ${{ matrix.shard }}/${{ matrix.total }} tests/*.test.mjs
   # A matrix dependency waits for every entry. Always report one verdict, including when scope or a shard fails.
   # Exactly one path succeeds: backlog, verified reuse (of an exact-SHA run, or of a tested tree), the pull-request
   # pre-screen, the matrix, or a scheduled full macOS run. A pull request takes the matrix only when its selection fell

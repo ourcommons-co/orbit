@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checksFromJobs, compareVersions, eligibility, newestVersion, nextVersion, parseVersion, revertedCommits, whyNoVersion } from '../lib/versions.mjs';
+import { checksFromJobs, compareVersions, eligibility, isMacosFullSkipped, newestVersion, nextVersion, parseVersion, revertedCommits, whyNoVersion } from '../lib/versions.mjs';
 
 const MAIN = 'refs/remotes/origin/main';
 const EVIDENCE = 'orbit-version/1';
@@ -161,8 +161,7 @@ function cut(repo, argv) {
     [jobs, pushJobs] = [jobsFile, pushJobsFile].map(file => JSON.parse(readFileSync(file, 'utf8')).jobs);
     if (option('--push-run')) pushStatus = JSON.parse(readFileSync(option('--push-run'), 'utf8')).status;
     if (jobs?.filter(j => j.name === 'ci-ok').length === 1 && jobs.find(j => j.name === 'ci-ok').conclusion === 'success'
-      && jobs?.filter(j => j.name === 'test-macos-full').length === 1
-      && jobs.find(j => j.name === 'test-macos-full').conclusion === 'skipped') {
+      && isMacosFullSkipped(jobs)) {
       const earlier = readPassingFullRun(readGitHub, commit);
       if (earlier) { jobs = earlier.jobs; evidenceRun = earlier.run.id; }
     }

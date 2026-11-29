@@ -2,7 +2,7 @@
 id: CH-MX04OIB84RLC
 title: Shard test-macos-full across three hosted macos-latest runners
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,12 +13,14 @@ created: 2026-11-28
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "In .github/workflows/test.yml, `test-macos-full` runs a 3-shard matrix (`shard: 1..3`, `total: 3`) using `tests/helpers/ci-shard.mjs` (running the two isolated performance budgets on shard 1 only), and `scope`'s already-green check, `lib/versions.mjs` (`checksFromJobs`), and `ops/version.mjs` (`readPassingFullRun`) require all three `test-macos-full` shard jobs to succeed before skipping a rerun or cutting a version tag (keeping single-job legacy runs readable where needed). `tests/ci-workflow.test.mjs`, `tests/ci-macos-placement.test.mjs`, and `tests/update-tags.test.mjs` pin the 3-shard shape and version eligibility checks."
     check:
       command: "node --input-type=module -e \"import { readFileSync } from 'node:fs'; import { parse } from 'yaml'; const wf = parse(readFileSync('.github/workflows/test.yml', 'utf8')); const inc = wf.jobs['test-macos-full']?.strategy?.matrix?.include ?? []; if (inc.length !== 3 || inc.some((r, i) => r.shard !== i + 1 || r.total !== 3)) process.exit(1);\" && node --test tests/ci-workflow.test.mjs tests/ci-macos-placement.test.mjs tests/update-tags.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-updated
     text: "docs/REVIEW.md, docs/OPS-MENU.md, and docs/BATCH.md describe the 3-shard `test-macos-full` execution and version-tagging gate accurately."
     check:

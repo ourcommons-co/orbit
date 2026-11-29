@@ -84,8 +84,8 @@ export function readHold(run, facts, recovery = readRecovery(run, facts)) {
   if (!last || last.conclusion === 'success' || last.head_sha === tagged) return null;
   const jobs = api(run, `${API}/runs/${last.id}/jobs?filter=latest&per_page=100`).jobs ?? [];
   const failedJobs = jobs.filter(j => !['success', 'skipped'].includes(j.conclusion) && j.name !== 'ci-ok');
-  const suite = failedJobs.find(j => j.name === 'test-macos-full');
-  const failing = suite ? failingTests(api(run, `${API}/jobs/${suite.id}/logs`)) : [];
+  const suites = failedJobs.filter(j => j.name === 'test-macos-full' || /^test-macos-full \(\d+\)$/.test(j.name));
+  const failing = suites.flatMap(suite => failingTests(api(run, `${API}/jobs/${suite.id}/logs`)));
   const earlier = runs.filter(r => r.status === 'completed' && r.conclusion === 'success' && r.id !== last.id);
   const priorGreen = earlier.find(r => Date.parse(r.created_at) < Date.parse(last.created_at)) ?? null;
   const unchanged = file => {

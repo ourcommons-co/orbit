@@ -54,7 +54,7 @@ A pull request with no macOS execution is not tested-tree proof, so main runs it
 every one, a fall-open run included. (Until 2026-11-06 macOS ran on every pull request, and GitHub's hosted-Mac capacity
 bounded how many could be in flight; neither placement since puts a Mac on a pull request.)
 
-Full suite jobs have a 45-minute Ubuntu / 60-minute unsharded macOS execution limit; `scope`, `ci-ok` and PR-body lint have five
+Full suite jobs have a 45-minute Ubuntu / 30-minute sharded macOS execution limit (`test-macos-full` runs across three hosted `macos-latest` shards via `tests/helpers/ci-shard.mjs`, with the two isolated performance budgets on shard 1 only); `scope`, `ci-ok` and PR-body lint have five
 minutes, and backlog checks ten. The cap bounds a measured six-hour hang
 without turning timeout into success. Investigate legitimate overruns before changing the bound. These are
 execution limits, not queue deadlines or monthly budgets. See the [October cost audit](research/actions-cost-2026-10.md).
@@ -67,9 +67,9 @@ nine executed jobs in total, at most seven at once (eight and six if `MACOS_ON_L
 Ubuntu shard 1 keeps the named scan, adopt and propagation acceptance
 steps for separate failure labels. Each Ubuntu functional step expands `tests/*.test.mjs` and excludes exactly
 `tests/scan.test.mjs`, `tests/adopt.test.mjs` and `tests/propagation.test.mjs`, which those named steps already run.
-The full macOS run drops the three named steps and runs the complete glob in its functional suite, allowing those files to
+The full macOS run drops the three named steps and partitions the complete glob across its three shards via `tests/helpers/ci-shard.mjs`, allowing those files to
 overlap the rest of the suite instead of adding serial work. Suite steps therefore cover every file exactly once
-per platform. The two isolated performance budgets still run once per OS, on Ubuntu shard 1 and in the full macOS run; their
+per platform. The two isolated performance budgets still run once per OS, on Ubuntu shard 1 and macOS shard 1; their
 `ORBIT_PERF_CHECK` runs of named tests are outside that suite-file count. They run before the functional
 suites and acceptance audit: an interrupted check can leave detached descendants alive after its parent exits.
 The six Ubuntu shards use `tests/helpers/ci-shard.mjs`: sort the remaining current files by descending recorded duration

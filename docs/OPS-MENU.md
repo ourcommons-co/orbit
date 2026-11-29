@@ -467,11 +467,11 @@ an Ops menu to refresh. It writes nothing and never silently treats an unknown s
 **Orbit's versions.** A version names one commit on `main`, as `YYYY.MM.DD-N`: the UTC date CI tagged it and that
 date's counter. `orbit version` prints the checkout's version and commit, or `untagged` and the commit when no
 version sits exactly on it. `.github/workflows/version.yml` runs after a scheduled or requested test run on `main`
-finishes, twice a day, and tags the commit only when that run's `ci-ok` and `test-macos-full` passed and the commit's
-own push run passed `ci-ok`. A push run holds no macOS now (`MACOS_ON_LANDING` in `test.yml`), and its Darwin subset where
-placed is no proof, so a Darwin defect outside that list cannot reach a
-machine. When the full suite was skipped because an earlier scheduled or requested run passed it on the same commit,
-the cut reads that earlier run's macOS job and its own `ci-ok`, recording that run in the tag. A
+finishes, twice a day, and tags the commit only when that run's `ci-ok` and all three `test-macos-full` shards (or a
+legacy single `test-macos-full` job) passed and the commit's
+own push run passed `ci-ok`. A push run's Darwin subset (`MACOS_ON_LANDING` in `test.yml`) is no proof for a version tag, so a Darwin defect outside that list cannot reach a
+machine. When the full suite was skipped because an earlier scheduled or requested run passed all three shards on the same commit,
+the cut reads that earlier run's macOS shard jobs and its own `ci-ok`, recording that run in the tag. A
 commit a newer version already contains gets none either, so versions follow `main`'s order even when a slow run ends
 last. The workflow is separate from the test workflow so that a failed tag never reads as a red `main`.
 
