@@ -51,14 +51,6 @@ jobs:
           node-version: 22
       - name: npm ci
         run: npm ci --no-audit --no-fund
-      # The body as it is now, not as the event carried it: after an edit, a re-run of this run accepts the
-      # correction, with no new commit and no close and reopen (T-MW2ALAIIIM2N). Only the edit workflow reads the payload.
-      - name: lint design-map PR record
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: node ops/design_map_check_pr.mjs --pr "$PR_NUMBER" --format-only
       # The first parent of the checked-out merge is the base this pull request lands on.
       - name: refuse direct edits to CHANGELOG.md [Unreleased]
         if: github.event_name == 'pull_request'

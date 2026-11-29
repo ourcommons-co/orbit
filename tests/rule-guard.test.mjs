@@ -699,35 +699,14 @@ function recordWorld(t, { require = true } = {}) {
   return { ...g, run, body };
 }
 
-test("a pull request body with a failing design-map record is refused before it is published", (t) => {
+test("pull request create and edit are no longer blocked on retired design-map record linting", (t) => {
   const w = recordWorld(t);
-  for (const [why, text] of [["prose in the section", PROSE_BODY], ["a record inside a fence", FENCED_BODY], ["no verdict entries", NO_VERDICT_BODY], ["a domain where a code belongs", DOMAIN_CODE_BODY]]) {
-    const file = w.body("body.md", text);
-    for (const command of [`gh pr create --title t --body-file ${file}`, `gh pr edit 12 -F ${file}`, `gh pr edit 12 --body-file=${file}`]) {
-      const r = w.run(command);
-      assert.equal(r.status, 2, `${why}: ${command}\n${r.stderr}`);
-      assert.match(r.stderr, /^BLOCKED: .*## Design map/, why);
-      assert.match(r.stderr, /orbit design-map check-pr --body-file .* --format-only/, why);
-      assert.match(r.stderr, /line \d+:|has no verdict entries|code fence/, `${why}: the linter's own errors`);
-    }
-    const inline = w.run(`gh pr create --title t --body ${sq(text)}`);
-    assert.equal(inline.status, 2, `${why}: inline --body\n${inline.stderr}`);
-    assert.match(inline.stderr, /orbit design-map check-pr --body-file <file> --format-only/);
-    assert.equal(w.run(`gh pr edit 12 -b ${sq(text)}`).status, 2, `${why}: -b`);
-  }
-  const good = w.body("good.md", GOOD_BODY);
-  for (const command of [`gh pr create --title t --body-file ${good}`, `gh pr edit 12 -F ${good}`, `gh pr create --body ${sq(GOOD_BODY)}`, `cd ${w.own} && gh pr edit 12 --body-file good.md`]) {
+  const file = w.body("body.md", PROSE_BODY);
+  for (const command of [`gh pr create --title t --body-file ${file}`, `gh pr edit 12 -F ${file}`, `gh pr create --title t --body ${sq(PROSE_BODY)}`]) {
     const r = w.run(command);
     assert.equal(r.status, 0, `${command}\n${r.stderr}`);
     assert.equal(r.stderr, "");
   }
-  const none = w.body("none.md", "## Summary\nno record at all\n");
-  assert.equal(w.run(`gh pr create --body-file ${none}`).status, 0, "no ## Design map heading: CI passes it, so the guard does");
-  assert.equal(w.run(`gh pr create --body-file ${w.body("armb.md", "<!-- orbit-design-map: {\"arm\":\"B\",\"required_domains\":[\"security\"]} -->\nx\n")}`).status, 2, "the study's arm B comment makes the section required, as in CI");
-  const off = recordWorld(t, { require: false });
-  const bad = off.body("body.md", PROSE_BODY);
-  for (const command of [`gh pr create --body-file ${bad}`, `gh pr edit 12 --body ${sq(PROSE_BODY)}`]) assert.equal(off.run(command).status, 0, `not required: ${command}`);
-  assert.equal(w.run(`gh pr view 12 --body-file ${bad ?? ""}`).status, 0, "only create and edit are read");
 });
 
 test("a pull request body the guard cannot read is allowed", (t) => {

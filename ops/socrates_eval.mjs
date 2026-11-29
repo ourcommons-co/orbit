@@ -200,8 +200,7 @@ export async function evalMain(argv, {context,project,socrates,reviewPrompt,revi
       });
     }
     contextCommits(fixture,context);
-    // A design-map study pins its own profiles and keeps both critics out of the answer key (ops/design_map_study.mjs).
-    if (studyDir) study=(await import('./design_map_study.mjs')).evalStudy(studyDir,{set:fixture.set,names,context});
+    if (studyDir) fail('--study is retired with design-map studies');
     if (study && fixture.frozen_inputs && !source.startsWith(join(study.record.dir,'private')+sep)) fail('source-manifest.json must be inside the study private folder so both critics are denied its answers');
     options={main:mainCheckout(context) ?? context,config:study ? {...socrates,profilesDir:study.profilesDir} : socrates};
     profiles=names.map(name=> {

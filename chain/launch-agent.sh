@@ -109,7 +109,7 @@ PRE=$(node "$HERE/run.mjs" preflight "$RUN_ID" "$UNIT") || exit $?
 kv() { printf '%s\n' "$PRE" | sed -n "s/^$1=//p"; }
 PROVIDER=$(kv provider); MINUTES=$(kv agent_minutes); EFFORT=$(kv reasoning_effort); MODEL_PROVIDER=$(kv model_provider)
 MODEL=$(kv model); BUDGET=$(kv budget_usd); PLAN=$(kv plan); BRIEF=$(kv handover)
-SUBAGENTS=$(kv subagents); DEPTH=$(kv subagent_depth); PROCS=$(kv processes); STUDY=$(kv study)
+SUBAGENTS=$(kv subagents); DEPTH=$(kv subagent_depth); PROCS=$(kv processes)
 HARD=$(ulimit -H -u)
 [ "$HARD" = unlimited ] || [ "$PROCS" -le "$HARD" ] || PROCS=$HARD
 # macOS can silently clamp soft RLIMIT_NPROC to kern.maxprocperuid below ulimit -H -u (e.g. 1333 on 7 GB hosted VMs).
@@ -162,26 +162,9 @@ NODE
 )
 export CHAIN_BRIEFS_JSON
 
-# A program enrolled in a design-map study (preflight's study=; ops/design_map_study.mjs, docs/DESIGN-MAP.md): the
-# unit's frozen arm decides its prompt (the handover plus its study block) and its isolation words (no MCP server,
-# the map roots unreadable). The exposure is checked and recorded before anything starts; a refusal launches nothing.
-STUDY_ARGS=()
-if [ -n "$STUDY" ]; then
-  DRY_FLAG=(); [ "$DRY_JSON" = false ] || DRY_FLAG=(--dry-run)
-  STUDY_OUT=$(node "$HERE/../ops/design_map_study.mjs" launch "$RUN_ID" "$UNIT" --provider "$PROVIDER" --launch "$SESSION" ${DRY_FLAG[@]+"${DRY_FLAG[@]}"}) \
-    || { echo "launch-agent: the study exposure was refused; not launching" >&2; exit 1; }
-  while IFS= read -r line; do
-    case $line in
-      prompt=*) BRIEF=${line#prompt=} ;;
-      arg=*) STUDY_ARGS+=("${line#arg=}") ;;
-    esac
-  done <<< "$STUDY_OUT"
-fi
-
 # Check the fixed Gemini selection before route-unit can prepare a worktree or the router can reserve spend.
 SESSION_FILE=""
 if [ "$PROVIDER" = antigravity ] && [ "$DRY_JSON" = false ]; then
-  [ -z "$STUDY" ] || { echo "launch-agent: no design-map study arm is qualified for Antigravity" >&2; exit 1; }
   SESSION_FILE="$RUN_DIR/.session-$SESSION"
   node "$HERE/antigravity-agent.mjs" preflight "$WORKDIR" "$MODEL" "$EFFORT" "$MODEL_PROVIDER" "$MINUTES" "$BRIEF" "$RUN_ID" "$UNIT" "$AGENT_LOG" "$SESSION_FILE"
 fi
@@ -214,15 +197,12 @@ export CHAIN_CLI_VERSION_JSON
 # design-map study arm, whose frozen configuration is the experiment, are never routed.
 ROUTE_ARGS=(); ROUTE_ENV=()
 if [ "$DRY_JSON" = false ]; then
-  if [ -z "$STUDY" ]; then
-    ROUTE_BUILD=$(node "$HERE/run.mjs" route-unit "$RUN_ID" "$UNIT" --dir "$WORKDIR") \
-      || exit $?   # authorization/stop refusals still stop; request/route failures return a fixed decision
-    while IFS= read -r line; do
-      case $line in workdir=*) WORKDIR=${line#workdir=} ;; esac
-    done <<< "$ROUTE_BUILD"
-  fi
+  ROUTE_BUILD=$(node "$HERE/run.mjs" route-unit "$RUN_ID" "$UNIT" --dir "$WORKDIR") \
+    || exit $?   # authorization/stop refusals still stop; request/route failures return a fixed decision
+  while IFS= read -r line; do
+    case $line in workdir=*) WORKDIR=${line#workdir=} ;; esac
+  done <<< "$ROUTE_BUILD"
   WRITABLE=(--writable)
-  [ -z "$STUDY" ] || WRITABLE+=(--own-model)
   LAUNCH_FILE="$RUN_DIR/launch-$SESSION.json"
   ROUTE_OUT=$(node "$HERE/../lib/router/launch-site.mjs" "$PROVIDER" "$WORKDIR" --model "$MODEL" ${EFFORT:+--effort "$EFFORT"} \
     --site batch --task "$(kv task)" --run "$RUN_ID" --unit "$UNIT" --decision "$RUN_DIR/router-decision.json" --gates "$RUN_DIR/router-gates.json" --depth "$DEPTH" \
@@ -254,13 +234,10 @@ if [ "$DRY_JSON" = true ]; then
   CMD=(node --import "$HERE/../lib/activation-entry.mjs" "$HERE/dry-agent.mjs")
 elif [ "$PROVIDER" = codex ]; then
   SESSION_FILE="$RUN_DIR/.session-$SESSION"
-  CMD=(node --import "$HERE/../lib/activation-entry.mjs" "$HERE/codex-agent.mjs" "$RUN_ID" "$UNIT" "$MODEL" "$MINUTES" "$BRIEF" "$AGENT_LOG" "$SESSION_FILE" "$EFFORT" "$MODEL_PROVIDER"
-       ${STUDY_ARGS[@]+"${STUDY_ARGS[@]}"})
+  CMD=(node --import "$HERE/../lib/activation-entry.mjs" "$HERE/codex-agent.mjs" "$RUN_ID" "$UNIT" "$MODEL" "$MINUTES" "$BRIEF" "$AGENT_LOG" "$SESSION_FILE" "$EFFORT" "$MODEL_PROVIDER")
 elif [ "$PROVIDER" = antigravity ]; then
   CMD=(node --import "$HERE/../lib/activation-entry.mjs" "$HERE/antigravity-agent.mjs" run "$WORKDIR" "$MODEL" "$EFFORT" "$MODEL_PROVIDER" "$MINUTES" "$BRIEF" "$RUN_ID" "$UNIT" "$AGENT_LOG" "$SESSION_FILE")
 elif [ "$PROVIDER" = mirror ]; then
-  # A design-map study arm replaces a unit's permission words per harness; none is qualified for Mirror.
-  [ -z "$STUDY" ] || { echo "launch-agent: a design-map study arm is not qualified for Mirror; not launching" >&2; exit 1; }
   if ! problems=$(node "$HERE/mirror.mjs" preflight "$WORKDIR" "$MODEL_PROVIDER"); then
     printf 'launch-agent: Mirror cannot launch unit %s in %s:\n%s\n' "$UNIT" "$WORKDIR" "$problems" >&2
     exit 1
@@ -270,7 +247,7 @@ elif [ "$PROVIDER" = mirror ]; then
 else
   CMD=(node --import "$HERE/../lib/activation-entry.mjs" "$HERE/claude-agent.mjs" "$RUN_ID" "$UNIT" "$SESSION"
        -p --session-id "$SESSION" --model "$MODEL" --dangerously-skip-permissions
-       --max-budget-usd "$BUDGET" ${ROUTE_ARGS[@]+"${ROUTE_ARGS[@]}"} ${STUDY_ARGS[@]+"${STUDY_ARGS[@]}"} "$(cat "$BRIEF")")
+       --max-budget-usd "$BUDGET" ${ROUTE_ARGS[@]+"${ROUTE_ARGS[@]}"} "$(cat "$BRIEF")")
 fi
 # Only the session-publishing monitors need the pending launch path; they remove it before spawning the CLI.
 if [ -n "$SESSION_FILE" ]; then

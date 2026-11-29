@@ -13,7 +13,16 @@ import { fileURLToPath } from 'node:url';
 import { ensureProjectEnv } from './project.mjs';
 import { YOLO_POINTER } from '../plugin/lib/autonomy.mjs';
 import { fileOf } from './backlog_cli.mjs';
-import { designMapBrief, domainArgs } from '../lib/design-map-brief.mjs';
+
+function domainArgs(argv) {
+  const args = [], domains = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] !== '--domain') { args.push(argv[i]); continue; }
+    if (!argv[i + 1] || argv[i + 1].startsWith('--')) throw new Error('--domain needs a value');
+    domains.push(argv[++i]);
+  }
+  return { args, domains: [...new Set(domains)] };
+}
 
 // One authored source for both provider discovery and the deterministic MINT brief.
 const mintSkill = readFileSync(new URL('../plugin/skills/orbit-mint/SKILL.md', import.meta.url), 'utf8')
@@ -27,7 +36,7 @@ export function mintBrief({ id, branch, worktree, title, description = '', domai
   const operator = env.ORBIT_BACKLOG_OPERATOR || 'operator';
   const file = join(dir, fileOf(id));
   const desc = String(description).trim();
-  const map = designMapBrief(env.ORBIT_MAIN || worktree, { domains, flow: 'mint' }).trimEnd();
+  const map = '';
   return [
     `You are minting backlog task ${id} in the ${project} repository, opened from the Ops menu's MINT. ` +
       'Your job is to turn the operator\'s idea into a task an agent can pick up and finish without asking: ' +

@@ -30,7 +30,6 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { isMain } from '../lib/is-main.mjs';
-import { designMapBrief } from '../lib/design-map-brief.mjs';
 import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { writeAtomic } from '../plugin/lib/state.mjs';
@@ -160,7 +159,7 @@ export function planSession({ provider = 'claude', main, project, ideas = projec
   const profile = existsSync(join(dir, 'PROFILE.md')) ? readFileSync(join(dir, 'PROFILE.md'), 'utf8') : '';
   const stale = staleAreas(parseAreas(profile), { main, env });
   const note = newestNote(dir);
-  const designMap = project.designMap?.dir ? designMapBrief(project, { flow: 'aristotle', log: message => say(message) }) : '';
+  const designMap = '';
   const rows = [...record.files.map(f => ({ name: f.name, kind: f.kind })), ...Object.keys(record.snapshots).map(name => ({ name, kind: 'snapshot' })), { name: 'stale', kind: 'snapshot' }, { name: 'catalog', kind: 'snapshot' }, ...(note?.critiques ?? []).map(c => ({ name: `critique-${c.reviewer}`, kind: 'critique' }))];
   const brief = renderAristotleBrief({ dir, project, main, designMap, mode: folderMode, note, stale, sources: rows, brake: brake ? { ...brake.brake, parent: brake.parent } : null, session: id, date, provider, profileHash: hash(profile) });
   const base = aristotleHome({ env, home });

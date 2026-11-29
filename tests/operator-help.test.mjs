@@ -55,30 +55,6 @@ test('headless documentation uses the published provider and status syntax', () 
   assert.ok(section.includes('orbit dispatch status [--silent-minutes <n>] [--json]'));
 });
 
-test('RFC citation audit uses published lint, assembly and later swap interfaces', () => {
-  const help = operatorHelp('design-map');
-  const doc = readFileSync('docs/research/design-map-rfc-citation-ranges.md', 'utf8');
-  assert.match(help, /orbit design-map lint\|list.*\[--dir <folder>\]/);
-  assert.match(help, /orbit design-map assemble --out <new folder> <map>/);
-  assert.match(help, /\[--no-embed\]/);
-  assert.match(help, /orbit design-map swap <new folder> <live folder>/);
-  assert.match(doc, /orbit design-map lint --dir "\$SCRATCH\/candidate"/);
-  assert.match(doc, /orbit design-map assemble --out "\$SCRATCH\/assembled-check" "\$SCRATCH\/candidate" --no-embed/);
-  assert.match(doc, /orbit design-map assemble --out "\$NEXT" "\$REVIEWED"/);
-  assert.match(doc, /orbit design-map swap "\$NEXT" "\$LIVE_MAP"/);
-  assert.match(doc, /only with separate explicit operator approval/);
-});
-
-test('RFC procedure repair command family uses the published assemble and swap syntax', () => {
-  const help = operatorHelp('design-map');
-  const doc = readFileSync('docs/research/design-map-rfc-procedure-repair.md', 'utf8');
-  assert.match(help, /orbit design-map assemble --out <new folder> <map>/);
-  assert.match(help, /\[--no-embed\]/);
-  assert.match(help, /orbit design-map swap <new folder> <live folder>/);
-  assert.match(doc, /orbit design-map assemble --out "\$NEXT" "\$SCRATCH\/candidate"/);
-  assert.match(doc, /orbit design-map swap "\$NEXT" "\$LIVE_MAP"/);
-});
-
 test('orbit help deck lists --open, and that the app carries Orbit\'s icon', () => {
   const deck = operatorHelp('deck');
   assert.match(deck.split('\n')[0], /^orbit deck \[--check\] \[--open\]$/);

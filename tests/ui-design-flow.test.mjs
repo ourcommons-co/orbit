@@ -26,7 +26,6 @@ import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { validate, resolveConfig } from '../plugin/lib/config.mjs';
 import { brainstormServers, claudeArgs, claudeDeny, codexArgs, launch, unexpectedServers } from '../ops/brainstorm.mjs';
 import { renderBrief } from '../ops/brainstorm_brief.mjs';
-import { consultationSteps } from '../lib/design-map-brief.mjs';
 import { rowOf } from '../ops/backlog_cli.mjs';
 import {
   CLAUDE_DESIGN, EVIDENCE_HEADING, REFERO, STATES, UI_TAGS,
@@ -461,13 +460,7 @@ test('task brief: a UI-tagged task gets the UI section for its provider; the pla
   assert.deepEqual(m.logged(), [], 'rendering a brief starts no provider');
 });
 
-test('design-map consultation: a UI-scoped task adds the cross-domain UI query with the entries to inspect; a plain one does not', () => {
-  const ui = consultationSteps({ task: TASK, domains: ['interfaces-and-apis'], ui: true });
-  assert.match(ui, /\*\*UI, across domains:\*\*/);
-  for (const code of ['AAEG-16-THREE_UX_SURFACES', 'AAPW-04A-SEMANTIC_ACCESSIBLE_HTML_PROMPTING']) assert.ok(ui.includes(code), code);
-  assert.match(ui, /without --domain/);
-  assert.match(ui, /not permission to waive accessibility/);
-  assert.doesNotMatch(consultationSteps({ task: PLAIN, domains: ['interfaces-and-apis'] }), /UI, across domains/);
+test('UI task brief carries the evidence record and design-system precedence rules', () => {
   const text = uiDesignBrief({ flow: 'task', provider: 'claude', task: TASK, handoffs: 'design/handoffs' });
   assert.ok(text.includes(EVIDENCE_HEADING) && text.includes('Skipped:'), 'the one evidence record');
   assert.match(text, /small fix.*reuse|reuse the existing/i);

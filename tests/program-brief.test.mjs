@@ -196,38 +196,14 @@ test('program landing triggers Socrates once by the other provider and records d
 });
 
 
-test('program map pointer is optional, validated even without domains, and contains no snippet', async t => {
-  const f = await programFixture(t), config = loadProject(f.root);
-  const args = { branch: 'chore/program-demo', worktree: '/fixture/program-demo' };
-  assert.doesNotMatch(programBrief(config, args), /Design map:/);
-  withDesignMap(config);
-  const body = programBrief(config, args);
-  assert.match(body, /Design map:.*orbit design-map search/);
-  assert.doesNotMatch(body, /GEN-1-NAMESPACE:/);
-  const size = budgetLength(body, [root, f.root, args.worktree]);
-  assert.ok(size < 16400, `planning entry content with the design map is ${size} of the 16400 budget`);
-  writeFileSync(path.join(config.designMap.dir, 'entries/concurrency/GEN-1-NAMESPACE.md'), 'broken');
-  assert.doesNotMatch(programBrief(config, args), /Design map:/);
-  rmSync(path.join(config.designMap.dir, 'index.json'));
-  assert.doesNotMatch(programBrief(config, args), /Design map:/);
-});
-
-test('program planning and boundary entries fit the existing budget with hybrid and MCP search hints', async t => {
+test('program planning and boundary entries fit the existing budget without retired design-map pointers', async t => {
   const f = await programFixture(t), config = withDesignMap(loadProject(f.root));
-  const map = readMap(config.designMap.dir), embed = config.designMap.embed;
-  config.designMap.embed = { ...embed, model: 'fixture-model' };
-  writeFileSync(path.join(config.designMap.dir, 'index-embeddings.json'), JSON.stringify({
-    version: 1, hash: mapHash(map.files), model: 'fixture-model', dimension: 2,
-    command_hash: commandHash(embed.command), codes: map.entries.map(e => e.code),
-    vectors: map.entries.map(() => [1, 0]),
-  }));
   for (const program of [null, 'demo']) {
     const args = { branch: 'chore/program-demo', worktree: '/fixture/program-demo', program };
     const body = programBrief(config, args);
-    assert.match(body, /orbit design-map search --hybrid --rerank <terms>/);
-    assert.match(body, /MCP.*design-map.*search.*when registered/);
+    assert.doesNotMatch(body, /Design map:/);
     assert.doesNotMatch(body, /GEN-\d+-[A-Z_]+:/);
     const size = budgetLength(body, [root, f.root, args.worktree]);
-    assert.ok(size < 16400, `${program ? 'boundary' : 'planning'} entry with hybrid search is ${size} of the 16400 budget`);
+    assert.ok(size < 16400, `${program ? 'boundary' : 'planning'} entry is ${size} of the 16400 budget`);
   }
 });

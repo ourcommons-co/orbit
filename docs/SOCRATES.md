@@ -332,7 +332,7 @@ and the source manifest, sorted by UTF-8 path bytes. Paths are experiment-relati
 For each file, feed the following directly into one SHA-256 stream, with decimal UTF-8 byte lengths and no
 extra delimiter or newline: `pathByteLength:pathBytesfileByteLength:fileBytes`. Lengths count bytes, not
 characters. Hash raw contents, including whitespace, rather than parsed/reformatted JSON or per-file digests.
-This is the [registered measurement format](research/design-map-measurement.md#prospective-held-out-eval).
+This is the registered measurement format (retired research doc).
 `freeze.json`, `SHA256SUMS` and mutable results are excluded from the aggregate. Archive per-file hashes as
 `SHA256SUMS` if the protocol requires them; eval verifies the aggregate and exact file coverage.
 

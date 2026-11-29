@@ -200,21 +200,8 @@ function legacyRoleGuidance(fixture) {
       return heading + how.replace(step[0], '').replace(/\n([5-8])\. /g, (_, number) => `\n${Number(number) - 1}. `);
     });
   }
-  // EN-MVNHYCNSJOKR adds the routed procedure; retain the baseline proof for every other byte.
-  for (const name of ['dispatchClaude', 'dispatchCodex']) {
-    const consultation = texts[name].match(/## Design map \(a bugfix\)\n([\s\S]*?)(?=\n\n## Where to work)/);
-    assert.ok(consultation, `${name}: one consultation procedure`);
-    const pointer = consultation[1].split('\n')[0];
-    assert.match(pointer, /^Design map:/);
-    texts[name] = texts[name].replace(consultation[0], pointer);
-  }
-  // NF-MV7VMKKTYBF4 adds only optional map context; preserve every baseline byte around it. EN-MW2WV7LZXPG6 adds one
-  // line after a seedling's pointer, which sends it to the server's tools first.
   for (const name of ['program', 'brainstorm', 'noWorktree', 'dispatchClaude', 'dispatchCodex']) {
-    assert.match(texts[name], /Design map:/, `${name}: map reaches the brief`);
-    texts[name] = ['program', 'boundary'].includes(name)
-      ? texts[name].replace(/^Design map:[^\n]*\n/m, '')
-      : texts[name].replace(/\n\nDesign map:[^\n]*(?:\nConsult the design map through[^\n]*)?/, '');
+    assert.doesNotMatch(texts[name], /Design map:/, `${name}: retired design-map pointer is absent`);
   }
   for (const name of ['resume', 'dispatchClaude', 'dispatchCodex']) {
     assert.equal(texts[name].split(YOLO_POINTER).length - 1, 1, `${name}: one canonical role pointer`);

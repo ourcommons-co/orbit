@@ -28,8 +28,17 @@ import { loadProject } from '../plugin/lib/config.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { YOLO_POINTER } from '../plugin/lib/autonomy.mjs';
 import { TEMPLATE_POINTER } from './templates.mjs';
-import { designMapBrief, domainArgs } from '../lib/design-map-brief.mjs';
 import { uiDesignBrief, uiScope } from '../lib/ui-design.mjs';
+
+function domainArgs(argv) {
+  const args = [], domains = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] !== '--domain') { args.push(argv[i]); continue; }
+    if (!argv[i + 1] || argv[i + 1].startsWith('--')) throw new Error('--domain needs a value');
+    domains.push(argv[++i]);
+  }
+  return { args, domains: [...new Set(domains)] };
+}
 
 export const IDEAS_DIR = process.env.ORBIT_IDEAS || join(homedir(), 'orbit-ideas');
 
@@ -87,7 +96,7 @@ export function renderBrief({ agent, topic, sha, note, ops, main, name = 'projec
   const reads = ['this repo', backlog && 'the backlog', `cross-session memory (${join(projectDir(main), 'memory')}/)`,
     servers.length && `the read-only MCP servers (${servers.join(', ')})`, 'context7 (library docs)'].filter(Boolean).join(', ');
   const research = bw ? `mint it as an RS task in the backlog worktree below` : 'draft it as an RS task in the note (title, question, sources to start from) for Ops → MINT';
-  const map = designMapBrief(designMap ? { designMap, projectMap } : main, { domains, flow: 'brainstorm' }).trimEnd();
+  const map = '';
   // A UI-scoped brainstorm (a #ui topic tag or --ui): the UI tools, the handoff and the evidence record (docs/UI-DESIGN.md).
   const uiSection = ui ? uiDesignBrief({ flow: 'brainstorm', provider: agent, topic, handoffs: uiDesign?.handoffs, by: uiBy ?? 'flag' }) : '';
   const standard = [

@@ -1146,15 +1146,8 @@ const COMMANDS = {
         if (sha !== ctx.run.plan_sha256) process.stderr.write(`run.mjs: note: ${ctx.run.plan} changed since init; this run keeps the plan it was started with\n`);
       }
       const caps = chainConfig(root).launch; // the project's chain.launch, read fresh for each launch
-      // A program enrolled in a design-map study (ops/design_map_study.mjs): the launcher adds the unit's frozen exposure.
-      const enrolment = ctx.run.program ? path.join(programDir(ctx.run.program, programsDir(root)), 'study.json') : null;
-      let study = null;
-      if (enrolment && existsSync(enrolment)) {
-        try { study = JSON.parse(readFileSync(enrolment, 'utf8')).dir; } catch { /* refused below */ }
-        if (typeof study !== 'string' || !study || study.includes('\n')) throw refuse(`malformed study enrolment ${enrolment}; not launching`);
-      }
       out([`task=${unitEntryFor(ctx.plan, unit)?.scope.tasks?.[0] ?? ""}`, `provider=${ctx.plan.engine.provider ?? "claude"}`, `agent_minutes=${Math.min(ctx.plan.limits.agent_minutes ?? 60, ctx.plan.limits.wall_clock_hours * 60)}`, `reasoning_effort=${ctx.plan.engine.reasoning_effort ?? ""}`, `model_provider=${ctx.plan.engine.model_provider ?? ""}`, `model=${ctx.plan.engine.model}`, `budget_usd=${ctx.plan.limits.budget_usd_per_agent}`, `plan=${ctx.run.plan}`, `batch=${ctx.plan.batch}`, `handover=${handover}`,
-        `subagents=${caps.subagents}`, `subagent_depth=${caps.subagentDepth}`, `processes=${caps.processes}`, ...(study ? [`study=${study}`] : [])].join("\n"));
+        `subagents=${caps.subagents}`, `subagent_depth=${caps.subagentDepth}`, `processes=${caps.processes}`].join("\n"));
     },
   },
 

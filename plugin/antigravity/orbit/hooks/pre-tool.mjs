@@ -54,11 +54,7 @@ if (main && existsSync(join(main, CONFIG_FILE))) {
       mapped = { tool_name: 'Edit', tool_input: { file_path: args.TargetFile || args.file_path || '' }, cwd, session_id: session };
     }
     if (mapped) {
-      let lint = null;
-      if (mapped.tool_name === 'Bash' && /\bgh\b[\s\S]*\bpr\b[\s\S]*\b(create|edit)\b/.test(mapped.tool_input.command)) {
-        try { lint = (await import('../../../../lib/design-map-pr.mjs')).lintDesignMapRecord; } catch { lint = null; }
-      }
-      const ctx = context({ cwd, session, pid: claudePid, lint });
+      const ctx = context({ cwd, session, pid: claudePid });
       const reason = judge(mapped, ctx);
       if (reason) deny(`BLOCKED: ${reason} (Orbit's rule-bypass guard).`);
     }

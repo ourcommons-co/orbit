@@ -152,7 +152,7 @@ not. To stay on OpenRouter, set `gates.rerank` to `openrouter` and name it under
 The rerank keeps its registered question, window, attempts and cooldown on every door. A door's `snapshot`, or a
 configured one, is held to the response; a backend that sets its own `model` has no pin until it names a `snapshot`. The
 study behind the rerank measured Jev 1.14 through OpenRouter
-([design-map-jev-rerank-larger.md](research/design-map-jev-rerank-larger.md)); `jev-1.14.0` is the same release at
+(design-map-jev-rerank-larger.md (retired research doc)); `jev-1.14.0` is the same release at
 TypeSafe's own door, and it, like any model a project chooses, has not been re-measured there.
 
 A plain http endpoint must be on the loopback address, and config holds a key variable's name, never a key. Codex hands

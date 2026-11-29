@@ -12,15 +12,9 @@ let input;
 try { input = JSON.parse(readFileSync(0, "utf8") || "{}"); } catch { console.error("BLOCKED: the rule-bypass guard could not parse its input"); process.exit(2); }
 if (!input || typeof input !== "object" || Array.isArray(input)) { console.error("BLOCKED: invalid hook input"); process.exit(2); }
 const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
-// CI's record lint, loaded only for a gh pr create or edit: the guard runs on every Bash call, so nothing else pays for it.
-// A lint that cannot load leaves the body unread, and an unread body is allowed.
-let lint = null;
-if (input.tool_name === "Bash" && /\bgh\b[\s\S]*\bpr\b[\s\S]*\b(create|edit)\b/.test(String(input.tool_input?.command ?? ""))) {
-  try { lint = (await import("../../lib/design-map-pr.mjs")).lintDesignMapRecord; } catch { lint = null; }
-}
 let reason, merging, here;
 try {
-  const ctx = context({ cwd, session: input.session_id, pid: claudePid, lint });
+  const ctx = context({ cwd, session: input.session_id, pid: claudePid });
   reason = judge(input, ctx);
   if (!reason) {
     // A lock in the same call takes precedence, even if shell control flow later skips it.

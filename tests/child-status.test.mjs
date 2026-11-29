@@ -65,7 +65,6 @@ const RAW_SPAWNS = {
   'config.test.mjs': [4, "availability probes, delays or best-effort cleanup; output or pid only"],
   'design-map-repair.test.mjs': [2, "output or pid only"],
   'design-map-setup.test.mjs': [2, "output or pid only"],
-  'design-map-study.test.mjs': [3, "discarded setup results; output or pid only"],
   'dispatch-headless.test.mjs': [6, "output or pid only; availability probes"],
   'einstein-schedule.test.mjs': [2, "discarded setup results"],
   'einstein.test.mjs': [2, "discarded setup results"],

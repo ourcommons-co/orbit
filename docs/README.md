@@ -181,18 +181,7 @@ For contributors and implementation agents:
 - [Pull request pipeline plan](plans/pr-pipeline.md) — what the operator approved from that audit, the order of work, what is still being investigated and what each answer decides, and what it changes in the target architecture (EN-MWBIJKL3KCMK).
 - [Launch destinations and navigation](research/launch-destinations-and-navigation.md) — launch inventory, identity/lifecycle boundaries, placement options and proposed delivery packages; no launch behavior changes.
 - [Whether Orbit forks Ghostty](research/ghostty-fork-decision.md) — tab groups, Ops first, colours, Dock icon and badge, and phone answers against six routes; the cost of a fork, the proposed answer contract, verdicts and operator decisions; no behavior changes.
-- [Cold project-map retrieval](research/design-map-cold-retrieval.md) — scanner profile, bounded hash memo, regression controls and reproducible fresh-process latency measurements.
 - [Dispatch brief latency](research/dispatch-brief-latency.md) — why a mapped dispatch waits on three validated map reads, stage timings in fresh processes and proposed remediation.
-- [Jev design-map reranker](research/design-map-jev-rerank.md) — a pre-registered Jev 1.14 arm, through OpenRouter, over the frozen fused top-50 candidates of the 300 dev questions, against the MiniLM and no-reranker arms.
-- [Design-map test validity](research/design-map-test-validity.md) — what the earlier design-map tests can and cannot support, issue by issue, the decisions resting on them, and a registered three-stage re-test in an adopting product repository.
-- [Design-map re-test](research/design-map-retest.md) — Design half stops for no headroom; project half passes Stage 2 after delegated independent review.
-- [Design-map consultation plan](research/design-map-consultation.md) — why dispatched work ignores the map, the kind-routed consultation step and the registered consultation A/B.
-- [Design-map consultation A/B](research/design-map-consultation-ab.md) — the A/B's pre-launch record: amendments before launch, stage 0 on 2026-11-03, the procedure, a verdict script under the re-test rule, and the verdict (inconclusive: not launched).
-- [Combined retrieval on a fresh query set](research/design-map-retrieval-fresh.md) — the combined retrieval arm against the production baseline on 93 logged agent queries, with pooled blind judgments, nDCG@5, hit@5 and an exact McNemar test.
-- [Jev reranking on the fresh design-map queries](research/design-map-jev-rerank-fresh.md) — Jev 1.14 at windows 50 and 100 against the production MiniLM stub on 60 logged design-map queries, with blind judgments of the entries only Jev surfaced and an exact McNemar test.
-- [Jev reranking on a larger fresh design-map query set](research/design-map-jev-rerank-larger.md) — Jev 1.14 at window 50 against the production MiniLM stub on a power-sized set of 160 new logged design-map queries, with one-turn pooled judgments, an exact McNemar test and a session-clustered sensitivity.
-- [Dispatch-time retrieval](research/design-map-brief-retrieval.md) — what a BM25 or hybrid search at dispatch adds to the brief, and its top-3 relevance on 24 real tasks against their agents' records, from the whole task and from two short queries: injection stays closed.
-- [Jev brief inclusion gate](research/design-map-brief-gate.md) — a registered development/held-out measurement of filtering the same retrieved entries, with replayable labels, cost and latency; no brief injection.
 - [Ops latency](research/ops-latency.md) — per-keystroke process starts in Ops and BACKLOG and the delayed PULL and UPDATE rows: baselines on the parent commit, the confirmed causes, the fixes and the numbers after them.
 - [Project-map faithfulness audit](research/project-map-faithfulness-audit.md) — a pre-registered audit of 50 Haiku-distilled project-history entries against their cited lines and 20 zero-unit sources: 6% unfaithful, no misses, no rerun.
 - [Aristotle voice and brake launch](research/aristotle-voice-and-brake-launch.md) — measured engines, fork safeguards, audio boundaries and the proposed initial design.
@@ -220,9 +209,6 @@ ORBIT_PERF_CHECK=1 node --test --test-name-pattern='building the pane' tests/ops
 
 Add each new top-level guide or appendix directory to this index with its reading purpose, and give each guide a
 `Documentation index` link back here. The operator-docs test checks that coverage.
-
-
-- [Design-map depth study](research/design-map-depth.md) — reviewed S4 pilot verdict, paired and stratified results, coverage, sizing, limitations and S5 gates.
 
 ### Architecture rollout
 

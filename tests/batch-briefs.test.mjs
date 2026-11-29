@@ -668,38 +668,16 @@ test("lander workers hand off locally tested heads while code waits for CI", () 
   assert.doesNotMatch(lander, /--watch/);
 });
 
-// T-MWCPEHFUTPWH: step 5 publishes the body from a file the format check has passed, as consultationSteps says.
+// T-MWCPEHFUTPWH: step 5 publishes the body from a file with --body-file.
 const pullRequestStep = () => brief('chain/briefs/AGENT.md').split('## 3. Ending a unit: close, land, record')[1]
   .split('\n5. **Pull request:**')[1].split('\n6. **Land it**')[0].replace(/\s+/g, ' ');
 
-test('T-MWCPEHFUTPWH: step 5 checks the pull request body file, then publishes it with --body-file (presence-only)', () => {
+test('T-MWCPEHFUTPWH: step 5 publishes the pull request body with --body-file', () => {
   const step = pullRequestStep();
-  const check = '`orbit design-map check-pr --body-file <file> --format-only`';
   const create = '`gh pr create --base <base> --title "<unit title>" --body-file <file>`';
-  for (const rule of [check, create, 'Log `pr-opened` with `{"unit":n,"pr":<number>}`']) assert.ok(step.includes(rule), rule);
-  assert.ok(step.indexOf(check) < step.indexOf(create), 'the check comes before the publish');
+  for (const rule of [create, 'Log `pr-opened` with `{"unit":n,"pr":<number>}`']) assert.ok(step.includes(rule), rule);
   assert.doesNotMatch(step, /gh pr create[^`]*--body "/, 'no inline body');
   assert.doesNotMatch(step, /--body(?!-file)/, 'the body is never given inline');
-  assert.match(step, /On a refusal, fix the file and run the check again; never publish a body the check refuses/);
-});
-
-test("T-MWCPEHFUTPWH: step 5's check command refuses a malformed record and passes a well-formed one", () => {
-  const command = pullRequestStep().match(/`orbit design-map check-pr ([^`]*)`/)[1];
-  const dir = mkdtempSync(join(tmpdir(), 'orbit-brief-pr-body-'));
-  try {
-    const check = (name, body) => {
-      const file = join(dir, name);
-      if (body !== null) writeFileSync(file, body);
-      return spawnExited(process.execPath, [join(ROOT, 'ops', 'design_map_check_pr.mjs'),
-        ...command.split(' ').map(arg => arg === '<file>' ? file : arg)], { encoding: 'utf8', env: hermeticEnv() });
-    };
-    const good = check('good.md', 'What changed.\n\n## Design map\nDomains: testing-and-verification\n- none found (project map): "pr body from a file"\n');
-    assert.equal(good.status, 0, good.stderr);
-    const bad = check('bad.md', 'What changed.\n\n## Design map\nDomains: testing-and-verification\n- a remark, not a verdict\n');
-    assert.equal(bad.status, 1, bad.stderr);
-    assert.match(bad.stderr, /line 5: /);
-    assert.notEqual(check('missing.md', null).status, 0, 'a missing body file is reported, not passed');
-  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 
