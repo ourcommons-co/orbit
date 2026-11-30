@@ -27,6 +27,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { band, openIn, parse, render, visibleWidth } from '../ops/clean_view.mjs';
 import * as cleanView from '../ops/clean_view.mjs';
+import { decisionFacts } from '../ops/wt_snapshot.mjs';
+import { context as guardContext, judge as guardJudge } from '../plugin/lib/rule-guard.mjs';
 import { backgroundLabel, headlessOrigin } from '../ops/agent_labels.mjs';
 import * as resume from '../ops/stranded_resume.mjs';
 
@@ -37,7 +39,7 @@ import { readerClock } from './helpers/reader-clock.mjs';
 import { localePs } from './helpers/locale-ps.mjs';
 import { localeLsof, lsofNames } from './helpers/locale-lsof.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
-import { recoverTrash } from './helpers/trash-recovery.mjs';
+import { fixturePriority, recoverTrash } from './helpers/trash-recovery.mjs';
 import { waitForResidentCleanup } from './helpers/resident-cleanup.mjs';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -858,7 +860,7 @@ test('wt map opens the view: the alias opens it, and wt clean and wt clean -n pr
 test('orbit wt clean: bin/orbit routes wt clean to the unchanged wt function, under zsh with the project loaded (source)', () => {
   const orbit = read(join(OPS, '..', 'bin', 'orbit'));
   assert.match(orbit, /^ {2}wt\) .*exec zsh -f -c 'source "\$ORBIT_HOME\/ops\/agents\.zsh" && wt "\$@"' orbit-wt "\$@" ;;$/m);
-  assert.match(orbit, /\[\[ "\$\{1:-\}" = clean \|\| "\$\{1:-\}" = claim \|\| "\$\{1:-\}" = footprint \]\]/, 'clean, operator claim and footprint work from a shell without Orbit\'s zsh lines');
+  assert.match(orbit, /\[\[ "\$\{1:-\}" = clean \|\| "\$\{1:-\}" = claim \|\| "\$\{1:-\}" = footprint \|\| "\$\{1:-\}" = archive \|\| "\$\{1:-\}" = drop \]\]/, 'clean, claim, footprint, archive and drop work from any shell');
 });
 
 test('orbit wt clean: -n says what would go and keeps everything, then the real run removes only what wt clean always removes', { skip: NO_ZSH }, (t) => {
@@ -1317,7 +1319,7 @@ const lockOf = (fx, dir) => fx.git('-C', fx.main, 'worktree', 'list', '--porcela
   .find((b) => b.split('\n')[0] === `worktree ${dir}`)?.match(/^locked ?(.*)$/m)?.[1] ?? null;
 
 // BF-MWTFMEIHMRWH: a Claude session that crashed never ran SessionEnd, so its lock kept Agent View's row removal (git
-// worktree remove) refused until wt clean. The probe every clean-up, dry run and preview makes sweeps those locks.
+// worktree remove) refused until wt clean. The cleanup and dry-run probes sweep those locks; read-only views do not.
 const endedPid = () => spawnExited(process.execPath, ['-e', '0']).pid;
 const lastSession = (fx, dir) => join(fx.git('-C', dir, 'rev-parse', '--absolute-git-dir'), 'orbit-last-session');
 const probeRun = '_p=$(mktemp -d); _wt_probe "$_p"; print -r -- "probe=$?"; cat "$_p/released"; print -r -- "--"; cat "$_p/sweep-errors"';
@@ -1541,6 +1543,9 @@ test('a killed test leaves no waiting shell behind', { skip: NO_ZSH, timeout: 30
 
 test('a killed holder leaves no orphaned git wrapper after the gate deadline', { skip: NO_ZSH, timeout: 30_000 }, async t => {
   const fx = fixture(t, { ownProcesses: true }), out = k => join(fx.base, k);
+  // This checks the gate shell's lifetime, not macOS background deletion scheduling. Keep real rm.
+  fx.env.TRASH = join(fx.env.HOME, '.cache', 'wt-trash');
+  fixturePriority(fx);
   const track = fx.track;
   const again = fx.add('again');
   const result = fx.run(cleanupRaceShell(out, again, 5, false), { launch: (cmd, args, opts) => {
@@ -2365,4 +2370,217 @@ test('the view renders a dirty blocker with how many changes already match the b
   const output = plain(render({ text, width: 160, git: () => '', now: NOW }));
   assert.match(output, /✗ files +2 uncommitted, 1 untracked; 2\/3 already on the base \(content or mode differs\)/);
   assert.deepEqual(verdicts(output.split('\n')), { eligible: [], kept: ['chore/dirty'] });
+});
+
+// EN-MWEN51J3RT79: one cleanup verdict feeds the view, dry run, explicit commands and attention count.
+test('WORKTREES lists what needs a decision', () => {
+  const now = 1_800_000_000, old = now - 8 * 86400;
+  const row = (name, extra = {}, blockers = [{ kind: 'unmerged', detail: '2' }, { kind: 'dirty', detail: '1 2' }]) => ({
+    path: `/w/${name}`, branch: `feat/${name}`, eligible: false, blockers, edited: '8d', commit: '8d',
+    merged: 'not yet', tasks: [], note: '', editedAt: old, commitAt: old, ahead: 2, remote: false, changed: 1, untracked: 2, ...extra,
+  });
+  const wts = [row('old'), row('remote', { remote: true }), row('young-file', { editedAt: now }),
+    row('young-commit', { commitAt: now }), row('boundary', { editedAt: now - 7 * 86400 }),
+    row('missing-time', { editedAt: undefined }), row('live'), row('locked', {}, [{ kind: 'locked', detail: 'foreign' }]),
+    row('eligible', { eligible: true }), row('nested', {}, [{ kind: 'nested', detail: '/w/child' }])];
+  const holds = new Map([['live', { wt: '/w/live', key: 'codex:42' }]]);
+  assert.deepEqual(cleanView.needsDecision({ wts, holds }, now).map(w => w.branch), ['feat/old', 'feat/remote']);
+  const before = JSON.stringify(wts);
+  const text = wts.map(w => `WT\t${w.path}\t${w.branch}\t${w.eligible ? 1 : 0}\t\t8d\t8d\tnot yet\t\t${w.blockers.map(b => `${b.kind}\x1f${b.detail}`).join('\t')}\nDETAIL\t${w.path}\t${JSON.stringify(w)}`).join('\n') + '\nHOLD\t/w/live\tcodex:42\tedit\t0\t';
+  const parsed = parse(text), lines = cleanView.decisionLines(parsed, now).join('\n');
+  assert.match(lines, /NEEDS A DECISION \(2\)/);
+  assert.match(lines, /2 commits not on base · remote no · 1 changed · 2 untracked/);
+  assert.match(lines, /remote yes/);
+  assert.match(lines, /idle 8d/);
+  const view = plain(render({ text, now, width: 150, tips: true, actions: true, git: () => '' }));
+  assert.match(view, /NEEDS A DECISION \(2\)/);
+  assert.match(view, /a archives the files and commits/);
+  assert.equal(JSON.stringify(wts), before, 'pure grouping leaves input rows unchanged');
+  assert.match(body(SRC, '_wt_clean'), /clean_view\.mjs" --decisions/);
+  assert.match(body(SRC, '_wt_clean'), /wt_snapshot\.mjs" facts/);
+  assert.match(body(SRC, '_wt_view'), /a:execute\(\$src; _wt_view_action archive/);
+  assert.match(read(join(OPS, '../bin/orbit')), /"\$\{1:-\}" = archive.*"\$\{1:-\}" = drop/);
+});
+
+test('WORKTREES lists what needs a decision: dry run and precise file ages', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('old', { commit: true });
+  mkdirSync(join(dir, 'deleted folder'));
+  writeFileSync(join(dir, 'deleted folder', 'tracked'), 'old tracked content');
+  fx.git('-C', dir, 'add', 'deleted folder'); fx.git('-C', dir, 'commit', '-qm', 'tracked folder');
+  rmSync(join(dir, 'deleted folder'), { recursive: true });
+  const old = new Date(Date.now() - 9 * 86400_000);
+  fx.git('-C', dir, 'commit', '--amend', '--allow-empty', '--no-edit', '--date', old.toISOString());
+  // Amend's committer date is set explicitly; no clock fixture or wall-clock sleep is involved.
+  const head = spawnExited('git', ['-C', dir, 'commit', '--amend', '--allow-empty', '--no-edit'], { env: { ...fx.env, GIT_COMMITTER_DATE: old.toISOString() }, encoding: 'utf8' });
+  assert.equal(head.status, 0, head.stderr);
+  mkdirSync(join(dir, 'notes'));
+  writeFileSync(join(dir, 'notes', 'space name.txt'), 'unique\n');
+  const index = fx.git('-C', dir, 'rev-parse', '--git-path', 'index');
+  for (const f of ['.gitignore', '.orbit/config.json', 'notes/space name.txt']) if (existsSync(join(dir, f))) utimesSync(join(dir, f), old, old);
+  utimesSync(index, old, old);
+  utimesSync(dir, old, old);
+  const before = readFileSync(index);
+  const r = fx.run('wt clean -n');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(plain(r.stdout), /NEEDS A DECISION \(1\)/);
+  assert.match(plain(r.stdout), /remote no · 1 changed · 1 untracked/);
+  assert.deepEqual(readFileSync(index), before, 'view never refreshes the real index');
+  utimesSync(join(dir, 'notes/space name.txt'), new Date(), new Date());
+  assert.match(fx.run('_wt_clean --decision-count').stdout, /^0\s*$/);
+});
+
+test('archive keeps a worktree’s commits and uncommitted files, then removes it', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('archive', { commit: true }), sibling = fx.add('untouched');
+  writeFileSync(join(dir, 'tracked.txt'), 'committed\n');
+  fx.git('-C', dir, 'add', 'tracked.txt'); fx.git('-C', dir, 'commit', '-qm', 'unique file');
+  const head = fx.git('-C', dir, 'rev-parse', 'HEAD');
+  writeFileSync(join(dir, 'tracked.txt'), 'staged\n'); fx.git('-C', dir, 'add', 'tracked.txt');
+  writeFileSync(join(dir, 'tracked.txt'), 'working bytes\n');
+  const bytes = Buffer.from([0, 255, 13, 10, 66]);
+  mkdirSync(join(dir, 'new folder')); writeFileSync(join(dir, 'new folder', 'binary file'), bytes);
+  symlinkSync('tracked.txt', join(dir, 'link'));
+  writeFileSync(join(dir, 'executable'), '#!/bin/sh\nexit 0\n'); chmodSync(join(dir, 'executable'), 0o755);
+  rmSync(join(dir, '.gitignore'));
+  // Ignored files are deliberately outside the snapshot contract.
+  writeFileSync(join(fx.main, '.git/info/exclude'), 'ignored.tmp\n');
+  writeFileSync(join(dir, 'ignored.tmp'), 'not archived');
+  const index = fx.git('-C', dir, 'rev-parse', '--git-path', 'index'), savedIndex = join(fx.base, 'index-before');
+  writeFileSync(savedIndex, readFileSync(index));
+  const r = fx.run(`functions[_archive_original_retire]=$functions[_wt_retire]\n_wt_retire() { cmp '${index}' '${savedIndex}' || return 1; _archive_original_retire "$@"; }\nwt archive '${dir}'`);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.equal(existsSync(dir), false); assert.ok(existsSync(sibling));
+  const ref = fx.git('-C', fx.main, 'for-each-ref', '--format=%(refname)', 'refs/orbit/archive/');
+  assert.match(ref, /^refs\/orbit\/archive\/chore\/archive\/\d{4}-.*-[a-f0-9]{12}$/);
+  assert.equal(fx.git('-C', fx.main, 'rev-parse', `${ref}^`), head);
+  assert.equal(fx.git('-C', fx.main, 'rev-parse', 'chore/archive'), head, 'branch stays');
+  const restored = join(fx.base, 'restored');
+  fx.git('-C', fx.main, 'worktree', 'add', '--detach', restored, ref);
+  assert.equal(read(join(restored, 'tracked.txt')), 'working bytes\n');
+  assert.deepEqual(readFileSync(join(restored, 'new folder', 'binary file')), bytes);
+  assert.equal(read(join(restored, 'link')), 'working bytes\n');
+  assert.equal(fx.git('-C', restored, 'ls-files', '--stage', 'executable').slice(0, 6), '100755');
+  assert.equal(existsSync(join(restored, '.gitignore')), false);
+  assert.equal(existsSync(join(restored, 'ignored.tmp')), false);
+  const listed = fx.run('wt archive list');
+  assert.equal(listed.status, 0, listed.stderr); assert.match(listed.stdout, /chore\/archive/); assert.ok(listed.stdout.includes(ref));
+});
+
+test('archive keeps a worktree: refusals preserve files, index, branch and locks', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('refused', { commit: true });
+  writeFileSync(join(dir, 'new'), 'keep me');
+  const index = fx.git('-C', dir, 'rev-parse', '--git-path', 'index'), before = readFileSync(index);
+  const unchanged = () => {
+    assert.ok(existsSync(dir)); assert.equal(read(join(dir, 'new')), 'keep me');
+    assert.deepEqual(readFileSync(index), before);
+    assert.equal(fx.git('-C', fx.main, 'for-each-ref', '--format=%(refname)', 'refs/orbit/archive/'), '');
+  };
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', 'foreign', dir);
+  assert.equal(fx.run(`wt archive '${dir}'`).status, 1); unchanged();
+  assert.match(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), /locked foreign/);
+  fx.git('-C', fx.main, 'worktree', 'unlock', dir);
+  const holds = `AGENT\tcodex:42\tcodex\t42\t\tinteractive\tidle\t0\t${dir}\t\t\nHOLD\t${dir}\tcodex:42\tedit\t0\t`;
+  assert.equal(fx.run(`wt archive '${dir}'`, { holds }).status, 1); unchanged();
+  // Failure is injected at commit-tree, after a successful temporary-index tree write.
+  const realGit = spawnExited('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  const wrapper = join(fx.base, 'bin', 'git');
+  writeFileSync(wrapper, `#!/bin/sh\nfor arg do if [ "$arg" = commit-tree ]; then echo 'snapshot failure' >&2; exit 1; fi; done\nexec '${realGit}' "$@"\n`); chmodSync(wrapper, 0o755);
+  const failed = fx.run(`wt archive '${dir}'`);
+  assert.equal(failed.status, 1, failed.stdout); assert.match(failed.stderr, /snapshot failure/); unchanged();
+  rmSync(wrapper);
+  // A nested child and then a staged gitlink both refuse without saving an incomplete archive.
+  const child = join(dir, 'child'); fx.git('-C', fx.main, 'worktree', 'add', '-qb', 'chore/child', child);
+  assert.equal(fx.run(`wt archive '${dir}'`).status, 1); unchanged();
+  assert.equal(fx.run(`wt archive '${child}'`).status, 1); assert.ok(existsSync(child));
+  fx.git('-C', fx.main, 'worktree', 'remove', child);
+  const sha = fx.git('-C', dir, 'rev-parse', 'HEAD');
+  fx.git('-C', dir, 'update-index', '--add', '--cacheinfo', `160000,${sha},module`);
+  const submoduleIndex = readFileSync(index);
+  const submodule = fx.run(`wt archive '${dir}'`);
+  assert.equal(submodule.status, 1); assert.match(submodule.stderr, /submodule/);
+  assert.deepEqual(readFileSync(index), submoduleIndex); assert.ok(existsSync(dir));
+});
+
+test('wt drop removes one eligible worktree and explains a kept one', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), eligible = fx.add('drop'), sibling = fx.add('sibling'), kept = fx.add('kept', { commit: true });
+  writeFileSync(join(kept, 'local'), 'keep');
+  const dropped = fx.run(`wt drop '${eligible}'`);
+  assert.equal(dropped.status, 0, dropped.stderr + dropped.stdout);
+  assert.equal(existsSync(eligible), false); assert.ok(existsSync(sibling));
+  const r = fx.run(`wt drop '${kept}'`);
+  assert.equal(r.status, 1, r.stderr + r.stdout); assert.ok(existsSync(kept));
+  assert.match(r.stdout, /not in|unmerged|not landed/); assert.match(r.stdout, /untracked|local/);
+  assert.match(r.stdout, /Resume: wt/); assert.match(r.stdout, /orbit wt archive/); assert.match(r.stdout, /orbit wt claim/);
+  assert.equal(fx.run(`wt drop '${fx.main}'`).status, 1);
+  assert.equal(fx.run(`wt drop '${join(fx.base, 'missing')}'`).status, 1);
+});
+
+
+test('wt drop removes one eligible worktree and explains a kept one: rule guard protects another session', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), own = fx.add('own'), other = fx.add('other-session');
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', 'orbit:session=S1', own);
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', 'orbit:session=S2', other);
+  for (const verb of ['drop', 'archive']) for (const command of [`orbit wt ${verb} '${other}'`, `wt ${verb} '${other}'`]) {
+    const result = guardJudge({ tool_name: 'Bash', tool_input: { command }, cwd: own, session_id: 'S1' },
+      guardContext({ cwd: own, session: 'S1', env: fx.env, home: fx.env.HOME }));
+    assert.match(result, /another session's worktree/, command);
+  }
+  assert.ok(existsSync(other));
+  assert.equal(decisionFacts(own, 'origin/staging', 'chore/own').ahead, 0);
+});
+
+test('archive keeps a worktree: rechecks files, HEAD, locks and new holders before retiring', { skip: NO_ZSH }, t => {
+  const fx = fixture(t);
+  for (const change of ['file', 'head', 'lock', 'holder', 'nested']) {
+    const dir = fx.add(`race-${change}`, { commit: true });
+    writeFileSync(join(dir, 'local'), 'before');
+    const mutation = {
+      file: `print after > '${dir}/local'`,
+      nested: `git -C '${fx.main}' worktree add -qb chore/new-nested '${dir}/.claude/nested'`,
+      head: `git -C '${dir}' commit -q --allow-empty -m newer`,
+      lock: `git -C '${fx.main}' worktree lock --reason foreign '${dir}'`,
+      holder: `STUB_HOLDS=$'HOLD\t${dir}\tcodex:42\tedit\t0\t'`,
+    }[change];
+    const r = fx.run(`functions[_saved_transition]=$functions[_wt_transition]
+_wt_transition() {
+  if [[ $1 == _wt_archive_retire ]]; then ${mutation}; fi
+  _saved_transition "$@"
+}
+wt archive '${dir}'`);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.ok(existsSync(dir), change);
+    assert.match(r.stdout, /Snapshot retained:/);
+    assert.match(r.stdout, /changed|holds it|an agent started|nested/);
+  }
+});
+
+test('WORKTREES lists what needs a decision: view writes nothing, including ended session locks', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('view-only', { commit: true }), dead = endedPid();
+  writeFileSync(join(dir, 'local'), 'untouched');
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', `orbit:session=ended@${dead}`, dir);
+  const digest = folder => {
+    const hash = createHash('sha256');
+    const walk = path => { for (const entry of readdirSync(path, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const file = join(path, entry.name); hash.update(file);
+      if (entry.isDirectory()) walk(file); else hash.update(readFileSync(file));
+    } };
+    walk(folder); return hash.digest('hex');
+  };
+  const before = digest(fx.main);
+  for (const command of ['_wt_clean --preview', '_wt_clean --decision-count']) {
+    const r = fx.run(command);
+    assert.equal(r.status, 0, r.stderr); assert.equal(digest(fx.main), before, command);
+    assert.equal(lockOf(fx, dir), `orbit:session=ended@${dead}`);
+  }
+});
+
+test('archive keeps a worktree: a key uses the selected decision target and refuses other rows', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('key', { commit: true });
+  writeFileSync(join(dir, 'local'), 'saved from key');
+  const token = archive => Buffer.from(JSON.stringify({ path: dir, archive })).toString('base64url');
+  assert.equal(fx.run(`_wt_view_action archive ${token(false)}`).status, 1);
+  assert.ok(existsSync(dir));
+  const r = fx.run(`_wt_view_action archive ${token(true)}`);
+  assert.equal(r.status, 0, r.stdout + r.stderr); assert.equal(existsSync(dir), false);
+  const ref = fx.git('-C', fx.main, 'for-each-ref', '--format=%(refname)', 'refs/orbit/archive/');
+  assert.equal(fx.git('-C', fx.main, 'show', `${ref}:local`), 'saved from key');
 });

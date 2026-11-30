@@ -325,7 +325,7 @@ _ops_menu_state() {
   {
     print -r -- "$w $OPS_LIST_LINES $behind $ahead $stranded $maintain_auto"
     print -rl -- "$backlog" "$mq" "$tokens"
-    for f in for_you.rows pane.size load.row keep-awake.row unblock.row drain.row einstein.row yolo.row update.row unavailable; do
+    for f in for_you.rows pane.size load.row keep-awake.row unblock.row drain.row worktrees.row einstein.row yolo.row update.row unavailable; do
       print -r -- "$f"; [[ -r $c/$f ]] && print -r -- "$(<"$c/$f")"
     done
     [[ -e $c/show-unavailable ]] && print show-unavailable
@@ -658,6 +658,20 @@ _ops_cache_build() {
   return 0
 }
 
+# Full cleanup judgement can exceed the fast local snapshot's deadline on large repositories.
+# Collect its attention count independently, once per minute, without overlapping scans.
+_ops_worktrees_put() {
+  local c=$1
+  _wt_clean --decision-count > "$c/.worktrees.row.tmp" 2>/dev/null || print unavailable > "$c/.worktrees.row.tmp"
+  mv -f "$c/.worktrees.row.tmp" "$c/worktrees.row" || return 1
+  _ops_menu_state "$c" >/dev/null
+}
+
+_ops_worktrees_watch() {
+  _ops_worktrees_put "$1"
+  while sleep $_OPS_RECHECK && [[ -d $1 ]] && kill -0 $$ 2>/dev/null; do _ops_worktrees_put "$1"; done
+}
+
 # _ops_update_cached <cache>: the UPDATE row from the installed-copy check's 15-minute cache (installed-behind.mjs,
 # cachedOnly: the filesystem alone, no git and no network), so the menu opens with the row the last check found;
 # the builder's _ops_update_put refreshes it afterwards. A cold cache reads unknown, which hides the row.
@@ -757,6 +771,8 @@ _ops_cache_start() {
   typeset -g _OPS_EINSTEINER=$!
   _ops_backlog_watch "$_OPS_CACHE" >/dev/null 2>&1 </dev/null &!
   typeset -g _OPS_BACKLOGGER=$!
+  _ops_worktrees_watch "$_OPS_CACHE" >/dev/null 2>&1 </dev/null &!
+  typeset -g _OPS_WORKTREER=$!
 }
 
 _ops_tree() { local p; print -r -- "$1"; for p in $(pgrep -P "$1" 2>/dev/null); do _ops_tree "$p"; done; }
@@ -787,7 +803,7 @@ _ops_stop_tree() {
 
 _ops_cache_stop() {
   local job
-  for job in $_OPS_BUILDER $_OPS_MQER $_OPS_TOKENER $_OPS_LOADER $_OPS_EINSTEINER $_OPS_BACKLOGGER $_OPS_STATER; do _ops_stop_tree "$job"; done
+  for job in $_OPS_BUILDER $_OPS_MQER $_OPS_TOKENER $_OPS_LOADER $_OPS_EINSTEINER $_OPS_BACKLOGGER $_OPS_WORKTREER $_OPS_STATER; do _ops_stop_tree "$job"; done
   # kill only signals: a watch's last write can land while rm walks the folder ("Directory not empty"), so retry
   local -i i
   if [[ -n $_OPS_CACHE && -d $_OPS_CACHE ]]; then
@@ -796,7 +812,7 @@ _ops_cache_stop() {
   [[ -n $_OPS_STATE_IN ]] && exec {_OPS_STATE_IN}>&-
   [[ -n $_OPS_STATE_OUT ]] && exec {_OPS_STATE_OUT}>&-
   typeset -g _OPS_STATER='' _OPS_STATE_IN='' _OPS_STATE_OUT=''
-  typeset -g _OPS_BUILDER='' _OPS_MQER='' _OPS_TOKENER='' _OPS_LOADER='' _OPS_EINSTEINER='' _OPS_BACKLOGGER='' _OPS_CACHE=''
+  typeset -g _OPS_BUILDER='' _OPS_MQER='' _OPS_TOKENER='' _OPS_LOADER='' _OPS_EINSTEINER='' _OPS_BACKLOGGER='' _OPS_WORKTREER='' _OPS_CACHE=''
   return 0
 }
 

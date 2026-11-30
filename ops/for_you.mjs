@@ -433,6 +433,9 @@ function needsYou(snapshot, data, now) {
     text: `answer ${plural(unblock.toAnswer, 'question')} · frees ${plural(unblock.frees, 'task')}`, view: 'UNBLOCK' });
   const drain = drainItem(data.drain);   // the same parse FOR YOU's row is drawn from (publish)
   if (drain) items.push({ urgent: true, glyph: '✋', role: 'input', text: drain.label, view: '↓ FOR YOU' });
+  const decisions = count(data.worktreeDecisions);
+  if (decisions > 0) items.push({ urgent: false, glyph: '▸', role: 'accent',
+    text: `${plural(decisions, 'worktree')} ${decisions === 1 ? 'needs' : 'need'} a decision · resume or archive`, view: 'WORKTREES' });
   const stranded = count(data.stranded);
   if (stranded > 0) items.push({ urgent: false, glyph: '⚠', role: 'warn',
     text: `${plural(stranded, 'task')} not landed · inspect worktree, branch and PR`, view: 'NOT LANDED' });
@@ -873,7 +876,7 @@ function previewData(cache) {
     keepAwake: json(join(cache, 'local', 'keep-awake.json')), systems: json(join(cache, 'local', 'systems.json')) };
   for (const [key, file] of Object.entries({ project: 'project', base: 'base', backlogCount: 'backlog.count',
     queueRow: 'mq.row', tokensRow: 'tokens.row', loadRow: 'load.row', mainState: 'main.state',
-    yolo: 'yolo.row', stranded: 'stranded.count', unblock: 'unblock.row', drain: 'drain.row', unavailable: 'unavailable' })) data[key] = read(join(cache, file));
+    yolo: 'yolo.row', stranded: 'stranded.count', unblock: 'unblock.row', drain: 'drain.row', worktreeDecisions: 'worktrees.row', unavailable: 'unavailable' })) data[key] = read(join(cache, file));
   // LOAD's and TOKENS's own ten-second builds write these beside their rows; HOME only reads them.
   data.loadHeadroom = json(join(cache, 'load.headroom.json'));
   data.tokensHeadroom = json(join(cache, 'tokens.headroom.json'));
