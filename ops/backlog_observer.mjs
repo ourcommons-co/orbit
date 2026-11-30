@@ -200,6 +200,9 @@ export async function serve() {
         });
         watcher.on('error', error => { entry.watchErrors[path] = error.message; retire(watcher); entry.watchers.delete(path); invalidate(entry, spec.wt); });
         entry.watchers.set(path, watcher); delete entry.watchErrors[path];
+        // The snapshot was read before this handle existed (also after a rename retired its predecessor).
+        // Read once after registration so edits in that gap cannot wait for periodic reconciliation.
+        invalidate(entry, spec.wt);
       } catch (e) { if (e.code !== 'ENOENT') entry.watchErrors[path] = e.message; }
     }
   }
