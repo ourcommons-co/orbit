@@ -14,7 +14,7 @@ origin: {"by":"operator","via":"seedling","note":"~/orbit-dev-ideas/2026-11-04-a
 acceptance_criteria:
   - id: AC1
     covers: behaviour-test
-    text: "Implement the versioned baseline contract delivered by RS-MW1GTSV1HZL1: agent-origin work can be drafted and, after applicable quality gates pass, minted/landed through its authorized task branch without operator approval even when the executing run has mint:none, zero/exhausted legacy mint slots or no program membership. Capture remains idempotent and preserves agent/run/session provenance and related-task evidence; no fabricated run/unit is used. Do not make every draft immediately dispatchable. Fixtures cover standalone, BATCH and program boundary discovery paths and repeated capture."
+    text: "Implement proposed contract v1 in docs/research/mint-quality-policy.md: agent-origin work can be drafted and, after applicable quality gates pass, minted/landed through its authorized task branch without operator approval even when the executing run has mint:none, exhausted legacy mint slots or no program membership. Capture remains idempotent and preserves agent/run/session provenance and related-task evidence; no fabricated run/unit is used. Do not make every draft immediately dispatchable. Fixtures exercise standalone, BATCH, drain-origin and lean-mint capture, repeated/concurrent capture and historical Morse origins. Retired coordinators are not restored."
     check:
       command: "test -f tests/agent-mint-quality.test.mjs && node --test tests/agent-mint-quality.test.mjs"
       expected_exit: 0
@@ -28,14 +28,14 @@ acceptance_criteria:
       timeout_s: 300
   - id: AC3
     covers: behaviour-test
-    text: "Free task capture never automatically admits a task to a current program or widens implementation scope, execution caps, budget or irreversible-action authority. Existing prerequisite-claim verification and replan admission remain necessary. Legacy program/event/grant data remain readable and replayable; old mint reservations are not silently reinterpreted as execution permission. Preserve adopter configuration boundaries and explicitly enable the approved policy for Orbit while retaining documented compatibility/opt-out for other projects. Update shared authoring instructions and their rendering paths so code and brief no longer disagree about capture authority."
+    text: "Free task capture never widens implementation scope, execution caps, budget or irreversible-action authority. Existing dependency completion, prerequisite-claim verification, well-scoped launch checks and BATCH admission remain necessary. Drain fold-in keeps its existing grant and origin boundary; folded-in drafts cannot launch. Preserve surviving legacy event/origin readers and archived program/grant data without restoring the removed runtime; historical full replay uses the old revision. Old slots are not execution permission. Implement proposed backlog.mintQuality v1/off configuration: adopters default off, Orbit explicitly opts in, and off restores legacy capture restrictions. Update shared authoring instructions and rendering paths coherently."
     check:
-      command: "test -f tests/agent-mint-quality.test.mjs && node --test tests/agent-mint-quality.test.mjs tests/program-check.test.mjs tests/program-state.test.mjs tests/program-runtime.test.mjs tests/yolo-grant.test.mjs tests/backlog-lint.test.mjs"
+      command: "test -f tests/agent-mint-quality.test.mjs && node --test tests/agent-mint-quality.test.mjs tests/run.test.mjs tests/drain-scope.test.mjs tests/readiness.test.mjs tests/yolo-grant.test.mjs tests/backlog-lint.test.mjs"
       expected_exit: 0
       timeout_s: 300
   - id: AC4
     covers: docs-updated
-    text: "docs/PROGRAM.md, docs/CONFIG.md, docs/OPS-MENU.md, backlog documentation and shared mint guidance describe capture versus qualification versus execution admission, repair/recovery and provenance. CHANGELOG.md under Unreleased states the new policy, compatibility behavior and actual opt-out. Required chain-brief edits stay within one section per brief per PR; split a necessary further brief change into a dependent task rather than silently expanding it."
+    text: "docs/DRAIN.md, docs/CONFIG.md, docs/OPS-MENU.md, backlog documentation and shared mint guidance describe capture versus qualification versus execution admission, repair/recovery and provenance. Add changelog.d/en-mw1gtuwdr4dw.md with the new policy, compatibility and opt-out; do not edit CHANGELOG.md directly. Required chain-brief edits stay within one section per brief per PR; split a necessary further brief change into a dependent task rather than silently expanding it."
     check:
       command: "test -f tests/agent-mint-quality-docs.test.mjs && node --test tests/agent-mint-quality-docs.test.mjs tests/operator-docs.test.mjs tests/yolo-briefs.test.mjs"
       expected_exit: 0
@@ -57,7 +57,7 @@ spec:
     - { kind: path, ref: chain/plan-check.mjs, ac: [AC3] }
     - { kind: path, ref: tests/agent-mint-quality-docs.test.mjs, ac: [AC4] }
   effects:
-    writes: [lib/mint-quality.mjs, ops/backlog_cli.mjs, plugin/lib/autonomy.mjs, chain/briefs/AGENT.md, chain/plan-check.mjs, batches/STANDING-GRANT.md, plugin/lib/config.mjs, plugin/skills/orbit-mint/SKILL.md, docs/DRAIN.md, docs/CONFIG.md, docs/OPS-MENU.md, docs/PROGRAM.md, tests/agent-mint-quality.test.mjs, tests/agent-mint-quality-docs.test.mjs, tests/yolo-briefs.test.mjs, changelog.d/en-mw1gtuwdr4dw.md]
+    writes: [lib/mint-quality.mjs, ops/backlog_cli.mjs, ops/readiness.mjs, ops/mint_land.mjs, ops/drain.mjs, plugin/lib/autonomy.mjs, chain/briefs/AGENT.md, chain/plan-check.mjs, batches/STANDING-GRANT.md, .orbit/config.json, plugin/lib/config.mjs, plugin/skills/orbit-mint/SKILL.md, docs/DRAIN.md, docs/CONFIG.md, docs/OPS-MENU.md, backlog/README.md, tests/agent-mint-quality.test.mjs, tests/agent-mint-quality-docs.test.mjs, tests/yolo-briefs.test.mjs, changelog.d/en-mw1gtuwdr4dw.md]
     changes: [backlog-schema, chain-brief, config-schema]
   capabilities:
     required: [node-tests]
@@ -65,6 +65,30 @@ spec:
   consequence: high
   complexity: consequential
 ---
+
+## Implementable baseline (2026-12-01)
+
+RS-MW1GTSV1HZL1 supplies [proposed contract v1](../docs/research/mint-quality-policy.md). Implement that baseline
+without waiting for an experiment: drafter characterization plus deterministic union of base/nature/path gates;
+missing, failed, stale or unknown mandatory assessments hold readiness. Preserve asserted versus executed/reviewed
+trust and reject fabricated execution receipts. Jev is optional advisory data, disabled by default, and can neither
+waive a gate nor automatically block readiness. Do not restore the removed Jev service or design-map ceremony.
+
+The report specifies proposed receipt digests, invalidation, draft/rejected/qualified dispositions, idempotency,
+repair ownership, Seedling reuse and the proposed v1/off setting. Use canonical kind/spec validation. Check edge
+reasons against the consumer/source, not graph validity alone. Preserve scope and origin grants at execution.
+The tests in this task must drive production create/ready/lean-mint/drain entry points, including ID rebinding,
+stale source/context, malformed receipts, unsupported edges and capture races; do not merely import the report's
+test-local reference model. The report's synthetic cases are compatibility examples, not classifier gold labels.
+
+Use static import coverage for fixtures; current main forbids hand-maintained extra maps. The earlier scope
+named removed program files, tests and docs. Do not recreate them: `chain/run.mjs` validation,
+`ops/backlog_cli.mjs` origin compatibility and immutable historical revisions provide the compatibility boundary.
+Morse is also retired (`docs/MORSE.md`); retain its old origins without a new materialization path. Keep the
+standing-grant landing restriction below: this research note does not grant a worker authority to approve its
+own grant change. No paid experiment is adopted by this task.
+
+Agent decision (2026-12-01, yolo): implement proposed contract v1 with drafter-plus-rules readiness and preserve retired services only as historical data compatibility. Why: this ships quality capture without a paid dependency and matches current main. Alternatives: block implementation on Jev qualification (rejected: no mint-workload evidence or paid grant); restore program, Morse and design-map runtimes (rejected: reverses their retirement and expands scope).
 
 ## Review note (2026-11-27, checked at 8d7d78b2)
 
