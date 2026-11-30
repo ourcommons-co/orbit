@@ -12,12 +12,62 @@ Stop; the roll-up (orbit sessions) collapses by session_id (min start, max end,
 last turn/tool/token counts). Append-only. Never blocks: every failure exits 0
 silently.
 """
-import json, os, sys, subprocess, datetime
+import hashlib, json, os, sys, subprocess, datetime
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lib"))
-from session_record import append_record
+from session_record import append_record, redact_prompt
 
-LOG = os.path.expanduser('~/.claude/logs/orbit-sessions.jsonl')
+LOG_DIR = os.path.expanduser('~/.claude/logs')
+LOG = os.path.join(LOG_DIR, 'orbit-sessions.jsonl')
+STATE_DIR = os.path.join(LOG_DIR, 'orbit-session-state')
+TOKEN_KEYS = ('input', 'output', 'cache_read', 'cache_create')
+
+
+def sidecar_path(sid):
+    if not sid:
+        return None
+    digest = hashlib.sha256(sid.encode('utf-8')).hexdigest()[:32]
+    return os.path.join(STATE_DIR, f'{digest}.json')
+
+
+def load_sidecar(path, st):
+    if not path:
+        return None
+    try:
+        with open(path, 'r', encoding='utf-8') as fh:
+            state = json.load(fh)
+    except Exception:
+        return None
+    if not isinstance(state, dict):
+        return None
+    offset = state.get('offset')
+    if (state.get('inode') != st.st_ino
+            or not isinstance(offset, int) or offset < 0 or offset > st.st_size
+            or not isinstance(state.get('turns'), int)
+            or not isinstance(state.get('tool_calls'), int)
+            or not isinstance(state.get('tokens'), dict)):
+        return None
+    return state
+
+
+def save_sidecar(path, state):
+    if not path:
+        return
+    try:
+        os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+        tmp = f'{path}.{os.getpid()}.tmp'
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+            data = json.dumps(state, ensure_ascii=False).encode('utf-8')
+            while data:
+                data = data[os.write(fd, data):]
+        finally:
+            os.close(fd)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
 
 def main():
     try:
@@ -39,13 +89,37 @@ def main():
     except Exception:
         pass
     if tp and os.path.exists(tp):
-        first_ts = None
-        with open(tp, 'r', encoding='utf-8', errors='replace') as fh:
-            for line in fh:
+        st = os.stat(tp)
+        spath = sidecar_path(sid)
+        state = load_sidecar(spath, st)
+        if state is not None:
+            offset = state['offset']
+            first_ts = state.get('first_ts')
+            rec['first_prompt'] = state.get('first_prompt')
+            rec['turns'] = state['turns']
+            rec['tool_calls'] = state['tool_calls']
+            rec['tokens'] = {k: int(state['tokens'].get(k) or 0) for k in TOKEN_KEYS}
+            if rec['branch'] is None and state.get('branch'):
+                rec['branch'] = state['branch']
+        else:
+            offset = 0
+            first_ts = None
+        new_offset = offset
+        with open(tp, 'rb') as fh:
+            if offset:
+                fh.seek(offset)
+            while True:
+                raw = fh.readline()
+                if not raw:
+                    break
+                line = raw.decode('utf-8', errors='replace')
                 try:
                     d = json.loads(line)
                 except Exception:
+                    if raw.endswith(b'\n'):
+                        new_offset = fh.tell()
                     continue
+                new_offset = fh.tell()
                 if not isinstance(d, dict):
                     continue
                 ts = d.get('timestamp')
@@ -78,6 +152,16 @@ def main():
                     rec['tokens']['cache_read'] += int(u.get('cache_read_input_tokens') or 0)
                     rec['tokens']['cache_create'] += int(u.get('cache_creation_input_tokens') or 0)
         rec['start'] = first_ts
+        save_sidecar(spath, {
+            'inode': st.st_ino,
+            'offset': new_offset,
+            'turns': rec['turns'],
+            'tool_calls': rec['tool_calls'],
+            'tokens': rec['tokens'],
+            'first_prompt': redact_prompt(rec['first_prompt']) if rec['first_prompt'] is not None else None,
+            'first_ts': first_ts,
+            'branch': rec['branch'],
+        })
     append_record(LOG, rec)
 
 if __name__ == '__main__':

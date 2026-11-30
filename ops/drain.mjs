@@ -185,6 +185,18 @@ export function classify({ scope, rows, statusOf, attempts = [], holds = () => [
           else set(id, 'blocked', [{ code: 'pinned_no_lander', detail: `${detail}, ${Math.round(waited / 60_000)} min after its run ended` }], extra);
           continue;
         }
+        // Option 3C hybrid auto-merge: if attempt 1 exited after queueing auto-merge and CI finished red, immediately retry in its worktree.
+        const failedPrs = !unread && mine.length < 2 ? open.filter((p) => p.ci === 'failure') : [];
+        if (failedPrs.length) {
+          const stops = rule(row, { statusOf, holds: [] }).reasons.filter((r) => STOPS_RETRY.has(r.code));
+          const fields = incompleteFields(row, { requireSpec });
+          if (stops.length) set(id, 'blocked', stops, { prs: open });
+          else if (fields.length) set(id, 'blocked', fields, { step: 'fields', prs: open });
+          else if (planHolds(id)) set(id, 'blocked', [planHolds(id)], { step: 'plan', prs: open });
+          else if (refused) set(id, 'blocked', refused, { prs: open });
+          else set(id, 'retry', [{ code: 'ci_failed', detail: `pull request ${failedPrs.map((p) => `#${p.number}`).join(', ')} failed CI: retrying in worktree` }], { prs: open });
+          continue;
+        }
         const what = open.length ? `pull request ${open.map((p) => `#${p.number}`).join(', ')} is open` : `its pull requests could not be read (${unread})`;
         if (waited <= prWaitMs) set(id, 'waiting-pr', [{ code: 'open_pull_request', detail: `${what}: waited on, never relaunched` }], { prs: open });
         else set(id, 'blocked', [{ code: 'open_pull_request', detail: `${what} ${Math.round(waited / 60_000)} min after its run ended: it needs the operator` }], { prs: open });
@@ -364,13 +376,16 @@ function worktreeWork(main, base, w) {
   return [commits && `${commits} commit(s) not on ${base}`, dirty && `${dirty} changed file(s)`].filter(Boolean).join(', ');
 }
 
-/** The open pull requests, by `gh` from the main checkout: { error, list: [{ number, url, branch, head, labels, ids }] }. */
+/** The open pull requests, by `gh` from the main checkout: { error, list: [{ number, url, branch, head, labels, ci, ids }] }. */
 async function openPrs(main, env) {
-  const r = await run('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,url,headRefName,headRefOid,labels'], { cwd: main, env });
+  const r = await run('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,url,headRefName,headRefOid,labels,statusCheckRollup'], { cwd: main, env });
   if (r.code !== 0) return { error: lastLine(r.stderr) || `gh exited ${r.code}`, list: [] };
   try {
     const list = JSON.parse(r.stdout || '[]').map((p) => ({ number: p.number, url: p.url ?? null, branch: p.headRefName ?? '', head: p.headRefOid ?? null,
-      labels: (p.labels ?? []).map((l) => l?.name ?? l), ids: taskIdsIn(p.headRefName ?? '') }));
+      labels: (p.labels ?? []).map((l) => l?.name ?? l),
+      ci: Array.isArray(p.statusCheckRollup) && p.statusCheckRollup.length ? ciState(p.statusCheckRollup) : null,
+      hasChecks: Array.isArray(p.statusCheckRollup),
+      ids: taskIdsIn(p.headRefName ?? '') }));
     return { error: null, list };
   } catch (e) { return { error: `gh printed no JSON (${e.message})`, list: [] }; }
 }
@@ -500,7 +515,13 @@ export function noteFor({ drain, task, attempt, grantFile, projectNote = '', lan
   if (previous) {
     lines.push('', `An earlier run of this task by this drain ended without landing (run folder ${previous.run_dir ?? 'unknown'}, exit ${previous.exit_code ?? 'unknown'}).`,
       'Continue its work in this worktree: read `git status` and `git log` first, and do not start over. This is the last attempt before the task is handed to the operator.');
-    if (previous.pr?.number) lines.push(`Its pull request #${previous.pr.number} is ${String(previous.pr.state ?? 'unknown').toLowerCase()}.`);
+    if (previous.pr?.number) {
+      if (previous.pr.ci === 'failure') {
+        lines.push(`Its pull request #${previous.pr.number} is open with failing CI: inspect the failed checks (\`gh pr checks ${previous.pr.number}\`), fix the cause, push to this branch, and ensure auto-merge is queued (\`gh pr merge ${previous.pr.number} --auto --merge --delete-branch\`).`);
+      } else {
+        lines.push(`Its pull request #${previous.pr.number} is ${String(previous.pr.state ?? 'unknown').toLowerCase()}.`);
+      }
+    }
     if (previous.status) lines.push('Its state record is this worktree\'s plan status: `orbit plan show --json`, `plan.extensions.status`.');
     if (previous.final) lines.push('', 'Its final message:', '', ...previous.final.split('\n').slice(0, 40).map((l) => `> ${l}`));
   }
@@ -605,16 +626,21 @@ async function gather(ctx, attempts, { sync = true } = {}) {
   // was there none? One gh call per such task, kept for that attempt once gh has answered.
   const last = new Map(attempts.rows().filter((a) => COUNTED.has(a.outcome)).map((a) => [a.task, a]));
   const merged = new Map();
+  const toCheck = [];
   for (const a of last.values()) {
     const over = a.outcome === 'ended' || (a.outcome === 'live' && (!runs.has(a.run) || runOver(runs.get(a.run))));
     if (!over || !a.branch || prs.error || prs.list.some((p) => p.branch === a.branch || p.ids.includes(a.task))) continue;
     // A merged answer is final; any other is asked again after ten minutes (a closed pull request can be reopened).
     const kept = ctx.prs.get(a.task);
     const fresh = kept?.n === a.n && (kept.pr?.state === 'MERGED' || Date.now() - kept.at < 600_000);
-    const pr = fresh ? kept.pr : await branchPr(ctx.main, ctx.env, a.branch);
-    if (!pr?.error) ctx.prs.set(a.task, { n: a.n, pr, at: fresh ? kept.at : Date.now() });
-    merged.set(a.task, pr);
+    if (fresh) merged.set(a.task, kept.pr);
+    else toCheck.push(a);
   }
+  await Promise.all(toCheck.map(async (a) => {
+    const pr = await branchPr(ctx.main, ctx.env, a.branch);
+    if (!pr?.error) ctx.prs.set(a.task, { n: a.n, pr, at: Date.now() });
+    merged.set(a.task, pr);
+  }));
   const problems = sync ? await syncMain(ctx).catch((e) => [e.message]) : [];
   const l = ledger(backlogOf(ctx.main, ctx.env));
   const scope = scopeOf(l.all, ctx.initiative, ctx.id);
@@ -769,15 +795,21 @@ async function mainMovedNotice(ctx, a, row, kept, send) {
   kept.tip = tip;
 }
 
-/** Its pull request's CI finished on this head: one notice per head and verdict. One gh call a tick per live pull request. */
-async function ciNotice(ctx, a, send) {
-  const r = await run('gh', ['pr', 'list', '--head', a.branch, '--state', 'open', '--limit', '1', '--json', 'number,headRefOid,statusCheckRollup'], { cwd: ctx.main, env: ctx.env });
-  if (r.code !== 0) throw new Error(`gh: ${lastLine(r.stderr) || `exited ${r.code}`}`);
-  const [pr] = JSON.parse(r.stdout || '[]');
-  if (!pr) return;
-  const verdict = ciState(pr.statusCheckRollup);
-  if (!CI_FINISHED.has(verdict) || typeof pr.headRefOid !== 'string') return;
-  const sha = pr.headRefOid.slice(0, 12);
+/** Its pull request's CI finished on this head: one notice per head and verdict. Reuses openPrs() statusCheckRollup when present. */
+async function ciNotice(ctx, a, openPr, send) {
+  let pr = openPr;
+  let verdict = openPr?.hasChecks ? openPr.ci : null;
+  let headOid = openPr?.head ?? null;
+  if (!openPr?.hasChecks) {
+    const r = await run('gh', ['pr', 'list', '--head', a.branch, '--state', 'open', '--limit', '1', '--json', 'number,headRefOid,statusCheckRollup'], { cwd: ctx.main, env: ctx.env });
+    if (r.code !== 0) throw new Error(`gh: ${lastLine(r.stderr) || `exited ${r.code}`}`);
+    [pr] = JSON.parse(r.stdout || '[]');
+    if (!pr) return;
+    verdict = ciState(pr.statusCheckRollup);
+    headOid = pr.headRefOid;
+  }
+  if (!pr || !CI_FINISHED.has(verdict) || typeof headOid !== 'string') return;
+  const sha = headOid.slice(0, 12);
   send('ci-finished', { messageId: `ci-${pr.number}-${sha}-${verdict}`, say: `CI for PR #${pr.number}: ${verdict} §${sha}` });
 }
 
@@ -787,8 +819,11 @@ async function ciNotice(ctx, a, send) {
  */
 async function keepInbox(ctx, facts, attempts, log, say) {
   const before = JSON.stringify(ctx.inbox);
+  ctx.inboxSettled ??= new Set();
   for (const a of attempts.rows()) {
     if (!a.run || !a.run_dir) continue;
+    const isLive = a.outcome === 'live' && !(facts.runs.has(a.run) && runOver(facts.runs.get(a.run))) && facts.ledger.statusOf(a.task) !== 'DONE';
+    if (!isLive && ctx.inboxSettled.has(a.n)) continue;
     const self = { id: a.run, task: a.task }, kept = (ctx.inbox[a.run] ??= {});
     const failed = (e) => {
       const key = `${a.run}:${e.message}`;
@@ -800,7 +835,11 @@ async function keepInbox(ctx, facts, attempts, log, say) {
       say(`${a.task} ${m.kind}: ${wordsOf(m)}`);
       kept.worker = [...(kept.worker ?? []), m.messageId];
     }
-    if (a.outcome !== 'live' || !a.branch || (facts.runs.has(a.run) && runOver(facts.runs.get(a.run))) || facts.ledger.statusOf(a.task) === 'DONE') continue;
+    if (!isLive) {
+      if (a.outcome !== 'launching') ctx.inboxSettled.add(a.n);
+      continue;
+    }
+    if (!a.branch) continue;
     const delivery = INBOX_DELIVERY[facts.runs.get(a.run)?.provider ?? a.provider] ?? null;
     const send = (reason, { messageId, say: words, references = [] }) => {
       const notice = orbitNotice({ run: self, messageId, say: words, provenance: `drain:${ctx.id}`, planRevision: planRevision(a.worktree, ctx.env.HOME), references });
@@ -810,7 +849,8 @@ async function keepInbox(ctx, facts, attempts, log, say) {
     };
     // Each on its own: main the tick could not bring level says nothing about CI.
     if (!facts.problems.length) await mainMovedNotice(ctx, a, facts.ledger.all.find((r) => r.id === a.task), kept, send).catch(failed);
-    if (!facts.prs.error && facts.prs.list.some((p) => p.branch === a.branch)) await ciNotice(ctx, a, send).catch(failed);
+    const openPr = !facts.prs.error ? facts.prs.list.find((p) => p.branch === a.branch) : null;
+    if (openPr) await ciNotice(ctx, a, openPr, send).catch(failed);
   }
   if (JSON.stringify(ctx.inbox) !== before) ctx.saveMeta();
 }
@@ -902,11 +942,22 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
   const members = new Set(facts.scope.members);
   const rowsOf = (id) => attempts.rows().filter((a) => a.task === id && COUNTED.has(a.outcome));
   const prCache = new Map();
-  const prOf = async (id) => {
+  // Seed from already-cached merged PRs in ctx.prs and pre-fetch remaining branches in parallel.
+  const scopeIds = [...facts.scope.members, ...facts.scope.folded, ...(facts.scope.kept ?? [])];
+  const branchesToFetch = new Set();
+  for (const id of scopeIds) {
     const branch = rowsOf(id).map((a) => a.branch).filter(Boolean).pop();
-    if (!branch) return null;
-    if (!prCache.has(branch)) prCache.set(branch, await branchPr(ctx.main, ctx.env, branch));
-    return prCache.get(branch);
+    if (!branch) continue;
+    const cached = ctx.prs.get(id)?.pr;
+    if (cached?.state === 'MERGED') prCache.set(branch, cached);
+    else branchesToFetch.add(branch);
+  }
+  await Promise.all([...branchesToFetch].map(async (branch) => {
+    prCache.set(branch, await branchPr(ctx.main, ctx.env, branch));
+  }));
+  const prOf = (id) => {
+    const branch = rowsOf(id).map((a) => a.branch).filter(Boolean).pop();
+    return branch ? (prCache.get(branch) ?? null) : null;
   };
   // Why a task the loop could still have launched was not: what ended the loop.
   const paidDetail = paidStop?.detail ?? paidBoundDetail(ctx);
@@ -921,7 +972,7 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
   const kept = new Set(facts.scope.kept ?? []);
   for (const id of [...facts.scope.members, ...facts.scope.folded, ...kept]) {
     const s = states.get(id), row = byId.get(id), mine = rowsOf(id);
-    const pr = await prOf(id);
+    const pr = prOf(id);
     const base = { id, title: row?.title ?? null, scope: members.has(id) ? 'member' : kept.has(id) ? 'no longer a member' : 'folded-in', status: row?.status ?? null,
       attempts: mine.length, run_folders: mine.map((a) => a.run_dir), evidence: mine.map(evidenceOf),
       pr: pr && !pr.error ? { number: pr.number, url: pr.url, state: pr.state, merged_at: pr.merged_at } : null, ...(pr?.error ? { pr_error: pr.error } : {}) };
@@ -1035,7 +1086,7 @@ async function compiledProblem(ctx, facts, states) {
  * here, for drain.json and --check. No launch reads them, so the module loads here and any fault in it is the field's
  * `error`. Candidates: the launch order, the compiled order when there is one, mint order and the selector's own.
  */
-async function projectedPlans(ctx, facts, states, attempts) {
+async function projectedPlans(ctx, facts, states, attempts, precompiled = null) {
   const at = iso();
   try {
     const [{ observationsOf, readHistory, seedFrom, selectPlans }, { search }] = await Promise.all([import('./plan_select.mjs'), import('./plan_compile.mjs')]);
@@ -1045,7 +1096,7 @@ async function projectedPlans(ctx, facts, states, attempts) {
     const tasks = alive.map((s) => ({ id: s.id, kind: byId.get(s.id)?.kind ?? null, depends_on: byId.get(s.id)?.depends_on ?? [], state: s.state, attempts: mine(s.id).length,
       elapsed_ms: s.state === 'running' ? Date.now() - Date.parse(mine(s.id).at(-1)?.at ?? iso()) : 0 }));
     const history = readHistory(dirname(dirname(ctx.dir)), [...facts.runs.values()]);
-    const found = search((await compiledProblem(ctx, facts, states)).problem);
+    const found = precompiled && !precompiled.error ? precompiled : search((await compiledProblem(ctx, facts, states)).problem);
     const started = readJson(join(ctx.dir, 'drain.json'))?.started;
     return { at, ...select({
       tasks, baseline: launchOrder(states, facts.ledger.rows), seed: seedFrom(ctx.id), provider: ctx.limits.provider, workers: ctx.limits.workers,
@@ -1096,6 +1147,7 @@ async function check(ctx, json) {
   const memberTasks = facts.scope.members.map((m) => byId.get(m)).filter(Boolean);
   const socratesRecord = ctx.socratesReview ? readSocratesReview(ctx.socratesReview) : null;
   const socratesGate = checkSocratesGate({ tasks: memberTasks, reviewRecord: socratesRecord, skip: Boolean(ctx.skipSocrates), defaultAuthor: ctx.limits.provider === 'codex' ? 'codex' : 'claude' });
+  const compiled = await compiledOrder(ctx, facts, states, order);
   const plan = {
     drain: ctx.id, initiative: facts.scope.initiative, state: ctx.dir, provider: ctx.limits.provider,
     ...(ctx.limits.profile ? { profile: ctx.limits.profile } : {}),
@@ -1103,7 +1155,7 @@ async function check(ctx, json) {
     socrates_gate: socratesGate,
     grant: grant.problem ? { problem: grant.problem } : { file: grant.file, sha256: grant.sha256, workers: grant.workers },
     scope: { members: facts.scope.members, folded_in: facts.scope.folded, missing: facts.scope.missing },
-    launch: order, compiled: await compiledOrder(ctx, facts, states, order), projected_plans: await projectedPlans(ctx, facts, states, attempts), tasks: [...states.values()].map((s) => ({ id: s.id, state: s.state, reasons: s.reasons })), stop: existsSync(join(ctx.dir, 'STOP')),
+    launch: order, compiled, projected_plans: await projectedPlans(ctx, facts, states, attempts, compiled), tasks: [...states.values()].map((s) => ({ id: s.id, state: s.state, reasons: s.reasons })), stop: existsSync(join(ctx.dir, 'STOP')),
   };
   const providerLine = ctx.limits.provider === 'auto'
     ? `provider: auto (Router chooses among ${harnesses.join(', ')}; fallback codex)`
@@ -1125,17 +1177,19 @@ function liveLoop(meta, initiative) {
 }
 
 /**
- * What a drain's end starts, once a set of tasks has landed (docs/DRAIN.md, "After the end"): each only when its own
- * schedule is on, in the background, never holding the end up. A signal is the restart path, so it starts nothing.
- * The refresh module loads here, not at import, so a fault in it can only cost this start.
+ * Post-exit reconciliation: runs read-only (`dryRun: true`) and writes its summary to `<state>/drain/<id>/reconcile.json`
+ * so an unattended drain never dirties tracked files in the main checkout.
  */
-async function drainEnded({ id, main, env }, endedBy, say, _deps, attempts = null) {
+async function drainEnded({ main, dir, env }, endedBy, say, _deps, attempts = null) {
   if (endedBy === 'signal') return;
   if (attempts) {
     try {
       const { reconcileDrain } = await import('./reconcile_actuals.mjs');
       const rows = typeof attempts.rows === 'function' ? attempts.rows() : [];
-      if (rows.length) reconcileDrain(main, rows, { env });
+      if (rows.length) {
+        const summary = reconcileDrain(main, rows, { dryRun: true, env });
+        writeAtomic(join(dir, 'reconcile.json'), `${JSON.stringify(summary, null, 2)}\n`);
+      }
     } catch (e) { say(`post-exit reconciliation skipped: ${e.message}`); }
   }
 }
@@ -1230,6 +1284,20 @@ export async function main(argv, env = process.env, deps = {}) {
   let lastLaunch = Math.max(0, ...attempts.rows().filter((a) => COUNTED.has(a.outcome) || a.outcome === 'launching').map((a) => Date.parse(a.at) || 0));
   let holding = false, stopSaid = false, lastSync = '', unsure = 0, projected = '';
   const nap = (ms) => sleep(ms, null, { signal: wake.signal }).catch(() => {});
+  // Fast local wakeup: while workers are live, check every <=5s if any live attempt wrote exit.json so a finished slot wakes immediately without extra GitHub/git calls.
+  const localCheckMs = Math.max(50, Math.min(5_000, tickMs));
+  const waitForNextTick = async () => {
+    const liveDirs = attempts.rows().filter((a) => a.outcome === 'live' && a.run_dir).map((a) => a.run_dir);
+    if (!liveDirs.length || tickMs <= localCheckMs) { await nap(tickMs); return; }
+    const deadline = Date.now() + tickMs;
+    while (Date.now() < deadline && !interrupted) {
+      if (existsSync(join(dir, 'STOP'))) return;
+      if (liveDirs.some((d) => existsSync(join(d, 'exit.json')))) return;
+      const rem = deadline - Date.now();
+      if (rem <= 0) return;
+      await nap(Math.min(localCheckMs, rem));
+    }
+  };
   const warned = new Set(readLines(join(dir, 'log.jsonl')).filter((e) => e.event === 'limit-warning').map((e) => `${e.kind}:${e.limit ?? ''}:${e.hard ? 1 : 0}`));
   const prOfDone = new Map();
   // Each task's last pre-launch verdict as logged, so a restart logs a change and not the same refusal again.
@@ -1293,12 +1361,14 @@ export async function main(argv, env = process.env, deps = {}) {
 
     const judged = judge(ctx, facts, attempts, refusals);
     states = judged.states;
-    // Shadow, and again at each report-back: what can still land changed. Launches below read judged.order alone.
-    const projecting = JSON.stringify([...states.values()].filter((s) => ALIVE.has(s.state)).map((s) => [s.id, s.state, attempts.rows().filter((a) => a.task === s.id && COUNTED.has(a.outcome)).length]));
-    if (projecting !== '[]' && projecting !== projected) {
-      projected = projecting;
-      meta.projected_plans = await projectedPlans(ctx, facts, states, attempts);
-      writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
+    // Shadow plans: only computed on live ticks when explicitly requested (ORBIT_DRAIN_SHADOW_PLAN=1) or injected by tests; --check always computes them.
+    if (ctx.env.ORBIT_DRAIN_SHADOW_PLAN === '1' || ctx.selectPlans) {
+      const projecting = JSON.stringify([...states.values()].filter((s) => ALIVE.has(s.state)).map((s) => [s.id, s.state, attempts.rows().filter((a) => a.task === s.id && COUNTED.has(a.outcome)).length]));
+      if (projecting !== '[]' && projecting !== projected) {
+        projected = projecting;
+        meta.projected_plans = await projectedPlans(ctx, facts, states, attempts);
+        writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
+      }
     }
     for (const s of states.values()) {
       const key = prelaunchKey(s.step, s.reasons);
@@ -1325,32 +1395,30 @@ export async function main(argv, env = process.env, deps = {}) {
     if (stop) {
       // Live runs finish; nothing else is waited on.
       if (!live()) { endedBy = stopFile ? 'stop' : paidStop ? 'paid-bound' : 'hard-limit'; break; }
-      await nap(tickMs);
+      await waitForNextTick();
       continue;
     }
 
     let launched = 0;
-    const launchedWrites = [];
     for (const task of judged.order) {
-      if (live() + launched >= args.limits.workers || interrupted || existsSync(join(dir, 'STOP'))) break;
+      if (live() >= args.limits.workers || interrupted || existsSync(join(dir, 'STOP'))) break;
       // Write-set disjointness & BARRIER_FILES serialization against live workers (lib/task-readiness.mjs).
       const row = facts.ledger.all.find((r) => r.id === task);
       if (row?.spec?.effects?.writes?.length) {
-        const activeWrites = [
-          ...attempts.rows().filter((a) => a.outcome === 'live' || a.outcome === 'launching').map((a) => ({
+        const activeWrites = attempts.rows()
+          .filter((a) => a.outcome === 'live' || a.outcome === 'launching')
+          .map((a) => ({
             task: a.task,
             writes: facts.ledger.all.find((r) => r.id === a.task)?.spec?.effects?.writes ?? [],
-          })),
-          ...launchedWrites,
-        ];
-        const scoped = checkWellScoped(row, { liveWrites: activeWrites, liveCount: live() + launched, harness: ctx.limits.provider });
+          }));
+        const scoped = checkWellScoped(row, { liveWrites: activeWrites, liveCount: live(), harness: ctx.limits.provider });
         const deferReason = scoped.reasons.find((r) => r.code === 'write_overlap' || r.code === 'barrier_serialization');
         if (deferReason) continue;
       }
       // Paid readiness before each Gemini launch: hold while own runs hold the ceiling, stop when nothing is live or the bound expired.
       const profileCheck = checkProfileReady(ctx);
       if (!profileCheck.ok && (profileCheck.code === 'paid_ceiling' || profileCheck.code === 'paid_bound')) {
-        if (profileCheck.code === 'paid_ceiling' && live() + launched > 0) {
+        if (profileCheck.code === 'paid_ceiling' && live() > 0) {
           if (!holding) { holding = true; log('hold', { task, reasons: [`paid: ${profileCheck.message}`], paid: profileCheck.code }); say(`holding launches: ${profileCheck.message}`); }
           break;
         }
@@ -1375,15 +1443,11 @@ export async function main(argv, env = process.env, deps = {}) {
       ctx.atPhase('prelaunch', task);
       const ok = await launch(ctx, { task, facts, attempts, refusals, grant, log, say, prOfDone, replan: plan.replan, capacity: { load: load.verdict, ci: ci.verdict } });
       lastLaunch = Date.now();
-      if (ok) {
-        launched++;
-        const w = row?.spec?.effects?.writes;
-        if (Array.isArray(w) && w.length) launchedWrites.push({ task, writes: w });
-      }
+      if (ok) launched++;
     }
     if (paidStop) {
       if (!live()) { endedBy = 'paid-bound'; break; }
-      await nap(tickMs);
+      await waitForNextTick();
       continue;
     }
     if (launched) continue;   // read the world again before deciding anything else
@@ -1394,7 +1458,7 @@ export async function main(argv, env = process.env, deps = {}) {
     unsure = facts.unsure.length ? unsure + 1 : 0;
     if (facts.unsure.length && unsure === 1) { log('unsure', { detail: facts.unsure }); say(`could not read ${facts.unsure.join('; ')}`); }
     if (!alive && (!facts.unsure.length || unsure >= DEFAULTS.unsureTicks)) { endedBy = 'drained'; break; }
-    await nap(tickMs);
+    await waitForNextTick();
   }
   if (holding) log('hold-cleared', { by: 'end' });
 
@@ -1445,7 +1509,8 @@ async function launch(ctx, { task, facts, attempts, refusals, grant, log, say, p
     dependencies.push({ id: d, pr: pr && !pr.error ? pr : null });
   }
   const last = earlier.at(-1);
-  const lastPr = facts.merged.get(task) ?? null;
+  const openPr = !facts.prs.error ? facts.prs.list.find((p) => p.ids.includes(task) || (last?.branch && p.branch === last.branch)) : null;
+  const lastPr = openPr ? { number: openPr.number, state: 'OPEN', ci: openPr.ci } : (facts.merged.get(task) ?? null);
   const previous = last ? { run_dir: last.run_dir, exit_code: last.exit_code ?? null, pr: lastPr && !lastPr.error ? lastPr : null, final: (last.run_dir ? readText(join(last.run_dir, 'final.md')) : '').trim(), status: last.report_back?.plan === 'replaced' || last.report_back?.plan === 'unchanged' } : null;
   const note = join(ctx.dir, 'notes', `${task.toLowerCase()}-${attempt}.md`);
   writeAtomic(note, noteFor({ drain: { id: ctx.id, initiative: ctx.initiative }, task, attempt, grantFile: grant.file, projectNote, landing: config?.landing ?? null, dependencies, previous, replan }));
@@ -1453,8 +1518,8 @@ async function launch(ctx, { task, facts, attempts, refusals, grant, log, say, p
   const plan = join(ctx.dir, 'plans', `${task.toLowerCase()}-${attempt}.json`);
   writeAtomic(plan, `${JSON.stringify(planInput(facts.ledger.all.find((x) => x.id === task), ctx.id), null, 2)}\n`);
 
-  // ORBIT_ADMISSION_BY: the dispatch admits this launch under the lock Morse's launches share (lib/morse/admission.mjs),
-  // so a task Morse started meanwhile is refused rather than started twice. The drain keeps its own worker count.
+  // ORBIT_ADMISSION_BY: the dispatch admits this launch under the shared admission lock (lib/admission.mjs),
+  // so another caller cannot launch the same task concurrently. The drain keeps its own worker count.
   const taskRow = facts.ledger.all.find((x) => x.id === task);
   const needsMcp = Array.isArray(taskRow?.spec?.capabilities?.required) && taskRow.spec.capabilities.required.some((c) => /mcp|browser/i.test(String(c)));
   const dispatchArgs = ['dispatch', task, '--headless', '--provider', ctx.limits.provider, ...(ctx.limits.profile ? ['--profile', ctx.limits.profile] : []), '--note', note];

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync, appendFileSync, rmSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TranscriptObservations, HarnessObservations, observationEnvelope, retrievalObservation, LOCATE_MS } from '../lib/harness-observations.mjs';
+import { TranscriptObservations, HarnessObservations, observationEnvelope, LOCATE_MS } from '../lib/harness-observations.mjs';
 import { claudeTouches, collect, processLayer } from '../ops/agent_holds.mjs';
 const line = row => JSON.stringify(row) + '\n';
 function fixture(t) {
@@ -52,11 +52,9 @@ test('process discovery is shared; two-second presence sampling does not transfe
   shared.processes(); shared.processes(); assert.equal(discovery, 1);
   now += 2000; assert.equal(shared.processes()[0].cwd, undefined); assert.equal(samples, 1);
 });
-test('Mirror capabilities remain unknown; Jev is a retrieval request; observer is infrastructure', () => {
+test('Mirror capabilities remain unknown; observer is infrastructure', () => {
   const mirror = observationEnvelope({ tool: 'mirror', pid: 4, started: 2, status: 'working' }, [], 100);
   assert.equal(mirror.activity, 'unknown'); assert.equal(mirror.presence, 'running'); assert.equal(mirror.capabilities.activity, false);
-  const jev = retrievalObservation({ state: 'complete', cost: 0.01 }, 100);
-  assert.equal(jev.kind, 'retrieval-request'); assert.equal(jev.capabilities.ownership, false); assert.equal(jev.process, null);
   assert.equal(processLayer('node /tools/ops/backlog_observer.mjs').layer, 'infra');
 });
 test('a session\'s transcript folders are probed once, then reused until the locate window passes', t => {

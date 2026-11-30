@@ -96,9 +96,16 @@ export function installedBehind({ cachedOnly = false, readOnly = false, allowFet
         const head = git('ls-remote', '--symref', 'origin', 'HEAD').match(/^ref: refs\/heads\/(.+)\tHEAD$/m)?.[1];
         if (!head) return stamp;
         const ref = `refs/remotes/origin/${head}`;
-        git('fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${head}:${ref}`);
-        if (readFollow(c.copy) === 'main') return save(local({ ...stamp, ref, branch: head }));
-        const child = spawnSync(process.execPath, [join(c.copy, 'ops', 'version.mjs'), 'target', '--json'], {
+        if (readFollow(c.copy) === 'main') {
+          git('fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${head}:${ref}`);
+          return save(local({ ...stamp, ref, branch: head }));
+        }
+        // Share a single fetch when the remote default branch is main so ops/version.mjs target skips a duplicate fetch.
+        const sharedFetch = head === 'main';
+        if (sharedFetch) git('fetch', '--quiet', 'origin', `+refs/heads/main:${ref}`, 'refs/tags/*:refs/tags/*');
+        else git('fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${head}:${ref}`);
+        const versionArgs = [join(c.copy, 'ops', 'version.mjs'), 'target', ...(sharedFetch ? ['--no-fetch'] : []), '--json'];
+        const child = spawnSync(process.execPath, versionArgs, {
           env: { ...c.env, ORBIT_HOME: c.copy, GIT_SSH_COMMAND: c.env.GIT_SSH_COMMAND || 'ssh -oBatchMode=yes -oConnectTimeout=3' },
           encoding: 'utf8', timeout: 3 * TIMEOUT, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024,
         });

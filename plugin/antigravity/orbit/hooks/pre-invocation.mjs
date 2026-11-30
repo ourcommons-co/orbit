@@ -12,7 +12,7 @@ if (!isDispatch && !isPm) {
   process.exit(0);
 }
 
-const ADAPTER = isPm ? join('ops', 'pm_mint.mjs') : join('lib', 'inbox.mjs');
+const ADAPTER = isPm ? join('lib', 'pm-notices.mjs') : join('lib', 'inbox.mjs');
 try {
   let payload;
   try { payload = JSON.parse(readFileSync(0, 'utf8') || 'null'); } catch { payload = null; }

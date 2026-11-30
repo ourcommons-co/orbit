@@ -483,12 +483,14 @@ export async function main(argv, env = process.env) {
   } catch (e) { end('lease-unread'); return refuse(e.message); }
   log('start', { holder, size: args.size, mode });
 
+  let renewedAt = 0;
   const ctx = { main: root, base: project.base, env, git, dir, size: args.size, project, log,
     // The oracle's reruns outlast a tick: each renews, so a long red batch keeps the lease.
     renew() {
       const { lost, problem } = renewLease(git, lease);
       if (problem) throw Object.assign(new Error(problem), { leaseUnverified: true });
       if (lost) throw Object.assign(new Error('lost the lease'), { lost });
+      renewedAt = Date.now();
     } };
   const machineReaders = args.shadow ? null : (await import('../chain/headroom.mjs')).machineReaders;
   const tickSeconds = Number(env.ORBIT_LAND_TICK_SECONDS) > 0 ? Number(env.ORBIT_LAND_TICK_SECONDS) : TICK_SECONDS;
@@ -524,6 +526,7 @@ export async function main(argv, env = process.env) {
           endedBy = 'lease-unverified'; code = 1; break;
         }
         if (lost) { leaseLost(lost); break; }
+        renewedAt = Date.now();
       }
       meta.ticks += 1; meta.last_tick = iso();
       writeAtomic(metaFile, `${JSON.stringify(meta, null, 2)}\n`);
@@ -540,7 +543,7 @@ export async function main(argv, env = process.env) {
           let reading;
           try { reading = await machineReaders({ main: root, env }).actions(); } catch (e) { reading = { reason: e.message }; }
           ctx.governor = spendingGovernor(reading, args.size);
-          ctx.renew(); // Billing may outlast the lease: verify authority again before any tick writes.
+          if (Date.now() - renewedAt > 30_000) ctx.renew(); // Billing may outlast the lease: verify authority again before any tick writes.
         }
         result = tick(ctx);
         if (ctx.governor) result.governor = ctx.governor;

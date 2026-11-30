@@ -150,7 +150,7 @@ test('lint and ready agree on an output and a capability: one judge', () => {
 });
 
 test('the catalogue names the capabilities section 9 lists, and every route row of the harness registry', () => {
-  for (const id of ['node-tests', 'gh-api', 'shell-zsh', 'macos-only', 'design-map', 'browser']) assert.ok(Object.hasOwn(CATALOGUE.capabilities, id), id);
+  for (const id of ['node-tests', 'gh-api', 'shell-zsh', 'macos-only', 'browser']) assert.ok(Object.hasOwn(CATALOGUE.capabilities, id), id);
   assert.deepEqual(CATALOGUE.routes.map(r => [r.harness, r.model]), MODELS.map(m => [m.harness, m.id]));
   for (const r of CATALOGUE.routes) {
     const h = HARNESSES[r.harness], row = MODELS.find(m => m.harness === r.harness && m.id === r.model), at = `${r.harness}/${r.model}`;

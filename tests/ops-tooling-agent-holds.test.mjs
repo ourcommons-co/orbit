@@ -9,7 +9,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claudeTouches, codexTouches, collect, commandPaths, format, liveChains, processLayer, roots, worktreeResolver } from '../ops/agent_holds.mjs';
+import { claudeTouches, claudeTranscriptScan, codexTouches, collect, commandPaths, format, liveChains, liveProcs, processLayer, roots, worktreeResolver } from '../ops/agent_holds.mjs';
 import { guard, inFlightTag, parseLive } from '../ops/backlog_view.mjs';
 import { render } from '../ops/clean_view.mjs';
 import { launch } from '../ops/brainstorm.mjs';
@@ -802,4 +802,73 @@ test('a by-path hold lapses once the session has moved on', async t => {
     assert.equal(held(probe()), false, `${label}: sub-agent moved on`);
     rmSync(sub);
   }
+});
+
+test('liveProcs passes -n -P, uses -a -d cwd for Claude and all descendants, and full FDs only for Codex/app-server', (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-holds-lsof-split-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const bin = join(base, 'bin'), log = join(base, 'lsof.log');
+  mkdirSync(bin);
+  const ps = join(bin, 'ps'), lsof = join(bin, 'lsof');
+  writeFileSync(ps, `#!${process.execPath}
+process.stdout.write([
+  '100 1 ?? Mon Oct 26 10:00:00 2026 claude',
+  '101 100 ?? Mon Oct 26 10:00:01 2026 node helper.mjs',
+  '200 1 ?? Mon Oct 26 10:00:02 2026 codex --yolo',
+  '201 200 ?? Mon Oct 26 10:00:03 2026 node child.mjs',
+  '300 1 ?? Mon Oct 26 10:00:04 2026 codex app-server',
+].join('\\n') + '\\n');
+`);
+  writeFileSync(lsof, `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
+const pIdx = args.indexOf('-p');
+const pids = args[pIdx + 1].split(',');
+for (const pid of pids) {
+  process.stdout.write('p' + pid + '\\nfcwd\\nn/w/' + pid + '\\n');
+  if (!args.includes('-d')) process.stdout.write('f10\\nn/s/rollout-' + pid + '.jsonl\\n');
+}
+`);
+  chmodSync(ps, 0o755); chmodSync(lsof, 0o755);
+  const env = { PATH: `${bin}:/usr/bin:/bin` };
+  const procs = liveProcs(env);
+  const calls = readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(calls, [
+    ['-n', '-P', '-p', '200,300', '-F', 'pfn'],
+    ['-n', '-P', '-a', '-d', 'cwd', '-p', '100,101,201', '-F', 'pfn'],
+  ]);
+  assert.deepEqual(procs.find(p => p.pid === 200).files, ['/s/rollout-200.jsonl']);
+  assert.deepEqual(procs.find(p => p.pid === 300).files, ['/s/rollout-300.jsonl']);
+  assert.equal(procs.find(p => p.pid === 100).cwd, '/w/100');
+  assert.equal(procs.find(p => p.pid === 101).cwd, '/w/101');
+  assert.equal(procs.find(p => p.pid === 201).cwd, '/w/201');
+  // roots() also passes -n -P.
+  writeFileSync(log, '');
+  roots({ env });
+  const rootCalls = readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(rootCalls, [['-n', '-P', '-a', '-d', 'cwd', '-p', '100,200,300', '-F', 'pn']]);
+});
+
+test('claudeTranscriptScan parses each transcript line once and matches turn timing and non-refused touches', () => {
+  const t1 = '2026-10-19T07:00:00.000Z', t2 = '2026-10-19T07:05:00.000Z';
+  const text = [
+    JSON.stringify({ type: 'user', timestamp: t1, message: { content: 'first turn' } }),
+    JSON.stringify({ type: 'assistant', timestamp: t1, cwd: '/w/own', message: { content: [
+      { type: 'tool_use', id: 'u1', name: 'Bash', input: { command: 'cd /w/refused && ls' } },
+      { type: 'tool_use', id: 'u2', name: 'Edit', input: { file_path: '/w/kept/a.ts' } },
+    ] } }),
+    JSON.stringify({ type: 'user', timestamp: t1, message: { content: [
+      { type: 'tool_result', tool_use_id: 'u1', is_error: true, content: 'PreToolUse:Bash hook error: BLOCKED' },
+    ] } }),
+    JSON.stringify({ type: 'user', timestamp: t2, message: { content: [{ type: 'text', text: 'second turn' }] } }),
+  ].join('\n');
+  const origParse = JSON.parse;
+  let parses = 0;
+  JSON.parse = (...args) => { parses++; return origParse(...args); };
+  let scanned;
+  try { scanned = claudeTranscriptScan(text, 'sub'); } finally { JSON.parse = origParse; }
+  assert.equal(parses, 4, 'each JSONL line is parsed exactly once');
+  assert.deepEqual(scanned.timing, { turnAt: Date.parse(t2) / 1000, turnError: false });
+  assert.deepEqual(scanned.touches, claudeTouches(text, 'sub'));
 });

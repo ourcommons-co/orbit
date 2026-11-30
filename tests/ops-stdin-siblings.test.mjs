@@ -9,7 +9,7 @@ import { spawnExited } from './helpers/child-status.mjs';
 
 const names = [
   'open_file', 'brainstorm_brief', 'tab_status', 'socrates', 'brainstorm', 'ui_design',
-  'review_once', 'agent_holds', 'socrates_mcp', 'github_read_mcp', 'unblock_queue', 'clean_view',
+  'agent_holds', 'socrates_mcp', 'github_read_mcp', 'unblock_queue', 'clean_view',
 ];
 const moduleURL = name => new URL(`../ops/${name}.mjs`, import.meta.url);
 
@@ -80,7 +80,6 @@ const cliCases = [
     input: root => `AGENT\tcodex:301\tcodex\t301\t\tinteractive\tworking\t1000\t${root}\tbrainstorm: Guard fixture\n`,
     code: 0, stdout: 'guard-fixture\tcodex:301\n', stderr: '' },
   { name: 'ui_design', args: ['scope', '--topic', 'Guard fixture', '--json'], code: 1, stdout: /"ui":false/, stderr: '' },
-  { name: 'review_once', args: ['--file'], code: 64, stdout: '', stderr: /socrates: --file requires a value/ },
   { name: 'agent_holds', args: [], code: 0, stdout: /^AGENT\tcodex:301\tcodex\t301\t/m, stderr: '' },
   { name: 'socrates_mcp', args: [], code: 64, stdout: '', stderr: /usage: socrates_mcp\.mjs --note/ },
   { name: 'github_read_mcp', args: [], code: 64, stdout: '', stderr: /usage: github_read_mcp\.mjs --main/ },

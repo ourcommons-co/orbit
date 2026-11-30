@@ -28,7 +28,7 @@ test('staticImportCoverage automatically routes real Orbit modules to their impo
       assert.ok(selected.includes(t), `${file}: expected staticImportCoverage to select ${t}, got ${JSON.stringify(selected)}`);
     }
   };
-  check('chain/program.mjs', ['tests/program.test.mjs', 'tests/program-boundary.test.mjs', 'tests/program-check.test.mjs', 'tests/start.test.mjs']);
+  check('chain/run.mjs', ['tests/run.test.mjs', 'tests/start.test.mjs']);
   check('lib/adopt.mjs', ['tests/adopt.test.mjs', 'tests/agent-deck-recovery.test.mjs']);
   check('lib/yolo.mjs', ['tests/unblock.test.mjs']);
   check('ops/activity.mjs', ['tests/ops-ui.test.mjs']);

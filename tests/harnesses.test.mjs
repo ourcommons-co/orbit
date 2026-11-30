@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_HARNESS, HARNESSES, HARNESS_IDS, MORSE_CAPABILITIES, claudeOnlySeatProblem, harness, isHarness, metering } from '../chain/harnesses.mjs';
+import { DEFAULT_HARNESS, HARNESSES, HARNESS_IDS, claudeOnlySeatProblem, harness, isHarness, metering } from '../chain/harnesses.mjs';
 import { DEFAULT_CODEX_MODEL, DEFAULT_MODEL, agentAllowance } from '../chain/plan-check.mjs';
 import { validateEvent } from '../chain/run.mjs';
 import { resume } from '../chain/transports/run-dir.mjs';
@@ -99,7 +99,7 @@ test('the resume field agrees with the question transport: only a resumable harn
 });
 
 test('the codex literal is gone from the metering, plan-limit and headroom sites (the task\'s negative grep)', () => {
-  for (const file of ['chain/program-model.mjs', 'ops/plan-limits.mjs', 'chain/headroom.mjs']) {
+  for (const file of ['ops/plan-limits.mjs', 'chain/headroom.mjs']) {
     const source = readFileSync(join(root, file), 'utf8');
     assert.doesNotMatch(source, /[!=]== ?'codex'/, file);
     assert.doesNotMatch(source, /[!=]== ?"codex"/, file);
@@ -215,7 +215,4 @@ test('antigravity harness row describes agy', () => {
   // Run-log provider fields accept the id once the row exists.
   assert.equal(isHarness('antigravity'), true);
   assert.equal(metering('antigravity'), 'metered-dollars');
-  // Morse may rely on it for nothing but finding the run and its evidence.
-  assert.deepEqual(Object.keys(MORSE_CAPABILITIES.antigravity), ['exec']);
-  assert.deepEqual(Object.keys(MORSE_CAPABILITIES.antigravity.exec).sort(), ['discover', 'evidence']);
 });

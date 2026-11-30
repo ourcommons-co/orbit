@@ -101,32 +101,8 @@ test("a minimal config and the fixture project's full one are valid; the docs li
   }
 });
 
-for (const [op, value] of [["exactly", { program_version: 1 }], ["atMost", { "limits.lanes": 1 }], ["atLeast", { "limits.replan_cooldown_units": 1 }]]) {
-  test(`programGrant accepts ${op} over program keys and rejects malformed terms`, () => {
-    const c = fixture();
-    c.chain.programGrant = { file: "plans/STANDING-GRANT.md", terms: { [op]: value } };
-    assert.deepEqual(validate(c, { root: FIXTURE_PROJECT }), []);
-    for (const invalid of [null, [], 1, "terms", ...(op === "exactly" ? [] : [{ "limits.lanes": "1" }, { "limits.lanes": Infinity }, { "limits.lanes": NaN }])]) {
-      c.chain.programGrant.terms[op] = invalid;
-      assert.ok(validate(c).some(e => e.startsWith(`chain.programGrant.terms.${op}:`)), JSON.stringify(invalid));
-    }
-  });
-}
-test("programGrant validates its shape, file and operators; standingGrant still refuses atLeast", () => {
+test("standingGrant still refuses atLeast", () => {
   const c = fixture();
-  for (const invalid of [null, [], "grant.md", {}, { file: "grant.md" }, { file: "", terms: {} }, { file: "grant.md", terms: [] }]) {
-    c.chain.programGrant = invalid;
-    assert.ok(validate(c).some(e => e.startsWith("chain.programGrant:")), JSON.stringify(invalid));
-  }
-  c.chain.programGrant = { file: "missing.md", terms: {} };
-  assert.ok(validate(c, { root: FIXTURE_PROJECT }).some(e => e.includes("chain.programGrant.file: missing.md does not exist")));
-  for (const file of ["../escape.md", "/absolute.md"]) {
-    c.chain.programGrant.file = file;
-    assert.ok(validate(c).some(e => e.startsWith("chain.programGrant.file:")), file);
-  }
-  c.chain.programGrant = { file: "grant.md", terms: { atLeast: { "limits.replan_cooldown_units": 1 }, atLeastt: {} }, typo: true };
-  assert.ok(validate(c).some(e => e.startsWith("chain.programGrant.terms.atLeastt:")));
-  assert.ok(validate(c).some(e => e.startsWith("chain.programGrant.typo:")));
   c.chain.standingGrant.terms.atLeast = { "limits.unit_cap": 1 };
   assert.ok(validate(c).some(e => e.includes("chain.standingGrant.terms.atLeast: unknown (exactly, atMost)")));
 });

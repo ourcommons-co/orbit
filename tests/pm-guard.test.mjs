@@ -89,6 +89,10 @@ test('pmClaudeAllow enables wide web access + read-only CLI while excluding muta
   assert.ok(allow.includes('Skill'));
   assert.ok(allow.includes('Edit(//tmp/ideas/**)'));
   assert.ok(allow.includes('Bash(orbit pm status*)'));
+  assert.ok(allow.includes('Bash(orbit backlog ready*)'));
+  assert.ok(allow.includes('Bash(orbit backlog refresh --summary*)'));
+  assert.ok(allow.includes('Bash(orbit pr audit*)'));
+  assert.ok(allow.includes('Bash(orbit land status*)'));
   assert.ok(!allow.some((r) => /orbit pm mint\b/.test(r)), 'orbit pm mint must prompt for approval');
   assert.ok(allow.every((r) => !r.includes('orbit drain') || r.includes('--check')), 'real orbit drain must not be auto-allowed');
   const deny = pmClaudeDeny();

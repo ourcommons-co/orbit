@@ -14,7 +14,6 @@ import { makeProject } from './helpers/project.mjs';
 import { acquireActivation, updateState, unfinishedUpdate } from '../lib/update-gate.mjs';
 import { updateLiveRuns } from '../lib/update-transaction.mjs';
 import { EVENTS, validateEvent } from '../chain/run.mjs';
-import { PROGRAM_EVENTS, validateProgramEvent } from '../chain/program-events.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -84,10 +83,10 @@ fs.rmdirSync(busy);
 const success = r => assert.equal(r.status, 0, r.stdout + r.stderr);
 
 // Check names as well as fields: validators deliberately accept unknown extension events.
-function liveWorkEvent(event, fields = {}, program = false) {
-  assert.ok(Object.hasOwn(program ? PROGRAM_EVENTS : EVENTS, event), `known event: ${event}`);
+function liveWorkEvent(event, fields = {}) {
+  assert.ok(Object.hasOwn(EVENTS, event), `known event: ${event}`);
   const entry = { ts: new Date().toISOString(), session_id: 'fixture-supervisor', event, ...fields };
-  assert.deepEqual(program ? validateProgramEvent(entry) : validateEvent(entry), []);
+  assert.deepEqual(validateEvent(entry), []);
   return entry;
 }
 const stoppedRun = () => [
@@ -101,25 +100,12 @@ const handedOverRun = () => [
   liveWorkEvent('supervisor-start', { run_id: 'fixture-run', first_unit: 1 }),
   liveWorkEvent('handover-ready', { unit: 1, next_unit: 2 }),
 ];
-const programEndedRun = runId => liveWorkEvent('run-ended', { stage: 'fixture', lane: 1, run_id: runId, reason: 'launch-failed: supervisor gone', units_done: [], cost_usd: 0, cost_unknown: false, uncovered_launches: 0, throttled: 0 }, true);
 
 for (const fixture of [
-  { name: 'a run its program ended is not live work', member: true, log: handedOverRun,
-    programLog: () => [programEndedRun('fixture-run')], reported: false },
-  { name: 'member run with a missing program log', member: true, log: handedOverRun, uncertainProgram: true, reported: true },
-  { name: 'member run with an unreadable program log', member: true, log: handedOverRun,
-    programLog: () => ['{'], uncertainProgram: true, reported: true },
-  { name: 'member run whose program ended only another run', member: true, log: handedOverRun,
-    programLog: () => [programEndedRun('previous-run')], reported: true },
-  { name: 'live successor of a run its program ended', member: true, log: () => [
-    liveWorkEvent('supervisor-start', { run_id: 'fixture-run', first_unit: 1, pid: process.pid }),
-    liveWorkEvent('handover-ready', { unit: 1, next_unit: 2 }),
-  ], programLog: () => [programEndedRun('previous-run')], reported: true },
   { name: 'standalone handed-over run remains uncertain', log: handedOverRun, reported: true },
   { name: 'finished run with stop, summary and supervisor-stop', log: stoppedRun, reported: false },
   { name: 'finished run with stop and no supervisor', log: () => [liveWorkEvent('stop', { unit: 1, reason: 'plan-complete' })], reported: false },
   { name: 'finished supervisor without an agent stop', log: () => [liveWorkEvent('supervisor-stop', { reason: 'plan-complete' })], reported: false },
-  { name: 'finished program with program-stop', program: true, log: () => [liveWorkEvent('program-stop', { reason: 'program-complete' }, true)], reported: false },
   { name: 'live supervisor after agent stop', log: () => [
     liveWorkEvent('supervisor-start', { run_id: 'fixture-run', first_unit: 1, pid: process.pid }),
     liveWorkEvent('stop', { unit: 1, reason: 'plan-complete' }),
@@ -136,7 +122,6 @@ for (const fixture of [
   { name: 'uncertain supervisor restart without a new terminal event', log: () => [
     ...stoppedRun(), liveWorkEvent('supervisor-start', { run_id: 'fixture-run', first_unit: 2 }),
   ], reported: true },
-  { name: 'program with no terminal event', program: true, reported: true },
   { name: 'record with no terminal event', log: () => [liveWorkEvent('run-init', { run_id: 'fixture-run', batch: 'fixture', plan: 'PLAN.md', plan_sha256: 'fixture', first_unit: 1 })], reported: true },
   { name: 'record with no log', reported: true },
   { name: 'unreadable marker', marker: '{', unreadable: true, reported: true },
@@ -144,26 +129,12 @@ for (const fixture of [
 ]) {
   test(`update live work: ${fixture.name}`, t => {
     const project = makeProject(); t.after(() => rmSync(project, { recursive: true, force: true }));
-    const kind = fixture.program ? 'program' : 'run';
-    const dir = join(project, '.orbit', fixture.program ? 'programs' : 'chain', 'fixture-run');
+    const kind = 'run';
+    const dir = join(project, '.orbit', 'chain', 'fixture-run');
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, `${kind}.json`), fixture.marker ?? JSON.stringify({ [`${kind}_id`]: 'fixture-run', ...(fixture.member ? { program: 'fixture-program' } : {}) }));
+    writeFileSync(join(dir, `${kind}.json`), fixture.marker ?? JSON.stringify({ [`${kind}_id`]: 'fixture-run' }));
     if (fixture.log) writeFileSync(join(dir, 'log.jsonl'), fixture.log().map(e => typeof e === 'string' ? e : JSON.stringify(e)).join('\n') + '\n');
-    if (fixture.programLog) {
-      const program = join(project, '.orbit', 'programs', 'fixture-program');
-      mkdirSync(program, { recursive: true });
-      writeFileSync(join(program, 'log.jsonl'), fixture.programLog().map(e => typeof e === 'string' ? e : JSON.stringify(e)).join('\n') + '\n');
-    }
     const found = updateLiveRuns([project]);
-    // Before the fix these were generic advisories; unreadable state must stay listed too.
-    if (fixture.uncertainProgram) {
-      assert.equal(found.length, 1);
-      assert.ok([
-        `${kind} fixture-run (${project}; state unreadable)`,
-        `${kind} fixture-run (${project}; live or not yet confirmed ended)`,
-      ].includes(found[0]), found[0]);
-      return;
-    }
     assert.deepEqual(found, fixture.reported
       ? [`${kind} fixture-run (${project}; ${fixture.unreadable ? 'state unreadable' : 'live or not yet confirmed ended'})`] : []);
   });

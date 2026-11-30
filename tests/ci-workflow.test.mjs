@@ -321,7 +321,12 @@ test('reuse-verified is a step of ci-ok, after its verdict, printing the carried
   assert.equal(r.status, 0, r.stderr); assert.deepEqual(JSON.parse(r.stdout), p);
   const upload = wf.jobs.scope.steps.find(s => s.with?.name === 'tested-tree');
   assert.equal(upload?.uses, 'actions/upload-artifact@v7'); assert.equal(upload?.with?.overwrite, true);
-  assert.equal(upload?.if, "github.event_name == 'pull_request'");
+  assert.equal(upload?.if, "github.event_name == 'pull_request' && steps.prescreen.outputs.fall_open != 'false'");
+  assert.equal(wf.jobs.scope.steps.find(s => s.name === 'npm ci'), undefined, 'scope uses only Node built-ins and skips npm ci');
+  for (const jobName of ['backlog', 'prescreen', 'test', 'test-macos-subset', 'test-macos-full']) {
+    const setupNode = wf.jobs[jobName].steps.find(s => s.uses?.startsWith('actions/setup-node'));
+    assert.equal(setupNode?.with?.cache, 'npm', `${jobName} caches npm`);
+  }
 });
 
 for (const [name, mutate] of Object.entries(ambiguous)) test(`scope falls back for ambiguous provenance: ${name}`, t => {
@@ -1026,7 +1031,7 @@ test('NF-MV9GSKK3617S: the acceptance-evidence audit runs after the suite on Ubu
 
 test('scope records the merge-ref checkout tree and workflow blob, prints and overwrites its artifact', t => {
   const step = wf.jobs.scope.steps.find(s => s.name === 'record tested tree');
-  assert.equal(step?.if, "github.event_name == 'pull_request'");
+  assert.equal(step?.if, "github.event_name == 'pull_request' && steps.prescreen.outputs.fall_open != 'false'");
   // BF-MVEMUCI6SKGA: base and head are the merge ref's own parents. The event payload's base can name an older main
   // than the one GitHub merged onto, so neither parent is taken from the event.
   assert.equal(step.env.BASE_SHA, undefined); assert.equal(step.env.HEAD_SHA, undefined);

@@ -119,9 +119,9 @@ case "$cmd" in
   chain)
     sub=${1:-}; [ $# -gt 0 ] && shift
     case "$sub" in
-      run|ready|start|plan-check|context-pct|usage|transcript|headroom|base-verdict|program|briefs-report|ci-rounds) exec node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$ORBIT_HOME/chain/$sub.mjs" "$@" ;;
+      run|ready|start|plan-check|context-pct|usage|transcript|headroom|base-verdict|briefs-report|ci-rounds) exec node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$ORBIT_HOME/chain/$sub.mjs" "$@" ;;
       launch) exec bash "$ORBIT_HOME/chain/launch-agent.sh" "$@" ;;
-      *) echo "usage: orbit chain run|ready|start|plan-check|launch|context-pct|usage|transcript|headroom|base-verdict|program|briefs-report|ci-rounds ..." >&2; exit 2 ;;
+      *) echo "usage: orbit chain run|ready|start|plan-check|launch|context-pct|usage|transcript|headroom|base-verdict|briefs-report|ci-rounds ..." >&2; exit 2 ;;
     esac ;;
   load) exec node "$ORBIT_HOME/ops/load.mjs" "$@" ;;
   test) exec node "$ORBIT_HOME/ops/test_affected.mjs" "$@" ;;

@@ -4,17 +4,16 @@
 // in a repository with .orbit/config.json. Unparsable input, and any error of its own, is refused. In yolo, each refusal (and each merge it
 // lets through) is logged. Spec: tests/rule-guard.test.mjs.
 import { readFileSync } from "node:fs";
-import { context, judge } from "../lib/rule-guard.mjs";
-import { judgePm, PM_EDIT_TOOLS, PM_READ_TOOLS } from "../lib/pm-guard.mjs";
-import { claudePid, forgetLastOwner, rememberLastOwner } from "../lib/worktree-owner.mjs";
-import { logEvent } from "../lib/yolo-log.mjs";
 
+const PM_READ_TOOLS_FAST = new Set(["Read", "read_file", "view_file"]);
 let input;
 try { input = JSON.parse(readFileSync(0, "utf8") || "{}"); } catch { console.error("BLOCKED: the rule-bypass guard could not parse its input"); process.exit(2); }
 if (!input || typeof input !== "object" || Array.isArray(input)) { console.error("BLOCKED: invalid hook input"); process.exit(2); }
-if (PM_READ_TOOLS.has(input.tool_name) && process.env.ORBIT_SESSION_ROLE !== "pm") process.exit(0);
+if (PM_READ_TOOLS_FAST.has(input.tool_name) && process.env.ORBIT_SESSION_ROLE !== "pm") process.exit(0);
+
 const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
 if (process.env.ORBIT_SESSION_ROLE === "pm") {
+  const { judgePm, PM_EDIT_TOOLS, PM_READ_TOOLS } = await import("../lib/pm-guard.mjs");
   let pmReason;
   try {
     const ti = input.tool_input ?? {};
@@ -36,6 +35,11 @@ if (process.env.ORBIT_SESSION_ROLE === "pm") {
   }
   if (PM_READ_TOOLS.has(input.tool_name)) process.exit(0);
 }
+const [{ context, judge }, { claudePid, forgetLastOwner, rememberLastOwner }, { logEvent }] = await Promise.all([
+  import("../lib/rule-guard.mjs"),
+  import("../lib/worktree-owner.mjs"),
+  import("../lib/yolo-log.mjs"),
+]);
 let reason, merging, here;
 try {
   const ctx = context({ cwd, session: input.session_id, pid: claudePid });

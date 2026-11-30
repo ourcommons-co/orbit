@@ -50,7 +50,7 @@ and estimates to engineering; actual delivery informs the next commitment, not a
 
 A **unit** is one bounded delivery step; a **run** executes units under a recorded plan; the proposed **stage**
 groups lanes with independent surfaces; a **program** owns the sequence of stages and their overall constraints.
-This follows [the specification's vocabulary](../PROGRAM.md#2-vocabulary), whose program mechanisms are still proposed.
+This follows [the specification's vocabulary](../PROGRAM.md), whose program mechanisms are retired.
 
 | Term | Unit and run mechanism already present | Stage and program mechanism or owning task |
 |---|---|---|

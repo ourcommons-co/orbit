@@ -43,7 +43,7 @@ Around that loop:
 | EINSTEIN | `orbit einstein run`: an unattended investigation that proposes problems, never fixes | The operator qualifies its proposals into the backlog | [EINSTEIN.md](EINSTEIN.md) |
 | ARISTOTLE | `orbit aristotle`: a read-only teaching session that quizzes, then teaches the operator the repository from its record | Looks backward where Einstein looks forward; launched by hand or from a brake's inline control | [ARISTOTLE.md](ARISTOTLE.md) |
 | BATCH | `orbit chain start`: a supervised chain of headless agents over a plan, one unit per task | Runs the dispatch loop without the operator per task, under a standing grant | [BATCH.md](BATCH.md), [the unit loop](BATCH.md#4-the-unit-loop) |
-| PROGRAM | `orbit chain program`: stages and lanes of batch runs with fixed scope | Retired for new work; existing records stay readable and commands still run under the program grant | [PROGRAM.md](PROGRAM.md), [reading guide](PROGRAM.md#how-to-read-this-document) |
+| PROGRAM | Retired (`orbit chain program` removed) | Replaced by `orbit drain`; legacy `chain.programGrant` config keys stay accepted as no-ops | [PROGRAM.md](PROGRAM.md) |
 | DRAIN | `orbit drain <EN-id>`: a loop with no model call that dispatches an initiative's ready tasks headless, up to `--workers` at once, reading the backlog fresh at every pick | Use for new initiatives, opt-in under the project's drain grant | [DRAIN.md](DRAIN.md) |
 | Lander | `orbit land`: a loop with no model call that tests batches of the pull requests labelled `ready-to-land` and fast-forwards the base; `--shadow` records what it would land | Off unless `landing.authority: lander`: agents merge their own pull requests until then, and under it `gh pr merge` is refused. `orbit land unhold [--with <pr>]` releases a held batch and is the operator's: an agent whose pull request fixes the hold's cause says so there and stops, and under `lander` the rule-bypass guard refuses the command in a Claude session | [LAND.md](LAND.md) |
 | Router | `router.mode` in the config, `orbit router request`, `orbit plan route`, `orbit router gate show` and `orbit router grant show`: which configuration runs a piece of work | Fixed by default; `automatic` applies a decision at a launch only with a granted qualification and current G1–G4 records or, for G2–G4, operator exceptions, and recording any of them is the operator's, so an agent hands over the evidence and the command | [ROUTER.md](ROUTER.md#using-the-router) |
@@ -100,12 +100,9 @@ Quick reference for changing Orbit itself. [AGENTS.md](../AGENTS.md) holds the r
 - **Provider facts** (Claude Code and Codex side by side, and the two worker-seat harnesses, Mirror and
   Antigravity): [PROVIDERS.md](PROVIDERS.md), the flags each launch site passes, sandboxes, what each lacks against
   Claude Code, which guards cover it, and the version each fact was checked against.
-- **Design knowledge:** the configured design map, `orbit design-map search <terms>` ([DESIGN-MAP.md](DESIGN-MAP.md)).
 - **UI work** (a task tagged `ui`, a `#ui` seedling topic): `orbit ui-design preflight --provider claude|codex`, the
   Refero skill and read-only research, the handoff record (`orbit ui-design handoff init|select|check --task <id>`) and
   the UI evidence record ([UI-DESIGN.md](UI-DESIGN.md)). Not UI-scoped: nothing of this.
-- **Why something is the way it is:** the project map, when the project configures one:
-  `orbit design-map search --map project <terms>` ([Serving the project map](DESIGN-MAP.md)).
-  Otherwise `git log` on the file and the closed task files under `backlog/` (older ones under `backlog/archive/`,
-  frozen history).
+- **Why something is the way it is:** `git log` on the file and the closed task files under `backlog/` (older ones
+  under `backlog/archive/`, frozen history).
 - **Every guide:** [the documentation index](README.md).

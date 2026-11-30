@@ -19,17 +19,12 @@ import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { jsonLines, readParsed } from './helpers/probe.mjs';
 import { makeProject } from './helpers/project.mjs';
-import { programFixture } from './helpers/program-fixture.mjs';
 import { A1_A2_TOKENS, BEAM_MODEL, agentStore, entry, recordScript } from './helpers/mirror-fixture.mjs';
 import { FIXTURE, LAUNCHER, MIRROR_SESSION, MIRROR_VERSION, providerLaunch, waitExit } from './helpers/provider-launch.mjs';
-import { context, event, healthy, options, run as programRun, started, time } from './helpers/program-test-fixture.mjs';
 import { DEFAULT_HARNESS, HARNESSES, MODELS, acceptsModel, claudeOnlySeatProblem, engineMetering, harness, metering, modelRow, modelProviders } from '../chain/harnesses.mjs';
 import { agentAllowance, checkPlanObject, parsePlan } from '../chain/plan-check.mjs';
 import { boundary, decide, pidAlive, readLog, validateEvent } from '../chain/run.mjs';
 import { mirrorSessionUsage, hostOf } from '../chain/mirror.mjs';
-import { programBudget } from '../chain/program-model.mjs';
-import { boundaryProgram } from '../chain/program-runtime.mjs';
-import { startMemberRun } from '../chain/program-start.mjs';
 import { ledgerRows } from '../ops/backlog_ledger.mjs';
 import { dispatchedActuals } from '../ops/task_actuals.mjs';
 import { DEFAULT_THRESHOLDS, headroomLine, judgeHeadroom, meteredCaveat, modelAdvice } from '../chain/headroom.mjs';
@@ -299,28 +294,13 @@ test('AC2: a Mirror boundary always hands over, so each unit gets a fresh time a
 
 // ---- AC3: metered hosted inference, not a subscription allowance -----------------------------------------------
 
-test('AC3: the program budget meters a Mirror lane at its hosted provider: no allowance, cost unknown and never zero, not token-only; the forecast counts it unknown', () => {
+const healthy = { at: Date.parse('2026-10-07T10:00:00Z'), memory: { level: 1 }, cpu_idle_pct: 90, gpu: { utilization_pct: 20 }, processes: { count: 10, limit: 1000 }, sessions: { count: 1, stale: 0, source: 'registry' }, github: { remaining: 90, limit: 100 }, claude: { windows: [] }, codex: { windows: [] }, ci: { queued: 0, in_progress: 0 } };
+
+test('AC3: Mirror is metered at its hosted provider with zero dollar allowance', () => {
   assert.equal(metering('mirror'), 'metered-dollars'); assert.equal(engineMetering({ provider: 'mirror', model_provider: 'openrouter' }), 'metered-dollars');
   assert.equal(engineMetering({ provider: 'mirror' }), 'metered-dollars', 'the harness itself is hosted-metered');
-  assert.equal(agentAllowance({ engine: { provider: 'mirror', model_provider: 'openrouter' }, limits: { budget_usd_per_agent: 25 } }), 0, 'no dollar allowance is reserved from the program');
+  assert.equal(agentAllowance({ engine: { provider: 'mirror', model_provider: 'openrouter' }, limits: { budget_usd_per_agent: 25 } }), 0, 'no dollar allowance is reserved');
   assert.equal(agentAllowance({ engine: { provider: 'codex' }, limits: { budget_usd_per_agent: 25 } }), 0); assert.equal(agentAllowance({ engine: { provider: 'claude' }, limits: { budget_usd_per_agent: 25 } }), 25);
-  const c = started(context()); c.state.snapshot.limits.budget_usd = 3;
-  c.state.snapshot.stages[0].lanes[0].plan_snapshot.engine = { provider: 'mirror', model: BEAM_MODEL, model_provider: 'openrouter' };
-  const r = programRun(c, { live: true });
-  r.entries.push(event('agent-launched', { session_id: MIRROR_SESSION, unit: 1, pid: 123, budget_usd: null, provider: 'mirror', model: BEAM_MODEL, model_provider: 'openrouter', host: ENDPOINT }));
-  let budget = programBudget(c, options);
-  const agent = budget.invocations.find(i => i.kind === 'agent');
-  assert.equal(agent.metering, 'metered-dollars'); assert.equal(agent.provider, 'mirror'); assert.equal(agent.model_provider, 'openrouter');
-  assert.equal('token_only' in agent, false, 'not a subscription allowance: the provider bills dollars');
-  assert.equal(agent.cost_usd, 0, 'no allowance in Orbit: the cap is at the provider'); assert.equal(agent.cost_unknown, true);
-  assert.equal(budget.cost_unknown, true); assert.equal(budget.uncovered_launches, 1); assert.equal(budget.outstanding, 1, 'the supervisor allowance alone is reserved');
-  r.entries.push(event('unit-end', { session_id: MIRROR_SESSION, unit: 1, pr: 1, merge_sha: 'merged', closed: [], routed: [], cost_usd: null, usage: A1_A2_TOKENS }),
-    event('agent-exited', { session_id: MIRROR_SESSION, unit: 1, provider: 'mirror', state: 'answered', exit_code: 0 }),
-    event('agent-usage', { session_id: MIRROR_SESSION, unit: 1, provider: 'mirror', usage: A1_A2_TOKENS, cost_usd: null }), event('stop', { session_id: MIRROR_SESSION, reason: 'unit-cap' }));
-  budget = programBudget(c, options);
-  const settled = budget.invocations.find(i => i.kind === 'agent');
-  assert.equal(settled.settled, true); assert.equal(settled.cost_unknown, true); assert.equal(settled.cost_usd, 0, 'settled is still unknown, never a measured zero');
-  assert.equal(budget.cost_unknown, true);
 });
 
 test('AC3: headroom reads no account window for Mirror: a Mirror lane is neither blocked by the Claude and Codex windows nor warned unknown; steering between the windowed harnesses is unchanged; the caveat names the provider cap', () => {
@@ -373,28 +353,6 @@ test('AC4: the standalone supervisor CLI refuses a Mirror model before syncing o
   assert.equal(r.status, 1, r.stderr);
   assert.match(r.stdout, /chain.supervisorModel .*Mirror model .*this seat runs on Claude Code only/);
   assert.equal(existsSync(join(runs, 'unsupported')), false, 'no run was created');
-});
-
-test('AC4: the member supervisor entry point refuses a Mirror model before reserving or initialising a run', async t => {
-  const f = await programFixture(t);
-  const file = join(f.root, '.orbit', 'config.json'), config = JSON.parse(readFileSync(file, 'utf8'));
-  config.chain.supervisorModel = BEAM_MODEL; writeFileSync(file, JSON.stringify(config));
-  let output = '';
-  const result = startMemberRun({ program: f.id, planPath: FIXTURE, runId: 'unsupported', main: f.root, runs: f.runRoot, dir: f.dir,
-    out: { write: s => { output += s; } } });
-  assert.equal(result.fired, false); assert.equal(result.reason, 'launch-failed');
-  assert.match(output, /chain.supervisorModel .*Mirror model .*this seat runs on Claude Code only/);
-  assert.equal(existsSync(join(f.runRoot, 'unsupported')), false);
-  assert.deepEqual(f.entries().filter(e => ['run-starting', 'run-started'].includes(e.event)), []);
-});
-
-test('AC4: the program boundary entry point refuses a Mirror model without publishing a boundary session', async t => {
-  const f = await programFixture(t);
-  const file = join(f.root, '.orbit', 'config.json'), config = JSON.parse(readFileSync(file, 'utf8'));
-  config.chain.programModel = BEAM_MODEL; writeFileSync(file, JSON.stringify(config));
-  await assert.rejects(boundaryProgram(f.id, f.opts), /chain.programModel .*Mirror model .*this seat runs on Claude Code only/);
-  assert.deepEqual(f.entries().filter(e => e.event === 'boundary-launched'), []);
-  assert.equal(f.state().boundary ?? null, null);
 });
 
 test('AC4: unwired seats refuse Mirror before launch rather than running Claude: the supervisor and boundary seats, the read-only design-map refresh, SEEDLING, Einstein, Socrates and the context reader', t => {

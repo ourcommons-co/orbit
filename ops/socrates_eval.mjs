@@ -1,7 +1,7 @@
 // Deterministic planted-flaw recall; no model grades another model's critique.
 import { reason } from '../lib/child-reason.mjs';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -169,7 +169,7 @@ function markdown(report) {
 
 export async function evalMain(argv, {context,project,socrates,reviewPrompt,reviewSetup,reviewTurn}) {
   if (['adjudicate','score'].includes(argv[0])) return adjudicationMain(argv);
-  let fixture, profiles, reviewerOverride, options, freeze, study = null;
+  let fixture, profiles, reviewerOverride, options, freeze;
   try {
     let given, studyDir, freezeFile; const names = [];
     for (let i=0;i<argv.length;i++) {
@@ -201,16 +201,14 @@ export async function evalMain(argv, {context,project,socrates,reviewPrompt,revi
     }
     contextCommits(fixture,context);
     if (studyDir) fail('--study is retired with design-map studies');
-    if (study && fixture.frozen_inputs && !source.startsWith(join(study.record.dir,'private')+sep)) fail('source-manifest.json must be inside the study private folder so both critics are denied its answers');
-    options={main:mainCheckout(context) ?? context,config:study ? {...socrates,profilesDir:study.profilesDir} : socrates};
+    options={main:mainCheckout(context) ?? context,config:socrates};
     profiles=names.map(name=> {
-      const profile=loadProfile({...options,name}), reviewer=reviewerOverride ?? study?.reviewer ?? profile.provider;
-      if (study) study.check(profile);
-      return {profile,reviewer,...(study ? {keep:[],servers:{}} : reviewSetup(reviewer,{profile,project})),denyRead:study?.denyFor(name) ?? []};
+      const profile=loadProfile({...options,name}), reviewer=reviewerOverride ?? profile.provider;
+      return {profile,reviewer,...reviewSetup(reviewer,{profile,project}),denyRead:[]};
     });
   } catch(e) { console.error(`socrates eval: ${e.message}`); return 64; }
   const report={date:new Date().toISOString(),set:fixture.set,...(freeze ? {freeze:freeze.record} : {}),...(fixture.frozen_inputs ? {frozen_inputs:fixture.frozen_inputs} : {}),planted:fixture.notes.reduce((sum,n)=>sum+n.flaws.length,0),
-    sound:fixture.notes.filter(n=>n.sound).length,...(study ? {study:study.record} : {}),profiles:[]};
+    sound:fixture.notes.filter(n=>n.sound).length,profiles:[]};
   try {
     await withContexts(fixture,context,async contextFor=>{
     for (const {profile,reviewer,keep,servers,denyRead} of profiles) {

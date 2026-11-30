@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -148,7 +148,6 @@ test('Socrates: one turn from the other model, through the seedling\'s authentic
 test('the design map: brainstorm briefs no longer inject design-map consultation pointers', (t) => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'brief-map-')));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  cpSync(join(import.meta.dirname, '..', 'templates', 'design-map'), dir, { recursive: true });
   writeFileSync(join(dir, 'index.json'), '[]\n');
   for (const agent of ['claude', 'codex']) {
     const withMap = brief(agent, { ...PROJECT, designMap: { dir } });

@@ -29,7 +29,7 @@
   },
   "landing": { "authority": "agents", "direct": "when-idle" },
   "yolo": { "migrations": "none" },
-  "drain": { "grant": { "file": "batches/DRAIN-GRANT.md", "terms": { "atMost": { "workers": 2 } } }, "note": "batches/DRAIN-NOTE.md" },
+  "drain": { "grant": { "file": "batches/DRAIN-GRANT.md", "terms": { "atMost": { "workers": 6 } } }, "note": "batches/DRAIN-NOTE.md" },
   "commands": {
     "mint": "node ops/backlog_mint.mjs",
     "mintBrief": "node ops/backlog_mint_brief.mjs",
@@ -38,19 +38,12 @@
   },
   "chain": {
     "plans": "batches",
-    "briefs": { "agent": "chain/briefs/AGENT.md", "supervisor": "chain/briefs/SUPERVISOR.md", "backlogUnit": "chain/briefs/BACKLOG-UNIT.md", "program": "chain/briefs/PROGRAM.md" },
+    "briefs": { "agent": "chain/briefs/AGENT.md", "supervisor": "chain/briefs/SUPERVISOR.md", "backlogUnit": "chain/briefs/BACKLOG-UNIT.md" },
     "standingGrant": {
       "file": "batches/STANDING-GRANT.md",
       "terms": {
         "exactly": { "authorisation.merge": "lander", "authorisation.migrations": "none", "authorisation.mint": "none" },
         "atMost": { "limits.budget_usd_per_agent": 50, "limits.unit_cap": 10, "limits.wall_clock_hours": 24, "handover.pct": 35, "limits.ack_timeout_minutes": 10, "limits.hang_minutes": 60 }
-      }
-    },
-    "programGrant": {
-      "file": "batches/PROGRAM-GRANT.md",
-      "terms": {
-        "atMost": { "limits.lanes": 2, "limits.budget_usd": 1200, "limits.supervisor_usd": 5, "limits.boundary_usd": 10, "limits.wall_clock_hours": 240, "limits.replan_cycles_per_stage": 2, "limits.unattended_mints": 50, "limits.ask_usd_per_question": 1 },
-        "atLeast": { "limits.replan_cooldown_units": 1 }
       }
     },
     "supervisorModel": "opus",

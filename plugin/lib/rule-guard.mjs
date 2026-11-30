@@ -173,7 +173,7 @@ export function context({ cwd, session, pid = null, env = process.env, home = en
         if (existsSync(join(main, CONFIG_FILE))) {
           const config = readConfig(main);
           const a = autonomy(main, { env, home });
-          r = { main, name: config.name, protected: config.branches?.protected ?? [], yolo: a.yolo, landing: config.landing?.authority ?? null, prRecord: config.designMap?.requirePrRecord === true, trees: listTrees(main) };
+          r = { main, name: config.name, protected: config.branches?.protected ?? [], yolo: a.yolo, landing: config.landing?.authority ?? null, trees: listTrees(main) };
         }
       } catch { r = null; }
       repos.set(main, r);
@@ -195,7 +195,7 @@ export function context({ cwd, session, pid = null, env = process.env, home = en
       const r = repoOf(path);
       if (!r) return null;
       const tree = treeAt(r.trees, path);
-      return { isStart: !!tree && tree.path === start()?.path, standing: standing(tree, session, now, me), kind: owner(tree, now).kind, yolo: r.yolo, path: tree?.path ?? path, reason: tree?.locked ?? null, protected: r.protected, landing: r.landing, prRecord: r.prRecord, main: r.main, name: r.name };
+      return { isStart: !!tree && tree.path === start()?.path, standing: standing(tree, session, now, me), kind: owner(tree, now).kind, yolo: r.yolo, path: tree?.path ?? path, reason: tree?.locked ?? null, protected: r.protected, landing: r.landing, main: r.main, name: r.name };
     },
   };
 }
@@ -206,11 +206,6 @@ const pathOf = (ctx, cwd, p) => resolve(cwd, p.replace(/^(~|\$HOME|\$\{HOME\})(?
 
 function place(s) {
   if (!s) return null;
-  // A worktree mid-transfer (lib/morse/transfer.mjs): its former owner released it and its successor has not yet
-  // acknowledged the handoff snapshot, so nobody writes there.
-  if (typeof s.reason === "string" && s.reason.startsWith("orbit:transfer=")) {
-    return `${s.path} is being handed over by Morse (${s.reason.slice("orbit:transfer=".length)}): nobody writes there until its successor acknowledges it (orbit morse transfer ack), or the transfer is aborted`;
-  }
   if (s.standing === "other") {
     const path = /^[A-Za-z0-9_./-]+$/.test(s.path) ? s.path : `'${s.path.replace(/'/g, "'\\''")}'`;
     return `${s.path} is another session's worktree (locked: ${s.reason}): work in your own. The operator can recover it with \`! orbit wt claim ${path}\` inside their current Claude session; the command refuses another live holder.`;

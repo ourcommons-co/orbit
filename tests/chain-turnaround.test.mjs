@@ -67,20 +67,6 @@ test('briefs-report joins recoveries by session, continued units to their launch
   assert.notEqual(f.run('--since', 'not-a-date').status, 0);
 });
 
-test('briefs-report accepts queued program units only after recorded acceptance and ignores terminal completion stops', t => {
-  const f = fixture(t);
-  mkdirSync(path.join(f.programs, 'demo'), { recursive: true });
-  writeFileSync(path.join(f.programs, 'demo/log.jsonl'), JSON.stringify({ event: 'unit-accepted', run_id: 'member', unit: 1, pr: 10, ci_attempts: 3 }) + '\n');
-  f.save('member', [event(1, 'agent-launched', { briefs: a }), event(1, 'unit-end', { pr: 10, merge_sha: null, cost_usd: 0 }),
-    event(2, 'agent-launched', { briefs: b }), event(2, 'unit-end', { pr: 11, merge_sha: null }),
-    event(1, 'stop', { reason: 'plan-complete' }),
-  ], { program: 'demo' });
-  const r = f.run('--json'); assert.equal(r.status, 0, r.stderr);
-  const groups = JSON.parse(r.stdout).versions;
-  assert.equal(groups.length, 1); assert.equal(groups[0].unit_count, 1);
-  assert.equal(groups[0].stops, 0); assert.equal(groups[0].median_ci_attempts, 3); assert.equal(groups[0].median_cost_usd, 0);
-});
-
 test('briefs-report attributes a supervisor stop to the final worker and does not reuse an abandoned end', t => {
   const f = fixture(t);
   f.save('crashed', [event(1, 'agent-launched', { briefs: a }),
@@ -100,7 +86,7 @@ test('briefs-report discovers the caller project without CHAIN environment overr
   t.after(() => { rmSync(project, { recursive: true, force: true }); rmSync(runtime, { recursive: true, force: true }); });
   // Relocate the real command, so even a regression to import.meta.dirname reads
   // fixture state rather than the developer's actual Orbit run logs.
-  for (const file of ['bin/orbit', 'lib/activation-entry.mjs', 'lib/update-gate.mjs', 'chain/briefs-report.mjs', 'chain/program-paths.mjs',
+  for (const file of ['bin/orbit', 'lib/activation-entry.mjs', 'lib/update-gate.mjs', 'chain/briefs-report.mjs',
     ...['config', 'builtin-backlog', 'pronunciation', 'paths', 'state', 'installed', 'design-map-domains'].map(name => `plugin/lib/${name}.mjs`)]) {
     mkdirSync(path.dirname(path.join(runtime, file)), { recursive: true });
     copyFileSync(path.join(root, file), path.join(runtime, file));
@@ -129,17 +115,13 @@ test('briefs-report joins a supervisor-stopped continuation to the original work
   assert.equal(groups[0].unit_count, 2); assert.equal(groups[0].stops, 1);
 });
 
-test('briefs-report filters deferred acceptance by acceptance time while keeping launch and cost evidence', t => {
+test('briefs-report filters deferred landing by landing time while keeping launch and cost evidence', t => {
   const f = fixture(t);
-  mkdirSync(path.join(f.programs, 'demo'), { recursive: true });
-  writeFileSync(path.join(f.programs, 'demo/log.jsonl'), JSON.stringify({ event: 'unit-accepted', run_id: 'deferred', unit: 1,
-    pr: 10, ts: '2026-10-23T02:00:00Z' }) + '\n');
   const oldEnd = unit => event(unit, 'unit-end', { pr: 9 + unit, merge_sha: null, cost_usd: 4, ts: '2026-10-21T01:00:00Z' });
-  f.save('deferred', [event(1, 'agent-launched', { briefs: a }), oldEnd(1)], { program: 'demo' });
   f.save('landed', [event(2, 'agent-launched', { briefs: a }), oldEnd(2),
     event(2, 'pr-landed', { pr: 11, merge_sha: 'merged', ts: '2026-10-23T02:00:00Z' })]);
   const r = f.run('--json', '--since', '2026-10-22'); assert.equal(r.status, 0, r.stderr);
   const groups = JSON.parse(r.stdout).versions;
-  assert.equal(groups.length, 1); assert.equal(groups[0].unit_count, 2);
+  assert.equal(groups.length, 1); assert.equal(groups[0].unit_count, 1);
   assert.equal(groups[0].median_cost_usd, 4); assert.deepEqual(groups[0].briefs, a);
 });

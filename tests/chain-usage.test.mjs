@@ -113,7 +113,6 @@ const codexCount = (input, cache, output, window = 1000) => JSON.stringify({ typ
 import { readCodexUsage, measureCodex, codexTranscript, codexSessionUsage } from '../chain/codex.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { readLog, summarise, typeOk, usageTotals } from '../chain/run.mjs';
-import { programBudget } from '../chain/program-model.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
 test('cache-write TTL split and first request use final deduplicated counters from the transcript breakdown', () => {
@@ -192,7 +191,7 @@ for (const [name, transcript, expected] of [
   assert.deepEqual(readLog(f.dir).at(-1).usage, expected);
 });
 
-test('a Claude tail turn after unit-end changes settled run usage, summary and program cost exactly once', t => {
+test('a Claude tail turn after unit-end changes settled run usage and summary exactly once', t => {
   const f = usageProject(t);
   const initial = readUsage(A2), final = readUsage([A2, B].join('\n'));
   writeFileSync(path.join(f.bin, 'claude'), `#!/usr/bin/env node
@@ -222,10 +221,6 @@ fs.appendFileSync(transcript, ${JSON.stringify(B + '\n' + A2 + '\n')});
   assert.equal(summaries.at(-1).cost_usd, final.cost_usd);
   assert.ok(final.cost_usd > initial.cost_usd);
   assert.equal(summarise([...entries, settled], 'operator').cost_usd, final.cost_usd, 'cumulative readings are never added twice');
-  const budget = programBudget({ state: { snapshot: { limits: { budget_usd: 10 } } }, entries: [],
-    runs: [{ run_id: 'usage-run', entries, plan: { limits: { budget_usd_per_agent: 1 } } }] }, { at: Date.now(), isAlive: () => false });
-  assert.equal(budget.settled, final.cost_usd);
-  assert.equal(budget.cost_unknown, false);
 });
 
 test('settled totals count each session once and preserve unknown costs and TTL evidence', () => {

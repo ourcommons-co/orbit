@@ -13,7 +13,7 @@ import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { exited } from './helpers/probe.mjs';
 import { projectSlug } from '../plugin/lib/claude-paths.mjs';
-import { brakeManifest } from '../ops/aristotle_brake.mjs';
+import { MANIFEST_VERSION, currentBrake, parseRows, transcriptIdentity } from '../ops/aristotle_brake.mjs';
 import { aristotleHome, voiceReadiness, planSession, chatDigest, CONVERSATION_BYTES } from '../ops/aristotle.mjs';
 import { loadProject } from '../plugin/lib/config.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -254,7 +254,20 @@ function parentFixture(f, provider = 'claude') {
   const transcript = join(f.root, `parent-${provider}.jsonl`);
   writeFileSync(transcript, readFileSync(resolve(`tests/fixtures/aristotle-brake-${provider}.jsonl`), 'utf8').replaceAll('__WT__', tree));
   const handoff = join(f.home, '.claude', 'projects', projectSlug(tree), 'handoff.md'); mkdirSync(join(handoff, '..'), { recursive: true }); writeFileSync(handoff, '# Parent handoff\n');
-  const manifest = brakeManifest({ provider, transcript, main: f.main, project: loadProject(f.main, { home: f.home }), env: f.env });
+  const rows = parseRows(readFileSync(transcript, 'utf8'));
+  const identity = transcriptIdentity(provider, rows);
+  const brake = currentBrake(provider, rows);
+  const manifest = {
+    version: MANIFEST_VERSION,
+    parent: { provider, session: identity.session, brake: String(brake.id).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 100) },
+    terminal: null, worktree: tree, branch, brakeKind: brake.kind,
+    brake: { text: brake.text, options: brake.options },
+    task: { title: `${taskId} Cache storage`, decisions: [{ date: '2026-10-20', text: 'keep the file cache until the index lands.' }] },
+    baseSha: f.git('rev-parse', 'HEAD').trim(),
+    diffStat: f.git('diff', '--stat', `HEAD...${branch}`),
+    transcript: rows.slice(-512), pointers: [transcript],
+    createdAt: new Date().toISOString(),
+  };
   const file = join(f.root, `brake-${provider}.json`); writeFileSync(file, JSON.stringify(manifest));
   return { tree, transcript, handoff, manifest, file, taskId, branch };
 }

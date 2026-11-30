@@ -48,43 +48,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: npm ci
-        run: npm ci --no-audit --no-fund
       # The first parent of the checked-out merge is the base this pull request lands on.
       - name: refuse direct edits to CHANGELOG.md [Unreleased]
         if: github.event_name == 'pull_request'
         run: node ops/changelog.mjs check --base HEAD^1
-      # Base and head are the checked-out merge's own parents: the event's base can name an older main than the one
-      # GitHub merged onto, and the reader rebuilds the tree from the recorded pair. A head that is not the event's
-      # fails the reader's head check. A checkout that is not a two-parent merge records nothing, so main runs in full.
-      - name: record tested tree
-        if: github.event_name == 'pull_request'
-        env:
-          RUN_ID: ${{ github.run_id }}
-          WRITER_ATTEMPT: ${{ github.run_attempt }}
-          MERGE_SHA: ${{ github.sha }}
-        run: |
-          node --input-type=module <<'NODE'
-          import { execFileSync } from 'node:child_process';
-          import { rmSync, writeFileSync } from 'node:fs';
-          const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
-          rmSync('tested-tree.json', { force: true });
-          const [, base, head, ...more] = git('rev-list', '--parents', '-n', '1', 'HEAD').split(' ');
-          if (!head || more.length) { console.log('::warning::checkout is not a two-parent merge; no tested-tree record'); process.exit(0); }
-          const record = { schema: 'tested-tree/1', run_id: Number(process.env.RUN_ID), writer_attempt: Number(process.env.WRITER_ATTEMPT),
-            head_sha: head, base_sha: base, merge_sha: process.env.MERGE_SHA,
-            tested_tree: git('rev-parse', 'HEAD^{tree}'), workflow_blob: git('rev-parse', 'HEAD:.github/workflows/test.yml') };
-          const json = JSON.stringify(record);
-          writeFileSync('tested-tree.json', json + '\n');
-          console.log(json);
-          NODE
-      - name: upload tested tree
-        if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: tested-tree
-          path: tested-tree.json
-          overwrite: true
       - id: scope
         name: classify backlog-only or verified reuse
         env:
@@ -153,6 +120,38 @@ jobs:
           if ! node ops/test_affected.mjs prescreen --base "$BASE_REF" | tee -a "$GITHUB_OUTPUT"; then
             echo fall_open=true | tee -a "$GITHUB_OUTPUT"
           fi
+      # Base and head are the checked-out merge's own parents: the event's base can name an older main than the one
+      # GitHub merged onto, and the reader rebuilds the tree from the recorded pair. A head that is not the event's
+      # fails the reader's head check. A checkout that is not a two-parent merge records nothing, so main runs in full.
+      # Skipped when prescreen handles the PR (fall_open == 'false'), since prescreen evidence cannot be reused on main.
+      - name: record tested tree
+        if: github.event_name == 'pull_request' && steps.prescreen.outputs.fall_open != 'false'
+        env:
+          RUN_ID: ${{ github.run_id }}
+          WRITER_ATTEMPT: ${{ github.run_attempt }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { rmSync, writeFileSync } from 'node:fs';
+          const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+          rmSync('tested-tree.json', { force: true });
+          const [, base, head, ...more] = git('rev-list', '--parents', '-n', '1', 'HEAD').split(' ');
+          if (!head || more.length) { console.log('::warning::checkout is not a two-parent merge; no tested-tree record'); process.exit(0); }
+          const record = { schema: 'tested-tree/1', run_id: Number(process.env.RUN_ID), writer_attempt: Number(process.env.WRITER_ATTEMPT),
+            head_sha: head, base_sha: base, merge_sha: process.env.MERGE_SHA,
+            tested_tree: git('rev-parse', 'HEAD^{tree}'), workflow_blob: git('rev-parse', 'HEAD:.github/workflows/test.yml') };
+          const json = JSON.stringify(record);
+          writeFileSync('tested-tree.json', json + '\n');
+          console.log(json);
+          NODE
+      - name: upload tested tree
+        if: github.event_name == 'pull_request' && steps.prescreen.outputs.fall_open != 'false'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tested-tree
+          path: tested-tree.json
+          overwrite: true
       # Only a read that names a green full macOS suite (all three shards, or a legacy single job) on this exact commit skips it; anything else runs it.
       - id: macos-full
         name: ask whether this tip already has a green full macOS run
@@ -196,6 +195,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: 'npm'
       - name: npm ci
         run: npm ci --no-audit --no-fund
       - name: backlog lint
@@ -229,6 +229,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: 'npm'
       - name: npm ci
         run: npm ci --no-audit --no-fund
       - name: install Linux encoder confinement runtime
@@ -292,6 +293,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: 'npm'
       - name: npm ci
         run: npm ci --no-audit --no-fund
       - name: install Linux encoder confinement runtime
@@ -401,6 +403,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: 'npm'
       - name: npm ci
         run: npm ci --no-audit --no-fund
       # No shell sees a file name. A list that does not parse throws; an empty one the shard runner refuses.
@@ -439,6 +442,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: 'npm'
       - name: npm ci
         run: npm ci --no-audit --no-fund
       # Run budgets before tests/audits on shard 1 only: a timed-out test can leave detached PTY workers alive.

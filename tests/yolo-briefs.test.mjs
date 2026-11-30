@@ -139,7 +139,7 @@ test("every brief points at orbit yolo rules", () => {
   for (const f of ["chain/briefs/AGENT.md", "chain/briefs/BACKLOG-UNIT.md", "chain/briefs/SUPERVISOR.md", "plugin/commands/unblock.md"]) {
     assert.ok(read(f).includes(YOLO_POINTER), f);
   }
-  for (const f of ["ops/task_brief.mjs", "ops/backlog_mint_brief.mjs", "chain/batch_plan_brief.mjs", "ops/stranded_resume.mjs"]) {
+  for (const f of ["ops/task_brief.mjs", "ops/backlog_mint_brief.mjs", "ops/stranded_resume.mjs"]) {
     assert.match(read(f), /YOLO_POINTER/, f);
   }
 });
@@ -176,8 +176,8 @@ test("dispatch includes the complete bugfix method only for kind bugfix, for bot
         assert.ok(method, `${provider}: bugfix receives its method`);
         assert.ok(method[1].includes(section("bugfix", "How")), 'the whole template section is included');
         assert.match(method[1], /1\. .*reproduce/i);
-        assert.match(method[1], /4\. .*Consult the design map/i);
-        assert.match(method[1], /8\. .*cause.*task body/i);
+        assert.match(method[1], /4\. .*Fix/i);
+        assert.match(method[1], /7\. .*cause.*task body/i);
       } else {
         assert.equal(method, null, `${provider}: ${kind} receives no bugfix method`);
         assert.doesNotMatch(r.stdout, /root-cause hypothesis|search for siblings/i);

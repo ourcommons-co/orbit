@@ -12,10 +12,11 @@
 // backlog-only PR, and writes a turn-boundary notice to <state>/pm/mints/notices.jsonl.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { isMain } from '../lib/is-main.mjs';
 import { loadProject, mainCheckout, topLevel } from '../plugin/lib/config.mjs';
 import { where } from '../plugin/lib/installed.mjs';
@@ -23,44 +24,55 @@ import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { writeAtomic } from '../plugin/lib/state.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { findPullRequest, github, landPullRequest, publishPullRequest, repository } from '../lib/backlog-land.mjs';
+import { parseTask, rowOf } from '../lib/backlog-source.mjs';
+import { appendPmNotice, consumePmNotices, formatPmNotices, mintsRoot } from '../lib/pm-notices.mjs';
 import { slugOf, cutMintWorktree } from './backlog_mint.mjs';
-import { TYPES } from './backlog_cli.mjs';
+import { TASK_ID, TYPES } from './backlog_cli.mjs';
 import { mintFrom } from './mint_land.mjs';
+import { readiness } from './readiness.mjs';
 import { readMintJobs } from '../lib/pm-snapshot.mjs';
+
+export { appendPmNotice, consumePmNotices, formatPmNotices, mintsRoot };
 
 const OPS = dirname(fileURLToPath(import.meta.url));
 export const MAX_CONCURRENT_MINTS = 3;
+export const MAX_BATCH_TASKS = 50;
 export const DEFAULT_TIMEOUT_MS = 10 * 60_000;
 export const DEFAULT_BUDGET_USD = 2;
 export const RECEIPT_TTL_DAYS = 14;
 const DAY_MS = 86_400_000;
 
-export function mintsRoot(main, env = process.env) {
-  const stateDir = env?.ORBIT_STATE_DIR ? resolve(env.ORBIT_STATE_DIR) : join(main, '.orbit');
-  return join(stateDir, 'pm', 'mints');
-}
-
 function newJobId() {
   return `pm-mint-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
 }
 
-/** Validate a batch --plan JSON object: unique keys, non-empty titles, acyclic depends_on. */
+/** Validate a batch --plan JSON object: unique keys, non-empty titles, acyclic depends_on, optional spec/ACs and existing initiative members. */
 export function validateMintPlan(plan) {
   if (!plan || typeof plan !== 'object' || Array.isArray(plan)) throw new Error('mint plan must be a JSON object');
-  if (!Array.isArray(plan.tasks) || plan.tasks.length === 0) throw new Error('mint plan must contain a non-empty tasks array');
-  if (plan.tasks.length > 20) throw new Error('mint plan supports at most 20 tasks per batch');
+  const rawTasks = plan.tasks == null ? [] : plan.tasks;
+  if (!Array.isArray(rawTasks)) throw new Error('mint plan tasks must be an array');
+  const rawMembers = Array.isArray(plan.initiative?.members) ? plan.initiative.members.map((m) => String(m).trim().toUpperCase()).filter(Boolean) : [];
+  for (const m of rawMembers) {
+    if (!TASK_ID.test(m)) throw new Error(`invalid initiative member id: ${m}`);
+  }
+  if (rawTasks.length === 0 && rawMembers.length === 0) {
+    throw new Error('mint plan must contain a non-empty tasks array (or initiative.members with existing task ids)');
+  }
+  if (rawTasks.length > MAX_BATCH_TASKS) throw new Error(`mint plan supports at most ${MAX_BATCH_TASKS} tasks per batch`);
   const keys = new Set();
-  for (const t of plan.tasks) {
+  for (const t of rawTasks) {
     if (!t || typeof t !== 'object') throw new Error('each task in mint plan must be an object');
     if (typeof t.key !== 'string' || !/^[a-z0-9_-]{1,32}$/i.test(t.key)) throw new Error(`invalid task key: ${t.key}`);
     if (keys.has(t.key)) throw new Error(`duplicate task key in mint plan: ${t.key}`);
     keys.add(t.key);
     if (typeof t.title !== 'string' || !t.title.trim()) throw new Error(`task ${t.key} needs a title`);
     if (t.type != null && !Object.hasOwn(TYPES, t.type)) throw new Error(`task ${t.key} has invalid type: ${t.type}`);
+    if (t.spec != null && (typeof t.spec !== 'object' || Array.isArray(t.spec))) throw new Error(`task ${t.key} spec must be an object`);
+    if (t.acceptance_criteria != null && !Array.isArray(t.acceptance_criteria)) throw new Error(`task ${t.key} acceptance_criteria must be an array`);
   }
   // Cycle detection over local keys
   const visiting = new Set(), visited = new Set();
-  const byKey = new Map(plan.tasks.map((t) => [t.key, t]));
+  const byKey = new Map(rawTasks.map((t) => [t.key, t]));
   const dfs = (k) => {
     if (visiting.has(k)) throw new Error(`cycle detected in mint plan depends_on at key "${k}"`);
     if (visited.has(k)) return;
@@ -74,9 +86,14 @@ export function validateMintPlan(plan) {
   for (const k of keys) dfs(k);
   return {
     initiative: plan.initiative && typeof plan.initiative === 'object' && plan.initiative.title
-      ? { title: String(plan.initiative.title).trim(), summary: String(plan.initiative.summary ?? '').trim(), points: Number(plan.initiative.points) || 2 }
+      ? {
+          title: String(plan.initiative.title).trim(),
+          summary: String(plan.initiative.summary ?? '').trim(),
+          points: Number(plan.initiative.points) || 2,
+          members: [...new Set(rawMembers)],
+        }
       : null,
-    tasks: plan.tasks.map((t) => ({
+    tasks: rawTasks.map((t) => ({
       key: t.key,
       title: String(t.title).trim(),
       type: t.type || 'NF',
@@ -84,6 +101,8 @@ export function validateMintPlan(plan) {
       points: Number(t.points) || 2,
       summary: String(t.summary ?? '').trim(),
       depends_on: Array.isArray(t.depends_on) ? t.depends_on.map(String) : [],
+      ...(t.spec ? { spec: t.spec } : {}),
+      ...(t.acceptance_criteria ? { acceptance_criteria: t.acceptance_criteria } : {}),
     })),
   };
 }
@@ -141,64 +160,6 @@ export function workerInvocation({ provider = 'claude', prompt, main, budgetUsd 
   throw new Error(`pm mint: unsupported provider "${provider}" (expected claude, codex or antigravity)`);
 }
 
-/** Append one completion/failure notice to <state>/pm/mints/notices.jsonl for turn-boundary delivery. */
-export function appendPmNotice(main, notice, { env = process.env } = {}) {
-  const root = mintsRoot(main, env);
-  mkdirSync(root, { recursive: true });
-  const file = join(root, 'notices.jsonl');
-  const row = {
-    id: notice.id || newJobId(),
-    ts: notice.ts || new Date().toISOString(),
-    jobId: notice.jobId,
-    status: notice.status,
-    title: notice.title,
-    taskId: notice.taskId ?? null,
-    taskIds: notice.taskIds ?? null,
-    pr: notice.pr ?? null,
-    url: notice.url ?? null,
-    error: notice.error ?? null,
-  };
-  appendFileSync(file, `${JSON.stringify(row)}\n`, { mode: 0o600 });
-  return row;
-}
-
-/** Read and mark unread PM mint notices for a session (used by Claude/Codex/Antigravity turn-boundary hooks). */
-export function consumePmNotices(main, { session = 'default', env = process.env } = {}) {
-  if (!main) return [];
-  const root = mintsRoot(main, env);
-  const file = join(root, 'notices.jsonl');
-  if (!existsSync(file)) return [];
-  let rows = [];
-  try {
-    rows = readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((l) => {
-      try { return [JSON.parse(l)]; } catch { return []; }
-    });
-  } catch { return []; }
-  if (!rows.length) return [];
-  const readFile = join(root, 'notices-read.json');
-  let readMap = {};
-  try { readMap = JSON.parse(readFileSync(readFile, 'utf8')); } catch { readMap = {}; }
-  const seen = new Set(Array.isArray(readMap[session]) ? readMap[session] : []);
-  const unread = rows.filter((r) => r?.id && !seen.has(r.id));
-  if (!unread.length) return [];
-  for (const r of unread) seen.add(r.id);
-  readMap[session] = [...seen].slice(-200);
-  try { writeAtomic(readFile, `${JSON.stringify(readMap, null, 2)}\n`, { mode: 0o600 }); } catch { /* best effort */ }
-  return unread;
-}
-
-export function formatPmNotices(notices) {
-  if (!notices?.length) return '';
-  return notices.map((n) => {
-    const ids = n.taskIds?.length ? n.taskIds.join(', ') : (n.taskId || 'no id');
-    if (n.status === 'failed' || n.status === 'crashed') {
-      return `[orbit-pm] Background mint ${n.jobId} ("${n.title}") ${n.status}: ${n.error || 'see worker.log'}`;
-    }
-    const prText = n.pr ? ` → PR #${n.pr}${n.url ? ` (${n.url})` : ''}` : '';
-    return `[orbit-pm] Background mint ${n.jobId} finished (${n.status}): ${ids} — "${n.title}"${prText}`;
-  }).join('\n');
-}
-
 /** Prune completed mint receipts older than maxAgeDays; keeps running and failed/crashed receipts intact. */
 export function pruneMintReceipts(main, { env = process.env, now = Date.now(), maxAgeDays = RECEIPT_TTL_DAYS } = {}) {
   const root = mintsRoot(main, env);
@@ -211,7 +172,7 @@ export function pruneMintReceipts(main, { env = process.env, now = Date.now(), m
     if (!existsSync(file)) continue;
     try {
       const job = JSON.parse(readFileSync(file, 'utf8'));
-      if (!['landed', 'pr-open', 'dry-run'].includes(job.status)) continue;
+      if (!['landed', 'pr-open', 'merge-queued', 'lander-queued', 'dry-run'].includes(job.status)) continue;
       const endedMs = Date.parse(job.endedAt ?? job.startedAt ?? '');
       if (Number.isFinite(endedMs) && now - endedMs > maxAgeDays * DAY_MS) {
         rmSync(dir, { recursive: true, force: true });
@@ -265,6 +226,24 @@ export async function runBounded(command, args, { cwd, env = process.env, timeou
   });
 }
 
+function mapLandStatus(state) {
+  if (state === 'merged') return 'landed';
+  if (state === 'merge-queued' || state === 'lander-queued') return state;
+  return 'pr-open';
+}
+
+function patchTaskFrontmatter(file, patch) {
+  const text = readFileSync(file, 'utf8');
+  const m = /^---\n([\s\S]*?)\n---(\n[\s\S]*)?$/.exec(text);
+  if (!m) throw new Error(`cannot parse frontmatter of ${file}`);
+  const fm = parseYaml(m[1]) || {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (v !== undefined) fm[k] = v;
+  }
+  const body = m[2] ?? '\n';
+  writeFileSync(file, `---\n${stringifyYaml(fm, { lineWidth: 0 })}---${body}`, 'utf8');
+}
+
 /** Execute a cohesive batch mint (--plan) inside one disposable worktree and open ONE backlog PR. */
 function executeBatchPlan(job, { main, project, dryRun }) {
   const plan = validateMintPlan(job.plan);
@@ -286,6 +265,7 @@ function executeBatchPlan(job, { main, project, dryRun }) {
     const keyToId = new Map();
     const createdFiles = [];
     const createdIds = [];
+    const createdTasks = [];
 
     // 1. Allocate each child task ID via backlog_cli.mjs new
     for (const t of plan.tasks) {
@@ -297,29 +277,36 @@ function executeBatchPlan(job, { main, project, dryRun }) {
       keyToId.set(t.key, out.id);
       createdIds.push(out.id);
       createdFiles.push(relative(realpathSync(worktree), realpathSync(createdFile)));
-      if (t.kind) runInWt(process.execPath, [join(OPS, 'backlog_cli.mjs'), 'kind', out.id, t.kind]);
+      createdTasks.push({ t, id: out.id, file: createdFile });
+      // Only run `backlog_cli.mjs kind` (which adds starter spec + template defaults) when the plan did not supply explicit criteria/spec.
+      if (t.kind && !t.acceptance_criteria && !t.spec) {
+        runInWt(process.execPath, [join(OPS, 'backlog_cli.mjs'), 'kind', out.id, t.kind]);
+      }
     }
 
-    // 2. Wire resolved depends_on edges on child tasks
-    for (const t of plan.tasks) {
+    // 2. Wire resolved depends_on edges, kind, spec, and acceptance_criteria on child tasks
+    for (const { t, file } of createdTasks) {
       const resolvedDeps = t.depends_on.map((d) => keyToId.get(d) ?? d);
-      if (!resolvedDeps.length) continue;
-      const id = keyToId.get(t.key);
-      const file = join(worktree, project.backlog.dir, `${id.toLowerCase()}.md`);
-      const text = readFileSync(file, 'utf8');
-      const updated = text.replace(/^depends_on:\s*\[.*\]$/m, `depends_on: [${resolvedDeps.join(', ')}]`);
-      writeFileSync(file, updated, 'utf8');
+      const patch = {};
+      if (resolvedDeps.length) patch.depends_on = resolvedDeps;
+      if (t.acceptance_criteria || t.spec) {
+        if (t.kind) patch.kind = t.kind;
+        if (t.spec) patch.spec = t.spec;
+        if (t.acceptance_criteria) patch.acceptance_criteria = t.acceptance_criteria;
+      }
+      if (Object.keys(patch).length) patchTaskFrontmatter(file, patch);
     }
 
-    // 3. Optionally create the EN- initiative umbrella linking all child tasks
+    // 3. Optionally create the EN- initiative umbrella linking existing + new member tasks
     let initiativeId = null;
     if (plan.initiative) {
-      const links = createdIds.map((id) => `- [${id}](${id.toLowerCase()}.md)`).join('\n');
+      const allMemberIds = [...new Set([...(plan.initiative.members ?? []), ...createdIds])];
+      const links = allMemberIds.map((id) => `- [${id}](${id.toLowerCase()}.md)`).join('\n');
       const summary = `${plan.initiative.summary ? `${plan.initiative.summary}\n\n` : ''}## Members\n\n${links}`;
       const args = [
         join(OPS, 'backlog_cli.mjs'), 'new', plan.initiative.title,
         '--type', 'EN', '--points', String(plan.initiative.points),
-        '--depends-on', createdIds.join(','),
+        '--depends-on', allMemberIds.join(','),
         '--summary', summary, '--json',
       ];
       const raw = JSON.parse(runInWt(process.execPath, args));
@@ -330,8 +317,18 @@ function executeBatchPlan(job, { main, project, dryRun }) {
       createdFiles.unshift(relative(realpathSync(worktree), realpathSync(initFile)));
     }
 
-    // 4. Validate the whole batch with backlog lint
+    // 4. Validate the whole batch with backlog lint (and drain readiness when explicit spec/ACs were provided)
     runInWt(process.execPath, [join(OPS, 'backlog_cli.mjs'), 'lint']);
+    const requireSpec = project.backlog?.requireSpec === true;
+    for (const { t, id, file } of createdTasks) {
+      if (!t.spec && !t.acceptance_criteria) continue;
+      const parsed = parseTask(readFileSync(file, 'utf8'));
+      const row = rowOf(parsed.fm, parsed.body, file, null);
+      const check = readiness(row, { requireSpec });
+      if (!check.ready) {
+        throw new Error(`task ${id} (${t.key}) failed drain readiness: ${check.reasons.map((r) => `${r.code}: ${r.detail}`).join('; ')}`);
+      }
+    }
 
     if (dryRun) {
       return { status: 'dry-run', taskId: initiativeId ?? createdIds[0], taskIds: createdIds, pr: null, url: null };
@@ -351,10 +348,11 @@ function executeBatchPlan(job, { main, project, dryRun }) {
     const yolo = autonomy(main).yolo;
     const head = runInWt('git', ['rev-parse', 'HEAD']).trim();
     const lines = [];
-    const report = { line: (s) => lines.push(s), update: () => {} };
+    let landState = 'proposed';
+    const report = { line: (s) => lines.push(s), update: (patch) => { if (patch?.state) landState = patch.state; } };
     landPullRequest({ api, repo, pr: published, base: project.base, branch, head, yolo, authority: project.landing?.authority, report });
     return {
-      status: yolo && project.landing?.authority !== 'lander' ? 'landed' : 'pr-open',
+      status: mapLandStatus(landState),
       taskId: initiativeId ?? createdIds[0],
       taskIds: createdIds,
       pr: published.number ?? null,
@@ -408,17 +406,19 @@ export async function runMonitor(jobFile, { runWorker = null } = {}) {
 
     if (!existsSync(job.draftFile)) throw new Error('mint worker exited without writing draft.md');
     const landed = mintFrom({ from: job.draftFile, check: Boolean(job.dryRun), json: true, cwd: job.main });
-    const status = job.dryRun ? 'dry-run' : (landed?.state === 'merged' ? 'landed' : 'pr-open');
+    const status = job.dryRun ? 'dry-run' : mapLandStatus(landed?.state);
+    const prNum = typeof landed?.pr === 'number' ? landed.pr : (landed?.pr?.number ?? null);
+    const prUrl = landed?.url ?? landed?.pr?.url ?? null;
     save({
       status,
       taskId: landed?.id ?? null,
-      pr: landed?.pr?.number ?? null,
-      url: landed?.pr?.url ?? null,
+      pr: prNum,
+      url: prUrl,
       endedAt: new Date().toISOString(),
     });
     appendPmNotice(job.main, {
       jobId: job.id, status, title: job.title,
-      taskId: landed?.id ?? null, pr: landed?.pr?.number ?? null, url: landed?.pr?.url ?? null,
+      taskId: landed?.id ?? null, pr: prNum, url: prUrl,
     });
     return job;
   } catch (error) {
@@ -591,7 +591,8 @@ export async function main(argv) {
   else if (values.brief) brief = readFileSync(resolve(values.brief), 'utf8');
 
   let plan = null;
-  if (values.plan) plan = JSON.parse(readFileSync(resolve(values.plan), 'utf8'));
+  if (values.plan === '-') plan = JSON.parse(readFileSync(0, 'utf8'));
+  else if (values.plan) plan = JSON.parse(readFileSync(resolve(values.plan), 'utf8'));
 
   const job = startMintJob({
     title: values.title,

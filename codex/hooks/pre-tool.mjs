@@ -74,7 +74,11 @@ function run() {
       });
     } catch (e) { block(`BLOCKED: Orbit PM guard failed (${e?.message ?? e})`); }
     if (pmReason) block(`BLOCKED: ${pmReason}`);
+    if (PM_READ_TOOLS.has(tool)) process.exit(0);
   }
+
+  // Fast exit for non-mutating / read-only tools (avoids git fork in mainCheckout).
+  if (tool !== 'Bash' && !targets.length) process.exit(0);
 
   // 1. Installed-copy guard on file edits (every session on the machine, adopted repository or not)
   if (targets.length) {

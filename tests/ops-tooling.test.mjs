@@ -327,9 +327,9 @@ test('ORBIT_* inherited from before the config last changed reload; current ones
   const fx = fixture();
   t.after(fx.cleanup);
   // a terminal app started from an old shell hands every tab that shell's exports: no stamp, PROGRAMS unconfigured
-  const show = 'print -r -- "$ORBIT_CHAIN_PLANS|$ORBIT_CMD_BATCH_PLAN_BRIEF|$(_wt_batch_choices | cut -f1 | paste -sd, -)"';
+  const show = 'print -r -- "$ORBIT_CHAIN_PLANS|$ORBIT_CMD_BATCH_PLAN_BRIEF"';
   const stale = zsh(fx, show, { env: { ORBIT_BASE: 'staging', ORBIT_CHAIN_PLANS: '', ORBIT_CMD_BATCH_PLAN_BRIEF: '' } });
-  assert.equal(stale.stdout, 'docs/batches|node scripts/batch-plan-brief.mjs|program_status,run_status\n', stale.stderr);
+  assert.equal(stale.stdout, 'docs/batches|node scripts/batch-plan-brief.mjs\n', stale.stderr);
   const r = zsh(fx, [
     'ORBIT_CHAIN_PLANS=kept; source "$OPS_DIR/agents.zsh"; _orbit_here; print -r -- "$ORBIT_CHAIN_PLANS"',
     'touch -t 203001010000 "$ORBIT_MAIN/.orbit/config.json"; _orbit_here; print -r -- "$ORBIT_CHAIN_PLANS"',
@@ -636,7 +636,6 @@ for (const [label, action, answers, failedPrompt] of [
   ['mint title', '_wt_mint', ['Fixture mint'], 1],
   ['brainstorm topic', '_wt_brainstorm', ['Fixture idea', 'codex'], 1],
   ['brainstorm agent', '_wt_brainstorm', ['Fixture idea', 'codex'], 2],
-  ['program action', '_wt_batch', ['run_status'], 1],
 ]) {
   test(`no-fzf ${label}: a failed prompt cancels before acting on a partial answer`, { skip: NO_ZSH }, t => {
     const fx = fixture(); t.after(fx.cleanup);
@@ -650,7 +649,6 @@ for (const [label, action, answers, failedPrompt] of [
       'vared() { local field=${@[-1]} rc; _ops_vared "$2"; rc=$?; eval "$field=\\$REPLY"; return $rc; }',
       '_wt_mint_desc() { print unexpected-description; return 1; }',
       '_bs_refresh() { print -u2 unexpected-refresh; return 1; }',
-      '_wt_batch_status() { print unexpected-run; }',
       `${action}; print -r -- "rc=$?"`,
     ].join('\n'), { env: { TMPDIR: temp, OPS_RESULT_FILE: result } });
     assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -659,16 +657,6 @@ for (const [label, action, answers, failedPrompt] of [
     assert.doesNotMatch(r.stdout + r.stderr, /unexpected-/);
   });
 }
-
-test('no-fzf action prompts dispatch the answer returned by _ops_vared', { skip: NO_ZSH }, t => {
-  const fx = fixture(); t.after(fx.cleanup);
-  const r = zsh(fx, [
-    'function command { [[ $1 == -v && $2 == fzf ]] && return 1; builtin command "$@"; }',
-    '_ops_vared() { REPLY=run_status; }; _wt_batch_status() { print selected-run; }; _wt_batch',
-  ].join('\n'));
-  assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /^selected-run$/m);
-});
 
 // ── 6. The CLEAN UP view ──
 
@@ -992,8 +980,8 @@ function lsofHoldEnv(t, fx, { cwd, escaped = cwd, files = [], error = false, emp
   const ps = localePs(t, { args: ['-ww', '-axo', 'pid=,ppid=,tty=,lstart=,args='], utf8: rows, c: rows });
   const output = path => empty ? `p${pid}\nfcwd\n` : `p${pid}\nfcwd\nn${path}\n` + files.map(f => `f10\nn${f}\n`).join('');
   const PATH = localeLsof(t, [
-    { args: ['-p', String(pid), '-F', 'pfn'], utf8: output(cwd), c: output(escaped), error },
-    { args: ['-a', '-d', 'cwd', '-p', String(pid), '-F', 'pn'], utf8: empty ? '' : `p${pid}\nn${cwd}\n`, c: empty ? '' : `p${pid}\nn${escaped}\n`, error },
+    { args: ['-n', '-P', '-p', String(pid), '-F', 'pfn'], utf8: output(cwd), c: output(escaped), error },
+    { args: ['-n', '-P', '-a', '-d', 'cwd', '-p', String(pid), '-F', 'pn'], utf8: empty ? '' : `p${pid}\nn${cwd}\n`, c: empty ? '' : `p${pid}\nn${escaped}\n`, error },
   ], `${ps.split(':')[0]}:${fx.env.PATH}`);
   return { ...fx.env, PATH, OPS_PROCS: '', OPS_CLAUDE_SESSIONS: join(fx.base, 'sessions'), OPS_CLAUDE_PROJECTS: join(fx.base, 'projects') };
 }
@@ -1058,7 +1046,7 @@ for (const [name, escaped] of lsofNames) {
     const dir = join(fx.base, `wt-${name}`); fx.git('init', '-q', dir); hermeticGit(dir);
     const lock = join(dir, '.git', 'index.lock'); writeFileSync(lock, '');
     const PATH = localeLsof(t, [
-      { args: ['-a', '-p', String(process.pid), '-d', 'cwd', '-Fn'], utf8: `p${process.pid}\nn${dir}\n`, c: `p${process.pid}\nn${dir.replace(name, escaped)}\n` },
+      { args: ['-n', '-P', '-a', '-p', String(process.pid), '-d', 'cwd', '-Fn'], utf8: `p${process.pid}\nn${dir}\n`, c: `p${process.pid}\nn${dir.replace(name, escaped)}\n` },
       { args: ['-t', lock], status: 1 }, // git is between writes, with no open descriptor on the lock
     ], fx.env.PATH);
     for (const LC_ALL of ['C.UTF-8', 'C']) {
@@ -1076,7 +1064,7 @@ for (const mode of ['error', 'empty']) {
     const fx = fixture(); t.after(fx.cleanup);
     const lock = join(fx.main, '.git', 'index.lock'); writeFileSync(lock, '');
     const PATH = localeLsof(t, [
-      { args: ['-a', '-p', String(process.pid), '-d', 'cwd', '-Fn'], error: mode === 'error', utf8: `p${process.pid}\n` },
+      { args: ['-n', '-P', '-a', '-p', String(process.pid), '-d', 'cwd', '-Fn'], error: mode === 'error', utf8: `p${process.pid}\n` },
       { args: ['-t', lock], status: 1 },
     ], fx.env.PATH);
     const r = zsh(fx, `pgrep() { print ${process.pid}; }; _index_lock_ok ${JSON.stringify(fx.main)}`, { env: { PATH, LC_ALL: 'C' } });
@@ -1298,66 +1286,6 @@ test('an interactive dispatch records its exit', (t) => {
   assert.deepEqual(readdirSync(tabs), [name]);
 });
 
-// ── 8. Ops → PROGRAMS: retired planning, program status and run history ──
-test('PROGRAMS retains status and history without planning (source)', () => {
-  const choices = fn('_wt_batch_choices');
-  assert.match(choices, /program_status '📊  Program status'/);
-  assert.match(choices, /run_status '📊  Run history'/);
-  assert.doesNotMatch(choices, /program_plan|ORBIT_CHAIN_PLANS/);
-  assert.doesNotMatch(fn('_wt_batch'), /program_plan|_wt_program_plan/);
-  assert.match(fn('_wt_batch'), /program_status\) _wt_program_status/);
-  assert.match(fn('_wt_batch'), /run_status\) _wt_batch_status/);
-  for (const text of [SRC, MENU]) assert.doesNotMatch(text, /New program/);
-  assert.doesNotMatch(MENU, /__batch__/);
-});
-
-for (const configured of [false, true]) test(`PROGRAMS offers only status and history with planning config ${configured}`, { skip: NO_ZSH }, t => {
-  const fx = fixture(); t.after(fx.cleanup);
-  const before = fx.git('-C', fx.main, 'worktree', 'list', '--porcelain');
-  const setup = [
-    `ORBIT_CHAIN_PLANS=${configured ? 'docs/batches' : ''}`,
-    'ORBIT_CMD_PROGRAM_BRIEF="node scripts/custom-program.mjs"',
-    '_wt_program_plan() { print unexpected-planning; }',
-    '_wt_program_status() { print selected-program-status; }',
-    '_wt_batch_status() { print selected-run-history; }',
-  ].join('\n');
-  const rows = zsh(fx, `${setup}\n_wt_batch_choices`);
-  assert.equal(rows.status, 0, rows.stderr);
-  assert.deepEqual(plain(rows.stdout).trim().split('\n'), [
-    'program_status\t📊  Program status', 'run_status\t📊  Run history',
-  ]);
-  for (const [choice, expected] of [
-    ['program_status', 'selected-program-status'], ['run_status', 'selected-run-history'],
-    ['program_plan', null], ['plan', null], ['start', null],
-  ]) {
-    const r = zsh(fx, `${setup}\nops_fzf() { cat >/dev/null; print ${choice}; }; _wt_batch`);
-    assert.equal(r.status, 0, r.stderr + r.stdout);
-    if (expected) assert.match(r.stdout, new RegExp(expected));
-    else assert.doesNotMatch(r.stdout, /unexpected-planning|selected-/);
-  }
-  assert.equal(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), before, 'inspection never creates a planning worktree');
-});
-
-test('PROGRAMS program status keeps an empty view open and offers refresh and back keys', { skip: NO_ZSH }, t => {
-  const fx = fixture(); t.after(fx.cleanup);
-  const setup = 'functions[_browser_fzf]=$functions[ops_fzf]; ops_fzf() { if [[ "$*" == *"--title programs --prompt programs"* ]]; then cat >/dev/null; print program_status; else _browser_fzf "$@"; fi; };';
-  const plain = zsh(fx, `${setup}\n_wt_batch`);
-  assert.equal(plain.status, 0, plain.stderr);
-  assert.match(plain.stdout, /No program has been initialised yet/);
-  const viewed = zsh(fx, `${setup}\n_ops_toast() { print unexpected-toast; }; _wt_batch`, { env: { OPS_ASSUME_TTY: '1' } });
-  assert.equal(viewed.status, 0, viewed.stderr);
-  assert.doesNotMatch(viewed.stdout, /unexpected-toast/);
-  const [view] = fx.calls('fzf');
-  assert.ok(view, 'program status opens the browser even before the first program');
-  assert.match(view.stdin, /No program has been initialised yet/);
-  assert.ok(view.argv.includes('--track') && view.argv.includes('--id-nth=1'));
-  assertProbeTick(view.argv, 'program_watch.mjs');
-  assert.ok(view.argv.some(a => a.startsWith('--preview=') && a.includes('--detail {1}')));
-  const pw = view.argv.find(a => a.startsWith('--preview-window=')) ?? assert.fail('a preview window');
-  assert.ok(!pw.split(/[=,()]/).includes('wrap') && pw.split(/[=,()]/).includes('nowrap'), `fzf does not wrap the dashboard: ${pw}`);
-  assert.ok(view.argv.some(a => a.includes('enter:abort,q:abort,left:abort')));
-});
-
 // The view's tick is the change probe, never a timed reload; ctrl-r shares its load lifecycle. The
 // stamp lives only while the view is open.
 function assertProbeTick(argv, watcher) {
@@ -1372,9 +1300,9 @@ function assertProbeTick(argv, watcher) {
   assert.ok(stamp && !existsSync(stamp), 'the stamp is removed when the view closes');
 }
 
-test('Program status and Run history tick through the change probe, not a timed reload (source)', () => {
+test('Run history ticks through the change probe, not a timed reload (source)', () => {
   const src = readFileSync(AGENTS, 'utf8');
-  for (const [name, watcher, probe] of [['_wt_program_status', 'program_watch', '"$draw --changed --runs ${(q)runs} --stamp ${(q)stamp}"'],
+  for (const [name, watcher, probe] of [
     ['_wt_batch_status', 'chain_watch', '"$draw --changed --stamp ${(q)stamp}"']]) {
     const body = src.match(new RegExp(`^${name}\\(\\) \\{\\n([\\s\\S]*?)^\\}$`, 'm'))?.[1] ?? assert.fail(`agents.zsh defines ${name}()`);
     assert.match(body, new RegExp(`draw="node \\$\\{\\(q\\)OPS_DIR\\}/${watcher}\\.mjs `));
@@ -1503,6 +1431,7 @@ if (row) writeFileSync(row, adv + '\\n');
 console.log(\`\${level === 'ready' ? '✓' : '↻'} MERGE QUEUE · \${level}\\n  \${rest.join(' ') || 'ready for more PRs'}\`);
 `);
   const r = zsh(fx, [
+    'COLUMNS=160',
     watcherStartup('mq'),
     '_OPS_MQ_POLL=0.2; _ops_cache_start; c=$_OPS_CACHE',
     watcherCaptured,
@@ -1799,7 +1728,7 @@ test('stranded resume reuses dirty work, locates holders, cancels cleanly and cr
   assert.match(remoteCall.argv.at(-1), /Uncommitted refinement/);
 });
 
-test('PROGRAMS and wt chain browse share every run, selected detail, refresh and no completion toast', { skip: NO_ZSH }, t => {
+test('wt chain browse shows every run, selected detail, refresh and no completion toast', { skip: NO_ZSH }, t => {
   const fx = fixture(); t.after(fx.cleanup);
   const runs = join(fx.base, 'separate-runs');
   for (let i = 0; i < 8; i++) {
@@ -1808,9 +1737,9 @@ test('PROGRAMS and wt chain browse share every run, selected detail, refresh and
     writeFileSync(join(dir, 'log.jsonl'), JSON.stringify({ event: 'supervisor-stop', ts: '2020-01-01T00:00:00Z', reason: `reason-${i}` }) + '\n');
   }
   const before = readFileSync(join(runs, 'old-7', 'log.jsonl'), 'utf8');
-  const r = zsh(fx, `_ops_toast() { print unexpected-toast; }; functions[_browser_fzf]=$functions[ops_fzf]; ops_fzf() { if [[ \"$*\" == *'--title programs --prompt programs'* ]]; then cat >/dev/null; print run_status; else _browser_fzf \"$@\"; fi; }; _wt_batch; wt chain --browse`, { env: { CHAIN_RUNS_DIR: runs, OPS_ASSUME_TTY: '1' } });
+  const r = zsh(fx, `_ops_toast() { print unexpected-toast; }; wt chain --browse`, { env: { CHAIN_RUNS_DIR: runs, OPS_ASSUME_TTY: '1' } });
   assert.equal(r.status, 0, r.stderr); assert.doesNotMatch(r.stdout, /unexpected-toast/);
-  const calls = fx.calls('fzf'); assert.equal(calls.length, 2);
+  const calls = fx.calls('fzf'); assert.equal(calls.length, 1);
   for (const c of calls) {
     assert.equal(c.stdin.trim().split('\n').length, 8);
     assert.match(c.stdin, /old-7/);
@@ -2086,30 +2015,6 @@ test('standalone dispatch uses affected tests locally and records final-head ci-
   assert.ok(text.includes('leave the local suite-green mark unset'));
   assert.match(text, /targeted test files.*outside the slot/i);
 });
-
-import { openViewFixture } from './helpers/open-view-fixture.mjs';
-import { NO_SIBLING_PTY, shellQuote, siblingPicker } from './helpers/sibling-producer-fixture.mjs';
-
-for (const member of [false, true]) {
-  test(`remaining producer: PROGRAMS ${member ? 'live member rows' : 'program rows'} stays raw after Node exits and Escape returns`, { skip: NO_SIBLING_PTY }, t => {
-    const fx = openViewFixture(t);
-    Object.assign(fx.env, { CHAIN_RUNS_DIR: join(fx.base, 'runs'), CHAIN_PROGRAMS_DIR: join(fx.base, 'programs'), TMPDIR: fx.cache });
-    // Select h from the first picker to exercise the second producer separately.
-    const setup = member ? `functions[_sibling_fzf]=$functions[fzf]
-      fzf() {
-        if [[ "$*" == *'program status'* ]]; then
-          cat >/dev/null
-          [[ -e ${shellQuote(join(fx.base, 'chosen'))} ]] && return 130
-          touch ${shellQuote(join(fx.base, 'chosen'))}
-          print -r -- $'h\\n__empty__\\tEmpty'
-        else _sibling_fzf "$@"; fi
-      }` : '';
-    siblingPicker(fx, { producer: 'program_watch.mjs', producerArg: member ? '--live-runs' : '--rows',
-      command: '_wt_program_status', setup,
-      keys: [{ after: member ? 'No live member run' : 'No program has been', send: '\x1b' }] });
-    assert.deepEqual(fx.paths(), []);
-  });
-}
 
 // BF-MVRMU9S32943: OPS_GIT_COLOR, the --color value _wt_preview and _ops_preview's __pull__ rows hand git, follows
 // the same decision as the style roles (tests/ops-ui.test.mjs, 'shared output style: ops/style.sh piped stdout is

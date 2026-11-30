@@ -2,7 +2,7 @@
 // real code as child processes on a scratch Orbit with a bare origin, a temporary HOME and stub claude and gh.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -421,4 +421,22 @@ test('the journaled update CLI accepts an exact version and refuses ambiguous or
     assert.doesNotMatch(refused.stdout, /plugin|codex-agents|restored/);
     assert.equal(w.head(), target);
   }
+});
+
+test('installedBehind on a tags-following main checkout shares a single git fetch with ops/version.mjs target', t => {
+  const w = world(t);
+  w.commit('first');
+  w.installMachine();
+  const sha = w.commit('tagged');
+  w.cut(sha);
+  const trace = join(w.dir, 'git-trace');
+  const r = spawnExited(process.execPath, [join(ROOT, 'plugin/lib/installed.mjs'), 'behind'], {
+    cwd: w.dev,
+    env: { ...w.env, GIT_TRACE: trace },
+    encoding: 'utf8',
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^1 0 /);
+  const fetches = (readFileSync(trace, 'utf8').match(/built-in: git fetch /g) || []).length;
+  assert.equal(fetches, 1, `expected 1 shared git fetch, got ${fetches}`);
 });

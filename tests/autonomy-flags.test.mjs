@@ -52,21 +52,15 @@ test("a permission flag the operator typed wins", { skip: NO_ZSH }, (t) => {
   for (const c of f.calls()) assert.ok(!c.argv.some((a) => a.startsWith("--dangerously")), JSON.stringify(c.argv));
 });
 
-test("the Ops header carries 🔥 YOLO while yolo is on", () => {
-  assert.match(MENU, /_yolo_badge/);
-  assert.match(MENU, /> "\$_OPS_CACHE\/header"/);
-});
-
 test("dispatch, resume and clean: the sources reserve, take over and unlock worktrees", () => {
   const src = readFileSync(AGENTS, "utf8");
   assert.match(src, /_agent_launch claude "\$dir" --bg "\$\{yolo\[@\]\}" -n "\$name" "\$brief"/, "dispatch passes the yolo flags");
   // A refusal there stops the dispatch and drops the worktree it cut, while untouched (BF-MVEWBSCR3A6B).
   const refuse = String.raw`\|\| \{ _task_uncut "\$dir" "\$ebr" "\$made"; return 1; \}`;
-  const handoff = String.raw`_task_program_handoff "\$id" "\$dir" "\$outside_program" \|\| \{ _wt_untake "\$dir"; _task_uncut "\$dir" "\$ebr" "\$made"; return 1; \}`;
-  assert.match(src, new RegExp(String.raw`_wt_take "\$dir" ${refuse}\n\s+${handoff}\n\s+\(local _agent_reserved_dir=\$dir; cd "\$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "\$dir" --bg`), "Claude reserves and records the program handoff before launch; either refusal stops it");
+  assert.match(src, new RegExp(String.raw`_wt_take "\$dir" ${refuse}\n\s+\(local _agent_reserved_dir=\$dir; cd "\$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "\$dir" --bg`), "Claude reserves before launch; refusal stops it");
   const codex = src.match(/^    codex\|codex-tab\)\n([\s\S]*?)^      ;;/m)[1];
-  assert.match(codex, new RegExp(String.raw`_wt_take "\$dir" --codex ${refuse}\n\s+${handoff}\n\s+if \[\[ \$engine == codex \]\]; then[^\n]*\n\s+AGENT_ROLE=\$\{AGENT_ROLE:-codex\}\n\s+cd "\$dir" \|\| return 1\n\s+_agent_retitle\n\s+unset ORBIT_SESSION_ROLE\n\s+print -rz`), "both Codex paths reserve and record the handoff before the same-shell branch changes folder and pre-types");
-  assert.match(codex, /print -rz[^\n]*\n\s+_agent_ops_hint\n\s+return\n\s+fi\n\s+_codex_tab/, "new-tab Codex dispatch follows the shared reservation and handoff");
+  assert.match(codex, new RegExp(String.raw`_wt_take "\$dir" --codex ${refuse}\n\s+if \[\[ \$engine == codex \]\]; then[^\n]*\n\s+AGENT_ROLE=\$\{AGENT_ROLE:-codex\}\n\s+cd "\$dir" \|\| return 1\n\s+_agent_retitle\n\s+unset ORBIT_SESSION_ROLE\n\s+print -rz`), "both Codex paths reserve before the same-shell branch changes folder and pre-types");
+  assert.match(codex, /print -rz[^\n]*\n\s+_agent_ops_hint\n\s+return\n\s+fi\n\s+_codex_tab/, "new-tab Codex dispatch follows the shared reservation");
   const resume = src.match(/^_wt_resume\(\) \{[\s\S]*?^\}$/m)[0];
   assert.doesNotMatch(resume, /_wt_reserve/, "resume leaves the reservation to the tab's wrapper, which would refuse a fresh one");
   assert.match(src, /_agent_guard "\$tool" "\$target" \|\| return 1\n\s+_agent_reserve "\$tool" "\$target" \|\| return 1/, "the claude/codex wrappers reserve before they launch");
@@ -281,14 +275,6 @@ process.exit(r.status ?? 1);
     assert.equal(readFileSync(queries, "utf8"), "");
     assert.deepEqual(f.calls().map(c => c.tool), ["claude", "codex"]);
   });
-});
-
-test("_yolo_badge says 🔥 YOLO and the ceiling only while yolo is on", { skip: NO_ZSH }, (t) => {
-  const f = fixture(t);
-  const badge = () => f.zsh(`source ${JSON.stringify(join(dirname(AGENTS), "ops_menu.zsh"))}\nprint -r -- "[$(_yolo_badge)]"`).stdout.trim();
-  assert.equal(badge(), "[]");
-  f.on();
-  assert.equal(badge(), "[ · 🔥 YOLO · additive]");
 });
 
 test("a Claude dispatch whose `claude --bg` fails releases its launch lock, so the retry is not refused (source)", () => {

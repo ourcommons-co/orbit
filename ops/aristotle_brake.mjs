@@ -8,14 +8,10 @@
 // The manifest freezes everything the launcher needs at the moment of the click: parent identity (provider,
 // session, brake id, terminal), the exact brake text and options, the task and its dated decisions, the landed
 // base SHA, the diff stat, bounded transcript rows and pointers. ops/aristotle.mjs turns it into the host digest.
-import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import { endsOnQuestion } from './tab_status.mjs';
 
 export const MANIFEST_VERSION = 1;
-const DECISION = /^(?:Agent|Operator) decision \((\d{4}-\d{2}-\d{2})[^)]*\):\s*(.+)$/;
-const TASK_BRANCH = /(?:^|\/)([A-Z]{1,4}-[A-Z0-9]{12})(?:-|$)/i;
 
 /** JSON rows of a transcript or rollout; unparsable lines are skipped, the newest `keep` rows are returned. */
 export function parseRows(text, keep = 4096) {
@@ -89,76 +85,6 @@ export function transcriptIdentity(provider, rows) {
   }
   const meta = rows.find(r => r.type === 'session_meta' && r.payload?.id);
   return meta ? { session: meta.payload.id, cwd: typeof meta.payload.cwd === 'string' ? meta.payload.cwd : null } : null;
-}
-
-/** Dated decision lines of a task body: `Agent decision (date...)` and `Operator decision (date...)`. */
-export function decisionsOf(text) {
-  return String(text).split('\n').flatMap(line => { const m = DECISION.exec(line.trim()); return m ? [{ date: m[1], text: m[2].trim().slice(0, 2000) }] : []; }).slice(0, 100); // safety-allow: regular-expression match
-}
-
-export const taskIdOf = branch => { const m = TASK_BRANCH.exec(String(branch ?? '')); return m ? m[1].toUpperCase() : null; }; // safety-allow: regular-expression match
-
-function git(main, args, env) {
-  const r = spawnSync('git', args, { cwd: main, env, encoding: 'utf8', timeout: 30000, maxBuffer: 1 << 22 });
-  return r.status === 0 ? r.stdout : null;
-}
-
-/** The branch checked out at `worktree`, from `git worktree list --porcelain` in the main checkout. */
-export function worktreeBranch(main, worktree, env) {
-  const text = git(main, ['worktree', 'list', '--porcelain'], env) ?? '';
-  let path = null;
-  for (const line of text.split('\n')) {
-    if (line.startsWith('worktree ')) path = line.slice(9);
-    else if (line.startsWith('branch ') && path && worktree && resolve(path) === resolve(worktree)) return line.slice(7).replace(/^refs\/heads\//, '');
-  }
-  return null;
-}
-
-/** The task behind a branch, through the project's backlog CLI (run in the main checkout, never the worktree). */
-export function taskRecord({ main, project, branch, env }) {
-  const id = taskIdOf(branch);
-  const fallback = { title: branch ? `branch ${branch}` : 'no task', decisions: [] };
-  if (!id || !project?.backlog?.cli) return fallback;
-  const cli = join(main, project.backlog.cli);
-  const r = spawnSync(cli.endsWith('.mjs') ? process.execPath : cli, cli.endsWith('.mjs') ? [cli, 'show', id, '--json'] : ['show', id, '--json'], { cwd: main, env, encoding: 'utf8', timeout: 10000, maxBuffer: 1 << 20 });
-  if (r.status !== 0) return { ...fallback, title: `${id} (not readable through ${project.backlog.cli})` };
-  try {
-    const row = JSON.parse(r.stdout), data = row.data ?? row;
-    const body = ['summary', 'body', 'text'].map(k => data[k]).find(v => typeof v === 'string') ?? '';
-    const path = typeof data.file === 'string' ? resolve(main, data.file) : null;
-    const file = path && existsSync(path) && statSync(path).size <= 1 << 20 ? readFileSync(path, 'utf8') : '';
-    return { title: typeof data.title === 'string' ? `${id} ${data.title}`.slice(0, 500) : id, decisions: decisionsOf(file || body) };
-  } catch { return { ...fallback, title: `${id} (unreadable task row)` }; }
-}
-
-/**
- * The frozen brake manifest, or a throw naming why none can be built (no brake, unknown identity). Reads the
- * transcript by absolute path; runs git and the backlog CLI only in the main checkout.
- */
-export function brakeManifest({ provider, transcript, main, project = {}, env = process.env, parentSession = null, terminal = null, worktree = null, base = project.base ?? project.branches?.base ?? 'main' }) {
-  if (!['claude', 'codex'].includes(provider)) throw new Error('unknown brake provider');
-  if (typeof transcript !== 'string' || !transcript.startsWith('/')) throw new Error('transcript must be an absolute path');
-  if (!existsSync(transcript) || statSync(transcript).size > 64 * 1024 * 1024) throw new Error('transcript missing or over 64 MiB');
-  const rows = parseRows(readFileSync(transcript, 'utf8'));
-  const identity = transcriptIdentity(provider, rows);
-  if (!identity) throw new Error('transcript names no session');
-  if (parentSession && parentSession !== identity.session) throw new Error('stale parent session: the transcript belongs to another session');
-  const brake = currentBrake(provider, rows);
-  if (!brake) throw new Error('no current brake: the parent has no unanswered question');
-  worktree ??= identity.cwd;
-  const branch = worktree ? worktreeBranch(main, worktree, env) : null;
-  const baseSha = (git(main, ['rev-parse', `origin/${base}`], env) ?? git(main, ['rev-parse', 'HEAD'], env) ?? '0'.repeat(40)).trim();
-  const diffStat = branch ? (git(main, ['diff', '--stat', `origin/${base}...${branch}`], env) ?? '') : '';
-  const task = taskRecord({ main, project, branch, env });
-  return {
-    version: MANIFEST_VERSION,
-    parent: { provider, session: identity.session, brake: String(brake.id).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 100) },
-    terminal, worktree, branch, brakeKind: brake.kind,
-    brake: { text: brake.text.slice(0, 60000), options: brake.options.map(o => o.slice(0, 2000)) },
-    task, baseSha, diffStat: diffStat.slice(0, 60000),
-    transcript: rows.slice(-512), pointers: [transcript],
-    createdAt: new Date().toISOString(),
-  };
 }
 
 /** The live identity of a manifest's parent, re-read for a handback: null when the transcript is gone. */

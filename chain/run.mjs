@@ -51,12 +51,8 @@ import { HARNESS_IDS, harness, isHarness, metering } from "./harnesses.mjs";
 import { antigravitySessionUsage } from './antigravity.mjs';
 import { mirrorSessionUsage } from './mirror.mjs';
 
-import { programDir, programsDir } from './program-paths.mjs';
 import { questionDeadline, unresolvedQuestions, decisionsParagraph } from './messages.mjs';
-import { loadProgram, appendProgramEvent } from './program.mjs';
 import { dryNow } from './dry-clock.mjs';
-import { programBudget, claimFreeze, discoveryDeferred } from './program-model.mjs';
-import { surface, containsSurface, programRecords } from './program-check.mjs';
 import { runDecision } from '../lib/router/unattended.mjs';
 import { buildDecision, unavailableDecision } from '../lib/router/dispatch.mjs';
 import { launchContext, logRunLaunchEnd } from '../lib/router/launch-log.mjs';
@@ -210,8 +206,9 @@ export function validateEvent(entry, { stopCodes = STANDARD_STOP_CODES, events =
     if (!Number.isInteger(entry.pr) || entry.pr <= 0 || entry.merge_sha !== null) errors.push('queued_files: requires pr and merge_sha: null');
     if (!Array.isArray(entry.queued_files) || !entry.queued_files.length) errors.push('queued_files: must name changed files');
     else for (const file of entry.queued_files) {
-      try { if (surface(file).module) throw new Error('not a file'); }
-      catch { errors.push('queued_files: must be canonical file paths'); break; }
+      if (typeof file !== 'string' || !file || file.trim() !== file || path.isAbsolute(file) || file.endsWith('/') || file.split('/').includes('..') || file.includes('\\')) {
+        errors.push('queued_files: must be canonical file paths'); break;
+      }
     }
   }
   return errors;
@@ -250,10 +247,9 @@ export function loadRun(runId) {
 
 
 
-/** The program's current registration; never trust a session supplied in the payload. */
-export function runProgram(ctx) {
-  if (!ctx.run.program) throw new Error('run is not a member of a program');
-  return JSON.parse(readFileSync(path.join(programDir(ctx.run.program, programsDir(repoRoot())), 'program.json'), 'utf8'));
+/** Programs are retired; member-only message validation is no longer active. */
+export function runProgram() {
+  throw new Error('programs are retired; use orbit drain <EN-id>');
 }
 function checkMessage(ctx, entry) {
   const { event, session_id: session } = entry;
@@ -335,18 +331,9 @@ export function appendEvent(ctx, event, fields = {}, session = chainSession() ??
   });
 }
 
-/** Carry the previous run of this program lane into a replacement run's first handover. */
-export function previousRunParagraph(program, plan, runs = runsDir()) {
-  if (!existsSync(runs)) return '';
-  const order = readLog(programDir(program, programsDir(repoRoot()))).filter(e => ['run-starting', 'run-started'].includes(e.event)).map(e => e.run_id);
-  const members = readdirSync(runs, { withFileTypes: true }).filter(e => e.isDirectory()).flatMap(e => {
-    const dir = runPath(runs, e.name), file = path.join(dir, 'run.json');
-    if (!existsSync(file)) return [];
-    const run = JSON.parse(readFileSync(file, 'utf8'));
-    return run.program === program && run.plan === plan ? [{ dir, run }] : [];
-  }).sort((a, b) => order.lastIndexOf(a.run.run_id) - order.lastIndexOf(b.run.run_id) || a.run.created_at.localeCompare(b.run.created_at) || a.run.run_id.localeCompare(b.run.run_id));
-  const previous = members.at(-1);
-  return previous ? decisionsParagraph(readLog(previous.dir), { includeFreezes: true }) : '';
+/** Programs are retired; returns empty handover paragraph. */
+export function previousRunParagraph() {
+  return '';
 }
 
 /** The files an agent reads before its first unit, in order. */
@@ -378,42 +365,10 @@ export function unitsDropped(entries) {
   return [...new Set(entries.filter((e) => e.event === "unit-dropped" && Number.isInteger(e.unit)).map((e) => e.unit))].sort((a, b) => a - b);
 }
 
-/** Launch notifications precede the launch lock: a program boundary may itself start another lane. */
-export async function launchBoundary(ctx, unit, { dryRun = false, notify, isAlive = pidAlive } = {}) {
+/** Programs are retired; launchBoundary only enforces standalone stop/hold checks. */
+export async function launchBoundary(ctx) {
   checkLaunchStops(ctx);
-  if (!ctx.run.program) return 'skipped';
-  const launched = ctx.entries.findLast(e => e.event === 'agent-launched');
-  if (!launched) return 'skipped';
-  const ready = ctx.entries.slice(ctx.entries.indexOf(launched) + 1)
-    .findLast(e => e.event === 'handover-ready' && e.session_id === launched?.session_id);
-  // First launches, crash recoveries and same-unit CI handovers have no ended predecessor.
-  if (!ready || ready.next_unit !== unit || ready.unit === unit) return 'skipped';
-  if (isAlive(launched.pid, launched.ts)) throw refuse('ended agent pid is still alive; not launching');
-  const program = memberContext(ctx);
-  const location = { dir: program.dir, runRoot: path.dirname(ctx.dir) };
-  if (dryRun) {
-    // The program dry driver accepts stub units with synthetic PRs, without GitHub or a model.
-    // Do the same here, before its supervisor can publish the successor.
-    withLock(path.join(program.dir, 'lock'), () => {
-      const fresh = loadProgram(ctx.run.program, location);
-      const ended = ctx.entries.findLast(e => e.event === 'unit-end' && e.unit === ready.unit && e.session_id === ready.session_id);
-      if (!ended?.dry_run) throw refuse('dry launch boundary needs a dry unit-end');
-      if (!fresh.runs.some(r => r.run_id === ctx.runId)) throw refuse('run is not a member of the program');
-      if (!fresh.entries.some(e => e.event === 'unit-accepted' && e.run_id === ctx.runId && e.unit === ready.unit)) {
-        appendProgramEvent(fresh, 'unit-accepted', { run_id: ctx.runId, unit: ready.unit, pr: ended.pr ?? ready.unit,
-          merge_sha: 'dry-run', ci: 'success', dry_run: true }, undefined, new Date(dryNow()).toISOString());
-      }
-    });
-  } else {
-    const boundary = notify ?? (await import('./program-runtime.mjs')).boundaryProgram;
-    const result = await boundary(ctx.run.program, { runId: ctx.runId, unit: ready.unit });
-    if (result.action === 'blocked' || result.action === 'end' || result.reason === 'workspace-refused') {
-      throw refuse(`${result.reason ?? 'program boundary refused launch'}${result.detail ? `: ${result.detail}` : ''}`);
-    }
-  }
-  const fresh = loadProgram(ctx.run.program, location);
-  return fresh.entries.some(e => e.event === 'unit-accepted' && e.run_id === ctx.runId && e.unit === ready.unit)
-    ? 'accepted' : 'pending';
+  return 'skipped';
 }
 
 function checkLaunchStops(ctx) {
@@ -434,34 +389,16 @@ function capReason(ctx) {
   return ctx.run.smoke ? "smoke-complete" : "unit-cap";
 }
 
-export function memberContext(ctx) {
-  return ctx.run.program ? (ctx.programContext ?? loadProgram(ctx.run.program, { runRoot: path.dirname(ctx.dir) })) : null;
-}
-
-/** Both gates use the same observed program stops; no manager session need be alive. */
-export function memberStop(ctx, { at = dryNow(), isAlive = pidAlive, program = memberContext(ctx) } = {}) {
-  if (!program) return null;
-  const state = program.state, limits = state.snapshot.limits;
-  const reason = state.terminal?.reason ?? state.stopping?.reason ?? (program.stopFile ? 'stop-file'
-    : programBudget(program, { at, isAlive }).settled >= limits.budget_usd ? 'budget'
-    : at >= Date.parse(state.created_at) + limits.wall_clock_hours * 3_600_000 ? 'wall-clock' : null);
-  if (reason) return `${['budget', 'wall-clock'].includes(reason) ? reason : 'stop-file'}: program`;
-  const hold = program.hold;
-  if (hold && (hold.until === null || Date.parse(hold.until) > at)) return `usage-limit: resets ${hold.until ?? 'unknown'}`;
-  // A blocks claim froze this lane (section 8.1): STOP at the next unit gate, as a freeze is, until the claim is judged.
-  const member = program.runs.find(r => r.run_id === ctx.runId);
-  const frozen = member && claimFreeze(program.entries, member.stage, member.lane);
-  if (frozen) return `stop-file: lane frozen by blocks claim ${frozen.task}`;
+export function memberContext() {
   return null;
 }
 
-export function handoverReason(ctx, unit, program = memberContext(ctx)) {
-  if (!program) return null;
-  const ended = ctx.entries.findLast(e => e.event === 'unit-end' && e.unit === unit);
-  if (!ended) return null;
-  for (const key of ['routed', 'minted', 'found']) if (ended?.[key]?.length) return key;
-  const launch = ctx.entries.findLast(e => e.event === 'agent-launched' && (!ended || e.session_id === ended.session_id));
-  if (launch && program.runs.some(r => r.run_id !== ctx.runId && r.entries.some(e => e.event === 'task-minted' && Date.parse(e.ts) >= Date.parse(launch.ts)))) return 'sibling-mint';
+/** Programs are retired; returns null for standalone runs. */
+export function memberStop() {
+  return null;
+}
+
+export function handoverReason() {
   return null;
 }
 
@@ -475,70 +412,12 @@ export function unreadDirectives(ctx, session, { delivered = [] } = {}) {
   });
 }
 
-/** Only the latest end for each unit can still be waiting for integration. */
-export function queuedUnits(ctx, program) {
-  if (!ctx.run.program || program === null || !ctx.entries.some(e => e.event === 'unit-end' && Array.isArray(e.queued_files))) return [];
-  program ??= memberContext(ctx);
-  const ends = new Map();
-  ctx.entries.forEach((e, i) => { if (e.event === 'unit-end') ends.set(e.unit, { ...e, index: i }); });
-  return [...ends.values()].filter(e => e.pr && !e.merge_sha && Array.isArray(e.queued_files)
-    && !ctx.entries.slice(e.index + 1).some(x => x.event === 'pr-landed' && x.unit === e.unit && x.pr === e.pr)
-    && !program.entries.some(x => x.event === 'unit-accepted' && x.run_id === ctx.runId && x.unit === e.unit && x.pr === e.pr))
-    .map(e => {
-      const ejection_index = ctx.entries.findLastIndex((x, i) => x.event === 'pr-ejected' && x.unit === e.unit && x.pr === e.pr);
-      return { ...e, ejection_index, ejection: ctx.entries[ejection_index] };
-    });
+/** Programs are retired; standalone runs have no queued program integration gate. */
+export function queuedUnits() {
+  return [];
 }
 
-function plannedPaths(ctx, unit, program) {
-  const paths = unitEntryFor(ctx.plan, unit)?.scope.paths;
-  if (paths?.length) return paths;
-  const member = program.runs.find(r => r.run_id === ctx.runId);
-  return program.state.snapshot.stages.find(s => s.id === member?.stage)?.lanes[member?.lane]?.surfaces ?? [];
-}
-
-function queuedOverlap(ctx, unit, files, program) {
-  const paths = plannedPaths(ctx, unit, program);
-  if (!paths.length) return { path: '(unknown planned paths)' };
-  for (const file of files) {
-    const candidate = surface(file);
-    if (candidate.module) throw new Error(`queued diff is not a file: ${file}`);
-    if (paths.some(p => containsSurface(surface(p), candidate))) return { path: file };
-  }
-  return null;
-}
-
-/** The same log-based gate protects supervisor launch and an agent's landing boundary. */
-function queuedGate(ctx, unit, program) {
-  const pending = queuedUnits(ctx, program);
-  if (!pending.length) return null;
-  program ??= memberContext(ctx);
-  for (const queued of pending) {
-    if (queued.unit >= unit) continue;
-    const held = ctx.entries.findLast(e => e.event === 'successor-held' && e.unit === unit && e.pr === queued.pr && e.queued_unit === queued.unit);
-    if (held) return { action: 'wait', unit, pr: queued.pr, queued_unit: queued.unit, path: held.path, held: true };
-    const overlap = queuedOverlap(ctx, unit, queued.queued_files, program);
-    if (overlap) return { action: 'wait', unit, pr: queued.pr, queued_unit: queued.unit, ...overlap };
-    const records = ctx.records ?? program.records;
-    const tasks = unitEntryFor(ctx.plan, unit)?.scope.tasks ?? [];
-    // Unknown/pool scope cannot prove independence. Readiness will still run after launch.
-    if (!tasks.length) return { action: 'wait', unit, pr: queued.pr, reason: 'queued-pr: task dependencies unknown' };
-    const closed = new Set([...queued.closed, ...(unitEntryFor(ctx.plan, queued.unit)?.scope.tasks ?? [])]);
-    const rows = new Map((records ?? []).map(r => [r.id, r]));
-    const depends = (id, seen = new Set()) => {
-      if (closed.has(id)) return id;
-      if (seen.has(id)) return null;
-      seen.add(id);
-      const row = rows.get(id);
-      if (!row || !Array.isArray(row.depends_on)) return '(unknown task dependencies)';
-      for (const dep of row.depends_on) { const found = depends(dep, seen); if (found) return found; }
-      return null;
-    };
-    for (const task of tasks) {
-      const dependency = depends(task);
-      if (dependency) return { action: 'wait', unit, pr: queued.pr, queued_unit: queued.unit, dependency };
-    }
-  }
+function queuedGate() {
   return null;
 }
 
@@ -551,7 +430,6 @@ function queueRead(runner, args) {
 function diffFiles(runner, pr) {
   const files = queueRead(runner, ['pr', 'diff', String(pr), '--name-only']).trim().split('\n').filter(Boolean);
   if (!files.length) throw new Error(`PR #${pr}: empty changed-file observation`);
-  for (const file of files) if (surface(file).module) throw new Error(`PR #${pr}: diff must name files`);
   return files;
 }
 
@@ -662,12 +540,6 @@ export function boundary(ctx, { unit, pct = null, at = dryNow(), session = chain
     const entry = unitEntryFor(ctx.plan, unit);
     if (!entry) return stop("plan-complete");
     if (ended.filter((u) => u !== unit).length >= cap) return stop(capReason(ctx));
-    const pending = program?.entries.findLast(e => e.event === 'boundary-pending' && e.run_id === ctx.runId && e.unit === unit - 1);
-    if (pending && !program.entries.some(e => e.event === 'boundary-considered' && e.run_id === ctx.runId && e.unit === pending.unit)
-      && !discoveryDeferred(program.entries, ctx.runId, pending.unit)) {
-      const until = Date.parse(pending.ts) + 15 * 60_000;
-      if (until > at) return { action: 'wait', unit, pending_boundary: pending.unit, until: new Date(until).toISOString() };
-    }
     const queue = queuedGate(ctx, unit, program);
     if (queue) return { ...queue, ...directives };
     return { action: "go", unit, plan_unit: entry.id, ...directives };
@@ -996,13 +868,9 @@ const COMMANDS = {
       const firstUnit = flags["first-unit"] ?? 1;
       if (!unitEntryFor(plan, firstUnit)) throw refuse(`the plan has no unit ${firstUnit}`);
 
-      if (flags.program) {
-        const state = JSON.parse(readFileSync(path.join(programDir(flags.program, programsDir(root)), 'program.json'), 'utf8'));
-        if (!state.snapshot.stages.some(s => s.lanes.some(l => l.plan === planPath))) throw refuse('plan is not a lane of the program');
-      }
+      if (flags.program) throw refuse('programs are retired; use orbit drain <EN-id>');
       const run = {
         run_version: 1,
-        ...(flags.program ? { program: flags.program, program_handover: previousRunParagraph(flags.program, planPath) } : {}),
         run_id: runId,
         batch: plan.batch,
         plan: planPath,
@@ -1222,24 +1090,7 @@ const COMMANDS = {
       const until = Date.now() + (flags.wait ?? 0) * 60_000;
       const gate = async () => {
         const ctx = loadRun(runId);
-        const records = !ctx.stopFile && !ctx.entries.some(e => e.event === 'freeze') && queuedUnits(ctx).length ? await programRecords(repoRoot()) : undefined;
-        ctx.records = records;
-        if (!ctx.run.program || flags.pct !== undefined) return boundary(ctx, { unit: flags.unit, pct: flags.pct ?? null });
-        if (!session || !/^[a-zA-Z0-9-]+$/.test(session)) throw refuse('member boundary needs a safe session id');
-        return withLock(path.join(ctx.dir, 'lock'), () => {
-          let fresh = loadRun(runId);
-          if (!fresh.stopFile && !fresh.entries.some(e => e.event === 'freeze')) {
-            // Refresh the member after observing consideration, so its preceding
-            // ruling is included even when a fixture appends without the run lock.
-            const programContext = memberContext(fresh);
-            fresh = { ...loadRun(runId), programContext, records };
-          }
-          const file = path.join(ctx.dir, `directives-read-${session}.json`);
-          const delivered = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
-          const result = boundary(fresh, { unit: flags.unit, session, delivered });
-          if (result.directives) writeAtomic(file, `${JSON.stringify([...new Set([...delivered, ...result.directives.filter(e => e.event === 'decision').map(e => e.id)])])}\n`);
-          return result;
-        });
+        return boundary(ctx, { unit: flags.unit, pct: flags.pct ?? null });
       };
       let result = await gate();
       while (result.action === 'wait' && Date.now() < until) {
@@ -1309,15 +1160,7 @@ const COMMANDS = {
     async run({ positional: [runId], flags }) {
       if (!runId) throw usageError("next <run-id> [--wait <minutes>]");
       const until = Date.now() + (flags.wait ?? 0) * 60_000;
-      const refresh = async () => {
-        const ctx = loadRun(runId);
-        const localStop = ctx.stopFile || ctx.entries.some(e => e.event === 'freeze');
-        const last = ctx.entries.findLast(e => e.event === 'agent-launched');
-        const terminal = last && ctx.entries.findLast(e => e.session_id === last.session_id && isTerminal(e));
-        const explicitStop = terminal?.event === 'stop' && !['plan-complete', capReason(ctx)].includes(terminal.reason);
-        if (!localStop && !explicitStop && queuedUnits(ctx).length && !memberStop(ctx)) ctx.records = await programRecords(repoRoot());
-        return ctx;
-      };
+      const refresh = async () => loadRun(runId);
       let ctx = await refresh();
       let d = decide(ctx);
       // A hold is the account's allowance, spent until its reset: say so at once rather than wait through it.
@@ -1387,9 +1230,7 @@ const COMMANDS = {
 
 export function runStatus(ctx, { at = dryNow(), isAlive = pidAlive } = {}) {
   const start = ctx.entries.find((e) => e.event === "supervisor-start");
-  // A status query observes the machine-wide HOLD without removing an expired one; execution paths still remove it.
-  const observed = ctx.run.program && !ctx.programContext
-    ? { ...ctx, programContext: loadProgram(ctx.run.program, { runRoot: path.dirname(ctx.dir), at, readOnly: true }) } : ctx;
+  const observed = ctx;
   const agent = ctx.entries.findLast((e) => e.event === "agent-launched");
   return {
     run_id: ctx.runId,

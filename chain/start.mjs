@@ -160,7 +160,7 @@ async function startRunActivated({ planPath, runId, smoke = null, firstUnit = nu
   sync = syncMain, gatherFacts = gather, ask = askTerminal, openTab = ghosttyTab, out = process.stdout,
   yoloOf = (m) => autonomy(m), member = {} } = {}) {
   runPath(runs, runId);
-  if (program) return (await import('./program-start.mjs')).startMemberRun({ planPath, runId, firstUnit, yesDrops, program, sh, main, runs, sync, out, yoloOf, ...member });
+  if (program) return { fired: false, reason: 'programs-retired', detail: 'programs are retired; use orbit drain <EN-id>' };
   const yolo = yoloOf(main);
   const say = (s) => out.write(`${s}\n`);
   const stop = (reason, msg) => { say(msg); return { fired: false, reason }; };

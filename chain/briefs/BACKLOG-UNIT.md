@@ -18,20 +18,7 @@ For each task in the unit's scope:
 1. **Investigate before you change anything.** Read the task file whole (`<backlog cli> show <id>`). Read the code,
    tests and docs it touches, and how the parts it names are used today (search for callers). Read the git log of
    those files for why they are as they are. Note what the task assumes that turns out not to be true.
-2. **Consult the design map, then decide the approach** before the first edit. After a bugfix's reproduction and
-   root-cause hypothesis, or before writing another task's approach, run `printenv ORBIT_HOME` and `pwd` as separate commands
-   to read the Orbit path and unit worktree. Then render the routed procedure with `ops/task_brief.mjs`:
-   `<backlog cli> list --json | node "<absolute Orbit path>/ops/task_brief.mjs" <id> --design-map "<absolute unit worktree>"`.
-   Replace the placeholders with literal values, including the configured backlog CLI and task id; keep paths quoted.
-   Do not use shell variables or command substitutions as operands: a worktree-isolated session can refuse them.
-   Keep the launch's `CHAIN_RUN_ID` and `CHAIN_UNIT`: the renderer reads the existing study enrolment, returns no
-   consultation for control and excluded units, and returns treatment's frozen exposure. A refusal stops this
-   step; never bypass it with a direct map read. Empty output means skip consultation; never invent a record.
-   Outside a study, follow the rendered procedure: project decisions and incidents first (one or two queries on
-   the files or area touched), then one expected-directive query per routed design domain. Read only fitting
-   `applies_when` rows, at most two gets per domain and four in all. If nothing fits, record `none found` with the
-   queries and stop without rephrasing. Put domains, queries and `applied`/`not applicable` code verdicts in the
-   PR body's `## Design map`; docs consultation is optional, with `not applicable` the default.
+2. **Decide the approach** before the first edit.
    Write the approach in a few lines in the pull request description (draft it locally until the pull request
    opens), with this fixed shape: files to change; files not to change; tests to add;
    assumptions to verify with the command that verifies each. Where the task leaves a choice open, take the option

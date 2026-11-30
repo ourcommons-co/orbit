@@ -571,8 +571,27 @@ test("Orbit's own drain grant: the config names it, and its worker ceiling is th
   const config = JSON.parse(readFileSync(join(ROOT, '.orbit', 'config.json'), 'utf8'));
   assert.equal(config.drain.grant.file, 'batches/DRAIN-GRANT.md');
   const text = readFileSync(join(ROOT, config.drain.grant.file), 'utf8');
-  assert.equal(config.drain.grant.terms.atMost.workers, 2);
-  assert.match(text, /at most 2 workers/);
+  assert.equal(config.drain.grant.terms.atMost.workers, 6);
+  assert.match(text, /at most 6 workers/);
   assert.match(text, /2026-11-04-1/, 'the grant cites the plan the operator approved');
   assert.ok(existsSync(join(ROOT, config.drain.note)), 'the note every drain dispatch carries');
+});
+
+test('classify (Option 3C): open PR with failing CI on attempt 1 transitions waiting-pr to retry; attempt 2 waits', () => {
+  const id = 'T-AAAAAAAAAAAA';
+  const now = Date.parse('2026-10-01T00:05:00Z');
+  const failingPr = { number: 42, branch: 'feat/t-aaaaaaaaaaaa', head: 'abc1234', labels: [], ci: 'failure', ids: [id] };
+  const s1 = judge([row(id)], { attempts: ended(id), now, prs: { error: null, open: () => [failingPr] } }).get(id);
+  assert.equal(s1.state, 'retry');
+  assert.equal(s1.reasons[0].code, 'ci_failed');
+
+  // Pending or passing PR still waits without relaunching
+  const pendingPr = { ...failingPr, ci: 'pending' };
+  const sPending = judge([row(id)], { attempts: ended(id), now, prs: { error: null, open: () => [pendingPr] } }).get(id);
+  assert.equal(sPending.state, 'waiting-pr');
+
+  // Second attempt with failing CI does NOT launch a third attempt
+  const twoAttempts = [...ended(id), { ...ended(id)[0], n: 2, attempt: 2 }];
+  const s2 = judge([row(id)], { attempts: twoAttempts, now, prs: { error: null, open: () => [failingPr] } }).get(id);
+  assert.equal(s2.state, 'waiting-pr');
 });

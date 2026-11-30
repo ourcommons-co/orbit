@@ -7,7 +7,6 @@ import { projects, mainCheckout, readConfig } from '../plugin/lib/config.mjs';
 import { ARCHIVE, readTasks } from './backlog_cli.mjs';
 import { parseTask, TASK_FILE } from '../lib/backlog-source.mjs';
 import { pidAlive, readLog, runIsLive, unitsEnded } from '../chain/run.mjs';
-import { activeHolds, laneLimit, laneState } from '../chain/program-model.mjs';
 
 const dirs = dir => {
   try { return readdirSync(dir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort(); }
@@ -29,7 +28,6 @@ export function readLoadState({ root = process.env.CHAIN_REPO_ROOT || process.en
     try {
       const key = createHash('sha256').update(main).digest('hex').slice(0, 16);
       const runRoot = main === current && env.CHAIN_RUNS_DIR ? resolve(env.CHAIN_RUNS_DIR) : join(main, '.orbit/chain');
-      const programRoot = main === current && env.CHAIN_PROGRAMS_DIR ? resolve(env.CHAIN_PROGRAMS_DIR) : join(main, '.orbit/programs');
       // A unit's kind is its tasks' front matter. Only the tasks units name are read, each from the file its id
       // names (open, archived, or one folder down in the archive): parsing every task of every adopted backlog on
       // each LOAD poll was the larger part of a poll (docs/research/machine-throttle.md). An id that names no task
@@ -105,51 +103,12 @@ export function readLoadState({ root = process.env.CHAIN_REPO_ROOT || process.en
         const u = makeUnit(plan, n, runId);
         return [running.get(u.id) ?? u];
       }).slice(0, Math.max(0, (plan.limits?.unit_cap ?? plan.units.length) - ended.length));
-      const consumed = new Set();
-      for (const id of dirs(programRoot)) {
-        if (!existsSync(join(programRoot, id, 'program.json'))) continue;
-        try {
-          const dir = join(programRoot, id), state = JSON.parse(readFileSync(join(dir, 'program.json'), 'utf8'));
-          const entries = readLog(dir);
-          const members = runs.filter(r => r.run.program === id).sort((a, b) => {
-            const order = runId => entries.findLastIndex(e => e.run_id === runId);
-            return order(a.runId) - order(b.runId);
-          }).map(r => {
-            const event = entries.findLast(e => e.run_id === r.runId && e.stage != null && e.lane != null);
-            const stage = event ? state.snapshot.stages.find(s => s.id === event.stage)
-              : state.snapshot.stages.find(s => s.lanes.some(l => l.plan === r.run.plan));
-            if (!stage) throw new Error(`member ${r.runId} has no program lane`);
-            return { ...r, run_id: r.runId, stage: stage.id, lane: event?.lane ?? stage.lanes.findIndex(l => l.plan === r.run.plan),
-              stopFile: existsSync(join(runRoot, r.runId, 'STOP')) };
-          });
-          const ctx = { dir, state, entries, runs: members, hold, stopFile: existsSync(join(dir, 'STOP')),
-            authorised: existsSync(join(dir, 'authorisation.md')) };
-          for (const r of ctx.runs) consumed.add(r.run_id);
-          const stopped = ctx.state.terminal || ctx.stopFile || held || !ctx.authorised;
-          const programHeld = activeHolds(ctx.entries).some(e => e.scope === 'program' && e.effective === 'now');
-          const stages = ctx.state.snapshot.stages.filter(s => !ctx.entries.some(e => e.event === 'stage-end' && e.stage === s.id));
-          const projection = stages.map((stage, si) => ({ lanes: stage.lanes.map((lane, index) => {
-            const state = laneState(ctx, stage, index, { at, isAlive });
-            const member = ctx.runs.filter(r => r.stage === stage.id && r.lane === index).at(-1);
-            const runId = member?.run_id ?? `${id}/${stage.id}/${index}`;
-            const ended = state.units.filter(u => u.disposition !== 'open').map(u => u.unit);
-            const ownRunning = [...running.values()].filter(u => ctx.runs.some(r => r.run_id === u.run && r.stage === stage.id && r.lane === index));
-            const blocked = !!(stopped || programHeld || state.holds.length || state.freezes.length || state.pending.length
-              || state.retry || state.response || member?.stopFile || (member && !live(member, ctx.entries) && !state.startable));
-            const pending = laneUnits(lane.plan_snapshot, runId, member?.run.first_unit ?? 1, ended);
-            const ids = new Set(ownRunning.map(u => u.unit));
-            return { units: [...ownRunning, ...pending.filter(u => !ids.has(u.unit))], blocked };
-          }), held_after: activeHolds(ctx.entries).some(e => e.effective === 'after-stage' && e.stage === stage.id), current: si === 0 }));
-          programs.push({ id: `${key}/${id}`, limit: laneLimit(ctx.entries, ctx.state.snapshot.limits.lanes), stages: projection, completed });
-        } catch (e) { errors.push(`${key}/${id}: ${e.message}`); }
-      }
-      for (const r of runs.filter(r => !consumed.has(r.runId))) {
+      for (const r of runs) {
         const active = [...running.values()].filter(u => u.run === r.runId);
         if (!active.length && !live(r)) continue;
         const pending = laneUnits(r.plan, r.runId, r.run.first_unit ?? 1, unitsEnded(r.entries));
         const ids = new Set(active.map(u => u.id));
-        // A member whose program is unreadable cannot promise another dispatch.
-        const blocked = held || !!r.run.program || !live(r) || existsSync(join(runRoot, r.runId, 'STOP'))
+        const blocked = held || !live(r) || existsSync(join(runRoot, r.runId, 'STOP'))
           || r.entries.some(e => e.event === 'freeze');
         programs.push({ id: `${key}/${r.runId}`, limit: 1, completed,
           stages: [{ lanes: [{ units: [...active, ...pending.filter(u => !ids.has(u.id))], blocked }] }] });

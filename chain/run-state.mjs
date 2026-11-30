@@ -4,7 +4,6 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { programDir, programsDir } from './program-paths.mjs';
 
 export function readLog(dir) {
   const file = path.join(dir, "log.jsonl");
@@ -27,12 +26,9 @@ export function readLog(dir) {
   return entries;
 }
 
-/** Read only the member's program log; no program reconciliation or state writes. */
-export function readRunProgramLog(run, { root = process.cwd() } = {}) {
-  if (!run?.program) return [];
-  const dir = programDir(run.program, programsDir(root));
-  if (!existsSync(path.join(dir, 'log.jsonl'))) throw new Error(`program ${run.program}: missing log.jsonl`);
-  return readLog(dir);
+/** Programs are retired; returns an empty log list for legacy callers. */
+export function readRunProgramLog() {
+  return [];
 }
 
 /** A standalone supervisor predating PID fields can still be identified by its session registry record. */

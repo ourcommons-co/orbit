@@ -4,7 +4,7 @@
 //
 //   node brainstorm_brief.mjs --note <topic> [--ideas <dir>] [--date YYYY-MM-DD]
 //       prints the idea note path: <ideas>/<date>-<topic slug>.md
-//   node brainstorm_brief.mjs <claude|codex> <topic> <sha> <note> <ops dir> <main checkout> [--domain D] [--ui]
+//   node brainstorm_brief.mjs <claude|codex> <topic> <sha> <note> <ops dir> <main checkout> [--ui]
 //       prints the brief (the project's name, base and backlog from its Orbit config); --ui, or a #ui topic tag,
 //       adds the UI design section (docs/UI-DESIGN.md)
 //
@@ -29,16 +29,6 @@ import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { YOLO_POINTER } from '../plugin/lib/autonomy.mjs';
 import { TEMPLATE_POINTER } from './templates.mjs';
 import { uiDesignBrief, uiScope } from '../lib/ui-design.mjs';
-
-function domainArgs(argv) {
-  const args = [], domains = [];
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] !== '--domain') { args.push(argv[i]); continue; }
-    if (!argv[i + 1] || argv[i + 1].startsWith('--')) throw new Error('--domain needs a value');
-    domains.push(argv[++i]);
-  }
-  return { args, domains: [...new Set(domains)] };
-}
 
 export const IDEAS_DIR = process.env.ORBIT_IDEAS || join(homedir(), 'orbit-ideas');
 
@@ -70,7 +60,7 @@ export function notePath(topic, { ideas = IDEAS_DIR, date = today() } = {}) {
  * checkout, whose backlog CLI has the dependencies the snapshot lacks; name, description, base and backlog
  * from the project's Orbit config; servers: the names of its brainstorm MCP servers.
  */
-export function renderBrief({ agent, topic, sha, note, ops, main, name = 'project', description = '', base = 'main', backlog = null, servers = [], backlogWt = null, session = null, sessionMetadata = Boolean(session), einstein = null, designMap, projectMap, domains = [], home = homedir(), ui = false, uiBy = null, uiDesign = undefined }) {
+export function renderBrief({ agent, topic, sha, note, ops, main, name = 'project', description = '', base = 'main', backlog = null, servers = [], backlogWt = null, session = null, sessionMetadata = Boolean(session), einstein = null, home = homedir(), ui = false, uiBy = null, uiDesign = undefined }) {
   if (!OTHER[agent]) throw new Error(`brainstorm_brief: unknown agent ${agent}`);
   const other = OTHER[agent];
   const bw = backlog && backlogWt ? backlogWt : null;
@@ -177,19 +167,17 @@ if (isMain(import.meta.url)) {
   if (argv[0] === '--note') {
     console.log(notePath(argv[1], { ideas: opt('--ideas') ?? IDEAS_DIR, date: opt('--date') ?? today() }));
   } else {
-    let parsed;
-    try { parsed = domainArgs(argv.filter((a) => a !== '--ui')); } catch (e) { console.error(e.message); process.exit(64); }
-    const [agent, topic, sha, note, ops, main] = parsed.args;
+    const [agent, topic, sha, note, ops, main] = argv.filter((a) => a !== '--ui');
     if (!OTHER[agent] || !topic || !sha || !note || !ops || !main) {
-      console.error('usage: brainstorm_brief.mjs <claude|codex> <topic> <sha> <note> <ops dir> <main checkout> [--domain <domain>] [--ui] | --note <topic> [--ideas <dir>] [--date YYYY-MM-DD]');
+      console.error('usage: brainstorm_brief.mjs <claude|codex> <topic> <sha> <note> <ops dir> <main checkout> [--ui] | --note <topic> [--ideas <dir>] [--date YYYY-MM-DD]');
       process.exit(64);
     }
     let project = {};
     try {
       const r = loadProject(main);
-      project = { designMap: r.designMap, name: r.name, description: r.description ?? '', base: r.base, backlog: r.backlog, servers: Object.keys(r.brainstormConfig?.mcpServers ?? {}), uiDesign: r.uiDesign };
+      project = { name: r.name, description: r.description ?? '', base: r.base, backlog: r.backlog, servers: Object.keys(r.brainstormConfig?.mcpServers ?? {}), uiDesign: r.uiDesign };
     } catch { /* not adopted: the generic wording */ }
     const scope = uiScope({ topic, flag: argv.includes('--ui'), config: project.uiDesign });
-    console.log(renderBrief({ agent, topic, sha, note, ops, main, ...project, domains: parsed.domains, ui: scope.ui, uiBy: scope.by }));
+    console.log(renderBrief({ agent, topic, sha, note, ops, main, ...project, ui: scope.ui, uiBy: scope.by }));
   }
 }

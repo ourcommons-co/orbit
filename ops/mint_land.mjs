@@ -204,7 +204,7 @@ export function mintFrom({ from, check = false, json = false, cwd = process.cwd(
     update({ state: 'pushed' });
     remove();
     pr = publishPullRequest({ api, pr, base: record.base, branch: record.branch, title, body, bodyFile });
-    update({ state: 'proposed', pr: pr.number });
+    update({ state: 'proposed', pr: pr.number, url: pr.url ?? null });
     landPullRequest({ api, repo, pr, base: record.base, branch: record.branch, head: record.head,
       yolo: autonomy(p.main).yolo, authority: p.landing?.authority, report: { update, line } });
     if (json) process.stdout.write(`${JSON.stringify(record)}\n`);

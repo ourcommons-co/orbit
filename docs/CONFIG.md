@@ -558,7 +558,7 @@ A blocking claim names a known task and its known acceptance criterion, a non-em
 and requires the target's `depends_on` edge to the found task. Lint refuses missing/unknown claim facts and a
 non-boolean critical flag. `show` and `list --json` expose both fields (legacy tasks read as `[]` and `false`).
 Program boundaries verify claims independently before admission; critical work is routed as ops and deferred.
-See [Program intake](PROGRAM.md#verified-blockers-and-critical-intake).
+See [PROGRAM.md (retired)](PROGRAM.md).
 
 ## Design map
 

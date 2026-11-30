@@ -353,12 +353,13 @@ test('brainstorm: the launch derives UI scope from the topic tag or the flag, an
   assert.ok(!plain.command.includes('refero'), 'no Refero, no UI words');
 });
 
-test('brainstorm brief: the UI section names the tools, the map queries, the handoff and the evidence record; the plain brief has none', () => {
+test('brainstorm brief: the UI section names the tools, the handoff and the evidence record; the plain brief has none', () => {
   const base = { agent: 'claude', topic: 'Settings screen #ui', sha: '1a2b3c4', note: '/home/someone/ideas/2026-10-01-settings.md', ops: '/home/someone/orbit/ops', main: '/home/someone/project', ...PROJECT, servers: ['law-index'] };
   const b = renderBrief({ ...base, ui: true });
   assert.match(b, /^## UI design/m);
   assert.ok(b.indexOf('## UI design') < b.indexOf('## The idea note'), 'before the note section, after the sandbox rules');
-  for (const word of [REFERO.skill, 'refero_search_styles', 'refero_search_screens', 'refero_search_flows', EVIDENCE_HEADING, '## Design handoff', 'read-only', 'AAEG-16-THREE_UX_SURFACES']) assert.ok(b.includes(word), word);
+  for (const word of [REFERO.skill, 'refero_search_styles', 'refero_search_screens', 'refero_search_flows', EVIDENCE_HEADING, '## Design handoff', 'read-only']) assert.ok(b.includes(word), word);
+  assert.doesNotMatch(b, /orbit design-map search/);
   assert.match(b, /cannot create a Claude Design artifact here/);
   assert.match(b, /Skipped:/);
   assert.doesNotMatch(renderBrief(base), /## UI design|refero|Refero/, 'not UI-scoped: not a word');

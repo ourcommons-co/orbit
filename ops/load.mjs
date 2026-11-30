@@ -311,12 +311,15 @@ export function loadHeadroom(reading, samples, sample, { at = Date.now(), thresh
 // CPU idle is judged on the 1-minute load average over the core count, not the instant sample: a 250 ms sample of a
 // bursty machine reads 70% idle one moment and 0% the next, so the preview, the row and the full view disagreed.
 // The sample stays in the reading (cpu_sample_pct) and the pane, and stands in when the load average is unreadable.
-export async function readLoad({ at = Date.now(), readers = { memory: readMemory, cpu: readCpu, gpu: readGpu, processes: readProcesses }, cpuCount = () => cpus().length, loadAvg = () => loadavg() } = {}) {
+// In checkOnly mode, unused GPU/processes readers are skipped, and the 250 ms CPU sample runs only when loadavg is
+// unavailable or indicates saturation/insufficient idle cores (to distinguish brief spikes from sustained saturation).
+export async function readLoad({ at = Date.now(), readers = { memory: readMemory, cpu: readCpu, gpu: readGpu, processes: readProcesses }, cpuCount = () => cpus().length, loadAvg = () => loadavg(), checkOnly = false, cpu = null } = {}) {
   const reading = { at };
-  for (const [key, name] of Object.entries({ memory: 'memory', cpu_idle_pct: 'cpu', gpu: 'gpu', processes: 'processes' })) {
-    try { reading[key] = await readers[name](); }
-    catch (e) { reading[key] = { value: null, reason: `${name}: ${e.message}` }; }
-  }
+  const readOne = async (name) => {
+    try { return await readers[name](); }
+    catch (e) { return { value: null, reason: `${name}: ${e.message}` }; }
+  };
+  reading.memory = await readOne('memory');
   try {
     const n = cpuCount();
     reading.cpu_cores = Number.isInteger(n) && n > 0 ? n : { value: null, reason: 'CPU core count unavailable' };
@@ -327,10 +330,28 @@ export async function readLoad({ at = Date.now(), readers = { memory: readMemory
     // Windows reports [0, 0, 0]: a load average of exactly zero on a running machine is not a reading.
     load1 = Number.isFinite(one) && one > 0 ? one : { value: null, reason: 'load average unavailable' };
   } catch (e) { load1 = { value: null, reason: `load average: ${e.message}` }; }
-  if (Number.isFinite(load1) && Number.isFinite(reading.cpu_cores)) {
-    reading.cpu_sample_pct = reading.cpu_idle_pct;
-    reading.cpu_load1 = Number(load1.toFixed(2));
-    reading.cpu_idle_pct = Math.max(0, Math.round(100 * (1 - load1 / reading.cpu_cores)));
+  const hasLoad = Number.isFinite(load1) && Number.isFinite(reading.cpu_cores);
+  const loadIdlePct = hasLoad ? Math.max(0, Math.round(100 * (1 - load1 / reading.cpu_cores))) : null;
+  if (checkOnly) {
+    const cpuExceeds = hasLoad && (cpu === null ? loadIdlePct <= 0 : cpu > loadIdlePct * reading.cpu_cores / 100);
+    if (!hasLoad) {
+      reading.cpu_idle_pct = await readOne('cpu');
+    } else {
+      reading.cpu_load1 = Number(load1.toFixed(2));
+      reading.cpu_idle_pct = loadIdlePct;
+      if (cpuExceeds) reading.cpu_sample_pct = await readOne('cpu');
+    }
+    reading.gpu = { value: null, reason: 'not read in check mode', skipped: true };
+    reading.processes = { value: null, reason: 'not read in check mode', skipped: true };
+  } else {
+    reading.cpu_idle_pct = await readOne('cpu');
+    reading.gpu = await readOne('gpu');
+    reading.processes = await readOne('processes');
+    if (hasLoad) {
+      reading.cpu_sample_pct = reading.cpu_idle_pct;
+      reading.cpu_load1 = Number(load1.toFixed(2));
+      reading.cpu_idle_pct = loadIdlePct;
+    }
   }
   return reading;
 }
@@ -345,7 +366,7 @@ function capacity(m) {
 export function loadVerdict(r, t = DEFAULT_THRESHOLDS) {
   const { block, warn } = judgeMachine(r, t);
   const issue = block[0] ?? warn.find(w => w.code !== 'headroom-unknown');
-  const missing = Object.keys(resources).find(k => unknown(r[k]));
+  const missing = Object.keys(resources).find(k => unknown(r[k]) && !r[k]?.skipped);
   return { level: block.length ? 'critical' : issue ? 'warn' : missing ? 'unknown' : 'normal',
     resource: issue ? issue.code.replace('headroom-', '') : missing ? resources[missing] : 'memory', block, warn };
 }
@@ -383,25 +404,33 @@ export function loadPane(r, t = DEFAULT_THRESHOLDS, { width = 80, hint = null, f
 /** A per-task capacity question. Processes and GPU remain advisory. Unknown resources never refuse. */
 export function checkLoad(r, { memGb = null, cpu = null } = {}, t = DEFAULT_THRESHOLDS) {
   const refusals = [], unreadable = [];
-  for (const [key, name] of Object.entries(resources)) if (unknown(r[key])) unreadable.push({ resource: name, reason: reason(r[key], `${name} not read`) });
+  for (const [key, name] of Object.entries(resources)) if (unknown(r[key]) && !r[key]?.skipped) unreadable.push({ resource: name, reason: reason(r[key], `${name} not read`) });
   const cap = capacity(r.memory);
-  if (!unknown(r.memory) && r.memory.level >= 2) refusals.push({ resource: 'memory', reason: `memory pressure is ${r.memory.name}` });
+  if (!unknown(r.memory) && r.memory.level >= 4) refusals.push({ resource: 'memory', reason: `memory pressure is ${r.memory.name}` });
   if (memGb !== null) {
     if (cap.value === null && !unknown(r.memory)) unreadable.push({ resource: 'memory', reason: cap.reason });
     else if (cap.value !== null && memGb > cap.value) refusals.push({ resource: 'memory', reason: `${fmt(memGb)} GB requested exceeds ${fmt(cap.value)} GB ${cap.kind}` });
   }
   const load = loadVerdict(r, t);
-  if (cpu === null && !unknown(r.cpu_idle_pct) && r.cpu_idle_pct <= 0) {
+  const sustainedCpu = !Number.isFinite(r.cpu_sample_pct) || r.cpu_sample_pct < 15;
+  if (cpu === null && !unknown(r.cpu_idle_pct) && r.cpu_idle_pct <= 0 && sustainedCpu) {
     refusals.push({ resource: 'cpu', reason: `CPU saturation (${r.cpu_idle_pct}% idle)` });
   }
   if (cpu !== null && !unknown(r.cpu_idle_pct)) {
     if (!Number.isFinite(r.cpu_cores) || r.cpu_cores <= 0) unreadable.push({ resource: 'cpu', reason: reason(r.cpu_cores, 'CPU core count unavailable') });
     else {
       const idle = r.cpu_idle_pct * r.cpu_cores / 100;
-      if (cpu > idle) refusals.push({ resource: 'cpu', reason: `${fmt(cpu)} cores requested exceeds ${fmt(idle)} idle cores` });
+      if (cpu > idle && sustainedCpu) refusals.push({ resource: 'cpu', reason: `${fmt(cpu)} cores requested exceeds ${fmt(idle)} idle cores` });
     }
   }
   return { verdict: refusals.length ? 'refuse' : 'fit', refusals, unreadable, load };
+}
+
+/** Fast in-process capacity check: skips GPU, processes, load state, and idle CPU sampling unless needed. */
+export async function checkCapacity({ cpu = null, memGb = null, thresholds = thresholdsFrom(CHAIN.headroom), read = readLoad } = {}) {
+  const reading = await read({ checkOnly: true, cpu });
+  const result = checkLoad(reading, { memGb, cpu }, thresholds);
+  return { reading, ...result };
 }
 
 // ── salvage: CPU held by processes nothing needs any more ──
@@ -580,8 +609,10 @@ export async function main(argv, { read = readLoad, thresholds = thresholdsFrom(
   }
   releaseOnSignal();
   let at = now();
-  let local;
-  try { local = state({ at }); } catch (e) { local = { programs: [], units: [], errors: [e.message] }; }
+  let local = { programs: [], units: [], errors: [] };
+  if (mode !== 'check') {
+    try { local = state({ at }); } catch (e) { local = { programs: [], units: [], errors: [e.message] }; }
+  }
   const predict = samples => ({ ...forecastLoad(samples, local.programs, { at, horizonMin, thresholds }), state_errors: local.errors });
   // The pane's forecast line: slots are 15 minutes wide, so one whole-history forecast serves every open menu for
   // FORECAST_MAX_AGE_MS and says its age. Only with the real history (`forecasts` names its cache); an injected
@@ -603,13 +634,13 @@ export async function main(argv, { read = readLoad, thresholds = thresholdsFrom(
     out(json ? `${JSON.stringify(forecast, null, 2)}\n` : forecastText(forecast));
     return 0;
   }
-  const reading = await read();
+  const reading = mode === 'check' && read === readLoad ? await readLoad({ checkOnly: true, cpu }) : await read();
   at = Math.max(at, reading.at);
   let samples = [], trees, recorded = { status: 'recorded' };
   try { trees = processLoads(); } catch (e) { trees = { value: null, reason: `process trees: ${e.message}` }; }
   const sample = attributeSample(reading, local.units, trees, local.errors);
-  // A pane draws the last hour and polls beside other menus' panes; a check records its own sample and reads it all.
-  try { samples = record(sample, mode === '--pane' ? { recentMs: SPARK_SPAN, minGapMs: PANE_GAP_MS } : {}); }
+  // A pane draws the last hour and polls beside other menus' panes; a check records its own sample without a full-history re-parse.
+  try { samples = record(sample, mode === '--pane' ? { recentMs: SPARK_SPAN, minGapMs: PANE_GAP_MS } : { recentMs: SPARK_SPAN, readBack: false }); }
   catch (e) {
     err(`load history: ${e.message}\n`); local.errors.push(`history: ${e.message}`);
     // The capacity verdict stands either way; a reader of the JSON learns whether its sample is in history.

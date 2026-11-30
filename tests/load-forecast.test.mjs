@@ -65,8 +65,9 @@ test('history appends each poll/check, keeps null reasons and running unit IDs, 
   }), 0);
   const rows = readHistory({ file: f.file, at });
   assert.equal(rows.length, 3); assert.equal(rows[0].at, at - RETENTION_MS);
+  assert.deepEqual(rows[1].units[0].load, { memory_bytes: GB, cpu_cores: 1, processes: 1 });
   assert.deepEqual(rows[2].gpu, { value: null, reason: 'no GPU reader' });
-  assert.deepEqual(rows[2].units[0].load, { memory_bytes: GB, cpu_cores: 1, processes: 1 });
+  assert.deepEqual(rows[2].units, [], 'check mode skips readLoadState()');
   assert.deepEqual(errors, []); assert.deepEqual(treeDigest(f.root), before);
 });
 
@@ -291,7 +292,7 @@ test('CPU forecast preserves overload beyond zero idle when a tracked unit finis
 
 test('a failed process-tree reader still records the machine sample with its null reason', async () => {
   let sample;
-  await main(['check'], { state: () => ({ programs: [], units: [unit('live', 'feature', { pid: 42 })], errors: [] }),
+  await main(['--pane'], { state: () => ({ programs: [], units: [unit('live', 'feature', { pid: 42 })], errors: [] }),
     read: async () => machine(), processLoads: () => { throw new Error('unavailable'); },
     record: s => { sample = s; return [s]; }, out: () => {} });
   assert.deepEqual(sample.gpu, machine().gpu);

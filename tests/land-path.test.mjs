@@ -10,7 +10,7 @@ import { project } from './helpers/backlog-fixture.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { gitIn, pinOf, spendingGovernor, triage } from '../ops/land.mjs';
-import { failingFiles, isRepeatRed, landTick, readRed, redAction, redBaseVerdict, WATCH_PULLS_EVERY } from '../ops/land_path.mjs';
+import { bisect, failingFiles, isRepeatRed, landTick, readRed, redAction, redBaseVerdict, rerunFiles, WATCH_PULLS_EVERY } from '../ops/land_path.mjs';
 import { billingMonth } from '../ops/tokens.mjs';
 import { configNotes, validate } from '../plugin/lib/config.mjs';
 
@@ -1571,4 +1571,62 @@ test('status is read-only and stop persists until an explicit start resumes the 
   assert.equal(p.head(), batch.tip_sha);
   assert.equal(existsSync(join(state, 'STOP')), false);
   assert.equal(existsSync(join(state, 'STOP_NOW')), false);
+});
+
+test('bisect uses binary search to identify every culprit position in O(log N) reruns and returns null on error', () => {
+  const merges = ['m0', 'm1', 'm2', 'm3', 'm4', 'm5'];
+  const prs = merges.map((_, i) => ({ number: i + 1, head_sha: `h${i}` }));
+  const record = { base_sha: 'base', tip_sha: 'm5', prs };
+  const git = (args) => args[0] === 'rev-list' ? { code: 0, stdout: `${merges.join('\n')}\n`, stderr: '' } : { code: 1, stdout: '', stderr: 'unexpected' };
+  for (let culprit = 0; culprit < merges.length; culprit++) {
+    const probed = [];
+    let renews = 0;
+    const ctx = { git, renew() { renews++; } };
+    const found = bisect(ctx, record, ['a.test.mjs'], {
+      rerun(_ctx, sha, files) {
+        probed.push(sha);
+        const idx = merges.indexOf(sha);
+        return { failing: idx >= culprit ? files : [] };
+      },
+    });
+    assert.deepEqual(found, { pr: prs[culprit], prefix_sha: merges[culprit], files: ['a.test.mjs'] }, `culprit ${culprit}`);
+    assert.ok(probed.length <= 3, `binary search probed ${probed.length} prefixes for culprit ${culprit}`);
+    assert.ok(!probed.includes('m5'), 'never re-tests tip');
+    assert.equal(renews, probed.length);
+  }
+  assert.equal(bisect({ git, renew() {} }, record, ['a.test.mjs'], { rerun: () => ({ error: 'timed out' }) }), null);
+});
+
+test('rerunFiles symlinks main node_modules when package-lock.json matches and falls back to npm ci when it differs', (t) => {
+  const p = lander(t);
+  const lock = JSON.stringify({ name: 'fixture', lockfileVersion: 3, packages: {} });
+  p.moveBase({ 'package-lock.json': lock, 'checks/mod.test.mjs': "import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; test('reads sentinel', () => assert.equal(readFileSync('node_modules/sentinel.txt', 'utf8'), 'ok'));\n" });
+  mkdirSync(join(p.main, 'node_modules'), { recursive: true });
+  writeFileSync(join(p.main, 'node_modules', 'sentinel.txt'), 'ok');
+  const npmLog = join(p.stub, 'npm-calls.log');
+  writeFileSync(join(p.stub, 'bin', 'npm'), `#!/bin/sh\necho "$*" >> ${JSON.stringify(npmLog)}\nmkdir -p node_modules\nprintf 'ok' > node_modules/sentinel.txt\n`);
+  chmodSync(join(p.stub, 'bin', 'npm'), 0o755);
+  const ctx = { main: p.main, env: p.env, git: gitIn(p.main, p.env), project: { landing: { rerun: 'node --test' } } };
+  const same = rerunFiles(ctx, p.head(), ['checks/mod.test.mjs']);
+  assert.deepEqual(same, { failing: [] });
+  assert.equal(existsSync(npmLog), false, 'matching lockfile symlinks main node_modules without invoking npm ci');
+  assert.equal(readFileSync(join(p.main, 'node_modules', 'sentinel.txt'), 'utf8'), 'ok', 'cleanup leaves main node_modules intact');
+  // Changed lockfile falls back to npm ci --prefer-offline --no-audit --no-fund.
+  writeFileSync(join(p.main, 'package-lock.json'), `${lock}\n`);
+  const diff = rerunFiles(ctx, p.head(), ['checks/mod.test.mjs']);
+  assert.deepEqual(diff, { failing: [] });
+  assert.equal(readFileSync(npmLog, 'utf8').trim(), 'ci --prefer-offline --no-audit --no-fund');
+});
+
+test('an idle tick with zero ready PRs returns early without querying base workflow runs', (t) => {
+  const p = lander(t);
+  // Make `gh run list` fail if called; an idle tick with 0 PRs must never call it.
+  const ghPath = join(p.stub, 'bin', 'gh');
+  const orig = readFileSync(ghPath, 'utf8');
+  writeFileSync(ghPath, `#!/bin/sh\nif [ "$1" = "run" ] && [ "$2" = "list" ]; then echo "unexpected runsOn call" >&2; exit 1; fi\n${orig.replace(/^#!\/bin\/sh\n/, '')}`);
+  chmodSync(ghPath, 0o755);
+  const r = p.tick();
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.json.state, 'idle');
+  assert.equal(r.json.reason, 'nothing-ready');
 });

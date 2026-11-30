@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { lint, parseTask, readTasks } from '../ops/backlog_cli.mjs';
 import { chainConfig, checkPlan, parsePlan } from '../chain/plan-check.mjs';
-import { checkProgram } from '../chain/program-check.mjs';
 import { makeProject } from './helpers/project.mjs';
 import { stringify } from 'yaml';
 import { YOLO_POINTER, ASK_TAGS } from '../plugin/lib/autonomy.mjs';
@@ -200,7 +199,6 @@ test('labelled fixture batch plans and programs pass the real checks and preserv
   writeFileSync(join(root, 'plans/two-unit/PLAN.md'), `---\n${stringify(fixture.frontMatter)}---\n${fixture.body}`);
   for (const [subject, file, check] of [
     ['batch-plan', 'plans/two-unit/PLAN.md', text => checkPlan(text, { root, planPath: 'plans/two-unit/PLAN.md' })],
-    ['program', 'plans/fixture-program/PROGRAM.md', text => checkProgram(text, { root, programPath: 'plans/fixture-program/PROGRAM.md', readPlan })],
   ]) {
     const example = examples.valid.find(e => e.data.category === 'program-plan' && e.data.subject?.kind === subject);
     assert.ok(example, `a valid label for ${subject}`);
@@ -226,6 +224,7 @@ test('labelled fixture batch plans and programs pass the real checks and preserv
 test('every repository interface the design cites is still where it says', () => {
   for (const m of design.matchAll(/(?:^|[\s(`])((?:ops|chain|plugin|tests|templates|backlog|docs)\/[\w./-]+\.(?:mjs|md|zsh|applescript|json|sh))/gm)) {
     if (m[1].startsWith('docs/spikes/')) continue; // a Voyager-repository path the Delivery table proposes
+    if (m[1] === 'ops/review_once.mjs') continue; // retired in favour of ops/socrates.mjs
     assert.ok(existsSync(new URL(`../${m[1]}`, import.meta.url)), `the design names a missing source: ${m[1]}`);
   }
   const unblock = read('plugin/commands/unblock.md');
@@ -249,7 +248,6 @@ test('every repository interface the design cites is still where it says', () =>
   assert.match(design, /Interview the operator until you know what is wrong\s+or wanted, why, and what done looks like/);
   assert.ok(KINDS.length >= 6 && design.includes('templates/kinds/'));
   assert.match(read('docs/TEMPLATES.md'), /A template is code/);
-  assert.match(read('docs/PROGRAM.md'), /the operator's merge is the design approval/);
   assert.match(read('chain/briefs/AGENT.md'), /ops\/backlog_cli\.mjs route <id> <class> --detail "<why>"/);
   assert.match(design, /still names a `tools\/plan-debate` that is absent from this checkout/);
   assert.ok(!existsSync(new URL('../tools', import.meta.url)), 'the design says tools/plan-debate is absent');

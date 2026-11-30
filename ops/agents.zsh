@@ -300,37 +300,6 @@ _agent_run_once() {
   done
 }
 
-# ── The quick terminal's Morse console ──
-# The last project an Agent Deck's Ops tab opened in, for the quick terminal (ORBIT_LAST_PROJECT_FILE in tests).
-_ops_last_project_file() { print -r -- "${ORBIT_LAST_PROJECT_FILE:-$HOME/Library/Caches/orbit/last-project}"; }
-
-# _ops_note_project <dir>: record the repository <dir> sits in as the last project (a worktree records itself:
-# the console resolves its main checkout). Nothing outside a repository; never fails the shell.
-_ops_note_project() {
-  local root file; root=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || return 0
-  [[ -n $root ]] || return 0
-  file=$(_ops_last_project_file)
-  { mkdir -p "${file:h}" && print -r -- "$root" >| "$file.$$" && mv -f "$file.$$" "$file"; } 2>/dev/null
-  return 0
-}
-
-# _ops_quick_project: the project the quick terminal's console is for. The focused Agent Deck window's project
-# (the working directory of its focused terminal, when that sits in an Orbit project), else the last project an
-# Ops tab recorded, else nothing. An Orbit project is a repository with .orbit/config.json in its main checkout.
-_ops_quick_project() {
-  local wd root main last
-  if _in_ghostty; then
-    wd=$(osascript -e 'tell application "Ghostty" to get working directory of focused terminal of selected tab of front window' 2>/dev/null)
-    if [[ -n $wd ]] && root=$(git -C "$wd" rev-parse --show-toplevel 2>/dev/null) && [[ -n $root ]]; then
-      main=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-      [[ -f ${main:h}/.orbit/config.json ]] && { print -r -- "$root"; return 0; }
-    fi
-  fi
-  last=$(<"$(_ops_last_project_file)") 2>/dev/null
-  [[ -n $last && -d $last ]] && { print -r -- "$last"; return 0; }
-  return 1
-}
-
 # AGENT_DECK_ROLE is a launcher-only marker, consumed with the command and terminal handoff.
 # Non-exported shell context survives ops/wt re-sourcing, but cannot turn child/task shells persistent.
 if [[ -o interactive ]]; then
@@ -346,9 +315,6 @@ if [[ -o interactive ]]; then
     esac
     typeset -g _AGENT_RUN_CMD=$AGENT_RUN
     autoload -Uz add-zsh-hook && add-zsh-hook precmd _agent_run_once
-    # An Agent Deck's Ops tab records its project: the quick terminal opens that project's console when no deck
-    # window is focused (_ops_quick_project).
-    [[ $_AGENT_DECK_ROLE == ops ]] && _ops_note_project "$PWD"
   fi
   [[ -n $AGENT_TERM_FILE ]] && typeset -g _AGENT_TERM_FILE=$AGENT_TERM_FILE
 fi
@@ -468,9 +434,10 @@ _WT_COLS="%s${OPS_BOLD}%-44.44s${OPS_RESET} ${OPS_ACCENT}%6s${OPS_RESET}  ${OPS_
 
 # _wt_rows: picker rows "path<TAB>display", most recently active first.
 _wt_rows() {  # (wpath, never path: zsh ties $path to $PATH)
-  local main=$ORBIT_MAIN wpath branch ct subj label mark root tool act
-  local -A busy
+  local main=$ORBIT_MAIN wpath branch ct subj label mark root tool act orig orig_label
+  local -A busy origins
   while IFS=$'\t' read -r root tool; do busy[$root]=$tool; done < <(_agent_roots)
+  while IFS=$'\t' read -r root orig; do origins[$root]=$orig; done < <(node "$OPS_DIR/agent_labels.mjs" origins "${ORBIT_STATE_DIR:-$ORBIT_MAIN/.orbit}" 2>/dev/null)
   git -C "$main" worktree list --porcelain |
     awk '/^worktree /{w=substr($0,10)} /^branch refs\/heads\//{print w "\t" substr($0,19)}' |
   while IFS=$'\t' read -r wpath branch; do
@@ -480,7 +447,12 @@ _wt_rows() {  # (wpath, never path: zsh ties $path to $PATH)
     label=$(_branch_label "$branch")
     [[ $wpath == "$main" ]] && label="main checkout ($branch)"
     mark='  '; [[ -n ${busy[$wpath]} ]] && mark="${OPS_WARN}●${OPS_RESET} "
-    printf "%s\t%s\t$_WT_COLS\n" "$act" "$wpath" "$mark" "$label" "$(_age "$act")" "$(_wt_origin "$wpath")" "$subj"
+    if [[ $wpath == "$main" ]]; then orig_label=main
+    elif [[ -n ${origins[$wpath]} ]]; then orig_label=${origins[$wpath]}
+    elif [[ $wpath == */.claude/worktrees/* ]]; then orig_label=bg
+    elif [[ $wpath == "$ORBIT_WT"/* ]]; then orig_label=wt
+    else orig_label=other; fi
+    printf "%s\t%s\t$_WT_COLS\n" "$act" "$wpath" "$mark" "$label" "$(_age "$act")" "$orig_label" "$subj"
   done | sort -t$'\t' -k1,1nr | cut -f2-
 }
 
@@ -813,33 +785,7 @@ _wt_brainstorm() {
     ops_result "opened with $agent in a new tab"
 }
 
-# _wt_batch: wt chain / wt batch CLI chooser.
-# Programs are retired; their records and all batch runs remain inspectable here.
-_wt_batch() {
-  local what
-  if command -v fzf >/dev/null; then
-    what=$(_wt_batch_choices |
-      ops_fzf --title 'programs' --prompt programs --header="Programs are retired. Inspect program records and chain run history here; new unattended work runs through DRAIN (orbit drain)." --keys='enter choose,esc cancel' -- \
-        --delimiter=$'\t' --with-nth=2 --no-sort | cut -f1)
-  else
-    _ops_vared "${OPS_BOLD}program_status or run_status:${OPS_RESET} " || { ops_result cancelled; return 0; }
-    what=$REPLY
-  fi
-  case $what in
-    program_status) _wt_program_status ;;
-    run_status) _wt_batch_status ;;
-    *) ops_result cancelled ;;
-  esac
-}
-
-_wt_batch_choices() {
-  printf '%s\t%s\n' program_status '📊  Program status'
-  printf '%s\t%s\n' run_status '📊  Run history'
-}
-
-# PROGRAMS owns its viewport: fzf restarts every refreshed preview at the top. These bindings page the cached
-# viewport with the wheel or Shift-arrows/pages; Ctrl-Home/End select its top or following bottom.
-# With an optional key, other menu panes retain fzf's native scrolling.
+# Scroll bindings for views that manage their own fzf preview viewport.
 _wt_preview_scroll_bindings() {
   local state=$1 only=$2 key move out='' cmd
   cmd="node ${(q)OPS_DIR}/preview_scroll.mjs move ${(q)state} {1}"
@@ -850,51 +796,7 @@ _wt_preview_scroll_bindings() {
   print -r -- "$out"
 }
 
-# A persistent read-only browser of local programs and committed records.
-# The tick reloads only when the program or a member run changed (program_watch.mjs --changed): an idle view keeps
-# its scroll and never shows fzf's loading label. ctrl-r reloads when no draw is pending.
-_wt_program_status() {
-  local programs=${CHAIN_PROGRAMS_DIR:-$ORBIT_MAIN/.orbit/programs} runs=${CHAIN_RUNS_DIR:-$ORBIT_MAIN/.orbit/chain}
-  local draw choice key program member run_draw probe stamp pause
-  draw="node ${(q)OPS_DIR}/program_watch.mjs --repo ${(q)ORBIT_MAIN} --programs ${(q)programs}"
-  run_draw="node ${(q)OPS_DIR}/chain_watch.mjs --runs ${(q)runs}"
-  if [[ ! -t 1 && $OPS_ASSUME_TTY != 1 ]] || ! command -v fzf >/dev/null; then
-    eval "$draw" || return 1
-  else
-    stamp=$(mktemp "${TMPDIR:-/tmp}/orbit-program-status.XXXXXX") || return 1
-    probe="$draw --changed --runs ${(q)runs} --stamp ${(q)stamp}"
-    pause='unbind(every(3))+unbind(ctrl-r)+bg-cancel'
-    {
-      while true; do
-        eval "$probe" >/dev/null   # the rows below are as new as this stamp
-        # Initial streaming rows must not let Node restore terminal modes beneath fzf.
-        # --wrap no: the dashboard wraps its own text on word boundaries at $FZF_PREVIEW_COLUMNS.
-        choice=$(eval "$draw --rows" </dev/null 2> >(cat >&2) | ops_fzf --title 'program status' --mode view --size wide --wrap no \
-        --header='Programs are retired. Inspect local state and committed records here; use DRAIN for a set of tasks.' \
-        --keys='h run history,ctrl-r refresh,esc q enter or ← back' \
-        --preview="$draw --detail {1} | node ${(q)OPS_DIR}/preview_scroll.mjs render ${(q)stamp}.scroll {1}" -- \
-        --delimiter=$'\t' --with-nth=2.. --no-sort --track --id-nth=1 \
-        --expect=h \
-        --bind="$(_wt_preview_scroll_bindings "$stamp.scroll")" \
-        --bind="start:$pause" --bind='load:rebind(every(3))+rebind(ctrl-r)' \
-        --bind='esc:untrack-current+abort' \
-        --bind="ctrl-r:$pause+reload-sync($draw --rows)+refresh-preview" --bind="every(3):bg-transform:$probe" \
-        --bind='enter:abort,q:abort,left:abort') || break
-        key=${choice%%$'\n'*}; [[ $key == h ]] || break
-        program=${${choice#*$'\n'}%%$'\t'*}
-        member=$(eval "$draw --live-runs ${(q)program}" </dev/null 2> >(cat >&2) | ops_fzf --title 'live member runs' --mode view --size wide \
-          --header="Live members of $program. Choose a run to open its history." \
-          --keys='enter open history,esc q or ← back' --preview="$run_draw --detail {1}" -- \
-          --delimiter=$'\t' --with-nth=2.. --no-sort --bind='q:abort,left:abort') || continue
-        member=${member%%$'\t'*}
-        [[ -n $member && $member != __empty__ ]] && _wt_batch_status "$member"
-      done
-    } always { rm -f -- "$stamp" "$stamp.scroll" "$stamp.scroll.tmp" "$stamp.scroll.lock"; }
-  fi
-  ops_result viewed
-}
-
-# _wt_batch_status: one read-only run browser, also wt chain --browse. Like Program status, its tick reloads only
+# _wt_batch_status: one read-only run browser, also wt chain --browse. Its tick reloads only
 # when a run's log or run.json changed (chain_watch.mjs --changed); load rearms refresh after publication.
 _wt_batch_status() {
   local runs=${CHAIN_RUNS_DIR:-$ORBIT_MAIN/.orbit/chain} draw rows row probe stamp pause
@@ -1657,7 +1559,7 @@ _wt_procs() {
   local utf8=C.UTF-8
   [[ $OSTYPE == darwin* ]] && utf8=en_US.UTF-8   # lsof names must match the worktree's own path bytes
   { ps -axo pid=,args= 2>/dev/null | awk '{ gsub(/\t/, " "); p = $1; sub(/^ *[0-9]+ /, ""); print "ARGS\t" p "\t" substr($0, 1, 120) }'
-    LC_ALL=$utf8 lsof -a -d cwd -F pRcn 2>/dev/null |
+    LC_ALL=$utf8 lsof -n -P -a -d cwd -F pRcn 2>/dev/null |
       awk '/^p/{p=substr($0,2)} /^R/{r=substr($0,2)} /^c/{c=substr($0,2)} /^n/{print "PROC\t" p "\t" c "\t" substr($0,2) "\t" r}'
   } | awk -F'\t' '$1 == "ARGS" { a[$2] = $3; next } { print $0 "\t" a[$2] }'
   return 0
@@ -2065,7 +1967,6 @@ _task_pick() {
       # A launch that never started (claude --bg refused: an unaccepted bypass disclaimer, a bad flag) would
       # otherwise hold the reservation for LAUNCH_WINDOW_MS, and the retry be refused as "being launched into".
       _wt_take "$dir" || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
-      _task_program_handoff "$id" "$dir" "$outside_program" || { _wt_untake "$dir"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
       (local _agent_reserved_dir=$dir; cd "$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "$dir" --bg "${yolo[@]}" -n "$name" "$brief") || { _wt_untake "$dir"; print -u2 -r -- "not dispatched: $id (claude --bg failed; ${dir/#$HOME/~} released, so you can retry at once)"; return 1; }
       print -P "${OPS_WARN}🟠 dispatched $name${OPS_RESET} in ${dir/#$HOME/~}: open it from claude agents (⌘2)"
       ops_result "dispatched $id to Claude"
@@ -2087,7 +1988,6 @@ _task_pick() {
       _task_pack "$rows" "$id" "$dir" codex
       brief=$(_brief codex "$ORBIT_MAIN" "$ebr" "$dir" "$fresh") || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
       _wt_take "$dir" --codex || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
-      _task_program_handoff "$id" "$dir" "$outside_program" || { _wt_untake "$dir"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
       if [[ $engine == codex ]]; then   # same brief, submitted by the operator in this shell
         AGENT_ROLE=${AGENT_ROLE:-codex}
         cd "$dir" || return 1
@@ -2128,7 +2028,6 @@ _task_pick() {
       # Mirror's lasting lock, as Codex's (no claim hook runs in a Mirror session); the tab's _mirror_run takes it over.
       # A handoff refusal here drops it again: nothing has started, so nothing holds the worktree.
       _wt_take "$dir" --mirror || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
-      _task_program_handoff "$id" "$dir" "$outside_program" || { _wt_untake "$dir"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
       if [[ $engine == mirror ]]; then   # the same run, started by the operator in this shell
         AGENT_ROLE=${AGENT_ROLE:-mirror}
         cd "$dir" || return 1
@@ -2166,7 +2065,6 @@ _task_route_dispatch() {
   _task_pack "$rows" "$id" "$dir" "$provider"
   brief=$(_brief "$provider" "$ORBIT_MAIN" "$ebr" "$dir" "$fresh" "$route_inside") || return 2
   _wt_take "$dir" ${${(M)provider:#codex}:+--codex} ${${(M)provider:#mirror}:+--mirror} || return 2
-  _task_program_handoff "$id" "$dir" "$outside_program" || { _wt_untake "$dir"; return 2; }
   if [[ $provider == mirror ]]; then
     _route_flags mirror "$dir" --task "$id" --decision "$decision" >/dev/null; rc=$?
     (( rc != 3 )) || { _wt_untake "$dir"; return 2; }
@@ -2249,11 +2147,6 @@ _gemini_resume() {
   _agent_tab antigravity "$worktree" "$title" "HOME=${(q)worker_home} AGY_CLI_DISABLE_AUTO_UPDATE=true ORBIT_INTERACTIVE_NO_YOLO=1 agy --resume ${(q)session}" || return 1
 }
 
-# Recheck program reservations after choosing the worktree and before any provider starts.
-_task_program_handoff() {
-  node "$OPS_DIR/program_claims.mjs" "$1" --repo "$ORBIT_MAIN" --worktree "$2" ${3:+--outside-program}
-}
-
 # _task_existing <id> <guard's where>: existing work for the task (a worktree or a branch carrying its id), so the
 # brief continues it, in the caller's ewt and ebr. The guard's own finding comes first: it also knows worktrees that
 # carry the id only in their commits.
@@ -2297,9 +2190,11 @@ _task_headless() {
   if [[ $engine == mirror ]] && ! why_not=$(node "$OPS_DIR/mirror_dispatch.mjs" ready 2>&1); then
     print -u2 -r -- "$id not dispatched to Beam (Mirror): ${why_not}"; return 1
   fi
-  _main_sync >&2 || return 1
+  if [[ ${ORBIT_ADMISSION_BY:-} != drain ]]; then
+    _main_sync >&2 || return 1
+  fi
   c=$(mktemp -d "${TMPDIR:-/tmp}/ops-backlog.XXXXXX") || return 1
-  line=$(_backlog_guard "$c" "$id" ${outside_program:+--outside-program} 2>/dev/null)
+  line=$(_backlog_guard "$c" "$id" 2>/dev/null)
   f=("${(@ps:\t:)line}"); act=$f[1] why=$f[2] where=$f[3]
   rm -rf "$c"
   case $act in
@@ -2331,13 +2226,12 @@ _task_headless() {
   # is current (npm's own record, node_modules/.package-lock.json, no older than package-lock.json: a continued
   # worktree, or one the project's newWorktree command installed) keeps it.
   if [[ -f $dir/package-lock.json ]] && { [[ ! -f $dir/node_modules/.package-lock.json ]] || [[ $dir/package-lock.json -nt $dir/node_modules/.package-lock.json ]]; }; then
-    (cd "$dir" && npm ci) >&2 || { print -u2 -r -- "not dispatched: $id (npm ci failed in ${dir/#$HOME/~})"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
+    (cd "$dir" && npm ci --prefer-offline --no-audit --no-fund) >&2 || { print -u2 -r -- "not dispatched: $id (npm ci failed in ${dir/#$HOME/~})"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
   fi
   local -a yolo profile_args; yolo=(${(f)"$(_yolo_flags "$engine" "$dir")"})
   [[ -n $profile ]] && profile_args=(--profile "$profile")
   # Codex, Mirror and Antigravity run no claim hook, so their reservation is the lasting lock (orbit:session=<tool>:<ms>).
   _wt_take "$dir" ${${(M)engine:#codex}:+--codex} ${${(M)engine:#mirror}:+--mirror} ${${(M)engine:#antigravity}:+--antigravity} || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
-  _task_program_handoff "$id" "$dir" "$outside_program" || { _wt_untake "$dir"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
   out=$(print -r -- "$brief" | node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$OPS_DIR/dispatch_headless.mjs" launch --task "$id" --provider "$engine" --dir "$dir" ${decide:+--router-harness} "${profile_args[@]}" -- "${yolo[@]}") ||
     { _wt_untake "$dir"; print -u2 -r -- "not dispatched: $id (the headless launch failed; ${dir/#$HOME/~} released, so you can retry at once)"; return 1; }
   # launched= is what run.json says started, which under "Let Orbit decide" may not be the provider asked for.
@@ -2396,7 +2290,9 @@ _task_brief() {
 # checked out. Prints the path; progress goes to stderr.
 _bg_wt() {
   local main=$ORBIT_MAIN branch=$1 dir="$ORBIT_MAIN/.claude/worktrees/${1//\//-}"
-  git -C "$main" fetch -q origin "$ORBIT_BASE" || return 1
+  if [[ ${ORBIT_ADMISSION_BY:-} != drain ]]; then
+    git -C "$main" fetch -q origin "$ORBIT_BASE" || return 1
+  fi
   if git -C "$main" show-ref -q --verify "refs/heads/$branch"; then
     _orbit_new_worktree dispatch "$dir" "$branch" >&2 || return 1
   else

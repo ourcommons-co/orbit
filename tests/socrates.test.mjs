@@ -13,7 +13,7 @@ import { POLICY_VERSION } from '../lib/router/profiles.mjs';
 
 const ops = fileURLToPath(new URL('../ops/', import.meta.url));
 for (const reviewer of ['codex', 'claude']) {
-  test(`Socrates and the legacy alias run the same single read-only ${reviewer} critique`, t => {
+  test(`Socrates runs a single read-only ${reviewer} critique`, t => {
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'socrates-')));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const ideas = join(root, 'ideas'), bin = join(root, 'bin'), context = join(root, 'repo'), log = join(root, 'calls');
@@ -29,16 +29,13 @@ console.log(JSON.stringify(${reviewer === 'codex' ? "{ type: 'item.completed', i
     const env = { PATH: `${bin}:${dirname(process.execPath)}:${process.env.PATH}`, HOME: root, CODEX_HOME: root, // path-allow: git inspects the scratch context with fixture reviewer executables
       ORBIT_IDEAS: ideas, ORBIT_SESSION_ROLE: 'scoping', LOG: log };
     const output = join(ideas, `saved.socrates-${reviewer}.md`);
-    for (const entry of ['socrates.mjs', 'review_once.mjs']) {
-      const result = spawnExited(process.execPath, [join(ops, entry), '--reviewer', reviewer, '--file', file, '--context', context], { env, encoding: 'utf8' });
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(result.stdout.trim(), output);
-      assert.ok(readFileSync(output, 'utf8').startsWith(`# Socrates (${reviewer}) on saved.md\n`));
-      assert.match(readFileSync(output, 'utf8'), /A concrete critique/);
-    }
+    const result = spawnExited(process.execPath, [join(ops, 'socrates.mjs'), '--reviewer', reviewer, '--file', file, '--context', context], { env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), output);
+    assert.ok(readFileSync(output, 'utf8').startsWith(`# Socrates (${reviewer}) on saved.md\n`));
+    assert.match(readFileSync(output, 'utf8'), /A concrete critique/);
     const calls = readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse);
-    assert.equal(calls.length, 2, 'one turn per invocation');
-    assert.deepEqual(calls[0], calls[1], 'both commands use the same protocol and arguments');
+    assert.equal(calls.length, 1, 'one turn per invocation');
     assert.equal(calls[0].role, null);
     assert.match(calls[0].input, /one-turn Socrates/);
     assert.match(calls[0].input, /Do not edit anything/);

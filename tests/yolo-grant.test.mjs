@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 
 const read = file => readFileSync(new URL(`../chain/${file}`, import.meta.url), 'utf8');
 
-test('one yolo grant rule: the three callers import it and never repeat its grant or limit checks', () => {
+test('one yolo grant rule: the caller imports it and never repeats its grant or limit checks', () => {
   assert.match(read('ready.mjs'), /export function yoloVerdict\(/);
-  for (const file of ['start.mjs', 'program-start.mjs', 'program-ready.mjs']) {
+  for (const file of ['start.mjs']) {
     const source = read(file);
     assert.match(source, /import \{[^}]*\byoloVerdict\b[^}]*\} from ['"]\.\/ready\.mjs['"];/, file);
     assert.match(source, /yoloVerdict\(/, file);
