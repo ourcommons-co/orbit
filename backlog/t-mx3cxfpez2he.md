@@ -91,3 +91,12 @@ The durable lesson is enforced by the new regressions: exact build authority mus
 The 99-file affected run completed with 2712/2720 passing. Four child-metadata assertions plus their parent test expected the old `ctx.builds.claude` error path; updated the two fixture expectations in router-request.test.mjs to the shared producer helper's `builds.claude`, preserving the rejection, no-output and unchanged-parent assertions. The other three failures match existing T-MX37KFS29K3J exactly: PM fixtures default to the dispatched process's ORBIT_STATE_DIR while readers use fixture environments. No duplicate task minted; those PM files are outside this Router fix. Recheck the failing files under the repository's hermeticEnv helper.
 
 Follow-up verification: all 77 tests in router-request.test.mjs, pm-mint.test.mjs and pm-snapshot.test.mjs pass when spawned with tests/helpers/hermetic-env.mjs's hermeticEnv. Only diagnostic expectations changed after the 99-file run; runtime and all other passing tests are unchanged. The final affected selection is unchanged, and the initially failing files have now passed. Found work is already tracked by T-MX37KFS29K3J, not duplicated here.
+
+
+## CI finding
+
+Run 46453144140 attempt 1 on 4c01a421dbad504a25e8c9dd844a6a2fbc99e18d passed five Ubuntu shards and failed only the plan-select drain fixture's initial-fetch ref-lock race (job 141968930698, tests/plan-select.test.mjs:344). Found work T-MX3G13G7N8IM tracks the independent fixture defect. Runtime and tests are unchanged for recovery; the follow-up publication carries this required found-work task in the same PR.
+
+Agent decision (2026-12-01, yolo): use one flaky republication to carry the required found-work task and retry CI on unchanged runtime and tests. Why: Git's expected-versus-actual ref error proves concurrent fixture contention, and the same file passed locally. Alternatives: rerun first and publish the task afterward (rejected: spends an extra CI cycle); alter unrelated fixture code here (rejected: requires a separately scoped reproduction).
+
+Recovery allowance before publication: zero used, run attempt 1, no declined recovery instruction.
