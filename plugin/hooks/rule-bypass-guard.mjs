@@ -2,7 +2,7 @@
 // rule-bypass-guard.mjs: Claude Code PreToolUse hook (the Orbit plugin) on Bash, the edit tools and EnterWorktree.
 // Exits 2 to refuse a command that gets around a repository rule (plugin/lib/rule-guard.mjs says which). Acts only
 // in a repository with .orbit/config.json. Unparsable input, and any error of its own, is refused. In yolo, each refusal (and each merge it
-// lets through) is logged. A gh pr create or edit body is linted for its design-map record where the project asks. Spec: tests/rule-guard.test.mjs.
+// lets through) is logged. Spec: tests/rule-guard.test.mjs.
 import { readFileSync } from "node:fs";
 import { context, judge } from "../lib/rule-guard.mjs";
 import { claudePid, forgetLastOwner, rememberLastOwner } from "../lib/worktree-owner.mjs";

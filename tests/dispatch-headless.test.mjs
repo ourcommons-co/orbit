@@ -246,7 +246,7 @@ function advanceOrigin(fx) {
   return spawnSync('git', ['-C', other, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 }
 
-for (const [tool, delivery] of [['claude', 'hook'], ['codex', 'prose']]) {
+for (const [tool, delivery] of [['claude', 'hook'], ['codex', 'hook']]) {
   test(`${tool}: the dispatch writes the kind's pack before the session starts and records pack_delivery ${delivery}`, { skip: NO_ZSH }, (t) => {
     const fx = fixture(t);
     const r = fx.orbit(['dispatch', ID, '--headless', '--provider', tool]);

@@ -12,7 +12,7 @@
 import { parseArgs } from 'node:util';
 import { homedir } from 'node:os';
 import { isMain } from '../lib/is-main.mjs';
-import { appendEnvelope, INBOX_DELIVERY, markDelivered, noticeText, planRevision, sessionRun, unreadNotices, workerMessage, WORKER_KINDS } from '../lib/inbox.mjs';
+import { appendEnvelope, markDelivered, noticeText, planRevision, sessionRun, unreadNotices, workerMessage, WORKER_KINDS } from '../lib/inbox.mjs';
 
 const USAGE = `usage: orbit inbox send <${WORKER_KINDS.join('|')}> "<one line>" [--confidence 0-100] [--json] | orbit inbox read [--json]`;
 const refuse = (why) => { process.stderr.write(`orbit inbox: ${why}\n`); return 2; };
@@ -30,7 +30,7 @@ export function main(argv, env = process.env) {
     if (pos.length !== 1 || o.confidence !== undefined) return refuse(USAGE);
     let notices;
     try { notices = unreadNotices(at.dir, at.run); } catch (e) { return refuse(e.message); }
-    try { if (notices.length) markDelivered(at.dir, notices, INBOX_DELIVERY.codex); }
+    try { if (notices.length) markDelivered(at.dir, notices, 'prose'); }
     catch (e) { process.stderr.write(`orbit inbox: warning: not recorded as read: ${e.message}\n`); }
     process.stdout.write(o.json ? `${JSON.stringify({ notices })}\n` : notices.length ? `${noticeText(notices)}\n` : 'No unread notices.\n');
     return 0;

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { codexHooksStep, codexWorkerHooksSteps, isOrbitHookCommand, orbitHooks, STEP, withOrbitHooks } from '../lib/codex-hooks.mjs';
 import { editTargets, patchPaths } from '../codex/hooks/pre-tool.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
+import { register } from '../plugin/lib/config.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -15,6 +16,7 @@ import { spawnExited } from './helpers/child-status.mjs';
 const ORBIT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const PRE_TOOL = join(ORBIT, 'codex/hooks/pre-tool.mjs');
 const SESSION_START = join(ORBIT, 'codex/hooks/session-start.mjs');
+const SESSION_END = join(ORBIT, 'codex/hooks/session-end.mjs');
 const PRE_COMPACT = join(ORBIT, 'codex/hooks/pre-compact.mjs');
 const INBOX = join(ORBIT, 'codex/hooks/inbox.mjs');
 
@@ -40,7 +42,8 @@ test('withOrbitHooks merges cleanly, preserves user hooks, replaces stale Orbit 
   assert.equal(first.ok, true);
   assert.equal(first.changed, true);
   const parsed = JSON.parse(first.text);
-  assert.deepEqual(Object.keys(parsed.hooks).sort(), ['PostToolUse', 'PreCompact', 'PreToolUse', 'SessionStart', 'Stop']);
+  assert.deepEqual(Object.keys(parsed.hooks).sort(), ['PostToolUse', 'PreCompact', 'PreToolUse', 'SessionEnd', 'SessionStart', 'Stop']);
+  assert.equal(parsed.hooks.SessionEnd[0].hooks[0].timeout, 3, 'SessionEnd uses Codex 3s cap without warnings');
   assert.equal(withOrbitHooks(first.text, ORBIT).changed, false, 'idempotent second merge');
 
   // Preserves user-authored hooks on both shared and other events, and replaces stale Orbit checkout path
@@ -114,9 +117,9 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 
   const applied = codexHooksStep({ home, orbit: ORBIT, env });
   assert.equal(applied.status, 'set');
-  assert.match(applied.detail, /trusted 5 hooks/);
+  assert.match(applied.detail, /trusted 6 hooks/);
   const writes = readFileSync(trustLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-  assert.equal(writes.length, 5, 'only the 5 Orbit user hooks are trusted');
+  assert.equal(writes.length, 6, 'only the 6 Orbit user hooks are trusted');
   assert.ok(writes.every((w) => !w.keyPath.includes('user_custom') && !w.keyPath.includes('/proj/')), 'never trusts non-Orbit or project hooks');
 });
 
@@ -249,4 +252,49 @@ test('codexWorkerHooksSteps skips absent worker homes and installs Orbit hooks i
 
   const again = codexWorkerHooksSteps({ home, orbit: ORBIT, env });
   assert.ok(again.every((s) => s.status === 'ok'));
+
+  // Also picks up a custom router.workerHome from a registered adopted project (skipping operator ~/.codex)
+  const customWorker = join(base, 'custom-codex-worker');
+  const proj = join(base, 'proj');
+  mkdirSync(customWorker, { recursive: true });
+  mkdirSync(join(proj, '.orbit'), { recursive: true });
+  writeFileSync(join(proj, '.orbit/config.json'), JSON.stringify({ orbit: 1, name: 'proj', router: { workerHome: customWorker } }));
+  register(proj, { env, home });
+  const withCustom = codexWorkerHooksSteps({ home, orbit: ORBIT, env });
+  assert.equal(withCustom.length, 3);
+  assert.ok(existsSync(join(customWorker, 'hooks.json')));
+});
+
+test('codex session-end hook releases only this session worktree lock without touching foreign locks', (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-codex-se-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home');
+  const repo = join(base, 'repo');
+  const wt = join(base, 'wt');
+  mkdirSync(home, { recursive: true });
+  mkdirSync(join(repo, '.orbit'), { recursive: true });
+  const env = hermeticEnv({ HOME: home, GIT_CONFIG_NOSYSTEM: '1' });
+  const git = (...args) => execFileSync('git', args, { cwd: repo, env, stdio: 'pipe', encoding: 'utf8' });
+  git('init', '-q', '-b', 'main'); hermeticGit(repo, { env });
+  writeFileSync(join(repo, '.orbit/config.json'), JSON.stringify({ orbit: 1, name: 'fixture-proj', branches: { base: 'main', protected: ['main'] } }));
+  git('add', '.');
+  git('-c', 'user.name=fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'init');
+  git('worktree', 'add', '-q', '-b', 'feat/end', wt);
+  git('worktree', 'lock', '--reason', 'orbit:session=codex-end-1@999999999', wt);
+
+  // Another session cannot release our lock
+  const other = spawnExited(process.execPath, [SESSION_END], {
+    input: JSON.stringify({ cwd: wt, session_id: 'other-session', hook_event_name: 'SessionEnd' }),
+    encoding: 'utf8', env,
+  });
+  assert.equal(other.status, 0);
+  assert.match(git('worktree', 'list', '--porcelain'), /locked orbit:session=codex-end-1@999999999/);
+
+  // Our own session releases its lock cleanly
+  const own = spawnExited(process.execPath, [SESSION_END], {
+    input: JSON.stringify({ cwd: wt, session_id: 'codex-end-1', hook_event_name: 'SessionEnd' }),
+    encoding: 'utf8', env,
+  });
+  assert.equal(own.status, 0, own.stderr);
+  assert.doesNotMatch(git('worktree', 'list', '--porcelain'), /locked /);
 });
