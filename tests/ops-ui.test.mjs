@@ -1725,10 +1725,10 @@ test('completion toast: the action, its result and elapsed time; success returns
   assert.equal(toast('BACKLOG', '0', '2', 'cancelled'), '▌ ↩ BACKLOG · cancelled · 2s');
   // every action row runs through _ops_run (log and toast); WORKTREES is a viewer (its c key runs CLEAN UP
   // through _ops_run, ops-worktrees.test.mjs) and TERMINAL leaves
-  assert.match(MENU, /^ {6}__worktrees__\) _wt_view ;;/m);
+  assert.match(MENU, /^ {4}__worktrees__\) _wt_view ;;/m);
   for (const [key, label, fn] of [['__pull__', '"PULL \\$ORBIT_BASE"', '_ops_pull'], ['__brainstorm__', "'SEEDLING \\(brainstorm\\)'", '_wt_brainstorm'],
     ['__mint__', 'MINT', '_wt_mint'], ['__backlog__', 'BACKLOG', '_ops_backlog'], ['__refresh__', 'REFRESH', '_ops_refresh']]) {
-    assert.match(MENU, new RegExp(`^ {6}${key}\\) _ops_run ${label} ${fn} ;;$`, 'm'), `${key} ends in the toast`);
+    assert.match(MENU, new RegExp(`^ {4}${key}\\) _ops_run ${label} ${fn} ;;$`, 'm'), `${key} ends in the toast`);
   }
   const toastFn = menuBody('_ops_toast');
   assert.match(toastFn, /if \(\( \$2 != 0 \)\) \|\| \[\[ \$5 == failed \]\]; then[\s\S]*press any key for the menu[\s\S]*read -s -k 1 k[\s\S]*fi/, 'only a failure waits, for a key');
@@ -2035,9 +2035,11 @@ test('no stray input: the menu has no input line, number keys move to sections, 
   assert.ok(call.includes('--keys="$(sh ${(q)OPS_DIR}/ops_view.sh keys $(_ops_list_width) $help)"'), 'the key help, fitted to the list');
   assert.equal(view(['keys']).stdout.trim(), 'enter run,1-4 section,a activity,esc terminal');
   const ops = menuBody('ops');
-  assert.ok(ops.includes('_ops_menu_bindings "$_OPS_CACHE"') && call.includes('--bind="$binds"'));
-  assert.match(ops, /\*\) _ops_terminal; return 0 ;;/, 'esc (no row) and TERMINAL both leave for the shell');
-  assert.ok(ops.indexOf('_ops_drain') > 0 && ops.indexOf('_ops_drain') < ops.indexOf('sel=$(ops_fzf'), 'drained just before the menu opens');
+  const step = menuBody('_ops_menu_step');
+  assert.ok(ops.indexOf('source "$OPS_DIR/agents.zsh"') < ops.indexOf('_ops_menu_step'), 'ops sources agents.zsh before invoking _ops_menu_step so updates hot-reload on the same stack');
+  assert.ok(step.includes('_ops_menu_bindings "$_OPS_CACHE"') && call.includes('--bind="$binds"'));
+  assert.match(step, /__terminal__\|''\) _ops_terminal; return 3 ;;/, 'esc (no row) and TERMINAL both leave for the shell');
+  assert.ok(step.indexOf('_ops_drain') > 0 && step.indexOf('_ops_drain') < step.indexOf('sel=$(ops_fzf'), 'drained just before the menu opens');
   assert.ok(menuBody('_ops_toast').trimEnd().endsWith('_ops_drain'), 'and after every toast, a success\'s too');
   assert.match(MENU, /^_ops_drain\(\) \{ local k; while read -s -t 0 -k 1 k 2>\/dev\/null; do :; done; return 0; \}$/m, 'every waiting byte, not one');
   assert.doesNotMatch(MENU + read(AGENTS), /read -rsk1/, 'the one-byte read that left "[D" behind is gone');
@@ -2310,7 +2312,7 @@ for (const age of [5, 10]) test(`preview reads cache: the preview command only r
   assert.match(menuBody('_ops_mq_put'), /_ops_preview __mq__ "\$c" > "\$c\/\.mq\.tmp"/, 'and MERGE QUEUE by its own watch, which keeps its status live (T-7Y4ZNZRW9Y8V)');
   assert.match(menuBody('_ops_einstein_put'), /einstein_view\.mjs" pane --main [^\n]*> "\$c\/\.einstein\.tmp"/, 'and EINSTEIN by its own watch, which follows a live run (EN-MV8RNF07TBVL)');
   assert.match(menuBody('_ops_einstein_watch'), /\(\( was \)\); then _ops_einstein_put "\$c"; was=0/, 'its first pass builds the pane even with nothing live');
-  assert.ok(menuBody('ops').indexOf('_ops_cache_start') < menuBody('ops').indexOf('sel=$(ops_fzf'), 'opening the menu starts the build');
+  assert.ok(menuBody('_ops_menu_step').indexOf('_ops_cache_start') < menuBody('_ops_menu_step').indexOf('sel=$(ops_fzf'), 'opening the menu starts the build');
   assert.match(MENU, /node "\$OPS_DIR\/for_you.mjs" worktrees "\$2"/, 'WORKTREES shares the local snapshot');
 });
 
@@ -3120,7 +3122,7 @@ test('stranded tasks: "N tasks not landed" appears in MAINTAIN only when the sca
   assert.ok(scan > remote.indexOf('git -C "$ORBIT_MAIN" fetch -q origin "$ORBIT_BASE"'), 'after the fetch in the remote worker');
   assert.ok(remote.slice(scan).includes('_ops_menu_state "$c"'), 'redraws rows after the scan');
   assert.match(menuBody('_ops_preview'), /__stranded__\)\n(?: {6}print .*\n)+ {6}node "\$OPS_DIR\/stranded_tasks\.mjs" --repo "\$main" \$\{2:\+--count-file=\$2\/stranded\.count\} ;;/);
-  assert.match(menuBody('ops'), /^ {6}__stranded__\) _wt_stranded ;;/m);
+  assert.match(menuBody('_ops_menu_step'), /^ {4}__stranded__\) _wt_stranded ;;/m);
   const wt = read(AGENTS);
   assert.match(wt, /^ {2}if \[\[ \$branch == stranded \]\]; then _wt_stranded "\$\{@:2\}"; return; fi$/m, 'wt stranded is the read-only command');
   assert.ok(opsCalls(wt).some((c) => c.includes("--title 'tasks not landed' --mode view")), 'its viewer is a shared-style view');
@@ -3266,7 +3268,7 @@ test('UPDATE Orbit is unnumbered, behind-only, and names recovery when update wo
   assert.ok(menuBody('_ops_cache_start').indexOf('_ops_update_cached "$_OPS_CACHE"') < menuBody('_ops_cache_start').indexOf('_ops_menu_state'), 'the cached UPDATE row is read before the first rows are drawn');
   assert.match(menuBody('_ops_update_cached'), /installed\.mjs" behind --cached/);
   assert.match(menuBody('_ops_remote_collect'), /_ops_update_put "\$c" & update_pid=\$!/, 'the installed-copy refresh runs beside the project fetch, not before it');
-  assert.match(menuBody('ops'), /__update__\) _ops_run "UPDATE Orbit" "\$ORBIT_HOME\/bin\/orbit" update ;;/);
+  assert.match(menuBody('_ops_menu_step'), /__update__\) _ops_run "UPDATE Orbit" "\$ORBIT_HOME\/bin\/orbit" update ;;/);
 });
 
 test('a shell reloads its Orbit variables after orbit update', { skip: NO_ZSH }, t => {
@@ -3337,7 +3339,7 @@ test('UPDATE Orbit shows for a version tagged seconds ago, and ROLL BACK Orbit b
   const both = rows('1 0 100 2026.11.04-2');
   assert.match(both.find(l => l.startsWith('__update__')), /UPDATE Orbit · 1 behind$/, 'one commit to a version just tagged');
   assert.equal(both.findIndex(l => l.startsWith('__rollback__')), both.findIndex(l => l.startsWith('__update__')) + 1, 'right after UPDATE');
-  assert.match(menuBody('ops'), /__rollback__\) _ops_run "ROLL BACK Orbit" _ops_rollback ;;/);
+  assert.match(menuBody('_ops_menu_step'), /__rollback__\) _ops_run "ROLL BACK Orbit" _ops_rollback ;;/);
   assert.match(menuBody('_ops_update_put'), /_ops_cache_put "\$c" __rollback__/, 'its pane is built with UPDATE\'s');
 });
 
@@ -3383,7 +3385,7 @@ test('YOLO is an unnumbered toggle row after the others, always shown: on in rev
   assert.match(on.raw, /\x1b\[1;7;38;2;255;158;100m🔥  YOLO · on/, 'reverse amber while on');
   assert.match(rows('off (allowed here; migrations up to additive)').lines.at(-1), /^__yolo__\t +🔥  YOLO · off: agents ask before they land$/);
   assert.match(rows('not allowed (no yolo block in .orbit/config.json)').lines.at(-1), /^__yolo__\t +🔥  YOLO · not allowed here$/, 'shown, not hidden');
-  assert.match(menuBody('ops'), /__yolo__\) _ops_run YOLO _ops_yolo ;;/);
+  assert.match(menuBody('_ops_menu_step'), /__yolo__\) _ops_run YOLO _ops_yolo ;;/);
   assert.match(menuBody('_ops_cache_start'), /_ops_yolo_put "\$_OPS_CACHE"/, 'one status read for the row and the badge');
 });
 
@@ -3511,7 +3513,7 @@ test('LOAD follows TOKENS without a number key, uses the local pane, polls at TO
   assert.match(menuBody('_ops_load_watch'), /while sleep \$_OPS_TOKENS_POLL/);
   assert.match(menuBody('_ops_cache_start'), /_ops_load_watch "\$_OPS_CACHE"[\s\S]*_OPS_LOADER=\$!/);
   assert.match(menuBody('_ops_cache_stop'), /for job in [^\n]*\$_OPS_LOADER[^\n]*; do _ops_stop_tree "\$job"; done/);
-  assert.match(menuBody('ops'), /__load__\) _ops_load_view ;;/);
+  assert.match(menuBody('_ops_menu_step'), /__load__\) _ops_load_view ;;/);
   assert.match(menuBody('_ops_load_view'), /--title 'load' --mode view/);
   assert.match(menuBody('_ops_load_view'), /load\.mjs --pane --view/);
   assert.match(menuBody('_ops_load_view'), /salvage="node \$\{\(q\)OPS_DIR\}\/load\.mjs salvage --ask"/);
@@ -5183,7 +5185,7 @@ test('UNBLOCK ends WORK with a cached label, and is unavailable without backlog'
   assert.match(plain(view(['rows', '0', '0', 'on', '0', '', '', '', '', '', c]).stdout), /UNBLOCK.*unavailable: backlog/);
   assert.match(menuBody('_ops_capabilities'), /__unblock__\\tbacklog/);
   assert.match(menuBody('_ops_preview'), /__unblock__\)[\s\S]*?unblock_view\.mjs[\s\S]*?--row-file/);
-  assert.match(menuBody('ops'), /__unblock__\) _ops_unblock_view ;;/);
+  assert.match(menuBody('_ops_menu_step'), /__unblock__\) _ops_unblock_view ;;/);
   const body = menuBody('_ops_unblock_view');
   assert.match(body, /--mode view/);
   assert.match(body, /u:execute\(\$src; _backlog_unblock\)/);
@@ -5457,7 +5459,7 @@ test('p pretypes the row command and runs nothing', (t) => {
   assert.ok(pick, 'p is bound in the Ops menu');
   assert.match(MENU, /--bind="focus:transform-footer:awk -F '\\t' -v k=\{1\} -v h=\\"\\\$OPS_FZF_HINTS\\" '\\\$1 == k \{ f = 1 \} END \{ print f \? h \\" · p pretype\\" : h \}' \$\{\(q\)_OPS_CACHE\}\/pretype\.tsv"/);
   assert.match(MENU, /node "\$OPS_DIR\/pretype\.mjs" table "\$_OPS_CACHE" >\| "\$_OPS_CACHE\/pretype\.tsv"/);
-  assert.match(MENU, /if _ops_pretype "\$_OPS_CACHE"; then _ops_cache_stop; _ops_terminal; return 0; fi/);
+  assert.match(MENU, /if _ops_pretype "\$_OPS_CACHE"; then _ops_cache_stop; _ops_terminal; return 3; fi/);
   assert.doesNotMatch(MENU, /_ops_morse_menu/);
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-pretype-')));
   t.after(() => rmSync(base, { recursive: true, force: true }));

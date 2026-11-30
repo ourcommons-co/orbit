@@ -108,8 +108,8 @@ export function buildPmLaunch({
     args = [
       ...(model ? ['--model', model] : []),
       ...(effort ? ['--effort', effort] : []),
-      ...(typeof resume === 'string' && resume ? ['--resume', resume] : []),
-      brief,
+      ...(resume === true ? ['--continue'] : typeof resume === 'string' && resume ? ['--resume', resume] : []),
+      '--prompt-interactive', brief,
     ];
   }
 
@@ -228,6 +228,7 @@ async function launchInteractive(argv) {
       sandbox: { type: 'boolean', default: false },
       offline: { type: 'boolean', default: false },
       'print-cmd': { type: 'boolean', default: false },
+      'record-session': { type: 'boolean', default: false },
       'no-fetch': { type: 'boolean', default: false },
       json: { type: 'boolean', default: false },
     },
@@ -306,6 +307,9 @@ async function launchInteractive(argv) {
   });
 
   if (values['print-cmd']) {
+    if (values['record-session']) {
+      try { writeLastSession(main, { sha: startSha, provider: values.provider }); } catch { /* best effort */ }
+    }
     if (values.json) console.log(JSON.stringify({ title: launch.title, cwd: launch.cwd, provider: launch.provider, command: launch.shellCommand }, null, 2));
     else process.stdout.write(`${launch.title}\n${launch.shellCommand}\n`);
     return 0;

@@ -1323,9 +1323,9 @@ test('header carries no chain band: the menu header keeps its centred identity (
   // the menu writes its header once: the wordmark, checkout and last result (ops-ui.test.mjs)
   assert.deepEqual(MENU.match(/> "\$_OPS_CACHE\/header"/g), ['> "$_OPS_CACHE/header"'], 'one write to the header');
   assert.match(menuFn('_ops_cache_start'), /^ {2}\{\n {4}OPS_LIST_COLUMNS=\$\(_ops_list_width\) sh "\$OPS_DIR\/ops_view\.sh" header\n {4}if \(\( \$#_OPS_LAST \)\); then [^\n]*; fi\n {2}\} > "\$_OPS_CACHE\/header"$/m);
-  assert.match(menuFn('ops'), /--header="\$\(<"\$_OPS_CACHE\/header"\)"/);
+  assert.match(menuFn('_ops_menu_step'), /--header="\$\(<"\$_OPS_CACHE\/header"\)"/);
   assert.doesNotMatch(MENU, /header\.gen|header\.seen|header\.base|chain_watch\.mjs" --live/, 'ops_menu.zsh has no header band');
-  assert.doesNotMatch(menuFn('ops'), /transform-header/, 'the main menu never transforms its header; subviews can report their actions');
+  assert.doesNotMatch(menuFn('_ops_menu_step'), /transform-header/, 'the main menu never transforms its header; subviews can report their actions');
   assert.doesNotMatch(VIEW_SRC, /header\.gen|header\.seen|header\.base/, 'ops_view.sh keeps no header generation');
   const tick = VIEW_SRC.slice(VIEW_SRC.indexOf('\ntick() {'), VIEW_SRC.indexOf('\n}\n', VIEW_SRC.indexOf('\ntick() {')));
   assert.doesNotMatch(tick, /header/, 'the menu tick never redraws the header (the BACKLOG view\'s regen redraws its own)');
@@ -1409,7 +1409,7 @@ test('ops menu offers MERGE QUEUE: in MAINTAIN carries the advisory level, stand
   assert.match(menuFn('_ops_cache_stop'), /for job in [^\n]*\$_OPS_MQER[^\n]*; do _ops_stop_tree "\$job"; done/, 'closing the menu stops it, so Ops makes no GitHub call while closed');
   assert.doesNotMatch(menuFn('_ops_cache_build'), /__mq__/, 'not the builder: its own watch keeps it live');
   // enter: the full-screen view, a shared-style view that redraws itself every _OPS_MQ_POLL seconds until esc
-  assert.match(menuFn('ops'), /^ {6}__mq__\) _ops_mq_view ;;/m);
+  assert.match(menuFn('_ops_menu_step'), /^ {4}__mq__\) _ops_mq_view ;;/m);
   const view = menuFn('_ops_mq_view');
   assert.ok(view.includes("ops_fzf --title 'merge queue' --mode view"), 'the shared fzf style, read only');
   assert.match(view, /--bind="every\(\$_OPS_MQ_POLL\):unbind\(every\(\$_OPS_MQ_POLL\)\)\+reload-sync\(\$draw\)"/);
@@ -1502,7 +1502,7 @@ test('ops menu offers TOKENS: in CONFIG reads the worst provider, yellow at warn
   const view = readFileSync(VIEW_SH, 'utf8');
   assert.doesNotMatch(view.match(/^tick\(\) \{[\s\S]*?^\}$/m)[0], /tokens\.mjs|\bgh\b|node/, 'the tick runs nothing');
   // enter: a full-screen view that redraws itself every _OPS_TOKENS_POLL seconds until esc
-  assert.match(menuFn('ops'), /^ {6}__tokens__\) _ops_tokens_view ;;/m);
+  assert.match(menuFn('_ops_menu_step'), /^ {4}__tokens__\) _ops_tokens_view ;;/m);
   const tv = menuFn('_ops_tokens_view');
   assert.ok(tv.includes("ops_fzf --title 'tokens' --mode view"), 'the shared fzf style, read only');
   assert.match(tv, /--bind='enter:abort,q:abort,left:abort'/);

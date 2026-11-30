@@ -479,8 +479,8 @@ test('worktrees row opens the view: one row labelled WORKTREES: map and clean up
   assert.equal(rows.filter(([key]) => key === '__worktrees__').length, 1);
   assert.match(plain(rows.find(([key]) => key === '__worktrees__')[1]), new RegExp(`^ {2}🧹 {2}${LABEL}$`));
   for (const [, label] of rows) assert.doesNotMatch(plain(label), /CLEAN UP|MAP of/, 'no separate row is left');
-  assert.match(MENU, /^ {6}__worktrees__\) _wt_view ;;/m, 'enter on the row opens the view');
-  assert.doesNotMatch(MENU, /^ {6}__(clean|map)__\)/m);
+  assert.match(MENU, /^ {4}__worktrees__\) _wt_view ;;/m, 'enter on the row opens the view');
+  assert.doesNotMatch(MENU, /^ {4}__(clean|map)__\)/m);
   const view = body(SRC, '_wt_view');
   // cleanup remains inside c; enter navigates without touching worktrees
   assert.deepEqual([...view.matchAll(/_wt_clean[^\n;)]*/g)].map((m) => m[0].trim()), ['_wt_clean --preview'], 'opening the view only previews');

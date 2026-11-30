@@ -68,9 +68,18 @@ test('buildPmLaunch configures Claude, Codex, and Antigravity with no yolo bypas
   assert.ok(!agy.args.includes('--dangerously-skip-permissions'));
   assert.ok(agy.args.includes('--model'));
   assert.ok(agy.args.includes('--effort'));
+  const pi = agy.args.indexOf('--prompt-interactive');
+  assert.ok(pi >= 0, 'agy requires --prompt-interactive for interactive prompts');
+  assert.equal(agy.args[pi + 1], common.brief);
+  assert.equal(agy.args.length, pi + 2, 'brief must not be passed as a bare positional argument');
+
+  const agyContinue = buildPmLaunch({ ...common, provider: 'antigravity', resume: true });
+  assert.ok(agyContinue.args.includes('--continue'));
+  const agyResume = buildPmLaunch({ ...common, provider: 'antigravity', resume: 'conv-42' });
+  assert.equal(agyResume.args[agyResume.args.indexOf('--resume') + 1], 'conv-42');
 });
 
-test('orbit pm --print-cmd creates zero worktrees and zero files on open', (t) => {
+test('orbit pm --print-cmd creates zero worktrees and zero files on open; --record-session writes last-session.json', (t) => {
   const { main, ideas, wt } = makeFixture(t);
   const env = hermeticEnv({ ORBIT_IDEAS: ideas, ORBIT_PERSONAL_SYNC: 'off' });
 
@@ -84,9 +93,19 @@ test('orbit pm --print-cmd creates zero worktrees and zero files on open', (t) =
   assert.match(parsed.command, /ORBIT_SESSION_ROLE=pm/);
   assert.match(parsed.command, /ORBIT_INTERACTIVE_NO_YOLO=1/);
 
-  // Zero files in ideas/ and zero linked worktrees created on open
+  // Zero files in ideas/ and zero linked worktrees created on plain --print-cmd
   assert.equal(existsSync(ideas), false, 'ideas dir should not be created on --print-cmd');
+  assert.equal(existsSync(join(main, '.orbit', 'pm', 'last-session.json')), false, 'plain --print-cmd stays read-only');
   assert.deepEqual(readdirSync(wt), [], 'zero worktrees created on PM open');
+
+  const rec = spawnExited(process.execPath, [PM_CLI, '--provider', 'antigravity', '--print-cmd', '--record-session', '--no-fetch', '--json'], {
+    cwd: main, env, encoding: 'utf8',
+  });
+  assert.equal(rec.status, 0, rec.stderr);
+  const recParsed = JSON.parse(rec.stdout);
+  assert.match(recParsed.command, /--prompt-interactive/);
+  const lastSession = JSON.parse(readFileSync(join(main, '.orbit', 'pm', 'last-session.json'), 'utf8'));
+  assert.equal(lastSession.provider, 'antigravity');
 });
 
 test('orbit pm CLI subcommands (status, health, orbit-info, pulse, notebook) and orbit-pm skill run cleanly', (t) => {

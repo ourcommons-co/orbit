@@ -160,7 +160,7 @@ const readLog = (file, tool) => (existsSync(file) ? readFileSync(file, 'utf8').t
 
 test('brainstorm row: Ops lists SEEDLING (brainstorm) with a preview and opens it through _agent_tab and ops_fzf (source)', () => {
   assert.match(readFileSync(join(OPS, 'ops_view.sh'), 'utf8'), /^__brainstorm__\t\$\{OPS_BRIGHT_WARN\}💡  SEEDLING \(sandboxed brainstorm\)\$\{OPS_RESET\}$/m, 'the Ops menu row, coloured through ops/style.sh (EN-MV3IAFFWEXJ0)');
-  assert.match(MENU, /^ {6}__brainstorm__\) _ops_run 'SEEDLING \(brainstorm\)' _wt_brainstorm ;;$/m, 'choosing it runs _wt_brainstorm');
+  assert.match(MENU, /^ {4}__brainstorm__\) _ops_run 'SEEDLING \(brainstorm\)' _wt_brainstorm ;;$/m, 'choosing it runs _wt_brainstorm');
   assert.match(MENU, /^ {4}__brainstorm__\)$/m, 'it has a preview');
   assert.ok(fn('wt').includes('if [[ $branch == (brainstorm|seedling) ]]; then _wt_brainstorm; return; fi'), 'both aliases');
   const bs = fn('_wt_brainstorm');
