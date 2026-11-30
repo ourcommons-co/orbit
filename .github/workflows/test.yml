@@ -220,8 +220,7 @@ jobs:
     timeout-minutes: 25
     needs: scope
     if: github.event_name == 'pull_request' && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.fall_open == 'false'
-    # Pinned: ubuntu-latest moved to 26.04 on 2026-11-10, whose apparmor-profiles drops bwrap-userns-restrict.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -236,10 +235,24 @@ jobs:
         run: |
           sudo apt-get update
           # Avoid needrestart's unrelated php-fpm restart timeout after the apparmor upgrade.
-          sudo env NEEDRESTART_SUSPEND=1 apt-get install -y bubblewrap python3-venv apparmor-profiles shellcheck zsh ripgrep
+          sudo env NEEDRESTART_SUSPEND=1 apt-get install -y bubblewrap python3-venv apparmor apparmor-profiles shellcheck zsh ripgrep
           # Ubuntu restricts capabilities inside unprivileged user namespaces.
           # The packaged profile permits bwrap setup, then denies child capabilities.
-          sudo apparmor_parser -r /usr/share/apparmor/extra-profiles/bwrap-userns-restrict
+          # Package ownership/location changes across Ubuntu releases; use the installed inventory.
+          profiles=$(dpkg-query -L apparmor apparmor-profiles)
+          profile=''
+          while IFS= read -r candidate; do
+            case "$candidate" in
+              */bwrap-userns-restrict)
+                if [ -f "$candidate" ]; then profile=$candidate; break; fi ;;
+            esac
+          done <<< "$profiles"
+          if [ -z "$profile" ]; then
+            echo '::error::No packaged bwrap-userns-restrict profile found' >&2
+            exit 1
+          fi
+          echo "Loading AppArmor profile: $profile"
+          sudo apparmor_parser -r "$profile"
           # Task-supplied acceptance checks use rg; fail setup if it is unavailable.
           rg --version
       - name: selected tests and the floor
@@ -261,30 +274,30 @@ jobs:
         # Retain per-file timings to compare predictions with actual runner durations.
         include:
           - os: ubuntu-latest
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
             shard: 1
             total: 6
           - os: ubuntu-latest
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
             shard: 2
             total: 6
           - os: ubuntu-latest
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
             shard: 3
             total: 6
           - os: ubuntu-latest
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
             shard: 4
             total: 6
           - os: ubuntu-latest
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
             shard: 5
             total: 6
           - os: ubuntu-latest
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
             shard: 6
             total: 6
-    # os names the job (required checks and the lander read it); runner pins the image, as the pre-screen does.
+    # os names the job (required checks and the lander read it); runner selects the image, as the pre-screen does.
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -301,10 +314,24 @@ jobs:
         run: |
           sudo apt-get update
           # Avoid needrestart's unrelated php-fpm restart timeout after the apparmor upgrade.
-          sudo env NEEDRESTART_SUSPEND=1 apt-get install -y bubblewrap python3-venv apparmor-profiles shellcheck zsh ripgrep
+          sudo env NEEDRESTART_SUSPEND=1 apt-get install -y bubblewrap python3-venv apparmor apparmor-profiles shellcheck zsh ripgrep
           # Ubuntu restricts capabilities inside unprivileged user namespaces.
           # The packaged profile permits bwrap setup, then denies child capabilities.
-          sudo apparmor_parser -r /usr/share/apparmor/extra-profiles/bwrap-userns-restrict
+          # Package ownership/location changes across Ubuntu releases; use the installed inventory.
+          profiles=$(dpkg-query -L apparmor apparmor-profiles)
+          profile=''
+          while IFS= read -r candidate; do
+            case "$candidate" in
+              */bwrap-userns-restrict)
+                if [ -f "$candidate" ]; then profile=$candidate; break; fi ;;
+            esac
+          done <<< "$profiles"
+          if [ -z "$profile" ]; then
+            echo '::error::No packaged bwrap-userns-restrict profile found' >&2
+            exit 1
+          fi
+          echo "Loading AppArmor profile: $profile"
+          sudo apparmor_parser -r "$profile"
           # Task-supplied acceptance checks use rg; fail setup if it is unavailable.
           rg --version
       # Run budgets before tests/audits: a timed-out test can leave detached PTY workers alive.
