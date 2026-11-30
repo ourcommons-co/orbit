@@ -80,7 +80,7 @@ launching it; validation does not require installing a development checkout.
 | Think through an idea | SEEDLING (brainstorm) / `wt seedling` | A sandboxed idea session. Its current permissions are in the preview. |
 | Create a task | MINT / `wt mint` | Name, optional description, then an interview; the session asks for landing consent. |
 | Dispatch work | BACKLOG / `task` | Tab/shift-tab changes lens, typing filters, Enter opens the full task view; `d` there selects an agent. In-flight work is continued or its holder identified. |
-| Close stale backlog rows | REFRESH | Runs the project's refresh command, when configured. On the built-in backlog, `ops/backlog_refresh.mjs`: pick closable (IN_REVIEW, every AC done) and unblockable (BLOCKED, every dependency DONE) rows, confirm once, and it applies them on `chore/refresh-<YYYY-MM-DD>` and lands one backlog-only close-out PR. With `--propose`, an advisory proposal step offers drafted summaries, criteria and edges to accept one by one. |
+| Close stale backlog rows | REFRESH | Runs the project's refresh command, when configured. On the built-in backlog, `ops/backlog_refresh.mjs`: pick closable (IN_REVIEW, every AC done) and unblockable (BLOCKED, every dependency DONE and no blocked reason waiting on anything else) rows, confirm once, and it applies them on `chore/refresh-<YYYY-MM-DD>` and lands one backlog-only close-out PR. With `--propose`, an advisory proposal step offers drafted summaries, criteria and edges to accept one by one. |
 | Inspect historical programs and batch runs | `wt chain --browse` | Programs are retired from Ops; historical **Program status** and **Run history** remain inspectable from the CLI. Use **DRAIN** / `orbit drain` for a set of tasks, with the project’s own `drain.grant`. |
 | Inspect PR flow | MERGE QUEUE | The project's advisory, queue and lock; Enter opens the live view. |
 | Inspect account limits | TOKENS | Read model and GitHub budgets; Enter opens the live provider view. |
@@ -691,9 +691,12 @@ nothing changed.
 **REFRESH on the built-in backlog.** `ops/backlog_refresh.mjs` (a project's `commands.refresh`, and
 `--summary` its `commands.refreshSummary`, the pane text) sorts the backlog CLI's open rows by plain rules
 into four piles: closable (IN_REVIEW with every acceptance criterion `done: true`), unblockable (BLOCKED
-with every `depends_on` task DONE, archived ones included; a BLOCKED row with no dependency is a hold only
+with every `depends_on` task DONE, archived ones included, and a `blocked_reason` that is empty or names at
+least one of those dependencies; a BLOCKED row with no dependency is a hold only
 `/unblock` answers) and unjudged, rows that may be stale but can't be judged: no summary body, a criterion
-with no check command, no criteria at all, or a dependency it cannot find. Kept rows are held by an agent,
+with no check command, no criteria at all, a dependency it cannot find, or a `blocked_reason` that names
+none of its dependencies, so it waits on something else (a CI run, a decision) that dependencies alone
+cannot settle. Kept rows are held by an agent,
 worktree or live batch run. REFRESH reuses BACKLOG's WT, AGENT and HOLD gather and `batch_claims.mjs`, with
 the same holder precedence and liveness rules; a branch alone does not hold a row. The day's own reused
 refresh worktree does not hold its earlier picks by itself; an agent there or a run still does. The summary and
@@ -3544,7 +3547,9 @@ viewer (`ops/open_file.mjs`).
   alone, any other one, every push to main and every merge-queue group the full matrix; a new run on a ref cancels
   the one in progress except in a merge queue, and no paths filter can leave a required check pending.
 - **REFRESH sorts and lands stale rows** (`tests/backlog-refresh.test.mjs`). Over fixture ledgers: closable,
-  unblockable, each unjudged reason and kept rows with agent, worktree or run holders; an empty or fresh backlog
+  unblockable (including a `blocked_reason` naming none of its dependencies, which is unjudged, and a null one,
+  `tests/backlog-refresh-blocked-reason.test.mjs`), each unjudged reason and kept rows with agent, worktree or run
+  holders; an empty or fresh backlog
   gives four empty piles; `--summary`'s counts and holder reasons. Real worktree records and live batch claims
   exclude held rows from explicit picks, a stopped run releases its claim, late holds (after selection or during
   criterion checks) drop the task, and a failed live gather refuses changes.

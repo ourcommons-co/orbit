@@ -82,7 +82,7 @@ test('closable: IN_REVIEW with every criterion done; a criterion not done, or an
 
 test('unblockable: BLOCKED with every dependency DONE, archived ones included; an open, WONTFIX or no dependency is in no pile', () => {
   const p = piles(ledgerOf([
-    row('T-UNBLOCK00001', { status: 'BLOCKED', blocked_reason: 'waits on the importer', depends_on: ['T-ARCHIVEDDONE'] }),
+    row('T-UNBLOCK00001', { status: 'BLOCKED', blocked_reason: 'waits on T-ARCHIVEDDONE, then rerun the importer', depends_on: ['T-ARCHIVEDDONE'] }),
     row('T-STILLOPEN001', { status: 'BLOCKED', blocked_reason: 'waits', depends_on: ['T-ARCHIVEDDONE', 'T-OPENDEP00001'] }),
     row('T-OPENDEP00001'),
     row('T-WONTFIXDEP01', { status: 'BLOCKED', blocked_reason: 'waits', depends_on: ['T-DROPPED00001'] }),
@@ -94,7 +94,7 @@ test('unblockable: BLOCKED with every dependency DONE, archived ones included; a
 test('unjudged: each reason, listed with the row, and never in closable or unblockable', () => {
   const p = piles(ledgerOf([
     row('T-NOSUMMARY001', { status: 'IN_REVIEW', summary: '', acceptance_criteria: [ac('AC1')] }),
-    row('T-PLACEHOLDER1', { status: 'BLOCKED', blocked_reason: 'waits', depends_on: ['T-ARCHIVEDDONE'], summary: '(What is wrong or wanted, and why. The acceptance criteria above say what done looks like.)' }),
+    row('T-PLACEHOLDER1', { status: 'BLOCKED', blocked_reason: 'waits on T-ARCHIVEDDONE', depends_on: ['T-ARCHIVEDDONE'], summary: '(What is wrong or wanted, and why. The acceptance criteria above say what done looks like.)' }),
     row('T-NOCHECK00001', { status: 'IN_REVIEW', acceptance_criteria: [ac('AC1'), ac('AC2', { check: undefined })] }),
     row('T-NOCRITERIA01', { status: 'IN_REVIEW' }),
     row('T-LOSTDEP00001', { status: 'BLOCKED', blocked_reason: 'waits', depends_on: ['T-ARCHIVEDDONE', 'T-NOWHERE00001'] }),
