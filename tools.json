@@ -1,0 +1,415 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-30",
+  "tools": [
+    {
+      "id": "claude",
+      "tier": "harness",
+      "command": "claude",
+      "sources": [
+        {
+          "kind": "brew-cask",
+          "name": "claude-code"
+        },
+        {
+          "kind": "npm-global",
+          "name": "@anthropic-ai/claude-code"
+        },
+        {
+          "kind": "self-update",
+          "command": "claude",
+          "args": [
+            "update"
+          ]
+        }
+      ],
+      "upstream": {
+        "kind": "brew-cask",
+        "token": "claude-code"
+      },
+      "latest": "2.1.326",
+      "minVersion": null,
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "(\\d+\\.\\d+(?:\\.\\d+)?)",
+      "smokeFlags": [
+        "-p",
+        "--output-format",
+        "--dangerously-skip-permissions"
+      ],
+      "postUpgrade": [
+        "claude-plugin"
+      ]
+    },
+    {
+      "id": "codex",
+      "tier": "harness",
+      "command": "codex",
+      "sources": [
+        {
+          "kind": "brew-cask",
+          "name": "codex"
+        },
+        {
+          "kind": "npm-global",
+          "name": "@openai/codex"
+        },
+        {
+          "kind": "self-update",
+          "command": "codex",
+          "args": [
+            "update"
+          ]
+        }
+      ],
+      "upstream": {
+        "kind": "brew-cask",
+        "token": "codex"
+      },
+      "latest": "0.172.0",
+      "minVersion": null,
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "(\\d+\\.\\d+(?:\\.\\d+)?)",
+      "smokeFlags": [
+        "exec",
+        "resume"
+      ],
+      "postUpgrade": [
+        "codex-hooks"
+      ]
+    },
+    {
+      "id": "agy",
+      "tier": "harness",
+      "command": "agy",
+      "optional": true,
+      "sources": [
+        {
+          "kind": "self-update",
+          "command": "agy",
+          "args": [
+            "update"
+          ]
+        }
+      ],
+      "upstream": {
+        "kind": "local-only"
+      },
+      "latest": null,
+      "minVersion": null,
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "(\\d+\\.\\d+(?:\\.\\d+)?)",
+      "smokeFlags": [
+        "--output-format",
+        "--dangerously-skip-permissions"
+      ],
+      "postUpgrade": [
+        "agy-plugin"
+      ]
+    },
+    {
+      "id": "node",
+      "tier": "runtime",
+      "command": "node",
+      "sources": [
+        {
+          "kind": "brew-formula",
+          "name": "node"
+        }
+      ],
+      "upstream": {
+        "kind": "brew-formula",
+        "token": "node"
+      },
+      "latest": "26.13.1",
+      "minVersion": "22.0.0",
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "v?(\\d+\\.\\d+(?:\\.\\d+)?)",
+      "postUpgrade": [
+        "orbit-deps"
+      ]
+    },
+    {
+      "id": "python",
+      "tier": "runtime",
+      "command": "python3",
+      "sources": [
+        {
+          "kind": "brew-formula",
+          "name": "python",
+          "formulaPrefix": "python@"
+        }
+      ],
+      "upstream": {
+        "kind": "brew-formula",
+        "token": "python@3.15"
+      },
+      "latest": "3.15.2",
+      "minVersion": null,
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "(\\d+\\.\\d+(?:\\.\\d+)?)"
+    },
+    {
+      "id": "supabase",
+      "tier": "cli",
+      "command": "supabase",
+      "sources": [
+        {
+          "kind": "brew-formula",
+          "name": "supabase/tap/supabase",
+          "shortName": "supabase"
+        }
+      ],
+      "upstream": {
+        "kind": "github-release",
+        "repo": "supabase/cli"
+      },
+      "latest": "3.4.0",
+      "minVersion": null,
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "(\\d+\\.\\d+(?:\\.\\d+)?)"
+    },
+    {
+      "id": "gh",
+      "tier": "cli",
+      "command": "gh",
+      "sources": [
+        {
+          "kind": "brew-formula",
+          "name": "gh"
+        }
+      ],
+      "upstream": {
+        "kind": "brew-formula",
+        "token": "gh"
+      },
+      "latest": "2.106.0",
+      "minVersion": null,
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "(\\d+\\.\\d+(?:\\.\\d+)?)"
+    },
+    {
+      "id": "fzf",
+      "tier": "cli",
+      "command": "fzf",
+      "sources": [
+        {
+          "kind": "brew-formula",
+          "name": "fzf"
+        }
+      ],
+      "upstream": {
+        "kind": "brew-formula",
+        "token": "fzf"
+      },
+      "latest": "0.75.0",
+      "minVersion": "0.73.0",
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "(\\d+\\.\\d+(?:\\.\\d+)?)"
+    },
+    {
+      "id": "ripgrep",
+      "tier": "cli",
+      "command": "rg",
+      "sources": [
+        {
+          "kind": "brew-formula",
+          "name": "ripgrep"
+        }
+      ],
+      "upstream": {
+        "kind": "brew-formula",
+        "token": "ripgrep"
+      },
+      "latest": "16.0.0",
+      "minVersion": null,
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "(\\d+\\.\\d+(?:\\.\\d+)?)"
+    },
+    {
+      "id": "shellcheck",
+      "tier": "cli",
+      "command": "shellcheck",
+      "sources": [
+        {
+          "kind": "brew-formula",
+          "name": "shellcheck"
+        }
+      ],
+      "upstream": {
+        "kind": "brew-formula",
+        "token": "shellcheck"
+      },
+      "latest": "0.11.0",
+      "minVersion": null,
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "version:\\s*(\\d+\\.\\d+(?:\\.\\d+)?)"
+    },
+    {
+      "id": "libpq",
+      "tier": "cli",
+      "command": "psql",
+      "sources": [
+        {
+          "kind": "brew-formula",
+          "name": "libpq"
+        }
+      ],
+      "upstream": {
+        "kind": "brew-formula",
+        "token": "libpq"
+      },
+      "latest": "19.0",
+      "minVersion": null,
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "(\\d+\\.\\d+(?:\\.\\d+)?)"
+    },
+    {
+      "id": "context7-mcp",
+      "tier": "cli",
+      "command": "context7-mcp",
+      "sources": [
+        {
+          "kind": "npm-global",
+          "name": "@upstash/context7-mcp"
+        }
+      ],
+      "upstream": {
+        "kind": "npm",
+        "pkg": "@upstash/context7-mcp"
+      },
+      "latest": "4.9.1",
+      "minVersion": null,
+      "blocked": []
+    },
+    {
+      "id": "ccusage",
+      "tier": "cli",
+      "command": "ccusage",
+      "sources": [
+        {
+          "kind": "npm-global",
+          "name": "ccusage"
+        }
+      ],
+      "upstream": {
+        "kind": "npm",
+        "pkg": "ccusage"
+      },
+      "latest": "20.1.2",
+      "minVersion": null,
+      "blocked": []
+    },
+    {
+      "id": "pnpm",
+      "tier": "cli",
+      "command": "pnpm",
+      "sources": [
+        {
+          "kind": "npm-global",
+          "name": "pnpm"
+        },
+        {
+          "kind": "brew-formula",
+          "name": "pnpm"
+        }
+      ],
+      "upstream": {
+        "kind": "npm",
+        "pkg": "pnpm"
+      },
+      "latest": "12.23.0",
+      "minVersion": null,
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "(\\d+\\.\\d+(?:\\.\\d+)?)"
+    },
+    {
+      "id": "vercel",
+      "tier": "cli",
+      "command": "vercel",
+      "sources": [
+        {
+          "kind": "npm-global",
+          "name": "vercel"
+        },
+        {
+          "kind": "brew-formula",
+          "name": "vercel"
+        },
+        {
+          "kind": "brew-formula",
+          "name": "vercel-cli"
+        }
+      ],
+      "upstream": {
+        "kind": "npm",
+        "pkg": "vercel"
+      },
+      "latest": "68.0.0",
+      "minVersion": null,
+      "blocked": []
+    },
+    {
+      "id": "ghostty",
+      "tier": "gui",
+      "command": "ghostty",
+      "optional": true,
+      "sources": [
+        {
+          "kind": "brew-cask",
+          "name": "ghostty"
+        },
+        {
+          "kind": "app",
+          "path": "/Applications/Ghostty.app"
+        }
+      ],
+      "upstream": {
+        "kind": "brew-cask",
+        "token": "ghostty"
+      },
+      "latest": "1.4.0",
+      "minVersion": null,
+      "blocked": [],
+      "versionArgs": [
+        "--version"
+      ],
+      "versionRegex": "(\\d+\\.\\d+(?:\\.\\d+)?)"
+    }
+  ]
+}

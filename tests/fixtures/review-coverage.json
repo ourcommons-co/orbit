@@ -363,5 +363,10 @@
   "ops/land_cost.mjs": "tests/land-cost.test.mjs",
   "lib/router/severity.mjs": "tests/severity-tiers.test.mjs",
   "ops/router_severity.mjs": "tests/severity-tiers.test.mjs",
-  "lib/admission.mjs": "tests/admission.test.mjs"
+  "lib/admission.mjs": "tests/admission.test.mjs",
+  "tools.json": "tests/tools.test.mjs",
+  "lib/tools.mjs": "tests/tools.test.mjs",
+  "ops/tools.mjs": "tests/tools.test.mjs",
+  "ops/tool_watch.mjs": "tests/tool-watch.test.mjs",
+  ".github/workflows/tool-watch.yml": "tests/tool-watch.test.mjs"
 }

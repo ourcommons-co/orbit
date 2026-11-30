@@ -9,7 +9,7 @@ try {
   let to;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--to' && args[i + 1] && !args[i + 1].startsWith('--') && to === undefined) to = args[++i];
-    else if (!['--check', '--no-hygiene', '--rollback', '--automatic'].includes(args[i])) throw new Error('usage: orbit update [--check] [--rollback | --to <version>] [--no-hygiene] [--automatic]');
+    else if (!['--check', '--no-hygiene', '--no-tools', '--all-brew', '--rollback', '--automatic'].includes(args[i])) throw new Error('usage: orbit update [--check] [--rollback | --to <version>] [--no-hygiene] [--no-tools] [--all-brew] [--automatic]');
   }
   if (to !== undefined && args.includes('--rollback')) throw new Error('--rollback and --to cannot be combined');
   if (args.includes('--automatic') && args.includes('--rollback')) throw new Error('--rollback is an explicit recovery command; omit --automatic');
@@ -26,7 +26,7 @@ try {
     }
     const m = await import('../lib/adopt.mjs');
     const refused = check ? null : m.devCopyStep();
-    const steps = refused ? [refused] : m.update({ check, to, automatic: args.includes('--automatic'), rollback: args.includes('--rollback'), hygiene: !args.includes('--no-hygiene') });
+    const steps = refused ? [refused] : m.update({ check, to, automatic: args.includes('--automatic'), rollback: args.includes('--rollback'), hygiene: !args.includes('--no-hygiene'), tools: !args.includes('--no-tools'), allBrew: args.includes('--all-brew') });
     const result = m.report(steps);
     console.log(result.text); process.exitCode = result.code;
   }
