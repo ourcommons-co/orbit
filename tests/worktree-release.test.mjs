@@ -123,31 +123,37 @@ function sweeper(t) {
   return (dir, extraEnv = {}) => spawnExited(HOOK, ['--sweep', dir], { encoding: 'utf8', env: { ...env, ...extraEnv } });
 }
 // A Claude stand-in that claims a worktree through the real SessionStart hook, then exits without SessionEnd.
-function crash(l, cwd) {
-  const env = hermeticEnv({ HOME: l.main, XDG_CONFIG_HOME: join(l.main, '.config') });
+function crash(l, cwd, extraEnv = {}) {
+  const env = hermeticEnv({ HOME: l.main, XDG_CONFIG_HOME: join(l.main, '.config'), ...extraEnv });
   const r = spawnExited(process.execPath, ['-e', `require('child_process').execFileSync(${JSON.stringify(CLAIM)}, {
     input: JSON.stringify({ hook_event_name: 'SessionStart', session_id: 'S1', cwd: ${JSON.stringify(cwd)} }) });
-    console.log(process.pid)`], { encoding: 'utf8', env });
+    process.stdout.write(String(process.pid))`], { encoding: 'utf8', env });
   assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^[1-9]\d*$/, 'the PID protocol is plain digits, even with forced color');
   return Number(r.stdout.trim());
 }
 
-test('R1: the probe sweep releases a crashed Claude session lock, so its worktree can be removed', t => {
-  const l = lanes(t), sweep = sweeper(t), cwd = l.add('crashed');
-  const pid = crash(l, cwd), reason = `orbit:session=S1@${pid}`;
-  assert.equal(held(l, cwd), reason, 'the crashed session still holds the worktree');
-  const before = git(l.main, 'worktree', 'remove', cwd);
-  assert.notEqual(before.status, 0);
-  assert.match(before.stderr, /locked/);
-  const r = sweep(l.main);
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout, `Orbit released session lock: ${cwd}\n`);
-  assert.equal(held(l, cwd), null);
-  assert.equal(readFileSync(record(cwd), 'utf8'), `${reason}\n`, 'the exact released reason is the resume evidence');
-  const after = git(l.main, 'worktree', 'remove', cwd);
-  assert.equal(after.status, 0, after.stderr);
-  assert.equal(existsSync(cwd), false);
-});
+for (const [suffix, extraEnv] of [
+  ['', {}],
+  [' with FORCE_COLOR=1 and NO_COLOR=1', { FORCE_COLOR: '1', NO_COLOR: '1' }],
+]) {
+  test(`R1: the probe sweep releases a crashed Claude session lock, so its worktree can be removed${suffix}`, t => {
+    const l = lanes(t), sweep = sweeper(t), cwd = l.add('crashed');
+    const pid = crash(l, cwd, extraEnv), reason = `orbit:session=S1@${pid}`;
+    assert.equal(held(l, cwd), reason, 'the crashed session still holds the worktree');
+    const before = git(l.main, 'worktree', 'remove', cwd);
+    assert.notEqual(before.status, 0);
+    assert.match(before.stderr, /locked/);
+    const r = sweep(l.main);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, `Orbit released session lock: ${cwd}\n`);
+    assert.equal(held(l, cwd), null);
+    assert.equal(readFileSync(record(cwd), 'utf8'), `${reason}\n`, 'the exact released reason is the resume evidence');
+    const after = git(l.main, 'worktree', 'remove', cwd);
+    assert.equal(after.status, 0, after.stderr);
+    assert.equal(existsSync(cwd), false);
+  });
+}
 
 test('the sweep keeps live, pid-less, malformed and non-Claude locks', t => {
   const l = lanes(t), sweep = sweeper(t), dead = endedPid();

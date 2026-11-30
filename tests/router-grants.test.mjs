@@ -16,7 +16,7 @@ import { appendGateRecord, gateRecord } from '../lib/router/gates.mjs';
 import { boundaryCheck } from '../lib/router/eligibility.mjs';
 import { driftCheck } from '../lib/router/drift.mjs';
 import { launchGuard, tupleHash, validFallback } from '../lib/router/fallback.mjs';
-import { BOUNDARY_EVIDENCE, KINDS, grantHistory } from '../lib/router/grants.mjs';
+import { BOUNDARY_EVIDENCE, KINDS, grantHistory, recordProblems, recordGrant, readStore, grantView, withdrawGrant } from '../lib/router/grants.mjs';
 import { inspect } from '../lib/router/modes.mjs';
 import { STORES } from '../lib/router/request.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -54,6 +54,45 @@ const asked = (f, ...extra) => {
 const excludedFor = (d, c) => codes(d.excluded.find((x) => x.config.model === c.model && x.config.effort === null).reasons);
 /** Nothing of the Router's folder exists: the refusal left no store, history or folder. */
 const nothingWritten = (f, why) => assert.equal(existsSync(f.stores), false, why);
+
+test('stored authority metadata obeys durable text bounds', async t => {
+  const f = empty(t);
+  const values = { ...OPUS, role: ['implement'], consequence: 'low', tool: ['shell'], permission: ['write'],
+    authority: 'evidence', reference: 'trial:' + 'r'.repeat(4088) + '😀', expires: FUTURE };
+  const valid = recordGrant(f.main, 'qualification', values);
+  assert.equal(valid.reference, values.reference);
+  assert.deepEqual(readStore(f.main, 'qualifications'), [valid]);
+  const file = join(f.stores, STORES.qualifications.file);
+  const original = readFileSync(file, 'utf8'), history = readFileSync(grantHistory(f.main), 'utf8');
+  for (const [name, value] of [['tab', 'ref\tbad'], ['oversized', 'r'.repeat(4200)], ['control', 'ref\x85bad'], ['bidi', 'ref\u202ebad'], ['surrogate', 'ref\ud800']]) {
+    await t.test(name, () => {
+      for (const field of ['reference', 'id']) {
+        const record = { ...valid, [field]: value };
+        assert.ok(recordProblems('qualifications', record).some(p => p.includes(field)), field);
+        writeFileSync(file, JSON.stringify([record]));
+        assert.throws(() => readStore(f.main, 'qualifications'), new RegExp(field));
+        const row = grantView(f.main).kinds.find(k => k.kind === 'qualification');
+        assert.equal(row.status, 'unknown');
+        assert.deepEqual(row.records, []);
+        assert.match(row.detail, new RegExp(field));
+        assert.throws(() => recordGrant(f.main, 'qualification', values), new RegExp(field));
+        assert.equal(readFileSync(file, 'utf8'), JSON.stringify([record]));
+        assert.equal(readFileSync(grantHistory(f.main), 'utf8'), history);
+        writeFileSync(file, original);
+      }
+      assert.throws(() => recordGrant(f.main, 'qualification', { ...values, reference: value }), /reference/);
+      assert.throws(() => recordGrant(f.main, 'bound', { ...OPUS, reference: value }), /reference/);
+      assert.throws(() => withdrawGrant(f.main, 'qualification', valid.id, { reference: value }), /reference/);
+      assert.equal(readFileSync(file, 'utf8'), original);
+      assert.equal(readFileSync(grantHistory(f.main), 'utf8'), history);
+      assert.equal(existsSync(join(f.stores, STORES.approvedBounds.file)), false);
+    });
+  }
+  const exact = { ...valid, id: '  qualification:😀  ', reference: '  trial:😀\nline two  ' };
+  writeFileSync(file, JSON.stringify([exact]));
+  assert.deepEqual(readStore(f.main, 'qualifications'), [exact]);
+  assert.equal(recordGrant(f.main, 'qualification', { ...values, reference: exact.reference }).reference, exact.reference);
+});
 
 // ── AC1: each kind writes its store, and the Router reads it inside the record's scope ──
 

@@ -1465,6 +1465,103 @@ test('backlog generations: missing and existing counters', async (t) => {
 
 // ── in-flight progress (T-MUVZAARE8429): the marks a task's worktree holds, read without anything pushed ──
 
+// Exercise the actual subscriber and scan with identical observer replies, without starting an observer.
+function progressSnapshots(t, states) {
+  const fx = repoFixture(t, { cli: 'scripts/backlog_cli.mjs' });
+  const script = `
+    import { mock } from 'node:test';
+    import { readFileSync, writeFileSync } from 'node:fs';
+    const states = ${JSON.stringify(states)};
+    let current;
+    mock.module(${JSON.stringify(pathToFileURL(join(ROOT, 'lib/backlog-state.mjs')).href)}, {
+      namedExports: { snapshot: async (_repo, options) => {
+        if (options?.onSnapshot) options.onSnapshot(current);
+        return current;
+      } }
+    });
+    const view = await import(${JSON.stringify(pathToFileURL(VIEW_MJS).href)});
+    const results = [];
+    for (current of states) {
+      const live = view.parseLive('');
+      live.worktrees = current.worktrees;
+      live.marks = { obsolete: {} }; live.markErrors = { obsolete: 'previous failure' };
+      writeFileSync(${JSON.stringify(join(fx.cache, 'live.json'))}, JSON.stringify(live));
+      await view.main(['subscribe', '--repo', ${JSON.stringify(fx.main)}, '--cache', ${JSON.stringify(fx.cache)}]);
+      const updated = JSON.parse(readFileSync(${JSON.stringify(join(fx.cache, 'live.json'))}, 'utf8'));
+      const scanned = await view.gatherMarks(current.worktrees, ${JSON.stringify(fx.cache)}, ${JSON.stringify(fx.main)});
+      const row = current.landed[0];
+      results.push({ updated, scanned,
+        preview: view.previewText(row, current.ledger, 200, updated),
+        full: view.fullText(row, current.ledger, 200, updated),
+        generation: readFileSync(${JSON.stringify(join(fx.cache, 'gen'))}, 'utf8') });
+    }
+    console.log(JSON.stringify(results));
+  `;
+  const result = spawnExited(process.execPath, ['--experimental-test-module-mocks', '--input-type=module', '-e', script], { env: fx.env, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+const progressRow = done => row('BF-AAAAAAAAAAAA', 'TODO', 'agent', 'implement', 'Progress fixture', {
+  acceptance_criteria: [{ id: 'AC1', text: 'first criterion holds', done }, { id: 'AC2', text: 'second criterion holds', done: false }],
+});
+function progressSnapshot(worktrees, observations = [], sources = worktrees.map(w => ({ worktree: w.path, state: 'fresh', verifiedAt: 123 }))) {
+  const landed = [progressRow(true)];
+  return { worktrees, observations, sources, landed, ledger: { rows: landed, actionable: [], blockers: [], unblockers: [] },
+    state: 'fresh', generation: 7, observedBaseSha: 'fixture-base' };
+}
+const progressObservation = (worktree, done = false, delivery = 'local-progress') => ({
+  task: 'BF-AAAAAAAAAAAA', worktree, row: progressRow(done), delivery, verifiedAt: 123,
+});
+
+test('a worktree not working on a task is not a source of its progress', t => {
+  const state = progressSnapshot([
+    { path: '/wt/deleted', branch: 'feat/unrelated', tasks: [] },
+    { path: '/wt/stale-copy', branch: 'feat/other', tasks: ['BF-BBBBBBBBBBBB'] },
+  ], [progressObservation('/wt/deleted', false, 'local-deletion'), progressObservation('/wt/stale-copy')]);
+  const single = progressSnapshot([state.worktrees[1]], [state.observations[1]]);
+  for (const { updated, preview, full } of progressSnapshots(t, [state, single])) {
+    assert.deepEqual(updated.progressSources, {}, 'unrelated observations are not progress sources');
+    assert.deepEqual(updated.marks, {}, 'main keeps its marks even with one unrelated observation');
+    for (const text of [preview, full].map(plain)) {
+      assert.match(text, /Acceptance 1\/2\n✓ AC1 first criterion holds\n/m);
+      assert.doesNotMatch(text, /\/wt\/|progress:|^· AC1$/m);
+    }
+  }
+});
+
+test("the live update and the live scan agree on a task's progress sources", t => {
+  const tied = { path: '/wt/z-task', branch: 'feat/renamed', tasks: ['BF-AAAAAAAAAAAA'] };
+  const token = { path: '/wt/a-task', branch: 'feat/bf-aaaaaaaaaaaa-fix', tasks: [] };
+  const states = [
+    progressSnapshot([tied], [progressObservation(tied.path)]),
+    progressSnapshot([tied, token], [progressObservation(tied.path), progressObservation(token.path, true)]),
+    progressSnapshot([tied]), // tied, unchanged: still a source using landed marks
+    progressSnapshot([tied], [progressObservation(tied.path)], [{ worktree: tied.path, state: 'stale', errors: ['read failed'] }]),
+    progressSnapshot([tied], [progressObservation('/wt/missing')]), // absent topology: ignored, publication succeeds
+    progressSnapshot([tied], [], []), // absent freshness record: unavailable
+  ];
+  const results = progressSnapshots(t, states);
+  for (const { updated, scanned, generation } of results) {
+    assert.deepEqual(updated.progressSources, scanned.observations);
+    assert.deepEqual(updated.marks, scanned.marks);
+    assert.deepEqual(updated.markErrors, scanned.errors);
+    assert.equal(generation, '7\n', 'the subscriber still publishes');
+  }
+  for (const text of [results[0].preview, results[0].full].map(plain)) {
+    assert.match(text, /Acceptance 0\/2\n  progress: from \/wt\/z-task\n· AC1 first criterion holds/m);
+  }
+  for (const text of [results[1].preview, results[1].full].map(plain)) {
+    assert.match(text, /progress: separate observations in 2 worktrees/);
+    assert.match(text, /\/wt\/a-task/); assert.match(text, /\/wt\/z-task/);
+    assert.match(text, /✓ AC1/); assert.match(text, /· AC1/);
+  }
+  assert.equal(results[2].updated.marks['BF-AAAAAAAAAAAA'].criteria[0].done, true);
+  assert.deepEqual(results[3].updated.progressSources, {});
+  assert.equal(results[4].updated.progressSources['BF-AAAAAAAAAAAA'].length, 1);
+  assert.match(results[5].updated.markErrors[tied.path], /source unavailable/);
+});
+
 test('in-flight progress: the live scan reads each held task\'s marks from its worktree over main\'s, a row with no worktree here shows main\'s and says so, a failing CLI stops nothing', (t) => {
   const fx = repoFixture(t);
   const acs = (...done) => done.map((d, i) => ({ id: `AC${i + 1}`, text: `criterion ${i + 1} holds`, ...(d ? { done: true } : {}) }));

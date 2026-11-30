@@ -11,7 +11,8 @@ export function taskTitles(text, project, { env = process.env } = {}) {
   if (!project.backlog?.cli) return titles;
   for (const id of [...new Set(text.match(taskPattern) ?? [])].slice(0, 32)) {
     const result = spawnSync(join(project.main, project.backlog.cli), ['show', id, '--json'], {
-      cwd: project.main, env, encoding: 'utf8', timeout: 2000, maxBuffer: 65536,
+      // The response includes the whole task body, not just its short spoken title.
+      cwd: project.main, env, encoding: 'utf8', timeout: 2000, maxBuffer: 1 << 24,
     });
     if (result.status !== 0) continue;
     try {

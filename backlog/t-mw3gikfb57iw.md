@@ -3,7 +3,7 @@ id: T-MW3GIKFB57IW
 title: Keep the CLI-version timeout fixtures' call record when the stand-in starts late
 type: BF
 kind: bugfix
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2
@@ -13,10 +13,12 @@ created: 2026-11-05
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "A controlled regression reproduces missing CLI-version evidence under delayed process startup or nested-runner contention, fails before the fix, and passes after it for the BATCH and Codex capability fixture boundaries. Preserve proof that a timely selected --version result is published exactly and that a failed, blank or timed-out probe stays unknown; preserve timeout-child cleanup. Do not increase production probe deadlines, retry until green, or drop the version/call assertions."
     check: { command: "grep -qF 'CLI version probe timeout-child keeps its call record when the stand-in starts late' tests/run.test.mjs && node --test --test-name-pattern='CLI version probe' tests/run.test.mjs", expected_exit: 0, timeout_s: 300 }
   - id: AC2
+    done: true
     covers: regression-test
     text: "The existing CLI-version and documented-capability cases pass with the repaired fixture boundary, including ordinary and nested invocation; the task records the observed root cause and the before/after regression results."
     check: { command: "node --test --test-name-pattern='CLI version probe|documented capability command' tests/run.test.mjs tests/durable-plan-provider-docs.test.mjs", expected_exit: 0, timeout_s: 120 }
@@ -38,6 +40,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22cc9-3855-7cd2-a60c-3f354a5eeeea, usage: { input: 48023, cache_read: 675968, output: 2192 }, context_pct: 12.4 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1580)
@@ -100,3 +103,25 @@ parent before making the repair; natural load alone is not a deterministic regre
 
 AC2 legitimately passes before implementation when run alone, as recorded above. It protects the existing
 contract; AC1 is the new regression that must fail before the fix. The new AC1 test file does not exist yet.
+
+## Investigation (2026-11-30)
+
+Hypothesis: the fixture preload at tests/run.test.mjs shortens spawnSync to 2000 ms before the shell records argv or its child PID. A deterministic 3 s delay before that record should produce ENOENT, confirming startup consumes the fixture budget; preserved records before the repair would refute it. Production bounds remain unchanged.
+
+Agent decision (2026-11-30, yolo): keep the regression beside cliVersionLaunch in tests/run.test.mjs, following the updated review and output spec. Why: the helper is local and the review explicitly supersedes the separate-file check. Alternatives: extract a new provider-version-fixtures test file (rejected: adds scope and duplicates fixture setup); raise production deadlines (rejected: does not repair the fixture timer boundary).
+
+Before repair: `node --test --test-name-pattern='CLI version probe timeout-child keeps' tests/run.test.mjs` against parent runtime/fixture (only regression added) failed both Claude and Codex with ENOENT opening version-calls (2 failed, 0 passed). The injected 3 s sleep precedes the argv write; the preload kills at 2 s. This confirms the hypothesis and localizes the loss to the fixture boundary, before publication or teardown.
+
+Repair: let each timeout stand-in start its own 2 s kill timer only after argv and child PID publication. The preload maps that SIGKILL to ETIMEDOUT so the real launcher still takes its timeout reporting and process-group cleanup path. Keep the shared production spawnSync limit unchanged as the outer safety bound; allow 30 s for the enclosing launcher, which includes work beyond that probe.
+
+Agent decision (2026-11-30, yolo): let the shell stand-in own the fixture deadline and translate its SIGKILL to ETIMEDOUT in the existing preload. Why: recording and child-PID publication precede the timer without a new polling process or production API. Alternatives: poll readiness from a worker thread (rejected: adds cross-thread lifecycle and shared-state machinery); retain a fixed spawnSync timeout with more slack (rejected: startup still consumes the fixture budget).
+
+Sibling search: reviewed the Codex capability fixture, documented-capability command, shared version bound and other --version timeout fixtures. Capability uses the shared 15 s limit and already has a real 7 s slow-start regression plus explicit timeout fallback coverage; no sibling retains this 2 s preload. No new found work. The earlier separate-file proposal is superseded by the November 27 review: the new regression remains next to the local launcher fixture, with existing failed/blank, malformed log, retained argv and child-cleanup assertions intact.
+
+## Validation
+
+Parent: 825393d427b264eef5012590e13da2d66d2521ac. Before repair the new named regression failed for both providers on missing argv evidence. After repair AC1 passed all 16 CLI-version cases (96.98 s), including both delayed-start regressions, exact version publication, failed/blank/timeout unknown and wrapper-child cleanup. AC2 passed all 17 selected CLI-version and documented-capability cases (96.33 s). These checks ran concurrently with affected and nested runners, rather than relying on an isolated retry.
+
+Closure is proposed conditional on final-head ci-ok and merge. AC3 stays locally unset; CI supplies suite evidence in the PR body. No production code or probe deadline changed. The regression encodes the durable invariant: a fixture's shortened timeout must follow its startup evidence.
+
+Continuation validation (2026-12-01): retained the previous attempt's repair and rebased it cleanly onto origin/main 4e49d80a99d29753925c20507e8ae0c2a9dda77a. The worktree lock matches this continuation's session. AC1 passed 16 tests (69.51 s), AC2 passed 17 tests (71.74 s), affected tests passed 220 tests, and nested chain-isolation plus capability tests passed 11 tests. No retries or production changes. Local closure remains conditional on CI and merge; AC3 is unset.

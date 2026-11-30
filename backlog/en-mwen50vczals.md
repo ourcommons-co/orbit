@@ -2,7 +2,7 @@
 id: EN-MWEN50VCZALS
 title: "Add an unattended clean-up mode that removes only worktrees no one is in and ends no session"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -14,6 +14,7 @@ created: 2026-11-13
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`orbit wt clean --unattended` removes a clean, merged worktree that no process is in, and keeps, each with its own named blocker: a worktree with an idle interactive agent whose branch has a merged pull request (the manual run would end that session); one with a finished background session; one a live agent holds by path, working or idle; one with any process whose working directory is inside it (a shell, a dev server); one carrying an orbit:launch= lock of any age; and one created less than 15 minutes ago. It ends no process and closes no tab. tests/ops-worktrees.test.mjs proves each row in the test 'unattended clean-up removes only what no one is in'."
     check:
@@ -21,6 +22,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "The unattended run fails closed and stays cheap: it refuses (removing nothing, exit non-zero) when the process probe does not return the sentinel row for the run's own pid, when any live-agent probe fails, or when the base cannot be fetched; it makes no gh call (a stub gh that fails the test if invoked); it fetches the base only when FETCH_HEAD is older than 10 minutes; it removes at most 5 worktrees in one run and reports how many eligible ones remain; it exits 0 at once when another clean-up holds the whole-run lock; and it does nothing when `orbit load check` refuses. The test 'unattended clean-up fails closed and makes no GitHub call' passes."
     check:
@@ -28,6 +30,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: behaviour-test
     text: "With `worktrees.autoClean` false in the project's config, `orbit wt clean --unattended` exits 0 having judged and removed nothing and says the project turned it off; the manual `wt clean` is unaffected. Each unattended run that removed something, kept something that needs the operator, or refused writes one line to the activity log naming the counts and the reason. The test 'unattended clean-up honours the opt-out and logs one line' passes in tests/ops-worktrees.test.mjs, and plugin/lib/config.mjs validates the key: the test 'config accepts worktrees.autoClean and refuses a non-boolean' in tests/config.test.mjs passes."
     check:
@@ -35,6 +38,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC4
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md's WORKTREES section describes the unattended mode: what it removes, every blocker it adds, that it never ends a session, the cap, the opt-out and that an editor whose working directory is elsewhere is invisible to it. Review item: the check pins the flag and the phrase 'never ends a session'; that each blocker is described is reviewed in the pull request. docs/CONFIG.md documents `worktrees.autoClean`, lib/operator-help.mjs lists the flag, and changelog.d/ holds a fragment naming the opt-out."
     check:
@@ -65,6 +69,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+actuals: { model: gpt-6-astra, harness: codex, session: 01a22c9e-5a72-7b43-8087-620393a66438, usage: { input: 115699, cache_read: 3466752, output: 10463 }, context_pct: 53.2 }
 ---
 
 Nothing removes a worktree after an Ops dispatch, a headless dispatch or a drain lands; clean-up is manual because
@@ -156,3 +161,10 @@ Operator decision (2026-11-13): a worktree the automatic clean-up removes is del
 Agent decision (2026-11-13, yolo): the unattended mode fetches the base unless it was fetched in the last 10 minutes, and skips the run when the fetch fails. Why: a design review showed a stale local base is unsafe after a rewritten base, and a drain's end run would otherwise see none of what the drain landed; a git fetch uses no GitHub API allowance. Alternatives: judge against the local ref with no fetch (rejected: unsafe after a rewritten base, and blind to what a drain just landed); fetch on every run (rejected: a launch has just fetched, so it would repeat the same network call).
 
 Source: the seedling idea note of 2026-11-13 (session 6c8f88ba-ee26-47fd-b0c8-1b0bb5bb534d), under initiative EN-MWEN53FDRT8P.
+
+
+Agent decision (2026-11-30, yolo): refresh the strict cwd probe before each removal and refuse omitted other-user processes as well as missing self evidence. Why: a process may enter after the initial snapshot, and a self row alone does not prove cross-user visibility. Alternatives: reuse the initial cwd snapshot throughout (rejected: a wake or newly started shell could be deleted underneath); trust the self row alone (rejected: lsof can silently omit other users).
+
+Agent decision (2026-11-30, yolo): retain the resolved worktrees directory and expose the new switch as worktreesConfig.autoClean, with worktrees.autoClean supported by config get. Why: existing callers consume resolved worktrees as a path. Alternatives: change resolved worktrees into an object (rejected: breaks existing consumers); read raw JSON in the shell (rejected: bypasses shared validation and defaults).
+
+Agent decision (2026-12-01, yolo): use a 10 ms whole-run lock timeout for unattended clean-up. Why: zsh on macOS reports zero-timeout contention as a generic error, while a positive timeout distinguishes a held lock from an actual locking failure. Alternatives: use a zero timeout (rejected: fails the successful-skip contract on macOS); treat every locking error as a skip (rejected: conceals filesystem and lock failures).

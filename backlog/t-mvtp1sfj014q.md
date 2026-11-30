@@ -3,7 +3,7 @@ id: T-MVTP1SFJ014Q
 title: Select tests that directly import experimental modules without coverage routes
 type: BF
 kind: bugfix
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 points: 3
@@ -117,3 +117,8 @@ tests with `literalImports` and `unroutedReads` and subtracting the primary and 
 map still reports exactly these 31 experimental-import pairs across 10 modules. They are the only missing
 direct literal-import pairs outside tests/. Recorded here instead of minting duplicate found work; this
 scan is local evidence, not a CI-red observation. The test-module task leaves these routes to this task.
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+Superseded by retirement of the entire Jev experiment tree and its tests (7c30331, landed in #7). No tracked experiments/jev modules or Jev test readers remain to route. Reopen only for a newly introduced experimental-module selection gap; do not recreate Jev for this task.

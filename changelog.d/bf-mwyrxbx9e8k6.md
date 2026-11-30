@@ -1,0 +1,1 @@
+- Router activation, requalification and upgrade checks preserve full valid build identities; activation and grant stores refuse unsafe control characters or text over 4096 UTF-16 units before use or recording. After `orbit update`, replace invalid metadata and requalify the exact build; there is no validation bypass, and `router.mode: fixed` opts out of automatic routing.

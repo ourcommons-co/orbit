@@ -2,7 +2,7 @@
 id: BF-MWEN52QGNT8O
 title: "Let a sandboxed lane write its state record from inside its worktree"
 type: BF
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: bugfix
@@ -101,3 +101,8 @@ a reused worktree's old file being read as this run's (dispatch continues a task
 Operator decision (2026-11-13): all four pieces are in scope: record a lane's failure on its task when it happens; let clean-up remove provably landed worktrees (clean detached HEAD on the base, dirty changes that match the base); run clean-up automatically; and the small defects found on the way (final.json read once, the hold scan's `-C` pattern, month-old empty run folders reading as live). "Not just drain, could be individually dispatched tasks too": failure recording and automatic clean-up cover Ops and headless dispatches as well as drains. Options considered: leaving automatic clean-up out, since it reverses the documented manual-only rule.
 
 Source: the seedling idea note of 2026-11-13 (session 6c8f88ba-ee26-47fd-b0c8-1b0bb5bb534d), under initiative EN-MWEN53FDRT8P.
+
+
+## Outcome (2026-11-30)
+
+WONTFIX by operator decision of 2026-11-30: no occurrence across 13 Codex drain runs. Reopen if a confined Codex lane again ends without a valid final record; do not infer a current defect from the historical single observation.

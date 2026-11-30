@@ -120,6 +120,24 @@ test('queue stop explains the blocking fact and next step', () => {
   assert.match(plain(render(f)), /resolve the stop/);
 });
 
+test('queue fix distinguishes ready not-queued PRs from other queue issues', () => {
+  const renderQueue = (summary) => {
+    const f = fixture(); f.id = '__for_you_mq__';
+    Object.assign(f.snapshot.items.find(i => i.kind === 'merge-queue'), { level: 'fix', summary });
+    return plain(render(f));
+  };
+  const ready = renderQueue('#42 green, not queued');
+  assert.match(ready, /fix · #42 green, not queued/);
+  assert.match(ready, /Enter opens MERGE QUEUE · inspect and enqueue the ready pull request/);
+  const ejected = renderQueue('#42 ejected from queue');
+  assert.match(ejected, /fix · #42 ejected from queue/);
+  assert.match(ejected, /Enter opens MERGE QUEUE · inspect and resolve the queue issue/);
+  assert.doesNotMatch(ejected, /failing checks|enqueue the ready pull request/);
+  for (const summary of ['#42 failed, not queued', '#42 ejected, not queued', '#42 conflict, not queued', '#42 red, not queued', '#42 error, not queued']) {
+    assert.match(renderQueue(summary), /Enter opens MERGE QUEUE · inspect and resolve the queue issue/, summary);
+  }
+});
+
 test('overview uses cached adapters, ten-cell labels and the injected local clock at the bottom', () => {
   const out = lines(render(fixture(), { height: 40 }));
   assert.equal(out.length, 40);

@@ -504,6 +504,27 @@ for (const mainMode of ['fixed', 'shadow', 'automatic']) for (const localMode of
   });
 }
 
+test('launch and child build comparisons preserve validated identity', async t => {
+  const cases = [
+    { name: 'leading tab cannot match a qualified build', qualified: 'fixture', stdout: '\tfixture\n', routed: false },
+    { name: 'trailing tab cannot match a qualified build', qualified: 'fixture', stdout: 'fixture\t\n', routed: false },
+    ...[' fixture ', 'x'.repeat(4096)].map(build => ({ name: `exact valid identity (${build.length} units)`, qualified: build, stdout: build + '\n', routed: true })),
+    ...['fixture\x85', 'fixture\u202e', 'fixture\ud800', 'x'.repeat(4200)].map((build, i) => ({ name: `unsafe matching authority ${i}`, qualified: build, stdout: build + '\n', routed: false })),
+    { name: 'spaces do not match an unspaced identity', qualified: 'fixture', stdout: ' fixture \n', routed: false },
+    { name: 'failed probe ignores matching stdout', qualified: 'fixture', stdout: 'fixture\n', status: 1, routed: false },
+    { name: 'missing executable', qualified: 'fixture', stdout: null, status: null, routed: false },
+  ];
+  for (const c of cases) await t.test(c.name, () => {
+    const r = siteRoute({ config: { router: { mode: 'automatic' } }, fixed: FIXED,
+      decision: decided(FABLE), gates: PASS, assignmentFile: '/tmp/fixture-assignment.json',
+      activation: { builds: { claude: c.qualified } },
+      probe: () => ({ status: Object.hasOwn(c, 'status') ? c.status : 0, stdout: c.stdout }) });
+    assert.equal(r.routed, c.routed);
+    if (c.routed) assert.deepEqual(r.executed, FABLE);
+    else assert.deepEqual([r.executed, r.args, r.env, r.assignment], [FIXED, [], {}, null]);
+  });
+});
+
 test('build drift or a missing executable restores the original fixed launch before paid or cross-harness admission', () => {
   for (const choice of [FABLE, { harness: 'codex', provider: 'deepseek', model: 'deepseek-flash', effort: 'low' }]) {
     for (const observed of [{ status: 0, stdout: 'changed' }, { status: null, stdout: null }]) {
@@ -553,6 +574,7 @@ function assertMirrorLaunch(root, site, mode) {
 for (const [mode, build] of [
   ['fixed', MIRROR_VERSION], ['shadow', MIRROR_VERSION], ['automatic', MIRROR_VERSION],
   ['automatic', 'mirror 0.1.2'], ['automatic', null],
+  ['automatic', '\t' + MIRROR_VERSION], ['automatic', MIRROR_VERSION + '\t'],
 ]) {
   const refused = mode === 'automatic' && build !== MIRROR_VERSION;
   const scenario = `${mode}, ${build ?? 'unobservable version'}`;

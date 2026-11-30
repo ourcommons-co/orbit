@@ -14,9 +14,9 @@ origin: { by: operator }
 acceptance_criteria:
   - id: AC1
     covers: docs-accurate
-    text: "Review item: docs/research/huggingface-cli.md has a Touchpoints section naming each place Orbit already uses Hugging Face (ops/design_map_setup.mjs and ops/design_map_confined.mjs for the design-map sentence-transformers models, plugin/lib/config.mjs for the cross-encoder reranker id, workers/aristotle-kokoro/model-files.json for the Kokoro ONNX files, and the open-weight door in docs/BATCH.md) with what each does today; an Options section that weighs the hf CLI, the hf-cli skill, the Hugging Face MCP server, huggingface_hub and @huggingface/transformers, each with its benefit tied to a named touchpoint or flow, its cost (install footprint and runtime dependency, context cost per session, maintenance and staleness, secret handling, keeping Orbit general) and whether the claim was probed or read from docs; and a Verdict section. Its substance is reviewed in the pull request; the check proves the structure."
+    text: "Review item: docs/research/huggingface-cli.md has a Touchpoints section naming each place Orbit already uses Hugging Face (plugin/lib/config.mjs for retained model-id configuration (distinguishing it from retired design-map runtime), workers/aristotle-kokoro/model-files.json for the Kokoro ONNX files, and the open-weight door in docs/BATCH.md) with what each does today; an Options section that weighs the hf CLI, the hf-cli skill, the Hugging Face MCP server, huggingface_hub and @huggingface/transformers, each with its benefit tied to a named touchpoint or flow, its cost (install footprint and runtime dependency, context cost per session, maintenance and staleness, secret handling, keeping Orbit general) and whether the claim was probed or read from docs; and a Verdict section. Its substance is reviewed in the pull request; the check proves the structure."
     check:
-      command: "f=docs/research/huggingface-cli.md; test -f $f && grep -q '^## Touchpoints' $f && grep -q '^## Probe' $f && grep -q '^## Options' $f && grep -q '^## Verdict' $f && for t in design_map_setup.mjs design_map_confined.mjs plugin/lib/config.mjs model-files.json 'open-weight door' 'hf-cli skill' 'MCP server' huggingface_hub @huggingface/transformers; do grep -qF \"$t\" $f || exit 1; done"
+      command: "f=docs/research/huggingface-cli.md; test -f $f && grep -q '^## Touchpoints' $f && grep -q '^## Probe' $f && grep -q '^## Options' $f && grep -q '^## Verdict' $f && for t in plugin/lib/config.mjs model-files.json 'open-weight door' 'hf-cli skill' 'MCP server' huggingface_hub @huggingface/transformers; do grep -qF \"$t\" $f || exit 1; done"
       expected_exit: 0
   - id: AC2
     covers: docs-accurate
@@ -44,8 +44,6 @@ acceptance_criteria:
       expected_exit: 0
 spec:
   inputs:
-    - { kind: path, ref: ops/design_map_setup.mjs }
-    - { kind: path, ref: ops/design_map_confined.mjs }
     - { kind: path, ref: plugin/lib/config.mjs }
     - { kind: path, ref: workers/aristotle-kokoro/model-files.json }
     - { kind: doc, ref: docs/research/model-intake-harnesses.md }
@@ -135,3 +133,8 @@ Agent decision (2026-11-01): the verdict note lives at docs/research/huggingface
 - tests/scan.test.mjs passes on the note, the probe script and its output.
 - Every check fails before the work, because none of the files exist yet. AC4's scan half passes on its own, but its
   README grep fails until the index line is added.
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Do not recreate retired subsystems to satisfy historical examples.

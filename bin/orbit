@@ -20,7 +20,7 @@
 #   orbit load salvage [--json | --ask | --kill <pid>...]   list or end processes burning CPU in deleted folders
 #   orbit aristotle [--codex] [--dry-run] [--brake <manifest>] | qualify | finish | stop ...   the teaching session (docs/ARISTOTLE.md)
 #   orbit ui-design preflight|scope|handoff|brief|smoke ...   Refero and Claude Design in UI flows (docs/UI-DESIGN.md)
-#   orbit wt clean [-n]                       wt clean from any shell, a headless one too (docs/OPS-MENU.md)
+#   orbit wt clean [-n] [--unattended]                       wt clean from any shell, a headless one too (docs/OPS-MENU.md)
 #   orbit wt claim <path>                     operator recovery for the current Claude session
 #   orbit dispatch <task-id> --headless --provider claude|codex|mirror|auto [--note <file>] [--outside-program]   Ops' dispatch with no terminal
 #   orbit dispatch <task-id> --headless --provider antigravity --profile <id>   a pinned Gemini 4 turn
@@ -130,7 +130,7 @@ case "$cmd" in
   einstein) exec node "$ORBIT_HOME/ops/einstein.mjs" "$@" ;;
   aristotle) exec node "$ORBIT_HOME/ops/aristotle.mjs" "$@" ;;
   # Shell helpers for a session without Orbit's zsh lines (a supervisor's Bash or Claude's ! shell).
-  wt) [[ "${1:-}" = clean || "${1:-}" = claim || "${1:-}" = footprint ]] || { echo "usage: orbit wt clean [-n] | claim <path> | footprint [--json] [<worktree>...]" >&2; exit 2; }; exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && wt "$@"' orbit-wt "$@" ;;
+  wt) [[ "${1:-}" = clean || "${1:-}" = claim || "${1:-}" = footprint || "${1:-}" = archive || "${1:-}" = drop ]] || { echo "usage: orbit wt clean [-n] [--unattended] | archive <path>|list | drop <path> | claim <path> | footprint [--json] [<worktree>...]" >&2; exit 2; }; exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && wt "$@"' orbit-wt "$@" ;;
   # Headless dispatch (docs/OPS-MENU.md): the shell layer's _task_headless does what Ops' dispatch does, then
   # ops/dispatch_headless.mjs starts and logs the session; status reads the logs back.
   dispatch)

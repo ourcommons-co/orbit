@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checklist, hygieneStep } from '../lib/hygiene.mjs';
@@ -19,7 +19,7 @@ function fixture(t, { tmutilFails = false } = {}) {
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const home = join(base, 'home'), main = join(base, 'demo');
   mkdirSync(home); mkdirSync(main);
-  const env = { ...withoutOrbitEnv(), HOME: home, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(home, '.gitconfig') };
+  const env = { ...withoutOrbitEnv(), HOME: home, ORBIT_WATCHMAN: join(base, 'absent-watchman'), GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(home, '.gitconfig') };
   writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\n\tname = Ops Test\n\temail = ops@example.invalid\n');
   const git = (...a) => { const r = spawnExited('git', ['-C', main, ...a], { env, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   writeFileSync(join(main, '.gitignore'), '.orbit/\n.claude/worktrees/\n');
@@ -41,7 +41,7 @@ function fixture(t, { tmutilFails = false } = {}) {
   const folders = [`${main}-wt`, join(main, '.claude', 'worktrees'), join(home, '.cache', 'wt-trash')];
   const step = (opts = {}) => hygieneStep({ mains: [main], env, home, run, platform: 'darwin', ...opts });
   const config = (key) => spawnSync('git', ['-C', main, 'config', '--get', key], { env, encoding: 'utf8' }).stdout.trim();
-  return { base, home, main, env, calls, excluded, folders, step, config };
+  return { base, home, main, env, calls, excluded, folders, step, config, git };
 }
 
 const tilde = (fx, p) => p.replace(`${fx.home}/`, '~/');
@@ -146,4 +146,89 @@ test('hygiene: a folder inside a checkout that does not ignore it gets no marker
   assert.ok(steps.some((s) => s.status === 'ok' && s.detail === `${claude}: no .metadata_never_index: git would see it there (Spotlight, best effort; the checklist covers the folder)`), JSON.stringify(steps, null, 2));
   assert.ok(!existsSync(join(fx.folders[1], '.metadata_never_index')));
   assert.ok(fx.excluded.has(fx.folders[1]), 'Time Machine still excludes it');
+});
+
+function watchmanFixture(t) {
+  const fx = fixture(t);
+  const log = join(fx.base, 'watchman-calls');
+  fx.env.ORBIT_WATCHMAN = join(fx.base, 'watchman');
+  writeFileSync(fx.env.ORBIT_WATCHMAN, `#!${process.execPath}\nrequire('fs').appendFileSync(${JSON.stringify(log)}, process.argv.slice(2).join(' ') + '\\n');\n`);
+  chmodSync(fx.env.ORBIT_WATCHMAN, 0o755);
+  const worktree = (folder) => fx.git('worktree', 'add', '--detach', join(folder, 'unit'));
+  const notes = (opts = {}) => {
+    const result = report(fx.step({ platform: 'linux', ...opts }));
+    assert.equal(result.code, opts.check ? 2 : 0, result.text);
+    return result.text.split('\n').filter((line) => /watchman:/.test(line));
+  };
+  return { ...fx, log, worktree, notes };
+}
+
+test('hygiene: an unignored worktree folder inside the main checkout gets one watchman note', (t) => {
+  const fx = watchmanFixture(t);
+  fx.worktree(fx.folders[1]);
+  const custom = join(fx.main, 'local-trees');
+  adoptFixture(fx.main, { backlog: false, chain: false, extra: { paths: { worktrees: custom } } });
+  fx.worktree(custom);
+  for (const config of [null, { ignore_dirs: ['other', '.claude/worktrees-other'] }]) {
+    if (config) writeFileSync(join(fx.main, '.watchmanconfig'), JSON.stringify(config));
+    const notes = fx.notes();
+    assert.equal(notes.length, 1);
+    for (const folder of [fx.folders[1], custom]) assert.ok(notes[0].includes(folder));
+    assert.match(notes[0], /note\s+hygiene/);
+    assert.match(notes[0], /ignore_dirs/);
+    assert.match(notes[0], /test clients with watchman off/);
+    assert.match(notes[0], /nested worktree can see no files/);
+    assert.ok(notes[0].includes(`watchman watch-del ${JSON.stringify(fx.main)}`));
+    assert.match(notes[0], /re-add the watch.*only when a watch starts/);
+  }
+});
+
+test('hygiene: no watchman note when ignored, empty, outside the checkout or watchman absent', (t) => {
+  const fx = watchmanFixture(t);
+  fx.worktree(fx.folders[0]); // default sibling is outside, even with a real worktree
+  assert.deepEqual(fx.notes(), []); // missing nested folder
+  mkdirSync(fx.folders[1], { recursive: true });
+  assert.deepEqual(fx.notes(), []); // empty
+  writeFileSync(join(fx.folders[1], '.metadata_never_index'), '');
+  mkdirSync(join(fx.folders[1], 'ordinary'));
+  mkdirSync(join(fx.folders[1], 'ordinary', '.git')); // a git directory is not a linked worktree
+  assert.deepEqual(fx.notes(), []);
+  fx.worktree(fx.folders[1]);
+  for (const ignored of ['.claude/worktrees', '.claude', './.claude/worktrees/']) {
+    writeFileSync(join(fx.main, '.watchmanconfig'), JSON.stringify({ ignore_dirs: [ignored] }));
+    assert.deepEqual(fx.notes(), []);
+  }
+  rmSync(join(fx.main, '.watchmanconfig'));
+  fx.env.ORBIT_WATCHMAN = join(fx.base, 'absent');
+  assert.deepEqual(fx.notes(), []);
+});
+
+test('hygiene: malformed or unreadable watchman config is advisory and never throws', (t) => {
+  const fx = watchmanFixture(t);
+  fx.worktree(fx.folders[1]);
+  const path = join(fx.main, '.watchmanconfig');
+  for (const text of ['{broken', 'null', '{"ignore_dirs":".claude"}', '{"ignore_dirs":[7]}']) {
+    writeFileSync(path, text);
+    const notes = fx.notes();
+    assert.equal(notes.length, 1);
+    assert.match(notes[0], /cannot read or malformed \.watchmanconfig/);
+  }
+  rmSync(path);
+  mkdirSync(path); // deterministic read failure, including when tests run as root
+  assert.match(fx.notes()[0], /cannot read or malformed \.watchmanconfig/);
+});
+
+test('hygiene: the watchman check writes no .watchmanconfig and runs no watchman command', (t) => {
+  const fx = watchmanFixture(t);
+  fx.worktree(fx.folders[1]);
+  for (const check of [true, false]) {
+    assert.equal(fx.notes({ check }).length, 1);
+    assert.ok(!existsSync(join(fx.main, '.watchmanconfig')));
+    assert.ok(!existsSync(fx.log), 'watchman executable was never invoked');
+  }
+  fx.env.PATH = `${fx.base}:${fx.env.PATH}`;
+  fx.env.ORBIT_WATCHMAN = 'watchman';
+  assert.equal(fx.notes().length, 1, 'finds a command on PATH without invoking it');
+  assert.ok(!existsSync(fx.log));
+  assert.deepEqual(fx.notes({ skip: true }), []);
 });

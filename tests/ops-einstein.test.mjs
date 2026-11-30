@@ -7,7 +7,10 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { dirname, join, relative as relative_ } from 'node:path';
 import { stringify } from 'yaml';
-import { adoptFixture } from './helpers/ops-fixture.mjs';
+import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
+import { setTimeout as delay } from 'node:timers/promises';
+import { landingPaths } from '../ops/seedling_land.mjs';
+import { switchFile } from '../plugin/lib/autonomy.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { create, originErrors } from '../ops/backlog_cli.mjs';
 import { parseProposals, countOpenProposals } from '../ops/einstein_pool.mjs';
@@ -16,6 +19,7 @@ import { launch, backlogWorktree } from '../ops/brainstorm.mjs';
 import { readSeedling, writeSeedlingHeader, recordSeedlingSession } from '../ops/seedling.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
+import { endGroups } from './helpers/owned-processes.mjs';
 
 const OPS = join(import.meta.dirname, '..', 'ops');
 const view = await import('../ops/einstein_view.mjs').catch(() => ({}));
@@ -26,7 +30,11 @@ const problem = (id, lens = 'verification-gaps', extra = {}) => ({ id, title: `P
 const markdown = (run, problems) => `---\n${stringify({ run, lenses: ['verification-gaps', 'toil'], why: 'fixture coverage' })}---\n# Proposals\n\n## Scan\nFixture scan.\n\n## Problems\n${problems.length ? '```yaml\n' + stringify(problems) + '```\n' : 'No recommendations\n'}\n## Refutations\nNone.\n\n## Socrates\nReviewed once.\n`;
 function fixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'ops-einstein-')));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const cleanup = [];
+  t.after(async () => {
+    for (const finish of cleanup.reverse()) await finish();
+    rmSync(root, { recursive: true, force: true });
+  });
   const main = join(root, 'main'), ideas = join(root, 'ideas'), state = join(root, 'state', 'einstein'), home = join(root, 'home');
   mkdirSync(join(main, 'bin'), { recursive: true }); mkdirSync(ideas); mkdirSync(state, { recursive: true }); mkdirSync(home);
   const env = { ...hermeticEnv(), FORCE_COLOR: undefined, HOME: home, ORBIT_IDEAS: ideas, ORBIT_STATE_DIR: dirname(state), GIT_CONFIG_GLOBAL: join(home, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
@@ -42,7 +50,7 @@ function fixture(t) {
   const put = (run, problems) => { const note = join(pool, run, 'PROPOSALS.md'); mkdirSync(dirname(note), { recursive: true }); writeFileSync(note, markdown(run, problems)); return note; };
   const note = put(RUN, [problem('P1'), problem('P2','toil'), problem('P3')]);
   const bwt = backlogWorktree({ main, root: join(root,'trees'), topic: `Einstein ${RUN}`, base: 'staging', backlog: { cli: 'bin/backlog', dir: 'backlog' } });
-  return { root, main, ideas, state, env, pool, note, put, bwt, git };
+  return { root, main, ideas, state, env, pool, note, put, bwt, git, cleanup };
 }
 function prepare(options) {
   const receipt = qualify.prepareQualification(options);
@@ -196,7 +204,7 @@ _ops_einstein_qualify '${RUN}'`],{env:{...f.env,OPS_DIR:OPS,ORBIT_MAIN:f.main,OR
   assert.ok(command.includes(f.note)); assert.ok(command.includes(f.bwt.worktree)); assert.match(command,/--strict-mcp-config/);
   assert.match(command,/einstein_qualify\.mjs/); assert.match(command,/one open proposal at a time/);
   assert.equal(parseProposals(readFileSync(f.note,'utf8')).run,RUN);
-  assert.equal(readdirSync(join(f.state,'qualifications')).length,1);
+  assert.equal(readdirSync(join(f.state,'qualifications')).filter(p => p.endsWith('.json')).length,1);
   // Both host steps follow the agent, even on failure, and neither replaces its exit status.
   const order=join(f.root,'host-order');
   const executed=spawnExited('zsh',['-f','-c',`
@@ -482,4 +490,173 @@ test('mixed pool still reports corrupt run ledger and filesystem read errors', t
   rmSync(join(f.state, 'runs.jsonl')); rmSync(note); mkdirSync(note);
   assert.throws(() => view.readEinsteinSnapshot({ main: f.main, env: f.env }), /EISDIR|directory/i);
   assert.throws(() => countOpenProposals(f.pool, f.state), /EISDIR|directory/i);
+});
+
+
+async function qualificationUntil(predicate, description) {
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await delay(20);
+  }
+  assert.fail(`timed out: ${description}`);
+}
+
+// Run the generated command, including the real host import and landing. Only the model and GitHub
+// are stand-ins. A git process boundary inside mintTree pauses the import without replacing its code.
+async function qualificationTab(t, { yolo = true, invalid = null, hangup = true } = {}) {
+  const f = fixture(t), bin = join(f.root, 'host-bin'); mkdirSync(bin);
+  const env = { ...withoutOrbitEnv(f.env), ORBIT_STATE_DIR: dirname(f.state),
+    XDG_CONFIG_HOME: join(f.root, 'config'), PATH: `${bin}:${f.env.PATH}` };
+  const configFile = join(f.main, '.orbit/config.json');
+  const config = JSON.parse(readFileSync(configFile, 'utf8'));
+  config.yolo = { migrations: 'none' };
+  writeFileSync(configFile, JSON.stringify(config));
+  if (yolo) {
+    const file = switchFile(env); mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ [f.main]: { since: '2026-11-30' } }));
+  }
+  const generated = spawnExited(process.execPath, [join(OPS, 'brainstorm.mjs'), 'command', 'claude',
+    '--topic', 'Einstein', '--dir', f.main, '--main', f.main, '--wt', join(f.root, 'trees'),
+    '--sha', f.git('-C', f.main, 'rev-parse', 'HEAD'), '--ideas', f.ideas, '--note', f.note,
+    '--backlog-wt', f.bwt.worktree, '--einstein-run', RUN], { env, encoding: 'utf8' });
+  assert.equal(generated.status, 0, generated.stderr);
+  const command = generated.stdout.trimEnd().split('\n').slice(2).join('\n');
+  const receipt = readSeedling({ note: f.note, ideas: f.ideas, main: f.main }).launch;
+  const receiptFile = join(f.state, 'qualifications', `${receipt}.json`);
+  const taskId = 'RS-123456789ABC';
+  writeFileSync(join(f.bwt.dir, 'rs-123456789abc.md'), `---\n${stringify({ id: taskId, title: 'Research qualified input',
+    status: 'TODO', owner: 'agent', stream: 'implement', points: 1, depends_on: [],
+    origin: { by: 'agent', via: 'einstein', note: f.note, run: RUN } })}---\n\nA qualified research task.\n`);
+  writeProposals(f, [problem('P1', 'verification-gaps', { verdict: `graduated: ${taskId}` }),
+    problem('P2', 'toil', { verdict: 'parked: later' }), problem('P3', 'verification-gaps', { verdict: 'rejected: duplicate' })]);
+  writeFileSync(join(f.bwt.dir, 'README.md'), 'Backlog with qualified proposals\n');
+  if (invalid === 'malformed') writeFileSync(receiptFile, '{bad json');
+  if (invalid === 'mismatched') {
+    const saved = JSON.parse(readFileSync(receiptFile, 'utf8'));
+    writeFileSync(receiptFile, JSON.stringify({ ...saved, main: join(f.root, 'another-project') }));
+  }
+  if (invalid === 'provenance') {
+    const task = create({ root: f.bwt.worktree, dir: f.bwt.dir, rel: 'backlog' },
+      { title: 'Unrelated research', type: 'RS', origin: { by: 'operator', via: 'seedling', note: f.note } });
+    writeProposals(f, [problem('P1', 'verification-gaps', { verdict: `graduated: ${task.id}` })]);
+  }
+  const ready = join(f.root, 'import-ready'), release = join(f.root, 'import-release');
+  const preload = join(f.root, 'import-boundary.cjs');
+  // Set a marker only in the actual qualification process, never the command generator or landing.
+  writeFileSync(preload, `if (process.argv[1]?.endsWith('/einstein_qualify.mjs') && !process.argv.includes('--detached')) {
+    process.env.QUALIFICATION_PID = String(process.pid);
+  }\n`);
+  const realGit = spawnExited('sh', ['-c', 'command -v git'], { env: f.env, encoding: 'utf8' }).stdout.trim();
+  writeFileSync(join(bin, 'git'), `#!/bin/sh
+if [ -n "$QUALIFICATION_PID" ] && [ "$3" = worktree ]; then
+  echo "$QUALIFICATION_PID" > "$IMPORT_READY.tmp"
+  mv "$IMPORT_READY.tmp" "$IMPORT_READY"
+  count=0; deadline=1500
+  while [ ! -f "$IMPORT_RELEASE" ]; do
+    [ "$count" -lt "$deadline" ] || exit 98
+    count=$((count + 1)); sleep 0.02
+  done
+fi
+exec '${realGit}' "$@"
+`); chmodSync(join(bin, 'git'), 0o755);
+  // Malformed receipts fail before Git. Pause the real Node process at its entry boundary instead.
+  if (invalid === 'malformed' || invalid === 'mismatched') writeFileSync(preload, `const fs = require('node:fs');
+if (process.argv[1]?.endsWith('/einstein_qualify.mjs') && !process.argv.includes('--detached')) {
+  fs.writeFileSync(process.env.IMPORT_READY + '.tmp', String(process.pid));
+  fs.renameSync(process.env.IMPORT_READY + '.tmp', process.env.IMPORT_READY);
+  const deadline = Date.now() + 15000;
+  while (!fs.existsSync(process.env.IMPORT_RELEASE)) {
+    if (Date.now() > deadline) throw new Error('import boundary timed out');
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  }
+}\n`);
+  const ghCalls = join(f.root, 'gh-calls');
+  writeFileSync(join(bin, 'gh'), `#!${process.execPath}
+const fs = require('node:fs'), args = process.argv.slice(2);
+fs.appendFileSync(process.env.GH_CALLS, args.join(' ') + '\\n');
+// A deliberate lookup refusal stops the real landing worker before any network contact.
+console.error('fixture GitHub lookup refused'); process.exit(1);
+`); chmodSync(join(bin, 'gh'), 0o755);
+  const child = spawn('zsh', ['-f', '-c', `claude() { return 23; }; ${command}`], {
+    cwd: f.main, detached: true, stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...env, NODE_OPTIONS: `--require=${preload}`, IMPORT_READY: ready, IMPORT_RELEASE: release, GH_CALLS: ghCalls },
+  });
+  let output = '', closed = false, answered = false;
+  child.stdout.on('data', b => { output += b; }); child.stderr.on('data', b => { output += b; });
+  child.on('error', e => { output += e.message; }); child.on('close', () => { closed = true; });
+  child.stdin.on('error', () => {});
+  let importPid;
+  const statusFile = landingPaths(f.main, f.bwt.worktree, dirname(f.state)).status;
+  const status = () => existsSync(statusFile) ? JSON.parse(readFileSync(statusFile, 'utf8')) : null; // safety-allow: landing journal publishes whole records by atomic rename
+  f.cleanup.push(async () => {
+    writeFileSync(release, 'release');
+    await endGroups([child.pid, importPid, status()?.pid].filter(pid => Number.isSafeInteger(pid) && pid > 0));
+  });
+  await qualificationUntil(() => existsSync(ready), `import boundary: ${output}`);
+  importPid = Number(readFileSync(ready, 'utf8'));
+  if (hangup) {
+    process.kill(-child.pid, 'SIGHUP');
+    child.stdin.destroy(); child.stdout.destroy(); child.stderr.destroy();
+  }
+  writeFileSync(release, 'release');
+  await qualificationUntil(() => {
+    const record = status();
+    if (!hangup && !answered && output.includes('[y/N]')) { answered = true; child.stdin.write('y\n'); }
+    if (record && ['declined', 'failed', 'unchanged'].includes(record.state)) return true;
+    return false;
+  }, `host completion: ${output}`);
+  if (!hangup) await qualificationUntil(() => closed, 'open-tab command exits');
+  return { f, receipt, receiptFile, status: status(), ghCalls, child, output: () => output };
+}
+
+test('qualification import hangup: yolo keeps verdicts exactly once and starts backlog landing', { skip: NO_ZSH }, async t => {
+  const r = await qualificationTab(t);
+  assert.equal(JSON.parse(readFileSync(r.receiptFile, 'utf8')).completed, true, 'host receipt completes after group SIGHUP');
+  const verdicts = JSON.parse(readFileSync(join(r.f.state, 'verdicts.json'), 'utf8'));
+  assert.deepEqual(verdicts, [
+    { run: RUN, proposal: 'P2', verdict: 'parked', reason: 'later' },
+    { run: RUN, proposal: 'P3', verdict: 'rejected', reason: 'duplicate' },
+  ]);
+  assert.equal(qualify.finishQualification({ main: r.f.main, ideas: r.f.ideas, state: r.f.state, receipt: r.receipt }), 3);
+  assert.deepEqual(JSON.parse(readFileSync(join(r.f.state, 'qualified.json'), 'utf8')),
+    [{ run: RUN, proposal: 'P1', task: 'RS-123456789ABC' }]);
+  assert.deepEqual(JSON.parse(readFileSync(join(r.f.state, 'verdicts.json'), 'utf8')), verdicts, 'replay records no duplicates');
+  assert.equal(r.status.yolo, true);
+  assert.equal(r.status.state, 'failed');
+  assert.match(readFileSync(r.status.log, 'utf8'), /Seedling: landing 1 tasks/);
+  assert.match(readFileSync(r.ghCalls, 'utf8'), /repo view/, 'landing reaches the GitHub process boundary');
+  assert.match(readFileSync(r.receiptFile.replace(/\.json$/, '.log'), 'utf8'), /EINSTEIN: recorded 3 qualification verdicts/);
+});
+
+test('qualification import hangup: non-yolo records decline and keeps imported verdicts', { skip: NO_ZSH }, async t => {
+  const r = await qualificationTab(t, { yolo: false });
+  assert.equal(JSON.parse(readFileSync(r.receiptFile, 'utf8')).completed, true);
+  assert.equal(JSON.parse(readFileSync(join(r.f.state, 'verdicts.json'), 'utf8')).length, 2);
+  assert.equal(r.status?.state, 'declined');
+  assert.match(readFileSync(r.status.log, 'utf8'), /landing declined/);
+  assert.equal(existsSync(r.ghCalls), false);
+  assert.match(r.f.git('-C', r.f.bwt.worktree, 'diff', '--', 'backlog/README.md'), /qualified proposals/);
+});
+
+test('qualification import hangup: malformed receipts, mismatches and invalid provenance still refuse', { skip: NO_ZSH }, async t => {
+  for (const invalid of ['malformed', 'mismatched', 'provenance']) await t.test(invalid, async t => {
+    const r = await qualificationTab(t, { yolo: false, invalid });
+    assert.equal(existsSync(join(r.f.state, 'qualified.json')), false);
+    assert.equal(existsSync(join(r.f.state, 'verdicts.json')), false);
+    assert.equal(r.status?.state, 'declined', 'refusal still reaches the existing landing consent boundary');
+    assert.match(readFileSync(r.receiptFile.replace(/\.json$/, '.log'), 'utf8'), /EINSTEIN qualification:/);
+    assert.equal(existsSync(r.ghCalls), false);
+  });
+});
+
+
+test('qualification import hangup: an open tab retains explicit consent and agent exit status', { skip: NO_ZSH }, async t => {
+  const r = await qualificationTab(t, { yolo: false, hangup: false });
+  assert.equal(r.child.exitCode, 23, r.output());
+  assert.match(r.output(), /EINSTEIN: recorded 3 qualification verdicts/);
+  assert.match(r.output(), /\[y\/N\]/);
+  assert.equal(r.status.yolo, false);
+  assert.equal(r.status.state, 'failed', 'explicit yes reaches the fixture GitHub refusal');
+  assert.match(readFileSync(r.status.log, 'utf8'), /Seedling: landing 1 tasks/);
 });

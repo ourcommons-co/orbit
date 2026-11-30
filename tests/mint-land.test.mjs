@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -9,7 +9,7 @@ import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { endGroups } from './helpers/owned-processes.mjs';
-import { stampDraft } from '../ops/mint_land.mjs';
+import { mintPaths, stampDraft } from '../ops/mint_land.mjs';
 import { parseTask } from '../ops/backlog_cli.mjs';
 
 const CLI = join(import.meta.dirname, '../bin/orbit');
@@ -44,7 +44,7 @@ acceptance_criteria:
 ---
 A complete task MINT-ID, with output mint-id.md.
 `;
-function fixture(t, { yolo = false, authority = 'agents', ignored = true, preflight = [], required = false, method = 'merge' } = {}) {
+function fixture(t, { yolo = false, authority = 'agents', ignored = true, preflight = [], required = false, method = 'merge', backlogLink = false } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'mint-land-')));
   const home = join(root, 'home'), main = join(home, 'project'), bin = join(root, 'bin');
   for (const path of [home, main, bin]) mkdirSync(path, { recursive: true });
@@ -64,6 +64,12 @@ function fixture(t, { yolo = false, authority = 'agents', ignored = true, prefli
   } });
   mkdirSync(join(main, 'ops')); writeFileSync(join(main, 'ops/backlog_cli.mjs'), '// built-in marker\n');
   writeFileSync(join(main, 'fixture.txt'), 'fixture\n');
+  if (backlogLink) {
+    mkdirSync(join(main, 'tasks'), { recursive: true });
+    writeFileSync(join(main, 'tasks/.gitkeep'), '');
+    rmSync(join(main, 'backlog'), { recursive: true });
+    symlinkSync('tasks', join(main, 'backlog'));
+  }
   if (ignored) writeFileSync(join(main, '.gitignore'), '.orbit/mint-worktrees/\n');
   git('init', '-q', '-b', 'staging'); hermeticGit(main); git('add', '.'); git('commit', '-qm', 'base');
   const origin = join(root, 'origin.git'); git('init', '-q', '--bare', origin); hermeticGit(origin);
@@ -90,6 +96,7 @@ ${barrier}
 const r = cp.spawnSync(${JSON.stringify(realGit)}, a, { stdio: 'inherit' });
 if (r.status === 0) {
   if (a.includes('worktree') && a.includes('add')) pause('cut');
+  if (a[0] === 'ls-files' && a.includes('--others')) pause('task');
   if (a[0] === 'commit') pause('commit');
   if (a[0] === 'push') pause('push');
 }
@@ -146,6 +153,105 @@ test('stampDraft replaces own-id placeholders throughout the task and overrides 
   for (const [key, value] of Object.entries(stamps)) assert.deepEqual(fm[key], value);
   assert.equal(fm.title, 'Finished task'); assert.match(body, /NF-123456789ABC.*nf-123456789abc.md/);
   assert.throws(() => stampDraft('bad', stamps), /invalid draft/);
+});
+
+test('mint through a backlog symlink publishes exactly the canonical task', t => {
+  const fx = fixture(t, { backlogLink: true }), draft = readFileSync(fx.draft, 'utf8');
+  ok(fx.run());
+  const a = fx.receipt(), file = `tasks/${a.id.toLowerCase()}.md`;
+  assert.equal(fx.git('diff', '--name-status', 'origin/staging', `origin/${a.branch}`), `A\t${file}`);
+  assert.equal(fx.git('show', `origin/${a.branch}:${file}`), stampDraft(draft, a.stamps).trimEnd());
+  assert.equal(fx.git('show', `origin/${a.branch}:backlog`), 'tasks');
+  assert.equal(fx.calls().filter(c => c.argv[1] === 'create').length, 1);
+  assert.equal(fx.remote().pr.number, 42);
+  fx.clean();
+});
+
+for (const step of ['task', 'commit']) test(`mint through a backlog symlink recovers the allocation journal gap at ${step}`, async t => {
+  const fx = fixture(t, { backlogLink: true }), child = fx.start(step);
+  await paused(fx); await endGroups([child.pid]);
+  const a = fx.receipt(), incomplete = { ...a };
+  // Simulate the allocated file reaching disk before its identity reaches the journal.
+  for (const key of ['id', 'file', 'stamps']) delete incomplete[key];
+  writeFileSync(mintPaths(fx.main, fx.draft, fx.env.ORBIT_STATE_DIR).status, JSON.stringify(incomplete));
+  const refs = fx.git('ls-remote', 'origin');
+  assert.deepEqual(fx.calls().filter(c => ['create', 'edit', 'merge'].includes(c.argv[1])), []);
+  assert.equal(refs, fx.git('ls-remote', 'origin', 'refs/heads/staging'));
+  ok(fx.run());
+  const b = fx.receipt();
+  assert.equal(b.id, a.id); assert.equal(b.branch, a.branch); assert.deepEqual(b.stamps, a.stamps);
+  assert.equal(fx.git('rev-list', '--count', `origin/staging..${b.branch}`), '1');
+  assert.equal(fx.git('diff', '--name-status', 'origin/staging', `origin/${b.branch}`), `A\ttasks/${a.id.toLowerCase()}.md`);
+  assert.equal(fx.git('show', `origin/${b.branch}:tasks/${a.id.toLowerCase()}.md`), stampDraft(source(), a.stamps).trimEnd());
+  assert.equal(fx.calls().filter(c => c.argv[1] === 'create').length, 1);
+  fx.clean();
+});
+
+for (const step of ['cut', 'push', 'pr']) test(`mint through a backlog symlink resumes after ${step}`, async t => {
+  const fx = fixture(t, { backlogLink: true }), child = fx.start(step);
+  await paused(fx); await endGroups([child.pid]);
+  const branch = fx.branches()[0], before = fx.receipt();
+  ok(fx.run()); const a = fx.receipt();
+  assert.equal(a.branch, branch);
+  if (before.id) assert.equal(a.id, before.id);
+  assert.equal(fx.git('rev-list', '--count', `origin/staging..${branch}`), '1');
+  assert.equal(fx.git('diff', '--name-status', 'origin/staging', `origin/${branch}`), `A\ttasks/${a.id.toLowerCase()}.md`);
+  assert.equal(fx.calls().filter(c => c.argv[1] === 'create').length, 1);
+  fx.clean();
+});
+
+test('mint through a backlog symlink refuses extra changes before publication', t => {
+  const fx = fixture(t, { backlogLink: true, preflight: [{ name: 'extra change', run: 'mkdir tasks-extra; echo extra > tasks-extra/other.md', deps: false }] });
+  const refs = fx.git('ls-remote', 'origin'), draft = readFileSync(fx.draft, 'utf8');
+  const r = fx.run(); failed(r); assert.match(r.stderr, /only one new file/);
+  assert.equal(fx.git('ls-remote', 'origin'), refs); assert.deepEqual(fx.calls(), []);
+  assert.equal(readFileSync(fx.draft, 'utf8'), draft);
+  assert.deepEqual(fx.branches(), []); assert.equal(fx.git('status', '--porcelain'), ''); fx.clean();
+});
+
+test('mint through a backlog symlink refuses an escaping link', t => {
+  const fx = fixture(t, { backlogLink: true }), outside = join(fx.root, 'outside');
+  mkdirSync(outside); writeFileSync(join(outside, 'sentinel'), 'untouched');
+  rmSync(join(fx.main, 'backlog')); symlinkSync(outside, join(fx.main, 'backlog'));
+  fx.git('add', 'backlog'); fx.git('commit', '-qm', 'escaping backlog'); fx.git('push', '-q', 'origin', 'staging');
+  const refs = fx.git('ls-remote', 'origin'), draft = readFileSync(fx.draft, 'utf8');
+  const r = fx.run(); failed(r); assert.match(r.stderr, /escapes/);
+  assert.equal(fx.git('ls-remote', 'origin'), refs); assert.deepEqual(fx.calls(), []);
+  assert.deepEqual(readdirSync(outside), ['sentinel']); assert.equal(readFileSync(join(outside, 'sentinel'), 'utf8'), 'untouched');
+  assert.equal(readFileSync(fx.draft, 'utf8'), draft); assert.deepEqual(fx.branches(), []); fx.clean();
+});
+
+test('mint through a backlog symlink preserves abandoned extra changes at the allocation journal gap', async t => {
+  const fx = fixture(t, { backlogLink: true }), child = fx.start('task');
+  await paused(fx); await endGroups([child.pid]);
+  const a = fx.receipt(), incomplete = { ...a }, file = join(a.worktree, a.file);
+  const task = readFileSync(file, 'utf8'), refs = fx.git('ls-remote', 'origin');
+  writeFileSync(join(a.worktree, 'unrelated.txt'), 'keep this');
+  for (const key of ['id', 'file', 'stamps']) delete incomplete[key];
+  writeFileSync(mintPaths(fx.main, fx.draft, fx.env.ORBIT_STATE_DIR).status, JSON.stringify(incomplete));
+  const r = fx.run(); failed(r); assert.match(r.stderr, /only one new file/);
+  assert.equal(fx.git('ls-remote', 'origin'), refs); assert.deepEqual(fx.calls(), []);
+  assert.equal(readFileSync(file, 'utf8'), task);
+  assert.equal(readFileSync(join(a.worktree, 'unrelated.txt'), 'utf8'), 'keep this');
+  assert.equal(fx.git('rev-parse', a.branch), a.fork);
+});
+
+for (const check of [false, true]) test(`mint through a backlog symlink rolls back an invalid correction, check=${check}`, t => {
+  const fx = fixture(t, { backlogLink: true }); ok(fx.run());
+  const a = fx.receipt(), refs = fx.git('ls-remote', 'origin'), calls = fx.calls().length;
+  const bytes = fx.git('show', `${a.head}:tasks/${a.id.toLowerCase()}.md`);
+  writeFileSync(fx.draft, source().replace('points: 1', 'points: -1'));
+  failed(fx.run(check ? ['--check'] : []));
+  assert.equal(fx.git('ls-remote', 'origin'), refs);
+  assert.deepEqual(fx.calls().slice(calls).filter(c => ['create', 'edit', 'merge'].includes(c.argv[1])), []);
+  assert.equal(fx.git('rev-parse', a.branch), a.head);
+  assert.equal(fx.git('show', `${a.branch}:tasks/${a.id.toLowerCase()}.md`), bytes);
+  if (check) assert.deepEqual(fx.receipt(), a);
+  writeFileSync(fx.draft, source() + '\nCorrected evidence.\n'); ok(fx.run());
+  const b = fx.receipt(); assert.equal(b.id, a.id); assert.equal(b.branch, a.branch);
+  assert.equal(fx.git('rev-parse', `${b.head}^`), a.head);
+  assert.equal(fx.git('show', `origin/${b.branch}:tasks/${b.id.toLowerCase()}.md`), stampDraft(readFileSync(fx.draft, 'utf8'), b.stamps).trimEnd());
+  assert.equal(fx.calls().filter(c => c.argv[1] === 'create').length, 1); fx.clean();
 });
 
 test('one new task lands through pre-commit hooks from fresh origin without install or prompt', t => {

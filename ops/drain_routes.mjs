@@ -1,5 +1,5 @@
 // The optional publication after a drain's report: one backlog-only branch, never a merge.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { backlogOf, ledger } from './backlog_cli.mjs';
 
@@ -15,7 +15,7 @@ export function routeCandidates(failed, rows) {
 
 /** Returns additive report fields. Publication cannot change the drain's own outcome or exit code. */
 export function publishRoutes(ctx, report) {
-  if (!report.failed.length) return {};
+  if (!report.failed.length) return report.routes_pr ? { routes_pr: report.routes_pr } : {};
   const branch = `drain/${ctx.id}-routes`, worktree = join(ctx.dir, 'routes-worktree');
   let created = false, branched = false, committed = false, baseTip;
   const run = (cmd, args, cwd = ctx.main, input, env = ctx.env) => {
@@ -28,33 +28,58 @@ export function publishRoutes(ctx, report) {
   };
   const git = (args, cwd) => run('git', args, cwd);
   try {
+    const backlog = backlogOf(ctx.main, ctx.env);
+    const cli = join(ctx.main, backlog.cli);
+    const routeEnv = { ...ctx.env, ORBIT_BACKLOG_DIR: backlog.rel, ORBIT_BACKLOG_CLI: backlog.cli, ORBIT_BACKLOG_OPERATOR: backlog.operator };
+    // Bare route has no task or class and cannot mutate a task. The built-in CLI validates the class first.
+    const probe = spawnSync(cli, ['route'], { cwd: ctx.main, env: routeEnv, encoding: 'utf8', timeout: 120_000 });
+    if (probe.error) throw probe.error;
+    const diagnostic = `${probe.stdout}\n${probe.stderr}`;
+    if (probe.status !== 0 && !/class must be one of|usage:[^\n]*\broute\s+</i.test(diagnostic)) {
+      if (/unknown|no such|usage:/i.test(diagnostic)) return { routes_pr_error: 'the backlog CLI has no route verb' };
+      throw new Error(`backlog CLI route probe failed: ${diagnostic.trim() || `exit ${probe.status}`}`);
+    }
     git(['fetch', 'origin', ctx.base]);
     baseTip = git(['rev-parse', `origin/${ctx.base}`]);
+    // A kill after opening the PR but before recording its URL must not create a second PR.
+    const existing = JSON.parse(run('gh', ['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,body']))[0];
     git(['worktree', 'add', '--detach', worktree, `origin/${ctx.base}`]);
     created = true;
     // Ignore the launching shell's backlog paths: this checkout is the only mutation destination.
-    const backlog = backlogOf(worktree, {});
-    const tasks = routeCandidates(report.failed, ledger(backlog).all);
+    const targetBacklog = backlogOf(worktree, {});
+    const tasks = routeCandidates(report.failed, ledger(targetBacklog).all);
     if (!tasks.length) {
       git(['worktree', 'remove', worktree]);
       created = false;
-      return {};
+      return existing ? { routes_pr: { number: existing.number, url: existing.url } } : {};
     }
-    git(['switch', '-c', branch], worktree);
+    if (existing) {
+      git(['fetch', 'origin', branch]);
+      git(['switch', branch], worktree);
+      git(['merge', '--no-edit', `origin/${ctx.base}`], worktree);
+    } else git(['switch', '-c', branch], worktree);
     branched = true;
     // Use the project's CLI from the main checkout, where its dependencies are installed, but run in our worktree.
     // The CLI resolves task paths from cwd; arguments are passed without a shell.
-    const cli = join(ctx.main, backlog.cli);
-    const routeEnv = { ...ctx.env, ORBIT_BACKLOG_DIR: backlog.rel, ORBIT_BACKLOG_CLI: backlog.cli, ORBIT_BACKLOG_OPERATOR: backlog.operator };
-    for (const task of tasks) run(cli, ['route', task.id, 'ops', '--detail', task.route.detail], worktree, undefined, routeEnv);
-    const paths = tasks.map((task) => task.file);
+    const pending = routeCandidates(tasks, ledger(targetBacklog).all);
+    for (const task of pending) run(cli, ['route', task.id, 'ops', '--detail', task.route.detail], worktree, undefined, routeEnv);
+    if (!pending.length) {
+      git(['worktree', 'remove', worktree]);
+      return { routes_pr: { number: existing.number, url: existing.url } };
+    }
+    const paths = pending.map((task) => task.file);
     git(['add', '--', ...paths], worktree);
     git(['commit', '-m', `Route failed tasks from drain ${ctx.id}`, '--', ...paths], worktree);
     committed = true;
     git(['push', '-u', 'origin', branch], worktree);
-    const body = [`Route twice-failed tasks from drain ${ctx.id} to the operator.`, '',
+    const body = [`Route tasks that ended without landing from drain ${ctx.id} to the operator.`, '',
       'This pull request changes only their backlog files. The drain merges nothing; the operator or a later grant must merge it.', '',
       ...tasks.flatMap((task) => [`- ${task.id}: ${task.title ?? ''}`, ...task.run_folders.map((folder) => `  - Run: \`${folder}\``)]), ''].join('\n');
+    if (existing) {
+      run('gh', ['pr', 'edit', String(existing.number), '--body-file', '-'], worktree, `${existing.body ?? ''}\n${body}`);
+      git(['worktree', 'remove', worktree]);
+      return { routes_pr: { number: existing.number, url: existing.url } };
+    }
     const url = run('gh', ['pr', 'create', '--base', ctx.base, '--head', branch,
       '--title', `Route failed tasks from drain ${ctx.id}`, '--body-file', '-'], worktree, body);
     const match = /https?:\/\/\S+\/pull\/(\d+)\s*$/.exec(url); // safety-allow: regular-expression match, no child process

@@ -1,0 +1,1 @@
+- After `orbit update`, the shared backlog observer releases its socket and owner lock promptly on exit and retires replaced watchers between event-loop turns, keeping requests responsive when macOS watcher closes are slow. To opt out of shared monitoring, set `backlog.liveIndex.enabled` to `false` in `.orbit/config.json`.

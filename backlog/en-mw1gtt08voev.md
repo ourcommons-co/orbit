@@ -49,9 +49,9 @@ acceptance_criteria:
       timeout_s: 300
   - id: AC6
     covers: behaviour-test
-    text: "The bug playbook connects bounded read-only investigation to the resulting task: inspect duplicates/history and relevant code/tests/logs, distinguish evidence from hypotheses, and identify a discriminating next check without requiring Seedling to implement or reproduce through forbidden writes. The note-to-task handoff preserves reported reproduction conditions, observed versus not-run verification, related tasks, relevant project/design-map references with applicability, current internal-practice pointers and remaining unknowns. A bounded bugfix can proceed with an unknown cause when scope and regression acceptance are clear; otherwise record the research question or missing prerequisite instead of inventing a fix. Reuse canonical kind templates and execution consultation; intake evidence does not discharge the implementer's failing-before/passing-after proof. Fixtures through the actual handoff/checker path cover unknown cause, unavailable reproduction, stale or unavailable maps, duplicate reuse and correction away from bugfix, while preserving origin and sandbox boundaries."
+    text: "The bug playbook connects bounded read-only investigation to the resulting task: inspect duplicates/history and relevant code/tests/logs, distinguish evidence from hypotheses, and identify a discriminating next check without requiring Seedling to implement or reproduce through forbidden writes. The note-to-task handoff preserves reported reproduction conditions, observed versus not-run verification, related tasks, relevant repository documentation and historical references with applicability, current internal-practice pointers and remaining unknowns. A bounded bugfix can proceed with an unknown cause when scope and regression acceptance are clear; otherwise record the research question or missing prerequisite instead of inventing a fix. Reuse canonical kind templates and execution consultation; intake evidence does not discharge the implementer's failing-before/passing-after proof. Fixtures through the actual handoff/checker path cover unknown cause, unavailable reproduction, stale or unavailable historical references, duplicate reuse and correction away from bugfix, while preserving origin and sandbox boundaries."
     check:
-      command: "grep -q \"^test('the bug handoff keeps reproduction, verification state and unknowns for the task'\" tests/seedling-bug-intake.test.mjs && node --test tests/seedling-bug-intake.test.mjs tests/brainstorm-brief.test.mjs tests/templates.test.mjs tests/design-map-brief.test.mjs"
+      command: "grep -q \"^test('the bug handoff keeps reproduction, verification state and unknowns for the task'\" tests/seedling-bug-intake.test.mjs && node --test tests/seedling-bug-intake.test.mjs tests/brainstorm-brief.test.mjs tests/templates.test.mjs"
       expected_exit: 0
       timeout_s: 300
   - id: AC-SUITE
@@ -64,7 +64,6 @@ spec:
   inputs:
     - { kind: path, ref: ops/brainstorm_brief.mjs }
     - { kind: path, ref: ops/brainstorm.mjs }
-    - { kind: path, ref: lib/design-map-brief.mjs }
     - { kind: doc, ref: templates/kinds/bugfix.md }
     - { kind: doc, ref: docs/ADAPTER.md }
   outputs:
@@ -76,7 +75,7 @@ spec:
   effects:
     writes: [ops/brainstorm_brief.mjs, ops/brainstorm.mjs, lib/seedling-intake.mjs, tests/seedling-intake.test.mjs, tests/seedling-bug-intake.test.mjs, tests/seedling-intake-docs.test.mjs, tests/brainstorm-brief.test.mjs, docs/OPS-MENU.md, docs/ADAPTER.md, changelog.d/en-mw1gtt08voev.md]
   capabilities:
-    required: [node-tests, design-map]
+    required: [ node-tests ]
     tier_hint: frontier
   consequence: low
   complexity: complex
@@ -219,3 +218,8 @@ passed across 806 task files, with no already-passing warnings. AC5/AC6 guard th
 tests/seedling-bug-intake.test.mjs before running the real test entry points; implementation remains pending.
 Original origin, status, kind, five points and empty dependency list are preserved. No done marks or
 suite-green evidence were added, and no implementation or whole-suite tests were run in this Seedling.
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Use current repository documentation for knowledge handoff; map consultation is no longer a required capability or regression.

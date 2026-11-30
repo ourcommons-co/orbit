@@ -498,3 +498,33 @@ test('a FOR YOU row with a wide symbol is cut to the width it is given', () => {
     assert.ok(!exact.endsWith('…'));
   }
 });
+
+test('FOR YOU: worktree needs a decision count comes from the cleanup cache row', t => {
+  const cache = temp(t), snapshot = aggregate();
+  writeFileSync(join(cache, 'for_you.json'), JSON.stringify(snapshot));
+  for (const [value, expected] of [['3\n', true], ['0\n', false], ['unavailable\n', false], ['', false]]) {
+    writeFileSync(join(cache, 'worktrees.row'), value);
+    const text = plain(attention.main(['pane', cache, '__home__', '50', '140'], { now: NOW }));
+    if (expected) assert.match(text, /3 worktrees need a decision · resume or archive.*WORKTREES/);
+    else assert.doesNotMatch(text, /needs? a decision/);
+  }
+  const source = readFileSync(join(ROOT, 'ops/ops_menu.zsh'), 'utf8');
+  assert.match(source, /_wt_clean --decision-count > "\$c\/.worktrees.row.tmp"/);
+  assert.match(source, /_ops_worktrees_watch "\$_OPS_CACHE"/);
+  assert.match(source, /for job in .*\$_OPS_WORKTREER/);
+});
+
+
+test('FOR YOU: decision collector publishes independently of the fast local snapshot', { skip: NO_ZSH }, t => {
+  const cache = temp(t), source = readFileSync(join(ROOT, 'ops/ops_menu.zsh'), 'utf8');
+  const put = source.match(/^_ops_worktrees_put\(\) \{[\s\S]*?^\}/m)[0];
+  for (const [collector, expected] of [['print 2', '2'], ['return 1', 'unavailable']]) {
+    const r = shell(`${put}
+_wt_clean() { ${collector}; }
+_ops_menu_state() { cat "$1/worktrees.row" > "$1/published"; }
+_ops_worktrees_put "$CACHE"`, { CACHE: cache });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(readFileSync(join(cache, 'published'), 'utf8').trim(), expected);
+    assert.equal(existsSync(join(cache, '.worktrees.row.tmp')), false);
+  }
+});

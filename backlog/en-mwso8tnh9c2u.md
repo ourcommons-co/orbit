@@ -2,7 +2,7 @@
 id: EN-MWSO8TNH9C2U
 title: "Drain findings: the agent-doable fixes"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -26,6 +26,7 @@ created: 2026-11-23
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Every member is DONE (`orbit backlog delivery-map EN-MWSO8TNH9C2U` lists no open member), each landed through its own pull request whose final head passed the required `ci-ok` check, and this file's '## Outcome' section names each member's merged pull request and its ci-ok run, and for BF-MWSO8SL4KCS9 and BF-MWSO8STOD5B6 which of their two endings it was. Review item: the check proves the statuses and that the section exists; that each named run was green is reviewed in the pull request that adds the section."
     check:
@@ -33,6 +34,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: docs-accurate
     text: "The drain's view ends complete: `orbit drain EN-MWSO8TNH9C2U --check --json` names no missing member and reports every task in its scope `landed`."
     check:
@@ -40,6 +42,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: docs-accurate
     text: "A version tag follows the last member: once every member is DONE on main, a version tag (`YYYY.MM.DD-N`, docs/OPS-MENU.md, \"Orbit's versions\") contains the commit that closed each of them. Most members are free and any can land last, so the check asks it of every member's file."
     check:
@@ -77,7 +80,7 @@ The members, as the review read them on 2026-11-27 (the pull request that closed
 its final head, each a success). Check them before copying them into the Outcome:
 
 | Member | Pull request | `ci-ok` run on its final head |
-| --- | --- | --- |
+|---|---|---|
 | T-MW3WXBALBVMJ | #1464 | 45114063141 |
 | BF-MWSO8QUCCWH9 | #1465 | 45115311851 |
 | T-MWGBNFVZNXAA | #1466 | 45119206002 |
@@ -162,3 +165,26 @@ Agent decision (2026-11-23, yolo): BF-MWSO8STOD5B6 waits for both T-MW3WXBALBVMJ
 Agent decision (2026-11-23, yolo): no edge puts BF-MWSO8QNFBKG2 first, though it has a deadline. Why: the drain already launches it among the first four, seven days ahead of the deadline, and an edge from an unrelated member would be for show and would hold that member if it failed. Alternatives: make every other member wait for it (rejected: one worker would idle); leave it out and have the operator dispatch it (rejected: the plan names it a member, and this file says what to do if the drain starts late).
 
 `orbit backlog delivery-map EN-MWSO8TNH9C2U` shows the members' live status; this file keeps none.
+
+
+## Outcome
+
+All 13 declared members are DONE at HEAD. The table below preserves the merged PR and successful final-head ci-ok evidence recorded by the 2026-11-27 review. These are historical source-repository numbers, imported with initial source-available release 8dc50aa; they are not PR numbers in this repository. Historical Actions run 45114063141 returns HTTP 404 here, so those old run conclusions cannot be independently queried in this repository. Current closure CI evidence belongs in the reconciliation pull request.
+
+| Member | Pull request | `ci-ok` run on its final head |
+|---|---|---|
+| T-MW3WXBALBVMJ | #1464 | 45114063141 |
+| BF-MWSO8QUCCWH9 | #1465 | 45115311851 |
+| T-MWGBNFVZNXAA | #1466 | 45119206002 |
+| BF-MWSO8QNFBKG2 | #1467 | 45119857052 |
+| EN-MWSO8R43JSO6 | #1468 | 45121442075 |
+| BF-MWSO8RDK0FFH | #1469 | 45122596664 |
+| BF-MWSO8RN3NURT | #1470 | 45124401193 |
+| BF-MWSO8RVYBVTR | #1471 | 45127706102 |
+| BF-MWSO8S3SEJC8 | #1472 | 45129691818 |
+| BF-MWSO8SCJPW30 | #1474 | 45131938910 |
+| BF-MWSO8SL4KCS9 | #1475 | 45135329227 |
+| BF-MWSO8STOD5B6 | #1476 | 45136037468 |
+| BF-MWSO8T52KAJ7 | #1478 | 45138464767 |
+
+BF-MWSO8SL4KCS9 and BF-MWSO8STOD5B6 both ended with a deterministic reproduction and repair (ending a), as recorded in their task outcomes and the surviving land-shadow and backlog-lint regression tests. Neither was closed as not reproducible.

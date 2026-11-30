@@ -169,3 +169,117 @@ test('a refused push retains the local route commit, creates no PR, and leaves t
   assert.deepEqual(creates(p), []);
   assert.ok(worktrees(p).includes('routes-worktree'));
 });
+
+test('a once-failed task is routed', async (t) => {
+  const p = fixture(t);
+  p.plan({ a: [{ land: false, hold: 'release' }] });
+  const run = p.start(['--land-routes', '--json']);
+  await p.until(() => p.attempts().some((a) => a.outcome === 'live'), 'a live attempt');
+  writeFileSync(join(p.dir, 'STOP'), '');
+  p.put('release');
+  const result = await run.done;
+  assert.equal(result.status, 1, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.ended_by, 'stop');
+  assert.equal(report.live, false);
+  assert.equal(report.failed[0].attempts, 1);
+  assert.match(report.failed[0].route.detail, /failed once and was not continued/);
+  assert.deepEqual(remoteTask(p, 'a').route, { class: 'ops', detail: report.failed[0].route.detail });
+  assert.equal(creates(p).length, 1);
+});
+
+test('an interrupted drain’s routes are published by the next start', async (t) => {
+  const p = fixture(t, [{ key: 'a' }, { key: 'b', deps: ['a'] }]);
+  const killed = await p.killedAt('reported', ['--json']).done;
+  assert.equal(killed.signal, 'SIGKILL', killed.stderr);
+  const attempts = p.attempts();
+  assert.equal(attempts.length, 1);
+  assert.equal(attempts[0].outcome, 'ended');
+  const next = await p.killedAt('prelaunch', ['--land-routes', '--json']).done;
+  assert.equal(next.signal, 'SIGKILL', next.stderr);
+  assert.deepEqual(p.attempts(), attempts, 'catch-up publishes before the first launch');
+  assert.equal(p.json('report.json').routes_pr.number, 900);
+  assert.match(remoteTask(p, 'a').route.detail, /failed once and was not continued/);
+  const resumed = await p.drain(['--land-routes', '--json']);
+  assert.equal(resumed.status, 1, resumed.stderr);
+  assert.equal(JSON.parse(resumed.stdout).routes_pr.number, 900);
+  assert.equal(creates(p).length, 1, 'one PR across interrupted sittings');
+  assert.ok(!worktrees(p).includes('routes-worktree'));
+});
+
+test('a backlog CLI without route is reported, not thrown', async (t) => {
+  const p = fixture(t);
+  const cli = join(p.main, 'bin', 'backlog');
+  writeFileSync(cli, '#!/bin/sh\necho "unknown verb: $1; usage: backlog list|done" >&2\nexit 1\n');
+  p.git('-C', p.main, 'add', 'bin/backlog');
+  p.git('-C', p.main, 'commit', '-qm', 'CLI without route');
+  p.git('-C', p.main, 'push', '-q', 'origin', p.config.branches.base);
+  // A post-checkout hook records any route worktree creation, even one immediately removed.
+  const marker = join(p.base, 'cut-route-worktree');
+  const hook = join(p.main, '.git', 'hooks', 'post-checkout');
+  writeFileSync(hook, `#!/bin/sh\ncase "$PWD" in *routes-worktree) touch '${marker}' ;; esac\n`);
+  chmodSync(hook, 0o755);
+  const report = assertFailed(p, await p.drain(['--land-routes', '--json']));
+  assert.equal(report.routes_pr_error, 'the backlog CLI has no route verb');
+  assert.equal(report.routes_pr, undefined);
+  assert.equal(existsSync(marker), false, 'no route worktree was cut');
+  assert.ok(!worktrees(p).includes('routes-worktree'));
+  assert.deepEqual(creates(p), []);
+});
+
+test('an unreadable earlier report is diagnosed and supplies no routes', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  const killed = await p.killedAt('reported', ['--json']).done;
+  assert.equal(killed.signal, 'SIGKILL', killed.stderr);
+  writeFileSync(join(p.dir, 'report.json'), '{broken');
+  const result = await p.drain(['--land-routes', '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(JSON.parse(result.stdout).previous_report_error, /JSON|position|property/i);
+  assert.match(readFileSync(join(p.dir, 'REPORT.md'), 'utf8'), /Earlier report unreadable:/);
+  assert.deepEqual(creates(p), []);
+});
+
+test('catch-up omits a once-failed task that landed by hand', async (t) => {
+  const p = fixture(t);
+  assert.equal((await p.killedAt('reported', ['--json']).done).signal, 'SIGKILL');
+  assert.equal(p.cli(['done', p.ids.a]).status, 0);
+  p.git('-C', p.main, 'add', fileOf(p, 'a'));
+  p.git('-C', p.main, 'commit', '-qm', 'landed by hand');
+  p.git('-C', p.main, 'push', '-q', 'origin', p.config.branches.base);
+  const result = await p.drain(['--land-routes', '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(creates(p), []);
+  assert.equal(JSON.parse(result.stdout).landed[0].id, p.ids.a);
+});
+
+test('an overlapping start cannot publish the lease holder’s live report', async (t) => {
+  const p = fixture(t);
+  const killed = await p.killedAt('reported', ['--json']).done;
+  assert.equal(killed.signal, 'SIGKILL', killed.stderr);
+  p.plan({ a: [{ land: false }, { hold: 'release', land: false }] });
+  const holder = p.start(['--json']);
+  await p.until(() => p.attempts().some((a) => a.attempt === 2 && a.outcome === 'live'), 'continuation launch');
+  const overlapping = await p.drain(['--land-routes', '--json']);
+  assert.equal(overlapping.status, 2, overlapping.stderr);
+  assert.match(overlapping.stderr, /lock busy|already running/);
+  assert.deepEqual(creates(p), []);
+  p.put('release');
+  assert.equal((await holder.done).status, 1);
+});
+
+test('later failures extend the catch-up pull request instead of opening another', async (t) => {
+  const p = fixture(t, [{ key: 'a' }, { key: 'b' }]);
+  const first = await p.killedAt('reported', ['--workers', '1', '--json']).done;
+  assert.equal(first.signal, 'SIGKILL', first.stderr);
+  const second = await p.drain(['--workers', '1', '--land-routes', '--json']);
+  const report = assertFailed(p, second);
+  assert.equal(report.routes_pr.number, 900);
+  assert.equal(report.routes_pr_error, undefined);
+  assert.equal(creates(p).length, 1);
+  assert.deepEqual(remoteFiles(p).sort(), [fileOf(p, 'a'), fileOf(p, 'b')].sort());
+  assert.match(remoteTask(p, 'a').route.detail, /failed once and was not continued/);
+  assert.equal(remoteTask(p, 'b').route.detail, report.failed.find((r) => r.id === p.ids.b).route.detail);
+  const pr = JSON.parse(readFileSync(join(p.base, 'prs', '900.json'), 'utf8'));
+  assert.ok(pr.body.includes(p.ids.a) && pr.body.includes(p.ids.b));
+  assert.ok(!worktrees(p).includes('routes-worktree'));
+});

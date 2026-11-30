@@ -33,7 +33,8 @@ surfaces:
 #   resume       whether a session can be resumed.
 #   max_context  the context window in tokens where Orbit fixes it (a [1m] model); null when the harness reports it at
 #                run time.
-#   tools        the capabilities with provided_by: route that the route has.
+#   tools        the capabilities with provided_by: route available to a headless Orbit launch.
+#                Attended extras such as Claude in Chrome are not implied by a harness/model row.
 routes:
   - harness: claude
     model: claude-opus-5-5[1m]
@@ -42,7 +43,7 @@ routes:
     metering: dollars
     resume: true
     max_context: 1000000
-    tools: [browser, plugin-hooks, session-resume]
+    tools: [plugin-hooks, session-resume]
   - harness: claude
     model: claude-fable-5-1[1m]
     efforts: []
@@ -50,7 +51,7 @@ routes:
     metering: dollars
     resume: true
     max_context: 1000000
-    tools: [browser, plugin-hooks, session-resume]
+    tools: [plugin-hooks, session-resume]
   - harness: codex
     model: gpt-6.1-sol
     efforts: &codex-efforts [minimal, low, medium, high, xhigh, max, ultra]

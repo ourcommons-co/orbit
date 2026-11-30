@@ -192,9 +192,10 @@ A task cannot keep itself off a worker that lacks a browser. Nothing that launch
 `spec.capabilities.required`, so `required: [browser]` keeps no worker off a task. Backlog lint and readiness only
 check that its ids are in templates/capabilities.yaml (ops/task-spec.mjs). `orbit drain --check` compiles them into
 an order that no launch reads (ops/plan_compile.mjs). The launch log records them as the run's `capability` tag
-(lib/router/launch-log.mjs). That catalogue also lists `browser` among the `tools` of the claude routes, which the
-headless runs above do not show. So dispatch a task that needs a browser to an attended session yourself: a
-headless worker does not refuse it.
+(lib/router/launch-log.mjs). The catalogue lists only `plugin-hooks` and `session-resume` among the Claude routes'
+`tools`; it grants no browser to a headless Claude compile, so a browser requirement reports `NOPLAN` there.
+Attended Claude in Chrome access is a launch extra, not a harness/model guarantee. Dispatch a task that needs a
+browser to an attended session yourself: a headless worker does not refuse it.
 
 ## Adding a provider
 

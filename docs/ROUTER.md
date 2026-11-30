@@ -718,7 +718,10 @@ revisions, so they never trigger a new decision. `orbit plan route` applies thes
   a child spec with its `role`, scope and acceptance through `orbit router child request`, which routes it (the ledger
   walk happens there, outside any hook timeout) and records the decision under the spec's `key`. The `Agent` call names
   that key as `description: orbit-child:<key>` with the recorded summary as its prompt, and the guard rewrites the call
-  to that decision's model alias and effort; a read-only child runs as `orbit:read-only-child`
+  to that decision's model alias and effort. Fable profiles still pin 5.1 while the Agent alias runs 5.2, so native
+  Fable calls are refused (`child-model-alias-unqualified`) before launch and their unused allowance is released;
+  request a managed child under a new key instead. This does not requalify Fable 5.2 or relax receipt matching.
+  A read-only child runs as `orbit:read-only-child`
   (`plugin/agents/read-only-child.md`, Read, Grep and Glob only), whatever type was asked for. A call with no key, a key
   with no recorded decision or one whose request was held is denied `child-decision-missing`; a changed prompt is
   `child-contract-mismatch`; a revoked parent, withdrawn gates or an unreadable parent record also deny. At the spawn

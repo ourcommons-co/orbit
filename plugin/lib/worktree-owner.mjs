@@ -3,6 +3,8 @@
 // owns it too: a new session id in the same Claude process (/clear, resume), or any session once that process has
 // ended. A lock without a pid (an older lock, or
 // Codex's orbit:session=codex:<ms>, Mirror's orbit:session=mirror:<ms>, Antigravity's orbit:session=antigravity:<ms>) has no successor.
+// Codex's SessionStart hook claims its reservation (claim's acceptCodexReserve), re-keying it to the Codex session and
+// its Codex process (codexPid), so from then on it is an ordinary session lock.
 // A launcher reserves a worktree for the session it starts (orbit:launch=<epoch ms>); that session claims it within
 // LAUNCH_WINDOW_MS. A lock with any other reason is foreign: neither refused nor claimed, and never handed out. Two
 // such reasons are Orbit's own: the brainstorm space's `ops brainstorm space` and a brainstorm's backlog worktree's
@@ -233,14 +235,23 @@ export function releaseEnded(main, { trees = listTrees(main), waitMs = SWEEP_WAI
   return out;
 }
 
+// A Codex launcher's reservation (reserveIn, --codex): the session lock orbit:session=codex:<launch ms>.
+export const isCodexReserve = (o) => o?.kind === "session" && /^codex:\d+$/.test(o.id);
+
 // Locks tree to session@pid: an unlocked or reserved worktree, or a session lock that is own (claimable, or this
 // session's from another process). False when there is nothing to change or it is not this session's to take. The
-// judgement is made again inside the transition, on the lock as it is then.
-export function claim(tree, session, now = Date.now(), pid = null) {
+// judgement is made again inside the transition, on the lock as it is then. acceptCodexReserve: a Codex launcher's
+// reservation is takeable too; only the Codex SessionStart hook sets it, for the session that reservation was made
+// for, so no Claude or other caller takes one. Once claimed the lock names that session, and is another's to the rest.
+export function claim(tree, session, now = Date.now(), pid = null, { acceptCodexReserve = false } = {}) {
   if (!tree || !session) return false;
   const p = pidOf(pid), reason = `${SESSION_PREFIX}${session}${p ? `@${p}` : ""}`;
   if (tree.locked === reason) return false;
-  const may = (t) => { const o = owner(t, now); return o.kind === "unlocked" || o.kind === "launch" || (o.kind === "session" && standing(t, session, now, p) === "own"); };
+  const may = (t) => {
+    const o = owner(t, now);
+    return o.kind === "unlocked" || o.kind === "launch"
+      || (o.kind === "session" && (standing(t, session, now, p) === "own" || (acceptCodexReserve && isCodexReserve(o))));
+  };
   if (!may(tree)) return false;
   return withTransition(tree.path, () => {
     const fresh = current(tree);
@@ -254,6 +265,35 @@ export function claim(tree, session, now = Date.now(), pid = null) {
 // A Claude process by its name at the OS boundary: its executable (`claude`, `/…/claude`), or a process a background
 // session retitled (`claude bg-spare`, `claude bg-pty-host`), whose first word is `claude`.
 export const claudeComm = (comm) => basename(comm) === "claude" || /^claude\s/.test(comm);
+
+// A Codex process by its name at the OS boundary: its executable (`codex`, `/…/codex`, or the npm package's native
+// `codex-<target triple>`), or a retitled `codex <word>` process.
+export const codexComm = (comm) => /^codex(-[A-Za-z0-9_.-]+)?$/.test(basename(comm)) || /^codex\s/.test(comm);
+// Codex processes that serve many sessions at once: their pid identifies no one session, so it is never a lock's pid.
+const CODEX_SHARED = new Set(["app-server", "mcp-server"]);
+
+// The Codex process a Codex hook runs under: the nearest ancestor that is a Codex process (codexComm), found by
+// walking `ps` up from the hook's parent, so a shell, or the npm launcher's node, between them does not matter.
+// Null when there is none, ps fails, or the ancestor is a shared server (CODEX_SHARED): the claim is then pid-less,
+// owned by its session id alone, with no successor.
+export function codexPid(ppid = process.ppid) {
+  const ps = (fields, pid) => spawnSync("ps", ["-o", fields, "-p", String(pid)], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } });
+  let pid = ppid;
+  for (let i = 0; i < 64 && pid > 1; i++) {
+    const r = ps("ppid=,comm=", pid);
+    const m = /^\s*(\d+)\s+(.+?)\s*$/.exec(r.stdout ?? "");   // safety-allow: regular-expression match
+    if (r.status !== 0 || !m) return null;
+    if (codexComm(m[2])) {
+      const args = ps("args=", pid);
+      if (args.status !== 0) return null;
+      return CODEX_SHARED.has(String(args.stdout ?? "").trim().split(/\s+/)[1]) ? null : pid;
+    }
+    const parent = Number(m[1]);
+    if (parent <= 0 || parent === pid) return null;
+    pid = parent;
+  }
+  return null;
+}
 
 // The operator runs `! orbit wt claim <path>` inside Claude. Only a session record for an ancestor
 // process identifies that session; never guess from the newest transcript or an unrelated live session.

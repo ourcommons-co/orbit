@@ -4,6 +4,9 @@
 // session is launched. The provider stubs print a short event stream and a final message; STUB_WAIT names a file they
 // wait for, so a test can watch a run while it is still going.
 import { test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
+import { assistantEntry } from './helpers/mirror-activity.mjs';
+import { decodeActivity } from '../lib/mirror-adapter.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -25,7 +28,7 @@ import { budgetFile } from '../lib/router/budget.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
 import { main as routerCommand } from '../ops/router.mjs';
 import { agentTool, processLayer } from '../ops/agent_holds.mjs';
-import { cliVersion, providerArgs } from '../ops/dispatch_headless.mjs';
+import { cliVersion, listRuns, providerArgs } from '../ops/dispatch_headless.mjs';
 import { VERSION_TIMEOUT_MS } from '../lib/harness-version.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
@@ -494,6 +497,83 @@ test('status: a live run is running, one silent past the threshold is silent, an
   fx.waitFor(join(run, 'exit.json'));
   [s] = fx.status({}, ['--silent-minutes', '30']);
   assert.deepEqual([s.state, s.exit_code], ['exited', 3], 'an ended run is exited, never silent');
+});
+
+// Native timestamps are fixed by the activity encoder; move the status clock around them.
+function mirrorStatusFixture(t) {
+  const base = mkdtempSync(join(tmpdir(), 'dispatch-mirror-activity-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const root = join(base, 'dispatch'), dir = join(root, 'live');
+  mkdirSync(dir, { recursive: true });
+  const session = 'a'.repeat(32), other = 'b'.repeat(32);
+  const payload = assistantEntry({ reasoning: 'Working' });
+  // Whole-second file times survive utimesSync conversion on Linux without losing a millisecond.
+  const at = decodeActivity(payload).at, old = Math.floor(at / 1000) * 1000 - 60 * 60_000;
+  const file = join(base, 'state.db');
+  const db = new DatabaseSync(file);
+  db.exec('CREATE TABLE react_entry (session_id TEXT, sequence INTEGER, entry_id TEXT, payload BLOB)');
+  t.after(() => db.close());
+  const add = (id, bytes = payload) => db.prepare('INSERT INTO react_entry VALUES (?, 1, ?, ?)').run(id, id, bytes);
+  const run = { id: 'live', provider: 'mirror', session, pid: process.pid };
+  const write = (extra = {}) => {
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...run, ...extra }));
+    for (const name of readdirSync(dir)) utimesSync(join(dir, name), new Date(old), new Date(old));
+  };
+  write();
+  const status = (options = {}) => listRuns(root, { now: at + 60_000, env: { MIRROR_STATE_DB: file },
+    probe: pid => { assert.equal(pid, process.pid); return `monitor ${dir}`; }, ...options })[0];
+  return { base, dir, file, at, old, session, other, add, write, status };
+}
+
+test('Mirror session activity prevents false silence', t => {
+  const fx = mirrorStatusFixture(t);
+  fx.add(fx.other);
+  assert.equal(fx.status().state, 'silent', 'another session cannot refresh this run');
+  fx.add(fx.session);
+  const active = fx.status();
+  assert.equal(active.state, 'running', 'matching native activity keeps a live run running');
+  assert.equal(active.last_activity, new Date(fx.at).toISOString());
+  const stale = fx.status({ now: fx.at + 60 * 60_000 });
+  assert.equal(stale.state, 'silent');
+  assert.equal(stale.last_activity, active.last_activity);
+  // A more recent dispatch write still wins over native evidence.
+  const recent = new Date(Math.ceil(fx.at / 1000) * 1000 + 30_000);
+  utimesSync(join(fx.dir, 'run.json'), recent, recent);
+  assert.equal(fx.status().last_activity, recent.toISOString());
+});
+
+test('Mirror activity failure preserves status evidence', t => {
+  const fx = mirrorStatusFixture(t);
+  const unchanged = options => {
+    const result = fx.status(options);
+    assert.equal(result.state, 'silent');
+    assert.equal(result.last_activity, new Date(fx.old).toISOString());
+  };
+  unchanged({ env: { MIRROR_STATE_DB: join(fx.base, 'absent.db') } });
+  const corrupt = join(fx.base, 'corrupt.db');
+  writeFileSync(corrupt, 'not sqlite');
+  unchanged({ env: { MIRROR_STATE_DB: corrupt } });
+  unchanged({ env: { MIRROR_STATE_DB: fx.base } }); // cannot open a directory as a database
+  unchanged(); // session absent
+  fx.add(fx.session, Uint8Array.from([0x12, 0x40, 0x41]));
+  unchanged(); // malformed protobuf
+  fx.write({ session: 'invalid session!' });
+  unchanged();
+  fx.write({ session: null });
+  unchanged();
+  fx.write();
+  fx.add(fx.session);
+  assert.equal(fx.status().state, 'running', 'valid evidence is usable after read failures');
+  assert.equal(fx.status({ probe: () => null }).state, 'crashed');
+  assert.equal(fx.status({ probe: () => 'unrelated process' }).state, 'crashed');
+  assert.equal(fx.status({ probe: () => undefined }).state, 'unknown');
+  for (const provider of ['claude', 'codex']) { fx.write({ provider }); unchanged(); }
+  fx.write();
+  for (const [name, content] of [['final.md', 'done'], ['exit.json', '{"code":0}']]) {
+    writeFileSync(join(fx.dir, name), content);
+    assert.equal(fx.status({ probe: () => { throw new Error('exited run must not probe'); } }).state, 'exited');
+    rmSync(join(fx.dir, name));
+  }
 });
 
 test('status never takes a reused process id for a live run, and a run whose final message is written stays exited', (t) => {

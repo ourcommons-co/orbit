@@ -1,0 +1,62 @@
+---
+id: BF-MX35CX6HI1Z2
+title: Pass the native environment to headless Mirror completion observations
+type: BF
+status: TODO
+owner: agent
+stream: implement
+kind: bugfix
+points: 2
+depends_on: []
+blocked_reason: null
+created: 2026-11-30
+origin: { by: agent, via: drain, drain: en-mx32l31eqgl5 }
+acceptance_criteria:
+  - id: AC1
+    covers: regression-test
+    text: "Headless Mirror completion reads its recorded session from the monitor environment's native store and records observed model/provider/effort when inference evidence exists. A named fixture regression fails on the parent and passes with the fix. No requested profile is substituted for observation."
+    check:
+      command: "grep -qF 'Mirror completion reads native environment' tests/dispatch-headless.test.mjs && node --test tests/dispatch-headless.test.mjs"
+      expected_exit: 0
+      timeout_s: 900
+  - id: AC2
+    covers: regression-test
+    text: "Absent, unreadable, malformed or unrelated-session native records keep completion observation unknown without crashing completion or changing exit/final-message publication. A named failure-mode regression proves the fallback."
+    check:
+      command: "grep -qF 'Mirror completion missing records stay unknown' tests/dispatch-headless.test.mjs && node --test tests/dispatch-headless.test.mjs"
+      expected_exit: 0
+      timeout_s: 900
+  - id: AC3
+    covers: suite-green
+    text: The whole suite passes.
+    check: { command: npm test, expected_exit: 0 }
+spec:
+  inputs:
+    - { kind: path, ref: ops/dispatch_headless.mjs }
+    - { kind: path, ref: lib/mirror-adapter.mjs }
+    - { kind: path, ref: lib/router/launch.mjs }
+    - { kind: fixture, ref: tests/helpers/mirror-activity.mjs }
+  outputs:
+    - { kind: path, ref: ops/dispatch_headless.mjs, ac: [AC1, AC2] }
+    - { kind: path, ref: tests/dispatch-headless.test.mjs, ac: [AC1, AC2] }
+  effects:
+    writes: [ops/dispatch_headless.mjs, tests/dispatch-headless.test.mjs, tests/helpers/mirror-activity.mjs, changelog.d/bf-mx35cx6hi1z2.md]
+    changes: [run-log]
+  capabilities: { required: [node-tests], tier_hint: standard }
+  consequence: low
+  complexity: ordinary
+---
+
+Headless Mirror completion calls readSessionActivitySync without its required environment; the caught configuration refusal makes observed model and effort unknown even when native records are readable. Pass the monitor's native environment through the existing reader boundary and preserve conservative missing-evidence behavior.
+
+## Evidence and hypothesis
+
+Found during BF-MVUYYW0JIX5K's sibling search. ops/dispatch_headless.mjs's monitorMirror ended callback calls `readSessionActivitySync({ session: outcome.session })`; lib/mirror-adapter.mjs's reader has no env default, and agentDatabase invokes mirrorHome(env), which refuses when env.HOME is absent. The callback catches the refusal and sends observed null to endLaunch.
+
+A direct read with a valid session and omitted env reported `configuration: the launch environment has no HOME; Mirror reads ~/.mirror`. Hypothesis: the missing environment, rather than absent native inference records, makes every completion observation unknown. Confirm with a scratch native database carrying matching inference evidence and a fixture monitor completion; refute if the launched completion already forwards env elsewhere. No real Mirror launch or paid request is needed.
+
+## Tests that prove it
+
+Follow the bugfix template: add the smallest named failing completion regression and run it against the parent before runtime changes; record the hypothesis before fixing. Use a scratch state.db, a stand-in Mirror executable, and the native activity/inference fixture shapes. Extend tests/helpers/mirror-activity.mjs only if an inference payload encoder is needed. Assert the observed receipt comes from decoded inference, not the requested model. Add the named missing/corrupt/unreadable/unrelated-session controls and retain final/exit publication. tests/router-practical.test.mjs already covers observedMirror/launchReceipt's confirmed, mismatch and unknown mapping; reuse that contract rather than changing it. Run affected tests, and use final-head ci-ok for suite-green; no full local suite.
+
+Related: BF-MVUYYW0JIX5K fixes status activity attribution independently; T-MW1EB25ZHDKA records the original observation contract. Neither is a prerequisite. Scope fits EN-MX32L31EQGL5's Router/provider correctness fixes. Backlog/archive and git-log search found no matching open duplicate.

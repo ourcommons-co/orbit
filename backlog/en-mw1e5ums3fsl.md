@@ -30,7 +30,7 @@ acceptance_criteria:
   - id: AC3
     done: false
     covers: behaviour-test
-    text: "The drain-end hook, `drainEnded` (ops/drain.mjs), also starts `einstein outcomes --replay` detached, gated the way `refreshAfterDrain` gates the project-map refresh: only when `<state>/einstein/schedule.json` records a cadence and the end is not a signal, logging to `<state>/einstein/drain-end.log`, never holding the end up; with the schedule off nothing starts. The trigger is a convenience, not the semantics: a drain also ends on STOP and on a hard limit, and tasks close outside drains, so every record's landing state still comes from the task file. The spawn is injectable and the test asserts the argv and the gate."
+    text: "The drain-end hook, `drainEnded` (ops/drain.mjs), also starts `einstein outcomes --replay` detached, gated independently of retired project-map refresh: only when `<state>/einstein/schedule.json` records a cadence and the end is not a signal, logging to `<state>/einstein/drain-end.log`, never holding the end up; with the schedule off nothing starts. The trigger is a convenience, not the semantics: a drain also ends on STOP and on a hard limit, and tasks close outside drains, so every record's landing state still comes from the task file. The spawn is injectable and the test asserts the argv and the gate."
     check:
       command: "grep -qF 'a drain that ends with the Einstein schedule on starts einstein outcomes --replay' tests/drain.test.mjs && node --test tests/drain.test.mjs"
       expected_exit: 0
@@ -52,7 +52,6 @@ spec:
   inputs:
     - { kind: interface, ref: "orbit einstein outcomes and OUTCOMES.md's readings list", from: EN-MW1D2UF82KQW }
     - { kind: path, ref: ops/drain.mjs }
-    - { kind: path, ref: ops/design_map_confined.mjs }
     - { kind: path, ref: ops/einstein.mjs }
   outputs:
     - { kind: interface, ref: "orbit einstein outcomes --replay", ac: [AC1, AC2] }
@@ -135,3 +134,8 @@ elapsed days to apply any such window.
   readings kept), a failing one, a `none`, an escaping write, a timeout, a network attempt, a held lock.
 - tests/drain.test.mjs (`p.recording`, the injected spawn): a drain's end starts both the map refresh and the replay,
   neither holding the end; the replay with its schedule on and off, and not on a signal.
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Replay uses Einstein containment, and its schedule gate must be implemented directly at drain end; refreshAfterDrain no longer exists.

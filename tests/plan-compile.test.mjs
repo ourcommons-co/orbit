@@ -118,9 +118,18 @@ test('NOPLAN names an output its `from` task does not list', () => {
   assert.deepEqual(found.missing.map((m) => m.fact), ['Available(interface:orbit x)']);
 });
 
+test('a headless claude compile leaves Capability(browser) unmet', () => {
+  const problem = compile({ tasks: [row('T-A', [], { capabilities: { required: ['browser'] } })], provider: 'claude' });
+  assert.ok(!problem.init.includes('Capability(browser)'));
+  assert.deepEqual(problem.actions[0].pre, ['Capability(browser)']);
+  const found = search(problem);
+  assert.equal(found.result, 'NOPLAN');
+  assert.deepEqual(found.missing.map((m) => [m.task, m.fact]), [['T-A', 'Capability(browser)']]);
+});
+
 test('NOPLAN names a capability the route lacks and the catalogue does not have; a route with it plans', () => {
   const browser = [row('T-A', [], { capabilities: { required: ['browser'] } })];
-  assert.equal(solve({ tasks: browser, provider: 'claude' }).result, 'ORDER');
+  assert.equal(solve({ tasks: [row('T-A', [], { capabilities: { required: ['plugin-hooks'] } })], provider: 'claude' }).result, 'ORDER');
   assert.deepEqual(solve({ tasks: browser, provider: 'codex' }).missing.map((m) => m.fact), ['Capability(browser)']);
   assert.deepEqual(solve({ tasks: [row('T-A', [], { capabilities: { required: ['teleport'] } })] }).missing.map((m) => m.fact), ['Capability(teleport)']);
 });
@@ -255,10 +264,12 @@ test('--check reads an input at the base, not in the working tree', async (t) =>
   assert.equal((await checkJson(p)).compiled.result, 'ORDER');
 });
 
-test('--check takes the provider\'s route: a capability it lacks is NOPLAN there and an order on claude', async (t) => {
+test('--check leaves browser unmet on headless claude and codex routes', async (t) => {
   const p = drainProject(t, { tasks: [{ key: 'a' }] });
   specify(p, { a: { capabilities: { required: ['browser'] }, outputs: [{ kind: 'doc', ref: 'a.md', ac: ['AC1'] }] } });
-  assert.equal((await checkJson(p)).compiled.result, 'ORDER');
+  const claude = (await checkJson(p)).compiled;
+  assert.equal(claude.result, 'NOPLAN');
+  assert.deepEqual(claude.missing.map((m) => m.fact), ['Capability(browser)']);
   assert.deepEqual((await checkJson(p, ['--provider', 'codex'])).compiled.missing.map((m) => m.fact), ['Capability(browser)']);
 });
 
