@@ -11,7 +11,7 @@ export const shellQuote = s => `'${s.replaceAll("'", "'\\''")}'`;
 const realFzf = spawnSync('sh', ['-c', 'command -v fzf'], { encoding: 'utf8' }).stdout.trim();
 export const NO_SIBLING_PTY = !realFzf || spawnSync('sh', ['-c', 'command -v zsh']).status !== 0;
 
-export function siblingPicker(fx, { producer = '', shellProducer, command, setup = '', keys, producerExit = 0, extraArgs = '', producerArg = '', initialEofBarrier = false, publications = [], expectedError }) {
+export function siblingPicker(fx, { producer = '', shellProducer, command, setup = '', keys, producerExit = 0, extraArgs = '', producerArg = '', initialEofBarrier = false, publications = [], expectedError, startupHold }) {
   const directory = mkdtempSync(join(fx.base, 'sibling-'));
   const gate = join(directory, 'gate.mjs');
   writeFileSync(gate, `import { existsSync, writeFileSync } from 'node:fs';
@@ -69,11 +69,12 @@ export function siblingPicker(fx, { producer = '', shellProducer, command, setup
     ${command}
     print PICKER_RETURNED
   `;
-  const r = spawnExited('python3', [driver, JSON.stringify({ script, directory, keys, producerExit, initialEofBarrier, publications, expectedError })], {
+  const r = spawnExited('python3', [driver, JSON.stringify({ script, directory, keys, producerExit, initialEofBarrier, publications, expectedError, startupHold })], {
     cwd: fx.main, env: { ...fx.env, TERM: 'xterm-256color', FZF_DEFAULT_OPTS: '', FZF_DEFAULT_OPTS_FILE: '' },
-    // Raw-mode readiness and each expected publication renew a ten-second phase once.
+    // The deliberate hold has its own bounded wait; its marker, raw-mode readiness
+    // and each expected publication advance to a new ten-second phase once.
     // Include the original five-second teardown margin in the outer hard bound.
-    encoding: 'utf8', timeout: 15000 + (publications.length + (publications.length ? 1 : 0)) * 10000,
+    encoding: 'utf8', timeout: (startupHold ? startupHold.delayMs + 10000 : 0) + 15000 + (publications.length + (publications.length ? 1 : 0)) * 10000,
   });
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const result = JSON.parse(r.stdout);

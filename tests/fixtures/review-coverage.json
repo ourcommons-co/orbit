@@ -1,4 +1,5 @@
 {
+  "tests/helpers/sibling-producer-pty.py": "tests/ops-ui.test.mjs",
   "lib/backlog-land.mjs": "tests/mint-land.test.mjs",
   "ops/mint_land.mjs": "tests/mint-land.test.mjs",
   "lib/launch-caps.mjs": "tests/launch-child-caps.test.mjs",

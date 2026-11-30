@@ -18,7 +18,11 @@ if pid == 0:
 fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 120, 0, 0))
 before = termios.tcgetattr(fd)
 started_at = time.monotonic()
-deadline = started_at + 10
+startup_hold = config.get('startupHold')
+hold_complete = not startup_hold
+# The deliberate fixture hold is bounded separately from producer/raw readiness.
+# Missing markers still fail; the only extension is the one-time phase transition.
+deadline = started_at + 10 + (startup_hold['delayMs'] / 1000 if startup_hold else 0)
 output, events = b'', []
 publications = config.get('publications', [])
 published = []
@@ -38,7 +42,10 @@ def raw_flags():
 try:
     eof = False
     while time.monotonic() < deadline:
-        if not released and raw_flags():
+        if not hold_complete and os.path.exists(startup_hold['file']):
+            hold_complete = True
+            deadline = time.monotonic() + 10
+        if hold_complete and not released and raw_flags():
             assert os.path.exists(os.path.join(directory, 'started')), 'fzf started before the producer'
             with open(os.path.join(directory, 'release'), 'w'):
                 pass
@@ -122,6 +129,7 @@ try:
     if expected_error:
         raise AssertionError('PTY deadline awaiting expected error file ' + repr(expected_error['file']) +
                              ' after ' + repr(expected_error['afterFile']))
+    assert hold_complete, 'PTY deadline awaiting fixture startup hold marker; no publication observed'
     if publications and not published:
         assert released, 'PTY deadline awaiting producer/raw readiness before first publication'
         raise AssertionError('PTY deadline awaiting first publication ' + repr(publications[0]) +
