@@ -21,7 +21,7 @@ for (const mode of ['unlisted', 'named', 'registered', 'promise', 'directory', '
     'commonjs/reader.sh': "require('fs').readFileSync(process.argv[2]);",
     [`backlog/${id.toLowerCase()}.md`]: 'task',
     // The guard has to follow the read, even when the test neither spells backlog/ nor parses ids with a regex.
-    [mode === 'registered' ? 'tests/program-spec.test.mjs' : 'tests/new-reader.test.mjs']:
+    [mode === 'registered' ? 'tests/operator-docs.test.mjs' : 'tests/new-reader.test.mjs']:
       `import {test} from 'node:test'; import {readFileSync,readdirSync,realpathSync,mkdirSync,symlinkSync} from 'node:fs'; import {readFile} from 'node:fs/promises'; import {spawnSync} from 'node:child_process'; import assert from 'node:assert/strict';
        test('new doc reader',async()=>{ const id=readFileSync('docs/tasks.md','utf8').trim();
        const p=['back'+'log',id.toLowerCase()+'.md'].join('/');

@@ -1415,6 +1415,9 @@ export async function main(argv, env = process.env, deps = {}) {
         const deferReason = scoped.reasons.find((r) => r.code === 'write_overlap' || r.code === 'barrier_serialization');
         if (deferReason) continue;
       }
+      const wait = lastLaunch + spacingMs - Date.now();
+      if (wait > 0) await nap(wait);
+      if (interrupted || existsSync(join(dir, 'STOP'))) break;   // STOP may have come during the spacing wait
       // Paid readiness before each Gemini launch: hold while own runs hold the ceiling, stop when nothing is live or the bound expired.
       const profileCheck = checkProfileReady(ctx);
       if (!profileCheck.ok && (profileCheck.code === 'paid_ceiling' || profileCheck.code === 'paid_bound')) {
@@ -1434,9 +1437,7 @@ export async function main(argv, env = process.env, deps = {}) {
         break;
       }
       if (holding) { holding = false; log('hold-cleared', { load: load.verdict, ci: ci.verdict }); say('hold cleared'); }
-      const wait = lastLaunch + spacingMs - Date.now();
-      if (wait > 0) await nap(wait);
-      if (interrupted || existsSync(join(dir, 'STOP'))) break;   // STOP may have come during the check or the wait
+      if (interrupted || existsSync(join(dir, 'STOP'))) break;   // STOP may have come during the check
       // Last of the protocol, and once per launch: each mismatch validate sees moves its count towards blocked.
       const plan = await planCurrency(ctx, task, facts, attempts);
       if (plan.hold) { ctx.planHolds.set(task, plan.hold); continue; }   // the next tick's judgement logs and reports it

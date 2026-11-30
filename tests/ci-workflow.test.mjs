@@ -160,10 +160,8 @@ test('the backlog job rejects deletion of a task whose id only its doc names', t
     test('doc task integrity',()=>{ const id=readFileSync('docs/tasks.md','utf8').trim(); assert.ok(existsSync('backlog/'+id.toLowerCase()+'.md')); });`;
   const initial = { 'docs/tasks.md': id, [file]: 'task', 'ops/backlog_cli.mjs': 'console.log("lint ok")',
     'tests/scan.test.mjs': "import {test} from 'node:test';test('scan',()=>{});",
-    'tests/operator-docs.test.mjs': "import {test} from 'node:test';test('links',()=>{});",
-    'tests/static-safety.test.mjs': "import {test} from 'node:test';test('safety',()=>{});",
-    'tests/design-map-retrieval.test.mjs': "import {test} from 'node:test';test('research',()=>{});",
-    'tests/program-spec.test.mjs': reader, 'tests/program-pm-practice.test.mjs': reader };
+    'tests/operator-docs.test.mjs': reader,
+    'tests/static-safety.test.mjs': reader };
   for (const [p, text] of Object.entries(initial)) { mkdirSync(join(dir, p, '..'), { recursive: true }); writeFileSync(join(dir, p), text); }
   mkdirSync(join(dir, 'chain')); cpSync(join(ROOT, 'chain/base-verdict.mjs'), join(dir, 'chain/base-verdict.mjs'));
   mkdirSync(join(dir, 'plugin/lib'), { recursive: true });

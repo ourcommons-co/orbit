@@ -30,7 +30,23 @@ def sidecar_path(sid):
     return os.path.join(STATE_DIR, f'{digest}.json')
 
 
-def load_sidecar(path, st):
+HEAD_FINGERPRINT_BYTES = 512
+
+
+def file_head_sha(path, length):
+    if not length:
+        return ''
+    try:
+        with open(path, 'rb') as fh:
+            data = fh.read(length)
+        if len(data) != length:
+            return None
+        return hashlib.sha256(data).hexdigest()
+    except Exception:
+        return None
+
+
+def load_sidecar(path, st, tp):
     if not path:
         return None
     try:
@@ -41,8 +57,13 @@ def load_sidecar(path, st):
     if not isinstance(state, dict):
         return None
     offset = state.get('offset')
+    head_len = state.get('head_len')
+    head_sha = state.get('head_sha')
     if (state.get('inode') != st.st_ino
             or not isinstance(offset, int) or offset < 0 or offset > st.st_size
+            or not isinstance(head_len, int) or head_len < 0 or head_len > st.st_size
+            or not isinstance(head_sha, str)
+            or file_head_sha(tp, head_len) != head_sha
             or not isinstance(state.get('turns'), int)
             or not isinstance(state.get('tool_calls'), int)
             or not isinstance(state.get('tokens'), dict)):
@@ -91,7 +112,7 @@ def main():
     if tp and os.path.exists(tp):
         st = os.stat(tp)
         spath = sidecar_path(sid)
-        state = load_sidecar(spath, st)
+        state = load_sidecar(spath, st, tp)
         if state is not None:
             offset = state['offset']
             first_ts = state.get('first_ts')
@@ -152,16 +173,21 @@ def main():
                     rec['tokens']['cache_read'] += int(u.get('cache_read_input_tokens') or 0)
                     rec['tokens']['cache_create'] += int(u.get('cache_creation_input_tokens') or 0)
         rec['start'] = first_ts
-        save_sidecar(spath, {
-            'inode': st.st_ino,
-            'offset': new_offset,
-            'turns': rec['turns'],
-            'tool_calls': rec['tool_calls'],
-            'tokens': rec['tokens'],
-            'first_prompt': redact_prompt(rec['first_prompt']) if rec['first_prompt'] is not None else None,
-            'first_ts': first_ts,
-            'branch': rec['branch'],
-        })
+        head_len = min(new_offset, HEAD_FINGERPRINT_BYTES)
+        head_sha = file_head_sha(tp, head_len)
+        if head_sha is not None:
+            save_sidecar(spath, {
+                'inode': st.st_ino,
+                'offset': new_offset,
+                'head_len': head_len,
+                'head_sha': head_sha,
+                'turns': rec['turns'],
+                'tool_calls': rec['tool_calls'],
+                'tokens': rec['tokens'],
+                'first_prompt': redact_prompt(rec['first_prompt']) if rec['first_prompt'] is not None else None,
+                'first_ts': first_ts,
+                'branch': rec['branch'],
+            })
     append_record(LOG, rec)
 
 if __name__ == '__main__':

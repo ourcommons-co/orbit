@@ -636,13 +636,16 @@ _backlog_unblock`], { cwd: p.main, env: { ...p.env, PATH: `${bin}:${process.env.
 });
 
 // Removing discovery collection, title matching or durable answer filtering must fail these entry-point tests.
-test('found sweep reads committed cursors and held events, deduplicates, and filters open and archived titles', t => {
+test('found sweep reads committed cursors, deduplicates, and filters open and archived titles', t => {
   const p = project(t);
   const run = (...args) => spawnExited(process.execPath, [join(OPS, 'unblock_queue.mjs'), '--repo', p.main, ...args],
     { cwd: p.base, env: p.env, encoding: 'utf8' });
   const cursor = join(p.main, 'batches', 'one', 'CURSOR.md');
+  const cursor2 = join(p.main, 'batches', 'two', 'CURSOR.md');
   mkdirSync(join(p.main, 'batches', 'one'), { recursive: true });
+  mkdirSync(join(p.main, 'batches', 'two'), { recursive: true });
   writeFileSync(cursor, '# Cursor\n- Found: Retain discoveries\n- Found: Already open\n- Found: Already archived\n- Found: none\nFound work: legacy free text\n');
+  writeFileSync(cursor2, '- Found:  retain   DISCOVERIES \n- Found: Repair held work\n');
   create(p.b, { title: 'Already open' });
   const archived = create(p.b, { title: 'Already archived' }).id;
   setStatus(p.b, archived, 'WONTFIX');
@@ -654,12 +657,6 @@ test('found sweep reads committed cursors and held events, deduplicates, and fil
   writeFileSync(cursor, '- Found: Working edit\n');
   mkdirSync(join(p.main, 'batches', 'untracked'), { recursive: true });
   writeFileSync(join(p.main, 'batches', 'untracked', 'CURSOR.md'), '- Found: Untracked discovery\n');
-  const programs = join(p.main, '.orbit', 'programs', 'program-one');
-  mkdirSync(programs, { recursive: true });
-  writeFileSync(join(programs, 'log.jsonl'), [
-    { event: 'found-held', items: [' retain   DISCOVERIES ', 'Repair held work'], run_id: 'run-one', unit: 2 },
-    { event: 'held', detail: 'Not a discovery' },
-  ].map(e => JSON.stringify(e)).join('\n') + '\n' + '{\"event\":');
   const out = run('--json');
   assert.equal(out.status, 0, out.stderr);
   const q = JSON.parse(out.stdout).data;
@@ -667,7 +664,7 @@ test('found sweep reads committed cursors and held events, deduplicates, and fil
   assert.equal(q.length, 2, 'one hold cluster and one found cluster');
   assert.equal(q[1].kind, 'found');
   assert.deepEqual(q[1].items.map(i => [i.title, i.kind]), [['Retain discoveries', 'found'], ['Repair held work', 'found']]);
-  assert.deepEqual(q[1].items[0].sources, ['batches/one/CURSOR.md:2', `${join(programs, 'log.jsonl')}:1`]);
+  assert.deepEqual(q[1].items[0].sources, ['batches/one/CURSOR.md:2', 'batches/two/CURSOR.md:1']);
   assert.deepEqual([q[1].frees, q[1].freed], [0, []]);
   assert.match(run().stdout, /Retain discoveries/);
   // A different title after mint still has a durable association to the original discovery.
@@ -683,7 +680,7 @@ test('found sweep reads committed cursors and held events, deduplicates, and fil
   assert.deepEqual(JSON.parse(after.stdout).data.map(c => c.items.map(i => i.kind)), [['blocked']], 'answered discoveries never resurface');
 });
 
-test('found sweep follows project plans and backlog directories and linked worktrees share program evidence', t => {
+test('found sweep follows project plans and backlog directories from linked worktrees', t => {
   const p = project(t);
   const configFile = join(p.main, '.orbit', 'config.json');
   const config = JSON.parse(readFileSync(configFile, 'utf8'));
@@ -695,17 +692,10 @@ test('found sweep follows project plans and backlog directories and linked workt
   p.git('-C', p.main, 'add', '.orbit/config.json', 'docs'); p.git('-C', p.main, 'commit', '-q', '-m', 'custom paths');
   const wt = join(p.base, 'linked');
   p.git('-C', p.main, 'worktree', 'add', '-q', '-b', 'chore/test', wt);
-  const program = join(p.env.CHAIN_PROGRAMS_DIR, 'held'); mkdirSync(program, { recursive: true });
-  writeFileSync(join(program, 'log.jsonl'), JSON.stringify({ event: 'found-held', items: ['Shared held discovery'] }) + '\n');
-  // No override: the linked checkout must resolve the main checkout's runtime logs.
-  const { CHAIN_PROGRAMS_DIR, ...env } = p.env;
-  const r = spawnExited(process.execPath, [join(OPS, 'unblock_queue.mjs'), '--repo', wt, '--json'], { cwd: wt, env, encoding: 'utf8' });
+  const r = spawnExited(process.execPath, [join(OPS, 'unblock_queue.mjs'), '--repo', wt, '--json'], { cwd: wt, env: p.env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).data.length, 1, 'discovery-only queue');
-  assert.deepEqual(JSON.parse(r.stdout).data[0].items.map(i => i.title), ['Configured path discovery', 'Shared held discovery']);
-  const source = JSON.parse(r.stdout).data[0].items[1].sources[0].replace(/:\d+$/, '');
-  assert.equal(readFileSync(source, 'utf8'), JSON.stringify({ event: 'found-held', items: ['Shared held discovery'] }) + '\n',
-    'program source is readable from the linked worktree');
+  assert.deepEqual(JSON.parse(r.stdout).data[0].items.map(i => i.title), ['Configured path discovery']);
 });
 
 test('invalid discovery decisions fail visibly rather than silently asking declined work again', t => {
@@ -736,12 +726,13 @@ test('/unblock found contract asks mint / decline / covered and records all thre
 });
 
 
-test('found-only dry run shows the mint / decline / covered protocol without changing the checkout or runtime log', t => {
+test('found-only dry run shows the mint / decline / covered protocol without changing the checkout', t => {
   const p = project(t);
-  const program = join(p.env.CHAIN_PROGRAMS_DIR, 'held'); mkdirSync(program, { recursive: true });
-  const log = join(program, 'log.jsonl');
-  const evidence = JSON.stringify({ event: 'found-held', items: ['Review held work'] }) + '\n';
-  writeFileSync(log, evidence);
+  const cursor = join(p.main, 'batches', 'held', 'CURSOR.md');
+  mkdirSync(join(p.main, 'batches', 'held'), { recursive: true });
+  writeFileSync(cursor, '- Found: Review held work\n');
+  p.git('-C', p.main, 'add', 'batches');
+  p.git('-C', p.main, 'commit', '-q', '-m', 'cursor found');
   const before = p.git('-C', p.main, 'status', '--porcelain');
   const r = spawnExited(process.execPath, [join(OPS, 'unblock_view.mjs'), '--repo', p.main, '--dry-run'],
     { cwd: p.base, env: p.env, encoding: 'utf8' });
@@ -749,6 +740,5 @@ test('found-only dry run shows the mint / decline / covered protocol without cha
   assert.match(r.stdout, /mint \/ decline \/ covered: Review held work/);
   assert.match(r.stdout, /0 holds · 0 to answer · frees 0 · 1 found/);
   assert.equal(p.git('-C', p.main, 'status', '--porcelain'), before);
-  assert.equal(readFileSync(log, 'utf8'), evidence);
   assert.ok(!existsSync(join(p.b.dir, 'found-decisions.json')));
 });

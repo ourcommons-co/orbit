@@ -66,11 +66,10 @@ const discoveries = ['none of the fixtures clear ORBIT_MAIN', 'None in unit 2, b
   'nothing reads found-decisions.json from the archive', 'Minted: none; the brief misses the claim path',
   'none. Routed: none. Minted: none (plan `mint: none`). Another follow-up remains.'];
 
-for (const source of ['cursor', 'held event']) test(`whole-text no-discovery statements are empty in a ${source}`, t => {
+test('whole-text no-discovery statements are empty in a cursor', t => {
   const p = project(t);
   const texts = [...empty, ...empty.map(text => `  ${text.toUpperCase()}!?;  `), ...discoveries];
-  if (source === 'cursor') p.cursor('one', texts);
-  else p.held(texts);
+  p.cursor('one', texts);
   p.commit();
   assert.deepEqual(p.pending().map(i => i.title), discoveries);
 });
@@ -79,20 +78,19 @@ for (const status of ['TODO', 'DONE']) test(`covered reconciles every source to 
   const p = project(t);
   const task = create(p.b, { title: 'An existing scoped fix' }).id;
   if (status === 'DONE') setStatus(p.b, task, status);
-  const text = `Affected test loop; minted ${task} under program slot 8.`;
+  const text = `Affected test loop; minted ${task} under batch slot 8.`;
   const first = p.cursor('one', [text]);
   const second = p.cursor('two', [`  ${text.toUpperCase().replaceAll(' ', '   ')} `]);
-  const log = p.held([text.toLowerCase()]);
   p.commit();
-  const before = [first, second, log].map(file => readFileSync(file, 'utf8'));
+  const before = [first, second].map(file => readFileSync(file, 'utf8'));
   const items = p.pending();
   assert.equal(items.length, 1, 'a cited existing task alone does not hide a discovery');
-  assert.deepEqual(items[0].sources, ['batches/one/CURSOR.md:1', 'batches/two/CURSOR.md:1', `${log}:1`]);
+  assert.deepEqual(items[0].sources, ['batches/one/CURSOR.md:1', 'batches/two/CURSOR.md:1']);
   p.decisions([{ found: ` ${text.toLowerCase()} `, decision: 'covered', task, date: '2026-10-27',
     reason: 'The existing task handles this discovery', sources: items[0].sources }]);
   p.commit();
   assert.deepEqual(p.pending(), []);
-  assert.deepEqual([first, second, log].map(file => readFileSync(file, 'utf8')), before);
+  assert.deepEqual([first, second].map(file => readFileSync(file, 'utf8')), before);
   assert.equal(p.git('status', '--porcelain', '--', 'batches', 'backlog'), '');
 });
 

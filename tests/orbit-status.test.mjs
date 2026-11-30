@@ -90,12 +90,12 @@ test('status JSON and table combine the three real sources without changing any 
   const data = JSON.parse(r.stdout);
   assert.deepEqual(Object.keys(data), ['prs', 'runs', 'stranded']);
   assert.deepEqual(data.prs, [{ number: 7, title: 'Change 7', branch: 'feat/change-7', ci: 'success' }]);
-  assert.deepEqual(data.runs.map(r => [r.kind, r.id]), [['batch', 'live-batch'], ['program', 'open-program']]);
+  assert.deepEqual(data.runs.map(r => [r.kind, r.id]), [['batch', 'live-batch']]);
   assert.equal(data.runs[0].state, 'live');
   assert.equal(data.stranded[0].id, 'NF-123456789ABC');
   assert.equal(data.stranded[0].branches[0].pr, 7);
   const plain = f.cli([]); assert.equal(plain.status, 0, plain.stderr);
-  for (const text of ['PR', 'ci-ok', '#7', 'success', 'live-batch', 'open-program', 'NF-123456789ABC']) assert.ok(plain.stdout.includes(text), text);
+  for (const text of ['PR', 'ci-ok', '#7', 'success', 'live-batch', 'NF-123456789ABC']) assert.ok(plain.stdout.includes(text), text);
   assert.doesNotMatch(plain.stdout, /ended-batch|ended-program/);
   assert.equal(digest(f.root), before);
 });
@@ -168,15 +168,13 @@ test('missing gh reports unavailable rather than no PRs', t => {
   assert.equal(digest(f.root), before);
 });
 
-test('unreadable run and program records are visible alongside healthy live runs', t => {
+test('unreadable run records are visible alongside healthy live runs', t => {
   const f = fixture(t);
   writeFileSync(join(f.runRoot, 'ended-batch/run.json'), '{broken');
-  writeFileSync(join(f.programRoot, 'ended-program/program.json'), '{broken');
   const before = digest(f.root), r = f.cli(); assert.equal(r.status, 0, r.stderr);
   const rows = JSON.parse(r.stdout).runs;
   assert.ok(rows.find(r => r.id === 'live-batch')?.state);
   assert.ok(rows.find(r => r.id === 'ended-batch')?.unavailable);
-  assert.ok(rows.find(r => r.id === 'ended-program')?.unavailable);
   assert.equal(digest(f.root), before);
 });
 
@@ -184,10 +182,9 @@ test('missing lifecycle logs and missing metadata are unavailable instead of hid
   const f = fixture(t);
   rmSync(join(f.runRoot, 'live-batch/log.jsonl'));
   rmSync(join(f.runRoot, 'ended-batch/run.json'));
-  rmSync(join(f.programRoot, 'open-program/log.jsonl'));
   const before = digest(f.root), r = f.cli(); assert.equal(r.status, 0, r.stderr);
   const rows = JSON.parse(r.stdout).runs;
-  for (const id of ['live-batch', 'ended-batch', 'open-program']) assert.ok(rows.find(r => r.id === id)?.unavailable, id);
+  for (const id of ['live-batch', 'ended-batch']) assert.ok(rows.find(r => r.id === id)?.unavailable, id);
   assert.equal(digest(f.root), before);
 });
 
@@ -231,7 +228,7 @@ test('status leaves expired holds intact instead of cleaning them up while readi
   writeFileSync(join(f.runRoot, 'HOLD'), JSON.stringify({ until: '2000-01-01T00:00:00Z', reason: 'expired', run_id: 'old' }));
   const before = digest(f.root), r = f.cli();
   assert.equal(r.status, 0, r.stderr);
-  assert.ok(JSON.parse(r.stdout).runs.some(r => r.id === 'open-program' && r.state));
+  assert.ok(JSON.parse(r.stdout).runs.some(r => r.id === 'live-batch' && r.state));
   assert.equal(digest(f.root), before);
 });
 

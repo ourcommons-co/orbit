@@ -33,7 +33,6 @@ import { EVENTS, validateEvent } from '../chain/run.mjs';
 import { scanBatchClaims } from '../ops/batch_claims.mjs';
 import { readerClock } from './helpers/reader-clock.mjs';
 import { adoptFixture, LOCK_ADAPTER } from './helpers/ops-fixture.mjs';
-import { programFixture } from './helpers/program-fixture.mjs';
 import { ownedProcesses } from './helpers/owned-processes.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
@@ -183,32 +182,6 @@ test('BF-MUZ3K8GI8I0Z: dead supervisor at handover-ready is stopped at 2/9, uncl
   const picker = watch(['--runs', dir]);
   assert.equal(picker.status, 0, picker.stderr);
   assert.match(picker.stdout, /^chain successor \(live\)/);
-});
-
-test('program settlement and unreadable program logs stop member tiles and claims even while the PID is alive', async (t) => {
-  const p = await programFixture(t), member = p.member();
-  member.append('supervisor-start', { session_id: 'sup', run_id: member.runId, first_unit: 1 });
-  member.append('handover-ready', { unit: 2, next_unit: 3 });
-  const file = join(member.dir, 'run.json'), json = JSON.parse(read(file));
-  json.plan_snapshot.units[0].scope.tasks = ['T-QUEUED000001'];
-  writeFileSync(file, JSON.stringify(json));
-  p.log('run-started', { attempt: SUP, stage: 'engine', lane: 0, run_id: member.runId, plan: json.plan, first_unit: 1, supervisor_pid: process.pid, supervisor_session_id: 'sup' });
-  const tiles = () => observe(readRuns(p.runRoot, { root: p.root }), { sessions: join(p.home, 'none'), stateDir: join(p.root, '.orbit') });
-  const claims = () => scanBatchClaims(p.runRoot, { root: p.root });
-  assert.equal(tiles()[0].live, true, 'legacy program run takes its PID from run-started');
-  assert.ok(claims().claims['T-QUEUED000001']);
-  p.log('run-ended', { run_id: member.runId, stage: 'engine', lane: 0, reason: 'launch-failed: supervisor-exited', units_done: [], cost_usd: 0, cost_unknown: false, uncovered_launches: 0, throttled: 0 });
-  assert.equal(tiles()[0].live, false, 'program settlement outranks a PID that still answers');
-  assert.deepEqual(claims().claims, {});
-  const cli = watch(['--tiles', '--runs', p.runRoot], { CHAIN_PROGRAMS_DIR: join(p.root, '.orbit', 'programs') });
-  assert.equal(cli.status, 0, cli.stderr);
-  assert.match(plain(cli.stdout), /^Chain runs {2}none live/);
-  writeFileSync(join(p.dir, 'log.jsonl'), '{broken}\n');
-  assert.equal(tiles()[0].state, 'stopped');
-  assert.match(claims().errors[member.runId], /invalid run log JSON/);
-  rmSync(join(p.dir, 'log.jsonl'));
-  assert.equal(tiles()[0].live, false);
-  assert.match(claims().errors[member.runId], /missing log.jsonl/);
 });
 
 // ── derives every chain state (AC2) ──

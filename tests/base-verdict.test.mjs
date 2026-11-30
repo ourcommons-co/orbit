@@ -763,7 +763,7 @@ for (const change of ['delete', 'duplicate', 're-id']) test(`doc-only task refer
       const paths=['backlog/','backlog/archive/'].map(d=>d+id.toLowerCase()+'.md').filter(p=>existsSync(p));
       assert.equal(paths.length,1); assert.equal(readFileSync(paths[0],'utf8').trim(),'id: '+id); });`;
   const s = scratch(t, { files: { 'docs/tasks.md': id, [file]: `id: ${id}`,
-    'tests/program-spec.test.mjs': reader, 'tests/program-pm-practice.test.mjs': reader } });
+    'tests/operator-docs.test.mjs': reader, 'tests/static-safety.test.mjs': reader } });
   assert.deepEqual(verdict.suiteNamedTasks(s.dir, [file], { sh: s.sh }), []);
   const source = s.tip;
   if (change === 'delete') rmSync(join(s.dir, file));
@@ -774,7 +774,7 @@ for (const change of ['delete', 'duplicate', 're-id']) test(`doc-only task refer
   const f = verdict.gatherProof({ main: s.dir, source, tip, sh: s.sh, allowBacklog: true });
   const p = proof(f);
   assert.equal(p.proven, false, p.reason); assert.equal(p.status, 'red', p.reason);
-  for (const name of ['tests/program-spec.test.mjs', 'tests/program-pm-practice.test.mjs'])
+  for (const name of ['tests/operator-docs.test.mjs', 'tests/static-safety.test.mjs'])
     assert.ok(s.calls.some(c => c[0] === process.execPath && c.includes(name)), `${name} validates the pinned tip`);
 });
 test('gathered main matrix and merge-group success can be green with reuse disabled', t => {
