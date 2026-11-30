@@ -43,11 +43,23 @@ export async function serve() {
   process.chdir('/'); process.umask(0o077);
   const paths = statePaths(), owner = claim(paths); if (!owner) return;
   let db, server; const entries = new Map(), harnessEntries = new Map(), planEntries = new Map(), nativeWatchers = new Map(), clients = new Set(); let lastRequest = Date.now(), serial = Promise.resolve();
+  // FSEvents close can block for hundreds of milliseconds. Detach retired callbacks immediately, then
+  // close at most one native handle per turn so pings and signals run between closes, even after a burst.
+  const retired = new Set(); let retiring = false;
+  const drainRetired = () => {
+    const [watcher] = retired;
+    if (!watcher) { retiring = false; return; }
+    retired.delete(watcher); watcher.close();
+    setImmediate(drainRetired);
+  };
+  const retire = watcher => {
+    watcher.removeAllListeners('change'); watcher.removeAllListeners('error');
+    watcher.on('error', () => {}); // A late event from an old handle must not remove its replacement.
+    retired.add(watcher);
+    if (!retiring) { retiring = true; setImmediate(drainRetired); }
+  };
   const cleanup = () => {
-    for (const entry of entries.values()) { for (const w of entry.watchers.values()) w.close(); clearTimeout(entry.debounce); }
-    for (const entry of harnessEntries.values()) for (const w of entry.watchers.values()) w.close();
-    for (const entry of planEntries.values()) { for (const w of entry.watchers.values()) w.close(); clearTimeout(entry.debounce); }
-    for (const w of nativeWatchers.values()) w.close();
+    // This runs only at process exit: the OS releases watchers, without serial native closes delaying ownership.
     for (const client of clients) client.destroy();
     server?.close();
     try { db?.close(); } catch { /* Closing a damaged/already closed index must still release ownership. */ }
@@ -75,7 +87,7 @@ export async function serve() {
   const cues = new Set();
   function pruneNativeWatchers() {
     const wanted = new Set([...harnessEntries.values()].flatMap(e => [...(e.nativePaths ?? [])]));
-    for (const [path, w] of nativeWatchers) if (!wanted.has(path)) { w.close(); nativeWatchers.delete(path); }
+    for (const [path, w] of nativeWatchers) if (!wanted.has(path)) { retire(w); nativeWatchers.delete(path); }
     return wanted;
   }
   async function harnessRefresh(entry) {
@@ -110,7 +122,7 @@ export async function serve() {
               setTimeout(() => enqueue(() => harnessRefresh(e)).catch(() => {}).finally(() => { e.pending = false; }), 100);
             }
           });
-          w.on('error', () => { w.close(); nativeWatchers.delete(path); }); nativeWatchers.set(path, w);
+          w.on('error', () => { retire(w); nativeWatchers.delete(path); }); nativeWatchers.set(path, w);
         } catch { /* two-second/ten-second reconciliation remains available */ }
       }
     } catch (error) {
@@ -146,7 +158,7 @@ export async function serve() {
             if (entry.debounce) return;
             entry.debounce = setTimeout(() => { entry.debounce = null; enqueue(() => planRefresh(entry)).catch(() => {}); }, 100);
           });
-          w.on('error', () => { w.close(); entry.watchers.delete(root); });
+          w.on('error', () => { retire(w); entry.watchers.delete(root); });
           entry.watchers.set(root, w);
         } catch { /* no plan directory yet: reconciliation covers it */ }
       }
@@ -177,16 +189,16 @@ export async function serve() {
       add(dirname(join(w.path, d.config.dir)), w.path, false, name => name === d.config.dir.split('/').at(-1));
       add(join(w.path, d.config.dir), w.path); add(join(w.path, d.config.dir, 'archive'), w.path);
     }
-    for (const [path, watcher] of entry.watchers) if (!desired.has(path)) { watcher.close(); entry.watchers.delete(path); }
+    for (const [path, watcher] of entry.watchers) if (!desired.has(path)) { retire(watcher); entry.watchers.delete(path); }
     for (const [path, spec] of desired) if (!entry.watchers.has(path)) {
       try {
         const watcher = watch(path, { recursive: spec.recursive }, (event, name) => {
           if (!name || !spec.filter || spec.filter(String(name))) {
-            if (event === 'rename') { watcher.close(); entry.watchers.delete(path); }
+            if (event === 'rename') { retire(watcher); entry.watchers.delete(path); }
             invalidate(entry, spec.wt);
           }
         });
-        watcher.on('error', error => { entry.watchErrors[path] = error.message; watcher.close(); entry.watchers.delete(path); invalidate(entry, spec.wt); });
+        watcher.on('error', error => { entry.watchErrors[path] = error.message; retire(watcher); entry.watchers.delete(path); invalidate(entry, spec.wt); });
         entry.watchers.set(path, watcher); delete entry.watchErrors[path];
       } catch (e) { if (e.code !== 'ENOENT') entry.watchErrors[path] = e.message; }
     }
@@ -213,12 +225,12 @@ export async function serve() {
   }
   function disable(common) {
     const harness = harnessEntries.get(common);
-    if (harness) { for (const w of harness.watchers.values()) w.close(); for (const socket of harness.subscribers) { send(socket, { error: 'shared monitoring disabled' }); socket.end(); } harnessEntries.delete(common); }
+    if (harness) { for (const w of harness.watchers.values()) retire(w); for (const socket of harness.subscribers) { send(socket, { error: 'shared monitoring disabled' }); socket.end(); } harnessEntries.delete(common); }
     const plans = planEntries.get(common);
-    if (plans) { for (const w of plans.watchers.values()) w.close(); clearTimeout(plans.debounce); for (const socket of plans.subscribers) { send(socket, { error: 'shared monitoring disabled' }); socket.end(); } planEntries.delete(common); }
+    if (plans) { for (const w of plans.watchers.values()) retire(w); clearTimeout(plans.debounce); for (const socket of plans.subscribers) { send(socket, { error: 'shared monitoring disabled' }); socket.end(); } planEntries.delete(common); }
     pruneNativeWatchers();
     const entry = entries.get(common); if (!entry) return;
-    clearTimeout(entry.debounce); for (const w of entry.watchers.values()) w.close();
+    clearTimeout(entry.debounce); for (const w of entry.watchers.values()) retire(w);
     for (const [socket] of entry.subscribers) { send(socket, { error: 'indexed monitoring disabled' }); socket.end(); }
     entries.delete(common);
   }
@@ -302,7 +314,7 @@ export async function serve() {
     if (now - prunedAt >= 30000) { harnessEngine?.transcripts.prune(); prunedAt = now; }
     if (![...entries.values(), ...harnessEntries.values(), ...planEntries.values()].some(e => e.subscribers.size) && now - lastRequest >= 60000) { clearInterval(timer); process.exit(0); }
     for (const [common, entry] of harnessEntries) if (!entry.subscribers.size && now - entry.requestAt >= 60000) harnessEntries.delete(common);
-    for (const [common, entry] of planEntries) if (!entry.subscribers.size && now - entry.requestAt >= 60000) { for (const w of entry.watchers.values()) w.close(); clearTimeout(entry.debounce); planEntries.delete(common); }
+    for (const [common, entry] of planEntries) if (!entry.subscribers.size && now - entry.requestAt >= 60000) { for (const w of entry.watchers.values()) retire(w); clearTimeout(entry.debounce); planEntries.delete(common); }
     pruneNativeWatchers();
     // Only for a subscriber: a `harness` request refreshes a sample two seconds old itself, so collecting between
     // requests for an entry nobody watches is read by nobody (docs/research/machine-throttle.md).
