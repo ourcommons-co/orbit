@@ -410,6 +410,11 @@ export function systemNeeds(data) {
     for (const run of array(hd.crashed)) items.push({ urgent: true, glyph: '⚠', role: 'fail',
       text: `dispatch · ${flat(run.task || run.id)} crashed (${flat(run.provider || 'headless')})`, view: 'orbit dispatch status' });
   }
+  const pm = s.pmMints;
+  if (pm) {
+    for (const job of array(pm.failed)) items.push({ urgent: false, glyph: '⚠', role: 'warn',
+      text: `pm mint · ${flat(job.title || job.id)} ${flat(job.status || 'failed')}`, view: 'orbit pm mints' });
+  }
   return items;
 }
 
@@ -628,6 +633,12 @@ export function systemFacts(snapshot, data, now) {
       rows.push(['router', r.state === 'current' ? ['ok', `automatic${exp ? ` · expires ${exp}` : ''}`]
         : r.state === 'expiring' ? ['stale', `expiring in ${plural(r.daysLeft ?? 0, 'day')} · orbit router activate`]
         : ['failed', `${flat(r.state)} · orbit router activate`]]);
+    }
+    const pm = s.pmMints;
+    if (pm && (array(pm.running).length || array(pm.failed).length)) {
+      const nRun = array(pm.running).length, nFail = array(pm.failed).length;
+      const parts = [nRun ? `${nRun} running` : '', nFail ? `${nFail} failed` : ''].filter(Boolean);
+      rows.push(['pm mints', [nFail ? 'failed' : 'ok', `${parts.join(' · ')} · orbit pm mints`]]);
     }
   }
   return rows;

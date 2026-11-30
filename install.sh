@@ -324,20 +324,40 @@ step_context7() {
 }
 
 step_codex_skills() {
-  local src="$ORBIT/plugin/skills/orbit-mint" dst="$HOME/.agents/skills/orbit-mint"
-  local label='~/.agents/skills/orbit-mint'
-  if [ ! -f "$src/SKILL.md" ]; then
-    report FAIL codex-skills "missing $src/SKILL.md"
-  elif [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
-    report ok codex-skills "$label links to $src"
-  elif [ -e "$dst" ] || [ -L "$dst" ]; then
-    report manual codex-skills "$label already exists and is not this Orbit link; move it aside yourself to use Orbit's skill"
+  local name src dst label
+  local -a names=(orbit-mint orbit-pm)
+  local missing='' manual='' pending=0
+  for name in "${names[@]}"; do
+    src="$ORBIT/plugin/skills/$name"
+    dst="$HOME/.agents/skills/$name"
+    label="~/.agents/skills/$name"
+    if [ ! -f "$src/SKILL.md" ]; then
+      missing="$src/SKILL.md"; break
+    elif [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
+      :
+    elif [ -e "$dst" ] || [ -L "$dst" ]; then
+      manual="$label"; break
+    else
+      pending=$((pending + 1))
+    fi
+  done
+  if [ -n "$missing" ]; then
+    report FAIL codex-skills "missing $missing"
+  elif [ -n "$manual" ]; then
+    report manual codex-skills "$manual already exists and is not this Orbit link; move it aside yourself to use Orbit's skill"
+  elif [ "$pending" = 0 ]; then
+    report ok codex-skills "~/.agents/skills/orbit-mint (and orbit-pm) link to $ORBIT/plugin/skills/orbit-mint"
   elif [ "$CHECK" = 1 ]; then
-    report would codex-skills "link $label to $src"
-  elif mkdir -p "$(dirname "$dst")" && ln -s "$src" "$dst"; then
-    report set codex-skills "linked $label to $src"
+    report would codex-skills "link ~/.agents/skills/orbit-mint (and orbit-pm) to $ORBIT/plugin/skills/orbit-mint"
   else
-    report FAIL codex-skills "could not link $label to $src"
+    mkdir -p "$HOME/.agents/skills" || { report FAIL codex-skills "could not create ~/.agents/skills"; return; }
+    for name in "${names[@]}"; do
+      src="$ORBIT/plugin/skills/$name"
+      dst="$HOME/.agents/skills/$name"
+      if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then continue; fi
+      ln -s "$src" "$dst" || { report FAIL codex-skills "could not link ~/.agents/skills/$name to $src"; return; }
+    done
+    report set codex-skills "linked ~/.agents/skills/orbit-mint (and orbit-pm) to $ORBIT/plugin/skills/orbit-mint"
   fi
 }
 

@@ -36,6 +36,7 @@ Around that loop:
 
 | Flow | What it is | How it relates | Guide |
 |---|---|---|---|
+| PM (front door) | `orbit pm` / `wt pm` / Ops → PM: temporal interactive Project Manager across Claude, Codex and Antigravity with zero-LLM `status`/`health`/`orbit-info`, cross-family `critique`, and async detached `mint` | Single front door unifying ideation, status, drain design, Orbit Q&A, async minting, and maintenance | [PM.md](PM.md) |
 | BRAINSTORM | SEEDLING (`wt seedling`): a read-only sandbox where an idea is talked through into a note in `paths.ideas` | Upstream of MINT: a ready note becomes tasks | [SEEDLING](OPS-MENU.md#seedling-brainstorm-a-read-only-sandbox-for-idea-sessions) |
 | Socrates | One read-only critique turn (`ops/socrates.mjs`) on an idea note or document | Asked for from a brainstorm, and once inside each Einstein run | [SOCRATES.md](SOCRATES.md) |
 | MINT | `wt mint`: an interview that writes a task file through the backlog CLI | Feeds BACKLOG; an execution session mints found work with the backlog CLI's `new` instead | [Daily work](OPS-MENU.md#daily-work), [TEMPLATES.md](TEMPLATES.md) |

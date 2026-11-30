@@ -21,9 +21,15 @@
       "text": "Map worktrees and their live agents. Enter on an agent row locates its terminal; cleanup is a separate action with its own preview and checks."
     },
     {
+      "term": "PM",
+      "where": "Ops · WORK · first item",
+      "short": "Single front-door Project Manager session",
+      "text": "Open a temporal, fresh Project Manager session on Claude, Codex or Antigravity with a live Project Pulse, full view/web/browser access, no yolo bypass, and cross-harness PreToolUse guardrails. Ideate inline, check live status and health, design drains, ask about Orbit, critique plans with Socrates, and spin off detached background task or initiative mints."
+    },
+    {
       "term": "SEEDLING",
       "where": "Ops · WORK",
-      "short": "Explore ideas in a restricted brainstorm session",
+      "short": "Explore ideas in a strict OS-sandboxed brainstorm session",
       "text": "Explore an idea in a sandboxed session; the preview describes its current permissions. It can save an idea note and, when configured, mint tasks in its assigned backlog worktree. The host handles their landing under the session’s rules. It does not implement the idea."
     },
     {

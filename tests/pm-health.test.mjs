@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { hermeticGit } from './helpers/hermetic-git.mjs';
+import { spawnExited } from './helpers/child-status.mjs';
+import { MEMORY_INDEX_CAP_BYTES, PACK_MAX_BYTES, collectPmHealth, inspectAutoMemory, inspectPacks, renderPmHealth } from '../lib/pm-health.mjs';
+import { collectSystemsState } from '../ops/systems_state.mjs';
+import { systemFacts, systemNeeds } from '../ops/for_you.mjs';
+import { glossary } from '../ops/help_view.mjs';
+
+function makeHealthFixture(t) {
+  const base = mkdtempSync(join(tmpdir(), 'orbit-pm-health-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home');
+  const main = join(base, 'repo');
+  const ideas = join(base, 'ideas');
+  const wt = join(base, 'wt');
+  mkdirSync(home, { recursive: true });
+  mkdirSync(main, { recursive: true });
+  mkdirSync(ideas, { recursive: true });
+  mkdirSync(wt, { recursive: true });
+
+  assert.equal(spawnExited('git', ['init', '-b', 'main', main], { encoding: 'utf8' }).status, 0); hermeticGit(main);
+  mkdirSync(join(main, '.orbit'), { recursive: true });
+  mkdirSync(join(main, 'ops'), { recursive: true });
+  mkdirSync(join(main, 'packs'), { recursive: true });
+  writeFileSync(join(main, 'ops', 'real.mjs'), 'export const ok = true;\n');
+  writeFileSync(join(main, '.orbit', 'config.json'), JSON.stringify({
+    orbit: 1,
+    name: 'health-app',
+    branches: { base: 'main', protected: ['main'] },
+    paths: { worktrees: wt, ideas },
+  }, null, 2));
+  assert.equal(spawnExited('git', ['-C', main, 'add', '.'], { encoding: 'utf8' }).status, 0);
+  assert.equal(spawnExited('git', ['-C', main, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost.invalid', 'commit', '-m', 'init'], { encoding: 'utf8' }).status, 0);
+
+  return { base, home, main, ideas };
+}
+
+test('pm-health detects auto-memory cap violations, broken repo refs, oversized packs, and stale idea notes', (t) => {
+  const { home, main, ideas } = makeHealthFixture(t);
+  const env = { HOME: home, ORBIT_IDEAS: ideas, ORBIT_PERSONAL_SYNC: 'off' };
+
+  // Write an oversized Claude auto-memory file with one valid ref and one broken ref
+  const mem = inspectAutoMemory(main, { env, home });
+  assert.equal(mem.present, false);
+
+  const slug = realpathSync(main).replace(/[^a-zA-Z0-9-]/g, '-');
+  const memDir = join(home, '.claude', 'projects', slug, 'memory');
+  mkdirSync(memDir, { recursive: true });
+  writeFileSync(join(memDir, 'MEMORY.md'), `Refs: \`ops/real.mjs\` and \`ops/missing_gone.mjs\`\n${'x'.repeat(MEMORY_INDEX_CAP_BYTES + 100)}\n`);
+  writeFileSync(join(memDir, 'topic-a.md'), '# Topic A\n');
+
+  const memAfter = inspectAutoMemory(main, { env, home });
+  assert.equal(memAfter.present, true);
+  assert.equal(memAfter.overCap, true);
+  assert.equal(memAfter.topicFiles, 1);
+  assert.deepEqual(memAfter.brokenRefs, ['ops/missing_gone.mjs']);
+
+  // Oversized pack
+  writeFileSync(join(main, 'packs', 'huge.md'), 'p'.repeat(PACK_MAX_BYTES + 50));
+  const packs = inspectPacks(main);
+  assert.equal(packs.count, 1);
+  assert.equal(packs.oversized.length, 1);
+
+  // Stale exploring idea note
+  writeFileSync(join(ideas, '2026-09-01-stale.md'), '# Stale idea\n\nStatus: exploring\n');
+
+  const h = collectPmHealth(main, { env, home, now: Date.now() + 45 * 86_400_000 });
+  assert.equal(h.status, 'warn');
+  assert.ok(h.warnings.some((w) => w.includes('25 KiB')));
+  assert.ok(h.warnings.some((w) => w.includes('missing repo path')));
+  assert.ok(h.warnings.some((w) => w.includes('knowledge pack')));
+  assert.ok(h.warnings.some((w) => w.includes('untouched >30d')));
+
+  const text = renderPmHealth(h);
+  assert.match(text, /Orbit Health · health-app · WARN/);
+  assert.match(text, /Memory & Harness Hygiene:/);
+});
+
+test('Ops HOME systems_state/for_you surfaces running and failed PM mints and GLOSSARY includes PM', (t) => {
+  const { home, main } = makeHealthFixture(t);
+  const env = { HOME: home, ORBIT_STATE_DIR: join(main, '.orbit') };
+  const mintsDir = join(main, '.orbit', 'pm', 'mints');
+  mkdirSync(join(mintsDir, 'job-run'), { recursive: true });
+  mkdirSync(join(mintsDir, 'job-fail'), { recursive: true });
+  writeFileSync(join(mintsDir, 'job-run', 'job.json'), JSON.stringify({ id: 'job-run', title: 'Running task', status: 'running', pid: process.pid, startedAt: new Date().toISOString() }));
+  writeFileSync(join(mintsDir, 'job-fail', 'job.json'), JSON.stringify({ id: 'job-fail', title: 'Failed task', status: 'failed', error: 'lint failed', startedAt: new Date().toISOString() }));
+
+  const sys = collectSystemsState(main, { env, probe: () => 'node pm_mint.mjs' });
+  assert.equal(sys.pmMints.running.length, 1);
+  assert.equal(sys.pmMints.failed.length, 1);
+
+  const needs = systemNeeds({ systems: sys });
+  assert.ok(needs.some((n) => n.text.includes('pm mint · Failed task failed') && n.view === 'orbit pm mints'));
+  const facts = systemFacts(null, { systems: sys }, Date.now());
+  const pmRow = facts.find(([label]) => label === 'pm mints');
+  assert.ok(pmRow, 'expected pm mints row in HOME SYSTEMS');
+  assert.equal(pmRow[1][0], 'failed');
+  assert.match(pmRow[1][1], /1 running · 1 failed/);
+
+  assert.ok(glossary.terms.some((entry) => entry.term === 'PM'), 'GLOSSARY.json should define PM');
+});

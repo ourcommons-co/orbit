@@ -1,0 +1,386 @@
+#!/usr/bin/env node
+// pm.mjs: Orbit's single front-door Project Manager CLI & interactive launcher.
+//
+//   orbit pm [--provider claude|codex|antigravity] [--model <m>] [--effort <e>] [--topic <t>] [--note <file>] [--resume [id]] [--sandbox] [--print-cmd]
+//   orbit pm status [--offline] [--json]
+//   orbit pm health [--json]
+//   orbit pm orbit-info [--json]
+//   orbit pm pulse [--offline]
+//   orbit pm mint --title <t> [...] | --plan <plan.json> [...]
+//   orbit pm mints [--prune] [--json]
+//   orbit pm critique <note.md | EN-id> [--reviewer claude|codex] [--json]
+//   orbit pm notebook [--decide "<text>"] [--prune] [--json]
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { isMain } from '../lib/is-main.mjs';
+import { loadProject, mainCheckout, topLevel } from '../plugin/lib/config.mjs';
+import { pmClaudeAllow, pmClaudeDeny } from '../plugin/lib/pm-guard.mjs';
+import { collectPmSnapshot, readAllBuiltinTasks, renderPmStatus, renderProjectPulse } from '../lib/pm-snapshot.mjs';
+import { collectPmHealth, renderPmHealth } from '../lib/pm-health.mjs';
+import { collectOrbitInfo, renderOrbitInfo } from '../lib/pm-info.mjs';
+import { pruneDecisions, readDecisions, recordDecision, writeLastSession } from '../lib/pm-notebook.mjs';
+import { builtinBacklog } from '../lib/builtin-backlog.mjs';
+import { deliveryMap, deliveryMapText } from './delivery_map.mjs';
+import { pruneMintReceipts, main as mintMain } from './pm_mint.mjs';
+import { renderPmBrief } from './pm_brief.mjs';
+import { DEFAULT_MODEL, brainstormProject, sq } from './brainstorm.mjs';
+
+const OPS = dirname(fileURLToPath(import.meta.url));
+const ORBIT_HOME = resolve(OPS, '..');
+export const PM_PROVIDERS = Object.freeze(['claude', 'codex', 'antigravity']);
+
+function gitOut(cwd, args) {
+  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 10_000 });
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
+/** Build Claude interactive PM settings: no OS sandbox, full view + web/browser, read-only CLI allowlist, secret-read deny. */
+export function pmClaudeSettings({ ideas, home = homedir(), env = process.env }) {
+  return {
+    permissions: {
+      defaultMode: 'default',
+      allow: pmClaudeAllow(ideas),
+      deny: pmClaudeDeny({ home, env }),
+    },
+  };
+}
+
+/** Build the provider command + argv + env for an interactive PM front-door session. */
+export function buildPmLaunch({
+  provider = 'claude',
+  model = null,
+  effort = null,
+  main,
+  base = 'main',
+  ideas,
+  startSha = '',
+  brief,
+  projectName = 'project',
+  resume = null,
+  home = homedir(),
+  env = process.env,
+}) {
+  if (!PM_PROVIDERS.includes(provider)) {
+    throw new Error(`orbit pm: unknown provider "${provider}" (expected claude, codex or antigravity)`);
+  }
+  const title = `🧭 PM · ${projectName}`;
+  const launchEnv = {
+    ORBIT_SESSION_ROLE: 'pm',
+    ORBIT_INTERACTIVE_NO_YOLO: '1',
+    ORBIT_MAIN: main,
+    ORBIT_BASE: base,
+    ORBIT_PM_IDEAS: ideas,
+    ORBIT_PM_START_SHA: startSha || '',
+    AGENT_SHARE: '1',
+    AGENT_LABEL: title,
+  };
+
+  let command;
+  let args;
+  if (provider === 'claude') {
+    const settings = pmClaudeSettings({ ideas, home, env });
+    command = 'claude';
+    args = [
+      '-n', `pm: ${projectName}`,
+      ...(model ? ['--model', model] : []),
+      ...(resume === true ? ['--continue'] : typeof resume === 'string' && resume ? ['--resume', resume] : []),
+      '--settings', JSON.stringify(settings),
+      '--', brief,
+    ];
+  } else if (provider === 'codex') {
+    if (resume) {
+      throw new Error('orbit pm: --resume is not supported for Codex PM sessions; start fresh (external DECISIONS.md preserves continuity)');
+    }
+    command = 'codex';
+    args = [
+      '-c', 'approval_policy="on-request"',
+      ...(model ? ['-m', model] : []),
+      ...(effort ? ['-c', `model_reasoning_effort=${JSON.stringify(effort)}`] : []),
+      brief,
+    ];
+  } else {
+    command = 'agy';
+    args = [
+      ...(model ? ['--model', model] : []),
+      ...(effort ? ['--effort', effort] : []),
+      ...(typeof resume === 'string' && resume ? ['--resume', resume] : []),
+      brief,
+    ];
+  }
+
+  const envPrefix = Object.entries(launchEnv).map(([k, v]) => `${k}=${sq(v)}`);
+  const shellCommand = [...envPrefix, command, ...args.map(sq)].join(' ');
+  return { provider, title, cwd: main, command, args, env: launchEnv, shellCommand };
+}
+
+/** Run one-shot cross-family Socrates critique on either an idea note (.md) or an EN- initiative bundle. */
+async function runCritique(target, { reviewer = null, json = false, cwd = process.cwd(), env = process.env } = {}) {
+  const root = topLevel(cwd);
+  if (!root) throw new Error('orbit pm critique: run inside a git repository');
+  const main = mainCheckout(root);
+  const project = loadProject(main);
+  const ideas = env.ORBIT_IDEAS || project.ideas;
+  const chosenReviewer = reviewer || (env.ORBIT_PM_PROVIDER === 'claude' ? 'codex' : 'claude');
+  if (!['claude', 'codex'].includes(chosenReviewer)) {
+    throw new Error(`orbit pm critique: --reviewer must be claude or codex (got ${chosenReviewer})`);
+  }
+
+  let fileToReview = null;
+  let tempDir = null;
+  try {
+    if (/^EN-[0-9A-Z]+$/i.test(target)) {
+      if (!builtinBacklog(main, project.backlog)) {
+        throw new Error('orbit pm critique <EN-id> requires Orbit\'s built-in backlog');
+      }
+      const all = readAllBuiltinTasks(main, project.backlog.dir);
+      const dm = deliveryMap(target.toUpperCase(), all);
+      if (!dm) throw new Error(`orbit pm critique: initiative ${target} not found in ${project.backlog.dir}/`);
+      const drainCheck = spawnSync(process.execPath, [join(OPS, 'drain.mjs'), dm.id, '--check'], { cwd: main, env, encoding: 'utf8', timeout: 30_000 });
+      const bundle = [
+        `# Pre-Drain Initiative Critique Bundle: ${dm.id} — ${dm.title}`,
+        '',
+        '## Delivery Map',
+        '```',
+        deliveryMapText(dm),
+        '```',
+        '',
+        '## Drain Check (Compiled Order & Projected Plans)',
+        '```',
+        (drainCheck.stdout || drainCheck.stderr || '(unavailable)').trim(),
+        '```',
+        '',
+        '## Member Task Specifications',
+        ...dm.members.map((m) => {
+          const text = m.file && existsSync(m.file) ? readFileSync(m.file, 'utf8') : '(missing file)';
+          return `\n### ${m.id}: ${m.title ?? 'missing'}\n\n${text}`;
+        }),
+      ].join('\n');
+      tempDir = mkdtempSync(join(tmpdir(), 'orbit-pm-critique-'));
+      fileToReview = join(tempDir, `${dm.id.toLowerCase()}-pre-drain.md`);
+      writeFileSync(fileToReview, bundle, 'utf8');
+    } else {
+      const candidate = resolve(cwd, target);
+      if (!existsSync(candidate)) throw new Error(`orbit pm critique: file not found: ${target}`);
+      fileToReview = realpathSync(candidate);
+    }
+
+    const r = spawnSync(process.execPath, [
+      join(OPS, 'socrates.mjs'),
+      '--reviewer', chosenReviewer,
+      '--file', fileToReview,
+      '--context', main,
+    ], { cwd: main, env: { ...env, ORBIT_IDEAS: ideas }, encoding: 'utf8' });
+
+    if (r.status !== 0) {
+      throw new Error(`socrates failed: ${(r.stderr || r.stdout || r.error?.message || `exit ${r.status}`).trim()}`);
+    }
+    if (json) console.log(JSON.stringify({ ok: true, target, reviewer: chosenReviewer, output: r.stdout.trim() }, null, 2));
+    else process.stdout.write(r.stdout);
+    return 0;
+  } finally {
+    if (tempDir) rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+async function runNotebook(argv) {
+  const { values } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      decide: { type: 'string' },
+      prune: { type: 'boolean', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+  const root = topLevel();
+  if (!root) { console.error('orbit pm notebook: run inside a git repository'); return 2; }
+  const main = mainCheckout(root);
+  const project = loadProject(main);
+  const ideas = process.env.ORBIT_IDEAS || project.ideas;
+  let result;
+  if (values.decide) result = recordDecision(ideas, values.decide);
+  else if (values.prune) result = pruneDecisions(ideas);
+  else result = readDecisions(ideas);
+  if (values.json) console.log(JSON.stringify(result, null, 2));
+  else if (values.decide) console.log(`Recorded decision in ${result.path} (${result.kept} kept, ${result.pruned} archived)`);
+  else if (values.prune) console.log(`Pruned ${result.pruned} decision(s) (${result.kept} kept)`);
+  else console.log(result.entries.length ? result.entries.join('\n') : 'No PM decisions recorded yet.');
+  return 0;
+}
+
+async function launchInteractive(argv) {
+  const { values } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      provider: { type: 'string', default: 'claude' },
+      model: { type: 'string' },
+      effort: { type: 'string' },
+      topic: { type: 'string' },
+      note: { type: 'string' },
+      resume: { type: 'boolean', default: false },
+      'resume-id': { type: 'string' },
+      sandbox: { type: 'boolean', default: false },
+      offline: { type: 'boolean', default: false },
+      'print-cmd': { type: 'boolean', default: false },
+      'no-fetch': { type: 'boolean', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+
+  const root = topLevel();
+  if (!root) { console.error('orbit pm: run inside a git repository adopted with .orbit/config.json'); return 2; }
+  const main = mainCheckout(root);
+  const project = loadProject(main);
+  const ideas = process.env.ORBIT_IDEAS || project.ideas;
+
+  // Optional --sandbox delegates to legacy strict OS-sandboxed seedling launcher
+  if (values.sandbox) {
+    const provider = values.provider === 'codex' ? 'codex' : 'claude';
+    const topic = values.topic || `pm-sandbox-${project.name}`;
+    const sha = gitOut(main, ['rev-parse', '--short', `origin/${project.base}`]) || gitOut(main, ['rev-parse', '--short', 'HEAD']) || 'HEAD';
+    const dir = project.brainstorm || main;
+    const args = [join(OPS, 'brainstorm.mjs'), 'command', provider, '--topic', topic, '--dir', dir, '--main', main, '--wt', project.worktrees, '--sha', sha, '--ideas', ideas];
+    if (values.note) args.push('--note', resolve(values.note));
+    const r = spawnSync(process.execPath, args, { cwd: main, encoding: 'utf8' });
+    if (r.status !== 0) { console.error((r.stderr || r.stdout || 'sandbox launch failed').trim()); return 1; }
+    process.stdout.write(r.stdout);
+    return 0;
+  }
+
+  // Non-destructive fetch of origin/<base> so the startup pulse sees the latest repo tip without touching any live checkout
+  if (!values['no-fetch'] && !values.offline) {
+    spawnSync('git', ['-C', main, 'fetch', '-q', 'origin', project.base], { encoding: 'utf8', timeout: 10_000 });
+  }
+
+  // Opportunistically prune stale (>14d) completed mint receipts
+  if (!values['print-cmd']) {
+    try { pruneMintReceipts(main); } catch { /* non-fatal */ }
+  }
+
+  const snap = await collectPmSnapshot(main, { offline: values.offline || values['print-cmd'], skipStatus: values['print-cmd'] });
+  const startSha = snap?.project?.originSha || snap?.project?.headSha || '';
+  const pulse = renderProjectPulse(snap, { ideasDir: ideas });
+
+  let notePath = null;
+  let noteText = null;
+  if (values.note) {
+    notePath = resolve(values.note);
+    if (existsSync(notePath)) noteText = readFileSync(notePath, 'utf8');
+  }
+
+  const defaultClaudeModel = brainstormProject(project).model || DEFAULT_MODEL;
+  const effectiveModel = values.model || (values.provider === 'claude' ? defaultClaudeModel : null);
+  const brief = renderPmBrief({
+    projectName: project.name,
+    description: project.description ?? '',
+    main,
+    base: project.base,
+    startSha,
+    ideas,
+    provider: values.provider,
+    pulse,
+    topic: values.topic || null,
+    note: notePath,
+    noteText,
+    orbitHome: ORBIT_HOME,
+  });
+
+  const resumeOpt = values['resume-id'] || (values.resume ? true : null);
+  const launch = buildPmLaunch({
+    provider: values.provider,
+    model: effectiveModel,
+    effort: values.effort || null,
+    main,
+    base: project.base,
+    ideas,
+    startSha,
+    brief,
+    projectName: project.name,
+    resume: resumeOpt,
+  });
+
+  if (values['print-cmd']) {
+    if (values.json) console.log(JSON.stringify({ title: launch.title, cwd: launch.cwd, provider: launch.provider, command: launch.shellCommand }, null, 2));
+    else process.stdout.write(`${launch.title}\n${launch.shellCommand}\n`);
+    return 0;
+  }
+
+  // Record session start checkpoint for next temporal session's "Since last PM" delta
+  try { writeLastSession(main, { sha: startSha, provider: values.provider }); } catch { /* best effort */ }
+
+  // Spawn interactive session attached to current terminal
+  const child = spawnSync(launch.command, launch.args, {
+    cwd: launch.cwd,
+    env: { ...process.env, ...launch.env },
+    stdio: 'inherit',
+  });
+  return child.status ?? (child.error ? 1 : 0);
+}
+
+export async function main(argv) {
+  const [sub, ...rest] = argv;
+  if (sub === 'status') {
+    const { values } = parseArgs({ args: rest, options: { json: { type: 'boolean', default: false }, offline: { type: 'boolean', default: false } } });
+    const snap = await collectPmSnapshot(undefined, { offline: values.offline });
+    console.log(values.json ? JSON.stringify(snap, null, 2) : renderPmStatus(snap));
+    return snap?.unavailable ? 1 : 0;
+  }
+  if (sub === 'health') {
+    const { values } = parseArgs({ args: rest, options: { json: { type: 'boolean', default: false } } });
+    const h = collectPmHealth();
+    console.log(values.json ? JSON.stringify(h, null, 2) : renderPmHealth(h));
+    return h?.unavailable ? 1 : 0;
+  }
+  if (sub === 'orbit-info') {
+    const { values } = parseArgs({ args: rest, options: { json: { type: 'boolean', default: false } } });
+    const info = collectOrbitInfo();
+    console.log(values.json ? JSON.stringify(info, null, 2) : renderOrbitInfo(info));
+    return info?.unavailable ? 1 : 0;
+  }
+  if (sub === 'pulse') {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        offline: { type: 'boolean', default: false },
+        preview: { type: 'boolean', default: false },
+        main: { type: 'string' },
+      },
+    });
+    const mainDir = values.main ? resolve(values.main) : (() => {
+      const root = topLevel();
+      return root ? mainCheckout(root) : null;
+    })();
+    const ideas = mainDir ? (process.env.ORBIT_IDEAS || loadProject(mainDir).ideas) : null;
+    const snap = await collectPmSnapshot(mainDir || undefined, {
+      main: mainDir,
+      offline: values.offline || values.preview,
+      skipStatus: true,
+      skipWorktrees: values.preview,
+    });
+    console.log(renderProjectPulse(snap, { ideasDir: ideas }));
+    return snap?.unavailable ? 1 : 0;
+  }
+  if (sub === 'mint') return mintMain(rest);
+  if (sub === 'mints') return mintMain(['--list', ...rest]);
+  if (sub === 'notebook') return runNotebook(rest);
+  if (sub === 'critique') {
+    const { values, positionals } = parseArgs({
+      args: rest,
+      allowPositionals: true,
+      options: { reviewer: { type: 'string' }, json: { type: 'boolean', default: false } },
+    });
+    if (!positionals[0]) { console.error('usage: orbit pm critique <note.md | EN-id> [--reviewer claude|codex] [--json]'); return 2; }
+    return runCritique(positionals[0], { reviewer: values.reviewer, json: values.json });
+  }
+  return launchInteractive(argv);
+}
+
+if (isMain(import.meta.url)) {
+  try { process.exitCode = await main(process.argv.slice(2)); }
+  catch (e) { console.error(e.message || String(e)); process.exitCode = 1; }
+}

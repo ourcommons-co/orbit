@@ -712,6 +712,36 @@ _bs_engine_preview() {
   print "other model gives Socrates on request."
 }
 
+# _wt_pm: Ops → PM (single front door). Pick a harness (Claude, Codex or Antigravity)
+# and open a temporal Project Manager session in a Ghostty tab (or current shell outside Ghostty).
+_wt_pm() {
+  local provider out title cmd
+  if [[ -n $1 && $1 == (claude|codex|antigravity) ]]; then
+    provider=$1; shift
+  elif command -v fzf >/dev/null; then
+    provider=$(printf '%s\t%s\n' \
+      claude "${OPS_WARN}🟠 Claude (""$(_bs_model)"")${OPS_RESET}" \
+      codex "${OPS_SPINNER_COLOR}🟣 Codex${OPS_RESET}" \
+      antigravity "${OPS_INFO}🔷 Antigravity (agy)${OPS_RESET}" |
+      ops_fzf --title 'PM front door · choose harness' --prompt harness \
+        --header="🧭 PM · $ORBIT_PROJECT (temporal fresh session, no yolo bypass, full view + web/browser)" \
+        --keys='enter open,esc cancel' -- --delimiter=$'\t' --with-nth=2 --no-sort | cut -f1)
+  else
+    _ops_vared "${OPS_BOLD}claude, codex or antigravity:${OPS_RESET} " || { ops_result cancelled; return 0; }
+    provider=$REPLY
+  fi
+  [[ $provider == (claude|codex|antigravity) ]] || { ops_result cancelled; return 0; }
+  if _in_ghostty; then
+    out=$(node "$OPS_DIR/pm.mjs" --provider "$provider" --print-cmd "$@") || return 1
+    title=${out%%$'\n'*}; cmd=${out#*$'\n'}
+    _agent_tab "$provider" "$ORBIT_MAIN" "$title" "$cmd" &&
+      print -P "${OPS_WARN}🧭 PM front door opened in a new tab${OPS_RESET} ($provider)" &&
+      ops_result "opened PM with $provider in a new tab"
+  else
+    node "$OPS_DIR/pm.mjs" --provider "$provider" "$@"
+  fi
+}
+
 # _wt_brainstorm: Ops → BRAINSTORM. Ask for a topic and a model, refresh the
 # brainstorm space, then open the session in a new tab on the command brainstorm.mjs builds:
 # a sandbox with the open web whose one writable place is the ideas folder (.md files), on the brief brainstorm_brief.mjs
@@ -2415,6 +2445,7 @@ wt() {
   if [[ $branch == clean ]]; then _wt_clean "${@:2}"; return; fi
   if [[ $branch == claim ]]; then _wt_claim "${@:2}"; return; fi
   if [[ $branch == mint ]]; then _wt_mint; return; fi
+  if [[ $branch == pm ]]; then _wt_pm "${@:2}"; return; fi
   if [[ $branch == (brainstorm|seedling) ]]; then _wt_brainstorm; return; fi
   if [[ $branch == map ]]; then _wt_view "${@:2}"; return; fi
   if [[ $branch == stranded ]]; then _wt_stranded "${@:2}"; return; fi

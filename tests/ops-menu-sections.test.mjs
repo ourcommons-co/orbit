@@ -25,7 +25,7 @@ function fixture(t) {
   const rows = (env = {}) => run(['rows', '3', '0', 'on', '2', '', '', '', '', '', c], env);
   return { c, run, rows };
 }
-const work = ['__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__'];
+const work = ['__pm__', '__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__'];
 const maintain = ['__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__stranded__', '__update__', '__rollback__'];
 const config = ['__tokens__', '__load__', '__keep_awake__', '__terminal__', '__yolo__'];
 const ids = s => s.trimEnd().split('\n').map(l => l.split('\t')[0]);
@@ -50,13 +50,13 @@ test('grouped rows preserve every action, conditionals and opaque attention rows
 
 test('section keys move without accepting and skip unavailable first rows', t => {
   const { c, rows, run } = fixture(t);
-  writeFileSync(join(c, 'unavailable'), '__backlog__\tbacklog\n');
+  writeFileSync(join(c, 'unavailable'), '__pm__\tpm\n__backlog__\tbacklog\n');
   writeFileSync(join(c, 'show-unavailable'), '');
   const out = rows();
   assert.match(plain(out), /BACKLOG.*unavailable: backlog/);
   writeFileSync(join(c, 'menu.on'), out);
   assert.equal(run(['pick', c, '1']), 'pos(2)\n');
-  assert.equal(run(['pick', c, '2']), 'pos(5)\n');
+  assert.equal(run(['pick', c, '2']), 'pos(6)\n');
   for (const [key, id] of [['3', '__pull__'], ['4', '__tokens__']]) {
     assert.equal(run(['pick', c, key]), `pos(${ids(out).indexOf(id) + 1})\n`);
   }

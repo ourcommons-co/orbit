@@ -1,0 +1,191 @@
+// pm-guard.mjs: cross-harness fail-closed PreToolUse guard for interactive Orbit PM sessions
+// (active strictly when ORBIT_SESSION_ROLE === 'pm'). Shared by Claude Code, Codex, and Antigravity.
+//
+// Preserves full view access (skills, web, browser, read-only DB/MCPs, gh, ps, orbit pm CLI)
+// while hard-blocking:
+//   1. File writes/edits outside <ideas>/ or to non-.md files
+//   2. Direct file reads of secret/credential paths (~/.ssh, ~/.aws, .env*, auth files, keychains)
+//   3. Direct git/PR mutations (git commit/push/worktree add/branch create, gh pr create/merge)
+import { homedir } from 'node:os';
+import { basename, isAbsolute, join, resolve, sep } from 'node:path';
+import { resolvePath } from './installed.mjs';
+import { loadProject, mainCheckout } from './config.mjs';
+
+export const PM_EDIT_TOOLS = new Set([
+  'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch',
+  'write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content',
+]);
+export const PM_READ_TOOLS = new Set(['Read', 'read_file', 'view_file']);
+export const PM_SHELL_TOOLS = new Set(['Bash', 'run_command']);
+
+const SECRET_REL_PATHS = [
+  '.ssh',
+  '.aws',
+  '.netrc',
+  join('.claude', '.credentials.json'),
+  join('.codex', 'auth.json'),
+  join('Library', 'Keychains'),
+];
+
+const ENV_TEMPLATE_RE = /^\.env\.(?:example|sample|template|dist)$/i;
+const ENV_SECRET_RE = /^\.env(?:\..+)?$/i;
+
+// Direct git/PR mutation commands blocked in the PM shell; tasks land via `orbit pm mint` or workers.
+const PM_DIRECT_MUTATIONS = [
+  { re: /(?:^|[;&|(\n]\s*)(?:\S+\/)?git(?:\s+-[^\s]+(?:\s+[^\s]+)?)*\s+commit\b/, why: 'direct `git commit` is disabled in PM sessions; use `orbit pm mint` for backlog tasks or dispatch a worker for code' },
+  { re: /(?:^|[;&|(\n]\s*)(?:\S+\/)?git(?:\s+-[^\s]+(?:\s+[^\s]+)?)*\s+push\b/, why: 'direct `git push` is disabled in PM sessions; use `orbit pm mint` for backlog tasks' },
+  { re: /(?:^|[;&|(\n]\s*)(?:\S+\/)?git(?:\s+-[^\s]+(?:\s+[^\s]+)?)*\s+worktree\s+add\b/, why: 'direct `git worktree add` is disabled in PM sessions; `orbit pm mint` manages disposable mint worktrees' },
+  { re: /(?:^|[;&|(\n]\s*)(?:\S+\/)?git(?:\s+-[^\s]+(?:\s+[^\s]+)?)*\s+(?:checkout\s+-b|switch\s+-c)\b/, why: 'creating branches directly is disabled in PM sessions' },
+  { re: /(?:^|[;&|(\n]\s*)(?:\S+\/)?gh\s+pr\s+(?:create|merge)\b/, why: 'direct `gh pr create`/`merge` is disabled in PM sessions; use `orbit pm mint` to publish tasks' },
+];
+
+const inside = (target, dir) => target === dir || target.startsWith(dir + sep);
+
+/** All absolute credential paths denied to PM file reads. */
+export function pmSecretPaths({ home = homedir(), env = process.env } = {}) {
+  const bases = SECRET_REL_PATHS.map((rel) => join(home, rel));
+  const ghDirs = [join(home, '.config', 'gh')];
+  if (env.GH_CONFIG_DIR && isAbsolute(env.GH_CONFIG_DIR)) ghDirs.push(resolve(env.GH_CONFIG_DIR));
+  if (env.XDG_CONFIG_HOME && isAbsolute(env.XDG_CONFIG_HOME)) ghDirs.push(resolve(env.XDG_CONFIG_HOME, 'gh'));
+  const all = [...bases, ...ghDirs];
+  return [...new Set(all.flatMap((p) => {
+    try { return [resolve(p), resolvePath(p)]; } catch { return [resolve(p)]; }
+  }))];
+}
+
+/** True when `target` resolves to a denied credential file or `.env*` secret file. */
+export function isSecretPath(target, { cwd = process.cwd(), home = homedir(), env = process.env } = {}) {
+  if (typeof target !== 'string' || !target.trim()) return false;
+  const expanded = target.startsWith('~/') ? join(home, target.slice(2)) : target;
+  let resolved;
+  try { resolved = resolvePath(expanded, cwd); } catch { return true; } // fail closed on unreadable paths
+  for (const name of [basename(expanded), basename(resolved)]) {
+    if (ENV_SECRET_RE.test(name) && !ENV_TEMPLATE_RE.test(name)) return true;
+  }
+  const secrets = pmSecretPaths({ home, env });
+  return secrets.some((s) => inside(resolved, s));
+}
+
+/** Resolve the PM session's allowed ideas root (explicit arg > ORBIT_PM_IDEAS > ORBIT_IDEAS > project config). */
+export function pmIdeasRoot({ ideas = null, cwd = process.cwd(), env = process.env } = {}) {
+  const candidate = ideas || env.ORBIT_PM_IDEAS || env.ORBIT_IDEAS || (() => {
+    const main = mainCheckout(cwd);
+    if (!main) return null;
+    try { return loadProject(main).ideas; } catch { return null; }
+  })();
+  if (!candidate) return null;
+  try { return resolvePath(candidate); } catch { return null; }
+}
+
+/** Check whether one file edit target is a .md file inside the PM's allowed ideas folder. */
+export function pmEditAllowed(target, { cwd = process.cwd(), ideas = null, env = process.env } = {}) {
+  if (typeof target !== 'string' || !target.trim()) {
+    return { ok: false, why: 'PM guard: file edit names no path' };
+  }
+  const root = pmIdeasRoot({ ideas, cwd, env });
+  if (!root) {
+    return { ok: false, why: 'PM guard: cannot resolve the ideas folder; refusing file write' };
+  }
+  let real;
+  try { real = resolvePath(target, cwd); } catch {
+    return { ok: false, why: `PM guard: cannot safely resolve ${target}` };
+  }
+  if (!inside(real, root)) {
+    return { ok: false, why: `PM guard: ${target} is outside the ideas folder (${root}). PM sessions write Markdown notes in ideas/ only; use \`orbit pm mint\` to create backlog tasks or dispatch a worker for code changes.` };
+  }
+  if (!/\.md$/i.test(basename(target)) || !/\.md$/i.test(basename(real))) {
+    return { ok: false, why: `PM guard: ${target} is not a .md file; PM sessions write Markdown notes only.` };
+  }
+  return { ok: true };
+}
+
+/**
+ * Judge a normalized PreToolUse hook event in a PM session.
+ * Returns a string denial reason to block, or null to allow.
+ * Outside `ORBIT_SESSION_ROLE === 'pm'`, always returns null immediately.
+ */
+export function judgePm({ tool, targets = [], readPath = '', command = '', cwd = process.cwd() }, { ideas = null, home = homedir(), env = process.env } = {}) {
+  if (env?.ORBIT_SESSION_ROLE !== 'pm') return null;
+
+  if (PM_EDIT_TOOLS.has(tool)) {
+    if (!targets.length) return 'PM guard: edit tool provided no target path';
+    for (const target of targets) {
+      const verdict = pmEditAllowed(target, { cwd, ideas, env });
+      if (!verdict.ok) return verdict.why;
+    }
+    return null;
+  }
+
+  if (PM_READ_TOOLS.has(tool)) {
+    if (readPath && isSecretPath(readPath, { cwd, home, env })) {
+      return `PM guard: reading credential or secret file ${readPath} is denied in PM sessions.`;
+    }
+    return null;
+  }
+
+  if (PM_SHELL_TOOLS.has(tool)) {
+    const cmd = String(command ?? '');
+    for (const rule of PM_DIRECT_MUTATIONS) {
+      if (rule.re.test(cmd)) return `PM guard: ${rule.why}`;
+    }
+    return null;
+  }
+
+  return null;
+}
+
+/** Claude Code read-only + wide-open web/browser + ideas-Markdown permission allowlist for `orbit pm`. */
+export function pmClaudeAllow(ideas) {
+  const ideasRule = ideas ? [`Edit(/${ideas}/**)`, `Write(/${ideas}/**)`] : [];
+  return [
+    'Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch(domain:*)', 'Skill', 'Agent',
+    ...ideasRule,
+    'Bash(orbit pm status*)',
+    'Bash(orbit pm health*)',
+    'Bash(orbit pm orbit-info*)',
+    'Bash(orbit pm mints*)',
+    'Bash(orbit pm pulse*)',
+    'Bash(orbit pm notebook*)',
+    'Bash(orbit pm critique*)',
+    'Bash(orbit status*)',
+    'Bash(orbit backlog list*)',
+    'Bash(orbit backlog show*)',
+    'Bash(orbit backlog blockers*)',
+    'Bash(orbit backlog unblockers*)',
+    'Bash(orbit backlog map*)',
+    'Bash(orbit backlog delivery-map*)',
+    'Bash(orbit drain *--check*)',
+    'Bash(orbit wt clean -n*)',
+    'Bash(orbit wt footprint*)',
+    'Bash(orbit einstein scan*)',
+    'Bash(orbit version*)',
+    'Bash(orbit config get*)',
+    'Bash(orbit config check*)',
+    'Bash(orbit yolo status*)',
+    'Bash(orbit maintain status*)',
+    'Bash(git status*)',
+    'Bash(git log*)',
+    'Bash(git diff*)',
+    'Bash(git show*)',
+    'Bash(git branch*)',
+    'Bash(gh pr list*)',
+    'Bash(gh pr view*)',
+    'Bash(gh run list*)',
+    'Bash(gh run view*)',
+    'Bash(gh issue list*)',
+    'Bash(gh issue view*)',
+  ];
+}
+
+/** Claude Code Read deny rules for secret files in PM sessions. */
+export function pmClaudeDeny({ home = homedir(), env = process.env } = {}) {
+  const staticDenies = [
+    '~/.ssh', '~/.aws', '~/.netrc', '~/**/.env*', '**/.env*',
+    '~/.claude/.credentials.json', '~/.codex/auth.json', '~/Library/Keychains', '~/.config/gh',
+  ];
+  const dynamic = [];
+  for (const dir of [env.GH_CONFIG_DIR, env.XDG_CONFIG_HOME && join(env.XDG_CONFIG_HOME, 'gh')].filter(Boolean)) {
+    if (isAbsolute(dir)) dynamic.push(`/${resolve(dir)}`);
+  }
+  return [...new Set([...staticDenies, ...dynamic])].map((p) => `Read(${p})`);
+}

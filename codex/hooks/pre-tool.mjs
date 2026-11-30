@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { copyHolding, installedCopies, resolvePath } from '../../plugin/lib/installed.mjs';
 import { CONFIG_FILE, mainCheckout } from '../../plugin/lib/config.mjs';
 import { context, judge } from '../../plugin/lib/rule-guard.mjs';
+import { judgePm, PM_READ_TOOLS } from '../../plugin/lib/pm-guard.mjs';
 import { claudePid, forgetLastOwner, rememberLastOwner } from '../../plugin/lib/worktree-owner.mjs';
 import { logEvent } from '../../plugin/lib/yolo-log.mjs';
 
@@ -58,6 +59,22 @@ function run() {
 
   let targets = [];
   try { targets = editTargets(input); } catch (e) { block(`BLOCKED: ${e.message}`); }
+
+  // 0. Orbit PM session guard (active only when ORBIT_SESSION_ROLE === 'pm')
+  if (process.env.ORBIT_SESSION_ROLE === 'pm') {
+    let pmReason;
+    try {
+      const ti = input.tool_input ?? {};
+      pmReason = judgePm({
+        tool,
+        targets,
+        readPath: PM_READ_TOOLS.has(tool) ? String(ti.file_path || ti.path || '') : '',
+        command: tool === 'Bash' ? String(ti.command ?? '') : '',
+        cwd,
+      });
+    } catch (e) { block(`BLOCKED: Orbit PM guard failed (${e?.message ?? e})`); }
+    if (pmReason) block(`BLOCKED: ${pmReason}`);
+  }
 
   // 1. Installed-copy guard on file edits (every session on the machine, adopted repository or not)
   if (targets.length) {

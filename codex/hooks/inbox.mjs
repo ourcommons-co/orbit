@@ -4,12 +4,29 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-if (!process.env.ORBIT_DISPATCH_RUN || !process.env.ORBIT_STATE_DIR) process.exit(0);
+const isDispatch = Boolean(process.env.ORBIT_DISPATCH_RUN && process.env.ORBIT_STATE_DIR);
+const isPm = process.env.ORBIT_SESSION_ROLE === 'pm' && Boolean(process.env.ORBIT_MAIN);
+if (!isDispatch && !isPm) process.exit(0);
 
 try {
   let payload;
   try { payload = JSON.parse(readFileSync(0, 'utf8') || 'null'); } catch { process.exit(0); }
   if (!payload) process.exit(0);
+  if (isPm) {
+    const pmPath = fileURLToPath(new URL('../../ops/pm_mint.mjs', import.meta.url));
+    if (!existsSync(pmPath)) process.exit(0);
+    const { consumePmNotices, formatPmNotices } = await import(pathToFileURL(pmPath).href);
+    const notices = consumePmNotices(process.env.ORBIT_MAIN, { session: payload?.session_id || 'pm-codex' });
+    const text = formatPmNotices(notices);
+    if (text) {
+      const event = payload?.hook_event_name || 'PostToolUse';
+      const out = event === 'Stop'
+        ? { decision: 'block', reason: text }
+        : { hookSpecificOutput: { hookEventName: event, additionalContext: text } };
+      process.stdout.write(`${JSON.stringify(out)}\n`);
+    }
+    process.exit(0);
+  }
   const adapterPath = fileURLToPath(new URL('../../lib/inbox.mjs', import.meta.url));
   if (!existsSync(adapterPath)) process.exit(0);
   const { handleInboxHook } = await import(pathToFileURL(adapterPath).href);

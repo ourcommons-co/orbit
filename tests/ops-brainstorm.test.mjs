@@ -159,7 +159,7 @@ const fakeBin = (tool, { code = 0, stdout = '', readStdin = true, mcpList = '[]'
 const readLog = (file, tool) => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []).filter((c) => c.tool === tool); // safety-allow: the stand-ins ran under spawnSync, so they have exited before the read
 
 test('brainstorm row: Ops lists SEEDLING (brainstorm) with a preview and opens it through _agent_tab and ops_fzf (source)', () => {
-  assert.match(readFileSync(join(OPS, 'ops_view.sh'), 'utf8'), /^__brainstorm__\t\$\{OPS_BRIGHT_WARN\}💡  SEEDLING \(brainstorm\)\$\{OPS_RESET\}$/m, 'the Ops menu row, coloured through ops/style.sh (EN-MV3IAFFWEXJ0)');
+  assert.match(readFileSync(join(OPS, 'ops_view.sh'), 'utf8'), /^__brainstorm__\t\$\{OPS_BRIGHT_WARN\}💡  SEEDLING \(sandboxed brainstorm\)\$\{OPS_RESET\}$/m, 'the Ops menu row, coloured through ops/style.sh (EN-MV3IAFFWEXJ0)');
   assert.match(MENU, /^ {6}__brainstorm__\) _ops_run 'SEEDLING \(brainstorm\)' _wt_brainstorm ;;$/m, 'choosing it runs _wt_brainstorm');
   assert.match(MENU, /^ {4}__brainstorm__\)$/m, 'it has a preview');
   assert.ok(fn('wt').includes('if [[ $branch == (brainstorm|seedling) ]]; then _wt_brainstorm; return; fi'), 'both aliases');
@@ -233,7 +233,7 @@ test('brainstorm row: the topic box and model choice open a Ghostty tab in the s
   const before = fx.calls('fzf').length;
   assert.equal(zsh(fx, 'ops').status, 0);
   const [menu] = fx.calls('fzf').slice(before);
-  assert.match(menu.stdin, /^__brainstorm__\t.*💡  SEEDLING \(brainstorm\)/m);
+  assert.match(menu.stdin, /^__brainstorm__\t.*💡  SEEDLING \(sandboxed brainstorm\)/m);
   writeFileSync(join(fx.env.ORBIT_IDEAS, 'old.second-opinion-codex.md'), '# Old critique\n');
   writeFileSync(join(fx.env.ORBIT_IDEAS, 'new.socrates-claude.md'), '# New critique\n');
   const pv = zsh(fx, '_ops_preview __brainstorm__');

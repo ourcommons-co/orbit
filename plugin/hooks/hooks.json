@@ -114,7 +114,7 @@
         ]
       },
       {
-        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|EnterWorktree",
+        "matcher": "Read|Bash|Edit|Write|MultiEdit|NotebookEdit|EnterWorktree",
         "hooks": [
           {
             "type": "command",

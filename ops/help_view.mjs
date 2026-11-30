@@ -10,6 +10,7 @@ import { roles, reset, paint, secondary } from './style.mjs';
 export const glossary = JSON.parse(readFileSync(new URL('../docs/GLOSSARY.json', import.meta.url), 'utf8'));
 const actionTerms = {
   __home__: 'HOME',
+  __pm__: 'PM',
   __pull__: 'PULL', __worktrees__: 'WORKTREES', __brainstorm__: 'SEEDLING', __mint__: 'MINT',
   __backlog__: 'BACKLOG', __refresh__: 'REFRESH', __terminal__: 'TERMINAL',
   __mq__: 'MERGE QUEUE', __tokens__: 'TOKENS', __load__: 'LOAD', __keep_awake__: 'KEEP AWAKE',

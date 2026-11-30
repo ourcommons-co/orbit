@@ -5,13 +5,37 @@
 // lets through) is logged. Spec: tests/rule-guard.test.mjs.
 import { readFileSync } from "node:fs";
 import { context, judge } from "../lib/rule-guard.mjs";
+import { judgePm, PM_EDIT_TOOLS, PM_READ_TOOLS } from "../lib/pm-guard.mjs";
 import { claudePid, forgetLastOwner, rememberLastOwner } from "../lib/worktree-owner.mjs";
 import { logEvent } from "../lib/yolo-log.mjs";
 
 let input;
 try { input = JSON.parse(readFileSync(0, "utf8") || "{}"); } catch { console.error("BLOCKED: the rule-bypass guard could not parse its input"); process.exit(2); }
 if (!input || typeof input !== "object" || Array.isArray(input)) { console.error("BLOCKED: invalid hook input"); process.exit(2); }
+if (PM_READ_TOOLS.has(input.tool_name) && process.env.ORBIT_SESSION_ROLE !== "pm") process.exit(0);
 const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
+if (process.env.ORBIT_SESSION_ROLE === "pm") {
+  let pmReason;
+  try {
+    const ti = input.tool_input ?? {};
+    const target = ti.file_path || ti.notebook_path || "";
+    pmReason = judgePm({
+      tool: input.tool_name,
+      targets: PM_EDIT_TOOLS.has(input.tool_name) && target ? [String(target)] : [],
+      readPath: PM_READ_TOOLS.has(input.tool_name) ? String(target) : "",
+      command: input.tool_name === "Bash" ? String(ti.command ?? "") : "",
+      cwd,
+    });
+  } catch (e) {
+    process.stderr.write(`BLOCKED: Orbit's PM guard failed (${e?.message ?? e}).\n`);
+    process.exit(2);
+  }
+  if (pmReason) {
+    process.stderr.write(`BLOCKED: ${pmReason}\n`);
+    process.exit(2);
+  }
+  if (PM_READ_TOOLS.has(input.tool_name)) process.exit(0);
+}
 let reason, merging, here;
 try {
   const ctx = context({ cwd, session: input.session_id, pid: claudePid });

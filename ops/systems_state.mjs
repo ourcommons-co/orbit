@@ -306,6 +306,36 @@ export function headlessStateSummary(main, { env = process.env, now = Date.now()
   return out;
 }
 
+/** Running and failed/crashed background PM mint jobs under `<state>/pm/mints/`. Zero network. */
+export function pmMintsStateSummary(main, { env = process.env, probe = commandOfPid } = {}) {
+  const out = { running: [], failed: [] };
+  if (!main) return out;
+  const root = join(stateDirOf(main, env), 'pm', 'mints');
+  if (!existsSync(root)) return out;
+  let names = [];
+  try { names = readdirSync(root); } catch { return out; }
+  for (const name of names) {
+    const dir = join(root, name);
+    let st;
+    try { st = statSync(dir); } catch { continue; }
+    if (!st.isDirectory()) continue;
+    const job = readJsonStrict(join(dir, 'job.json')).value;
+    if (!job || typeof job !== 'object') continue;
+    const base = { id: job.id ?? name, title: job.title ?? name, mode: job.mode ?? 'single', startedAt: job.startedAt ?? null, error: job.error ?? null };
+    if (job.status === 'failed' || job.status === 'crashed') {
+      out.failed.push({ ...base, status: job.status });
+    } else if (job.status === 'running') {
+      const cmd = Number.isInteger(job.pid) ? probe(job.pid) : null;
+      if (cmd === null) out.failed.push({ ...base, status: 'crashed', error: base.error || 'monitor exited unexpectedly' });
+      else out.running.push({ ...base, status: 'running' });
+    }
+  }
+  const byNewest = (a, b) => String(b.startedAt ?? '').localeCompare(String(a.startedAt ?? ''));
+  out.running.sort(byNewest);
+  out.failed.sort(byNewest);
+  return out;
+}
+
 /** Read cached 3rd-party tools status and upgrade history strictly read-only (zero network). */
 export function toolsState({ env = process.env, now = Date.now() } = {}) {
   const home = env.HOME || homedir();
@@ -342,5 +372,6 @@ export function collectSystemsState(main, { env = process.env, now = Date.now(),
     router: routerStateSummary(main, { env, now, config: cfg }),
     freezes: freezeStateSummary(main, { env, now }),
     headless: headlessStateSummary(main, { env, now, probe }),
+    pmMints: pmMintsStateSummary(main, { env, probe }),
   };
 }
