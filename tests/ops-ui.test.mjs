@@ -2396,7 +2396,7 @@ test('cache stop: a child forked while the tree is listed is ended too (freeze, 
   assert.ok(n('control') >= 1, `the fixture reproduces the race: the one-shot kill leaves children forked during the listing (${r.stdout})`);
   assert.equal(n('stopped_root'), 0, r.stdout);
   assert.equal(n('stopped'), 0, `_ops_stop_tree leaves no survivor: ${r.stdout}`);
-  assert.match(menuBody('_ops_cache_stop'), /for job in \$_OPS_BUILDER \$_OPS_MQER \$_OPS_TOKENER \$_OPS_LOADER \$_OPS_EINSTEINER \$_OPS_BACKLOGGER \$_OPS_STATER; do _ops_stop_tree "\$job"; done/, 'every job is stopped this way');
+  assert.match(menuBody('_ops_cache_stop'), /for job in \$_OPS_BUILDER \$_OPS_MQER \$_OPS_TOKENER \$_OPS_LOADER \$_OPS_EINSTEINER \$_OPS_BACKLOGGER \$_OPS_WORKTREER \$_OPS_STATER; do _ops_stop_tree "\$job"; done/, 'every job is stopped this way');
   assert.match(menuBody('_ops_stop_tree'), /kill -STOP \$pids[\s\S]*kill -TERM \$pids[\s\S]*kill -CONT \$pids/, 'freeze, end, continue');
 });
 
