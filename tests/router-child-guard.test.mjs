@@ -6,10 +6,13 @@ import { fileURLToPath } from 'node:url';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { join } from 'node:path';
 import { spawnExited } from './helpers/child-status.mjs';
-import { practicalFixture, childSpec } from './helpers/practical-router.mjs';
-import { childRequest, nativeLifecycle, readParent, childBrief, nativeChild, revokeParent, READ_ONLY_AGENT, registerParent, bindJob, backgroundAssignmentFile, findSessionParent } from '../lib/router/children.mjs';
+import { practicalFixture, childSpec as fixtureChildSpec } from './helpers/practical-router.mjs';
+import { childRequest, beginChild, reconcileChild, nativeLifecycle, readParent, childBrief, nativeChild, revokeParent, READ_ONLY_AGENT, registerParent, bindJob, backgroundAssignmentFile, findSessionParent } from '../lib/router/children.mjs';
 import { GUARD, claudeLaunch } from '../lib/router/launch.mjs';
 import { agentAlias } from '../lib/router/delegation-guard.mjs';
+
+// Successful native lifecycle fixtures use a qualified Opus route; Fable refusal is tested separately.
+const childSpec = (over = {}) => fixtureChildSpec({ role: 'review', ...over });
 
 // The guard as the hook subprocess a child-routing launch installs, over the payload shapes Claude Code sends.
 const common = { session_id: 'parent-session', transcript_path: '/t/parent.jsonl', cwd: '/w', permission_mode: 'dontAsk' };
@@ -47,18 +50,74 @@ test('native guard uses a recorded child profile, denies unrecorded children and
   const d = childRequest(f.parent, spec, { env: f.env });
   const allowed = call({ description: 'orbit-child:one', prompt: spec.summary, subagent_type: READ_ONLY_AGENT, model: 'opus', run_in_background: true });
   assert.equal(allowed.permissionDecision, 'allow');
-  assert.equal(allowed.updatedInput.model, 'fable'); assert.equal(allowed.updatedInput.effort, 'low');
+  assert.equal(allowed.updatedInput.model, 'opus'); assert.equal(allowed.updatedInput.effort, 'high');
   assert.equal(allowed.updatedInput.run_in_background, false);
   assert.equal(allowed.updatedInput.subagent_type, READ_ONLY_AGENT, 'a read-only contract runs as the read-only agent, whatever type was asked for');
   nativeLifecycle(f.parent, { hook_event_name: 'SubagentStart', agent_id: 'fixture-agent', agent_type: READ_ONLY_AGENT }, { env: f.env });
   const transcript = join(f.root, 'agent.jsonl');
   writeFileSync(transcript, [ { message: { role: 'user', content: childBrief(spec) } },
-    { type: 'api-request', provider: 'anthropic', params: { model: d.choice.model, output_config: { effort: 'low' } } } ].map(JSON.stringify).join('\n'));
+    { type: 'api-request', provider: 'anthropic', params: { model: d.choice.model, output_config: { effort: d.choice.effort } } } ].map(JSON.stringify).join('\n'));
   const stopped = nativeLifecycle(f.parent, { hook_event_name: 'SubagentStop', agent_id: 'fixture-agent', agent_type: READ_ONLY_AGENT, agent_transcript_path: transcript }, { env: f.env });
   assert.equal(stopped.receipt.observation, 'confirmed');
   assert.equal(stopped.state, 'held', 'a native response is not independent acceptance');
   assert.equal(readParent(f.parent).children.one.native_id, 'fixture-agent');
   assert.equal(call({ description: 'orbit-child:one', prompt: spec.summary }).permissionDecision, 'deny', 'no duplicate dispatch');
+});
+
+test('a Fable child runs the Fable release its profile names, or is refused', t => {
+  for (const background of [false, true]) for (const role of ['extract', 'investigate']) {
+    const base = practicalFixture(t), bg = background ? backgroundParent(base) : null;
+    const f = bg ? { ...base, parent: bg.parent } : base;
+    const hook = bg ? bg.hook : routedSession(f), spec = childSpec({ role, complexity: 'ordinary' });
+    passingCheck(f);
+    const d = childRequest(f.parent, spec, { env: f.env });
+    assert.equal(d.choice.profile, role === 'extract' ? 'fable-low' : 'fable-medium');
+    assert.equal(d.choice.model, 'claude-fable-5-1[1m]');
+    const actual = transcript(f, 'fable-5-2', spec, { ...d.choice, model: 'claude-fable-5-2' });
+    const answer = hook(agentCall({ description: 'orbit-child:one', prompt: spec.summary })).out;
+    if (answer.permissionDecision === 'allow') {
+      hook(started('fable-child'));
+      hook(stopped('fable-child', actual));
+      assert.equal(readParent(f.parent).children.one.acceptance.state, 'provisionally-accepted');
+      assert.equal(readParent(f.parent).children.one.receipt.observation, 'confirmed',
+        'an allowed Fable alias must run the release its profile names');
+    } else {
+      assert.equal(answer.permissionDecision, 'deny');
+      assert.match(answer.permissionDecisionReason, /alias.*release/);
+      const p = readParent(f.parent);
+      assert.equal(p.status, 'active');
+      assert.equal(p.children.one.state, 'held');
+      assert.equal(p.children.one.receipt, undefined, 'a refused child never launched');
+      assert.deepEqual(p.controller.launches, {});
+      assert.equal(p.allowance.spent, 0);
+      assert.equal(p.allowance.reservations.one.state, 'settled');
+      assert.equal(p.allowance.reservations.one.spent, 0);
+      const next = childRequest(f.parent, childSpec({ key: 'managed', mechanism: 'managed', harness: 'codex' }), { env: f.env });
+      assert.ok(next.choice, JSON.stringify(next.reasons));
+    }
+  }
+});
+
+test('an alias that resolves to an unknown Fable release holds rather than passes', t => {
+  const f = practicalFixture(t), hook = routedSession(f), spec = childSpec({ role: 'extract' });
+  passingCheck(f);
+  const d = childRequest(f.parent, spec, { env: f.env });
+  // A child already launched by an older guard must still be checked strictly when it stops.
+  beginChild(f.parent, spec.key, { env: f.env });
+  reconcileChild(f.parent, spec.key, 'old-fable-child');
+  const duplicate = hook(agentCall({ description: 'orbit-child:one', prompt: spec.summary })).out;
+  assert.equal(duplicate.permissionDecision, 'deny');
+  assert.equal(readParent(f.parent).children.one.state, 'running', 'refusal cannot cancel an already launched child');
+  assert.equal(readParent(f.parent).allowance.reservations.one.state, 'reserved');
+  const actual = transcript(f, 'unknown-fable', spec, { ...d.choice, model: 'claude-fable-99-0' });
+  const end = hook(stopped('old-fable-child', actual));
+  assert.equal(end.status, 0, end.stderr);
+  const p = readParent(f.parent), child = p.children.one;
+  assert.equal(child.receipt.observation, 'mismatch');
+  assert.equal(child.acceptance.state, 'provisionally-accepted');
+  assert.equal(child.state, 'held');
+  assert.equal(p.status, 'held');
+  assert.equal(childRequest(f.parent, childSpec({ key: 'next' }), { env: f.env }).choice, null);
 });
 
 test('a native model mismatch holds the parent even when provider evidence is missing', t => {
@@ -103,18 +162,18 @@ test('the read-only agent a read-only child runs as has only reading tools', () 
   assert.deepEqual(/^tools: (.+)$/m.exec(front)?.[1].split(/,\s*/).sort(), ['Glob', 'Grep', 'Read']); // safety-allow: regular-expression match, no child process
 });
 
-test('T31: two children with different roles in one session each run under their own recorded decision', t => {
+test('T31: two children with different roles in one session each obey their own recorded decision', t => {
   const f = practicalFixture(t), hook = routedSession(f);
   passingCheck(f);
-  const extract = childSpec(), investigate = childSpec({ key: 'two', role: 'investigate', depends_on: ['one'],
+  const review = childSpec(), investigate = childSpec({ key: 'two', role: 'investigate', complexity: 'ordinary', depends_on: ['one'],
     summary: 'Investigate why the parser rejects nested quotes across its three modules and explain the root cause' });
-  const first = childRequest(f.parent, extract, { env: f.env });
-  const one = hook(agentCall({ description: 'orbit-child:one', prompt: extract.summary, subagent_type: 'general-purpose', model: 'opus' })).out;
+  const first = childRequest(f.parent, review, { env: f.env });
+  const one = hook(agentCall({ description: 'orbit-child:one', prompt: review.summary, subagent_type: 'general-purpose', model: 'opus' })).out;
   assert.equal(one.permissionDecision, 'allow');
   assert.deepEqual([one.updatedInput.model, one.updatedInput.effort], [agentAlias(first.choice.model), first.choice.effort]);
-  assert.notEqual(one.updatedInput.model, 'opus', 'the parent asked for opus; the recorded decision chose');
+  assert.equal(first.choice.profile, 'opus-high');
   assert.equal(hook(started('agent-one')).status, 0);
-  const end = hook(stopped('agent-one', transcript(f, 'one', extract, first.choice)));
+  const end = hook(stopped('agent-one', transcript(f, 'one', review, first.choice)));
   assert.deepEqual([end.status, end.out], [0, null], 'the lifecycle hook records its receipt and says nothing');
   assert.equal(readParent(f.parent).children.one.receipt.observation, 'confirmed');
   assert.equal(readParent(f.parent).children.one.state, 'accepted', 'an independently re-run check accepted it');
@@ -122,10 +181,10 @@ test('T31: two children with different roles in one session each run under their
   const second = childRequest(f.parent, investigate, { env: f.env });
   assert.ok(second.choice, JSON.stringify(second.reasons));
   const two = hook(agentCall({ description: 'orbit-child:two', prompt: investigate.summary, subagent_type: 'general-purpose' })).out;
-  assert.equal(two.permissionDecision, 'allow');
-  assert.deepEqual([two.updatedInput.model, two.updatedInput.effort], [agentAlias(second.choice.model), second.choice.effort]);
-  assert.notDeepEqual([one.updatedInput.model, one.updatedInput.effort], [two.updatedInput.model, two.updatedInput.effort],
-    'an extract and an investigate child do not share one tuple');
+  assert.equal(second.choice.profile, 'fable-medium');
+  assert.equal(two.permissionDecision, 'deny', 'the next role has its own choice, whose alias is unqualified');
+  assert.match(two.permissionDecisionReason, /child-model-alias-unqualified/);
+  assert.equal(readParent(f.parent).status, 'active');
 });
 
 test("T15: a child's own statement never accepts; an uncorrelated stop is unknown and releases nothing", t => {
@@ -243,7 +302,7 @@ test('a daemon-hosted parent finds its parent record without the launch environm
   const contract = join(f.root, 'child.json'); writeFileSync(contract, JSON.stringify(spec));
   const asked = bg.cli(['child', 'request', '--input', contract]);
   assert.equal(asked.status, 0, asked.stderr);
-  assert.equal(JSON.parse(asked.stdout).choice.profile, 'fable-low', 'the request found the background parent by its session');
+  assert.equal(JSON.parse(asked.stdout).choice.profile, 'opus-high', 'the request found the background parent by its session');
   const allowed = bg.hook(agentCall({ description: 'orbit-child:one', prompt: spec.summary, subagent_type: 'general-purpose' })).out;
   assert.equal(allowed.permissionDecision, 'allow', `the guard found its assignment through its own arguments: ${allowed.permissionDecisionReason}`);
   assert.equal(allowed.updatedInput.subagent_type, READ_ONLY_AGENT);
