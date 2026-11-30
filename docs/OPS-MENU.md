@@ -2599,6 +2599,26 @@ The same session id already owns its worktree from a new process; a changed id w
 still cannot take it. Return to that holder's session or wait for it to end before claiming. This is an operator
 command; an agent's Bash call is refused by the rule guard.
 
+**Branches landed by content or a merged PR head.** Besides HEAD being an ancestor of `origin/<base>`,
+clean-up accepts either of these proofs for a branch:
+
+- In both manual and unattended runs, the branch has exactly one merge-base with `origin/<base>` and changes
+  at least one path since that merge-base. Every changed path must match HEAD on the base, including its blob
+  and mode. This covers cherry-picks, independently re-done changes and merge commits. Empty or net-empty
+  changes, missing or multiple merge-bases, shallow history, failed comparisons, and any differing path keep
+  the branch. A change later reverted, edited or deleted on the base no longer matches.
+- In manual runs only, the existing merged-PR list contains a PR of this branch whose `headRefOid` equals
+  HEAD. This covers squash and rebase merges even when the base has since changed. An earlier PR head or a
+  PR of another branch does not qualify. This uses the list already fetched, with no additional GitHub call;
+  unattended runs ignore it and use only the content proof in addition to ancestry.
+
+Before removing a non-ancestor branch, clean-up saves its HEAD under `refs/orbit/landed/<branch>` so even
+never-pushed commits remain reachable. List them with `git for-each-ref refs/orbit/landed`; recover one with
+`git branch recovered refs/orbit/landed/<branch>`. An existing saved ref advances only to a descendant;
+otherwise the new ref gets a short commit suffix (the full commit if that suffix also holds unrelated history).
+If the ref cannot be written, the worktree and branch stay. Dry runs write no refs. The remote branch is
+untouched. HEAD, branch, landing proof and local changes are rechecked before removal; all other blockers apply.
+
 **Already landed detached and dirty worktrees.** Manual and unattended clean-up may remove work already on the base,
 including these two cases. Use `wt clean -n` to inspect the judgement first; all other lock, agent, nested-worktree
 and unattended blockers still apply.
@@ -2740,7 +2760,7 @@ before and after a change. The remedy, in Orbit:
   malformed owner records are logged and left alone. It replaced a bare, unthrottled `nohup rm -rf` of the whole trash.
 - **Reuse.** Dispatch continues a task's existing worktree rather than cutting a second one, and headless
   dispatch keeps a current npm install (npm's `node_modules/.package-lock.json` no older than
-  `package-lock.json`) rather than running `npm ci` over it again. `wt clean` keeps anything unmerged, holding unique changes,
+  `package-lock.json`) rather than running `npm ci` over it again. `wt clean` keeps anything not proved landed, holding unique local changes,
   locked or held, so live work is never deleted and reinstalled.
 - **The newWorktree hint.** Every run of the project's `commands.newWorktree` gets `ORBIT_WORKTREE_INSTALL=lean`
   and `ORBIT_WORKTREE_PURPOSE` (docs/CONFIG.md): the project's script can install only what that worktree needs

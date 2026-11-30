@@ -907,6 +907,49 @@ try {
 NODE
 }
 
+# _wt_landed <dir> <branch> <merged PR records>: ancestry, exact merged PR head, or
+# identical changed paths since one merge-base. The caller supplies no PR records unattended.
+# Compare trees (including modes), with literal NUL-delimited paths and no external diff.
+_wt_landed() {
+  local dir=$1 branch=$2 prs=$3 head base bases paths p k seen=0
+  head=$(git -C "$dir" rev-parse --verify HEAD^{commit} 2>/dev/null) || return 1
+  base=$(git -C "$dir" rev-parse --verify "origin/$ORBIT_BASE^{commit}" 2>/dev/null) || return 1
+  git -C "$dir" merge-base --is-ancestor "$head" "$base" 2>/dev/null && return 0
+  [[ -n $branch ]] || return 1
+  for k in ${=prs}; do [[ ${k#*:} == "$head" ]] && return 0; done
+  [[ $(git -C "$dir" rev-parse --is-shallow-repository 2>/dev/null) == false ]] || return 1
+  bases=$(git -C "$dir" merge-base --all "$head" "$base" 2>/dev/null) || return 1
+  [[ -n $bases && $bases != *$'\n'* ]] || return 1
+  paths=$(mktemp "${TMPDIR:-/tmp}/wt-landed.XXXXXX") || return 1
+  {
+    git -C "$dir" diff --no-ext-diff --no-textconv --ignore-submodules=none --no-renames --name-only -z "$bases" "$head" -- > "$paths" 2>/dev/null || return 1
+    while IFS= read -r -d '' p; do
+      seen=1
+      git --literal-pathspecs -C "$dir" diff --no-ext-diff --no-textconv --ignore-submodules=none --quiet "$head" "$base" -- "$p" 2>/dev/null || return 1
+    done < "$paths"
+    (( seen ))
+  } always { rm -f "$paths"; }
+}
+
+# Keep commits reachable before retiring a branch whose HEAD is not on the base.
+# Compare-and-swap never replaces unrelated saved history; collisions get a commit suffix.
+_wt_keep_landed() {
+  local dir=$1 branch=$2 head=$3 ref old rc suffix
+  for suffix in '' "-${head[1,12]}" "-$head"; do
+    ref="refs/orbit/landed/$branch$suffix"
+    git -C "$dir" show-ref --verify --quiet "$ref"; rc=$?
+    old=''
+    if (( rc == 0 )); then
+      old=$(git -C "$dir" rev-parse --verify "$ref" 2>/dev/null) || return 1
+      git -C "$dir" merge-base --is-ancestor "$old" "$head" 2>/dev/null || continue
+    elif (( rc != 1 )); then return 1; fi
+    # A symbolic saved ref must never redirect this write into another branch.
+    git -C "$dir" update-ref --no-deref "$ref" "$head" "$old" 2>/dev/null && return 0
+    return 1
+  done
+  return 1
+}
+
 # Detached HEADs have no branch to preserve their history. Only remote refs and tags may
 # vouch for it: --all would let disposable per-worktree refs (or another detached HEAD) do so.
 _wt_detached() {
@@ -1220,7 +1263,7 @@ _wt_clean_alone() {
 # _wt_recheck <dir> [agent key...]: the last look for agents before clean-up removes dir (_wt_retire).
 # Reads the live agents again and fails when one holds dir that is none of the given keys (the finished sessions
 # this run saw there, or ended), by the rule a dispatch uses (_binding_holds). A failure prints why dir stays; a
-# reading that cannot be made keeps it.
+# reading that cannot be made keeps it. Uses _wt_clean's captured judged_head, wbranch and merged snapshot.
 _wt_recheck() {
   local dir=$1 facts; local -a new; shift
   facts=$(_agent_holds) || { print -r -- 'cannot verify live agents'; return 1; }
@@ -1236,9 +1279,12 @@ _wt_recheck() {
   (( ${#new} )) && { print -r -- "an agent started here after it was judged (${(j:, :)new})"; return 1; }
   # The same proof is needed after ending sessions: files, HEAD or the base may have changed.
   local branch proof rc
-  git -C "$dir" merge-base --is-ancestor HEAD "origin/$ORBIT_BASE" 2>/dev/null ||
-    { print 'HEAD is no longer on the base'; return 1; }
+  [[ $(git -C "$dir" rev-parse HEAD 2>/dev/null) == "$judged_head" ]] ||
+    { print 'HEAD changed after it was judged'; return 1; }
+  _wt_landed "$dir" "$wbranch" "${merged[${wbranch:-/}]}" ||
+    { print 'HEAD is no longer landed on the base'; return 1; }
   branch=$(git -C "$dir" symbolic-ref -q HEAD 2>/dev/null); rc=$?
+  [[ ${branch#refs/heads/} == "$wbranch" ]] || { print 'branch changed after it was judged'; return 1; }
   if (( rc == 1 )); then
     proof=$(_wt_detached "$dir")
     [[ -n $proof ]] && { print -r -- "detached HEAD: $proof"; return 1; }
@@ -1368,8 +1414,9 @@ _wt_auto_preflight() {
 # while that agent's turn runs (an orchestrator whose sub-agents work there, a session that cds into
 # it or edits its files: agent_holds.mjs; once the turn is done such a hold only groups the worktree
 # in the view, unless a process the agent started still runs there), an Agent View job on its task,
-# a commit not yet in origin/$ORBIT_BASE (so no commit can be lost), a worktree nested inside it,
-# modified or untracked files. Every blocker is collected, not just the first, so the clean-up
+# commits not proved landed by ancestry, content or a merged PR head, a worktree nested inside it,
+# modified or untracked files not on the base. Non-ancestor branch heads are preserved in refs/orbit/landed/.
+# Every blocker is collected, not just the first, so the clean-up
 # view can say everything that keeps a worktree.
 # Its local branch is deleted with it. A finished session sitting in the worktree does not count as
 # running: a background one (done, idle, ...) is stopped with `claude stop`, and an interactive claude or
@@ -1511,7 +1558,7 @@ _wt_clean() {
 
   local -a remaining removed kept records why notes facts ids iw bi bp; local jhit stopnote times k pr i; local -A tally
   local candidates; candidates=$(mktemp "${TMPDIR:-/tmp}/wt-clean.XXXXXX") || return 1
-  local wpath wbranch wlocked wlockwhy reason stay p nested dirty taskids
+  local wpath wbranch wlocked wlockwhy reason stay p nested dirty taskids judged_head
   remaining=(${(f)"$(git -C "$main" worktree list --porcelain | awk '/^worktree /{print substr($0,10)}')"})
   _wt_candidates "$main" > "$candidates" || { rm -f "$candidates"; return 1; }
 
@@ -1587,7 +1634,8 @@ _wt_clean() {
         holds+=$'\n'"HOLD"$'\t'"$wpath"$'\t'"$k"$'\t'"seedling"$'\t'"$EPOCHSECONDS"$'\t'
       done
     fi
-    git -C "$wpath" merge-base --is-ancestor HEAD origin/$ORBIT_BASE 2>/dev/null ||
+    judged_head=$(git -C "$wpath" rev-parse --verify HEAD^{commit} 2>/dev/null)
+    _wt_landed "$wpath" "$wbranch" "${merged[${wbranch:-/}]}" ||
       why+=("unmerged"$'\x1f'"$(git -C "$wpath" rev-list --count origin/$ORBIT_BASE..HEAD 2>/dev/null)")
     nested=''
     for p in $remaining; do [[ $p == "$wpath"/* ]] && { nested=$p; break; }; done
@@ -1647,6 +1695,12 @@ _wt_clean() {
       kept+=("$wbranch"$'\t'"$stay"$'\t'"$wpath")
       (( quiet )) || printf "${OPS_FAIL}· keep: %s${OPS_RESET}\n" "$stay"
       if (( unattended )) && [[ $stay == 'cannot verify '* ]]; then auto_refused=1; break; fi
+      continue
+    elif [[ -n $wbranch ]] && ! git -C "$wpath" merge-base --is-ancestor "$judged_head" "origin/$ORBIT_BASE" 2>/dev/null &&
+        ! _wt_keep_landed "$wpath" "$wbranch" "$judged_head"; then
+      stay='cannot preserve commits under refs/orbit/landed/'
+      kept+=("$wbranch"$'\t'"$stay"$'\t'"$wpath")
+      (( quiet )) || printf "${OPS_FAIL}· keep: %s${OPS_RESET}\n" "$stay"
       continue
     # Under the transition lock, so no launch reserves it meanwhile (_wt_retire): release the lock that was judged,
     # if it is still the one there, move the folder into the trash and prune it. Then drop the branch; the bytes are

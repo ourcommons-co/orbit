@@ -18,6 +18,7 @@
 // wherever zsh exists, including the Ubuntu PR shards and post-submit macOS. The renderer
 // (clean_view.mjs) and ops_view.sh run everywhere.
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
@@ -1310,7 +1311,7 @@ test('orbit wt clean: the sweep is _wt_sweep_trash, never a bare detached rm -rf
 
 // after(dir, then): a git wrapper that runs `then` once, right after the judgement of dir.
 const afterJudged = (dir, then, flag) => `git() { command git "$@"; local rc=$?
-  if [[ "$*" == ${JSON.stringify(`-C ${dir} merge-base --is-ancestor HEAD origin/`)}* && ! -e ${JSON.stringify(flag)} ]]; then : > ${JSON.stringify(flag)}; ${then}; fi
+  if [[ "$*" == ${JSON.stringify(`-C ${dir} merge-base --is-ancestor `)}* && ! -e ${JSON.stringify(flag)} ]]; then : > ${JSON.stringify(flag)}; ${then}; fi
   return $rc; }`;
 const lockOf = (fx, dir) => fx.git('-C', fx.main, 'worktree', 'list', '--porcelain').split('\n\n')
   .find((b) => b.split('\n')[0] === `worktree ${dir}`)?.match(/^locked ?(.*)$/m)?.[1] ?? null;
@@ -2171,6 +2172,192 @@ test('clean-up rechecks landed content after the judgement', { skip: NO_ZSH }, t
   assert.ok(existsSync(dir));
   assert.equal(read(join(dir, 'late.txt')), 'unique\n');
   assert.match(r.stdout, /0\/1 already on the base/);
+});
+
+function commitFiles(fx, dir, files, message) {
+  for (const [file, content] of Object.entries(files)) {
+    if (content === null) rmSync(join(dir, file));
+    else writeFileSync(join(dir, file), content);
+  }
+  fx.git('-C', dir, 'add', '-A');
+  fx.git('-C', dir, 'commit', '-q', '-m', message);
+  return fx.git('-C', dir, 'rev-parse', 'HEAD');
+}
+
+test('commits whose every change is on the base count as landed', { skip: NO_ZSH }, async t => {
+  for (const unattended of [false, true]) await t.test(unattended ? 'unattended' : 'manual', t => {
+    const fx = unattended ? unattendedFixture(t) : fixture(t), other = join(fx.base, 'other');
+    const dirs = {}, heads = {};
+    for (const name of ['cherry', 'redo', 'merge', 'empty', 'net-empty', 'later', 'deleted', 'reverted', 'mode']) {
+      dirs[name] = fx.add(name);
+      if (unattended) fx.old(dirs[name]);
+    }
+    heads.cherry = commitFiles(fx, dirs.cherry, { cherry: 'landed\n' }, 'original cherry');
+    fx.git('-C', other, 'fetch', '-q', fx.main, 'chore/cherry');
+    fx.git('-C', other, 'cherry-pick', '-x', 'FETCH_HEAD');
+    // Literal pathspecs and NUL delimiters: neither wildcard nor newline may widen/truncate the proof.
+    const unusual = { 'literal[1]': 'same\n', 'tab\tand\nnewline': 'same\n' };
+    heads.redo = commitFiles(fx, dirs.redo, unusual, 'local redo');
+    commitFiles(fx, other, { ...unusual, literal1: 'base-only\n' }, 'independent implementation');
+    commitFiles(fx, dirs.merge, { merged: 'same\n' }, 'before merge');
+    fx.git('-C', dirs.merge, 'merge', '-q', '--no-ff', '-m', 'merge redo', 'chore/redo');
+    heads.merge = fx.git('-C', dirs.merge, 'rev-parse', 'HEAD');
+    commitFiles(fx, other, { merged: 'same\n' }, 'redo merged change');
+    fx.git('-C', dirs.empty, 'commit', '-q', '--allow-empty', '-m', 'empty');
+    commitFiles(fx, dirs['net-empty'], { temporary: 'gone\n' }, 'temporary');
+    commitFiles(fx, dirs['net-empty'], { temporary: null }, 'undo');
+    commitFiles(fx, dirs.later, { first: 'same\n', second: 'old\n' }, 'two changes');
+    commitFiles(fx, dirs.deleted, { deleted: 'old\n' }, 'later deleted');
+    commitFiles(fx, dirs.reverted, { reverted: 'old\n' }, 'later reverted');
+    commitFiles(fx, dirs.mode, { executable: 'same\n' }, 'non-executable');
+    commitFiles(fx, other, { first: 'same\n', second: 'old\n', deleted: 'old\n', reverted: 'old\n', executable: 'same\n' }, 'initial landing');
+    chmodSync(join(other, 'executable'), 0o755);
+    commitFiles(fx, other, { second: 'new\n', deleted: null, reverted: null }, 'later base changes');
+    fx.git('-C', other, 'push', '-q', 'origin', 'staging');
+    // A remote branch survives local cleanup; redo and merge have never been pushed.
+    fx.git('-C', fx.main, 'push', '-q', 'origin', 'chore/cherry');
+    fx.git('-C', fx.main, 'fetch', '-q', 'origin');
+    const preview = unattended ? fx.run('--unattended -n') : fx.run('wt clean -n');
+    assert.equal(preview.status, 0, preview.stderr + preview.stdout);
+    assert.equal(fx.git('-C', fx.main, 'for-each-ref', 'refs/orbit/landed'), '', 'dry run writes no preservation refs');
+    const r = unattended ? fx.run() : fx.run('wt clean');
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    for (const [name, dir] of Object.entries(dirs)) {
+      assert.equal(existsSync(dir), !heads[name], name + ': ' + r.stdout);
+      if (heads[name]) {
+        assert.equal(fx.git('-C', fx.main, 'rev-parse', `refs/orbit/landed/chore/${name}`), heads[name]);
+        assert.equal(fx.git('-C', fx.main, 'branch', '--list', `chore/${name}`), '');
+      }
+    }
+    assert.match(fx.git('-C', fx.main, 'ls-remote', 'origin', 'refs/heads/chore/cherry'), new RegExp(heads.cherry));
+    if (unattended) assert.deepEqual(fx.calls('forbidden'), []);
+  });
+});
+
+test('a merged pull request whose head is HEAD lands a squash-merged branch', { skip: NO_ZSH }, async t => {
+  for (const unattended of [false, true]) await t.test(unattended ? 'unattended ignores cached PRs' : 'manual', t => {
+    const fx = unattended ? unattendedFixture(t) : fixture(t), other = join(fx.base, 'other');
+    const dir = fx.add('squash'), stale = fx.add('stale'), wrong = fx.add('wrong');
+    const head = commitFiles(fx, dir, { feature: 'first\n' }, 'first part');
+    const tip = commitFiles(fx, dir, { feature: 'complete\n' }, 'second part');
+    fx.git('-C', other, 'fetch', '-q', fx.main, 'chore/squash');
+    fx.git('-C', other, 'merge', '-q', '--squash', 'FETCH_HEAD');
+    fx.git('-C', other, 'commit', '-q', '-m', 'squashed');
+    // Make content proof fail: only the exact merged PR head can vouch for these commits now.
+    commitFiles(fx, other, { feature: 'later base edit\n' }, 'after squash');
+    fx.git('-C', other, 'push', '-q', 'origin', 'staging');
+    fx.git('-C', fx.main, 'fetch', '-q', 'origin');
+    for (const d of [stale, wrong]) fx.git('-C', d, 'reset', '--hard', tip);
+    const prs = [{ number: 1, headRefName: 'chore/squash', headRefOid: tip },
+      { number: 2, headRefName: 'chore/stale', headRefOid: head },
+      { number: 3, headRefName: 'chore/another-name', headRefOid: tip }];
+    writeFileSync(fx.env.OPS_MERGED_FIXTURE, JSON.stringify(prs));
+    if (unattended) {
+      for (const d of [dir, stale, wrong]) fx.old(d);
+      const cache = join(fx.env.HOME, '.cache/orbit/merged-prs', createHash('sha256').update(fx.main).digest('hex') + '.json');
+      mkdirSync(dirname(cache), { recursive: true });
+      writeFileSync(cache, JSON.stringify(prs));
+    }
+    const r = unattended ? fx.run() : fx.run('wt clean');
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.equal(existsSync(dir), unattended, r.stdout);
+    assert.ok(existsSync(stale), 'a historical PR head is insufficient');
+    assert.ok(existsSync(wrong), 'a PR of another branch is insufficient');
+    if (!unattended) {
+      assert.equal(fx.git('-C', fx.main, 'rev-parse', 'refs/orbit/landed/chore/squash'), tip);
+      assert.equal(fx.git('-C', fx.main, 'branch', '--list', 'chore/squash'), '');
+    } else {
+      assert.equal(fx.git('-C', fx.main, 'for-each-ref', 'refs/orbit/landed'), '');
+      assert.deepEqual(fx.calls('forbidden'), []);
+    }
+  });
+});
+
+test('landed content requires a single complete merge-base and successful Git comparisons', { skip: NO_ZSH }, async t => {
+  for (const failure of ['unrelated', 'multiple', 'missing-base', 'shallow', 'diff-failed']) await t.test(failure, t => {
+    const fx = fixture(t), dir = fx.add('boundary');
+    const root = fx.git('-C', dir, 'rev-parse', 'HEAD');
+    const head = commitFiles(fx, dir, { feature: 'same\n' }, 'local');
+    const tree = fx.git('-C', dir, 'rev-parse', 'HEAD^{tree}');
+    const commit = (...parents) => fx.git('-C', fx.main, 'commit-tree', tree, '-m', 'fixture graph', ...parents.flatMap(p => ['-p', p]));
+    let base = commit(root);
+    if (failure === 'unrelated') base = commit();
+    if (failure === 'multiple') {
+      const rootTree = fx.git('-C', fx.main, 'rev-parse', `${root}^{tree}`);
+      const a = fx.git('-C', fx.main, 'commit-tree', rootTree, '-p', root, '-m', 'side a');
+      const b = fx.git('-C', fx.main, 'commit-tree', rootTree, '-p', root, '-m', 'side b');
+      const left = commit(a, b), right = commit(b, a);
+      fx.git('-C', dir, 'reset', '--hard', left); base = right;
+      assert.equal(fx.git('-C', dir, 'merge-base', '--all', left, right).split('\n').length, 2);
+    }
+    fx.git('-C', fx.main, 'update-ref', 'refs/remotes/origin/staging', base);
+    if (failure === 'missing-base') fx.git('-C', fx.main, 'update-ref', '-d', 'refs/remotes/origin/staging');
+    if (failure === 'shallow') writeFileSync(join(fx.main, '.git/shallow'), head + '\n');
+    if (failure === 'diff-failed') {
+      const realGit = spawnExited('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+      writeFileSync(join(fx.base, 'bin/git'), `#!/bin/sh\nfor arg do [ "$arg" = diff ] && exit 128; done\nexec '${realGit}' "$@"\n`, { mode: 0o755 });
+    }
+    // Summary judges without a fetch that would repair deliberately missing/local-only refs.
+    const r = fx.run('wt clean --summary');
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.match(r.stdout, /0 eligible now/);
+    assert.match(r.stdout, /not in staging 1/);
+    assert.ok(existsSync(dir));
+    assert.equal(fx.git('-C', fx.main, 'for-each-ref', 'refs/orbit/landed'), '');
+  });
+});
+
+test('landed refs preserve divergent history and a failed ref write keeps the worktree', { skip: NO_ZSH }, async t => {
+  for (const collision of ['ancestor', 'symbolic', 'divergent', 'suffix-taken', 'write-failed']) await t.test(collision, t => {
+    const fx = fixture(t), dir = fx.add('saved'), other = join(fx.base, 'other');
+    const root = fx.git('-C', dir, 'rev-parse', 'HEAD');
+    const head = commitFiles(fx, dir, { saved: 'same\n' }, 'local history');
+    const base = commitFiles(fx, other, { saved: 'same\n' }, 'independent history');
+    fx.git('-C', other, 'push', '-q', 'origin', 'staging');
+    fx.git('-C', fx.main, 'fetch', '-q', 'origin');
+    const ref = 'refs/orbit/landed/chore/saved', suffix = `${ref}-${head.slice(0, 12)}`;
+    const advances = ['ancestor', 'symbolic'].includes(collision);
+    const old = advances ? root : base;
+    fx.git('-C', fx.main, 'update-ref', ref, old);
+    if (collision === 'symbolic') fx.git('-C', fx.main, 'symbolic-ref', ref, 'refs/heads/staging');
+    if (collision === 'suffix-taken') fx.git('-C', fx.main, 'update-ref', suffix, base);
+    if (collision === 'write-failed') {
+      const realGit = spawnExited('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+      writeFileSync(join(fx.base, 'bin/git'), `#!/bin/sh\nfor arg do [ "$arg" = update-ref ] && exit 128; done\nexec '${realGit}' "$@"\n`, { mode: 0o755 });
+    }
+    const r = fx.run('wt clean');
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.equal(existsSync(dir), collision === 'write-failed', r.stdout);
+    if (collision === 'write-failed') {
+      assert.match(r.stdout, /cannot preserve commits under refs\/orbit\/landed/);
+      assert.equal(fx.git('-C', fx.main, 'rev-parse', 'chore/saved'), head);
+    } else {
+      const kept = advances ? ref : collision === 'divergent' ? suffix : `${ref}-${head}`;
+      assert.equal(fx.git('-C', fx.main, 'rev-parse', kept), head);
+      assert.equal(fx.git('-C', fx.main, 'branch', '--list', 'chore/saved'), '');
+    }
+    assert.equal(fx.git('-C', fx.main, 'rev-parse', ref), advances ? head : old);
+    assert.equal(fx.git('-C', fx.main, 'rev-parse', 'staging'), root, 'preservation cannot move the main checkout branch');
+    if (collision === 'suffix-taken') assert.equal(fx.git('-C', fx.main, 'rev-parse', suffix), base);
+  });
+});
+
+test('a branch head changed after the landing proof keeps its new commits', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('late-head'), other = join(fx.base, 'other');
+  const head = commitFiles(fx, dir, { feature: 'same\n' }, 'original');
+  commitFiles(fx, other, { feature: 'same\n' }, 'independent');
+  fx.git('-C', other, 'push', '-q', 'origin', 'staging');
+  const marker = join(fx.base, 'first-holds');
+  const r = fx.run(`_agent_holds() {
+    if [[ -e '${marker}' ]]; then git -C '${dir}' commit -q --allow-empty -m 'late work'; else touch '${marker}'; fi
+    return 0
+  }
+  wt clean`);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.ok(existsSync(dir));
+  assert.match(r.stdout, /HEAD changed after it was judged/);
+  assert.notEqual(fx.git('-C', dir, 'rev-parse', 'HEAD'), head);
+  assert.equal(fx.git('-C', fx.main, 'for-each-ref', 'refs/orbit/landed'), '');
 });
 
 test('the view renders a dirty blocker with how many changes already match the base', () => {
