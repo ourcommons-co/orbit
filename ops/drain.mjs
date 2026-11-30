@@ -41,7 +41,7 @@
 //   notes/           the note each dispatch appends to its brief (noteFor)
 //   plans/           the plan each dispatch creates in its worktree unless one is there (planInput)
 //   STOP             the operator's: no new launches
-//   REPORT.md, report.json   written when the loop ends
+//   REPORT.md, report.json   written as attempts settle and when the loop ends
 //
 // Retry eligibility is its own rule, apart from the hand-out rule (hand_out.mjs), which refuses the IN_PROGRESS,
 // IN_REVIEW and held states an unfinished attempt leaves: a task this drain launched, whose run ended without landing
@@ -57,12 +57,13 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
+import { uptime } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { loadProject, mainCheckout, readConfig } from '../plugin/lib/config.mjs';
 import { landerState } from '../plugin/lib/lander-state.mjs';
-import { writeAtomic } from '../plugin/lib/state.mjs';
+import { acquireHeldLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { TASK_FILE, parseTask, unblockers } from '../lib/backlog-source.mjs';
 import { isMain } from '../lib/is-main.mjs';
 import { replaceTaskStatus } from '../lib/durable-plan-dispatch.mjs';
@@ -712,7 +713,16 @@ function unroutedText(a) {
 }
 
 /** Read each attempt's run back: a launching row finds its run folder, a live one learns it exited, an ended one that its task landed. */
-function settle(ctx, facts, attempts) {
+async function settle(ctx, facts, attempts) {
+  const commit = async (a, patch) => {
+    const rows = attempts.rows().map((row) => row.n === a.n ? { ...row, ...patch } : row);
+    const preview = { rows: () => rows };
+    const { states } = judge(ctx, facts, preview, new Map());
+    // Durable snapshot first: a kill before set leaves the same run to settle again.
+    await ctx.snapshot(facts, preview, states);
+    ctx.atPhase('report-written', a.task);
+    ctx.settled(attempts.set(a.n, patch));
+  };
   const claimed = new Set(attempts.rows().map((a) => a.run).filter(Boolean));
   const treeOf = (path) => facts.trees.find((w) => resolve(w.path) === resolve(path ?? ''));
   for (const a of attempts.rows()) {
@@ -728,7 +738,7 @@ function settle(ctx, facts, attempts) {
         // Its dispatch may still be running (it outlives a killed loop, and writes its run folder only after the
         // pull, the worktree and npm ci): the row waits out a grace period before it is called not launched.
         if (Date.now() - Date.parse(a.at) < DEFAULTS.launchGraceMinutes * 60_000) continue;
-        ctx.settled(attempts.set(a.n, { outcome: 'not-launched', detail: 'no run folder was found for this launch' }));
+        await commit(a, { outcome: 'not-launched', detail: 'no run folder was found for this launch' });
         continue;
       }
       claimed.add(found.id);
@@ -749,12 +759,12 @@ function settle(ctx, facts, attempts) {
       // The plan is written before the row moves: a loop killed between the two reads the same record again, and writes nothing.
       const reportBack = readReportBack(ctx, a);
       const paidBound = !done && exit?.failure?.code === 'paid_bound';
-      ctx.settled(attempts.set(a.n, { outcome: done ? 'landed' : 'ended', ended: exit?.ended ?? iso(), exit_code: exit?.code ?? null, report_back: reportBack,
+      await commit(a, { outcome: done ? 'landed' : 'ended', ended: exit?.ended ?? iso(), exit_code: exit?.code ?? null, report_back: reportBack,
         ...(paidBound ? { paid_bound: true, paid_bound_detail: exit.failure.message ?? 'Google paid allowance depleted' } : {}),
-        ...(r ? {} : { detail: 'its run folder is gone' }) }));
+        ...(r ? {} : { detail: 'its run folder is gone' }) });
     } else if (a.outcome === 'ended' && done && !attempts.rows().some((o) => o.task === a.task && o.n > a.n && COUNTED.has(o.outcome))) {
       // Its pull request merged after the run ended. An earlier attempt that a continuation followed stays ended.
-      ctx.settled(attempts.set(a.n, { outcome: 'landed' }));
+      await commit(a, { outcome: 'landed' });
     }
   }
 }
@@ -937,7 +947,7 @@ function pendingMints(ctx, facts, attempts) {
  * that has not landed). `ended_by` says why the loop stopped; a task it left launchable, running or waiting is
  * blocked with that reason named, so nothing is ended on silently.
  */
-async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], paidStop = null }) {
+async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], paidStop = null, live = false }) {
   const byId = new Map(facts.ledger.all.map((r) => [r.id, r]));
   const members = new Set(facts.scope.members);
   const rowsOf = (id) => attempts.rows().filter((a) => a.task === id && COUNTED.has(a.outcome));
@@ -982,8 +992,10 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
     else if (inFinal.length) found.push({ task: id, source: 'final message', lines: inFinal });
     if (s.state === 'landed') {
       out.landed.push({ ...base, ...(mine.length ? {} : { note: 'DONE on the base before this drain launched it' }), merged: base.pr?.state === 'MERGED' ? true : mine.length ? (pr?.error ? 'unknown' : false) : null });
-    } else if (s.state === 'failed') {
-      const detail = `drain ${ctx.id}: ${mine.length} runs ended without landing (${mine.map((a) => a.run_dir).join(', ')})`;
+    } else if (s.state === 'failed' || s.state === 'retry') {
+      const detail = s.state === 'retry'
+        ? `drain ${ctx.id}: failed once and was not continued (${mine.map((a) => a.run_dir).join(', ')})`
+        : `drain ${ctx.id}: ${mine.length} runs ended without landing (${mine.map((a) => a.run_dir).join(', ')})`;
       out.failed.push({ ...base, route: { class: 'ops', detail, command: `orbit backlog route ${id} ops --detail ${JSON.stringify(detail)}` } });
     } else {
       const reasons = s.state === 'blocked' ? s.reasons.map((r) => (r.code === 'paid_bound' ? { code: 'paid_bound', detail: paidBoundDetail(ctx, r.detail) } : r))
@@ -1006,7 +1018,7 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
   const meta = readJson(join(ctx.dir, 'drain.json')) ?? {};
   return {
     drain: ctx.id, initiative: facts.scope.initiative, grant: meta.grant ?? null, grant_sha256: meta.grant_sha256 ?? null, limits: meta.limits ?? ctx.limits,
-    started: meta.started ?? null, ended: iso(), ended_by: endedBy, complete: !open.length && !out.failed.length && !out.pending.length,
+    started: meta.started ?? null, ended: iso(), ended_by: endedBy, live, complete: !live && !open.length && !out.failed.length && !out.pending.length,
     counts: { members: facts.scope.members.length, folded_in: facts.scope.folded.length, landed: out.landed.length, blocked: out.blocked.length, failed: out.failed.length, pending: out.pending.length },
     spend_usd: Number(spendOf(attempts).toFixed(4)),
     ...out, found,
@@ -1015,6 +1027,11 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
     limit_warnings: log.filter((e) => e.event === 'limit-warning').map((e) => ({ at: e.at, kind: e.kind, detail: e.detail, hard: Boolean(e.hard) })),
     holds,
   };
+}
+
+function writeReport(ctx, report) {
+  writeAtomic(join(ctx.dir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+  writeAtomic(join(ctx.dir, 'REPORT.md'), reportText(report));
 }
 
 // An attempt's report-back on its evidence line. An agent's words stay on the one line.
@@ -1036,9 +1053,10 @@ export function reportText(r) {
   const section = (title, items, line) => [`## ${title} (${items.length})`, '', ...(items.length ? items.flatMap(line) : ['None.']), ''];
   return [
     `# Drain ${r.drain}: ${r.initiative.id} ${r.initiative.title}`, '',
-    `${r.complete ? 'Complete: every task in scope landed.' : 'Not complete: the tasks under Blocked, Failed and Pending did not land.'} Ended by ${r.ended_by} at ${r.ended}; started ${r.started}.`,
+    `${r.live ? 'Live snapshot: the loop is running.' : r.complete ? 'Complete: every task in scope landed.' : 'Not complete: the tasks under Blocked, Failed and Pending did not land.'} Ended by ${r.ended_by} at ${r.ended}; started ${r.started}.`,
     `Scope: ${r.counts.members} member(s), ${r.counts.folded_in} folded in. Spend recorded: USD ${r.spend_usd}. Grant: ${r.grant} (grant_sha256 ${r.grant_sha256}).`, '',
     ...(r.routes_pr ? [`Routes pull request: #${r.routes_pr.number} ${r.routes_pr.url}. Awaiting merge by the operator or a later grant.`, ''] : []),
+    ...(r.previous_report_error ? [`Earlier report unreadable: ${r.previous_report_error}`, ''] : []),
     ...(r.routes_pr_error ? [`Routes pull request error: ${r.routes_pr_error}`, ''] : []),
     ...section('Landed', r.landed, (t) => [`- ${task(t)}: ${t.pr ? `pull request #${t.pr.number} ${String(t.pr.state).toLowerCase()}` : t.note ?? 'no pull request read'}`, ...evidence(t)]),
     ...section('Blocked', r.blocked, (t) => [`- ${task(t)}: ${t.reasons.map((x) => `${x.code}: ${x.detail}`).join('; ')}`, ...evidence(t)]),
@@ -1231,7 +1249,7 @@ export async function main(argv, env = process.env, deps = {}) {
   const wake = new AbortController();
   const onSignal = () => { interrupted = true; wake.abort(); };
   for (const signal of DRAIN_SIGNALS) process.on(signal, onSignal);
-  let updateFreeze;
+  let updateFreeze, releaseLease;
   try {
   if (interrupted) return refuse('interrupted during startup');
   updateFreeze = lifetimeUpdateFreeze(`drain ${id}`, { home: env.HOME, env });
@@ -1239,6 +1257,12 @@ export async function main(argv, env = process.env, deps = {}) {
   const grant = readGrant(main_);
   if (grant.problem) return refuse(grant.problem);
   if (args.limits.workers > grant.workers) return refuse(`--workers ${args.limits.workers} is outside the grant (${grant.file}: at most ${grant.workers}); a wider drain needs the operator's words there`);
+  // A drain may run without a time cap. Expire only leases older than this boot (including a reused pid).
+  try { releaseLease = acquireHeldLock(join(root, 'drain-leases', id), { waitMs: 0, maxHoldMs: uptime() * 1000 }); }
+  catch (e) {
+    const holder = liveLoop(readJson(join(dir, 'drain.json')), args.initiative);
+    return refuse(holder ? `drain ${id} is already running (pid ${holder})` : `drain ${id}: ${e.message}`);
+  }
   const attempts = store(dir);
   const prior = readJson(join(dir, 'drain.json'));
   const other = liveLoop(prior, args.initiative);
@@ -1279,6 +1303,29 @@ export async function main(argv, env = process.env, deps = {}) {
 
   releaseActivation(); releaseStartup();
 
+  let publication = {}, previousReportError;
+  {
+    let earlier;
+    try {
+      earlier = JSON.parse(readFileSync(join(dir, 'report.json'), 'utf8'));
+      if (earlier.drain !== id || earlier.initiative?.id !== args.initiative || !Array.isArray(earlier.failed)) {
+        throw new Error('report does not describe this initiative');
+      }
+      reportText(earlier); // Validate the readable report before publishing anything from it.
+    } catch (e) { if (e.code !== 'ENOENT') previousReportError = e.message; }
+    if (args.landRoutes && earlier && !previousReportError && ((!earlier.routes_pr && !earlier.routes_pr_error) || earlier.live)) {
+      publication = publishRoutes(ctx, earlier);
+      delete earlier.routes_pr;
+      delete earlier.routes_pr_error;
+      Object.assign(earlier, publication);
+      writeReport(ctx, earlier);
+    }
+  }
+  ctx.snapshot = async (facts, attempts, states) => {
+    const report = await buildReport(ctx, facts, attempts, states, { endedBy: 'running', live: true });
+    Object.assign(report, publication, previousReportError ? { previous_report_error: previousReportError } : {});
+    writeReport(ctx, report);
+  };
   const refusals = new Map();
   const tickMs = knob(env, 'ORBIT_DRAIN_TICK_SECONDS', DEFAULTS.tickSeconds) * 1000, spacingMs = knob(env, 'ORBIT_DRAIN_SPACING_SECONDS', DEFAULTS.spacingSeconds) * 1000;
   let lastLaunch = Math.max(0, ...attempts.rows().filter((a) => COUNTED.has(a.outcome) || a.outcome === 'launching').map((a) => Date.parse(a.at) || 0));
@@ -1327,7 +1374,7 @@ export async function main(argv, env = process.env, deps = {}) {
     const synced = facts.problems.join('; ');
     if (synced && synced !== lastSync) { log('sync-failed', { detail: synced }); say(`the main checkout was not brought level: ${synced}`); }
     lastSync = synced;
-    settle(ctx, facts, attempts);
+    await settle(ctx, facts, attempts);
     await keepInbox(ctx, facts, attempts, log, say).catch((e) => say(`inbox not kept this tick: ${e.message}`));
     for (const a of attempts.rows()) {
       if (a.paid_bound && !seenPaid402.has(a.n)) {
@@ -1464,12 +1511,11 @@ export async function main(argv, env = process.env, deps = {}) {
   if (holding) log('hold-cleared', { by: 'end' });
 
   const report = await buildReport(ctx, facts, attempts, states, { endedBy, hard, paidStop });
-  writeAtomic(join(dir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
-  writeAtomic(join(dir, 'REPORT.md'), reportText(report));
-  if (args.landRoutes) {
+  Object.assign(report, publication, previousReportError ? { previous_report_error: previousReportError } : {});
+  writeReport(ctx, report);
+  if (args.landRoutes && !publication.routes_pr_error) {
     Object.assign(report, publishRoutes(ctx, report));
-    writeAtomic(join(dir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
-    writeAtomic(join(dir, 'REPORT.md'), reportText(report));
+    writeReport(ctx, report);
   }
   writeAtomic(join(dir, 'drain.json'), `${JSON.stringify({ ...meta, ended: report.ended, ended_by: endedBy, pid: null }, null, 2)}\n`);
   log('end', { ended_by: endedBy, complete: report.complete, counts: report.counts });
@@ -1479,7 +1525,7 @@ export async function main(argv, env = process.env, deps = {}) {
   await drainEnded(ctx, endedBy, say, deps, attempts);
   return report.complete ? 0 : 1;
   } finally {
-    updateFreeze?.release(); releaseActivation(); releaseStartup();
+    releaseLease?.(); updateFreeze?.release(); releaseActivation(); releaseStartup();
     for (const signal of DRAIN_SIGNALS) process.off(signal, onSignal);
   }
 }

@@ -1,0 +1,1 @@
+- `orbit update` makes drains save atomic live reports as attempts settle and lets `--land-routes` catch up interrupted and once-failed tasks in one routes pull request. CLIs without `route` are reported before creating a worktree. Omit `--land-routes` to keep routes report-only.

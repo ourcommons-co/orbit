@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The drain tests' stand-in for `gh`: `gh pr list` over the pull requests the agent stub and the tests wrote to
 // <base>/prs/<number>.json, filtered by --state (open, merged, all) and --head. <base>/gh-fail makes every call fail,
-// as a logged-out gh does. pr create records the submitted body; gh-create-fail fails only publication.
+// as a logged-out gh does. pr create records the submitted body; pr edit updates it; gh-create-fail fails only publication.
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -17,6 +17,12 @@ if (argv[0] === 'pr' && argv[1] === 'create') {
   mkdirSync(join(base, 'prs'), { recursive: true });
   writeFileSync(join(base, 'prs', '900.json'), JSON.stringify(pr));
   console.log(pr.url);
+  process.exit(0);
+}
+if (argv[0] === 'pr' && argv[1] === 'edit') {
+  const file = join(base, 'prs', `${argv[2]}.json`);
+  const pr = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...pr, body: readFileSync(0, 'utf8') }));
   process.exit(0);
 }
 if (argv[0] !== 'pr' || argv[1] !== 'list') { console.error(`gh stub: unsupported: ${argv.join(' ')}`); process.exit(1); }

@@ -2,7 +2,7 @@
 id: EN-MWEN51ZEEU2R
 title: "Keep a drain's report current as attempts settle, and route once-failed and interrupted tasks"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,6 +13,7 @@ created: 2026-11-13
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`orbit drain` rewrites report.json and REPORT.md atomically each time an attempt settles, marked `complete: false, live: true` while the loop runs, so a loop killed with SIGKILL leaves a report that names every attempt settled before the kill; the final write clears `live`. tests/drain.test.mjs kills a fixture loop after one attempt settles and reads the report in the test 'a killed drain leaves a current report'."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "With `--land-routes`, the routes pull request also carries a task that ended once without landing and was never continued (state retry: not launched, stopped, capped or interrupted), with a detail saying it failed once and was not continued; and a drain that starts and finds an earlier report of the same initiative with routes that were never published (no routes_pr and no routes_pr_error, or `live: true`) publishes them before its first launch. Before cutting the routes worktree the loop checks the project's backlog CLI accepts `route`; when it does not, the report says `routes_pr_error: the backlog CLI has no route verb` and no worktree is cut. tests/drain-routes.test.mjs covers the three in tests named 'a once-failed task is routed', 'an interrupted drain\\u2019s routes are published by the next start' and 'a backlog CLI without route is reported, not thrown'."
     check:
@@ -27,6 +29,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: docs-updated
     text: "docs/DRAIN.md's report and retry sections say the report is written as attempts settle and what `live` means, which tasks `--land-routes` now routes, that a later start publishes an interrupted loop's routes, and what happens when the backlog CLI has no `route`; batches/DRAIN-GRANT.md still describes what the routes pull request may do; a changelog fragment names the change. Review item: the check pins three phrases and the fragment; that each section says what the criterion lists is reviewed in the pull request."
     check:
@@ -58,6 +61,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22c87-bb75-7e43-8840-5d440fcb1d9b, usage: { input: 129043, cache_read: 4248576, output: 23633 }, context_pct: 33.1 }
 ---
 
 A drain writes `report.json` and `REPORT.md` once, as its loop ends (ops/drain.mjs `main`), and with
@@ -117,3 +121,5 @@ Operator decision (2026-11-13): all four pieces are in scope: record a lane's fa
 Agent decision (2026-11-13, yolo): a lane's failure is derived from the run records that already exist and shown on its task at once; the task file still changes only through the drain's batched routes pull request. Why: a derived verdict cannot be lost in a crash, costs no pull request or CI run per failure, and works in an adopting project whose own backlog CLI has no `route` verb (docs/CONFIG.md, the required contract). Alternatives: write a failure field into the task file per failure (rejected: a pull request and a CI run for each failure, and it needs a verb the adopter contract does not require); a new outcome log written at failure time (rejected: one more write that a crash can lose, when the run records already hold the facts).
 
 Source: the seedling idea note of 2026-11-13 (session 6c8f88ba-ee26-47fd-b0c8-1b0bb5bb534d), under initiative EN-MWEN53FDRT8P.
+
+Agent decision (2026-12-01, yolo): probe bare route without a task or class, and reuse the drain’s open routes PR for catch-up and later failures. Why: the built-in CLI validates class before any write, and one branch preserves the one-PR boundary. Alternatives: route a fixture task in the adopter backlog (rejected: the probe would mutate project data); publish a new PR for each resume (rejected: it breaks the one-PR rule).
