@@ -52,7 +52,7 @@ The visible transcript stays unchanged. `listeningText(markdown, options)` from
 
 For example, `1. **Local** (recommended)` becomes `Option 1: Local (recommended)`.
 The adapter accepts at most 64 KiB of source text and looks up at most 32 distinct
-task IDs, each with a two-second and 64 KiB subprocess bound. It reports an explicit
+task IDs, each with a two-second and 16 MiB subprocess bound. It reports an explicit
 unresolved marker when the backlog cannot answer.
 
 ## Project pronunciation
