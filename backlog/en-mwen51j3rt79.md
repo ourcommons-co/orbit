@@ -63,7 +63,7 @@ spec:
     - { kind: interface, ref: "orbit wt drop <path>", ac: [AC3] }
     - { kind: doc, ref: docs/OPS-MENU.md, ac: [AC4] }
   effects:
-    writes: [ops/agents.zsh, ops/clean_view.mjs, ops/wt_snapshot.mjs, plugin/lib/rule-guard.mjs, bin/orbit, ops/for_you.mjs, ops/ops_menu.zsh, lib/operator-help.mjs, tests/ops-worktrees.test.mjs, tests/helpers/trash-recovery.mjs, tests/for-you.test.mjs, docs/OPS-MENU.md, changelog.d/en-mwen51j3rt79.md]
+    writes: [ops/agents.zsh, ops/clean_view.mjs, ops/wt_snapshot.mjs, plugin/lib/rule-guard.mjs, bin/orbit, ops/for_you.mjs, ops/ops_menu.zsh, lib/operator-help.mjs, tests/ops-worktrees.test.mjs, tests/helpers/trash-recovery.mjs, tests/ops-tooling.test.mjs, tests/for-you.test.mjs, docs/OPS-MENU.md, changelog.d/en-mwen51j3rt79.md]
     changes: [ops-view, cli-surface]
   capabilities:
     required: [node-tests, shell-zsh]

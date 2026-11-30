@@ -888,6 +888,8 @@ test(`wt clean keeps a landed worktree a live agent works in by path, and the pr
   writeFileSync(join(wt('busy'), '.gitignore'), '.claude/\nmore\n');
   // Only the renderer reads fixture time; Git, shell polling and deadlines stay real.
   const now = 2_000_000_000;
+  // This holder-layout fixture is young at its injected renderer clock, so it stays outside NEEDS A DECISION.
+  utimesSync(join(wt('busy'), '.gitignore'), new Date(now * 1000), new Date(now * 1000));
   const clock = readerClock(fx.base, join(OPS, 'clean_view.mjs'), (now + delay) * 1000);
   const holds = [
     `AGENT\tcodex:9\tcodex\t9\t\tinteractive\tworking\t${now - 60}\t/elsewhere\t\tKant`,

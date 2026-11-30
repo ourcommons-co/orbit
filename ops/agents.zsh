@@ -1687,13 +1687,22 @@ _wt_clean() {
     bp=(${=bgpid[$wpath]})
     (( ${#iw} )) && stopnote="${stopnote:+$stopnote; }ends idle session ${(j:, :)iw}"
     if (( dry && ! unattended )); then   # WT <path> <branch> <eligible> <tasks> <edited> <commit> <merged> <note> <blocker>...
-      times=$(_wt_times "$wpath")
+      times=$'\t\t'
+      (( preview )) && times=$(_wt_times "$wpath")
       notes=(); for k in ${(u)=rest[$wpath]}; do notes+=("rest"$'\x1f'"$k"); done   # groups, never blocks
       records+=("WT"$'\t'"$wpath"$'\t'"$wbranch"$'\t'"$(( ${#why} == 0 ))"$'\t'"$ids"$'\t'"$times"$'\t'"$stopnote")
       facts=($why $notes)
       (( ${#facts} )) && records[-1]+=$'\t'"${(pj:\t:)facts}"
-      detail_record=$(node "$OPS_DIR/wt_snapshot.mjs" facts "$wpath" "$wbranch" "origin/$ORBIT_BASE" 2>/dev/null)
-      [[ -n $detail_record ]] && records+=("$detail_record")
+      # Only unique work needs decision facts; eligible/held-only rows need no additional Git scan.
+      if (( ! summary )); then
+        for k in $why; do
+          if [[ $k == (unmerged|dirty)$'\x1f'* ]]; then
+            detail_record=$(node "$OPS_DIR/wt_snapshot.mjs" facts "$wpath" "$wbranch" "origin/$ORBIT_BASE" 2>/dev/null)
+            [[ -n $detail_record ]] && records+=("$detail_record")
+            break
+          fi
+        done
+      fi
     fi
 
     if (( _wt_archive )); then
