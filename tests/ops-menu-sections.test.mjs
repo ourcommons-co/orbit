@@ -156,7 +156,7 @@ test('zsh wiring protects every activation route and uses current displayed rows
   assert.match(source, /load:transform\(\$view restore/);
   assert.match(source, /for n in \{1\.\.4\}/);
   assert.match(source, /\{\*f\}/);
-  assert.match(source, /__sep_\*\|__spacer_\*\) continue/);
+  assert.match(source, /__sep_\*\|__spacer_\*\) return 0/);
   assert.doesNotMatch(source, /main checkout:|for n in \{1\.\.9\}|0:transform:.* pick/);
 });
 
