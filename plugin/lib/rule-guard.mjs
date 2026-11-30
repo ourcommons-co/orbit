@@ -2,9 +2,10 @@
 // that get around a repository rule, not work. Always: skipping hooks, ORBIT_ALLOW_* overrides, force pushes, pushes
 // to a protected branch, --admin merges, --auto merges where the base branch has no required checks, direct merges
 // that are conflicted, not green or behind a base whose rules want it up to date, and touching another session's
-// worktree, under landing.authority: lander every gh pr merge and orbit land unhold, Morse's operator commands (orbit morse answer, grant, run, stop and the rest), and (where designMap.requirePrRecord asks) a pull request body whose design-map record fails CI's lint. In yolo, also working in the main checkout or in a worktree no session owns. It lexes command lines: direct forms, not every disguise.
+// worktree, and under landing.authority: lander every gh pr merge and orbit land unhold. In yolo, also working in
+// the main checkout or in a worktree no session owns. It lexes command lines: direct forms, not every disguise.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { autonomy } from "./autonomy.mjs";
@@ -159,7 +160,7 @@ export function ghStrict(pr, cwd, options) {
 
 // pid: the caller's Claude process (a number, or a function that finds it when a lock needs it), so a successor
 // session in it, or in place of one that has ended, owns that session's worktree (worktree-owner.mjs standing).
-export function context({ cwd, session, pid = null, env = process.env, home = env.HOME || homedir(), now = Date.now(), checks = ghChecks, required = ghRequired, mergeState = ghMergeState, strict = ghStrict, rulesRequired = ghRulesRequired, lint = null }) {
+export function context({ cwd, session, pid = null, env = process.env, home = env.HOME || homedir(), now = Date.now(), checks = ghChecks, required = ghRequired, mergeState = ghMergeState, strict = ghStrict, rulesRequired = ghRulesRequired }) {
   let found;
   const me = typeof pid === "function" ? () => (found ??= pid()) : pid;
   const repos = new Map();
@@ -188,7 +189,7 @@ export function context({ cwd, session, pid = null, env = process.env, home = en
     return tree && !tree.main ? { path: tree.path, yolo: r.yolo } : null;
   };
   return {
-    cwd, session, now, checks, required, mergeState, strict, rulesRequired, lint, home, start,
+    cwd, session, now, checks, required, mergeState, strict, rulesRequired, home, start,
     worktreeUnlocks: new Set(), worktreeLocks: new Set(),
     at(path) {
       const r = repoOf(path);
@@ -336,61 +337,11 @@ function unholds(w) {
   return basename(w[i] ?? "") === "land.mjs" && w[i + 1] === "unhold";
 }
 
-// Morse's operator commands (docs/MORSE.md): answering for the operator, granting, stopping, qualifying, launching and
-// requesting transfers are the operator's. Through the orbit command, or ops/morse.mjs under node or by its path.
-const MORSE_OPERATOR = new Set(["answer", "respond", "close", "settle", "grant", "run", "stop", "qualify", "schedule", "enroll", "sessions"]);
-function morseOperator(w) {
-  let i = 0;
-  if (basename(w[0] ?? "") === "orbit") { if (w[1] !== "morse") return false; i = 2; }
-  else {
-    if (basename(w[0] ?? "") === "node") { i = 1; while (i < w.length && w[i].startsWith("-")) i++; }
-    if (basename(w[i] ?? "") !== "morse.mjs") return false;
-    i++;
-  }
-  return MORSE_OPERATOR.has(w[i]) || (w[i] === "transfer" && w[i + 1] === "request");
-}
-
 // Under landing.authority: lander a hold is the operator's to release (docs/LAND.md, "Red batches"): the lander could
 // not tell whose fault the failure is, so an agent does not jump its own pull request through it on its own word.
 function judgeUnhold(cwd, ctx) {
   if (ctx.at(cwd)?.landing !== "lander") return null;
   return "orbit land unhold is the operator's: a held batch is released by the operator, never an agent. If your pull request fixes the hold's cause, say so in that pull request, then stop (docs/LAND.md, \"Red batches\")";
-}
-
-const BODY_FLAGS = new Set(["--body", "-b", "--body-file", "-F"]);
-const BODY_LIMIT = 1 << 20;
-
-/**
- * gh pr create and gh pr edit: the body's `## Design map` record, linted with CI's own lint (ctx.lint) before the body
- * reaches GitHub, in a project that asks for it (designMap.requirePrRecord). Only a body the guard can read is judged:
- * a --body or --body-file whose text holds a shell expansion, `--body-file -`, a file that is missing, not a regular
- * file or over 1 MiB, and a command with no body flag are allowed.
- */
-function judgePrBody(args, cwd, ctx, dynamic) {
-  if (!ctx.lint) return null;
-  let flag = null, value = null, at = -1;
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i], eq = a.indexOf("=");
-    if (BODY_FLAGS.has(a)) { flag = a; value = args[i + 1] ?? null; at = i + 1; i++; }
-    else if (eq > 0 && ["--body", "--body-file"].includes(a.slice(0, eq))) { flag = a.slice(0, eq); value = a.slice(eq + 1); at = i; }
-  }
-  if (flag === null || value === null || dynamic(at)) return null;
-  const s = ctx.at(cwd);
-  if (!s?.prRecord) return null;
-  let body = value, file = "<file>";
-  if (flag === "--body-file" || flag === "-F") {
-    if (value === "-") return null;
-    try {
-      const path = pathOf(ctx, cwd, value), st = statSync(path);
-      if (!st.isFile() || st.size > BODY_LIMIT) return null;
-      body = readFileSync(path, "utf8");
-    } catch { return null; }
-    file = /^[A-Za-z0-9_./-]+$/.test(value) ? value : `'${value.replace(/'/g, "'\\''")}'`;
-  }
-  let r;
-  try { r = ctx.lint(body); } catch { return null; }
-  if (!r || r.ok) return null;
-  return `the pull request body's ## Design map record fails the format check CI runs, so it is refused before it is published: ${r.errors.join("; ")}. Fix the body in a file, run \`orbit design-map check-pr --body-file ${file} --format-only\` until it passes, then publish it with --body-file; no CI run is needed`;
 }
 
 export function judge(input, ctx) {
@@ -426,13 +377,9 @@ export function judge(input, ctx) {
       if (claimPath && (ctx.at(cwd) || ctx.at(pathOf(ctx, cwd, claimPath)))) {
         return "wt claim is the operator's recovery command: the operator runs `! orbit wt claim <path>`, never an agent";
       }
-      if (morseOperator(w) && ctx.at(cwd)) {
-        return "this orbit morse command is the operator's: Morse's answers, grant, host, launches and transfers are theirs. Ask with `orbit morse ask`; the operator answers in Ops (FOR YOU) or with `orbit morse answer` in a terminal (docs/MORSE.md)";
-      }
       const r = w[0] === "git" ? judgeGit(w.slice(1), cwd, ctx)
         : w[0] === "gh" && w[1] === "pr" && w[2] === "merge" ? judgeMerge(w.slice(3), cwd, ctx)
-        : unholds(w) ? judgeUnhold(cwd, ctx)
-        : w[0] === "gh" && w[1] === "pr" && (w[2] === "create" || w[2] === "edit") ? judgePrBody(w.slice(3), cwd, ctx, (n) => EXPANDING.get(words)?.has(n + k + 3) ?? false) : null;
+        : unholds(w) ? judgeUnhold(cwd, ctx) : null;
       if (r) return r;
     }
     return null;

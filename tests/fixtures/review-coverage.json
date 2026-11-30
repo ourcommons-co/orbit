@@ -330,6 +330,7 @@
   "codex/hooks/durable-plan.mjs": "tests/durable-plan-codex.test.mjs",
   "codex/hooks/inbox.mjs": "tests/codex-hooks.test.mjs",
   "codex/hooks/pre-compact.mjs": "tests/codex-hooks.test.mjs",
+  "codex/hooks/session-end.mjs": "tests/codex-hooks.test.mjs",
   "codex/hooks/session-start.mjs": "tests/codex-hooks.test.mjs",
   "lib/durable-plan-codex.mjs": "tests/durable-plan-codex.test.mjs",
   "lib/durable-plan-codex-capability.mjs": "tests/durable-plan-codex-capability.test.mjs",

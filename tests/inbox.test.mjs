@@ -273,12 +273,23 @@ test('the brief tells each harness how its notices come: a hook, prose, or not a
     return r.stdout;
   };
   const headless = ['feat/x', '/repo', '', 'inside', 'headless'];
-  assert.match(brief('claude', ...headless), /## Run inbox\n[^\n]*reach you between turns, stamped as from Orbit/);
-  assert.match(brief('codex', ...headless), /## Run inbox\n[^\n]*run `orbit inbox read` at each phase boundary and before every push/);
+  for (const mode of ['claude', 'codex', 'antigravity']) {
+    assert.match(brief(mode, ...headless), /## Run inbox\n[^\n]*reach you between turns, stamped as from Orbit/, mode);
+  }
   assert.doesNotMatch(brief('mirror', ...headless), /## Run inbox/);
-  assert.doesNotMatch(brief('antigravity', ...headless), /## Run inbox/, 'one unattended agy turn has no inbox delivery');
   assert.doesNotMatch(brief('claude', 'feat/x', '/repo'), /## Run inbox/);
-  assert.deepEqual(INBOX_DELIVERY, { claude: 'hook', codex: 'prose', mirror: 'none', antigravity: 'none' });
+  assert.deepEqual(INBOX_DELIVERY, { claude: 'hook', codex: 'hook', mirror: 'none', antigravity: 'hook' });
+});
+
+test('handleInboxHook delivers unread notices on Antigravity PreInvocation and marks them delivered', (t) => {
+  const s = sessions(t), dir = s.add(RUN, { provider: 'antigravity' });
+  const env = s.envOf(RUN);
+  appendEnvelope(dir, RUN, notice({ messageId: 'm-agy-1', say: 'main moved under your task' }));
+  const first = handleInboxHook({ hook_event_name: 'PreInvocation', session_id: SESSION }, { env });
+  assert.equal(first?.hookSpecificOutput?.hookEventName, 'PreInvocation');
+  assert.match(first?.hookSpecificOutput?.additionalContext ?? '', /main moved under your task/);
+  const second = handleInboxHook({ hook_event_name: 'PreInvocation', session_id: SESSION }, { env });
+  assert.equal(second, null, 'notice is delivered once');
 });
 
 test('the brief says help and clarify go to the drain log and report, and a note is status', (t) => {
@@ -441,7 +452,7 @@ test('a fault in the inbox is logged and stops nothing: a malformed reading, the
   await finish(p, running, ['x.txt']);
 });
 
-test('a Codex run\'s notice is logged delivery: prose', async (t) => {
+test('a Codex run\'s notice is logged delivery: hook', async (t) => {
   const p = drainProject(t, { tasks: [{ key: 'a' }] });
   p.plan({ a: [{ hold: 'release' }] });
   const running = p.start(['--json', '--provider', 'codex']);
@@ -449,7 +460,7 @@ test('a Codex run\'s notice is logged delivery: prose', async (t) => {
   writeFileSync(join(p.worktree('a'), 'shared.txt'), 'mine\n');
   landOnBase(p, { 'shared.txt': 'two\n' });
   await p.until(() => toWorker(p).length, 'the notice');
-  assert.equal(toWorker(p)[0].delivery, 'prose');
+  assert.equal(toWorker(p)[0].delivery, 'hook');
   await finish(p, running, ['shared.txt']);
 });
 

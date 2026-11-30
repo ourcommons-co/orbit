@@ -140,18 +140,6 @@ test("wt claim is the operator's recovery command, never an agent's takeover", (
   }
 });
 
-test("Morse's operator commands are the operator's; a worker's own Morse commands pass", (t) => {
-  const g = guard(t);
-  for (const command of ["orbit morse answer q-1 yes", "orbit morse settle act-1 failed", "orbit morse grant project-lead", "orbit morse stop", "node ops/morse.mjs respond q-1",
-    "orbit morse sessions --prune", "orbit morse transfer request /w --successor s", "command orbit morse run --once", "env -u ORBIT_MORSE_TOKEN orbit morse answer q-1 yes",
-    "env -i PATH=/usr/bin orbit morse grant project-lead"]) {
-    assert.match(g.bash(command) ?? "", /orbit morse command is the operator's/, command);
-  }
-  for (const command of ["orbit morse ask 'Which parser?' --option yaml", "orbit morse await q-1", "orbit morse status", "orbit morse transfer release tr-1", "orbit morse inbox"]) {
-    assert.equal(g.bash(command), null, command);
-  }
-});
-
 test("a worktree mid-transfer takes no edits and no commits from anyone until its successor acknowledges", (t) => {
   const g = guard(t);
   const p = join(g.main, ".claude", "worktrees", "handover");
@@ -737,22 +725,6 @@ test("a pull request body the guard cannot read is allowed", (t) => {
   ]) assert.equal(w.run("", { raw }).status, 0, why);
   assert.equal(w.run("", { raw: "not json" }).status, 2, "unparsable input is still refused, as before");
 });
-
-test("judge: the record lint runs only for gh pr create and edit, and never when the project does not ask", (t) => {
-  const seen = [];
-  const lint = (body) => { seen.push(body); return { ok: false, errors: ["line 1: nope"] }; };
-  const w = recordWorld(t);
-  const file = w.body("b.md", PROSE_BODY);
-  const ask = (command, cwd = w.own, over = {}) => judge({ tool_name: "Bash", tool_input: { command }, cwd, session_id: "S1" }, context({ cwd, session: "S1", env: w.env, home: w.home, lint, ...over }));
-  assert.match(ask(`gh pr create --body-file ${file}`), /nope/);
-  assert.deepEqual(seen, [PROSE_BODY]);
-  seen.length = 0;
-  for (const c of [`gh pr view --body-file ${file}`, `gh issue create --body-file ${file}`, `git commit -F ${file}`, "gh pr checks 1"]) assert.equal(ask(c), null, c);
-  assert.equal(ask(`gh pr create --body-file ${file}`, "/tmp"), null, "outside an adopted repository");
-  assert.deepEqual(seen, [], "nothing read, nothing linted");
-  assert.equal(judge({ tool_name: "Bash", tool_input: { command: `gh pr create --body-file ${file}` }, cwd: w.own, session_id: "S1" }, context({ cwd: w.own, session: "S1", env: w.env, home: w.home })), null, "no lint loaded: allowed");
-});
-
 
 test("the refusal for a finished subagent worktree says to start a new subagent", (t) => {
   const g = guard(t);

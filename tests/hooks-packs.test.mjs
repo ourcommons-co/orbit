@@ -74,7 +74,7 @@ test('the CLI writes from the backlog rows and records the launch; bad input war
   assert.ok(!existsSync(join(fx.state, LEDGER_FILE)), 'without a harness, nothing is recorded: the headless launch does that');
   assert.equal(cli(JSON.stringify({ data: [TASK] }), '--provider', 'codex').status, 0);
   const row = JSON.parse(readFileSync(join(fx.state, LEDGER_FILE), 'utf8').trim());
-  assert.deepEqual({ task: row.task, site: row.site, harness: row.harness, pack: row.pack, pack_delivery: row.pack_delivery }, { task: TASK.id, site: 'interactive', harness: 'codex', pack: 'implement-hook', pack_delivery: 'prose' });
+  assert.deepEqual({ task: row.task, site: row.site, harness: row.harness, pack: row.pack, pack_delivery: row.pack_delivery }, { task: TASK.id, site: 'interactive', harness: 'codex', pack: 'implement-hook', pack_delivery: 'hook' });
   assert.match(row.pack_sha, /^[0-9a-f]{12}$/);
 });
 
@@ -254,14 +254,14 @@ test('the Mirror dispatch prepares a fresh turn with the pack in its saved brief
 
 test('each harness records its own delivery; a worktree with no pack records nothing; a failure never throws', (t) => {
   const fx = fixture(t);
-  assert.deepEqual(PACK_DELIVERY, { claude: 'hook', codex: 'prose', mirror: 'prepend', antigravity: 'prepend' });
+  assert.deepEqual(PACK_DELIVERY, { claude: 'hook', codex: 'hook', mirror: 'prepend', antigravity: 'hook' });
   const record = (harness, extra = {}) => recordDelivery({ state: fx.state, worktree: fx.repo, task: TASK.id, harness, site: 'headless', run: 'r', ...extra });
   assert.equal(record('claude'), null);
   assert.ok(!existsSync(join(fx.state, LEDGER_FILE)));
   writePack({ kind: 'hook', worktree: fx.repo });
   for (const [harness, want] of Object.entries(PACK_DELIVERY)) assert.equal(record(harness), want);
   const rows = readFileSync(join(fx.state, LEDGER_FILE), 'utf8').trim().split('\n').map(JSON.parse);
-  assert.deepEqual(rows.map((r) => [r.harness, r.pack_delivery, r.run]), [['claude', 'hook', 'r'], ['codex', 'prose', 'r'], ['mirror', 'prepend', 'r'], ['antigravity', 'prepend', 'r']]);
+  assert.deepEqual(rows.map((r) => [r.harness, r.pack_delivery, r.run]), [['claude', 'hook', 'r'], ['codex', 'hook', 'r'], ['mirror', 'prepend', 'r'], ['antigravity', 'hook', 'r']]);
   const warnings = [];
   writeFileSync(join(fx.base, 'a-file'), '');
   assert.equal(record('claude', { state: join(fx.base, 'a-file'), warn: (line) => warnings.push(line) }), 'hook');
