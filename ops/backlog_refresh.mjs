@@ -6,8 +6,9 @@
 //   node backlog_refresh.mjs [--root <worktrees>] [--pick <id,id>] [--yes|--no] [--propose [--propose-model <m>]]
 //
 // The piles come from plain rules over the backlog CLI's rows (piles below): closable (IN_REVIEW, every
-// criterion done), unblockable (BLOCKED, every dependency DONE) and unjudged (a row that may be stale but can't be
-// judged, with its reasons; listed, never picked). Tasks held by an agent, worktree, live run or program are kept.
+// criterion done), unblockable (BLOCKED, every dependency DONE, and a blocked_reason that is empty or names one of
+// them) and unjudged (a row that may be stale but can't be judged, with its reasons; listed, never picked). Tasks
+// held by an agent, worktree, live run or program are kept.
 // The operator picks closable and unblockable rows (fzf, or
 // --pick) and answers one confirmation (or --yes / --no). With no terminal and no --pick it prints the piles and
 // changes nothing.
@@ -57,6 +58,13 @@ export const REASON = {
   criteria: 'no acceptance criteria',
   check: 'a criterion with no check command',
   dependency: 'a dependency it cannot find',
+  waitsElsewhere: 'a blocked reason that names none of its dependencies',
+};
+
+/** Whether a blocked reason names one of the row's dependency ids (as a whole id, not a longer id's prefix). */
+const namesDependency = (reason, deps) => {
+  const text = typeof reason === 'string' ? reason : '';
+  return deps.some((id) => new RegExp(`(^|[^A-Z0-9-])${String(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Z0-9-]|$)`).test(text));
 };
 
 /** BACKLOG's holder precedence and liveness rules; a branch alone holds no work in progress. */
@@ -82,7 +90,8 @@ function heldReason(id, live) {
  * unknown is a task it cannot find. A row that may be stale but can't be judged goes to unjudged with its
  * reasons; a row plainly not stale (an IN_REVIEW row with a criterion not done, a BLOCKED row waiting on an
  * open or closed-unfinished task, or one held by no dependency at all, which only /unblock can answer) and
- * every other open row is in no pile.
+ * every other open row is in no pile. A BLOCKED row whose dependencies are all found is offered only when its
+ * blocked_reason is empty or names one of them; a reason that waits on anything else is unjudged.
  */
 export function piles(ledger, live = ledger?.live) {
   const out = { closable: [], unblockable: [], unjudged: [], kept: [] };
@@ -104,6 +113,9 @@ export function piles(ledger, live = ledger?.live) {
       const unmet = edges.get(r.id) ?? [];
       if (!deps.length || unmet.some((e) => e.state !== 'unknown')) continue;
       if (unmet.length) reasons.push(`${REASON.dependency} (${unmet.map((e) => e.id).join(', ')})`);
+      // Dependencies alone do not unblock a row: a reason that waits on anything else (a CI run, a decision) is
+      // a judgement REFRESH cannot make, so the row is listed and never picked.
+      else if (r.blocked_reason && !namesDependency(r.blocked_reason, deps)) reasons.push(REASON.waitsElsewhere);
       out[reasons.length ? 'unjudged' : 'unblockable'].push(reasons.length ? { ...entry, reasons } : entry);
     }
   }
