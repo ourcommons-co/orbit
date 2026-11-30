@@ -590,10 +590,12 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
       } else if (b.kind === 'job') push(detail(sub, '✗', 'agent', `Agent View job ${b.detail} works on its task`));
       else if (b.kind === 'unmerged') push(detail(sub, '✗', 'commits', commitsText(wt, { git, prs, others: branches }) ?? `${b.detail} not in ${trunkRef()}`));
       else if (b.kind === 'dirty') {
-        const [mod, unt] = b.detail.split(' ').map(Number);
-        push(detail(sub, '✗', 'files', [mod && `${mod} uncommitted`, unt && `${unt} untracked`].filter(Boolean).join(', ')));
+        const [mod, unt, matching, total, ...reason] = b.detail.split(' ');
+        const counts = [Number(mod) && `${mod} uncommitted`, Number(unt) && `${unt} untracked`].filter(Boolean).join(', ');
+        const proof = matching === undefined ? '' : `${matching}/${total} already on the base${reason.length ? ` (${reason.join(' ')})` : ''}`;
+        push(detail(sub, '✗', 'files', [counts, proof].filter(Boolean).join('; ')));
       } else if (b.kind === 'locked') push(detail(sub, '✗', 'locked', b.detail || 'git worktree lock'));
-      else if (b.kind === 'detached') push(detail(sub, '✗', 'branch', 'detached HEAD: no branch to judge'));
+      else if (b.kind === 'detached') push(detail(sub, '✗', 'branch', `detached HEAD: ${b.detail || 'no branch to judge'}`));
       else if (b.kind === 'nested') push(detail(sub, '✗', 'nested', `holds the worktree ${short(b.detail)}`));
       else push(detail(sub, '✗', b.kind, b.detail));
     }

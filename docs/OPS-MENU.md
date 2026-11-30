@@ -2599,6 +2599,33 @@ The same session id already owns its worktree from a new process; a changed id w
 still cannot take it. Return to that holder's session or wait for it to end before claiming. This is an operator
 command; an agent's Bash call is refused by the rule guard.
 
+**Already landed detached and dirty worktrees.** Manual and unattended clean-up may remove work already on the base,
+including these two cases. Use `wt clean -n` to inspect the judgement first; all other lock, agent, nested-worktree
+and unattended blockers still apply.
+
+- A detached HEAD must be under `paths.worktrees` or `<main>/.claude/worktrees`, have a clean tree, and be an
+  ancestor of `origin/<base>`. Its git directory must contain none of `rebase-merge`, `rebase-apply` (including
+  `git am`), `sequencer`, `MERGE_HEAD`, `BISECT_LOG` or `modules`. Its HEAD reflog must exist, be nonempty and
+  readable; every commit on both sides of its entries, and ORIG_HEAD when present, must be reachable from a
+  remote ref or a tag. Local branches, private worktree refs and other detached HEADs do not count. A missing,
+  empty or unreadable reflog, unreadable ORIG_HEAD, failed reachability check, outside path, in-progress state,
+  dirty tree or HEAD not on the base keeps it, with the detached blocker naming the reason. The permanent
+  brainstorm space is skipped before these checks. Repository-wide stashes survive worktree removal.
+- A dirty worktree must match `origin/<base>` at every changed tracked path in **both** the working tree and
+  the index, including deletions and file modes. Every untracked, non-ignored path must be a regular file with
+  the same mode and filtered Git blob at that path on the base. Paths with spaces, newlines and nested untracked
+  directories are compared individually. Differing content, staged-only content, differing modes, untracked
+  symlinks and changed submodules keep it. Any assume-unchanged or skip-worktree flag keeps it even if status
+  looks clean. More than **256 changed paths** or **16 MiB** total working-file and compared index/base blob
+  bytes keeps it; these limits are conservative, not configurable. The dirty blocker reports how many changed
+  paths are `already on the base`, such as `1/2 already on the base`; a cap or hidden flag stops comparison and
+  reports zero verified matches with its reason. Unmerged paths, unreadable status, invalid path encoding or
+  failed Git comparisons also keep it. A later change to the base can make an earlier match differ and keep it.
+
+Ignored files, including installs and local `.env` files, are deleted with an eligible worktree, as before.
+To preserve a worktree regardless of these proofs, use a foreign Git lock (`git worktree lock --reason keep <path>`).
+To disable unattended clean-up, set `worktrees.autoClean: false`; manual clean-up still uses these rules.
+
 **Finished sessions go with their worktree**. A landed worktree whose branch has a merged
 PR and whose interactive agent is idle is cleaned, ending that agent: a `claude` or `codex` whose turn is
 done (Claude's session status idle, Codex's last turn `task_complete` or `turn_aborted`) and that is not
@@ -2632,7 +2659,8 @@ fresh worktree with no commits of its own and an idle agent stays. A worktree wi
 the rules above.
 
 **The last look, and one clean-up at a time.** A run's judgement of a worktree is seconds old by the time it
-removes it, so just before the move into the trash `_wt_recheck` reads the live agents again and compares the
+removes it, so just before the move into the trash `_wt_recheck` reads the live agents and rechecks HEAD,
+reflog and content proofs. Retirement compares the
 worktree's lock with the one that was judged. A launch that reserved the worktree in between, another session's
 lock, or an agent that started there keeps it (`keep: its lock changed after it was judged`, `keep: an agent started
 here after it was judged (<agent>)`), and so does a lock or a hold scan that cannot be read; a lock that has simply
@@ -2655,7 +2683,7 @@ after 30s (pid <n>, since <time>); try again when it finishes`. `wt clean -n` an
 nothing (`tests/ops-worktrees.test.mjs`, "the last look before a removal").
 
 **Unattended clean-up.** `orbit wt clean --unattended` (or `wt clean --unattended`) uses the same judge,
-but **never ends a session** and never closes a tab. Add `-n` for a dry run. It removes only clean, landed
+but **never ends a session** and never closes a tab. Add `-n` for a dry run. It removes only provably landed
 worktrees that nobody is in: idle interactive agents, finished background session rows, live agents holding
 files by path (working or idle), and every process whose working directory is the worktree or a folder inside
 it keep it. This includes shells, dev servers, headless monitors and their providers; Ghostty tab records are
@@ -2712,7 +2740,7 @@ before and after a change. The remedy, in Orbit:
   malformed owner records are logged and left alone. It replaced a bare, unthrottled `nohup rm -rf` of the whole trash.
 - **Reuse.** Dispatch continues a task's existing worktree rather than cutting a second one, and headless
   dispatch keeps a current npm install (npm's `node_modules/.package-lock.json` no older than
-  `package-lock.json`) rather than running `npm ci` over it again. `wt clean` keeps anything unmerged, dirty,
+  `package-lock.json`) rather than running `npm ci` over it again. `wt clean` keeps anything unmerged, holding unique changes,
   locked or held, so live work is never deleted and reinstalled.
 - **The newWorktree hint.** Every run of the project's `commands.newWorktree` gets `ORBIT_WORKTREE_INSTALL=lean`
   and `ORBIT_WORKTREE_PURPOSE` (docs/CONFIG.md): the project's script can install only what that worktree needs
@@ -3614,6 +3642,11 @@ viewer (`ops/open_file.mjs`).
   `node_modules` count in text and `--json`, and a missing worktree at exit 1. `continues its existing
   worktree`: the same task dispatched headless twice is cut and installed once. The hygiene tests run its every
   line on darwin and linux with an injected runner.
+- **Landed detached and dirty worktrees** (`tests/ops-worktrees.test.mjs`).
+  `a detached worktree is removed only when nothing in it is unique` pins root ownership, in-progress markers,
+  reflog and ORIG_HEAD reachability, stashes and the permanent space. `a dirty worktree is removed only when every change is on the base`
+  pins working/index content, modes, hidden flags, symlinks, comparison failures and the caps in both modes.
+  `the view renders a dirty blocker with how many changes already match the base` pins the rendered matching count.
 - **WORKTREES row actions and restore context** (`tests/ops-worktrees.test.mjs`). `worktree actions` tests
   cover pure row decisions, conversation age / handoff / task-record bar text, terminal ancestry, hidden
   targets shared by worktree facts, and the new keys. Real zsh fixtures pin enter selecting the recorded

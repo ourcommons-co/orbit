@@ -831,13 +831,111 @@ _wt_batch_status() {
   ops_result viewed
 }
 
-# _wt_dirty <path>: "<modified> <untracked>" file counts. Ignores tool-generated paths that
-# older checkouts do not gitignore yet (.husky/_, a husky install's own folder).
+# _wt_dirty <path>: a dirty blocker (<modified> <untracked> <matching> <total> <reason>),
+# or nothing when every changed file is on the base in both the index and working tree.
+# Node preserves NUL-delimited paths; Git applies this worktree's attributes and filters.
+# Any unreadable input fails closed. Bounds also cover blobs that a diff would otherwise read.
 _wt_dirty() {
-  local st
-  st=$(git --no-optional-locks -C "$1" status --porcelain 2>/dev/null) || return 1
-  st=$(print -r -- "$st" | grep -v -e '^?? \.husky/_/\{0,1\}$')
-  print "$(print -r -- "$st" | grep -c -v -e '^??' -e '^$') $(print -r -- "$st" | grep -c '^??')"
+  node --input-type=module - "$1" "origin/$ORBIT_BASE" <<'NODE'
+import { spawnSync } from 'node:child_process';
+import { lstatSync } from 'node:fs';
+import { join } from 'node:path';
+const [dir, ref] = process.argv.slice(2);
+const run = (...args) => {
+  const r = spawnSync('git', ['--no-optional-locks', '--literal-pathspecs', '-c', 'core.fileMode=true', ...args],
+    { cwd: dir, encoding: 'utf8', timeout: 10000, maxBuffer: 8 * 1024 * 1024 });
+  if (r.error || r.status === null) throw Error('git failed');
+  return r;
+};
+const git = (...args) => { const r = run(...args); if (r.status !== 0) throw Error('git failed'); return r.stdout; };
+try {
+  const base = git('rev-parse', '--verify', `${ref}^{commit}`).trim();
+  const status = git('status', '--porcelain=v2', '-z', '--untracked-files=all', '--no-renames');
+  if (status.includes('\ufffd')) throw Error('path encoding cannot be verified');
+  const paths = status.split('\0').filter(Boolean).map(row => {
+    if (row.startsWith('? ')) return { path: row.slice(2), untracked: true };
+    const m = /^1 (\S+) (\S+) (\S+) (\S+) (\S+) (\S+) (\S+) (.*)$/s.exec(row);
+    if (!m) throw Error('unmerged or malformed status');
+    return { path: m[8], submodule: m[2] !== 'N...' };
+  });
+  const unt = paths.filter(p => p.untracked).length, mod = paths.length - unt;
+  let matching = 0;
+  const keep = reason => console.log(`dirty\x1f${mod} ${unt} ${matching} ${paths.length} ${reason}`);
+  const flags = git('ls-files', '-v', '-z');
+  if (flags.split('\0').some(row => /^[a-zS] /.test(row))) {
+    keep('assume-unchanged or skip-worktree flag');
+  } else if (paths.length > 256) {
+    keep('over 256 changed paths');
+  } else {
+    let bytes = 0;
+    const entries = paths.map(p => {
+      let stat;
+      try { stat = lstatSync(join(dir, p.path)); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+      const tree = git('ls-tree', '-z', base, '--', p.path).split('\0').filter(Boolean);
+      const entry = tree.length === 1 ? /^(\d+) (\w+) ([0-9a-f]+)\t/.exec(tree[0]) : null;
+      const index = git('ls-files', '--stage', '-z', '--', p.path).split('\0').filter(Boolean);
+      bytes += stat?.size ?? 0;
+      const blobs = new Set(entry?.[2] === 'blob' ? [entry[3]] : []);
+      for (const row of index) {
+        const m = /^(\d+) ([0-9a-f]+) 0\t/.exec(row);
+        if (!m) throw Error('unmerged index');
+        if (m[1] !== '160000') blobs.add(m[2]);
+      }
+      for (const blob of blobs) bytes += Number(git('cat-file', '-s', blob).trim());
+      return { ...p, stat, entry };
+    });
+    if (bytes > 16 * 1024 * 1024) keep('over 16 MiB of changed content');
+    else {
+      for (const p of entries) {
+        if (p.submodule) continue;
+        if (p.untracked) {
+          if (!p.stat?.isFile() || p.entry?.[2] !== 'blob') continue;
+          const mode = p.stat.mode & 0o100 ? '100755' : '100644';
+          if (p.entry[1] !== mode) continue;
+          if (git('hash-object', '--path', p.path, '--', p.path).trim() === p.entry[3]) matching++;
+        } else {
+          const work = run('diff', '--no-ext-diff', '--no-textconv', '--quiet', base, '--', p.path);
+          const index = run('diff', '--cached', '--no-ext-diff', '--no-textconv', '--quiet', base, '--', p.path);
+          if (work.status > 1 || index.status > 1) throw Error('diff failed');
+          if (work.status === 0 && index.status === 0) matching++;
+        }
+      }
+      if (matching !== paths.length) keep('content or mode differs');
+    }
+  }
+} catch { process.exitCode = 1; }
+NODE
+}
+
+# Detached HEADs have no branch to preserve their history. Only remote refs and tags may
+# vouch for it: --all would let disposable per-worktree refs (or another detached HEAD) do so.
+_wt_detached() {
+  local dir=$1 admin marker log orig unique st; local -a commits
+  [[ ${dir:A} == ${ORBIT_WT:A}/* || ${dir:A} == ${ORBIT_MAIN:A}/.claude/worktrees/* ]] ||
+    { print 'outside Orbit worktree roots'; return; }
+  admin=$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null) || { print 'cannot read git directory'; return; }
+  for marker in rebase-merge rebase-apply sequencer MERGE_HEAD BISECT_LOG modules; do
+    [[ -e $admin/$marker || -L $admin/$marker ]] && { print -r -- "in-progress or preserved state: $marker"; return; }
+  done
+  git -C "$dir" merge-base --is-ancestor HEAD "origin/$ORBIT_BASE" 2>/dev/null ||
+    { print 'HEAD is not on the base'; return; }
+  st=$(git --no-optional-locks -C "$dir" status --porcelain=v2 -z --untracked-files=all --no-renames 2>/dev/null) ||
+    { print 'cannot read git status'; return; }
+  [[ -z $st ]] || { print 'tree is not clean'; return; }
+  [[ -s $admin/logs/HEAD ]] || { print 'HEAD reflog is missing or empty'; return; }
+  # Include both ends of each reflog entry, including the old side of its oldest entry.
+  log=$(awk 'NF < 2 {exit 1} {for (i=1; i<=2; i++) {if ($i !~ /^[0-9a-f]+$/ || (length($i) != 40 && length($i) != 64)) exit 1; if ($i !~ /^0+$/) print $i}}' "$admin/logs/HEAD") ||
+    { print 'cannot read HEAD reflog'; return; }
+  commits=("${(@f)log}")
+  [[ -n $log ]] || { print 'HEAD reflog is missing or empty'; return; }
+  if [[ -e $admin/ORIG_HEAD || -L $admin/ORIG_HEAD ]]; then
+    orig=$(git -C "$dir" rev-parse --verify ORIG_HEAD^{commit} 2>/dev/null) || { print 'cannot read ORIG_HEAD'; return; }
+    commits+=("$orig")
+  fi
+  unique=$(git -C "$dir" rev-list ${(u)commits} --not --remotes --tags 2>/dev/null) ||
+    { print 'cannot verify reflog reachability'; return; }
+  [[ -z $unique ]] || { print 'HEAD reflog or ORIG_HEAD holds commits on no remote or tag'; return; }
+  return 0
 }
 
 # _wt_times <path>: "edited<TAB>commit<TAB>merged" ages for the clean-up preview.
@@ -1031,7 +1129,7 @@ _wt_why() {
       process)  out+=("process in worktree: $d") ;;
       new)      out+=("new worktree: $d") ;;
       session)  out+=("session stays: $d") ;;
-      detached) out+=('detached HEAD') ;;
+      detached) out+=("detached HEAD${d:+: $d}") ;;
       locked)   out+=("locked${d:+ ($d)}") ;;
       agent)    out+=("agent running: $d") ;;
       job)      out+=("agent running: Agent View job $d") ;;
@@ -1039,10 +1137,13 @@ _wt_why() {
       unmerged) out+=("unmerged: $d commit(s) not in origin/$ORBIT_BASE") ;;
       nopr)     out+=("no merged PR, so its finished session stays: $d") ;;
       nested)   out+=("contains another worktree") ;;
-      dirty)    local mod=${d% *} unt=${d#* }
+      dirty)    local mod unt matching total detail
+                read -r mod unt matching total detail <<< "$d"
                 if (( mod && unt )); then out+=("uncommitted changes ($mod files) + untracked files ($unt)")
                 elif (( mod )); then out+=("uncommitted changes ($mod files)")
-                else out+=("untracked files ($unt)"); fi ;;
+                elif (( unt )); then out+=("untracked files ($unt)")
+                else out+=("hidden index paths"); fi
+                [[ -n $matching ]] && out[-1]+="; $matching/$total already on the base${detail:+ ($detail)}" ;;
     esac
   done
   print -r -- "${(j:; :)out}"
@@ -1133,6 +1234,17 @@ _wt_recheck() {
   fi
   new=(${(f)"$(print -r -- "$facts" | _binding_holds "$dir")"}); new=(${(u)new:|argv})
   (( ${#new} )) && { print -r -- "an agent started here after it was judged (${(j:, :)new})"; return 1; }
+  # The same proof is needed after ending sessions: files, HEAD or the base may have changed.
+  local branch proof rc
+  git -C "$dir" merge-base --is-ancestor HEAD "origin/$ORBIT_BASE" 2>/dev/null ||
+    { print 'HEAD is no longer on the base'; return 1; }
+  branch=$(git -C "$dir" symbolic-ref -q HEAD 2>/dev/null); rc=$?
+  if (( rc == 1 )); then
+    proof=$(_wt_detached "$dir")
+    [[ -n $proof ]] && { print -r -- "detached HEAD: $proof"; return 1; }
+  elif (( rc != 0 )); then print 'cannot read HEAD'; return 1; fi
+  proof=$(_wt_dirty "$dir") || { print 'cannot verify git status or base content'; return 1; }
+  [[ -n $proof ]] && { _wt_why "$proof"; return 1; }
   return 0
 }
 
@@ -1399,7 +1511,7 @@ _wt_clean() {
 
   local -a remaining removed kept records why notes facts ids iw bi bp; local jhit stopnote times k pr i; local -A tally
   local candidates; candidates=$(mktemp "${TMPDIR:-/tmp}/wt-clean.XXXXXX") || return 1
-  local wpath wbranch wlocked wlockwhy reason stay p nested mod unt dirty taskids
+  local wpath wbranch wlocked wlockwhy reason stay p nested dirty taskids
   remaining=(${(f)"$(git -C "$main" worktree list --porcelain | awk '/^worktree /{print substr($0,10)}')"})
   _wt_candidates "$main" > "$candidates" || { rm -f "$candidates"; return 1; }
 
@@ -1457,7 +1569,10 @@ _wt_clean() {
     ids=(${=taskids})
     jhit=''   # a task of this worktree that a live Agent View job is working on
     for jid in $ids; do [[ -n ${jobtask[$jid]} ]] && { jhit=$jid; break; }; done
-    [[ -z $wbranch ]] && why+=(detached)
+    if [[ -z $wbranch ]]; then
+      reason=$(_wt_detached "$wpath")
+      [[ -n $reason ]] && why+=("detached"$'\x1f'"$reason")
+    fi
     # An Orbit session lock (or an expired launch's) is released below; a launch still starting keeps its folder.
     if (( wlocked )) && [[ $wlockwhy != orbit:* ]]; then why+=("locked"$'\x1f'"$wlockwhy")
     elif (( unattended )) && [[ $wlockwhy == orbit:launch=* ]]; then why+=("locked"$'\x1f'"launch reservation (any age)")
@@ -1477,9 +1592,8 @@ _wt_clean() {
     nested=''
     for p in $remaining; do [[ $p == "$wpath"/* ]] && { nested=$p; break; }; done
     [[ -n $nested ]] && why+=("nested"$'\x1f'"$nested")
-    dirty=$(_wt_dirty "$wpath") || { why+=("locked"$'\x1f'"cannot read git status"); dirty="0 0"; }
-    read -r mod unt <<< "$dirty"
-    (( mod || unt )) && why+=("dirty"$'\x1f'"$mod $unt")
+    dirty=$(_wt_dirty "$wpath") || { why+=("locked"$'\x1f'"cannot verify git status or base content"); dirty=''; }
+    [[ -n $dirty ]] && why+=("$dirty")
     # The merged-PR guard: a finished session here (idle interactive or background) is ended only when a
     # merged PR of this branch carried its HEAD; without one each session is a blocker (nopr) and stays.
     iw=(); for k in ${=istop[$wpath]}; do iw+=("${k%%:*} ${k#*:}"); done

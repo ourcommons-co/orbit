@@ -352,14 +352,14 @@ test('brainstorm clean-up: wt clean removes a locked, untouched backlog worktree
   const at = lines.findIndex((l) => /[├└]─ chore\/mint-brainstorm-busy/.test(l));
   assert.ok(at > 0, `kept:\n${lines.join('\n')}`);
   const block = lines.slice(at + 1, lines.findIndex((l, i) => i > at && /[├└]─ |^\S/.test(l)));
-  assert.ok(block.some((l) => /✗ files {5}1 untracked$/.test(l)), block.join('\n'));
+  assert.ok(block.some((l) => /✗ files {5}1 untracked; 0\/1 already on the base \(content or mode differs\)$/.test(l)), block.join('\n'));
   assert.ok(!block.some((l) => /locked/.test(l)), `no locked blocker:\n${block.join('\n')}`);
   // the clean itself
   const r = zsh(fx, '_wt_clean');
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.ok(!existsSync(idle), 'the untouched one is removed, its lock released');
   assert.ok(existsSync(busy) && existsSync(join(busy, 'docs', 'backlog', 't-brain0000001.md')), 'the one with a task file stays, file intact');
-  assert.match(plain(r.stdout), /chore\/mint-brainstorm-busy\s+· keep: untracked files \(1\)$/m);
+  assert.match(plain(r.stdout), /chore\/mint-brainstorm-busy\s+· keep: untracked files \(1\); 0\/1 already on the base \(content or mode differs\)$/m);
   assert.ok(!/keep: locked/.test(plain(r.stdout)), r.stdout);
   assert.match(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), new RegExp(`^worktree ${busy}\\n(?:[^\\n]*\\n)*?locked orbit:brainstorm=busy$`, 'm'), 'the kept one keeps its lock');
   assert.ok(!fx.git('-C', fx.main, 'worktree', 'list', '--porcelain').includes(idle));
