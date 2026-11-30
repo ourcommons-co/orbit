@@ -256,11 +256,23 @@ live agent holds that worktree. A continuation is not started when the base now 
 BLOCKED, DEFERRED, the operator's, or a dependency reopened), or when its pull request merged without closing the
 task (`merged_not_closed`: the operator's to look at).
 
-A second run that ends without landing fails the task. The report lists it under Failed with both run folders and
-the route to record: `orbit backlog route <id> ops --detail "..."`. Without `--land-routes`, the loop writes
+A second run that ends without landing fails the task. A task that failed once and was not continued is also
+listed under Failed, with that detail, when STOP, a cap, an interruption or another launch refusal leaves it at
+`retry`. A live snapshot can show this state before its continuation starts; it does not disable the retry.
+The report lists each failed task with its run folders and the route to record: `orbit backlog route <id> ops --detail "..."`. Without `--land-routes`, the loop writes
 only that report and does not edit the task file; a rerun never launches the task a third time.
 
-Pass `--land-routes` to authorize one backlog-only pull request when this invocation ends. The loop fetches
+Pass `--land-routes` to authorize one backlog-only pull request for the drain. It carries twice-failed tasks
+and a task that failed once and was not continued. Before its first launch, a later start publishes an interrupted
+loop’s routes from the earlier report of the same initiative when that report has no `routes_pr` or
+`routes_pr_error`, or has `live: true`. Only the loop holding the drain’s lease publishes. An unreadable earlier
+report is named in `previous_report_error` in the new report and supplies no routes.
+
+Before cutting a worktree, the loop probes the backlog CLI with bare `route`, with no task or class, so it writes
+nothing. Exit 0, the built-in CLI’s “class must be one of” diagnostic, or route-specific `usage: ... route <...`
+confirms support. An unknown-verb or generic usage response says it has no route verb: the report records
+`routes_pr_error: the backlog CLI has no route verb`, and no routes worktree is cut. Other probe failures are
+reported with their diagnostic. The loop fetches
 `origin/<base>`, creates its own worktree and branch, and runs the backlog CLI's `route` command there with each
 failed task's report detail. It commits explicit task paths, pushes the branch and opens one pull request listing
 the tasks and their run folders. Existing routes and tasks since closed on the fetched base are left alone.
@@ -268,11 +280,14 @@ No failed task (or none still needing a route) means no pull request. `--check` 
 The failed agents' worktrees stay untouched. The loop still merges nothing: this pull request is the operator's
 to merge, or a later grant's. The routes reach BACKLOG's For me lens and blockers after that merge.
 
+A later publication reuses the same open routes pull request and adds newly failed tasks to its branch;
+it never opens a second routes pull request while that one is open. Already routed tasks and DONE tasks are skipped.
+
 Publication is separate from the drain result: a failed push, CLI edit or `gh` call adds `routes_pr_error` and
 leaves the failed tasks, route commands and exit code intact. An uncommitted publication worktree is removed;
 a failure after committing retains the branch and worktree, with their names in the error, for recovery.
 The published branch is kept after success; its disposable worktree is removed. A repeated publication before
-merge cannot overwrite that branch: it reports the existing branch as an error; use the original PR.
+merge reuses the original open PR. A retained publication worktree or unpublished branch needs inspection before retrying.
 
 A dispatch that refuses (exit 1 and no run folder: a live agent holds the task, the main checkout is dirty) is not
 an attempt. The task is tried again on later ticks and is reported blocked (`dispatch_refused`, with the dispatch's
@@ -407,7 +422,7 @@ A drain's id is its initiative's id in lower case, so the same command always fi
 | `notes/<task>-<attempt>.md` | the note that dispatch carried |
 | `plans/<task>-<attempt>.json` | the plan that dispatch creates unless its worktree has one |
 | `STOP` | the operator's: see below |
-| `REPORT.md`, `report.json` | written when the loop ends |
+| `REPORT.md`, `report.json` | written as each attempt settles and when the loop ends; `live` marks a running snapshot |
 
 An attempt's `outcome` is `launching` (the row is written before the dispatch starts), then `live`, then `landed`
 or `ended`; `refused` and `not-launched` are launches that started no run and count as no attempt.
@@ -491,9 +506,13 @@ dependency, so the member is reported blocked with the dependency named.
 
 ## The report
 
-The loop ends when nothing in scope is launchable and nothing is live. It then writes `REPORT.md` and
-`report.json`, with every member and folded-in task under exactly one of the following (a task the drain launched
-stays in the report, marked `no longer a member`, if the initiative's file stops naming it):
+The loop writes `REPORT.md` and `report.json` as each attempt settles, before the attempt row advances.
+Each file is replaced atomically. A SIGKILL or restart leaves a snapshot naming every settled attempt; a kill
+between the report and row writes replays the same settlement on resume. While the loop runs, `live: true` and
+`complete: false` mark a snapshot, not a final verdict. The final write clears `live`; the loop ends when nothing
+in scope is launchable and nothing is live. A live snapshot uses `ended_by: running` and `ended` as its snapshot
+time. Every report lists each member and folded-in task under exactly one
+of the following (a task the drain launched stays in the report, marked `no longer a member`, if the initiative's file stops naming it):
 
 - **landed**: DONE on the base. For a task this drain launched, the pull request of its branch as `gh` reports
   it, and `merged: true` when that is merged. A member that was DONE before the drain started says so.
@@ -503,7 +522,8 @@ stays in the report, marked `no longer a member`, if the initiative's file stops
   `pinned_no_lander`; `merged_not_closed`; `dispatch_refused`; `paid_bound`; `incomplete(<field>)` and `plan_validate` (the
   [pre-launch protocol](#the-pre-launch-protocol)); `stop`, `hard_limit` or `interrupted` for a task the loop could still
   have launched when it ended, and `still_running` for a run that outlived an interrupted loop.
-- **failed**: two attempts ended without landing; its run folders and the route to record.
+- **failed**: two attempts ended without landing, or a task that failed once and was not continued (`retry`);
+  its run folders and the route to record, including the once-failed detail.
 - **pending**: a task a drain agent minted on a branch that has not landed (read from the task files in that
   agent's worktree), with the task that minted it.
 
@@ -512,7 +532,8 @@ call a drain complete while a member remains. The report also holds, per task, t
 (`evidence.json`: provider, model, `cost_usd`, usage, `context_pct`, plus the attempt's outcome, exit code and
 `report_back`; `REPORT.md` shows its confidence, or says `final.json` is missing or invalid),
 the found work the agents listed (the "Found work" section of the pull request body, else of the final message),
-the limit warnings, the holds, `spend_usd` and `ended_by` (`drained`, `stop`, `hard-limit`, `paid-bound` or `signal`).
+the limit warnings, the holds, `spend_usd` and `ended_by` (`running` in a live snapshot; `drained`, `stop`,
+`hard-limit`, `paid-bound` or `signal` at the end).
 
 The report's `unrouted_launches` and `## Unrouted launches (n)` section list runs that kept the fixed
 configuration under automatic routing, with their task, run and recorded reason codes, plus dispatch reason text
@@ -535,9 +556,9 @@ is recorded as `land_routes` in `drain.json`; a resume must pass the flag again 
 
 ## Lane outcomes
 
-A lane is one dispatched session working one task. When one fails, nothing is written to say so: the loop writes its
-report only as it ends and never edits the task file, and a run dispatched outside a drain has no report at all. So
-the verdict is derived on read. `lib/lane-outcomes.mjs` (`laneOutcomes`) classifies each task's newest run from the
+A lane is one dispatched session working one task. A drain records its lanes in the report as attempts settle;
+task files change only through the optional routes pull request. A run dispatched outside a drain has no drain
+report. To cover both entry points, the verdict is derived on read. `lib/lane-outcomes.mjs` (`laneOutcomes`) classifies each task's newest run from the
 records the launchers already leave, the moment it is asked:
 
 | Verdict | When | Read from |

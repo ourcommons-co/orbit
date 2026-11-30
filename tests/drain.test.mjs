@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { uptime } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { classify, foundWork, launchOrder, parseDrain } from '../ops/drain.mjs';
 import { GEMINI_PROFILES } from '../ops/dispatch_headless.mjs';
@@ -155,7 +156,7 @@ test('resume after a kill: the same command picks the drain up; landed and live 
   await p.until(() => p.attempts().some((a) => p.key(a.task) === 'a' && a.outcome === 'landed') && p.attempts().some((a) => p.key(a.task) === 'b' && a.outcome === 'live'), 'a landed and b live');
   first.child.kill('SIGKILL');
   assert.equal((await first.done).signal, 'SIGKILL');
-  assert.equal(existsSync(join(p.dir, 'report.json')), false, 'a killed loop wrote no report');
+  assert.equal(p.json('report.json').live, true, 'a killed loop leaves its last settlement snapshot');
   const started = p.json('drain.json').started;
 
   const second = p.start(['--json']);
@@ -594,4 +595,53 @@ test('classify (Option 3C): open PR with failing CI on attempt 1 transitions wai
   const twoAttempts = [...ended(id), { ...ended(id)[0], n: 2, attempt: 2 }];
   const s2 = judge([row(id)], { attempts: twoAttempts, now, prs: { error: null, open: () => [failingPr] } }).get(id);
   assert.equal(s2.state, 'waiting-pr');
+});
+
+test('a killed drain leaves a current report', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.plan({ a: [{ land: false }, {}] });
+  const killed = await p.killedAt('reported', ['--json']).done;
+  assert.equal(killed.signal, 'SIGKILL', killed.stderr);
+  const snapshot = p.json('report.json');
+  assert.equal(snapshot.live, true);
+  assert.equal(snapshot.complete, false);
+  assert.equal(snapshot.failed[0].id, p.ids.a);
+  assert.equal(snapshot.failed[0].evidence[0].outcome, 'ended');
+  assert.equal(snapshot.failed[0].run_folders[0], p.attempts()[0].run_dir);
+  assert.match(readFileSync(join(p.dir, 'REPORT.md'), 'utf8'), /Live snapshot.*loop is running/);
+  assert.ok(readFileSync(join(p.dir, 'REPORT.md'), 'utf8').includes(p.ids.a));
+  const resumed = await p.drain(['--json']);
+  assert.equal(resumed.status, 0, resumed.stderr);
+  assert.equal(report(resumed).live, false);
+  assert.equal(report(resumed).complete, true);
+});
+
+test('a kill between the report and attempt writes replays settlement without another launch', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  const killed = await p.killedAt('report-written', ['--json']).done;
+  assert.equal(killed.signal, 'SIGKILL', killed.stderr);
+  assert.equal(p.attempts()[0].outcome, 'live');
+  const snapshot = p.json('report.json');
+  assert.equal(snapshot.live, true);
+  assert.equal(snapshot.complete, false, 'even an all-landed snapshot is not complete while its loop runs');
+  assert.equal(snapshot.landed[0].evidence[0].outcome, 'landed');
+  const resumed = await p.drain(['--json']);
+  assert.equal(resumed.status, 0, resumed.stderr);
+  assert.deepEqual(p.attempts().map(({ task, attempt, outcome }) => ({ task, attempt, outcome })),
+    [{ task: p.ids.a, attempt: 1, outcome: 'landed' }]);
+  assert.equal(report(resumed).landed[0].evidence[0].outcome, 'landed');
+  assert.equal(report(resumed).live, false);
+});
+
+
+test('a drain resumes after a reboot even if the old lease pid was reused', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  const lease = join(p.main, '.orbit', 'drain-leases', p.en.toLowerCase());
+  mkdirSync(lease, { recursive: true });
+  writeFileSync(join(lease, 'holder.json'), JSON.stringify({ pid: process.pid, token: 'before-reboot', at: Date.now() - uptime() * 1000 - 60_000 }));
+  const result = await p.drain(['--json']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(report(result).complete, true);
+  assert.equal(report(result).landed[0].id, p.ids.a);
+  assert.equal(existsSync(lease), false);
 });
