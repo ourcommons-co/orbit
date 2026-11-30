@@ -124,3 +124,7 @@ Operator decision (2026-11-27): Let the session's push grant carry across reposi
 The landing rule is not part of that decision and stays as NF-MWYB9589QOU9 has it: only under the target
 repository's yolo. An earlier version of this task gated the push itself on the target's yolo; the operator
 widened it on 2026-11-27 after reading the research note.
+
+## Clean-slate verification (2026-11-30)
+
+Remains TODO. ops/mint_land.mjs still parses only from/check/json, with a single string from; it has no --repo or --pr option and no repeated-draft allocation or placeholder resolution. lib/operator-help.mjs still documents the single-draft form. Existing mint-land tests and broad greps are not evidence for the missing interfaces; AC1–AC4 are not all met. Keep the criteria and implementation scope unchanged.

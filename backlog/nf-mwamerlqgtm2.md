@@ -2,7 +2,7 @@
 id: NF-MWAMERLQGTM2
 title: orbit dispatch --headless and orbit drain have no Let Orbit decide form
 type: NF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,6 +13,7 @@ created: 2026-11-10
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`orbit dispatch <id> --headless` has a scripted 'Let Orbit decide' form, `--provider auto`, whose fallback harness is codex as the chooser's row has it: under router mode automatic the decision may choose the harness, the dispatched line and run.json name what launched, and run.json's `requested.pinned` is false. Under fixed or shadow, or when no decision can be applied, it runs the fallback harness. A named `--provider claude|codex|mirror` stays pinned, and `--provider auto` with `--profile` exits 2. The test 'orbit dispatch --provider auto lets the Router choose the harness' in tests/router-dispatch-decision.test.mjs proves the four cases."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "`orbit drain <EN-id>` can leave the harness to the Router per task (the same open form, chosen explicitly), its `--check` and capability preconditions say which harness each launch may use, and attempts.jsonl records the harness that launched. A drain given `--provider <h>` still pins every launch to it. The test 'a drain with --provider auto leaves each launch to the Router and records what launched' in tests/drain-prelaunch.test.mjs proves it."
     check:
@@ -27,6 +29,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC3
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md (Headless dispatch), docs/DRAIN.md (`--provider`) and docs/ROUTER.md (Launch sites) describe the open form, its fallback and when it refuses; changelog.d/nf-mwamerlqgtm2.md says what the next `orbit update` adds. Review item: the check pins the flag in the three docs and the fragment; the passages are reviewed in the pull request."
     check:
@@ -102,3 +105,8 @@ Tests that prove it: `tests/dispatch-headless.test.mjs` (the open form through `
 for another harness launches it and names it; fixed and shadow run the fallback; a named provider stays pinned),
 `tests/drain-prelaunch.test.mjs` (an open drain launches with the open form and records the launched harness; a
 drain with `--provider` pins), `tests/operator-docs.test.mjs`.
+
+
+## Outcome (2026-11-30)
+
+Already implemented in the source imported at 8dc50aa. All three non-suite criterion commands pass against runtime HEAD 2d9fe96: automatic dispatch routing (35 tests), drain prelaunch/attempt recording and the documented auto form. Closure is proposed with this reconciliation; suite-green stays locally unset and the final reconciliation PR head ci-ok is the acceptance evidence.

@@ -1,6 +1,6 @@
 ---
 id: T-MW2WDMVWCOUE
-title: "Research and specify session identity beyond Morse's address: work versus run, subagents, unenrolled sessions and a form the operator can say"
+title: "Research and specify session identity across providers: work versus run, subagents, unmanaged sessions and a form the operator can say"
 type: RS
 status: TODO
 owner: agent
@@ -90,7 +90,6 @@ spec:
     - { kind: doc, ref: docs/MORSE.md }
     - { kind: doc, ref: docs/PROVIDERS.md }
     - { kind: doc, ref: docs/research/launch-destinations-and-navigation.md }
-    - { kind: path, ref: lib/morse/session.mjs }
     - { kind: path, ref: plugin/lib/worktree-owner.mjs }
     - { kind: path, ref: ops/agent_holds.mjs }
   outputs:
@@ -230,3 +229,8 @@ which needs parent and child identities). None must land first.
 
 The checks are greps for headings and ids, so each criterion is a review item. Run `orbit test affected` after the
 last change and the files it lists; the documentation index change is covered by the existing docs suites.
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Morse addresses are historical context only. Inventory current provider, dispatch and worktree identifiers; no Morse enrollment or addressing integration is proposed by this task.

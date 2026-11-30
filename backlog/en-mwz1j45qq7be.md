@@ -2,7 +2,7 @@
 id: EN-MWZ1J45QQ7BE
 title: Let orbit drain run on a pinned Gemini profile and stop when its paid bound is spent
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,6 +13,7 @@ created: 2026-11-27
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`orbit drain <EN-id> --provider antigravity --profile <id>` starts. `parseDrain` (ops/drain.mjs) returns `limits.provider` antigravity and `limits.profile` <id>; every dispatch the loop makes is `orbit dispatch <task> --headless --provider antigravity --profile <id> --note <file>`; drain.json's `limits`, each attempts.jsonl row and the `launched` row of log.jsonl record the profile. The ids it accepts are the list pinned dispatch validates, exported from ops/dispatch_headless.mjs and not written out a second time, so a profile added there is drainable with no change here. Refused when the arguments are parsed, exit 2, with nothing written and nothing dispatched: `--provider antigravity` without `--profile` (the message names `--profile` and the ids), an id pinned dispatch does not accept, and `--profile` beside any other provider. A claude, codex or mirror drain is unchanged and records no profile. The case 'a drain with --provider antigravity --profile carries the profile to each dispatch' in tests/drain.test.mjs covers it; 'drain refuses antigravity as its provider' there becomes the refusal without a profile."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "Before its first launch, at a start and at a resume, a Gemini drain asks `pinnedProfileReady` (ops/dispatch_headless.mjs, the read-only check behind `dispatch_headless.mjs profile-ready`) for its profile in the main checkout. When that refuses (yolo off, routing not automatic, no current activation, Google or the profile not in the activation, the worker home, the key, the build or the bound), the drain exits 2 printing that reason with its setup command, before any tick, worktree or dispatch, and a fresh start leaves no state folder. `orbit drain <EN-id> --check --provider antigravity --profile <id>` prints the same reason, launches nothing and writes nothing. The case 'a Gemini drain refuses to start, naming the reason, when its profile is not ready' in tests/drain-prelaunch.test.mjs covers ready, yolo off and a profile missing from the activation, over a fixture activation."
     check:
@@ -27,6 +29,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC3
+    done: true
     covers: behaviour-test
     text: "A Gemini drain never fails task by task on spent money. Before each launch it asks the same readiness check. Refused for paid capacity while one of this drain's own runs is live (its reservation holds the ceiling): the launch is held as a load hold is, `hold` logged once with the reason, rechecked each tick, `hold-cleared` when it clears, and no refusal is counted against the task. Refused for paid capacity with none of its runs live (the paid ceiling is spent or held by unresolved reservations, or the activation's Google bound has expired), or one of its runs ends on Google's own refusal for a depleted allowance (the captured HTTP 402 stream, tests/fixtures/antigravity/error-status.ndjson): the loop launches nothing more, logs one `stop` row with `by: 'paid-bound'`, lets live runs finish and ends with `ended_by: 'paid-bound'`, exit 1 with its report. Every member not started is reported blocked with the reason code `paid_bound`, whose detail names the Google bound (its `usd` and `reference` from the activation), the paid ledger's remaining and ceiling amounts, and the command that clears it (`orbit router usage show` and `orbit router usage settle`, or `orbit router activate` for an expired bound); no task ends `dispatch_refused` for it, and the task whose run met the 402 is not relaunched. The same command resumes the drain once the bound is cleared. The drain tells paid capacity from every other refusal by a reason code that `pinnedProfileReady`'s error and `profile-ready --json` carry, never by matching message text. The cases 'a Gemini drain holds a launch while its own run holds the paid ceiling' and 'a Gemini drain stops, naming the bound, when the paid ceiling or the Google bound is spent' in tests/drain-stop.test.mjs cover it."
     check:
@@ -34,6 +37,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC4
+    done: true
     covers: docs-updated
     text: "docs/DRAIN.md describes the Gemini form: the usage line and the `--provider` paragraph (`--provider antigravity --profile <id>`, and what is refused), the readiness check at a start and a resume, the paid hold under 'Holds', the `paid-bound` stop and the `paid_bound` reason under 'Limits' or 'STOP' with how to resume, and `limits.profile` and the attempt row's `profile` under 'State'. docs/ROUTER-ADOPTING.md, 'Adopting Gemini in a project', says a drain can run on a pinned Gemini profile and that each launch reserves the Google bound, so a small bound runs one task at a time. `orbit drain --help` (lib/operator-help.mjs) and the usage comment in bin/orbit show the form. changelog.d/en-mwz1j45qq7be.md says what the next `orbit update` adds and that a drain without `--profile` behaves as before."
     check:
@@ -164,3 +168,8 @@ Agent decision (2026-11-28, yolo): the paid refusal holds the launch while one o
 Agent decision (2026-11-28, yolo): `--profile` is accepted only with `--provider antigravity`. Why: the request is a drain on Gemini, and a Codex drain already runs without a profile. Alternatives: also accept DeepSeek's `flash-low` and `pro-high` with `--provider codex` (rejected: a second paid route for drains that nobody asked for, with its own bound to stop on); a `--model` option instead of `--profile` (rejected: pinned dispatch names profiles, and a slug would bypass the activation's list).
 Agent decision (2026-11-28, yolo): the drain reads the accepted profile ids from ops/dispatch_headless.mjs. Why: one list, so the new Neon profile is drainable when it lands in either order. Alternatives: depend on EN-MWZ1J3Z06Q71 and name four ids here (rejected: a dependency for a list the drain need not own); a second list in ops/drain.mjs (rejected: it is the hand-copied list that makes adding a profile touch four files today).
 Agent decision (2026-11-28, yolo): Ops → DRAIN's form is left as it is. Why: it asks for a provider in one prompt, and a Gemini drain needs a profile and a paid bound the form does not show. Alternatives: add the provider and a profile prompt to the form here (rejected: an Ops view change with its own view tests, beyond the command the operator asked for); mint a third task for it now (rejected: no one has asked to start a Gemini drain from the menu, and the command covers the request).
+
+
+## Outcome (2026-11-30)
+
+Already implemented in the source imported at 8dc50aa. All four non-suite criterion commands pass against runtime HEAD 2d9fe96: pinned-profile dispatch propagation, prelaunch readiness, paid-ceiling hold/stop handling and the documented command. The combined drain-stop/dispatch-headless check passes all 84 tests. Closure is proposed with this reconciliation; suite-green stays locally unset and the final reconciliation PR head ci-ok is the acceptance evidence.
