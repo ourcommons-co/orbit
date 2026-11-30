@@ -2,7 +2,7 @@
 id: DO-MW1D2UR0XMZP
 title: "Record the Meta-Harness seedling's decision: Einstein proposal selection stays with the operator"
 type: DO
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -13,7 +13,7 @@ created: 2026-11-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-11-04-the-prompt-is-written-to-tmp-claude-0-home-user.md", session: 21bd9313-c9b0-4970-9a11-ccd8234f42ef }
 acceptance_criteria:
   - id: AC1
-    done: false
+    done: true
     covers: docs-accurate
     text: "Review item: docs/EINSTEIN.md carries the dated Operator decision (2026-11-04) that proposal selection stays with the operator (no Einstein grant, no auto-graduation), with the evidence that would reopen it expressed in terms of drains, and the sources it weighed by URL. The substance is reviewed in the pull request; the check proves the lines exist. Design-map run source classes and weight-space experiments are retired and outside this task."
     check:
@@ -39,6 +39,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22ed8-d29f-7361-8b96-30945d0b3e16, usage: { input: 69976, cache_read: 607360, output: 2744 }, context_pct: 17.3 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1583)
@@ -109,3 +110,11 @@ Keep Orbit general: no project, person or home folder in the lines.
 ## Clean-slate reconciliation (2026-11-30)
 
 The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Retain only the Einstein selection decision; do not add new design-map decisions or a PROGRAM grant shape.
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): retain the selection decision alone, use at least two drains for reopening, and cite the removed consultation record at its historical revision. Why: the reconciled criteria retire design-map decisions and PROGRAM grants while preserving the evidence for operator selection. Alternatives: restore the retired study and grant shape (rejected: outside the surviving scope); omit the historical A/B evidence (rejected: loses a source the decision weighed).
+
+## Validation
+
+AC1 is reviewed against the decision, the cited sources and the investigator's existing operator-only qualification instruction in ops/einstein_brief.mjs. Proposed OUTCOMES.md records are explicitly marked proposed. AC2 remains pending final-head CI; closure is conditional on ci-ok and merge.

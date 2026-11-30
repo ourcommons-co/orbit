@@ -197,6 +197,34 @@ an accepted, refuted-with-evidence, or unresolved disposition. An unavailable cr
 incomplete review. These research and critique steps are instructions to the investigator; the host
 validates the proposal format and records the process outcome, not the truth of its claims.
 
+### Proposal selection decision
+
+**Operator decision (2026-11-04): proposal selection stays with the operator.** No Einstein grant,
+no auto-graduation: ranking and critique inform the operator's qualification of proposals into the backlog.
+An unattended investigation does not acquire selection authority from a drain's implementation grant.
+
+The decision weighed these limits:
+
+- [Meta-Harness, Table 7 and Appendix B.3](https://arxiv.org/html/2603.28052v1): the Opus comparison
+  is a leaderboard delta of +1.7 percentage points (76.4 versus 74.7), with no variance reported there;
+  gains occur on 7 of 89 tasks. The
+  [Terminal-Bench 2 README, Runtime And Cost](https://github.com/stanford-iris-lab/meta-harness/blob/main/reference_examples/terminal_bench_2/README.md#runtime-and-cost)
+  estimates roughly USD 500 per search iteration. This is harness-search evidence, not a validation
+  of autonomous proposal selection in Orbit.
+- [The researched method, Measure](research/einstein-method.md#investigation-cycle) calls its confidence
+  rubric proposed and uncalibrated. Its [Comparative step](research/einstein-method.md#comparative-step)
+  cites [the idea-evaluation study](https://arxiv.org/html/2409.04109v1), whose best LLM ranker achieved
+  only 53.3% judge agreement on new ideas, near the 50% baseline.
+- The [historical consultation A/B record](https://github.com/ourcommons-co/orbit/blob/1ee519e85e927e4ba239dea4b0bbec019da4296f/docs/research/design-map-consultation-ab.md)
+  reported zero merged units per arm and an inconclusive verdict. That retired study supplied no
+  measured benefit that would justify delegating selection.
+
+**Reopens when** evidence over at least two drains shows graduated proposals whose falsifier readings
+moved in the predicted direction, with parked and rejected proposal counts beside them. The
+**proposed** `OUTCOMES.md` records in [EN-MW1D2UF82KQW](../backlog/en-mw1d2uf82kqw.md) are the intended
+evidence location; they are not an implemented interface or evidence that this threshold is met.
+Meeting the threshold reopens operator review; it does not itself grant selection authority.
+
 ## Sandbox
 
 The headless launch is `claude -p` with a fixed `--session-id`, or `codex exec --json`. It reuses
