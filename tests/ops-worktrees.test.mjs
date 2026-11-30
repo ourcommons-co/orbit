@@ -2401,6 +2401,10 @@ test('WORKTREES lists what needs a decision', () => {
 
 test('WORKTREES lists what needs a decision: dry run and precise file ages', { skip: NO_ZSH }, t => {
   const fx = fixture(t), dir = fx.add('old', { commit: true });
+  mkdirSync(join(dir, 'deleted folder'));
+  writeFileSync(join(dir, 'deleted folder', 'tracked'), 'old tracked content');
+  fx.git('-C', dir, 'add', 'deleted folder'); fx.git('-C', dir, 'commit', '-qm', 'tracked folder');
+  rmSync(join(dir, 'deleted folder'), { recursive: true });
   const old = new Date(Date.now() - 9 * 86400_000);
   fx.git('-C', dir, 'commit', '--amend', '--allow-empty', '--no-edit', '--date', old.toISOString());
   // Amend's committer date is set explicitly; no clock fixture or wall-clock sleep is involved.
@@ -2411,11 +2415,12 @@ test('WORKTREES lists what needs a decision: dry run and precise file ages', { s
   const index = fx.git('-C', dir, 'rev-parse', '--git-path', 'index');
   for (const f of ['.gitignore', '.orbit/config.json', 'notes/space name.txt']) if (existsSync(join(dir, f))) utimesSync(join(dir, f), old, old);
   utimesSync(index, old, old);
+  utimesSync(dir, old, old);
   const before = readFileSync(index);
   const r = fx.run('wt clean -n');
   assert.equal(r.status, 0, r.stderr);
   assert.match(plain(r.stdout), /NEEDS A DECISION \(1\)/);
-  assert.match(plain(r.stdout), /remote no · 0 changed · 1 untracked/);
+  assert.match(plain(r.stdout), /remote no · 1 changed · 1 untracked/);
   assert.deepEqual(readFileSync(index), before, 'view never refreshes the real index');
   utimesSync(join(dir, 'notes/space name.txt'), new Date(), new Date());
   assert.match(fx.run('_wt_clean --decision-count').stdout, /^0\s*$/);

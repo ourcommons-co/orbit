@@ -27,7 +27,15 @@ export function decisionFacts(dir, base, branch) {
   for (const file of fields(git(dir, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']))) {
     let stat;
     try { stat = lstatSync(join(dir, file)); }
-    catch (e) { if (e.code !== 'ENOENT') throw e; stat = lstatSync(dirname(join(dir, file))); }
+    catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+      // A whole tracked directory may have been deleted; its nearest surviving parent's mtime records that change.
+      let parent = dirname(join(dir, file));
+      for (;;) {
+        try { stat = lstatSync(parent); break; }
+        catch (error) { if (error.code !== 'ENOENT' || parent === dir) throw error; parent = dirname(parent); }
+      }
+    }
     editedAt = Math.max(editedAt, stat.mtimeMs / 1000);
   }
   const remote = branch && git(dir, ['for-each-ref', '--format=%(refname)', `refs/remotes/origin/${branch}`])
