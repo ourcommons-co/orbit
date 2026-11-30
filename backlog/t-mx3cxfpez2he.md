@@ -42,7 +42,7 @@ spec:
     - { kind: interface, ref: Exact validated build comparisons, ac: [AC1] }
     - { kind: interface, ref: Validated supplemental build authority, ac: [AC2] }
   effects:
-    writes: [lib/router/launch-site.mjs, lib/router/children.mjs, lib/router/upgrade-evidence.mjs, tests/router-launch-sites.test.mjs, tests/router-child-request.test.mjs, tests/router-cli-upgrades.test.mjs]
+    writes: [lib/router/launch-site.mjs, lib/router/children.mjs, lib/router/upgrade-evidence.mjs, tests/router-launch-sites.test.mjs, tests/router-child-request.test.mjs, tests/router-cli-upgrades.test.mjs, tests/router-request.test.mjs]
     changes: [cli-surface, run-log]
   capabilities:
     required: [node-tests]
@@ -87,3 +87,7 @@ Sibling search: inspected all `stdout.trim()` and build-identity call sites unde
 AC1's exact check command passed (121 tests); AC2's exact check command passed (12 tests). The focused before/after regression is retained. AC3 remains unset locally: this proposed closure is conditional on final-head CI and merge. No local full-suite run was performed. CI evidence and run attempts belong in the PR body, without an evidence-only commit.
 
 The durable lesson is enforced by the new regressions: exact build authority must reject unsafe identity before comparison and must never normalise stored supplemental text into authority.
+
+The 99-file affected run completed with 2712/2720 passing. Four child-metadata assertions plus their parent test expected the old `ctx.builds.claude` error path; updated the two fixture expectations in router-request.test.mjs to the shared producer helper's `builds.claude`, preserving the rejection, no-output and unchanged-parent assertions. The other three failures match existing T-MX37KFS29K3J exactly: PM fixtures default to the dispatched process's ORBIT_STATE_DIR while readers use fixture environments. No duplicate task minted; those PM files are outside this Router fix. Recheck the failing files under the repository's hermeticEnv helper.
+
+Follow-up verification: all 77 tests in router-request.test.mjs, pm-mint.test.mjs and pm-snapshot.test.mjs pass when spawned with tests/helpers/hermetic-env.mjs's hermeticEnv. Only diagnostic expectations changed after the 99-file run; runtime and all other passing tests are unchanged. The final affected selection is unchanged, and the initially failing files have now passed. Found work is already tracked by T-MX37KFS29K3J, not duplicated here.
