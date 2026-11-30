@@ -17,7 +17,7 @@
 //      PTY elapsed aliases match `event` or `failure` followed by `.step_elapsed`, `.phase_elapsed` or `.elapsed`
 //      and a literal ceiling.
 //      `diagnostic.step_elapsed` is recognized too. The ambiguous `r.ms` and bare `ms` aliases are recognized
-//      only in ops-ui.test.mjs and ops-menu-pty-teardown.test.mjs when scanning files; elsewhere ms may be a
+//      only in ops-ui.test.mjs, ops-menu-pty-teardown.test.mjs and ops-help.test.mjs; elsewhere ms may be a
 //      controlled value or an option. The one-line recognizer without a file checks all these lexical forms.
 //      Python's `assert literal <= elapsed < literal` is also recognized (either comparison may be inclusive).
 //      These are lexical names, not clock provenance: other PTY receiver names, aliases, bracket property access,
@@ -74,7 +74,7 @@ const CEILING = [
   /\bdiagnostic\.step_elapsed\s*<=?\s*\d/,
   /\bassert\s+\d[\d_]*(?:\.\d+)?\s*<=?\s*elapsed\s*<=?\s*\d/,
 ];
-const PTY_MS_FILES = new Set(['tests/ops-ui.test.mjs', 'tests/ops-menu-pty-teardown.test.mjs']);
+const PTY_MS_FILES = new Set(['tests/ops-ui.test.mjs', 'tests/ops-menu-pty-teardown.test.mjs', 'tests/ops-help.test.mjs']);
 const PTY_MS_CEILING = /(?<![\w.$])(?:r\.)?ms\s*<=?\s*\d/;
 /** A lexical elapsed ceiling; file context limits ambiguous PTY aliases without tracing clock provenance. */
 export const elapsedCeiling = (line, file) => CEILING.some(re => re.test(line))
@@ -274,10 +274,26 @@ test('R4: remaining PTY elapsed ceilings are rejected', async t => {
   for (const source of accepted) assert.ok(!elapsedCeiling(source), source);
   assert.deepEqual(clockHits([['tests/ops-menu-pty-teardown.test.mjs', accepted.join('\n')]]), []);
   assert.deepEqual(clockHits([['tests/fixture.test.mjs', 'ms <= 2000\nr.ms < 10000']]), [],
-    'ambiguous ms aliases outside the two PTY files are not traced');
+    'ambiguous ms aliases outside the known PTY files are not traced');
   assert.deepEqual(clockHits([['tests/ops-menu-pty-teardown.test.mjs',
     'assert.ok(ms < 8000); // clock-allow: a controlled fixture clock',
   ]]), [], 'the explicit clock exemption still applies to aliases');
+});
+
+test('R4: help PTY teardown elapsed ceiling is rejected', () => {
+  const file = 'tests/ops-help.test.mjs';
+  const source = '    assert.ok(ms < 8000, `teardown is bounded: ${ms} ms`);';
+  assert.deepEqual(clockHits([[file, '\n'.repeat(404) + source]]), [
+    `${file}:405: upper bound on a real elapsed time`,
+  ]);
+  assert.deepEqual(clockHits([[file, [
+    'assert.ok(ms >= 3000);',
+    'assert.ok(failure.elapsed >= failure.step_elapsed);',
+    'assert.ok(ms < next.ms);',
+    'for (const until = Date.now() + 2000; running(pid) && Date.now() < until;) pause(10);',
+  ].join('\n')]]), []);
+  assert.deepEqual(clockHits([['tests/fixture.test.mjs', source]]), [],
+    'controlled ms values in other files remain outside the lexical scope');
 });
 
 test('a clock-allow comment with a reason exempts the line or the shell line under it; an empty one does not', () => {

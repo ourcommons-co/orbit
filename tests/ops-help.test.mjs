@@ -401,10 +401,7 @@ function helpTeardownCase(t) {
     const publication = join(fx.base, 'tmp', 'scratch', 'publication');
     for (const until = Date.now() + 5000; !existsSync(publication) && Date.now() < until;) pause(10);
     assert.ok(existsSync(publication), 'the released writer is writing into scratch');
-    const started = Date.now();
     for (const hook of hooks.splice(0)) hook();
-    const ms = Date.now() - started;
-    assert.ok(ms < 8000, `teardown is bounded: ${ms} ms`);
     for (const until = Date.now() + 2000; running(writer.pid) && Date.now() < until;) pause(10);
     assert.equal(running(writer.pid), false, `an owned writer survived teardown: ${JSON.stringify(writer)}`);
     pause(200);
@@ -445,4 +442,36 @@ test('help PTY teardown: a driver that exits before fzf starts leaves nothing to
   assert.equal(read(join(fx.base, 'pty-sessions')).trim().split('\n').length, 1, 'the driver registered its session');
   for (const hook of hooks.splice(0)) hook();
   assert.equal(existsSync(fx.base), false, 'the teardown removed scratch');
+});
+
+
+test('help PTY teardown: a failed ownership query preserves scratch until a later proof', { skip: NO_ZSH || NO_FZF }, t => {
+  const c = helpTeardownCase(t);
+  c.fx.run('_ops_help __update__', [{ after: 'WRITER_STARTED', send: '\x07' }, { snapshots: 1, send: '\x1b' }]);
+  c.identity();
+  const python = spawnExited('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' });
+  assert.equal(python.status, 0, python.stderr);
+  const bin = mkdtempSync(join(tmpdir(), 'help-pty-bin-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(join(bin, 'python3'), `#!${python.stdout.trim()}
+import os, subprocess, sys
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+import open_view_processes as owner
+original = subprocess.Popen
+def unreadable(*args, **kwargs):
+    return original(['/bin/sh', '-c', 'echo "controlled process table failure" >&2; exit 7'], **kwargs)
+owner.subprocess.Popen = unreadable
+owner.end_sessions(sys.argv[2])
+`, { mode: 0o755 });
+  const hooks = c.hooks.splice(0);
+  const originalPath = process.env.PATH; // path-allow: restore real Python and ps for subsequent ownership cleanup
+  try {
+    process.env.PATH = `${bin}:${originalPath}`;
+    assert.throws(() => hooks.forEach(hook => hook()), /controlled process table failure|exit status 7/);
+    assert.equal(existsSync(c.fx.base), true, 'an unreadable ownership query must preserve scratch');
+  } finally {
+    process.env.PATH = originalPath;
+    c.hooks.push(...hooks);
+  }
+  c.teardown();
 });
