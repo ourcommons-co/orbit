@@ -27,6 +27,8 @@ def read_ps(pids, *, fields=('pid',), env=None, executable='ps', timeout=2):
     exit 1 and no output on either stream. Everything else is unknown. The query
     PID lets a full census exclude ps itself without treating its exit as churn.
     Cleanup callers select /bin/ps to bypass deliberately empty fixture stubs.
+    timed_out identifies a killed/reaped query for callers with a retry budget;
+    its state remains unknown, never dead.
     """
     if not fields:
         raise ValueError('ps needs at least one field')
@@ -36,6 +38,7 @@ def read_ps(pids, *, fields=('pid',), env=None, executable='ps', timeout=2):
     # env-allow: Python fixtures already receive the environment built by their Node owner
     byte_env = {**(os.environ if env is None else env), 'LC_ALL': 'C'}
     stdout, stderr, status, query_pid, error = '', '', None, None, None
+    timed_out = False
     try:
         with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               text=True, encoding='utf-8', errors='replace', env=byte_env) as query:
@@ -43,6 +46,7 @@ def read_ps(pids, *, fields=('pid',), env=None, executable='ps', timeout=2):
             try:
                 stdout, stderr = query.communicate(timeout=timeout)
             except subprocess.TimeoutExpired as exc:
+                timed_out = True
                 query.kill()
                 stdout, stderr = query.communicate()
                 error = str(exc)
@@ -56,7 +60,7 @@ def read_ps(pids, *, fields=('pid',), env=None, executable='ps', timeout=2):
         state = 'alive'
     elif error is None and status == 1 and selected and not stdout and not stderr:
         state = 'dead'
-    return dict(state=state, rows=rows if state == 'alive' else [], detail=detail, query_pid=query_pid)
+    return dict(state=state, rows=rows if state == 'alive' else [], detail=detail, query_pid=query_pid, timed_out=timed_out)
 
 
 def exited(pid, **options):

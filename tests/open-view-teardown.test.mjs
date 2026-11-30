@@ -155,9 +155,9 @@ while True: time.sleep(60)
     registry.write_text(str(parent.pid) + '\\n')
     original = owner.snapshot
     first = True
-    def snapshot_then_handoff():
+    def snapshot_then_handoff(**options):
         global first
-        snapshot = original()
+        snapshot = original(**options)
         if first:
             first = False
             release.touch()

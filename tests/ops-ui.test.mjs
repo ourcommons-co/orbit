@@ -4729,13 +4729,13 @@ sentinel = subprocess.Popen(['/bin/sleep', '60'])
 churn = None
 scans = 0
 original_snapshot, original_getsid = owner.snapshot, os.getsid
-def snapshot_with_churn():
+def snapshot_with_churn(**options):
     global churn, scans
     if churn is not None:
         churn.kill()
         churn.wait(timeout=5)
     churn = subprocess.Popen(['/bin/sleep', '60'])
-    rows, query_pid = original_snapshot()
+    rows, query_pid = original_snapshot(**options)
     # Both processes share an unrelated group. Keep only this controlled table,
     # with the vanishing row first so ownership cannot depend on row order.
     by_pid = {int(row.split()[0]): row for row in rows.splitlines()}
@@ -4801,12 +4801,12 @@ original_snapshot = owner.snapshot
 child = None
 scans = 0
 reaped = False
-def snapshot_then_fork():
+def snapshot_then_fork(**options):
     global child, scans, reaped
     if child is not None and sys.platform == 'linux':
         try: os.waitpid(child, os.WNOHANG)
         except ChildProcessError: pass
-    rows, query_pid = original_snapshot()
+    rows, query_pid = original_snapshot(**options)
     scans += 1
     # Exclude unrelated host churn, but keep the independent live sentinel.
     wanted = {parent, sentinel.pid, child}
@@ -4892,6 +4892,87 @@ try: os.kill(child, 0)
 except ProcessLookupError: pass
 else: raise AssertionError('the held PTY child outlived the probe')
 `);
+});
+
+// Delay only the process-query boundary: no competing host load or PTY readiness race.
+function scheduledSnapshotCleanup(t, persistent) {
+  const hooks = [];
+  const fx = openViewFixture({ after: fn => hooks.push(fn) });
+  t.after(() => rmSync(fx.base, { recursive: true, force: true }));
+  assert.equal(fx.run('print registered').status, 0);
+  const python = spawnExited('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' });
+  assert.equal(python.status, 0, python.stderr);
+  const traceDir = mkdtempSync(join(tmpdir(), 'pty-query-trace-'));
+  t.after(() => rmSync(traceDir, { recursive: true, force: true }));
+  const trace = join(traceDir, 'query-trace.jsonl');
+  const bin = join(fx.base, 'bin');
+  writeFileSync(join(bin, 'python3'), `#!${python.stdout.trim()}
+import json, pathlib, subprocess, sys, time
+sys.path.insert(0, ${JSON.stringify(join(ROOT, 'tests/helpers'))})
+import open_view_processes as owner
+base, trace = pathlib.Path(${JSON.stringify(fx.base)}), pathlib.Path(${JSON.stringify(trace)})
+started = time.monotonic()
+attempts = 0
+original = subprocess.Popen
+class ScheduledQuery(original):
+    def __init__(self, args, **kwargs):
+        global attempts
+        attempts += 1
+        self.delayed = ${persistent ? 'True' : 'attempts == 1'}
+        assert base.exists(), 'scratch deleted before verified cleanup'
+        super().__init__(['/bin/sleep', '60'] if self.delayed else args, **kwargs)
+    def communicate(self, *args, **kwargs):
+        try:
+            result = super().communicate(*args, **kwargs)
+        except subprocess.TimeoutExpired:
+            event = 'timeout'
+            raise
+        else:
+            event = 'reaped' if self.delayed else 'snapshot'
+            return result
+        finally:
+            with trace.open('a') as out:
+                out.write(json.dumps(dict(event=event, pid=self.pid, status=self.returncode,
+                    elapsed=time.monotonic()-started)) + '\\n')
+owner.subprocess.Popen = ScheduledQuery
+owner.end_sessions(sys.argv[2])
+`, { mode: 0o755 });
+  const originalPath = process.env.PATH; // path-allow: only the scratch fixture's Python cleanup boundary is replaced
+  const started = Date.now();
+  try {
+    process.env.PATH = `${bin}:${originalPath}`;
+    if (persistent) {
+      assert.throws(() => hooks[0](), /process snapshot is unknown/);
+      assert.equal(existsSync(fx.base), true, 'unknown snapshots must preserve scratch');
+    } else {
+      // The hook deletes scratch only after a successful ownership proof.
+      hooks[0]();
+      assert.equal(existsSync(fx.base), false);
+    }
+  } finally {
+    process.env.PATH = originalPath;
+  }
+  return { fx, hooks, trace, elapsed: Date.now() - started };
+}
+
+test('PTY teardown: controlled snapshot scheduling preserves verified cleanup', { skip: NO_PTY }, t => {
+  const { trace } = scheduledSnapshotCleanup(t, false);
+  const events = readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(events.slice(0, 3).map(e => e.event), ['timeout', 'reaped', 'snapshot']);
+  assert.equal(events[1].status, -9, 'the timed-out query is killed and reaped');
+  assert.equal(events[2].status, 0, 'cleanup needs a fresh successful census');
+  t.diagnostic(JSON.stringify(events));
+});
+
+test('PTY teardown: never-completing snapshot queries refuse scratch deletion', { skip: NO_PTY }, t => {
+  const { fx, hooks, trace, elapsed } = scheduledSnapshotCleanup(t, true);
+  const events = readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.ok(events.some(e => e.event === 'timeout'));
+  assert.ok(events.filter(e => e.event === 'reaped').every(e => e.status === -9));
+  assert.ok(elapsed < 8000, `queries must fit the five-second cleanup budget: ${elapsed} ms`);
+  t.diagnostic(JSON.stringify(events));
+  hooks[0]();
+  assert.equal(existsSync(fx.base), false, 'verified absence permits subsequent cleanup');
 });
 
 for (const query of ['process table', 'session', 'group']) {
