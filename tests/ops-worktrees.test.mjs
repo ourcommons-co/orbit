@@ -20,7 +20,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1785,4 +1785,219 @@ test('preview ages read real file mtimes without requiring BSD stat on Ubuntu', 
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stderr, '');
   for (const row of r.stdout.trim().split('\n')) assert.match(row, /^\d+m\t\d+m\tno own work$/);
+});
+
+// Exercise the command and its shell entry point; only external process boundaries are replayed.
+function unattendedFixture(t) {
+  const fx = fixture(t), bin = join(fx.base, 'bin'), state = join(fx.base, 'unattended.json');
+  const sentinel = join(fx.base, 'cleaner.pid'), probeCounter = join(fx.base, 'cwd-calls');
+  const script = (name, source) => writeFileSync(join(bin, name), `#!${process.execPath}\n${source}`, { mode: 0o755 });
+  const prelude = `const fs = require('fs'), cp = require('child_process'); const s = JSON.parse(fs.readFileSync(${JSON.stringify(state)}));\n`;
+  script('node', prelude + `
+const args = process.argv.slice(2), file = args[0] || '';
+if (file.endsWith('/agent_holds.mjs')) {
+  const roots = args.includes('--roots');
+  if (s.fail === (roots ? 'roots' : 'holds')) process.exit(1);
+  if (!roots) fs.readFileSync(0);
+  process.stdout.write((roots ? s.roots : s.holds) || '');
+} else if (args.some(a => a.endsWith('/load.mjs'))) process.exit(s.loadRefused ? 1 : 0);
+else { const r = cp.spawnSync(${JSON.stringify(process.execPath)}, args, { stdio: 'inherit' }); process.exit(r.status ?? 1); }
+`);
+  script('lsof', prelude + `
+fs.appendFileSync(${JSON.stringify(probeCounter)}, 'probe\\n');
+const later = fs.readFileSync(${JSON.stringify(probeCounter)}, 'utf8').trim().split('\\n').length > 1;
+if (later && s.lateFailure) process.exit(1);
+if (s.fail === 'missing-lsof') process.exit(127);
+if (s.fail === 'lsof-error') { console.error('cannot inspect processes'); process.exit(1); }
+if (s.fail !== 'sentinel') console.log('p' + fs.readFileSync(${JSON.stringify(sentinel)}, 'utf8').trim() + '\\nccleaner\\nn' + process.cwd());
+if (s.fail === 'permission') console.log('p42\\ncother\\nn/proc/42/cwd (readlink: Permission denied)');
+for (const p of [...(s.processes || []), ...(later && s.lateProcess ? [s.lateProcess] : [])]) console.log('p' + p.pid + '\\nc' + p.command + '\\nn' + p.cwd);
+`);
+  const realPs = spawnExited('sh', ['-c', 'command -v ps'], { encoding: 'utf8' }).stdout.trim();
+  script('ps', prelude + `
+if (process.argv.slice(2).join(' ') === '-axo pid=,uid=') {
+  console.log(fs.readFileSync(${JSON.stringify(sentinel)}, 'utf8').trim() + ' ' + process.getuid());
+  if (s.fail === 'foreign') console.log('99 ' + (process.getuid() + 1));
+} else { const r = cp.spawnSync(${JSON.stringify(realPs)}, process.argv.slice(2), { stdio: 'inherit' }); process.exit(r.status ?? 1); }
+`);
+  script('claude', prelude + `
+const args = process.argv.slice(2);
+if (args[0] !== 'agents') { fs.appendFileSync(${JSON.stringify(fx.env.OPS_LOG)}, JSON.stringify({ tool: 'forbidden', args }) + '\\n'); process.exit(1); }
+if (s.fail === 'sessions') process.exit(1);
+console.log(JSON.stringify(s.sessions || []));
+`);
+  script('gh', `require('fs').appendFileSync(${JSON.stringify(fx.env.OPS_LOG)}, JSON.stringify({ tool: 'forbidden', args: ['gh'] }) + '\\n'); process.exit(1);`);
+  script('osascript', `require('fs').appendFileSync(${JSON.stringify(fx.env.OPS_LOG)}, JSON.stringify({ tool: 'forbidden', args: ['osascript'] }) + '\\n'); process.exit(1);`);
+  const python = spawnExited('sh', ['-c', 'command -v python3'], { encoding: 'utf8' }).stdout.trim();
+  script('python3', prelude + `
+if (s.fail === 'jobs') process.exit(1);
+const r = cp.spawnSync(${JSON.stringify(python)}, process.argv.slice(2), { stdio: 'inherit' }); process.exit(r.status ?? 1);
+`);
+  const set = (data = {}) => writeFileSync(state, JSON.stringify(data)); set();
+  const old = (dir, age = 1800) => {
+    const admin = fx.git('-C', dir, 'rev-parse', '--absolute-git-dir'), time = new Date(Date.now() - age * 1000);
+    utimesSync(join(admin, 'commondir'), time, time);
+    return dir;
+  };
+  const run = (flags = '--unattended', data = {}, shell = false, before = '') => {
+    set(data); rmSync(probeCounter, { force: true });
+    const command = shell ? `source '${AGENTS}'; wt clean ${flags}` : `exec '${join(OPS, '../bin/orbit')}' wt clean ${flags}`;
+    const text = `echo $$ > '${sentinel}'; ${command}`;
+    const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
+    const launch = before ? `${before}\nzsh -f -c ${quote(text)}` : text;
+    return spawnExited('zsh', ['-f', '-c', launch], {
+      cwd: fx.main, encoding: 'utf8', timeout: 90_000,
+      env: { ...withoutOrbitEnv(fx.env), ORBIT_HOME: dirname(OPS), ORBIT_MAIN: fx.main },
+    });
+  };
+  const staleFetch = () => { const time = new Date(Date.now() - 700_000); utimesSync(join(fx.main, '.git/FETCH_HEAD'), time, time); };
+  return { ...fx, old, run, set, staleFetch, sentinel };
+}
+
+test('unattended clean-up pins the shared judge and strict process visibility', () => {
+  assert.match(body(SRC, '_wt_clean'), /--unattended/);
+  assert.match(body(SRC, '_wt_clean'), /_wt_procs --strict/);
+  assert.match(body(SRC, '_wt_clean'), /_wt_transition _wt_retire/);
+  assert.match(body(SRC, '_wt_created'), /commondir/);
+  assert.match(body(SRC, '_wt_probe'), /! unattended.*_ops_merged_refresh/);
+  assert.match(body(SRC, '_wt_recheck'), /_wt_procs --strict/);
+});
+
+test('unattended clean-up removes only what no one is in', { skip: NO_ZSH }, t => {
+  const fx = unattendedFixture(t), eligible = fx.old(fx.add('eligible', { commit: true }));
+  fx.land('chore/eligible'); fx.staleFetch();
+  const dirs = Object.fromEntries(['idle', 'background', 'background-row', 'held-working', 'held-idle', 'shell', 'server', 'launch-old', 'launch-new', 'foreign'].map(k => [k, fx.old(fx.add(k))]));
+  dirs.new = fx.add('new');
+  for (const [key, reason] of [['launch-old', 'orbit:launch=1'], ['launch-new', `orbit:launch=${Date.now()}`], ['foreign', 'operator archive']]) fx.git('-C', fx.main, 'worktree', 'lock', '--reason', reason, dirs[key]);
+  writeFileSync(fx.env.OPS_MERGED_FIXTURE, JSON.stringify([{ headRefName: 'chore/idle', headRefOid: fx.git('-C', eligible, 'rev-parse', 'HEAD'), number: 1 }]));
+  const data = {
+    roots: `agent\t${dirs.idle}\tcodex (pid 41)\tidle\nagent\t${dirs.background}\tclaude bg (pid 42)\tdone\n`,
+    holds: `AGENT\tcodex:41\tcodex\t41\t\tinteractive\tidle\t0\t${dirs.idle}\n` +
+      `HOLD\t${dirs.idle}\tcodex:41\tfolder\t0\n` +
+      ['working', 'idle'].map((status, i) => `AGENT\tcodex:${43+i}\tcodex\t${43+i}\t\tinteractive\t${status}\t0\t${fx.main}\nHOLD\t${dirs['held-'+status]}\tcodex:${43+i}\tpath\t0\n`).join(''),
+    sessions: [{ kind: 'background', pid: 42, id: 'bg-finished', state: 'done', cwd: dirs.background }, { kind: 'background', id: 'bg-no-pid', state: 'done', cwd: dirs['background-row'] }],
+    processes: [{ pid: 51, command: 'zsh', cwd: dirs.shell }, { pid: 52, command: 'node', cwd: dirs.server + '/subdir' }],
+  };
+  const dry = fx.run('-n --unattended', data, true);
+  assert.equal(dry.status, 0, dry.stderr + dry.stdout);
+  assert.match(dry.stdout, /dry run: would remove 1/);
+  assert.ok(existsSync(eligible));
+  const r = fx.run('--unattended', data);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.equal(existsSync(eligible), false, r.stdout);
+  for (const [name, dir] of Object.entries(dirs)) { assert.ok(existsSync(dir), name); assert.match(r.stdout, new RegExp(name)); }
+  for (const reason of ['session stays', 'held by codex:43', 'held by codex:44', 'process in worktree', 'launch reservation', 'less than 15 minutes', 'operator archive']) assert.ok(r.stdout.includes(reason), r.stdout);
+  assert.deepEqual(fx.calls('forbidden'), []);
+  assert.doesNotMatch(r.stdout, /\[1\/3\]|freeing disk space|ends idle session/);
+});
+
+test('unattended clean-up fails closed and makes no GitHub call', { skip: NO_ZSH }, async t => {
+  for (const fail of ['sentinel', 'missing-lsof', 'lsof-error', 'permission', 'foreign', 'roots', 'holds', 'sessions', 'jobs']) await t.test(fail, t => {
+    const fx = unattendedFixture(t), dir = fx.old(fx.add('keep'));
+    const r = fx.run('--unattended', { fail });
+    assert.notEqual(r.status, 0, r.stdout + r.stderr);
+    assert.ok(existsSync(dir));
+    assert.match(r.stdout, /refused/);
+    assert.equal(read(fx.env.OPS_ACTIVITY_LOG).trim().split('\n').length, 1);
+    assert.deepEqual(fx.calls('forbidden'), []);
+  });
+  await t.test('fresh fetch skips the network; stale fetch refuses on failure', t => {
+    const fx = unattendedFixture(t), dir = fx.old(fx.add('fetch'));
+    fx.git('-C', fx.main, 'remote', 'set-url', 'origin', join(fx.base, 'missing.git'));
+    assert.equal(fx.run('--unattended -n').status, 0);
+    fx.staleFetch();
+    const r = fx.run();
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, /base fetch failed/);
+    assert.ok(existsSync(dir));
+  });
+  await t.test('stale fetch discovers landed work and cap removes the oldest five', t => {
+    const fx = unattendedFixture(t), dirs = [];
+    for (let i = 0; i < 7; i++) dirs.push(fx.old(fx.add('tree-' + i), 1800 + i * 60));
+    fx.advance(1); fx.staleFetch();
+    const r = fx.run();
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /removed 5, kept 0, eligible remaining 2/);
+    assert.deepEqual(dirs.map(existsSync), [true, true, false, false, false, false, false]);
+    assert.equal(fx.git('-C', fx.main, 'rev-parse', 'origin/staging'), fx.git('-C', join(fx.base, 'other'), 'rev-parse', 'HEAD'));
+    assert.deepEqual(fx.calls('forbidden'), []);
+  });
+  await t.test('load refusal skips the judge', t => {
+    const fx = unattendedFixture(t), dir = fx.old(fx.add('load'));
+    const r = fx.run('--unattended', { loadRefused: true, fail: 'sentinel' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /load check refused; skipped/);
+    assert.ok(existsSync(dir));
+  });
+  await t.test('a process starting after judgement keeps its worktree; an unreadable recheck refuses', t => {
+    const fx = unattendedFixture(t), dir = fx.old(fx.add('late'));
+    const late = fx.run('--unattended', { lateProcess: { pid: 73, command: 'server', cwd: dir } });
+    assert.equal(late.status, 0, late.stderr + late.stdout);
+    assert.ok(existsSync(dir));
+    assert.match(late.stdout, /kept 1.*process in worktree: server/);
+    const failed = fx.run('--unattended', { lateFailure: true });
+    assert.equal(failed.status, 1, failed.stderr + failed.stdout);
+    assert.ok(existsSync(dir));
+    assert.match(failed.stdout, /refused:.*cannot verify cwd processes/);
+  });
+  await t.test('whole-run lock contention returns immediately', t => {
+    const fx = unattendedFixture(t), dir = fx.old(fx.add('lock'));
+    const before = `zmodload zsh/system; : >> '${fx.main}/.git/orbit-wt-clean.lock'; zsystem flock -f held '${fx.main}/.git/orbit-wt-clean.lock'`;
+    const r = fx.run('--unattended', { fail: 'sentinel' }, false, before);
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.equal(r.stderr, '');
+    assert.match(r.stdout, /another clean-up holds the lock/);
+    assert.ok(existsSync(dir));
+  });
+  await t.test('view flags cannot turn unattended mode into a GitHub probe', t => {
+    const fx = unattendedFixture(t), dir = fx.old(fx.add('view'));
+    for (const flag of ['--preview', '--summary']) {
+      const r = fx.run(`--unattended ${flag}`);
+      assert.equal(r.status, 2, r.stderr + r.stdout);
+      assert.match(r.stderr, /cannot be combined with view flags/);
+      assert.ok(existsSync(dir));
+    }
+    assert.deepEqual(fx.calls('forbidden'), []);
+  });
+});
+
+test('unattended clean-up honours the opt-out and logs one line', { skip: NO_ZSH }, t => {
+  const fx = unattendedFixture(t), dir = fx.old(fx.add('disabled'));
+  adoptFixture(fx.main, { backlog: false, extra: { worktrees: { autoClean: false } } });
+  const disabled = fx.run('--unattended', { fail: 'sentinel' });
+  assert.equal(disabled.status, 0, disabled.stderr);
+  assert.match(disabled.stdout, /project turned it off/);
+  assert.ok(existsSync(dir));
+  assert.equal(existsSync(fx.env.OPS_ACTIVITY_LOG), false);
+  // Existing manual fixture leaves external probes empty; it must still remove this just-made worktree.
+  const manual = fixture(t), fresh = manual.add('manual');
+  adoptFixture(manual.main, { backlog: false, extra: { worktrees: { autoClean: false } } });
+  const m = manual.run('wt clean');
+  assert.equal(m.status, 0, m.stderr + m.stdout);
+  assert.equal(existsSync(fresh), false);
+  adoptFixture(fx.main, { backlog: false });
+  const dirty = fx.old(fx.add('dirty'));
+  writeFileSync(join(dirty, 'unsaved'), 'keep');
+  const r = fx.run();
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const lines = read(fx.env.OPS_ACTIVITY_LOG).trim().split('\n');
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /removed 1, kept 1.*untracked files/);
+});
+
+test('unattended clean-up keeps unreadable creation metadata and refuses a broken census', { skip: NO_ZSH }, t => {
+  for (const brokenLink of [false, true]) {
+    const fx = unattendedFixture(t), dir = fx.add('unknown-age');
+    const admin = fx.git('-C', dir, 'rev-parse', '--absolute-git-dir');
+    const metadata = join(admin, 'commondir');
+    rmSync(metadata);
+    // A dangling commondir also breaks the repository-wide git census; that must refuse the run.
+    if (brokenLink) symlinkSync('missing-commondir', metadata);
+    const r = fx.run();
+    assert.equal(r.status, brokenLink ? 1 : 0, r.stderr + r.stdout);
+    assert.ok(existsSync(dir));
+    assert.match(r.stdout, brokenLink ? /refused: live-agent checks failed/ : /cannot read creation time/);
+    assert.equal(read(fx.env.OPS_ACTIVITY_LOG).trim().split('\n').length, 1);
+    assert.deepEqual(fx.calls('forbidden'), []);
+  }
 });
