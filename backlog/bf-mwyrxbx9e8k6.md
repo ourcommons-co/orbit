@@ -76,8 +76,14 @@ Agent decision (2026-11-30, yolo): validate build identity through one Router he
 
 Requalification and upgrade version observations share the same build contract and are covered in this change. T-MX3CXFPEZ2HE — Router: preserve exact validated build identity at authority consumers — tracks the remaining launch/child trim calls and supplemental upgrade evidence reader. These consumers stay outside this producer fix.
 
+T-MX3DOGZNR7F6 — Investigate PTY cleanup process-snapshot timeouts under concurrent tests — captures an unrelated affected-run teardown failure: a /bin/ps ownership snapshot exceeded its 2-second bound. The named test passed alone. Existing T-MX37KFS29K3J already tracks the three PM test failures caused by inherited ORBIT_STATE_DIR; no duplicate is needed. Subsequent test processes unset that variable so PM fixtures cannot read or write the live dispatch state.
+
 ## Cause and validation
 
 The regressions confirm that truncation and nonblank-only grant checks were the cause. Activation now removes only terminal LF framing and uses the shared durable text validator before copying, comparing, writing or returning its stored build map. Requalification and upgrade version probes use the same helper. Grant record reads and writes run plainData, and required input text is checked before history-only bound references or withdrawal references can be written. Valid values are unchanged; tests compare persisted activation, grant and history bytes after refusals. This violated invariant is retained in regression tests; no separate skill or documentation procedure is needed.
 
 Both named AC commands pass. The three Router test files pass all 115 tests. Closure is proposed conditional on final-head ci-ok and merge; AC3 remains locally unset, with CI evidence recorded in the pull request rather than an evidence-only commit.
+
+The first 106-file affected run completed 2766 tests: 2758 passed and eight failed (including one failed parent test). Three expiry-status subtests exposed a compatibility regression from validating an absent optional build map; the reader now validates the map only when present. The existing status tests pin that behavior. The remaining failures were the unrelated PTY snapshot timeout and the known PM environment leak described above.
+
+Agent decision (2026-12-01, yolo): retain read compatibility for activation records without an optional builds field, while validating every supplied build map. Why: existing status fixtures and the reader's prior contract accept these records for expiry reporting. Alternatives: require a build map everywhere (rejected: broadens this bugfix into a record-shape migration); skip all read validation (rejected: invalid stored build text would remain authoritative).
