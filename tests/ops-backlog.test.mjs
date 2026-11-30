@@ -421,12 +421,13 @@ test('Gemini chooser wiring previews readiness and passes the pinned profile', (
   assert.match(pick, /_task_headless "\$id" antigravity '' "\$outside_program" '' "\$gprofile" \|\| return 1/);
 });
 
-test('backlog row replaces dispatch: WORK starts with BACKLOG, enter opens the view on Ready to dispatch, and task and the ⌘3 picker open the same view (source)', () => {
+test('backlog row replaces dispatch: WORK leads with PM then BACKLOG, enter opens the view on Ready to dispatch, and task and the ⌘3 picker open the same view (source)', () => {
   const rows = spawnSync('sh', [join(OPS, 'ops_view.sh'), 'rows', '0', '0', 'on'], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean).map((l) => l.split('\t'));
   const work = rows.findIndex(([id]) => id === '__sep_work__');
   assert.ok(work >= 0);
-  assert.equal(rows[work + 1][0], '__backlog__');
-  assert.match(plain(rows[work + 1][1]), /^ {2}📋 {2}BACKLOG/);
+  assert.equal(rows[work + 1][0], '__pm__');
+  assert.equal(rows[work + 2][0], '__backlog__');
+  assert.match(plain(rows[work + 2][1]), /^ {2}📋 {2}BACKLOG/);
   assert.ok(!rows.some(([k, l]) => k === '__task__' || /DISPATCH/.test(plain(l))), 'no DISPATCH row');
   assert.match(MENU, /^ {6}__backlog__\) _ops_run BACKLOG _ops_backlog ;;$/m);
   assert.doesNotMatch(MENU, /_ops_dispatch|__task__\)/);
