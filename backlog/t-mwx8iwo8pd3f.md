@@ -1,7 +1,7 @@
 ---
 id: T-MWX8IWO8PD3F
 title: Take over a tab speech lock only when the kernel says its owner pid has no process
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -12,6 +12,7 @@ created: 2026-11-26
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "The bug as found: `withSpeechLock` in ops/tab_status.mjs, meeting a lock folder whose `owner` file names a pid the kernel cannot be asked about (2147483648, which process.kill refuses with ERR_INVALID_ARG_TYPE) and whose folder is younger than staleMs, does not remove the folder or run fn before waitMs ends; a lock whose owner pid has really ended (ESRCH) is still taken over at once. A named test in tests/tab-status.test.mjs (or the file that covers ops/tab_status.mjs), 'a speech lock with an unqueryable owner pid is not taken over', fails on the parent and passes after the fix."
     check:
@@ -35,6 +36,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22c89-f387-7b62-9331-a0682f9e25a1, usage: { input: 50873, cache_read: 340736, output: 2313 }, context_pct: 11.2 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -73,3 +75,22 @@ and leave the local `alive` for its shell-liveness callers.
 - 'a speech lock with an unqueryable owner pid is not taken over': a lock folder with `owner` `{"pid":2147483648}`, a
   fresh mtime, small waitMs; fn does not run and the folder stays.
 - A really-ended owner (a spawned child that has exited) is still taken over and fn runs.
+
+## Root-cause hypothesis and reproduction
+
+On parent 2d9fe96867e06987124afe8b56747e1a54e867af, `node --test tests/tab-status.test.mjs`
+exits 1: the unqueryable-owner regression fails at its `ran === false` assertion (actual true), while
+an exited child's lock is reclaimed. Hypothesis: ops/tab_status.mjs:123 negates `alive` at line 349,
+so a probe error other than EPERM is treated as proof of death. Keeping the fresh lock on an invalid
+pid while reclaiming an ESRCH pid confirms this; either contrary result refutes it.
+
+Agent decision (2026-12-01, yolo): Use a local ESRCH-only ended helper for speech takeover. Why: keeps ops independent of plugin worktree ownership and preserves shell-liveness callers. Alternatives: import the plugin helper (rejected: couples tab speech to plugin worktree ownership); change alive globally (rejected: changes out-of-scope shell-liveness semantics).
+
+## Resolution and validation
+
+Confirmed: the local ESRCH-only `ended` probe retains the unqueryable owner's fresh lock and
+allows immediate takeover after a real child exits. The shell-liveness `alive` callers and the
+age-based stale fallback are unchanged. Both tests in `tests/tab-status.test.mjs` pass after the fix.
+Sibling search checked the shell-liveness callers, update-gate (already ESRCH-only), router supervisor
+(holds rather than takes over), and headroom (reporting); no new in-scope found work.
+Closure is proposed conditional on final-head ci-ok; AC2 remains locally unset pending CI.
