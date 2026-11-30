@@ -25,7 +25,7 @@ test("a change committed in Orbit reaches two adopted projects after orbit updat
   const env = {
     PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin`, HOME: home,
     GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: join(home, ".gitconfig"), ORBIT_OSACOMPILE: "/usr/bin/true", ORBIT_DECK_APP: join(home, "Agent Deck.app"),
-    ORBIT_CLAUDE: join(bin, "claude"), TERM_PROGRAM: "",
+    ORBIT_CLAUDE: join(bin, "claude"), ORBIT_TOOLS: "off", TERM_PROGRAM: "",
   };
   writeFileSync(env.GIT_CONFIG_GLOBAL, "[user]\n\tname = Orbit Test\n\temail = orbit@example.invalid\n[init]\n\tdefaultBranch = main\n");
   const git = (cwd, ...a) => { const r = spawnExited("git", ["-C", cwd, ...a], { env, encoding: "utf8" }); assert.equal(r.status, 0, `git ${a.join(" ")}: ${r.stderr}`); return r.stdout.trim(); };

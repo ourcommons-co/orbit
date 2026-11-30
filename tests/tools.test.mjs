@@ -465,6 +465,13 @@ test('toolsStep opt-out, absent manifest, --check offline contract, and non-fata
   assert.ok(nonFatal.steps.some((s) => s.status === 'warn' && s.step === 'tool:gh'));
   assert.ok(!nonFatal.steps.some((s) => s.status === 'FAIL'));
 
+  // Missing tools in bulk upgrade stay non-manual (exit 0); explicit ID reports manual.
+  const partialSb = makeSandbox(t, { manifest });
+  const bulkMissing = upgradeTools({ orbit: partialSb.orbit, env: partialSb.env, home: partialSb.home });
+  assert.ok(!bulkMissing.steps.some((s) => s.status === 'manual'));
+  const explicitMissing = upgradeTools({ orbit: partialSb.orbit, env: partialSb.env, home: partialSb.home, filterIds: ['gh'] });
+  assert.ok(explicitMissing.steps.some((s) => s.status === 'manual' && s.step === 'tool:gh'));
+
   // Missing tools.json returns ok without touching brew
   const emptyDir = join(sb.dir, 'empty-orbit');
   mkdirSync(emptyDir);
