@@ -2631,7 +2631,7 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
   local receipt='' receipt_session=''
   # Read and validate before reserving a worktree. Pass-through commands receive no added argv or environment.
   if ! _agent_passthrough "$1"; then
-    local caps capline; local -a capargs
+    local caps capline _target_main; local -a capargs
     caps=$(node "$ORBIT_HOME/lib/launch-caps.mjs" "$tool" "$target" "$@") || return 1
     for capline in "${(@f)caps}"; do
       case $capline in
@@ -2639,6 +2639,12 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
         env=*) local -x "${capline#env=}" ;;
       esac
     done
+    # Reload Orbit's project config for $target when it sits in another adopted repository (or ORBIT_BASE is unset),
+    # so _agent_guard and _agent_reserve use its ORBIT_MAIN and ORBIT_BASE rather than a previous repository's.
+    _target_main=$(git -C "$target" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && _target_main=${_target_main:h}
+    if [[ -n $_target_main && -f $_target_main/.orbit/config.json && ( $_target_main != "$ORBIT_MAIN" || -z $ORBIT_BASE ) ]]; then
+      _orbit_load "$_target_main" || return 1
+    fi
   fi
   if ! _agent_passthrough "$1" && (( ! ${argv[(I)(--bg|--background)]} )); then
     _agent_guard "$tool" "$target" || return 1
