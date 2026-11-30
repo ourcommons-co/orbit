@@ -102,7 +102,7 @@ _ops_preview() {
       print "Starts fresh on the latest origin/$ORBIT_BASE tip with a live Project Pulse,"
       print "full view/web/browser access, no yolo bypass, and cross-harness PM guardrails."
       print ""
-      node "$OPS_DIR/pm.mjs" pulse --offline 2>/dev/null || true ;;
+      node "$OPS_DIR/pm.mjs" pulse --offline --preview --main "$main" 2>/dev/null || true ;;
     __brainstorm__)
       print "${OPS_BOLD}SEEDLING (brainstorm)${OPS_RESET}"
       print "Talk an idea through with Claude ($(_bs_model)) or Codex before it is a task."

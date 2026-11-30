@@ -3161,7 +3161,7 @@ test('unavailable destinations are hidden without changing section shortcut mean
   assert.equal(out.status, 0, out.stderr);
   const keys = out.stdout.split('\n').filter(s => s.startsWith('__')).map(s => s.split('\t')[0]);
   assert.deepEqual(keys, ['__sep_home__', '__home__', '__sep_work__', '__pm__', '__brainstorm__', '__einstein__', '__aristotle__', '__sep_maintain__', '__pull__', '__worktrees__', '__sep_config__', '__tokens__', '__load__', '__keep_awake__', '__terminal__']);
-  assert.match(out.stdout, /pos\(8\)/); // MAINTAIN starts at PULL in this displayed fixture
+  assert.match(out.stdout, /pos\(9\)/); // MAINTAIN starts at PULL in this displayed fixture
   assert.doesNotMatch(out.stdout, /accept/, 'section navigation never executes');
   const toggled = fx.run('COLUMNS=400; _ops_toggle_unavailable "$CAP"; cat "$CAP/menu.on"; _ops_preview __mint__', { CAP: c });
   assert.match(toggled.stdout, /unavailable: commands.mint, commands.mintBrief/);

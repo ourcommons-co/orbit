@@ -343,11 +343,25 @@ export async function main(argv) {
     return info?.unavailable ? 1 : 0;
   }
   if (sub === 'pulse') {
-    const { values } = parseArgs({ args: rest, options: { offline: { type: 'boolean', default: false } } });
-    const root = topLevel();
-    const mainDir = root ? mainCheckout(root) : null;
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        offline: { type: 'boolean', default: false },
+        preview: { type: 'boolean', default: false },
+        main: { type: 'string' },
+      },
+    });
+    const mainDir = values.main ? resolve(values.main) : (() => {
+      const root = topLevel();
+      return root ? mainCheckout(root) : null;
+    })();
     const ideas = mainDir ? (process.env.ORBIT_IDEAS || loadProject(mainDir).ideas) : null;
-    const snap = await collectPmSnapshot(mainDir || undefined, { offline: values.offline });
+    const snap = await collectPmSnapshot(mainDir || undefined, {
+      main: mainDir,
+      offline: values.offline || values.preview,
+      skipStatus: true,
+      skipWorktrees: values.preview,
+    });
     console.log(renderProjectPulse(snap, { ideasDir: ideas }));
     return snap?.unavailable ? 1 : 0;
   }
