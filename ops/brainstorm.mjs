@@ -82,7 +82,7 @@ import { CODEX_CONTRACT } from '../lib/router/launch.mjs';
 import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { loadProject } from '../plugin/lib/config.mjs';
 import { resolvePath } from '../plugin/lib/installed.mjs';
-import { prepareQualification, qualificationNote } from './einstein_qualify.mjs';
+import { prepareQualification, qualificationLog, qualificationNote } from './einstein_qualify.mjs';
 import { qualifiedKeys, readQualifications, proposalKey } from './einstein_pool.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { cutMintWorktree, slugOf } from './backlog_mint.mjs';
@@ -830,14 +830,24 @@ if (isMain(import.meta.url)) {
       }
       // Save the agent's status before any host step; a failed import or land must not replace it in the tab.
       if (backlog || tmp) result.command += '; _seedling_agent_status=$?';
+      let importLog;
       if (einstein) {
         const receipt = prepareQualification({ main: args.main, ideas: args.ideas, state: einstein.state, run: einstein.run, note: result.note, worktree: backlog.worktree, session: result.launch });
-        const host = ['node', join(OPS, 'einstein_qualify.mjs'), '--main', args.main, '--ideas', args.ideas, '--state', einstein.state, '--receipt', receipt];
-        result.command += `; ${host.map(sq).join(' ')}`;
+        const host = ['node', join(OPS, 'einstein_qualify.mjs'), '--main', args.main, '--ideas', args.ideas, '--state', einstein.state, '--receipt', receipt, '--detached'];
+        importLog = qualificationLog(einstein.state, receipt);
+        // Keep the handoff alive too: ignoring HUP in just the import loses the later landing command.
+        // Scope the traps to the host tail; the sandboxed agent keeps its normal terminal lifetime.
+        result.command += `; ( _seedling_hungup=0; trap '_seedling_hungup=1' HUP`;
+        result.command += `; ( trap '' HUP; ${host.map(sq).join(' ')} ) </dev/null >>${sq(importLog)} 2>&1`;
+        result.command += `; if [ "$_seedling_hungup" = 0 ]; then cat -- ${sq(importLog)}; fi`;
       }
       if (backlog) {
         const host = ['node', join(OPS, 'seedling_land.mjs'), '--main', args.main, '--worktree', backlog.worktree, '--base', project.base, '--note', result.note];
-        result.command += `; ${host.map(sq).join(' ')}`;
+        const command = host.map(sq).join(' ');
+        // A hangup cannot consent: retain the import, then let landing record its normal EOF decline.
+        result.command += einstein
+          ? `; if [ "$_seedling_hungup" = 1 ]; then ${command} </dev/null >>${sq(importLog)} 2>&1; else ${command}; fi; )`
+          : `; ${command}`;
       }
       if (tmp) result.command += `; rm -rf -- ${sq(tmp)}`;
       if (backlog || tmp) result.command += '; (exit "$_seedling_agent_status")';

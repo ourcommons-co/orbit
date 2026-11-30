@@ -1,0 +1,1 @@
+- `orbit update` keeps Einstein qualification imports alive when their seedling tab closes and retains an import log beside the host receipt. Yolo landing still starts; outside yolo, closing the tab records declined landing consent while keeping imported verdicts. Keep the tab open to give consent interactively.
