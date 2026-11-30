@@ -840,10 +840,16 @@ export function renderPreview(snapshot, id, data = {}, { now = snapshot?.capture
   const item = cachedItem(snapshot, id, now);
   let detail = { lines: ['Attention snapshot unavailable; waiting for a local refresh.'], action: '' };
   if (item?.kind === 'agent') detail = agentDetail(snapshot, item, data, now);
-  else if (item?.kind === 'merge-queue') detail = {
-    lines: [tint('input', '🚦 MERGE QUEUE · waiting on you'), `${flat(item.level)} · ${flat(item.summary) || 'blocking reason unavailable'}`],
-    action: `Enter opens MERGE QUEUE · ${item.level === 'stop' ? 'resolve the stop before merging' : 'inspect and fix the failing checks'}`,
-  };
+  else if (item?.kind === 'merge-queue') {
+    const summary = flat(item.summary);
+    const nextStep = item.level === 'stop' ? 'resolve the stop before merging'
+      : /\bnot queued\b/i.test(summary) && !/\b(?:fail\w*|eject\w*|conflict\w*|red|error\w*)\b/i.test(summary)
+        ? 'inspect and enqueue the ready pull request' : 'inspect and resolve the queue issue';
+    detail = {
+      lines: [tint('input', '🚦 MERGE QUEUE · waiting on you'), `${flat(item.level)} · ${summary || 'blocking reason unavailable'}`],
+      action: `Enter opens MERGE QUEUE · ${nextStep}`,
+    };
+  }
   const date = new Date(now), clock = Number.isFinite(date.getTime())
     ? `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}` : 'unavailable';
   const overview = [tint('dim', `── overview · ${flat(data.project) || 'project unavailable'} · ${clock} ──`),

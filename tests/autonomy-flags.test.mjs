@@ -364,3 +364,29 @@ test("two reservations at once: one wins", async (t) => {
   const common = spawnExited("git", ["-C", repo, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8" }).stdout.trim();
   assert.equal(existsSync(join(common, "orbit-owner.lock")), false, "the transition lock is released");
 });
+
+test("launching agy, claude or codex in a main-base repo after a staging-base repo reloads Orbit config", { skip: NO_ZSH }, (t) => {
+  const f = fixture(t);
+  const bin = f.env.PATH.split(":")[0];
+  writeFileSync(join(bin, "agy"), `#!${process.execPath}\nrequire('fs').appendFileSync(process.env.OPS_LOG, JSON.stringify({ tool: 'agy', argv: process.argv.slice(2), base: process.env.ORBIT_BASE ?? null }) + '\\n');\n`);
+  chmodSync(join(bin, "agy"), 0o755);
+  const other = join(dirname(f.main), "other-main");
+  mkdirSync(other, { recursive: true });
+  assert.equal(spawnExited("git", ["init", "-q", "-b", "main", other], { env: f.env }).status, 0); hermeticGit(other, { env: f.env });
+  adoptFixture(other, { base: "main", backlog: false, adapter: false });
+  assert.equal(spawnExited("git", ["-C", other, "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A"], { env: f.env }).status, 0);
+  assert.equal(spawnExited("git", ["-C", other, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init"], { env: f.env }).status, 0);
+  assert.equal(spawnExited("git", ["-C", other, "update-ref", "refs/remotes/origin/main", "HEAD"], { env: f.env }).status, 0);
+  for (const [tool, cmd] of [["agy", "agy hi"], ["claude", "claude hi"], ["codex", "codex hi"]]) {
+    const wt = join(dirname(f.main), `wt-other-${tool}`);
+    assert.equal(spawnExited("git", ["-C", other, "worktree", "add", "-q", "-b", `feat/${tool}`, wt, "origin/main"], { env: f.env }).status, 0);
+    // Run without stubbing _agent_guard so both _agent_guard and _agent_reserve -> _wt_tasks execute with the real base.
+    const r = spawnExited("zsh", ["-f", "-c",
+      `source ${JSON.stringify(AGENTS)}\n_tab_watch() { return 1; }\ncd ${JSON.stringify(wt)} && ${cmd} && print -r -- "base=$ORBIT_BASE main=$ORBIT_MAIN"`,
+    ], { cwd: f.main, encoding: "utf8", env: f.env });
+    assert.equal(r.status, 0, `${tool}: ${r.stderr}\n${r.stdout}`);
+    assert.doesNotMatch(r.stderr, /ambiguous argument|cannot read its commits/, `${tool}: ${r.stderr}`);
+    assert.match(r.stdout, new RegExp(`^base=main main=${other.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "m"), `${tool}: ${r.stdout}`);
+  }
+  assert.deepEqual(f.calls().map((c) => c.tool), ["agy", "claude", "codex"]);
+});
