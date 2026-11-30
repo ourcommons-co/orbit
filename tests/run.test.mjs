@@ -238,7 +238,7 @@ function launchDry(runId, env = {}) {
  * the fake that many seconds after it records its call and before it answers, as a CLI slow to start would; the
  * launcher's probe uses the shared bound. Timeout cases shorten it only in the fixture to exercise real process cleanup.
  */
-function cliVersionLaunch(t, provider, mode, { startup = 0 } = {}) {
+function cliVersionLaunch(t, provider, mode, { startup = 0, beforeRecord = 0 } = {}) {
   const root = makeProject(), home = mkdtempSync(path.join(tmpdir(), 'chain-cli-version-'));
   const bin = path.join(home, 'bin'); mkdirSync(bin);
   const calls = path.join(home, 'version-calls'), output = path.join(home, 'version-output');
@@ -254,14 +254,23 @@ function cliVersionLaunch(t, provider, mode, { startup = 0 } = {}) {
   writeFileSync(output, mode === 'blank' ? ' \n\t' : ` \t${version}\n`);
   // sh, not node: a fake that recorded its call only once its interpreter had started was killed unrecorded
   // whenever that start outlasted the probe's deadline (BF-MVLHWQVF83I6). Each argument ends in \037.
-  const q = s => `'${s.replaceAll("'", "'\\''")}'`, hang = `trap '' TERM; exec sleep 60`;
+  const q = s => `'${s.replaceAll("'", "'\\''")}'`;
+  // Start the fixture's short deadline only after argv (and, for timeout-child, its PID) are durable.
+  // The production spawnSync bound remains the outer safety limit if the fake never reaches this point.
+  // Background sleeps close the output pipes so spawnSync can return on SIGKILL; the launcher must still
+  // kill the surviving wrapper child by process group, as childAlive asserts.
+  const hang = `probe=$$
+# clock-allow: the fixture deadline kills the probe two seconds after it records its start
+(sleep 2; kill -KILL "$probe") >/dev/null 2>&1 &
+trap '' TERM; exec sleep 60`;
   writeFileSync(path.join(bin, provider), `#!/bin/sh
+${beforeRecord ? `sleep ${beforeRecord}` : ''}
 { printf '%s\\037' "$@"; echo; } >> ${q(calls)}
 ${startup ? `sleep ${startup}` : ''}
 [ "$#" -eq 1 ] && [ "$1" = --version ] || exit 9
 ${{
   timeout: hang,
-  'timeout-child': `sleep 60 &\necho "$!" > ${q(`${childPid}.next`)} && mv ${q(`${childPid}.next`)} ${q(childPid)}\n${hang}`,
+  'timeout-child': `sleep 60 >/dev/null 2>&1 &\necho "$!" > ${q(`${childPid}.next`)} && mv ${q(`${childPid}.next`)} ${q(childPid)}\n${hang}`,
   failed: `cat ${q(output)}; exit 1`,
 }[mode] ?? `cat ${q(output)}`}
 `, { mode: 0o755 });
@@ -271,11 +280,16 @@ ${{
   const env = { ...withoutOrbitEnv(chainEnv()), HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, // path-allow: bash, git, ps and pgrep run and inspect the scratch launcher processes
     CHAIN_REPO_ROOT: root, CHAIN_RUNS_DIR: path.join(home, 'runs'), CHAIN_DRY_GUARD: mode === 'held' ? '1' : '' };
   if (mode.startsWith('timeout')) {
-    // Keep the real killed-process/group assertions without spending the shared 15 s on each never-answering CLI.
+    // The stand-in starts the two-second timer at its recorded start. Translate that kill into the same
+    // ETIMEDOUT result as spawnSync's deadline, so the launcher's real process-group cleanup still runs.
     const preload = path.join(home, 'version-bound.cjs');
     writeFileSync(preload, `const cp = require('node:child_process'), run = cp.spawnSync;
-cp.spawnSync = (command, args, options) => run(command, args,
-  args?.[0] === '--version' ? { ...options, timeout: 2000 } : options);
+cp.spawnSync = (command, args, options) => {
+  const result = run(command, args, options);
+  if (args?.[0] === '--version' && result.signal === 'SIGKILL' && !result.error)
+    result.error = Object.assign(new Error('fixture version deadline'), { code: 'ETIMEDOUT' });
+  return result;
+};
 `);
     env.NODE_OPTIONS = [env.NODE_OPTIONS, '--require=' + JSON.stringify(preload)].filter(Boolean).join(' ');
   }
@@ -284,7 +298,7 @@ cp.spawnSync = (command, args, options) => run(command, args,
   const dir = path.join(env.CHAIN_RUNS_DIR, 'cli-version');
   writeFileSync(path.join(dir, 'authorisation.md'), 'test grant\n');
   const launch = spawnExited('bash', [LAUNCHER, 'cli-version', '1', '--dry-run'], {
-    cwd: root, env, encoding: 'utf8', timeout: 15_000,
+    cwd: root, env, encoding: 'utf8', timeout: 30_000,
   });
   assert.equal(launch.status, 0, `${launch.error ?? ''} ${launch.stderr}`);
   const log = readLog(dir), launched = events(log, 'agent-launched')[0];
@@ -310,6 +324,13 @@ for (const provider of ['claude', 'codex']) {
       if (mode === 'timeout-child') assert.equal(childAlive(), false, 'a timed-out probe leaves no wrapper child');
     });
   }
+
+  test(`launcher: ${provider} CLI version probe timeout-child keeps its call record when the stand-in starts late`, t => {
+    const { launched, calls, childAlive } = cliVersionLaunch(t, provider, 'timeout-child', { beforeRecord: 3 });
+    assert.equal('cli_version' in launched, false, 'a timed-out version stays unknown');
+    assert.deepEqual(calls(), [['--version']]);
+    assert.equal(childAlive(), false, 'a timed-out probe leaves no wrapper child');
+  });
 
   // The shared bound now admits a slow start that the former two-second probe killed (BF-MVLHWQVF83I6).
   test(`launcher: ${provider} CLI version probe records a slow CLI start once and keeps its version`, t => {
