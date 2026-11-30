@@ -2,7 +2,7 @@
 id: BF-MVUYSFWSXNB5
 title: Gate help PTY caller-kill teardown on preview writer readiness
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -28,6 +28,7 @@ spec:
   complexity: ordinary
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "The help PTY caller-kill test waits for the preview writer before it kills the driver: `drive` in tests/ops-help.test.mjs takes `readyFile` and `startupTimeout`, as tests/helpers/ops-menu-pty.mjs does, and the caller-kill case passes the writer's control file as `readyFile` instead of relying on a fixed `callerTimeout`. When the writer never becomes ready the run fails with 'PTY startup failed: preview writer not ready', proven by the new test 'help PTY teardown: missing-writer readiness fails with a startup diagnostic'. The existing caller-kill test still passes."
     check:
@@ -40,6 +41,7 @@ acceptance_criteria:
     check:
       command: npm test
       expected_exit: 0
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22ed8-98f4-74c3-b571-953adc5a386f, usage: { input: 55228, cache_read: 492928, output: 3457 }, context_pct: 14.4 }
 ---
 
 ## Review note (2026-11-27, checked at 43cd7f01)
@@ -74,3 +76,21 @@ The proposed fixture-only repair is in terminalFixture/helpTeardownCase and the 
 
 The task file itself is included for criterion marks and closure. Any implementation that needs other writes must
 update this characterization from code evidence before using the expanded scope.
+
+## Investigation
+
+Root-cause hypothesis: terminalFixture.drive synchronously starts help-pty.py with callerTimeout (tests/ops-help.test.mjs:202-213), so caller cancellation is armed before the preview publishes its writer identity. A blocked writer must produce a startup diagnostic rather than an ordinary caller timeout; that regression failing before the fix and passing with readiness observation confirms the hypothesis. An existing startup diagnostic would refute it.
+
+Reproduction on parent implementation (only regression/fixture setup added): `node --test --test-name-pattern='help PTY teardown: missing-writer' tests/ops-help.test.mjs` failed (exit 1): expected `PTY startup failed: preview writer not ready`, received `status null, signal SIGTERM, error ETIMEDOUT` at drive's spawnExited call. This confirms cancellation bypasses startup observation.
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): keep synchronous fixture callers and use a bounded Node orchestrator only for readyFile runs, matching the Ops menu pattern. Why: this observes atomic writer publication without changing production help or the Python driver. Alternatives: convert every help test to async (rejected: broad unrelated churn); retain a longer fixed callerTimeout (rejected: it cannot prove writer readiness).
+
+## Cause and validation
+
+The parent implementation armed the outer spawn timeout immediately, before fzf started its preview. The regression's unopened `start` handshake reliably reproduces missing writer readiness; before the fix it failed with ETIMEDOUT instead of a startup diagnostic. `drive` now observes `readyFile` under `startupTimeout` in a bounded orchestrator, then starts callerTimeout. The existing writer.new → writer rename publishes the complete identity atomically. The caller-kill case uses that identity and specifically requires the post-readiness cancellation diagnostic, then proves the writer was ended while its unrelated sentinel survives.
+
+AC1's exact grep-and-teardown command passed: 6 tests, 0 failures, 0 skipped. The regression was run against parent 1e1dde5's helper before modifying drive. Affected tests are selected with `bin/orbit test affected`; suite-green remains pending for final-head CI, with no local AC2 mark. Closure is proposed conditional on ci-ok passing and PR merge.
+
+Sibling search: callerTimeout/caller-kill uses in tests/ops-help.test.mjs, tests/helpers/ops-menu-pty.mjs, tests/ops-menu-pty-teardown.test.mjs and nearby PTY fixtures. The Ops menu caller-kill test already supplies readyFile; no additional ungated caller-kill case found. No found work minted. The durable invariant is captured by the new missing-readiness regression.
