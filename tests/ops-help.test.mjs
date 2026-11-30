@@ -200,14 +200,65 @@ function terminalFixture(t, { preview, snapshotDelay = 0, snapshotStallQuery } =
   const digest = () => createHash('sha256').update(JSON.stringify(readdirSync(repo).map(f => [f, read(join(repo, f))]))).digest('hex');
   // Each key plus shell exit gets one bounded wait; allow another two seconds for driver teardown and one for
   // scheduling. callerTimeout can still force an earlier outer kill to exercise session ownership.
-  function drive(command, keys, { timeout = 25, callerTimeout = (keys.length + 1) * timeout * 1000 + 3000 } = {}) {
+  function drive(command, keys, { timeout = 25, callerTimeout = (keys.length + 1) * timeout * 1000 + 3000, readyFile = null, startupTimeout = 10000 } = {}) {
     const before = digest();
     const script = `export OPS_TEST_STUBS=${q(stubs)}; source ${q(join(OPS, 'agents.zsh'))}; ${command}`;
-    const r = spawnExited('python3', [join(ROOT, 'tests/helpers/help-pty.py'), JSON.stringify({ script, keys, log, timeout })], {
-      cwd: repo, encoding: 'utf8', timeout: callerTimeout, env: hermeticEnv({ OPEN_VIEW_SESSIONS: sessions, HOME: base, TMPDIR: join(base, 'tmp'),
+    const driverArgs = [join(ROOT, 'tests/helpers/help-pty.py'), JSON.stringify({ script, keys, log, timeout })];
+    const options = {
+      cwd: repo, encoding: 'utf8', env: hermeticEnv({ OPEN_VIEW_SESSIONS: sessions, HOME: base, TMPDIR: join(base, 'tmp'),
         ORBIT_MAIN: repo, ORBIT_BASE: 'main', ORBIT_BACKLOG_CLI: '', ORBIT_OPS: OPS,
         TERM: 'xterm-256color', SHELL: '/bin/zsh', NO_COLOR: '1', FZF_DEFAULT_OPTS: '', FZF_DEFAULT_OPTS_FILE: '' }),
-    });
+    };
+    let r;
+    if (!readyFile) {
+      r = spawnExited('python3', driverArgs, { ...options, timeout: callerTimeout });
+    } else {
+      // Keep synchronous callers, but observe the atomically published identity before arming cancellation.
+      // Session ownership cleanup remains with terminalFixture, even when the caller kills the driver.
+      const orchestrator = `
+        const { spawn } = require('node:child_process');
+        const { existsSync } = require('node:fs');
+        const [readyFile, startupTimeout, callerTimeout, args] = process.argv.slice(1);
+        (async () => {
+          const child = spawn('python3', JSON.parse(args), { stdio: ['ignore', 'pipe', 'pipe'] });
+          let stdout = '', stderr = '', ended = false;
+          child.stdout.on('data', data => { stdout += data; });
+          child.stderr.on('data', data => { stderr += data; });
+          const closed = new Promise((resolve, reject) => {
+            child.on('error', reject);
+            child.on('close', code => { ended = true; resolve(code); });
+          });
+          const ready = await new Promise(resolve => {
+            const deadline = Date.now() + Number(startupTimeout);
+            const check = () => {
+              if (existsSync(readyFile)) resolve(true);
+              else if (ended || Date.now() >= deadline) resolve(false);
+              else setTimeout(check, 10);
+            };
+            check();
+          });
+          let timer, killedByCaller = false;
+          if (!ready) {
+            child.kill('SIGKILL');
+            stderr += 'PTY startup failed: preview writer not ready: ' + readyFile + '\\n';
+          } else {
+            timer = setTimeout(() => {
+              killedByCaller = true;
+              child.kill('SIGKILL');
+            }, Number(callerTimeout));
+          }
+          const code = await closed;
+          clearTimeout(timer);
+          process.stdout.write(stdout);
+          process.stderr.write(stderr);
+          if (killedByCaller) process.stderr.write('PTY caller timeout after preview writer readiness\\n');
+          process.exitCode = !ready || killedByCaller ? 1 : (code ?? 1);
+        })().catch(error => { console.error(error); process.exitCode = 1; });
+      `;
+      r = spawnExited(process.execPath, ['-e', orchestrator, readyFile, String(startupTimeout), String(callerTimeout), JSON.stringify(driverArgs)], {
+        ...options, timeout: startupTimeout + callerTimeout + 10000,
+      });
+    }
     assert.equal(digest(), before, 'picker wrote to the repository');
     if (r.status === 0) assert.ok(!readdirSync(join(base, 'tmp')).some(f => f.startsWith('ops-help.')), 'help cache removed');
     return { ...r, snapshots: existsSync(log) ? read(log).trim().split('\n').map(JSON.parse) : [] };
@@ -368,9 +419,10 @@ if os.fork() == 0:
 print('WRITER_STARTED')
 `;
 
-function helpTeardownCase(t) {
+function helpTeardownCase(t, { blockWriter = false } = {}) {
   const control = mkdtempSync(join(tmpdir(), 'help-pty-control-'));
-  writeFileSync(join(control, 'writer.py'), HELP_WRITER);
+  writeFileSync(join(control, 'writer.py'), HELP_WRITER.replace('if os.fork() == 0:',
+    `${blockWriter ? "while not (control / 'start').exists(): time.sleep(0.01)\n" : ''}if os.fork() == 0:`));
   const hooks = [];
   const sentinel = spawn('/bin/sleep', ['60'], { stdio: 'ignore' });
   let writer = null;
@@ -409,7 +461,7 @@ function helpTeardownCase(t) {
     assert.equal(sentinel.exitCode, null, 'the unrelated sentinel survived');
     assert.ok(alive(sentinel.pid));
   };
-  return { fx, hooks, identity, teardown };
+  return { fx, control, hooks, identity, teardown };
 }
 
 test('help PTY teardown: a preview writer in its own group is ended before scratch deletion after an ordinary return', { skip: NO_ZSH || NO_FZF }, t => {
@@ -429,9 +481,17 @@ test('help PTY teardown: a preview writer in its own group is ended before scrat
 
 test('help PTY teardown: a preview writer in its own group is ended before scratch deletion after the caller kills the driver', { skip: NO_ZSH || NO_FZF }, t => {
   const c = helpTeardownCase(t);
-  assert.throws(() => c.fx.run('_ops_help __update__', [], { callerTimeout: 6000 }), { name: 'AssertionError' });
+  assert.throws(() => c.fx.run('_ops_help __update__', [], { callerTimeout: 100, readyFile: join(c.control, 'writer') }), /PTY caller timeout after preview writer readiness/);
   c.identity();
   c.teardown();
+});
+
+test('help PTY teardown: missing-writer readiness fails with a startup diagnostic', { skip: NO_ZSH || NO_FZF }, t => {
+  const c = helpTeardownCase(t, { blockWriter: true });
+  assert.throws(() => c.fx.run('_ops_help __update__', [], {
+    callerTimeout: 100, readyFile: join(c.control, 'writer'), startupTimeout: 1000,
+  }), /PTY startup failed: preview writer not ready/);
+  assert.equal(existsSync(join(c.control, 'writer')), false, 'the unopened handshake prevents readiness');
 });
 
 test('help PTY teardown: a driver that exits before fzf starts leaves nothing to reap and does not fail', { skip: NO_ZSH }, t => {
