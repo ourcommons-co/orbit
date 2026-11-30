@@ -78,6 +78,7 @@ and report it, not retry through a different tool.
 For the operator running daily work:
 
 - [AGENT-REFERENCE.md](AGENT-REFERENCE.md) — how Orbit's flows connect and the request → command table, for an agent that needs a point of call.
+- [TOOLS.md](TOOLS.md) — 3rd-party tool manifest (`tools.json`), provenance-aware `orbit tools` upgrades, GitHub Actions upstream watcher, and safety guards.
 - [OPS-MENU.md](OPS-MENU.md) — the menu, key bindings, dispatch, inspection and recovery.
   Start with [Daily work](OPS-MENU.md#daily-work) and [Recovery](OPS-MENU.md#recovery).
   Inspect [BACKLOG](OPS-MENU.md#backlog-the-backlog-in-six-lenses),

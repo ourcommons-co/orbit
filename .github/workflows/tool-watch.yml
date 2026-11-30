@@ -1,0 +1,52 @@
+name: tool-watch
+# Polls public upstream release APIs (Homebrew, npm, GitHub Releases) every 6 hours on free ubuntu-latest
+# and maintains a single rolling pull request updating tools.json. Merging it lets version.yml cut a new
+# Orbit tag so every Orbit instance sees the update through UPDATE Orbit / orbit maintain auto-update.
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+concurrency:
+  group: tool-watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: check upstream tool versions
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node ops/tool_watch.mjs --write --markdown "$RUNNER_TEMP/tool-watch-pr.md" --json > "$RUNNER_TEMP/tool-watch.json"
+      - name: open or update rolling pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet tools.json; then
+            echo "tools.json is already up to date."
+            exit 0
+          fi
+          branch="chore/tool-versions"
+          title="chore(tools): update tracked 3rd-party versions"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B "$branch"
+          git add tools.json
+          git commit -m "$title"
+          git push --force origin "HEAD:refs/heads/$branch"
+          existing=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --title "$title" --body-file "$RUNNER_TEMP/tool-watch-pr.md"
+          else
+            gh pr create --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/tool-watch-pr.md"
+          fi
