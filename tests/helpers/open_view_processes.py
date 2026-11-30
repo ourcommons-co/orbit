@@ -20,18 +20,29 @@ def fork(registry_env='OPEN_VIEW_SESSIONS'):
     return pid, fd
 
 
-def snapshot():
-    # Record ps's PID: it is in its own output but exits before getsid can run.
-    reading = read_ps(None, fields=('pid', 'uid', 'stat', 'pgid', 'tty'), executable='/bin/ps')
-    if reading['state'] != 'alive':
-        raise RuntimeError(f"process snapshot is unknown: {reading['detail']}")
-    return '\n'.join(' '.join(row.values()) for row in reading['rows']), reading['query_pid']
+def snapshot(*, deadline=None):
+    # A query can lose its scheduling window while teardown still has budget.
+    # Retry only timeouts, never interpret their unknown state as absence. Each
+    # retry is a fresh census and is bounded by the caller's original deadline.
+    detail = 'teardown deadline exhausted before a process query'
+    while True:
+        remaining = 2 if deadline is None else deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError(f"process snapshot is unknown: {detail}")
+        # Record ps's PID: it is in its own output but exits before getsid can run.
+        reading = read_ps(None, fields=('pid', 'uid', 'stat', 'pgid', 'tty'),
+                          executable='/bin/ps', timeout=min(2, remaining))
+        if reading['state'] == 'alive':
+            return '\n'.join(' '.join(row.values()) for row in reading['rows']), reading['query_pid']
+        detail = reading['detail']
+        if not reading['timed_out'] or deadline is None:
+            raise RuntimeError(f"process snapshot is unknown: {detail}")
 
 
-def members(sessions):
+def members(sessions, *, deadline=None):
     # Use the real ps, never the fixture's deliberately empty ps stub. getsid is
     # portable; macOS ps's "sess" column is a kernel address, not the session ID.
-    rows, query_pid = snapshot()
+    rows, query_pid = snapshot(deadline=deadline)
     found, group_sessions, terminal_sessions = [], {}, {}
     uncertain_groups, vanished = set(), []
     for row in rows.splitlines():
@@ -90,14 +101,14 @@ def end_sessions(registry):
     assert all(sid > 1 and sid != os.getsid(0) for sid in sessions), 'invalid owned PTY session'
     deadline = time.monotonic() + 5
     while True:
-        owned, raced = members(sessions)
+        owned, raced = members(sessions, deadline=deadline)
         if not owned and not raced:
             return
         assert time.monotonic() < deadline, f'owned PTY processes survived teardown: {owned}'
         for pgid in {group for _, group in owned}:
             try:
                 # Recheck session membership before signalling a recorded group.
-                if any(group == pgid for _, group in members(sessions)[0]):
+                if any(group == pgid for _, group in members(sessions, deadline=deadline)[0]):
                     os.killpg(pgid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):
                 # ESRCH is an exit race; macOS can report EPERM while reaping.
