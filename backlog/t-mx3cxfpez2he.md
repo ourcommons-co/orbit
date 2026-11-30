@@ -2,7 +2,7 @@
 id: T-MX3CXFPEZ2HE
 title: "Router: preserve exact validated build identity at authority consumers"
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,12 +13,14 @@ created: 2026-11-30
 origin: { by: agent, via: drain, drain: en-mx32l31eqgl5 }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "Launch and child comparisons preserve valid build text exactly, including surrounding spaces and long identifiers; edge tabs and unsafe or oversized versions are refused before a routed launch or child assignment. Named regressions fail before the fix and cover failed version reads without a launch."
     check:
       command: "rg -q 'launch and child build comparisons preserve validated identity' tests/router-launch-sites.test.mjs && node --test tests/router-launch-sites.test.mjs tests/router-child-request.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: regression-test
     text: "Supplemental upgrade evidence containing an unsafe or oversized build is never copied into effective activation authority, even when current.json and a matching qualified result.json agree; valid exact text remains unchanged. Failed reads and refused evidence leave persisted files unchanged."
     check:
@@ -47,6 +49,7 @@ spec:
     tier_hint: standard
   consequence: high
   complexity: ordinary
+actuals: { model: gpt-6-astra, harness: codex, session: 01a22d07-4fbf-78a1-8579-9457e195bc06, usage: { input: 77446, cache_read: 1444992, output: 8261 }, context_pct: 36.2 }
 ---
 
 Preserve validated build identity at the remaining authority consumers found during BF-MWYRXBX9E8K6. This is needed by the initiative's Router correctness work. Reuse the producer's strict durable-text contract without changing the qualified identity.
@@ -60,3 +63,27 @@ Preserve validated build identity at the remaining authority consumers found dur
 Follow templates/kinds/bugfix.md: reproduce before runtime edits, state one root-cause hypothesis, and consult docs/ROUTER.md's exact-build boundary contract. Add the named launch regression to tests/router-launch-sites.test.mjs and matching child coverage to tests/router-child-request.test.mjs using their fixture activation and version probes. Include tab-prefixed output matching an otherwise qualified version, exact space preservation, 4096/4200-unit bounds, and failed probes that launch nothing. In tests/router-cli-upgrades.test.mjs, write matching current.json/result.json fixtures with invalid build text, assert no effective authority is granted and compare bytes before/after. Valid paired evidence remains exact. Run affected tests and final-head CI.
 
 Agent decision (2026-12-01, yolo): group the remaining launch and supplemental-evidence consumers in one follow-up using the producer helper. Why: they enforce the same exact-build authority contract and are outside the assigned producer fix. Alternatives: broaden the current task (rejected: its stated scope is producer validation); leave only an informal note (rejected: the initiative needs the remaining authority gaps tracked).
+
+## Reproduction and root cause
+
+Before runtime edits, on parent `0babdb5c85861f0161a06e6bdd6bf5d15e8c8ad5`, ran:
+
+```sh
+node --test --test-name-pattern='launch and child build comparisons preserve validated identity|child build comparisons preserve validated identity|supplemental upgrade authority' tests/router-launch-sites.test.mjs tests/router-child-request.test.mjs tests/router-cli-upgrades.test.mjs
+```
+
+Exit 1: 11 passed, 18 failed (including failed parent subtests). The launch accepted tab-prefixed and unsafe matching identities, the child accepted edge tabs instead of throwing and returned `fixture` for ` fixture `, and all three supplemental harnesses adopted a matching tab-prefixed stored build. The exact 4096-unit controls passed.
+
+Root-cause hypothesis, recorded before runtime edits: launch-site.mjs:70 and children.mjs:314 normalise identity before validation/comparison, while upgrade-evidence.mjs:20-23 treats equality as sufficient authority. Reusing buildIdentity at probe boundaries and requiring stored builds to pass it unchanged should reject unsafe input and preserve exact valid text. Confirm with the same failing regressions turning green and unchanged persisted evidence bytes; refute if valid spaced builds still fail downstream or invalid matching records still become effective authority. This follows docs/ROUTER.md, Boundaries and child coverage: only the exact observed build is qualified.
+
+Agent decision (2026-12-01, yolo): reuse buildIdentity for probe text and require its result to equal stored supplemental text, retaining existing fixed-launch fallback behavior. Why: stdout framing belongs only to probes, and stored authority must already be canonical. Alternatives: trim or sanitise stored identities (rejected: changes the qualified identity); introduce a separate validator (rejected: duplicates the producer contract).
+
+The hypothesis is confirmed: the identical regression command now exits 0 (29 passed). Launch probes and child request/launch revalidation use the producer helper; supplemental records must validate unchanged before becoming effective authority. Exact surrounding spaces and 4096-unit identities survive, while edge tabs, C1/bidi controls, lone surrogates and 4200-unit builds are refused. Invalid child requests and failed child launch revalidation leave parent bytes unchanged; malformed or absent supplemental files grant nothing and are not rewritten.
+
+Sibling search: inspected all `stdout.trim()` and build-identity call sites under lib/router, ops/router.mjs and ops/dispatch_headless.mjs. The remaining trims are process/branch metadata, JSON output parsing, or dispatch `cli_version` telemetry (ops/dispatch_headless.mjs:220), not activation authority consumers. Producer paths already use buildIdentity from PR #65. No additional initiative work was found.
+
+## Validation and proposed closure
+
+AC1's exact check command passed (121 tests); AC2's exact check command passed (12 tests). The focused before/after regression is retained. AC3 remains unset locally: this proposed closure is conditional on final-head CI and merge. No local full-suite run was performed. CI evidence and run attempts belong in the PR body, without an evidence-only commit.
+
+The durable lesson is enforced by the new regressions: exact build authority must reject unsafe identity before comparison and must never normalise stored supplemental text into authority.

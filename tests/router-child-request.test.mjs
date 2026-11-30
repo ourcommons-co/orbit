@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { practicalFixture, childSpec } from './helpers/practical-router.mjs';
-import { childRequest, beginChild, reconcileChild, finishChild, readParent, revokeParent, delegationBrief } from '../lib/router/children.mjs';
-import { activationFile } from '../lib/router/activation.mjs';
+import { childRequest, childRouteInput, registerParent, beginChild, reconcileChild, finishChild, readParent, revokeParent, delegationBrief } from '../lib/router/children.mjs';
+import { activationFile, writeActivation } from '../lib/router/activation.mjs';
 import { readPlan, writePlan } from '../lib/durable-plan-store.mjs';
 import { readAttempts } from '../lib/router/attempts.mjs';
 import { main as routerCommand } from '../ops/router.mjs';
@@ -65,6 +65,47 @@ test('revoked parents, unqualified builds, cycles and unaccepted inputs never gr
   assert.equal(childRequest(f.parent, childSpec({ depends_on: ['missing'] }), { env: f.env }).reasons[0].code, 'child-input-unaccepted');
   revokeParent(f.parent);
   assert.equal(childRequest(f.parent, childSpec(), { env: f.env }).reasons[0].code, 'parent-revoked');
+});
+
+test('child build comparisons preserve validated identity', async t => {
+  for (const build of [' fixture ', 'x'.repeat(4096)]) await t.test(`exact valid identity (${build.length} units)`, t => {
+    const f = practicalFixture(t), spec = childSpec();
+    f.activation.builds.claude = build;
+    f.activation.grants.boundaryQualifications.find(q => q.harness === 'claude').build = build;
+    writeActivation(f.root, { ready: true, record: f.activation }, { env: f.env });
+    const parent = registerParent({ main: f.root, dir: f.root, id: 'identity-parent', choice: readParent(f.parent).choice,
+      readOnly: true, activation: f.activation });
+    const options = { env: f.env, probe: () => ({ status: 0, stdout: build + '\n' }) };
+    assert.equal(childRouteInput(parent, spec, options).ctx.builds.claude, build);
+    assert.ok(childRequest(parent, spec, options).choice);
+    beginChild(parent, spec.key, options);
+    assert.equal(readParent(parent).children.one.state, 'launching');
+  });
+  for (const [name, build] of [['leading tab', '\tfixture'], ['trailing tab', 'fixture\t'],
+    ['C1 control', 'fixture\x85'], ['bidi', 'fixture\u202e'], ['lone surrogate', 'fixture\ud800'], ['4200 units', 'x'.repeat(4200)]]) {
+    await t.test(name, t => {
+      const f = practicalFixture(t), before = readFileSync(f.parent);
+      const options = { env: f.env, probe: () => ({ status: 0, stdout: build + '\n' }) };
+      assert.throws(() => childRequest(f.parent, childSpec(), options), /builds\.claude.*(control|4096)/);
+      assert.deepEqual(readFileSync(f.parent), before);
+      childRequest(f.parent, childSpec(), { env: f.env });
+      const reserved = readFileSync(f.parent);
+      assert.throws(() => beginChild(f.parent, 'one', options), /builds\.claude.*(control|4096)/);
+      assert.deepEqual(readFileSync(f.parent), reserved);
+      assert.deepEqual(readParent(f.parent).controller.launches, {});
+    });
+  }
+  for (const observed of [{ status: 1, stdout: 'fixture\n' }, { status: null, stdout: null },
+    { status: 0, stdout: ' fixture \n' }]) await t.test(`unqualified or failed read ${observed.status}`, t => {
+    const f = practicalFixture(t), options = { env: f.env, probe: () => observed };
+    assert.equal(childRequest(f.parent, childSpec(), options).choice, null);
+    assert.deepEqual(readParent(f.parent).children, {});
+    childRequest(f.parent, childSpec(), { env: f.env });
+    const before = readFileSync(f.parent);
+    assert.throws(() => beginChild(f.parent, 'one', options), /build changed/);
+    assert.deepEqual(readFileSync(f.parent), before);
+    assert.deepEqual(readParent(f.parent).controller.launches, {});
+  });
 });
 
 test('a native build change after reservation cannot launch the child', t => {
