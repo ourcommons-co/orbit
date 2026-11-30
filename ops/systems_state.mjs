@@ -69,7 +69,20 @@ export function maintainState(main, { env = process.env, now = Date.now() } = {}
       }
     }
   }
-  return { optedIn, enrolled, cadence, refusal, error: null };
+  const au = readJsonStrict(join(dir, 'auto-update.json'));
+  const auState = readJsonStrict(join(dir, 'auto-update-state.json'));
+  const autoUpdate = au.ok && au.value?.version === 1 && au.value.enabled
+    ? {
+        enabled: true,
+        cadence: au.value.cadence ?? null,
+        allBrew: Boolean(au.value.all_brew),
+        lastRun: auState.value?.last_run ?? null,
+        refusal: auState.value?.refusal ?? null,
+        deferred: auState.value?.deferred ?? null,
+      }
+    : null;
+
+  return { optedIn, enrolled, cadence, refusal, ...(autoUpdate ? { autoUpdate } : {}), error: null };
 }
 
 /** True when `orbit maintain` is scheduled for `main` and has no open pull refusal or error. */
@@ -293,6 +306,29 @@ export function headlessStateSummary(main, { env = process.env, now = Date.now()
   return out;
 }
 
+/** Read cached 3rd-party tools status and upgrade history strictly read-only (zero network). */
+export function toolsState({ env = process.env, now = Date.now() } = {}) {
+  const home = env.HOME || homedir();
+  const cacheFile = join(env.XDG_CACHE_HOME || join(home, '.cache'), 'orbit', 'tools-status.json');
+  const stateFile = join(home, '.local', 'state', 'orbit', 'tools', 'state.json');
+  const cached = readJsonStrict(cacheFile);
+  const state = readJsonStrict(stateFile);
+  if (cached.missing && state.missing) {
+    return { present: false, checkedAt: null, stale: false, outdatedCount: 0, blockedCount: 0, nonOrbitOutdatedBrew: 0, lastUpgrade: null };
+  }
+  const checkedMs = Date.parse(cached.value?.checkedAt || '');
+  const stale = Number.isFinite(checkedMs) && now - checkedMs > DAY_MS;
+  return {
+    present: true,
+    checkedAt: cached.value?.checkedAt ?? null,
+    stale,
+    outdatedCount: Number(cached.value?.outdatedCount) || 0,
+    blockedCount: Number(cached.value?.blockedCount) || 0,
+    nonOrbitOutdatedBrew: Array.isArray(cached.value?.nonOrbitOutdatedBrew) ? cached.value.nonOrbitOutdatedBrew.length : 0,
+    lastUpgrade: state.value?.lastUpgrade ?? null,
+  };
+}
+
 /** Collect every local systems signal in one read-only pass (zero network). */
 export function collectSystemsState(main, { env = process.env, now = Date.now(), probe = commandOfPid } = {}) {
   const cfg = main ? projectConfig(main) : null;
@@ -301,6 +337,7 @@ export function collectSystemsState(main, { env = process.env, now = Date.now(),
     capturedAt: now,
     maintain: maintainState(main, { env, now }),
     health: healthState(main, { env, now }),
+    tools: toolsState({ env, now }),
     lander: landerStateSummary(main, { env, config: cfg }),
     router: routerStateSummary(main, { env, now, config: cfg }),
     freezes: freezeStateSummary(main, { env, now }),

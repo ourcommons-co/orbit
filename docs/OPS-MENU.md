@@ -173,10 +173,18 @@ and run publication. A standalone check followed by acquiring the gate is not sa
 recovery and does not accept `--automatic`.
 
 `journal.json` in the same folder records the checkout, recovery target and phase before each operation,
-then marks that operation finished: prepared, checkout, dependencies, plugin, Codex AGENTS, input theme, adopters, health,
+then marks that operation finished: prepared, checkout, tools, dependencies, plugin, Codex AGENTS, input theme, adopters, health,
 and complete. Rollback has its own checkout, dependencies, health and rolled-back phases. Journal replacements
 are atomic and flushed to disk. `last-good.json` keeps the last healthy checkout and its predecessor; the first
 update seeds it from the initially installed checkout. An unchanged update preserves the predecessor.
+
+**Third-party tool upgrades.** Between `checkout` and `dependencies`, `orbit update` runs the `tools` phase
+([TOOLS.md](TOOLS.md)) to upgrade Orbit-managed harnesses (`claude`, `codex`, `agy`), runtimes (`node`, `python`),
+and CLIs (`supabase`, `gh`, `fzf`, `ripgrep`, `shellcheck`, `libpq`, `npm-globals`) via their detected package
+manager, skipping any version in `tools.json` `blocked` and never disrupting a running Ghostty window. Pass
+`--no-tools` or `ORBIT_TOOLS=off` to opt out, or `--all-brew` to expand Homebrew upgrades to non-Orbit formulae.
+A transient tool failure warns without rolling back a healthy Orbit checkout. If `node` changes major version,
+the `dependencies` phase forces `npm ci` before fresh-process health checks run.
 
 After activation, health checks start fresh processes for `orbit version`, `orbit config projects` and the
 `orbit chain run` usage handler (including its runtime dependencies). These are local commands, with no provider
@@ -870,15 +878,24 @@ when it dispatches; the tick keeps it current between dispatches.
 ```sh
 orbit maintain on              # opt this project in; the first one installs the machine's tick
 orbit maintain on --check      # print the scheduled job; writes nothing
-orbit maintain status [--json] # on or off, the opted-in projects and their standing refusals
-orbit maintain off             # opt this project out; the last one removes the tick
-orbit maintain off --machine   # remove the tick and every project's opt-in
-orbit maintain --tick [--no-auto-clean] [--no-scorecard] [--json] # one tick now
+orbit maintain auto-update on [--cadence 6h|daily] [--all-brew] [--check]  # opt this machine into idle auto-updates
+orbit maintain auto-update off [--check]                                   # turn machine auto-updates off
+orbit maintain status [--json] # on or off, the opted-in projects, auto-update state and standing refusals
+orbit maintain off             # opt this project out; the last one removes the tick (unless auto-update is on)
+orbit maintain off --machine   # remove the tick, every project's opt-in and auto-update
+orbit maintain --tick [--no-auto-clean] [--no-scorecard] [--no-auto-update] [--json] # one tick now
 ```
 
-`--project <directory>` names another project. The machine is off until the first `orbit maintain on`; with no tick
-installed, `--tick` does nothing. `on`, `off` and `--tick` refuse from a dev copy (AGENTS.md); `--check` and
-`status` still run. The opt-ins live in `~/.config/orbit/maintain/`.
+`--project <directory>` names another project. The machine is off until the first `orbit maintain on` or
+`orbit maintain auto-update on`; with no tick installed, `--tick` does nothing. `on`, `off`, `auto-update` and `--tick`
+refuse from a dev copy (AGENTS.md); `--check` and `status` still run. The opt-ins live in `~/.config/orbit/maintain/`.
+
+**Opt-in automatic Orbit and 3rd-party tool updates.** When `orbit maintain auto-update on` is enabled, each tick checks
+whether the configured cadence (`6h` default, or `daily`) has elapsed or Orbit's cached version check shows a newer
+eligible version tag. Before running `orbit update --automatic` (with `--all-brew` if opted in), the tick enforces
+`orbit freeze --scope update` and defers cleanly whenever any registered project has live runs, drains, or dispatches.
+Changes and new refusals are recorded once in Ops activity as `UPDATE (automatic)`, with the same 24-hour long-block
+escalation as `PULL (automatic)`. See [TOOLS.md](TOOLS.md).
 
 **Daily backlog reconcile and BAU health scorecard.** After its per-project pull loop, `orbit maintain --tick` runs at
 most one daily pass per UTC day per opted-in project (throttled by the `date` field of `<state>/health/scorecard.json`,

@@ -11,6 +11,7 @@ import { landerState } from '../plugin/lib/lander-state.mjs';
 import { pullRequests, liveRuns, strandedTasks, renderStatus, routerStatus } from '../lib/status.mjs';
 import { readActivationRecord } from '../lib/router/activation.mjs';
 import { readHealthScorecard, stateDirOf } from './health_scorecard.mjs';
+import { toolsState } from './systems_state.mjs';
 
 const unavailable = error => ({ unavailable: error.message || String(error) });
 const attempt = fn => { try { return fn(); } catch (error) { return unavailable(error); } };
@@ -137,7 +138,9 @@ export async function status(root = topLevel()) {
   })();
   const versions = await readVersions(root);
   const health = readHealthScorecard(stateDirOf(main, process.env));
-  return { prs, runs, stranded, ...(lander ? { lander } : {}), ...(router ? { router } : {}), ...(versions ? { versions } : {}), ...(health ? { health } : {}) };
+  const tools = toolsState({ env: process.env });
+  const showTools = tools.present && (tools.outdatedCount > 0 || tools.blockedCount > 0 || tools.nonOrbitOutdatedBrew > 0);
+  return { prs, runs, stranded, ...(lander ? { lander } : {}), ...(router ? { router } : {}), ...(versions ? { versions } : {}), ...(health ? { health } : {}), ...(showTools ? { tools } : {}) };
 }
 
 export async function main(argv) {

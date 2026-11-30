@@ -11,8 +11,10 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { devCopyStep } from '../lib/adopt.mjs';
-import { LONG_BLOCK_MS, pruneDeadFreezes } from '../lib/freeze.mjs';
-import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
+import { checkFreezes, describeFreeze, LONG_BLOCK_MS, pruneDeadFreezes } from '../lib/freeze.mjs';
+import { updateLiveRuns } from '../lib/update-transaction.mjs';
+import { loadProject, mainCheckout, projects as registeredProjects } from '../plugin/lib/config.mjs';
+import { installedBehind } from '../plugin/lib/installed-behind.mjs';
 import { withLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { appendActivity } from './activity.mjs';
 import { backlogOf } from './backlog_cli.mjs';
@@ -22,12 +24,21 @@ import { reconcileBacklog } from './reconcile_actuals.mjs';
 
 export const LABEL = 'org.orbit.maintain';
 export const CADENCE = 'quarter-hourly';
+export const AUTO_UPDATE_CADENCES = Object.freeze({ '6h': 6 * 3_600_000, daily: 24 * 3_600_000 });
 const UP_TO_DATE = 'already up to date';
 
 export function maintainPaths(env = process.env, home = env.HOME || homedir()) {
   const dir = join(env.XDG_CONFIG_HOME || join(home, '.config'), 'orbit', 'maintain');
-  return { dir, schedule: join(dir, 'schedule.json'), projects: join(dir, 'projects.json'), outcomes: join(dir, 'outcomes.json'),
-    lock: join(dir, 'state.lock'), activity: env.OPS_ACTIVITY_LOG || join(home, '.cache', 'ops', 'activity.log') };
+  return {
+    dir,
+    schedule: join(dir, 'schedule.json'),
+    projects: join(dir, 'projects.json'),
+    outcomes: join(dir, 'outcomes.json'),
+    autoUpdate: join(dir, 'auto-update.json'),
+    autoUpdateState: join(dir, 'auto-update-state.json'),
+    lock: join(dir, 'state.lock'),
+    activity: env.OPS_ACTIVITY_LOG || join(home, '.cache', 'ops', 'activity.log'),
+  };
 }
 
 // Missing is empty; anything else unreadable stops the tick rather than guessing which projects opted in.
@@ -39,7 +50,11 @@ function readJson(file, check, what) {
 }
 const readProjects = p => readJson(p.projects, v => Array.isArray(v.projects) && v.projects.every(x => typeof x === 'string'), 'maintenance projects')?.projects ?? [];
 const readOutcomes = p => readJson(p.outcomes, v => v.projects && typeof v.projects === 'object', 'maintenance outcomes')?.projects ?? {};
+const readAutoUpdate = p => readJson(p.autoUpdate, v => typeof v.enabled === 'boolean' && Object.hasOwn(AUTO_UPDATE_CADENCES, v.cadence), 'auto-update config');
+const readAutoUpdateState = p => readJson(p.autoUpdateState, v => typeof v === 'object', 'auto-update state') ?? { version: 1 };
 const writeProjects = (p, projects) => writeAtomic(p.projects, `${JSON.stringify({ version: 1, projects }, null, 2)}\n`);
+const writeAutoUpdate = (p, cfg) => writeAtomic(p.autoUpdate, `${JSON.stringify({ version: 1, ...cfg }, null, 2)}\n`);
+const writeAutoUpdateState = (p, state) => writeAtomic(p.autoUpdateState, `${JSON.stringify({ version: 1, ...state }, null, 2)}\n`);
 
 /** Ops' activity-log record (ops_menu.zsh _ops_run): a start line, the output and an end line, one action id. */
 function record(file, { label, rc, seconds, result, output, project, main }) {
@@ -98,7 +113,116 @@ export function cleanStaleState({ env = process.env, home = env.HOME || homedir(
   return removed;
 }
 
-export async function tick({ env = process.env, now = Date.now, limitMs = LONG_BLOCK_MS, autoClean = true, scorecard = true, reconcile = reconcileBacklog } = {}) {
+/** Run `orbit update --automatic` detached with no controlling terminal. */
+async function runAutoUpdateCommand({ allBrew = false, env, orbit = ORBIT }) {
+  const childEnv = Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith('ORBIT_') && !k.startsWith('CHAIN_')));
+  for (const k of ['ORBIT_BREW', 'ORBIT_NPM', 'ORBIT_CLAUDE', 'ORBIT_CODEX', 'ORBIT_AGY', 'ORBIT_GHOSTTY_RUNNING', 'ORBIT_GHOSTTY_APP', 'ORBIT_TOOLS', 'ORBIT_OSACOMPILE', 'ORBIT_DECK_APP', 'ORBIT_TMUTIL', 'ORBIT_ALLOW_DEV_COPY']) {
+    if (env[k] !== undefined) childEnv[k] = env[k];
+  }
+  Object.assign(childEnv, { ORBIT_HOME: orbit, OPS_PROGRESS_TTY: '/dev/null' });
+  const args = [join(orbit, 'ops', 'update.mjs'), '--automatic', ...(allBrew ? ['--all-brew'] : [])];
+  const t0 = Date.now();
+  const child = spawn(process.execPath, args, { cwd: env.HOME || homedir(), env: childEnv, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  child.stdout.on('data', c => { output += c; });
+  child.stderr.on('data', c => { output += c; });
+  const rc = await new Promise(done => {
+    child.once('error', e => { output += `${e.message}\n`; done(127); });
+    child.once('close', code => done(code ?? 1));
+  });
+  const changed = output.split('\n').some(line => /^\s+set\s+/.test(line));
+  const summaryLine = output.split('\n').map(l => l.trim()).filter(Boolean).find(l => /^(FAIL|set|warn)\s+/.test(l));
+  const result = rc === 0 ? (changed ? (summaryLine || 'updated') : UP_TO_DATE) : (summaryLine || `update failed: exit ${rc}`);
+  return { rc, changed, result, output, seconds: Math.floor((Date.now() - t0) / 1000) };
+}
+
+/** Check for live work across registered projects (runs/programs/dispatches/drains). */
+function detectLiveWork(mains) {
+  return updateLiveRuns(mains);
+}
+
+async function runAutoUpdatePhase({ p, env, home, now, limitMs, runUpdate, checkLive }) {
+  const cfg = readAutoUpdate(p);
+  if (!cfg?.enabled) return null;
+  const state = readAutoUpdateState(p);
+  const intervalMs = AUTO_UPDATE_CADENCES[cfg.cadence] || AUTO_UPDATE_CADENCES['6h'];
+  const lastMs = Date.parse(state.last_run || '');
+  const elapsed = !Number.isFinite(lastMs) || now() - lastMs >= intervalMs;
+  const behind = installedBehind({ cachedOnly: true, env, home, now: now() });
+  const orbitBehind = Number.isInteger(behind?.behind) && behind.behind > 0 && !behind.blocked;
+  if (!elapsed && !orbitBehind) {
+    return { enabled: true, ran: false, skipped: 'not-due', next_due: new Date(lastMs + intervalMs).toISOString() };
+  }
+
+  const recordOutcome = ({ rc, changed, result, output = '', seconds = 0, deferred = false }) => {
+    let recorded = null;
+    withLock(p.lock, () => {
+      const cur = readAutoUpdateState(p);
+      const last = cur.refusal;
+      const next = { ...cur };
+      if (deferred) {
+        next.deferred = { reason: result, at: new Date(now()).toISOString() };
+        writeAutoUpdateState(p, next);
+        return;
+      }
+      delete next.deferred;
+      if (rc === 0) {
+        delete next.refusal;
+        next.last_run = new Date(now()).toISOString();
+        next.last_rc = 0;
+        next.last_result = result;
+        if (changed) recorded = 'updated';
+      } else {
+        next.last_rc = rc;
+        next.last_result = result;
+        if (last?.result !== result) {
+          next.refusal = { result, since: new Date(now()).toISOString(), noticed: false };
+          recorded = 'refused';
+        } else if (!last.noticed && now() - Date.parse(last.since) > limitMs) {
+          next.refusal = { ...last, noticed: true };
+          recorded = 'long-block';
+        }
+      }
+      if (recorded) {
+        const hours = last ? Math.floor((now() - Date.parse(last.since)) / 3_600_000) : 0;
+        record(p.activity, {
+          label: 'UPDATE (automatic)',
+          rc,
+          seconds,
+          output,
+          project: 'orbit',
+          main: ORBIT,
+          result: recorded === 'long-block' ? `long block (${hours}h): ${result}` : result,
+        });
+      }
+      writeAutoUpdateState(p, next);
+    });
+    return recorded;
+  };
+
+  const frozen = checkFreezes({ scope: 'update', allProjects: true, home, mode: 'automatic', now: now(), limitMs });
+  if (frozen.blocked) {
+    const reason = [...frozen.blocks.map(describeFreeze), ...frozen.notices].join('; ');
+    const recorded = recordOutcome({ rc: 1, changed: false, result: reason });
+    return { enabled: true, ran: false, blocked: true, result: reason, recorded };
+  }
+
+  const allMains = registeredProjects(env, home);
+  const live = checkLive ? checkLive(allMains, env) : detectLiveWork(allMains);
+  if (live.length) {
+    const reason = `deferred: live work (${live.slice(0, 3).join('; ')})`;
+    recordOutcome({ rc: 0, changed: false, result: reason, deferred: true });
+    return { enabled: true, ran: false, deferred: true, result: reason, live };
+  }
+
+  const exec = runUpdate
+    ? await runUpdate({ allBrew: Boolean(cfg.all_brew), env, orbit: ORBIT })
+    : await runAutoUpdateCommand({ allBrew: Boolean(cfg.all_brew), env, orbit: ORBIT });
+  const recorded = recordOutcome(exec);
+  return { enabled: true, ran: true, rc: exec.rc, changed: Boolean(exec.changed), result: exec.result, recorded };
+}
+
+export async function tick({ env = process.env, now = Date.now, limitMs = LONG_BLOCK_MS, autoClean = true, scorecard = true, autoUpdate = true, reconcile = reconcileBacklog, runUpdate, checkLive } = {}) {
   const p = maintainPaths(env);
   if (!readScheduleState(p.schedule, 'maintenance schedule')) return { opted_in: false, projects: [] };
   const home = env.HOME || homedir();
@@ -171,7 +295,15 @@ export async function tick({ env = process.env, now = Date.now, limitMs = LONG_B
       }
     }
   }
-  return { opted_in: true, projects: rows, pruned_freezes: prunedFreezes, cleaned_state: cleanedState, scorecards };
+  const autoUpdateResult = autoUpdate ? await runAutoUpdatePhase({ p, env, home, now, limitMs, runUpdate, checkLive }) : null;
+  return {
+    opted_in: true,
+    projects: rows,
+    pruned_freezes: prunedFreezes,
+    cleaned_state: cleanedState,
+    scorecards,
+    ...(autoUpdateResult ? { auto_update: autoUpdateResult } : {}),
+  };
 }
 
 function schedule(cadence, { check, env, platform }) {
@@ -183,17 +315,27 @@ function schedule(cadence, { check, env, platform }) {
     lockFile: platform === 'linux' ? join(home, '.cache', 'orbit', 'einstein-crontab.lock') : join(p.dir, 'schedule.lock') }, { env, platform });
 }
 
-const USAGE = 'usage: orbit maintain on [--project <dir>] [--check] | off [--project <dir> | --machine] [--check] | status [--json] | --tick [--no-auto-clean] [--no-scorecard] [--json]';
+const USAGE = 'usage: orbit maintain on [--project <dir>] [--check] | off [--project <dir> | --machine] [--check] | auto-update on [--cadence 6h|daily] [--all-brew] [--check] | auto-update off [--check] | status [--json] | --tick [--no-auto-clean] [--no-scorecard] [--no-auto-update] [--json]';
 
 export async function main(argv = process.argv.slice(2), { env = process.env, platform = process.platform } = {}) {
   let o, verb, rest;
   try {
     ({ values: o, positionals: [verb, ...rest] } = parseArgs({ args: argv, allowPositionals: true, options: {
       tick: { type: 'boolean' }, project: { type: 'string' }, machine: { type: 'boolean' }, check: { type: 'boolean' }, json: { type: 'boolean' },
-      'no-auto-clean': { type: 'boolean' }, 'no-scorecard': { type: 'boolean' } } }));
-    if (rest.length || (o.tick ? verb : !['on', 'off', 'status'].includes(verb)) || (o.machine && (o.project || verb !== 'off'))
+      cadence: { type: 'string' }, 'all-brew': { type: 'boolean' },
+      'no-auto-clean': { type: 'boolean' }, 'no-scorecard': { type: 'boolean' }, 'no-auto-update': { type: 'boolean' } } }));
+    const isAutoUpdate = verb === 'auto-update';
+    const sub = isAutoUpdate ? rest[0] : null;
+    if (isAutoUpdate) {
+      if (rest.length !== 1 || !['on', 'off'].includes(sub) || o.tick || o.project || o.machine || o.json || o['no-auto-clean'] || o['no-scorecard'] || o['no-auto-update']) throw new Error('bad arguments');
+      if (sub === 'off' && (o.cadence || o['all-brew'])) throw new Error('bad arguments');
+      if (o.cadence && !Object.hasOwn(AUTO_UPDATE_CADENCES, o.cadence)) throw new Error('bad arguments');
+    } else if (rest.length || (o.tick ? verb : !['on', 'off', 'status'].includes(verb)) || (o.machine && (o.project || verb !== 'off'))
       || (o.project && !['on', 'off'].includes(verb)) || (o.check && !['on', 'off'].includes(verb))
-      || (o['no-auto-clean'] && !o.tick) || (o['no-scorecard'] && !o.tick)) throw new Error('bad arguments');
+      || o.cadence || o['all-brew']
+      || (o['no-auto-clean'] && !o.tick) || (o['no-scorecard'] && !o.tick) || (o['no-auto-update'] && !o.tick)) {
+      throw new Error('bad arguments');
+    }
   } catch { console.error(USAGE); return 64; }
   const home = env.HOME || homedir(), p = maintainPaths(env);
   try {
@@ -202,23 +344,60 @@ export async function main(argv = process.argv.slice(2), { env = process.env, pl
       if (refused) { console.error(`maintain: ${refused.detail}`); return 1; }
     }
     if (o.tick) {
-      const result = await tick({ env, autoClean: !o['no-auto-clean'], scorecard: !o['no-scorecard'] });
+      const result = await tick({ env, autoClean: !o['no-auto-clean'], scorecard: !o['no-scorecard'], autoUpdate: !o['no-auto-update'] });
       if (o.json) console.log(JSON.stringify(result, null, 2));
       else if (!result.opted_in) console.log('maintain: this machine has not opted in (orbit maintain on); nothing to do');
-      else for (const r of result.projects) console.log(`${r.main}: ${r.result}`);
+      else {
+        for (const r of result.projects) console.log(`${r.main}: ${r.result}`);
+        if (result.auto_update) console.log(`auto-update: ${result.auto_update.result || result.auto_update.skipped}`);
+      }
       return 0;
     }
     if (verb === 'status') {
       const state = readScheduleState(p.schedule, 'maintenance schedule');
-      const result = { opted_in: !!state, cadence: state?.cadence ?? null, projects: readProjects(p), refusals: readOutcomes(p) };
+      const auCfg = readAutoUpdate(p);
+      const auState = readAutoUpdateState(p);
+      const result = {
+        opted_in: !!state,
+        cadence: state?.cadence ?? null,
+        projects: readProjects(p),
+        refusals: readOutcomes(p),
+        auto_update: auCfg?.enabled
+          ? { enabled: true, cadence: auCfg.cadence, all_brew: Boolean(auCfg.all_brew), last_run: auState.last_run ?? null, last_result: auState.last_result ?? null, refusal: auState.refusal ?? null, deferred: auState.deferred ?? null }
+          : { enabled: false },
+      };
       if (o.json) console.log(JSON.stringify(result, null, 2));
       else {
         console.log(state ? `maintenance tick: on, ${state.cadence}` : 'maintenance tick: off');
         for (const m of result.projects) console.log(`  ${m}${result.refusals[m] ? `: ${result.refusals[m].result} since ${result.refusals[m].since}` : ''}`);
+        if (result.auto_update.enabled) {
+          const extra = result.auto_update.refusal ? `; refused: ${result.auto_update.refusal.result}` : result.auto_update.deferred ? `; ${result.auto_update.deferred.reason}` : '';
+          console.log(`auto-update: on, ${result.auto_update.cadence}${result.auto_update.all_brew ? ' (--all-brew)' : ''}${extra}`);
+        } else {
+          console.log('auto-update: off');
+        }
       }
       return 0;
     }
     if (!['darwin', 'linux'].includes(platform)) throw new Error('the maintenance tick requires macOS or Linux');
+    if (verb === 'auto-update') {
+      const sub = rest[0];
+      const listed = readProjects(p);
+      if (sub === 'on') {
+        const cfg = { enabled: true, cadence: o.cadence || '6h', all_brew: Boolean(o['all-brew']) };
+        const result = schedule(CADENCE, { check: o.check, env, platform });
+        if (!o.check) withLock(p.lock, () => writeAutoUpdate(p, cfg));
+        console.log(JSON.stringify({ ...result, auto_update: cfg, projects: listed }));
+        return 0;
+      }
+      const result = listed.length ? { cadence: CADENCE, check: !!o.check } : schedule('off', { check: o.check, env, platform });
+      if (!o.check) withLock(p.lock, () => {
+        rmSync(p.autoUpdate, { force: true });
+        rmSync(p.autoUpdateState, { force: true });
+      });
+      console.log(JSON.stringify({ ...result, auto_update: { enabled: false }, projects: listed }));
+      return 0;
+    }
     const project = o.machine ? null : mainCheckout(resolve(o.project ?? process.cwd()));
     if (!o.machine && !project) throw new Error('run inside a git project, or give --project <dir> or --machine');
     const listed = readProjects(p);
@@ -231,10 +410,12 @@ export async function main(argv = process.argv.slice(2), { env = process.env, pl
       return 0;
     }
     const projects = o.machine ? [] : listed.filter(m => m !== project);
-    const result = projects.length ? { cadence: CADENCE, check: !!o.check } : schedule('off', { check: o.check, env, platform });
+    const keepForAutoUpdate = !o.machine && Boolean(readAutoUpdate(p)?.enabled);
+    const result = (projects.length || keepForAutoUpdate) ? { cadence: CADENCE, check: !!o.check } : schedule('off', { check: o.check, env, platform });
     if (!o.check) withLock(p.lock, () => {
       if (projects.length) writeProjects(p, readProjects(p).filter(m => m !== project));
       else { rmSync(p.projects, { force: true }); rmSync(p.outcomes, { force: true }); }
+      if (o.machine) { rmSync(p.autoUpdate, { force: true }); rmSync(p.autoUpdateState, { force: true }); }
     });
     console.log(JSON.stringify({ ...result, projects }));
     return 0;
