@@ -61,7 +61,7 @@ execution limits, not queue deadlines or monthly budgets. See the [October cost 
 
 (tests/ci-macos-placement.test.mjs pins the hosted `macos-latest` placement and evaluates both job conditions over every event.)
 
-Ubuntu setup suspends needrestart during the apt install because the apparmor upgrade on the hosted ubuntu-24.04 image makes it restart php8.3-fpm, which times out after 90 s; nothing the suite uses is restarted, and the step reloads the bwrap profile itself.
+Ubuntu CI runs on ubuntu-26.04 while keeping the Ubuntu job names unchanged. Setup suspends needrestart during the apt install to avoid unrelated service restart timeouts; nothing the suite uses is restarted. The step discovers bwrap-userns-restrict in the installed apparmor and apparmor-profiles package inventories, logs its path, and reloads it. A missing profile or a failed reload fails setup; the same discovery supports the older extra-profiles location.
 A main push without verified reuse or merge group runs scope, all six Ubuntu shards and `test-macos-subset`, then `ci-ok`:
 nine executed jobs in total, at most seven at once (eight and six if `MACOS_ON_LANDING` is set to `'false'`).
 Ubuntu shard 1 keeps the named scan, adopt and propagation acceptance

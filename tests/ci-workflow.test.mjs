@@ -339,7 +339,7 @@ test('CH-MV7I005ZYOSR: Ubuntu shards cover every index and the full macOS run ta
   assert.equal(job.needs, 'scope');
   assert.equal(job.if, "(github.event_name == 'push' || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.scope.outputs.fall_open != 'false')) && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.proven != 'true'");
   assert.equal(job['runs-on'], '${{ matrix.runner }}');
-  assert.ok(job.strategy.matrix.include.every((e) => e.runner === 'ubuntu-24.04'), 'every Ubuntu shard pins its image');
+  assert.ok(job.strategy.matrix.include.every((e) => e.runner === 'ubuntu-26.04'), 'every Ubuntu shard runs on the newer image');
   const entries = job.strategy.matrix.include;
   assert.ok(entries, 'explicit matrix entries avoid multiplying macOS across Ubuntu shards');
   const ubuntu = entries.filter((e) => e.os === 'ubuntu-latest');
@@ -553,17 +553,79 @@ test('a custom runner must prove macOS before checking out PR code', (t) => {
   }
 });
 
+test('the Linux confinement step loads bwrap-userns-restrict from either location and fails setup when neither exists', async (t) => {
+  const oldPath = '/usr/share/apparmor/extra-profiles/bwrap-userns-restrict';
+  const newPath = '/etc/apparmor.d/bwrap-userns-restrict';
+  for (const jobName of ['prescreen', 'test']) {
+    const step = wf.jobs[jobName].steps.find(s => s.name === 'install Linux encoder confinement runtime');
+    assert.ok(!step['continue-on-error'], 'confinement setup cannot be skipped');
+    for (const [present, parserFails] of [[oldPath, false], [newPath, false], [null, false], [newPath, true]]) {
+      await t.test(`${jobName}: ${present ?? 'neither'}${parserFails ? ' (reload fails)' : ''}`, () => {
+        const dir = mkdtempSync(join(tmpdir(), 'orbit-ci-profile-'));
+        t.after(() => rmSync(dir, { recursive: true, force: true }));
+        const rooted = path => join(dir, path);
+        if (present) {
+          mkdirSync(join(rooted(present), '..'), { recursive: true });
+          writeFileSync(rooted(present), '# packaged profile fixture\n');
+        }
+        const log = join(dir, 'parser.log');
+        const stub = (name, script) => writeFileSync(join(dir, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+        stub('sudo', 'exec "$@"');
+        stub('apt-get', 'exit 0');
+        stub('rg', 'exit 0');
+        stub('dpkg-query', 'printf "%s\\n" "$PROFILE_INVENTORY"');
+        stub('apparmor_parser', 'printf "%s\\n" "$@" > "$PARSER_LOG"; test "$1" = -r && test -f "$2" && test "$PARSER_FAILS" != true');
+        // Relocate only filesystem paths; execute the workflow's actual selection and reload logic.
+        const script = step.run.replaceAll(oldPath, rooted(oldPath)).replaceAll(newPath, rooted(newPath));
+        const result = spawnExited('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
+          encoding: 'utf8', env: { ...withoutOrbitEnv(), HOME: dir, PATH: `${dir}:/usr/bin:/bin`,
+            PROFILE_INVENTORY: [rooted(newPath), rooted(oldPath)].join('\n'), PARSER_LOG: log, PARSER_FAILS: String(parserFails) },
+        });
+        if (present && !parserFails) {
+          assert.equal(result.status, 0, result.stdout + result.stderr);
+          assert.equal(readFileSync(log, 'utf8'), `-r\n${rooted(present)}\n`);
+        } else {
+          assert.notEqual(result.status, 0, 'missing profiles and reload failures must fail setup');
+          if (!present) {
+            assert.match(result.stderr, /No packaged bwrap-userns-restrict profile found/);
+            assert.ok(!existsSync(log), 'do not ask the parser to load a missing profile');
+          }
+        }
+      });
+    }
+  }
+});
+
+test('the Linux CI bwrap child is confined and denied mount capabilities', {
+  skip: process.platform !== 'linux' || process.env.GITHUB_ACTIONS !== 'true'
+    ? 'requires the Linux CI AppArmor runtime' : false,
+}, () => {
+  const result = spawnExited('/usr/bin/bwrap', [
+    '--unshare-all', '--die-with-parent', '--ro-bind', '/', '/', '--proc', '/proc', '--dev', '/dev',
+    '--tmpfs', '/tmp', '--cap-add', 'ALL', '--', '/usr/bin/python3', '-c', `
+import ctypes, errno
+from pathlib import Path
+profile = Path('/proc/self/attr/current').read_text()
+assert 'unpriv_bwrap' in profile and '(enforce)' in profile, profile
+libc = ctypes.CDLL(None, use_errno=True)
+result = libc.mount(b'none', b'/tmp', b'tmpfs', 0, None)
+assert result == -1 and ctypes.get_errno() == errno.EPERM, (result, ctypes.get_errno())
+print('bwrap child profile enforced; mount capability denied')
+`], { encoding: 'utf8', env: withoutOrbitEnv(), timeout: 30_000 });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /mount capability denied/);
+});
+
 test('CH-MVBT0995Y5FA: Ubuntu suspends needrestart without changing confinement setup', (t) => {
   const install = wf.jobs.test.steps.find(s => s.name === 'install Linux encoder confinement runtime');
   assert.ok(install, 'all Ubuntu shards install the confinement runtime');
   assert.equal(install.if, "matrix.os == 'ubuntu-latest'");
   const commands = install.run.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
-  assert.deepEqual(commands, [
+  assert.deepEqual(commands.slice(0, 2), [
     'sudo apt-get update',
-    'sudo env NEEDRESTART_SUSPEND=1 apt-get install -y bubblewrap python3-venv apparmor-profiles shellcheck zsh ripgrep',
-    'sudo apparmor_parser -r /usr/share/apparmor/extra-profiles/bwrap-userns-restrict',
-    'rg --version',
-  ], 'suspension reaches apt through sudo; packages and update/install/profile-reload order stay intact');
+    'sudo env NEEDRESTART_SUSPEND=1 apt-get install -y bubblewrap python3-venv apparmor apparmor-profiles shellcheck zsh ripgrep',
+  ], 'suspension reaches apt through sudo before profile discovery and reload');
+  assert.deepEqual(commands.slice(-2), ['sudo apparmor_parser -r "$profile"', 'rg --version']);
   assert.ok(!install['continue-on-error'], 'missing dependencies fail setup');
   const setupIndex = wf.jobs.test.steps.indexOf(install);
   const auditIndex = wf.jobs.test.steps.findIndex(s => s.name === 'acceptance evidence');

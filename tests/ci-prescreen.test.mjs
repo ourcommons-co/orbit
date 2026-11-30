@@ -77,7 +77,7 @@ test('the floor is the ten named tests, and each exists', () => {
 test('one pre-screen job, on a pull request alone, on one Ubuntu runner, within a bound the budget fits', () => {
   assert.equal(job.if, "github.event_name == 'pull_request' && needs.scope.outputs.backlog_only != 'true' && needs.scope.outputs.fall_open == 'false'");
   assert.equal(job.needs, 'scope');
-  assert.equal(job['runs-on'], 'ubuntu-24.04');
+  assert.equal(job['runs-on'], 'ubuntu-26.04');
   assert.equal(job['timeout-minutes'], 25);
   assert.ok(PRESCREEN_BUDGET_MS * 1.15 + 64_000 < job['timeout-minutes'] * 60_000, 'a selection at the budget, 15% slow, with the 64 s of setup #1165 measured');
   assert.ok(!job.strategy, 'one runner');

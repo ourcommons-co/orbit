@@ -43,6 +43,8 @@ if (args.slice(2).includes('ripgrep') && process.env.INSTALL_MODE !== 'missing')
   fs.symlinkSync(path.join(dir, 'package-rg'), path.join(dir, 'bin/rg'));
 }
 `);
+  writeFileSync(join(dir, 'bwrap-userns-restrict'), '# fixture profile\n');
+  executable(join(bin, 'dpkg-query'), '#!/bin/sh\nprintf "%s/bwrap-userns-restrict\\n" "$FIXTURE_DIR"\n');
   executable(join(bin, 'apparmor_parser'), '#!/bin/sh\nprintf "profile-reload\\n" >> "$FIXTURE_DIR/setup.log"\n');
   // A package payload for just the rg operations under test. grep performs the real fixed-string lookup;
   // neither setup nor the acceptance runner nor the resulting criterion outcome is stubbed.
@@ -127,7 +129,7 @@ test('Ubuntu setup makes an rg documentation criterion pass when the initial PAT
   assert.equal(after.record.disposition, 'accepted');
   assert.deepEqual(readFileSync(join(f.dir, 'setup.log'), 'utf8').trim().split('\n'), [
     JSON.stringify({ args: ['update'], needrestart: null }),
-    JSON.stringify({ args: ['install', '-y', 'bubblewrap', 'python3-venv', 'apparmor-profiles', 'shellcheck', 'zsh', 'ripgrep'], needrestart: '1' }),
+    JSON.stringify({ args: ['install', '-y', 'bubblewrap', 'python3-venv', 'apparmor', 'apparmor-profiles', 'shellcheck', 'zsh', 'ripgrep'], needrestart: '1' }),
     'profile-reload',
   ]);
   // The package payload must actually check the file, never manufacture a passing criterion.
