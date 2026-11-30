@@ -12,8 +12,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-if (!process.env.ORBIT_DISPATCH_RUN || !process.env.ORBIT_STATE_DIR) process.exit(0);
-const ADAPTER = join("lib", "inbox.mjs");
+const isDispatch = Boolean(process.env.ORBIT_DISPATCH_RUN && process.env.ORBIT_STATE_DIR);
+const isPm = process.env.ORBIT_SESSION_ROLE === "pm" && Boolean(process.env.ORBIT_MAIN);
+if (!isDispatch && !isPm) process.exit(0);
+const ADAPTER = isPm ? join("ops", "pm_mint.mjs") : join("lib", "inbox.mjs");
 try {
   let payload;
   try { payload = JSON.parse(readFileSync(0, "utf8") || "null"); } catch { process.exit(0); }
@@ -24,6 +26,19 @@ try {
     try { file = installedCopies().map((c) => join(c, ADAPTER)).find((p) => existsSync(p)) ?? null; } catch { /* none */ }
   }
   if (!file) process.exit(0);
+  if (isPm) {
+    const { consumePmNotices, formatPmNotices } = await import(pathToFileURL(file).href);
+    const notices = consumePmNotices(process.env.ORBIT_MAIN, { session: payload?.session_id || "pm" });
+    const text = formatPmNotices(notices);
+    if (text) {
+      const event = payload?.hook_event_name || "PostToolUse";
+      const out = event === "Stop"
+        ? { decision: "block", reason: text }
+        : { hookSpecificOutput: { hookEventName: event, additionalContext: text } };
+      process.stdout.write(`${JSON.stringify(out)}\n`);
+    }
+    process.exit(0);
+  }
   const { handleInboxHook } = await import(pathToFileURL(file).href);
   const out = handleInboxHook(payload);
   if (out?.error) process.stderr.write(`inbox-delivery: ${out.error}\n`);

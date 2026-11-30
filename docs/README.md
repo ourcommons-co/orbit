@@ -77,6 +77,7 @@ and report it, not retry through a different tool.
 
 For the operator running daily work:
 
+- [PM.md](PM.md) — `orbit pm`: the temporal Project Manager front door across Claude, Codex and Antigravity, pure-code status/health/info, cross-harness PM guardrails, and async background task/initiative minting.
 - [AGENT-REFERENCE.md](AGENT-REFERENCE.md) — how Orbit's flows connect and the request → command table, for an agent that needs a point of call.
 - [OPS-MENU.md](OPS-MENU.md) — the menu, key bindings, dispatch, inspection and recovery.
   Start with [Daily work](OPS-MENU.md#daily-work) and [Recovery](OPS-MENU.md#recovery).

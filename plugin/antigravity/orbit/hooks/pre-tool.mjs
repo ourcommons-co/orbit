@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { copyHolding, installedCopies, resolvePath } from '../../../lib/installed.mjs';
 import { context, judge } from '../../../lib/rule-guard.mjs';
+import { judgePm, PM_READ_TOOLS } from '../../../lib/pm-guard.mjs';
 import { claudePid } from '../../../lib/worktree-owner.mjs';
 import { CONFIG_FILE, mainCheckout } from '../../../lib/config.mjs';
 import { evaluateCodexCommand, evaluateCodexFileEdit } from '../../../../lib/router/codex-controls.mjs';
@@ -28,7 +29,22 @@ const session = input.conversationId || 'antigravity';
 
 const WRITE_TOOLS = new Set(['write_file', 'write_to_file']);
 const EDIT_TOOLS = new Set(['write_file', 'edit_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']);
-const targetPath = (a) => a.Path || a.TargetFile || a.file_path || '';
+const targetPath = (a) => a.Path || a.TargetFile || a.file_path || a.AbsolutePath || '';
+
+// 0. Orbit PM session guard (active only when ORBIT_SESSION_ROLE === 'pm')
+if (process.env.ORBIT_SESSION_ROLE === 'pm') {
+  try {
+    const t = targetPath(args);
+    const pmReason = judgePm({
+      tool,
+      targets: EDIT_TOOLS.has(tool) && t ? [String(t)] : [],
+      readPath: PM_READ_TOOLS.has(tool) ? String(t) : '',
+      command: tool === 'run_command' ? String(args.CommandLine ?? '') : '',
+      cwd,
+    });
+    if (pmReason) deny(`BLOCKED: ${pmReason}`);
+  } catch (e) { deny(`BLOCKED: Orbit PM guard failed (${e?.message ?? e}).`); }
+}
 
 // 1. Installed-copy guard on file edits (every session on the machine)
 if (EDIT_TOOLS.has(tool)) {

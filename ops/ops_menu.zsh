@@ -96,6 +96,13 @@ _ops_preview() {
       node "$OPS_DIR/einstein_view.mjs" preview --main "$main" --width "${FZF_PREVIEW_COLUMNS:-80}" ;;
     __aristotle__)
       node "$OPS_DIR/aristotle_view.mjs" preview --main "$main" --width "${FZF_PREVIEW_COLUMNS:-80}" ;;
+    __pm__)
+      print "${OPS_BOLD}PM (single front door)${OPS_RESET}"
+      print "Open a temporal Project Manager session on Claude, Codex or Antigravity."
+      print "Starts fresh on the latest origin/$ORBIT_BASE tip with a live Project Pulse,"
+      print "full view/web/browser access, no yolo bypass, and cross-harness PM guardrails."
+      print ""
+      node "$OPS_DIR/pm.mjs" pulse --offline 2>/dev/null || true ;;
     __brainstorm__)
       print "${OPS_BOLD}SEEDLING (brainstorm)${OPS_RESET}"
       print "Talk an idea through with Claude ($(_bs_model)) or Codex before it is a task."
@@ -604,7 +611,7 @@ _ops_cache_build() {
   local c=$1 k local_pid='' remote_pid='' stage='' now local_at=0 remote_at=0 expired=0 pane_size=''
   export FZF_PREVIEW_COLUMNS=$(_ops_pane_width)
   mkdir -p "$c/tmp" && export TMPDIR=$c/tmp   # temp files go with the cache when the menu stops this job
-  { for k in __brainstorm__ __mint__ __terminal__ __refresh__ __yolo__ __diagrams__; do _ops_cache_put "$c" $k; done; _ops_aristotle_put "$c"; } &   # EINSTEIN: _ops_einstein_watch
+  { for k in __pm__ __brainstorm__ __mint__ __terminal__ __refresh__ __yolo__ __diagrams__; do _ops_cache_put "$c" $k; done; _ops_aristotle_put "$c"; } &   # EINSTEIN: _ops_einstein_watch
   # DRAIN-TRIAL: DRAIN's row and pane are built once as the menu opens, as UNBLOCK's are. PROGRAMS polls its pane every
   # _OPS_CHAIN_POLL seconds; decide after the first real drain whether DRAIN needs a poll too, and at what interval.
   for k in __unblock__ __drain__; do { _ops_cache_put "$c" $k; _ops_menu_state "$c" >/dev/null; } & done   # the rows get their counts
@@ -1252,6 +1259,7 @@ ops() {
       __worktrees__) _wt_view ;;   # a viewer: opening it removes nothing; its c key runs CLEAN UP
       __einstein__) _ops_einstein ;;
       __aristotle__) _ops_aristotle ;;
+      __pm__) _ops_run 'PM (front door)' _wt_pm ;;
       __brainstorm__) _ops_run 'SEEDLING (brainstorm)' _wt_brainstorm ;;
       __mint__) _ops_run MINT _wt_mint ;;
       __backlog__) _ops_run BACKLOG _ops_backlog ;;

@@ -5,12 +5,14 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { installedCopies } from '../../../lib/installed.mjs';
 
-if (!process.env.ORBIT_DISPATCH_RUN || !process.env.ORBIT_STATE_DIR) {
+const isDispatch = Boolean(process.env.ORBIT_DISPATCH_RUN && process.env.ORBIT_STATE_DIR);
+const isPm = process.env.ORBIT_SESSION_ROLE === 'pm' && Boolean(process.env.ORBIT_MAIN);
+if (!isDispatch && !isPm) {
   process.stdout.write('{}\n');
   process.exit(0);
 }
 
-const ADAPTER = join('lib', 'inbox.mjs');
+const ADAPTER = isPm ? join('ops', 'pm_mint.mjs') : join('lib', 'inbox.mjs');
 try {
   let payload;
   try { payload = JSON.parse(readFileSync(0, 'utf8') || 'null'); } catch { payload = null; }
@@ -21,6 +23,13 @@ try {
   }
   if (!file || !payload) {
     process.stdout.write('{}\n');
+    process.exit(0);
+  }
+  if (isPm) {
+    const { consumePmNotices, formatPmNotices } = await import(pathToFileURL(file).href);
+    const notices = consumePmNotices(process.env.ORBIT_MAIN, { session: payload?.conversationId || 'pm-agy' });
+    const text = formatPmNotices(notices);
+    process.stdout.write(text ? `${JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text } }] })}\n` : '{}\n');
     process.exit(0);
   }
   const { handleInboxHook } = await import(pathToFileURL(file).href);

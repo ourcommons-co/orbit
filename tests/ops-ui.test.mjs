@@ -980,7 +980,7 @@ const MENU = read(MENU_FILE);
 const NO_PTY = NO_ZSH || (onPath('python3') ? false : 'python3 is not installed here (it drives the pseudo-terminal)');
 const view = (args, env = {}) => spawnExited('sh', [VIEW, ...args], { encoding: 'utf8', env: childEnv({ ...env }) });
 const menuBody = (name) => MENU.match(new RegExp(`^${name}\\(\\) \\{[^\\n]*\\n([\\s\\S]*?)^\\}$`, 'm'))?.[1] ?? assert.fail(`ops_menu.zsh defines ${name}()`);
-const ROW_KEYS = ['__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
+const ROW_KEYS = ['__pm__', '__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
 const actionRows = rows => rows.filter(row => !/^__(?:sep|spacer)_/.test(row));
 // rows with a live pane of their own (a watch job beside the builder), not built by _ops_cache_build
 const LIVE_KEYS = ['__mq__', '__tokens__', '__load__', '__einstein__'];
@@ -3160,7 +3160,7 @@ test('unavailable destinations are hidden without changing section shortcut mean
   const out = fx.run('_ops_capabilities > "$CAP/unavailable"; _ops_menu_state "$CAP" >/dev/null; cat "$CAP/menu.on"; sh "$OPS_DIR/ops_view.sh" pick "$CAP" 3; sh "$OPS_DIR/ops_view.sh" pick "$CAP" 1', { CAP: c });
   assert.equal(out.status, 0, out.stderr);
   const keys = out.stdout.split('\n').filter(s => s.startsWith('__')).map(s => s.split('\t')[0]);
-  assert.deepEqual(keys, ['__sep_home__', '__home__', '__sep_work__', '__brainstorm__', '__einstein__', '__aristotle__', '__sep_maintain__', '__pull__', '__worktrees__', '__sep_config__', '__tokens__', '__load__', '__keep_awake__', '__terminal__']);
+  assert.deepEqual(keys, ['__sep_home__', '__home__', '__sep_work__', '__pm__', '__brainstorm__', '__einstein__', '__aristotle__', '__sep_maintain__', '__pull__', '__worktrees__', '__sep_config__', '__tokens__', '__load__', '__keep_awake__', '__terminal__']);
   assert.match(out.stdout, /pos\(8\)/); // MAINTAIN starts at PULL in this displayed fixture
   assert.doesNotMatch(out.stdout, /accept/, 'section navigation never executes');
   const toggled = fx.run('COLUMNS=400; _ops_toggle_unavailable "$CAP"; cat "$CAP/menu.on"; _ops_preview __mint__', { CAP: c });

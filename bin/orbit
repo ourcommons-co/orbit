@@ -10,6 +10,7 @@
 #   orbit backlog <verb> [args]               run the current project's configured backlog CLI
 #   orbit router request <task-id> --role <role> --out <file>   the Router's input from live sources (docs/ROUTER.md)
 #   orbit status [--json]                    my PRs, live runs and unlanded tasks (read-only)
+#   orbit pm [--provider claude|codex|antigravity] | status | health | orbit-info | mint | mints | critique | pulse | notebook   Project Manager front door (docs/PM.md)
 #   orbit changelog compile | check --base <rev>   fold changelog.d/ into [Unreleased]; refuse direct edits
 #   orbit chain run|ready|start|plan-check|launch|context-pct|usage|transcript|headroom|base-verdict|program ...   the BATCH chain engine (docs/BATCH.md)
 #   orbit load check [--mem-gb <n>] [--cpu <cores>] [--json]   check capacity before heavy local work
@@ -89,6 +90,7 @@ case "$cmd" in
   freeze) exec node "$ORBIT_HOME/ops/freeze.mjs" "$@" ;;
   maintain) exec node "$ORBIT_HOME/ops/maintain.mjs" "$@" ;;
   status) exec node "$ORBIT_HOME/ops/status.mjs" "$@" ;;
+  pm) exec node "$ORBIT_HOME/ops/pm.mjs" "$@" ;;
   changelog) exec node "$ORBIT_HOME/ops/changelog.mjs" "$@" ;;
   plan) exec node "$ORBIT_HOME/ops/plan.mjs" "$@" ;;
   router) exec node "$ORBIT_HOME/ops/router.mjs" "$@" ;;
