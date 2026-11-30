@@ -2546,7 +2546,7 @@ an `ops_fzf --mode view` list with a bar under it that explains the highlighted 
   split off), every branch with commits not in it (a ◆ per commit, up to eight) pointing at its folder,
   parked branches with no folder (shown only: nothing in the view deletes a branch), and how far the main
   checkout is behind.
-- **ELIGIBLE NOW**, **KEPT** (grouped under the live agent holding each worktree, one `✗` line per
+- **ELIGIBLE NOW**, **NEEDS A DECISION**, **KEPT** (grouped under the live agent holding each worktree, one `✗` line per
   blocker) and **PERMANENT**: the clean-up tree described under "Behaviour the tests pin".
 - Per worktree, plain lines: `transfer` (a pending Morse transfer of the worktree: `→ <successor> · <state>:
   <reason>`, the ticket's successor and its state while it is `requested`, `pausing`, `stopped` or `assigned`;
@@ -2555,6 +2555,36 @@ an `ops_fzf --mode view` list with a bar under it that explains the highlighted 
   there). The bar names the ticket, its successor and its state. The transfers come from Morse's journal
   for the main checkout (`lib/morse/attention.mjs`, `ORBIT_MORSE_DIR` honoured), read-only; no journal or
   an unreadable one draws no marker (the unreadable journal is FOR YOU's attention row).
+
+**NEEDS A DECISION** lists kept worktrees idle for more than seven days, measured from the newest
+working-tree file/index change and the last commit, never the lock's age. Only unlanded commits and
+local changes may block these rows; live holders, foreign locks, nested worktrees and unknown ages
+exclude them. Each row names commits not on the base, whether its branch exists on origin (last fetched
+remote refs), changed and untracked file counts, and idle age. `wt clean -n` prints the same group.
+HOME / FOR YOU's **NEEDS YOU** counts it from the cleanup collector's cached `worktrees.row` and
+points to WORKTREES. Its independent once-a-minute collector cannot hold up the fast local snapshot;
+the view never makes a second cleanup judgement.
+
+**`a` archives and removes the selected NEEDS A DECISION worktree.** From any shell,
+`orbit wt archive <path>` explicitly makes the same decision for one registered worktree, regardless
+of age. It creates a commit parented by HEAD with the working files, including untracked files,
+using a temporary index (`read-tree HEAD`, `add -A`, `write-tree`, `commit-tree`). The worktree's own
+index and files are not changed. Ignored files are **not** saved: `git add -A` honours ignore rules.
+The durable ref is `refs/orbit/archive/<branch>/<date>-<short sha>`; nothing expires these refs.
+The local branch stays too. `orbit wt archive list` lists the date, branch, commit and full ref.
+Restore with `git worktree add <path> <ref>` (a detached checkout), then create a branch if desired.
+
+Archiving refuses live holders (even idle ones), foreign locks, detached HEADs, a worktree nested
+inside another linked worktree, a worktree containing another, and submodules or embedded repositories.
+A normal linked worktree under the main checkout is allowed. Failure to write the snapshot keeps
+the worktree. A final live-agent, lock, HEAD and snapshot-content check precedes the same locked
+rename-to-trash removal used by cleanup. If this final check fails, the worktree and saved ref stay.
+Unattended cleanup never archives.
+
+**`orbit wt drop <path>`** fetches and judges just one worktree by cleanup's rules. It exits 0 when
+removed, or 1 when kept, printing every blocker and the resume (`wt <branch>` / WORKTREES `r`),
+archive or operator `orbit wt claim <path>` recovery commands. Neither command removes a permanent
+checkout. An agent's call targeting another session's worktree is refused by the rule guard.
 
 **Keys.** `c` runs CLEAN UP: the unchanged `_wt_clean`, which fetches `origin/<base>` and judges every
 worktree afresh, never from the rows on screen, with its phase progress, its activity-log entry and the
@@ -3317,6 +3347,18 @@ For a real viewer, `o` (ctrl-o in the seedling picker, which filters on typed te
 viewer (`ops/open_file.mjs`).
 
 ## Behaviour the tests pin
+
+- **WORKTREES lists what needs a decision** (`tests/ops-worktrees.test.mjs`): pure fixture grouping,
+  precise age boundaries, holders and locks excluded, read-only file/index facts and dry-run parity.
+- **archive keeps a worktree’s commits and uncommitted files, then removes it**
+  (`tests/ops-worktrees.test.mjs`): byte-for-byte restore, symlinks and modes, retained branch and index,
+  ignored-file exclusion, and holder, lock, nested-worktree, submodule and commit-write refusals.
+- **wt drop removes one eligible worktree and explains a kept one** (`tests/ops-worktrees.test.mjs`):
+  only the named eligible worktree goes, blockers name recovery commands, and the rule guard protects
+  another session's worktree for both drop and archive.
+- **FOR YOU: worktree needs a decision count comes from the cleanup cache row**
+  (`tests/for-you.test.mjs`): NEEDS YOU counts the group and points to WORKTREES; empty or unavailable
+  counts add no row.
 
 - **the chooser offers Gemini with its readiness** (`tests/router-dispatch-choice.test.mjs`) covers a ready
   profile, a profile missing from the activation, yolo switched off, the two-step profile picker (`carbon-medium`
