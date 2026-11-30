@@ -59,12 +59,12 @@ ended_session()
 sentinel = subprocess.Popen(['/bin/sleep', '60'])
 churn, scans = None, 0
 original_snapshot = owner.snapshot
-def snapshot_with_churn():
+def snapshot_with_churn(**options):
     # A busy unrelated session: a fresh detached process on every scan, as a test runner spawns them.
     global churn, scans
     churn = subprocess.Popen(['/bin/sleep', '60'], start_new_session=True)
     assert 's' in column(churn.pid, 'stat') and int(column(churn.pid, 'pgid')) == churn.pid
-    rows, query_pid = original_snapshot()
+    rows, query_pid = original_snapshot(**options)
     scans += 1
     by_pid = {int(row.split()[0]): row for row in rows.splitlines()}
     return '\\n'.join(by_pid[p] for p in [churn.pid, sentinel.pid]), query_pid
@@ -208,7 +208,7 @@ if foreign == 0:
 sentinel = subprocess.Popen(['/bin/sleep', '60'])
 job, scans = None, 0
 original_snapshot = owner.snapshot
-def snapshot_with_job():
+def snapshot_with_job(**options):
     global job, scans
     (control / f'spawn-{scans}').touch()
     wait_for(lambda: (control / f'job-{scans}').exists(), 'the foreign terminal to start a job')
@@ -216,7 +216,7 @@ def snapshot_with_job():
     terminal = column(foreign, 'tty')
     assert terminal.strip('?') and column(job, 'tty') == terminal, 'the job shares the foreign terminal'
     assert 's' not in column(job, 'stat') and int(column(job, 'pgid')) == job, 'the job leads its own group, not a session'
-    rows, query_pid = original_snapshot()
+    rows, query_pid = original_snapshot(**options)
     scans += 1
     by_pid = {int(row.split()[0]): row for row in rows.splitlines()}
     return '\\n'.join(by_pid[p] for p in [job, foreign, sentinel.pid]), query_pid
@@ -289,10 +289,10 @@ def reap():
             if pid is None: continue
             try: os.waitpid(pid, os.WNOHANG)
             except ChildProcessError: pass
-def snapshot_after_handoff():
+def snapshot_after_handoff(**options):
     global scans
     reap()
-    rows, query_pid = original_snapshot()
+    rows, query_pid = original_snapshot(**options)
     scans += 1
     wanted = {mid, sentinel.pid, w}
     return '\\n'.join(row for row in rows.splitlines() if int(row.split()[0]) in wanted), query_pid
@@ -343,7 +343,7 @@ assert not registry.exists()
 test('a failed process query refuses to report the owned sessions gone', { skip: NO_PTY }, t => {
   probe(t, `
 ended_session()
-def failed():
+def failed(**options):
     raise subprocess.CalledProcessError(7, ['/bin/ps'], stderr='controlled process table failure')
 owner.snapshot = failed
 try: owner.end_sessions(registry)

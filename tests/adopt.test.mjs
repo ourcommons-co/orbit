@@ -40,7 +40,7 @@ function machine(t) {
   const env = {
     PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin`, HOME: home, TMPDIR: join(base, "tmp"),
     GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: join(home, ".gitconfig"), ORBIT_OSACOMPILE: "/usr/bin/true", ORBIT_DECK_APP: join(home, "Agent Deck.app"),
-    TERM_PROGRAM: "", ORBIT_TMUTIL: join(base, "tmutil"),
+    TERM_PROGRAM: "", ORBIT_WATCHMAN: join(base, "absent-watchman"), ORBIT_TMUTIL: join(base, "tmutil"),
   };
   mkdirSync(env.TMPDIR);
   // The machine hygiene step's tmutil (lib/hygiene.mjs, on macOS): a stand-in keeping its exclusions in a file.
@@ -412,4 +412,25 @@ test('update selects the Codex input theme and retires ANSI red, previews withou
   const afterCodex = readFileSync(codex, 'utf8');
   assert.ok(afterCodex.startsWith('[tui]\ntheme="chosen"\n'), afterCodex);
   assert.doesNotMatch(afterCodex, /orbit-input/, 'input-theme opt-out keeps operator theme');
+});
+
+
+test("adopt --check prints the advisory watchman note without changing config or starting watchman", (t) => {
+  const m = machine(t);
+  const demo = m.repo("demo");
+  const folder = join(demo, '.claude', 'worktrees');
+  m.git(demo, 'worktree', 'add', '--detach', join(folder, 'unit'));
+  const log = join(m.base, 'watchman-calls');
+  m.env.ORBIT_WATCHMAN = join(m.base, 'watchman');
+  writeFileSync(m.env.ORBIT_WATCHMAN, `#!${process.execPath}\nrequire('fs').writeFileSync(${JSON.stringify(log)}, 'called');\n`);
+  chmodSync(m.env.ORBIT_WATCHMAN, 0o755);
+  const r = m.orbit(demo, 'adopt', '--check');
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  const notes = r.stdout.split('\n').filter((line) => /watchman:/.test(line));
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /note\s+hygiene/);
+  assert.ok(notes[0].includes(folder));
+  assert.match(notes[0], /ignore_dirs/);
+  assert.ok(!existsSync(join(demo, '.watchmanconfig')));
+  assert.ok(!existsSync(log));
 });

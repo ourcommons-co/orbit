@@ -2,7 +2,7 @@
 id: EN-MWEN51J3RT79
 title: "List worktrees that need a decision, archive and remove one, and judge one with orbit wt drop"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: ops-view
@@ -14,6 +14,7 @@ created: 2026-11-13
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: view-test
     text: "A pure function in ops/clean_view.mjs groups, under NEEDS A DECISION, every kept worktree that no live agent holds, that has been idle for more than 7 days (last commit and last working-tree change), and whose only blockers are unlanded commits or dirt that does not match the base; each row says what is unique in it (commits not on the base, whether the branch is on the remote, changed and untracked file counts) and its age. A worktree with a live holder, a foreign lock or a younger change is not in the group. tests/ops-worktrees.test.mjs proves it over fixture records in the test 'WORKTREES lists what needs a decision', and `wt clean -n` prints the same group."
     check:
@@ -21,6 +22,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: view-test
     text: "The `a` key on such a row, and `orbit wt archive <path>`, archive and remove it: the worktree's commits and one more commit holding its uncommitted and untracked files (built with a temporary index, never touching the worktree's own index or files) are stored under `refs/orbit/archive/<branch>/<date>-<short sha>`, then the worktree is removed by the same path as clean-up. It refuses, changing nothing, for a worktree a live agent or a foreign lock holds, and when the snapshot commit cannot be written. `orbit wt archive list` prints each archive with its date, branch and commit; nothing expires them. The test 'archive keeps a worktree\\u2019s commits and uncommitted files, then removes it' restores the files from the ref and compares them byte for byte."
     check:
@@ -28,6 +30,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: view-test
     text: "`orbit wt drop <path>` judges one worktree by clean-up's rules and either removes it or prints every blocker with the command that would resolve it (resume, archive, claim), exit 0 when removed and 1 when kept; an agent's call on another session's worktree is still refused by the rule guard. The test 'wt drop removes one eligible worktree and explains a kept one' passes."
     check:
@@ -35,6 +38,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC4
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md's WORKTREES section documents the group, the `a` key, `orbit wt archive`, `orbit wt archive list`, `orbit wt drop` and how to restore an archive (`git worktree add <path> <ref>`), names the three tests in 'Behaviour the tests pin', and FOR YOU's NEEDS YOU list gains a row counting the group (tests/for-you.test.mjs); lib/operator-help.mjs lists the new verbs."
     check:
@@ -59,13 +63,14 @@ spec:
     - { kind: interface, ref: "orbit wt drop <path>", ac: [AC3] }
     - { kind: doc, ref: docs/OPS-MENU.md, ac: [AC4] }
   effects:
-    writes: [ops/agents.zsh, ops/clean_view.mjs, bin/orbit, ops/for_you.mjs, ops/ops_menu.zsh, lib/operator-help.mjs, tests/ops-worktrees.test.mjs, tests/for-you.test.mjs, docs/OPS-MENU.md, changelog.d/en-mwen51j3rt79.md]
+    writes: [ops/agents.zsh, ops/clean_view.mjs, ops/wt_snapshot.mjs, plugin/lib/rule-guard.mjs, bin/orbit, ops/for_you.mjs, ops/ops_menu.zsh, lib/operator-help.mjs, tests/ops-worktrees.test.mjs, tests/helpers/trash-recovery.mjs, tests/ops-tooling.test.mjs, tests/ops-ui.test.mjs, tests/for-you.test.mjs, docs/OPS-MENU.md, changelog.d/en-mwen51j3rt79.md]
     changes: [ops-view, cli-surface]
   capabilities:
     required: [node-tests, shell-zsh]
     tier_hint: frontier
   consequence: high
   complexity: consequential
+actuals: { model: gpt-6-astra, harness: codex, session: 01a22d12-3b3c-7043-90b3-89cc539fd25d, usage: { input: 116229, cache_read: 3796480, output: 25778 }, context_pct: 56.7 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -138,3 +143,25 @@ Operator decision (2026-11-13): all four pieces are in scope: record a lane's fa
 Operator decision (2026-11-13): keep the wider rule: commits that never merged count as landed when every file they changed is identical on the base, or a merged pull request's head equals HEAD, with the commits kept reachable under a local ref before the branch is deleted. Options considered: only merged commits count, the rest go to the needs-a-decision list.
 
 Source: the seedling idea note of 2026-11-13 (session 6c8f88ba-ee26-47fd-b0c8-1b0bb5bb534d), under initiative EN-MWEN53FDRT8P.
+
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): add precise file/index and commit timestamps to cleanup records, and share explicit archive/drop actions with cleanup's retirement path. Why: rounded ages cannot enforce the seven-day boundary and sharing removal preserves locking safeguards. Alternatives: parse displayed ages (rejected: loses boundary precision); build a separate removal implementation (rejected: duplicates safety checks).
+
+Agent decision (2026-12-01, yolo): extend the rule guard to inspect both new commands and refuse archives of detached HEADs. Why: the guard did not inspect these verbs and the archive namespace requires a branch. Alternatives: rely only on live-agent probes (rejected: does not protect another session's lock); invent a detached branch name (rejected: adds unspecified restoration semantics).
+
+Agent decision (2026-12-01, yolo): reuse the existing priority-boundary fixture shim in the killed-holder gate-lifetime regression. Why: two local failures identified the asynchronous taskpolicy trash deleter, rather than the orphaned gate, as the process keeping that assertion red; the shim preserves real deletion and ownership checks. Alternatives: enlarge the process-wait deadline (rejected: depends on host scheduling); stub out trash removal (rejected: hides real deletion and exit-status failures).
+
+Agent decision (2026-12-01, yolo): run remaining validation with the repository's hermeticEnv helper and reuse existing T-MX37KFS29K3J and T-MX3DOGZNR7F6 for the PM-state and PTY-snapshot failures. Why: full diagnostics identify inherited ORBIT_STATE_DIR and the already-tracked process-snapshot timeout, not new feature defects. Alternatives: keep testing with live dispatch state (rejected: fixtures can read or write the launcher's PM state); retain a duplicate MINT task (rejected: the failure is teardown, not selection).
+
+## Validation discoveries
+
+The broad inherited-environment selection exposed known T-MX37KFS29K3J (PM fixtures use the launcher's
+ORBIT_STATE_DIR) and T-MX3DOGZNR7F6 (PTY ownership snapshots/cleanup under load). MINT's failed after-hook
+reported open_view_processes.py's /bin/ps query timing out after two seconds. The persistent-view stalled-EOF
+case failed in pty-run.mjs's cleanup after-hook: the Python cleanup exceeded its ten-second caller timeout,
+with no stderr. Both unchanged named controls passed independently. These are teardown findings, not
+failures of MINT selection or EOF delivery. Unpublished duplicate found-work drafts were removed after the
+full diagnostics identified existing coverage. No new task is needed; the exact caller evidence belongs
+with those existing tasks. Subsequent validation uses hermeticEnv to keep live dispatch state out of tests.

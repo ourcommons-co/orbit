@@ -2,7 +2,7 @@
 id: EN-MWEN51E12LR1
 title: "Count a worktree's commits as landed by content or by a merged pull request's head"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -14,6 +14,7 @@ created: 2026-11-13
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "A clean worktree whose HEAD is not an ancestor of origin/<base> is eligible when the branch changed at least one path since its single merge-base with origin/<base> and every such path has the same blob at HEAD and on origin/<base>. It stays unmerged when the changed-path set is empty (an empty or net-empty branch), when any path differs, or when there is no merge-base or more than one. tests/ops-worktrees.test.mjs proves a cherry-picked branch, a re-done branch, an empty branch, a net-empty branch and a branch one of whose files the base later changed, in the test 'commits whose every change is on the base count as landed'."
     check:
@@ -21,6 +22,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "In a manual run, a clean worktree whose HEAD equals the head commit of a merged pull request of its branch (from the merged list the run already holds) is eligible whatever the merge method, a squash included; the unattended run, which makes no GitHub call, does not use this rule. Before the local branch of a worktree landed by either rule is deleted, `refs/orbit/landed/<branch>` is written at its HEAD, so commits that were never pushed stay reachable; the test asserts the ref exists and points at the old HEAD after the removal. The test 'a merged pull request whose head is HEAD lands a squash-merged branch' passes."
     check:
@@ -28,6 +30,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md's WORKTREES section states both rules, that the unattended run uses only the first, and where the kept commits are (`refs/orbit/landed/`), with the command that lists them (`git for-each-ref refs/orbit/landed`). Review item: the check pins the command; that both rules are stated is reviewed in the pull request."
     check:
@@ -54,6 +57,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: consequential
+actuals: { model: gpt-6-astra, harness: codex, session: 01a22cf7-1f97-7183-a429-fe7b5f758082, usage: { input: 84744, cache_read: 2298112, output: 15970 }, context_pct: 41.3 }
 ---
 
 `_wt_clean` calls a worktree unmerged unless HEAD is an ancestor of the base
@@ -104,3 +108,7 @@ Operator decision (2026-11-13): keep the wider rule: commits that never merged c
 Operator decision (2026-11-13): all four pieces are in scope: record a lane's failure on its task when it happens; let clean-up remove provably landed worktrees (clean detached HEAD on the base, dirty changes that match the base); run clean-up automatically; and the small defects found on the way (final.json read once, the hold scan's `-C` pattern, month-old empty run folders reading as live). "Not just drain, could be individually dispatched tasks too": failure recording and automatic clean-up cover Ops and headless dispatches as well as drains. Options considered: leaving automatic clean-up out, since it reverses the documented manual-only rule.
 
 Source: the seedling idea note of 2026-11-13 (session 6c8f88ba-ee26-47fd-b0c8-1b0bb5bb534d), under initiative EN-MWEN53FDRT8P.
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): Write the preservation ref before retiring the worktree and keep both folder and branch when that write fails. Why: failed preservation leaves the original work directly recoverable. Alternatives: write after moving the folder (rejected: a failure would leave recovery split between trash and branch); overwrite an unrelated saved ref (rejected: it could orphan previously preserved commits).

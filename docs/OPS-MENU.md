@@ -216,7 +216,7 @@ Spotlight (a `.metadata_never_index` file, best effort) out of the project's wor
 `<main>/.claude/worktrees` and `~/.cache/wt-trash`, and sets `maintenance.auto false` and `gc.auto 0` in its main
 checkout's git config; the Time Machine and Spotlight actions are macOS only (elsewhere their lines read `not
 macOS`). Each action is one line: `ok` (already so), `set`, `would` under `--check`, or `FAIL` naming the folder.
-A second run reports every line `ok`. The first run's `tmutil addexclusion` calls can take ten seconds or more
+A second run reports every action `ok` (advisory `note` lines can repeat). The first run's `tmutil addexclusion` calls can take ten seconds or more
 each on a busy Mac. Then, on macOS, a `note` line prints the checklist of what Orbit cannot do or check for you,
 which leaves the exit code 0:
 
@@ -225,6 +225,19 @@ which leaves the exit code 0:
       1. System Settings > Spotlight > Search Privacy: add ~/<project>-wt, ~/<project>/.claude/worktrees, ~/.cache/wt-trash (Spotlight may ignore their .metadata_never_index)
       2. If orbit load check warns fseventsd-wedged, reboot: sudo killall fseventsd and sudo launchctl kickstart -k system/com.apple.fseventsd both fail under System Integrity Protection
 ```
+
+On every platform, when watchman is on PATH, the step also prints one advisory `note` per main checkout
+with real git worktrees in an unignored folder inside it (`<main>/.claude/worktrees` or an internal
+`paths.worktrees`). It names the folders to add to the root `.watchmanconfig`'s `ignore_dirs`; an ancestor
+such as `.claude` covers its descendants too. Empty folders, marker files, non-worktree entries and external
+worktree folders do not trigger it. Unreadable or malformed config is reported in the note. The note leaves
+the exit code unchanged, including under `--check`.
+
+Run the project's test clients with watchman off for hermetic tests: a client run from an ignored nested
+worktree can see no files. After editing `ignore_dirs`, run `watchman watch-del <main>` and re-add the watch
+through your client, since watchman reads the config only when a watch starts. Orbit only checks executable
+presence and reads config; it never invokes watchman or writes `.watchmanconfig`. Silence is not proof that
+a running daemon has reloaded the exclusions. See WORKTREES for the clean-up guidance.
 
 `--no-hygiene` skips the step with one line (`orbit update --no-hygiene`, `orbit adopt --no-hygiene`,
 `./install.sh --no-hygiene`). WORKTREES says why the step exists.
@@ -2546,7 +2559,7 @@ an `ops_fzf --mode view` list with a bar under it that explains the highlighted 
   split off), every branch with commits not in it (a ◆ per commit, up to eight) pointing at its folder,
   parked branches with no folder (shown only: nothing in the view deletes a branch), and how far the main
   checkout is behind.
-- **ELIGIBLE NOW**, **KEPT** (grouped under the live agent holding each worktree, one `✗` line per
+- **ELIGIBLE NOW**, **NEEDS A DECISION**, **KEPT** (grouped under the live agent holding each worktree, one `✗` line per
   blocker) and **PERMANENT**: the clean-up tree described under "Behaviour the tests pin".
 - Per worktree, plain lines: `transfer` (a pending Morse transfer of the worktree: `→ <successor> · <state>:
   <reason>`, the ticket's successor and its state while it is `requested`, `pausing`, `stopped` or `assigned`;
@@ -2555,6 +2568,36 @@ an `ops_fzf --mode view` list with a bar under it that explains the highlighted 
   there). The bar names the ticket, its successor and its state. The transfers come from Morse's journal
   for the main checkout (`lib/morse/attention.mjs`, `ORBIT_MORSE_DIR` honoured), read-only; no journal or
   an unreadable one draws no marker (the unreadable journal is FOR YOU's attention row).
+
+**NEEDS A DECISION** lists kept worktrees idle for more than seven days, measured from the newest
+working-tree file/index change and the last commit, never the lock's age. Only unlanded commits and
+local changes may block these rows; live holders, foreign locks, nested worktrees and unknown ages
+exclude them. Each row names commits not on the base, whether its branch exists on origin (last fetched
+remote refs), changed and untracked file counts, and idle age. `wt clean -n` prints the same group.
+HOME / FOR YOU's **NEEDS YOU** counts it from the cleanup collector's cached `worktrees.row` and
+points to WORKTREES. Its independent once-a-minute collector cannot hold up the fast local snapshot;
+the view never makes a second cleanup judgement.
+
+**`a` archives and removes the selected NEEDS A DECISION worktree.** From any shell,
+`orbit wt archive <path>` explicitly makes the same decision for one registered worktree, regardless
+of age. It creates a commit parented by HEAD with the working files, including untracked files,
+using a temporary index (`read-tree HEAD`, `add -A`, `write-tree`, `commit-tree`). The worktree's own
+index and files are not changed. Ignored files are **not** saved: `git add -A` honours ignore rules.
+The durable ref is `refs/orbit/archive/<branch>/<date>-<short sha>`; nothing expires these refs.
+The local branch stays too. `orbit wt archive list` lists the date, branch, commit and full ref.
+Restore with `git worktree add <path> <ref>` (a detached checkout), then create a branch if desired.
+
+Archiving refuses live holders (even idle ones), foreign locks, detached HEADs, a worktree nested
+inside another linked worktree, a worktree containing another, and submodules or embedded repositories.
+A normal linked worktree under the main checkout is allowed. Failure to write the snapshot keeps
+the worktree. A final live-agent, lock, HEAD and snapshot-content check precedes the same locked
+rename-to-trash removal used by cleanup. If this final check fails, the worktree and saved ref stay.
+Unattended cleanup never archives.
+
+**`orbit wt drop <path>`** fetches and judges just one worktree by cleanup's rules. It exits 0 when
+removed, or 1 when kept, printing every blocker and the resume (`wt <branch>` / WORKTREES `r`),
+archive or operator `orbit wt claim <path>` recovery commands. Neither command removes a permanent
+checkout. An agent's call targeting another session's worktree is refused by the rule guard.
 
 **Keys.** `c` runs CLEAN UP: the unchanged `_wt_clean`, which fetches `origin/<base>` and judges every
 worktree afresh, never from the rows on screen, with its phase progress, its activity-log entry and the
@@ -2598,6 +2641,26 @@ transcript. Another live session/process is printed and keeps its lock, as do ac
 The same session id already owns its worktree from a new process; a changed id with a different live old pid
 still cannot take it. Return to that holder's session or wait for it to end before claiming. This is an operator
 command; an agent's Bash call is refused by the rule guard.
+
+**Branches landed by content or a merged PR head.** Besides HEAD being an ancestor of `origin/<base>`,
+clean-up accepts either of these proofs for a branch:
+
+- In both manual and unattended runs, the branch has exactly one merge-base with `origin/<base>` and changes
+  at least one path since that merge-base. Every changed path must match HEAD on the base, including its blob
+  and mode. This covers cherry-picks, independently re-done changes and merge commits. Empty or net-empty
+  changes, missing or multiple merge-bases, shallow history, failed comparisons, and any differing path keep
+  the branch. A change later reverted, edited or deleted on the base no longer matches.
+- In manual runs only, the existing merged-PR list contains a PR of this branch whose `headRefOid` equals
+  HEAD. This covers squash and rebase merges even when the base has since changed. An earlier PR head or a
+  PR of another branch does not qualify. This uses the list already fetched, with no additional GitHub call;
+  unattended runs ignore it and use only the content proof in addition to ancestry.
+
+Before removing a non-ancestor branch, clean-up saves its HEAD under `refs/orbit/landed/<branch>` so even
+never-pushed commits remain reachable. List them with `git for-each-ref refs/orbit/landed`; recover one with
+`git branch recovered refs/orbit/landed/<branch>`. An existing saved ref advances only to a descendant;
+otherwise the new ref gets a short commit suffix (the full commit if that suffix also holds unrelated history).
+If the ref cannot be written, the worktree and branch stay. Dry runs write no refs. The remote branch is
+untouched. HEAD, branch, landing proof and local changes are rechecked before removal; all other blockers apply.
 
 **Already landed detached and dirty worktrees.** Manual and unattended clean-up may remove work already on the base,
 including these two cases. Use `wt clean -n` to inspect the judgement first; all other lock, agent, nested-worktree
@@ -2740,7 +2803,7 @@ before and after a change. The remedy, in Orbit:
   malformed owner records are logged and left alone. It replaced a bare, unthrottled `nohup rm -rf` of the whole trash.
 - **Reuse.** Dispatch continues a task's existing worktree rather than cutting a second one, and headless
   dispatch keeps a current npm install (npm's `node_modules/.package-lock.json` no older than
-  `package-lock.json`) rather than running `npm ci` over it again. `wt clean` keeps anything unmerged, holding unique changes,
+  `package-lock.json`) rather than running `npm ci` over it again. `wt clean` keeps anything not proved landed, holding unique local changes,
   locked or held, so live work is never deleted and reinstalled.
 - **The newWorktree hint.** Every run of the project's `commands.newWorktree` gets `ORBIT_WORKTREE_INSTALL=lean`
   and `ORBIT_WORKTREE_PURPOSE` (docs/CONFIG.md): the project's script can install only what that worktree needs
@@ -3297,6 +3360,18 @@ For a real viewer, `o` (ctrl-o in the seedling picker, which filters on typed te
 viewer (`ops/open_file.mjs`).
 
 ## Behaviour the tests pin
+
+- **WORKTREES lists what needs a decision** (`tests/ops-worktrees.test.mjs`): pure fixture grouping,
+  precise age boundaries, holders and locks excluded, read-only file/index facts and dry-run parity.
+- **archive keeps a worktree’s commits and uncommitted files, then removes it**
+  (`tests/ops-worktrees.test.mjs`): byte-for-byte restore, symlinks and modes, retained branch and index,
+  ignored-file exclusion, and holder, lock, nested-worktree, submodule and commit-write refusals.
+- **wt drop removes one eligible worktree and explains a kept one** (`tests/ops-worktrees.test.mjs`):
+  only the named eligible worktree goes, blockers name recovery commands, and the rule guard protects
+  another session's worktree for both drop and archive.
+- **FOR YOU: worktree needs a decision count comes from the cleanup cache row**
+  (`tests/for-you.test.mjs`): NEEDS YOU counts the group and points to WORKTREES; empty or unavailable
+  counts add no row.
 
 - **the chooser offers Gemini with its readiness** (`tests/router-dispatch-choice.test.mjs`) covers a ready
   profile, a profile missing from the activation, yolo switched off, the two-step profile picker (`carbon-medium`
@@ -4114,7 +4189,8 @@ watchers, terminal identity failures and Ghostty's tab placement setting.
 `tests/ops-ui.test.mjs` exercises the real zsh helpers, focus changes and mint
 not-landed behavior; `tests/tab-speech.test.mjs` retains the spoken/bell cue contract.
 
-The CI runner has no zsh, so CI runs the brief tests and source-level checks of the zsh functions.
+CI's Ubuntu shards and pull request pre-screen install zsh. Keep source-level checks beside the real zsh
+tests: the pre-screen may not run that test file, and some machines have no zsh.
 The same file also runs the real zsh functions against a throwaway fixture repo (fake `claude` and
 `fzf` on `PATH`) wherever zsh is installed, which includes a local `node --test` run.
 `tests/ops-ui.test.mjs` works the same way; its REFRESH picker (bash), watcher (node),

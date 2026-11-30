@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { stringify } from 'yaml';
 import { loadProject } from '../plugin/lib/config.mjs';
-import { where } from '../plugin/lib/installed.mjs';
+import { resolvePath, where } from '../plugin/lib/installed.mjs';
 import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { acquireHeldLock, writeAtomic } from '../plugin/lib/state.mjs';
@@ -27,6 +27,8 @@ const checked = (cwd, command, args, options) => {
   return r.stdout;
 };
 const git = (cwd, ...args) => checked(cwd, 'git', args).trimEnd();
+// Task records keep their configured alias; Git names the validated target, including on retries.
+const gitPath = (cwd, file) => relative(resolvePath(cwd), resolvePath(containedPath(cwd, file)));
 
 export function mintPaths(main, draft, stateDir = process.env.ORBIT_STATE_DIR || join(main, '.orbit')) {
   const key = createHash('sha256').update(`${main}\0${draft}`).digest('hex');
@@ -78,7 +80,8 @@ function preflight(p, record, line) {
 
 /** Assert both the final tree and each dirty/index path; checks and hooks cannot smuggle another file. */
 function confine(record) {
-  const { worktree: cwd, file, fork } = record;
+  const { worktree: cwd, fork } = record;
+  const file = gitPath(cwd, record.file);
   if (git(cwd, 'branch', '--show-current') !== record.branch) throw new Error('mint worktree changed branches');
   const changes = [
     ...names(git(cwd, 'diff', '--name-only', '--no-renames', '-z', fork, 'HEAD', '--')),
@@ -90,6 +93,7 @@ function confine(record) {
   if (git(cwd, 'ls-tree', fork, '--', file)) throw new Error('mint cannot overwrite an existing task');
   const mode = git(cwd, 'ls-files', '--stage', '--', file).split(' ')[0];
   if (mode && mode !== '100644') throw new Error('mint task must be an ordinary file');
+  return file;
 }
 
 export function mintFrom({ from, check = false, json = false, cwd = process.cwd() }) {
@@ -106,7 +110,7 @@ export function mintFrom({ from, check = false, json = false, cwd = process.cwd(
   const paths = mintPaths(p.main, draft);
   mkdirSync(paths.dir, { recursive: true });
   const release = acquireHeldLock(paths.lock, { waitMs: 0, maxHoldMs: Infinity });
-  let record, active = false, checkedAttempt = null;
+  let record, abandoned = null, active = false, checkedAttempt = null;
   const line = message => (json ? process.stderr : process.stdout).write(`${message}\n`);
   const update = fields => { Object.assign(record, fields); writeAtomic(paths.status, `${JSON.stringify(record)}\n`); };
   const remove = () => {
@@ -128,7 +132,7 @@ export function mintFrom({ from, check = false, json = false, cwd = process.cwd(
     const trees = git(p.main, 'worktree', 'list', '--porcelain').split('\n\n').map(block => ({
       path: block.match(/^worktree (.+)$/m)?.[1], branch: block.match(/^branch refs\/heads\/(.+)$/m)?.[1],
     }));
-    const abandoned = trees.find(t => t.path?.startsWith(`${record.root}/`));
+    abandoned = trees.find(t => t.path?.startsWith(`${record.root}/`));
     if (abandoned) {
       if (record.branch && abandoned.branch !== record.branch) throw new Error('attempt worktree changed branches');
       update({ branch: abandoned.branch, worktree: abandoned.path });
@@ -136,14 +140,21 @@ export function mintFrom({ from, check = false, json = false, cwd = process.cwd(
       if (!record.id) {
         const files = [...names(git(record.worktree, 'ls-files', '--others', '--exclude-standard', '-z')),
           ...names(git(record.worktree, 'diff', '--name-only', '-z', record.fork, '--'))];
-        if (files.length === 1 && files[0].startsWith(`${p.backlog.dir}/`)) {
+        const dir = gitPath(record.worktree, p.backlog.dir);
+        if (files.length === 1 && dirname(files[0]) === (dir || '.')) {
           const fm = parseTask(readFileSync(containedPath(record.worktree, files[0]), 'utf8')).fm;
-          if (fm?.id) update({ id: fm.id, file: files[0], stamps: Object.fromEntries(['id', 'status', 'created', 'origin'].map(k => [k, fm[k]])) });
+          if (typeof fm?.id === 'string') {
+            const file = `${p.backlog.dir}/${fm.id.toLowerCase()}.md`;
+            if (gitPath(record.worktree, file) === files[0]) update({ id: fm.id, file,
+              stamps: Object.fromEntries(['id', 'status', 'created', 'origin'].map(k => [k, fm[k]])) });
+          }
         }
+        if (files.length && !record.id) throw new Error('mint may change only one new file under the backlog folder');
       }
       // Never hand an abandoned worktree to another session: recreate our own attachment this run.
       if (record.file) confine(record);
       git(p.main, 'worktree', 'remove', '--force', abandoned.path);
+      abandoned = null;
     }
     let repo, api, pr, lookedUp = false;
     if (record.branch) {
@@ -175,7 +186,7 @@ export function mintFrom({ from, check = false, json = false, cwd = process.cwd(
     update({ state: 'checking', error: null });
     confine(record);
     preflight(p, record, line);
-    confine(record);
+    const gitFile = confine(record);
     const title = `backlog: mint ${record.id}, ${parsed.fm.title.replace(/[\r\n]+/g, ' ')}`;
     if (check) {
       line(`Would push ${record.branch}: ${record.file}\n${title}`);
@@ -193,10 +204,10 @@ export function mintFrom({ from, check = false, json = false, cwd = process.cwd(
     if (!lookedUp) pr = findPullRequest(api, record.branch, record.base);
     const body = `Mint ${record.id}: ${parsed.fm.title}\n`;
     const bodyFile = join(paths.dir, `${paths.key}-body.md`); writeFileSync(bodyFile, body);
-    git(record.worktree, 'add', '--', record.file);
+    git(record.worktree, 'add', '--', gitFile);
     confine(record);
-    if (run(record.worktree, 'git', ['diff', '--cached', '--quiet', '--', record.file]).status !== 0) {
-      git(record.worktree, 'commit', '--only', '-m', title, '--', record.file);
+    if (run(record.worktree, 'git', ['diff', '--cached', '--quiet', '--', gitFile]).status !== 0) {
+      git(record.worktree, 'commit', '--only', '-m', title, '--', gitFile);
     }
     confine(record);
     update({ state: 'committed', head: git(record.worktree, 'rev-parse', 'HEAD') });
@@ -215,7 +226,7 @@ export function mintFrom({ from, check = false, json = false, cwd = process.cwd(
       const committed = record.branch && record.fork && git(p.main, 'rev-parse', record.branch) !== record.fork;
       remove();
       if (checkedAttempt) writeAtomic(paths.status, `${checkedAttempt}\n`);
-      else if (record.branch && !committed) { git(p.main, 'branch', '-D', record.branch); update({ branch: null, root: null, id: null }); }
+      else if (record.branch && !committed && !abandoned) { git(p.main, 'branch', '-D', record.branch); update({ branch: null, root: null, id: null }); }
       if (!checkedAttempt) update({ state: 'failed', error: error.message });
     }
     throw error;

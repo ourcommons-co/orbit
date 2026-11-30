@@ -130,7 +130,7 @@ case "$cmd" in
   einstein) exec node "$ORBIT_HOME/ops/einstein.mjs" "$@" ;;
   aristotle) exec node "$ORBIT_HOME/ops/aristotle.mjs" "$@" ;;
   # Shell helpers for a session without Orbit's zsh lines (a supervisor's Bash or Claude's ! shell).
-  wt) [[ "${1:-}" = clean || "${1:-}" = claim || "${1:-}" = footprint ]] || { echo "usage: orbit wt clean [-n] [--unattended] | claim <path> | footprint [--json] [<worktree>...]" >&2; exit 2; }; exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && wt "$@"' orbit-wt "$@" ;;
+  wt) [[ "${1:-}" = clean || "${1:-}" = claim || "${1:-}" = footprint || "${1:-}" = archive || "${1:-}" = drop ]] || { echo "usage: orbit wt clean [-n] [--unattended] | archive <path>|list | drop <path> | claim <path> | footprint [--json] [<worktree>...]" >&2; exit 2; }; exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && wt "$@"' orbit-wt "$@" ;;
   # Headless dispatch (docs/OPS-MENU.md): the shell layer's _task_headless does what Ops' dispatch does, then
   # ops/dispatch_headless.mjs starts and logs the session; status reads the logs back.
   dispatch)

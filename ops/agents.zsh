@@ -907,6 +907,49 @@ try {
 NODE
 }
 
+# _wt_landed <dir> <branch> <merged PR records>: ancestry, exact merged PR head, or
+# identical changed paths since one merge-base. The caller supplies no PR records unattended.
+# Compare trees (including modes), with literal NUL-delimited paths and no external diff.
+_wt_landed() {
+  local dir=$1 branch=$2 prs=$3 head base bases paths p k seen=0
+  head=$(git -C "$dir" rev-parse --verify HEAD^{commit} 2>/dev/null) || return 1
+  base=$(git -C "$dir" rev-parse --verify "origin/$ORBIT_BASE^{commit}" 2>/dev/null) || return 1
+  git -C "$dir" merge-base --is-ancestor "$head" "$base" 2>/dev/null && return 0
+  [[ -n $branch ]] || return 1
+  for k in ${=prs}; do [[ ${k#*:} == "$head" ]] && return 0; done
+  [[ $(git -C "$dir" rev-parse --is-shallow-repository 2>/dev/null) == false ]] || return 1
+  bases=$(git -C "$dir" merge-base --all "$head" "$base" 2>/dev/null) || return 1
+  [[ -n $bases && $bases != *$'\n'* ]] || return 1
+  paths=$(mktemp "${TMPDIR:-/tmp}/wt-landed.XXXXXX") || return 1
+  {
+    git -C "$dir" diff --no-ext-diff --no-textconv --ignore-submodules=none --no-renames --name-only -z "$bases" "$head" -- > "$paths" 2>/dev/null || return 1
+    while IFS= read -r -d '' p; do
+      seen=1
+      git --literal-pathspecs -C "$dir" diff --no-ext-diff --no-textconv --ignore-submodules=none --quiet "$head" "$base" -- "$p" 2>/dev/null || return 1
+    done < "$paths"
+    (( seen ))
+  } always { rm -f "$paths"; }
+}
+
+# Keep commits reachable before retiring a branch whose HEAD is not on the base.
+# Compare-and-swap never replaces unrelated saved history; collisions get a commit suffix.
+_wt_keep_landed() {
+  local dir=$1 branch=$2 head=$3 ref old rc suffix
+  for suffix in '' "-${head[1,12]}" "-$head"; do
+    ref="refs/orbit/landed/$branch$suffix"
+    git -C "$dir" show-ref --verify --quiet "$ref"; rc=$?
+    old=''
+    if (( rc == 0 )); then
+      old=$(git -C "$dir" rev-parse --verify "$ref" 2>/dev/null) || return 1
+      git -C "$dir" merge-base --is-ancestor "$old" "$head" 2>/dev/null || continue
+    elif (( rc != 1 )); then return 1; fi
+    # A symbolic saved ref must never redirect this write into another branch.
+    git -C "$dir" update-ref --no-deref "$ref" "$head" "$old" 2>/dev/null && return 0
+    return 1
+  done
+  return 1
+}
+
 # Detached HEADs have no branch to preserve their history. Only remote refs and tags may
 # vouch for it: --all would let disposable per-worktree refs (or another detached HEAD) do so.
 _wt_detached() {
@@ -1160,16 +1203,16 @@ _wt_sweep() {
 
 # _wt_probe <dir>: the live-agent facts wt clean judges by, gathered side by side into files there
 # (sessions, roots, holds, jobs), since each probe waits on other programs (claude, lsof, node), and the
-# merged PRs (_ops_merged_refresh). Manual mode also sweeps ended Claude sessions' locks (_wt_sweep), even in a dry run.
+# merged PRs (_ops_merged_refresh). Manual cleanup also sweeps ended Claude sessions' locks, even in a dry run; views and archive do not.
 _wt_probe() {
   setopt localoptions nomonitor nonotify
   local -a pids
-  if (( ! unattended )); then _wt_sweep "$1" & pids+=($!); fi
+  if (( ! unattended && ! preview && ! summary && ! decision_count && ! _wt_archive )); then _wt_sweep "$1" & pids+=($!); fi
   _bg_sessions > "$1/sessions" & pids+=($!)
   _agent_roots > "$1/roots" & pids+=($!)
   _agent_holds > "$1/holds" & pids+=($!)
   _agent_jobs > "$1/jobs" & pids+=($!)
-  if (( ! unattended )); then _ops_merged_refresh & pids+=($!); fi
+  if (( ! unattended && ! decision_count )); then _ops_merged_refresh & pids+=($!); fi
   local pid failed=0
   for pid in $pids; do wait "$pid" || failed=1; done
   return $failed
@@ -1220,7 +1263,7 @@ _wt_clean_alone() {
 # _wt_recheck <dir> [agent key...]: the last look for agents before clean-up removes dir (_wt_retire).
 # Reads the live agents again and fails when one holds dir that is none of the given keys (the finished sessions
 # this run saw there, or ended), by the rule a dispatch uses (_binding_holds). A failure prints why dir stays; a
-# reading that cannot be made keeps it.
+# reading that cannot be made keeps it. Uses _wt_clean's captured judged_head, wbranch and merged snapshot.
 _wt_recheck() {
   local dir=$1 facts; local -a new; shift
   facts=$(_agent_holds) || { print -r -- 'cannot verify live agents'; return 1; }
@@ -1234,11 +1277,20 @@ _wt_recheck() {
   fi
   new=(${(f)"$(print -r -- "$facts" | _binding_holds "$dir")"}); new=(${(u)new:|argv})
   (( ${#new} )) && { print -r -- "an agent started here after it was judged (${(j:, :)new})"; return 1; }
+  if (( _wt_archive )); then
+    new=(${(f)"$(print -r -- "$facts" | awk -F'\t' -v d="$dir" '$1 == "HOLD" && $2 == d { print $3 }')"})
+    (( ${#new} )) && { print -r -- "an agent holds it (${(j:, :)new})"; return 1; }
+    node "$OPS_DIR/wt_snapshot.mjs" verify "$dir" "$wbranch" "$judged_head" "$archive_ref" 2>&1
+    return
+  fi
   # The same proof is needed after ending sessions: files, HEAD or the base may have changed.
   local branch proof rc
-  git -C "$dir" merge-base --is-ancestor HEAD "origin/$ORBIT_BASE" 2>/dev/null ||
-    { print 'HEAD is no longer on the base'; return 1; }
+  [[ $(git -C "$dir" rev-parse HEAD 2>/dev/null) == "$judged_head" ]] ||
+    { print 'HEAD changed after it was judged'; return 1; }
+  _wt_landed "$dir" "$wbranch" "${merged[${wbranch:-/}]}" ||
+    { print 'HEAD is no longer landed on the base'; return 1; }
   branch=$(git -C "$dir" symbolic-ref -q HEAD 2>/dev/null); rc=$?
+  [[ ${branch#refs/heads/} == "$wbranch" ]] || { print 'branch changed after it was judged'; return 1; }
   if (( rc == 1 )); then
     proof=$(_wt_detached "$dir")
     [[ -n $proof ]] && { print -r -- "detached HEAD: $proof"; return 1; }
@@ -1363,13 +1415,31 @@ _wt_auto_preflight() {
   return 0
 }
 
+# Explicit single-worktree actions share cleanup's judge, locks and retirement path.
+_wt_one() {
+  local verb=$1 dir=$2 _wt_target _wt_archive=0
+  [[ $# == 2 && -n $dir ]] || { print -u2 'usage: wt drop <path> | archive <path> | archive list'; return 2; }
+  if [[ $verb == archive && $dir == list ]]; then node "$OPS_DIR/wt_snapshot.mjs" list "$ORBIT_MAIN"; return; fi
+  _wt_target=${dir:A}
+  [[ $_wt_target != ${ORBIT_MAIN:A} && $_wt_target != ${ORBIT_BRAINSTORM:A} ]] || { print -u2 'cannot remove a permanent checkout'; return 1; }
+  [[ $verb == archive ]] && _wt_archive=1
+  _wt_clean
+}
+
+# Called inside the transition: a new reservation cannot slip between verification and retirement.
+_wt_archive_retire() {
+  _wt_recheck "$1" || return 1
+  _wt_retire "$@"
+}
+
 # _wt_clean [-n] [--unattended]: remove finished worktrees without asking. A worktree goes only when NONE of these
 # blocks it: detached HEAD, a lock, a claude/codex running in it, a live agent holding it by path
 # while that agent's turn runs (an orchestrator whose sub-agents work there, a session that cds into
 # it or edits its files: agent_holds.mjs; once the turn is done such a hold only groups the worktree
 # in the view, unless a process the agent started still runs there), an Agent View job on its task,
-# a commit not yet in origin/$ORBIT_BASE (so no commit can be lost), a worktree nested inside it,
-# modified or untracked files. Every blocker is collected, not just the first, so the clean-up
+# commits not proved landed by ancestry, content or a merged PR head, a worktree nested inside it,
+# modified or untracked files not on the base. Non-ancestor branch heads are preserved in refs/orbit/landed/.
+# Every blocker is collected, not just the first, so the clean-up
 # view can say everything that keeps a worktree.
 # Its local branch is deleted with it. A finished session sitting in the worktree does not count as
 # running: a background one (done, idle, ...) is stopped with `claude stop`, and an interactive claude or
@@ -1387,12 +1457,12 @@ _wt_auto_preflight() {
 # --unattended keeps every holder and cwd process, launch reservations of any age and new worktrees;
 # no session termination, GitHub calls or progress, with a five-removal cap and one activity summary.
 _wt_clean() {
-  local dry=0 preview=0 summary=0 quiet=0 unattended=0 main=$ORBIT_MAIN arg
+  local dry=0 preview=0 summary=0 decision_count=0 quiet=0 unattended=0 main=$ORBIT_MAIN arg
   for arg; do
     case $arg in
       -n) dry=1 ;;
       --unattended) unattended=1; quiet=1 ;;
-      --preview|--summary) ;;
+      --preview|--summary|--decision-count) ;;
       *) print -u2 -- "usage: wt clean [-n] [--unattended]"; return 2 ;;
     esac
   done
@@ -1402,6 +1472,7 @@ _wt_clean() {
   fi
   [[ $1 == --preview ]] && { dry=1; preview=1; quiet=1; }   # no fetch; clean_view.mjs renders
   [[ $1 == --summary ]] && { dry=1; summary=1; quiet=1; }   # no fetch (the menu fetched); counts only
+  [[ $1 == --decision-count ]] && { dry=1; decision_count=1; quiet=1; }
   # A run that removes holds the repository's clean-up lock from here to its last removal; the dry forms take none.
   if (( ! dry )) && [[ -z $_wt_clean_lock ]]; then _wt_clean_alone _wt_clean "$@"; return; fi
   local cwdprocs='' preflight_rc
@@ -1511,7 +1582,7 @@ _wt_clean() {
 
   local -a remaining removed kept records why notes facts ids iw bi bp; local jhit stopnote times k pr i; local -A tally
   local candidates; candidates=$(mktemp "${TMPDIR:-/tmp}/wt-clean.XXXXXX") || return 1
-  local wpath wbranch wlocked wlockwhy reason stay p nested dirty taskids
+  local wpath wbranch wlocked wlockwhy reason stay p nested dirty taskids judged_head archive_ref detail_record
   remaining=(${(f)"$(git -C "$main" worktree list --porcelain | awk '/^worktree /{print substr($0,10)}')"})
   _wt_candidates "$main" > "$candidates" || { rm -f "$candidates"; return 1; }
 
@@ -1526,6 +1597,7 @@ _wt_clean() {
   total=$(grep -cv -e "^$main"$'\x1f' -e "^$ORBIT_BRAINSTORM"$'\x1f' "$candidates")
   (( quiet )) || ops_phase 3 3 "checking $total worktrees (landed in $ORBIT_BASE? clean? agent-free?)"
   while IFS=$'\x1f' read -r wpath wbranch wlocked wlockwhy; do
+    [[ -n $_wt_target && $wpath != $_wt_target ]] && continue
     [[ $wpath == "$main" ]] && continue
     if [[ $wpath == "$ORBIT_BRAINSTORM" ]]; then   # SPACE <path> <name> <short sha>: shown, never judged
       (( preview )) && records+=("SPACE"$'\t'"$wpath"$'\t'"brainstorm"$'\t'"$(git -C "$wpath" rev-parse --short HEAD 2>/dev/null)")
@@ -1587,7 +1659,8 @@ _wt_clean() {
         holds+=$'\n'"HOLD"$'\t'"$wpath"$'\t'"$k"$'\t'"seedling"$'\t'"$EPOCHSECONDS"$'\t'
       done
     fi
-    git -C "$wpath" merge-base --is-ancestor HEAD origin/$ORBIT_BASE 2>/dev/null ||
+    judged_head=$(git -C "$wpath" rev-parse --verify HEAD^{commit} 2>/dev/null)
+    _wt_landed "$wpath" "$wbranch" "${merged[${wbranch:-/}]}" ||
       why+=("unmerged"$'\x1f'"$(git -C "$wpath" rev-list --count origin/$ORBIT_BASE..HEAD 2>/dev/null)")
     nested=''
     for p in $remaining; do [[ $p == "$wpath"/* ]] && { nested=$p; break; }; done
@@ -1613,19 +1686,44 @@ _wt_clean() {
     stopnote=${bgstop[$wpath]:+stops finished session ${bgstop[$wpath]% }}
     bp=(${=bgpid[$wpath]})
     (( ${#iw} )) && stopnote="${stopnote:+$stopnote; }ends idle session ${(j:, :)iw}"
-    if (( preview )); then   # WT <path> <branch> <eligible> <tasks> <edited> <commit> <merged> <note> <blocker>...
-      times=$(_wt_times "$wpath")
+    if (( dry && ! unattended )); then   # WT <path> <branch> <eligible> <tasks> <edited> <commit> <merged> <note> <blocker>...
+      times=$'\t\t'
+      (( preview )) && times=$(_wt_times "$wpath")
       notes=(); for k in ${(u)=rest[$wpath]}; do notes+=("rest"$'\x1f'"$k"); done   # groups, never blocks
       records+=("WT"$'\t'"$wpath"$'\t'"$wbranch"$'\t'"$(( ${#why} == 0 ))"$'\t'"$ids"$'\t'"$times"$'\t'"$stopnote")
       facts=($why $notes)
       (( ${#facts} )) && records[-1]+=$'\t'"${(pj:\t:)facts}"
+      # Only unique work needs decision facts; eligible/held-only rows need no additional Git scan.
+      if (( ! summary )); then
+        for k in $why; do
+          if [[ $k == (unmerged|dirty)$'\x1f'* ]]; then
+            detail_record=$(node "$OPS_DIR/wt_snapshot.mjs" facts "$wpath" "$wbranch" "origin/$ORBIT_BASE" 2>/dev/null)
+            [[ -n $detail_record ]] && records+=("$detail_record")
+            break
+          fi
+        done
+      fi
     fi
 
+    if (( _wt_archive )); then
+      # Archiving never ends a session, including an idle holder whose path hold is advisory to clean.
+      [[ -n ${rest[$wpath]} ]] && why+=("held"$'\x1f'"${rest[$wpath]}")
+      [[ -n $wbranch ]] || why+=("detached"$'\x1f'"archive requires a branch")
+      for p in $remaining; do
+        [[ $p != "$main" && $wpath == "$p"/* ]] && why+=("nested"$'\x1f'"inside $p")
+      done
+      why=( ${why:#unmerged$'\x1f'*} )
+      why=( ${why:#dirty$'\x1f'*} )
+    fi
     if (( ${#why} )); then
       reason=$(_wt_why $why)
       kept+=("${wbranch:-${wpath:t} (detached)}"$'\t'"$reason"$'\t'"$wpath")
       for k in ${(u)${why%%$'\x1f'*}}; do tally[$k]=$(( ${tally[$k]:-0} + 1 )); done
       (( quiet )) || printf "${OPS_DIM}· keep: %s${OPS_RESET}\n" "$reason"
+      if [[ -n $_wt_target ]]; then
+        print -r -- "Resume: wt ${(q)wbranch} (or WORKTREES, r); preserve and remove: orbit wt archive ${(q)wpath}"
+        print -r -- "For an ended owner's lock: orbit wt claim ${(q)wpath}; a live holder must finish first."
+      fi
       continue
     fi
     if (( unattended && ${#removed} >= 5 )); then
@@ -1634,6 +1732,16 @@ _wt_clean() {
     if (( dry )); then
       removed+=("$wbranch"$'\t'"$wpath")
       (( quiet )) || printf "${OPS_OK}✓ would remove%s${OPS_RESET}\n" "${stopnote:+ ($stopnote)}"
+    elif (( _wt_archive )); then
+      archive_ref=$(node "$OPS_DIR/wt_snapshot.mjs" archive "$wpath" "$wbranch" "$judged_head")
+      if [[ -z $archive_ref ]] || ! stay=$(_wt_transition _wt_archive_retire "$wpath" "$wlockwhy" "$trash/${#removed}-${wpath:t}"); then
+        kept+=("$wbranch"$'\t'"archive refused: $stay"$'\t'"$wpath")
+        print -r -- "archive refused; worktree kept: $stay"
+        [[ -n $archive_ref ]] && print -r -- "Snapshot retained: $archive_ref"
+        continue
+      fi
+      removed+=("$wbranch"$'\t'"$wpath")
+      print -r -- "archived and removed: $archive_ref (local branch kept)"
     elif (( ! unattended )) && [[ -n ${bgstop[$wpath]} ]] && ! _wt_stop ${=bgstop[$wpath]}; then
       kept+=("$wbranch"$'\t'"could not stop session ${bgstop[$wpath]% }"$'\t'"$wpath")
       printf "${OPS_FAIL}· keep: could not stop session %s${OPS_RESET}\n" "${bgstop[$wpath]% }"
@@ -1647,6 +1755,12 @@ _wt_clean() {
       kept+=("$wbranch"$'\t'"$stay"$'\t'"$wpath")
       (( quiet )) || printf "${OPS_FAIL}· keep: %s${OPS_RESET}\n" "$stay"
       if (( unattended )) && [[ $stay == 'cannot verify '* ]]; then auto_refused=1; break; fi
+      continue
+    elif [[ -n $wbranch ]] && ! git -C "$wpath" merge-base --is-ancestor "$judged_head" "origin/$ORBIT_BASE" 2>/dev/null &&
+        ! _wt_keep_landed "$wpath" "$wbranch" "$judged_head"; then
+      stay='cannot preserve commits under refs/orbit/landed/'
+      kept+=("$wbranch"$'\t'"$stay"$'\t'"$wpath")
+      (( quiet )) || printf "${OPS_FAIL}· keep: %s${OPS_RESET}\n" "$stay"
       continue
     # Under the transition lock, so no launch reserves it meanwhile (_wt_retire): release the lock that was judged,
     # if it is still the one there, move the folder into the trash and prune it. Then drop the branch; the bytes are
@@ -1668,6 +1782,13 @@ _wt_clean() {
   done < "$candidates"
   rm -f "$candidates"
 
+  if (( decision_count )); then
+    { print -r -- "$holds"; print -rl -- $records; } | node "$OPS_DIR/clean_view.mjs" --decision-count
+    return
+  fi
+  if (( dry && ! preview && ! summary && ! unattended )); then
+    { print -r -- "$holds"; print -rl -- $records; } | node "$OPS_DIR/clean_view.mjs" --decisions
+  fi
   if (( preview )); then
     [[ -n $prpid ]] && wait $prpid 2>/dev/null
     [[ -n $factpid ]] && wait $factpid 2>/dev/null
@@ -1703,6 +1824,12 @@ _wt_clean() {
   # Free the disk space (node_modules can be GBs per worktree) in a detached background job that survives the
   # terminal (SIGHUP ignored), deleting gently (_wt_sweep_trash).
   (( dry )) || { ( trap '' HUP; _wt_sweep_trash "$trash" "$trash_owner" >/dev/null 2>&1 & ); print -P "${OPS_MUTED}freeing disk space in the background, gently (~/.cache/wt-trash/sweep.log)${OPS_RESET}"; }
+  if [[ -n $_wt_target ]]; then
+    (( ${#removed} == 1 )) && return 0
+    (( ${#kept} )) || print -r -- "No removable registered worktree at $_wt_target"
+    return 1
+  fi
+  return 0
 }
 
 # _wt_sweep_trash <trash run folder> [cleaner pid]: delete the worktrees _wt_clean moved there, one at a time, at the lowest CPU
@@ -1913,6 +2040,11 @@ _wt_view_action() {
   local action=$1 token=$2 dir key facts engine launch session brief command
   [[ $token != _ && -n $token ]] || { print 'Cannot resume: select a worktree with uncommitted or unpushed work.'; return 0; }
   IFS=$'\x1f' read -r dir key < <(node -e 'const t=JSON.parse(Buffer.from(process.argv[1],"base64url")); console.log([t.path||"",t.agent||""].join("\x1f"))' "$token")
+  if [[ $action == archive ]]; then
+    node -e 'const t=JSON.parse(Buffer.from(process.argv[1],"base64url")); process.exit(t.archive && t.path ? 0 : 1)' "$token" ||
+      { print 'Select a NEEDS A DECISION worktree to archive.'; return 1; }
+    _wt_one archive "$dir"; return
+  fi
   if [[ $action == goto ]]; then
     if [[ -z $key && -n $dir ]]; then
       facts=$(_agent_holds) || return 1
@@ -1967,14 +2099,15 @@ _wt_view() {
   reload="reload-sync($src; _wt_view_rows $$)"
   { _wt_view_rows $$ |
     ops_fzf --title 'worktrees: map and clean up' --mode view --size tip \
-        --header='✓ eligible · ✗ keeps it · ! warns only (tabs and shells never block) · nothing goes until c' \
-        --keys='enter agent tab,r resume,R fresh,c clean now,n dry run,ctrl-r reload,esc q back' --preview='printf "%b\n" {1}' -- \
+        --header='✓ eligible · ✗ keeps it · ! warns only (tabs and shells never block) · c cleans · a archives selected decision' \
+        --keys='enter agent tab,r resume,R fresh,a archive,c clean now,n dry run,ctrl-r reload,esc q back' --preview='printf "%b\n" {1}' -- \
         --delimiter=$'\t' --with-nth=2 --no-sort \
         --bind="c:execute($src; _wt_view_key clean)+$reload" \
         --bind="n:execute($src; _wt_view_key dry)+$reload" \
         --bind="enter:execute($src; _wt_view_action goto {3})" \
         --bind="r:execute($src; _wt_view_action resume {3})+$reload" \
         --bind="R:execute($src; _wt_view_action fresh {3})+$reload" \
+        --bind="a:execute($src; _wt_view_action archive {3})+$reload" \
         --bind="ctrl-r:$reload" --bind='q:abort,left:abort'; } >/dev/null
   return 0
 }
@@ -2591,6 +2724,7 @@ wt() {
   local main=$ORBIT_MAIN branch=$1 base=${2:-origin/$ORBIT_BASE} existing dir
   if [[ $branch == (list|ls) ]]; then git -C "$main" worktree list; return; fi
   if [[ $branch == clean ]]; then _wt_clean "${@:2}"; return; fi
+  if [[ $branch == (archive|drop) ]]; then _wt_one "$@"; return; fi
   if [[ $branch == claim ]]; then _wt_claim "${@:2}"; return; fi
   if [[ $branch == mint ]]; then _wt_mint; return; fi
   if [[ $branch == pm ]]; then _wt_pm "${@:2}"; return; fi
