@@ -1,7 +1,7 @@
 ---
 id: T-MVULFARGQSIW
 title: Keep Einstein qualification import alive when its seedling tab closes
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-10-30
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "After a seedling agent exits, closing its tab during Einstein qualification import does not interrupt the host import: valid verdicts are recorded exactly once, and the landing step still runs. With yolo on, backlog landing starts; with yolo off, the hangup is the declined consent it is today and the decline is recorded, with the verdicts kept. A process-group SIGHUP test fails on the parent code and passes after the fix. Invalid receipts still refuse import and never write qualification state. The tests named 'qualification import hangup: ...' in tests/ops-einstein.test.mjs prove the yolo case, the non-yolo case and the refused receipt."
     check:
@@ -42,6 +43,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22c9e-97bd-7ee2-816f-5faa1369a863, usage: { input: 64718, cache_read: 562560, output: 2267 }, context_pct: 16.1 }
 ---
 
 The host tail in `ops/brainstorm.mjs` invokes `ops/einstein_qualify.mjs` in the tab's foreground shell before
@@ -81,3 +83,15 @@ Found while implementing T-MVUELNBCFJ6L. Deferred under the dispatch's found-wor
 observed in the host tail, not in a red CI run. No runtime changes for qualification belong in that PR.
 
 Agent decision (2026-10-30, yolo): return this cutoff-deferred row to TODO for the overnight lanes. Why: the main Codex queue is empty and the operator asked to clear as much backlog as possible overnight; the cutoff existed to keep siblings from crowding out priority work, which is now done. Alternatives: leave it DEFERRED (rejected: lanes would idle overnight); un-defer every DEFERRED row including CH-MV9F0FMXJBYP (rejected: that row was deferred on 2026-10-15 for its own reason, not the cutoff).
+
+## Implementation evidence
+
+- Root-cause hypothesis before runtime edits: `ops/brainstorm.mjs:835-840` runs import and landing in the tab's foreground process group. Group SIGHUP kills the import and its shell before either can persist completion or enter landing. Confirmation: pause the real import at its Git boundary, signal the group, and observe an incomplete receipt and absent landing status. Refutation: completed receipt and landing status on the unchanged parent.
+- Parent reproduction at `825393d427b264eef5012590e13da2d66d2521ac`: `node --test --test-name-pattern 'qualification import hangup' tests/ops-einstein.test.mjs` exited 1 (0 pass, 6 fail including nested cases). Both valid receipts had `completed: undefined`; malformed, mismatched and invalid-provenance cases had no landing decline record after group SIGHUP.
+- Agent decision (2026-11-30, yolo): detach only the host qualification worker, log beside its receipt, and protect the shell handoff with a scoped hangup trap that gives landing closed stdin after hangup. Why: this keeps validation host-only and preserves foreground consent when the tab stays open. Alternatives: detach all landing before consent (rejected: crosses the consent boundary); ignore SIGHUP only in the import (rejected: the shell and spawned Git still die before the landing handoff).
+- Confirmed cause: the real generated tail failed at the import's Git process boundary when its tab group received SIGHUP. The detached host worker now owns a new session with closed stdin and receipt-log output descriptors; a host-tail subshell catches hangup and completes the landing handoff. On hangup, landing receives EOF rather than operator consent. Receipt, launch, locked-worktree and minted-task provenance validation are unchanged.
+- Regression coverage includes graduated, parked and rejected verdicts, exactly-once replay, non-yolo decline, malformed JSON, a foreign-project receipt, foreign mint provenance, and explicit consent plus the original agent exit status in an open tab. GitHub is refused at the fixture's lookup boundary after the real landing worker starts; no external write is made by the tests.
+- Sibling search: `rg -n 'einstein_qualify\\.mjs|seedling_land\\.mjs' ops` found the single import call site and the existing general landing tail. BF-MW3DJISP8OAW already tracks temporary-folder cleanup in this tail; BF-MWXCEF9Z925D already tracks relocated-login policy there. No additional initiative work was found to mint.
+- Durable lesson: protecting an import alone loses the next host command when the shell dies. The generated-tail SIGHUP tests enforce protection of both the worker and its handoff, without widening consent.
+
+- Continuation (2026-12-01): preserved the previous implementation and parent-failure evidence, rebased onto `origin/main` at `79e0a84f4c3447c477797a44fa8642970fdaf2b8`, and reran AC1 successfully (7 passed, 0 failed or skipped). Worktree ownership now permits backlog updates. Closure is proposed conditional on the final PR head passing `ci-ok`; AC2 remains unset locally and will be discharged through CI.
