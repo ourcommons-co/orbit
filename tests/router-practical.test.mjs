@@ -33,7 +33,7 @@ import { appendGateRecord, gateRecord } from '../lib/router/gates.mjs';
 import { gateGaps } from '../lib/router/modes.mjs';
 import { appendLaunch, launchRecord, readLaunches } from '../lib/router/launch-log.mjs';
 import { writeAtomic } from '../plugin/lib/state.mjs';
-import { prepareDeepseekHome, deepseekCatalogue, prepareGoogleHome } from '../lib/router/provider-home.mjs';
+import { prepareDeepseekHome, deepseekCatalogue, prepareGoogleHome, prepareOpenaiHome } from '../lib/router/provider-home.mjs';
 
 const future = '2099-01-01T00:00:00.000Z';
 const bound = usd => ({ usd, kind: 'provider-allowance', reference: 'fixture:provider-limit', expires_at: future });
@@ -154,6 +154,16 @@ test('provider home preparation is read-only in check mode, idempotent and never
   assert.throws(() => prepareDeepseekHome({ env, home: join(env.HOME, '.codex') }), /dedicated worker/);
   writeFileSync(preview.file, '{"models":[]}');
   assert.throws(() => prepareDeepseekHome({ env }), /differs/);
+  assert.equal(existsSync(join(preview.home, 'hooks.json')), true, 'deepseek worker home receives Orbit Codex hooks');
+
+  const openaiPreview = prepareOpenaiHome({ env, check: true, trust: false });
+  assert.equal(openaiPreview.status, 'would-prepare');
+  assert.equal(existsSync(openaiPreview.home), false);
+  const openai = prepareOpenaiHome({ env, trust: false });
+  assert.equal(openai.status, 'prepared');
+  assert.equal(existsSync(join(openai.home, 'hooks.json')), true);
+  assert.equal(prepareOpenaiHome({ env, trust: false }).status, 'present');
+  assert.throws(() => prepareOpenaiHome({ env, home: join(env.HOME, '.codex'), trust: false }), /dedicated worker/);
 });
 test('explicit model and effort override win; fixed policy does not alter the lock', () => {
   const { request, ctx } = input('ordinary');

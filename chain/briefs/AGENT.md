@@ -261,15 +261,7 @@ orbit chain run log "$RUN" unit-start --json \
 
 ## 3. Ending a unit: close, land, record
 
-At the end, consider **at most one lesson** from this unit. Before capture: a repeated multi-step procedure → a skill; a stable repository fact → docs; a violated invariant → a test or guard; only a lesson that is none of those → memory.
-If none qualifies, put `Lesson: none` in the PR body and `"lesson":"none"` in `unit-end`.
-Otherwise draft a topic file inside the unit's worktree, with YAML front matter (`name`, `description`,
-`metadata.type`), then publish it through `orbit memory inbox-add --topic-file <worktree topic path>
---section <Feedback|Procedural|Reference|Episodic|Project> --file <topic.md> --name "<short name>"
---hook "<when to open it, at most 80 characters>"` (docs/MEMORY.md). Never edit the memory folder directly.
-List the captured name under `Lesson` in the PR body and log `"lesson":"<name or none>"` on `unit-end`;
-the field is optional for older writers, and absent means unknown. A capture refusal means `Lesson: none`,
-with its reason; do not bypass the gate or invent a lesson. This asks once per unit, never at every turn end.
+At the end, consider whether a durable lesson came out of this unit: a repeated multi-step procedure belongs in a skill, a stable repository fact in docs, and a violated invariant in a test or guard. Keep `"lesson"` optional on `unit-end` (`"lesson":"none"` or omitted; absent means unknown). This asks once per unit, never at every turn end.
 
 1. Run `orbit test affected` as you work and once after the last change. From the repository root, run the
    listed files with `node --test <files>`; an empty list means no test run (bare `node --test` discovers the
@@ -579,9 +571,8 @@ of the units done, their pull requests and what is left.
 
 - No write to production, on any channel. No force push, no `--admin`, no push or commit to the base branch, no
   merge except by section 3, step 6.
-- No change outside your unit's worktree but the run log (through `orbit chain run`), the worktree's own creation
-  and removal, and one lesson through `orbit memory inbox-add` only. Draft its topic file inside the unit's worktree.
-  Never edit the memory folder directly or commit in its repository as part of this exception.
+- No change outside your unit's worktree except the run log (through `orbit chain run`) and the worktree's own creation
+  and removal.
 - No `--no-verify`, and no weakening a test or a check to make it pass.
 
 ## Smoke mode

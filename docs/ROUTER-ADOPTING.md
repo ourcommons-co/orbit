@@ -71,14 +71,17 @@ Record the exact version outputs for compatibility evidence:
 claude --version
 codex --version
 mirror --version
-mkdir -p "$HOME/.orbit/router/workers/openai"
+orbit router provider-home --provider openai --check
+orbit router provider-home --provider openai
 CODEX_HOME="$HOME/.orbit/router/workers/openai" codex login
 orbit router provider-home --provider deepseek --check
 orbit router provider-home --provider deepseek
 ```
 
 The OpenAI worker requires its own subscription login in its dedicated home; do
-not copy the operator's Codex home. DeepSeek preparation creates the dedicated
+not copy the operator's Codex home. Both `openai` and `deepseek` preparation
+install and trust Orbit's user-level Codex hooks (`hooks.json`, refreshed on
+`orbit update` too). DeepSeek preparation also creates the dedicated
 model catalogue, copies no credentials and refuses a conflicting catalogue or the
 operator's Codex home. Custom worker locations go in the settings below, using
 absolute paths. A JSON string does not expand `$HOME` or `~`.

@@ -602,3 +602,31 @@ test('Antigravity plugin: install.sh registers ~/.gemini/config/plugins.json whe
   const again = run(m);
   assert.match(line(again, 'agy-plugin'), /^\s+ok\s+agy-plugin\s+/);
 });
+
+test('Personal sync: install.sh links shared skills and syncs optional PERSONAL.md across providers', t => {
+  const m = machine();
+  t.after(() => rmSync(m.base, { recursive: true, force: true }));
+  mkdirSync(join(m.home, '.agents/skills/my-skill'), { recursive: true });
+  writeFileSync(join(m.home, '.agents/skills/my-skill/SKILL.md'), '---\nname: my-skill\n---\n');
+  mkdirSync(join(m.home, '.config/orbit'), { recursive: true });
+  writeFileSync(join(m.home, '.config/orbit/PERSONAL.md'), 'Always prefer plain language.\n');
+  mkdirSync(join(m.home, '.gemini'), { recursive: true });
+
+  const check = run(m, ['--check']);
+  assert.match(line(check, 'shared-skills'), /^\s+would\s+shared-skills\s+/);
+  assert.match(line(check, 'personal-rules'), /^\s+would\s+personal-rules\s+/);
+  assert.equal(existsSync(join(m.home, '.claude/skills/my-skill')), false);
+
+  const first = run(m);
+  assert.match(line(first, 'shared-skills'), /^\s+set\s+shared-skills\s+/);
+  assert.match(line(first, 'personal-rules'), /^\s+set\s+personal-rules\s+/);
+  assert.equal(readlinkSync(join(m.home, '.claude/skills/my-skill')), join(m.home, '.agents/skills/my-skill'));
+  assert.match(readFileSync(join(m.home, '.claude/CLAUDE.md'), 'utf8'), /Always prefer plain language\./);
+  assert.match(readFileSync(join(m.home, '.codex/AGENTS.md'), 'utf8'), /Always prefer plain language\./);
+  assert.match(readFileSync(join(m.home, '.gemini/config/rules/AGENTS.md'), 'utf8'), /Always prefer plain language\./);
+  assert.deepEqual(readJson(join(m.home, '.gemini/config/skills.json')).entries, [{ path: '~/.agents/skills' }]);
+
+  const again = run(m);
+  assert.match(line(again, 'shared-skills'), /^\s+ok\s+shared-skills\s+/);
+  assert.match(line(again, 'personal-rules'), /^\s+ok\s+personal-rules\s+/);
+});

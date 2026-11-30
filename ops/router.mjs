@@ -42,7 +42,7 @@ import { practicalInput } from '../lib/router/practical.mjs';
 import { POLICY_VERSION } from '../lib/router/profiles.mjs';
 import { activationPreview, writeActivation, readActivation } from '../lib/router/activation.mjs';
 import { requireProjectGuards } from '../lib/router/project-guards.mjs';
-import { prepareDeepseekHome, prepareGoogleHome, prepareGoogleSubHome } from '../lib/router/provider-home.mjs';
+import { prepareDeepseekHome, prepareGoogleHome, prepareGoogleSubHome, prepareOpenaiHome } from '../lib/router/provider-home.mjs';
 import { readBudget, budgetSummary, reconcilePaid } from '../lib/router/budget.mjs';
 import { childRequest, childRouteInput, childTemplate, findSessionParent } from '../lib/router/children.mjs';
 
@@ -59,7 +59,7 @@ import { severity } from './router_severity.mjs';
 
 const USAGE = `usage: orbit router request <task-id> --role <role> --out <file> [--ledger-cached] [--harness <h>] [--boundary manual|headless|batch-plan|child] [--input <child-contract.json>] [--session <id>] [--declare <field>=<value>]... [--tool <name>]... [--permission <name>]... [--dispatch <file.json>]
        orbit router activate --policy orbit-best-guess-v1 [--settings <file.json>] [--days <n>] [--check] [--json]
-       orbit router provider-home --provider deepseek|google|google-sub [--home <dedicated-dir>] [--check]
+       orbit router provider-home --provider openai|deepseek|google|google-sub [--home <dedicated-dir>] [--check]
        orbit router child request --input <child-contract.json> [--json]
        orbit router child run --input <child-contract.json> [--json] [--reconcile <codex-thread-id>]
        orbit router child template [--mechanism managed|native]
@@ -435,8 +435,8 @@ export function main(argv, { env = process.env, cwd = process.cwd(), out = (s) =
   if (family === 'provider-home') {
     try {
       const { values } = parseArgs({ args: rest, options: { provider: string, home: string, check: { type: 'boolean' } } });
-      const prepare = { deepseek: prepareDeepseekHome, google: prepareGoogleHome, 'google-sub': prepareGoogleSubHome }[values.provider];
-      if (!prepare) throw new Error('provider-home requires --provider deepseek, google or google-sub');
+      const prepare = { openai: prepareOpenaiHome, deepseek: prepareDeepseekHome, google: prepareGoogleHome, 'google-sub': prepareGoogleSubHome }[values.provider];
+      if (!prepare) throw new Error('provider-home requires --provider openai, deepseek, google or google-sub');
       out(`${JSON.stringify(prepare({ home: values.home, check: values.check, env }), null, 2)}\n`);
       return 0;
     } catch (e) { err(`orbit router provider-home: ${e.message}\n`); return 1; }
