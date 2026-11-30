@@ -722,7 +722,7 @@ _wt_pm() {
     provider=$(printf '%s\t%s\n' \
       claude "${OPS_WARN}🟠 Claude (""$(_bs_model)"")${OPS_RESET}" \
       codex "${OPS_SPINNER_COLOR}🟣 Codex${OPS_RESET}" \
-      antigravity "${OPS_INFO}🔵 Antigravity (agy)${OPS_RESET}" |
+      antigravity "${OPS_INFO}🔷 Antigravity (agy)${OPS_RESET}" |
       ops_fzf --title 'PM front door · choose harness' --prompt harness \
         --header="🧭 PM · $ORBIT_PROJECT (temporal fresh session, no yolo bypass, full view + web/browser)" \
         --keys='enter open,esc cancel' -- --delimiter=$'\t' --with-nth=2 --no-sort | cut -f1)

@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { MEMORY_INDEX_CAP_BYTES, PACK_MAX_BYTES, collectPmHealth, inspectAutoMemory, inspectPacks, renderPmHealth } from '../lib/pm-health.mjs';
+import { collectSystemsState } from '../ops/systems_state.mjs';
+import { systemFacts, systemNeeds } from '../ops/for_you.mjs';
+import { glossary } from '../ops/help_view.mjs';
 
 function makeHealthFixture(t) {
   const base = mkdtempSync(join(tmpdir(), 'orbit-pm-health-'));
@@ -75,4 +78,28 @@ test('pm-health detects auto-memory cap violations, broken repo refs, oversized 
   const text = renderPmHealth(h);
   assert.match(text, /Orbit Health · health-app · WARN/);
   assert.match(text, /Memory & Harness Hygiene:/);
+});
+
+test('Ops HOME systems_state/for_you surfaces running and failed PM mints and GLOSSARY includes PM', (t) => {
+  const { home, main } = makeHealthFixture(t);
+  const env = { HOME: home, ORBIT_STATE_DIR: join(main, '.orbit') };
+  const mintsDir = join(main, '.orbit', 'pm', 'mints');
+  mkdirSync(join(mintsDir, 'job-run'), { recursive: true });
+  mkdirSync(join(mintsDir, 'job-fail'), { recursive: true });
+  writeFileSync(join(mintsDir, 'job-run', 'job.json'), JSON.stringify({ id: 'job-run', title: 'Running task', status: 'running', pid: process.pid, startedAt: new Date().toISOString() }));
+  writeFileSync(join(mintsDir, 'job-fail', 'job.json'), JSON.stringify({ id: 'job-fail', title: 'Failed task', status: 'failed', error: 'lint failed', startedAt: new Date().toISOString() }));
+
+  const sys = collectSystemsState(main, { env, probe: () => 'node pm_mint.mjs' });
+  assert.equal(sys.pmMints.running.length, 1);
+  assert.equal(sys.pmMints.failed.length, 1);
+
+  const needs = systemNeeds({ systems: sys });
+  assert.ok(needs.some((n) => n.text.includes('pm mint · Failed task failed') && n.view === 'orbit pm mints'));
+  const facts = systemFacts(null, { systems: sys }, Date.now());
+  const pmRow = facts.find(([label]) => label === 'pm mints');
+  assert.ok(pmRow, 'expected pm mints row in HOME SYSTEMS');
+  assert.equal(pmRow[1][0], 'failed');
+  assert.match(pmRow[1][1], /1 running · 1 failed/);
+
+  assert.ok(glossary.terms.some((entry) => entry.term === 'PM'), 'GLOSSARY.json should define PM');
 });

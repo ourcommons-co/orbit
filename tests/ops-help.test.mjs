@@ -49,12 +49,13 @@ test('help maps every shipped menu action and excludes dividers and unshipped ac
 
 test('separate lenses, invocation target, reviewed preview and cell-bounded layout', () => {
   const keys = helpRows('keys'), terms = helpRows('glossary');
-  assert.equal(terms.length, 29);
+  assert.equal(terms.length, 30);
   assert.ok(keys.some(row => row.includes('d (full view)')));
   assert.ok(keys.some(row => row.startsWith('ARISTOTLE\t')));
   assert.ok(!keys.some(row => row.startsWith('SOCRATES\t')));
   assert.ok(terms.some(row => row.startsWith('ARISTOTLE\t')));
-  for (const target of ['__backlog__', '__update__', '__for_you_mq__', '__aristotle__']) {
+  assert.ok(terms.some(row => row.startsWith('PM\t')));
+  for (const target of ['__pm__', '__backlog__', '__update__', '__for_you_mq__', '__aristotle__']) {
     assert.equal(keys[initialPosition(target) - 1].split('\t')[0], termForAction(target));
   }
   assert.equal(keys[initialPosition('BACKLOG') - 1].split('\t')[0], 'BACKLOG');
