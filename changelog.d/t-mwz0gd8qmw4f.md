@@ -1,0 +1,1 @@
+- The next `orbit update` refuses native Fable children before launch because the Agent family alias runs a different release than the qualified profile; unused child capacity remains available. Use managed children to retain exact model selection, or select Router fixed mode to opt out of routing.

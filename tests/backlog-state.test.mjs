@@ -1,7 +1,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, mkdtempSync, realpathSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, chmodSync, mkdtempSync, realpathSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { BacklogIndex, repositoryIdentity, staleReason } from '../lib/backlog-index.mjs';
@@ -671,10 +671,40 @@ function manyWorktrees() {
   return many.fixture = f;
 }
 // The real observer on an empty index, in its own home. serialised() is the length of every JSON text it has written.
-async function manyObserver(t, f, name) {
+async function manyObserver(t, f, name, { traceWatchers = false, closeLatency = 0, watchFault = null } = {}) {
   const home = join(f.root, name), preload = join(home, 'serialised-seam.mjs'), log = join(home, 'serialised.log');
   mkdirSync(home); writeFileSync(log, '0');
-  writeFileSync(preload, `import { writeFileSync } from 'node:fs';
+  const trace = join(home, 'watchers.jsonl'); writeFileSync(trace, '');
+  writeFileSync(preload, `import fs, { writeFileSync } from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    ${traceWatchers ? `const record = value => fs.appendFileSync(${JSON.stringify(trace)}, JSON.stringify(value) + '\\n');
+      const watch = fs.watch;
+      fs.watch = function(path, ...args) {
+        record({ event: 'attempt', path: String(path) });
+        const watcher = watch.call(this, path, ...args), close = watcher.close;
+        const fault = ${JSON.stringify(watchFault)};
+        if (fault && String(path) === fault.path) {
+          const timer = setInterval(() => {
+            if (!fs.existsSync(fault.trigger)) return;
+            clearInterval(timer); fs.rmSync(fault.trigger);
+            record({ event: 'error', path: String(path) });
+            watcher.emit('error', Object.assign(new Error('fixture: watch path is gone'), { code: 'ENOENT' }));
+          }, 10);
+          watcher.once('close', () => clearInterval(timer));
+        }
+        record({ event: 'open', path: String(path) });
+        watcher.close = function() {
+          record({ event: 'closing', path: String(path) });
+          const start = performance.now(), result = close.call(this);
+          const nativeMs = performance.now() - start;
+          // clock-allow: model the reported synchronous FSEvents close cost, not readiness or scheduling.
+          if (${closeLatency} > nativeMs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${closeLatency} - nativeMs);
+          record({ event: 'closed', path: String(path), nativeMs, ms: performance.now() - start });
+          return result;
+        };
+        return watcher;
+      };
+      syncBuiltinESMExports();` : ''}
     const stringify = JSON.stringify; let length = 0;
     JSON.stringify = function(...args) {
       const text = stringify.apply(this, args);
@@ -685,13 +715,21 @@ async function manyObserver(t, f, name) {
   const previous = process.env.HOME; process.env.HOME = home;
   const sockets = dirname(statePaths().socket);
   const observer = spawn(process.execPath, ['--import', preload, join(ROOT, 'ops/backlog_observer.mjs')], { env: hermeticEnv({ HOME: home }), stdio: 'ignore' });
-  // Killed outright: on macOS an observer that closes its watchers on the way out takes a minute over this many.
-  t.after(async () => { process.env.HOME = previous; const ended = new Promise(res => observer.once('exit', res)); observer.kill('SIGKILL'); await ended; rmSync(sockets, { recursive: true, force: true }); });
+  t.after(async () => {
+    try {
+      if (observer.exitCode === null && observer.signalCode === null) {
+        const ended = new Promise(res => observer.once('exit', (code, signal) => res({ code, signal })));
+        const kill = setTimeout(() => observer.kill('SIGKILL'), 5000);
+        observer.kill('SIGTERM'); const exit = await ended; clearTimeout(kill);
+        assert.deepEqual(exit, { code: 0, signal: null }, 'the observer must stop gracefully within 5000 ms');
+      }
+    } finally { process.env.HOME = previous; rmSync(sockets, { recursive: true, force: true }); }
+  });
   for (let i = 0; ; i++) {
     try { await request({ command: 'ping' }, { timeout: 500 }); break; }
     catch (e) { if (i >= 250) throw e; await new Promise(res => setTimeout(res, 20)); }
   }
-  return { observer, request, snapshot, serialised: () => Number(readFileSync(log, 'utf8')) };
+  return { observer, request, snapshot, paths: statePaths(), trace: () => readFileSync(trace, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse), serialised: () => Number(readFileSync(log, 'utf8')) };
 }
 test('a fresh reconcile on many worktrees stays inside its deadline', async t => {
   const f = manyWorktrees(), o = await manyObserver(t, f, 'deadline-home');
@@ -723,6 +761,72 @@ test('a ping stays quick during a fresh reconcile on many worktrees', async t =>
   const slowest = Math.max(...times);
   t.diagnostic(`${times.length} pings during a fresh reconcile of 48 worktrees: slowest ${Math.round(slowest)} ms`);
   assert.ok(slowest < 1500, `a ping took ${Math.round(slowest)} ms during a fresh reconcile (${times.length} pings)`);
+});
+// The native backend case can pass before the fix on Linux and on unloaded/newer macOS runtimes.
+// Also model the reported 400 ms synchronous backend cost, while retaining real fs.watch handles and events.
+test('the observer leaves promptly however many watchers it holds', async t => {
+  for (const closeLatency of [0, 400]) await t.test(`close latency ${closeLatency} ms`, async t => {
+    const f = manyWorktrees(), o = await manyObserver(t, f, `watcher-home-${closeLatency}`, { traceWatchers: true, closeLatency });
+    const value = await o.snapshot(f.main, { fresh: true, task: ID });
+    assert.equal(value.state, 'fresh'); assert.equal(value.worktrees.length, 48);
+    // Atomic task saves replace eight real watchers together without changing task records or their contents.
+    const paths = Array.from({ length: 8 }, (_, i) => join(f.root, `many-${i}`, 'backlog'));
+    const save = path => {
+      const file = join(path, 't-aaaaaaaaaaaa.md'); writeFileSync(`${file}.tmp`, readFileSync(file)); renameSync(`${file}.tmp`, file);
+    };
+    const deadline = performance.now() + 15000, times = [];
+    // Retry the atomic save until each backend has delivered a rename; FSEvents can coalesce its initial batch.
+    while (!paths.every(path => o.trace().filter(e => e.event === 'open' && e.path === path).length >= 2)) {
+      for (const path of paths) if (!o.trace().some(e => e.event === 'closing' && e.path === path)) save(path);
+      const start = performance.now(), reply = await o.request({ command: 'ping' }, { timeout: 20000 });
+      times.push(performance.now() - start); assert.equal(reply.owner.pid, o.observer.pid);
+      assert.ok(performance.now() < deadline, 'renamed watchers were not replaced');
+      await new Promise(res => setTimeout(res, 10));
+    }
+    const closeTimes = o.trace().filter(e => e.event === 'closed').map(e => Math.round(e.nativeMs));
+    const exitBound = 5000, start = performance.now();
+    const ended = new Promise(res => o.observer.once('exit', (code, signal) => res({ code, signal })));
+    const kill = setTimeout(() => o.observer.kill('SIGKILL'), exitBound);
+    o.observer.kill('SIGTERM');
+    const exit = await ended, elapsed = performance.now() - start; clearTimeout(kill);
+    t.diagnostic(`48 worktrees: slowest rename ping ${Math.round(Math.max(...times))} ms; native close() alone [${closeTimes}] ms (modeled minimum ${closeLatency} ms); SIGTERM exit ${Math.round(elapsed)} ms`);
+    assert.deepEqual(exit, { code: 0, signal: null }, `SIGTERM must finish within ${exitBound} ms`);
+    assert.ok(elapsed < exitBound, `SIGTERM took ${Math.round(elapsed)} ms (bound ${exitBound} ms)`);
+    assert.equal(existsSync(o.paths.socket), false, 'shutdown removes the socket');
+    assert.equal(existsSync(o.paths.lock), false, 'shutdown releases the owner lock');
+    assert.ok(Math.max(...times) < 1500, `a ping during watcher replacement took ${Math.round(Math.max(...times))} ms (bound 1500 ms)`);
+  });
+});
+test('a lost watcher path is retried, reports its error, and recovers when restored', async t => {
+  const cleanups = [], f = fixture({ after: cleanup => cleanups.push(cleanup) }), second = join(f.root, 'second');
+  f.git('worktree', 'add', '-qb', 'second', second);
+  const path = join(second, '.orbit'), held = `${path}-held`, trigger = join(second, 'watch-fault');
+  const o = await manyObserver(t, f, 'missing-watcher-home', { traceWatchers: true, watchFault: { path, trigger } });
+  t.after(() => { for (const cleanup of cleanups) cleanup(); });
+  assert.equal((await o.snapshot(f.main, { fresh: true, task: ID })).state, 'fresh');
+  // A native error after the watched directory disappears; retries of the real watch fail with ENOENT.
+  renameSync(path, held); writeFileSync(trigger, 'fail');
+  const deadline = performance.now() + 10000;
+  while (!o.trace().some(e => e.event === 'error' && e.path === path)) {
+    assert.ok(performance.now() < deadline, 'the watcher error was not delivered');
+    await new Promise(res => setTimeout(res, 10));
+  }
+  let value;
+  do {
+    value = await o.snapshot(f.main, { task: ID });
+    if (value.state === 'stale' && value.watchErrors[path]) break;
+    assert.ok(performance.now() < deadline, 'the watcher error was not published');
+    await new Promise(res => setTimeout(res, 10));
+  } while (true);
+  assert.equal(value.watchErrors[path], 'fixture: watch path is gone');
+  const attempts = () => o.trace().filter(e => e.event === 'attempt' && e.path === path).length;
+  const before = attempts();
+  await assert.rejects(o.snapshot(f.main, { fresh: true, task: ID }), /cannot watch.*fixture: watch path is gone/);
+  assert.ok(attempts() > before, 'a missing path must still be retried');
+  renameSync(held, path);
+  const recovered = await o.snapshot(f.main, { fresh: true, task: ID });
+  assert.equal(recovered.state, 'fresh'); assert.equal(recovered.watchErrors[path], undefined);
+  assert.ok(o.trace().filter(e => e.event === 'open' && e.path === path).length >= 2, 'the restored path is watched again');
 });
 test('a fresh association request still refuses when a worktree cannot be read', async t => {
   const f = fixture(t), second = join(f.root, 'unreadable');

@@ -51,6 +51,7 @@ and auto-mode rules.
 | `branches.protected` | yes | Branches agents never commit or push to directly; must include `base`. |
 | `branches.prefixes` | no | The branch types `wt` accepts (`<type>/<name>`) and a batch plan's workspace branch must start with. Default `fix`, `chore`, `feat`, `docs`. |
 | `paths.worktrees` | no | Where `wt` puts worktrees (absolute, or under `~/`). Default `<main checkout>-wt`. The brainstorm space is `<worktrees>/brainstorm`. |
+| `worktrees.autoClean` | no | Boolean, default `true`. Set `false` to disable `wt clean --unattended`; manual cleanup is unchanged. See [Unattended worktree clean-up](#unattended-worktree-clean-up). |
 | `paths.ideas` | no | The brainstorm sessions' one writable folder, outside the repository. Default `<main checkout>-ideas`. |
 | `environments` | no | Named deployment targets, `{ "<name>": { "supabaseRef": "...", "url": "...", "readOnly": true, "hosts": [...] } }`. The brainstorm's Supabase server takes `--environment <name>`; auto-mode rules usually name the same targets. |
 | `backlog.dir` | with a backlog | The folder holding the task files (`<dir>/**/<type>-<id>.md`, such as `t-<id>.md` or `bf-<id>.md`, with YAML front matter: `id`, `status`, `owner`, `depends_on`). NOT LANDED and the chain pre-flight read it. |
@@ -751,3 +752,13 @@ with zero task-content reads, YAML parses or backlog CLI processes. The baseline
 this compares total CPU, not the original burst's core count. After limiting publication to changed sources,
 ten direct edits had 1.45-second p95 visibility. These fixture measurements do not establish production SLOs
 or explain hosted Actions billing.
+
+## Unattended worktree clean-up
+
+`worktrees.autoClean` is a boolean, default `true`. Set `"worktrees": { "autoClean": false }` to make
+`orbit wt clean --unattended` a no-op for this project; manual `wt clean` is unchanged. The unattended command
+never ends sessions or closes tabs and removes at most five clean, landed, unoccupied worktrees, oldest first.
+See WORKTREES in [OPS-MENU.md](OPS-MENU.md) for its process, launch-lock, creation-age and load checks.
+The existing `paths.worktrees` controls the worktree directory independently. `orbit config get worktrees.autoClean`
+reads the effective switch; resolved configuration keeps it in `worktreesConfig.autoClean` because `worktrees`
+already names the resolved directory.

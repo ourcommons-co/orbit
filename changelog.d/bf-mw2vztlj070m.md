@@ -1,0 +1,1 @@
+- The next `orbit update` makes BACKLOG take progress only from fresh worktrees associated with the task, consistently across live scans and updates. No configuration changes are needed; use `orbit update --to <previous-version>` to return to the previous behavior.

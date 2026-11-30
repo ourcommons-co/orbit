@@ -372,6 +372,12 @@ export function judge(input, ctx) {
       if (claimPath && (ctx.at(cwd) || ctx.at(pathOf(ctx, cwd, claimPath)))) {
         return "wt claim is the operator's recovery command: the operator runs `! orbit wt claim <path>`, never an agent";
       }
+      const wtArgs = basename(w[0] ?? "") === "orbit" && w[1] === "wt" ? w.slice(2)
+        : w[0] === "wt" ? w.slice(1) : [];
+      if (["drop", "archive"].includes(wtArgs[0]) && wtArgs[1] && !(wtArgs[0] === "archive" && wtArgs[1] === "list")) {
+        const refusal = place(ctx.at(pathOf(ctx, cwd, wtArgs[1])));
+        if (refusal) return refusal;
+      }
       const r = w[0] === "git" ? judgeGit(w.slice(1), cwd, ctx)
         : w[0] === "gh" && w[1] === "pr" && w[2] === "merge" ? judgeMerge(w.slice(3), cwd, ctx)
         : unholds(w) ? judgeUnhold(cwd, ctx) : null;

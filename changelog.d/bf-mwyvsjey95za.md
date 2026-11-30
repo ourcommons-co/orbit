@@ -1,0 +1,1 @@
+- `orbit update` fixes `orbit mint --from` for backlog folders reached through an internal symlink, including interrupted attempts and failed corrections. To avoid using a symlink, configure `backlog.dir` with the target folder directly.

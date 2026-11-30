@@ -2,7 +2,7 @@
 id: BF-MVUSUKMEAZY0
 title: Replace help PTY teardown elapsed ceiling with process-exit evidence
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -28,6 +28,7 @@ spec:
   complexity: ordinary
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: Help PTY teardown proves the preview writer exits, scratch stays deleted and the unrelated sentinel lives on ordinary return, driver timeout, caller cancellation and failed ownership query, without its measured ms ceiling. Keep driver and caller deadlines unchanged.
     check:
@@ -35,6 +36,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 180
   - id: AC2
+    done: true
     covers: regression-test
     text: A named R4 regression rejects the actual help teardown ms expression with file/line diagnostics, fails on the parent guard and retains lower-bound, progress-ordering, controlled-value and readiness-poll acceptance cases; keep the scope lexical.
     check:
@@ -46,6 +48,7 @@ acceptance_criteria:
     check:
       command: npm test
       expected_exit: 0
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22cbc-b34b-7770-8ad8-fa32d0cde57e, usage: { input: 55702, cache_read: 707584, output: 3989 }, context_pct: 14.4 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -91,3 +94,19 @@ The proposed writes are limited to helpTeardownCase in tests/ops-help.test.mjs a
 
 The task file itself is included for criterion marks and closure. Any implementation that needs other writes must
 update this characterization from code evidence before using the expanded scope.
+
+## Investigation (2026-12-01)
+
+Hypothesis: helpTeardownCase measures observer wall time around correct cleanup, so scheduling delays can violate its 8000 ms ceiling independently of process exit. The lexical guard misses that assertion because PTY_MS_FILES omits tests/ops-help.test.mjs. Confirmation: a regression feeding the actual assertion at line 405 produces no diagnostic before extending that set; afterward it reports the file and line, and the teardown tests pass with process-state evidence only. A diagnostic from the unchanged guard would refute the guard-gap hypothesis.
+
+Reproduction on parent db37f7970cde41b023e938ccaee3c75485bce9a3, before implementation: `node --test --test-name-pattern='R4: help PTY teardown elapsed ceiling is rejected' tests/no-clock-coordination.test.mjs` exited 1, actual `[]`, expected `tests/ops-help.test.mjs:405: upper bound on a real elapsed time`. Localized to PTY_MS_FILES at tests/no-clock-coordination.test.mjs:77 and the measurement/assertion at tests/ops-help.test.mjs:402-405. Consulted docs/research/test-reliability.md R4; docs/DESIGN-MAP.md confirms routed design retrieval is retired.
+
+Scope characterization update: tests/ops-help.test.mjs has no failed-ownership-query test (only its fixture comment at line 161). Add a help PTY teardown case alongside helpTeardownCase, reusing the established injection from tests/ops-menu-pty-teardown.test.mjs:215-244, to prove AC1's failure path directly. All writes remain within the three specified paths; production and driver are unchanged.
+
+Agent decision (2026-12-01, yolo): add direct help ownership-query failure coverage using the existing Ops fixture injection pattern. Why: AC1 requires scratch retention on inspection failure and the help file previously only documented it. Alternatives: rely solely on Ops fixture coverage (rejected: it does not execute help's cleanup closure); add a production injection API (rejected: unnecessary scope expansion).
+
+## Confirmed cause and verification
+
+The unchanged guard omitted help from its known-file alias set, and the teardown assertion measured scheduler-dependent wall time rather than cleanup success. Adding only that path makes the actual assertion report its original file/line. Removing the measurement and ceiling leaves writer-exit, scratch-deletion, sentinel and all driver/caller deadlines unchanged. The added failure case proves scratch survives a failed ownership query and a later successful cleanup still ends the writer and preserves the sentinel.
+
+AC1 command passed: all five help PTY teardown cases executed, none skipped. AC2 command passed: all 37 guard tests passed, including the previously failing regression and acceptance cases. Sibling search across help, Ops menu, BACKLOG and the help PTY driver found no remaining `ms < 8000` or `teardown is bounded` outside guard fixtures; nearby elapsed lower bounds and measurements are not ceilings. No found work minted. AC3 remains pending final-head ci-ok; no local full suite was run. Proposed task closure is conditional on that CI result and merge.

@@ -27,12 +27,10 @@ acceptance_criteria:
       timeout_s: 300
   - id: AC3
     covers: docs-updated
-    text: "Tests that hardcode backlog/archive/ paths (tests/operator-docs.test.mjs, tests/program-spec.test.mjs, tests/voyager-design.test.mjs) use taskPath, and backlog/README.md says this check defines validity for CI only: a reader's Markdown renderer follows no fallback; a task file stays where it is when it closes, so a link to `backlog/<id>.md` needs no repoint on close, and only the frozen archive's own older links rely on the fallback."
+    text: "Tests that hardcode backlog/archive/ paths (tests/operator-docs.test.mjs, tests/voyager-design.test.mjs) use taskPath, and backlog/README.md says this check defines validity for CI only: a reader's Markdown renderer follows no fallback; a task file stays where it is when it closes, so a link to `backlog/<id>.md` needs no repoint on close, and only the frozen archive's own older links rely on the fallback."
     check:
-      command: "grep -q 'taskPath' tests/program-spec.test.mjs && grep -q 'no repoint' backlog/README.md"
+      command: "grep -q 'taskPath' tests/operator-docs.test.mjs && grep -q 'no repoint' backlog/README.md"
       expected_exit: 0
-  - id: AC4
-    text: "Review item, not the worker's to finish: the stale project-map entry PH1AB378130745F4B8CE63-S1-ARCHIVED_TASK_BREAKS_DOCS_LINKS (\"repoint every docs link\") is retired or rewritten through the map's review flow, citing d5dcbc81 and this task. The map is built on its one writing machine, so the worker's part is to ask for that in the pull request body, naming the entry and why it is stale."
   - id: AC5
     covers: suite-green
     text: "The whole suite passes."
@@ -49,9 +47,8 @@ spec:
     - { kind: path, ref: tests/backlog-links.test.mjs, ac: [AC1] }
     - { kind: path, ref: tests/operator-docs.test.mjs, ac: [AC2] }
     - { kind: doc, ref: backlog/README.md, ac: [AC3] }
-    - { kind: interface, ref: "the project map's review flow, asked for in the pull request body", ac: [AC4] }
   effects:
-    writes: [ops/backlog_cli.mjs, tests/helpers/task-links.mjs, tests/backlog-links.test.mjs, tests/operator-docs.test.mjs, tests/program-spec.test.mjs, tests/voyager-design.test.mjs, backlog/README.md]
+    writes: [ ops/backlog_cli.mjs, tests/helpers/task-links.mjs, tests/backlog-links.test.mjs, tests/operator-docs.test.mjs, tests/voyager-design.test.mjs, backlog/README.md ]
   capabilities:
     required: [node-tests]
     tier_hint: standard
@@ -103,3 +100,8 @@ useful after a no-move design (T-MW030MP5QK0K) because the historical archive ke
   neither, plus anchors: tests/backlog-links.test.mjs.
 - tests/operator-docs.test.mjs over the real tree, including the backlog files.
 - A failure mode: a link to an id that exists in neither folder is reported with the file and the link text.
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. The project-map review item AC4 is retired with the map; link validation and frozen-archive resolution remain wanted.

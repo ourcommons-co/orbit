@@ -111,7 +111,7 @@ export function age(seconds) {
 
 /** Parse the records into {wts, spaces, agents, holds} and the plain facts {trunk, main, branches, tabs, procs}. */
 export function parse(text) {
-  const wts = [], spaces = [], agents = new Map(), holds = new Map();
+  const wts = [], spaces = [], agents = new Map(), holds = new Map(), details = new Map();
   const facts = { trunk: null, main: null, branches: [], tabs: [], procs: [], chainErrors: [] };
   for (const line of text.split('\n')) {
     const f = line.split('\t');
@@ -122,6 +122,8 @@ export function parse(text) {
         edited: edited ?? '', commit: commit ?? '', merged: merged ?? '', note: note ?? '',
         blockers: bl.filter(Boolean).map((b) => { const [kind, detail = ''] = b.split('\x1f'); return { kind, detail }; }),
       });
+    } else if (f[0] === 'DETAIL') {
+      try { details.set(f[1], JSON.parse(f[2])); } catch { /* unavailable facts exclude the row */ }
     } else if (f[0] === 'SPACE') {
       const [, path, name, sha] = f;
       spaces.push({ path, name: name || basename(path), sha: sha ?? '' });
@@ -145,7 +147,25 @@ export function parse(text) {
       facts.procs.push({ pid: f[1], cmd: f[2], cwd: f[3], ppid: f[4] ?? '', args: f[5] ?? '' });
     }
   }
+  for (const wt of wts) Object.assign(wt, details.get(wt.path));
   return { wts, spaces, agents, holds, ...facts };
+}
+
+/** Group only cleanup's kept verdicts; missing timestamps or holds fail closed. */
+export function needsDecision({ wts, holds = new Map() }, now = Date.now() / 1000) {
+  return wts.filter(w => !w.eligible && w.blockers.length > 0 &&
+    w.blockers.every(b => ['unmerged', 'dirty'].includes(b.kind)) &&
+    ![...holds.values()].some(h => h.wt === w.path) &&
+    Number.isFinite(w.editedAt) && Number.isFinite(w.commitAt) &&
+    now - Math.max(w.editedAt, w.commitAt) > 7 * 86400);
+}
+
+export function decisionLines(parsed, now = Date.now() / 1000) {
+  const rows = needsDecision(parsed, now);
+  return [`NEEDS A DECISION (${rows.length})`, ...rows.flatMap(w => [
+    `  ${w.branch || w.path} · idle ${age(now - Math.max(w.editedAt, w.commitAt))}`,
+    `    ${w.ahead} commits not on base · remote ${w.remote ? 'yes' : 'no'} · ${w.changed} changed · ${w.untracked} untracked`,
+  ])];
 }
 
 const TASK_BRANCH = new RegExp(`(^|/)(${Object.keys(TYPES).join('|').toLowerCase()})-([0-9a-z]{12})(-(.*))?$`);
@@ -461,6 +481,7 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
   const W = Math.max(60, width);
   const parsed = parse(text);
   const { wts, spaces, agents, holds } = parsed;
+  const decisions = needsDecision(parsed, now);
   const out = [];
   let tip = '', target = '';   // every fact under a worktree shares its target
   const push = (...ls) => { for (const line of ls) out.push({ line, tip, target }); };
@@ -499,7 +520,7 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
     }
   };
   const wtTip = (wt) => {
-    target = targetToken({ path: wt.path });
+    target = targetToken({ path: wt.path, ...(decisions.includes(wt) ? { archive: true } : {}) });
     const local = git?.(wt.path, ['rev-list', '--count', 'HEAD', '--not', '--remotes']);
     const facts = { ...parsed, terminals, unpushed: Number(local) || 0, now };
     const available = rowAction(wt, facts);
@@ -515,13 +536,14 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
         : `Running here: ${procText(o)}.`),
       wt.branch && `Open it: wt ${wt.branch}`,
       action.tip,
+      decisions.includes(wt) && "a archives the files and commits, then removes this worktree; its branch stays.",
     ]);
   };
 
   tip = tipOf([
     'WORKTREES: map and clean up',
-    'c cleans now: wt clean, with a fresh fetch and judgement (never this snapshot), then the view reloads. Nothing is removed until you press it.',
-    'n is the dry run (wt clean -n), enter locates a live agent, r resumes idle work, R starts fresh, ctrl-r reloads; esc, q or ← go back.',
+    'c cleans now: wt clean, with a fresh fetch and judgement (never this snapshot), then the view reloads. a explicitly archives the selected decision row.',
+    'n is the dry run (wt clean -n), enter locates a live agent, r resumes idle work, R starts fresh, a archives a decision row, ctrl-r reloads; esc, q or ← go back.',
   ]);
   for (const para of [
     'Clean up removes every worktree whose work has landed and that nothing holds: all its commits in '
@@ -551,8 +573,16 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
     factLines(wt, '    ');
   }
 
+  tip = 'Unheld work idle over seven days. a archives and removes the selected worktree; r resumes it.';
+  target = '';
+  push('', bold(`NEEDS A DECISION (${decisions.length})`));
+  for (const wt of decisions) {
+    tip = wtTip(wt);
+    push(...decisionLines({ wts: [wt], holds }, now).slice(1));
+  }
+
   // Group kept worktrees under the root of the agent that holds each most strongly.
-  const kept = wts.filter((w) => !w.eligible);
+  const kept = wts.filter((w) => !w.eligible && !decisions.includes(w));
   const branches = wts.map((w) => w.branch).filter(Boolean);
   const nodes = new Map();   // agent key -> {wts, kids}
   const node = (k) => { if (!nodes.has(k)) nodes.set(k, { wts: [], kids: new Set() }); return nodes.get(k); };
@@ -590,10 +620,12 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
       } else if (b.kind === 'job') push(detail(sub, '✗', 'agent', `Agent View job ${b.detail} works on its task`));
       else if (b.kind === 'unmerged') push(detail(sub, '✗', 'commits', commitsText(wt, { git, prs, others: branches }) ?? `${b.detail} not in ${trunkRef()}`));
       else if (b.kind === 'dirty') {
-        const [mod, unt] = b.detail.split(' ').map(Number);
-        push(detail(sub, '✗', 'files', [mod && `${mod} uncommitted`, unt && `${unt} untracked`].filter(Boolean).join(', ')));
+        const [mod, unt, matching, total, ...reason] = b.detail.split(' ');
+        const counts = [Number(mod) && `${mod} uncommitted`, Number(unt) && `${unt} untracked`].filter(Boolean).join(', ');
+        const proof = matching === undefined ? '' : `${matching}/${total} already on the base${reason.length ? ` (${reason.join(' ')})` : ''}`;
+        push(detail(sub, '✗', 'files', [counts, proof].filter(Boolean).join('; ')));
       } else if (b.kind === 'locked') push(detail(sub, '✗', 'locked', b.detail || 'git worktree lock'));
-      else if (b.kind === 'detached') push(detail(sub, '✗', 'branch', 'detached HEAD: no branch to judge'));
+      else if (b.kind === 'detached') push(detail(sub, '✗', 'branch', `detached HEAD: ${b.detail || 'no branch to judge'}`));
       else if (b.kind === 'nested') push(detail(sub, '✗', 'nested', `holds the worktree ${short(b.detail)}`));
       else push(detail(sub, '✗', b.kind, b.detail));
     }
@@ -651,7 +683,7 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
   }
   const grouped = kept.length - free.length;
   tip = ''; target = '';
-  push(dim(`${eligible.length} eligible · ${kept.length} kept${kept.length ? `: ${grouped} under ${roots.length} agent${roots.length === 1 ? '' : 's'}, ${free.length} under no live agent` : ''}${spaces.length ? ` · ${spaces.length} permanent` : ''}`));
+  push(dim(`${eligible.length} eligible · ${kept.length + decisions.length} kept${decisions.length ? ` · ${decisions.length} need a decision` : ''}${kept.length ? `: ${grouped} under ${roots.length} agent${roots.length === 1 ? '' : 's'}, ${free.length} under no live agent` : ''}${spaces.length ? ` · ${spaces.length} permanent` : ''}`));
   return out.map((o) => (tips ? `${o.tip}${actions && !o.target ? `\\n${rowAction(null).tip}` : ''}\t${fit(o.line, W)}${actions ? `\t${o.target || '_'}` : ''}` : fit(o.line, W))).join('\n');
 }
 
@@ -663,7 +695,11 @@ const defaultGit = (cwd, args) => {
 if (isMain(import.meta.url)) {
   const env = process.env;
   const text = readFileSync(0, 'utf8');
-  if (process.argv.includes('--holder')) {
+  if (process.argv.includes('--decision-count')) {
+    console.log(needsDecision(parse(text)).length);
+  } else if (process.argv.includes('--decisions')) {
+    console.log(decisionLines(parse(text)).join('\n'));
+  } else if (process.argv.includes('--holder')) {
     const dir = process.argv[process.argv.indexOf('--holder') + 1];
     process.stdout.write(`${rowAction({ path: dir, blockers: [] }, parse(text)).agent?.key || ''}\n`);
   } else if (process.argv.includes('--band')) {

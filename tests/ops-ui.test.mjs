@@ -2396,7 +2396,7 @@ test('cache stop: a child forked while the tree is listed is ended too (freeze, 
   assert.ok(n('control') >= 1, `the fixture reproduces the race: the one-shot kill leaves children forked during the listing (${r.stdout})`);
   assert.equal(n('stopped_root'), 0, r.stdout);
   assert.equal(n('stopped'), 0, `_ops_stop_tree leaves no survivor: ${r.stdout}`);
-  assert.match(menuBody('_ops_cache_stop'), /for job in \$_OPS_BUILDER \$_OPS_MQER \$_OPS_TOKENER \$_OPS_LOADER \$_OPS_EINSTEINER \$_OPS_BACKLOGGER \$_OPS_STATER; do _ops_stop_tree "\$job"; done/, 'every job is stopped this way');
+  assert.match(menuBody('_ops_cache_stop'), /for job in \$_OPS_BUILDER \$_OPS_MQER \$_OPS_TOKENER \$_OPS_LOADER \$_OPS_EINSTEINER \$_OPS_BACKLOGGER \$_OPS_WORKTREER \$_OPS_STATER; do _ops_stop_tree "\$job"; done/, 'every job is stopped this way');
   assert.match(menuBody('_ops_stop_tree'), /kill -STOP \$pids[\s\S]*kill -TERM \$pids[\s\S]*kill -CONT \$pids/, 'freeze, end, continue');
 });
 
@@ -3693,10 +3693,49 @@ test('worktree picker refresh: delayed real enumeration publishes repeated rows 
   const picker = worktreeRefreshPicker(t), r = picker.run();
   assert.match(r.output, /WT_INITIAL/);
   for (const generation of [1, 2]) assert.match(r.output, new RegExp(`WT_GENERATION_${generation}`));
-  const trace = picker.trace();
-  assert.deepEqual(trace.slice(0, 6).map(row => row.event), ['started', 'completed', 'started', 'completed', 'started', 'completed']);
+  assertAutomaticWorktreeGate(t, picker, r);
+});
+
+test('worktree picker refresh: scheduling before initial producer trace preserves the gate', { skip: NO_SIBLING_PTY }, t => {
+  const picker = worktreeRefreshPicker(t, { initialTraceDelayMs: 3500 });
+  const r = picker.run([
+    { after: 'WT_INITIAL', afterFile: picker.started, send: 'refresh' },
+    { after: 'WT_GENERATION_2', send: '\x1b' },
+  ]);
+  const trace = assertAutomaticWorktreeGate(t, picker, r);
+  // The initial hold accrues fzf idle time before trace[0]. Input must wait until
+  // the first automatic reload, so it cannot reset that clock at publication.
+  assert.ok(picker.inputs()[0].at >= trace[2].at, 'first reload starts before the driver sends filter input');
+});
+
+// Neither producer start nor completion starts fzf's keyboard-idle clock. Initial
+// scheduling/enumeration can take more than three seconds before load re-arms the timer.
+function assertAutomaticWorktreeGate(t, picker, r) {
+  const trace = picker.trace(), ticks = picker.ticks();
+  t.diagnostic(JSON.stringify({ trace, ticks, inputs: picker.inputs(), publications: r.publications, events: r.events }));
+  assert.deepEqual(r.publications.map(row => row.marker), ['WT_INITIAL', 'WT_GENERATION_1', 'WT_GENERATION_2']);
+  assert.deepEqual(trace.map(row => [row.event, row.generation]),
+    [['started', 0], ['completed', 0], ['started', 1], ['completed', 1], ['started', 2], ['completed', 2]]);
   for (const i of [0, 2, 4]) assert.equal(trace[i].pid, trace[i + 1].pid, 'each original producer completes');
-  assert.ok(trace[2].at - trace[0].at >= 2900, 'automatic reload preserves the three-second idle gate');
+  for (const i of [2, 4]) {
+    const gate = ticks.filter(row => row.event === 'tick' && row.at > trace[i - 1].at && row.at <= trace[i].at).at(-1);
+    assert.ok(gate && gate.idle >= 3, `automatic generation ${trace[i].generation} follows the production three-second idle gate; `
+      + JSON.stringify({ previousCompletion: trace[i - 1], start: trace[i], gate }));
+  }
+  return trace;
+}
+
+test('worktree picker refresh: controlled scheduling measures the actual idle gate', { skip: NO_SIBLING_PTY }, t => {
+  const picker = worktreeRefreshPicker(t, { initialEnumerationDelayMs: 3500 });
+  const r = picker.run([
+    { after: 'WT_INITIAL', afterFile: picker.started, send: 'refresh' },
+    { after: 'WT_GENERATION_2', send: '\x1b' },
+  ]);
+  const trace = assertAutomaticWorktreeGate(t, picker, r);
+  // The driver's acknowledgement is written only after observing reload start.
+  // Thus the first gate opened before filter input, with its clock already >= 3.
+  assert.ok(picker.inputs()[0].at >= trace[2].at, 'first reload starts before the driver sends filter input');
+  assert.ok(picker.ticks().some(row => row.event === 'load' && row.generation === 0 && row.at <= trace[2].at));
 });
 
 test('worktree picker refresh: controlled child scheduling preserves two real automatic generations', { skip: NO_SIBLING_PTY }, t => {
@@ -3707,13 +3746,8 @@ test('worktree picker refresh: controlled child scheduling preserves two real au
   for (const generation of [1, 2]) assert.match(r.output, new RegExp(`WT_GENERATION_${generation}`));
   assert.deepEqual(r.publications.map(row => row.marker), ['WT_INITIAL', 'WT_GENERATION_1', 'WT_GENERATION_2']);
   assert.ok(r.publications[2].at > 10000, 'both publications survive the old total deadline');
-  const trace = picker.trace();
-  assert.deepEqual(trace.map(row => [row.event, row.generation]),
-    [['started', 0], ['completed', 0], ['started', 1], ['completed', 1], ['started', 2], ['completed', 2]]);
-  for (const i of [0, 2, 4]) assert.equal(trace[i].pid, trace[i + 1].pid, 'each original producer completes');
+  const trace = assertAutomaticWorktreeGate(t, picker, r);
   assert.ok(r.publications[0].at >= 8000, 'the picker child was held before startup');
-  assert.ok(trace[2].at - trace[1].at >= 2900, 'filter input still incurs the production three-second idle gate');
-  t.diagnostic(JSON.stringify(trace.map(row => ({ ...row, at: row.at - trace[0].at }))));
   t.after(() => {
     assert.equal(existsSync(picker.fx.base), false, 'session cleanup removes the fixture');
     for (const row of trace.filter(row => row.event === 'started')) {
@@ -3721,6 +3755,38 @@ test('worktree picker refresh: controlled child scheduling preserves two real au
     }
   });
 });
+
+test('worktree picker refresh: bypassing the production idle gate fails the gate check after real publications', { skip: NO_SIBLING_PTY }, t => {
+  const picker = worktreeRefreshPicker(t, { bypassIdleGate: true });
+  const r = picker.run();
+  assert.throws(() => assertAutomaticWorktreeGate(t, picker, r), /automatic generation \d follows the production three-second idle gate/);
+});
+
+test('worktree picker refresh: a startup hold longer than the PTY startup phase still reaches every publication', { skip: NO_SIBLING_PTY }, t => {
+  const picker = worktreeRefreshPicker(t, { startupDelayMs: 10500 });
+  const r = picker.run();
+  assert.deepEqual(r.publications.map(row => row.marker), ['WT_INITIAL', 'WT_GENERATION_1', 'WT_GENERATION_2']);
+  assert.ok(r.publications[0].at >= 10500, 'publication follows the complete fixture hold');
+});
+
+for (const markerPresent of [false, true]) {
+  test(`worktree picker refresh: ${markerPresent ? 'repeated hold markers cannot renew startup readiness' : 'a missing hold marker exhausts its bounded phase'}`, { skip: NO_SIBLING_PTY }, t => {
+    const fx = remainingProducerFixture(t);
+    const file = join(fx.base, 'startup-hold');
+    assert.throws(() => siblingPicker(fx, {
+      startupHold: { file, delayMs: 0 },
+      publications: ['WT_INITIAL'], keys: [],
+      setup: markerPresent ? `touch ${shellQuote(file)}` : '',
+      command: markerPresent ? `while true; do touch ${shellQuote(file)}; sleep 0.05; done` : 'sleep 60',
+    }), error => {
+      assert.match(error.message, markerPresent
+        ? /PTY deadline awaiting producer\/raw readiness before first publication/
+        : /PTY deadline awaiting fixture startup hold marker; no publication observed/);
+      assert.deepEqual(JSON.parse(error.message.split('\n')[0]).publications, []);
+      return true;
+    });
+  });
+}
 
 test('worktree picker readiness: missing first publication exhausts its bounded phase after raw readiness', { skip: NO_SIBLING_PTY }, t => {
   const picker = worktreeRefreshPicker(t, { suppressInitial: true });
@@ -4663,13 +4729,13 @@ sentinel = subprocess.Popen(['/bin/sleep', '60'])
 churn = None
 scans = 0
 original_snapshot, original_getsid = owner.snapshot, os.getsid
-def snapshot_with_churn():
+def snapshot_with_churn(**options):
     global churn, scans
     if churn is not None:
         churn.kill()
         churn.wait(timeout=5)
     churn = subprocess.Popen(['/bin/sleep', '60'])
-    rows, query_pid = original_snapshot()
+    rows, query_pid = original_snapshot(**options)
     # Both processes share an unrelated group. Keep only this controlled table,
     # with the vanishing row first so ownership cannot depend on row order.
     by_pid = {int(row.split()[0]): row for row in rows.splitlines()}
@@ -4735,12 +4801,12 @@ original_snapshot = owner.snapshot
 child = None
 scans = 0
 reaped = False
-def snapshot_then_fork():
+def snapshot_then_fork(**options):
     global child, scans, reaped
     if child is not None and sys.platform == 'linux':
         try: os.waitpid(child, os.WNOHANG)
         except ChildProcessError: pass
-    rows, query_pid = original_snapshot()
+    rows, query_pid = original_snapshot(**options)
     scans += 1
     # Exclude unrelated host churn, but keep the independent live sentinel.
     wanted = {parent, sentinel.pid, child}
@@ -4826,6 +4892,171 @@ try: os.kill(child, 0)
 except ProcessLookupError: pass
 else: raise AssertionError('the held PTY child outlived the probe')
 `);
+});
+
+// Delay only the process-query boundary: no competing host load or PTY readiness race.
+function scheduledSnapshotCleanup(t, persistent, menu = false) {
+  const hooks = [];
+  const fixtureTest = { after: fn => hooks.push(fn) };
+  const fx = menu ? onTty(fixtureTest, 'print registered') : openViewFixture(fixtureTest);
+  t.after(() => rmSync(fx.base, { recursive: true, force: true }));
+  if (!menu) assert.equal(fx.run('print registered').status, 0);
+  const python = spawnExited('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' });
+  assert.equal(python.status, 0, python.stderr);
+  const traceDir = mkdtempSync(join(tmpdir(), 'pty-query-trace-'));
+  t.after(() => rmSync(traceDir, { recursive: true, force: true }));
+  const trace = join(traceDir, 'query-trace.jsonl');
+  const bin = join(fx.base, 'bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'python3'), `#!${python.stdout.trim()}
+import json, pathlib, subprocess, sys, time
+sys.path.insert(0, ${JSON.stringify(join(ROOT, 'tests/helpers'))})
+import open_view_processes as owner
+base, trace = pathlib.Path(${JSON.stringify(fx.base)}), pathlib.Path(${JSON.stringify(trace)})
+started = time.monotonic()
+attempts = 0
+original = subprocess.Popen
+class ScheduledQuery(original):
+    def __init__(self, args, **kwargs):
+        global attempts
+        attempts += 1
+        self.delayed = ${persistent ? 'True' : 'attempts == 1'}
+        assert base.exists(), 'scratch deleted before verified cleanup'
+        # Menu regression models a finite scheduling delay before the real census;
+        # the older open-view control also exercises a query that never completes.
+        # clock-allow: this negative must outlast the real two-second ps timeout before attempting its census
+        delayed = ([sys.executable, '-c', 'import os, sys, time; time.sleep(2.2); os.execv(sys.argv[1], sys.argv[1:])', *args]
+                   if ${menu && !persistent ? 'True' : 'False'} else ['/bin/sleep', '60'])
+        super().__init__(delayed if self.delayed else args, **kwargs)
+    def communicate(self, *args, **kwargs):
+        try:
+            result = super().communicate(*args, **kwargs)
+        except subprocess.TimeoutExpired:
+            event = 'timeout'
+            raise
+        else:
+            event = 'reaped' if self.delayed else 'snapshot'
+            return result
+        finally:
+            with trace.open('a') as out:
+                out.write(json.dumps(dict(event=event, pid=self.pid, status=self.returncode,
+                    elapsed=time.monotonic()-started)) + '\\n')
+owner.subprocess.Popen = ScheduledQuery
+def refuse_signal(*args):
+    raise AssertionError('cleanup must not signal any process after an unknown snapshot or verified absence')
+owner.os.killpg = refuse_signal
+owner.end_sessions(sys.argv[2])
+`, { mode: 0o755 });
+  const originalPath = process.env.PATH; // path-allow: only the scratch fixture's Python cleanup boundary is replaced
+  const started = Date.now();
+  try {
+    process.env.PATH = `${bin}:${originalPath}`;
+    if (persistent) {
+      assert.throws(() => hooks[0](), /process snapshot is unknown/);
+      assert.equal(existsSync(fx.base), true, 'unknown snapshots must preserve scratch');
+    } else {
+      // The hook deletes scratch only after a successful ownership proof.
+      hooks[0]();
+      assert.equal(existsSync(fx.base), false);
+    }
+  } finally {
+    process.env.PATH = originalPath;
+  }
+  return { fx, hooks, trace, elapsed: Date.now() - started };
+}
+
+for (const [persistent, name] of [
+  [false, 'PTY cleanup snapshot remains reliable under controlled load'],
+  [true, 'PTY cleanup snapshot refuses unreadable queries without signalling'],
+]) {
+  test(name, { skip: NO_PTY }, t => {
+    const { fx, hooks, trace, elapsed } = scheduledSnapshotCleanup(t, persistent, true);
+    const events = readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse);
+    assert.equal(events[0].event, 'timeout');
+    assert.ok(events[0].elapsed >= 2, 'the query consumed its real two-second scheduling budget');
+    assert.ok(events.filter(e => e.event === 'reaped').every(e => e.status === -9));
+    if (persistent) {
+      assert.ok(elapsed < 8000, `unknown queries stay bounded: ${elapsed} ms`);
+      hooks[0]();
+      assert.equal(existsSync(fx.base), false, 'a later verified absence allows cleanup');
+    } else {
+      assert.equal(events.at(-1).event, 'snapshot');
+      assert.equal(events.at(-1).status, 0, 'only a successful census permits deletion');
+    }
+    t.diagnostic(JSON.stringify(events));
+  });
+}
+
+test('PTY cleanup caller remains bounded under controlled scheduling', { skip: NO_PTY }, t => {
+  for (const query of ['getsid', 'getpgid']) for (const delayedRows of [2, 80]) {
+    const hooks = [];
+    const fx = openViewFixture({ after: fn => hooks.push(fn) });
+    t.after(() => rmSync(fx.base, { recursive: true, force: true }));
+    // Register a session without starting writers: only the ownership census is delayed.
+    writeFileSync(join(fx.base, 'pty-sessions'), '2147483647\n');
+    const python = spawnExited('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' });
+    assert.equal(python.status, 0, python.stderr);
+    const trace = join(fx.base, 'ownership-timing');
+    writeFileSync(join(fx.base, 'bin', 'python3'), `#!${python.stdout.trim()}
+import os, pathlib, sys, time
+sys.path.insert(0, ${JSON.stringify(join(ROOT, 'tests/helpers'))})
+import open_view_processes as owner
+started = time.monotonic()
+original = os.${query}
+def scheduled(pid):
+    if pid:
+        # clock-allow: controlled per-row scheduling must cumulatively cross the outer ten-second caller bound on the parent
+        time.sleep(0.15)
+        pathlib.Path(${JSON.stringify(trace)}).write_text(str(time.monotonic() - started))
+    return original(pid)
+owner.os.${query} = scheduled
+owner.snapshot = lambda **options: ('\\n'.join(f'{os.getpid()} {os.getuid()} S {os.getpgrp()} ?' for _ in range(${delayedRows})), -1)
+def refuse_signal(*args):
+    raise AssertionError('foreign census rows must never be signalled')
+owner.os.killpg = refuse_signal
+owner.end_sessions(sys.argv[2])
+`, { mode: 0o755 });
+    const originalPath = process.env.PATH; // path-allow: replace only the scratch fixture's cleanup Python boundary
+    const started = Date.now();
+    try {
+      process.env.PATH = `${join(fx.base, 'bin')}:${originalPath}`;
+      if (delayedRows === 2) {
+        hooks[0]();
+        assert.equal(existsSync(fx.base), false, 'finite delayed ownership still proves absence');
+        t.diagnostic(JSON.stringify({ query, stage: 'finite ownership delay', elapsed: Date.now() - started }));
+      } else {
+        assert.throws(() => hooks[0](), /ownership census.*deadline/);
+        assert.equal(existsSync(fx.base), true, 'incomplete census preserves scratch');
+        const elapsed = Date.now() - started;
+        assert.ok(elapsed < 8000, `census must refuse before the outer timeout: ${elapsed} ms`);
+        t.diagnostic(JSON.stringify({ query, stage: 'ownership deadline', elapsed, lastRowSeconds: Number(readFileSync(trace, 'utf8')) }));
+      }
+    } finally {
+      process.env.PATH = originalPath;
+    }
+  }
+  // A genuinely unreadable query remains unknown; no synthetic absence can delete scratch.
+  scheduledSnapshotCleanup(t, true);
+});
+
+test('PTY teardown: controlled snapshot scheduling preserves verified cleanup', { skip: NO_PTY }, t => {
+  const { trace } = scheduledSnapshotCleanup(t, false);
+  const events = readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(events.slice(0, 3).map(e => e.event), ['timeout', 'reaped', 'snapshot']);
+  assert.equal(events[1].status, -9, 'the timed-out query is killed and reaped');
+  assert.equal(events[2].status, 0, 'cleanup needs a fresh successful census');
+  t.diagnostic(JSON.stringify(events));
+});
+
+test('PTY teardown: never-completing snapshot queries refuse scratch deletion', { skip: NO_PTY }, t => {
+  const { fx, hooks, trace, elapsed } = scheduledSnapshotCleanup(t, true);
+  const events = readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.ok(events.some(e => e.event === 'timeout'));
+  assert.ok(events.filter(e => e.event === 'reaped').every(e => e.status === -9));
+  assert.ok(elapsed < 8000, `queries must fit the five-second cleanup budget: ${elapsed} ms`);
+  t.diagnostic(JSON.stringify(events));
+  hooks[0]();
+  assert.equal(existsSync(fx.base), false, 'verified absence permits subsequent cleanup');
 });
 
 for (const query of ['process table', 'session', 'group']) {

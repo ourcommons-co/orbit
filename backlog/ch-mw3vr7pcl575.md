@@ -2,7 +2,7 @@
 id: CH-MW3VR7PCL575
 title: Remove the orbit chain program write commands once the retirement tasks land, keeping program records readable and BATCH unchanged
 type: CH
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: feature
@@ -108,3 +108,8 @@ Operator decision (2026-11-04): keep spend and time logs, along with reports and
 **Size.** chain/run.mjs alone mentions programs on over a hundred lines, because a BATCH run can be a program's member. Leave that reading in place unless a line is plainly dead: this task removes the command surface, and thinning the engine is not its job. If it turns out to need more than the points allow, land the verbs and mint the rest.
 
 Tests that prove it: tests/program-commands-retired.test.mjs (new, child process per verb over tests/helpers/program-test-fixture.mjs), with the existing BATCH and program-watch suites unchanged.
+
+
+## Outcome (2026-11-30)
+
+WONTFIX: PROGRAM is retired. chain/program.mjs and ops/program_watch.mjs are absent at HEAD; #34 removed the remaining PROGRAM subsystem. This cleanup has no surviving runtime target.

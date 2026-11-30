@@ -2,7 +2,7 @@
 id: BF-MVT5KLOACDTI
 title: Start the worktree picker test driver's startup deadline after the fixture's hold, so the refresh test passes under host load
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-10-29
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "'worktree picker refresh: controlled child scheduling preserves two real automatic generations' in tests/ops-ui.test.mjs passes three runs in a row on a host whose load average is at least 30, and still fails when the picker publishes before the held child starts (its `publications[0].at >= 6000` bound) or skips the three-second idle gate (its `>= 2900` bound). When the PTY run ends with no publication, its assertion message says so and names the deadline that expired, not only the raw terminal output."
     check:
@@ -34,12 +35,13 @@ spec:
     - { kind: fixture, ref: tests/helpers/sibling-producer-pty.py, ac: [AC1] }
     - { kind: path, ref: tests/ops-ui.test.mjs, ac: [AC1] }
   effects:
-    writes: [tests/helpers/sibling-producer-pty.py, tests/helpers/worktree-refresh-fixture.mjs, tests/helpers/sibling-producer-fixture.mjs, tests/ops-ui.test.mjs, tests/fixtures/review-coverage-extra/sibling-producer-pty.json]
+    writes: [tests/helpers/sibling-producer-pty.py, tests/helpers/worktree-refresh-fixture.mjs, tests/helpers/sibling-producer-fixture.mjs, tests/ops-ui.test.mjs, tests/fixtures/review-coverage.json]
   capabilities:
     required: [node-tests, shell-zsh, macos-only]
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22cb9-87c7-7e62-9534-4f5c6e5c5b7d, usage: { input: 53185, cache_read: 1147008, output: 2614 }, context_pct: 13.3 }
 ---
 
 ## Review note (2026-11-27, checked at 8d7d78b2)
@@ -107,3 +109,31 @@ The child exited with status 1; its diagnostic was `PTY deadline before all keys
 next publication 'WT_INITIAL', last observed None`, with no publications. The same test passed unchanged on an
 immediate targeted rerun in 15.17 s, observing all three publications and six producer events. The fixture now
 holds startup for 8000 ms. This was local evidence, not a CI-red run; no duplicate task was minted.
+
+## Investigation (2026-11-30)
+
+Root-cause hypothesis: sibling-producer-pty.py:21 starts its ten-second startup budget before worktree-refresh-fixture.mjs's deliberate sleep. A 10.5-second hold must therefore exhaust producer/raw readiness before any row. Confirm with the named regression on the unchanged driver; refute if it reaches every publication.
+
+Agent decision (2026-11-30, yolo): Use the review note's deterministic 10.5-second hold regression and a bounded hold-marker phase followed by one startup phase. Why: observed readiness isolates deliberate fixture delay without changing production timing. Alternatives: manufacture host load 30 (rejected: disruptive and nondeterministic); increase all driver deadlines (rejected: hides missing readiness and violates the bounded-phase intent).
+
+Reproduction before the fix: `node --test --test-name-pattern 'worktree picker refresh: a startup hold longer' tests/ops-ui.test.mjs` failed in 10.3 s on parent driver (empty events/publications, `PTY deadline awaiting producer/raw readiness before first publication`). This confirms the hypothesis at sibling-producer-pty.py:21 and worktree-refresh-fixture.mjs:174. The fix will bound the hold separately by its requested delay plus the existing startup allowance, then reset startup once on its marker; publication timestamps remain relative to PTY creation.
+
+## Verification and cause
+
+The 10.5-second hold regression passes after the fix (17.9 s), with all three publication markers in order. Missing hold markers fail with a named hold deadline; repeated writes to a present marker still exhaust producer/raw readiness. The marker is observed once, before checking raw mode; publication timestamps still include the hold, and every later phase retains its ten-second bound. There was no environment deadline override in this parent driver's code, and none is introduced or lengthened.
+
+The original controlled-child-scheduling test passed three consecutive runs on macOS with fzf, with one-minute load averages 33.28, 31.87 and 37.78 at the respective starts (18.1, 21.8 and 21.3 s totals). Test-only ESM loader mutations, outside the repository, removed the hold and separately changed the picker's idle threshold from 3 to 0: the unchanged original test failed respectively at `the picker child was held before startup` and `filter input still incurs the production three-second idle gate`. No production file was changed for these controls.
+
+Coverage selection verified directly: selecting only tests/helpers/sibling-producer-pty.py with the canonical map returns tests/ops-ui.test.mjs and no unmapped paths.
+
+Sibling search: remainingRefreshPicker in tests/ops-ui.test.mjs uses the same driver with a six-second hold, but has no reported over-ten-second hold in this task; its existing callers remain unchanged. Other PTY helpers have independent bounded phases and no corresponding fixture startup hold. The independent idle-gate assertion failure below is captured separately.
+
+Found work: T-MX35Z0U9132M, Diagnose the worktree refresh idle-gate lower bound failing after successful startup (3 points, depends on this startup repair). The first exact AC1 run passed 15/16, failing the unchanged >= 2900 assertion after successful startup/publications; a diagnostic rerun passed. No timing assertion was weakened.
+
+Exact AC1 command rerun: PASS, 16/16 tests, 160.4 s. The earlier gate assertion failure is retained as evidence in T-MX35Z0U9132M, not discarded or repaired by changing this startup fix. AC2 remains pending final-head ci-ok; no local full-suite run is claimed.
+
+Agent decision (2026-11-30, yolo): Put the Python-driver coverage row in tests/fixtures/review-coverage.json and update the spec write path accordingly. Why: tests/test-affected.test.mjs:18 now requires Orbit to carry zero review-coverage-extra files, superseding the review note's old path. Alternatives: retain the requested extra file (rejected: violates the current zero-extra-map invariant); remove or weaken the invariant test (rejected: unnecessary policy change when the canonical map supports the same row).
+
+Affected run: 596 checks, 595 passed; the sole failure was the zero-extra-map invariant above. All ops-ui and other PTY checks passed, including the original controlled scheduling case. The map-only correction is verified by rerunning the map consumers; unchanged PTY results remain applicable.
+
+Continuation verification (2026-12-01): worktree ownership now matches this session. Rebased the preserved changes onto origin/main (db37f79) without conflicts. Exact AC1 check passed all 16 tests in 170.3 s on macOS with fzf; the ten affected files outside ops-ui passed all 270 tests. Proposed DONE closure remains conditional on final-head ci-ok; AC2 is intentionally unmarked locally. The violated invariant is retained in the long-hold regression and missing/repeated-marker failure modes; no additional skill or documentation is needed.

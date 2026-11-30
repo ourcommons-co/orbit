@@ -3,7 +3,7 @@ id: T-MWXIVW7VC0S2
 title: Resume a Gemini conversation in an interactive agy tab
 type: EN
 kind: ops-view
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 3
@@ -13,14 +13,17 @@ created: 2026-11-26
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: view-test
     text: A pure resume preview identifies the recorded Gemini conversation, its worktree and the agreed Google identity. With a missing conversation or unavailable identity, the preview explains the refusal. Browsing leaves the project and both homes unchanged.
     check: { command: "grep -q 'Gemini resume preview identifies the conversation and home' tests/router-dispatch-choice.test.mjs && node --test tests/router-dispatch-choice.test.mjs", expected_exit: 0 }
   - id: AC2
+    done: true
     covers: view-test
     text: Selecting resume for an idle Gemini run opens one interactive agy tab in its worktree with the recorded conversation and the agreed home. Cancel, a live holder, a missing session or an unavailable home opens no tab. Interactive launch omits the unattended permission flag.
     check: { command: "grep -q 'an interactive agy tab resumes the recorded conversation' tests/router-dispatch-choice.test.mjs && zsh -n ops/agents.zsh && node --test tests/router-dispatch-choice.test.mjs", expected_exit: 0 }
   - id: AC3
+    done: true
     covers: docs-updated
     text: The Ops menu documents the resume action, the operator's decision about the Google identity and HOME, and the named resume tests under Behaviour the tests pin.
     check: { command: "grep -qi 'interactive agy tab' docs/OPS-MENU.md && grep -q 'Gemini resume preview identifies the conversation and home' docs/OPS-MENU.md", expected_exit: 0 }
@@ -63,3 +66,8 @@ the original conversation is available to it. The headless activation alone auth
 Use a fixture run record, separate throwaway homes and a stub agy. Pin the zsh function at source
 and run it against a throwaway checkout when zsh is available. Check the tab's argv, working
 directory and HOME, and compare file digests before and after preview and refused selections.
+
+
+## Outcome (2026-11-30)
+
+Already implemented in the source imported at 8dc50aa. All three non-suite criterion commands pass against runtime HEAD 2d9fe96: the pure recorded-conversation/home preview, interactive agy resume with refusal/cancel handling and the documented action; ops/agents.zsh also passes zsh -n. Closure is proposed with this reconciliation; suite-green stays locally unset and the final reconciliation PR head ci-ok is the acceptance evidence.

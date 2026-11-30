@@ -45,8 +45,9 @@ operator's words for this grant, on these terms and no wider ones:
 - No drain on another repository's backlog, and no program or batch run: those have their own grants.
 - No standing approval for the loop to commit or open a pull request. Without `--land-routes` it does neither.
   Passing `--land-routes` is the operator's separate approval for that invocation to commit and push only the
-  twice-failed tasks' backlog routes and open one combined pull request, in the loop's own worktree from
-  `origin/<base>`. It leaves existing routes alone and touches no failed agent's worktree. This does not widen
+  twice-failed tasks' backlog routes and those of tasks that failed once and were not continued, and open
+  one combined pull request in the loop's own worktree from `origin/<base>`. A later start may catch up an
+  interrupted report before launching and update the same open routes PR. It leaves existing routes alone and touches no failed agent's worktree. This does not widen
   the standing grant: unattended callers must not add the flag on its behalf.
 - The loop still merges nothing. The route pull request is the operator's to merge, or a later grant's.
 

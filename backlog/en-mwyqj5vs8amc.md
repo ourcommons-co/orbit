@@ -3,7 +3,7 @@ id: EN-MWYQJ5VS8AMC
 title: Isolate remaining brainstorm test subprocess environments
 type: EN
 kind: refactor
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2
@@ -27,6 +27,7 @@ spec:
   complexity: ordinary
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-unchanged
     text: "Remaining brainstorm agent-guard and seedling metadata Node children construct environments with hermeticEnv; existing status, path-safety and diagnostic assertions pass unchanged, including with inherited conflicting color settings. A source-level pin prevents these calls from losing their explicit env."
     check:
@@ -39,6 +40,7 @@ acceptance_criteria:
     check:
       command: npm test
       expected_exit: 0
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22cd2-df15-7ea3-a996-c9b6165a0f8a, usage: { input: 60798, cache_read: 1147392, output: 3899 }, context_pct: 15.3 }
 ---
 
 Sibling search for BF-MWRSQZB0K6SP found agent-guard and seedling metadata Node test children without explicit env in tests/ops-brainstorm.test.mjs. Build their environments with hermeticEnv and pin isolation without changing runtime behavior.
@@ -57,3 +59,11 @@ Keep tests/ops-brainstorm.test.mjs's existing guard refusal, success and seedlin
 unchanged. Add a source-level pin for explicit child environments, using tests/ops-backlog.test.mjs's
 one hand-out rule pattern as the refactor template suggests. Run the complete file under inherited
 NO_COLOR=1 and FORCE_COLOR=1, plus the affected tests; the whole suite is verified through CI.
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): isolate all three remaining direct Node children with hermeticEnv and pin their callers in a source test. Why: the write-trace child has the same inheritance gap as the guard and metadata race children. Alternatives: isolate only the two named children (rejected: leaves the same gap in the write trace); change every utility subprocess (rejected: expands this Node isolation refactor beyond its scope).
+
+## Subprocess audit
+
+The agent-guard, seedling backlog write trace and seedling metadata race Node calls now explicitly use hermeticEnv. Other direct Node callers already supply fixture or hermetic environments. The remaining implicit environments belong to command-v availability probes, Git setup and host Git/xcrun probes, shell-only argv inspection and shell cleanup/status checks; those do not launch Orbit Node entry points. The Node forwarding stub inherits its deliberately supplied fixture environment from the enclosing zsh child. Existing guard, status, diagnostic and path-safety assertions are unchanged. Closure is conditional on final-head CI; AC2 remains locally unset.

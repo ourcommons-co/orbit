@@ -1,0 +1,1 @@
+- `orbit update` makes headless Mirror status count activity from the recorded native session, preventing false silent reports while Mirror works. Missing or unreadable records retain file-based status; no configuration is required. To adjust silence detection, use `orbit dispatch status --silent-minutes <n>`.

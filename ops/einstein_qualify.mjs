@@ -1,5 +1,6 @@
 // The seedling can write Markdown only. The host snapshots initial verdicts and validates mint provenance
 // after it exits, before updating scheduling backpressure. Investigator text cannot self-qualify.
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,12 +37,16 @@ const receiptPath = (state, receipt) => {
   if (!/^[0-9a-f-]{36}$/i.test(receipt)) throw new Error('invalid qualification receipt');
   return containedPath(state, join('qualifications', `${receipt}.json`));
 };
+// The host redirects both worker streams here before detaching; no terminal descriptors reach import.
+export const qualificationLog = (state, receipt) => receiptPath(state, receipt).replace(/\.json$/, '.log');
+
 export function prepareQualification({ main, ideas, state, run, note, worktree, session }) {
   mintTree(main, worktree);
   if (existsSync(join(state, 'live.lock'))) throw new Error('an Einstein investigation is live; qualify after it ends');
   const parsed = qualificationNote(ideas, run, note), keys = qualifiedKeys(readQualifications(state));
   const before = parsed.problems.filter(p => !keys.has(proposalKey(run,p.id))).map(p => ({ id:p.id, lens:p.lens, verdict:p.verdict }));
   writeAtomic(receiptPath(state,session), JSON.stringify({ main, run, note, worktree, before }), { exclusive:true });
+  writeAtomic(qualificationLog(state, session), '', { exclusive: true });
   return session;
 }
 export function finishQualification({ main, ideas, state, receipt }) {
@@ -111,7 +116,17 @@ export function finishQualification({ main, ideas, state, receipt }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const args=process.argv.slice(2), opt=k=>args[args.indexOf(k)+1];
-    const count=finishQualification({main:opt('--main'),ideas:opt('--ideas'),state:opt('--state'),receipt:opt('--receipt')});
-    console.log(`EINSTEIN: recorded ${count} qualification verdicts`);
+    if (args.includes('--detached')) {
+      // The shell waits for this host-only worker, but the worker and its Git children own a new session.
+      // Its stdin is closed and its output descriptors are the receipt log supplied by the host tail.
+      const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args.filter(a => a !== '--detached')], {
+        detached: true, stdio: ['ignore', 1, 2],
+      });
+      if (child.error) throw child.error;
+      process.exitCode = child.status ?? 1;
+    } else {
+      const count = finishQualification({ main: opt('--main'), ideas: opt('--ideas'), state: opt('--state'), receipt: opt('--receipt') });
+      console.log(`EINSTEIN: recorded ${count} qualification verdicts`);
+    }
   } catch(e) { console.error(`EINSTEIN qualification: ${e.message}`); process.exitCode=1; }
 }

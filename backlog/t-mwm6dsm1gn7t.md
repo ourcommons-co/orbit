@@ -43,7 +43,7 @@ spec:
     - { kind: path, ref: ops/style.mjs, ac: [AC1] }
     - { kind: doc, ref: docs/STYLE.md, ac: [AC2] }
   effects:
-    writes: [ops/style.mjs, ops/ops_menu.zsh, ops/backlog_view.mjs, ops/for_you.mjs, ops/morse_home.mjs, tests/ops-ui.test.mjs, docs/STYLE.md, docs/OPS-MENU.md]
+    writes: [ ops/style.mjs, ops/ops_menu.zsh, ops/backlog_view.mjs, ops/for_you.mjs, tests/ops-ui.test.mjs, docs/STYLE.md, docs/OPS-MENU.md ]
     changes: [ops-view]
   capabilities:
     required: [node-tests, shell-zsh]
@@ -73,3 +73,8 @@ It carries the `ui` tag, so its brief includes the UI design procedure, but no c
 small fix reuses the existing selected design (docs/UI-DESIGN.md).
 
 EN-MWLIA2KXVLJT added OSC 8 links for task ids, pull requests and paths, drawn only where colour is on and stdout is a terminal. Most Ops panes (HOME, the FOR YOU detail, BACKLOG's preview) are rendered by node behind fzf's preview, whose stdout is a pipe, so they call the link helpers but always print plain text. Only the Morse console, which writes to its own terminal, shows links today. fzf 0.74 is installed here, and fzf has passed OSC 8 through its previews since 0.36. The panes can carry links once the menu tells the pane builders that its terminal shows them. That signal has to be explicit: the AC's rule that a pipe is plain must keep holding for every other pipe. Found while doing EN-MWLIA2KXVLJT.
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Do not recreate retired subsystems to satisfy historical examples.

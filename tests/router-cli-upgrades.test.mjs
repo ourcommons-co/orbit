@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { VERSION_TIMEOUT_MS } from '../lib/harness-version.mjs';
 import { checkUpgrades } from '../lib/router/check-upgrades.mjs';
-import { effectiveBuilds } from '../lib/router/upgrade-evidence.mjs';
+import { digest, evidenceDir, effectiveBuilds, mechanisms } from '../lib/router/upgrade-evidence.mjs';
 import { siteRoute } from '../lib/router/launch-site.mjs';
 
 function fixture(t) {
@@ -120,4 +120,70 @@ test('R2: check-upgrades reports a version timeout and starts no compatibility t
   assert.ok(seen.length > 0);
   assert.ok(seen.every(ms => ms === VERSION_TIMEOUT_MS));
   assert.ok(messages.some(s => /^codex --version did not answer within 15 s/.test(s)));
+});
+
+test('upgrade version observations refuse unsafe identity before recording authority', t => {
+  const f = fixture(t), messages = [];
+  f.options.env.PATH = join(f.options.env.HOME, '.config/orbit/cli-bin');
+  delete f.options.observe;
+  f.options.say = message => messages.push(message);
+  for (const build of ['\tcodex-cli 1.0.2', 'codex-cli 1.0.2\t', 'codex-cli 1.0.2\x85', 'codex-cli ' + '1'.repeat(4200) + '.0.2']) {
+    messages.length = 0;
+    f.options.spawnVersion = () => ({ status: 0, stdout: build + '\n' });
+    f.run();
+    assert.ok(messages.some(message => /builds\.codex.*(control|4096)/.test(message)));
+    assert.equal(f.calls(), 0);
+    assert.deepEqual(f.effective(), f.record);
+    assert.equal(existsSync(join(f.options.env.HOME, '.orbit/router/cli-upgrades')), false);
+  }
+  const build = 'codex-cli 1.0.' + '2'.repeat(201);
+  f.options.spawnVersion = () => ({ status: 0, stdout: build + '\n' });
+  f.run();
+  assert.equal(f.effective().builds.codex, build);
+  assert.equal(f.calls(), 1);
+});
+
+function storedEvidence(f, harness, build) {
+  const folder = join(evidenceDir(f.record, f.options.env), harness), resultDir = join(folder, digest(build));
+  mkdirSync(resultDir, { recursive: true });
+  const current = join(folder, 'current.json'), result = join(resultDir, 'result.json');
+  writeFileSync(current, JSON.stringify({ build }));
+  writeFileSync(result, JSON.stringify({ build, harness, mechanism: mechanisms[harness], status: 'qualified' }));
+  return [current, result];
+}
+
+test('supplemental upgrade authority rejects invalid build text', async t => {
+  for (const harness of Object.keys(mechanisms)) await t.test(harness, () => {
+    const f = fixture(t);
+    for (const build of ['\tfixture', 'fixture\t', 'fixture\x85', 'fixture\u202e', 'fixture\ud800', 'x'.repeat(4200), '', '   ', 'fixture\n']) {
+      const files = storedEvidence(f, harness, build), before = files.map(file => readFileSync(file));
+      assert.deepEqual(f.effective(), f.record, JSON.stringify(build.slice(0, 30)));
+      assert.deepEqual(files.map(file => readFileSync(file)), before);
+    }
+  });
+});
+
+test('supplemental upgrade authority preserves exact valid paired evidence and failed reads write nothing', t => {
+  for (const harness of Object.keys(mechanisms)) {
+    const f = fixture(t);
+    for (const build of [' fixture ', 'x'.repeat(4096)]) {
+      const files = storedEvidence(f, harness, build), before = files.map(file => readFileSync(file));
+      const effective = f.effective();
+      assert.equal(effective.builds[harness], build);
+      if (harness !== 'mirror') assert.equal(effective.grants.boundaryQualifications.find(q => q.harness === harness).build, build);
+      assert.deepEqual(files.map(file => readFileSync(file)), before);
+      assert.equal(f.record.builds[harness], harness === 'codex' ? 'codex-cli 1.0.1' : undefined);
+      for (const index of [0, 1]) {
+        writeFileSync(files[index], '{');
+        const malformed = files.map(file => readFileSync(file));
+        assert.deepEqual(f.effective(), f.record);
+        assert.deepEqual(files.map(file => readFileSync(file)), malformed);
+        rmSync(files[index]);
+        assert.deepEqual(f.effective(), f.record);
+        assert.equal(existsSync(files[index]), false);
+        assert.deepEqual(readFileSync(files[1 - index]), before[1 - index]);
+        writeFileSync(files[index], before[index]);
+      }
+    }
+  }
 });

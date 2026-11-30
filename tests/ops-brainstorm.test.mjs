@@ -158,6 +158,15 @@ const fakeBin = (tool, { code = 0, stdout = '', readStdin = true, mcpList = '[]'
   `process.stdout.write(${JSON.stringify(stdout)});\nprocess.exit(${code});\n`;
 const readLog = (file, tool) => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []).filter((c) => c.tool === tool); // safety-allow: the stand-ins ran under spawnSync, so they have exited before the read
 
+test('brainstorm Node children: guard and seedling writers use the shared hermetic environment (source)', () => {
+  const source = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  assert.match(source, /^import \{ hermeticEnv \} from '\.\/helpers\/hermetic-env\.mjs';$/m);
+  // Pin the actual callers, rather than a second copy of the environment allow-list.
+  assert.match(source, /spawnExited\(process\.execPath, \[script, 'agent-guard'\], \{ env: hermeticEnv\(\), input:/);
+  assert.match(source, /`, worktree\], \{ env: hermeticEnv\(\), encoding: 'utf8' \}\)/);
+  assert.match(source, /spawnExited\(process\.execPath, \['--input-type=module', '-e', script\], \{ env: hermeticEnv\(\), encoding: 'utf8' \}\)/);
+});
+
 test('brainstorm row: Ops lists SEEDLING (brainstorm) with a preview and opens it through _agent_tab and ops_fzf (source)', () => {
   assert.match(readFileSync(join(OPS, 'ops_view.sh'), 'utf8'), /^__brainstorm__\t\$\{OPS_BRIGHT_WARN\}💡  SEEDLING \(sandboxed brainstorm\)\$\{OPS_RESET\}$/m, 'the Ops menu row, coloured through ops/style.sh (EN-MV3IAFFWEXJ0)');
   assert.match(MENU, /^ {4}__brainstorm__\) _ops_run 'SEEDLING \(brainstorm\)' _wt_brainstorm ;;$/m, 'choosing it runs _wt_brainstorm');
@@ -343,14 +352,14 @@ test('brainstorm clean-up: wt clean removes a locked, untouched backlog worktree
   const at = lines.findIndex((l) => /[├└]─ chore\/mint-brainstorm-busy/.test(l));
   assert.ok(at > 0, `kept:\n${lines.join('\n')}`);
   const block = lines.slice(at + 1, lines.findIndex((l, i) => i > at && /[├└]─ |^\S/.test(l)));
-  assert.ok(block.some((l) => /✗ files {5}1 untracked$/.test(l)), block.join('\n'));
+  assert.ok(block.some((l) => /✗ files {5}1 untracked; 0\/1 already on the base \(content or mode differs\)$/.test(l)), block.join('\n'));
   assert.ok(!block.some((l) => /locked/.test(l)), `no locked blocker:\n${block.join('\n')}`);
   // the clean itself
   const r = zsh(fx, '_wt_clean');
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.ok(!existsSync(idle), 'the untouched one is removed, its lock released');
   assert.ok(existsSync(busy) && existsSync(join(busy, 'docs', 'backlog', 't-brain0000001.md')), 'the one with a task file stays, file intact');
-  assert.match(plain(r.stdout), /chore\/mint-brainstorm-busy\s+· keep: untracked files \(1\)$/m);
+  assert.match(plain(r.stdout), /chore\/mint-brainstorm-busy\s+· keep: untracked files \(1\); 0\/1 already on the base \(content or mode differs\)$/m);
   assert.ok(!/keep: locked/.test(plain(r.stdout)), r.stdout);
   assert.match(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), new RegExp(`^worktree ${busy}\\n(?:[^\\n]*\\n)*?locked orbit:brainstorm=busy$`, 'm'), 'the kept one keeps its lock');
   assert.ok(!fx.git('-C', fx.main, 'worktree', 'list', '--porcelain').includes(idle));
@@ -788,7 +797,7 @@ test('brainstorm sandbox launch: a Supabase server is read-only on the environme
   assert.match(r.stderr, /--environment must name an environment with a supabaseRef/);
   r = spawnExited(process.execPath, [script, 'supabase-mcp', '--main', other, '--environment', 'staging'], { env, encoding: 'utf8' });
   assert.equal(r.status, 1, 'no token, no server');
-  const guard = (input) => spawnExited(process.execPath, [script, 'agent-guard'], { input: JSON.stringify(input), encoding: 'utf8' });
+  const guard = (input) => spawnExited(process.execPath, [script, 'agent-guard'], { env: hermeticEnv(), input: JSON.stringify(input), encoding: 'utf8' });
   assert.equal(guard({ tool_name: 'Agent', tool_input: { prompt: 'read', isolation: 'worktree' } }).status, 2);
   assert.equal(guard({ tool_name: 'Agent', tool_input: { prompt: 'read' } }).status, 0);
 });
@@ -1359,7 +1368,7 @@ test('seedling backlog mint and status writes pass both sandboxes without allowi
     assert.throws(() => setStatus(b, 'T-MISSING00000', 'TODO'), /no task/);
     assert.deepEqual(fs.readdirSync(b.dir).sort(), ['.status.lock', task.file.slice('backlog/'.length)].sort());
     console.log(JSON.stringify({ writes, task, progress, archived, reopened, status: readTasks(b)[0].fm.status }));
-  `, worktree], { encoding: 'utf8' });
+  `, worktree], { env: hermeticEnv(), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   const { writes, task, progress, archived, reopened, status } = JSON.parse(result.stdout);
   assert.equal(progress.status, 'IN_PROGRESS');
@@ -1697,7 +1706,7 @@ ${operation === 'recordSeedlingSession'
   ? `m.recordSeedlingSession({ type: 'agent-turn-complete', 'thread-id': '${THREAD}' }, { ORBIT_SEEDLING_NOTE: note, ORBIT_SEEDLING_IDEAS: ${JSON.stringify(ideas)}, ORBIT_SEEDLING_LAUNCH: '${THREAD}' });`
   : `m.writeSeedlingHeader({ note, ideas: ${JSON.stringify(ideas)}, main: ${JSON.stringify(main)}, topic: 'Saved', provider: 'claude', session: '${THREAD}', launch: '${THREAD}' });`}
 `;
-    const r = spawnExited(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+    const r = spawnExited(process.execPath, ['--input-type=module', '-e', script], { env: hermeticEnv(), encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(readFileSync(outside, 'utf8'), 'Outside must stay unchanged.\n');
     assert.equal(lstatSync(note).isSymbolicLink(), false);

@@ -14,9 +14,9 @@ origin: { by: operator }
 acceptance_criteria:
   - id: AC1
     covers: behaviour-unchanged
-    text: "tests/backlog-cli.test.mjs, tests/ops-backlog.test.mjs, tests/drain.test.mjs and tests/morse-schedule.test.mjs pass with none of their existing assertions edited."
+    text: "tests/backlog-cli.test.mjs, tests/ops-backlog.test.mjs and tests/drain.test.mjs pass with none of their existing assertions edited."
     check:
-      command: "node --test tests/backlog-cli.test.mjs tests/ops-backlog.test.mjs tests/drain.test.mjs tests/morse-schedule.test.mjs"
+      command: "node --test tests/backlog-cli.test.mjs tests/ops-backlog.test.mjs tests/drain.test.mjs"
       expected_exit: 0
       timeout_s: 900
   - id: AC2
@@ -28,7 +28,7 @@ acceptance_criteria:
       timeout_s: 300
   - id: AC3
     covers: behaviour-unchanged
-    text: "Review item, measured on macOS and recorded in the pull request: `node docs/research/harness-memory/backlog-ticks.mjs --reader drain --ticks 68 --nap 60 --every 4` on this repository's backlog reports cpu_ms of 150 or less and a footprint of 200 MB or less on every sample after tick 1 (before this change, on 2026-11-26 with 1,208 task files: 650 to 1,000 ms of CPU for each read and 227 to 314 MB), and `--reader morse --ticks 20 --nap 0 --every 5` stays at 200 MB or less (before: up to 734 MB peak)."
+    text: "Review item, measured on macOS and recorded in the pull request: `node docs/research/harness-memory/backlog-ticks.mjs --reader drain --ticks 68 --nap 60 --every 4` on this repository's backlog reports cpu_ms of 150 or less and a footprint of 200 MB or less on every sample after tick 1 (before this change, on 2026-11-26 with 1,208 task files: 650 to 1,000 ms of CPU for each read and 227 to 314 MB)."
     check:
       command: "test -f docs/research/harness-memory/backlog-ticks.mjs && node docs/research/harness-memory/backlog-ticks.mjs --reader drain --ticks 3 --nap 0 --every 1 | node -e \"const s=require('fs').readFileSync(0,'utf8').split('\\n').filter(l=>l.startsWith('{')).map(l=>JSON.parse(l));process.exit(s.length>1&&s.slice(1).every(x=>x.cpu_ms<=300)?0:1)\""
       expected_exit: 0
@@ -43,7 +43,6 @@ spec:
   inputs:
     - { kind: path, ref: ops/backlog_cli.mjs }
     - { kind: path, ref: ops/drain.mjs }
-    - { kind: path, ref: ops/morse.mjs }
     - { kind: path, ref: lib/backlog-index.mjs }
     - { kind: doc, ref: docs/research/harness-memory.md }
   outputs:
@@ -116,3 +115,8 @@ AC1 and AC3 pass before the work (`orbit backlog lint --run-checks`, 2026-11-26)
 promise that the existing tests pass unedited, and AC3's command only shows the probe runs. AC3's figures are the
 review item, measured with the full command in its text and recorded in the pull request. AC2 fails until its named
 test exists.
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Only the drain reader remains in the measurement and regression scope; the Morse measurements are historical.

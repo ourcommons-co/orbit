@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "status": "proposed",
+  "base": ["evidence", "duplication", "specification", "criteria", "dependencies", "tests", "guidance"],
+  "nature": {
+    "ordinary": [],
+    "authority": ["authority"],
+    "policy": ["policy"],
+    "runtime": ["behavior"],
+    "data": ["data"],
+    "unknown": ["clarification"]
+  },
+  "paths": [
+    {"glob": "plugin/lib/rule-guard.mjs", "gates": ["authority", "behavior"]},
+    {"glob": "plugin/hooks/**", "gates": ["authority", "behavior"]},
+    {"glob": ".githooks/**", "gates": ["authority", "behavior"]},
+    {"glob": ".github/workflows/**", "gates": ["authority", "behavior"]},
+    {"glob": ".orbit/config.json", "gates": ["authority", "policy"]},
+    {"glob": "batches/STANDING-GRANT.md", "gates": ["authority", "policy"]},
+    {"glob": "batches/DRAIN-GRANT.md", "gates": ["authority", "policy"]},
+    {"glob": "AGENTS.md", "gates": ["authority", "policy"]},
+    {"glob": "ops/**", "gates": ["behavior"]},
+    {"glob": "lib/**", "gates": ["behavior"]},
+    {"glob": "chain/**", "gates": ["behavior"]}
+  ],
+  "effects": {
+    "config-schema": ["policy"],
+    "backlog-schema": ["policy", "data"],
+    "chain-brief": ["policy"],
+    "plugin-hook": ["authority", "behavior"],
+    "ci-workflow": ["authority", "behavior"],
+    "run-log": ["data"]
+  }
+}

@@ -1,7 +1,7 @@
 ---
 id: T-MVZRQ5EPDPF5
 title: Warn in machine hygiene when a worktree folder inside a main checkout is not ignored by its .watchmanconfig
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 3
@@ -13,24 +13,28 @@ type: T
 kind: feature
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "hygieneStep (lib/hygiene.mjs), with watchman on PATH (the ORBIT_WATCHMAN stand-in), prints one note line per main checkout whose <main>/.claude/worktrees, or a paths.worktrees inside the main checkout, holds at least one git worktree (an entry with a .git file; the hygiene step's own folder and .metadata_never_index marker do not count) that the checkout's root .watchmanconfig ignore_dirs does not cover, itself or through an ancestor such as .claude. The line names the folder, the ignore_dirs fix, and recommends running the project's test clients with watchman off, since a watchman client run from a nested worktree can see no files once the ignore exists, and says to re-add the watch after editing (watchman watch-del <main>), because watchman reads .watchmanconfig only when a watch starts. Tests cover a missing .watchmanconfig, one that lists other folders, and a folder holding only the marker file (no line)."
     check:
       command: "grep -qF 'hygiene: an unignored worktree folder inside the main checkout gets one watchman note' tests/machine-hygiene.test.mjs && node --test tests/machine-hygiene.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "No watchman line is printed when the folder or an ancestor of it is in ignore_dirs, when it is empty, missing or holds only non-worktree entries, when paths.worktrees lies outside the main checkout (the default <main>-wt), or when watchman is not installed; an unreadable or malformed .watchmanconfig gives a line saying so, never a thrown error, and the step's exit code is unchanged in every case."
     check:
       command: "grep -qF 'hygiene: no watchman note when ignored, empty, outside the checkout or watchman absent' tests/machine-hygiene.test.mjs && node --test tests/machine-hygiene.test.mjs"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: behaviour-test
     text: "The step writes no .watchmanconfig and never runs a watchman command that changes state (watch, watch-project, watch-del): a test asserts the file is still absent after a run, with and without --check, and that the stand-in received no such call."
     check:
       command: "grep -qF 'hygiene: the watchman check writes no .watchmanconfig and runs no watchman command' tests/machine-hygiene.test.mjs && node --test tests/machine-hygiene.test.mjs tests/adopt.test.mjs"
       expected_exit: 0
   - id: AC4
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md's machine hygiene section ('orbit update runs the machine hygiene step') describes the watchman line and its fix, and changelog.d/t-mvzrq5epdpf5.md says the next orbit update may print it and how to clear it (add the folders to ignore_dirs) or skip it (--no-hygiene)."
     check:
@@ -59,6 +63,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22d49-c15f-7d03-9ade-178b29478201, usage: { input: 61475, cache_read: 603392, output: 1972 }, context_pct: 14.4 }
 ---
 
 ## Review note (2026-11-27, checked at 8d7d78b2)
@@ -124,3 +129,7 @@ Tests that prove it: extend tests/machine-hygiene.test.mjs with hand-built main 
 inside and outside the checkout) and an ORBIT_WATCHMAN stand-in script that records its calls (present and absent).
 Assert the printed lines and exit code, and that no `.watchmanconfig` is created. tests/adopt.test.mjs runs the step
 through `orbit adopt --check`. Strip inherited ORBIT_* variables; never the operator's real HOME.
+
+Agent decision (2026-11-30, yolo): combine all uncovered occupied folders in one advisory per checkout and report invalid ignore_dirs types as malformed config. Why: AC1 requires one line per checkout and invalid config must not suppress the warning. Alternatives: one note per folder (rejected: duplicates advice and violates AC1); accept invalid ignore_dirs as coverage (rejected: hides the configuration failure).
+
+Local closure is conditional on final-head ci-ok; AC5 remains pending until CI evidence is recorded in the pull request.

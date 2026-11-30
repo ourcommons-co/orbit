@@ -1,7 +1,8 @@
 // BF-MVZTXGHN877Y: Codex 0.166.0 persists `trust_level = "trusted"` for its working directory in $CODEX_HOME/config.toml
 // whenever it starts with a writable sandbox. Orbit's Codex launches (BATCH units, headless dispatch) snapshot the
 // entry and reverse only it on exit. A stub `codex` reproduces the persist exactly; the last case runs the
-// installed client against a loopback provider when one is present, and is skipped otherwise.
+// installed client against a loopback provider when one is present, and is skipped otherwise. Newer clients
+// (observed on 0.171.0 and 0.172.0) leave trust unchanged; the guard must then be a no-op.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -21,7 +22,7 @@ function scratch(t) {
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const home = join(base, 'home'), repo = join(base, 'repo'), bin = join(base, 'bin');
   for (const d of [join(home, '.codex'), repo, bin]) mkdirSync(d, { recursive: true });
-  // The stub persists trust the way the installed client does: one table inserted after the existing text.
+  // The stub persists trust the way 0.166.0 does: one table inserted after the existing text.
   writeFileSync(join(bin, 'codex'), `#!${process.execPath}\nconst fs = require('fs'), path = require('path');\n` +
     "const file = path.join(process.env.CODEX_HOME || path.join(process.env.HOME, '.codex'), 'config.toml');\n" +
     "const key = JSON.stringify(fs.realpathSync(process.cwd()));\nconst text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';\n" +
@@ -102,13 +103,16 @@ test('a BATCH Codex unit removes the trust entry its launch persisted', (t) => {
 
 // Found on PATH without spawning it: a missing client skips the case (CI has none).
 const installed = (process.env.PATH ?? '').split(':').some((d) => d && existsSync(join(d, 'codex'))); // path-allow: looks for the installed codex, runs nothing
-test('fixture-client: the installed Codex persists trust and the guard reverses it', { skip: installed ? false : 'no installed codex' }, (t) => {
+for (const seed of ['missing', 'untrusted']) test(`fixture-client: installed Codex trust is reversed or unchanged (${seed})`, { skip: installed ? false : 'no installed codex' }, (t) => {
   const s = scratch(t);
-  writeFileSync(s.config, OPERATOR);
+  const original = OPERATOR + (seed === 'untrusted' ? persisted(s.repo).replace('"trusted"', '"untrusted"') : '');
+  writeFileSync(s.config, original);
   assert.equal(spawnExited('git', ['init', '-q', s.repo]).status, 0); hermeticGit(s.repo);   // the client keys trust to a project root
+  const snap = trustSnapshot(s.repo, { env: s.env });
   const runner = spawnExited(process.execPath, ['-e', `
     const http = require('http'); const { spawn } = require('child_process');
-    const server = http.createServer(async (req, res) => { for await (const _ of req); res.writeHead(200, { 'content-type': 'text/event-stream' });
+    let requests = 0;
+    const server = http.createServer(async (req, res) => { requests++; for await (const _ of req); res.writeHead(200, { 'content-type': 'text/event-stream' });
       for (const ev of [{ type: 'response.created', response: { id: 'r' } }, { type: 'response.output_item.done', item: { type: 'message', role: 'assistant', id: 'm', status: 'completed', content: [{ type: 'output_text', text: 'DONE' }] } },
         { type: 'response.completed', response: { id: 'r', usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 } } }]) res.write('data: ' + JSON.stringify(ev) + '\\n\\n');
       res.end(); });
@@ -116,14 +120,17 @@ test('fixture-client: the installed Codex persists trust and the guard reverses 
       const port = server.address().port;
       const child = spawn('codex', ['--no-daemon', 'exec', '--json', '--ignore-user-config', '--skip-git-repo-check', '-s', 'workspace-write', '-c', 'approval_policy="never"',
         '-m', 'gpt-6.1-sol', '-c', 'model_provider="fixture"', '-c', 'model_providers.fixture={name="fixture",base_url="http://127.0.0.1:' + port + '/v1",wire_api="responses",request_max_retries=0,stream_max_retries=0}',
-        '-C', ${JSON.stringify(s.repo)}, '--', 'Fixture.'], { env: { PATH: process.env.PATH, HOME: ${JSON.stringify(s.home)}, CODEX_HOME: ${JSON.stringify(join(s.home, '.codex'))} }, cwd: ${JSON.stringify(s.repo)}, stdio: 'ignore' }); // path-allow: the installed codex this fixture-client case exists to run
+        '-C', ${JSON.stringify(s.repo)}, '--', 'Fixture.'], { env: { PATH: process.env.PATH, HOME: ${JSON.stringify(s.home)}, CODEX_HOME: ${JSON.stringify(join(s.home, '.codex'))} }, cwd: ${JSON.stringify(s.repo)}, stdio: ['ignore', 'inherit', 'inherit'] }); // path-allow: the installed codex this fixture-client case exists to run
       const timer = setTimeout(() => child.kill('SIGKILL'), 30000);
-      child.on('close', (code) => { clearTimeout(timer); server.closeAllConnections(); server.close(); process.exit(code ?? 1); });
+      child.on('close', (code) => { clearTimeout(timer); server.closeAllConnections(); server.close(); if (!requests) console.error('no loopback model request'); process.exit(requests ? (code ?? 1) : 1); });
     });`], { encoding: 'utf8', timeout: 60_000, env: { PATH: process.env.PATH } }); // path-allow: node and the installed codex
   assert.equal(runner.status, 0, runner.stderr);
-  // Expected to be refuted only by a client that no longer persists trust: then the guard has nothing to do.
-  const snap = { file: s.config, entries: [{ key: s.repo, before: null }] };
-  assert.notEqual(readFileSync(s.config, 'utf8'), OPERATOR, 'the installed client persisted trust');
-  restoreTrust(snap);
-  assert.equal(readFileSync(s.config, 'utf8'), OPERATOR);
+  assert.ok(runner.stdout.split('\n').filter(Boolean).map((line) => JSON.parse(line)).some((event) => event.type === 'turn.completed'),
+    'the installed client completed a loopback turn');
+  const after = readFileSync(s.config, 'utf8');
+  const wroteTrust = after !== original;
+  if (wroteTrust) assert.equal(after, OPERATOR + persisted(s.repo), 'only the project trust changed');
+  t.diagnostic(wroteTrust ? 'client persisted project trust' : 'client left project trust unchanged');
+  assert.deepEqual(restoreTrust(snap), { changed: wroteTrust ? [{ key: s.repo, action: seed === 'missing' ? 'removed' : 'restored' }] : [] });
+  assert.equal(readFileSync(s.config, 'utf8'), original);
 });

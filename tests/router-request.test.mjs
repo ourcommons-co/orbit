@@ -31,8 +31,8 @@ const refuse = (what) => () => { throw new Error(what); };
 test('child metadata obeys durable text bounds', async t => {
   for (const [name, spec, version, field] of [
     ['reference tab', childSpec({ requirements_ref: 'ref\tbad' }), 'fixture', /request\.requirements_ref/],
-    ['long build', childSpec(), 'v'.repeat(4200), /ctx\.builds\.claude/],
-    ['build control', childSpec(), 'fixture\tbad', /ctx\.builds\.claude/],
+    ['long build', childSpec(), 'v'.repeat(4200), /builds\.claude/],
+    ['build control', childSpec(), 'fixture\tbad', /builds\.claude/],
   ]) {
     for (const surface of ['producer', 'CLI']) await t.test(`${name}: ${surface}`, t => {
       const f = practicalFixture(t), before = readFileSync(f.parent, 'utf8');

@@ -1,0 +1,1 @@
+- The next `orbit update` removes the browser capability from both Claude catalogue routes: `orbit drain --check` now reports `NOPLAN` for a browser requirement on headless Claude. Launch behavior is unchanged; use an attended session with browser access for those tasks. There is no opt-out for the corrected headless capability claim.
