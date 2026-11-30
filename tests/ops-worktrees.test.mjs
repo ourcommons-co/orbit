@@ -39,7 +39,7 @@ import { readerClock } from './helpers/reader-clock.mjs';
 import { localePs } from './helpers/locale-ps.mjs';
 import { localeLsof, lsofNames } from './helpers/locale-lsof.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
-import { recoverTrash } from './helpers/trash-recovery.mjs';
+import { fixturePriority, recoverTrash } from './helpers/trash-recovery.mjs';
 import { waitForResidentCleanup } from './helpers/resident-cleanup.mjs';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -1543,6 +1543,9 @@ test('a killed test leaves no waiting shell behind', { skip: NO_ZSH, timeout: 30
 
 test('a killed holder leaves no orphaned git wrapper after the gate deadline', { skip: NO_ZSH, timeout: 30_000 }, async t => {
   const fx = fixture(t, { ownProcesses: true }), out = k => join(fx.base, k);
+  // This checks the gate shell's lifetime, not macOS background deletion scheduling. Keep real rm.
+  fx.env.TRASH = join(fx.env.HOME, '.cache', 'wt-trash');
+  fixturePriority(fx);
   const track = fx.track;
   const again = fx.add('again');
   const result = fx.run(cleanupRaceShell(out, again, 5, false), { launch: (cmd, args, opts) => {

@@ -14,7 +14,7 @@ const read = path => { try { return readFileSync(path, 'utf8'); } catch (e) { if
 // Functional recovery tests own scheduling at the external priority boundary. Keep
 // the real sweep, rm and its exit status; the wt-clean integration cases separately
 // assert the production nice/taskpolicy/ionice command contract.
-function fixturePriority(fx) {
+export function fixturePriority(fx) {
   const bin = fx.env.PATH.split(':')[0];
   for (const [tool, flags] of [['nice', ['-n', '19']], ['taskpolicy', ['-b']]]) {
     const file = join(bin, tool);

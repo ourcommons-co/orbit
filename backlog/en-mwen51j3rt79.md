@@ -63,7 +63,7 @@ spec:
     - { kind: interface, ref: "orbit wt drop <path>", ac: [AC3] }
     - { kind: doc, ref: docs/OPS-MENU.md, ac: [AC4] }
   effects:
-    writes: [ops/agents.zsh, ops/clean_view.mjs, ops/wt_snapshot.mjs, plugin/lib/rule-guard.mjs, bin/orbit, ops/for_you.mjs, ops/ops_menu.zsh, lib/operator-help.mjs, tests/ops-worktrees.test.mjs, tests/for-you.test.mjs, docs/OPS-MENU.md, changelog.d/en-mwen51j3rt79.md]
+    writes: [ops/agents.zsh, ops/clean_view.mjs, ops/wt_snapshot.mjs, plugin/lib/rule-guard.mjs, bin/orbit, ops/for_you.mjs, ops/ops_menu.zsh, lib/operator-help.mjs, tests/ops-worktrees.test.mjs, tests/helpers/trash-recovery.mjs, tests/for-you.test.mjs, docs/OPS-MENU.md, changelog.d/en-mwen51j3rt79.md]
     changes: [ops-view, cli-surface]
   capabilities:
     required: [node-tests, shell-zsh]
@@ -150,3 +150,5 @@ Source: the seedling idea note of 2026-11-13 (session 6c8f88ba-ee26-47fd-b0c8-1b
 Agent decision (2026-12-01, yolo): add precise file/index and commit timestamps to cleanup records, and share explicit archive/drop actions with cleanup's retirement path. Why: rounded ages cannot enforce the seven-day boundary and sharing removal preserves locking safeguards. Alternatives: parse displayed ages (rejected: loses boundary precision); build a separate removal implementation (rejected: duplicates safety checks).
 
 Agent decision (2026-12-01, yolo): extend the rule guard to inspect both new commands and refuse archives of detached HEADs. Why: the guard did not inspect these verbs and the archive namespace requires a branch. Alternatives: rely only on live-agent probes (rejected: does not protect another session's lock); invent a detached branch name (rejected: adds unspecified restoration semantics).
+
+Agent decision (2026-12-01, yolo): reuse the existing priority-boundary fixture shim in the killed-holder gate-lifetime regression. Why: two local failures identified the asynchronous taskpolicy trash deleter, rather than the orphaned gate, as the process keeping that assertion red; the shim preserves real deletion and ownership checks. Alternatives: enlarge the process-wait deadline (rejected: depends on host scheduling); stub out trash removal (rejected: hides real deletion and exit-status failures).
