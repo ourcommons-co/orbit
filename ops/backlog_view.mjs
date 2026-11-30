@@ -215,6 +215,33 @@ async function reusableQuery(repo, args, dir, n, stamps) {
 }
 const readKept = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
 
+/** The indexed scan and subscriber share association, freshness, landed fallback and source ordering. */
+export function progressFromSnapshot(state, worktrees = state.worktrees) {
+  const marks = {}, errors = {}, observations = {};
+  for (const w of worktrees.filter(w => w.tasks.length || w.branch)) {
+    const source = state.sources.find(s => s.worktree === w.path);
+    if (!source || source.state !== 'fresh') {
+      errors[w.path] = source?.errors?.join('; ') || 'source unavailable';
+      continue;
+    }
+    const local = new Map(state.observations.filter(o => o.worktree === w.path).map(o => [o.task, o]));
+    const rows = new Map(state.landed.map(r => [r.id, r]));
+    for (const [id, observation] of local) rows.set(id, observation.row);
+    for (const r of rows.values()) {
+      if (!r?.id || !(w.tasks.includes(r.id) || carriesToken(w.branch, taskToken(r.id)))) continue;
+      if (!Array.isArray(r.acceptance_criteria)) continue;
+      (observations[r.id] ??= []).push({ worktree: w.path,
+        criteria: r.acceptance_criteria.map(a => ({ id: a?.id ?? null, done: a?.done === true })),
+        verifiedAt: source.verifiedAt, delivery: local.get(r.id)?.delivery });
+    }
+  }
+  for (const [id, sources] of Object.entries(observations)) {
+    sources.sort((a, b) => a.worktree.localeCompare(b.worktree));
+    if (sources.length === 1) marks[id] = sources[0];
+  }
+  return { marks, errors, observations };
+}
+
 /**
  * The in-flight marks: for each worktree that holds a task, the backlog CLI's list --json run with that worktree
  * as its working directory, so a held task's criteria read as its branch's task file marks them (backlog_cli.mjs
@@ -224,22 +251,17 @@ const readKept = (file) => { try { return JSON.parse(readFileSync(file, 'utf8'))
 export async function gatherMarks(worktrees, dir, repo = null, { stamps = null } = {}) {
   const marks = {}, errors = {}, observations = {};
   const { boundedMap } = await import('../lib/backlog-index.mjs');
-  let state;
   if (repo && builtinBacklog(repo, { cli: backlogCli(), dir: backlogDir() })) {
-    state = await (await import('../lib/backlog-state.mjs')).snapshot(repo);
+    const state = await (await import('../lib/backlog-state.mjs')).snapshot(repo);
+    return progressFromSnapshot(state, worktrees);
   }
   await boundedMap(worktrees.filter(w => w.tasks.length || w.branch), 2, async (w, n) => {
     try {
-      const source = state?.sources.find(s => s.worktree === w.path);
-      if (state && (!source || source.state !== 'fresh')) throw new Error(source?.errors?.join('; ') || 'source unavailable');
-      const local = new Map(state?.observations.filter(o => o.worktree === w.path).map(o => [o.task, o.row]));
-      const rows = state ? [...new Map([...state.landed, ...local.values()].map(r => [r.id, r])).values()]
-        : data(await reusableQuery(w.path, ['list', '--json'], dir, `m${n}`, stamps));
+      const rows = data(await reusableQuery(w.path, ['list', '--json'], dir, `m${n}`, stamps));
       for (const r of rows) {
         if (!r?.id || !(w.tasks.includes(r.id) || carriesToken(w.branch, taskToken(r.id)))) continue;
         if (!Array.isArray(r.acceptance_criteria)) continue;
-        (observations[r.id] ??= []).push({ worktree: w.path, criteria: r.acceptance_criteria.map(a => ({ id: a?.id ?? null, done: a?.done === true })),
-          ...(state ? { verifiedAt: source.verifiedAt, delivery: state.observations.find(o => o.task === r.id && o.worktree === w.path)?.delivery } : {}) });
+        (observations[r.id] ??= []).push({ worktree: w.path, criteria: r.acceptance_criteria.map(a => ({ id: a?.id ?? null, done: a?.done === true })) });
       }
     } catch (e) { errors[w.path] = e.message; }
   });
@@ -909,12 +931,7 @@ export async function main(argv, { stdin = () => readFileSync(0, 'utf8') } = {})
       publish(join(dir, 'ledger.json'), JSON.stringify(ledger));
       const live = readJson(join(dir, 'live.json'));
       if (live) {
-        live.marks = {}; live.progressSources = {};
-        for (const o of state.observations) {
-          (live.progressSources[o.task] ??= []).push({ worktree: o.worktree, delivery: o.delivery, verifiedAt: o.verifiedAt,
-            criteria: o.row.acceptance_criteria.map(a => ({ id: a.id, done: a.done === true })) });
-        }
-        for (const [id, sources] of Object.entries(live.progressSources)) if (sources.length === 1) live.marks[id] = sources[0];
+        ({ marks: live.marks, errors: live.markErrors, observations: live.progressSources } = progressFromSnapshot(state));
         publish(join(dir, 'live.json'), JSON.stringify(live));
       }
       draw(ledger, dir, null);
