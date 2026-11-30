@@ -129,7 +129,7 @@ const OFFLINE_CONFIG = { 'sandbox_workspace_write.network_access': false, 'sandb
 export function providerArgs(provider, { brief, runDir, flags = [], session = randomUUID(), route = null, childArgs = [], strictMcp = false }) {
   const routed = adapter(provider, route)?.args ?? [];
   const hasMcp = flags.some((f) => f === '--mcp-config' || f === '--strict-mcp-config' || String(f).startsWith('--mcp-config='));
-  const mcpArgs = strictMcp && !hasMcp ? ['--strict-mcp-config', '{"mcpServers":{}}'] : [];
+  const mcpArgs = strictMcp && !hasMcp ? ['--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}'] : [];
   if (provider === 'claude') return ['-p', '--output-format', 'stream-json', '--verbose', '--session-id', session, ...mcpArgs, ...flags, ...routed, brief];
   if (provider === 'codex' && route?.sandbox === 'workspace-write') {
     if (flags.length) throw new Error('bounded Codex launch has incompatible explicit flags');

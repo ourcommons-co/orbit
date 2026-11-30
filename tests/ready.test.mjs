@@ -12,7 +12,6 @@ import { DEFAULT_ADAPTER, dryRunPlan, formatVerdict, gather, judge, main, parseW
 import { extractTaskIds, frontMatter, loadBacklogRecords } from "../chain/backlog_records.mjs";
 import { handOut, HAND_OUT_REASONS } from "../ops/hand_out.mjs";
 import { makeProject } from './helpers/project.mjs';
-import { programFixture } from './helpers/program-fixture.mjs';
 import { hermeticGit } from "./helpers/hermetic-git.mjs";
 
 // A shell inside an adopted project exports that project's operator name (ORBIT_BACKLOG_OPERATOR); these tests
@@ -43,22 +42,6 @@ test('BF-MUZ3K8GI8I0Z: pre-flight warns only for a live supervisor, not an orpha
   assert.deepEqual(judge(facts).warn.filter(w => w.code === 'live-run').map(w => w.detail), ['chain run live is live (its supervisor is running)']);
 });
 
-test('pre-flight respects program run-ended and reports an unreadable program log', async (t) => {
-  const p = await programFixture(t), member = p.member();
-  member.append('supervisor-start', { session_id: 'sup', run_id: member.runId, first_unit: 1 });
-  member.append('handover-ready', { unit: 2, next_unit: 3 });
-  p.log('run-started', { attempt: '00000000-0000-4000-8000-000000000001', stage: 'engine', lane: 0, run_id: member.runId, plan: PLAN, first_unit: 1, supervisor_pid: process.pid, supervisor_session_id: 'sup' });
-  const text = readFileSync(path.join(p.root, PLAN), 'utf8');
-  const sh = (cmd, args) => ({ code: 0, stdout: args.includes('show') ? text : args.includes('--show-current') ? 'staging\n' : args.includes('rev-list') ? '0\n' : '', stderr: '' });
-  const facts = () => gather({ planPath: PLAN, runId: 'new', sh, main: p.root, runs: p.runRoot, adapter: {}, records: [], dryRun: false, headroom: null });
-  assert.deepEqual((await facts()).liveRuns, [member.runId]);
-  p.log('run-ended', { run_id: member.runId, stage: 'engine', lane: 0, reason: 'launch-failed: supervisor-exited', units_done: [], cost_usd: 0, cost_unknown: false, uncovered_launches: 0, throttled: 0 });
-  assert.deepEqual((await facts()).liveRuns, []);
-  writeFileSync(path.join(p.dir, 'log.jsonl'), '{broken}\n');
-  await assert.rejects(facts, /invalid run log JSON/);
-  rmSync(path.join(p.dir, 'log.jsonl'));
-  await assert.rejects(facts, /missing log.jsonl/);
-});
 const row = (id, status = "TODO", extra = {}) => ({ id, status, owner: "agent", depends_on: [], kind: 'feature',
   acceptance_criteria: ['behaviour-test', 'docs-updated', 'suite-green'].map(covers => ({ covers, check: { command: 'npm test' } })), ...extra });
 const noPrs = () => ({ error: null, holds: {}, unknown: [], locks: [] });

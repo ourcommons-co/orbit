@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync, existsSync, rmSync, utimesSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, statSync, existsSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
@@ -164,4 +164,80 @@ test('a failed slow usage command keeps the last line and records spacing', asyn
   assert.equal(readFileSync(f.stamp, 'utf8').trim(), '200');
   assert.equal(f.draw('failed'), 'last failed\n');
   assert.equal(f.starts(), 'start\n', 'failure must not immediately launch another expensive command');
+});
+
+test('orbit-session-log uses incremental byte-offset sidecar and falls back to full scan on truncation or inode change', { skip: python ? false : 'python3 unavailable' }, t => {
+  const home = mkdtempSync(join(tmpdir(), 'orbit-session-inc-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const env = hermeticEnv({ HOME: home, CLAUDE_PLUGIN_ROOT: join(root, 'plugin') });
+  const transcript = join(home, 'transcript.jsonl');
+  const sid = '../../traversal-safe-sid';
+  const invoke = () => {
+    const r = spawnExited('bash', [join(root, 'plugin/hooks/orbit-session-log.sh')], {
+      input: JSON.stringify({ session_id: sid, cwd: home, transcript_path: transcript }),
+      env, encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, r.stderr);
+  };
+  const readLog = () => readFileSync(join(home, '.claude/logs/orbit-sessions.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  const turn = (ts, input, output, tools = 1) => JSON.stringify({
+    type: 'assistant', timestamp: ts,
+    message: { content: Array.from({ length: tools }, () => ({ type: 'tool_use', name: 'Read' })), usage: { input_tokens: input, output_tokens: output, cache_read_input_tokens: 5, cache_creation_input_tokens: 2 } },
+  }) + '\n';
+
+  // First Stop: full scan from byte 0.
+  writeFileSync(transcript, JSON.stringify({ type: 'user', timestamp: '2026-11-30T01:00:00Z', message: { content: `Start token=mysecret123` } }) + '\n' + turn('2026-11-30T01:01:00Z', 10, 20, 2));
+  invoke();
+  let recs = readLog();
+  assert.equal(recs.length, 1);
+  assert.equal(recs[0].turns, 1);
+  assert.equal(recs[0].tool_calls, 2);
+  assert.deepEqual(recs[0].tokens, { input: 10, output: 20, cache_read: 5, cache_create: 2 });
+  assert.equal(recs[0].start, '2026-11-30T01:00:00Z');
+  assert.match(recs[0].first_prompt, /\[redacted\]/);
+
+  // Sidecar exists privately under ~/.claude/logs/orbit-session-state/, never leaks secret or escapes.
+  const stateDir = join(home, '.claude/logs/orbit-session-state');
+  const sidecars = readdirSync(stateDir).filter(f => f.endsWith('.json'));
+  assert.equal(sidecars.length, 1);
+  const sidecarFile = join(stateDir, sidecars[0]);
+  assert.equal(statSync(sidecarFile).mode & 0o777, 0o600);
+  const sidecarText = readFileSync(sidecarFile, 'utf8');
+  assert.doesNotMatch(sidecarText, /mysecret123/);
+  const sidecar = JSON.parse(sidecarText);
+  assert.equal(sidecar.offset, statSync(transcript).size);
+
+  // Second Stop: append one turn, verify incremental accumulation (and verify byte 0 isn't re-parsed by overwriting prefix? No, keep prefix length intact via append).
+  appendFileSync(transcript, turn('2026-11-30T01:02:00Z', 30, 40, 1));
+  invoke();
+  recs = readLog();
+  assert.equal(recs.length, 2);
+  assert.equal(recs[1].turns, 2);
+  assert.equal(recs[1].tool_calls, 3);
+  assert.deepEqual(recs[1].tokens, { input: 40, output: 60, cache_read: 10, cache_create: 4 });
+  assert.equal(recs[1].start, '2026-11-30T01:00:00Z');
+  assert.equal(recs[1].first_prompt, recs[0].first_prompt);
+
+  // Third Stop: truncate file (size < offset) -> falls back to full scan from byte 0.
+  writeFileSync(transcript, JSON.stringify({ type: 'user', timestamp: '2026-11-30T02:00:00Z', message: { content: 'Fresh prompt' } }) + '\n' + turn('2026-11-30T02:01:00Z', 7, 8, 1));
+  invoke();
+  recs = readLog();
+  assert.equal(recs.length, 3);
+  assert.equal(recs[2].turns, 1);
+  assert.equal(recs[2].tool_calls, 1);
+  assert.deepEqual(recs[2].tokens, { input: 7, output: 8, cache_read: 5, cache_create: 2 });
+  assert.equal(recs[2].start, '2026-11-30T02:00:00Z');
+  assert.equal(recs[2].first_prompt, 'Fresh prompt');
+
+  // Fourth Stop: inode change (unlink + recreate with larger size than previous offset) -> falls back to full scan.
+  rmSync(transcript);
+  writeFileSync(transcript, JSON.stringify({ type: 'user', timestamp: '2026-11-30T03:00:00Z', message: { content: 'New inode prompt ' + 'x'.repeat(100) } }) + '\n' + turn('2026-11-30T03:01:00Z', 100, 200, 3));
+  invoke();
+  recs = readLog();
+  assert.equal(recs.length, 4);
+  assert.equal(recs[3].turns, 1);
+  assert.equal(recs[3].tool_calls, 3);
+  assert.deepEqual(recs[3].tokens, { input: 100, output: 200, cache_read: 5, cache_create: 2 });
+  assert.equal(recs[3].start, '2026-11-30T03:00:00Z');
+  assert.match(recs[3].first_prompt, /^New inode prompt/);
 });

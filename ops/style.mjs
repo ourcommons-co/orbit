@@ -34,7 +34,6 @@ export const ansiPrefix = '\x1b[';
 const osc8 = (url) => `\x1b]8;;${url}\x1b\\`;
 /** The sequence that ends a link: fitRow appends it when it cuts a row inside one. */
 export const linkClose = osc8('');
-export const linkOpen = '\x1b]8;';
 /**
  * A desktop notification (OSC 777 notify): Ghostty shows it, even while its window is focused, and a click focuses the
  * terminal that wrote it. Control characters and the field separator `;` are removed from both parts.

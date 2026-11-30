@@ -157,9 +157,8 @@ export function planSession({ provider = 'claude', main, project, ideas = projec
   const profile = existsSync(join(dir, 'PROFILE.md')) ? readFileSync(join(dir, 'PROFILE.md'), 'utf8') : '';
   const stale = staleAreas(parseAreas(profile), { main, env });
   const note = newestNote(dir);
-  const designMap = '';
   const rows = [...record.files.map(f => ({ name: f.name, kind: f.kind })), ...Object.keys(record.snapshots).map(name => ({ name, kind: 'snapshot' })), { name: 'stale', kind: 'snapshot' }, { name: 'catalog', kind: 'snapshot' }, ...(note?.critiques ?? []).map(c => ({ name: `critique-${c.reviewer}`, kind: 'critique' }))];
-  const brief = renderAristotleBrief({ dir, project, main, designMap, mode: folderMode, note, stale, sources: rows, brake: brake ? { ...brake.brake, parent: brake.parent } : null, session: id, date, provider, profileHash: hash(profile) });
+  const brief = renderAristotleBrief({ dir, project, main, mode: folderMode, note, stale, sources: rows, brake: brake ? { ...brake.brake, parent: brake.parent } : null, session: id, date, provider, profileHash: hash(profile) });
   const base = aristotleHome({ env, home });
   const neutral = join(base, 'neutral'), output = join(dir, 'sessions', id), host = join(neutral, id);
   const receiptFile = qualificationFile ?? join(base, `qualification-${provider}.json`);

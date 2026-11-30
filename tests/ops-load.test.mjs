@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadWaitNotice, parseLoadRun, checkLoad, fseventsdWarning, loadHeadroom, loadPane, loadRow, main, readLoad, readProcs, salvageKill, salvagePlan, salvageText, slotHolder } from '../ops/load.mjs';
+import { loadWaitNotice, parseLoadRun, checkCapacity, checkLoad, fseventsdWarning, loadHeadroom, loadPane, loadRow, main, readLoad, readProcs, salvageKill, salvagePlan, salvageText, slotHolder } from '../ops/load.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { readPs } from './helpers/probe.mjs';
 import { DEFAULT_THRESHOLDS as T } from '../chain/headroom.mjs';
@@ -71,12 +71,15 @@ test('readLoad reads only local resources; throws become null with the original 
   assert.deepEqual(r, { ...fine(), gpu: { value: null, reason: 'gpu: tool missing' } });
 });
 
-test('check CLI: fits at capacity, refuses memory pressure or excess GB/idle cores, JSON includes each reason', async () => {
+test('check CLI: fits at capacity, refuses critical memory pressure or excess GB/idle cores, JSON includes each reason', async () => {
   for (const args of [['check'], ['check', '--mem-gb', '8', '--cpu', '4'], ['check', '--cpu', '.5'], ['check', '--mem-gb', '0']]) assert.equal((await run(args)).code, 0);
-  for (const reading of [changed(2, 'warn'), changed(4, 'critical')]) {
-    const r = await run(['check'], reading);
-    assert.equal(r.code, 1); assert.match(r.out, /refuse memory: memory pressure/);
-  }
+  const warnMem = await run(['check', '--json'], changed(2, 'warn'));
+  assert.equal(warnMem.code, 0, 'memory pressure warn stays advisory and does not refuse');
+  const warnJson = JSON.parse(warnMem.out);
+  assert.equal(warnJson.verdict, 'fit');
+  assert.ok(warnJson.load.warn.some(w => w.code === 'headroom-memory'), 'warning remains in load.warn');
+  const critMem = await run(['check'], changed(4, 'critical'));
+  assert.equal(critMem.code, 1); assert.match(critMem.out, /refuse memory: memory pressure/);
   const r = await run(['check', '--mem-gb', '8.01', '--cpu', '4.01', '--json']);
   assert.equal(r.code, 1);
   const j = JSON.parse(r.out);
@@ -153,7 +156,50 @@ test('CPU idle comes from the 1-minute load average, so bursty instant samples n
   // an unreadable sample with a readable load average still reads
   const noSample = await readLoad({ at: 1, cpuCount: () => 4, loadAvg: () => [1, 1, 1], readers: { ...readers, cpu: () => ({ value: null, reason: 'x' }) } });
   assert.equal(noSample.cpu_idle_pct, 75); assert.match(plain(loadPane(noSample)), /^CPU: 75% idle · load 1 on 4 cores \(1-min avg\)$/m);
-  assert.equal(checkLoad(busy, { cpu: 0.5 }).verdict, 'refuse', 'the per-task CPU check uses the same sustained figure');
+  // A brief 1-min loadavg spike with healthy instant idle (>= 15%) does not refuse; sustained saturation (< 15% or unreadable) does.
+  assert.equal(checkLoad(busy, { cpu: 0.5 }).verdict, 'fit', 'healthy instant CPU idle (72%) clears a brief loadavg spike');
+  assert.equal(checkLoad({ ...busy, cpu_sample_pct: 15 }, { cpu: 0.5 }).verdict, 'fit', '15% instant idle is still healthy');
+  assert.equal(checkLoad({ ...busy, cpu_sample_pct: 14 }, { cpu: 0.5 }).verdict, 'refuse', 'sustained saturation (< 15% instant idle) refuses');
+  assert.equal(checkLoad({ ...busy, cpu_sample_pct: { value: null, reason: 'unavailable' } }, { cpu: 0.5 }).verdict, 'refuse', 'unreadable instant sample falls back to refusing');
+});
+
+test('readLoad checkOnly and checkCapacity skip unused readers and sample CPU only when loadavg exceeds threshold or is unavailable', async () => {
+  const calls = [];
+  const readers = {
+    memory: () => { calls.push('memory'); return fine().memory; },
+    cpu: () => { calls.push('cpu'); return 40; },
+    gpu: () => { calls.push('gpu'); return fine().gpu; },
+    processes: () => { calls.push('processes'); return fine().processes; },
+  };
+  // Healthy load1: skips gpu, processes, and cpu.
+  const calm = await readLoad({ at: 1, checkOnly: true, cpu: 1, cpuCount: () => 8, loadAvg: () => [2, 2, 2], readers });
+  assert.deepEqual(calls, ['memory']);
+  assert.equal(calm.cpu_idle_pct, 75);
+  assert.equal(calm.cpu_sample_pct, undefined);
+  assert.equal(checkLoad(calm, { cpu: 1 }).verdict, 'fit');
+  assert.deepEqual(checkLoad(calm, { cpu: 1 }).unreadable, [], 'skipped resources are not reported unreadable');
+
+  // High load1 exceeding threshold: samples cpu to distinguish brief spike from sustained saturation.
+  calls.length = 0;
+  const spike = await readLoad({ at: 1, checkOnly: true, cpu: 1, cpuCount: () => 8, loadAvg: () => [10, 8, 6], readers });
+  assert.deepEqual(calls, ['memory', 'cpu']);
+  assert.equal(spike.cpu_idle_pct, 0);
+  assert.equal(spike.cpu_sample_pct, 40);
+  assert.equal(checkLoad(spike, { cpu: 1 }).verdict, 'fit', '40% instant idle means brief spike');
+
+  // Unreadable loadavg: falls back to cpu reader.
+  calls.length = 0;
+  const noLoad = await readLoad({ at: 1, checkOnly: true, cpu: 1, cpuCount: () => 8, loadAvg: () => [0, 0, 0], readers });
+  assert.deepEqual(calls, ['memory', 'cpu']);
+  assert.equal(noLoad.cpu_idle_pct, 40);
+
+  // checkCapacity runs cleanly in-process and skips state() in CLI check mode.
+  const cap = await checkCapacity({ cpu: 1, read: opts => readLoad({ ...opts, at: 1, cpuCount: () => 8, loadAvg: () => [2, 2, 2], readers }) });
+  assert.equal(cap.verdict, 'fit');
+  let stateCalls = 0;
+  const cli = await run(['check'], fine(), { state: () => { stateCalls++; return { programs: [], units: [], errors: [] }; } });
+  assert.equal(cli.code, 0);
+  assert.equal(stateCalls, 0, 'check mode skips readLoadState()');
 });
 
 test('the LOAD pane offers salvage: the preview says Enter then s, the full view says s', async () => {

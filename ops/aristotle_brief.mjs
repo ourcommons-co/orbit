@@ -143,13 +143,13 @@ export function sessionName({ mode, topic = mode, date = today(), suffix = '' })
 const list = (items, empty) => items.length ? items.map(i => `- ${i}`).join('\n') : empty;
 
 /**
- * The brief. ctx: dir (the aristotle folder), project (the resolved config), main, designMap (the design-map brief
- * line, or nothing), mode (default: from the folder), note (newestNote), stale (staleAreas), sources (the host's
- * alias rows), brake (the digest's brake, in a brake launch), session (the host session id), date, provider.
+ * The brief. ctx: dir (the aristotle folder), project (the resolved config), main, mode (default: from the folder),
+ * note (newestNote), stale (staleAreas), sources (the host's alias rows), brake (the digest's brake, in a brake
+ * launch), session (the host session id), date, provider.
  */
 export function renderAristotleBrief(ctx) {
   if (!ctx || typeof ctx.dir !== 'string' || !ctx.dir) throw new Error('renderAristotleBrief needs the aristotle folder');
-  const { dir, project = {}, main = project.main ?? '', designMap = '', date = today(), provider = 'claude' } = ctx;
+  const { dir, project = {}, main = project.main ?? '', date = today(), provider = 'claude' } = ctx;
   const mode = ctx.mode ?? aristotleMode(dir);
   if (!MODES.includes(mode)) throw new Error(`unknown Aristotle mode: ${mode}`);
   if (!['claude', 'codex'].includes(provider)) throw new Error('unknown Aristotle provider');
@@ -172,9 +172,9 @@ export function renderAristotleBrief(ctx) {
     : '';
   const sourcesText = [
     `## Sources, in this order`,
-    designMap ? `1. The design map's entries that cite this project's own record (a repository path or a task id): this repository's recorded reason. Asked for a citation, give the record the entry cites as well as the entry code.\n   ${designMap.trim()}` : '1. No design map is configured for this project: start from the raw record.',
+    '1. No design map is configured for this project: start from the raw record.',
     `2. The raw record, as the fallback and as the check behind every entry: ${record.backlog ? `the backlog folder ${record.backlog.dir} (open task files and archive/; decision lines in the formats \`${DECISION_FORMATS[0]}\` and \`${DECISION_FORMATS[1]}\`)` : 'no backlog folder is configured, so the record is the docs and the git log alone'}; the docs folder ${record.docs}; the git log of ${record.git || 'the repository'} (named source git-log).`,
-    designMap ? `3. The map's book and RFC entries, as general principles only, never as this repository's reason.` : '3. Book and RFC principles only from your own knowledge, labelled as principles, never as this repository\'s reason.',
+    '3. Book and RFC principles only from your own knowledge, labelled as principles, never as this repository\'s reason.',
     `Pull request bodies are not a source: the task file is the primary record.`,
     `Named sources the host prepared (read them with read(source), search one with query(source, text)): ${sources.length ? `${byKind('docs').length} docs, ${byKind('task').length} open tasks, ${byKind('archive').length} archived tasks, ${byKind('snapshot').length} host snapshots (catalog, git-log, worktrees, unlanded, stale) and ${byKind('critique').length} critiques; start from the catalog source, which lists every alias with its path.` : 'none listed in this dry brief; the launcher lists them at launch.'}`,
     `Unlanded work: the main checkout shows only what it has checked out. The host snapshots name live work from ops/stranded_tasks.mjs (the Ops NOT LANDED list), \`git worktree list --porcelain\` and the diff against origin/${record.base}, which is the landed truth. Distinguish live or unlanded work from accepted history, and read another session's worktree only by absolute path: never cd into it or run git -C against it.`,

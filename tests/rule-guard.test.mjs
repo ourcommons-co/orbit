@@ -140,16 +140,6 @@ test("wt claim is the operator's recovery command, never an agent's takeover", (
   }
 });
 
-test("a worktree mid-transfer takes no edits and no commits from anyone until its successor acknowledges", (t) => {
-  const g = guard(t);
-  const p = join(g.main, ".claude", "worktrees", "handover");
-  git(g.main, "worktree", "add", "-q", "-b", "feat/handover", p);
-  git(g.main, "worktree", "lock", "--reason", "orbit:transfer=tr-1", p);
-  const ctx = () => context({ cwd: p, session: "S9", pid: process.pid, env: g.env, home: g.home, checks: green });
-  assert.match(judge({ tool_name: "Write", tool_input: { file_path: join(p, "a.txt"), content: "x" }, cwd: p, session_id: "S9" }, ctx()), /being handed over by Morse \(tr-1\)/);
-  assert.match(judge({ tool_name: "Bash", tool_input: { command: "git commit -qm x" }, cwd: p, session_id: "S9" }, ctx()) ?? "", /being handed over/);
-});
-
 test("EnterWorktree into a launcher's fresh reservation is allowed; after the claim hook, the session's edits are", (t) => {
   const g = guard(t, { yolo: true });
   const p = join(g.main, ".claude", "worktrees", "reserved");

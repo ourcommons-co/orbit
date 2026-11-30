@@ -4,7 +4,7 @@ Research for RS-MUW7E0VR154Q, checked 2026-10-06. **Verified** means documentati
 was inspected, or an observation was measured; **inferred** means a design judgement, not a vendor guarantee.
 Runtime filenames below are artifacts of a run, not checked-in files. The measurement records the pre-protocol implementation. **Implementation update (2026-10-07):**
 NF-MUW7E3BY1O7Q implements the typed run log, supervisor polling and ended-session adapter in
-[docs/PROGRAM.md section 7](../PROGRAM.md#7-the-message-protocol); the measurements remain historical.
+[docs/PROGRAM.md](../PROGRAM.md); the measurements remain historical.
 
 ## Requirements
 

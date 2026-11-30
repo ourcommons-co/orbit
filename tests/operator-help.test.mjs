@@ -123,12 +123,11 @@ test('representative help examples work against a real fixture project', t => {
 
 test('chain help retires program planning and points to DRAIN with a project grant', () => {
   const help = operatorHelp('chain');
-  assert.match(help, /Programs are retired/);
+  assert.match(help, /Programs are retired and removed/);
   assert.match(help, /Ops → DRAIN or orbit drain <EN-id>/);
   assert.match(help, /Each project needs its own drain\.grant/);
   assert.match(help, /wt chain --browse/);
-  assert.match(help, /orbit chain program check\|ready\|init/);
-  assert.match(help, /BATCH remain available/);
+  assert.doesNotMatch(help, /orbit chain program/);
   assert.doesNotMatch(help, /New program/);
 });
 

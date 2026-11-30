@@ -138,16 +138,6 @@ test('malformed freeze store refuses a run before any worker starts', async t =>
   assert.equal(launched(f), null);
 });
 
-test('legacy program supervisor holds UPDATE through its dry member runs and releases at end', async t => {
-  const f = fixture(t);
-  const run = f.start(join(ROOT, 'chain/program.mjs'), 'supervise', 'plans/fixture-program/PROGRAM.md', '--dry-run', '--timeout-seconds', '90');
-  await until(() => f.gate('update').blocks.some(r => r.reason === 'program supervisor'), 'program did not acquire its freeze');
-  assert.equal(f.gate('pull').blocked, false);
-  writeFileSync(f.env.CHAIN_DRY_RELEASE_FILE, 'go');
-  assert.equal((await run.ended).code, 0, run.output());
-  await until(() => !f.gate('update').blocked, 'ended program still freezes UPDATE');
-});
-
 test('drain holds UPDATE while a task runs and releases after completion', async t => {
   const { drainProject } = await import('./helpers/drain-fixture.mjs');
   const p = drainProject(t, { tasks: [{ key: 'a' }] });

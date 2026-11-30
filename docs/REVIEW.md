@@ -396,7 +396,6 @@ checks the browser wiring and the planning launch's single reservation through t
 | `bin/orbit` | `tests/install.test.mjs` |
 | `chain/backlog_records.mjs` | `tests/review-chain.test.mjs` |
 | `chain/base-verdict.mjs` | `tests/base-verdict.test.mjs` |
-| `chain/batch_plan_brief.mjs` | `tests/batch-briefs.test.mjs` |
 | `chain/briefs-report.mjs` | `tests/chain-turnaround.test.mjs` |
 | `chain/ci-rounds.mjs` | `tests/chain-ci-rounds.test.mjs` — one PR's ciRounds reading; unavailable, incomplete or no green ci-ok reports both fields unknown |
 | `chain/briefs/AGENT.md` | `tests/batch-briefs.test.mjs` |
@@ -562,7 +561,6 @@ checks the browser wiring and the planning launch's single reservation through t
 | `ops/load.mjs` | `tests/ops-load.test.mjs` |
 | `ops/load_forecast.mjs` | `tests/load-forecast.test.mjs` |
 | `ops/load_state.mjs` | `tests/load-forecast.test.mjs` |
-| `ops/macos_runner_check.mjs` | `tests/macos-runner-check.test.mjs`: the check as a child process over a stub PATH and a temporary HOME, each requirement failing alone and named on its own line, `--json`, an unreadable registry refusing, bad arguments |
 | `ops/markdown_view.mjs` | `tests/ops-markdown.test.mjs` |
 | `ops/open_file.mjs` | `tests/ops-open-file.test.mjs` |
 | `ops/ops_menu.zsh` | `tests/ops-tooling.test.mjs` |
@@ -591,7 +589,6 @@ checks the browser wiring and the planning launch's single reservation through t
 | `ops/socrates_eval_freeze.mjs` | `tests/socrates-eval.test.mjs` |
 | `ops/socrates_eval.mjs` | `tests/socrates-eval.test.mjs` |
 | `ops/socrates_profile.mjs` | `tests/socrates-profile.test.mjs` |
-| `ops/review_once.mjs` | `tests/ops-brainstorm.test.mjs` |
 | `ops/seedling.mjs` | `tests/ops-brainstorm.test.mjs` |
 | `ops/seedling_land.mjs` | `tests/seedling-land.test.mjs` |
 | `ops/stranded_resume.mjs` | `tests/ops-backlog.test.mjs` |

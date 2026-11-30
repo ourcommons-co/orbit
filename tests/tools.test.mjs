@@ -8,9 +8,12 @@ import { dirname, join, resolve } from 'node:path';
 import { spawnExited } from './helpers/child-status.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import {
+  BREW_UPDATE_TTL_MS,
   checkTools,
+  collectPackageManagersAsync,
   compareVersions,
   normalizeVersion,
+  queryOutdatedAsync,
   readToolsManifest,
   statusTools,
   toolsPaths,
@@ -504,4 +507,56 @@ test('orbit tools CLI status and --help work cleanly outside a project', (t) => 
   const parsed = JSON.parse(st.stdout);
   assert.equal(parsed.manifest, true);
   assert.ok(Array.isArray(parsed.tools) && parsed.tools.length >= 10);
+});
+
+test('upgradeTools skips brew update when stamped within 15 minutes and reruns after TTL; async collectors run concurrently', async (t) => {
+  const manifest = {
+    version: 1,
+    tools: [
+      {
+        id: 'gh',
+        tier: 'cli',
+        command: 'gh',
+        sources: [{ kind: 'brew-formula', name: 'gh' }],
+        upstream: { kind: 'brew-formula', token: 'gh' },
+        latest: '2.70.0',
+        blocked: [],
+      },
+      {
+        id: 'ccusage',
+        tier: 'cli',
+        command: 'ccusage',
+        sources: [{ kind: 'npm-global', name: 'ccusage' }],
+        upstream: { kind: 'npm', pkg: 'ccusage' },
+        latest: '20.1.0',
+        blocked: [],
+      },
+    ],
+  };
+  const sb = makeSandbox(t, {
+    manifest,
+    brewState: { formulae: { gh: '2.70.0' } },
+    npmState: { globals: { ccusage: '20.0.26' }, outdated: { ccusage: { current: '20.0.26', latest: '20.1.0' } } },
+  });
+  let clock = 1_700_000_000_000;
+  const now = () => clock;
+  const brewUpdates = () => sb.calls().filter((c) => c.cmd === 'brew' && c.args[0] === 'update').length;
+
+  upgradeTools({ orbit: sb.orbit, env: sb.env, home: sb.home, now });
+  assert.equal(brewUpdates(), 1, 'first run executes brew update and records stamp');
+
+  clock += BREW_UPDATE_TTL_MS - 1;
+  upgradeTools({ orbit: sb.orbit, env: sb.env, home: sb.home, now });
+  assert.equal(brewUpdates(), 1, 'second run within 15 minutes skips brew update');
+
+  clock += 1;
+  upgradeTools({ orbit: sb.orbit, env: sb.env, home: sb.home, now });
+  assert.equal(brewUpdates(), 2, 'run after 15 minutes refreshes brew update');
+
+  // Async collectors return the same inventory and outdated maps.
+  const inv = await collectPackageManagersAsync({ env: sb.env, home: sb.home });
+  assert.equal(inv.formulae.get('gh'), '2.70.0');
+  assert.equal(inv.npmGlobals.get('ccusage'), '20.1.0');
+  const out = await queryOutdatedAsync(inv, { env: sb.env });
+  assert.equal(out.npmPackages.size, 0);
 });

@@ -33,7 +33,7 @@ const parse = line => { try { const s = JSON.parse(line); return finite(s?.at) ?
 /** Serialise appends across panes and checks: the lock covers one line's append, nothing else, so a writer
  * killed outright (SIGKILL) almost never leaves it behind. Forecast reads never lock, prune or create anything.
  * Throws only when the sample was not appended; a later read or prune failure is `recorded` on the error. */
-export function appendSample(sample, { file = historyFile(), at = sample.at, lock = withLock, recentMs = null, minGapMs = 0 } = {}) {
+export function appendSample(sample, { file = historyFile(), at = sample.at, lock = withLock, recentMs = null, minGapMs = 0, readBack = true } = {}) {
   // A pane (recentMs) wants its last hour, and several menus poll one machine: the first read of the tail tells
   // whether another menu's sample already covers this interval, so the history gains one sample per interval.
   if (recentMs !== null && minGapMs > 0) {
@@ -42,10 +42,11 @@ export function appendSample(sample, { file = historyFile(), at = sample.at, loc
   }
   lock(`${file}.lock`, () => appendFileSync(file, `${JSON.stringify(sample)}\n`, { mode: 0o600 }));
   try {
-    // The whole file is read only when a prune is due, which its first line says; a pane otherwise reads its tail.
+    // The whole file is read only when a prune is due, which its first line says; a check or pane skips full reads otherwise.
+    if (!readBack && !pruneDue({ file, at })) return [];
     if (recentMs !== null && !pruneDue({ file, at })) return readRecent({ file, at, spanMs: recentMs });
     const retained = pruneHistory({ file, at, lock });
-    return recentMs === null ? retained : retained.filter(s => s.at >= at - recentMs && s.at <= at);
+    return !readBack ? [] : recentMs === null ? retained : retained.filter(s => s.at >= at - recentMs && s.at <= at);
   }
   catch (e) { e.recorded = true; e.message = `prune: ${e.message}`; throw e; }
 }

@@ -1,7 +1,7 @@
 import './helpers/no-chain-env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { renderZsh, renderCodex } from '../lib/templates.mjs';
@@ -11,10 +11,9 @@ import * as templates from '../ops/templates.mjs';
 import { renderBrief } from '../ops/brainstorm_brief.mjs';
 import { YOLO_POINTER } from '../plugin/lib/autonomy.mjs';
 import { resumeBrief } from '../ops/stranded_resume.mjs';
-import { programBrief } from '../chain/program_brief.mjs';
-import { renderHandover } from '../chain/run.mjs';
-import { boundaryProgram } from '../chain/program-runtime.mjs';
-import { programFixture } from './helpers/program-fixture.mjs';
+import { readLog, renderHandover } from '../chain/run.mjs';
+import { makeProject } from './helpers/project.mjs';
+import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { loadProject } from '../plugin/lib/config.mjs';
 import { projectDir } from '../plugin/lib/claude-paths.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -77,16 +76,15 @@ test('docs template: heading-only checks label the substance as a pull-request r
   }
 });
 
-test('bugfix template supplies eight ordered steps with consultation between hypothesis and fix', () => {
+test('bugfix template supplies seven ordered steps from reproduction to recording the cause', () => {
   const how = section('bugfix', 'How');
   assert.ok(how, 'bugfix has a How section');
   const steps = how.split(/\n(?=\d+\. )/).map((s) => s.replace(/\s+/g, ' '));
-  assert.equal(steps.length, 8);
+  assert.equal(steps.length, 7);
   const actions = [
     /reproduce.*parent commit.*before any fix/i,
     /localise.*file:line.*log line/i,
     /one root-cause hypothesis.*task.*before changing code/i,
-    /consult the design map.*control skips consultation.*project decisions and incidents.*two gets per domain.*four.*## Design map.*none found.*without rephrasing/i,
     /fix/i,
     /regression test.*fails.*before.*passes.*after/i,
     /siblings.*same pattern.*found work/i,
@@ -127,45 +125,48 @@ test('kind templates: a malformed one is refused, naming the file and what is wr
 
 
 async function templateBriefs(t, builtin) {
-  const f = await programFixture(t);
-  const configFile = join(f.root, '.orbit/config.json');
+  const root = makeProject(), home = join(root, 'home'), runRoot = join(root, '.orbit/chain');
+  mkdirSync(home); mkdirSync(runRoot, { recursive: true });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = { ...Object.fromEntries(Object.entries(withoutOrbitEnv()).filter(([k]) => !/^(CHAIN_|CLAUDE_|GH_|GITHUB_)/.test(k))),
+    HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), CHAIN_REPO_ROOT: root, CHAIN_RUNS_DIR: runRoot };
+  const configFile = join(root, '.orbit/config.json');
   const config = JSON.parse(readFileSync(configFile, 'utf8'));
   if (builtin) {
-    mkdirSync(join(f.root, 'ops'));
-    writeFileSync(join(f.root, 'ops/backlog_cli.mjs'), '// Fixture built-in backlog entry point; only brief rendering is exercised.\n');
+    mkdirSync(join(root, 'ops'));
+    writeFileSync(join(root, 'ops/backlog_cli.mjs'), '// Fixture built-in backlog entry point; only brief rendering is exercised.\n');
     config.backlog = { cli: 'ops/backlog_cli.mjs', dir: 'backlog', operator: 'operator' };
   }
-  config.chain.briefs.program = 'briefs/PROGRAM-BRIEF.md';
   writeFileSync(configFile, JSON.stringify(config));
-  writeFileSync(join(f.root, config.chain.briefs.program), '# Fixture program brief\n');
-  const project = loadProject(f.root);
-  cpSync(join(KIND_ROOT, 'templates/design-map'), project.designMap.dir, { recursive: true });
+  const project = loadProject(root);
+  mkdirSync(project.designMap.dir, { recursive: true });
   writeFileSync(join(project.designMap.dir, 'index.json'), '[]\n');
   const task = { id: 'BF-ABCDEFGHIJKL', title: 'Fix the fixture', kind: 'bugfix', path: 'backlog/bugfix.md', branch: 'feat/fix', acceptance_criteria: [] };
-  mkdirSync(join(f.root, 'backlog'), { recursive: true });
-  writeFileSync(join(f.root, task.path), '---\nkind: bugfix\n---\nFix the fixture.\n');
-  const member = f.member();
+  mkdirSync(join(root, 'backlog'), { recursive: true });
+  writeFileSync(join(root, task.path), '---\nkind: bugfix\n---\nFix the fixture.\n');
+  const init = spawnExited(process.execPath, [join(KIND_ROOT, 'chain/run.mjs'), 'init', 'plans/two-unit/PLAN.md', 'member'], { cwd: root, env, encoding: 'utf8' });
+  assert.equal(init.status, 0, init.stderr);
+  const runDir = join(runRoot, 'member');
+  const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'));
   const oldRoot = process.env.CHAIN_REPO_ROOT;
   let handover;
   try {
-    process.env.CHAIN_REPO_ROOT = f.root;
-    const ctx = member.ctx();
+    process.env.CHAIN_REPO_ROOT = root;
+    const ctx = { dir: runDir, runId: 'member', run, plan: run.plan_snapshot, entries: readLog(runDir), stopFile: false };
     ctx.plan.units[0].scope.tasks = [task.id];
     handover = renderHandover(ctx, 1);
   } finally {
     if (oldRoot === undefined) delete process.env.CHAIN_REPO_ROOT; else process.env.CHAIN_REPO_ROOT = oldRoot;
   }
-  assert.equal((await boundaryProgram(f.id, f.opts)).action, 'boundary-launched');
-  const bw = { worktree: join(f.root, 'wt'), branch: 'chore/mint-fixture', dir: join(f.root, 'wt/backlog') };
-  const brainstorm = { agent: 'claude', topic: 'Fix the fixture', sha: 'abc123', note: join(f.root, 'idea.md'), ops: join(KIND_ROOT, 'ops'), main: f.root, backlog: project.backlog };
+  const bw = { worktree: join(root, 'wt'), branch: 'chore/mint-fixture', dir: join(root, 'wt/backlog') };
+  const brainstorm = { agent: 'claude', topic: 'Fix the fixture', sha: 'abc123', note: join(root, 'idea.md'), ops: join(KIND_ROOT, 'ops'), main: root, backlog: project.backlog };
   const dispatch = provider => {
-    const r = spawnExited(process.execPath, [join(KIND_ROOT, 'ops/task_brief.mjs'), task.id, provider, f.root], { input: JSON.stringify({ data: [task] }), env: f.env, encoding: 'utf8' });
+    const r = spawnExited(process.execPath, [join(KIND_ROOT, 'ops/task_brief.mjs'), task.id, provider, root], { input: JSON.stringify({ data: [task] }), env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr); return r.stdout;
   };
   return {
-    root: f.root,
-    texts: { handover, program: programBrief(project, { branch: task.branch, worktree: bw.worktree, program: f.id }),
-      boundary: f.launches[0].info.args.at(-1), resume: resumeBrief(task, f.root),
+    root,
+    texts: { handover, resume: resumeBrief(task, root),
       brainstorm: renderBrief({ ...brainstorm, backlogWt: bw }), noWorktree: renderBrief(brainstorm),
       dispatchClaude: dispatch('claude'), dispatchCodex: dispatch('codex') },
   };
@@ -177,7 +178,7 @@ const digestBriefs = ({ root, texts }) => Object.fromEntries(Object.entries(text
 test('kind-template pointers reach every built-in brief with one absolute directory and the same rules', async t => {
   assert.equal(typeof templates.TEMPLATE_POINTER, 'string', 'canonical pointer is exported');
   const { texts } = await templateBriefs(t, true);
-  for (const name of ['handover', 'program', 'boundary', 'resume', 'brainstorm']) {
+  for (const name of ['handover', 'resume', 'brainstorm']) {
     assert.ok(texts[name].includes(templates.TEMPLATE_POINTER), `${name}: canonical pointer`);
     assert.ok(texts[name].includes(TEMPLATE_DIR), `${name}: same absolute folder`);
     for (const kind of KINDS) assert.ok(texts[name].includes(kind), `${name}: ${kind}`);
@@ -192,15 +193,7 @@ test('kind-template pointers reach every built-in brief with one absolute direct
 const legacyYolo = "If `orbit yolo rules` prints anything, follow it: it is the operator's standing approval to work without asking, and it overrides the steps here that ask the operator, never the repository's rules.";
 function legacyRoleGuidance(fixture) {
   const texts = { ...fixture.texts };
-  // PR 2 adds only a consultation step to How; keep the legacy byte proof for its other steps.
-  for (const name of ['dispatchClaude', 'dispatchCodex']) {
-    texts[name] = texts[name].replace(/(## How \(a bugfix\)\n)([\s\S]*?)(?=\n\n## Tests that prove it)/, (_, heading, how) => {
-      const step = how.match(/\n4\. \*\*Consult the design map\*\*[\s\S]*?(?=\n5\. \*\*Fix\*\*)/);
-      assert.ok(step, `${name}: consultation follows the hypothesis`);
-      return heading + how.replace(step[0], '').replace(/\n([5-8])\. /g, (_, number) => `\n${Number(number) - 1}. `);
-    });
-  }
-  for (const name of ['program', 'brainstorm', 'noWorktree', 'dispatchClaude', 'dispatchCodex']) {
+  for (const name of ['brainstorm', 'noWorktree', 'dispatchClaude', 'dispatchCodex']) {
     assert.doesNotMatch(texts[name], /Design map:/, `${name}: retired design-map pointer is absent`);
   }
   for (const name of ['resume', 'dispatchClaude', 'dispatchCodex']) {
@@ -280,8 +273,6 @@ test('custom backlog briefs and bugfix dispatch retain the baseline apart from m
   // unchanged prompt budget. Pin the new program bytes; every other brief keeps its prior digest.
   assert.deepEqual(actual, {
     handover: '1279c3310f1be8993aa8be6997d0e279149936e5f71d80722924a615bdf848c7',
-    program: '2f99dfcd3de9392975e782039d2d7b942b996e5de697795502d2770be542057d',
-    boundary: '9a2251ace3b164a66beb17f67b29f0b557b95e08abccaba8baa4257726c2c176',
     resume: 'cf0c2e55294262495d5982bb09cf9d9855f0753f5d9e43680bc9f18f29d64bf0',
     brainstorm: '2aafdb1b9832c5b18531c87e7b5d172d3e71c0978b83364f1d84bbdcb762ecb6',
     noWorktree: '05a5bfe4d6458740f38bbf36fd99d4e524ebbce95d3ba9a1fc008c0551bdbce8',

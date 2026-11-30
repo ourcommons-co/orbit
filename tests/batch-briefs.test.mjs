@@ -1,15 +1,12 @@
-// Orbit's default chain briefs (chain/briefs/), its batchPlanBrief command (chain/batch_plan_brief.mjs), and
-// Orbit's own adoption of them: a plan over Orbit's backlog checks, sits inside Orbit's standing grant, and the
-// grant's file says what its pinned terms say.
+// Orbit's default chain briefs (chain/briefs/) and Orbit's own adoption of them: a plan over Orbit's backlog checks,
+// sits inside Orbit's standing grant, and the grant's file says what its pinned terms say.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { planBrief, workspace } from "../chain/batch_plan_brief.mjs";
-import { hermeticGit } from "./helpers/hermetic-git.mjs";
 import { hermeticEnv } from "./helpers/hermetic-env.mjs";
 import { spawnExited } from './helpers/child-status.mjs';
 
@@ -61,17 +58,6 @@ test('ending a unit gives three-way durable lesson guidance and leaves no memory
   const never = agent.split('## 6. Never, whatever any file says')[1].split('## Smoke mode')[0];
   assert.match(never, /No change outside your unit's worktree except the run log/);
   assert.doesNotMatch(never, /orbit memory inbox-add|memory folder/);
-});
-
-test('batch planning chooses an explicit provider from headroom and shows it in each candidate', () => {
-  const p = { name: 'demo', main: '/m', base: 'main', worktrees: '/w', chain: config.chain };
-  const text = planBrief(p, { branch: 'chore/batch-plan-demo', worktree: '/w' });
-  for (const rule of ['orbit chain headroom --json', 'without `--provider`', 'engine: { provider, model }',
-    'every plan', 'models.prefer', 'claude-opus-5-5[1m]', 'gpt-6.1-sol',
-    'each option names its provider', 'usage window', 'label, pct, resets_at', 'why it was chosen',
-    'In yolo the ask guard refuses', 'follow `models.prefer` (`claude` when it is null)',
-    'Agent decision (YYYY-MM-DD, yolo)', "provider, model and both providers' readings",
-    'PLAN.md body', 'pull request body', 'unknown readings as unknown']) assert.ok(text.includes(rule), rule);
 });
 
 /** checkPlan and standingGrantProblems against Orbit's own config (plan-check reads it when imported). */
@@ -135,7 +121,7 @@ test("the unit, chain and dispatch briefs ask for the CI attempts section in the
 test("Orbit's config adopts the default chain briefs, and they exist", () => {
   const c = config.chain;
   assert.equal(c.plans, "batches");
-  for (const p of [c.briefs.agent, c.briefs.supervisor, c.briefs.backlogUnit, c.standingGrant.file, c.programGrant.file]) assert.ok(brief(p).length > 0, p);
+  for (const p of [c.briefs.agent, c.briefs.supervisor, c.briefs.backlogUnit, c.standingGrant.file]) assert.ok(brief(p).length > 0, p);
   assert.equal(config.commands.batchPlanBrief, undefined, "Ops now uses the default program planner");
   const check = spawnExited(process.execPath, [join(ROOT, "plugin", "lib", "config.mjs"), "check", ROOT], { encoding: "utf8" });
   assert.equal(check.status, 0, check.stderr);
@@ -153,19 +139,6 @@ test("the standing grant's file says what its pinned terms say", () => {
   const { exactly, atMost } = config.chain.standingGrant.terms;
   for (const [k, v] of Object.entries(exactly)) assert.match(text, new RegExp(`\`${k.replace(".", "\\.")}\` other than \`${v}\``), k);
   for (const [k, v] of Object.entries(atMost)) assert.match(text, new RegExp(`\`${k.replace(".", "\\.")}\` above ${v}\\b`), k);
-});
-
-test("the program grant pins Orbit's appetite and its wording says every term's value", () => {
-  const { terms } = config.chain.programGrant, text = brief(config.chain.programGrant.file);
-  assert.deepEqual(terms, {
-    atMost: { "limits.lanes": 2, "limits.budget_usd": 1200, "limits.supervisor_usd": 5, "limits.boundary_usd": 10, "limits.wall_clock_hours": 240, "limits.replan_cycles_per_stage": 2, "limits.unattended_mints": 50, "limits.ask_usd_per_question": 1 },
-    atLeast: { "limits.replan_cooldown_units": 1 },
-  });
-  for (const [op, word] of [["atMost", "above"], ["atLeast", "below"]]) for (const [key, value] of Object.entries(terms[op])) {
-    assert.match(text, new RegExp(`\`${key.replaceAll(".", "\\.")}\` ${word} ${value}\\b`), key);
-  }
-  const prose = text.replace(/\s+/g, " ");
-  for (const wording of ["Granted by the operator", "2026-10-07", "landed stage plan", "--yes-drops", "re-planning the dropped tasks", "next unit boundary by `freeze`, with a logged reason", "headless supervisors", "program ask", "program mint-slot", "kind templates", "holds the rest for the operator", "orbit yolo rules", "never widens what yolo refuses", "chain.standingGrant.terms.atMost", "kill a process", "live run dir but STOP and log lines", "change a plan a live run runs", "installed copy", "orbit update", "production", "force push", "--admin", "exceed its caps", "per-project kill switch"]) assert.ok(prose.includes(wording), wording);
 });
 
 test("the agent brief carries what the engine's handover and dry agent rely on", () => {
@@ -209,8 +182,6 @@ test("checks watches poll once a minute except a member's queued merge poll; the
   assert.match(a.replace(/\s+/g, " "), /after two failed rounds stop with `test-failure: <what fails>`/);
   assert.match(a.replace(/\s+/g, " "), /each automatic re-entry costs a full CI run, and two is where the odds stop improving/);
   assert.doesNotMatch(a, /three failed rounds/);
-  const p = { name: "demo", main: "/m", base: "main", worktrees: "/w", backlog: { cli: "bin/backlog" }, chain: config.chain };
-  assert.match(planBrief(p, { branch: "chore/batch-plan-2026-01-02-1", worktree: "/w", date: "2026-01-02" }), watch, "the batch planning brief");
   assert.match(brief("ops/backlog_mint_brief.mjs"), watch, "the mint brief");
   assert.match(brief("plugin/commands/unblock.md"), watch, "/unblock");
   assert.match(brief("AGENTS.md"), watch, "AGENTS.md, making a change");
@@ -347,30 +318,6 @@ test('headless supervisor: waits in the foreground, at most nine minutes, and ne
   assert.doesNotMatch(s, /--wait 10\b|Keep each turn short/);
 });
 
-test("batch_plan_brief: the next free planning branch, and a brief that lands the plan and starts the run", (t) => {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), "orbit-batch-plan-")));
-  t.after(() => rmSync(base, { recursive: true, force: true }));
-  const main = join(base, "main");
-  spawnSync("git", ["init", "-q", "-b", "main", main]); hermeticGit(main);
-  spawnSync("git", ["-C", main, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"]);
-  const p = { name: "demo", main, base: "main", worktrees: join(base, "wt"), backlog: { cli: "bin/backlog" }, chain: config.chain };
-  assert.deepEqual(workspace(p, "2026-01-02"), { branch: "chore/batch-plan-2026-01-02-1", worktree: join(base, "wt", "chore-batch-plan-2026-01-02-1") });
-  mkdirSync(join(base, "wt", "chore-batch-plan-2026-01-02-1"), { recursive: true });
-  assert.equal(workspace(p, "2026-01-02").branch, "chore/batch-plan-2026-01-02-2", "a taken worktree moves it on");
-
-  const b = planBrief(p, { branch: "chore/batch-plan-2026-01-02-2", worktree: "/w", date: "2026-01-02" });
-  assert.match(b, /do not call EnterWorktree/);
-  assert.match(b, /orbit yolo rules/);
-  assert.match(b, /ONE blocking question with AskUserQuestion/);
-  assert.match(b, /picking one is the operator's approval to land the plan/);
-  assert.match(b, /briefs\.unit: chain\/briefs\/BACKLOG-UNIT\.md/);
-  assert.match(b, /batches\/<batch>\/PLAN\.md/);
-  assert.match(b, /batches\/STANDING-GRANT\.md/);
-  assert.match(b, /orbit chain plan-check/);
-  assert.match(b, new RegExp(`cd ${main} && orbit chain start <plan> <batch>-2026-01-02`));
-  assert.match(b, /comes last/, "tooling tasks are put last");
-});
-
 test('supervisor answers program questions from run evidence and goes round without unit work', () => {
   const text = brief('chain/briefs/SUPERVISOR.md');
   assert.match(text, /\*\*`answer`\*\*[\s\S]*read the run's evidence[\s\S]*orbit chain run log \$RUN answer/);
@@ -419,12 +366,6 @@ test('EN-MV9GSKJYWB8L (presence-only): briefs use affected tests locally and PR 
     assert.ok(text.includes('suite-green'), file);
     assert.ok(text.includes('targeted test files outside the slot'), file);
   }
-});
-
-test('NF-MV7HZZWWS599 (presence-only): actuals are refilled once per stage', () => {
-  const program = brief('chain/briefs/PROGRAM.md').replace(/\s+/g, ' ');
-  assert.ok(program.includes('At stage-end only, for built-in tasks closed by accepted units'));
-  assert.ok(program.includes('`ops/backlog_cli.mjs done <id> --run <run> --unit <n>`'), 'the close-out command stays');
 });
 
 test('BF-MUZFXCV0UCXG: member supervisors end at terminal handover without a hang wait', () => {
@@ -608,7 +549,7 @@ test('supervisor reads the machine forecast before each dispatch and holds or se
 
 test('criteria- and test-writing Markdown briefs defer to the rendered kind-template fact', () => {
   const pointer = 'If your handover, Entry facts or launch prompt names the kind templates, use the task’s kind template for its criteria and tests.';
-  for (const file of ['chain/briefs/AGENT.md', 'chain/briefs/BACKLOG-UNIT.md', 'chain/briefs/PROGRAM.md']) {
+  for (const file of ['chain/briefs/AGENT.md', 'chain/briefs/BACKLOG-UNIT.md']) {
     assert.equal(brief(file).split(pointer).length - 1, 1, `${file}: one conditional pointer`);
   }
 });
@@ -635,25 +576,16 @@ test('unit briefs treat branch closure as conditional on CI without claiming an 
 });
 
 test('queued handovers assign final PR suite evidence to the supervisor and accepting boundary', () => {
-  for (const file of ['chain/briefs/AGENT.md', 'chain/briefs/SUPERVISOR.md', 'chain/briefs/PROGRAM.md']) {
+  for (const file of ['chain/briefs/AGENT.md', 'chain/briefs/SUPERVISOR.md']) {
     const text = brief(file).replace(/\s+/g, ' ');
     assert.ok(text.includes('reconcile the final PR head'), file);
     assert.ok(text.includes('run id, head SHA and result in the pull request body'), file);
   }
 });
 
-test('BATCH approach step renders bounded consultation from the task brief and preserves the study gate', () => {
-  const how = brief('chain/briefs/BACKLOG-UNIT.md').split('## How to do one')[1].split('## Traps')[0];
-  const step = how.split('\n2. ')[1].split('\n3. ')[0].replace(/\s+/g, ' ');
-  for (const text of ['design map', '--design-map', 'ops/task_brief.mjs', 'CHAIN_RUN_ID', 'CHAIN_UNIT',
-    'study enrolment', 'control and excluded', 'project decisions and incidents first', 'two gets per domain', 'four in all',
-    'none found', 'without rephrasing', '## Design map', 'optional']) assert.ok(step.includes(text), text);
-  assert.ok(step.includes('`printenv ORBIT_HOME` and `pwd` as separate commands'));
-  assert.ok(step.includes('`<backlog cli> list --json | node "<absolute Orbit path>/ops/task_brief.mjs" <id> --design-map "<absolute unit worktree>"`'));
-  assert.ok(step.includes('Replace the placeholders with literal values'));
-  assert.ok(step.includes('worktree-isolated'));
-  assert.doesNotMatch(step, /node "\$ORBIT_HOME|--design-map "\$PWD/);
-  assert.ok(step.indexOf('--design-map') < step.indexOf('files to change'));
+test('BATCH briefs no longer instruct retired design-map consultation or check-pr commands', () => {
+  assert.doesNotMatch(brief('chain/briefs/BACKLOG-UNIT.md'), /--design-map|orbit design-map/);
+  assert.doesNotMatch(brief('chain/briefs/AGENT.md'), /orbit design-map|design-map PR record/);
 });
 
 

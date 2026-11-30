@@ -16,7 +16,7 @@ test('only the input role is red', () => {
   const tracked = spawnExited('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', env: withoutOrbitEnv() });
   assert.equal(tracked.status, 0, tracked.stderr);
   const violations = [];
-  for (const file of tracked.stdout.split('\0').filter(f => /\.(mjs|sh|zsh)$/.test(f) && !f.startsWith('tests/'))) {
+  for (const file of tracked.stdout.split('\0').filter(f => /\.(mjs|sh|zsh)$/.test(f) && !f.startsWith('tests/') && existsSync(join(ROOT, f)))) {
     const text = readFileSync(join(ROOT, file), 'utf8');
     // Literal SGR arguments, embedded escapes, and obsolete numeric shell aliases. Semantic FAIL aliases
     // are allowed only when their definitions pass this same scan and the runtime palette parity test.
@@ -40,15 +40,12 @@ function render(t, noColor = false) {
   const r = spawnExited(process.execPath, ['--input-type=module', '-e', `
     import { spawnExited } from './tests/helpers/child-status.mjs';
     import { renderPanel, runLine } from './ops/chain_watch.mjs';
-    import { browserRows, programState, statusDetail } from './ops/program_watch.mjs';
     import { aggregate, renderRows, renderPreview } from './ops/for_you.mjs';
     import { titleFor } from './ops/tab_status.mjs';
     import { drainRows } from './ops/drain_view.mjs';
     import { groupRows } from './ops/menu_sections.mjs';
     import { palette } from './ops/style.mjs';
     const tile = { run: 'fixture', state: 'needs-you', live: true, done: 0, planned: 1, pct: 0, lastAt: 1000 };
-    const status = { program: 'fixture', lanes: [], decision: { action: 'wait', hold_until: null },
-      budget: { settled: 0, outstanding: 0, remaining: 10 } };
     const source = data => ({ capturedAt: 1000, available: true, data });
     const menu = spawnExited('sh', ['ops/ops_view.sh', 'rows', '0', '0', 'on', '0', '', '2 1', 'stop failure'], { encoding: 'utf8' });
     if (menu.status !== 0) throw new Error(menu.stderr);
@@ -60,9 +57,6 @@ function render(t, noColor = false) {
     console.log(JSON.stringify({
       drains: drainRows([{ d: { id: 'held' }, state: { word: 'needs you' } }, { d: { id: 'failed' }, state: { word: 'unreadable' } }]),
       chain: renderPanel([tile], { at: 1000 }), failedChain: runLine({ ...tile, state: 'stopped', live: false }),
-      programs: browserRows([ { id: 'held', state: programState(status) },
-        { id: 'failed', state: programState({ error: 'cannot read state' }) } ]),
-      programDetail: statusDetail(status),
       attention: renderRows(snapshot),
       overview: renderPreview(snapshot, snapshot.items[0].id, { batchCount: '1 1' }, { now: 1000, height: 24 }),
       home: renderPreview(snapshot, '__home__', { live: { agents: [ { key: 'codex:2', tool: 'codex', cwd: '/fixture', status: 'waiting', started: 1 } ] } }, { now: 1000, height: 40 }),
@@ -83,12 +77,7 @@ test('needs-you rows and counts use input; failed rows use amber and a cross', t
   const [heldDrain, failedDrain] = out.drains.split('\n');
   assert.ok(heldDrain.includes(INPUT));
   assert.ok(failedDrain.includes(FAIL) && !failedDrain.includes(INPUT));
-  const [held, failed] = out.programs.split('\n');
-  assert.ok(held.includes(`${INPUT}✋ held`));
-  assert.ok(failed.includes(`${FAIL}✗ unreadable`));
-  assert.ok(!failed.includes(INPUT));
   assert.match(out.home, /\x1b\[1;38;2;247;118;142m[^\n]*waiting on you/);
-  assert.ok(out.programDetail.includes(`${INPUT}✋ needs you`));
   assert.equal(out.attention.split(INPUT).length - 1, 2, 'both waiting providers, never the failed agent');
   assert.ok(!out.menu.split('\n').find(row => row.startsWith('__mq__')).includes('247;118;142'));
   assert.ok(out.sections.includes(`${BOLD_INPUT}FOR YOU`));
@@ -102,7 +91,6 @@ test('NO_COLOR failure mode retains input and failure glyphs without escapes', t
   for (const value of Object.values(out)) assert.doesNotMatch(value, /\x1b/);
   assert.match(out.chain, /✋ needs you/);
   assert.match(out.failedChain, /✗ stopped/);
-  assert.match(out.programs, /✋ held[\s\S]*✗ unreadable/);
 });
 
 test('Codex reserves its only red scope for quotes; Ghostty retires both ANSI reds', () => {

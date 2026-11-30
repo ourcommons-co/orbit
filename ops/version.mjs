@@ -11,7 +11,7 @@ import { checksFromJobs, compareVersions, eligibility, isMacosFullSkipped, newes
 
 const MAIN = 'refs/remotes/origin/main';
 const EVIDENCE = 'orbit-version/1';
-const usage = 'usage: orbit version | orbit version target [--json] | orbit version eligible <version> [--json] | orbit version revoke <version> [--reason <text>]';
+const usage = 'usage: orbit version | orbit version target [--no-fetch] [--json] | orbit version eligible <version> [--json] | orbit version revoke <version> [--reason <text>]';
 
 /** Read complete latest-attempt jobs, refusing truncated or malformed evidence. */
 export function readRunJobs(read, id) {
@@ -42,7 +42,7 @@ function readGitHub(path) {
 
 function git(repo, ...args) {
   // safety-allow: local argument-array runner; spawnSync never uses a shell
-  const r = spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8', timeout: 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+  const r = spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8', timeout: 60_000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
   return { ok: r.status === 0, status: r.status, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() || (r.error?.message ?? '') };
 }
 
@@ -50,6 +50,29 @@ function git(repo, ...args) {
 const fetchFacts = repo => git(repo, 'fetch', '--quiet', 'origin', `+refs/heads/main:${MAIN}`, 'refs/tags/*:refs/tags/*');
 const isAncestor = (repo, a, b) => git(repo, 'merge-base', '--is-ancestor', a, b).status;
 const versionNames = repo => git(repo, 'tag', '--list').out.split('\n').filter(parseVersion);
+
+/** Read every version and revocation tag in one git for-each-ref call. */
+export function readAllTags(repo) {
+  const r = git(repo, 'for-each-ref', 'refs/tags',
+    '--format=%(refname:short)%1f%(objecttype)%1f%(*objecttype)%1f%(*objectname)%1f%(objectname)%1f%(contents)%1e');
+  const versions = new Map();
+  const revoked = new Set();
+  if (!r.ok || !r.out) return { versions, revoked };
+  for (const raw of r.out.split('\x1e')) {
+    const entry = raw.startsWith('\n') ? raw.slice(1) : raw;
+    if (!entry) continue;
+    const parts = entry.split('\x1f');
+    if (parts.length < 6) continue;
+    const [name, type, peeledType, peeled, obj, ...rest] = parts;
+    if (name.startsWith('revoked/')) {
+      revoked.add(name.slice('revoked/'.length));
+    } else if (parseVersion(name)) {
+      const commit = type === 'tag' ? (peeledType === 'commit' ? peeled : null) : (type === 'commit' ? obj : null);
+      versions.set(name, { type, commit: commit || null, contents: rest.join('\x1f') });
+    }
+  }
+  return { versions, revoked };
+}
 
 /** Whether a commit on main after this one reverts this commit or one it contains; null when that cannot be told. */
 function isReverted(repo, commit) {
@@ -65,15 +88,24 @@ function isReverted(repo, commit) {
 }
 
 /** The facts eligibility() judges for a version. With fetched false, what only the remote can answer is unreadable. */
-export function readRecord(repo, version, { fetched }) {
+export function readRecord(repo, version, { fetched, tags = null }) {
   const record = { version, checks: null, revoked: null, reverted: null };
-  const [type, commit, ...message] = git(repo, 'for-each-ref', `refs/tags/${version}`,
-    '--format=%(objecttype)%00%(*objectname)%00%(contents)').out.split('\0');
+  let type, commit, body;
+  if (tags) {
+    const tag = tags.versions.get(version);
+    type = tag?.type ?? '';
+    commit = tag?.commit ?? '';
+    body = tag?.contents ?? '';
+  } else {
+    const [t, c, ...message] = git(repo, 'for-each-ref', `refs/tags/${version}`,
+      '--format=%(objecttype)%00%(*objectname)%00%(contents)').out.split('\0');
+    type = t; commit = c; body = message.join('');
+  }
   if (type !== 'tag' || !fetched) return record;   // no such tag, or one CI did not make: CI's tags are annotated
   let evidence = null;
-  try { evidence = JSON.parse(message.join('').trim().split('\n').at(-1)); } catch { /* stays unreadable */ }
+  try { evidence = JSON.parse(body.trim().split('\n').at(-1)); } catch { /* stays unreadable */ }
   if (evidence?.schema === EVIDENCE && evidence.commit === commit && isAncestor(repo, commit, MAIN) === 0) record.checks = evidence.checks ?? null;
-  record.revoked = git(repo, 'rev-parse', '--verify', '-q', `refs/tags/revoked/${version}`).ok;
+  record.revoked = tags ? tags.revoked.has(version) : git(repo, 'rev-parse', '--verify', '-q', `refs/tags/revoked/${version}`).ok;
   record.reverted = isReverted(repo, commit);
   return record;
 }
@@ -81,33 +113,34 @@ export function readRecord(repo, version, { fetched }) {
 const commitOf = (repo, version) => git(repo, 'rev-parse', '--verify', '-q', `refs/tags/${version}^{commit}`).out || null;
 
 /** The newest version eligible now, and those newer than it that are not, newest first. */
-export function newestEligible(repo, { fetched }) {
+export function newestEligible(repo, { fetched, tags = readAllTags(repo) }) {
   const rejected = [];
-  for (const version of versionNames(repo).sort(compareVersions).reverse()) {
-    const verdict = eligibility(readRecord(repo, version, { fetched }));
-    if (verdict.eligible) return { version, commit: commitOf(repo, version), rejected };
+  for (const version of [...tags.versions.keys()].sort(compareVersions).reverse()) {
+    const verdict = eligibility(readRecord(repo, version, { fetched, tags }));
+    if (verdict.eligible) return { version, commit: tags.versions.get(version)?.commit ?? null, rejected };
     rejected.push({ version, reasons: verdict.reasons });
   }
   return { version: null, commit: null, rejected };
 }
 
 /** The newest eligible version older than this checkout's HEAD, which the Ops menu's ROLL BACK moves to; null when none is. */
-export function previousEligible(repo, { fetched }) {
+export function previousEligible(repo, { fetched, tags = readAllTags(repo) }) {
   const head = git(repo, 'rev-parse', 'HEAD').out;
-  for (const version of versionNames(repo).sort(compareVersions).reverse()) {
-    const commit = commitOf(repo, version);
+  for (const version of [...tags.versions.keys()].sort(compareVersions).reverse()) {
+    const commit = tags.versions.get(version)?.commit ?? null;
     if (!commit || commit === head || isAncestor(repo, commit, head) !== 0) continue;
-    if (eligibility(readRecord(repo, version, { fetched })).eligible) return version;
+    if (eligibility(readRecord(repo, version, { fetched, tags })).eligible) return version;
   }
   return null;
 }
 
 /** What `orbit update` moves to and the green-base gates read. Only a fresh fetch can answer, so no fetch means no version. */
-function target(repo, json) {
-  const fetched = fetchFacts(repo);
-  const found = fetched.ok ? newestEligible(repo, { fetched: true }) : { version: null, commit: null, rejected: [] };
+function target(repo, json, { noFetch = false } = {}) {
+  const fetched = noFetch ? { ok: true, err: '' } : fetchFacts(repo);
+  const tags = fetched.ok ? readAllTags(repo) : null;
+  const found = fetched.ok ? newestEligible(repo, { fetched: true, tags }) : { version: null, commit: null, rejected: [] };
   const why = !fetched.ok ? `cannot read origin: ${fetched.err}` : found.version ? null : whyNoVersion(found.rejected);
-  if (json) console.log(JSON.stringify({ fetched: fetched.ok, ...found, why, previous: fetched.ok ? previousEligible(repo, { fetched: true }) : null }));
+  if (json) console.log(JSON.stringify({ fetched: fetched.ok, ...found, why, previous: fetched.ok ? previousEligible(repo, { fetched: true, tags }) : null }));
   else console.log(found.version ? `${found.version} ${found.commit}` : `no eligible version: ${why}`);
   return json || found.version ? 0 : 1;
 }
@@ -189,7 +222,9 @@ function main(argv) {
   const [command, ...rest] = argv;
   if (command === undefined) return show(repo);
   if (command === 'cut') return cut(repo, rest);
-  if (command === 'target' && (!rest.length || (rest.length === 1 && rest[0] === '--json'))) return target(repo, rest.length === 1);
+  if (command === 'target' && rest.every(f => f === '--json' || f === '--no-fetch') && new Set(rest).size === rest.length) {
+    return target(repo, rest.includes('--json'), { noFetch: rest.includes('--no-fetch') });
+  }
   if ((command === 'eligible' || command === 'revoke') && parseVersion(rest[0])) {
     if (command === 'eligible') return rest.length === 1 || (rest.length === 2 && rest[1] === '--json') ? eligible(repo, rest[0], rest.length === 2) : (console.error(usage), 2);
     const reason = rest[1] === '--reason' && rest[2] && rest.length === 3 ? rest[2] : null;

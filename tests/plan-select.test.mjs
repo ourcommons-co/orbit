@@ -333,7 +333,7 @@ const TASKS = [{ key: 'a' }, { key: 'b', deps: ['a'] }, { key: 'c' }];
 async function replanned(t, last) {
   const p = drainProject(t, { tasks: TASKS });
   p.plan({ [last]: [{ hold: 'release' }] });
-  const { done } = p.start(['--budget-usd', '500']);
+  const { done } = p.start(['--budget-usd', '500'], { ORBIT_DRAIN_SHADOW_PLAN: '1' });
   await p.reported(last === 'b' ? 'c' : 'b');
   p.put('release');
   const r = await done;

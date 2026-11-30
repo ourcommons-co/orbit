@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { runPath } from '../plugin/lib/paths.mjs';
-import { mainCheckout, programsDir, programDir } from './program-paths.mjs';
+import { mainCheckout } from '../plugin/lib/config.mjs';
 
 const unknown = 'unknown';
 const phases = { A: ['ci_ok', 'unit_end'], B: ['unit_end', 'agent_launched'],
@@ -74,8 +74,7 @@ function reading(runId, { ciFile, baselineFile }) {
   const runs = process.env.CHAIN_RUNS_DIR ?? path.join(mainCheckout(root), '.orbit/chain');
   const dir = runPath(runs, runId), run = jsonFile(path.join(dir, 'run.json'));
   const entries = log(path.join(dir, 'log.jsonl'));
-  const programEntries = run.program ? log(path.join(programDir(run.program, programsDir(root)), 'log.jsonl'))
-    .filter(e => e.run_id === runId) : [];
+  const programEntries = [];
   const offline = ciFile ? jsonFile(ciFile) : null;
   if (ciFile && (!offline || typeof offline !== 'object' || Array.isArray(offline))) {
     throw new Error('ci-ok-file must contain a JSON map of unit numbers to UTC completion times');

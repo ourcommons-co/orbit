@@ -257,7 +257,7 @@ _index_lock_ok() {
   [[ -e $lock ]] || return 0
   for pid in $(pgrep -x git); do
     # Match real path bytes, and never call a lock stale when the git's folder could not be inspected.
-    cwd=$(LC_ALL=$utf8 lsof -a -p "$pid" -d cwd -Fn 2>/dev/null) || cwd=''
+    cwd=$(LC_ALL=$utf8 lsof -n -P -a -p "$pid" -d cwd -Fn 2>/dev/null) || cwd=''
     cwd=$(print -r -- "$cwd" | sed -n 's/^n//p')
     if [[ -z $cwd ]]; then
       print -P "${OPS_WARN}cannot inspect git $pid folder; keeping $lock${OPS_RESET}"
@@ -691,16 +691,6 @@ _ops_rollback() {
   read -q || { print; ops_result cancelled; return 0; }
   print
   "$ORBIT_HOME/bin/orbit" update --to "$previous"
-}
-
-# _yolo_badge [cache]: " · 🔥 YOLO · <ceiling>" while yolo is on for this repository (orbit yolo status, or the
-# cache's yolo.row), else nothing.
-_yolo_badge() {
-  local s
-  if [[ -n $1 && -r $1/yolo.row ]]; then s=$(<"$1/yolo.row")
-  else s=$(node "$ORBIT_HOME/lib/yolo.mjs" status "$ORBIT_MAIN" 2>/dev/null) || return 0; fi
-  [[ $s == on\ * ]] && print -rn -- " · 🔥 YOLO · ${${s##*up to }%)}"
-  return 0
 }
 
 # _ops_yolo_put <cache>: YOLO's row state (orbit yolo status, one line). The row always shows, "not allowed here"

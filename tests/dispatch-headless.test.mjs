@@ -213,28 +213,6 @@ test('missing completion: cleanup fails boundedly with the run and monitor named
   assert.equal(existsSync(fx.base), false, 'abnormal cleanup removes only after ending the owned group');
 });
 
-test('headless program reservation requires --outside-program and records the handoff before launching', { skip: NO_ZSH }, t => {
-  const fx = fixture(t), dir = join(fx.main, '.orbit', 'programs', 'planned');
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'program.json'), JSON.stringify({ terminal: null, snapshot: { stages: [
-    { id: 'future', lanes: [{ plan_snapshot: { units: [{ scope: { tasks: [ID] } }] } }] },
-  ] } }));
-  writeFileSync(join(dir, 'log.jsonl'), '');
-  const args = ['dispatch', ID, '--headless', '--provider', 'codex'];
-  let result = fx.orbit(args);
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stderr, /planned in program planned, stage future.*--outside-program/);
-  assert.equal(fx.calls('codex').length, 0);
-  assert.equal(readFileSync(join(dir, 'log.jsonl'), 'utf8'), '');
-  result = fx.orbit([...args, '--outside-program']);
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  const [entry] = readFileSync(join(dir, 'log.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-  assert.equal(entry.event, 'task-dispatched-outside'); assert.equal(entry.task, ID); assert.equal(entry.stage, 'future');
-  assert.ok(Number.isFinite(Date.parse(entry.ts))); assert.ok(existsSync(entry.worktree));
-  fx.waitFor(join(fx.runs()[0], 'exit.json'));
-  assert.equal(fx.calls('codex')[0].cwd, entry.worktree);
-});
-
 /** A second clone pushes a commit to origin/staging, so the main checkout is behind until dispatch pulls it. */
 function advanceOrigin(fx) {
   const other = join(fx.base, 'other');
@@ -279,7 +257,7 @@ test('claude: pulls the main checkout, cuts the task worktree, runs npm ci and s
   assert.equal(spawnSync('git', ['-C', wt, 'branch', '--show-current'], { encoding: 'utf8' }).stdout.trim(), 'feat/t-headless0001-headless-task-0001');
 
   const [npm] = fx.calls('npm');
-  assert.deepEqual(npm?.argv, ['ci'], 'npm ci, since the worktree has a lockfile');
+  assert.deepEqual(npm?.argv, ['ci', '--prefer-offline', '--no-audit', '--no-fund'], 'npm ci, since the worktree has a lockfile');
   assert.equal(realpathSync(npm.cwd), wt);
   const [call, ...again] = fx.calls('claude');
   assert.ok(call && !again.length, 'one claude session');
@@ -490,7 +468,7 @@ test('continues its existing worktree: the same task dispatched twice runs in on
   assert.deepEqual(readFileSync(join(fx.base, 'new-worktree.log'), 'utf8').trim().split('\n'),
     [`ORBIT_WORKTREE_INSTALL=lean ORBIT_WORKTREE_PURPOSE=dispatch args=${wt} --no-track -b feat/t-headless0001-headless-task-0001 origin/staging`],
     'the newWorktree command ran once, for dispatch, with the lean install hint: no second cut');
-  assert.deepEqual(fx.calls('npm').map((c) => [c.argv, realpathSync(c.cwd)]), [[['ci'], wt]], 'npm ci once: the second run keeps the current install');
+  assert.deepEqual(fx.calls('npm').map((c) => [c.argv, realpathSync(c.cwd)]), [[['ci', '--prefer-offline', '--no-audit', '--no-fund'], wt]], 'npm ci once: the second run keeps the current install');
   assert.deepEqual(fx.calls('claude').map((c) => realpathSync(c.cwd)), [wt, wt], 'both sessions start in the one worktree');
 });
 

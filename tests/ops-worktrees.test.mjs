@@ -725,7 +725,7 @@ for (const [name, escaped] of lsofNames) {
   test(`BF-MVTFKAUISYN0: _wt_procs matches the running process to wt-${name}`, { skip: NO_ZSH }, t => {
     const fx = fixture(t), dir = fx.add(`wt-${name}`);
     const ps = localePs(t, { args: ['-axo', 'pid=,args='], utf8: '4242 sleep 60\n', c: '4242 sleep 60\n' });
-    const PATH = localeLsof(t, [{ args: ['-a', '-d', 'cwd', '-F', 'pRcn'],
+    const PATH = localeLsof(t, [{ args: ['-n', '-P', '-a', '-d', 'cwd', '-F', 'pRcn'],
       utf8: `p4242\nR1\ncsleep\nn${dir}\n`, c: `p4242\nR1\ncsleep\nn${dir.replace(name, escaped)}\n` }], ps);
     for (const LC_ALL of ['C.UTF-8', 'C']) {
       const r = fx.run('_wt_procs', { realProcs: true, env: { PATH, LC_ALL } });

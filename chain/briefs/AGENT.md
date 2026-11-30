@@ -297,9 +297,7 @@ At the end, consider whether a durable lesson came out of this unit: a repeated 
 4. Re-run `orbit chain run boundary $RUN --unit n` before pushing; follow the `successor-held` path in step 6
    on a hold. **Commit** with explicit paths, and push: `git push -u origin <branch>`.
 5. **Pull request:** write the body to a file in an ignored scratch directory inside your worktree: what changed,
-   each task with its criteria and check results, decisions, found work. Run
-   `orbit design-map check-pr --body-file <file> --format-only`, which lints the body's `## Design map` record as CI
-   does. On a refusal, fix the file and run the check again; never publish a body the check refuses. Once it passes,
+   each task with its criteria and check results, decisions, found work. Then run
    `gh pr create --base <base> --title "<unit title>" --body-file <file>`. Log `pr-opened` with
    `{"unit":n,"pr":<number>}`.
 6. **Land it**, by the run's `authorisation.merge`:
@@ -445,7 +443,7 @@ At the end, consider whether a durable lesson came out of this unit: a repeated 
 7. Log `unit-end` (once; a queued handover uses `merge_sha: null` and also `queued_files` from `gh pr diff <pr> --name-only`): `{"unit":n,"pr":<pr>,"merge_sha":"<sha or null>","closed":[...],"routed":[...],"found":[...],"minted":[...]}`.
    For a merged pull request, add `ci_attempts`, the CI runs it took to land:
    `orbit chain ci-rounds --pr <pr> --json`, its `ci_attempts` (the `test` workflow's executed attempts through the
-   first green `ci-ok`; a body-edit `design-map PR record` run is not one). A closed task's actuals read it; leave it
+   first green `ci-ok`). A closed task's actuals read it; leave it
    out when the command exits non-zero and reports it unknown. Then run
    `orbit chain usage --session $CHAIN_SESSION_ID --log "$CHAIN_RUNS_DIR/$RUN/agent-$CHAIN_UNIT-$CHAIN_SESSION_ID.log" --json`
    (`CHAIN_PROVIDER` selects Claude transcripts or the exact Codex rollout, with exec JSONL as fallback)

@@ -1781,7 +1781,7 @@ program records, and BATCH keep working.
   A draining program's `State: stopping: <reason> since <timestamp>` and a terminal program's
   `State: stopped by operator at <timestamp>` or `State: ended: <reason> at <timestamp>` take their reasons and
   timestamps directly from the status records (`stopping`, `terminal`).
-  The program queue ([PROGRAM.md](PROGRAM.md#82-parked-and-held-programs-the-waiter-and-waking), section 8.2)
+  The retired program queue ([PROGRAM.md](PROGRAM.md))
   shows on the same view, read from the status's `queue`: `Queued: <n> · next <file>` names what
   `orbit chain program chain <file>` queued to start when this program ends (or when a ticker's
   `orbit chain program chain --tick` finds no active program), with a refused head's error. When the operator's

@@ -2,7 +2,7 @@ Landing your pull request, in this repository:
 
 ## When `landing.authority` is `agents`
 
-- With `landing.authority: agents`, you merge your own pull request: wait for `ci-ok` with `gh pr checks <n> --watch --interval 60 --fail-fast` and run `gh pr merge <n> --merge --delete-branch` once it passes, or queue that merge at once with `gh pr merge <n> --auto --merge --delete-branch` where `gh pr checks <n> --required` lists checks. Never pin the pull request or label it for a later landing step: nothing else merges it. A red check needs repair within the worker's existing attempt limit.
+- With `landing.authority: agents`, you queue your own pull request's merge after your local affected tests pass: push your branch, open the PR, and run `gh pr merge <n> --auto --merge --delete-branch` (Orbit's `main` requires `ci-ok` and auto-merge is enabled). Exit right after auto-merge is queued so your worker slot frees up immediately — do **not** sit idle on `gh pr checks --watch`. If `ci-ok` turns red after you exit, the drain automatically resumes a continuation attempt in this worktree to repair it. Only fall back to `gh pr checks <n> --watch --interval 30 --fail-fast` + `gh pr merge <n> --merge --delete-branch` if `--auto` is refused by GitHub. Never pin the pull request or label it for a later landing step: nothing else merges it.
 - With `landing.authority: agents`, merge `origin/<base>` into your branch only when GitHub reports a conflict (`DIRTY`), and record the cause `conflict` in `## CI attempts`. A branch that is merely behind lands as it is: never merge the base for that.
 
 ## When `landing.authority` is `lander`

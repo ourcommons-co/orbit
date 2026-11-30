@@ -43,8 +43,6 @@ import { loadProject } from '../plugin/lib/config.mjs';
 import { cutDayWorktree, today } from './unblock.mjs';
 import { agentPhrase, batchPhrase, inFlightTag, parseLive } from './backlog_view.mjs';
 import { batchRunsDir, scanBatchClaims } from './batch_claims.mjs';
-import { programsDir } from '../chain/program-paths.mjs';
-import { programErrors, programPhrase, scanProgramClaims } from './program_claims.mjs';
 import { checkTimeoutErrors } from '../lib/check-timeout.mjs';
 import { missingNodeTestFiles } from './acceptance_evidence.mjs';
 import { hasValidExpectedExit } from './readiness.mjs';
@@ -54,7 +52,6 @@ import { claudeDrafter, hasSummary, pathIn, pickerItems, propose, readOnlyRunner
 
 const OPS_DIR = fileURLToPath(new URL('.', import.meta.url));
 
-export const PILES = ['closable', 'unblockable', 'unjudged', 'kept'];
 export const REASON = {
   summary: 'no summary body',
   criteria: 'no acceptance criteria',
@@ -74,7 +71,6 @@ function heldReason(id, live) {
   if (tag.kind === 'agent') return `held by agent ${agentPhrase(tag)}`;
   if (tag.kind === 'worktree') return `held by worktree ${tag.worktree}`;
   if (tag.kind === 'batch') return `held by run ${tag.run} (${batchPhrase(tag)})`;
-  if (tag.kind === 'program') return tag.claims.map(programPhrase).join('; ');
   return null;
 }
 
@@ -159,8 +155,8 @@ function cli(checkout, backlog, ...args) {
   return j.data;
 }
 
-/** Read BACKLOG's raw gather, batch claims and separate program reservations, without marks or stranded queries. */
-function scanLive(main, refreshBranch, records) {
+/** Read BACKLOG's raw gather and batch claims, without marks or stranded queries. */
+function scanLive(main, refreshBranch) {
   const r = run('zsh', ['-f', '-c',
     'source "$1/agents.zsh" || exit; trap \'rm -rf -- "$_OPS_PR_CACHE"\' EXIT; _orbit_load "$2" || exit; _backlog_live_records',
     'refresh-live', OPS_DIR, main], main, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -172,17 +168,13 @@ function scanLive(main, refreshBranch, records) {
   const batchErrors = Object.entries(batch.errors).filter(([id]) => id !== 'launch.lock');
   if (batchErrors.length) throw new Error(`batch holds unavailable: ${batchErrors.map(([id, why]) => `run ${id}: ${why}`).join('; ')}`);
   live.batch = batch.claims;
-  const programs = scanProgramClaims(programsDir(main), { records });
-  const errors = programErrors(programs.errors);
-  if (errors) throw new Error(`program holds unavailable: ${errors}`);
-  live.program = programs.claims;
   return live;
 }
 
 /** The ledger of a checkout plus the main repository's live facts (also when checkout is REFRESH's worktree). */
 export function scan(checkout, backlog, main = loadProject(checkout).main, refreshBranch = `chore/refresh-${today()}`) {
   const rows = cli(checkout, backlog, 'list', '--json');
-  return { rows, blockers: cli(checkout, backlog, 'blockers', '--json'), live: scanLive(main, refreshBranch, rows) };
+  return { rows, blockers: cli(checkout, backlog, 'blockers', '--json'), live: scanLive(main, refreshBranch) };
 }
 
 /** How much of a check's output REFRESH keeps, and how many of its last lines a dropped row shows. */
@@ -406,19 +398,30 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
     dropped.push(...refused);
     if (closing.length && existsSync(join(worktree, 'package-lock.json')) && !existsSync(join(worktree, 'node_modules'))) {
       say('npm ci (the checks need the dependencies)…');
-      const r = run('npm', ['ci', '--no-audit', '--no-fund'], worktree, { stdio: ['ignore', 'ignore', 'inherit'] });
+      const r = run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund'], worktree, { stdio: ['ignore', 'ignore', 'inherit'] });
       if (r.status !== 0) say('npm ci failed: the checks run without it');
     }
+    let liveNow = ledger.live;
+    let liveScannedAt = Date.now();
+    const freshLive = (force = false) => {
+      if (force || Date.now() - liveScannedAt > 5_000) {
+        liveNow = scanLive(main, branch);
+        liveScannedAt = Date.now();
+      }
+      return liveNow;
+    };
     for (const t of todo) {
       const row = rowsById.get(t.id);
+      let ranCheck = false;
       if (t.to === 'DONE') {
         step = `${t.id}'s criterion checks`;
         const why = await failedCheck(row, worktree);
+        ranCheck = true;
         if (why) { dropped.push({ id: t.id, why }); continue; }
       }
-      // Checks can take time: do not mutate a task acquired while they ran.
+      // Checks can take time: re-scan live holds after a check ran (or when >5s elapsed).
       step = `the live re-scan before ${t.id}`;
-      const held = heldReason(t.id, scanLive(main, branch, ledger.rows));
+      const held = heldReason(t.id, freshLive(ranCheck));
       if (held) { dropped.push({ id: t.id, why: held }); continue; }
       const args = t.to === 'DONE' ? ['done', t.id] : ['status', t.id, 'TODO'];
       step = `${backlog.cli} ${args.join(' ')}`;
@@ -434,7 +437,7 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
       const now = rowsNow.find((r) => r.id === pr.row);
       const stale = stillHolds(pr, rowsNow);
       if (stale) { dropped.push({ id: pr.key, why: stale }); continue; }
-      const held = heldReason(pr.row, scanLive(main, branch, ledger.rows));
+      const held = heldReason(pr.row, freshLive(false));
       if (held) { dropped.push({ id: pr.key, why: held }); continue; }
       const file = join(worktree, now.file);
       const was = readFileSync(file, 'utf8');

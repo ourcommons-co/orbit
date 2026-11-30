@@ -132,7 +132,6 @@ for (const [name, code, fact] of [
   ['backlog', `const m = await import(${moduleUrl('backlog_view')}); output = m.header('ready', {ready:1,me:0,flight:0,blocked:0,map:0,all:1}, null);`, 'for me 0'],
   ['cleanup', `const m = await import(${moduleUrl('clean_view')}); output = m.band({trunk:{sha:'abc123',subject:'fixture'},main:null,branches:[]}).map(row => row.line).join('\\n');`, 'now'],
   ['chain bar', `const m = await import(${moduleUrl('chain_watch')}); output = m.bar(50, 4);`, '░░'],
-  ['program list', `const m = await import(${moduleUrl('program_watch')}); output = m.browserRows([{id:'recorded-one', state:{role:'dim',name:'recorded'}}]);`, 'recorded'],
   ['Einstein', `const m = await import(${moduleUrl('einstein_view')}); output = m.previewText(m.buildEinsteinView({runs:[],pool:[],qualified:[],verdicts:[]}));`, '○ Not running'],
   ['load hint', `const m = await import(${moduleUrl('load')}); output = m.loadPane({}, undefined, {hint:'view'});`, 'Salvage CPU: s lists processes you can end'],
   ['tokens', `const m = await import(${moduleUrl('tokens')}); output = m.renderPane({providers:[]});`, ' from 80%, '],

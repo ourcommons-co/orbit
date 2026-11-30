@@ -148,7 +148,8 @@ test('spec.autonomy validates cleanly and renders explicit autonomy guidance in 
 test('headless Claude providerArgs supports strictMcp isolation for unattended workers', () => {
   const isolated = providerArgs('claude', { brief: 'B', runDir: '/r', session: 'S', strictMcp: true });
   assert.ok(isolated.includes('--strict-mcp-config'));
-  assert.equal(isolated[isolated.indexOf('--strict-mcp-config') + 1], '{"mcpServers":{}}');
+  assert.equal(isolated[isolated.indexOf('--strict-mcp-config') + 1], '--mcp-config');
+  assert.equal(isolated[isolated.indexOf('--mcp-config') + 1], '{"mcpServers":{}}');
 
   // Explicit --mcp-config or strictMcp: false preserves caller config
   const explicit = providerArgs('claude', { brief: 'B', runDir: '/r', session: 'S', flags: ['--mcp-config', 'custom.json'], strictMcp: true });

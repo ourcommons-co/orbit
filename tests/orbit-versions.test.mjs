@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { readAllTags } from '../ops/version.mjs';
 import { checksFromJobs, compareVersions, dailySlots, eligibility, failingTests, FULL_RUN_GRACE_MS, fullRunNeed, holdReport, lastSlot, nextVersion, parseVersion, revertedCommits } from '../lib/versions.mjs';
 import { readFacts, readHold, readSlots, watch } from '../ops/full_run_watch.mjs';
 import { renderStatus } from '../lib/status.mjs';
@@ -635,4 +636,27 @@ test('the watch rechecks a moving tip before requesting recovery', async () => {
   };
   await tick({ run });
   assert.equal(reruns(gh).length, 0);
+});
+
+test('readAllTags batches version and revocation tags, and target --no-fetch reads local refs without fetching', t => {
+  const s = scratch(t);
+  const sha1 = s.commit('first');
+  const v1 = cutName(s.cut(sha1));
+  const sha2 = s.commit('second');
+  const v2 = cutName(s.cut(sha2));
+  assert.equal(s.orbit('revoke', v2, '--reason', 'bad').status, 0);
+  const tags = readAllTags(s.repo);
+  assert.equal(tags.versions.get(v1)?.commit, sha1);
+  assert.equal(tags.versions.get(v2)?.commit, sha2);
+  assert.equal(tags.revoked.has(v2), true);
+  assert.equal(tags.revoked.has(v1), false);
+  // Point origin at a nonexistent path: target without --no-fetch fails to fetch, while --no-fetch succeeds using already-fetched refs.
+  s.git('remote', 'set-url', 'origin', join(s.repo, 'gone.git'));
+  const online = JSON.parse(s.orbit('target', '--json').stdout);
+  assert.equal(online.fetched, false);
+  const cached = JSON.parse(s.orbit('target', '--no-fetch', '--json').stdout);
+  assert.equal(cached.fetched, true);
+  assert.equal(cached.version, v1);
+  assert.equal(cached.commit, sha1);
+  assert.deepEqual(cached.rejected.map(r => r.version), [v2]);
 });

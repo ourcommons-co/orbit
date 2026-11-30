@@ -229,12 +229,13 @@ export function reconcileBacklog(b, { last = 40, dryRun = false, ids = [], env =
   return { reconciled: results.filter((r) => r.changed).length, scanned: selected.length, dry_run: dryRun, tasks: results };
 }
 
-/** Best-effort post-exit reconciliation invoked by ops/drain.mjs when a drain finishes. */
-export function reconcileDrain(main, attempts = [], { env = process.env, gh = defaultGh, gitLog = defaultGitLog } = {}) {
+/** Best-effort post-exit reconciliation invoked by ops/drain.mjs when a drain finishes.
+ * Defaults to dryRun: true so unattended drains never dirty the tracked main checkout. */
+export function reconcileDrain(main, attempts = [], { dryRun = true, env = process.env, gh = defaultGh, gitLog = defaultGitLog } = {}) {
   const ids = [...new Set(attempts.map((a) => a.task).filter(Boolean))];
-  if (!ids.length) return { reconciled: 0, scanned: 0, dry_run: false, tasks: [] };
+  if (!ids.length) return { reconciled: 0, scanned: 0, dry_run: dryRun, tasks: [] };
   const b = backlogOf(main, env);
-  return reconcileBacklog(b, { ids, dryRun: false, env, gh, gitLog });
+  return reconcileBacklog(b, { ids, dryRun, env, gh, gitLog });
 }
 
 export function reconcileText(report) {

@@ -12,10 +12,7 @@ import { chainEnv } from "./helpers/chain-project.mjs";
 import { BACKLOG_UNIT_BRIEF, REPO_ROOT, STANDING_GRANT } from "../chain/plan-check.mjs";
 import { spawnRunner } from "../chain/ready.mjs";
 import { askTerminal, dropParagraph, inPlanParagraph, main, standingGrantRecord, startRun, SUPERVISOR_PERMISSION_MODE, supervisorPermissionMode, syncMain, yoloGrantRecord } from "../chain/start.mjs";
-import { programFixture } from './helpers/program-fixture.mjs';
 import { acquireLaunchLock } from '../plugin/lib/launch-lock.mjs';
-import { queryProgram } from '../chain/program.mjs';
-import { readLog } from '../chain/run.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
 const PLAN = "plans/two-unit/PLAN.md";
@@ -355,151 +352,17 @@ test("the supervisor passes a --permission-mode that claude --help lists, never 
   assert.ok(LISTED_PERMISSION_MODES.includes(passed) && passed !== "default", passed);
 });
 
-async function memberWorld(t) {
-  const f = await programFixture(t), publications = [], calls = [];
-  f.log('stage-start', { stage: 'engine' });
-  const grant = path.join(f.dir, 'authorisation.md');
-  const facts = { planPath: PLAN, authorisation: { plan: grant }, plan: { supervisorBrief: 'briefs/SUPERVISOR-BRIEF.md' } };
-  const opts = { program: f.id, runId: 'member', planPath: PLAN, main: f.root, runs: f.runRoot, out: { write() {} },
-    yoloOf: () => ({ yolo: false }), sync: () => { assert.ok(existsSync(path.join(f.runRoot, 'launch.lock'))); calls.push('sync'); return { block: [] }; },
-    sh: (cmd, args, options) => { calls.push(args); return spawnRunner(cmd, args, { ...options, env: { ...f.env, ...options.env } }); },
-    openTab: () => { throw new Error('member must never open a tab'); },
-    member: { dir: f.dir, isAlive: pid => f.alive.has(pid), check: () => ({ facts, block: [], warn: [], drop: [] }),
-      launch: info => {
-        assert.ok(existsSync(path.join(f.runRoot, 'launch.lock')));
-        assert.ok(!existsSync(path.join(f.dir, 'lock')), 'spawn precedes the final publication lock');
-        const p = { info, pid: 3456, released: false, cancelled: false }; publications.push(p);
-        return { pid: p.pid, release() {
-          assert.ok(existsSync(path.join(f.dir, 'lock')), 'recheck, append and release share one state lock');
-          assert.equal(f.entries().at(-1).event, 'run-started'); p.released = true; f.alive.add(p.pid);
-        }, cancel() { p.cancelled = true; } };
-      },
-    },
-  };
-  return { f, opts, publications, calls };
-}
-
-test('member start flag publishes a held headless supervisor with its allowance and attempt before release', async t => {
-  const { f, opts, publications } = await memberWorld(t);
-  assert.equal(await main([PLAN, 'member', '--program', f.id, '--first-unit', '1', '--yes-drops'], opts), 0);
-  const state = JSON.parse(readFileSync(path.join(f.runRoot, 'member/run.json'))); assert.equal(state.program, f.id);
-  const [starting, started] = f.entries().filter(e => ['run-starting', 'run-started'].includes(e.event));
-  assert.match(starting.attempt, /^[a-f0-9-]{36}$/); assert.equal(started.attempt, starting.attempt);
-  assert.equal(started.supervisor_pid, publications[0].pid);
-  assert.equal(publications[0].info.env.CHAIN_PROVIDER, 'claude');
-  assert.equal(publications[0].info.env.CHAIN_SESSION_FILE, '');
-  assert.equal(publications[0].released, true); assert.equal(publications[0].cancelled, false);
-  const args = publications[0].info.args; assert.equal(args[0], '-p');
-  assert.equal(args[args.indexOf('--session-id') + 1], started.supervisor_session_id);
-  assert.equal(args[args.indexOf('--max-budget-usd') + 1], '1');
-  assert.match(args.at(-1), /supervisor[\s\S]*SUPERVISOR-BRIEF/);
-  const q = await queryProgram(f.id, f.opts);
-  assert.equal(q.lanes[0].starting.length, 1, 'publication is not supervisor acknowledgment');
-  assert.equal(existsSync(path.join(f.runRoot, 'launch.lock')), false);
-});
-
-for (const source of ['sync', 'preflight']) test(`member ${source} refusal records code and never initializes or launches`, async t => {
-  const { f, opts, publications } = await memberWorld(t);
-  if (source === 'sync') opts.sync = () => ({ block: [{ code: 'main-dirty', detail: 'Fixture dirty main' }] });
-  else opts.member.check = () => ({ facts: { planPath: PLAN }, block: [{ code: 'base-red', detail: 'Fixture CI failure' }], warn: [], drop: [] });
-  const r = await startRun(opts); assert.equal(r.fired, false); assert.equal(publications.length, 0);
-  assert.equal(f.entries().at(-1).event, 'start-refused'); assert.equal(f.entries().at(-1).code, source === 'sync' ? 'main-dirty' : 'base-red');
-  assert.equal(existsSync(path.join(f.runRoot, 'member/run.json')), false);
-  assert.equal(existsSync(path.join(f.runRoot, 'launch.lock')), false);
-});
-
-for (const change of ['stopping', 'terminal', 'STOP', 'HOLD', 'budget', 'held', 'freeze', 'attempt']) test(`member publication rechecks ${change}, refuses and kills the held process`, async t => {
-  const { f, opts, publications } = await memberWorld(t), original = opts.member.launch;
-  opts.member.launch = info => {
-    const held = original(info);
-    if (change === 'stopping') f.edit(s => { s.stopping = { reason: 'operator' }; });
-    if (change === 'terminal') f.edit(s => { s.terminal = { reason: 'operator' }; });
-    if (change === 'STOP') writeFileSync(path.join(f.dir, 'STOP'), 'stop');
-    if (change === 'HOLD') writeFileSync(path.join(f.runRoot, 'HOLD'), JSON.stringify({ until: null, reason: 'quota' }));
-    if (change === 'budget') f.edit(s => { s.snapshot.limits.budget_usd = 1; });
-    if (change === 'held') f.log('held', { id: '00000000-0000-4000-8000-000000000001', scope: 'lane', stage: 'engine', lane: 0, reason: 'route', effective: 'now', detail: 'Product' });
-    if (change === 'attempt') f.log('run-starting', { attempt: '00000000-0000-4000-8000-000000000001', stage: 'engine', lane: 0, run_id: 'other', first_unit: 1 });
-    if (change === 'freeze') {
-      const file = path.join(f.runRoot, 'member/log.jsonl');
-      writeFileSync(file, `${readFileSync(file, 'utf8')}${JSON.stringify({ event: 'freeze', id: 'freeze', reason: 'interface', ts: new Date().toISOString() })}\n`);
-    }
-    return held;
-  };
-  const result = await startRun(opts); assert.equal(result.fired, false);
-  assert.equal(publications[0].released, false); assert.equal(publications[0].cancelled, true);
-  assert.equal(f.entries().at(-1).event, 'start-refused'); assert.equal(f.entries().some(e => e.event === 'run-started'), false);
-  assert.equal(existsSync(path.join(f.runRoot, 'member/run.json')), true);
-});
-
-test('publication refusal retains initialized run for the next eligible attempt', async t => {
-  const { f, opts, publications, calls } = await memberWorld(t), original = opts.member.launch;
-  opts.member.launch = info => { const held = original(info); writeFileSync(path.join(f.dir, 'STOP'), 'stop'); return held; };
-  assert.equal((await startRun(opts)).fired, false);
-  rmSync(path.join(f.dir, 'STOP')); opts.member.launch = original;
-  // stop-file is a normal end according to the existing playbook resolver.
-  const next = await queryProgram(f.id, { ...f.opts, write: true });
-  assert.equal(next.action, 'start'); assert.equal(next.run_id, 'member');
-  assert.equal((await startRun(opts)).fired, true);
-  assert.equal(calls.filter(c => Array.isArray(c) && c[1] === 'init').length, 1);
-  assert.equal(publications[1].released, true);
-  assert.equal(readLog(path.join(f.runRoot, 'member')).filter(e => e.event === 'run-init').length, 1);
-});
-
 test('launch lock waits for two minutes by default and never steals an existing lock', async t => {
-  const { f } = await memberWorld(t), release = acquireLaunchLock(f.runRoot);
-  assert.throws(() => acquireLaunchLock(f.runRoot, { retries: 1, delayMs: 1 }), /state lock busy.*inspect the writer/);
-  assert.ok(existsSync(path.join(f.runRoot, 'launch.lock'))); release();
-  acquireLaunchLock(f.runRoot)();
+  const runRoot = mkdtempSync(path.join(tmpdir(), 'chain-launch-lock-'));
+  t.after(() => rmSync(runRoot, { recursive: true, force: true }));
+  const release = acquireLaunchLock(runRoot);
+  assert.throws(() => acquireLaunchLock(runRoot, { retries: 1, delayMs: 1 }), /state lock busy.*inspect the writer/);
+  assert.ok(existsSync(path.join(runRoot, 'launch.lock'))); release();
+  acquireLaunchLock(runRoot)();
   const text = readFileSync(path.resolve('plugin/lib/launch-lock.mjs'), 'utf8'); assert.match(text, /retries: 4800, delayMs: 25/);
   assert.match(readFileSync(path.resolve('chain/launch-agent.sh'), 'utf8'), /launch-lock\.mjs/);
   assert.match(readFileSync(path.resolve('ops/agents.zsh'), 'utf8'), /launch-lock\.mjs.*--sync/);
 });
-
-test('program start records the exact primary preflight code and first unit before init', async t => {
-  const { f, opts, publications } = await memberWorld(t);
-  const fault = { code: 'fetch-failed', detail: 'network unavailable; original preflight fix' };
-  opts.member.check = () => ({ facts: { planPath: PLAN }, block: [fault], warn: [], drop: [] });
-  const r = await startRun(opts); assert.equal(r.fired, false);
-  const refusal = f.entries().at(-1); assert.equal(refusal.event, 'start-refused');
-  assert.equal(refusal.first_unit, 1); assert.equal(refusal.code, fault.code); assert.equal(refusal.detail, fault.detail);
-  assert.equal(publications.length, 0); assert.equal(existsSync(path.join(f.runRoot, 'member/run.json')), false);
-});
-
-test('program start preserves syncMain detail and prioritizes guard refusals over retryable blocks', async t => {
-  for (const source of ['sync', 'preflight']) {
-    const { f, opts } = await memberWorld(t), fault = { code: 'launch-failed', detail: 'BLOCKED: the dispatch guard refused; do not retry' };
-    const block = [{ code: 'fetch-failed', detail: 'network unavailable' }, fault];
-    if (source === 'sync') opts.sync = () => ({ block });
-    else opts.member.check = () => ({ facts: { planPath: PLAN }, block, warn: [], drop: [] });
-    await startRun(opts); const refusal = f.entries().at(-1);
-    assert.equal(refusal.code, fault.code); assert.equal(refusal.detail, fault.detail);
-  }
-});
-
-test('program start defers pending base CI while ordinary starts retain warn-only behavior', async t => {
-  const { f, opts } = await memberWorld(t), check = opts.member.check;
-  opts.member.check = () => ({ ...check(), warn: [{ code: 'base-pending', detail: 'base checks still running' }] });
-  assert.equal((await startRun(opts)).reason, 'base-pending'); assert.equal(f.entries().at(-1).code, 'base-pending');
-  const w = world(t, f => ({ ...f, baseCi: { status: 'pending', detail: 'base checks still running' } }));
-  assert.equal((await startRun({ planPath: PLAN, runId: 'demo', smoke: false, ...w.opts })).fired, true);
-});
-
-test('program start records yolo-limits as a plan fault', async t => {
-  const { f, opts } = await memberWorld(t), check = opts.member.check;
-  opts.member.check = () => { const v = check(); v.facts.authorisation.limits = ['unit cap too high']; return v; };
-  opts.yoloOf = () => ({ yolo: true });
-  assert.equal((await startRun(opts)).reason, 'yolo-limits');
-  assert.match(f.entries().at(-1).detail, /unit cap too high/);
-});
-
-
-test('member preflight keeps GPU warnings advisory when starting a lane', async t => {
-  const { f, opts, publications } = await memberWorld(t), check = opts.member.check;
-  opts.member.check = () => ({ ...check(), warn: [{ code: 'headroom-gpu', detail: 'GPU 100% utilised' }] });
-  assert.equal(await main([PLAN, 'member', '--program', f.id, '--first-unit', '1', '--yes-drops'], opts), 0);
-  assert.ok(publications.length > 0);
-});
-
 
 test("standalone supervisor tab and fallback command clear inherited scoping", async t => {
   for (const fallback of [false, true]) {

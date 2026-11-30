@@ -115,7 +115,6 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { Document, parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { chainSession } from '../chain/codex.mjs';
-import { programDir } from '../chain/program-paths.mjs';
 import { CONFIG_FILE, loadProject, mainCheckout, topLevel } from '../plugin/lib/config.mjs';
 import { createTextScanner } from '../plugin/lib/generality.mjs';
 import { operatorHelp } from '../lib/operator-help.mjs';
@@ -592,13 +591,9 @@ export function actualsOf({ runs, programs = null, run, unit, now = Date.now() }
   const minutes = start ? (Date.parse(end?.ts ?? new Date(now).toISOString()) - Date.parse(start.ts)) / 60_000 : NaN;
   if (Number.isFinite(minutes) && minutes >= 0) a.cycle_minutes = Math.round(minutes);
   if (positive(end?.ci_attempts)) a.ci_attempts = end.ci_attempts;
-  // the program's log, when the run is a member run and the log is on this machine; null says nothing is known
-  let program = null;
-  try {
-    if (programs && meta?.program) { const at = programDir(meta.program, programs); if (existsSync(join(at, 'log.jsonl'))) program = readLines(at); }
-  } catch { /* not a program id: none to read */ }
-  const programKnown = program !== null;
-  program ??= [];
+  // Programs are retired; historical program logs are no longer queried.
+  const program = [];
+  const programKnown = false;
   // the program's health lines for this run concern the unit open at its ending: the one the health line names as
   // the lane's restart unit, or the last unit the run started
   const lastStarted = log.findLast((e) => e?.event === 'unit-start' && positive(e.unit))?.unit;

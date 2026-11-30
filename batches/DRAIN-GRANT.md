@@ -10,7 +10,7 @@ drain's `drain.json`, copies it beside that file as `authorisation.md`, and refu
 operator's words for this grant, on these terms and no wider ones:
 
 - unattended drain launches on Orbit's backlog only;
-- at most 2 workers;
+- at most 6 workers (widened from 2 on 2026-11-30 by operator approval: "increase to 6 since we have removed so much memory waste ... Its a cap obviously, and so we need to trust that the drain will be designed not to cause clashes or races.");
 - the standing grant's terms per task;
 - no `--hard` default.
 
@@ -19,9 +19,9 @@ operator's words for this grant, on these terms and no wider ones:
 - Launch `orbit dispatch <id> --headless` for the tasks in its scope, on this repository's backlog (`backlog/`)
   and no other: the members of the initiative named on the command line, and the tasks its own agents minted
   (origin `{ by: agent, via: drain, drain: <id> }`).
-- Run at most 2 workers at once. `drain.grant.terms.atMost.workers` in `.orbit/config.json` pins that number, and
+- Run at most 6 workers at once. `drain.grant.terms.atMost.workers` in `.orbit/config.json` pins that number, and
   `orbit drain --workers <n>` above it refuses. A wider drain needs the operator's dated words in this file,
-  quoted, as the program grant's widenings are (batches/PROGRAM-GRANT.md).
+  quoted.
 - Give each task it dispatches these terms: the task's agent opens its pull request, closes its task in that pull
   request, and routes what it could not finish to the operator. Its landing follows `landing.authority` in
   `.orbit/config.json`, read by the drain at each launch and written into the task's note (docs/DRAIN.md):

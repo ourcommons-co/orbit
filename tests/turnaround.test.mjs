@@ -80,16 +80,16 @@ test('offline command reads phase and sub-mark seconds, rounds means and separat
   assert.deepEqual(result.units.map(r => [r.unit, r.next_unit, r.pr]), [[1, 2, 477], [2, 3, 478], [3, null, 479]]);
   assert.deepEqual(result.units[0].seconds, {
     A: 65, B: 43, C: 31, D: 53, total: 192, end_to_handover: 10, handover_to_usage: 7,
-    usage_to_accepted: 11, accepted_to_launch: 15, start_to_ack: 2, ack_to_backlog: 50, backlog_to_unit: 1,
+    usage_to_accepted: 'unknown', accepted_to_launch: 'unknown', start_to_ack: 2, ack_to_backlog: 50, backlog_to_unit: 1,
     end_to_run_ended: 'unknown',
   });
-  assert.equal(result.units[1].seconds.usage_to_accepted, 7, 'use whole-second marks, as the baseline table does');
-  assert.equal(result.units[1].seconds.accepted_to_launch, 12);
-  assert.equal(result.units[0].marks.unit_accepted, ts('11:43:52.331'), 'preserve source timestamp precision');
+  assert.equal(result.units[1].seconds.usage_to_accepted, 'unknown');
+  assert.equal(result.units[1].seconds.accepted_to_launch, 'unknown');
+  assert.equal(result.units[0].marks.unit_accepted, 'unknown');
   assert.equal(result.units[0].marks.handover_complete, ts('11:44:40'));
   assert.equal(result.units[2].seconds.A, 110);
   assert.equal(result.units[2].seconds.B, 'unknown');
-  assert.equal(result.units[2].seconds.end_to_run_ended, 57);
+  assert.equal(result.units[2].seconds.end_to_run_ended, 'unknown');
   assert.equal(result.means.A, 111, 'last row does not enter transition means');
   assert.equal(result.means.B, 52);
   assert.equal(result.means.C, 29);
@@ -218,7 +218,7 @@ test('usage follows the outgoing session when its monitor names an earlier launc
   const result = p.run(['--json']);
   assert.equal(result.units[1].marks.agent_usage, ts('12:03:03'));
   assert.equal(result.units[1].seconds.handover_to_usage, 12);
-  assert.equal(result.units[1].seconds.usage_to_accepted, 7);
+  assert.equal(result.units[1].seconds.usage_to_accepted, 'unknown');
 });
 
 test('a later rerun cannot hide the historical successful attempt before unit-end', t => {

@@ -4,7 +4,7 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ansiPattern, ansiTokens, paint, reset } from './style.mjs';
+import { ansiPattern, ansiPrefix, ansiTokens, paint, reset } from './style.mjs';
 import { shellWord } from './change_probe.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
@@ -33,9 +33,41 @@ function page(state) {
     output: `${reset}${styles}${lines.slice(offset, end).join('\n')}${reset}${indicator}\n` };
 }
 
+function cutWord(word, n, visibleWidth) {
+  let head = '', w = 0, i = 0;
+  const toks = word.match(ansiTokens) ?? [];
+  for (; i < toks.length; i++) {
+    if (!toks[i].startsWith(ansiPrefix)) { if (w + visibleWidth(toks[i]) > n) break; w += visibleWidth(toks[i]); }
+    head += toks[i];
+  }
+  return [head.includes(ansiPrefix) ? `${head}${reset}` : head, toks.slice(i).join('')];
+}
+
+export function wrapLine(text, width, { indent = 0, hang = indent, visibleWidth } = {}) {
+  const most = Math.max(0, width - 20), first = Math.min(indent, most), next = Math.min(Math.max(hang, first), Math.max(first, most));
+  const lines = [];
+  let line = ' '.repeat(first), used = first, gap = '', empty = true;
+  const breakLine = () => { lines.push(line); line = ' '.repeat(next); used = next; gap = ''; empty = true; };
+  for (const tok of text.split(/( +)/)) {
+    if (!tok) continue;
+    if (tok.startsWith(' ')) { gap = tok; continue; }
+    let word = tok;
+    if (!empty && used + gap.length + visibleWidth(word) > width) breakLine();
+    while (empty && used + visibleWidth(word) > width) {
+      const [head, tail] = cutWord(word, width - used, visibleWidth);
+      if (!visibleWidth(head) || !tail) break;
+      line += head; breakLine(); word = tail;
+    }
+    if (!empty) { line += gap; used += gap.length; }
+    line += word; used += visibleWidth(word); gap = ''; empty = false;
+  }
+  lines.push(line);
+  return lines;
+}
+
 export async function wrapViewportLines(text, width) {
   if (!Number.isInteger(width) || width < 1) return text.replace(/\n$/, '').split('\n');
-  const [{ wrapLine }, { visibleWidth }] = await Promise.all([import('./program_watch.mjs'), import('./clean_view.mjs')]);
+  const { visibleWidth } = await import('./clean_view.mjs');
   return text.replace(/\n$/, '').split('\n').flatMap(line => {
     if (visibleWidth(line) <= width) return [line];
     const indent = line.replace(ansiPattern, '').match(/^ */)[0].length;
@@ -44,7 +76,7 @@ export async function wrapViewportLines(text, width) {
       if (token === ' ' && remaining > 0) { remaining--; return ''; }
       return token;
     });
-    return wrapLine(unindented, width, { indent });
+    return wrapLine(unindented, width, { indent, visibleWidth });
   });
 }
 

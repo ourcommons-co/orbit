@@ -3,9 +3,8 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { mainCheckout, programsDir, programDir } from './program-paths.mjs';
 import { containedPath, runPath } from '../plugin/lib/paths.mjs';
-import { mainCheckout as checkoutOf, topLevel } from '../plugin/lib/config.mjs';
+import { mainCheckout, topLevel } from '../plugin/lib/config.mjs';
 
 function lines(file) {
   try { return readFileSync(file, 'utf8').split('\n').filter(line => line.trim()).map(line => JSON.parse(line)); }
@@ -77,7 +76,7 @@ function report({ since }) {
       if (['agent-launched', 'unit-start', 'unit-end'].includes(e.event) && Number.isInteger(e.unit)) currentUnit = e.unit;
       return e.event === 'supervisor-stop' ? { ...e, event: 'stop', unit: currentUnit } : e;
     });
-    const program = run.program ? lines(path.join(programDir(run.program, programsDir(root)), 'log.jsonl')) : [];
+    const program = [];
     const units = [...new Set(entries.filter(e => ['unit-end', 'stop'].includes(e.event) && Number.isInteger(e.unit) && e.unit > 0).map(e => e.unit))];
     for (const unit of units.sort((a, b) => a - b)) {
       const endAt = entries.findLastIndex(e => e.event === 'unit-end' && e.unit === unit), end = entries[endAt];
@@ -114,7 +113,7 @@ function report({ since }) {
         routes: matchingEnd?.routed?.length ?? 0, reason: outcome === 'stopped' ? stop.reason : null });
     }
   }
-  const main = process.env.ORBIT_STATE_DIR ? null : checkoutOf(root);   // null outside git: no drains to read
+  const main = process.env.ORBIT_STATE_DIR ? null : mainCheckout(root);   // null outside git: no drains to read
   const state = process.env.ORBIT_STATE_DIR ?? (main && path.join(main, '.orbit'));
   return { drains: state ? drainOutcomes(state, since) : [], versions: [...versions.values()].map(group => ({ ...group, unit_count: group.units.length,
     accepted: group.units.filter(u => u.outcome === 'accepted').length,

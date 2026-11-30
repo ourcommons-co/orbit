@@ -16,7 +16,7 @@ import { loadProject, topLevel } from '../plugin/lib/config.mjs';
 export const MATRIX_JOB = 'ci-ok';
 // These tests read task paths from docs, research fixtures or repository discovery, beyond literal ids in tests/.
 export const BACKLOG_INTEGRITY_TESTS = [
-  'tests/program-spec.test.mjs', 'tests/program-pm-practice.test.mjs', 'tests/operator-docs.test.mjs',
+  'tests/operator-docs.test.mjs',
   'tests/static-safety.test.mjs',
 ];
 export const DEFAULT_BOUND_MINUTES = 35, DEFAULT_DEPTH = 3;

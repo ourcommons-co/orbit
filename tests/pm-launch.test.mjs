@@ -45,6 +45,7 @@ test('buildPmLaunch configures Claude, Codex, and Antigravity with no yolo bypas
   const claude = buildPmLaunch({ ...common, provider: 'claude', model: 'opus' });
   assert.equal(claude.command, 'claude');
   assert.equal(claude.env.ORBIT_SESSION_ROLE, 'pm');
+  assert.equal(claude.env.ORBIT_PM_PROVIDER, 'claude');
   assert.equal(claude.env.ORBIT_INTERACTIVE_NO_YOLO, '1');
   assert.equal(claude.env.ORBIT_PM_START_SHA, 'abc1234');
   assert.ok(!claude.args.includes('--dangerously-skip-permissions'), 'never pass yolo bypass');

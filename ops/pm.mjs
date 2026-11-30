@@ -70,6 +70,7 @@ export function buildPmLaunch({
   const title = `🧭 PM · ${projectName}`;
   const launchEnv = {
     ORBIT_SESSION_ROLE: 'pm',
+    ORBIT_PM_PROVIDER: provider,
     ORBIT_INTERACTIVE_NO_YOLO: '1',
     ORBIT_MAIN: main,
     ORBIT_BASE: base,

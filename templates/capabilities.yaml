@@ -10,7 +10,7 @@ capabilities:
   gh-api: { provided_by: machine, text: Reaches GitHub through an authenticated gh }
   shell-zsh: { provided_by: machine, text: Runs zsh for the shell layer's own code }
   macos-only: { provided_by: machine, text: Can only be proved on macOS }
-  design-map: { provided_by: machine, text: Searches the installed design and project maps }
+  design-map: { provided_by: machine, text: Retired design-map lookup (kept for historical task specs) }
   browser: { provided_by: route, text: Drives a real browser in the session }
   plugin-hooks: { provided_by: route, text: Holds Orbit's rules through the Claude plugin's hooks in the session }
   session-resume: { provided_by: route, text: Resumes the session to answer a question }

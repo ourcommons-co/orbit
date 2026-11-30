@@ -128,15 +128,6 @@ test('AC1 a project with no backlog and no design map teaches from docs, layout 
   assert.deepEqual([...new Set(files.map(r => r.kind))], ['docs']);
 });
 
-test('AC1 the design-map line appears only when ctx carries one, with the record-entry and principle rules', t => {
-  const f = scratch(t);
-  const line = 'Design map: /maps/design; project map: /maps/project; search: orbit design-map search --map all <terms>.';
-  const withMap = renderAristotleBrief({ dir: f.dir, project: f.project, main: f.main, designMap: line });
-  has(withMap, line, "1. The design map's entries that cite this project's own record (a repository path or a task id): this repository's recorded reason", 'give the record the entry cites as well as the entry code', "3. The map's book and RFC entries, as general principles only, never as this repository's reason");
-  const without = renderAristotleBrief({ dir: f.dir, project: f.project, main: f.main });
-  lacks(without, 'Design map:', "design map's entries that cite");
-});
-
 test('AC1 the brief names the unlanded sources and forbids entering another worktree', t => {
   const f = scratch(t);
   const brief = renderAristotleBrief({ dir: f.dir, project: f.project, main: f.main });

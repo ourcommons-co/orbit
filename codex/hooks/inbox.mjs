@@ -13,7 +13,7 @@ try {
   try { payload = JSON.parse(readFileSync(0, 'utf8') || 'null'); } catch { process.exit(0); }
   if (!payload) process.exit(0);
   if (isPm) {
-    const pmPath = fileURLToPath(new URL('../../ops/pm_mint.mjs', import.meta.url));
+    const pmPath = fileURLToPath(new URL('../../lib/pm-notices.mjs', import.meta.url));
     if (!existsSync(pmPath)) process.exit(0);
     const { consumePmNotices, formatPmNotices } = await import(pathToFileURL(pmPath).href);
     const notices = consumePmNotices(process.env.ORBIT_MAIN, { session: payload?.session_id || 'pm-codex' });

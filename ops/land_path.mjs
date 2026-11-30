@@ -35,7 +35,7 @@
 // Test knob, read from the environment: ORBIT_LAND_PLATFORM (process.platform), where the oracle's reruns count as running.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeAtomic } from '../plugin/lib/state.mjs';
@@ -280,9 +280,18 @@ export function rerunFiles(ctx, sha, files, budgetMs = RERUN_MS) {
   let dir = null;
   try {
     dir = checkout(ctx, sha);
-    if (existsSync(join(dir, 'package-lock.json'))) {
-      const npm = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: dir, env, encoding: 'utf8', timeout: budgetMs });
-      if (npm.status !== 0) return { error: `npm ci on ${sha}: ${lastLine(npm.stderr) || npm.error?.message || `exited ${npm.status}`}` };
+    const lock = join(dir, 'package-lock.json');
+    if (existsSync(lock)) {
+      const mainModules = join(ctx.main, 'node_modules');
+      const mainLock = join(ctx.main, 'package-lock.json');
+      const sameLock = existsSync(mainModules) && existsSync(mainLock)
+        && readFileSync(lock).equals(readFileSync(mainLock));
+      if (sameLock) {
+        symlinkSync(mainModules, join(dir, 'node_modules'), 'dir');
+      } else {
+        const npm = spawnSync('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund'], { cwd: dir, env, encoding: 'utf8', timeout: budgetMs });
+        if (npm.status !== 0) return { error: `npm ci on ${sha}: ${lastLine(npm.stderr) || npm.error?.message || `exited ${npm.status}`}` };
+      }
     }
     const failing = [];
     for (const file of files) {
@@ -301,18 +310,24 @@ export function rerunFiles(ctx, sha, files, budgetMs = RERUN_MS) {
 
 /**
  * Which pull request made the files red: the first prefix of the batch where one of them fails, the merge before it having
- * passed. Null when a rerun failed, since then nothing is confirmed. A batch of one is confirmed by base and tip alone.
+ * passed. Binary search over [0, merges.length - 2] (tip at merges.length - 1 is already known red). Null when a rerun
+ * failed, since then nothing is confirmed. A batch of one is confirmed by base and tip alone.
  */
-function bisect(ctx, record, files) {
+export function bisect(ctx, record, files, { rerun = rerunFiles } = {}) {
   const merges = must(ctx.git(['rev-list', '--first-parent', '--reverse', `${record.base_sha}..${record.tip_sha}`]), 'read the prefixes').split('\n').filter(Boolean);
   if (merges.length !== record.prs.length) return null;
-  for (let i = 0; i < merges.length - 1; i++) {
-    const r = rerunFiles(ctx, merges[i], files);
+  let lo = 0, hi = merges.length - 1, failingAtHi = files;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const r = rerun(ctx, merges[mid], files);
     ctx.renew();
     if (r.error) return null;
-    if (r.failing.length) return { pr: record.prs[i], prefix_sha: merges[i], files: r.failing };
+    if (r.failing.length) { hi = mid; failingAtHi = r.failing; }
+    else lo = mid + 1;
   }
-  return { pr: record.prs.at(-1), prefix_sha: record.tip_sha, files };
+  return hi === merges.length - 1
+    ? { pr: record.prs.at(-1), prefix_sha: record.tip_sha, files }
+    : { pr: record.prs[hi], prefix_sha: merges[hi], files: failingAtHi };
 }
 
 const tell = (record, reason, line, extra = {}) => ({ state: record.state, batch: record.id, tip_sha: record.tip_sha, base_sha: record.base_sha, prs: record.prs.map((p) => p.number), run_id: record.run_id, reason, line, ...extra });
@@ -515,9 +530,9 @@ const pausedComment = (governor) => [
  * once. pause.json carries the pause from tick to tick and to `orbit land status`; the first tick that is not paused
  * removes it. A comment that fails is reported and left for the next tick; the pause stands either way.
  */
-function spendingPause(ctx) {
+function spendingPause(ctx, judged = triage(readPulls(ctx), { trusted: true })) {
   const governor = ctx.governor;
-  const ready = triage(readPulls(ctx), { trusted: true }).ready.map((c) => c.number);
+  const ready = judged.ready.map((c) => c.number);
   const before = readPause(ctx);
   const pause = { since: before?.since ?? iso(), reason: governor.reason, net: governor.net, budget: governor.budget, pct: governor.pct, blocked: governor.blocked, ready, told: before?.told ?? [] };
   const write = () => writeAtomic(join(ctx.dir, PAUSE_FILE), `${JSON.stringify(pause, null, 2)}\n`);
@@ -692,11 +707,25 @@ export function landTick(ctx, now = Date.now()) {
   if (!baseNow) throw new Error(`origin has no branch ${ctx.base}`);
   const held = records.find((r) => r.state === 'held' && r.base_sha === baseNow);
   if (held) return stillHeld(ctx, held);
+  // Check ready pull requests before querying base workflow runs: an idle queue needs no runsOn API call.
+  const judged = triage(readPulls(ctx), { trusted: true });
+  if (!judged.ready.length) {
+    if (!ctx.governor?.held) rmSync(join(ctx.dir, PAUSE_FILE), { force: true });
+    writeAtomic(join(ctx.dir, SEEN_FILE), '{}\n');
+    const first = records.find((r) => r.state === 'rebuild' && r.unhold?.with && !r.unhold.used);
+    if (first) {
+      Object.assign(first.unhold, { used: true, outcome: 'not-ready' });
+      save(ctx, first);
+      ctx.log?.('unhold-first', { batch: first.id, number: first.unhold.with.number, outcome: 'not-ready' });
+    }
+    handBack(ctx, null, judged.dropped);
+    return { ready: [], dropped: judged.dropped, skipped: judged.skipped, reason: 'nothing-ready', state: 'idle', line: 'nothing ready' };
+  }
   const baseRuns = runsOn(ctx, ctx.base);
   const pause = redBase(ctx, baseRuns);
   if (pause.paused) return { state: 'paused', reason: pause.reason, run_id: pause.run_id, line: `paused: ${ctx.base}'s last judged run, ${pause.run_id}, is red` };
 
-  if (ctx.governor?.held) return spendingPause(ctx);
+  if (ctx.governor?.held) return spendingPause(ctx, judged);
   rmSync(join(ctx.dir, PAUSE_FILE), { force: true });
   // landing.direct: when-idle. Idle also means the base's newest run is done, so a direct landing never meets a run in flight.
   const direct = ctx.project?.landing?.direct === 'when-idle';
@@ -707,7 +736,6 @@ export function landTick(ctx, now = Date.now()) {
   const batchCtx = { ...ctx, size: first ? 1 : ctx.size, direct };
   const evictedHeads = new Set(records.flatMap((r) => (r.evicted ?? []).map((e) => e.head_sha)));
   const refusedHeads = new Set(records.filter((r) => r.state === 'refused').map((r) => r.prs[0].head_sha));
-  const judged = triage(readPulls(ctx), { trusted: true });
   // The settle: a head goes only when the tick before saw it ready too. Counted from the first sight, so it costs a pull
   // request one tick once, and nothing after a rebuild; the file is this tick's sight, for the next.
   const seenBefore = readSeen(ctx);

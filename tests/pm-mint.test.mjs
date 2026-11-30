@@ -154,3 +154,71 @@ test('appendPmNotice formats failed jobs clearly', (t) => {
   assert.equal(existsSync(join(mintsRoot(main, env), 'notices.jsonl')), true);
   assert.ok(readFileSync(join(mintsRoot(main, env), 'notices.jsonl'), 'utf8').includes('Broken task'));
 });
+
+test('pm-mint batch --plan supports spec + acceptance_criteria (under requireSpec) and existing initiative.members', async (t) => {
+  const { main } = makeMintRepo(t);
+  // Enable specBlock: starter + requireSpec: true as Orbit itself configures, and seed two existing tasks
+  const cfgPath = join(main, '.orbit', 'config.json');
+  const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+  cfg.backlog.specBlock = 'starter';
+  cfg.backlog.requireSpec = true;
+  writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));
+  const seedTask = (id, title) => writeFileSync(join(main, 'backlog', `${id.toLowerCase()}.md`),
+    `---\nid: ${id}\ntitle: ${title}\nstatus: TODO\nowner: agent\nstream: implement\npoints: 1\ndepends_on: []\nblocked_reason: null\ncreated: 2026-11-30\n---\n\nSeeded existing task.\n`);
+  seedTask('T-EXISTING1234', 'Existing task one');
+  seedTask('BF-EXISTING5678', 'Existing task two');
+  assert.equal(spawnExited('git', ['-C', main, 'add', '.orbit/config.json', 'backlog/'], { encoding: 'utf8' }).status, 0);
+  assert.equal(spawnExited('git', ['-C', main, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost.invalid', 'commit', '-m', 'requireSpec'], { encoding: 'utf8' }).status, 0);
+  assert.equal(spawnExited('git', ['-C', main, 'push', 'origin', 'main'], { encoding: 'utf8' }).status, 0);
+
+  const env = hermeticEnv({ ORBIT_STATE_DIR: join(main, '.orbit') });
+  // 1. New feature task with full spec + real acceptance_criteria passes lint & readiness under requireSpec: true
+  const job1 = startMintJob({
+    cwd: main,
+    dryRun: true,
+    plan: {
+      initiative: { title: 'Feature drain', summary: 'Ship feature', members: ['T-EXISTING1234'] },
+      tasks: [{
+        key: 'feat',
+        title: 'Add typed feature',
+        type: 'NF',
+        kind: 'feature',
+        points: 2,
+        summary: 'Implements feature cleanly.',
+        spec: {
+          outputs: [{ kind: 'path', ref: 'ops/feat.mjs', ac: ['AC1', 'AC2'] }],
+          effects: { writes: ['ops/feat.mjs', 'tests/feat.test.mjs'], changes: ['cli-surface'] },
+          capabilities: { required: ['node-tests'], tier_hint: 'standard' },
+          consequence: 'low',
+          complexity: 'small',
+        },
+        acceptance_criteria: [
+          { id: 'AC1', covers: 'behaviour-test', text: 'Feature behaves as specified', check: { command: 'node --test tests/feat.test.mjs', expected_exit: 0 } },
+          { id: 'AC2', covers: 'docs-updated', text: 'Docs describe the feature', check: { command: 'node --test tests/operator-docs.test.mjs', expected_exit: 0 } },
+          { id: 'AC3', covers: 'suite-green', text: 'Affected tests stay green', check: { command: 'node --test tests/feat.test.mjs', expected_exit: 0 } },
+        ],
+      }],
+    },
+    env,
+    spawnMonitor: false,
+  });
+  const fin1 = await runMonitor(join(job1.dir, 'job.json'));
+  assert.equal(fin1.status, 'dry-run', fin1.error || '');
+  assert.equal(fin1.taskIds.length, 2);
+
+  // 2. Initiative wrapping ONLY existing backlog tasks (tasks: []) validates and lints cleanly
+  const job2 = startMintJob({
+    cwd: main,
+    dryRun: true,
+    plan: {
+      initiative: { title: 'Existing tasks drain', summary: 'Group existing backlog work', members: ['T-EXISTING1234', 'BF-EXISTING5678'] },
+      tasks: [],
+    },
+    env,
+    spawnMonitor: false,
+  });
+  const fin2 = await runMonitor(join(job2.dir, 'job.json'));
+  assert.equal(fin2.status, 'dry-run', fin2.error || '');
+  assert.equal(fin2.taskIds.length, 1);
+  assert.match(fin2.taskIds[0], /^EN-/);
+});

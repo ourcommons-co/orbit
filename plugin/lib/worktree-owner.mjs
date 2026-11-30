@@ -2,9 +2,7 @@
 // pid being the Claude process the session runs in. The same session id owns it from any process. Its successor
 // owns it too: a new session id in the same Claude process (/clear, resume), or any session once that process has
 // ended. A lock without a pid (an older lock, or
-// Codex's orbit:session=codex:<ms>, Mirror's orbit:session=mirror:<ms>, Antigravity's orbit:session=antigravity:<ms>) has no successor. A Codex session a launcher
-// enrolled with Morse holds its worktree as orbit:session=codex:<enrolled native id> (adoptReservation), so a transfer
-// finds its owner (lib/morse/transfer.mjs).
+// Codex's orbit:session=codex:<ms>, Mirror's orbit:session=mirror:<ms>, Antigravity's orbit:session=antigravity:<ms>) has no successor.
 // A launcher reserves a worktree for the session it starts (orbit:launch=<epoch ms>); that session claims it within
 // LAUNCH_WINDOW_MS. A lock with any other reason is foreign: neither refused nor claimed, and never handed out. Two
 // such reasons are Orbit's own: the brainstorm space's `ops brainstorm space` and a brainstorm's backlog worktree's
@@ -187,21 +185,6 @@ function current(tree) {
 }
 
 /**
- * Compare and lock: lock tree to `reason` only if its lock is still `expected` (null: unlocked), inside the
- * transition. True when it changed; false, with tree.locked updated, when another change got there first.
- */
-export function compareAndLock(tree, expected, reason) {
-  return withTransition(tree.path, () => {
-    const now = current(tree);
-    if (now === undefined) throw new Error(`${tree.path} is not a linked worktree`);
-    tree.locked = now;
-    if (now !== expected) return false;
-    lockTo(tree, reason);
-    return true;
-  });
-}
-
-/**
  * Compare and unlock: drop tree's lock only if it is still `expected`, inside the transition. True when it went; false,
  * with tree.locked updated, when it is another lock now (or the worktree is no longer registered: nothing to drop).
  */
@@ -321,33 +304,6 @@ export function operatorClaimIn(tree, path, current) {
   const reason = `${SESSION_PREFIX}${current.session}@${current.pid}`;
   if (tree.locked !== reason) lockTo(tree, reason);
   return { ok: true, message: `${path} claimed by session ${current.session} (pid ${current.pid})` };
-}
-
-/** The id a Morse-enrolled session's worktree lock names: a Codex session's is codex:<native id>, as its reservation's is. */
-export const enrolledLockId = (provider, native) => (provider === "codex" ? `codex:${native}` : String(native));
-
-const CODEX_RESERVATION = /^orbit:session=codex:\d+$/;
-
-/**
- * Move a Codex launch reservation (orbit:session=codex:<ms>, reserve --codex) to the session its launcher enrolled
- * (orbit:session=<id>, id from enrolledLockId), inside the transition: { ok, message }. A lock already naming it is
- * kept; any other lock (another session's, a launch, a transfer's, a foreign one) is left alone and refused.
- */
-export function adoptReservation(dir, id) {
-  if (!/^codex:[\w.:+-]{1,128}$/.test(id ?? "")) return { ok: false, message: `${id} cannot name a worktree lock` };
-  const main = mainCheckout(dir);
-  const first = main && treeAt(listTrees(main), dir);
-  if (!first || first.main) return { ok: false, message: `${dir} is not a linked worktree` };
-  const reason = `${SESSION_PREFIX}${id}`;
-  try {
-    return withTransition(first.path, () => {
-      const tree = treeAt(listTrees(main), dir);
-      if (tree?.locked === reason) return { ok: true, message: `${tree.path} is held by ${id}` };
-      if (!tree || !CODEX_RESERVATION.test(tree.locked ?? "")) return { ok: false, message: `${first.path} is locked (${tree?.locked ?? "unlocked"}): not a Codex reservation to hand to ${id}` };
-      lockTo(tree, reason);
-      return { ok: true, message: `${tree.path} is held by ${id}` };
-    });
-  } catch (e) { return { ok: false, message: `${first.path}: ${e.message}` }; }
 }
 
 export function reserve(dir, { now = Date.now(), takeover = false, codex = false, mirror = false, antigravity = false } = {}) {

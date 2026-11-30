@@ -48,7 +48,7 @@ function repeatedKeys(text) {
 
 test('R16: every tracked runtime file is covered by static ESM imports or review-coverage.json', () => {
   const tracked = new Set(execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean));
-  const files = [...discoveredFiles()].filter(file => RUNTIME.test(file)).sort();
+  const files = [...discoveredFiles()].filter(file => RUNTIME.test(file) && existsSync(join(root, file))).sort();
   const staticMap = staticImportCoverage(root);
   for (const file of files) {
     assert.ok(Object.hasOwn(inventory, file) || Object.hasOwn(staticMap, file),

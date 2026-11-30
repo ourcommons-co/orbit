@@ -65,8 +65,9 @@ test('history appends each poll/check, keeps null reasons and running unit IDs, 
   }), 0);
   const rows = readHistory({ file: f.file, at });
   assert.equal(rows.length, 3); assert.equal(rows[0].at, at - RETENTION_MS);
+  assert.deepEqual(rows[1].units[0].load, { memory_bytes: GB, cpu_cores: 1, processes: 1 });
   assert.deepEqual(rows[2].gpu, { value: null, reason: 'no GPU reader' });
-  assert.deepEqual(rows[2].units[0].load, { memory_bytes: GB, cpu_cores: 1, processes: 1 });
+  assert.deepEqual(rows[2].units, [], 'check mode skips readLoadState()');
   assert.deepEqual(errors, []); assert.deepEqual(treeDigest(f.root), before);
 });
 
@@ -187,18 +188,13 @@ test('read state tracks current session unit, excludes ended/dead agents, reads 
   assert.equal(state.programs.flatMap(p => p.stages.flatMap(s => s.lanes.flatMap(l => l.units))).length, 1);
 });
 
-test('program snapshots supply unstarted lanes, completed stages are excluded, expired HOLD is never removed', t => {
-  const f = fixture(t), dir = join(f.root, '.orbit/programs/fixture'); mkdirSync(dir, { recursive: true });
-  const lane = { plan: 'plans/example.md', plan_snapshot: f.plan };
-  writeFileSync(join(dir, 'program.json'), JSON.stringify({ snapshot: { limits: { lanes: 2 }, stages: [
-    { id: 'past', lanes: [lane] }, { id: 'next', lanes: [lane] },
-  ] } }));
-  writeFileSync(join(dir, 'authorisation.md'), 'approved');
-  writeFileSync(join(dir, 'log.jsonl'), JSON.stringify(f.event('stage-end', { stage: 'past', clean: true })) + '\n');
+test('expired HOLD is never removed when reading load state', t => {
+  const f = fixture(t);
+  f.run('live', [f.event('supervisor-start')]);
   mkdirSync(join(f.root, '.orbit/chain'), { recursive: true });
   writeFileSync(join(f.root, '.orbit/chain/HOLD'), JSON.stringify({ until: new Date(at - 1000).toISOString() }));
   const before = treeDigest(f.root), state = f.state();
-  assert.deepEqual(state.errors, []); assert.equal(state.programs[0].stages.length, 1);
+  assert.deepEqual(state.errors, []);
   assert.equal(state.programs[0].stages[0].lanes[0].units[0].kind, 'feature');
   assert.equal(state.programs[0].stages[0].lanes[0].blocked, false);
   assert.deepEqual(treeDigest(f.root), before);
@@ -291,7 +287,7 @@ test('CPU forecast preserves overload beyond zero idle when a tracked unit finis
 
 test('a failed process-tree reader still records the machine sample with its null reason', async () => {
   let sample;
-  await main(['check'], { state: () => ({ programs: [], units: [unit('live', 'feature', { pid: 42 })], errors: [] }),
+  await main(['--pane'], { state: () => ({ programs: [], units: [unit('live', 'feature', { pid: 42 })], errors: [] }),
     read: async () => machine(), processLoads: () => { throw new Error('unavailable'); },
     record: s => { sample = s; return [s]; }, out: () => {} });
   assert.deepEqual(sample.gpu, machine().gpu);
@@ -307,12 +303,12 @@ test('a dead supervisor cannot forecast new dispatches, but a live worker still 
   assert.equal(state.programs[0].stages[0].lanes[0].blocked, true);
 });
 
-test('a corrupt member program never hides its still-running worker', t => {
+test('a live standalone run still contributes load even if a retired program directory is corrupt', t => {
   const f = fixture(t), e = f.event, dir = join(f.root, '.orbit/programs/broken'); mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'program.json'), '{unfinished');
   f.run('member', [e('supervisor-start'), e('agent-launched', { pid: 42, unit: 1 })], { program: 'broken' });
   const state = f.state();
-  assert.equal(state.units.length, 1); assert.equal(state.errors.length, 1);
+  assert.equal(state.units.length, 1);
   assert.deepEqual(forecast(history(), state.programs).slots[0].units, [state.units[0].id]);
 });
 

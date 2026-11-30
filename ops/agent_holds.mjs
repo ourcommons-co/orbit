@@ -130,26 +130,31 @@ export function liveProcs(env) {
   const agents = procs.filter((p) => agentTool(p.args) || isCodexDaemon(p.args));
   const kids = childMap(procs);
   const want = new Set(agents.map((a) => a.pid));
+  const codexPids = new Set(agents.filter((a) => agentTool(a.args) === 'codex' || isCodexDaemon(a.args)).map((a) => a.pid));
   for (const a of agents) if (!CLAUDE_DAEMON.test(a.args.trim())) for (const d of descendants(kids, a.pid)) want.add(d);
   if (want.size) {
-    const probe = spawnSync('lsof', ['-p', [...want].join(','), '-F', 'pfn'], { encoding: 'utf8', env: { ...env, LC_ALL: LSOF_LOCALE }, maxBuffer: 64 << 20 });
-    // No rows at all is what lsof prints when every pid asked for has exited since ps; the per-process check
-    // below still refuses any of them that is alive.
-    // Silent exit 1 also occurs with surviving rows when only some pids exited; check missing pids below.
-    if (probe.error || (probe.status !== 0 && !(probe.status === 1 && !probe.stderr))) {
-      throw new Error('cannot inspect agent folders; cleanup refused');
-    }
-    const out = probe.stdout;
     const byPid = new Map(procs.map((p) => [p.pid, p]));
-    let cur = null, fd = '';
-    for (const l of out.split('\n')) {
-      if (l[0] === 'p') { cur = byPid.get(Number(l.slice(1))); fd = ''; }
-      else if (l[0] === 'f') fd = l.slice(1);
-      else if (l[0] === 'n' && cur) {
-        if (fd === 'cwd') cur.cwd = l.slice(1);
-        else if (/\/rollout-[^/]*\.jsonl$/.test(l)) (cur.files ??= []).push(l.slice(1));
+    const cwdOnlyPids = [...want].filter((pid) => !codexPids.has(pid));
+    const runLsof = (lsofArgs) => {
+      const probe = spawnSync('lsof', lsofArgs, { encoding: 'utf8', env: { ...env, LC_ALL: LSOF_LOCALE }, maxBuffer: 64 << 20 });
+      // No rows at all is what lsof prints when every pid asked for has exited since ps; the per-process check
+      // below still refuses any of them that is alive.
+      // Silent exit 1 also occurs with surviving rows when only some pids exited; check missing pids below.
+      if (probe.error || (probe.status !== 0 && !(probe.status === 1 && !probe.stderr))) {
+        throw new Error('cannot inspect agent folders; cleanup refused');
       }
-    }
+      let cur = null, fd = '';
+      for (const l of probe.stdout.split('\n')) {
+        if (l[0] === 'p') { cur = byPid.get(Number(l.slice(1))); fd = ''; }
+        else if (l[0] === 'f') fd = l.slice(1);
+        else if (l[0] === 'n' && cur) {
+          if (fd === 'cwd') cur.cwd = l.slice(1);
+          else if (/\/rollout-[^/]*\.jsonl$/.test(l)) (cur.files ??= []).push(l.slice(1));
+        }
+      }
+    };
+    if (codexPids.size) runLsof(['-n', '-P', '-p', [...codexPids].join(','), '-F', 'pfn']);
+    if (cwdOnlyPids.length) runLsof(['-n', '-P', '-a', '-d', 'cwd', '-p', cwdOnlyPids.join(','), '-F', 'pfn']);
   }
   const unread = [];
   for (const p of procs.filter(p => want.has(p.pid))) {
@@ -198,7 +203,7 @@ export function roots({ env = process.env } = {}) {
   const procs = psProcs(env).filter((p) => processLayer(p.args));
   const missing = procs.filter((p) => !p.cwd);
   if (missing.length) {
-    const probe = spawnSync('lsof', ['-a', '-d', 'cwd', '-p', missing.map((p) => p.pid).join(','), '-F', 'pn'], { encoding: 'utf8', env: { ...env, LC_ALL: LSOF_LOCALE } });
+    const probe = spawnSync('lsof', ['-n', '-P', '-a', '-d', 'cwd', '-p', missing.map((p) => p.pid).join(','), '-F', 'pn'], { encoding: 'utf8', env: { ...env, LC_ALL: LSOF_LOCALE } });
     const byPid = new Map(missing.map((p) => [p.pid, p]));
     let cur = null;
     for (const l of String(probe.stdout ?? '').split('\n')) {
@@ -456,6 +461,42 @@ export function observeTurn(state, row, provider) {
   if (boundary) state.turnAt = epochOf(row.timestamp);
 }
 
+/** Single-pass scan of a Claude transcript: computes turn timing and non-refused touches with one JSON.parse per line. */
+export function claudeTranscriptScan(text, via = '') {
+  const timing = { turnAt: 0, turnError: false };
+  const refused = new Set();
+  const pending = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    let d;
+    try { d = JSON.parse(line); } catch { timing.turnError = true; continue; }
+    observeTurn(timing, d, 'claude');
+    const content = Array.isArray(d?.message?.content) ? d.message.content : null;
+    if (!content) continue;
+    let calls = null;
+    for (const b of content) {
+      if (b?.type === 'tool_result' && b.is_error === true) {
+        const body = typeof b.content === 'string' ? b.content : (Array.isArray(b.content) ? b.content : []).map((c) => c?.text ?? '').join('');
+        if (NEVER_RAN.some((re) => re.test(body))) refused.add(b.tool_use_id);
+      } else if (b?.type === 'tool_use') {
+        (calls ??= []).push(b);
+      }
+    }
+    if (calls) pending.push({ cwd: d.cwd, at: epochOf(d.timestamp), calls });
+  }
+  const touches = [];
+  for (const row of pending) {
+    const calls = row.calls.filter((b) => !refused.has(b.id));
+    if (calls.length && row.cwd) touches.push({ path: row.cwd, how: 'cwd', at: row.at, via });
+    for (const b of calls) {
+      const inp = b.input ?? {};
+      if (EDIT_TOOLS.has(b.name)) for (const p of [inp.file_path, inp.notebook_path]) if (p) touches.push({ path: p, how: 'edit', at: row.at, via });
+      if (b.name === 'Bash' && inp.command) for (const p of commandPaths(inp.command)) touches.push({ path: p, how: 'cd', at: row.at, via });
+    }
+  }
+  return { timing, touches };
+}
+
 function transcriptTurn(text, provider) {
   const state = { turnAt: 0, turnError: false };
   for (const line of text.split('\n')) {
@@ -634,8 +675,9 @@ export function collect({ worktrees, main, env = process.env, processes = null, 
         const text = readSource('Claude transcript', `${base}.jsonl`, transcripts ? path => transcripts.read(path, 'claude') : readText, ['ENOENT', 'ENOTDIR']);
         if (text === null) continue;
         if (transcripts) { a.model = text.model; a.sourceRevision = text.revision; a.sourceError = text.error; if (text.error) a.status = ''; }
-        const timing = transcripts ? text : transcriptTurn(text, 'claude');
-        for (const t of transcripts ? text.touches : claudeTouches(text)) {
+        const scanned = transcripts ? null : claudeTranscriptScan(text);
+        const timing = transcripts ? text : scanned.timing;
+        for (const t of transcripts ? text.touches : scanned.touches) {
           if (touchIsCurrent(t, timing, now)) hold(key, t);
         }
         for (const f of (readSource('Claude sub-agents', join(base, 'subagents'), readdirSync) ?? []).filter((n) => n.endsWith('.jsonl'))) {
@@ -643,8 +685,9 @@ export function collect({ worktrees, main, env = process.env, processes = null, 
           const via = meta?.description || meta?.agentType || 'sub-agent';
           const sub = readSource('Claude sub-agent transcript', join(base, 'subagents', f), transcripts ? path => transcripts.read(path, 'claude', via) : readText);
           if (sub !== null) {
-            const timing = transcripts ? sub : transcriptTurn(sub, 'claude');
-            for (const t of transcripts ? sub.touches : claudeTouches(sub, via)) {
+            const subScanned = transcripts ? null : claudeTranscriptScan(sub, via);
+            const timing = transcripts ? sub : subScanned.timing;
+            for (const t of transcripts ? sub.touches : subScanned.touches) {
               if (touchIsCurrent(t, timing, now)) hold(key, t);
             }
           }

@@ -1,28 +1,36 @@
 #!/usr/bin/env node
 // Read-only status. Never fetch, reconcile, cache, lock, or initialise state.
-import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { execFile } from 'node:child_process';
+import { accessSync, constants as fsConstants, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
-import { loadProject, mainCheckout, projects, topLevel, readConfig } from '../plugin/lib/config.mjs';
+import { parseArgs, promisify } from 'node:util';
+import { loadProject, mainCheckout, topLevel, readConfig } from '../plugin/lib/config.mjs';
 import { landerState } from '../plugin/lib/lander-state.mjs';
 import { pullRequests, liveRuns, strandedTasks, renderStatus, routerStatus } from '../lib/status.mjs';
 import { readActivationRecord } from '../lib/router/activation.mjs';
 import { readHealthScorecard, stateDirOf } from './health_scorecard.mjs';
 import { toolsState } from './systems_state.mjs';
 
+const execFileAsync = promisify(execFile);
 const unavailable = error => ({ unavailable: error.message || String(error) });
 const attempt = fn => { try { return fn(); } catch (error) { return unavailable(error); } };
+const attemptAsync = async fn => { try { return await fn(); } catch (error) { return unavailable(error); } };
 
-function readPrs(root) {
+async function runAsync(cmd, args, opts = {}) {
+  try {
+    const { stdout } = await execFileAsync(cmd, args, { encoding: 'utf8', timeout: 20_000, maxBuffer: 16 * 1024 * 1024, ...opts });
+    return { status: 0, stdout, stderr: '' };
+  } catch (error) {
+    return { status: typeof error.code === 'number' ? error.code : 1, stdout: error.stdout ?? '', stderr: error.stderr ?? '', error };
+  }
+}
+
+async function readPrs(root) {
   const limit = 1000;
-  const r = spawnSync('gh', ['pr', 'list', '--state', 'open', '--author', '@me', '--limit', String(limit),
-    '--json', 'number,title,headRefName,statusCheckRollup'], {
-    cwd: root, encoding: 'utf8', timeout: 20_000, maxBuffer: 16 * 1024 * 1024,
-  });
-  if (r.status !== 0) throw new Error(r.error?.message || r.stderr?.trim() || `gh exited ${r.status}`);
+  const r = await runAsync('gh', ['pr', 'list', '--state', 'open', '--author', '@me', '--limit', String(limit),
+    '--json', 'number,title,headRefName,statusCheckRollup'], { cwd: root });
+  if (r.status !== 0) throw new Error(r.stderr?.trim() || r.error?.message || `gh exited ${r.status}`);
   const rows = pullRequests(JSON.parse(r.stdout));
   if (rows.length >= limit) throw new Error(`PR list reached its ${limit}-item limit; the complete list is unavailable`);
   return rows;
@@ -30,20 +38,21 @@ function readPrs(root) {
 
 // The lander's state on this machine, and, only when none is running here, the ready-to-land pull requests waiting on
 // it and the remote lease (a lander on another machine shows only there). Absent when landing.authority is not lander.
-function readLander(root, main) {
+async function readLander(root, main) {
   if (loadProject(root).landing?.authority !== 'lander') return undefined;
   const local = landerState(join(process.env.ORBIT_STATE_DIR ? resolve(process.env.ORBIT_STATE_DIR) : join(main, '.orbit'), 'land'));
   const lander = { state: local.state, since: local.since, stop_requested: local.stop_requested };
   if (local.detail) lander.detail = local.detail;
   if (local.state === 'running') return lander;
-  lander.waiting = attempt(() => {
-    const r = spawnSync('gh', ['pr', 'list', '--state', 'open', '--label', 'ready-to-land', '--limit', '1000', '--json', 'number'], {
-      cwd: root, encoding: 'utf8', timeout: 20_000, maxBuffer: 16 * 1024 * 1024,
-    });
-    if (r.status !== 0) throw new Error(r.error?.message || r.stderr?.trim() || `gh exited ${r.status}`);
-    return JSON.parse(r.stdout).length;
-  });
-  const lease = spawnSync('git', ['ls-remote', 'origin', 'refs/orbit/land-lease'], { cwd: root, encoding: 'utf8', timeout: 20_000 });
+  const [waiting, lease] = await Promise.all([
+    attemptAsync(async () => {
+      const r = await runAsync('gh', ['pr', 'list', '--state', 'open', '--label', 'ready-to-land', '--limit', '1000', '--json', 'number'], { cwd: root });
+      if (r.status !== 0) throw new Error(r.stderr?.trim() || r.error?.message || `gh exited ${r.status}`);
+      return JSON.parse(r.stdout).length;
+    }),
+    runAsync('git', ['ls-remote', 'origin', 'refs/orbit/land-lease'], { cwd: root }),
+  ]);
+  lander.waiting = waiting;
   lander.remote_lease = lease.status !== 0 ? 'unknown' : lease.stdout.trim() ? 'held' : 'none';
   lander.start = 'orbit land start';
   return lander;
@@ -70,8 +79,8 @@ function readStates(root, kind, marker, read) {
         if (error.code === 'ENOENT' && !existsSync(join(root, e.name, 'log.jsonl'))) return [];
         throw error;
       }
-      // A missing log is not evidence that an initialised run has ended.
-      readFileSync(join(root, e.name, 'log.jsonl'), 'utf8');
+      // A missing or unreadable log is not evidence that an initialised run has ended (avoid double-reading contents).
+      accessSync(join(root, e.name, 'log.jsonl'), fsConstants.R_OK);
       return [read(e.name)];
     } catch (error) { return [{ kind, id: e.name, ...unavailable(error) }]; }
   });
@@ -90,53 +99,43 @@ export async function status(root = topLevel()) {
   // Pin discovery before loading chain modules, whose root is resolved on import.
   process.env.CHAIN_REPO_ROOT = root;
   const runRoot = process.env.CHAIN_RUNS_DIR || join(main, '.orbit', 'chain');
-  const programRoot = process.env.CHAIN_PROGRAMS_DIR || join(main, '.orbit', 'programs');
   process.env.CHAIN_RUNS_DIR = runRoot;
-  process.env.CHAIN_PROGRAMS_DIR = programRoot;
   // Applies to both the personal PR query and the stranded scanner's GitHub enrichment.
   process.env.GH_PROMPT_DISABLED = '1';
   process.env.GH_NO_UPDATE_NOTIFIER = '1';
-  const prs = attempt(() => readPrs(root));
-  let runs;
-  try {
-    const { loadRun, runIsLive, unitsEnded, pidAlive } = await import('../chain/run.mjs');
-    const { loadProgram, programStatus } = await import('../chain/program.mjs');
-    const { programState } = await import('./program_watch.mjs');
-    const at = Date.now();
-    const batches = readStates(runRoot, 'batch', 'run.json', id => {
-      const ctx = loadRun(id);
-      return { run_id: id, batch: ctx.plan.batch, units_done: unitsEnded(ctx.entries),
-        live: runIsLive(ctx.entries, { run: ctx.run, runId: id, root }) };
-    });
-    const programs = readStates(programRoot, 'program', 'program.json', id => {
-      const ctx = loadProgram(id, { dir: join(programRoot, id), runRoot, at, readOnly: true });
-      for (const run of ctx.runs) {
-        if (run.run.run_id) readFileSync(join(run.dir, 'log.jsonl'), 'utf8');
-      }
-      // queryProgram's admission observations can extract backlog files into a temporary
-      // directory. This summary needs local lifecycle state, not admission advice.
-      const value = programStatus(ctx, { at, isAlive: pidAlive, readings: { at }, root });
-      return { ...value, state: programState(value, { entries: ctx.entries }).name };
-    });
-    runs = liveRuns(batches, programs);
-  } catch (error) { runs = unavailable(error); }
-  let stranded;
-  try {
-    const project = loadProject(root);
-    // Stale shell exports must not select a different project's backlog or base.
-    process.env.ORBIT_BASE = project.base;
-    process.env.ORBIT_BACKLOG_DIR = project.backlog?.dir ?? '';
-    const { scanStranded } = await import('./stranded_tasks.mjs');
-    stranded = strandedTasks(scanStranded(root, { strict: true }));
-  } catch (error) { stranded = unavailable(error); }
-  const lander = attempt(() => readLander(root, main));
+
+  const [prs, runs, stranded, lander, versions] = await Promise.all([
+    attemptAsync(() => readPrs(root)),
+    (async () => {
+      try {
+        const { loadRun, runIsLive, unitsEnded } = await import('../chain/run.mjs');
+        const batches = readStates(runRoot, 'batch', 'run.json', id => {
+          const ctx = loadRun(id);
+          return { run_id: id, batch: ctx.plan.batch, units_done: unitsEnded(ctx.entries),
+            live: runIsLive(ctx.entries, { run: ctx.run, runId: id, root }) };
+        });
+        return liveRuns(batches, []);
+      } catch (error) { return unavailable(error); }
+    })(),
+    (async () => {
+      try {
+        const project = loadProject(root);
+        // Stale shell exports must not select a different project's backlog or base.
+        process.env.ORBIT_BASE = project.base;
+        process.env.ORBIT_BACKLOG_DIR = project.backlog?.dir ?? '';
+        const { scanStranded } = await import('./stranded_tasks.mjs');
+        return strandedTasks(scanStranded(root, { strict: true }));
+      } catch (error) { return unavailable(error); }
+    })(),
+    attemptAsync(() => readLander(root, main)),
+    readVersions(root),
+  ]);
   const router = (() => {
     try {
       const mode = readConfig(main)?.router?.mode;
       return routerStatus(mode, mode === 'automatic' ? attempt(() => readActivationRecord(main)) : null);
     } catch (error) { return routerStatus('automatic', unavailable(error)); }
   })();
-  const versions = await readVersions(root);
   const health = readHealthScorecard(stateDirOf(main, process.env));
   const tools = toolsState({ env: process.env });
   const showTools = tools.present && (tools.outdatedCount > 0 || tools.blockedCount > 0 || tools.nonOrbitOutdatedBrew > 0);

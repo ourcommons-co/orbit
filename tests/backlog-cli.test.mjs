@@ -1371,76 +1371,46 @@ test('actuals: done writes what the run log knows into the closed task; with no 
   assert.deepEqual(lint(p.b), []);
 });
 
-test('actuals: harness, reason, outcome and refusals come from the launch, the plan snapshot and the program log, each absent when unknown', (t) => {
-  // Reading the harness off the model name, a zero refusal count without a program log, or an outcome for a unit that
-  // never ended breaks this. The shapes are those chain/run.mjs (run log) and chain/program-events.mjs (program log) write.
+test('actuals: harness, reason and outcome come from the launch and the plan snapshot, each absent when unknown', (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-actuals-')));
   t.after(() => rmSync(base, { recursive: true, force: true }));
-  const runs = join(base, 'runs'), programs = join(base, 'programs');
+  const runs = join(base, 'runs');
   const ts = (minutes) => new Date(Date.UTC(2026, 9, 21, 12, minutes)).toISOString().replace(/\.\d+Z$/, 'Z');
   const e = (event, fields, minute = 0, session_id = 'sess-c') => ({ event, session_id, ts: ts(minute), ...fields });
-  const member = (id, { program = null, engine = null, log = [] } = {}) => {
+  const member = (id, { engine = null, log = [] } = {}) => {
     mkdirSync(join(runs, id), { recursive: true });
-    writeFileSync(join(runs, id, 'run.json'), JSON.stringify({ run_id: id, ...(program ? { program } : {}), ...(engine ? { plan_snapshot: { engine } } : {}) }));
+    writeFileSync(join(runs, id, 'run.json'), JSON.stringify({ run_id: id, ...(engine ? { plan_snapshot: { engine } } : {}) }));
     writeFileSync(join(runs, id, 'log.jsonl'), log.map((x) => JSON.stringify(x) + '\n').join(''));
   };
-  const programLog = (id, entries) => { mkdirSync(join(programs, id), { recursive: true }); writeFileSync(join(programs, id, 'log.jsonl'), entries.map((x) => JSON.stringify(x) + '\n').join('')); };
   const launch = (provider, model = 'gpt-test') => e('agent-launched', { unit: 1, pid: 1, model, budget_usd: null, ...(provider ? { provider } : {}) }, 0);
   const start = e('unit-start', { unit: 1, plan_unit: 'u1' }, 1);
   const end = (fields = {}) => e('unit-end', { unit: 1, pr: 5, merge_sha: null, closed: [], routed: [], cost_usd: null, ...fields }, 20);
-  const started = (run_id) => ({ event: 'run-started', session_id: 'prog', ts: ts(0), attempt: 'a', stage: 's', lane: 0, run_id, plan: 'p', first_unit: 1, supervisor_pid: 1, supervisor_session_id: 'x' });
-  const health = (run_id, code, response = 'route', first_unit = 1) => ({ event: 'health', session_id: 'prog', ts: ts(30), code, source_code: code, response, count: 1, stage: 's', lane: 0, first_unit, run_id });
-  const rejected = (task) => ({ event: 'intake-decision', session_id: 'prog', ts: ts(31), task, outcome: 'rejected', reason: 'claim did not hold' });
-  const skipped = (run_id) => ({ event: 'unit-skipped', session_id: 'prog', ts: ts(32), stage: 's', lane: 0, run_id, unit: 1, tasks: ['T-AAAAAAAAAAAA'], reason: 'coordinator-refused' });
-  const accepted = (run_id) => ({ event: 'unit-accepted', session_id: 'prog', ts: ts(33), run_id, unit: 1, pr: 5, merge_sha: 'm', ci: 'success' });
-  const of = (run) => actualsOf({ runs, programs, run, unit: 1, now: Date.UTC(2026, 9, 21, 12, 40) });
+  const of = (run) => actualsOf({ runs, run, unit: 1, now: Date.UTC(2026, 9, 21, 12, 40) });
   const engine = { provider: 'claude', model: 'claude-test' };
 
-  // the task's first fixture: a Codex launch in a member run whose program refused the coordinator once, then skipped the unit
-  member('r-refused', { program: 'prog-a', engine: { ...engine, reason: 'quota: claude at 92%' }, log: [launch('codex'), start, end({ routed: ['T-AAAAAAAAAAAA'] })] });
-  programLog('prog-a', [started('r-refused'), health('r-refused', 'coordinator-refused'), skipped('r-refused')]);
-  assert.deepEqual(of('r-refused'), { run: 'r-refused', unit: 1, model: 'gpt-test', harness: 'codex', reason: 'quota: claude at 92%', pr: 5, cycle_minutes: 19, outcome: 'skipped', refusals: 1, intake_rejections: 0 },
-    'harness from the launch line, reason from the plan snapshot, skipped outranks the routed list, one refusal');
+  // harness from the launch line, reason from the plan snapshot
+  member('r-reason', { engine: { ...engine, reason: 'quota: claude at 92%' }, log: [launch('codex'), start, end({ routed: ['T-AAAAAAAAAAAA'] })] });
+  assert.deepEqual(of('r-reason'), { run: 'r-reason', unit: 1, model: 'gpt-test', harness: 'codex', reason: 'quota: claude at 92%', pr: 5, cycle_minutes: 19, outcome: 'routed' });
 
-  // the task's second fixture: no provider, no plan snapshot, no program, no unit-end: none of the four
+  // no provider, no plan snapshot, no unit-end: none of harness/reason/outcome
   member('r-bare', { log: [launch(null), start] });
   assert.deepEqual(of('r-bare'), { run: 'r-bare', unit: 1, model: 'gpt-test', cycle_minutes: 39 }, 'absent, never a default');
 
   // harness: the plan snapshot's provider when the launch line names none (a Claude launch logs no provider)
   member('r-plan', { engine, log: [launch(null, 'claude-test'), start, end()] });
   assert.deepEqual([of('r-plan').harness, of('r-plan').outcome, 'reason' in of('r-plan'), 'refusals' in of('r-plan')], ['claude', 'executed', false, false],
-    'ended and nothing more is executed; a snapshot without a reason gives none; no program, no refusal count');
+    'ended and nothing more is executed; a snapshot without a reason gives none; no refusal count');
   // a blank reason is no reason
   member('r-blank', { engine: { ...engine, reason: '  ' }, log: [start] });
   assert.equal('reason' in of('r-blank'), false);
 
-  // outcome: the program's acceptance; a standalone run's unit-end naming its merge commit is accepted too
-  member('r-accepted', { program: 'prog-b', engine, log: [launch('codex'), start, end()] });
+  // outcome: a standalone run's unit-end naming its merge commit is accepted
   member('r-merged', { engine, log: [launch('codex'), start, end({ merge_sha: 'abc' })] });
-  programLog('prog-b', [started('r-accepted'), accepted('r-accepted'), rejected('T-OTHER0000001')]);
-  assert.deepEqual([of('r-accepted').outcome, of('r-accepted').refusals], ['accepted', 0], 'a program log with no refusal for this unit counts zero, a known fact');
   assert.deepEqual([of('r-merged').outcome, 'refusals' in of('r-merged')], ['accepted', false]);
 
-  // outcome routed: the agent handed its task to the operator and nothing landed, or the program routed the run's ending at this unit
+  // outcome routed: the agent handed its task to the operator and nothing landed
   member('r-routed', { engine, log: [launch('codex'), start, end({ routed: ['T-AAAAAAAAAAAA'] })] });
   assert.equal(of('r-routed').outcome, 'routed');
-  member('r-crashed', { program: 'prog-c', engine, log: [launch('codex'), start] });
-  programLog('prog-c', [started('r-crashed'), health('r-crashed', 'second-crash')]);
-  assert.deepEqual([of('r-crashed').outcome, of('r-crashed').refusals], ['routed', 0], 'no unit-end: the health line is the only outcome');
-  // a retry is not a route; a health line of another run on the lane says nothing about this unit
-  member('r-retried', { program: 'prog-d', engine, log: [launch('codex'), start] });
-  programLog('prog-d', [started('r-retried'), health('r-retried', 'test-failure', 'retry'), health('r-elsewhere', 'second-crash')]);
-  assert.deepEqual(['outcome' in of('r-retried'), of('r-retried').refusals], [false, 0]);
-
-  // refusals: coordinator refusals of the run's ending at this unit; intake_rejections: rejected intakes of the tasks this unit minted.
-  // The run went on to unit 2 and ended there: a health line naming the lane's restart at 1 is unit 1's, one naming 3 is unit 2's.
-  member('r-minted', { program: 'prog-e', engine, log: [launch('codex'), start, e('task-minted', { unit: 1, task: 'T-MINTED000001', pr: null }, 10), end({ minted: ['T-MINTED000002'] }),
-    e('unit-start', { unit: 2, plan_unit: 'u2' }, 21)] });
-  programLog('prog-e', [started('r-minted'), health('r-minted', 'coordinator-refused', 'route', 1), health('r-minted', 'coordinator-refused', 'route', 3),
-    rejected('T-MINTED000001'), rejected('T-MINTED000002'), rejected('T-OTHER0000001'), { ...rejected('T-MINTED000001'), outcome: 'admitted' }]);
-  assert.equal(of('r-minted').refusals, 1, 'one refusal at this unit (the other is unit 2\'s ending)');
-  assert.equal(of('r-minted').intake_rejections, 2, 'two rejected mints, kept apart from review refusals; another task and an admission do not count');
-  assert.equal(of('r-minted').outcome, 'routed', 'the refusal at this unit routed it');
 });
 
 test('actuals: lint accepts the block and refuses a malformed one; a task without it stays valid', (t) => {

@@ -367,7 +367,7 @@ function configProblems(config, { root } = {}) {
           else if (root && !existsSync(join(root, briefs[k]))) err(`chain.briefs.${k}`, `${briefs[k]} does not exist`);
         }
         if (briefs.backlogUnit !== undefined && !isString(briefs.backlogUnit)) err("chain.briefs.backlogUnit", "a path relative to the repository");
-        if (briefs.program !== undefined && (!isString(briefs.program) || (root && !existsSync(join(root, briefs.program))))) err("chain.briefs.program", "an existing path relative to the repository");
+        // chain.briefs.program is retired; accepted as a backward-compatible no-op for adopting projects.
       }
       if (c.transport !== undefined) {
         if (!isObject(c.transport)) err("chain.transport", "an object: { nudge }");
@@ -386,19 +386,7 @@ function configProblems(config, { root } = {}) {
           if (g.terms.atMost !== undefined && !(isObject(g.terms.atMost) && Object.values(g.terms.atMost).every((n) => typeof n === "number"))) err("chain.standingGrant.terms.atMost", "an object of plan keys and the number each may not exceed");
         }
       }
-      const pg = c.programGrant;
-      if (pg !== undefined) {
-        if (!isObject(pg) || !isString(pg.file) || !isObject(pg.terms)) err("chain.programGrant", "{ file, terms: { exactly: {key: value}, atMost: {key: number}, atLeast: {key: number} } }");
-        else {
-          for (const k of Object.keys(pg)) if (!["file", "terms"].includes(k)) unknown(`chain.programGrant.${k}`, "unknown (file, terms)", pg, k);
-          if (root && !existsSync(join(root, pg.file))) err("chain.programGrant.file", `${pg.file} does not exist`);
-          for (const k of Object.keys(pg.terms)) if (!["exactly", "atMost", "atLeast"].includes(k)) unknown(`chain.programGrant.terms.${k}`, "unknown (exactly, atMost, atLeast)", pg.terms, k);
-          if (pg.terms.exactly !== undefined && !isObject(pg.terms.exactly)) err("chain.programGrant.terms.exactly", "an object of program keys and the value each must have");
-          for (const [op, rule] of [["atMost", "may not exceed"], ["atLeast", "must reach"]]) {
-            if (pg.terms[op] !== undefined && !(isObject(pg.terms[op]) && Object.values(pg.terms[op]).every(Number.isFinite))) err(`chain.programGrant.terms.${op}`, `an object of program keys and the number each ${rule}`);
-          }
-        }
-      }
+      // chain.programGrant is retired (programs replaced by orbit drain); accepted as a backward-compatible no-op.
       if (c.stopCodes !== undefined && !(Array.isArray(c.stopCodes) && c.stopCodes.every((x) => isString(x) && /^[a-z0-9-]+$/.test(x)))) err("chain.stopCodes", "a list of lower-case stop codes the project adds");
       for (const k of ["supervisorModel", "programModel", "orchestratorDoc"]) if (c[k] !== undefined && !isString(c[k])) err(`chain.${k}`, "a string");
       // What the launcher caps each agent at (chain/launch-agent.sh): its concurrent subagents, their nesting depth,
@@ -709,8 +697,7 @@ function configProblems(config, { root } = {}) {
     ["backlog.dir", bl?.dir], ["backlog.cli", bl?.cli], ["adapter", config.adapter],
     ["chain.plans", c?.plans], ["chain.orchestratorDoc", c?.orchestratorDoc],
     ["chain.standingGrant.file", c?.standingGrant?.file],
-    ["chain.programGrant.file", c?.programGrant?.file],
-    ...Object.entries(isObject(c?.briefs) ? c.briefs : {}).map(([k, v]) => [`chain.briefs.${k}`, v]),
+    ...Object.entries(isObject(c?.briefs) ? c.briefs : {}).filter(([k]) => k !== "program").map(([k, v]) => [`chain.briefs.${k}`, v]),
   ];
   for (const [key, value] of relativePaths) if (value !== undefined) {
     try { containedPath(root ?? process.cwd(), value); } catch (e) { err(key, e.message); }

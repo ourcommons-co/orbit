@@ -286,7 +286,7 @@ for (const [name, escaped] of lsofNames) {
     const rows = `${process.pid} 1 ?? Fri Oct 30 01:00:00 2026 codex\n`;
     const ps = localePs(t, { args: ['-ww', '-axo', 'pid=,ppid=,tty=,lstart=,args='], utf8: rows, c: rows });
     const output = f => `p${process.pid}\nfcwd\nn${own}\nf10\nn${f}\n`;
-    const PATH = localeLsof(t, [{ args: ['-p', String(process.pid), '-F', 'pfn'], utf8: output(file), c: output(file.replace(name, escaped)) }], ps);
+    const PATH = localeLsof(t, [{ args: ['-n', '-P', '-p', String(process.pid), '-F', 'pfn'], utf8: output(file), c: output(file.replace(name, escaped)) }], ps);
     for (const LC_ALL of ['C.UTF-8', 'C']) {
       const got = collect({ main: base, worktrees: [own, held], env: hermeticEnv({ PATH, LC_ALL, OPS_PROCS: '', OPS_CLAUDE_SESSIONS: join(base, 'claude') }) });
       assert.equal(got.agents.get(`codex:${process.pid}`).status, 'working', LC_ALL);

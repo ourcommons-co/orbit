@@ -2,11 +2,10 @@
 import { reason } from '../lib/child-reason.mjs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { loadProject } from '../plugin/lib/config.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
-import { programsDir } from '../chain/program-paths.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { readTasks } from './backlog_cli.mjs';
 
@@ -86,21 +85,6 @@ export function foundItems(repo, rows = []) {
     for (const [n, line] of git(repo, 'show', `HEAD:${file}`).split('\n').entries()) {
       const match = /^- Found: (.+)$/.exec(line); // safety-allow: regular-expression match, no child process
       if (match) add(match[1], `${file}:${n + 1}`);
-    }
-  }
-  const programs = programsDir(repo);
-  for (const name of directories(programs)) {
-    const file = containedPath(programs, `${name}/log.jsonl`);
-    let text;
-    try { text = readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') continue; throw e; }
-    // Only complete lines: a live writer may currently be appending the final event.
-    for (const [n, line] of text.split('\n').slice(0, -1).entries()) {
-      if (!line.trim()) continue;
-      let event;
-      try { event = JSON.parse(line); } catch (e) { throw new Error(`${file}:${n + 1}: ${e.message}`); }
-      if (event.event !== 'found-held') continue;
-      if (!Array.isArray(event.items) || event.items.some(t => !nonempty(t))) throw new Error(`${file}:${n + 1}: invalid found-held items`);
-      for (const text of event.items) add(text, `${file}:${n + 1}`);
     }
   }
   return [...found.values()];

@@ -46,9 +46,9 @@ export function createTextScanner(denylist = DENYLIST) {
   return text => {
     const hits = [];
     text.split("\n").forEach((line, i) => {
-      const lower = line.toLowerCase();
-      let hit = lower.split(/[^a-z0-9]+/).some((w) => w && whole.has(hash(w)));
-      if (!hit) {
+      const lower = whole.size || lengths.length ? line.toLowerCase() : "";
+      let hit = whole.size ? lower.split(/[^a-z0-9]+/).some((w) => w && whole.has(hash(w))) : false;
+      if (!hit && lengths.length) {
         // a long name inside a longer word (CamelCase, a slug, a path): every window of its length
         const letters = lower.replace(/[^a-z0-9]/g, "");
         outer: for (const n of lengths) for (let j = 0; j + n <= letters.length; j++) if (longHashes.has(hash(letters.slice(j, j + n)))) { hit = true; break outer; }

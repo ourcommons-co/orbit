@@ -938,12 +938,9 @@ export async function main(argv, { stdin = () => readFileSync(0, 'utf8') } = {})
     // the tasks the live batch runs will take; loaded here only, so the other commands skip chain/'s imports
     const { scanBatchClaims, batchRunsDir } = await import('./batch_claims.mjs');
     ({ claims: live.batch, errors: live.batchErrors } = scanBatchClaims(batchRunsDir(repo), { root: repo }));
-    const { programsDir } = await import('../chain/program-paths.mjs');
-    const { scanProgramClaims } = await import('./program_claims.mjs');
-    // The WORKTREES collector also calls live without a backlog ledger. Keep all plan reservations
-    // conservatively until rows are available; a missing ledger must not prevent publishing worktree facts.
     const ledger = readJson(join(dir, 'ledger.json'));
-    ({ claims: live.program, errors: live.programErrors } = scanProgramClaims(programsDir(repo), { records: ledger?.rows ?? [], statusOf: ledger ? indexLedger(ledger).statusOf : null }));
+    live.program = {};
+    live.programErrors = {};
     live.at = Date.now();
     publish(join(dir, 'live.json'), JSON.stringify(live));
     if (ledger) draw(ledger, dir, null);

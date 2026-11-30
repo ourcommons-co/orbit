@@ -163,9 +163,11 @@ test('candidate hash memo expires with its scanner and evicts bounded entries wi
 const create=crypto.createHash,counts=new Map();
 crypto.createHash=(...args)=>{const hash=create(...args),update=hash.update;hash.update=function(value,...rest){counts.set(value,(counts.get(value)??0)+1);return update.call(this,value,...rest);};return hash;};syncBuiltinESMExports();
 const {createTextScanner}=await import('./plugin/lib/generality.mjs');
-const scan=createTextScanner([]),word='validation',long='x'.repeat(65);
+const word='validation',long='x'.repeat(65);
+createTextScanner([])(word);assert.equal(counts.size,0,'empty denylist performs zero SHA-256 hashes');
+const probe=[[4,'0'.repeat(64)]],scan=createTextScanner(probe);
 scan(word);scan(word);assert.equal(counts.get(word),1);
-createTextScanner([])(word);assert.equal(counts.get(word),2,'new scanner owns a fresh memo');
+createTextScanner(probe)(word);assert.equal(counts.get(word),2,'new scanner owns a fresh memo');
 for(let i=0;i<20000;i++)scan('candidate'+i);
 scan(word);assert.equal(counts.get(word),3,'bounded memo evicts old candidates');
 scan(long);scan(long);assert.equal(counts.get(long),2,'large input words are never retained');`;
@@ -174,6 +176,7 @@ scan(long);scan(long);assert.equal(counts.get(long),2,'large input words are nev
 
 test("Orbit holds nothing project-specific or secret: no denylisted name, home folder or secret in any file", () => {
   const found = [];
+  const scan = createTextScanner();
   for (const f of files()) {
     let text;
     try { text = readFileSync(join(ROOT, f), "utf8"); }
@@ -183,7 +186,7 @@ test("Orbit holds nothing project-specific or secret: no denylisted name, home f
       throw new Error(`cannot scan ${f}: ${error.code ?? "read failed"}`);
     }
     if (text.includes("\0")) continue;   // binary
-    for (const h of scanText(text)) found.push(`${f}:${h.line}: ${h.kind}`);
+    for (const h of scan(text)) found.push(`${f}:${h.line}: ${h.kind}`);
   }
   assert.deepEqual(found, [], `remove these (the scan names the file and line, never the word):\n${found.join("\n")}`);
 });

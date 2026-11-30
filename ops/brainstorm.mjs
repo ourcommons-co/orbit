@@ -749,7 +749,7 @@ export function editAllowed(target, { cwd = process.cwd(), allow = [] } = {}) {
 export function brainstormProject(r) {
   const bs = r.brainstormConfig ?? {};
   return {
-    designMap: r.designMap, gates: r.gates, projectMap: r.projectMap, name: r.name, description: r.description ?? '', base: r.base, backlog: r.backlog,
+    gates: r.gates, name: r.name, description: r.description ?? '', base: r.base, backlog: r.backlog,
     servers: bs.mcpServers ?? {}, model: bs.model ?? DEFAULT_MODEL, reviewerServers: bs.reviewerServers ?? [],
     uiDesign: uiDesignConfig(r.uiDesign),
   };

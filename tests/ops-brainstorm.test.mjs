@@ -231,7 +231,7 @@ test('brainstorm row: the topic box and model choice open a Ghostty tab in the s
   assert.ok(existsSync(fx.env.ORBIT_IDEAS), 'the ideas folder exists before the sandbox names it');
   // the Ops menu offers the row, and its preview explains it
   const before = fx.calls('fzf').length;
-  assert.equal(zsh(fx, 'ops').status, 0);
+  assert.equal(zsh(fx, 'COLUMNS=120; ops').status, 0);
   const [menu] = fx.calls('fzf').slice(before);
   assert.match(menu.stdin, /^__brainstorm__\t.*💡  SEEDLING \(sandboxed brainstorm\)/m);
   writeFileSync(join(fx.env.ORBIT_IDEAS, 'old.second-opinion-codex.md'), '# Old critique\n');
@@ -715,7 +715,7 @@ if (argv.includes('mcp')) {
   chmodSync(join(bin, 'codex'), 0o755);
   const env = { PATH: `${bin}:${process.env.PATH}`, HOME: base, CODEX_HOME: home, OPS_LOG: log, ORBIT_IDEAS: ideas, TMPDIR: base }; // path-allow: git, zsh and node exercise brainstorming against scratch stores and provider stubs
   const run = (mode) => spawnExited(process.execPath, mode === 'review'
-    ? [join(OPS, 'review_once.mjs'), '--reviewer', 'codex', '--file', note, '--context', main]
+    ? [join(OPS, 'socrates.mjs'), '--reviewer', 'codex', '--file', note, '--context', main]
     : [join(OPS, 'brainstorm.mjs'), 'command', 'codex', '--topic', 'x', '--dir', dir, '--main', main, '--wt', join(base, 'wt'), '--sha', 'abc', '--ideas', ideas],
   { env, encoding: 'utf8' });
   return { run, log, definition, ideas };
@@ -809,7 +809,7 @@ test('second opinion: one critique turn from the other model, written beside the
   writeFileSync(join(bin, 'claude'), fakeBin('claude', { stdout: JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Claude says: parked is wiser.', session_id: 's' }) }));
   for (const b of ['codex', 'claude']) chmodSync(join(bin, b), 0o755);
   const env = { PATH: `${bin}:${dirname(process.execPath)}:${process.env.PATH}`, HOME: base, ORBIT_SESSION_ROLE: 'scoping', OPS_LOG: log, ORBIT_IDEAS: ideas, CODEX_HOME: join(base, 'codex-home') }; // path-allow: git, zsh and node exercise brainstorming against scratch stores and provider stubs
-  const review = (...a) => spawnExited(process.execPath, [join(OPS, 'review_once.mjs'), ...a, '--context', checkout], { env, encoding: 'utf8' });
+  const review = (...a) => spawnExited(process.execPath, [join(OPS, 'socrates.mjs'), ...a, '--context', checkout], { env, encoding: 'utf8' });
 
   let r = review('--reviewer', 'codex', '--file', note);
   assert.equal(r.status, 0, r.stderr);

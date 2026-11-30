@@ -93,7 +93,7 @@ let lastAdapter = DEFAULT_ADAPTER;
 
 /** Default runner: never throws, returns {code, stdout, stderr}. */
 export function spawnRunner(cmd, args, { cwd, env } = {}) {
-  const r = spawnSync(cmd, args, { cwd, env: env ? { ...process.env, ...env } : process.env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, { cwd, env: { GIT_TERMINAL_PROMPT: "0", ...process.env, ...(env ?? {}) }, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   return { code: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr || r.error?.message || "" };
 }
 

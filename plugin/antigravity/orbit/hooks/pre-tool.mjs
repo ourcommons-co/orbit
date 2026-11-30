@@ -46,6 +46,12 @@ if (process.env.ORBIT_SESSION_ROLE === 'pm') {
   } catch (e) { deny(`BLOCKED: Orbit PM guard failed (${e?.message ?? e}).`); }
 }
 
+// Fast exit for non-mutating tools (avoids spawning git in mainCheckout on read_file/grep/list_dir/etc.).
+if (tool !== 'run_command' && !EDIT_TOOLS.has(tool)) {
+  process.stdout.write('{"decision":"allow"}\n');
+  process.exit(0);
+}
+
 // 1. Installed-copy guard on file edits (every session on the machine)
 if (EDIT_TOOLS.has(tool)) {
   const target = targetPath(args);

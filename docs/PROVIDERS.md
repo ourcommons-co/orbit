@@ -23,7 +23,7 @@ when the launch moves.
 
 How a provider is chosen lives with the flow that chooses it: dispatch in
 [BACKLOG](OPS-MENU.md#backlog-the-backlog-in-six-lenses), units in [Unit providers](BATCH.md#unit-providers),
-program lanes in [Unit execution provider](PROGRAM.md#unit-execution-provider), reviewers in
+retired program lanes ([PROGRAM.md](PROGRAM.md)), reviewers in
 [SOCRATES.md](SOCRATES.md) and investigations in [EINSTEIN.md](EINSTEIN.md).
 
 ## Launch sites
