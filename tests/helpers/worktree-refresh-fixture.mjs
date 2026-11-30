@@ -154,6 +154,7 @@ export function worktreeRefreshPicker(t, { suppressReload = false, suppressIniti
       // callback can be killed by production bg-cancel before observing started.
       writeFileSync(acknowledgements, JSON.stringify({ files: expected, cancel }));
       const ready = join(fx.base, 'wt-action-ready.mjs');
+      const holdFile = join(fx.base, 'wt-startup-held');
       writeFileSync(ready, `import { readFileSync } from 'node:fs';
         const generation = readFileSync(${JSON.stringify(join(fx.base, 'wt-generation'))}, 'utf8');
         const signal = 'WT_ACTION_READY_' + generation;
@@ -169,9 +170,11 @@ export function worktreeRefreshPicker(t, { suppressReload = false, suppressIniti
           // Startup, each real generation and Escape get separate bounded waits.
           // This observes publication without changing production timer ownership.
           publications: ['WT_INITIAL', 'WT_GENERATION_1', 'WT_GENERATION_2'],
+          startupHold: { file: holdFile, delayMs: startupDelayMs },
           // Delay the child before fzf exists, so its idle clock cannot accrue
           // while initial rows are held and race the driver's first filter key.
           setup: `sleep ${startupDelayMs / 1000}
+            touch ${q(holdFile)}
             _WT_PICK_REFRESH=0.2
             _task_pick() { print UNEXPECTED_TASK >> ${q(join(fx.base, 'actions'))}; }
             _agent_retitle() { print UNEXPECTED_RETITLE >> ${q(join(fx.base, 'actions'))}; }

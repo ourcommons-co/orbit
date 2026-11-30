@@ -3722,6 +3722,32 @@ test('worktree picker refresh: controlled child scheduling preserves two real au
   });
 });
 
+test('worktree picker refresh: a startup hold longer than the PTY startup phase still reaches every publication', { skip: NO_SIBLING_PTY }, t => {
+  const picker = worktreeRefreshPicker(t, { startupDelayMs: 10500 });
+  const r = picker.run();
+  assert.deepEqual(r.publications.map(row => row.marker), ['WT_INITIAL', 'WT_GENERATION_1', 'WT_GENERATION_2']);
+  assert.ok(r.publications[0].at >= 10500, 'publication follows the complete fixture hold');
+});
+
+for (const markerPresent of [false, true]) {
+  test(`worktree picker refresh: ${markerPresent ? 'repeated hold markers cannot renew startup readiness' : 'a missing hold marker exhausts its bounded phase'}`, { skip: NO_SIBLING_PTY }, t => {
+    const fx = remainingProducerFixture(t);
+    const file = join(fx.base, 'startup-hold');
+    assert.throws(() => siblingPicker(fx, {
+      startupHold: { file, delayMs: 0 },
+      publications: ['WT_INITIAL'], keys: [],
+      setup: markerPresent ? `touch ${shellQuote(file)}` : '',
+      command: markerPresent ? `while true; do touch ${shellQuote(file)}; sleep 0.05; done` : 'sleep 60',
+    }), error => {
+      assert.match(error.message, markerPresent
+        ? /PTY deadline awaiting producer\/raw readiness before first publication/
+        : /PTY deadline awaiting fixture startup hold marker; no publication observed/);
+      assert.deepEqual(JSON.parse(error.message.split('\n')[0]).publications, []);
+      return true;
+    });
+  });
+}
+
 test('worktree picker readiness: missing first publication exhausts its bounded phase after raw readiness', { skip: NO_SIBLING_PTY }, t => {
   const picker = worktreeRefreshPicker(t, { suppressInitial: true });
   assert.throws(() => picker.run(), error => {
