@@ -50,7 +50,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
-actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22cbc-ea1d-7b70-b369-cec33779cc58, usage: { input: 100475, cache_read: 2852864, output: 7279 }, context_pct: 17.1 }
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22e63-3751-7943-bf96-71a3d36f08dc, usage: { input: 50825, cache_read: 1369344, output: 5191 }, context_pct: 13.3 }
 ---
 
 ## Review note (2026-11-27, checked at 086665a8)
@@ -130,3 +130,11 @@ The new launch owns the worktree lock (matching session id), clearing the earlie
 Both exact AC1 and AC2 shell checks passed separately through tests/helpers/hermetic-env.mjs: each ran all 76 dispatch tests, 76 passed, zero failures (610.974 s and 594.349 s). The two named regressions also passed in isolation, and tests/mirror-progress.test.mjs passed 8/8. The hermetic wrapper avoids the already-recorded PM fixture state leak without changing production behavior. Backlog lint passed. AC1/AC2 are marked; proposed DONE remains conditional on final-head ci-ok and merge; AC3 remains unmarked locally.
 
 Final continuation affected run: all 124 selected files completed through the existing hermetic environment helper with test concurrency 4: 3,458 passed, zero failures, zero skips (1,723.500 s). No local full suite was run. The invariant is retained in the named regression tests; no additional documentation or skill is needed.
+
+## CI repair (2026-12-01)
+
+Run 46438824694 failed on head dafc9c89e3e3b86b257e852707d8bce6b3ddec73: tests 174 and 175 report dispatch-file times ending .128Z against expected .129Z at tests/dispatch-headless.test.mjs:540 and :548. Root-cause hypothesis: fractional-second utimesSync inputs lose one millisecond through Linux filesystem conversion, while native timestamps remain exact. Whole-second file timestamps should remove both failures without weakening native activity assertions; failure on those same assertions after that change would refute the hypothesis. The CI log is the pre-fix reproduction; the native-status regressions' parent reproduction remains recorded above.
+
+Agent decision (2026-12-01, yolo): use whole-second timestamps for filesystem writes in the Mirror status fixtures, retaining exact native activity assertions. Why: avoids filesystem precision loss while preserving ordering and freshness checks. Alternatives: compare rounded status outputs (rejected: weakens the status assertion); change the shared native encoder timestamps (rejected: expands scope to unrelated fixtures).
+
+Repair validation: both named regressions pass alone (2/2). Through the existing hermetic environment helper, `node --test tests/dispatch-headless.test.mjs` passes all 76 tests, zero failures/skips (389.592 s); both required grep checks pass. `orbit test affected` selects 124 files; the dispatch file has passed and the remaining selection is running with concurrency 3. Full local suite remains unrun; final-head ci-ok supplies CI evidence in PR #60. The published branch is mergeable and merely behind main, so no history rewrite or base integration is needed under the yolo landing rules. Both existing found-work task files remain unchanged. Proposed DONE is conditional on final-head CI and merge.

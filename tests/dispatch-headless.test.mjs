@@ -507,7 +507,8 @@ function mirrorStatusFixture(t) {
   mkdirSync(dir, { recursive: true });
   const session = 'a'.repeat(32), other = 'b'.repeat(32);
   const payload = assistantEntry({ reasoning: 'Working' });
-  const at = decodeActivity(payload).at, old = at - 60 * 60_000;
+  // Whole-second file times survive utimesSync conversion on Linux without losing a millisecond.
+  const at = decodeActivity(payload).at, old = Math.floor(at / 1000) * 1000 - 60 * 60_000;
   const file = join(base, 'state.db');
   const db = new DatabaseSync(file);
   db.exec('CREATE TABLE react_entry (session_id TEXT, sequence INTEGER, entry_id TEXT, payload BLOB)');
@@ -536,8 +537,9 @@ test('Mirror session activity prevents false silence', t => {
   assert.equal(stale.state, 'silent');
   assert.equal(stale.last_activity, active.last_activity);
   // A more recent dispatch write still wins over native evidence.
-  utimesSync(join(fx.dir, 'run.json'), new Date(fx.at + 30_000), new Date(fx.at + 30_000));
-  assert.equal(fx.status().last_activity, new Date(fx.at + 30_000).toISOString());
+  const recent = new Date(Math.ceil(fx.at / 1000) * 1000 + 30_000);
+  utimesSync(join(fx.dir, 'run.json'), recent, recent);
+  assert.equal(fx.status().last_activity, recent.toISOString());
 });
 
 test('Mirror activity failure preserves status evidence', t => {
