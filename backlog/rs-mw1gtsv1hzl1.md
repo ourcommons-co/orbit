@@ -2,7 +2,7 @@
 id: RS-MW1GTSV1HZL1
 title: "Define stratified mint gates and a bounded drafter/Jev evaluation"
 type: RS
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -13,6 +13,7 @@ created: 2026-11-04
 origin: {"by":"operator","via":"seedling","note":"~/orbit-dev-ideas/2026-11-04-a-bunch-of-different-ideas-for-seedlings-and-min.md"}
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Review item: docs/research/mint-quality-policy.md specifies a versioned, task-nature-based gate contract covering evidence/duplication, bounded specification, observable ACs, dependency reasons, proposed behavior/regression/failure tests and applicable map guidance. It separates drafter characterization, deterministic gate selection, verification and dispatch readiness; mandatory rules cannot be waived by a score. Current claims cite inspected code; proposed interfaces are labelled proposed. The substance is reviewed in the PR; the command establishes artifact presence and runs contract fixtures."
     check:
@@ -20,12 +21,14 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     text: "Review item: the same report defines a compatible rollout for free agent capture despite run mint:none or exhausted slots, while preserving execution admission, provenance, deduplication and old program/event replay. It names exact integration sites, draft/rejected/ready handling, invalidation rules, failure/retry ownership, project defaults and opt-out. A decision table with at least twelve cited or explicitly synthetic cases includes low-effort authority work, policy-changing docs, ordinary docs, missing dependencies, stale evidence, ambiguous premise and overlapping gates; fixture assertions reject missing required gates and demonstrate that points alone do not select a profile."
     check:
       command: "f=docs/research/mint-quality-policy.md; t=tests/mint-quality-policy.test.mjs; grep -q '^## Decision table' $f && grep -q 'a proposal missing a required gate is rejected' $t && grep -q 'points alone do not select a profile' $t && node --test $t"
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     text: "Review item: a predeclared evaluation protocol compares rules, drafter assessment plus rules, and the same workflow plus Jev. Define independently reviewed labels, family-separated development/held-out sets with negative and ambiguous cases, missed-gate and unnecessary-review measures, corrected versus introduced errors, repeatability and full-cost accounting. Specify payload boundary, model/rubric pins, abstention/fallback and a proposed explicit call/spend ceiling; do not execute paid inference or claim classifier effectiveness. Select an implementable non-Jev baseline now and identify which future adoption decision remains contingent on evidence. Extend the already-minted implementation task rather than duplicate it; mint any additional adopted follow-up with concrete criteria in this PR."
     check:
       command: "f=docs/research/mint-quality-policy.md; grep -Eq '^Baseline selected: ' $f && grep -Eq '^Spend ceiling \\(proposed\\): ' $f"
@@ -55,7 +58,21 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22c88-21d6-78d0-b599-05fffa7adcc8, usage: { input: 116169, cache_read: 2537088, output: 23739 }, context_pct: 30.9 }
 ---
+
+## Delivery decision (2026-12-01)
+
+Agent decision (2026-12-01, yolo): select drafter-plus-deterministic-rules contract v1; unresolved mandatory findings block quality readiness and Jev remains advisory. Why: the approved quality requirement can be enforced now without claiming unmeasured classifier authority or adding a blanket reviewer. Alternatives: let a score waive missing gates (rejected: defeats mandatory quality); block every mint on independent Jev review (rejected: no mint-workload evidence, paid authorization or need for a universal reviewer).
+
+Agent decision (2026-12-01, yolo): use current standalone, BATCH, lean-mint and drain paths, preserving removed program, Morse and design-map interfaces only as historical compatibility evidence. Why: these services were removed after the brief was written and the baseline must match current main. Alternatives: restore retired runtimes (rejected: contradicts retirement and expands scope); ignore legacy records (rejected: loses provenance and compatibility required by AC2).
+
+Agent decision (2026-12-01, yolo): replace the brief's superseded extra-map instruction with direct JSON imports and an automatic coverage-selection test. Why: current main explicitly forbids hand-maintained extra maps and already traces static imports. Alternatives: restore an extra map (rejected: violates the current coverage invariant); weaken the invariant test (rejected: reverses repository policy for one research task).
+
+The research note and offline fixtures are the outputs; no live evaluation is adopted or run. The existing
+dependent EN-MW1GTUWDR4DW is extended with the concrete baseline, current integration paths and builder tests.
+Local closure remains conditional on final-head CI and merge; AC-SUITE stays unmarked locally. Semantic policy
+and evaluation recommendations are review items in the PR, not facts established by fixture success.
 
 ## Review note (2026-11-27, checked at the head after #1583)
 
