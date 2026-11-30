@@ -22,7 +22,7 @@ acceptance_criteria:
     check: { command: "grep -Fq 'fixed Codex: same executable' tests/fixed-codex-project-guards.test.mjs && node --test --test-name-pattern='fixed Codex: same executable' tests/fixed-codex-project-guards.test.mjs", expected_exit: 0 }
   - id: AC3
     covers: regression-test
-    text: "At the last provider-start boundary, the monitor repeats inspection immediately before spawn. Every retry, resume, continuation and wake repeats it against the effective executable, home, flags and current worktree. Cover fresh and persisted older run records as well as a session reopened by a managed client. Changing a hook or executable after dispatch, or between attempts, prevents an unattended start."
+    text: "At the last provider-start boundary, the monitor repeats inspection immediately before spawn. Every retry, resume and continuation repeats it against the effective executable, home, flags and current worktree. Cover fresh and persisted older run records as well as a session reopened by a managed client. Changing a hook or executable after dispatch, or between attempts, prevents an unattended start."
     check: { command: "grep -Fq 'fixed Codex: monitor recheck' tests/fixed-codex-project-guards.test.mjs && node --test --test-name-pattern='fixed Codex: monitor recheck' tests/fixed-codex-project-guards.test.mjs", expected_exit: 0 }
   - id: AC4
     covers: regression-test
@@ -30,7 +30,7 @@ acceptance_criteria:
     check: { command: "grep -Fq 'fixed Codex: offline denials' tests/fixed-codex-project-guards.test.mjs && node --test --test-name-pattern='fixed Codex: offline denials' tests/fixed-codex-project-guards.test.mjs", expected_exit: 0 }
   - id: AC5
     covers: regression-test
-    text: "A control inspection that times out is retried a bounded number of times, each attempt with its own timeout, and the attempts are recorded; a failed check is never retried into a pass. A failed or indeterminate control check, or one still timed out after the last retry, refuses an unattended headless dispatch, drain, BATCH worker or wake. A directly operator-opened interactive session displays the failed control, worktree and executable before offering a deliberate continue or cancel decision. Cancel and no answer launch nothing. A TTY or restored interactive session alone cannot authorize an unattended wake or resume to continue. An attended continuation is confined to that invocation and does not grant trust or a gate pass."
+    text: "A control inspection that times out is retried a bounded number of times, each attempt with its own timeout, and the attempts are recorded; a failed check is never retried into a pass. A failed or indeterminate control check, or one still timed out after the last retry, refuses an unattended headless dispatch, drain, BATCH worker or continuation. A directly operator-opened interactive session displays the failed control, worktree and executable before offering a deliberate continue or cancel decision. Cancel and no answer launch nothing. A TTY or restored interactive session alone cannot authorize an unattended continuation or resume to continue. An attended continuation is confined to that invocation and does not grant trust or a gate pass."
     check: { command: "grep -Fq 'fixed Codex: attendance' tests/fixed-codex-project-guards.test.mjs && node --test --test-name-pattern='fixed Codex: attendance' tests/fixed-codex-project-guards.test.mjs", expected_exit: 0 }
   - id: AC6
     covers: regression-test
@@ -49,7 +49,6 @@ spec:
     - { kind: path, ref: lib/router/project-guards.mjs }
     - { kind: path, ref: lib/router/launch-site.mjs }
     - { kind: path, ref: ops/dispatch_headless.mjs }
-    - { kind: path, ref: lib/morse/wake.mjs }
     - { kind: path, ref: ops/drain.mjs }
   outputs:
     - { kind: path, ref: lib/router/project-guards.mjs, ac: [AC1, AC2, AC4, AC6] }
@@ -57,7 +56,7 @@ spec:
     - { kind: path, ref: ops/drain.mjs, ac: [AC7] }
     - { kind: path, ref: tests/fixed-codex-project-guards.test.mjs, ac: [AC1, AC2, AC3, AC4, AC5, AC6, AC7] }
   effects:
-    writes: [lib/router/**, lib/durable-plan-codex-capability.mjs, lib/morse/**, ops/dispatch_headless.mjs, ops/drain.mjs, ops/agents.zsh, chain/**, tests/**, docs/ROUTER-ADOPTING.md, changelog.d/**]
+    writes: [ lib/router/**, lib/durable-plan-codex-capability.mjs, ops/dispatch_headless.mjs, ops/drain.mjs, ops/agents.zsh, chain/**, tests/**, docs/ROUTER-ADOPTING.md, changelog.d/** ]
     changes: [cli-surface, run-log]
   capabilities: { required: [node-tests, shell-zsh], tier_hint: frontier }
   consequence: high
@@ -79,3 +78,8 @@ Related work: Orbit PR #1509 (routed project guards, already merged) and BF-MW3D
 Agent decision (2026-11-24, yolo): Park the task as DEFERRED until the operator releases it. Why: the operator requested a backlog entry without starting work. Alternatives: TODO (rejected: eligible for selection); IN_PROGRESS (rejected: no implementation was authorized).
 
 Agent decision (2026-11-25, yolo): Add the bounded retry of a timed-out inspection to AC5 at release, with the retry count left to the implementer. Why: the operator released the task with that addition, and a busy machine can time out a healthy inspection. Alternatives: leave AC5 as minted (rejected: the operator asked for the retry); fix the retry count here (rejected: no measurement supports one).
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Do not recreate retired subsystems to satisfy historical examples.

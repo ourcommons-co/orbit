@@ -2,7 +2,7 @@
 id: BF-MWY9OKYAUTU5
 title: Dry supervisor timeout test still assumes its stub started before the deadline
 type: BF
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: bugfix
@@ -54,3 +54,8 @@ During T-MWY2FDUHFAZW's concurrent affected-test run, tests/program-dry-launch.t
 ## Tests that prove it
 
 Use controlled delayed publication of the stub identity to reproduce the failure before fixing it; an isolated pass alone is not proof. Add a never-ready failure mode with explicit diagnosis and no surviving child. Follow the bugfix template: record the hypothesis, consult the routed design map, retain parent-failing regressions, and run affected tests. Do not raise the production timeout just to hide startup scheduling variability.
+
+
+## Outcome (2026-11-30)
+
+WONTFIX: the PROGRAM dry-launch subsystem and tests/program-dry-launch.test.mjs are removed at HEAD. The delayed-startup regression has no surviving PROGRAM launch path to fix.

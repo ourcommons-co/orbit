@@ -14,9 +14,9 @@ origin: { by: operator }
 acceptance_criteria:
   - id: AC1
     covers: regression-test
-    text: A 7 second first Codex version read survives the configured durable-plan hook envelope, and Morse enrollment or an explicit fallback completes when a version probe times out. Named enclosing-hook regressions fail before the fix; bounded timeout failures leave no poisoned version cache.
+    text: A 7 second first Codex version read survives the configured durable-plan hook envelope; an explicit durable-plan fallback completes when a version probe times out. Named enclosing-hook regressions fail before the fix; bounded timeout failures leave no poisoned version cache.
     check:
-      command: "grep -q 'a slow first Codex version read survives the durable-plan hook envelope' tests/durable-plan-codex-capability.test.mjs && grep -q 'Morse enrollment completes or falls back when a version probe times out' tests/morse-claude.test.mjs && node --test tests/durable-plan-codex-capability.test.mjs tests/morse-claude.test.mjs"
+      command: "grep -q 'a slow first Codex version read survives the durable-plan hook envelope' tests/durable-plan-codex-capability.test.mjs && node --test tests/durable-plan-codex-capability.test.mjs"
       expected_exit: 0
   - id: AC2
     covers: suite-green
@@ -31,7 +31,7 @@ spec:
     - { kind: path, ref: lib/durable-plan-codex-capability.mjs, ac: [AC1] }
     - { kind: path, ref: plugin/hooks/hooks.json, ac: [AC1] }
   effects:
-    writes: [lib/durable-plan-codex-capability.mjs, plugin/hooks/hooks.json, tests/durable-plan-codex-capability.test.mjs, tests/morse-claude.test.mjs]
+    writes: [ lib/durable-plan-codex-capability.mjs, plugin/hooks/hooks.json, tests/durable-plan-codex-capability.test.mjs ]
     changes: []
   capabilities: { required: [node-tests], tier_hint: frontier }
   consequence: high
@@ -62,3 +62,8 @@ Found during T-MWY2FDUHFAZW's sibling search. `hookConfiguration()` in lib/durab
 - Reproduce with the actual configured enclosing timeout and a seven-second fixture executable, not just a direct function call.
 - Inject a never-answering version probe and assert that the enclosing hook can report its fallback and finish enrollment without storing null as a successful cache entry.
 - Run the regression on parent code first, record the cause and consult the routed design map before fixing it.
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Do not recreate retired subsystems to satisfy historical examples.

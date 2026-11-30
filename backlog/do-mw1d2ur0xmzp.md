@@ -1,6 +1,6 @@
 ---
 id: DO-MW1D2UR0XMZP
-title: "Record the Meta-Harness seedling's closed decisions: operator selection stays, no weight-space experiment, no run source class"
+title: "Record the Meta-Harness seedling's decision: Einstein proposal selection stays with the operator"
 type: DO
 status: TODO
 owner: agent
@@ -15,9 +15,9 @@ acceptance_criteria:
   - id: AC1
     done: false
     covers: docs-accurate
-    text: "Review item: docs/EINSTEIN.md carries a dated decision that proposal selection stays with the operator (no Einstein grant, no auto-graduation) with the evidence that would reopen it; docs/DESIGN-MAP.md carries two dated decisions, that project-history intake has no run source class and why, and that no weight-space edit of the local reranker is run and what would reopen it, together with the fact that no model-weights hash or revision is pinned in the embeddings manifest or runtime record. Each decision names the seedling note's date and the sources it weighed by URL. The substance is reviewed in the pull request; the check proves the lines exist."
+    text: "Review item: docs/EINSTEIN.md carries the dated Operator decision (2026-11-04) that proposal selection stays with the operator (no Einstein grant, no auto-graduation), with the evidence that would reopen it expressed in terms of drains, and the sources it weighed by URL. The substance is reviewed in the pull request; the check proves the lines exist. Design-map run source classes and weight-space experiments are retired and outside this task."
     check:
-      command: "grep -q 'Operator decision (2026-11-04)' docs/EINSTEIN.md && grep -qi 'reopens when' docs/EINSTEIN.md && grep -q 'Operator decision (2026-11-04)' docs/DESIGN-MAP.md && grep -q 'weight-space' docs/DESIGN-MAP.md && grep -q 'run source class' docs/DESIGN-MAP.md && grep -qi 'weights hash' docs/DESIGN-MAP.md"
+      command: "grep -q 'Operator decision (2026-11-04)' docs/EINSTEIN.md && grep -qi 'reopens when' docs/EINSTEIN.md"
       expected_exit: 0
   - id: AC2
     done: false
@@ -29,15 +29,11 @@ acceptance_criteria:
 spec:
   inputs:
     - { kind: doc, ref: docs/EINSTEIN.md }
-    - { kind: doc, ref: docs/DESIGN-MAP.md }
     - { kind: doc, ref: docs/research/einstein-method.md }
-    - { kind: path, ref: ops/design_map_embeddings.mjs }
-    - { kind: path, ref: ops/design_map_setup.mjs }
   outputs:
     - { kind: doc, ref: docs/EINSTEIN.md, ac: [AC1] }
-    - { kind: doc, ref: docs/DESIGN-MAP.md, ac: [AC1] }
   effects:
-    writes: [docs/EINSTEIN.md, docs/DESIGN-MAP.md]
+    writes: [ docs/EINSTEIN.md ]
   capabilities:
     required: []
     tier_hint: standard
@@ -108,3 +104,8 @@ Keep Orbit general: no project, person or home folder in the lines.
 ## Tests that prove it
 
 - The grep check above, paired with tests/operator-docs.test.mjs if it pins either doc's headings.
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Retain only the Einstein selection decision; do not add new design-map decisions or a PROGRAM grant shape.

@@ -53,7 +53,7 @@ spec:
     - { kind: path, ref: ops/backlog_refresh.mjs, ac: [AC4] }
     - { kind: doc, ref: docs/CONFIG.md, ac: [AC2] }
   effects:
-    writes: [ops/hand_out.mjs, lib/backlog-source.mjs, ops/backlog_cli.mjs, ops/backlog_map.mjs, ops/backlog_refresh.mjs, ops/backlog_view.mjs, chain/ready.mjs, lib/morse/schedule.mjs, tests/backlog-typed-waits.test.mjs, tests/backlog-refresh.test.mjs, docs/CONFIG.md, docs/OPS-MENU.md, changelog.d/t-mw1rbo3dwzx6.md]
+    writes: [ ops/hand_out.mjs, lib/backlog-source.mjs, ops/backlog_cli.mjs, ops/backlog_map.mjs, ops/backlog_refresh.mjs, ops/backlog_view.mjs, chain/ready.mjs, tests/backlog-typed-waits.test.mjs, tests/backlog-refresh.test.mjs, docs/CONFIG.md, docs/OPS-MENU.md, changelog.d/t-mw1rbo3dwzx6.md ]
     changes: [backlog-schema, cli-surface, ops-view]
   capabilities:
     required: [node-tests, gh-api]
@@ -100,3 +100,8 @@ Decisions from the brainstorm note that bear on this task:
 
 - Operator decision (2026-11-04): Do not choose among automating REFRESH's piles. "The fact that its piling up says to me its not being run frequently enough, or maybe its not the right solution at all. The answer may well be that there is a better way to accomplish what REFRESH does." Examine git + PR as currently structured; "Speed vs reliability may not be mutually exclusive." Considered: both piles opt-in, unblock only, notify only.
 - Operator decision (2026-11-04): Derive first, research the log. Dependency waits become computed, other waits become typed, REFRESH becomes a manual audit; a separate research task tests an off-branch event log against real needs (the drain loop, claims, closing after CI), with no migration until there is evidence. Considered: move lifecycle state off-branch now (large migration, a second source of truth, loses close-lands-with-work, and backlog PRs already land in about 3 minutes); keep the state and schedule REFRESH (rows waiting on free text still need judgement).
+
+
+## Clean-slate reconciliation (2026-11-30)
+
+The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Do not recreate retired subsystems to satisfy historical examples.

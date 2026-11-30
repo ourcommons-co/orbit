@@ -2,7 +2,7 @@
 id: EN-MWSZHBCBGL0T
 title: "Bugs that reach adopting projects, and the CI they cost"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -38,6 +38,7 @@ created: 2026-11-23
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Every member is DONE (`orbit backlog delivery-map EN-MWSZHBCBGL0T` lists no open member), each landed through its own pull request whose final head passed the required `ci-ok` check, and this file's '## Outcome' section names each member's merged pull request and its ci-ok run. Review item: the check proves the statuses and that the section exists; that each named run was green is reviewed in the pull request that adds the section."
     check:
@@ -45,6 +46,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: docs-accurate
     text: "The drain's view ends complete: `orbit drain EN-MWSZHBCBGL0T --check --json` names no missing member and reports every task in its scope `landed`."
     check:
@@ -52,6 +54,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: docs-accurate
     text: "A version tag follows the last member: once every member is DONE on main, a version tag (`YYYY.MM.DD-N`, docs/OPS-MENU.md, 'Orbit's versions') contains the commit that closed each of them. A scheduled run's tag serves; none is requested for this."
     check:
@@ -89,7 +92,7 @@ The members, as the review read them on 2026-11-27 (the pull request that closed
 its final head, each a success). Check them before copying them into the Outcome:
 
 | Member | Pull request | `ci-ok` run on its final head |
-| --- | --- | --- |
+|---|---|---|
 | BF-MWT3DF3DEQ3G | #1481 | 45154236862 |
 | BF-MWEN534LX6K8 | #1483 | 45159407730 |
 | BF-MWANZMAHN23H | #1484 | 45167334344 |
@@ -235,3 +238,36 @@ Agent decision (2026-11-23, yolo): an edge for each shared source or test file a
 Agent decision (2026-11-23, yolo): the bugs that cannot reach an adopting project stay out even where they are ready. Why: the operator reserved the CI budget. Alternatives: every ready bug (rejected: spends the budget on Orbit alone); only the CI tasks (rejected: the operator asked for every bug that reaches the project).
 
 `orbit backlog delivery-map EN-MWSZHBCBGL0T` shows the members' live status; this file keeps none.
+
+
+## Outcome
+
+All 25 declared members are DONE at HEAD. The table below preserves the merged PR and successful final-head ci-ok evidence recorded by the 2026-11-27 review. These are historical source-repository numbers, imported with initial source-available release 8dc50aa; they are not PR numbers in this repository. Historical Actions run 45114063141 returns HTTP 404 here, so those old run conclusions cannot be independently queried in this repository. Current closure CI evidence belongs in the reconciliation pull request.
+
+| Member | Pull request | `ci-ok` run on its final head |
+|---|---|---|
+| BF-MWT3DF3DEQ3G | #1481 | 45154236862 |
+| BF-MWEN534LX6K8 | #1483 | 45159407730 |
+| BF-MWANZMAHN23H | #1484 | 45167334344 |
+| BF-MWEN52YWDK7D | #1486 | 45173677931 |
+| BF-MWAO0WXAS31V | #1487 | 45179715504 |
+| BF-MW22ND8Y5YV2 | #1488 | 45186651978 |
+| BF-MWAO0VMWZM6W | #1489 | 45193034104 |
+| BF-MVULJC6PXPT1 | #1490 | 45202595256 |
+| T-MVZTP613F46M | #1491 | 45209331842 |
+| BF-MWSZH9NDLX6O | #1492 | 45215507986 |
+| T-MVZTP5WF8AWN | #1493 | 45236045885 |
+| BF-MWSXI5C9MVYX | #1494 | 45243582631 |
+| T-MW2ALA3B5DYA | #1495 | 45248267554 |
+| BF-MWAO0XFUSLCP | #1496 | 45253482440 |
+| BF-MWEN526G3FJC | #1497 | 45262411377 |
+| BF-MW1TUJOODN5Y | #1499 | 45270556479 |
+| T-MW2AL9ESA57W | #1500 | 45275292548 |
+| BF-MWAO0XYJKHB7 | #1501 | 45282569388 |
+| BF-MWAOLA0DDUFT | #1502 | 45280717558 |
+| T-MWN0DTZNNNI8 | #1503 | 45284904055 |
+| T-MWQ5YKXK3JBU | #1504 | 45288809662 |
+| BF-MWSQT6O3DZ2C | #1505 | 45290728985 |
+| BF-MWSQT72BQ1J8 | #1506 | 45293697205 |
+| BF-MWSXI5OMHE36 | #1508 | 45295703675 |
+| BF-MWLPSYELY0DZ | #1515 | 45312474159 |

@@ -3,8 +3,8 @@ id: CH-MX32M3CPC4LC
 title: "Reconcile post-clean-slate backlog ghosts: close already-landed tasks, retired-subsystem tasks, finished initiatives, and stale spec inputs"
 type: CH
 status: TODO
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 points: 3
 depends_on: []
 blocked_reason: null
@@ -20,6 +20,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 60
   - id: AC2
+    done: true
     covers: docs-accurate
     text: Every remaining TODO task among the 13 post-clean-slate stale-input tasks has all declared path/doc/fixture spec.inputs existing on HEAD (or is closed WONTFIX if its premise belonged to a retired subsystem), and `node ops/backlog_cli.mjs lint` passes.
     check:
@@ -85,6 +86,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+route: { class: product, detail: "premise: AC1 requires DONE for EN-MWZ1J3Z06Q71 whose pinned-only criterion contradicts current routing, and EN-MWYU6DZ9IKXZ whose required native receipt remains mismatch; retain both TODO and reconcile their closure requirements." }
 ---
 
 Stage 0 backlog hygiene pass following the 2026-11-29/30 clean-slate architecture changes (retirement of Morse, Project-Map/Design-Map, PROGRAM, Memory Inbox, and self-hosted macOS runners) plus features already landed on main.
@@ -109,3 +111,18 @@ Stage 0 backlog hygiene pass following the 2026-11-29/30 clean-slate architectur
    - EN-MWX9MM5R4XFD, EN-MW1E5UMS3FSL, EN-MW1GTT08VOEV, T-MVTP1SFJ014Q, T-MW01MN0WF7C3, T-MW1RBO3DWZX6, T-MWM6DSM1GN7T, BF-MWY97XUVF8WX, BF-MWUB8O0GFVBJ, BF-MWM0NUGTONU5, DO-MW1D2UR0XMZP, NF-MVX7Z7BN2APZ, T-MW2WDMVWCOUE.
 
 Do not touch any Wave 1 member tasks.
+
+
+## Agent decisions
+
+Agent decision (2026-11-30, yolo): retain surviving Wave 2 work with retired inputs, write targets and acceptance clauses removed; close the Jev-only routing task WONTFIX. Why: active Einstein, Seedling, backlog, UI and identity work survives the clean slate, while the entire Jev runtime and test tree is removed. Alternatives: close every mixed-scope task (rejected: discards active work); remove only spec inputs (rejected: leaves impossible retired checks and write targets).
+
+## Verification exception
+
+EN-MWYU6DZ9IKXZ cannot close as requested: its AC3 heading check passes, but the recorded native child receipt is mismatch and the existing prerequisite T-MWZ0GD8QMW4F remains TODO. The task already explicitly requires accepted native and managed receipts and records a decision to leave AC3 open. AC1 of this reconciliation therefore remains unmet; the remaining hygiene can land independently. This is a premise exception, not permission to weaken the original criterion. Historical initiative PR/run numbers are preserved with their source-release provenance; old Actions runs cannot be queried in the new repository (HTTP 404).
+
+EN-MWZ1J3Z06Q71 also cannot close under its original criteria: AC1's pinned-only test name is absent, and current PREFERENCES.complex/consequential explicitly include neon-xhigh. The task's old no-automatic-selection requirement contradicts the implemented routing policy. Its failed check and the current policy are recorded in that task; no policy or acceptance claim is rewritten to manufacture DONE.
+
+## Local results
+
+Verified closures: EN-MWZ1J45QQ7BE, NF-MWAMERLQGTM2 and T-MWXIVW7VC0S2 pass every non-suite criterion command; EN-MWSO8TNH9C2U and EN-MWSZHBCBGL0T pass their member/outcome, drain-view and version-tag checks. The three approved retired/superseded tasks and the Jev-only T-MVTP1SFJ014Q are WONTFIX. The other twelve Wave 2 tasks retain active scope with retired targets removed. Wave 1 members are untouched. AC2 passes; AC1 remains unmet for the two premise conflicts above, so this task remains TODO and routed. AC3 and all local suite-green marks stay unset pending final-head ci-ok evidence in the pull request body.
