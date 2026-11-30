@@ -466,11 +466,25 @@ test('toolsStep opt-out, absent manifest, --check offline contract, and non-fata
   assert.ok(!nonFatal.steps.some((s) => s.status === 'FAIL'));
 
   // Missing tools in bulk upgrade stay non-manual (exit 0); explicit ID reports manual.
-  const partialSb = makeSandbox(t, { manifest });
+  const absentManifest = {
+    version: 1,
+    tools: [
+      {
+        id: 'absent-tool',
+        tier: 'cli',
+        command: 'orbit-absent-tool-fixture',
+        sources: [{ kind: 'brew-formula', name: 'orbit-absent-tool-fixture' }],
+        upstream: { kind: 'brew-formula', token: 'orbit-absent-tool-fixture' },
+        latest: '1.0.0',
+        blocked: [],
+      },
+    ],
+  };
+  const partialSb = makeSandbox(t, { manifest: absentManifest });
   const bulkMissing = upgradeTools({ orbit: partialSb.orbit, env: partialSb.env, home: partialSb.home });
   assert.ok(!bulkMissing.steps.some((s) => s.status === 'manual'));
-  const explicitMissing = upgradeTools({ orbit: partialSb.orbit, env: partialSb.env, home: partialSb.home, filterIds: ['gh'] });
-  assert.ok(explicitMissing.steps.some((s) => s.status === 'manual' && s.step === 'tool:gh'));
+  const explicitMissing = upgradeTools({ orbit: partialSb.orbit, env: partialSb.env, home: partialSb.home, filterIds: ['absent-tool'] });
+  assert.ok(explicitMissing.steps.some((s) => s.status === 'manual' && s.step === 'tool:absent-tool'));
 
   // Missing tools.json returns ok without touching brew
   const emptyDir = join(sb.dir, 'empty-orbit');
