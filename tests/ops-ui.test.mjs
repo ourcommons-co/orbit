@@ -4987,6 +4987,58 @@ for (const [persistent, name] of [
   });
 }
 
+test('PTY cleanup caller remains bounded under controlled scheduling', { skip: NO_PTY }, t => {
+  for (const query of ['getsid', 'getpgid']) for (const delayedRows of [2, 80]) {
+    const hooks = [];
+    const fx = openViewFixture({ after: fn => hooks.push(fn) });
+    t.after(() => rmSync(fx.base, { recursive: true, force: true }));
+    // Register a session without starting writers: only the ownership census is delayed.
+    writeFileSync(join(fx.base, 'pty-sessions'), '2147483647\n');
+    const python = spawnExited('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' });
+    assert.equal(python.status, 0, python.stderr);
+    const trace = join(fx.base, 'ownership-timing');
+    writeFileSync(join(fx.base, 'bin', 'python3'), `#!${python.stdout.trim()}
+import os, pathlib, sys, time
+sys.path.insert(0, ${JSON.stringify(join(ROOT, 'tests/helpers'))})
+import open_view_processes as owner
+started = time.monotonic()
+original = os.${query}
+def scheduled(pid):
+    if pid:
+        # clock-allow: controlled per-row scheduling must cumulatively cross the outer ten-second caller bound on the parent
+        time.sleep(0.15)
+        pathlib.Path(${JSON.stringify(trace)}).write_text(str(time.monotonic() - started))
+    return original(pid)
+owner.os.${query} = scheduled
+owner.snapshot = lambda **options: ('\\n'.join(f'{os.getpid()} {os.getuid()} S {os.getpgrp()} ?' for _ in range(${delayedRows})), -1)
+def refuse_signal(*args):
+    raise AssertionError('foreign census rows must never be signalled')
+owner.os.killpg = refuse_signal
+owner.end_sessions(sys.argv[2])
+`, { mode: 0o755 });
+    const originalPath = process.env.PATH; // path-allow: replace only the scratch fixture's cleanup Python boundary
+    const started = Date.now();
+    try {
+      process.env.PATH = `${join(fx.base, 'bin')}:${originalPath}`;
+      if (delayedRows === 2) {
+        hooks[0]();
+        assert.equal(existsSync(fx.base), false, 'finite delayed ownership still proves absence');
+        t.diagnostic(JSON.stringify({ query, stage: 'finite ownership delay', elapsed: Date.now() - started }));
+      } else {
+        assert.throws(() => hooks[0](), /ownership census.*deadline/);
+        assert.equal(existsSync(fx.base), true, 'incomplete census preserves scratch');
+        const elapsed = Date.now() - started;
+        assert.ok(elapsed < 8000, `census must refuse before the outer timeout: ${elapsed} ms`);
+        t.diagnostic(JSON.stringify({ query, stage: 'ownership deadline', elapsed, lastRowSeconds: Number(readFileSync(trace, 'utf8')) }));
+      }
+    } finally {
+      process.env.PATH = originalPath;
+    }
+  }
+  // A genuinely unreadable query remains unknown; no synthetic absence can delete scratch.
+  scheduledSnapshotCleanup(t, true);
+});
+
 test('PTY teardown: controlled snapshot scheduling preserves verified cleanup', { skip: NO_PTY }, t => {
   const { trace } = scheduledSnapshotCleanup(t, false);
   const events = readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse);

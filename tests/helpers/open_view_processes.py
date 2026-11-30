@@ -42,16 +42,24 @@ def snapshot(*, deadline=None):
 def members(sessions, *, deadline=None):
     # Use the real ps, never the fixture's deliberately empty ps stub. getsid is
     # portable; macOS ps's "sess" column is a kernel address, not the session ID.
+    def check_deadline():
+        if deadline is not None and time.monotonic() >= deadline:
+            raise RuntimeError('ownership census exceeded teardown deadline; ownership is unknown')
+
     rows, query_pid = snapshot(deadline=deadline)
     found, group_sessions, terminal_sessions = [], {}, {}
     uncertain_groups, vanished = set(), []
     for row in rows.splitlines():
+        check_deadline()
         pid, uid, state, snapshot_group, terminal = row.split()
         pid, uid, snapshot_group = int(pid), int(uid), int(snapshot_group)
         if uid != os.getuid() or pid == query_pid:
             continue
         try:
-            sid, group = os.getsid(pid), os.getpgid(pid)
+            sid = os.getsid(pid)
+            check_deadline()
+            group = os.getpgid(pid)
+            check_deadline()
             if group == snapshot_group:
                 group_sessions[group] = sid
                 # setsid also moves a process to a new group, so an unmoved row
@@ -89,6 +97,8 @@ def members(sessions, *, deadline=None):
     raced = (any(group not in group_sessions or group_sessions[group] in sessions
                  for group in uncertain_groups)
              or any(may_be_owned(*row) for row in vanished))
+    # Even verified absence needs a complete census within the caller's budget.
+    check_deadline()
     return found, raced
 
 
