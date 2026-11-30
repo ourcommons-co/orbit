@@ -806,7 +806,7 @@ test('commitsText says when a worktree\'s local commits are all on another branc
 
 test('wt clean judges every blocker, keeps what a live agent holds by path, and hands the preview to clean_view.mjs (source)', () => {
   const clean = fn('_wt_clean');
-  for (const b of ['why+=(detached)', 'why+=("locked"', 'why+=("agent"', 'why+=("job"', 'why+=("held"', 'why+=("unmerged"', 'why+=("nested"', 'why+=("dirty"']) {
+  for (const b of ['why+=("detached"', 'why+=("locked"', 'why+=("agent"', 'why+=("job"', 'why+=("held"', 'why+=("unmerged"', 'why+=("nested"', 'dirty=$(_wt_dirty']) {
     assert.ok(clean.includes(b), `_wt_clean collects ${b}`);
   }
   assert.doesNotMatch(clean, /elif[^\n]*reason=/, 'no first-blocker-wins chain');
@@ -916,7 +916,7 @@ test(`wt clean keeps a landed worktree a live agent works in by path, and the pr
   const free = lines.findIndex((l) => /^⚪ no live agent$/.test(l));
   assert.match(lines[free + 1], /^└─ chore\/busy /);
   assert.match(lines[free + 2], /✗ commits {3}1 not in staging, only local$/);
-  assert.match(lines[free + 3], /✗ files {5}1 uncommitted$/);
+  assert.match(lines[free + 3], /✗ files {5}1 uncommitted; 0\/1 already on the base \(content or mode differs\)$/);
   for (const l of pv.stdout.split('\n')) assert.ok(visibleWidth(l) <= 100, `wider than the pane: ${plain(l)}`);
   // the Ops menu's pane is the same judgement as counts and names (CLEAN UP itself prints every blocker)
   const sum = plain(zsh(fx, '_ops_preview __worktrees__', opts).stdout);
