@@ -633,7 +633,10 @@ terminal is drained (`_ops_drain`): an arrow key is three bytes (`ESC [ D`), and
 and prints how to come back: "Type ops to come back, a in the menu for every action's output." (the `a`
 hint, the activity viewer, as on the header's result line; TERMINAL's pane still names the log path). Nothing clears the screen, so the scrollback keeps every
 action's output. `_ops_run` also appends stdout and stderr to the Ops activity log,
-`~/.cache/ops/activity.log` (`OPS_ACTIVITY_LOG` overrides it). Start, output and completion records
+`~/.cache/ops/activity.log` (`OPS_ACTIVITY_LOG` overrides it). Unattended worktree clean-up appends
+one `CLEAN UP (unattended)` summary when it removes anything, keeps work needing attention, or refuses;
+it names removed, kept and remaining eligible counts and the reasons. Opt-out and load/lock skips print
+their reason without an activity entry. Start, output and completion records
 carry a unique action id; boundaries also record the project and main checkout. Completion includes
 the exit code, elapsed seconds, result and outcome. The log keeps its newest 1 to 2 MB; the activity
 viewer labels partially retained actions. Press `a` in Ops to browse this project's actions, then
@@ -2651,13 +2654,31 @@ from its start to its last removal, not across the detached sweep. A second run 
 after 30s (pid <n>, since <time>); try again when it finishes`. `wt clean -n` and the view take no lock and write
 nothing (`tests/ops-worktrees.test.mjs`, "the last look before a removal").
 
-**Nothing runs the clean-up for you**. `_wt_clean` runs only when you press `c` in
-the view or type `wt clean`, or a batch run's supervisor ends (below): no hook, timer or merge triggers it.
-Landed worktrees keep costing disk until then. Run CLEAN UP after a batch or chain lands, or when the menu
-pane's `N eligible now` grows. The one caller that is not you is a batch run's supervisor, once, at the run's end
-(chain/briefs/SUPERVISOR.md section 3): `orbit wt clean -n`, then `orbit wt clean`, reporting what went and
-what stayed. Otherwise clean-up stays manual on purpose: a run ends idle interactive sessions and closes
-their Ghostty tabs (above), so it should not fire on its own while you are working in one.
+**Unattended clean-up.** `orbit wt clean --unattended` (or `wt clean --unattended`) uses the same judge,
+but **never ends a session** and never closes a tab. Add `-n` for a dry run. It removes only clean, landed
+worktrees that nobody is in: idle interactive agents, finished background session rows, live agents holding
+files by path (working or idle), and every process whose working directory is the worktree or a folder inside
+it keep it. This includes shells, dev servers, headless monitors and their providers; Ghostty tab records are
+not needed. An editor whose working directory is elsewhere is invisible to it. A foreign lock still keeps its
+worktree; an `orbit:launch=` reservation of **any age** also keeps it. A worktree younger than 15 minutes stays,
+using the creation-time mtime of its git admin directory's `commondir` file, not the directory's changing mtime.
+An unreadable creation time keeps it too. The main checkout and permanent brainstorm space are skipped.
+
+The process probe must return the cleaner's own pid and readable cwd records: missing `lsof`, failed or
+permission-limited visibility, or any failed live-agent probe refuses the run. The last look before each
+removal still checks live agents and refreshes cwd visibility, and the lock-transition comparison still holds.
+It makes no GitHub call, since it ends no sessions. It fetches `origin/<base>` unless `FETCH_HEAD` is under
+10 minutes old; a failed fetch refuses the run. It removes at most **five**, oldest first, and reports the
+number of eligible worktrees remaining. A held clean-up lock skips immediately with exit 0; a refused
+`orbit load check` also skips. Deletion uses the same trash rename and gentle background sweep as manual clean-up,
+with no retention period. There are no progress phases or toast; removals, operator attention and refusals
+produce one summary line in the activity log, with counts and reasons.
+
+Unattended clean-up is enabled by default; set `worktrees.autoClean: false` in `.orbit/config.json` to make
+this mode a no-op. Manual `wt clean` is unaffected. This command adds no automatic trigger yet:
+EN-MWEN512Z6MB7 wires Ops, headless dispatch and drain callers. Until then, press `c` in the view or run the
+command. The batch supervisor still runs its documented manual preview and clean at the end of a run
+(chain/briefs/SUPERVISOR.md section 3).
 
 Orbit's TypeScript memory protection is `install.sh`'s `claude-settings` step: it merges
 `claude/settings.json` into the user settings, setting `typescript-lsp@claude-plugins-official` to `false`

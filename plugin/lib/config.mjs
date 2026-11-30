@@ -124,7 +124,7 @@ export function readConfig(root) {
   }
 }
 
-const KNOWN_KEYS = new Set(["$comment", "orbit", "name", "description", "branches", "paths", "environments", "backlog", "commands", "adapter", "chain", "brainstorm", "socrates", "designMap", "projectMap", "einstein", "autoMode", "yolo", "memory", "ci", "update", "speech", "uiDesign", "router", "drain", "diagrams", "gates", "landing", "morse"]);
+const KNOWN_KEYS = new Set(["$comment", "orbit", "name", "description", "branches", "paths", "environments", "backlog", "commands", "adapter", "chain", "brainstorm", "socrates", "designMap", "projectMap", "einstein", "autoMode", "yolo", "memory", "ci", "update", "speech", "uiDesign", "router", "drain", "diagrams", "gates", "landing", "morse", "worktrees"]);
 const UNKNOWN_KEY = "unknown key (docs/CONFIG.md lists them)";
 
 /** The top-level keys of a config that this Orbit does not read: a newer Orbit's, or a misspelling. */
@@ -527,6 +527,14 @@ function configProblems(config, { root } = {}) {
     }
   }
 
+  const wt = config.worktrees;
+  if (wt !== undefined) {
+    if (!isObject(wt)) err("worktrees", "an object: { autoClean }");
+    else for (const [k, v] of Object.entries(wt)) {
+      if (k !== "autoClean") unknown(`worktrees.${k}`, "unknown (autoClean)", wt, k);
+      else if (typeof v !== "boolean") err("worktrees.autoClean", "true or false");
+    }
+  }
   const am = config.autoMode;
   if (am !== undefined) {
     if (!isObject(am)) err("autoMode", "an object: { environment, soft_deny }");
@@ -717,6 +725,7 @@ export function resolveConfig(config, main, home = homedir()) {
     protected: config.branches.protected,
     prefixes: config.branches.prefixes ?? ["fix", "chore", "feat", "docs"],
     worktrees,
+    worktreesConfig: { autoClean: config.worktrees?.autoClean ?? true },
     ideas: p.ideas ? expandHome(p.ideas, home) : `${main}-ideas`,
     brainstorm: join(worktrees, "brainstorm"),
     environments: config.environments ?? {},
@@ -810,6 +819,7 @@ export function shellEnv(r, { stamp = "" } = {}) {
     ORBIT_PROTECTED: r.protected.join(" "),
     ORBIT_PREFIXES: r.prefixes.join(" "),
     ORBIT_WT: r.worktrees,
+    ORBIT_WT_AUTO_CLEAN: r.worktreesConfig?.autoClean === false ? "0" : "1",
     ORBIT_IDEAS: r.ideas,
     ORBIT_BRAINSTORM: r.brainstorm,
     ORBIT_BACKLOG_BUILTIN: builtinBacklog(r.main, r.backlog) ? "1" : "",
@@ -836,6 +846,7 @@ export function configStamp(main) {
 
 /** A dotted key's value from an object; undefined when absent. */
 export function getKey(obj, key) {
+  if (key === "worktrees.autoClean" && obj.worktreesConfig) return obj.worktreesConfig.autoClean;
   return key.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
 }
 

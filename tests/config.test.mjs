@@ -545,3 +545,18 @@ test('backlog.preflight accepts named commands with dependency flags and refuses
     assert.ok(validate({ ...config, backlog: { ...config.backlog, preflight } }).some(e => e.includes('backlog.preflight')));
   }
 });
+
+
+test('config accepts worktrees.autoClean and refuses a non-boolean', t => {
+  const root = makeProject();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const value of [true, false, undefined]) {
+    const config = { ...minimal(), ...(value === undefined ? {} : { worktrees: { autoClean: value } }) };
+    writeFileSync(join(root, '.orbit/config.json'), JSON.stringify(config));
+    const resolved = loadProject(root);
+    assert.equal(getKey(resolved, 'worktrees.autoClean'), value ?? true);
+    assert.match(shellEnv(resolved), new RegExp(`ORBIT_WT_AUTO_CLEAN='${value === false ? 0 : 1}'`));
+  }
+  writeFileSync(join(root, '.orbit/config.json'), JSON.stringify({ ...minimal(), worktrees: { autoClean: 'no' } }));
+  assert.throws(() => loadProject(root), /worktrees.autoClean: true or false/);
+});

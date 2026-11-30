@@ -28,7 +28,7 @@
 #                           the brainstorm space (_wt_brainstorm; docs/OPS-MENU.md, BRAINSTORM)
 #   wt chain [run]          read-only: a chain run's log, one line per event (chain_watch.mjs; the Ops
 #                           PROGRAMS pane shows each live run as a tile by itself)
-#   wt clean [-n]           remove finished worktrees automatically (-n = dry run); see _wt_clean
+#   wt clean [-n] [--unattended]   remove finished worktrees (-n = dry run); unattended keeps every session
 #   wt footprint [--json] [<worktree>...]
 #                           read-only: the files under each worktree's node_modules and in all, the file-event
 #                           volume an install and a clean-up make (worktree_footprint.mjs; docs/OPS-MENU.md)
@@ -1028,6 +1028,9 @@ _wt_why() {
   for b; do
     k=${b%%$'\x1f'*}; d=''; [[ $b == *$'\x1f'* ]] && d=${b#*$'\x1f'}
     case $k in
+      process)  out+=("process in worktree: $d") ;;
+      new)      out+=("new worktree: $d") ;;
+      session)  out+=("session stays: $d") ;;
       detached) out+=('detached HEAD') ;;
       locked)   out+=("locked${d:+ ($d)}") ;;
       agent)    out+=("agent running: $d") ;;
@@ -1056,16 +1059,16 @@ _wt_sweep() {
 
 # _wt_probe <dir>: the live-agent facts wt clean judges by, gathered side by side into files there
 # (sessions, roots, holds, jobs), since each probe waits on other programs (claude, lsof, node), and the
-# merged PRs (_ops_merged_refresh). It also sweeps ended Claude sessions' locks (_wt_sweep), even in a dry run.
+# merged PRs (_ops_merged_refresh). Manual mode also sweeps ended Claude sessions' locks (_wt_sweep), even in a dry run.
 _wt_probe() {
   setopt localoptions nomonitor nonotify
   local -a pids
-  _wt_sweep "$1" & pids+=($!)
+  if (( ! unattended )); then _wt_sweep "$1" & pids+=($!); fi
   _bg_sessions > "$1/sessions" & pids+=($!)
   _agent_roots > "$1/roots" & pids+=($!)
   _agent_holds > "$1/holds" & pids+=($!)
   _agent_jobs > "$1/jobs" & pids+=($!)
-  _ops_merged_refresh & pids+=($!)
+  if (( ! unattended )); then _ops_merged_refresh & pids+=($!); fi
   local pid failed=0
   for pid in $pids; do wait "$pid" || failed=1; done
   return $failed
@@ -1095,10 +1098,13 @@ _wt_clean_alone() {
     { print -u2 -r -- "cleanup refused: ${ORBIT_MAIN/#$HOME/~} is not a git repository"; return 1; }
   lock+=/orbit-wt-clean.lock
   : >> "$lock" || return 1
+  # A zero timeout reports contention as a generic error on macOS; a tiny positive timeout returns 2.
+  (( unattended )) && wait=0.01
   zsystem flock -t "$wait" -i 0.1 -f _wt_clean_lock "$lock"; rc=$?
   if (( rc )); then
     _wt_clean_lock=''
     (( rc == 2 )) || { print -u2 -r -- "cleanup refused: cannot lock ${lock/#$HOME/~}"; return 1; }
+    if (( unattended )); then _wt_auto_reason="another clean-up holds the lock; skipped"; return 0; fi
     [[ -r $lock.holder ]] && IFS= read -r holder < "$lock.holder"
     print -u2 -r -- "cleanup refused: another clean-up of ${ORBIT_MAIN/#$HOME/~} is still running after ${wait}s (${holder:-holder unknown}); try again when it finishes"
     return 75
@@ -1117,6 +1123,14 @@ _wt_clean_alone() {
 _wt_recheck() {
   local dir=$1 facts; local -a new; shift
   facts=$(_agent_holds) || { print -r -- 'cannot verify live agents'; return 1; }
+  if (( unattended )); then
+    new=(${(f)"$(print -r -- "$facts" | awk -F'\t' -v d="$dir" '$1 == "HOLD" && $2 == d { print $3 }')"})
+    (( ${#new} )) && { print -r -- "an agent holds it (${(j:, :)new})"; return 1; }
+    local procs stay
+    procs=$(_wt_procs --strict "$_wt_auto_pid") || { print 'cannot verify cwd processes'; return 1; }
+    stay=$(print -r -- "$procs" | _wt_cwd_in "$dir")
+    [[ -n $stay ]] && { print -r -- "process in worktree: $stay"; return 1; }
+  fi
   new=(${(f)"$(print -r -- "$facts" | _binding_holds "$dir")"}); new=(${(u)new:|argv})
   (( ${#new} )) && { print -r -- "an agent started here after it was judged (${(j:, :)new})"; return 1; }
   return 0
@@ -1190,7 +1204,54 @@ _wt_forget() {
   return 0
 }
 
-# _wt_clean [-n]: remove finished worktrees without asking. A worktree goes only when NONE of these
+# Creation time comes from commondir: index writes change the admin directory's mtime.
+_wt_created() {
+  local admin; local -a stamp
+  admin=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null) || return 1
+  zmodload -F zsh/stat b:zstat || return 1
+  zstat -A stamp +mtime -- "$admin/commondir" 2>/dev/null || return 1
+  print -r -- "$stamp[1]"
+}
+
+_wt_cwd_in() {
+  awk -F'\t' -v d="$1" '$1 == "PROC" && ($4 == d || index($4, d "/") == 1) { print $3 " (pid " $2 ")" }'
+}
+
+# Dynamic counters span the recursive whole-run lock. Exactly one plain activity record, even on refusal.
+_wt_unattended() {
+  local _wt_unattended_run=1 _wt_auto_removed=0 _wt_auto_kept=0 _wt_auto_left=0
+  local _wt_auto_reason='' _wt_auto_pid rc log=${OPS_ACTIVITY_LOG:-$HOME/.cache/ops/activity.log}
+  zmodload zsh/system || return 1
+  _wt_auto_pid=$sysparams[pid]
+  _wt_clean "$@"; rc=$?
+  (( rc )) && _wt_auto_reason="refused: ${_wt_auto_reason:-cleanup checks failed}"
+  local line="CLEAN UP (unattended): removed $_wt_auto_removed, kept $_wt_auto_kept, eligible remaining $_wt_auto_left; ${_wt_auto_reason:-complete}"
+  line=${line//$'\n'/; }; line=${line//$'\t'/ }
+  print -r -- "$line"
+  if (( rc || _wt_auto_removed || _wt_auto_kept )); then
+    mkdir -p "${log:h}" && print -r -- "$(date '+%Y-%m-%dT%H:%M:%S') $line" >> "$log"
+  fi
+  return $rc
+}
+
+_wt_auto_preflight() {
+  local enabled fetchhead; local -a stamp
+  enabled=$(node "$ORBIT_HOME/plugin/lib/config.mjs" get worktrees.autoClean "$ORBIT_MAIN") ||
+    { _wt_auto_reason='cannot read worktrees.autoClean'; return 1; }
+  if [[ $enabled == false ]]; then _wt_auto_reason='project turned it off (worktrees.autoClean: false)'; return 2; fi
+  if ! "$ORBIT_HOME/bin/orbit" load check >/dev/null 2>&1; then
+    _wt_auto_reason='load check refused; skipped'; return 2
+  fi
+  fetchhead=$(git -C "$ORBIT_MAIN" rev-parse --path-format=absolute --git-path FETCH_HEAD) || return 1
+  zmodload zsh/datetime
+  zmodload -F zsh/stat b:zstat
+  if ! zstat -A stamp +mtime -- "$fetchhead" 2>/dev/null || (( EPOCHSECONDS - stamp[1] >= 600 || EPOCHSECONDS < stamp[1] )); then
+    git -C "$ORBIT_MAIN" fetch -q origin "$ORBIT_BASE" || { _wt_auto_reason='base fetch failed'; return 1; }
+  fi
+  return 0
+}
+
+# _wt_clean [-n] [--unattended]: remove finished worktrees without asking. A worktree goes only when NONE of these
 # blocks it: detached HEAD, a lock, a claude/codex running in it, a live agent holding it by path
 # while that agent's turn runs (an orchestrator whose sub-agents work there, a session that cds into
 # it or edits its files: agent_holds.mjs; once the turn is done such a hold only groups the worktree
@@ -1211,13 +1272,33 @@ _wt_forget() {
 # open tabs, processes) beside them, for clean_view.mjs, which lays them out and judges nothing.
 # --summary = the Ops menu's WORKTREES pane: the same judgement, printed as counts and eligible names.
 # A run prints its phases (progress.sh): fetch, the live-agent probes, then one line per worktree.
+# --unattended keeps every holder and cwd process, launch reservations of any age and new worktrees;
+# no session termination, GitHub calls or progress, with a five-removal cap and one activity summary.
 _wt_clean() {
-  local dry=0 preview=0 summary=0 quiet=0 main=$ORBIT_MAIN
-  [[ $1 == -n ]] && dry=1
+  local dry=0 preview=0 summary=0 quiet=0 unattended=0 main=$ORBIT_MAIN arg
+  for arg; do
+    case $arg in
+      -n) dry=1 ;;
+      --unattended) unattended=1; quiet=1 ;;
+      --preview|--summary) ;;
+      *) print -u2 -- "usage: wt clean [-n] [--unattended]"; return 2 ;;
+    esac
+  done
+  if (( unattended )) && [[ -z $_wt_unattended_run ]]; then _wt_unattended "$@"; return; fi
+  if (( unattended )) && [[ " $* " == *' --preview '* || " $* " == *' --summary '* ]]; then
+    print -u2 -- 'wt clean: --unattended cannot be combined with view flags'; return 2
+  fi
   [[ $1 == --preview ]] && { dry=1; preview=1; quiet=1; }   # no fetch; clean_view.mjs renders
   [[ $1 == --summary ]] && { dry=1; summary=1; quiet=1; }   # no fetch (the menu fetched); counts only
   # A run that removes holds the repository's clean-up lock from here to its last removal; the dry forms take none.
   if (( ! dry )) && [[ -z $_wt_clean_lock ]]; then _wt_clean_alone _wt_clean "$@"; return; fi
+  local cwdprocs='' preflight_rc
+  if (( unattended )); then
+    _wt_auto_preflight; preflight_rc=$?
+    (( preflight_rc == 2 )) && return 0
+    (( preflight_rc )) && return 1
+    cwdprocs=$(_wt_procs --strict "$_wt_auto_pid") || { _wt_auto_reason='cwd process probe failed (missing self row or unreadable processes)'; return 1; }
+  fi
   local trash trash_lock trash_owner trash_rc
   if (( ! dry )); then
     mkdir -p "$HOME/.cache/wt-trash" || return 1
@@ -1253,6 +1334,7 @@ _wt_clean() {
     ops_spin 'sessions, agent folders and what they work in' _wt_probe "$probe" && probe_ok=1
   fi
   if (( ! probe_ok )); then
+    _wt_auto_reason="live-agent checks failed"
     print -u2 "cleanup refused: live-agent checks failed"
     rm -rf "$probe"
     return 1
@@ -1305,8 +1387,10 @@ _wt_clean() {
   done <<< "$seedling_facts"
   local jobs; jobs=$(<"$probe/jobs"); rm -rf "$probe"
   local -A merged; local mb mn mo   # branch -> "<number>:<head commit> ..." of its merged PRs (_ops_merged_refresh)
-  while IFS=$'\t' read -r mb mn mo; do [[ -n $mb && -n $mo ]] && merged[$mb]+="$mn:$mo "; done < <(node -e '
-    try { for (const p of JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))) console.log([p.headRefName, p.number, p.headRefOid].join("\t")); } catch {}' "$(_ops_merged_file)" 2>/dev/null)
+  if (( ! unattended )); then
+    while IFS=$'\t' read -r mb mn mo; do [[ -n $mb && -n $mo ]] && merged[$mb]+="$mn:$mo "; done < <(node -e '
+      try { for (const p of JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))) console.log([p.headRefName, p.number, p.headRefOid].join("\t")); } catch {}' "$(_ops_merged_file)" 2>/dev/null)
+  fi
   local -A jobtask; local jproj jids jname jst jid   # task id -> "job name (state)"
   while IFS= read -r line; do
     f=("${(@ps:\t:)line}"); jproj=$f[1] jids=$f[2] jname=$f[3] jst=$f[4]
@@ -1319,6 +1403,13 @@ _wt_clean() {
   remaining=(${(f)"$(git -C "$main" worktree list --porcelain | awk '/^worktree /{print substr($0,10)}')"})
   _wt_candidates "$main" > "$candidates" || { rm -f "$candidates"; return 1; }
 
+  if (( unattended )); then
+    while IFS=$'\x1f' read -r wpath wbranch wlocked wlockwhy; do
+      print -r -- "$(_wt_created "$wpath" || print 0)"$'\t'"$wpath"$'\x1f'"$wbranch"$'\x1f'"$wlocked"$'\x1f'"$wlockwhy"
+    done < "$candidates" | sort -n | cut -f2- > "$candidates.sorted"
+    mv "$candidates.sorted" "$candidates"
+  fi
+  local created processes auto_refused=0
   local n=0 t0=$EPOCHSECONDS total
   total=$(grep -cv -e "^$main"$'\x1f' -e "^$ORBIT_BRAINSTORM"$'\x1f' "$candidates")
   (( quiet )) || ops_phase 3 3 "checking $total worktrees (landed in $ORBIT_BASE? clean? agent-free?)"
@@ -1337,11 +1428,22 @@ _wt_clean() {
       continue
     fi
     why=()
+    if (( unattended )); then
+      created=$(_wt_created "$wpath")
+      if [[ -z $created ]]; then why+=("new"$'\x1f'"cannot read creation time")
+      elif (( EPOCHSECONDS - created < 900 )); then why+=("new"$'\x1f'"less than 15 minutes old"); fi
+      processes=$(print -r -- "$cwdprocs" | _wt_cwd_in "$wpath")
+      [[ -n $processes ]] && why+=("process"$'\x1f'"${processes//$'\n'/, }")
+      for k in ${(u)=istop[$wpath]} ${(u)=bgstop[$wpath]}; do why+=("session"$'\x1f'"$k"); done
+      for k in ${(u)=rest[$wpath]}; do why+=("held"$'\x1f'"$k"); done
+    fi
     # Only cwd binds a row to this worktree. Preserve empty pids and reject legacy records without cwd.
     while IFS= read -r line; do
       f=("${(@ps:\t:)line}"); bpid=$f[1] bid=$f[2] bst=$f[3] bcwd=$f[4]
       [[ -n $bid && -n $bcwd && ( $bcwd == "$wpath" || $bcwd == "$wpath"/* ) ]] || continue
-      if [[ $bst == (working|blocked) ]]; then
+      if (( unattended )); then
+        why+=("session"$'\x1f'"claude session $bid ($bst)")
+      elif [[ $bst == (working|blocked) ]]; then
         why+=("agent"$'\x1f'"claude session $bid ($bst)")
       elif [[ $wlockwhy != orbit:brainstorm=* ]] && { [[ $bst == (done|failed|stopped) ]] || [[ " ${bgstop[$wpath]}" == *" $bid "* ]]; }; then
         bgremove[$wpath]+="$bid "
@@ -1358,6 +1460,7 @@ _wt_clean() {
     [[ -z $wbranch ]] && why+=(detached)
     # An Orbit session lock (or an expired launch's) is released below; a launch still starting keeps its folder.
     if (( wlocked )) && [[ $wlockwhy != orbit:* ]]; then why+=("locked"$'\x1f'"$wlockwhy")
+    elif (( unattended )) && [[ $wlockwhy == orbit:launch=* ]]; then why+=("locked"$'\x1f'"launch reservation (any age)")
     elif [[ $wlockwhy == orbit:launch=* && $(_wt_owner "$wpath") == (launch|) ]]; then why+=("locked"$'\x1f'"launching")   # empty: the owner query failed, so keep it
     fi
     [[ -n ${busy[$wpath]} ]] && why+=("agent"$'\x1f'"${busy[$wpath]}")
@@ -1380,15 +1483,17 @@ _wt_clean() {
     # The merged-PR guard: a finished session here (idle interactive or background) is ended only when a
     # merged PR of this branch carried its HEAD; without one each session is a blocker (nopr) and stays.
     iw=(); for k in ${=istop[$wpath]}; do iw+=("${k%%:*} ${k#*:}"); done
-    if [[ -n ${istop[$wpath]}${bgstop[$wpath]}${bgremove[$wpath]} ]]; then
-      pr=''
-      for k in ${=merged[${wbranch:-/}]}; do git -C "$wpath" merge-base --is-ancestor HEAD "${k#*:}" 2>/dev/null && { pr=${k%%:*}; break; }; done
-      if [[ -n $pr ]]; then for k in ${=istop[$wpath]}; do rest[$wpath]+="$k "; done   # groups, never blocks
-      else
-        for k in ${=istop[$wpath]}; do why+=("nopr"$'\x1f'"${k%%:*} (pid ${k#*:})"); done
-        bi=(${=bgstop[$wpath]}); bp=(${=bgpid[$wpath]})
-        for (( i = 1; i <= ${#bi}; i++ )); do why+=("nopr"$'\x1f'"claude bg (pid $bp[i]) session $bi[i]"); done
-        for k in ${=bgremove[$wpath]}; do why+=("nopr"$'\x1f'"claude session $k"); done
+    if (( ! unattended )); then
+      if [[ -n ${istop[$wpath]}${bgstop[$wpath]}${bgremove[$wpath]} ]]; then
+        pr=''
+        for k in ${=merged[${wbranch:-/}]}; do git -C "$wpath" merge-base --is-ancestor HEAD "${k#*:}" 2>/dev/null && { pr=${k%%:*}; break; }; done
+        if [[ -n $pr ]]; then for k in ${=istop[$wpath]}; do rest[$wpath]+="$k "; done   # groups, never blocks
+        else
+          for k in ${=istop[$wpath]}; do why+=("nopr"$'\x1f'"${k%%:*} (pid ${k#*:})"); done
+          bi=(${=bgstop[$wpath]}); bp=(${=bgpid[$wpath]})
+          for (( i = 1; i <= ${#bi}; i++ )); do why+=("nopr"$'\x1f'"claude bg (pid $bp[i]) session $bi[i]"); done
+          for k in ${=bgremove[$wpath]}; do why+=("nopr"$'\x1f'"claude session $k"); done
+        fi
       fi
     fi
     stopnote=${bgstop[$wpath]:+stops finished session ${bgstop[$wpath]% }}
@@ -1409,37 +1514,41 @@ _wt_clean() {
       (( quiet )) || printf "${OPS_DIM}· keep: %s${OPS_RESET}\n" "$reason"
       continue
     fi
+    if (( unattended && ${#removed} >= 5 )); then
+      (( ++_wt_auto_left )); continue
+    fi
     if (( dry )); then
       removed+=("$wbranch"$'\t'"$wpath")
       (( quiet )) || printf "${OPS_OK}✓ would remove%s${OPS_RESET}\n" "${stopnote:+ ($stopnote)}"
-    elif [[ -n ${bgstop[$wpath]} ]] && ! _wt_stop ${=bgstop[$wpath]}; then
+    elif (( ! unattended )) && [[ -n ${bgstop[$wpath]} ]] && ! _wt_stop ${=bgstop[$wpath]}; then
       kept+=("$wbranch"$'\t'"could not stop session ${bgstop[$wpath]% }"$'\t'"$wpath")
       printf "${OPS_FAIL}· keep: could not stop session %s${OPS_RESET}\n" "${bgstop[$wpath]% }"
       continue
-    elif (( ${#iw} )) && ! _wt_end "$wpath" ${=istop[$wpath]}; then   # never removed under a live agent
+    elif (( ! unattended && ${#iw} )) && ! _wt_end "$wpath" ${=istop[$wpath]}; then   # never removed under a live agent
       kept+=("$wbranch"$'\t'"could not stop session ${(j:, :)iw}"$'\t'"$wpath")
       printf "${OPS_FAIL}· keep: could not stop session %s${OPS_RESET}\n" "${(j:, :)iw}"
       continue
     # The last look (_wt_recheck): the judgement above is seconds old by now, and an agent may have started in it.
     elif ! stay=$(_wt_recheck "$wpath" ${=rest[$wpath]} ${=istop[$wpath]} claude:$^bp); then
       kept+=("$wbranch"$'\t'"$stay"$'\t'"$wpath")
-      printf "${OPS_FAIL}· keep: %s${OPS_RESET}\n" "$stay"
+      (( quiet )) || printf "${OPS_FAIL}· keep: %s${OPS_RESET}\n" "$stay"
+      if (( unattended )) && [[ $stay == 'cannot verify '* ]]; then auto_refused=1; break; fi
       continue
     # Under the transition lock, so no launch reserves it meanwhile (_wt_retire): release the lock that was judged,
     # if it is still the one there, move the folder into the trash and prune it. Then drop the branch; the bytes are
     # deleted afterwards.
-    elif [[ -n ${bgremove[$wpath]} ]] && ! stay=$(_wt_remove_rows "$wpath" "$wlockwhy" "$trash/${#removed}-${wpath:t}" ${(u)=bgremove[$wpath]}); then
+    elif (( ! unattended )) && [[ -n ${bgremove[$wpath]} ]] && ! stay=$(_wt_remove_rows "$wpath" "$wlockwhy" "$trash/${#removed}-${wpath:t}" ${(u)=bgremove[$wpath]}); then
       kept+=("$wbranch"$'\t'"$stay"$'\t'"$wpath")
       printf "${OPS_FAIL}· keep: %s${OPS_RESET}\n" "$stay"
       continue
-    elif [[ -z ${bgremove[$wpath]} ]] && ! stay=$(_wt_transition _wt_retire "$wpath" "$wlockwhy" "$trash/${#removed}-${wpath:t}"); then
+    elif { (( unattended )) || [[ -z ${bgremove[$wpath]} ]]; } && ! stay=$(_wt_transition _wt_retire "$wpath" "$wlockwhy" "$trash/${#removed}-${wpath:t}"); then
       kept+=("$wbranch"$'\t'"$stay"$'\t'"$wpath")
-      printf "${OPS_FAIL}· keep: %s${OPS_RESET}\n" "$stay"
+      (( quiet )) || printf "${OPS_FAIL}· keep: %s${OPS_RESET}\n" "$stay"
       continue
     else
       git -C "$main" branch -D -q "$wbranch" 2>/dev/null
       removed+=("$wbranch"$'\t'"$wpath")
-      printf "${OPS_OK}✓ removed%s${OPS_RESET}\n" "${stopnote:+ (${${stopnote/stops/stopped}/ends/ended})}"
+      (( quiet )) || printf "${OPS_OK}✓ removed%s${OPS_RESET}\n" "${stopnote:+ (${${stopnote/stops/stopped}/ends/ended})}"
     fi
     remaining=(${remaining:#$wpath})
   done < "$candidates"
@@ -1461,6 +1570,17 @@ _wt_clean() {
     (( ${#removed} )) && print "\n${OPS_BOLD}Would be removed${OPS_RESET}"
     for k in $removed; do print "  ${OPS_OK}✓${OPS_RESET} ${k%%$'\t'*}"; done
     return 0
+  fi
+  if (( unattended )); then
+    _wt_auto_kept=${#kept}
+    for k in $kept; do
+      f=("${(@ps:\t:)k}"); _wt_auto_reason+="$f[1]: $f[2]; "
+    done
+    if (( dry )); then _wt_auto_reason="dry run: would remove ${#removed}; $_wt_auto_reason"
+    else _wt_auto_removed=${#removed}; fi
+    [[ -n $_wt_clean_lock ]] && { zsystem flock -u "$_wt_clean_lock"; _wt_clean_lock=''; }
+    (( dry )) || ( trap '' HUP; _wt_sweep_trash "$trash" "$trash_owner" >/dev/null 2>&1 & )
+    return $auto_refused
   fi
   print -P "${OPS_OK}${${dry/1/would remove}/0/removed} ${#removed}${OPS_RESET} · ${OPS_MUTED}kept ${#kept} · $(( EPOCHSECONDS - t0 ))s${OPS_RESET}"
   ops_result "${${dry/1/would remove}/0/removed} ${#removed}, kept ${#kept}"
@@ -1560,6 +1680,22 @@ _ghostty_tabs() {
 _wt_procs() {
   local utf8=C.UTF-8
   [[ $OSTYPE == darwin* ]] && utf8=en_US.UTF-8   # lsof names must match the worktree's own path bytes
+  if [[ $1 == --strict ]]; then
+    local raw errors rc users
+    errors=$(mktemp "${TMPDIR:-/tmp}/wt-lsof.XXXXXX") || return 1
+    raw=$(LC_ALL=$utf8 lsof -n -P -a -d cwd -F pRcn 2> "$errors"); rc=$?
+    if (( rc )) || [[ -s $errors ]]; then rm -f "$errors"; return 1; fi
+    rm -f "$errors"
+    users=$(ps -axo pid=,uid= 2>/dev/null) || return 1
+    # Refuse incomplete visibility, including silently omitted other-user processes and Linux's permission-denied cwd pseudo-names.
+    { print -r -- "$users" | awk -v uid="$UID" '$1 > 0 && $2 != uid {print "EXPECT " $1}'; print -r -- "$raw"; } |
+      awk -v self="$2" '
+      /^EXPECT / { expected[$2]=1 }
+      /^p/ { p=substr($0,2) } /^n/ { if (substr($0,2,1) != "/" || $0 ~ /Permission denied|readlink:|stat:/) bad=1; seen[p]=1 }
+      END { for (p in expected) if (!seen[p]) bad=1; exit (bad || !seen[self]) }' || return 1
+    print -r -- "$raw" | awk '/^p/{p=substr($0,2)} /^R/{r=substr($0,2)} /^c/{c=substr($0,2)} /^n/{print "PROC\t" p "\t" c "\t" substr($0,2) "\t" r}'
+    return
+  fi
   { ps -axo pid=,args= 2>/dev/null | awk '{ gsub(/\t/, " "); p = $1; sub(/^ *[0-9]+ /, ""); print "ARGS\t" p "\t" substr($0, 1, 120) }'
     LC_ALL=$utf8 lsof -n -P -a -d cwd -F pRcn 2>/dev/null |
       awk '/^p/{p=substr($0,2)} /^R/{r=substr($0,2)} /^c/{c=substr($0,2)} /^n/{print "PROC\t" p "\t" c "\t" substr($0,2) "\t" r}'

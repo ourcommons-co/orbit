@@ -1,0 +1,1 @@
+- Adds `orbit wt clean --unattended` (also `wt clean --unattended`, with optional `-n`) to remove at most five clean, landed, unoccupied worktrees without ending sessions or closing tabs; opt out with `worktrees.autoClean: false` in `.orbit/config.json`. Automatic triggers arrive separately.
