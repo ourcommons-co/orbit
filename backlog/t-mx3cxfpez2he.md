@@ -49,7 +49,7 @@ spec:
     tier_hint: standard
   consequence: high
   complexity: ordinary
-actuals: { model: gpt-6-astra, harness: codex, session: 01a22d07-4fbf-78a1-8579-9457e195bc06, usage: { input: 77446, cache_read: 1444992, output: 8261 }, context_pct: 36.2 }
+actuals: { model: gpt-6-astra, harness: codex, session: 01a22e63-5b6f-7b82-aafb-12c2a71b3d66, usage: { input: 54422, cache_read: 843392, output: 3228 }, context_pct: 25.6 }
 ---
 
 Preserve validated build identity at the remaining authority consumers found during BF-MWYRXBX9E8K6. This is needed by the initiative's Router correctness work. Reuse the producer's strict durable-text contract without changing the qualified identity.
@@ -100,3 +100,9 @@ Run 46453144140 attempt 1 on 4c01a421dbad504a25e8c9dd844a6a2fbc99e18d passed fiv
 Agent decision (2026-12-01, yolo): use one flaky republication to carry the required found-work task and retry CI on unchanged runtime and tests. Why: Git's expected-versus-actual ref error proves concurrent fixture contention, and the same file passed locally. Alternatives: rerun first and publish the task afterward (rejected: spends an extra CI cycle); alter unrelated fixture code here (rejected: requires a separately scoped reproduction).
 
 Recovery allowance before publication: zero used, run attempt 1, no declined recovery instruction.
+
+## Operator-requested landing retry
+
+The operator resumed PR #68 after run 46455369138 and explicitly requested merging origin/main and publishing a fresh head. Integrated main at 5eb9227 without conflicts, preserving T-MX3G13G7N8IM unchanged. Re-ran AC1 (121 passed) and AC2 (12 passed) on the integrated tree and restored the conditional DONE closure. AC3 remains unset locally and must be discharged by final-head CI; no local full-suite run.
+
+The affected tests run with the repository's hermeticEnv helper, as in the prior PM-fixture verification, to exclude the dispatch environment. CI attempt history and the final affected result are recorded in PR #68. Prior runs 46453144140 and 46455369138 both remain at attempt 1; one recovery publication was already used. The operator-requested main integration publication consumes the second recovery publication; no repair round has been used and no further unchanged-code recovery is planned.
