@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openViewFixture } from './open-view-fixture.mjs';
 import { siblingPicker, shellQuote } from './sibling-producer-fixture.mjs';
@@ -28,7 +28,7 @@ export function remainingProducerFixture(t) {
 // external services are controlled; generation labels are actual fixture commit subjects.
 export function worktreeRefreshPicker(t, { suppressReload = false, suppressInitial = false, pendingTimer = false,
   initialEofBarrier = false, missingReadiness = false, startupDelayMs = 0,
-  missingAcknowledgement = false, gatedManualRefresh = false } = {}) {
+  initialEnumerationDelayMs = 0, bypassIdleGate = false, missingAcknowledgement = false, gatedManualRefresh = false } = {}) {
   const fx = remainingProducerFixture(t), q = shellQuote;
   const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   const git = (...args) => {
@@ -71,6 +71,8 @@ export function worktreeRefreshPicker(t, { suppressReload = false, suppressIniti
         const trace = event => appendFileSync(${JSON.stringify(traceFile)}, JSON.stringify({ event, generation, pid: process.pid, at: Date.now() }) + '\\n');
         trace('started');
         process.on('SIGTERM', () => { trace('cancelled'); process.exit(143); });
+        // Fault injection: let fzf's real idle clock accrue while enumeration is scheduled out.
+        if (!generation) await new Promise(r => setTimeout(r, ${initialEnumerationDelayMs}));
         if (!generation && ${suppressInitial}) { trace('suppressed'); process.exit(0); }
         if (generation) {
           writeFileSync(${JSON.stringify(started)}, String(generation));
@@ -137,6 +139,8 @@ export function worktreeRefreshPicker(t, { suppressReload = false, suppressIniti
   const ticks = () => existsSync(gateTrace) ? read(gateTrace).trim().split('\n').map(JSON.parse) : [];
   return {
     fx, started, timerStarted, tracked, trace, ticks,
+    inputs: () => existsSync(acknowledgements)
+      ? JSON.parse(read(acknowledgements)).files.filter(existsSync).map(file => ({ file, at: statSync(file).mtimeMs })) : [],
     // The first timer tick after `at` whose idle clock passed the production three-second gate, so its
     // bg-transform printed a reload; undefined when the gate never opened again.
     gateOpenedAfter: at => ticks().find(row => row.idle >= 3 && row.at > at),
@@ -155,9 +159,10 @@ export function worktreeRefreshPicker(t, { suppressReload = false, suppressIniti
       writeFileSync(acknowledgements, JSON.stringify({ files: expected, cancel }));
       const ready = join(fx.base, 'wt-action-ready.mjs');
       const holdFile = join(fx.base, 'wt-startup-held');
-      writeFileSync(ready, `import { readFileSync } from 'node:fs';
+      writeFileSync(ready, `import { appendFileSync, readFileSync } from 'node:fs';
         const generation = readFileSync(${JSON.stringify(join(fx.base, 'wt-generation'))}, 'utf8');
         const signal = 'WT_ACTION_READY_' + generation;
+        appendFileSync(${JSON.stringify(gateTrace)}, JSON.stringify({ event: 'load', generation: Number(generation), at: Date.now() }) + '\\n');
         if (${JSON.stringify(keys.map(key => key.ready).filter(Boolean))}.includes(signal)) {
           // Reserve only a requested action's window after production rebind(ctrl-r).
           console.log('unbind(every(0.2))' + (${missingReadiness} ? '' : '+change-header(' + signal + ')'));
@@ -192,6 +197,8 @@ export function worktreeRefreshPicker(t, { suppressReload = false, suppressIniti
                   arg="--bind=ctrl-r:rebind(every(0.2))"` : `# End the reservation before production pauses/cancels its own timer.
                   arg="--bind=ctrl-r:rebind(every(0.2))+\${arg#--bind=ctrl-r:}"`}
                 elif [[ $arg == "--bind=every(0.2):bg-transform:"* ]]; then
+                  ${bypassIdleGate ? `# Negative control: bypass only production's predicate, retaining its reload actions.
+                  arg=\${arg/'>= 3'/'>= 0'}` : ''}
                   # Log the tick's idle clock before production's gate decides whether to reload.
                   arg="--bind=every(0.2):bg-transform:"${q(tick)}"; \${arg#'--bind=every(0.2):bg-transform:'}"
                 fi
@@ -208,7 +215,7 @@ export function worktreeRefreshPicker(t, { suppressReload = false, suppressIniti
         return r;
       } catch (error) {
         if (existsSync(ackError)) error.message += '\n' + read(ackError);
-        t.diagnostic(JSON.stringify(trace()));
+        t.diagnostic(JSON.stringify({ trace: trace(), ticks: ticks() }));
         throw error;
       }
     },

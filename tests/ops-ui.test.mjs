@@ -3699,6 +3699,36 @@ test('worktree picker refresh: delayed real enumeration publishes repeated rows 
   assert.ok(trace[2].at - trace[0].at >= 2900, 'automatic reload preserves the three-second idle gate');
 });
 
+// Producer completion is not the start of fzf's keyboard-idle clock. Initial
+// enumeration can take more than three seconds before load re-arms the timer.
+function assertAutomaticWorktreeGate(t, picker, r) {
+  const trace = picker.trace(), ticks = picker.ticks();
+  t.diagnostic(JSON.stringify({ trace, ticks, inputs: picker.inputs(), publications: r.publications, events: r.events }));
+  assert.deepEqual(r.publications.map(row => row.marker), ['WT_INITIAL', 'WT_GENERATION_1', 'WT_GENERATION_2']);
+  assert.deepEqual(trace.map(row => [row.event, row.generation]),
+    [['started', 0], ['completed', 0], ['started', 1], ['completed', 1], ['started', 2], ['completed', 2]]);
+  for (const i of [0, 2, 4]) assert.equal(trace[i].pid, trace[i + 1].pid, 'each original producer completes');
+  for (const i of [2, 4]) {
+    const gate = ticks.filter(row => row.event === 'tick' && row.at > trace[i - 1].at && row.at <= trace[i].at).at(-1);
+    assert.ok(gate && gate.idle >= 3, `automatic generation ${trace[i].generation} follows the production three-second idle gate; `
+      + JSON.stringify({ previousCompletion: trace[i - 1], start: trace[i], gate }));
+  }
+  return trace;
+}
+
+test('worktree picker refresh: controlled scheduling measures the actual idle gate', { skip: NO_SIBLING_PTY }, t => {
+  const picker = worktreeRefreshPicker(t, { initialEnumerationDelayMs: 3500 });
+  const r = picker.run([
+    { after: 'WT_INITIAL', afterFile: picker.started, send: 'refresh' },
+    { after: 'WT_GENERATION_2', send: '\x1b' },
+  ]);
+  const trace = assertAutomaticWorktreeGate(t, picker, r);
+  // The driver's acknowledgement is written only after observing reload start.
+  // Thus the first gate opened before filter input, with its clock already >= 3.
+  assert.ok(picker.inputs()[0].at >= trace[2].at, 'first reload starts before the driver sends filter input');
+  assert.ok(picker.ticks().some(row => row.event === 'load' && row.generation === 0 && row.at <= trace[2].at));
+});
+
 test('worktree picker refresh: controlled child scheduling preserves two real automatic generations', { skip: NO_SIBLING_PTY }, t => {
   // Eight seconds + the real three-second idle gate exceed the old ten-second
   // total even when enumerations answer immediately.
@@ -3707,19 +3737,20 @@ test('worktree picker refresh: controlled child scheduling preserves two real au
   for (const generation of [1, 2]) assert.match(r.output, new RegExp(`WT_GENERATION_${generation}`));
   assert.deepEqual(r.publications.map(row => row.marker), ['WT_INITIAL', 'WT_GENERATION_1', 'WT_GENERATION_2']);
   assert.ok(r.publications[2].at > 10000, 'both publications survive the old total deadline');
-  const trace = picker.trace();
-  assert.deepEqual(trace.map(row => [row.event, row.generation]),
-    [['started', 0], ['completed', 0], ['started', 1], ['completed', 1], ['started', 2], ['completed', 2]]);
-  for (const i of [0, 2, 4]) assert.equal(trace[i].pid, trace[i + 1].pid, 'each original producer completes');
+  const trace = assertAutomaticWorktreeGate(t, picker, r);
   assert.ok(r.publications[0].at >= 8000, 'the picker child was held before startup');
-  assert.ok(trace[2].at - trace[1].at >= 2900, 'filter input still incurs the production three-second idle gate');
-  t.diagnostic(JSON.stringify(trace.map(row => ({ ...row, at: row.at - trace[0].at }))));
   t.after(() => {
     assert.equal(existsSync(picker.fx.base), false, 'session cleanup removes the fixture');
     for (const row of trace.filter(row => row.event === 'started')) {
       assert.ok(sessionAbsent(row.pid, { marker: join(picker.fx.base, 'git-delay.cjs') }), 'fixture producer was reaped');
     }
   });
+});
+
+test('worktree picker refresh: bypassing the production idle gate fails the gate check after real publications', { skip: NO_SIBLING_PTY }, t => {
+  const picker = worktreeRefreshPicker(t, { bypassIdleGate: true });
+  const r = picker.run();
+  assert.throws(() => assertAutomaticWorktreeGate(t, picker, r), /automatic generation \d follows the production three-second idle gate/);
 });
 
 test('worktree picker refresh: a startup hold longer than the PTY startup phase still reaches every publication', { skip: NO_SIBLING_PTY }, t => {
