@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { lanes } from "./helpers/yolo.mjs";
 import { backgroundClaudePs, DAEMON, SPARE } from "./helpers/claude-bg-ps.mjs";
-import { claim, claudePid, LAUNCH_PREFIX, listTrees, operatorClaimIn, owner, real, reserve, SESSION_PREFIX, standing, treeAt } from "../plugin/lib/worktree-owner.mjs";
+import { claim, claudePid, codexComm, codexPid, LAUNCH_PREFIX, listTrees, operatorClaimIn, owner, real, reserve, SESSION_PREFIX, standing, treeAt } from "../plugin/lib/worktree-owner.mjs";
 import { BACKLOG_LOCK_PREFIX } from "../ops/brainstorm.mjs";
 import { hermeticEnv } from "./helpers/hermetic-env.mjs";
 import { spawnExited } from './helpers/child-status.mjs';
@@ -116,6 +116,61 @@ test("claudePid: the hook's parent, or past a shell that did not exec the hook",
   const [parent, found] = probe.stdout.split(" ").map(Number);
   assert.notEqual(parent, process.pid, `node ran under the shell: ${probe.stderr}`);
   assert.equal(found, process.pid, "claudePid steps past it");
+});
+
+test("a Codex reservation (orbit:session=codex:<ms>) is claimed only with acceptCodexReserve, and then is that session's", (t) => {
+  const l = lanes(t), now = Date.now();
+  const wt = l.add("codex-reserved", `${SESSION_PREFIX}codex:${now}`);
+  const tree = () => treeAt(listTrees(l.main), wt);
+  assert.equal(standing(tree(), "S1", now, process.pid), "other");
+  assert.equal(claim(tree(), "S1", now, process.pid), false, "by default no caller (a Claude session) takes it");
+  assert.equal(tree().locked, `${SESSION_PREFIX}codex:${now}`);
+  assert.equal(claim(tree(), "S1", now, process.pid, { acceptCodexReserve: true }), true);
+  assert.equal(tree().locked, `${SESSION_PREFIX}S1@${process.pid}`);
+  assert.equal(claim(tree(), "S2", now, null, { acceptCodexReserve: true }), false, "a claimed lock is a normal session lock");
+  assert.equal(claim(treeAt(listTrees(l.main), l.other), "S2", now, null, { acceptCodexReserve: true }), false, "never another session's");
+  assert.equal(claim(treeAt(listTrees(l.main), l.space), "S2", now, null, { acceptCodexReserve: true }), false, "never a foreign lock");
+  const mirror = l.add("mirror-reserved", `${SESSION_PREFIX}mirror:${now}`);
+  assert.equal(claim(treeAt(listTrees(l.main), mirror), "S2", now, null, { acceptCodexReserve: true }), false, "only Codex's reservation");
+});
+
+test("codexPid: the nearest Codex ancestor, never a shared Codex server, null when there is none", (t) => {
+  assert.equal(codexComm("/opt/homebrew/bin/codex"), true);
+  assert.equal(codexComm("codex-aarch64-apple-darwin"), true);
+  assert.equal(codexComm("codex exec"), true);
+  assert.equal(codexComm("/usr/bin/codexy"), false);
+  assert.equal(codexComm("claude"), false);
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "orbit-codex-pid-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  // the hook's parent (this runner) ← zsh 90011 ← node 90012 (the npm launcher) ← codex 90013, at the ps boundary:
+  // each row is that pid's parent and its own name
+  writeFileSync(join(bin, "ps"), `#!/bin/sh
+[ "$3" = -p ] || exit 1
+if [ "$2" = args= ]; then [ "$4" = 90013 ] && printf '%s\\n' "/fixture/bin/codex $CODEX_SUB --json" && exit 0; exit 1; fi
+[ "$2" = ppid=,comm= ] && [ "$PS_FAIL" != 1 ] || exit 1
+case "$4" in
+  ${process.pid}) printf '%s\\n' '90011 node' ;;
+  90011) printf '%s\\n' '90012 /bin/zsh' ;;
+  90012) printf '%s\\n' '90013 node' ;;
+  90013) printf '%s\\n' "1 $CODEX_COMM" ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o755 });
+  const lib = new URL("../plugin/lib/worktree-owner.mjs", import.meta.url).href;
+  const js = `import { codexPid } from ${JSON.stringify(lib)}; process.stdout.write(JSON.stringify(codexPid()))`;
+  const probe = (extra) => {
+    const r = spawnExited(process.execPath, ["--input-type=module", "-e", js], {
+      encoding: "utf8", env: hermeticEnv({ PATH: `${bin}:${process.env.PATH}`, CODEX_COMM: "/fixture/bin/codex", CODEX_SUB: "exec", ...extra }) }); // path-allow: the fixture's fake ps goes before the real tools
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  assert.equal(probe({}), 90013, "past the shell and the npm launcher");
+  assert.equal(probe({ CODEX_SUB: "app-server" }), null, "an app-server serves many sessions: its pid is no one session's");
+  assert.equal(probe({ CODEX_SUB: "mcp-server" }), null);
+  assert.equal(probe({ CODEX_COMM: "/fixture/bin/claude" }), null, "no Codex ancestor");
+  assert.equal(probe({ PS_FAIL: "1" }), null, "a failed ps never guesses");
 });
 
 test("operatorSession: a background session's retitled process holds the record", (t) => {

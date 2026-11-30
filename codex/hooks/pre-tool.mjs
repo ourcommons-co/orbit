@@ -10,7 +10,7 @@ import { copyHolding, installedCopies, resolvePath } from '../../plugin/lib/inst
 import { CONFIG_FILE, mainCheckout } from '../../plugin/lib/config.mjs';
 import { context, judge } from '../../plugin/lib/rule-guard.mjs';
 import { judgePm, PM_READ_TOOLS } from '../../plugin/lib/pm-guard.mjs';
-import { claudePid, forgetLastOwner, rememberLastOwner } from '../../plugin/lib/worktree-owner.mjs';
+import { codexPid, forgetLastOwner, rememberLastOwner } from '../../plugin/lib/worktree-owner.mjs';
 import { logEvent } from '../../plugin/lib/yolo-log.mjs';
 
 const PATCH_HEADER = /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/;
@@ -102,7 +102,7 @@ function run() {
 
   let reason = null, merging = false, here = null;
   try {
-    const ctx = context({ cwd, session, pid: claudePid });
+    const ctx = context({ cwd, session, pid: codexPid });
     if (tool === 'Bash') {
       reason = judge(input, ctx);
       if (!reason) {

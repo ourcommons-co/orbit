@@ -9,7 +9,7 @@ import { installedBehind, refreshInstalledBehind, updateContext } from '../../pl
 import { CONFIG_FILE, mainCheckout } from '../../plugin/lib/config.mjs';
 import { autonomy, yoloRules } from '../../plugin/lib/autonomy.mjs';
 import { logEvent } from '../../plugin/lib/yolo-log.mjs';
-import { claim, claudePid, listTrees, owner, standing, treeAt } from '../../plugin/lib/worktree-owner.mjs';
+import { claim, codexPid, isCodexReserve, listTrees, owner, standing, treeAt } from '../../plugin/lib/worktree-owner.mjs';
 
 let payload = {};
 try { payload = JSON.parse(readFileSync(0, 'utf8') || '{}') ?? {}; } catch { process.exit(0); }
@@ -37,11 +37,17 @@ if (main && existsSync(join(main, CONFIG_FILE))) {
   try {
     const trees = listTrees(main), t = treeAt(trees, cwd);
     if (t && !t.main) {
+      // Take the worktree the launcher reserved (orbit:session=codex:<ms>), or a free or own one, then say it is this
+      // session's only if the lock now is: claim refuses another session's lock, and may lose a race.
+      let pid;
+      const me = () => (pid === undefined ? (pid = codexPid()) : pid);
       const o = owner(t);
-      const isCodexReserve = o.kind === 'session' && /^codex:\d+$/.test(o.id);
-      const mine = o.kind === 'unlocked' || o.kind === 'launch' || isCodexReserve
-        || (session && o.kind === 'session' && standing(t, session, Date.now(), claudePid) === 'own');
-      if (mine && session) claim(t, session, Date.now(), claudePid());
+      const takeable = o.kind === 'unlocked' || o.kind === 'launch' || isCodexReserve(o)
+        || (o.kind === 'session' && standing(t, session, Date.now(), me) === 'own');
+      if (takeable && session) {
+        try { claim(t, session, Date.now(), me(), { acceptCodexReserve: true }); } catch { /* judged below on the lock as read */ }
+      }
+      const mine = !!session && owner(t).kind === 'session' && standing(t, session, Date.now(), me) === 'own';
       if (mine) {
         messages.push(`WORKTREE: this session works in its own worktree, ${t.path} (branch '${t.branch || 'detached HEAD'}'), locked to it by Orbit. Work here.`);
       } else {

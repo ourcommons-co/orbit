@@ -298,3 +298,118 @@ test('codex session-end hook releases only this session worktree lock without to
   assert.equal(own.status, 0, own.stderr);
   assert.doesNotMatch(git('worktree', 'list', '--porcelain'), /locked /);
 });
+
+// A Codex worktree fixture: an adopted repository with one linked worktree, locked as `orbit:session=codex:<ms>` (what
+// the launcher's reservation writes, worktree-owner.mjs reserveIn), and a fake `ps` on PATH whose answers decide the
+// hook's Codex ancestor: FAKE_CODEX_PID (a live pid) is reported as a `codex exec` process above every other pid;
+// unset, ps fails and the hook has no Codex ancestor. Deterministic whichever harness runs the suite.
+function codexWorktree(t, prefix) {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home'), repo = join(base, 'repo'), wt = join(base, 'wt'), bin = join(base, 'bin');
+  for (const d of [home, join(repo, '.orbit'), bin]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(bin, 'ps'), `#!/bin/sh
+[ -n "$FAKE_CODEX_PID" ] || exit 1
+[ "$3" = -p ] || exit 1
+if [ "$2" = args= ]; then [ "$4" = "$FAKE_CODEX_PID" ] && printf '%s\\n' '/fixture/bin/codex exec --json'; exit 0; fi
+[ "$2" = ppid=,comm= ] || exit 1
+if [ "$4" = "$FAKE_CODEX_PID" ]; then printf '%s\\n' '1 /fixture/bin/codex'; else printf '%s\\n' "$FAKE_CODEX_PID /bin/zsh"; fi
+`, { mode: 0o755 });
+  const env = (extra = {}) => hermeticEnv({ HOME: home, GIT_CONFIG_NOSYSTEM: '1', PATH: `${bin}:${process.env.PATH}`, ...extra }); // path-allow: the fixture's fake ps goes before the real tools
+  const git = (...args) => execFileSync('git', args, { cwd: repo, env: env(), stdio: 'pipe', encoding: 'utf8' });
+  git('init', '-q', '-b', 'main'); hermeticGit(repo, { env: env() });
+  writeFileSync(join(repo, '.orbit/config.json'), JSON.stringify({ orbit: 1, name: 'fixture-proj', branches: { base: 'main', protected: ['main'] } }));
+  git('add', '.');
+  git('-c', 'user.name=fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'init');
+  git('worktree', 'add', '-q', '-b', 'feat/codex', wt);
+  git('worktree', 'lock', '--reason', 'orbit:session=codex:1764460800000', wt);
+  const lock = () => /^locked (.*)$/m.exec(git('worktree', 'list', '--porcelain').split('\n\n').find((b) => b.includes(`worktree ${wt}`)) ?? '')?.[1] ?? null;
+  const hook = (file, payload, extra) => spawnExited(process.execPath, [file], { input: JSON.stringify(payload), encoding: 'utf8', env: env(extra) });
+  return { wt, lock, hook, git };
+}
+
+test('codex session-start claims a codex:<ms> worktree reservation so pre-tool allows edits and commits', (t) => {
+  const { wt, lock, hook } = codexWorktree(t, 'orbit-codex-claim-');
+  const codex = { FAKE_CODEX_PID: String(process.pid) };
+  const patch = (session, extra = codex) => hook(PRE_TOOL, { cwd: wt, session_id: session, hook_event_name: 'PreToolUse', tool_name: 'apply_patch',
+    tool_input: { command: `*** Begin Patch\n*** Add File: ${join(wt, 'src/ok.js')}\n+1\n*** End Patch` } }, extra);
+  const commit = (session, extra = codex) => hook(PRE_TOOL, { cwd: wt, session_id: session, hook_event_name: 'PreToolUse', tool_name: 'Bash',
+    tool_input: { command: 'git commit -m work' } }, extra);
+
+  // The reservation's own session starts: the lock moves to it, with its Codex process.
+  const start = hook(SESSION_START, { cwd: wt, session_id: 'codex-thread-1', hook_event_name: 'SessionStart', source: 'startup' }, codex);
+  assert.equal(start.status, 0, start.stderr);
+  assert.equal(lock(), `orbit:session=codex-thread-1@${process.pid}`, 'the codex:<ms> reservation is claimed by the session');
+  assert.match(JSON.parse(start.stdout).hookSpecificOutput.additionalContext, /WORKTREE: this session works in its own worktree/);
+
+  const edit = patch('codex-thread-1');
+  assert.equal(edit.status, 0, edit.stderr);
+  const own = commit('codex-thread-1');
+  assert.equal(own.status, 0, own.stderr);
+
+  // A different session in a different (or no) Codex process is still refused.
+  const successor = patch('codex-thread-2');
+  assert.equal(successor.status, 0, 'same Codex process: a successor session (/new) owns it, as in Claude');
+  const foreignEdit = patch('codex-thread-2', {});
+  assert.equal(foreignEdit.status, 2);
+  assert.match(foreignEdit.stderr, /another session's worktree/);
+  const foreignCommit = commit('codex-thread-2', {});
+  assert.equal(foreignCommit.status, 2);
+  assert.match(foreignCommit.stderr, /another session's worktree/);
+
+  // A second Codex SessionStart elsewhere sees a normal session lock: no claim, and no false ownership notice.
+  const second = hook(SESSION_START, { cwd: wt, session_id: 'codex-thread-2', hook_event_name: 'SessionStart', source: 'startup' }, {});
+  assert.equal(second.status, 0, second.stderr);
+  assert.equal(lock(), `orbit:session=codex-thread-1@${process.pid}`, 'never stolen');
+  const ctx = JSON.parse(second.stdout).hookSpecificOutput.additionalContext;
+  assert.match(ctx, /WORKTREE LAUNCH NOTICE/);
+  assert.doesNotMatch(ctx, /WORKTREE: this session works in its own worktree/);
+});
+
+test('codex session-start reports a launch notice, not ownership, when the lock is foreign or refused', (t) => {
+  const { wt, lock, hook, git } = codexWorktree(t, 'orbit-codex-refused-');
+  git('worktree', 'unlock', wt);
+  git('worktree', 'lock', '--reason', 'ops brainstorm space', wt);
+  const start = hook(SESSION_START, { cwd: wt, session_id: 'codex-thread-3', hook_event_name: 'SessionStart', source: 'startup' }, {});
+  assert.equal(start.status, 0, start.stderr);
+  assert.equal(lock(), 'ops brainstorm space', 'a foreign lock is never claimed');
+  assert.match(JSON.parse(start.stdout).hookSpecificOutput.additionalContext, /WORKTREE LAUNCH NOTICE/);
+});
+
+test('codex session-end releases a claimed codex worktree lock on exit', (t) => {
+  // With a Codex ancestor: the claim carries its pid, and SessionEnd in that process releases it.
+  {
+    const { wt, lock, hook } = codexWorktree(t, 'orbit-codex-end-pid-');
+    const codex = { FAKE_CODEX_PID: String(process.pid) };
+    assert.equal(hook(SESSION_START, { cwd: wt, session_id: 'codex-end-a', hook_event_name: 'SessionStart' }, codex).status, 0);
+    assert.equal(lock(), `orbit:session=codex-end-a@${process.pid}`);
+    const other = hook(SESSION_END, { cwd: wt, session_id: 'codex-end-b', hook_event_name: 'SessionEnd' }, codex);
+    assert.equal(other.status, 0);
+    assert.equal(lock(), `orbit:session=codex-end-a@${process.pid}`, 'another session never releases it');
+    const own = hook(SESSION_END, { cwd: wt, session_id: 'codex-end-a', hook_event_name: 'SessionEnd' }, codex);
+    assert.equal(own.status, 0, own.stderr);
+    assert.match(own.stdout, /released session lock/);
+    assert.equal(lock(), null);
+  }
+  // Without a Codex ancestor: a pid-less claim, released by its own session id only.
+  {
+    const { wt, lock, hook } = codexWorktree(t, 'orbit-codex-end-nopid-');
+    assert.equal(hook(SESSION_START, { cwd: wt, session_id: 'codex-end-c', hook_event_name: 'SessionStart' }, {}).status, 0);
+    assert.equal(lock(), 'orbit:session=codex-end-c');
+    assert.equal(hook(SESSION_END, { cwd: wt, session_id: 'codex-end-d', hook_event_name: 'SessionEnd' }, {}).status, 0);
+    assert.equal(lock(), 'orbit:session=codex-end-c');
+    const own = hook(SESSION_END, { cwd: wt, session_id: 'codex-end-c', hook_event_name: 'SessionEnd' }, {});
+    assert.equal(own.status, 0, own.stderr);
+    assert.equal(lock(), null);
+  }
+  // An unclaimed codex:<ms> reservation and a foreign lock are never released by SessionEnd.
+  {
+    const { wt, lock, hook, git } = codexWorktree(t, 'orbit-codex-end-foreign-');
+    assert.equal(hook(SESSION_END, { cwd: wt, session_id: 'codex-end-e', hook_event_name: 'SessionEnd' }, {}).status, 0);
+    assert.equal(lock(), 'orbit:session=codex:1764460800000');
+    git('worktree', 'unlock', wt);
+    git('worktree', 'lock', '--reason', 'ops brainstorm space', wt);
+    assert.equal(hook(SESSION_END, { cwd: wt, session_id: 'codex-end-e', hook_event_name: 'SessionEnd' }, {}).status, 0);
+    assert.equal(lock(), 'ops brainstorm space');
+  }
+});
