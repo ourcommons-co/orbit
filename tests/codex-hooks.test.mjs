@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { codexHooksStep, isOrbitHookCommand, orbitHooks, STEP, withOrbitHooks } from '../lib/codex-hooks.mjs';
+import { codexHooksStep, codexWorkerHooksSteps, isOrbitHookCommand, orbitHooks, STEP, withOrbitHooks } from '../lib/codex-hooks.mjs';
 import { editTargets, patchPaths } from '../codex/hooks/pre-tool.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
@@ -217,4 +217,36 @@ test('codex session-start and pre-compact hooks inject yolo rules, pack Pinned r
   });
   assert.equal(inbox.status, 0, inbox.stderr);
   assert.equal(inbox.stdout, '');
+});
+
+test('codexWorkerHooksSteps skips absent worker homes and installs Orbit hooks into existing openai and deepseek homes', (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-codex-workers-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home');
+  mkdirSync(home, { recursive: true });
+  const env = hermeticEnv({ HOME: home, PATH: '/usr/bin:/bin' });
+
+  // No worker homes exist yet -> empty array, creates nothing
+  assert.deepEqual(codexWorkerHooksSteps({ home, orbit: ORBIT, env }), []);
+  assert.equal(existsSync(join(home, '.orbit')), false);
+
+  // Create openai and deepseek worker homes
+  const openai = join(home, '.orbit/router/workers/openai');
+  const deepseek = join(home, '.orbit/router/workers/deepseek');
+  mkdirSync(openai, { recursive: true });
+  mkdirSync(deepseek, { recursive: true });
+
+  const preview = codexWorkerHooksSteps({ check: true, home, orbit: ORBIT, env });
+  assert.equal(preview.length, 2);
+  assert.ok(preview.every((s) => s.status === 'would'));
+  assert.equal(existsSync(join(openai, 'hooks.json')), false);
+
+  const applied = codexWorkerHooksSteps({ home, orbit: ORBIT, env });
+  assert.equal(applied.length, 2);
+  assert.ok(applied.every((s) => s.status === 'set'));
+  assert.ok(existsSync(join(openai, 'hooks.json')));
+  assert.ok(existsSync(join(deepseek, 'hooks.json')));
+
+  const again = codexWorkerHooksSteps({ home, orbit: ORBIT, env });
+  assert.ok(again.every((s) => s.status === 'ok'));
 });

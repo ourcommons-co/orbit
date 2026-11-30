@@ -81,8 +81,9 @@ In a yolo session (`orbit yolo rules` prints rules), those rules are the operato
    pushes and on merge groups. macOS runs no pull request (`MACOS_ON_PR` `'false'`) and, with `MACOS_ON_LANDING` `'true'` in `test.yml`, runs the Darwin
    subset (`tests/fixtures/darwin-tests.json`) on `main`/`land/**` pushes and merge groups; the full macOS suite runs on the schedule and on request and gates every version tag (docs/REVIEW.md);
    backlog-only PRs and pushes run lint and scan unless reuse is disabled, inheriting platform evidence only from a proven base.
-   When changing a chain brief, change one brief section per pull request so `orbit chain briefs-report` can
-   attribute observed outcomes to that change; compare versions pairwise before retaining or reverting it.
+   Keep cohesive work together in one pull request rather than splitting mechanical cleanups or related fixes across
+   separate pull requests (every extra pull request costs another CI cycle). Isolate a single brief or pack edit into
+   its own pull request only when intentionally running a controlled comparison in `orbit chain briefs-report`.
    An adopter-visible change (a new `orbit update` step, command, default or project-command contract) adds a
    fragment, `changelog.d/<task-id>.md` with one bullet, saying what the next `orbit update` changes and how to opt
    out. CI refuses a direct edit to `[Unreleased]` in CHANGELOG.md; `orbit changelog compile` folds the fragments in.

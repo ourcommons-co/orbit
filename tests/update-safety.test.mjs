@@ -170,7 +170,7 @@ for (const fixture of [
 }
 
 test('completed and rolled-back journals admit starts; every unfinished phase holds them', () => {
-  for (const phase of ['prepared', 'checkout', 'dependencies', 'plugin', 'codex-agents', 'codex-hooks', 'agy-plugin', 'input-theme', 'adopters', 'health', 'rollback-checkout', 'rollback-dependencies', 'rollback-health', 'future-phase']) {
+  for (const phase of ['prepared', 'checkout', 'dependencies', 'plugin', 'codex-agents', 'codex-hooks', 'agy-plugin', 'personal-sync', 'input-theme', 'adopters', 'health', 'rollback-checkout', 'rollback-dependencies', 'rollback-health', 'future-phase']) {
     assert.equal(Boolean(unfinishedUpdate({ orbit: '/fixture', phase, finished: true })), true, phase);
   }
   for (const phase of ['complete', 'rolled-back']) assert.equal(unfinishedUpdate({ orbit: '/fixture', phase }), false);
@@ -271,7 +271,7 @@ test('explicit rollback restores the previous healthy checkout and dependencies'
   assert.equal(readFileSync(join(w.copy, 'node_modules/generation'), 'utf8'), readFileSync(join(w.copy, 'package-lock.json'), 'utf8'));
 });
 
-for (const phase of ['prepared', 'checkout', 'dependencies', 'plugin', 'codex-agents', 'codex-hooks', 'agy-plugin', 'input-theme', 'adopters', 'health', 'complete', 'rollback-checkout', 'rollback-dependencies', 'rollback-health', 'rolled-back']) {
+for (const phase of ['prepared', 'checkout', 'dependencies', 'plugin', 'codex-agents', 'codex-hooks', 'agy-plugin', 'personal-sync', 'input-theme', 'adopters', 'health', 'complete', 'rollback-checkout', 'rollback-dependencies', 'rollback-health', 'rolled-back']) {
   test(`kill after ${phase}: next update reports the interruption and never steals the gate`, async t => {
     const w = world(t); w.publish();
     if (phase.startsWith('rollback-') || phase === 'rolled-back') success(w.exec());

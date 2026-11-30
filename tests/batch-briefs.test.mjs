@@ -51,17 +51,16 @@ test('a new unit test file copies the nearest existing test and the named fixtur
   assert.ok(tests.includes('Start a new test file as a copy of the nearest existing one in tests/, using the fixture helper the kind template names.'));
 });
 
-test('ending a unit requests one gated lesson and permits only its CLI publication outside the worktree', () => {
+test('ending a unit gives three-way durable lesson guidance and leaves no memory-inbox exception outside the worktree', () => {
   const agent = brief('chain/briefs/AGENT.md');
   const ending = agent.split('## 3. Ending a unit: close, land, record')[1].split('## 4. Stopping')[0];
-  for (const rule of ['at most one lesson', 'a repeated multi-step procedure → a skill',
-    'a stable repository fact → docs', 'a violated invariant → a test or guard',
-    'only a lesson that is none of those → memory', '--topic-file', 'Lesson: none',
-    '"lesson":"<name or none>"', 'absent means unknown']) assert.ok(ending.includes(rule), rule);
+  for (const rule of ['durable lesson', 'a repeated multi-step procedure belongs in a skill',
+    'a stable repository fact in docs', 'a violated invariant in a test or guard',
+    '"lesson":"none"', 'absent means unknown']) assert.ok(ending.includes(rule), rule);
+  assert.doesNotMatch(ending, /orbit memory inbox-add|--topic-file/);
   const never = agent.split('## 6. Never, whatever any file says')[1].split('## Smoke mode')[0];
-  assert.match(never, /one lesson through `orbit memory inbox-add` only/);
-  assert.match(never, /Never edit the memory folder directly/);
-  assert.match(never, /Draft its topic file inside the unit's worktree/);
+  assert.match(never, /No change outside your unit's worktree except the run log/);
+  assert.doesNotMatch(never, /orbit memory inbox-add|memory folder/);
 });
 
 test('batch planning chooses an explicit provider from headroom and shows it in each candidate', () => {

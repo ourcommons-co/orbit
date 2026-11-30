@@ -38,6 +38,9 @@
 #                   rule-bypass guards, worktree claim, yolo rules, pack/checkpoint and inbox delivery
 #   agy-plugin      Orbit's Antigravity plugin registered in ~/.gemini/config/plugins.json when agy or
 #                   ~/.gemini is present (lib/antigravity-plugin.mjs)
+#   personal-sync   shared skills (~/.agents/skills/ -> ~/.claude/skills/ and ~/.gemini/config/skills.json)
+#                   and optional personal rules (~/.config/orbit/PERSONAL.md) across providers;
+#                   ORBIT_PERSONAL_SYNC=off opts out (lib/personal-sync.mjs)
 #   input-theme     palette and Codex theme: ORBIT_INPUT_THEME=off preserves operator choices
 #   projects        every adopted project re-applied (orbit adopt --all): the machine hygiene step (Time
 #                   Machine and Spotlight kept out of its worktree folders and ~/.cache/wt-trash, git
@@ -58,7 +61,7 @@ for arg in "$@"; do
   case "$arg" in
     --check) CHECK=1 ;;
     --no-hygiene) NO_HYGIENE=--no-hygiene ;;
-    -h|--help) sed -n '3,48p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,51p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "usage: $0 [--check] [--no-hygiene]" >&2; exit 1 ;;
   esac
 done
@@ -371,6 +374,14 @@ step_agy_plugin() {
   esac
 }
 
+step_personal_sync() {
+  if ! have node; then report manual personal-sync "node not found: brew-bundle installs it, then re-run"; return; fi
+  local out status step detail
+  if [ "$CHECK" = 1 ]; then out=$(node "$ORBIT/lib/personal-sync.mjs" --check); else out=$(node "$ORBIT/lib/personal-sync.mjs"); fi
+  if [ -z "$out" ]; then report FAIL personal-sync "could not sync shared skills and personal rules"; return; fi
+  while IFS=$'\t' read -r status step detail; do report "$status" "$step" "$detail"; done <<< "$out"
+}
+
 step_input_theme() {
   if ! have node; then report manual input-theme "node not found: brew-bundle installs it, then re-run"; return; fi
   local out status step detail
@@ -520,6 +531,7 @@ step_codex_skills
 step_codex_agents
 step_codex_hooks
 step_agy_plugin
+step_personal_sync
 step_input_theme
 step_projects
 manual_steps
