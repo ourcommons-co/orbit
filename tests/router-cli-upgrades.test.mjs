@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -120,4 +120,25 @@ test('R2: check-upgrades reports a version timeout and starts no compatibility t
   assert.ok(seen.length > 0);
   assert.ok(seen.every(ms => ms === VERSION_TIMEOUT_MS));
   assert.ok(messages.some(s => /^codex --version did not answer within 15 s/.test(s)));
+});
+
+test('upgrade version observations refuse unsafe identity before recording authority', t => {
+  const f = fixture(t), messages = [];
+  f.options.env.PATH = join(f.options.env.HOME, '.config/orbit/cli-bin');
+  delete f.options.observe;
+  f.options.say = message => messages.push(message);
+  for (const build of ['\tcodex-cli 1.0.2', 'codex-cli 1.0.2\t', 'codex-cli 1.0.2\x85', 'codex-cli ' + '1'.repeat(4200) + '.0.2']) {
+    messages.length = 0;
+    f.options.spawnVersion = () => ({ status: 0, stdout: build + '\n' });
+    f.run();
+    assert.ok(messages.some(message => /builds\.codex.*(control|4096)/.test(message)));
+    assert.equal(f.calls(), 0);
+    assert.deepEqual(f.effective(), f.record);
+    assert.equal(existsSync(join(f.options.env.HOME, '.orbit/router/cli-upgrades')), false);
+  }
+  const build = 'codex-cli 1.0.' + '2'.repeat(201);
+  f.options.spawnVersion = () => ({ status: 0, stdout: build + '\n' });
+  f.run();
+  assert.equal(f.effective().builds.codex, build);
+  assert.equal(f.calls(), 1);
 });

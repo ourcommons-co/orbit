@@ -509,6 +509,66 @@ test('pending CI, infrastructure and permission failures never escalate; exit su
   } });
   assert.equal(edited.failure, null); assert.equal(edited.pending_ci, true);
 });
+test('activation build identity is preserved or refused', async t => {
+  const root = makeProject();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const f = fixtureActivation(root, join(root, 'home'), { deepseek: false, reflection: false });
+  const file = activationFile(root, f.env), original = readFileSync(file, 'utf8');
+  const binary = join(f.env.HOME, 'bin', 'claude');
+  const preview = build => activationPreview(root, { env: f.env, gates: f.gates,
+    settings: { ...f.settings, boundaries: f.settings.boundaries.map(b => b.harness === 'claude' ? { ...b, build } : b) } });
+  const output = build => writeFileSync(binary, `#!${process.execPath}\nprocess.stdout.write(${JSON.stringify(build + '\n')});\n`, { mode: 0o755 });
+  for (const build of ['v'.repeat(201), 'v'.repeat(4094) + '😀', '  version 😀  ']) await t.test(`preserves ${build.length} units`, () => {
+    output(build);
+    const p = preview(build);
+    assert.equal(p.record.builds.claude, build);
+    assert.equal(p.ready, true, p.blockers.join('; '));
+    assert.equal(p.record.grants.boundaryQualifications.find(b => b.harness === 'claude').build, build);
+    writeActivation(root, p, { env: f.env });
+    assert.equal(readActivation(root, { env: f.env }).builds.claude, build);
+    writeFileSync(file, original);
+  });
+  for (const [name, build] of [['tab', 'v\tbad'], ['edge tab', '\tv'], ['control', 'v\x01bad'], ['bidi', 'v\u202ebad'], ['oversized', 'v'.repeat(4200)]]) {
+    await t.test(`refuses ${name}`, () => {
+      writeFileSync(file, original);
+      output(build);
+      assert.throws(() => writeActivation(root, preview(build), { env: f.env }), /builds?\.claude.*(control|4096)/);
+      assert.equal(readFileSync(file, 'utf8'), original);
+      const record = JSON.parse(original); record.builds.claude = build;
+      assert.throws(() => writeActivation(root, { ready: true, record }, { env: f.env }), /builds?\.claude/);
+      assert.equal(readFileSync(file, 'utf8'), original);
+      writeFileSync(file, JSON.stringify(record));
+      assert.throws(() => readActivation(root, { env: f.env }), /builds?\.claude/);
+      writeFileSync(file, original);
+    });
+  }
+  await t.test('failed version query leaves authority unchanged', () => {
+    writeFileSync(binary, '#!/bin/sh\nexit 1\n');
+    const p = preview('fixture');
+    assert.equal(p.ready, false);
+    assert.ok(p.blockers.some(b => b.includes('claude executable/build unavailable')));
+    assert.throws(() => writeActivation(root, p, { env: f.env }), /activation incomplete/);
+    assert.equal(readFileSync(file, 'utf8'), original);
+  });
+});
+
+test('requalification build observations preserve identity and refuse unsafe versions before changing settings', t => {
+  const env = fixture(t), file = join(env.HOME, 'settings.json');
+  const original = '{"homes":{}}';
+  writeFileSync(file, original);
+  for (const build of ['v'.repeat(201), 'v'.repeat(4094) + '😀', '  version 😀  ']) {
+    assert.equal(observeBuild('codex', env, () => ({ status: 0, stdout: build + '\n' })), build);
+  }
+  for (const build of ['\tversion', 'version\t', 'v\x85bad', 'v\u202ebad', 'v\ud800', 'v'.repeat(4200)]) {
+    const observe = (h, e) => observeBuild(h, e, () => ({ status: 0, stdout: build + '\n' }));
+    assert.throws(() => observe('codex', env), /builds\.codex/);
+    assert.throws(() => requalify(file, { env, harness: 'codex', observe,
+      probe: () => assert.fail('invalid build must never reach qualification') }),
+    error => /qualification failed/.test(error.message) && /builds\.codex/.test(error.cause?.message));
+    assert.equal(readFileSync(file, 'utf8'), original);
+  }
+});
+
 test('activation preview writes nothing and cannot invent G1 or provider caps', t => {
   const env = fixture(t), main = join(env.HOME, 'repo'); mkdirSync(main);
   const p = activationPreview(main, { env, builds: { codex: '1', claude: '1', mirror: 'mirror 0.1.1' }, gates: { codex: {}, claude: {}, mirror: {} } });
