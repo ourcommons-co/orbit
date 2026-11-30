@@ -4895,17 +4895,19 @@ else: raise AssertionError('the held PTY child outlived the probe')
 });
 
 // Delay only the process-query boundary: no competing host load or PTY readiness race.
-function scheduledSnapshotCleanup(t, persistent) {
+function scheduledSnapshotCleanup(t, persistent, menu = false) {
   const hooks = [];
-  const fx = openViewFixture({ after: fn => hooks.push(fn) });
+  const fixtureTest = { after: fn => hooks.push(fn) };
+  const fx = menu ? onTty(fixtureTest, 'print registered') : openViewFixture(fixtureTest);
   t.after(() => rmSync(fx.base, { recursive: true, force: true }));
-  assert.equal(fx.run('print registered').status, 0);
+  if (!menu) assert.equal(fx.run('print registered').status, 0);
   const python = spawnExited('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' });
   assert.equal(python.status, 0, python.stderr);
   const traceDir = mkdtempSync(join(tmpdir(), 'pty-query-trace-'));
   t.after(() => rmSync(traceDir, { recursive: true, force: true }));
   const trace = join(traceDir, 'query-trace.jsonl');
   const bin = join(fx.base, 'bin');
+  mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, 'python3'), `#!${python.stdout.trim()}
 import json, pathlib, subprocess, sys, time
 sys.path.insert(0, ${JSON.stringify(join(ROOT, 'tests/helpers'))})
@@ -4920,7 +4922,12 @@ class ScheduledQuery(original):
         attempts += 1
         self.delayed = ${persistent ? 'True' : 'attempts == 1'}
         assert base.exists(), 'scratch deleted before verified cleanup'
-        super().__init__(['/bin/sleep', '60'] if self.delayed else args, **kwargs)
+        # Menu regression models a finite scheduling delay before the real census;
+        # the older open-view control also exercises a query that never completes.
+        # clock-allow: this negative must outlast the real two-second ps timeout before attempting its census
+        delayed = ([sys.executable, '-c', 'import os, sys, time; time.sleep(2.2); os.execv(sys.argv[1], sys.argv[1:])', *args]
+                   if ${menu && !persistent ? 'True' : 'False'} else ['/bin/sleep', '60'])
+        super().__init__(delayed if self.delayed else args, **kwargs)
     def communicate(self, *args, **kwargs):
         try:
             result = super().communicate(*args, **kwargs)
@@ -4935,6 +4942,9 @@ class ScheduledQuery(original):
                 out.write(json.dumps(dict(event=event, pid=self.pid, status=self.returncode,
                     elapsed=time.monotonic()-started)) + '\\n')
 owner.subprocess.Popen = ScheduledQuery
+def refuse_signal(*args):
+    raise AssertionError('cleanup must not signal any process after an unknown snapshot or verified absence')
+owner.os.killpg = refuse_signal
 owner.end_sessions(sys.argv[2])
 `, { mode: 0o755 });
   const originalPath = process.env.PATH; // path-allow: only the scratch fixture's Python cleanup boundary is replaced
@@ -4953,6 +4963,28 @@ owner.end_sessions(sys.argv[2])
     process.env.PATH = originalPath;
   }
   return { fx, hooks, trace, elapsed: Date.now() - started };
+}
+
+for (const [persistent, name] of [
+  [false, 'PTY cleanup snapshot remains reliable under controlled load'],
+  [true, 'PTY cleanup snapshot refuses unreadable queries without signalling'],
+]) {
+  test(name, { skip: NO_PTY }, t => {
+    const { fx, hooks, trace, elapsed } = scheduledSnapshotCleanup(t, persistent, true);
+    const events = readFileSync(trace, 'utf8').trim().split('\n').map(JSON.parse);
+    assert.equal(events[0].event, 'timeout');
+    assert.ok(events[0].elapsed >= 2, 'the query consumed its real two-second scheduling budget');
+    assert.ok(events.filter(e => e.event === 'reaped').every(e => e.status === -9));
+    if (persistent) {
+      assert.ok(elapsed < 8000, `unknown queries stay bounded: ${elapsed} ms`);
+      hooks[0]();
+      assert.equal(existsSync(fx.base), false, 'a later verified absence allows cleanup');
+    } else {
+      assert.equal(events.at(-1).event, 'snapshot');
+      assert.equal(events.at(-1).status, 0, 'only a successful census permits deletion');
+    }
+    t.diagnostic(JSON.stringify(events));
+  });
 }
 
 test('PTY teardown: controlled snapshot scheduling preserves verified cleanup', { skip: NO_PTY }, t => {
