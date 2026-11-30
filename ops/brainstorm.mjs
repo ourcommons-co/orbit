@@ -88,7 +88,7 @@ import { containedPath } from '../plugin/lib/paths.mjs';
 import { cutMintWorktree, slugOf } from './backlog_mint.mjs';
 import { prepareTaskLock } from './backlog_cli.mjs';
 import { landingPaths } from './seedling_land.mjs';
-import { IDEAS_DIR, notePath, renderBrief } from './brainstorm_brief.mjs';
+import { IDEAS_DIR, continueNotePath, renderBrief } from './brainstorm_brief.mjs';
 
 function domainArgs(argv) {
   const args = [], domains = [];
@@ -235,7 +235,7 @@ export function claudeDeny(servers = {}, { edits = false } = {}) {
 }
 
 /** The backlog worktree's lock reason: BACKLOG_LOCK_PREFIX plus the topic slug (its branch's suffix). */
-export const backlogLockReason = (topic) => `${BACKLOG_LOCK_PREFIX}${slugOf(topic)}`;
+export const backlogLockReason = (topic, denylist) => `${BACKLOG_LOCK_PREFIX}${slugOf(topic, denylist)}`;
 
 // Preparing the lock also creates a missing backlog folder. Recheck the exact path the sandbox will grant.
 function prepareSeedlingBacklog(branch, worktree, folder) {
@@ -670,7 +670,7 @@ export function reviewerServers({ main, ops = OPS, servers = {}, allow = [] } = 
  * briefFor: the adapter's brainstormBrief, when it has one (it gets the default brief to build on).
  */
 export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, env = process.env, ops = OPS, date, project = {}, briefFor = null, backlog = null, serverList = null, yolo = autonomy(main).yolo, session = randomUUID(), note: savedNote = null, context = { source: 'fresh' }, einstein = null, domains = [], ui = null, tmp = null }) {
-  const note = savedNote || notePath(topic, { ideas, ...(date ? { date } : {}) });
+  const note = savedNote || continueNotePath(topic, { ideas, ...(date ? { date } : {}) });
   const resume = context.source === 'conversation' ? context.session : null;
   const thread = resume || (agent === 'claude' ? session : null);
   const servers = seedlingServers(project, { env });

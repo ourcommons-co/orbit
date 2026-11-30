@@ -2,7 +2,7 @@
 id: BF-MWEN652B2DJD
 title: "Keep a project's name out of a seedling task's origin when the brainstorm topic names it"
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-11-13
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "A BRAINSTORM opened with a topic that contains a name on the generality denylist produces an idea note path, a backlog branch name and a lock reason that pass `scanText` (plugin/lib/generality.mjs): the denylisted word is left out of the slug. A topic that is nothing but such a name falls back to the date and a short id. tests/brainstorm-brief.test.mjs proves it in the test 'a topic that names a project yields a note path, branch and lock reason the scan accepts', using a probe name in a denylist passed to the scanner for the test, never a real one."
     check:
@@ -41,6 +42,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22ed8-27ae-7992-aa8d-e0e0db93a0e3, usage: { input: 61995, cache_read: 1066368, output: 9485 }, context_pct: 16.8 }
 ---
 
 BRAINSTORM names its idea note from the topic's slug (`notePath` in ops/brainstorm_brief.mjs, `slugOf` in
@@ -85,3 +87,35 @@ Files this task creates: changelog.d/bf-mwen652b2djd.md.
 Agent decision (2026-11-13, yolo): the tasks of this session carry `origin: { by: operator }` and name the idea note by its date and session in their bodies. Why: the note's file name contains an adopting project's name, so the seedling origin's required `note` path fails the generality scan on the backlog pull request, and the repository's rule (AGENTS.md, "Keep Orbit general") outranks the brief's instruction. Alternatives: the seedling origin with the real path (rejected: it fails the scan, so the backlog pull request could not land); a made-up or altered path (rejected: untrue, and the note could not be found from it).
 
 Source: the seedling idea note of 2026-11-13 (session 6c8f88ba-ee26-47fd-b0c8-1b0bb5bb534d), under initiative EN-MWEN53FDRT8P.
+
+## Investigation and validation
+
+Reproduction on parent 1e1dde574e83f9cc937e63a4e64ddbc2807558e1, before runtime edits:
+`node --test --test-name-pattern='a topic that names a project' tests/brainstorm-brief.test.mjs`
+failed with a denylisted-name hit in the probe note path (exit 1).
+
+Root-cause hypothesis: topicSlug (ops/brainstorm_brief.mjs:42-44) and slugOf
+(ops/backlog_mint.mjs:30) normalize and truncate without consulting the scanner;
+brainstorm.mjs:238 and :256 copy the unsafe slug into the lock and branch. The failing
+probe path confirms the first link. Scanner-clean outputs after filtering with the
+same probe scanner will confirm the hypothesis; a remaining hit would refute it.
+
+Agent decision (2026-12-01, yolo): share scanner-based slug filtering and move an existing legacy note to its safe path when continuing it. Why: note contents survive and seedling provenance can use the real safe path. Alternatives: keep using the legacy path (rejected: provenance still fails the scan); create a second note (rejected: splits the same topic's history).
+
+Confirmed cause: both builders passed the normalized probe word through unchanged.
+topicSlug now scans each word before truncation and scans the assembled candidate
+for names spanning separators or exposed by truncation. slugOf delegates to that
+builder with its existing 40-character limit; backlogLockReason forwards the probe
+denylist to the same builder. An all-filtered topic uses a deterministic short hash
+with the date, and launch continues a legacy note at its safe filename.
+
+AC1's exact grep-and-node command passes (21 tests). The regression failed before
+the fix and now passes with the same probe. Legacy continuation is idempotent,
+preserves content, refuses to overwrite an existing safe note, and propagates a
+rename failure while leaving the original intact. The generality scan passes
+(13 tests). AC2 remains conditional on final-head CI; no local full suite was run.
+
+Sibling search: Aristotle and Einstein use topicSlug; MINT, PM MINT, mint landing,
+and seedling ownership use slugOf. They share the corrected builder without caller
+edits; their affected tests are included in local validation. No separate sibling
+fix was identified. The invariant is retained in the regression tests.

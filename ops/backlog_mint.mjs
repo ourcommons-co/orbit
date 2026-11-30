@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadProject } from '../plugin/lib/config.mjs';
 import { backlogOf, create, originOf, TYPES } from './backlog_cli.mjs';
+import { topicSlug } from './brainstorm_brief.mjs';
+import { DENYLIST } from '../plugin/lib/generality.mjs';
 
 const git = (cwd, ...args) => {
   const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
@@ -27,7 +29,7 @@ const git = (cwd, ...args) => {
 const hasBranch = (cwd, b) => spawnSync('git', ['-C', cwd, 'show-ref', '-q', '--verify', `refs/heads/${b}`]).status === 0;
 
 /** The title as a branch slug: lower case, letters and digits joined by -, at most 40 characters. */
-export const slugOf = (title) => String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 40).replace(/-+$/, '') || 'task';
+export const slugOf = (title, denylist = DENYLIST) => topicSlug(title, denylist, { limit: 40, empty: 'task' });
 
 /**
  * Cut chore/mint-<slug> (or -2, -3, ... when that branch or its folder is taken) from fresh origin/<base> into
