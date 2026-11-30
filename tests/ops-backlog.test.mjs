@@ -429,7 +429,7 @@ test('backlog row replaces dispatch: WORK leads with PM then BACKLOG, enter open
   assert.equal(rows[work + 2][0], '__backlog__');
   assert.match(plain(rows[work + 2][1]), /^ {2}📋 {2}BACKLOG/);
   assert.ok(!rows.some(([k, l]) => k === '__task__' || /DISPATCH/.test(plain(l))), 'no DISPATCH row');
-  assert.match(MENU, /^ {6}__backlog__\) _ops_run BACKLOG _ops_backlog ;;$/m);
+  assert.match(MENU, /^ {4}__backlog__\) _ops_run BACKLOG _ops_backlog ;;$/m);
   assert.doesNotMatch(MENU, /_ops_dispatch|__task__\)/);
   assert.match(body(MENU, '_ops_backlog') + MENU.match(/^_ops_backlog\(\) .*$/m)?.[0], /_task_pick/);
   assert.match(AGENTS, /^task\(\) \{[\s\S]*?_orbit_here \|\| return 1; _task_pick "\$@"/m, 'the task command, for the project the shell is in');

@@ -163,7 +163,7 @@ test('HOME preserves capability gates, section jumps and identity-based recovery
 test('source wiring keeps HOME in Ops, publishes one preview and documents the keys', () => {
   const menu = readFileSync(join(OPS, 'ops_menu.zsh'), 'utf8'), view = readFileSync(join(OPS, 'ops_view.sh'), 'utf8');
   const renderer = readFileSync(join(OPS, 'for_you.mjs'), 'utf8');
-  assert.match(menu, /__home__\) continue/);
+  assert.match(menu, /__home__\) return 0/);
   assert.match(menu, /--track --id-nth=1/);
   assert.doesNotMatch(menu + view, /menu\.initial/);
   assert.match(view, /__home__\t.*HOME: project overview/);
@@ -210,6 +210,36 @@ ops_fzf() {
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, /REOPENED/);
   assert.equal((r.stdout.match(/TERMINAL_REACHED/g) ?? []).length, 1, 'only the subsequent escape leaves Ops');
+});
+
+test('real zsh ops loop hot-reloads _ops_menu_step across iterations and rejects unknown keys without exiting Ops', { skip: NO_ZSH }, t => {
+  const f = fixture(t), stubs = join(f.dir, 'stubs.zsh');
+  writeFileSync(stubs, `
+_orbit_here() { return 0; }
+_ops_cache_start() { typeset -g _OPS_CACHE=$CACHE; : > "$CACHE/header"; : > "$CACHE/unavailable"; print x > "$CACHE/menu.on"; }
+_ops_cache_stop() { :; }
+_ops_drain() { :; }
+_ops_terminal() { print TERMINAL_REACHED; }
+if [[ -e $CACHE/updated ]]; then
+  _ops_menu_step() { print HOT_RELOADED_STEP; return 3; }
+fi
+ops_fzf() {
+  cat >/dev/null
+  if [[ ! -e $CACHE/step1 ]]; then
+    touch "$CACHE/step1"
+    print $'__unknown_action__\\tUNKNOWN'
+  else
+    touch "$CACHE/updated"
+    print $'__home__\\tHOME'
+  fi
+}
+`);
+  const r = spawnExited('zsh', ['-f', '-c', `source ${q(join(OPS, 'agents.zsh'))}; ops`], {
+    cwd: f.repo, env: { ...f.env, OPS_TEST_STUBS: stubs }, encoding: 'utf8', timeout: 10000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /Ops: unknown menu action '__unknown_action__'/);
+  assert.match(r.stdout, /HOT_RELOADED_STEP/, 're-sourced _ops_menu_step takes effect on the next iteration of the live ops() loop');
+  assert.doesNotMatch(r.stdout, /TERMINAL_REACHED/, 'unknown key stayed in Ops rather than falling through to _ops_terminal');
 });
 
 for (const alerts of [false, true]) test(`real PTY HOME startup, Enter and keys 1–4 (${alerts ? 'alerts' : 'empty'})`, { skip: NO_PTY }, t => {

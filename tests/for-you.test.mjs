@@ -461,7 +461,7 @@ test('FOR YOU: the DRAIN row opens the drain list and HOME points at it', { skip
   assert.equal(termForAction('__for_you_drain__'), 'DRAIN');
   // Enter: the menu's own dispatch, with the view stubbed, for FOR YOU's row and WORK's.
   const menu = readFileSync(join(ROOT, 'ops/ops_menu.zsh'), 'utf8');
-  const dispatch = menu.match(/^    case \$\{sel%%\$'\\t'\*\} in\n[\s\S]*?^    esac$/m)?.[0];
+  const dispatch = menu.match(/^  case \$\{sel%%\$'\\t'\*\} in\n[\s\S]*?^  esac$/m)?.[0];
   assert.ok(dispatch, 'ops_menu.zsh dispatches the selected row');
   for (const id of ['__for_you_drain__', '__drain__']) {
     const r = spawnExited('zsh', ['-f', '-c', `_ops_drain_view() { print drain-list }; _ops_terminal() { print terminal }\nrun() {\n${dispatch}\n}\nsel="$1"; run`, 'zsh', `${id}\tDRAIN`], {

@@ -1198,72 +1198,85 @@ _ops_menu_bindings() {
   print -r -- "$binds"
 }
 
+# _ops_menu_step: one iteration of the Ops menu loop. Defined separately from ops() so that
+# sourcing agents.zsh at the top of each iteration updates the menu bindings and action dispatch
+# immediately in the live session (zsh does not replace the AST of a currently executing function).
+# Returns 3 to leave for the shell (TERMINAL, esc, pretype), 0 to reopen the menu, else fatal rc.
+_ops_menu_step() {
+  local sel binds='' missing help=0 attention_target=''
+  _orbit_here || return 1
+  _ops_cache_start || return 1
+  binds=$(_ops_menu_bindings "$_OPS_CACHE")
+  help=0; (( $+functions[_ops_help] )) && help=1
+  # p pretypes a row's hand-run command (ops/pretype.mjs): the rows that have one, for the footer's p hint
+  rm -f "$_OPS_CACHE/pretype.pick"
+  node "$OPS_DIR/pretype.mjs" table "$_OPS_CACHE" >| "$_OPS_CACHE/pretype.tsv" 2>/dev/null
+  _ops_drain   # nothing typed before the menu reopens reaches it
+  sel=$(ops_fzf --title Ops --prompt ops --mode menu --size wide \
+        --header="$(<"$_OPS_CACHE/header")" \
+        --keys="$(sh ${(q)OPS_DIR}/ops_view.sh keys $(_ops_list_width) $help)" \
+        --preview="sh ${(q)OPS_DIR}/ops_view.sh pane ${(q)_OPS_CACHE} {1}" -- \
+        --delimiter=$'\t' --with-nth=2.. --no-sort --track --id-nth=1 --bind="$binds" \
+        --bind="every($_OPS_TICK):bg-transform:sh ${(q)OPS_DIR}/ops_view.sh tick ${(q)_OPS_CACHE} {1} {*f}" \
+        --bind="u:transform:source ${(q)OPS_DIR}/agents.zsh; _ops_toggle_unavailable ${(q)_OPS_CACHE} {1} \"\$FZF_POS\" {*f}" \
+        --bind="a:execute(source ${(q)OPS_DIR}/agents.zsh; _ops_activity)" \
+        --bind="y:transform:node ${(q)OPS_DIR}/copy.mjs --fzf for-you ${(q)_OPS_CACHE} {1}" \
+        --bind="p:transform:node ${(q)OPS_DIR}/pretype.mjs pick ${(q)_OPS_CACHE} {1}" \
+        --bind="focus:transform-footer:awk -F '\t' -v k={1} -v h=\"\$OPS_FZF_HINTS\" '\$1 == k { f = 1 } END { print f ? h \" · p pretype\" : h }' ${(q)_OPS_CACHE}/pretype.tsv" \
+        --bind="?:execute(source ${(q)OPS_DIR}/agents.zsh; _ops_help {1})" \
+        < "$_OPS_CACHE/menu.on")
+  # p: the row's command goes on the next prompt to read, edit and submit; nothing runs, and the menu is left
+  if _ops_pretype "$_OPS_CACHE"; then _ops_cache_stop; _ops_terminal; return 3; fi
+  missing=$(awk -F '\t' -v k="${sel%%$'\t'*}" '$1 == k {print $2}' "$_OPS_CACHE/unavailable")
+  attention_target=''
+  [[ $sel == __for_you_agent_* ]] && attention_target=$(node "$OPS_DIR/for_you.mjs" target "$_OPS_CACHE" "${sel%%$'\t'*}")
+  _ops_cache_stop   # the actions change what the panes show: the next open builds them again
+  if [[ -n $missing ]]; then print -r -- "Unavailable: configure $missing (docs/CONFIG.md)."; return 0; fi
+  case ${sel%%$'\t'*} in
+    __home__) return 0 ;;   # HOME stays in Ops even if a future binding accepts it
+    __sep_*|__spacer_*) return 0 ;;   # final guard, including future mouse/reload bindings
+    __for_you_agent_*__)
+      if [[ -n $attention_target ]]; then _wt_agent_go '' "$attention_target"
+      else print 'Attention snapshot unavailable; refresh and use its existing terminal.'; fi ;;
+    __for_you_mq__) _ops_mq_view ;;
+    __pull__) _ops_run "PULL $ORBIT_BASE" _ops_pull ;;
+    __update__) _ops_run "UPDATE Orbit" "$ORBIT_HOME/bin/orbit" update ;;
+    __rollback__) _ops_run "ROLL BACK Orbit" _ops_rollback ;;
+    __worktrees__) _wt_view ;;   # a viewer: opening it removes nothing; its c key runs CLEAN UP
+    __einstein__) _ops_einstein ;;
+    __aristotle__) _ops_aristotle ;;
+    __pm__) _ops_run 'PM (front door)' _wt_pm ;;
+    __brainstorm__) _ops_run 'SEEDLING (brainstorm)' _wt_brainstorm ;;
+    __mint__) _ops_run MINT _wt_mint ;;
+    __backlog__) _ops_run BACKLOG _ops_backlog ;;
+    __refresh__) _ops_run REFRESH _ops_refresh ;;
+    __mq__) _ops_mq_view ;;   # a viewer too: it refreshes itself until esc
+    __diagrams__) _ops_diagrams_view ;;   # a viewer: c runs the check, Enter renders and opens one
+    __unblock__) _ops_unblock_view ;;
+    __drain__|__for_you_drain__) _ops_drain_view ;;   # a viewer: starting a drain asks first, and STOP asks too
+    __load__) _ops_load_view ;;
+    __keep_awake__) _ops_keep_awake ;;
+    __tokens__) _ops_tokens_view ;;   # a viewer too: it refreshes itself until esc
+    __stranded__) _wt_stranded ;;   # a viewer too
+    __yolo__) _ops_run YOLO _ops_yolo ;;
+    __terminal__|'') _ops_terminal; return 3 ;;   # TERMINAL, esc
+    *) print -u2 -r -- "Ops: unknown menu action '${sel%%$'\t'*}'"; return 0 ;;
+  esac
+  return 0
+}
+
 ops() {
   local -x PATH="$PATH"
   if [[ -d $HOME/.config/orbit/cli-bin && ${path[1]} != $HOME/.config/orbit/cli-bin ]]; then
     path=("$HOME/.config/orbit/cli-bin" "${path[@]}")
   fi
   local -x FORCE_COLOR=${FORCE_COLOR-1}   # cache builders and fzf children render for this terminal
-  local sel binds='' missing help=0 attention_target=''
   typeset -ga _OPS_LAST; _OPS_LAST=()   # a fresh ops starts with no result line; the loop keeps it
+  local rc
   while true; do
     source "$OPS_DIR/agents.zsh" --defer-project-load   # pick up edits without restarting the shell (never needs exec zsh)
-    _orbit_here || return 1
-    _ops_cache_start || return 1
-    binds=$(_ops_menu_bindings "$_OPS_CACHE")
-    help=0; (( $+functions[_ops_help] )) && help=1
-    # p pretypes a row's hand-run command (ops/pretype.mjs): the rows that have one, for the footer's p hint
-    rm -f "$_OPS_CACHE/pretype.pick"
-    node "$OPS_DIR/pretype.mjs" table "$_OPS_CACHE" >| "$_OPS_CACHE/pretype.tsv" 2>/dev/null
-    _ops_drain   # nothing typed before the menu reopens reaches it
-    sel=$(ops_fzf --title Ops --prompt ops --mode menu --size wide \
-          --header="$(<"$_OPS_CACHE/header")" \
-          --keys="$(sh ${(q)OPS_DIR}/ops_view.sh keys $(_ops_list_width) $help)" \
-          --preview="sh ${(q)OPS_DIR}/ops_view.sh pane ${(q)_OPS_CACHE} {1}" -- \
-          --delimiter=$'\t' --with-nth=2.. --no-sort --track --id-nth=1 --bind="$binds" \
-          --bind="every($_OPS_TICK):bg-transform:sh ${(q)OPS_DIR}/ops_view.sh tick ${(q)_OPS_CACHE} {1} {*f}" \
-          --bind="u:transform:source ${(q)OPS_DIR}/agents.zsh; _ops_toggle_unavailable ${(q)_OPS_CACHE} {1} \"\$FZF_POS\" {*f}" \
-          --bind="a:execute(source ${(q)OPS_DIR}/agents.zsh; _ops_activity)" \
-          --bind="y:transform:node ${(q)OPS_DIR}/copy.mjs --fzf for-you ${(q)_OPS_CACHE} {1}" \
-          --bind="p:transform:node ${(q)OPS_DIR}/pretype.mjs pick ${(q)_OPS_CACHE} {1}" \
-          --bind="focus:transform-footer:awk -F '\t' -v k={1} -v h=\"\$OPS_FZF_HINTS\" '\$1 == k { f = 1 } END { print f ? h \" · p pretype\" : h }' ${(q)_OPS_CACHE}/pretype.tsv" \
-          --bind="?:execute(source ${(q)OPS_DIR}/agents.zsh; _ops_help {1})" \
-          < "$_OPS_CACHE/menu.on")
-    # p: the row's command goes on the next prompt to read, edit and submit; nothing runs, and the menu is left
-    if _ops_pretype "$_OPS_CACHE"; then _ops_cache_stop; _ops_terminal; return 0; fi
-    missing=$(awk -F '\t' -v k="${sel%%$'\t'*}" '$1 == k {print $2}' "$_OPS_CACHE/unavailable")
-    attention_target=''
-    [[ $sel == __for_you_agent_* ]] && attention_target=$(node "$OPS_DIR/for_you.mjs" target "$_OPS_CACHE" "${sel%%$'\t'*}")
-    _ops_cache_stop   # the actions change what the panes show: the next open builds them again
-    if [[ -n $missing ]]; then print -r -- "Unavailable: configure $missing (docs/CONFIG.md)."; continue; fi
-    case ${sel%%$'\t'*} in
-      __home__) continue ;;   # HOME stays in Ops even if a future binding accepts it
-      __sep_*|__spacer_*) continue ;;   # final guard, including future mouse/reload bindings
-      __for_you_agent_*__)
-        if [[ -n $attention_target ]]; then _wt_agent_go '' "$attention_target"
-        else print 'Attention snapshot unavailable; refresh and use its existing terminal.'; fi ;;
-      __for_you_mq__) _ops_mq_view ;;
-      __pull__) _ops_run "PULL $ORBIT_BASE" _ops_pull ;;
-      __update__) _ops_run "UPDATE Orbit" "$ORBIT_HOME/bin/orbit" update ;;
-      __rollback__) _ops_run "ROLL BACK Orbit" _ops_rollback ;;
-      __worktrees__) _wt_view ;;   # a viewer: opening it removes nothing; its c key runs CLEAN UP
-      __einstein__) _ops_einstein ;;
-      __aristotle__) _ops_aristotle ;;
-      __pm__) _ops_run 'PM (front door)' _wt_pm ;;
-      __brainstorm__) _ops_run 'SEEDLING (brainstorm)' _wt_brainstorm ;;
-      __mint__) _ops_run MINT _wt_mint ;;
-      __backlog__) _ops_run BACKLOG _ops_backlog ;;
-      __refresh__) _ops_run REFRESH _ops_refresh ;;
-      __mq__) _ops_mq_view ;;   # a viewer too: it refreshes itself until esc
-      __diagrams__) _ops_diagrams_view ;;   # a viewer: c runs the check, Enter renders and opens one
-      __unblock__) _ops_unblock_view ;;
-      __drain__|__for_you_drain__) _ops_drain_view ;;   # a viewer: starting a drain asks first, and STOP asks too
-      __load__) _ops_load_view ;;
-      __keep_awake__) _ops_keep_awake ;;
-      __tokens__) _ops_tokens_view ;;   # a viewer too: it refreshes itself until esc
-      __stranded__) _wt_stranded ;;   # a viewer too
-      __yolo__) _ops_run YOLO _ops_yolo ;;
-      *) _ops_terminal; return 0 ;;   # TERMINAL, esc
-    esac
+    _ops_menu_step; rc=$?
+    (( rc == 3 )) && return 0
+    (( rc != 0 )) && return $rc
   done
 }

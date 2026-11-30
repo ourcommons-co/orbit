@@ -704,11 +704,13 @@ _wt_pm() {
   fi
   [[ $provider == (claude|codex|antigravity) ]] || { ops_result cancelled; return 0; }
   if _in_ghostty; then
-    out=$(node "$OPS_DIR/pm.mjs" --provider "$provider" --print-cmd "$@") || return 1
+    out=$(node "$OPS_DIR/pm.mjs" --provider "$provider" --print-cmd --record-session "$@") || return 1
     title=${out%%$'\n'*}; cmd=${out#*$'\n'}
     _agent_tab "$provider" "$ORBIT_MAIN" "$title" "$cmd" &&
       print -P "${OPS_WARN}🧭 PM front door opened in a new tab${OPS_RESET} ($provider)" &&
       ops_result "opened PM with $provider in a new tab"
+  elif [[ -r /dev/tty && -w /dev/tty ]]; then
+    node "$OPS_DIR/pm.mjs" --provider "$provider" "$@" </dev/tty >/dev/tty 2>&1
   else
     node "$OPS_DIR/pm.mjs" --provider "$provider" "$@"
   fi
