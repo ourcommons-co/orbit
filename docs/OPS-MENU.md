@@ -4176,7 +4176,8 @@ watchers, terminal identity failures and Ghostty's tab placement setting.
 `tests/ops-ui.test.mjs` exercises the real zsh helpers, focus changes and mint
 not-landed behavior; `tests/tab-speech.test.mjs` retains the spoken/bell cue contract.
 
-The CI runner has no zsh, so CI runs the brief tests and source-level checks of the zsh functions.
+CI's Ubuntu shards and pull request pre-screen install zsh. Keep source-level checks beside the real zsh
+tests: the pre-screen may not run that test file, and some machines have no zsh.
 The same file also runs the real zsh functions against a throwaway fixture repo (fake `claude` and
 `fzf` on `PATH`) wherever zsh is installed, which includes a local `node --test` run.
 `tests/ops-ui.test.mjs` works the same way; its REFRESH picker (bash), watcher (node),

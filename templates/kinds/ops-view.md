@@ -31,8 +31,9 @@ Bad: a criterion only a person looking at the screen can check, with no function
 
 - The view's content as pure functions over fixture rows (rows, header, counts), with ANSI stripped before matching:
   tests/ops-backlog.test.mjs (lens membership, map lens, backlog counts).
-- The zsh wiring pinned twice, as CI's Linux runner has no zsh: source-level assertions on the function body that
-  always run, and the real function against a throwaway checkout behind `{ skip: NO_ZSH }`: tests/ops-backlog.test.mjs
-  ("backlog row replaces dispatch"), tests/ops-tooling.test.mjs, tests/ops-ui.test.mjs.
+- The zsh wiring pinned twice: CI's Ubuntu shards install zsh, as does the pull request pre-screen, but the
+  pre-screen may not run that test file. Keep source-level assertions on the function body beside the real
+  function against a throwaway checkout behind `{ skip: NO_ZSH }` for machines without zsh:
+  tests/ops-backlog.test.mjs ("backlog row replaces dispatch"), tests/ops-tooling.test.mjs, tests/ops-ui.test.mjs.
 - A view never writes to the repository: tests/ops-backlog.test.mjs ("view writes nothing") digests the fixture tree
   before and after.

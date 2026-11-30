@@ -78,3 +78,17 @@ test('core architecture hub and operator docs exist', () => {
     assert.ok(existsSync(join(ROOT, required)), `missing core doc: ${required}`);
   }
 });
+
+test('Ops testing guidance matches CI zsh installation and preserves portable source checks', () => {
+  const workflow = readFileSync(join(ROOT, '.github/workflows/test.yml'), 'utf8');
+  assert.match(workflow, /apt-get install [^\n]*\bzsh\b/);
+  const template = readFileSync(join(ROOT, 'templates/kinds/ops-view.md'), 'utf8').replace(/\s+/g, ' ');
+  const guide = readFileSync(join(ROOT, 'docs/OPS-MENU.md'), 'utf8').replace(/\s+/g, ' ');
+  for (const text of [template, guide]) {
+    assert.doesNotMatch(text, /runner has no zsh/);
+    assert.match(text, /Ubuntu shards.*install zsh/);
+    assert.match(text, /pre-screen may not run that test file/);
+    assert.match(text, /source-level (?:assertions|checks).*beside the real/);
+  }
+  assert.match(template, /\{ skip: NO_ZSH \}.*machines without zsh/);
+});
