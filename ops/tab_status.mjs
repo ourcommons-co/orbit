@@ -108,6 +108,9 @@ export function cueFor({ previous, next, seenWorking, name }) {
 /** The lock every watcher's speech takes, so cues from several tabs follow one another: under the Orbit state folder. */
 export const speechLockDir = (env = process.env) => join(env.ORBIT_STATE_DIR || join(env.HOME || homedir(), '.cache', 'orbit'), 'tab-speech.lock');
 
+// Only ESRCH proves an owner has ended; an unqueryable pid is not proof.
+const ended = (pid) => { try { process.kill(pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; } };
+
 /**
  * Run fn holding the speech lock (a folder: mkdir is atomic across processes). A lock whose owner has died, or one
  * older than staleMs, is taken over; one still busy after waitMs is given up, and fn does not run.
@@ -120,7 +123,7 @@ export async function withSpeechLock(dir, fn, { waitMs = 60_000, staleMs = 60_00
       let owner = null, age = 0;
       try { owner = JSON.parse(readFileSync(join(dir, 'owner'), 'utf8')); } catch { /* not written yet */ }
       try { age = Date.now() - statSync(dir).mtimeMs; } catch { continue; }
-      if ((owner && !alive(owner.pid)) || age > staleMs) { rmSync(dir, { recursive: true, force: true }); continue; }
+      if ((owner && ended(owner.pid)) || age > staleMs) { rmSync(dir, { recursive: true, force: true }); continue; }
       if (Date.now() > end) return;
       await sleep(50);
     }
