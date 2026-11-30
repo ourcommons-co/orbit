@@ -58,6 +58,18 @@ test('task names resolve from configured backlog and unavailable lookup is expli
   assert.deepEqual(unavailable, {});
   assert.equal(listeningText('Do NF-AAAAAAAAAAAA.', { titles: unavailable }), 'Do unresolved task identifier.');
 });
+test('BF-MWXLJTB63BL1: large task title lookup', async t => {
+  const { listeningText, taskTitles } = await listening();
+  const { root, config, env } = backlogProject(t);
+  const id = 'NF-AAAAAAAAAAAA';
+  const answer = JSON.stringify({ ok: true, data: { id, title: 'Make tea', summary: 'x'.repeat(145158) } });
+  assert.ok(Buffer.byteLength(answer, 'utf8') > 65536);
+  writeFileSync(join(root, 'answer.json'), answer);
+  writeFileSync(join(root, 'backlog.sh'), '#!/bin/sh\ncat answer.json\n', { mode: 0o755 });
+  const titles = taskTitles(id, config, { env });
+  assert.equal(listeningText(`Do ${id}.`, { titles }), 'Do Make tea.');
+  assert.deepEqual(titles, { [id]: 'Make tea' });
+});
 test('task names resolve when the fake backlog CLI starts slowly', async t => {
   const { listeningText, taskTitles } = await listening();
   const { root, config, env } = backlogProject(t);

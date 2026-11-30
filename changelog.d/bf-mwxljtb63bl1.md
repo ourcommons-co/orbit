@@ -1,0 +1,1 @@
+- Aristotle listening now resolves task titles from backlog responses up to 16 MiB instead of 64 KiB, preserving the short spoken title for large task bodies. This takes effect on the next `orbit update`; use Aristotle's text view to opt out of listening.
