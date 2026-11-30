@@ -2,7 +2,7 @@
 id: BF-MVUYYW0JIX5K
 title: Read native Mirror session activity before marking a headless dispatch silent
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-10-30
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "A live Mirror dispatch with stale run-folder files and fresh activity for its recorded native session stays running and reports that activity time. A named regression fails on the parent. Stale activity still becomes silent; a different session's activity cannot keep this run alive."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC2
+    done: true
     covers: regression-test
     text: "Missing, unreadable or malformed Mirror activity evidence does not crash status or invent fresh activity. Exited runs, reused PIDs and unknown PID probes retain their existing precedence; Claude and Codex status remains unchanged."
     check:
@@ -48,6 +50,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22cbc-ea1d-7b70-b369-cec33779cc58, usage: { input: 100475, cache_read: 2852864, output: 7279 }, context_pct: 17.1 }
 ---
 
 ## Review note (2026-11-27, checked at 086665a8)
@@ -100,3 +103,30 @@ mtime, since another session could refresh it.
 Related: EN-MVOJ0ATHSDVY wired headless Mirror; CH-MVUG4YU8AOQI supplies the live
 observation. Neither is a prerequisite for this independent status fix. The named
 checks are absent before implementation, so mint-time checks should fail.
+
+## Implementation evidence (2026-11-30)
+
+Before runtime changes, both named regressions failed against parent 825393d427b264eef5012590e13da2d66d2521ac:
+`node --test --test-name-pattern='Mirror session activity prevents false silence|Mirror activity failure preserves status evidence' tests/dispatch-headless.test.mjs` (exit 1, two failures: expected running, actual silent).
+
+Root-cause hypothesis confirmed: ops/dispatch_headless.mjs:240-243 only merges direct dispatch-file mtimes into files.last; runState:204 uses that value to classify silence. Fresh matching react_entry payloads never enter this calculation. The fresh-session fixture confirms it; a passing parent would have refuted it.
+
+Consulted docs/DESIGN-MAP.md after reproduction: retrieval and its ceremony are retired. Current boundary evidence is lib/mirror-adapter.mjs:773 readSessionActivitySync and tests/mirror-progress.test.mjs's session-isolation fixtures.
+
+Agent decision (2026-11-30, yolo): merge decoded matching-session times with dispatch-file times through the existing native reader, preserving file evidence on read failure. Why: reuses the native boundary without changing lifecycle precedence. Alternatives: database mtime (rejected: unrelated sessions refresh it); a second SQLite reader in dispatch (rejected: duplicates the adapter boundary).
+
+The fix merges finite, non-future matching native activity times into files.last; failed native reads preserve file evidence and runState retains exit/PID precedence. The two regressions now pass (2/2). Nearby sibling review: ops/mirror_dispatch.mjs already scopes its watcher through readSessionActivitySync; ops/mirror_progress.mjs tolerates unavailable reads; dispatch completion uses the same session-scoped reader; chain/mirror.mjs reads session usage, not liveness. Further inspection found the completion reader omits env; captured separately as BF-MX35CX6HI1Z2.
+
+Local full-file verification initially reported 74/76 passing: the two DeepSeek refusal cases instead received `the double-dispatch guard could not run: backlog_view: scripts/backlog.sh list --json failed (null)` before the intended refusal. Both cases passed unchanged in the concurrent AC2 full-file run. This is distinct from the reproduced Mirror status defect; no guard was bypassed and no provider-launch behavior was changed.
+
+AC1/AC2 behavior verified: both named regressions pass; all six existing dispatch cases that failed across the broad/standalone runs passed together on unchanged code with `node --test --test-name-pattern='continues its existing worktree|status: a live run is running|DeepSeek refuses (missing key|missing worker home|withdrawn gate|operator home alias)' tests/dispatch-headless.test.mjs` (6/6, exit 0). The two full acceptance commands each returned 74/76, with distinct fixture backlog query failures; the query's five-second SIGKILL is at ops/backlog_view.mjs:131. These full-command failures are retained as local verification limitations, not represented as green full-file runs. All remaining cases passed in those runs. tests/mirror-progress.test.mjs passed 8/8; backlog lint passed. Local AC3 remains unset pending CI.
+
+Final affected selection: 122 files, 3,400 tests executed; 3,389 passed and 11 failed. All 11 cases subsequently passed focused rechecks: six earlier cases passed unchanged, both cleanup deadline cases passed unchanged, and the three PM cases passed under the existing hermetic environment helper. The PM cases failed again with inherited ORBIT_STATE_DIR, confirming a separate fixture environment leak; captured as BF-MX35OZ2AC5XX (2 points, no dependencies, ready). The original PM fixtures wrote through the shared state path; prior contents were unavailable and were not guessed/restored. Found work BF-MX35CX6HI1Z2 separately captures the Mirror completion environment omission. Both found tasks passed lint, ready and mint-time checks. Proposed task closure remains conditional on final-head ci-ok and merge; AC3 is deliberately unmarked locally.
+
+## Continuation verification (2026-12-01)
+
+The new launch owns the worktree lock (matching session id), clearing the earlier ownership blocker without an override. Preserved all existing work and rebased onto origin/main at db37f7970cde41b023e938ccaee3c75485bce9a3 before verification. No runtime changes were needed.
+
+Both exact AC1 and AC2 shell checks passed separately through tests/helpers/hermetic-env.mjs: each ran all 76 dispatch tests, 76 passed, zero failures (610.974 s and 594.349 s). The two named regressions also passed in isolation, and tests/mirror-progress.test.mjs passed 8/8. The hermetic wrapper avoids the already-recorded PM fixture state leak without changing production behavior. Backlog lint passed. AC1/AC2 are marked; proposed DONE remains conditional on final-head ci-ok and merge; AC3 remains unmarked locally.
+
+Final continuation affected run: all 124 selected files completed through the existing hermetic environment helper with test concurrency 4: 3,458 passed, zero failures, zero skips (1,723.500 s). No local full suite was run. The invariant is retained in the named regression tests; no additional documentation or skill is needed.

@@ -187,7 +187,7 @@ export function commandOf(pid) {
  * it, undefined when ps cannot read a live one). Exited once exit.json or final.md exists; crashed when neither does
  * and its pid is gone or now runs a command that does not name the run folder (a reused pid): the monitor died before
  * it recorded an end; unknown while its pid cannot be read; else silent when nothing in the folder changed for
- * silentMs; else running.
+ * silentMs (including native Mirror session activity); else running.
  */
 export function runState({ dir, run, files, command, now = Date.now(), silentMs = SILENT_MINUTES * 60_000 }) {
   const exit = files.exit;
@@ -222,7 +222,7 @@ export function cliVersion(plan, { detached = false, probe = spawnSync } = {}) {
 }
 
 /** Every run under the dispatch folder, newest first. */
-export function listRuns(root, { now = Date.now(), silentMs, probe = commandOf } = {}) {
+export function listRuns(root, { now = Date.now(), silentMs, probe = commandOf, env = process.env } = {}) {
   if (!existsSync(root)) return [];
   const out = [];
   for (const name of readdirSync(root)) {
@@ -234,6 +234,15 @@ export function listRuns(root, { now = Date.now(), silentMs, probe = commandOf }
     for (const f of readdirSync(dir)) { try { last = Math.max(last, statSync(join(dir, f)).mtimeMs); } catch { /* gone */ } }
     const files = { exit: readJson(join(dir, 'exit.json')), final: existsSync(join(dir, 'final.md')), last: last || null };
     const done = files.exit || files.final;
+    if (!done && run?.provider === 'mirror' && run.session) {
+      try {
+        // Mirror logs intermediate work only in its native store. Only this run's session can refresh it.
+        const activity = readSessionActivitySync({ session: run.session, env });
+        for (const { at } of activity?.entries ?? []) {
+          if (Number.isFinite(at) && at > (files.last ?? 0) && at <= now) files.last = at;
+        }
+      } catch { /* absent or unreadable native evidence leaves the dispatch files authoritative */ }
+    }
     out.push(runState({ dir, run, files, command: done ? null : probe(run?.pid), now, silentMs }));
   }
   return out.sort((a, b) => String(b.started ?? '').localeCompare(String(a.started ?? '')));
