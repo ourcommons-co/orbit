@@ -1,0 +1,1 @@
+- The next `orbit update` may print an advisory watchman note when nested worktree folders are not ignored. Run project test clients with watchman off, add the named folders to the root `.watchmanconfig` `ignore_dirs`, then re-add the watch after `watchman watch-del <main>` to clear it; skip the step with `--no-hygiene`. Orbit never writes that config or runs watchman.

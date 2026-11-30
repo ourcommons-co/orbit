@@ -216,7 +216,7 @@ Spotlight (a `.metadata_never_index` file, best effort) out of the project's wor
 `<main>/.claude/worktrees` and `~/.cache/wt-trash`, and sets `maintenance.auto false` and `gc.auto 0` in its main
 checkout's git config; the Time Machine and Spotlight actions are macOS only (elsewhere their lines read `not
 macOS`). Each action is one line: `ok` (already so), `set`, `would` under `--check`, or `FAIL` naming the folder.
-A second run reports every line `ok`. The first run's `tmutil addexclusion` calls can take ten seconds or more
+A second run reports every action `ok` (advisory `note` lines can repeat). The first run's `tmutil addexclusion` calls can take ten seconds or more
 each on a busy Mac. Then, on macOS, a `note` line prints the checklist of what Orbit cannot do or check for you,
 which leaves the exit code 0:
 
@@ -225,6 +225,19 @@ which leaves the exit code 0:
       1. System Settings > Spotlight > Search Privacy: add ~/<project>-wt, ~/<project>/.claude/worktrees, ~/.cache/wt-trash (Spotlight may ignore their .metadata_never_index)
       2. If orbit load check warns fseventsd-wedged, reboot: sudo killall fseventsd and sudo launchctl kickstart -k system/com.apple.fseventsd both fail under System Integrity Protection
 ```
+
+On every platform, when watchman is on PATH, the step also prints one advisory `note` per main checkout
+with real git worktrees in an unignored folder inside it (`<main>/.claude/worktrees` or an internal
+`paths.worktrees`). It names the folders to add to the root `.watchmanconfig`'s `ignore_dirs`; an ancestor
+such as `.claude` covers its descendants too. Empty folders, marker files, non-worktree entries and external
+worktree folders do not trigger it. Unreadable or malformed config is reported in the note. The note leaves
+the exit code unchanged, including under `--check`.
+
+Run the project's test clients with watchman off for hermetic tests: a client run from an ignored nested
+worktree can see no files. After editing `ignore_dirs`, run `watchman watch-del <main>` and re-add the watch
+through your client, since watchman reads the config only when a watch starts. Orbit only checks executable
+presence and reads config; it never invokes watchman or writes `.watchmanconfig`. Silence is not proof that
+a running daemon has reloaded the exclusions. See WORKTREES for the clean-up guidance.
 
 `--no-hygiene` skips the step with one line (`orbit update --no-hygiene`, `orbit adopt --no-hygiene`,
 `./install.sh --no-hygiene`). WORKTREES says why the step exists.
