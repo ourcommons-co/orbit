@@ -28,7 +28,7 @@ export function remainingProducerFixture(t) {
 // external services are controlled; generation labels are actual fixture commit subjects.
 export function worktreeRefreshPicker(t, { suppressReload = false, suppressInitial = false, pendingTimer = false,
   initialEofBarrier = false, missingReadiness = false, startupDelayMs = 0,
-  initialEnumerationDelayMs = 0, bypassIdleGate = false, missingAcknowledgement = false, gatedManualRefresh = false } = {}) {
+  initialTraceDelayMs = 0, initialEnumerationDelayMs = 0, bypassIdleGate = false, missingAcknowledgement = false, gatedManualRefresh = false } = {}) {
   const fx = remainingProducerFixture(t), q = shellQuote;
   const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   const git = (...args) => {
@@ -69,6 +69,8 @@ export function worktreeRefreshPicker(t, { suppressReload = false, suppressIniti
         const generation = existsSync(counter) ? Number(readFileSync(counter, 'utf8')) + 1 : 0; // safety-allow: the wrapper's own counter, written whole at the start of the enumeration before it
         writeFileSync(counter, String(generation));
         const trace = event => appendFileSync(${JSON.stringify(traceFile)}, JSON.stringify({ event, generation, pid: process.pid, at: Date.now() }) + '\\n');
+        // Hold the initial wrapper after fzf is raw, before its first trace timestamp.
+        if (!generation) await new Promise(r => setTimeout(r, ${initialTraceDelayMs}));
         trace('started');
         process.on('SIGTERM', () => { trace('cancelled'); process.exit(143); });
         // Fault injection: let fzf's real idle clock accrue while enumeration is scheduled out.

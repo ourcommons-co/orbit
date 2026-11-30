@@ -3693,14 +3693,23 @@ test('worktree picker refresh: delayed real enumeration publishes repeated rows 
   const picker = worktreeRefreshPicker(t), r = picker.run();
   assert.match(r.output, /WT_INITIAL/);
   for (const generation of [1, 2]) assert.match(r.output, new RegExp(`WT_GENERATION_${generation}`));
-  const trace = picker.trace();
-  assert.deepEqual(trace.slice(0, 6).map(row => row.event), ['started', 'completed', 'started', 'completed', 'started', 'completed']);
-  for (const i of [0, 2, 4]) assert.equal(trace[i].pid, trace[i + 1].pid, 'each original producer completes');
-  assert.ok(trace[2].at - trace[0].at >= 2900, 'automatic reload preserves the three-second idle gate');
+  assertAutomaticWorktreeGate(t, picker, r);
 });
 
-// Producer completion is not the start of fzf's keyboard-idle clock. Initial
-// enumeration can take more than three seconds before load re-arms the timer.
+test('worktree picker refresh: scheduling before initial producer trace preserves the gate', { skip: NO_SIBLING_PTY }, t => {
+  const picker = worktreeRefreshPicker(t, { initialTraceDelayMs: 3500 });
+  const r = picker.run([
+    { after: 'WT_INITIAL', afterFile: picker.started, send: 'refresh' },
+    { after: 'WT_GENERATION_2', send: '\x1b' },
+  ]);
+  const trace = assertAutomaticWorktreeGate(t, picker, r);
+  // The initial hold accrues fzf idle time before trace[0]. Input must wait until
+  // the first automatic reload, so it cannot reset that clock at publication.
+  assert.ok(picker.inputs()[0].at >= trace[2].at, 'first reload starts before the driver sends filter input');
+});
+
+// Neither producer start nor completion starts fzf's keyboard-idle clock. Initial
+// scheduling/enumeration can take more than three seconds before load re-arms the timer.
 function assertAutomaticWorktreeGate(t, picker, r) {
   const trace = picker.trace(), ticks = picker.ticks();
   t.diagnostic(JSON.stringify({ trace, ticks, inputs: picker.inputs(), publications: r.publications, events: r.events }));
