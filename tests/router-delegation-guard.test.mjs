@@ -31,7 +31,16 @@ test('T31: a non-fork child is rewritten to the assignment and nested children a
   }
   const withEffort = guard(t, payload('Task', { subagent_type: 'probe' }), { ...ASSIGNED, effort: 'low' });
   assert.equal(withEffort.out.updatedInput.effort, 'low');
-  assert.equal(agentAlias('claude-fable-5-1[1m]'), 'fable');
+  assert.equal(agentAlias('claude-fable-5-1[1m]'), null);
+  assert.equal(agentAlias('claude-fable-5-2'), null, 'a new release is not implicitly qualified');
+});
+
+test('a routed Fable assignment refuses native delegation without changing its pinned model', t => {
+  for (const model of ['claude-fable-5-1[1m]', 'claude-fable-5-2', 'claude-fable-99-0']) {
+    const { out } = guard(t, payload('Agent', { subagent_type: 'probe' }), { ...ASSIGNED, model });
+    assert.equal(out.permissionDecision, 'deny');
+    assert.match(out.permissionDecisionReason, /no Agent alias qualified for its exact release/);
+  }
 });
 
 test('T32: forks, remote isolation, Workflow, an unresolvable Skill and SendMessage are denied before any child starts', (t) => {
