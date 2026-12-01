@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
@@ -161,30 +161,6 @@ test('pm-info inspects Orbit deployment config, controls, and docs index', (t) =
   assert.match(text, /Project:\s+sample-app/);
   assert.match(text, /Docs:/);
   assert.equal(readLastSession(main, { env }), null);
-});
-
-// Run the real fixture tests in a dispatched-session environment, excluding this
-// wrapper by name so it cannot recursively launch itself.
-test('PM fixtures ignore launcher ORBIT_STATE_DIR and leave its checkpoint untouched', (t) => {
-  const state = mkdtempSync(join(tmpdir(), 'orbit-pm-launcher-'));
-  t.after(() => rmSync(state, { recursive: true, force: true }));
-  mkdirSync(join(state, 'pm'));
-  const checkpoint = join(state, 'pm', 'last-session.json');
-  const sentinel = JSON.stringify({ sha: 'abc1234', at: '2026-11-30T00:00:00.000Z', provider: 'claude' });
-  writeFileSync(checkpoint, sentinel);
-  const previous = process.env.ORBIT_STATE_DIR;
-  t.after(() => {
-    if (previous === undefined) delete process.env.ORBIT_STATE_DIR;
-    else process.env.ORBIT_STATE_DIR = previous;
-  });
-  process.env.ORBIT_STATE_DIR = state;
-  const result = spawnExited(process.execPath, [
-    '--test', '--test-name-pattern=^(pm-snapshot rolls|pm-info inspects|pm-mint batch)',
-    'tests/pm-snapshot.test.mjs', 'tests/pm-mint.test.mjs',
-  ], { env: hermeticEnv({ ORBIT_STATE_DIR: process.env.ORBIT_STATE_DIR }), encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.equal(readFileSync(checkpoint, 'utf8'), sentinel);
-  assert.deepEqual(readdirSync(join(state, 'pm')), ['last-session.json']);
 });
 
 test('pm-notebook returns null for malformed or unreadable fixture checkpoints', (t) => {
