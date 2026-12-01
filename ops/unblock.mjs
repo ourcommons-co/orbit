@@ -109,6 +109,9 @@ function reportDayBranchBehind({ main, base, branch }) {
 export function cutDayWorktree({ main, root, base, branch, freshen = false }) {
   const plan = dayWorktreePlan({ main, root, base, branch });
   const { worktree } = plan;
+  if (plan.action === 'reuse-worktree' && !existsSync(worktree)) {
+    throw new Error(`${worktree} (${branch}) is registered but its folder is missing: run git worktree prune from ${main}, then retry`);
+  }
   if (freshen && plan.action !== 'cut') return freshenDayWorktree({ main, root, base, branch, plan });
   if (plan.action !== 'cut') reportDayBranchBehind({ main, base, branch });
   if (plan.action === 'reuse-worktree') return { branch, worktree };

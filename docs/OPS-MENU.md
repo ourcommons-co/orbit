@@ -733,12 +733,22 @@ from fresh `origin/<base>` into the worktrees root (a second run the same day re
 worktree after fetching and fast-forwarding them to `origin/<base>`; it refuses, naming them, a worktree
 with uncommitted changes or a branch with a commit not yet on `origin/<base>`, which `/unblock`'s own
 reuse does not), re-scans there and drops a picked row no longer in its pile, re-runs each
-closable row's criterion checks there (after `npm ci` when the worktree has a `package-lock.json` and no
-`node_modules`) and drops a row whose check fails, checks the live holders again just before each mutation,
+closable row's criterion checks there (after `npm ci` whenever the worktree has a `package-lock.json`,
+including a reused worktree) and drops a row whose check fails, checks the live holders again just before each mutation,
 and applies `done <id>` or `status <id> TODO` through the
 backlog CLI, runs its lint, and commits only those task files, by path. On a yes it pushes, opens one pull
 request to the base branch and merges it once its checks pass (a backlog-only pull request runs the
 backlog lint, not the full matrix); on a no it stops at the commit, and the branch waits in its worktree.
+Before the commit, an apply that fails or is interrupted (ctrl-c, SIGTERM or SIGHUP) has its task files
+rolled back, including staged changes and newly created task files; the message names the rows and failed step.
+After the commit, nothing is rolled back: a failure names the branch, commit, any opened pull request and what
+is left to do. With `landing.authority: lander`, that hint says the lander lands the pull request once its checks
+pass; otherwise it gives the merge command. The foreground check wait and landing behavior are unchanged.
+A registered day worktree whose folder was deleted is refused with its path and `git worktree prune` as the fix.
+A squash or rebase landing leaves the original day commit outside `origin/<base>`'s ancestry and is still refused
+as unlanded. Untracked, non-ignored output from a criterion check also makes the next same-day run refuse,
+naming those files; move or remove them before retrying. fzf escape and no match mean nothing picked; other
+fzf failures report their exit status and stop REFRESH.
 With no terminal it prints the piles and changes nothing. The main checkout's branch is never touched.
 
 **The proposal step.** Optional and advisory: add `--propose` to the refresh command

@@ -5,6 +5,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { once } from 'node:events';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
@@ -98,6 +101,8 @@ function project(t) {
     `if [ -n "$REFRESH_GH_FAIL" ] && [ "$1 $2" = "$REFRESH_GH_FAIL" ]; then echo "fixture: gh $1 $2 failed" >&2; exit 1; fi\n` +
     `[ "$1 $2" = "pr create" ] && echo https://example.invalid/pr/7\nexit 0\n`);
   chmodSync(join(bin, 'gh'), 0o755);
+  writeFileSync(join(bin, 'npm'), '#!/bin/sh\nmkdir -p node_modules\ncp package-lock.json node_modules/installed-lock\n');
+  chmodSync(join(bin, 'npm'), 0o755);
   env.PATH = `${bin}:${env.PATH}`;
   // Keep the real worktree/task gather; replace only the machine-wide agent probe with one that reports no agent.
   env.OPS_TEST_STUBS = join(base, 'agent-probe.zsh');
@@ -276,4 +281,114 @@ test('a failure after the commit rolls nothing back: it names the branch, the co
     assert.equal(existsSync(p.calls), false, 'no pull request without a push');
     assert.equal(p.git('--git-dir', p.origin, 'branch', '--list', 'chore/refresh-*'), '');
   });
+});
+
+
+// Poll an observable event, with a deadline only to report a failed fixture (never to trigger a signal).
+async function until(predicate, detail) {
+  const deadline = Date.now() + 20_000;
+  while (!predicate()) {
+    assert.ok(Date.now() < deadline, detail);
+    await delay(20);
+  }
+}
+
+test('an interrupted apply puts its task files back', async (t) => {
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) await t.test(signal, async (t) => {
+    let child, ended;
+    // Register before the project teardown so a failed gate cannot leave a child using a removed folder.
+    t.after(async () => { if (child && child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await ended; } });
+    const p = project(t), gate = join(p.base, 'gate');
+    const checks = criteria(`attempts=0; deadline=600; while [ ! -f '${gate}' ]; do [ "$attempts" -lt "$deadline" ] || exit 1; attempts=$((attempts + 1)); sleep 0.05; done`);
+    checks[0].check.timeout_s = 30;
+    task(join(p.main, 'backlog'), TWO, { status: 'IN_REVIEW', kind: 'bugfix', acceptance_criteria: checks });
+    p.git('-C', p.main, 'add', fileOf(TWO));
+    p.git('-C', p.main, 'commit', '-q', '-m', 'bounded second check');
+    p.git('-C', p.main, 'push', '-q', 'origin', p.baseBranch);
+    const before = p.git('-C', p.main, 'ls-tree', 'HEAD', 'backlog');
+    child = spawn(process.execPath, [join(OPS, 'backlog_refresh.mjs'), '--root', p.wt, '--pick', `${ONE},${TWO}`, '--no'], { cwd: p.main, env: p.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stderr = '';
+    child.stdout.resume();
+    child.stderr.on('data', (b) => { stderr += b; });
+    ended = once(child, 'exit');
+    // Locate the new worktree by the phase message, then wait until row one changed AND check two started.
+    await until(() => /worktree (.+) \(chore\/refresh-/.test(stderr), stderr);
+    const wt = stderr.match(/worktree (.+) \(chore\/refresh-/)[1];
+    await until(() => readFileSync(join(wt, fileOf(ONE)), 'utf8') !== readFileSync(join(p.main, fileOf(ONE)), 'utf8') && stderr.includes(`${TWO} AC1:`), 'first mutation and second check');
+    child.kill(signal);
+    const [status, endedBy] = await ended;
+    assert.equal(endedBy, null, stderr);
+    assert.equal(status, { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 }[signal], stderr);
+    assert.match(stderr, /rolled back/, stderr);
+    assert.equal(p.git('-C', wt, 'status', '--porcelain'), '', stderr);
+    assert.equal(p.git('-C', wt, 'ls-tree', 'HEAD', 'backlog'), before);
+    assert.equal(readFileSync(join(wt, fileOf(ONE)), 'utf8'), readFileSync(join(p.main, fileOf(ONE)), 'utf8'));
+    assert.equal(readFileSync(join(wt, fileOf(TWO)), 'utf8'), readFileSync(join(p.main, fileOf(TWO)), 'utf8'));
+    writeFileSync(gate, 'go');
+    const again = p.run('--pick', `${ONE},${TWO}`, '--no');
+    assert.equal(again.status, 0, again.stderr);
+    assert.match(readFileSync(join(wt, fileOf(ONE)), 'utf8'), /^status: DONE$/m);
+    assert.match(readFileSync(join(wt, fileOf(TWO)), 'utf8'), /^status: DONE$/m);
+  });
+});
+
+test('a day worktree whose folder is gone is named with its fix', (t) => {
+  const p = project(t);
+  assert.equal(p.run('--pick', FAILS, '--no').status, 0);
+  const wt = p.dayWorktree(), head = p.originHead();
+  rmSync(wt, { recursive: true, force: true });
+  // The live gather already diagnoses this upstream; pin the shared cutter used by /unblock as well.
+  const cutter = spawnExited(process.execPath, ['--input-type=module', '-e', `
+    import { cutDayWorktree } from ${JSON.stringify(join(OPS, 'unblock.mjs'))};
+    cutDayWorktree(${JSON.stringify({ main: p.main, root: p.wt, base: p.baseBranch, branch: p.dayBranch(), freshen: true })});
+  `], { cwd: p.main, env: p.env, encoding: 'utf8' });
+  assert.equal(cutter.status, 1, cutter.stderr);
+  assert.match(cutter.stderr, new RegExp(escaped(wt)));
+  assert.match(cutter.stderr, /git worktree prune/);
+  const again = p.run('--pick', TWO, '--no');
+  assert.equal(again.status, 1, again.stderr);
+  assert.match(again.stderr, new RegExp(escaped(wt)));
+  assert.match(again.stderr, /git worktree prune/);
+  assert.equal(existsSync(wt), false);
+  assert.equal(p.git('-C', p.main, 'rev-parse', p.dayBranch()), head);
+  assert.equal(p.git('-C', p.main, 'status', '--porcelain'), '');
+});
+
+test('a reused day worktree reinstalls when the lockfile moved', (t) => {
+  const p = project(t);
+  writeFileSync(join(p.main, 'package-lock.json'), 'old lock\n');
+  writeFileSync(join(p.main, '.gitignore'), 'node_modules/\n');
+  p.git('-C', p.main, 'add', 'package-lock.json', '.gitignore');
+  p.git('-C', p.main, 'commit', '-q', '-m', 'initial lock');
+  p.git('-C', p.main, 'push', '-q', 'origin', p.baseBranch);
+  assert.equal(p.run('--pick', FAILS, '--no').status, 0);
+  const wt = p.dayWorktree();
+  mkdirSync(join(wt, 'node_modules'), { recursive: true });
+  writeFileSync(join(wt, 'node_modules', 'installed-lock'), 'old lock\n');
+  p.advanceOrigin('package-lock.json');
+  task(join(p.main, 'backlog'), ONE, { status: 'IN_REVIEW', kind: 'bugfix', acceptance_criteria: criteria('cmp package-lock.json node_modules/installed-lock') });
+  p.git('-C', p.main, 'add', fileOf(ONE));
+  p.git('-C', p.main, 'commit', '-q', '-m', 'check installed lock');
+  p.git('-C', p.main, 'push', '-q', 'origin', p.baseBranch);
+  const again = p.run('--pick', ONE, '--no');
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(readFileSync(join(wt, fileOf(ONE)), 'utf8'), /^status: DONE$/m, again.stderr);
+  assert.equal(readFileSync(join(wt, 'node_modules', 'installed-lock'), 'utf8'), readFileSync(join(wt, 'package-lock.json'), 'utf8'));
+});
+
+test('the hint after a failed landing names the lander where landing.authority is lander', (t) => {
+  const p = project(t), file = join(p.main, '.orbit', 'config.json');
+  const config = JSON.parse(readFileSync(file, 'utf8'));
+  config.landing = { authority: 'lander' };
+  writeFileSync(file, JSON.stringify(config));
+  p.git('-C', p.main, 'add', '.orbit/config.json');
+  p.git('-C', p.main, 'commit', '-q', '-m', 'lander authority');
+  p.git('-C', p.main, 'push', '-q', 'origin', p.baseBranch);
+  p.env.REFRESH_GH_FAIL = 'pr checks';
+  const r = p.run('--pick', UNBLOCK, '--yes');
+  assert.equal(r.status, 1, r.stderr);
+  const hint = r.stderr.match(/left to do:[^\n]*/i)?.[0];
+  assert.ok(hint, r.stderr);
+  assert.match(hint, /lander/);
+  assert.doesNotMatch(hint, /gh pr merge/);
 });

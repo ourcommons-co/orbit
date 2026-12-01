@@ -195,6 +195,26 @@ const CHECK_TAIL_LINES = 5;
 /** How long an ended check's output may take to close before REFRESH stops reading it. */
 const CHECK_DRAIN_MS = 2000;
 
+// Install once, rather than once per check. Reject the active check so apply's catch can restore its task files;
+// give those promise continuations one event-loop turn before retaining the conventional signal exit status.
+const terminationStops = new Set();
+let terminationInstalled = false, terminationCode = null;
+function onTermination(stop) {
+  if (!terminationInstalled) {
+    terminationInstalled = true;
+    for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) {
+      process.on(signal, () => {
+        if (terminationCode !== null) return;
+        terminationCode = code;
+        setImmediate(() => process.exit(code));
+        for (const stop of terminationStops) stop(new Error(`interrupted by ${signal}`));
+      });
+    }
+  }
+  terminationStops.add(stop);
+  return () => terminationStops.delete(stop);
+}
+
 /** The last CHECK_TAIL_BYTES of what a check wrote, as text, without the line that cut broke. */
 const outputTail = (bytes) => (bytes.length > CHECK_TAIL_BYTES
   ? bytes.subarray(-CHECK_TAIL_BYTES).toString('utf8').replace(/^[^\n]*\n/, '')
@@ -228,17 +248,13 @@ function boundedCheck(command, cwd, timeoutMs) {
     };
     const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
     // The check is detached, so terminal signals must explicitly stop its group too.
-    const signals = [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]].map(([signal, code]) => {
-      const stop = () => { kill(); process.exit(code); };
-      process.once(signal, stop);
-      return [signal, stop];
-    });
+    const offTermination = onTermination((error) => { cleanup(); reject(error); });
     process.once('exit', kill);
     const cleanup = () => {
       clearTimeout(timer);
       kill();
       process.removeListener('exit', kill);
-      for (const [signal, stop] of signals) process.removeListener(signal, stop);
+      offTermination();
     };
     child.once('error', error => {
       cleanup();
@@ -247,10 +263,12 @@ function boundedCheck(command, cwd, timeoutMs) {
     child.once('exit', (status, signal) => {
       // cleanup ends the group, so whatever the check started lets go of its output and 'close' follows the
       // last of it. A descendant that left the group could hold it open: stop reading after a short wait.
-      cleanup();
+      clearTimeout(timer);
+      kill();
       const drain = setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); }, CHECK_DRAIN_MS);
       child.once('close', () => {
         clearTimeout(drain);
+        cleanup();
         resolve({ status, signal, timedOut, tail: outputTail(tail) });
       });
     });
@@ -286,25 +304,33 @@ export async function failedCheck(row, cwd) {
   return null;
 }
 
+/** fzf's cancellation and no-match statuses mean no selection; every other failure is an error. */
+function pickerOutput(r) {
+  if (r.error) throw new Error(`fzf failed: ${r.error.message}`);
+  if (r.status === 1 || r.status === 130) return '';
+  if (r.status !== 0) throw new Error(`fzf exited ${r.status ?? r.signal}`);
+  return r.stdout;
+}
+
 /**
  * The operator's pick from the closable and unblockable rows: fzf in multi mode through the shared Ops style
  * (fzf_style.sh's ops_fzf), every row selected to start with. null when fzf is missing; [] on esc.
  */
-function fzfPick(p) {
+export function fzfPick(p) {
   if (spawnSync('sh', ['-c', 'command -v fzf'], { stdio: 'ignore' }).status !== 0) return null;
   const lines = [...p.closable.map((r) => `${r.id}\tclose\t${r.title}`), ...p.unblockable.map((r) => `${r.id}\tunblock\t${r.title}`)];
   const r = spawnSync('bash', ['-c', '. "$0" && ops_fzf "$@"', join(OPS_DIR, 'fzf_style.sh'),
     '--title', 'REFRESH', '--header', 'Every row starts selected: close (done) or unblock (status TODO). Unjudged and kept rows are not offered.',
     '--keys', 'enter apply the selected,esc cancel', '--mode', 'multi', '--', '--delimiter=\t', '--bind=load:select-all'],
   { input: `${lines.join('\n')}\n`, encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] });
-  return r.stdout.split('\n').map((l) => l.split('\t')[0]).filter(Boolean);
+  return pickerOutput(r).split('\n').map((l) => l.split('\t')[0]).filter(Boolean);
 }
 
 /**
  * The operator's pick from the proposals: a second multi-select in which nothing starts selected, each line's card
  * (what the row is about, the change, its evidence, what accepting and rejecting do) in the preview. [] on esc.
  */
-function fzfProposals(items) {
+export function fzfProposals(items) {
   if (spawnSync('sh', ['-c', 'command -v fzf'], { stdio: 'ignore' }).status !== 0) return null;
   const dir = mkdtempSync(join(tmpdir(), 'orbit-refresh-cards-'));
   try {
@@ -314,7 +340,7 @@ function fzfProposals(items) {
       '--keys', 'enter accept the marked,esc accept none', '--mode', 'multi', '--size', 'wide', '--preview', `cat '${dir}'/{1}`,
       '--', '--delimiter=\t', '--with-nth=2..'],
     { input: `${items.map((it, i) => `${i}\t${it.line}`).join('\n')}\n`, encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] });
-    return r.stdout.split('\n').map((l) => items[Number(l.split('\t')[0])]?.key).filter(Boolean);
+    return pickerOutput(r).split('\n').filter(Boolean).map((l) => items[Number(l.split('\t')[0])]?.key).filter(Boolean);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -395,6 +421,29 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
   if (before.tracked.length || before.created.length) throw new Error(`${worktree} has uncommitted changes under ${backlog.dir} (${listed([...before.tracked, ...before.created])}): nothing applied`);
   const dropped = [], applied = [];
   let step = `the re-scan in ${worktree}`, mutating = null, title, body;
+  const rollbackFailure = (e) => {
+    const attempted = [...applied, ...(mutating ? [mutating] : [])];
+    let undone, left;
+    try {
+      undone = rollBack(worktree, backlog.dir);
+      left = changedUnder(worktree, '.', 'normal');
+    } catch (failed) {
+      return new Error(`stopped at ${step}: ${e.message}\nThe rollback failed too (${failed.message}): ${attempted.length ? `${attempted.map((a) => a.id).join(', ')} may be applied but not committed` : 'task files may be changed'} in ${worktree}; look with git -C ${worktree} status`, { cause: e });
+    }
+    const touched = new Set([...undone.restored, ...undone.removed]);
+    const rows = attempted.filter((a) => a.files.some((f) => touched.has(f))).map((a) => a.id);
+    const did = [undone.restored.length ? `restored ${listed(undone.restored)}` : '', undone.removed.length ? `removed ${listed(undone.removed)}` : ''].filter(Boolean).join('; ');
+    const what = touched.size ? `rolled back ${rows.length ? rows.join(', ') : 'the changed task files'} in ${worktree} (${did}), nothing committed` : `no task file had changed in ${worktree}`;
+    const rest = [...left.tracked, ...left.created];
+    const still = rest.length ? `; still uncommitted there, outside this rollback: ${listed(rest)}` : '';
+    return new Error(`stopped at ${step}; ${what}${still}: ${e.message}`, { cause: e });
+  };
+  let interrupted = null;
+  const offTermination = onTermination((error) => { interrupted = error; });
+  // A bounded check rejects into the catch below. Keep a synchronous fallback until the commit in case a
+  // signal arrives while another pre-commit operation owns the event loop.
+  const rollbackOnExit = () => { if (interrupted) say(rollbackFailure(interrupted).message); };
+  process.once('exit', rollbackOnExit);
   try {
     const ledger = scan(worktree, backlog, main, branch);
     const fresh = piles(ledger);
@@ -408,7 +457,7 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
     // Picked to close, whether or not the close then applies: its row gains no proposal in this run.
     const { keep, refused } = refuseClosing(proposals, picked.filter((x) => x.pile === 'closable').map((x) => x.id));
     dropped.push(...refused);
-    if (closing.length && existsSync(join(worktree, 'package-lock.json')) && !existsSync(join(worktree, 'node_modules'))) {
+    if (closing.length && existsSync(join(worktree, 'package-lock.json'))) {
       say('npm ci (the checks need the dependencies)…');
       const r = run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund'], worktree, { stdio: ['ignore', 'ignore', 'inherit'] });
       if (r.status !== 0) say('npm ci failed: the checks run without it');
@@ -495,42 +544,34 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
     step = 'git commit';
     git(worktree, 'commit', '-q', '-m', `${title}\n\n${body}`, '--', ...files);
   } catch (e) {
-    const attempted = [...applied, ...(mutating ? [mutating] : [])];
-    let undone, left;
-    try {
-      undone = rollBack(worktree, backlog.dir);
-      left = changedUnder(worktree, '.', 'normal');
-    } catch (failed) {
-      throw new Error(`stopped at ${step}: ${e.message}\nThe rollback failed too (${failed.message}): ${attempted.length ? `${attempted.map((a) => a.id).join(', ')} may be applied but not committed` : 'task files may be changed'} in ${worktree}; look with git -C ${worktree} status`, { cause: e });
-    }
-    const touched = new Set([...undone.restored, ...undone.removed]);
-    const rows = attempted.filter((a) => a.files.some((f) => touched.has(f))).map((a) => a.id);
-    const did = [undone.restored.length ? `restored ${listed(undone.restored)}` : '', undone.removed.length ? `removed ${listed(undone.removed)}` : ''].filter(Boolean).join('; ');
-    const what = touched.size ? `rolled back ${rows.length ? rows.join(', ') : 'the changed task files'} in ${worktree} (${did}), nothing committed` : `no task file had changed in ${worktree}`;
-    const rest = [...left.tracked, ...left.created];
-    const still = rest.length ? `; still uncommitted there, outside this rollback: ${listed(rest)}` : '';
-    throw new Error(`stopped at ${step}; ${what}${still}: ${e.message}`, { cause: e });
+    throw rollbackFailure(e);
+  } finally {
+    offTermination();
+    process.removeListener('exit', rollbackOnExit);
   }
   if (!land) return { branch, worktree, applied, dropped, pr: null };
 
   // From the commit on there is no rollback: say where the commit is and what is left.
   const commit = git(worktree, 'rev-parse', '--short', 'HEAD');
+  const lander = p.landing?.authority === 'lander';
+  const landingHint = (pr) => lander ? `the lander lands ${pr} once its checks pass` : `merge ${pr} (gh pr merge ${pr} --merge)`;
+  const afterOpen = lander ? 'the lander lands it once its checks pass' : 'merge it once its checks pass';
   let pr = null, todo;
   try {
     step = 'git push';
-    todo = `push ${branch} (git -C ${worktree} push -u origin ${branch}), open a pull request to ${base} and merge it once its checks pass`;
+    todo = `push ${branch} (git -C ${worktree} push -u origin ${branch}), open a pull request to ${base}; ${afterOpen}`;
     git(worktree, 'push', '-q', '-u', 'origin', branch);
     step = 'gh pr create';
-    todo = `open a pull request from ${branch}, which is pushed, to ${base} and merge it once its checks pass`;
+    todo = `open a pull request from ${branch}, which is pushed, to ${base}; ${afterOpen}`;
     const url = gh(worktree, 'pr', 'create', '--base', base, '--head', branch, '--title', title, '--body', `${body}\n\nA backlog-only close-out from Ops → REFRESH (ops/backlog_refresh.mjs).`);
     pr = url.split('\n').pop().trim();
     say(`opened ${pr}; waiting for its checks…`);
     step = 'gh pr checks';
-    todo = `see why the checks of ${pr} failed, then merge it once they pass (gh pr merge ${pr} --merge)`;
+    todo = `see why the checks of ${pr} failed; ${landingHint(pr)}`;
     // Once a minute, not gh's 10-second default: every session on the account draws on one GitHub API pool.
     gh(worktree, 'pr', 'checks', pr, '--watch', '--interval', '60', '--fail-fast');
     step = 'gh pr merge';
-    todo = `merge ${pr} (gh pr merge ${pr} --merge)`;
+    todo = landingHint(pr);
     gh(worktree, 'pr', 'merge', pr, '--merge');
   } catch (e) {
     throw new Error(`${step} failed after the commit, so nothing was rolled back: ${commit} ("${title}") is on ${branch} in ${worktree}${pr ? `, pull request ${pr}` : ''}. ` +
@@ -603,6 +644,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     // The toast takes one line, and reads a tab in it as `outcome<TAB>result` (ops_menu.zsh _ops_run).
     const line = message.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).find(Boolean);
     result(`failed: ${line ?? 'no reason given'}`);
-    process.exit(1);
+    if (terminationCode === null) process.exit(1);
   });
 }
