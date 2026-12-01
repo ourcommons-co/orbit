@@ -158,7 +158,7 @@ test('a thrown failure writes a non-empty `failed: …` toast result', (t) => {
 
 test('a dropped row whose criterion check failed shows the check\'s output, on both check paths', (t) => {
   const p = project(t, { seed: (dir) => {
-    // no timeout_s: the unbounded spawnSync path; with it: boundedCheck
+    // The streaming supervisor runs with and without a deadline.
     closable(dir, 'T-BOOMSYNC0001', { command: `${M} echo "boom-$m-sync-out"; echo "boom-$m-sync-err" >&2; exit 1` });
     closable(dir, 'T-BOOMBOUND001', { command: `${M} echo "boom-$m-bounded-out"; echo "boom-$m-bounded-err" >&2; exit 1`, timeout_s: 60 });
     closable(dir, 'T-QUIETFAIL001', { command: 'exit 3' });
@@ -205,6 +205,28 @@ test('failedCheck keeps a bounded tail of a noisy check, and reports a check who
   }
   assert.match(why.lingering, /exited 1, expected 0[^]*boom-marker-lingering/);
   assert.match(why.timedOut, /timed out after 2 s[^]*boom-marker-slow/);
+});
+
+test('a check without a timeout that prints more than 1 MiB is judged by its exit status', (t) => {
+  const p = project(t);
+  const noisy = `${JSON.stringify(process.execPath)} -e 'process.stdout.write("x".repeat(1.5 * 1024 * 1024) + "\\n")'`;
+  const rows = {
+    passing: { id: 'T-NOISYPASS001', acceptance_criteria: criterion({ command: `${noisy}; exit 0` }) },
+    failing: { id: 'T-NOISYFAIL001', acceptance_criteria: criterion({ command: `${noisy}; ${M} echo "boom-$m-tail"; exit 1` }) },
+  };
+  const r = p.script(`
+    import { failedCheck } from ${JSON.stringify(REFRESH)};
+    const rows = ${JSON.stringify(rows)}, out = {};
+    for (const [name, row] of Object.entries(rows)) out[name] = await failedCheck(row, process.cwd());
+    console.log(JSON.stringify(out));
+  `);
+  assert.equal(r.status, 0, r.stderr);
+  const why = JSON.parse(r.stdout);
+  assert.equal(why.passing, null);
+  assert.match(why.failing, /exited 1, expected 0/);
+  assert.match(why.failing, /boom-marker-tail/);
+  assert.doesNotMatch(why.failing, /ENOBUFS/);
+  assert.ok(why.failing.length < rows.failing.acceptance_criteria[0].check.command.length + 4096 + 200);
 });
 
 test('a failed Agent View job gather keeps python\'s stderr; a clean one stays quiet', (t) => {

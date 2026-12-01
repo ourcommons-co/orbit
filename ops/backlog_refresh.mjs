@@ -230,7 +230,7 @@ function withOutput(why, tail) {
   return lines.length ? `${why}; its output ended:\n${lines.slice(-CHECK_TAIL_LINES).map((l) => `      ${l}`).join('\n')}` : why;
 }
 
-/** Supervise an explicitly bounded check in its own group, including shell-spawned descendants. */
+/** Supervise a check in its own group, including shell-spawned descendants, with an optional deadline. */
 function boundedCheck(command, cwd, timeoutMs) {
   return new Promise((resolve, reject) => {
     const child = spawn('sh', ['-c', command], { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'] }); // safety-allow: selected task's criterion command, only during explicit REFRESH
@@ -246,7 +246,7 @@ function boundedCheck(command, cwd, timeoutMs) {
       try { process.kill(-child.pid, 'SIGKILL'); }
       catch (error) { if (error.code !== 'ESRCH') reject(error); }
     };
-    const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
+    const timer = timeoutMs === undefined ? undefined : setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
     // The check is detached, so terminal signals must explicitly stop its group too.
     const offTermination = onTermination((error) => { cleanup(); reject(error); });
     process.once('exit', kill);
@@ -288,12 +288,8 @@ export async function failedCheck(row, cwd) {
     const want = a.check.expected_exit ?? 0;
     say(`  ${row.id} ${a.id ?? ''}: ${a.check.command}`);
     // Omission keeps REFRESH's original unbounded execution policy.
-    const r = a.check.timeout_s === undefined
-      ? spawnSync('sh', ['-c', a.check.command], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-      : await boundedCheck(a.check.command, cwd, a.check.timeout_s * 1000);
-    // What the check wrote last: boundedCheck's tail, or the end of the unbounded path's stdout then stderr
-    // (a spawnSync result's own `output` is its stdio array, hence the other name).
-    const tail = r.tail ?? outputTail(Buffer.from(`${r.stdout ?? ''}${r.stderr ?? ''}`));
+    const r = await boundedCheck(a.check.command, cwd, a.check.timeout_s === undefined ? undefined : a.check.timeout_s * 1000);
+    const tail = r.tail ?? '';
     if (r.timedOut) return withOutput(`${a.id ?? 'a criterion'}: \`${a.check.command}\` timed out after ${a.check.timeout_s} s`, tail);
     if (r.error) return `${a.id ?? 'a criterion'}: \`${a.check.command}\` failed: ${r.error.message}`;
     // Node can exit as expected after silently skipping a missing literal test operand.
