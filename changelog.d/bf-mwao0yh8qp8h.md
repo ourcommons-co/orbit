@@ -1,0 +1,1 @@
+- REFRESH now streams criterion checks without `timeout_s`, keeping only their output tail so verbose passing checks are no longer dropped at 1 MiB. Checks without a timeout still have no deadline; no configuration change is needed.

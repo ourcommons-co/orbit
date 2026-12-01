@@ -2,7 +2,7 @@
 id: BF-MWAO0YH8QP8H
 title: Stop REFRESH dropping a passing criterion check that prints more than 1 MiB
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-11-10
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "With a criterion check that has no timeout_s, prints 1.5 MiB and exits 0, the test 'a check without a timeout that prints more than 1 MiB is judged by its exit status' in tests/backlog-refresh-reasons.test.mjs passes: `failedCheck` returns null for it, and for the same output with exit 1 it returns the exit reason with the end of the output. It fails on the code before the fix."
     check:
@@ -40,6 +41,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22f95-2cdb-7cf0-9328-41e1e5870d6e, usage: { input: 32724, cache_read: 328704, output: 2556 }, context_pct: 11.3 }
 ---
 
 ## Review note (2026-11-27, checked at 086665a8)
@@ -78,3 +80,22 @@ tests/backlog-refresh-reasons.test.mjs, run once against the parent commit to se
 Depends on BF-MWXKY7Q30N92 (2026-11-27): both edit ops/backlog_refresh.mjs, and that one goes first because it stops
 REFRESH reading the ledger at all, where this drops one row. The edge keeps a drain or Morse from running the two at
 once on one file.
+
+## Investigation
+
+Reproduced on parent 03acf4ca9dc01b3a29f680af923db1fd1e97c742 before changing runtime code:
+`node --test --test-name-pattern='a check without a timeout that prints more than 1 MiB is judged by its exit status' tests/backlog-refresh-reasons.test.mjs` failed (1 test): the passing row returned `failed: spawnSync sh ENOBUFS` instead of null.
+
+Root-cause hypothesis: ops/backlog_refresh.mjs:292 buffers the no-timeout check with spawnSync's default maximum output size; :298 reports that buffer error before judging exit status. Streaming both paths with a bounded tail and omitting the deadline timer when timeout_s is absent should confirm this by making both 1.5 MiB rows report their real exit status. The hypothesis is refuted if ENOBUFS persists or the no-timeout check is killed by a deadline.
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): Reuse the streaming check supervisor with an optional deadline. Why: preserves declared timeout policy and existing tail and process cleanup behavior with a small change. Alternatives: raise maxBuffer (rejected: retains a finite output failure threshold); add a default timeout (rejected: changes the no-deadline contract).
+
+## Resolution and validation
+
+Confirmed cause: the unbounded spawnSync branch's default output buffer generated ENOBUFS before the successful command could be judged. Both check paths now use the existing streaming supervisor, retaining at most the final 4 KiB and arming a deadline only when timeout_s is supplied. The regression's 1.5 MiB success and failure rows pass, including the failure's final marker and bounded reason length. The AC1 check passed all eight tests in tests/backlog-refresh-reasons.test.mjs.
+
+Sibling search: reviewed spawnSync and run callers in ops/backlog_refresh.mjs and ops/backlog*.mjs. No other criterion-command runner uses this default-buffer pattern. The backlog CLI answer already writes to a file; other callers gather structured git, gh, or live scan data rather than run arbitrary noisy criteria. No additional reproduced sibling defect was found.
+
+Closure is proposed conditional on the final PR head's ci-ok; AC2 remains locally unset and CI evidence belongs in the PR body. The whole suite is not run locally under AGENTS.md.
