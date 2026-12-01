@@ -112,13 +112,14 @@ console.log([
     'Do not edit the kind templates (templates/kinds/) unless this task is about them.'] : []),
   ...(uiSection ? [uiSection] : []),
   `## Where to work\n${where}`,
+  'When the agent finishes, leave its worktree in place: Orbit removes it once landed and no session holds it.',
+
   ...(runInbox ? [runInbox] : []),
   `## Found work\nFollow the repository's found-work authorisation; in yolo, mint without asking. ${FOUND_WORK_STEP}\nKind templates: ${templatePath('<kind>')} (choose the new task's kind).`,
   '## How to finish\n' + [
     `Read ${rules} first and follow it; its rules override anything here.`,
     YOLO_POINTER,
     "Run `orbit test affected` as you work and once after the last change. From the repository root run the listed files with `node --test <files>`; an empty list means no test run (never invoke bare `node --test`). Run targeted test files outside the slot. Run each non-suite acceptance criterion's check command before you finish. The pull request's `ci-ok` run is the suite-green evidence: name its run id in the pull request body, with the final PR head SHA and result; keep suite-green pending until it passes, and replace superseded evidence after every push. In the pull request body, keep a `## CI attempts` section: every ordinary pull-request run of this pull request, oldest first, one line each as `- run <id>, head <sha>, <success|failure>, <cause>`, the cause one of `first`, `fix round`, `flaky retry`, `flaky republication`, `main integration`, `conflict` or `evidence`. The CI evidence collector reads it, so a flake and a fix round are told apart. A rerun of CI on unchanged code is a recovery rerun (cause `flaky retry`), apart from the two fix rounds: at most two for this task's work, across agents and replacement pull requests. Before one, count the reruns already used from this section and the run's attempts (`gh run view <run> --json attempt`) and record the request here first; a second needs new evidence of a transient cause, and when the recovery history is unknown, route the task with the gap instead of rerunning (docs/BATCH.md, \"CI recovery allowance\"). Do not run the project's full test command locally. Leave suite-green criterion commands unchanged and discharge them through CI.",
-    'When the agent finishes, leave its worktree in place: Orbit removes it once landed and no session holds it.',
     'At the end, consider whether a durable lesson came out of this task: a repeated multi-step procedure belongs in a skill, a stable repository fact in docs, and a violated invariant in a test or guard.',
     // A backlog CLI that keeps tasks in the repository says how to mark a criterion done (mark_with) and how to
     // close the task (close_with), so the marks and the close travel on the branch and land in the PR that does

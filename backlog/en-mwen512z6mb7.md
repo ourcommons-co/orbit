@@ -57,7 +57,7 @@ spec:
     - { kind: path, ref: tests/drain.test.mjs, ac: [AC2] }
     - { kind: doc, ref: docs/OPS-MENU.md, ac: [AC3] }
   effects:
-    writes: [ops/wt_autoclean.mjs, ops/agents.zsh, ops/drain.mjs, ops/task_brief.mjs, tests/ops-tooling.test.mjs, tests/drain.test.mjs, tests/operator-docs.test.mjs, docs/OPS-MENU.md, docs/DRAIN.md, changelog.d/en-mwen512z6mb7.md]
+    writes: [ops/wt_autoclean.mjs, ops/agents.zsh, ops/drain.mjs, ops/task_brief.mjs, tests/ops-tooling.test.mjs, tests/drain.test.mjs, tests/operator-docs.test.mjs, tests/templates.test.mjs, docs/OPS-MENU.md, docs/DRAIN.md, changelog.d/en-mwen512z6mb7.md]
     changes: [run-log]
   capabilities:
     required: [node-tests, shell-zsh]

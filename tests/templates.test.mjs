@@ -237,6 +237,10 @@ test('custom backlog briefs and bugfix dispatch retain the baseline apart from m
     assert.doesNotMatch(fixture.texts[name], /orbit memory inbox-add/, `${name}: retired memory inbox is absent`);
     assert.equal(fixture.texts[name].split(noTemplateEdit).length - 1, 1, `${name}: one template-edit rule`);
     fixture.texts[name] = fixture.texts[name].replace(noTemplateEdit, baselineTemplateEdit);
+    // Unattended cleanup adds one instruction after the worktree boundary; retain every other baseline byte.
+    const leaveWorktree = 'When the agent finishes, leave its worktree in place: Orbit removes it once landed and no session holds it.';
+    assert.equal(fixture.texts[name].split(leaveWorktree).length - 1, 1, `${name}: one cleanup handoff instruction`);
+    fixture.texts[name] = fixture.texts[name].replace(`${leaveWorktree}\n\n`, '');
     // EN-MV3G8P0X9CBE adds one discovery step; yolo-briefs.test.mjs checks its complete contract.
     // Keep the original digests proving that every byte outside the new section is unchanged.
     const found = fixture.texts[name].match(/\n\n## Found work\n[\s\S]*?(?=\n\n## )/g);
