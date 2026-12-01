@@ -1878,6 +1878,51 @@ test('result line: after an action the reopened header carries its line; a fresh
   assert.deepEqual(agentsCalls(fx), [], 'ops kept the stubs: no real claude agents --json ran');
 });
 
+test('D5 cleanup result crosses the execute shell', { skip: NO_ZSH }, async (t) => {
+  for (const fail of [false, true]) await t.test(fail ? 'failure acknowledges and crosses back' : 'completed cleanup crosses back', (t) => {
+    const fx = zshFixture(t);
+    // Only fixture probes/action inputs are substituted; the picker, binding, runner, toast and cache are real.
+    appendFileSync(fx.env.OPS_TEST_STUBS, [
+      '_wt_view_rows() { print -r -- "fixture row"; }',
+      `_wt_clean() { ops_result 'fixture cleanup result'; return ${fail ? 3 : 0}; }`,
+      'read() { [[ "$*" == "-s -k 1 k" ]] && { print -r -- ACK >> "$ACKS"; return 0; }; builtin read "$@"; }',
+      '',
+    ].join('\n'));
+    fakeBin(fx.bin, 'fzf', `
+      const fs = require('fs'), cp = require('child_process');
+      const args = process.argv.slice(2);
+      const binding = args.find(a => a.startsWith('--bind=c:execute('));
+      if (binding) {
+        const command = binding.slice('--bind=c:execute('.length).split(')+reload-sync(')[0];
+        const r = cp.spawnSync('zsh', ['-f', '-c', command], { encoding: 'utf8' });
+        fs.writeFileSync(process.env.CHILD_RESULT, JSON.stringify({ status: r.status, stdout: r.stdout, stderr: r.stderr }));
+      } else fs.appendFileSync(process.env.HEADERS, args.filter(a => a.startsWith('--header=')).join('\\n'));
+      process.exit(130);
+    `);
+    const headers = join(fx.base, 'headers'), childResult = join(fx.base, 'child-result'), acks = join(fx.base, 'acks');
+    const r = fx.run([
+      "_ops_run 'PULL staging' ops_result 'pulled fixture'",
+      '_wt_view',
+      '_ops_cache_start; print -r -- "PARENT=[$(<$_OPS_CACHE/header)]"; _ops_cache_stop',
+      'ops',
+    ].join('\n'), { OPS_ASSUME_TTY: '1', HEADERS: headers, CHILD_RESULT: childResult, ACKS: acks });
+    assert.equal(r.status, 0, r.stderr);
+    const child = JSON.parse(read(childResult));
+    assert.equal(child.status, fail ? 3 : 0, child.stderr);
+    assert.match(plain(child.stdout), fail ? /CLEAN UP FAILED.*exit 3/ : /CLEAN UP.*fixture cleanup result/);
+    assert.equal(existsSync(acks), fail, 'only failure requests acknowledgement');
+    const parent = plain(r.stdout).split('PARENT=')[1];
+    assert.match(parent, fail ? /✗ CLEAN UP FAILED · exit 3 · fixture cleanup result/ : /✓ CLEAN UP · fixture cleanup result/);
+    assert.doesNotMatch(parent, /PULL staging/);
+    assert.match(parent, /a: history/);
+    assert.doesNotMatch(plain(read(headers)), /CLEAN UP|PULL staging|a: history/, 'a fresh ops has no last result');
+    const log = read(fx.env.OPS_ACTIVITY_LOG);
+    assert.match(log, /■\t[^\n]+\tPULL staging\t0\t/);
+    assert.match(log, new RegExp(`■\\t[^\\n]+\\tCLEAN UP\\t${fail ? 3 : 0}\\t\\d+\\tfixture cleanup result`));
+    assert.deepEqual(agentsCalls(fx), []);
+  });
+});
+
 // BF-MVHDYJN6V8F4: ops re-sources agents.zsh at the top of every loop (and its menu's builders and bindings
 // source it again), which redefined run's stubs, so the operator's real `claude agents --json` (_bg_sessions)
 // ran under the fixture. The stubs load from OPS_TEST_STUBS as agents.zsh's last step, so they hold.

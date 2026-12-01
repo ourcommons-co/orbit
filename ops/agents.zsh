@@ -2104,6 +2104,11 @@ _wt_view() {
   local -x FORCE_COLOR=${FORCE_COLOR-1}
   local src="source ${(q)OPS_DIR}/agents.zsh" reload
   reload="reload-sync($src; _wt_view_rows $$)"
+  # One viewer owns this handoff; standalone wt map leaves no result for a later Ops invocation.
+  local -x OPS_LAST_FILE; OPS_LAST_FILE=$(mktemp "${TMPDIR:-/tmp}/ops-last.XXXXXX") || return 1
+  local field
+  local -a last
+  {
   { _wt_view_rows $$ |
     ops_fzf --title 'worktrees: map and clean up' --mode view --size tip \
         --header='✓ eligible · ✗ keeps it · ! warns only (tabs and shells never block) · c cleans · a archives selected decision' \
@@ -2116,6 +2121,9 @@ _wt_view() {
         --bind="R:execute($src; _wt_view_action fresh {3})+$reload" \
         --bind="a:execute($src; _wt_view_action archive {3})+$reload" \
         --bind="ctrl-r:$reload" --bind='q:abort,left:abort'; } >/dev/null
+    while IFS= read -r -d $'\0' field; do last+=("$field"); done < "$OPS_LAST_FILE"
+    if (( $#last == 6 )); then typeset -ga _OPS_LAST; _OPS_LAST=("${last[@]}"); fi
+  } always { rm -f "$OPS_LAST_FILE"; }
   return 0
 }
 
