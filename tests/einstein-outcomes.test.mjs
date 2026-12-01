@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,8 +15,8 @@ function fixture(t) {
   const main = join(root, 'repo'), home = join(root, 'home'), state = join(root, 'state'), ideas = join(root, 'ideas');
   for (const dir of [main, home, join(state, 'einstein')]) mkdirSync(dir, { recursive: true });
   const env = { ...withoutOrbitEnv(), HOME: home, GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'fixture@localhost.invalid', GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'fixture@localhost.invalid', ORBIT_STATE_DIR: state, ORBIT_IDEAS: ideas };
-  spawnSync('git', ['init', '-q', main], { env }); hermeticGit(main);
-  spawnSync('git', ['-C', main, 'commit', '--allow-empty', '-qm', 'fixture'], { env });
+  spawnExited('git', ['init', '-q', main], { env }); hermeticGit(main);
+  spawnExited('git', ['-C', main, 'commit', '--allow-empty', '-qm', 'fixture'], { env });
   adoptFixture(main, { chain: false, adapter: false, extra: { backlog: { dir: 'backlog', cli: 'ops/backlog_cli.mjs', operator: 'operator' }, paths: { ideas, worktrees: join(root, 'wt') } } });
   mkdirSync(join(main, 'ops')); writeFileSync(join(main, 'ops', 'backlog_cli.mjs'), '// fixture CLI boundary\n');
   mkdirSync(join(main, 'backlog', 'archive'), { recursive: true });
@@ -52,7 +51,7 @@ test('outcomes joins raw verdicts, both actuals shapes, archived and open tasks;
   const r = f.run(); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /wrote 2 OUTCOMES.md/);
   const doc = f.read('run-one'), rows = doc.proposals;
   assert.equal(doc.run, 'run-one'); assert.ok(Number.isFinite(Date.parse(doc.date)));
-  assert.equal(doc.head, spawnSync('git', ['rev-parse', 'HEAD'], { cwd: f.main, encoding: 'utf8' }).stdout.trim());
+  assert.equal(doc.head, spawnExited('git', ['rev-parse', 'HEAD'], { cwd: f.main, encoding: 'utf8' }).stdout.trim());
   assert.equal(rows.length, 7);
   assert.deepEqual(rows[0], { proposal: 'P1', lens: 'verification-gaps', family: 'checks', verdict: 'graduated', reason: 'unknown', task: ids[0], status: 'DONE', actuals: batch, falsifier, readings: [] });
   assert.deepEqual(rows[1].actuals, { ...dispatch, pr: 'unknown', outcome: 'unknown', ci_attempts: 'unknown', run: 'unknown', unit: 'unknown' });
