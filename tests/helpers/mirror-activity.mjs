@@ -18,13 +18,14 @@ const envelope = (id, rest) => Uint8Array.from([...bytes(2, id), ...bytes(3, [..
 const usage = (u) => (u ? bytes(5, [...int(1, u.prompt), ...int(2, u.completion), ...int(3, u.cached ?? 0)]) : []);
 
 /** The model's reply: its reasoning, its tool calls as [name, arguments], its usage. */
-export function assistantEntry({ id = 'assistant', reasoning = null, tools = [], usage: u = null } = {}) {
+export function assistantEntry({ id = 'assistant', reasoning = null, tools = [], usage: u = null, inference = null } = {}) {
   const calls = tools.flatMap(([name, args], i) => bytes(2, [
     ...bytes(1, `call-${i}`), ...bytes(2, 'function'),
     ...bytes(3, [...bytes(1, name), ...bytes(2, typeof args === 'string' ? args : JSON.stringify(args))]),
   ]));
   const assistant = [...calls, ...(reasoning === null ? [] : bytes(3, reasoning))];
-  return envelope(id, bytes(4, [...bytes(3, assistant), ...usage(u), ...int(7, 1)]));
+  return envelope(id, [...bytes(4, [...bytes(3, assistant), ...usage(u), ...int(7, 1)]),
+    ...(inference ? bytes(8, [...bytes(1, inference.model), ...bytes(2, inference.api), ...bytes(4, inference.reasoning_effort)]) : [])]);
 }
 
 /** A tool's result: exit is the shell's code; ran false is a tool that failed before running. */
