@@ -2,7 +2,7 @@
 id: EN-MWEN53FDRT8P
 title: "Worktrees stop piling up and a failed lane is recorded when it fails"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -30,6 +30,7 @@ created: 2026-11-13
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Every member named in depends_on is DONE, or WONTFIX with its reason in its own file. This initiative holds no work of its own."
     check:
@@ -53,7 +54,14 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a23154-0d42-7482-a046-4567f4797f78, usage: { input: 23693, cache_read: 138240, output: 871 }, context_pct: 14.3 }
 ---
+
+## Closure (2026-12-01)
+
+All 16 members have a final status. Fifteen are DONE. The operator closed BF-MWEN52QGNT8O as WONTFIX
+after 13 Codex drain runs without a missing final record. Its task file calls for reopening if a confined
+Codex lane again ends without a valid final record.
 
 ## Review note (2026-11-27, checked at the head after #1583)
 
