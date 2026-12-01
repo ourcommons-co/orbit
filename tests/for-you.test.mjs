@@ -528,3 +528,52 @@ _ops_worktrees_put "$CACHE"`, { CACHE: cache });
     assert.equal(existsSync(join(cache, '.worktrees.row.tmp')), false);
   }
 });
+
+test('FOR YOU counts failed lanes', async t => {
+  const { lanesRow } = await import('../ops/lane_status.mjs');
+  const lanes = [
+    { task: 'EN-AAAAAAAAAAA1', verdict: 'failed', needs_operator: true, run: 'run-a', worktree: '/fixture/a' },
+    { task: 'EN-BBBBBBBBBBB2', verdict: 'crashed', needs_operator: true, run: 'run-b', worktree: '/fixture/b' },
+    { task: 'EN-CCCCCCCCCCC3', verdict: 'unlanded', needs_operator: true, run: 'run-c', worktree: '/fixture/c' },
+    { task: 'EN-DDDDDDDDDDD4', verdict: 'failed', needs_operator: false },
+    { task: 'EN-EEEEEEEEEEE5', verdict: 'failed', needs_operator: true, orphaned: true },
+  ];
+  const cache = temp(t); mkdirSync(join(cache, 'backlog'));
+  writeFileSync(join(cache, 'backlog/live.json'), JSON.stringify({ lanes }));
+  writeFileSync(join(cache, 'lanes.row'), lanesRow(lanes));
+  writeFileSync(join(cache, 'pane.size'), '120 40');
+  const snapshot = aggregate({ agents: source({ agents: [] }), ledger: source({ rows: [] }) });
+  attention.publish(cache, snapshot);
+  const row = plain(readFileSync(join(cache, 'for_you.rows'), 'utf8'));
+  assert.match(row, /^__for_you_lanes__\t.*3 tasks with failed lanes/m);
+  assert.equal(row.split('\n').filter(Boolean).length, 1);
+  assert.match(plain(readFileSync(join(cache, 'pane.__home__'), 'utf8')), /3 tasks with failed lanes/);
+  assert.match(readFileSync(join(cache, 'pane.__for_you_lanes__'), 'utf8'), /run-a/);
+  assert.equal(termForAction('__for_you_lanes__'), 'BACKLOG');
+  assert.equal(lanesRow(lanes.map(v => ({ ...v, needs_operator: false }))), '');
+  for (const failure of [{ unavailable: 'cannot read dispatch' }, [{ verdict: 'unknown', needs_operator: true, task: 'EN-AAAAAAAAAAA1', reason: 'exit.json unreadable' }]]) {
+    const row = lanesRow(failure);
+    writeFileSync(join(cache, 'lanes.row'), row);
+    attention.publish(cache, snapshot);
+    assert.match(plain(readFileSync(join(cache, 'for_you.rows'), 'utf8')), /lanes: unavailable/);
+    assert.match(plain(readFileSync(join(cache, 'pane.__home__'), 'utf8')), /lanes: unavailable/);
+    assert.match(row, /cannot read dispatch|exit.json unreadable/);
+    assert.match(plain(readFileSync(join(cache, 'pane.__for_you_lanes__'), 'utf8')), /cannot read dispatch|exit.json unreadable/);
+  }
+  const expired = attention.withLanes(snapshot, 'needs\t3 tasks with failed lanes', NOW + attention.MAX_AGE + 1);
+  assert.match(plain(attention.renderRows(expired)), /lanes: unavailable.*expired/);
+  const menu = readFileSync(join(ROOT, 'ops/ops_menu.zsh'), 'utf8');
+  assert.match(menu, /__for_you_lanes__\)[\s\S]*?OPS_BACKLOG_LENS=flight OPS_BACKLOG_QUERY='lane:'/);
+  const backlog = readFileSync(join(ROOT, 'ops/backlog.zsh'), 'utf8');
+  assert.match(backlog, /lens=\$\{2:-\$\{OPS_BACKLOG_LENS:-ready\}\}/);
+  assert.match(backlog, /--query="\$\{OPS_BACKLOG_QUERY:-\}"/);
+});
+
+test('FOR YOU failed lanes opens the existing filtered BACKLOG chooser', { skip: NO_ZSH }, t => {
+  const menu = readFileSync(join(ROOT, 'ops/ops_menu.zsh'), 'utf8');
+  const dispatch = menu.match(/^  case \$\{sel%%\$'\\t'\*\} in\n[\s\S]*?^  esac$/m)?.[0];
+  assert.ok(dispatch);
+  const r = spawnExited('zsh', ['-f', '-c', `_ops_run() { print -r -- "$1 $2 $OPS_BACKLOG_LENS $OPS_BACKLOG_QUERY"; }\nrun() {\n${dispatch}\n}\nsel=__for_you_lanes__; run`], { encoding: 'utf8', env: hermeticEnv({}) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, 'BACKLOG _ops_backlog flight lane:\n');
+});

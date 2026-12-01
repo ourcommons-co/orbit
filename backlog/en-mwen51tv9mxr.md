@@ -2,7 +2,7 @@
 id: EN-MWEN51TV9MXR
 title: "Show a failed lane on its task in BACKLOG, FOR YOU, orbit status and dispatch status"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: ops-view
@@ -14,6 +14,7 @@ created: 2026-11-13
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: view-test
     text: "In Ops BACKLOG a task whose newest lane verdict is crashed, failed or unlanded carries a tag saying so in its row, ahead of the plain `worktree` tag, and its opened view has one detail line with the run, the exit code or signal, when it ended, the worktree with its dirty and unpushed counts and the key that resumes it; a task whose verdict has cleared shows nothing. The rows are built by a pure function in ops/backlog_view.mjs from the reader's output, tested over fixture rows in tests/ops-backlog.test.mjs in the test 'BACKLOG shows a failed lane on its task'; the view still writes nothing."
     check:
@@ -21,6 +22,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: view-test
     text: "FOR YOU's NEEDS YOU list has one row counting tasks with a lane that crashed, failed or ended unlanded, opening BACKLOG filtered to them (the cache-row pattern of drain.row); `orbit status` and `orbit status --json` list those lanes in their own section with task, verdict, run and worktree; `orbit dispatch status` has a verdict column. A reader failure shows as 'lanes: unavailable' with the reason in each, never as no failures. tests/for-you.test.mjs, tests/orbit-status.test.mjs and tests/dispatch-headless.test.mjs prove each in tests named 'FOR YOU counts failed lanes', 'status lists failed lanes' and 'dispatch status shows a verdict'."
     check:
@@ -28,6 +30,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md's BACKLOG and FOR YOU sections describe the tag, the detail line and the row, and name the new tests in 'Behaviour the tests pin'; lib/operator-help.mjs's `status` entry names the lanes section."
     check:
@@ -52,13 +55,14 @@ spec:
     - { kind: interface, ref: "orbit status, a lanes section; orbit dispatch status, a verdict column", ac: [AC2] }
     - { kind: doc, ref: docs/OPS-MENU.md, ac: [AC3] }
   effects:
-    writes: [ops/backlog_view.mjs, ops/for_you.mjs, ops/status.mjs, ops/dispatch_headless.mjs, ops/ops_menu.zsh, lib/operator-help.mjs, tests/ops-backlog.test.mjs, tests/for-you.test.mjs, tests/orbit-status.test.mjs, tests/dispatch-headless.test.mjs, docs/OPS-MENU.md, changelog.d/en-mwen51tv9mxr.md]
+    writes: [ops/lane_status.mjs, lib/dispatch-state.mjs, lib/lane-outcomes.mjs, lib/status.mjs, ops/backlog.zsh, ops/help_view.mjs, ops/backlog_view.mjs, ops/for_you.mjs, ops/status.mjs, ops/dispatch_headless.mjs, ops/ops_menu.zsh, lib/operator-help.mjs, tests/ops-backlog.test.mjs, tests/for-you.test.mjs, tests/orbit-status.test.mjs, tests/dispatch-headless.test.mjs, docs/OPS-MENU.md, changelog.d/en-mwen51tv9mxr.md]
     changes: [ops-view, cli-surface]
   capabilities:
     required: [node-tests, shell-zsh]
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22f26-b254-78f3-8d06-1402e074fe5d, usage: { input: 177683, cache_read: 7912192, output: 40223 }, context_pct: 46.2 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -118,3 +122,11 @@ Operator decision (2026-11-13): all four pieces are in scope: record a lane's fa
 Agent decision (2026-11-13, yolo): a lane's failure is derived from the run records that already exist and shown on its task at once; the task file still changes only through the drain's batched routes pull request. Why: a derived verdict cannot be lost in a crash, costs no pull request or CI run per failure, and works in an adopting project whose own backlog CLI has no `route` verb (docs/CONFIG.md, the required contract). Alternatives: write a failure field into the task file per failure (rejected: a pull request and a CI run for each failure, and it needs a verb the adopter contract does not require); a new outcome log written at failure time (rejected: one more write that a crash can lose, when the run records already hold the facts).
 
 Source: the seedling idea note of 2026-11-13 (session 6c8f88ba-ee26-47fd-b0c8-1b0bb5bb534d), under initiative EN-MWEN53FDRT8P.
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): move dispatch process helpers into lib/dispatch-state.mjs with their old exports preserved, share local collection in ops/lane_status.mjs, and open failed lanes through the existing BACKLOG chooser with a scoped lens and query. Why: this removes the import cycle, keeps one verdict judge and reuses the resume path. Alternatives: import the reader into dispatch directly (rejected: creates an import cycle); add a separate lane screen and resume launcher (rejected: duplicates existing views and session selection).
+
+Agent decision (2026-12-01, yolo): keep dispatch status JSON as an array of run rows and add lanes_unavailable to readable rows when collection fails. Why: existing consumers can still map runs while seeing the failure reason. Alternatives: wrap every response in a new object (rejected: breaks existing array consumers); omit unreadable lane evidence (rejected: falsely implies there are no failures).
+
+Local closure is proposed conditional on the final PR head passing ci-ok and merging. AC4 remains unmarked locally; CI evidence belongs in the PR body.

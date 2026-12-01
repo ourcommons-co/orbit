@@ -77,6 +77,7 @@ import { handOut as defaultHandOut, operatorOwner } from './hand_out.mjs';
 import { backlogCli, backlogDir, ensureProjectEnv, loadAdapter, trunkRef } from './project.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { scanStranded } from './stranded_tasks.mjs';
+import { readLanes, failedLanes, lanesUnavailable } from './lane_status.mjs';
 import { blockerMap, rankBlockers } from './backlog_map.mjs';
 import { mapPreview } from './backlog_map_render.mjs';
 import { TASK_ID } from './backlog_cli.mjs';
@@ -365,6 +366,8 @@ export function inFlightTag(id, live) {
     if (a && holdBinds(h.how, a.status)) held.push({ kind: 'agent', state: STATE[a.status] ?? 'live', agent: a, worktree: w.path, ...program, ...(batch && { batch }) });
   }
   if (held.length) return held.sort((x, y) => STATE_RANK.indexOf(x.state) - STATE_RANK.indexOf(y.state))[0];
+  const lane = failedLanes(live.lanes).find(v => v.task === id && !v.orphaned);
+  if (lane) return { kind: 'lane', lane, worktree: lane.worktree, ...program, ...(batch && { batch }) };
   if (wts.length) return { kind: 'worktree', worktree: wts[0].path, ...program, ...(batch && { batch }) };
   if (batch) return { kind: 'batch', ...batch, ...program };
   if (live.program?.[id]?.length) return { kind: 'program', claims: live.program[id] };
@@ -397,7 +400,7 @@ export function withMarks(row, live) {
  */
 export function progressNote(row, live, width = Infinity) {
   const tag = live ? inFlightTag(row.id, live) : null;
-  if (!(['IN_PROGRESS', 'IN_REVIEW'].includes(row.status) || ['agent', 'worktree'].includes(tag?.kind))) return null;
+  if (!(['IN_PROGRESS', 'IN_REVIEW'].includes(row.status) || ['agent', 'lane', 'worktree'].includes(tag?.kind))) return null;
   if (!live) return 'progress: scanning…';
   const at = (lead, path) => {
     const p = home(path);
@@ -408,7 +411,7 @@ export function progressNote(row, live, width = Infinity) {
   if (live.progressSources?.[row.id]?.length > 1) return `progress: separate observations in ${live.progressSources[row.id].length} worktrees`;
   const m = live.marks?.[row.id];
   if (m) return at(m.delivery === 'completed-unlanded' ? 'completed, not landed: from ' : 'progress: from ', m.worktree);
-  const wt = tag?.kind === 'agent' || tag?.kind === 'worktree' ? tag.worktree : null;
+  const wt = ['agent', 'lane', 'worktree'].includes(tag?.kind) ? tag.worktree : null;
   if (wt && live.markErrors?.[wt]) return at("progress: main's marks; the backlog CLI failed in ", wt);
   if (wt) return at("progress: main's marks; not listed open in ", wt);
   return 'progress: not on this machine';
@@ -435,6 +438,7 @@ export function lensMembers(ledger, live = null) {
     if (live?.program?.[id]?.length) return live.program[id].map(programPhrase);
     const t = tagOf(id);
     if (t?.kind === 'agent') return [agentPhrase(t)];
+    if (t?.kind === 'lane') return [`lane: ${t.lane.verdict}`];
     if (t?.kind === 'worktree') return [`worktree ${home(t.worktree)} carries it`];
     if (t?.kind === 'batch') return [`${batchPhrase(t)} will take it`];
     return [];
@@ -457,7 +461,7 @@ export function lensMembers(ledger, live = null) {
   // ledger on <base> not yet saying so) or a live batch run will take, which would otherwise sit in no lens but All
   // open (or in Ready, for a second agent on the run's work)
   const started = ledger.rows.filter((r) => r.status === 'IN_PROGRESS' || r.status === 'IN_REVIEW');
-  const dispatched = ledger.rows.filter((r) => r.status === 'TODO' && ['agent', 'worktree', 'batch', 'program'].includes(tagOf(r.id)?.kind));
+  const dispatched = ledger.rows.filter((r) => r.status === 'TODO' && ['agent', 'lane', 'worktree', 'batch', 'program'].includes(tagOf(r.id)?.kind));
   const flight = [...started, ...dispatched].map((r) => ({ ...withMarks(r, live), tag: tagOf(r.id) }));
   const flying = new Set(flight.map((r) => r.id));
   const blocked = ledger.rows.filter((r) => ix.blocked.has(r.id)).map((r) => {
@@ -468,7 +472,8 @@ export function lensMembers(ledger, live = null) {
   const stranded = (live?.stranded ?? []).filter((t) => !known.has(t.id))
     .map((t) => ({ id: t.id, title: t.title ?? '(no title)', status: t.status ?? '?', tag: { kind: 'stranded', branches: t.branches ?? [] } }));
   const all = [...ledger.rows.map((r) => ({ ...r })), ...stranded];
-  return { ready, me, flight, blocked, map: mapFacts(ledger, live, flight).blockers, all };
+  const tagged = rows => rows.map(r => { const tag = tagOf(r.id); return tag?.kind === 'lane' ? { ...r, tag } : r; });
+  return { ready, me: tagged(me), flight, blocked: tagged(blocked), map: tagged(mapFacts(ledger, live, flight).blockers), all: tagged(all) };
 }
 
 /** Where an in-flight row is, in a few words: its batch and unit, its agent's state, a worktree, or its status. */
@@ -478,6 +483,7 @@ export function flightPhrase(entry) {
   const batch = t?.kind === 'batch' ? t : t?.batch;
   if (batch) return `batch ${batch.batch} unit ${batch.unit}`;
   if (t?.kind === 'agent') return `an agent ${t.state === 'waiting' ? 'waiting on you' : t.state === 'done' ? 'idle' : t.state}`;
+  if (t?.kind === 'lane') return `lane: ${t.lane.verdict}`;
   if (t?.kind === 'worktree') return 'a worktree, no agent';
   return String(entry.status ?? 'started').toLowerCase().replace(/_/g, ' ');
 }
@@ -522,6 +528,7 @@ export function tagText(tag) {
   if (!tag) return D('…  scanning           ');
   switch (tag.kind) {
     case 'agent': return (tag.batch ? M(`🧩 batch ${tag.batch.batch} unit ${tag.batch.unit} · `) : '') + ({ working: Y('⏳ working            '), waiting: M('✋ waiting on you     '), done: D('○ agent idle         ') }[tag.state] ?? Y('🤖 agent live         '));
+    case 'lane': return R(`lane: ${tag.lane.verdict}`);
     case 'worktree': return tag.batch ? M(`🧩 batch ${tag.batch.batch} unit ${tag.batch.unit} · `) + CY('📁 no agent          ') : CY('📁 worktree, no agent ');
     case 'program': return M(`🧩 ${tag.claims.map(programPhrase).join('; ')}`);
     case 'batch': return M(`🧩 batch ${tag.batch} unit ${tag.unit}`.padEnd(22));
@@ -544,6 +551,7 @@ export function viewRow(entry, lens) {
   const cols = [B(entry.id.padEnd(16)), ...(entry.type ? [M(String(entry.type).padEnd(2))] : []), CY(pts.padStart(4))];
   if (lens === 'me') cols.push(GROUP_TEXT[entry.group]);
   if (lens === 'flight') cols.push(G(metText(entry.acceptance_criteria).padStart(5)), tagText(entry.tag), D({ IN_REVIEW: 'review    ', TODO: ['batch', 'program'].includes(entry.tag?.kind) ? 'queued    ' : 'dispatched' }[entry.status] ?? 'started   '));
+  if (lens !== 'flight' && entry.tag?.kind === 'lane') cols.push(tagText(entry.tag));
   if (lens === 'all') cols.push(D((entry.status ?? '').padEnd(11)));
   if (lens === 'map') cols.push(QUADRANT_TEXT[entry.quadrant], START_TEXT[entry.state], M(entry.kind.padEnd(11)), `impact ${String(entry.impact).padStart(3)}`);
   if (entry.route) cols.push(ROUTE_TEXT[entry.route.class] ?? ROUTE_TEXT.product);
@@ -668,6 +676,8 @@ export function previewText(row0, ledger, width, live = null, links = { main: pr
   const w = Math.max(20, width);
   const row = withMarks(row0, live);
   const lines = taskHead(row, ledger, w, links);
+  const lane = laneDetail(row.id, live);
+  if (lane) lines.push(...wrap(lane, w).map(R));
   const acs = Array.isArray(row.acceptance_criteria) ? row.acceptance_criteria : [];
   lines.push(...acLines(row, live, w));
   for (const a of acs) {
@@ -681,11 +691,23 @@ export function previewText(row0, ledger, width, live = null, links = { main: pr
   return `${lines.join('\n')}\n`;
 }
 
+export function laneResumeTarget(id, live) {
+  const lane = failedLanes(live?.lanes).find(v => v.task === id && !v.orphaned);
+  return lane?.worktree ? Buffer.from(JSON.stringify({ path: lane.worktree })).toString('base64url') : '';
+}
+
+export function laneDetail(id, live) {
+  const v = failedLanes(live?.lanes).find(v => v.task === id && !v.orphaned);
+  return v ? `lane: ${v.verdict} · run ${flat(v.run)} · ${v.signal ? `signal ${flat(v.signal)}` : `exit ${v.exit_code ?? '?'}`} · ended ${flat(v.ended ?? 'unknown')} · ${home(v.worktree)} · dirty ${v.dirty ?? '?'} · unpushed ${v.unpushed ?? '?'} · ctrl-o resumes (from list)` : null;
+}
+
 /** The task's full view, at width columns: the same head, every criterion's whole text with its check, the whole summary. */
 export function fullText(row0, ledger, width, live = null, links = { main: process.env.ORBIT_MAIN ?? null }) {
   const w = Math.max(20, width);
   const row = withMarks(row0, live);
   const lines = taskHead(row, ledger, w, links);
+  const lane = laneDetail(row.id, live);
+  if (lane) lines.push(...wrap(lane, w).map(R));
   const acs = Array.isArray(row.acceptance_criteria) ? row.acceptance_criteria : [];
   lines.push(...acLines(row, live, w));
   for (const a of acs) {
@@ -750,17 +772,17 @@ export function guard(id, ledger, live, { outsideProgram = false, scanError = ''
   if (strand) return { action: 'refuse', why: `${id} is not on ${trunkRef()} yet (stranded on ${strand.branches.map((b) => b.branch).join(', ')}): land it first`, where: '' };
   const tag = row && live ? inFlightTag(id, live) : null;
   // where the existing work is, so _task_pick continues or goes to exactly that, never a fresh worktree
-  const where = tag?.kind === 'agent' || tag?.kind === 'worktree' ? tag.worktree : tag?.kind === 'branch' ? tag.branch : '';
+  const where = ['agent', 'lane', 'worktree'].includes(tag?.kind) ? tag.worktree : tag?.kind === 'branch' ? tag.branch : '';
   // the run's unit agent starts it in the run's own workspace: a second agent here would double it; the same once
   // that workspace carries it and its agent is between turns, ended or relaunching
   if (tag?.kind === 'batch') return { action: 'refuse', why: `${id} is in ${batchPhrase(tag)}: the run will take it`, where: '' };
-  if (tag?.kind === 'worktree' && tag.batch) return { action: 'refuse', why: `${id} is in ${batchPhrase(tag.batch)}: the run will take it (its worktree ${home(tag.worktree)} has no live agent)`, where: '' };
+  if (['lane', 'worktree'].includes(tag?.kind) && tag.batch) return { action: 'refuse', why: `${id} is in ${batchPhrase(tag.batch)}: the run will take it (its worktree ${home(tag.worktree)} has no live agent)`, where: '' };
   const verdict = handOut(row, { statusOf: ix.statusOf, holds: tag?.kind === 'agent' ? [agentPhrase(tag)] : [] });
   const program = live.program?.[id];
   if (program?.length && !outsideProgram && (verdict.free || verdict.reasons.every(r => ['owned_by_operator', 'in_progress', 'in_review'].includes(r.code)))) {
     return { action: 'refuse', why: `${id} is ${program.map(programPhrase).join('; ')}; dispatch requires --outside-program (BACKLOG: typed confirmation)`, where };
   }
-  if (verdict.free) return { action: 'dispatch', why: '', where };
+  if (verdict.free) return tag?.kind === 'lane' ? { action: 'continue', why: `lane: ${tag.lane.verdict}`, where } : { action: 'dispatch', why: '', where };
   const by = new Map(verdict.reasons.map((r) => [r.code, r.detail]));
   if (by.has('held')) return { action: 'goto', why: by.get('held'), where };
   for (const code of ['not_found', 'closed', 'blocked', 'deferred', 'unmet_dependencies', 'dependency_review_incomplete']) {
@@ -865,7 +887,7 @@ function draw(ledger, dir, lensHow) {
   const live = readJson(join(dir, 'live.json'));
   const members = lensMembers(ledger, live);
   const c = counts(members, live), width = listWidth(colsNow(dir)), pane = paneWidth(colsNow(dir)), stale = staleLine(dir);
-  const errors = holdsUnavailable(live);
+  const errors = [holdsUnavailable(live), lanesUnavailable(live?.lanes) && `lanes: unavailable · ${lanesUnavailable(live.lanes)}`].filter(Boolean).join('; ');
   const warning = (errors ? `\n⚠ ${errors}` : '') + (ledger.state && ledger.state !== 'fresh' ? `\n⚠ backlog ${ledger.state}; inspect source freshness with orbit backlog-state status` : '');
   for (const l of LENSES) {
     const t = members[l].map((e) => viewRow(e, l)).join('\n');
@@ -899,9 +921,10 @@ export async function main(argv, { stdin = () => readFileSync(0, 'utf8') } = {})
   const repo = v.repo ?? process.env.ORBIT_MAIN ?? process.cwd();
   ensureProjectEnv(repo);
   const dir = v.cache;
-  if (!dir || !['rows', 'live', 'guard', 'dispatch-review', 'pane', 'preview', 'full', 'subscribe'].includes(cmd)) {
-    throw new Error('usage: backlog_view.mjs rows|live|guard|dispatch-review <id>...|pane|preview|full --repo <main> --cache <dir> ...');
+  if (!dir || !['rows', 'live', 'guard', 'resume-target', 'dispatch-review', 'pane', 'preview', 'full', 'subscribe'].includes(cmd)) {
+    throw new Error('usage: backlog_view.mjs rows|live|guard|resume-target|dispatch-review <id>...|pane|preview|full --repo <main> --cache <dir> ...');
   }
+  if (cmd === 'resume-target') return laneResumeTarget(id, readJson(join(dir, 'live.json')));
   if (cmd === 'preview' || cmd === 'full') {
     // the row as the list query gave it, from the cached ledger; a row with no summary or criteria (a CLI that
     // gives neither) is the backlog CLI's own show text
@@ -956,6 +979,7 @@ export async function main(argv, { stdin = () => readFileSync(0, 'utf8') } = {})
     const { scanBatchClaims, batchRunsDir } = await import('./batch_claims.mjs');
     ({ claims: live.batch, errors: live.batchErrors } = scanBatchClaims(batchRunsDir(repo), { root: repo }));
     const ledger = readJson(join(dir, 'ledger.json'));
+    live.lanes = await readLanes(repo);
     live.program = {};
     live.programErrors = {};
     live.at = Date.now();
@@ -1002,6 +1026,8 @@ export async function main(argv, { stdin = () => readFileSync(0, 'utf8') } = {})
   if (v['count-file']) writeFileSync(v['count-file'], `${countsLine(c)}\n`);
   const plain = (e, lens) => viewRow(e, lens).split('\t')[2];
   const out = [B(countsLine(c)), ''];
+  const lanesError = lanesUnavailable(live?.lanes);
+  if (lanesError) out.push(R(`lanes: unavailable · ${lanesError}`));
   // A kept answer says how old it is: this pane is a display, and dispatch reads the backlog again.
   const readAt = Math.min(ledger.readAt ?? Infinity, live?.marksReadAt ?? Infinity), age = Math.floor((Date.now() - readAt) / 1000);
   if (Number.isFinite(readAt) && age >= 15) out.splice(1, 0, D(`backlog read ${age} s ago, unchanged since`));

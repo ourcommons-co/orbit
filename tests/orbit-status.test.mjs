@@ -88,7 +88,7 @@ test('status JSON and table combine the three real sources without changing any 
   const f = fixture(t), before = digest(f.root);
   const r = f.cli(); assert.equal(r.status, 0, r.stderr);
   const data = JSON.parse(r.stdout);
-  assert.deepEqual(Object.keys(data), ['prs', 'runs', 'stranded']);
+  assert.deepEqual(Object.keys(data), ['prs', 'runs', 'stranded', 'lanes']);
   assert.deepEqual(data.prs, [{ number: 7, title: 'Change 7', branch: 'feat/change-7', ci: 'success' }]);
   assert.deepEqual(data.runs.map(r => [r.kind, r.id]), [['batch', 'live-batch']]);
   assert.equal(data.runs[0].state, 'live');
@@ -251,7 +251,7 @@ test('bad status arguments exit two; outside a repository reports unavailable', 
   assert.equal(f.cli(['--unknown']).status, 2);
   const r = f.cli(['--json'], { cwd: f.home }); assert.equal(r.status, 0, r.stderr);
   const data = JSON.parse(r.stdout);
-  for (const source of ['prs', 'runs', 'stranded']) assert.ok(data[source].unavailable, source);
+  for (const source of ['prs', 'runs', 'stranded', 'lanes']) assert.ok(data[source].unavailable, source);
 });
 
 test('status says when ready-to-land pull requests wait on a stopped lander', async t => {
@@ -445,4 +445,55 @@ test('status surfaces a strictly read-only health line and JSON field when score
   assert.equal(badText.status, 0, badText.stderr);
   assert.match(badText.stdout, /health: unavailable \(/);
   assert.equal(digest(f.root), beforeBad);
+});
+
+test('status lists failed lanes', async t => {
+  const f = fixture(t);
+  const rows = [{ id: 'EN-AAAAAAAAAAA1', status: 'TODO' }, { id: 'EN-BBBBBBBBBBB2', status: 'TODO' }, { id: 'EN-CCCCCCCCCCC3', status: 'TODO' }, { id: 'EN-CLEARED00001', status: 'DONE' }];
+  writeFileSync(join(f.repo, 'scripts/backlog.sh'), `#!${process.execPath}\nconsole.log(${JSON.stringify(JSON.stringify({ ok: true, data: rows }))});\n`, { mode: 0o755 });
+  for (const [i, task] of [...rows.map(r => r.id), 'EN-ORPHAN000001'].entries()) {
+    const dir = join(f.repo, '.orbit/dispatch', `lane-${i}`); mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ id: `lane-${i}`, task, worktree: f.repo, provider: 'codex', started: '2026-11-01T12:00:00Z' }));
+    if (i !== 1) writeFileSync(join(dir, 'exit.json'), JSON.stringify({ code: i === 2 ? 0 : 1, ended: '2026-11-01T13:00:00Z' }));
+  }
+  const before = digest(f.root);
+  const data = JSON.parse(f.cli().stdout);
+  assert.deepEqual(data.lanes.map(v => v.verdict), ['failed', 'crashed', 'unlanded', 'failed']);
+  const text = f.cli([]).stdout;
+  for (const v of data.lanes) for (const value of [v.task, v.verdict, v.run, v.worktree]) assert.ok(text.includes(value), value);
+  assert.match(text, /EN-ORPHAN000001 \(orphaned\)/);
+  assert.ok(!data.lanes.some(v => v.task === 'EN-CLEARED00001'));
+  assert.doesNotMatch(text, /EN-CLEARED00001/);
+  assert.equal(digest(f.root), before, 'Git index, state and source bytes stay unchanged');
+  writeFileSync(join(f.repo, '.orbit/dispatch/lane-0/exit.json'), '{');
+  assert.match(f.cli([]).stdout, /lanes: unavailable.*exit.json/);
+  assert.equal(JSON.parse(f.cli().stdout).lanes.rows.find(v => v.task === rows[0].id).verdict, 'unknown');
+  rmSync(join(f.repo, '.orbit/dispatch'), { recursive: true });
+  writeFileSync(join(f.repo, '.orbit/dispatch'), 'not a folder');
+  const unavailable = JSON.parse(f.cli().stdout).lanes;
+  assert.match(unavailable.unavailable, /ENOTDIR/);
+  assert.match(f.cli([]).stdout, /lanes: unavailable.*ENOTDIR/);
+});
+
+test('lane collection clears only DONE on the committed base, without a network call', async t => {
+  const { readLanes } = await import('../ops/lane_status.mjs');
+  const f = fixture(t);
+  const configFile = join(f.repo, '.orbit/config.json'), config = JSON.parse(readFileSync(configFile, 'utf8'));
+  mkdirSync(join(f.repo, 'ops')); writeFileSync(join(f.repo, 'ops/backlog_cli.mjs'), '// fixture: base metadata only\n');
+  config.backlog.cli = 'ops/backlog_cli.mjs'; writeFileSync(configFile, JSON.stringify(config));
+  const task = 'EN-AAAAAAAAAAA1', taskFile = join(f.repo, 'docs/backlog/en-aaaaaaaaaaa1.md');
+  writeFileSync(taskFile, `---\nid: ${task}\nstatus: DONE\n---\nExample:\nstatus: TODO\nid: EN-ZZZZZZZZZZZ9\n`);
+  f.git('add', '.'); f.git('commit', '-qm', 'closed on base'); f.git('update-ref', 'refs/remotes/origin/staging', 'HEAD');
+  writeFileSync(taskFile, `---\nid: ${task}\nstatus: TODO\n---\n`);
+  const state = join(f.root, 'lane-state'), run = join(state, 'dispatch/run'); mkdirSync(run, { recursive: true });
+  writeFileSync(join(run, 'run.json'), JSON.stringify({ id: 'run', task, worktree: f.repo }));
+  writeFileSync(join(run, 'exit.json'), JSON.stringify({ code: 1 }));
+  f.stub('throw new Error("lane collection must never call GitHub");');
+  const before = digest(f.root);
+  const lanes = await readLanes(f.repo, { state, env: f.env });
+  assert.ok(Array.isArray(lanes), JSON.stringify(lanes));
+  assert.equal(lanes[0].verdict, 'failed');
+  assert.equal(lanes[0].needs_operator, false);
+  assert.match(lanes[0].cleared, /DONE on the base/);
+  assert.equal(digest(f.root), before);
 });

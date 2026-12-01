@@ -19,6 +19,10 @@ preserving other Ghostty windows. `orbit deck` alone compiles the app; it does n
 `orbit deck --check` writes and opens nothing. `orbit adopt --default` selects its project. Deck identity uses
 saved role tab IDs, not an agent's mutable title. Closing a role tab causes the next launch to repair the deck.
 
+`orbit status` also has a **lanes** section for failed lanes: task, verdict, run and worktree. Its JSON
+adds `lanes` (failed reader rows, or `{ unavailable, rows }` when only part could be read). Tasks absent from the
+backlog are marked `orphaned`. This source reads local records and Git only; it never fetches or queries GitHub.
+
 ## Agent Deck recovery
 
 Agent Deck saves versioned Ops, Claude and Codex tab IDs, terminal UUIDs and launch tokens in
@@ -943,6 +947,13 @@ PULL freeze while it matters.
 HOME is always first, with the existing project overview even when no alert exists.
 FOR YOU appears below HOME and above WORK only when something currently needs the operator:
 
+- `✋  N tasks with failed lanes · BACKLOG` counts tasks whose newest lane crashed, failed or ended unlanded.
+  Enter opens BACKLOG's In flight lens filtered to `lane:`; return to the list and press ctrl-o to resume through
+  the existing chooser (`stranded_resume.mjs worktree-launch`). One `lanes.row` from the local collection feeds
+  both FOR YOU and HOME's NEEDS YOU; a running drain's failed attempts appear without changing DRAIN's rules.
+  Orphaned tasks stay in `orbit status`, outside this count. Unreadable records show `lanes: unavailable` with
+  the reason. An expired or failed local snapshot also shows unavailable, never a zero count.
+
 - `✋  Claude · <ID> waiting on you` uses warn `#ff9e64`; Codex uses spinner
   `#bb9af7`. Unknown tasks keep a session row with an honest task-unknown label.
 - MERGE QUEUE appears only at `fix` or `stop`, with its existing advisory summary.
@@ -1192,6 +1203,14 @@ tasks a live agent was on. DISPATCH is gone. BACKLOG is one view with six lenses
 | **Blocked** | BLOCKED rows with their `blocked_reason` (✗), and rows waiting on unmet prerequisites, named (⏸ waits on …), each prerequisite already in flight marked `(in flight)`, so a row waiting only on work under way reads as such. |
 | **Blocker map** | One row per open row that other open rows wait on, tagged by quadrant: 🔥 major·easy, 🧗 major·hard, 🌱 minor·easy, 🧱 minor·hard, in that order, then by impact, and ⟳ cycle last. Each is also tagged `ready` (it waits on no open row), `blocked` (it waits on open rows itself), `cycle`, or `in flight` (the same rows the In flight lens shows, once the live scan has landed). Impact is the points of every open row waiting on it, directly or transitively (an unpointed row counts 1), never counting a row in a cycle; 5 or more is major. Each row shows its kind (decision, signoff, pick_option, build, external), from the task's `unblock` field or inferred (docs/CONFIG.md), and its impact. Its preview is the map itself (below). Built from the `list --json` rows alone (`ops/backlog_map.mjs`), so a backlog CLI with no `map` command still gets it; Orbit's own CLI prints the same map with `map`. Clear the major-easy rows tagged `ready` first: they free the most work for the least effort, and nothing holds them. |
 | **All open** | Every open row, plus 📤 stranded tasks: task files on a branch that never landed, from the NOT LANDED detector (`stranded_tasks.mjs`). |
+
+**Failed lanes.** A task's newest `laneOutcomes` verdict adds `lane: crashed`, `lane: failed` or
+`lane: unlanded` ahead of the plain worktree tag. It appears in In flight and the other lenses carrying the
+same task. A cleared verdict leaves no lane tag. Opening the task shows one detail entry with its run,
+exit code or signal, end time (unknown after a crash with no exit record), worktree, dirty files and unpushed
+commits, and the ctrl-o resume key in the list. Long entries wrap to the pane's width. A read failure is
+`lanes: unavailable` with its reason in the header and menu pane. Views consume the shared reader and
+write only their external cache; no task file is changed by displaying a failure.
 
 **Keys.** Enter on the row opens the view on Ready to dispatch. In it, tab and shift-tab step through the
 lenses, ctrl-r re-reads the ledger and rescans the agents, typing filters, and enter opens the row's full view;
@@ -1578,6 +1597,12 @@ worktree. Enter rechecks readiness and runs one unattended `agy` turn in the act
 home. This requires yolo for the repository.
 
 ## Headless dispatch: orbit dispatch --headless
+
+`orbit dispatch status` adds a **Verdict** column from the same lane reader. Only the newest run per task
+has a current verdict; earlier runs read `superseded`. Its JSON rows add `verdict`. An unreadable source prints
+`lanes: unavailable` and the reason. JSON keeps its array of runs, adding `lanes_unavailable` to each row;
+with no readable runs it returns `{ unavailable, runs: [] }`. Other readable run facts remain visible.
+
 
 `orbit dispatch <task-id> --headless --provider claude|codex|mirror|auto [--note <file>] [--outside-program]` dispatches a backlog task the way
 the BACKLOG view's `d` key does. `--provider auto` lets the Router choose the harness (falling back to Codex when no
@@ -3370,6 +3395,17 @@ For a real viewer, `o` (ctrl-o in the seedling picker, which filters on typed te
 viewer (`ops/open_file.mjs`).
 
 ## Behaviour the tests pin
+
+- **BACKLOG shows a failed lane on its task** (`tests/ops-backlog.test.mjs`): pure reader fixtures cover crashed,
+  failed and unlanded tags, details, continuation and clearing; **view writes nothing** also exercises live lane
+  collection while digesting the fixture tree.
+- **FOR YOU counts failed lanes** (`tests/for-you.test.mjs`): one counted cache row agrees with HOME, excludes
+  cleared and orphaned tasks, and reports read failures and expiry; source pins and a real zsh fixture prove
+  Enter opens the existing BACKLOG chooser with the In flight lens and `lane:` filter.
+- **status lists failed lanes** (`tests/orbit-status.test.mjs`): text and JSON include task, verdict, run and
+  worktree, orphaned tasks and unavailability; committed-base DONE clears a failure without a network call.
+- **dispatch status shows a verdict** (`tests/dispatch-headless.test.mjs`): text and JSON use the shared verdict
+  and retain the reason when exit records are unreadable.
 
 - **WORKTREES lists what needs a decision** (`tests/ops-worktrees.test.mjs`): pure fixture grouping,
   precise age boundaries, holders and locks excluded, read-only file/index facts and dry-run parity.
