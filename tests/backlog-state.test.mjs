@@ -1,7 +1,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, chmodSync, mkdtempSync, realpathSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, chmodSync, mkdtempSync, realpathSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, renameSync, rmSync, watch } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { BacklogIndex, repositoryIdentity, staleReason } from '../lib/backlog-index.mjs';
@@ -184,32 +184,155 @@ test('stored sources hold no row text; a restart rebuilds the rows, and reads a 
   assert.equal(again.state, 'fresh'); assert.deepEqual(again.landed.map(r => r.id), [ID, OTHER]);
   assert.equal(index.stats.reads, 4, 'both worktrees\' two tasks are read again'); assert.equal(index.stats.parses, 1, 'only the lost record is parsed');
 });
+// A deadline bounds only the named missing event. Readiness and success come from complete JSON lines;
+// a watch child exiting (including exit 0 after observer loss) rejects immediately with its own diagnosis.
+function watchClient(t, f, env) {
+  const child = spawn(process.execPath, [join(ROOT, 'ops/backlog_state.mjs'), 'watch', '--json', '--repo', f.main], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const values = [], waiting = new Set(); let buffer = '', stderr = '', failure;
+  const fail = error => { failure = error; for (const waiter of waiting) waiter.reject(error); };
+  child.stderr.on('data', b => stderr += b);
+  child.on('error', fail);
+  child.on('close', (code, signal) => fail(new Error(`backlog observer exited or disconnected: watch child ended (${signal ?? code}) ${stderr}`)));
+  child.stdout.on('data', b => {
+    buffer += b;
+    while (buffer.includes('\n')) {
+      const at = buffer.indexOf('\n'), line = buffer.slice(0, at); buffer = buffer.slice(at + 1);
+      try {
+        const value = JSON.parse(line);
+        if (value.error) throw new Error(value.error);
+        values.push(value);
+        for (const waiter of waiting) if (waiter.matches(value)) waiter.resolve(value);
+      } catch (error) { fail(error); }
+    }
+  });
+  const stopped = new Promise(resolve => child.once('close', resolve));
+  const stop = async () => { if (child.exitCode === null && child.signalCode === null) child.kill(); await stopped; };
+  t.after(stop);
+  return { child, stop, stopped, next(matches, what, deadline = 10000) {
+    if (failure) return Promise.reject(failure);
+    const value = values.find(matches); if (value) return Promise.resolve(value);
+    return new Promise((resolve, reject) => {
+      const finish = fn => value => { clearTimeout(timer); waiting.delete(waiter); fn(value); };
+      const waiter = { matches, resolve: finish(resolve), reject: finish(reject) };
+      const timer = setTimeout(() => waiter.reject(new Error(`watch update missing: ${what}`)), deadline);
+      waiting.add(waiter);
+    });
+  } };
+}
+const editedTask = value => value.observations?.some(o => o.task === ID && o.row.acceptance_criteria[0].done);
+function stateCommand(f, env, command) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [join(ROOT, 'ops/backlog_state.mjs'), command, '--json', '--repo', f.main], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = ''; child.stdout.on('data', b => out += b); child.stderr.on('data', b => err += b);
+    child.on('error', reject);
+    child.on('close', code => { try { if (code) throw new Error(err); resolve(JSON.parse(out)); } catch (error) { reject(error); } });
+  });
+}
 test('observer concurrent startup and subscribers share a collector; direct writes arrive through watchers', async t => {
   const f = fixture(t), home = join(f.root, 'home'); mkdirSync(home);
   const env = hermeticEnv({ HOME: home });
-  const run = command => new Promise((res, rej) => {
-    const child = spawn(process.execPath, [join(ROOT, 'ops/backlog_state.mjs'), command, '--json', '--repo', f.main], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '', err = ''; child.stdout.on('data', b => out += b); child.stderr.on('data', b => err += b);
-    child.on('exit', code => code ? rej(new Error(err)) : res(JSON.parse(out))); child.on('error', rej);
-  });
-  const values = await Promise.all([run('snapshot'), run('snapshot'), run('snapshot')]);
+  const values = await Promise.all([stateCommand(f, env, 'snapshot'), stateCommand(f, env, 'snapshot'), stateCommand(f, env, 'snapshot')]);
   const owner = values[0].owner; t.after(() => { try { process.kill(owner.pid, 'SIGTERM'); } catch {} });
   assert.ok(values.every(v => v.owner.token === owner.token));
-  const child = spawn(process.execPath, [join(ROOT, 'ops/backlog_state.mjs'), 'watch', '--json', '--repo', f.main], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-  t.after(() => child.kill());
-  await new Promise((res, rej) => {
-    let buffer = '', edited = false;
-    const timer = setTimeout(() => rej(new Error('watch update missing')), 10000);
-    child.stdout.on('data', b => {
-      buffer += b;
-      while (buffer.includes('\n')) {
-        const at = buffer.indexOf('\n'), v = JSON.parse(buffer.slice(0, at)); buffer = buffer.slice(at + 1);
-        if (!edited) { edited = true; writeFileSync(f.file, task(ID, { done: true })); }
-        else if (v.observations.some(o => o.task === ID && o.row.acceptance_criteria[0].done)) { clearTimeout(timer); res(); }
-      }
-    });
+  const client = watchClient(t, f, env);
+  await client.next(() => true, 'subscription readiness');
+  writeFileSync(f.file, task(ID, { done: true }));
+  await client.next(editedTask, `${ID} acceptance criterion edit`);
+  const status = await stateCommand(f, env, 'status');
+  assert.equal(status.owner.token, owner.token); assert.equal(status.diagnostics.subscribers, 1);
+});
+async function gatedWatch(t) {
+  const f = fixture(t), home = join(f.root, 'home'), control = join(f.root, 'control');
+  mkdirSync(home); mkdirSync(control); writeFileSync(join(control, 'events.log'), '');
+  const { request } = await import('../lib/backlog-state.mjs');
+  const ping = () => {
+    // request chooses its socket synchronously; restore HOME before yielding to another test callback.
+    const previous = process.env.HOME;
+    try { process.env.HOME = home; return request({ command: 'ping' }, { timeout: 10000 }); }
+    finally { process.env.HOME = previous; }
+  };
+  const env = hermeticEnv({ HOME: home, BACKLOG_OBSERVER_FIXTURE: control });
+  const observer = spawn(process.execPath, ['--import', join(ROOT, 'tests/helpers/slow-backlog-observer.mjs'), join(ROOT, 'ops/backlog_observer.mjs')], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = ''; observer.stderr.on('data', b => stderr += b);
+  const ended = new Promise(resolve => observer.once('close', resolve));
+  const gate = join(control, 'gate');
+  const stop = async () => {
+    rmSync(gate, { force: true });
+    if (observer.exitCode === null && observer.signalCode === null) observer.kill();
+    await ended;
+  };
+  t.after(stop);
+  const trace = () => readFileSync(join(control, 'events.log'), 'utf8').trim().split('\n');
+  const until = (matches, what) => new Promise((resolve, reject) => {
+    const check = () => { if (matches(trace())) { clearTimeout(timer); events.close(); resolve(); } };
+    const events = watch(control, check);
+    const timer = setTimeout(() => { events.close(); reject(new Error(`observer event missing: ${what}; ${stderr}; ${trace().join(' | ')}`)); }, 10000);
+    check();
   });
-  const status = await run('status'); assert.equal(status.owner.token, owner.token); assert.equal(status.diagnostics.subscribers, 1);
+  const hold = () => {
+    writeFileSync(gate, '');
+    writeFileSync(join(control, 'plan.json'), JSON.stringify({ afterReconcile: true, gate }));
+  };
+  await until(lines => lines.includes('listening'), 'observer listening');
+  return { f, env, observer, stop, trace, until, hold, ping, release: () => rmSync(gate, { force: true }) };
+}
+test('a task edit made at any step of a watch subscription reaches its subscriber', async t => {
+  for (const step of ['initial registration', 'rename rearming']) await t.test(step, async t => {
+    const o = await gatedWatch(t), { f, env } = o;
+    if (step === 'initial registration') o.hold();
+    const client = watchClient(t, f, env);
+    if (step === 'rename rearming') {
+      await client.next(() => true, 'subscription readiness');
+      // Creating a sibling generates a real rename event, retiring the backlog directory watcher.
+      // Hold any in-flight reconcile as well: under load it may already be reading this source.
+      o.hold();
+      // FSEvents may coalesce an initial save before native delivery is ready (as in the many-watcher case
+      // below). Atomic marker saves, paced by real ping replies, continue until a native rename proves it is.
+      const marker = join(f.main, 'backlog/rename-trigger'), deadline = performance.now() + 10000;
+      while (!o.trace().some(line => line.startsWith(`event ${join(f.main, 'backlog')} rename`))) {
+        writeFileSync(`${marker}.tmp`, ''); renameSync(`${marker}.tmp`, marker);
+        await o.ping();
+        assert.ok(performance.now() < deadline, 'native rename event missing during watcher readiness');
+      }
+    }
+    await o.until(lines => lines.some(line => line.startsWith('held ')), 'task read before watcher registration');
+    const mark = o.trace().length;
+    writeFileSync(f.file, task(ID, { done: true }));
+    o.release();
+    const update = await client.next(editedTask, `${ID} edit during ${step}`).catch(error => {
+      t.diagnostic(`${step}: ${o.trace().join(' | ')}`); throw error;
+    });
+    const values = await Promise.all([stateCommand(f, env, 'snapshot'), stateCommand(f, env, 'snapshot'), stateCommand(f, env, 'status')]);
+    assert.ok(values.every(value => value.owner.token === update.owner.token));
+    assert.equal(update.owner.pid, o.observer.pid);
+    assert.equal(values[2].diagnostics.subscribers, 1);
+    assert.ok(o.trace().slice(mark).some(line => line.startsWith('published ')));
+    t.diagnostic(`${step}: ${o.trace().join(' | ')}`);
+  });
+});
+test('a watch subscription whose observer exits fails naming it', async t => {
+  const o = await gatedWatch(t), client = watchClient(t, o.f, o.env);
+  const first = await client.next(() => true, 'subscription readiness');
+  assert.equal(first.owner.pid, o.observer.pid);
+  assert.ok(!editedTask(first), 'the initial snapshot cannot satisfy the requested edit');
+  const update = client.next(editedTask, `${ID} acceptance criterion edit`);
+  const failed = assert.rejects(update, /backlog observer exited or disconnected: watch child ended/);
+  await o.stop(); await failed; await client.stopped;
+  assert.notEqual(o.observer.exitCode ?? o.observer.signalCode, null);
+  assert.notEqual(client.child.exitCode ?? client.child.signalCode, null);
+  assert.throws(() => process.kill(o.observer.pid, 0), { code: 'ESRCH' });
+  assert.throws(() => process.kill(client.child.pid, 0), { code: 'ESRCH' });
+});
+test('a stalled observer fails naming the requested edit and is cleaned up', async t => {
+  const o = await gatedWatch(t), client = watchClient(t, o.f, o.env);
+  await client.next(() => true, 'subscription readiness');
+  o.hold(); writeFileSync(o.f.file, task(ID, { done: true }));
+  await o.until(lines => lines.some(line => line.startsWith('held ')), 'stalled reconcile');
+  // This short deadline exercises failure reporting only; successful delivery never depends on a sleep.
+  await assert.rejects(client.next(editedTask, `${ID} deliberately stalled edit`, 100), /watch update missing: T-AAAAAAAAAAAA deliberately stalled edit/);
+  await client.stop(); await o.stop();
+  assert.throws(() => process.kill(o.observer.pid, 0), { code: 'ESRCH' });
+  assert.throws(() => process.kill(client.child.pid, 0), { code: 'ESRCH' });
 });
 test('shared harness requests reuse one collection and isolate repository observations', async t => {
   const f = fixture(t), other = fixture(t), home = join(f.root, 'home'); mkdirSync(home);

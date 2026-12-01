@@ -1,0 +1,1 @@
+- The next `orbit update` makes shared backlog monitoring re-read a source after registering its watcher, so task edits during startup or atomic saves reach subscribers promptly. To opt out of shared indexing, set `backlog.liveIndex.enabled` to `false` in the project's `.orbit/config.json`.
