@@ -16,7 +16,7 @@ const actionTerms = {
   __mq__: 'MERGE QUEUE', __tokens__: 'TOKENS', __load__: 'LOAD', __keep_awake__: 'KEEP AWAKE',
   __unblock__: 'UNBLOCK', __einstein__: 'EINSTEIN', __stranded__: 'NOT LANDED', __yolo__: 'YOLO', __update__: 'UPDATE', __rollback__: 'UPDATE',
   __aristotle__: 'ARISTOTLE', __drain__: 'DRAIN', __diagrams__: 'DIAGRAMS',
-  __for_you_mq__: 'MERGE QUEUE', __for_you_drain__: 'DRAIN',
+  __for_you_mq__: 'MERGE QUEUE', __for_you_drain__: 'DRAIN', __for_you_lanes__: 'BACKLOG',
 };
 
 /** Semantic owner, never a dynamic agent ID or a divider masquerading as a glossary term. */
@@ -28,7 +28,7 @@ export function termForAction(id = '') {
 
 // Footer and KEYS use the same short labels; the binding contract is tested against the real pickers.
 export const backlogKeys = [
-  ['enter', 'open', 'BACKLOG'], ['ctrl-o', 'resume stranded', 'NOT LANDED'], ['ctrl-f', 'fresh', 'NOT LANDED'],
+  ['enter', 'open', 'BACKLOG'], ['ctrl-o', 'resume lane/stranded', 'NOT LANDED'], ['ctrl-f', 'fresh', 'NOT LANDED'],
   ['ctrl-u', 'unblock', 'UNBLOCK'], ['tab', 'next lens', 'BACKLOG'], ['shift-tab', 'previous lens', 'BACKLOG'],
   ['ctrl-r', 'rescan', 'BACKLOG'], ['ctrl-y', 'copy', 'BACKLOG'], ['?', 'keys & glossary', 'BACKLOG'], ['esc', 'cancel', 'BACKLOG'],
 ];

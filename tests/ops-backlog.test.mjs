@@ -38,7 +38,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { collect, format } from '../ops/agent_holds.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
-import { agentPhrase, counts, countsLine, cut, fullText, guard, hasDetail, header, inFlightTag, lensMembers, listWidth, loadLedger, mapPreviewText, paragraphs, parseLive, previewText, textCols, useHandOut, useReadiness, viewRow, wrap } from '../ops/backlog_view.mjs';
+import { agentPhrase, counts, countsLine, cut, fullText, guard, hasDetail, header, inFlightTag, laneResumeTarget, lensMembers, listWidth, loadLedger, mapPreviewText, paragraphs, parseLive, previewText, textCols, useHandOut, useReadiness, viewRow, wrap } from '../ops/backlog_view.mjs';
 import { handOut as defaultHandOut } from '../ops/hand_out.mjs';
 import { draftTag } from '../ops/readiness.mjs';
 import { backlogKeyHints } from '../ops/help_view.mjs';
@@ -437,7 +437,7 @@ test('backlog row replaces dispatch: WORK leads with PM then BACKLOG, enter open
   assert.match(body(AGENTS, '_task_pick'), /picked=\$\(_task_select "\$c"\)/);
   assert.ok(!/^_task_select\(\)/m.test(AGENTS) && /^_task_select\(\)/m.test(BACKLOG), '_task_select is the BACKLOG view');
   const view = body(BACKLOG, '_task_select');
-  assert.match(view, /lens=\$\{2:-ready\}/, 'it opens on Ready to dispatch');
+  assert.match(view, /lens=\$\{2:-\$\{OPS_BACKLOG_LENS:-ready\}\}/, 'it defaults to Ready to dispatch, with the scoped failed-lanes entry point');
   assert.match(view, /ops_fzf --title backlog --prompt task --mode multi --size wide/);   // multi: Ready marks rows (EN-MWLIA25VT8YS)
   // the preview and the lens keys serve the files each draw leaves (preview.<id>, rows.<lens>: ops_view.sh task and
   // lens, sh alone), and fall back to backlog_view.mjs when the file is not drawn (tests/ops-latency.test.mjs)
@@ -1392,6 +1392,9 @@ test('BF-MVFC51PRDC2J: repository fixture setup launches no automatic maintenanc
 
 test('view writes nothing: the data path calls only read-only backlog queries and leaves the fixture tree unchanged', (t) => {
   const fx = repoFixture(t);
+  const run = join(fx.main, '.orbit/dispatch/failed-lane'); mkdirSync(run, { recursive: true });
+  writeFileSync(join(run, 'run.json'), JSON.stringify({ id: 'failed-lane', task: 'T-INPROGRESS03', worktree: fx.main }));
+  writeFileSync(join(run, 'exit.json'), JSON.stringify({ code: 1 }));
   const before = treeState(fx.main);
   const head = spawnSync('git', ['-C', fx.main, 'rev-parse', 'HEAD', 'chore/mint-stranded'], { env: fx.env, encoding: 'utf8' }).stdout;
   for (const lens of ['ready', 'me', 'flight', 'blocked', 'all', 'next', 'prev']) assert.equal(fx.node(['rows', '--lens', lens]).status, 0);
@@ -2075,10 +2078,10 @@ test('resume keys: NOT LANDED r/R and BACKLOG ctrl-o/R select saved or fresh con
   assert.match(stranded, /--expect=r,R/);
   assert.match(stranded, /\$key == R[\s\S]*--fresh/);
   assert.match(resume, /stranded_resume\.mjs.*launch/);
-  assert.match(BACKLOG, /ctrl-o:execute\([^\n]*_wt_resume \{1\}\)/);
+  assert.match(BACKLOG, /ctrl-o:execute\([^\n]*_backlog_resume \$\{\(q\)c\} \{1\}\)/);
   // The list filters on typed text, so fresh is a chord: a bare R fired on every capital R typed into a filter.
-  assert.match(BACKLOG, /ctrl-f:execute\([^\n]*_wt_resume \{1\} --fresh\)/);
-  assert.match(backlogKeyHints(), /ctrl-o resume stranded,ctrl-f fresh,/);
+  assert.match(BACKLOG, /ctrl-f:execute\([^\n]*_backlog_resume \$\{\(q\)c\} \{1\} --fresh\)/);
+  assert.match(backlogKeyHints(), /ctrl-o resume lane\/stranded,ctrl-f fresh,/);
   assert.doesNotMatch(BACKLOG, /--bind="R:/);
 });
 
@@ -2402,4 +2405,68 @@ test('backlog reads keep successful JSON quiet and retain a plain missing-task r
   const missing = fx.run('wt T-RDY0IMPL0001');
   assert.equal(missing.status, 1);
   assert.equal(missing.stderr.trim(), 'wt: T-RDY0IMPL0001 not found in the backlog');
+});
+
+test('BACKLOG shows a failed lane on its task', async t => {
+  const { laneOutcomes } = await import('../lib/lane-outcomes.mjs');
+  const state = mkdtempSync(join(tmpdir(), 'backlog-lanes-'));
+  t.after(() => rmSync(state, { recursive: true, force: true }));
+  const tasks = ['T-RDY0IMPL0001', 'T-RDY0IMPL0002', 'T-INPROGRESS03'];
+  for (const [i, task] of tasks.entries()) {
+    const dir = join(state, 'dispatch', `run-${i}`); mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ id: `run-${i}`, task, worktree: `/fixture/wt-${i}`, started: '2026-11-01T12:00:00Z' }));
+    if (i) writeFileSync(join(dir, 'exit.json'), JSON.stringify({ code: i === 1 ? null : 0, signal: i === 1 ? 'SIGTERM' : null, ended: '2026-11-01T13:00:00Z' }));
+  }
+  const drain = join(state, 'drain/active'); mkdirSync(drain, { recursive: true });
+  writeFileSync(join(drain, 'drain.json'), JSON.stringify({ state: 'running' }));
+  writeFileSync(join(drain, 'attempts.jsonl'), JSON.stringify({ task: tasks[1], run: 'run-1', attempt: 1, at: '2026-11-01T12:00:00Z', outcome: 'ended', exit_code: 1 }) + '\n');
+  const trees = tasks.map((task, i) => ({ path: `/fixture/wt-${i}`, branch: `feat/${task.toLowerCase()}`, tasks: [task], dirty: 2, unpushed: 1 }));
+  const lanes = laneOutcomes({ state, worktrees: trees, tasks: ROWS, probe: () => null });
+  assert.equal(lanes.length, 3, 'an active drain does not hide or double-count its failed attempt');
+  const live = { ...parseLive(''), worktrees: trees, lanes };
+  const before = JSON.stringify(live);
+  const members = lensMembers(LEDGER, live);
+  assert.deepEqual(tasks.map(id => inFlightTag(id, live).lane.verdict), ['crashed', 'failed', 'unlanded']);
+  for (const id of tasks) {
+    const entry = members.flight.find(r => r.id === id);
+    assert.ok(entry, id);
+    assert.match(plain(viewRow(entry, 'flight')), /lane: (crashed|failed|unlanded)/);
+    assert.doesNotMatch(plain(viewRow(entry, 'flight')).split('\t')[2], /📁/);
+    assert.match(plain(viewRow(members.all.find(r => r.id === id), 'all')), /lane:/);
+    assert.ok(!members.ready.some(r => r.id === id), 'failed work is continued, never handed out twice');
+    const detail = plain(fullText(ROWS.find(r => r.id === id), LEDGER, 500, live));
+    for (const text of ['run run-', 'ended', 'dirty 2', 'unpushed 1', 'ctrl-o resumes', '/fixture/wt-']) assert.ok(detail.includes(text), text);
+  }
+  assert.match(plain(fullText(ROWS.find(r => r.id === tasks[1]), LEDGER, 500, live)), /signal SIGTERM/);
+  assert.deepEqual(guard(tasks[0], LEDGER, live), { action: 'continue', why: 'lane: crashed', where: '/fixture/wt-0' });
+  assert.deepEqual(JSON.parse(Buffer.from(laneResumeTarget(tasks[0], live), 'base64url')), { path: '/fixture/wt-0' });
+  assert.equal(JSON.stringify(live), before, 'the fixture rows are not mutated');
+  const cleared = { ...live, lanes: laneOutcomes({ state, worktrees: trees, tasks: ROWS.map(r => ({ ...r, status: 'DONE' })), probe: () => null }) };
+  assert.equal(inFlightTag(tasks[0], cleared).kind, 'worktree');
+  assert.equal(laneResumeTarget(tasks[0], cleared), '');
+  assert.doesNotMatch(plain(fullText(ROWS.find(r => r.id === tasks[0]), LEDGER, 500, cleared)), /lane:/);
+});
+
+test('failed lane resume reuses the guarded worktree chooser and retains stranded resume', { skip: NO_ZSH }, t => {
+  const fx = repoFixture(t), id = 'T-INPROGRESS03';
+  writeFileSync(join(fx.cache, 'live.json'), JSON.stringify({ lanes: [{ task: id, verdict: 'failed', needs_operator: true, worktree: fx.main }] }));
+  const resume = body(BACKLOG, '_backlog_resume');
+  assert.match(resume, /_wt_view_action "\$action" "\$target"/);
+  assert.match(resume, /_wt_resume "\$id"/);
+  const setup = `_backlog_resume() {\n${resume}\n}\n_wt_view_action() { print -r -- "$1 $2"; }\n_wt_resume() { print -r -- "stranded $*"; }`;
+  for (const [fresh, action] of [['', 'resume'], ['--fresh', 'fresh']]) {
+    const r = spawnExited('zsh', ['-f', '-c', `${setup}\n_backlog_resume "$1" "$2" "$3"`, 'zsh', fx.cache, id, fresh], {
+      encoding: 'utf8', env: { ...fx.env, OPS_DIR: OPS, ORBIT_MAIN: fx.main },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const [actual, token] = r.stdout.trim().split(' ');
+    assert.equal(actual, action);
+    assert.deepEqual(JSON.parse(Buffer.from(token, 'base64url')), { path: fx.main });
+  }
+  writeFileSync(join(fx.cache, 'live.json'), JSON.stringify({ lanes: [] }));
+  const r = spawnExited('zsh', ['-f', '-c', `${setup}\n_backlog_resume "$1" "$2" --fresh`, 'zsh', fx.cache, id], {
+    encoding: 'utf8', env: { ...fx.env, OPS_DIR: OPS, ORBIT_MAIN: fx.main },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, `stranded ${id} --fresh\n`);
 });

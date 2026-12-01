@@ -10,6 +10,7 @@ import { landerState } from '../plugin/lib/lander-state.mjs';
 import { pullRequests, liveRuns, strandedTasks, renderStatus, routerStatus } from '../lib/status.mjs';
 import { readActivationRecord } from '../lib/router/activation.mjs';
 import { readHealthScorecard, stateDirOf } from './health_scorecard.mjs';
+import { readLanes, failedLanes } from './lane_status.mjs';
 import { toolsState } from './systems_state.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -89,12 +90,12 @@ function readStates(root, kind, marker, read) {
 export async function status(root = topLevel()) {
   if (!root) {
     const missing = { unavailable: 'current directory is not inside a git repository' };
-    return { prs: missing, runs: missing, stranded: missing };
+    return { prs: missing, runs: missing, stranded: missing, lanes: missing };
   }
   const main = mainCheckout(root);
   if (!main) {
     const missing = { unavailable: 'cannot find the main checkout' };
-    return { prs: missing, runs: missing, stranded: missing };
+    return { prs: missing, runs: missing, stranded: missing, lanes: missing };
   }
   // Pin discovery before loading chain modules, whose root is resolved on import.
   process.env.CHAIN_REPO_ROOT = root;
@@ -139,7 +140,9 @@ export async function status(root = topLevel()) {
   const health = readHealthScorecard(stateDirOf(main, process.env));
   const tools = toolsState({ env: process.env });
   const showTools = tools.present && (tools.outdatedCount > 0 || tools.blockedCount > 0 || tools.nonOrbitOutdatedBrew > 0);
-  return { prs, runs, stranded, ...(lander ? { lander } : {}), ...(router ? { router } : {}), ...(versions ? { versions } : {}), ...(health ? { health } : {}), ...(showTools ? { tools } : {}) };
+  const outcomes = await readLanes(root);
+  const lanes = Array.isArray(outcomes) ? failedLanes(outcomes) : { ...outcomes, rows: (outcomes.rows ?? []).filter(v => v.needs_operator) };
+  return { prs, runs, stranded, lanes, ...(lander ? { lander } : {}), ...(router ? { router } : {}), ...(versions ? { versions } : {}), ...(health ? { health } : {}), ...(showTools ? { tools } : {}) };
 }
 
 export async function main(argv) {

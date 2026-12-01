@@ -325,7 +325,7 @@ _ops_menu_state() {
   {
     print -r -- "$w $OPS_LIST_LINES $behind $ahead $stranded $maintain_auto"
     print -rl -- "$backlog" "$mq" "$tokens"
-    for f in for_you.rows pane.size load.row keep-awake.row unblock.row drain.row worktrees.row einstein.row yolo.row update.row unavailable; do
+    for f in for_you.rows pane.size load.row keep-awake.row unblock.row drain.row lanes.row worktrees.row einstein.row yolo.row update.row unavailable; do
       print -r -- "$f"; [[ -r $c/$f ]] && print -r -- "$(<"$c/$f")"
     done
     [[ -e $c/show-unavailable ]] && print show-unavailable
@@ -574,7 +574,7 @@ _ops_local_publish() {
   zsystem flock -f publication_lock "$c/.menu.lock" || return 1
   { _ops_state_request "$c" local "$stage" || return 1
   } always { zsystem flock -u "$publication_lock"; }
-  for f in backlog backlog.count pane.__backlog__ pane.__worktrees__; do
+  for f in backlog backlog.count pane.__backlog__ pane.__worktrees__ lanes.row; do
     [[ -L $c/$f ]] || { rm -f "$c/$f"; ln -s "local/$f" "$c/$f"; }
   done
   if [[ -f $stage/pane.__drain__ ]]; then
@@ -1255,6 +1255,9 @@ _ops_menu_step() {
       if [[ -n $attention_target ]]; then _wt_agent_go '' "$attention_target"
       else print 'Attention snapshot unavailable; refresh and use its existing terminal.'; fi ;;
     __for_you_mq__) _ops_mq_view ;;
+    __for_you_lanes__)
+      local -x OPS_BACKLOG_LENS=flight OPS_BACKLOG_QUERY='lane:'
+      _ops_run BACKLOG _ops_backlog ;;
     __pull__) _ops_run "PULL $ORBIT_BASE" _ops_pull ;;
     __update__) _ops_run "UPDATE Orbit" "$ORBIT_HOME/bin/orbit" update ;;
     __rollback__) _ops_run "ROLL BACK Orbit" _ops_rollback ;;

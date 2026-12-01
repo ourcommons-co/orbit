@@ -106,7 +106,7 @@ _backlog_live() {   # _backlog_live <cache> [--no-stranded]
 # was on, and while fzf hunts for a tracked row it never shows a header change.
 _task_select() {
   local -x FORCE_COLOR=${FORCE_COLOR-1}   # rows and previews feed fzf through pipes/cache files
-  local c=$1 lens=${2:-ready} main=$ORBIT_MAIN own='' rows src="source ${(q)OPS_DIR}/agents.zsh" view="sh ${(q)OPS_DIR}/ops_view.sh"
+  local c=$1 lens=${2:-${OPS_BACKLOG_LENS:-ready}} main=$ORBIT_MAIN own='' rows src="source ${(q)OPS_DIR}/agents.zsh" view="sh ${(q)OPS_DIR}/ops_view.sh"
   [[ -n $c ]] || { c=$(mktemp -d "${TMPDIR:-/tmp}/ops-backlog.XXXXXX") || return 1; own=1; }
   print -r -- "$lens" > "$c/lens"
   rm -f "$c/stale"; _main_sync >&2 || print -r -- "$REPLY" > "$c/stale"
@@ -121,7 +121,7 @@ _task_select() {
   cat "$c/rows" | ops_fzf --title backlog --prompt task --mode multi --size wide --header="$(<"$c/header")" \
       --keys="$(node "$OPS_DIR/help_view.mjs" backlog-keys)" \
       --preview="$view task ${(q)c} {1} \$FZF_PREVIEW_COLUMNS || node ${(q)OPS_DIR}/backlog_view.mjs preview {1} --repo ${(q)main} --cache ${(q)c} --width \$FZF_PREVIEW_COLUMNS" -- \
-      --delimiter=$'\t' --with-nth=3.. --no-sort \
+      --delimiter=$'\t' --with-nth=3.. --no-sort --query="${OPS_BACKLOG_QUERY:-}" \
       --bind="enter:execute($src; _backlog_open ${(q)c} {1} {2})+transform([ -s ${(q)c}/pick ] && echo accept || :)" \
       --bind="tab:transform:[ \"\$(cat ${(q)c}/lens)\" = ready ] && echo toggle+down || $view lens ${(q)c} next || $rows --lens next --actions" \
       --bind="ctrl-a:transform:[ \"\$(cat ${(q)c}/lens)\" = ready ] && echo select-all || echo beginning-of-line" \
@@ -133,8 +133,8 @@ _task_select() {
       --bind="resize:transform:$rows --actions" \
       --bind="ctrl-r:execute-silent($src; _backlog_live ${(q)c} >/dev/null 2>&1 &!)+transform($rows --refresh --actions)" \
       --bind="ctrl-y:transform:node ${(q)OPS_DIR}/copy.mjs --fzf value {1} {1}" \
-      --bind="ctrl-o:execute($src; _wt_resume {1})" \
-      --bind="ctrl-f:execute($src; _wt_resume {1} --fresh)" \
+      --bind="ctrl-o:execute($src; _backlog_resume ${(q)c} {1})" \
+      --bind="ctrl-f:execute($src; _backlog_resume ${(q)c} {1} --fresh)" \
       --bind="ctrl-u:execute($src; _backlog_unblock)" \
       --bind="?:execute($src; _ops_help BACKLOG)" \
       --bind="every(1):bg-transform:sh ${(q)OPS_DIR}/ops_view.sh regen ${(q)c}" > /dev/null
@@ -163,6 +163,15 @@ _backlog_open() {
       --bind="o:transform-header:node ${(q)OPS_DIR}/open_file.mjs --bar --cache ${(q)c} --id ${(q)id}"; } > /dev/null &&
     print -r -- "$id"$'\t'"$title" > "$c/pick"
   return 0
+}
+
+# Lane rows use the existing guarded WORKTREES chooser; stranded rows retain their branch chooser.
+_backlog_resume() {
+  local c=$1 id=$2 fresh=$3 target action=resume
+  target=$(node "$OPS_DIR/backlog_view.mjs" resume-target "$id" --repo "$ORBIT_MAIN" --cache "$c") || return 1
+  [[ $fresh == --fresh ]] && action=fresh
+  if [[ -n $target ]]; then _wt_view_action "$action" "$target"
+  else _wt_resume "$id" ${fresh:+$fresh}; fi
 }
 
 # _backlog_unblock: the view's ctrl-u key. unblock.mjs cuts the day's chore/refresh-unblock-<date> worktree from

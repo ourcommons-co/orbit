@@ -91,8 +91,9 @@ import { INBOX_DELIVERY } from '../lib/inbox.mjs';
 import { admit } from '../lib/admission.mjs';
 import { sanitizeWorkerEnv } from '../lib/safety-wrapper.mjs';
 
+import { commandOf, runState, SILENT_MINUTES } from '../lib/dispatch-state.mjs';
+export { commandOf, runState, SILENT_MINUTES } from '../lib/dispatch-state.mjs';
 const HERE = fileURLToPath(import.meta.url);
-export const SILENT_MINUTES = 20;
 export const PROVIDERS = ['claude', 'codex', 'mirror', 'antigravity'];
 
 /** <state>/dispatch: --state, else ORBIT_STATE_DIR, else the main checkout's .orbit (the cwd's git common dir). */
@@ -171,40 +172,6 @@ export function sessionEnv(env, runId) {
 
 const readJson = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
 
-/** pid's command line; null when no process has it; undefined when ps cannot say (fails or prints nothing) and the pid lives. */
-export function commandOf(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return null;
-  // In UTF-8, ps prints the run folder's own bytes; in C it escapes a non-ASCII path, which then names no run.
-  // macOS has always shipped en_US.UTF-8, and only recent releases C.UTF-8.
-  const utf8 = process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8';
-  const r = spawnSync('ps', ['-ww', '-o', 'args=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: utf8 } });
-  if (r.status === 0 && r.stdout.trim()) return r.stdout.trim();
-  try { process.kill(pid, 0); return undefined; } catch (e) { return e.code === 'EPERM' ? undefined : null; }
-}
-
-/**
- * One run's state, from its folder and a probe of its pid (command: pid's command line, null when no process has
- * it, undefined when ps cannot read a live one). Exited once exit.json or final.md exists; crashed when neither does
- * and its pid is gone or now runs a command that does not name the run folder (a reused pid): the monitor died before
- * it recorded an end; unknown while its pid cannot be read; else silent when nothing in the folder changed for
- * silentMs (including native Mirror session activity); else running.
- */
-export function runState({ dir, run, files, command, now = Date.now(), silentMs = SILENT_MINUTES * 60_000 }) {
-  const exit = files.exit;
-  const base = {
-    id: run?.id ?? dir.split('/').pop(), task: run?.task ?? null, provider: run?.provider ?? null, worktree: run?.worktree ?? null,
-    session: run?.session ?? null, started: run?.started ?? null, pid: run?.pid ?? null, log: dir, exit_code: exit?.code ?? null,
-    last_activity: files.last ? new Date(files.last).toISOString() : null,
-    ...(run?.launched ? { launched: run.launched } : {}),
-  };
-  if (exit || files.final) return { ...base, state: 'exited' };
-  if (command === undefined) return { ...base, state: 'unknown' };
-  if (!command || !command.includes(dir)) return { ...base, state: 'crashed' };
-  const quiet = now - (files.last ?? now);
-  if (quiet >= silentMs) return { ...base, state: 'silent', silent_minutes: Math.floor(quiet / 60_000) };
-  return { ...base, state: 'running' };
-}
-
 /** A run that will log nothing more: it exited, or its monitor died without recording an end. */
 export const runOver = (r) => r.state === 'exited' || r.state === 'crashed';
 
@@ -254,10 +221,14 @@ const age = (iso, now) => {
   return m < 60 ? `${m}m` : m < 2880 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
 };
 
-export function statusText(runs, now = Date.now()) {
-  if (!runs.length) return 'no headless runs';
-  return runs.map((r) => [
+export function statusText(runs, now = Date.now(), lanes = []) {
+  const rows = Array.isArray(lanes) ? lanes : lanes.rows ?? [];
+  const why = lanes.unavailable || rows.filter(v => v.needs_operator && v.verdict === 'unknown').map(v => v.reason).join('; ');
+  const notice = why ? `lanes: unavailable · ${String(why).replace(/[\x00-\x1f\x7f]/g, ' ')}\n` : '';
+  if (!runs.length) return notice + 'no headless runs';
+  return notice + 'State    Task  Provider  Age  Verdict  Details  Worktree  Log\n' + runs.map((r) => [
     r.state.padEnd(7), r.task ?? '?', (r.provider ?? '?').padEnd(6), age(r.started, now).padStart(4),
+    rows.find(v => v.task === r.task && v.run === r.id)?.verdict ?? (why ? 'unavailable' : 'superseded'),
     r.state === 'exited' ? `exit ${r.exit_code ?? '?'}` : r.state === 'crashed' ? 'monitor gone, no exit record' : r.state === 'silent' ? `quiet ${r.silent_minutes}m` : `pid ${r.pid}`,
     r.worktree ?? '', r.log,
   ].join('  ')).join('\n');
@@ -759,7 +730,7 @@ function monitorActivated(runDir, release) {
   child.on('exit', (code, signal) => finish(code, signal));
 }
 
-function main(argv) {
+async function main(argv) {
   const [cmd, ...rest] = argv;
   const dash = rest.indexOf('--');
   const args = dash === -1 ? rest : rest.slice(0, dash), flags = dash === -1 ? [] : rest.slice(dash + 1);
@@ -791,8 +762,16 @@ function main(argv) {
   if (cmd === 'status') {
     const minutes = Number(opt('--silent-minutes') ?? process.env.ORBIT_DISPATCH_SILENT_MINUTES ?? SILENT_MINUTES);
     if (!Number.isFinite(minutes) || minutes <= 0) throw new Error('--silent-minutes takes a positive number');
-    const runs = listRuns(dispatchDir({ state: opt('--state') }), { silentMs: minutes * 60_000 });
-    console.log(args.includes('--json') ? JSON.stringify(runs, null, 2) : statusText(runs));
+    const root = dispatchDir({ state: opt('--state') });
+    const { readLanes, lanesUnavailable } = await import('./lane_status.mjs');
+    const lanes = await readLanes(process.cwd(), { state: dirname(root) });
+    let runs;
+    try { runs = listRuns(root, { silentMs: minutes * 60_000 }); }
+    catch (e) { console.log(args.includes('--json') ? JSON.stringify({ unavailable: e.message, runs: [] }) : `lanes: unavailable · ${e.message}`); return; }
+    const why = lanesUnavailable(lanes), outcomes = Array.isArray(lanes) ? lanes : lanes.rows ?? [];
+    const rows = runs.map(r => ({ ...r, verdict: outcomes.find(v => v.task === r.task && v.run === r.id)?.verdict ?? (why ? 'unavailable' : 'superseded'),
+      ...(why ? { lanes_unavailable: why } : {}) }));
+    console.log(args.includes('--json') ? JSON.stringify(!rows.length && why ? { unavailable: why, runs: [] } : rows, null, 2) : statusText(runs, Date.now(), lanes));
     return;
   }
   process.stderr.write('usage: dispatch_headless.mjs launch --task <id> --provider claude|codex|mirror|antigravity --dir <worktree> [--router-harness] [--profile <id>] [-- flags] | status [--silent-minutes <n>] [--json]\n');
@@ -800,6 +779,6 @@ function main(argv) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === HERE) {
-  try { main(process.argv.slice(2)); }
+  try { await main(process.argv.slice(2)); }
   catch (e) { process.stderr.write(`dispatch: ${e.message}\n`); process.exitCode = 1; }
 }

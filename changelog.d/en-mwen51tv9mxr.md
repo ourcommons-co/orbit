@@ -1,0 +1,1 @@
+- The next `orbit update` shows failed lanes on their BACKLOG tasks, counts them in FOR YOU and HOME, adds a lanes section to `orbit status` and a verdict column to `orbit dispatch status`. Use ctrl-o in BACKLOG to resume; these read-only indicators have no separate opt-out (stay on the prior eligible version with `orbit update --to <version>` to defer them).

@@ -1257,3 +1257,20 @@ test('headless dispatch triggers enabled cleanup after reserving its worktree', 
   assert.deepEqual(cleanup.args, ['wt', 'clean', '--unattended']);
   assert.match(cleanup.trees, /locked orbit:/, 'the cleanup sees the launch reservation');
 });
+
+test('dispatch status shows a verdict', t => {
+  const f = fixture(t);
+  const dir = join(f.main, '.orbit/dispatch', 'fixture-lane'); mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'run.json'), JSON.stringify({ id: 'fixture-lane', task: ID, provider: 'codex', worktree: f.main, started: '2026-11-01T12:00:00Z' }));
+  writeFileSync(join(dir, 'exit.json'), JSON.stringify({ code: 3, ended: '2026-11-01T13:00:00Z' }));
+  const text = f.orbit(['dispatch', 'status']);
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /Verdict/);
+  assert.match(text.stdout, /exited.*failed.*exit 3/);
+  assert.equal(f.status()[0].verdict, 'failed');
+  writeFileSync(join(dir, 'exit.json'), '{');
+  const unavailable = f.orbit(['dispatch', 'status']);
+  assert.equal(unavailable.status, 0, unavailable.stderr);
+  assert.match(unavailable.stdout, /lanes: unavailable.*exit.json/);
+  assert.match(f.status()[0].lanes_unavailable, /exit.json/);
+});

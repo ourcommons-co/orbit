@@ -9,6 +9,7 @@ import { fitRow } from './menu_sections.mjs';
 import { status as keepAwakeStatus } from './keep_awake.mjs';
 import { summary as keepAwakeSummary, row as keepAwakeRow, pane as keepAwakePane } from './keep_awake_view.mjs';
 import { hasDetail, parseLive, previewText } from './backlog_view.mjs';
+import { lanesRow, lanesText } from './lane_status.mjs';
 import { collectSystemsState } from './systems_state.mjs';
 
 export const MAX_AGE = 30_000;
@@ -43,6 +44,20 @@ export function withDrain(snapshot, row) {
   const drain = drainItem(row);
   if (!drain) return snapshot;
   return { ...snapshot, items: [...snapshot.items, drain] };
+}
+
+/** A cache row shares the local snapshot's deadline; an expired read never means zero failed lanes. */
+export function lanesItem(row, snapshot, now) {
+  if (row == null) return null;
+  const state = freshness(snapshot?.freshness?.agents, now);
+  const [level, label] = String(row).split('\t').map(flat);
+  const expired = !state.available;
+  return expired || level === 'needs' && label ? { id: '__for_you_lanes__', kind: 'lanes',
+    label: expired ? `lanes: unavailable · local snapshot ${state.reason}` : label, unavailable: expired || label.startsWith('lanes: unavailable') } : null;
+}
+export function withLanes(snapshot, row, now = snapshot.capturedAt) {
+  const item = lanesItem(row, snapshot, now);
+  return item ? { ...snapshot, items: [...snapshot.items, item] } : snapshot;
 }
 
 /** Pure versioned aggregation. Missing/failed/expired sources contribute no invented facts. */
@@ -102,7 +117,7 @@ export function renderRows(snapshot, { width = 0 } = {}) {
       label = `✋  ${item.tool === 'claude' ? 'Claude' : 'Codex'} · ${flat(item.taskId || item.title)} waiting on you   ${terminalHint(item)}`;
     } else if (item.kind === 'merge-queue') {
       role = 'input'; label = `🚦  MERGE QUEUE · ${flat(item.level)} · ${flat(item.summary)}`;
-    } else if (item.kind === 'drain') {
+    } else if (item.kind === 'drain' || item.kind === 'lanes') {
       role = 'input'; label = `✋  ${item.label}`;
     } else return [];
     return [`${item.id}\t${fitRow(`  ${paint(`${item.kind === 'agent' ? '' : '1;'}${rgb(role)}`, label)}`, width)}\n`];
@@ -140,11 +155,12 @@ export function publish(cache, snapshot, options = {}) {
   const dir = mkdtempSync(join(cache, '.attention-'));
   writeFileSync(join(dir, 'for_you.json'), JSON.stringify(snapshot));
   const data = previewData(cache);
-  writeFileSync(join(dir, 'for_you.rows'), renderRows(withDrain(snapshot, data.drain), options));
+  writeFileSync(join(dir, 'for_you.rows'), renderRows(withLanes(withDrain(snapshot, data.drain), data.lanes), options));
   const size = read(join(cache, 'pane.size'))?.trim().split(' ').map(Number);
   const preview = { now: snapshot.capturedAt, width: size?.[0] || Number(process.env.FZF_PREVIEW_COLUMNS) || 80,
     height: size?.[1] || Number(process.env.FZF_PREVIEW_LINES) || 24 };
-  const files = ['for_you.json', 'for_you.rows', 'pane.unavailable', 'pane.__home__', 'gen.__home__'];
+  writeFileSync(join(dir, 'pane.__for_you_lanes__'), renderPreview(snapshot, '__for_you_lanes__', data, preview));
+  const files = ['pane.__for_you_lanes__', 'for_you.json', 'for_you.rows', 'pane.unavailable', 'pane.__home__', 'gen.__home__'];
   writeFileSync(join(dir, 'pane.unavailable'), renderPreview(snapshot, '', data, preview));
   const home = renderPreview(snapshot, '__home__', data, preview);
   writeFileSync(join(dir, 'pane.__home__'), home);
@@ -433,6 +449,8 @@ function needsYou(snapshot, data, now) {
     text: `answer ${plural(unblock.toAnswer, 'question')} · frees ${plural(unblock.frees, 'task')}`, view: 'UNBLOCK' });
   const drain = drainItem(data.drain);   // the same parse FOR YOU's row is drawn from (publish)
   if (drain) items.push({ urgent: true, glyph: '✋', role: 'input', text: drain.label, view: '↓ FOR YOU' });
+  const lanes = lanesItem(data.lanes, snapshot, now);
+  if (lanes) items.push({ urgent: true, glyph: '✋', role: 'input', text: lanes.label, view: '↓ FOR YOU' });
   const decisions = count(data.worktreeDecisions);
   if (decisions > 0) items.push({ urgent: false, glyph: '▸', role: 'accent',
     text: `${plural(decisions, 'worktree')} ${decisions === 1 ? 'needs' : 'need'} a decision · resume or archive`, view: 'WORKTREES' });
@@ -840,9 +858,10 @@ export function renderPreview(snapshot, id, data = {}, { now = snapshot?.capture
   height = Number.isFinite(height) ? Math.max(0, Math.floor(height)) : 24;
   if (!width || !height) return '';
   if (id === '__home__') return renderHome(snapshot, data, { now, width, height });
-  const item = cachedItem(snapshot, id, now);
+  const item = id === '__for_you_lanes__' ? lanesItem(data.lanes, snapshot, now) : cachedItem(snapshot, id, now);
   let detail = { lines: ['Attention snapshot unavailable; waiting for a local refresh.'], action: '' };
   if (item?.kind === 'agent') detail = agentDetail(snapshot, item, data, now);
+  else if (item?.kind === 'lanes') detail = { lines: (item.unavailable ? item.label : lanesText(data.live?.lanes ?? { unavailable: 'local lane snapshot missing' })).split('\n'), action: 'Enter opens BACKLOG · in flight filtered to lane: · ctrl-o resumes a task' };
   else if (item?.kind === 'merge-queue') {
     const summary = flat(item.summary);
     const nextStep = item.level === 'stop' ? 'resolve the stop before merging'
@@ -876,7 +895,7 @@ function previewData(cache) {
     keepAwake: json(join(cache, 'local', 'keep-awake.json')), systems: json(join(cache, 'local', 'systems.json')) };
   for (const [key, file] of Object.entries({ project: 'project', base: 'base', backlogCount: 'backlog.count',
     queueRow: 'mq.row', tokensRow: 'tokens.row', loadRow: 'load.row', mainState: 'main.state',
-    yolo: 'yolo.row', stranded: 'stranded.count', unblock: 'unblock.row', drain: 'drain.row', worktreeDecisions: 'worktrees.row', unavailable: 'unavailable' })) data[key] = read(join(cache, file));
+    yolo: 'yolo.row', stranded: 'stranded.count', unblock: 'unblock.row', drain: 'drain.row', lanes: 'lanes.row', worktreeDecisions: 'worktrees.row', unavailable: 'unavailable' })) data[key] = read(join(cache, file));
   // LOAD's and TOKENS's own ten-second builds write these beside their rows; HOME only reads them.
   data.loadHeadroom = json(join(cache, 'load.headroom.json'));
   data.tokensHeadroom = json(join(cache, 'tokens.headroom.json'));
@@ -896,6 +915,7 @@ export function main([command, cache, arg, extra, width], { now = Date.now() } =
   } else if (command === 'local') {
     const capturedAt = Number(arg), available = data => ({ capturedAt, available: data !== null, data });
     const live = json(join(cache, 'backlog', 'live.json'));
+    writeFileSync(join(cache, 'lanes.row'), lanesRow(live?.lanes ?? { unavailable: 'local lane snapshot missing' }));
     const tabs = (read(join(cache, 'tabs')) ?? '').split('\n').map(line => line.split('\t'))
       .filter(f => f[0] === 'TERMINAL' && f[1]).map(f => ({ terminalId: f[1], tabIndex: Number(f[2]), tabCount: Number(f[3]), shortcutUsable: f[4] === 'true' }));
     const records = {};
@@ -913,6 +933,7 @@ export function main([command, cache, arg, extra, width], { now = Date.now() } =
     symlinkSync(basename(arg), next);
     renameSync(next, join(cache, 'local'));
   } else if (command === 'unavailable') {
+    writeFileSync(join(cache, 'lanes.row'), lanesRow({ unavailable: 'local collection failed or timed out' }));
     const capturedAt = Number(arg);
     writeFileSync(join(cache, 'sources.json'), JSON.stringify(Object.fromEntries(['agents', 'ledger', 'terminals']
       .map(key => [key, { capturedAt, available: false, data: null }]))));
