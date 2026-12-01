@@ -8,11 +8,12 @@
 export const OPERATIONS = Object.freeze([
   Object.freeze({
     name: "Mint a task",
-    purpose: "write a backlog task another agent can finish without rediscovering its scope",
+    purpose: "write a scoped backlog task",
     phrasings: ["mint a task for this", "turn this idea into a backlog item", "capture this as found work"],
-    commands: ["orbit backlog new"],
+    commands: ["orbit mint", "orbit backlog new"],
     skills: ["orbit-mint"],
-    example: 'orbit backlog new "<title>", then fill the file it prints from its kind template',
+    example: 'orbit mint --from <draft>',
+    note: "Mint when authorized, target code read, evidence cited, done settled, no open operator decision. Otherwise Ops MINT interview (headless: route). Execution found work: backlog new in assigned PR.",
   }),
   Object.freeze({
     name: "Identify work",

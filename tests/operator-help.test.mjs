@@ -143,3 +143,13 @@ test('CI recovery allowance docs name only published backlog, yolo and chain com
   // The policy adds no command of its own: the declining line and the request line are prose an agent reads.
   assert.doesNotMatch(doc, /orbit (ci )?recovery\b/);
 });
+
+test('mint preview and retry instructions use the published command flags', () => {
+  const docs = readFileSync('docs/OPS-MENU.md', 'utf8');
+  const help = operatorHelp('mint');
+  const cli = readFileSync('ops/mint_land.mjs', 'utf8');
+  assert.ok(docs.includes('orbit mint --from <draft> --check'));
+  assert.ok(help.includes('orbit mint --from <draft> [--check] [--json]'));
+  assert.match(cli, /check: \{ type: 'boolean' \}/);
+  assert.match(help, /Retry the same draft path to resume its id, branch and pull request/);
+});

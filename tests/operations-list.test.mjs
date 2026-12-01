@@ -18,7 +18,7 @@ test("the list holds the operator's five operations, in order", () => {
     assert.ok(op.purpose && op.example && op.phrasings.length >= 3, `${op.name}: purpose, example and phrasings`);
     assert.ok(op.commands.length >= 1, `${op.name}: at least one command`);
   }
-  assert.deepEqual(OPERATIONS[0].commands, ["orbit backlog new"]);
+  assert.deepEqual(OPERATIONS[0].commands, ["orbit mint", "orbit backlog new"]);
   assert.deepEqual(OPERATIONS[0].skills, ["orbit-mint"]);
   assert.deepEqual(OPERATIONS[1].commands, ["orbit backlog ready", "orbit backlog blockers", "orbit backlog unblockers"]);
   assert.match(OPERATIONS[1].note, /dispatch stays the operator's/);
@@ -63,4 +63,16 @@ test("docs/AGENT-REFERENCE.md's Operations table is the source rendered, and the
   assert.match(section, /`plugin\/hooks\/operations-list\.mjs`/);
   assert.match(readFileSync(join(ROOT, "plugin/.claude-plugin/plugin.json"), "utf8"), /operations-list hook/);
   assert.match(readFileSync(join(ROOT, "plugin/hooks/hooks.json"), "utf8"), /hooks\/operations-list\.mjs/);
+});
+
+test("Mint routes researched, authorized drafts separately from interviews and execution found work", () => {
+  const mint = OPERATIONS[0];
+  assert.equal(mint.example, 'orbit mint --from <draft>');
+  for (const claim of [/authorized/, /target code read/, /evidence cited/, /done settled/,
+    /no open operator decision/, /Otherwise Ops MINT interview/, /headless: route/,
+    /Execution found work: backlog new in assigned PR/]) assert.match(mint.note, claim);
+  assert.match(operatorHelp('mint'), /orbit mint --from <draft>/);
+  assert.match(bin, /mint\) exec node "\$ORBIT_HOME\/ops\/mint_land\.mjs"/);
+  const cli = readFileSync(join(ROOT, 'ops/mint_land.mjs'), 'utf8');
+  assert.match(cli, /from: \{ type: 'string' \}/);
 });

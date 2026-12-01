@@ -113,6 +113,7 @@ config, then change the project.
 - A guard's refusal means stop: report it to the operator. Do not work around it with another tool, a copy of the
   file, or an override.
 - Push, open a pull request, merge and run `orbit update` only when the operator asks.
+  An operator-requested mint through `orbit mint --from <draft>` includes its push and pull request; merge still waits for yolo or the operator.
 - Never cd into, or run git -C against, another session's worktree, even to read: Orbit's hold scan
   (`ops/agent_holds.mjs`) reads that as working there and blocks that task's dispatch while your session lives. Read
   its files by absolute path, or run `git log`/`git show <branch>:<path>` from your own worktree.

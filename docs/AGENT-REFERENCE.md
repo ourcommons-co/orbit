@@ -57,7 +57,7 @@ For new initiative work use `orbit drain` ([DRAIN.md](DRAIN.md)); programs are r
 <!-- operations: rendered from plugin/lib/operations.mjs; tests/operations-list.test.mjs checks it -->
 | Request | Command |
 |---|---|
-| Mint a task | `orbit backlog new`, skill `orbit-mint` |
+| Mint a task | `orbit mint`, `orbit backlog new`, skill `orbit-mint`. Mint when authorized, target code read, evidence cited, done settled, no open operator decision. Otherwise Ops MINT interview (headless: route). Execution found work: backlog new in assigned PR. |
 | Identify work | `orbit backlog ready`, `orbit backlog blockers`, `orbit backlog unblockers`. Hand back a ranked list: dispatch stays the operator's. |
 | Status of my PRs and runs | `orbit status` |
 | Drain an initiative | `orbit drain`. It launches agents under the project's drain grant: run it only when the operator asks for that drain. |
