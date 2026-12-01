@@ -89,3 +89,13 @@ and are covered by the optional sink; no independent out-of-scope defect was est
 
 AC1 passed with its exact check command. AC2 remains locally unset and is conditional on final-head ci-ok;
 the full suite is not run locally, per AGENTS.md. Closure in this branch is proposed until CI and operator merge.
+
+## Local affected-test result and found work
+
+All 108 selected files ran: 2,884 tests, 2,871 passed, 13 failed. Twelve failures passed unchanged in isolated
+rechecks (two mint deadline cases, seven PTY cases, drain fetch contention, a child-slot race and one cached
+ledger dispatch). The remaining cached-dispatch test also fails with the parent runtime: it exceeds the existing
+five-second dispatch bound. Captured separately as T-MX4EZPZJ22RV; no timeout or unrelated fixture was changed.
+The new gate-store regression and its complete test file passed. Scan passed all 13 checks.
+
+Agent decision (2026-12-01, yolo): Capture the independently reproduced cached-dispatch timeout as T-MX4EZPZJ22RV and keep its repair outside this fix. Why: the parent runtime fails identically and the assigned gate-store regression passes. Alternatives: widen the production timeout (rejected: changes routing policy without evidence); expand this PR into fixture reliability work (rejected: unrelated to the missing warning sink).
