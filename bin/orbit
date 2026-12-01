@@ -15,7 +15,7 @@
 #   orbit changelog compile | check --base <rev>   fold changelog.d/ into [Unreleased]; refuse direct edits
 #   orbit chain run|ready|start|plan-check|launch|context-pct|usage|transcript|headroom|base-verdict|program ...   the BATCH chain engine (docs/BATCH.md)
 #   orbit load check [--mem-gb <n>] [--cpu <cores>] [--json]   check capacity before heavy local work
-#   orbit test affected [--base <ref>] [--json]   list tests affected by this worktree's changes
+#   orbit test affected [--base <ref>] [--json] [--measure]   list tests affected by this worktree's changes
 #   orbit load forecast [--horizon <minutes>] [--json]   forecast local program and unit load
 #   orbit load salvage [--json | --ask | --kill <pid>...]   list or end processes burning CPU in deleted folders
 #   orbit aristotle [--codex] [--dry-run] [--brake <manifest>] | qualify | finish | stop ...   the teaching session (docs/ARISTOTLE.md)

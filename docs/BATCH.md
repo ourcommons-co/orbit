@@ -1021,28 +1021,44 @@ that changes run state goes through `orbit chain run` (chain/run.mjs).
    before merge.
 
 `orbit test affected [--base <ref>] [--json]` compares the current checkout to its merge base with
-`origin/<base>` (configured `branches.base`, otherwise `main`). An explicit base accepts a branch or an
-`origin/<branch>` ref. It includes committed, staged, unstaged and non-ignored untracked changes, uses
-`tests/fixtures/review-coverage.json` plus the further tests the extra map names (one or a list per row, unioned
-across the `*.json` files in `tests/fixtures/review-coverage-extra/`), and adds changed/added `tests/**/*.test.*`
-files. A change under the configured `backlog.dir` selects
-`tests/backlog-lint.test.mjs` by rule, not by a map row (the map's keys stay runtime files); a project without that
-test selects nothing for it. A doc or brief (`docs/**`, `chain/briefs/**`, a top-level `*.md`) selects the tests
-that read it by path through its extra-map row. A change to any file under `chain/` whose name ends in `.mjs`
-(a bare `chain/.mjs` too) also selects
-`tests/operator-docs.test.mjs`, whose recursive walk reads every chain module, including new modules without
-an extra-map row; this rule does not satisfy the runtime inventory's required execution-test row.
-`README.md` and `docs/**/*.md` changes also select `tests/operator-docs.test.mjs` for its recursive Markdown
-link and anchor check, including new docs without per-doc rows. These reader rules reach the installed command
-after the operator's next `orbit update`; a project without the named test selects nothing for them.
-Changed working files whose text names the manual prototype outside its allowlist select
-`tests/jev-retrieval.test.mjs`, sharing that guard's reference check; deleted, unreadable and binary files are skipped.
-This content rule reaches the installed command after the operator's next `orbit update`.
-The output is sorted and
-de-duplicated; deleted test paths are omitted. Renamed or deleted runtime paths still select their old mapped tests from the base map even when their inventory rows are removed; changed mappings select both
-old and current tests. JSON output is an array of paths; diagnostics stay on stderr. Unmapped runtime paths are named
-as `unmapped` with exit 0; the review inventory remains CI's backstop. Without a map it says `map absent` and
-prints changed tests. Invalid refs, malformed maps or arguments exit 2. No import graph or remote fetch runs.
+`origin/<base>` (configured `branches.base`, otherwise `main`). It includes committed, staged, unstaged and
+non-ignored untracked changes. Static ESM imports are followed to depth four, including literal dynamic imports;
+direct `ops/*.mjs` script spawns are discovered from test source. Computed imports are not inferred.
+`tests/fixtures/review-coverage.json` supplies overrides. Optional adopter maps under
+`tests/fixtures/review-coverage-extra/` are unioned; Orbit itself carries none. Base-map dependents survive deletion
+or remapping. Changed tests select themselves and the test scanners, runtime changes select static safety,
+backlog changes select backlog lint, and README, top-level docs, bin/orbit and config changes select operator docs.
+The output is sorted and deduplicated; deleted tests are omitted. JSON is an array of paths; diagnostics stay on
+stderr. Unmapped runtime paths and an absent map are reported with exit 0. Invalid refs, malformed maps and
+arguments exit 2. Ordinary selection runs no suite and performs no remote fetch.
+
+`orbit test affected --measure [--json]` observes one `npm test` run and compares each observed runtime-file/test
+pair against the same selection rules, current/base maps and static import discovery. Use it as a side run:
+
+```sh
+orbit load run --priority side -- orbit test affected --measure --json
+```
+
+It costs a full suite plus V8 coverage, filesystem tracing and disk space; instrumentation can substantially
+increase runtime and make timing-sensitive tests fail. Such a run remains incomplete.
+The command retains raw coverage, read records, `suite.log` and `report.json` in a fresh temporary directory,
+whose path it prints. It writes no maps or tracked files itself; the repository's test command still has its usual
+side effects. Remove the reported temporary directory when the evidence is no longer needed.
+Measurement does not change selection or add a recurring run. JSON is a report object with `complete`,
+`unselected` pairs (`module`, `test`, `observed`), `byRoot` counts, `experimental` pairs and `blindSpots`.
+Experimental modules are reported separately and are outside selection here. Gaps alone still exit 0;
+a failed suite, missing test trace or malformed trace exits 1 and marks the report incomplete, never gap-free.
+A malformed map still exits 2 before running the suite.
+
+The preload coexists with the backlog-read audit. Unique process records and coverage timestamps keep
+attribution separate when the operating system reuses a PID during a long run. It attributes Node execution coverage and common filesystem
+reads to the originating test, including inherited Node children. Shell-child and other non-Node reads are blind
+spots. Sanitized children retain execution coverage only if `NODE_V8_COVERAGE` survives; their file reads are not
+observed. Replaced tracing variables, workers, detached children, native/internal reads, file descriptors and
+fixture copies outside the repository can escape observation. Platform-specific and unexecuted paths remain
+unmeasured. Attempted reads and source inspection can produce candidates that are not behavioural dependencies:
+sample candidates by breaking their module in a scratch copy and checking whether the test fails before adding
+coverage or deciding on another measurement.
 
 **Reversal rule:** if CI attempts per pull request rise above **1.35 over ten accepted units**, restore the
 local full-suite requirement in the unit and dispatch briefs, through the load slot, and record the reversal
