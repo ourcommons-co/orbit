@@ -170,6 +170,7 @@ For contributors and implementation agents:
 - [Router Ops pane plan](plans/router-ops-pane.md) — the operator's decisions, the staged pane and its locked mock, the launch log and `orbit router report`, the usage steps walked by hand, and the execution tasks; none of it is built yet.
 - [Durable live plans](research/durable-plan.md) — Claude/Codex reset probes, native goals, in-tab progress and proposed build tasks.
 - [Seedling sandbox review](research/seedling-sandbox.md) — what the seedling's walls are for, every refusal recorded in past seedlings, three options compared for Claude and Codex, and the follow-up tasks.
+- [Seedling mint handoff](research/seedling-mint-handoff.md) — the saved missed-mint close, competing explanations, and the smallest proposed prevention; task authoring remains separate from host landing.
 - [Dispatched refusal evidence](research/dispatched-refusal-evidence.md) — why dispatched rows have no refusal observation, the sources compared, the implemented and proposed evidence contracts, and the decisions a gate verdict needs.
 - [October Actions cost investigation](research/actions-cost-2026-10.md): retained billing evidence, runtime bounds and owned-runner qualification.
 - [Pull request pipeline audit](research/pr-pipeline-audit-2026-11.md) — every pull request and run to 2026-11-10: time to merge by week, what failed and why, the lander's one live day, a merge-queue comparison, the landing decision put to the operator, and what was measured after the operator's answer.

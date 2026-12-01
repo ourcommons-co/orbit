@@ -2,7 +2,7 @@
 id: RS-MWSZPLI60RGP
 title: Investigate the missed Seedling mint handoff and recommend the smallest prevention
 type: RS
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -13,17 +13,20 @@ created: 2026-11-23
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     text: "Review item: docs/research/seedling-mint-handoff.md records the investigation, with sections Evidence, Hypotheses, Recommendation and Limits: the verified expected and actual sequence, the transcript evidence (or, when it cannot be read, what was looked for and that it was not found), competing hypotheses with what supports and refutes each, and the limits on any model-compliance conclusion. The substance is reviewed in the pull request; the check proves only that the sections exist."
     check:
       command: "grep -q '^## Evidence' docs/research/seedling-mint-handoff.md && grep -q '^## Hypotheses' docs/research/seedling-mint-handoff.md && grep -q '^## Recommendation' docs/research/seedling-mint-handoff.md && grep -q '^## Limits' docs/research/seedling-mint-handoff.md"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-accurate
     text: "The report quotes the brief's idea-note-only line and its Ending's mint-and-lint instruction as ops/brainstorm_brief.mjs has them, examines ready-note/no-task handling, names BF-MW1TUJOODN5Y as the owner of the false landing count, RS-MWSZPLI60RGP as its task and EN-MW1GTT08VOEV as the owner of intake changes, and docs/README.md indexes it. Every path and command it names exists; a proposed one is marked proposed."
     check:
       command: "grep -q 'The idea note is the only output' ops/brainstorm_brief.mjs && grep -q 'The idea note is the only output' docs/research/seedling-mint-handoff.md && grep -q 'RS-MWSZPLI60RGP' docs/research/seedling-mint-handoff.md && grep -q 'BF-MW1TUJOODN5Y' docs/research/seedling-mint-handoff.md && grep -q 'EN-MW1GTT08VOEV' docs/research/seedling-mint-handoff.md && grep -q 'research/seedling-mint-handoff.md' docs/README.md"
       expected_exit: 0
   - id: AC3
+    done: true
     text: "Review item: the Recommendation is the smallest prevention, told apart for a new task, an edit, a duplicate and a parked note; it routes intake changes to EN-MW1GTT08VOEV and carries the operator's EINSTEIN investigation request, claiming no EINSTEIN run or review that did not happen. The substance is reviewed in the pull request; the check proves only that these are named."
     check:
       command: "sed -n '/^## Recommendation/,/^## /p' docs/research/seedling-mint-handoff.md | grep -qi 'parked' && grep -q 'EINSTEIN' docs/research/seedling-mint-handoff.md"
@@ -49,6 +52,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22fca-d004-7601-b932-48fe538fd761, usage: { input: 52423, cache_read: 718080, output: 5778 }, context_pct: 16 }
 ---
 
 A ready brainstorm ended without authoring its promised recovery task. This records why, as far as the saved evidence
@@ -66,6 +70,8 @@ Agent decision (2026-11-04, yolo): Keep deterministic landing repair and bounded
 Agent decision (2026-11-23, yolo): split the investigation from the landing repair. Why: it depends on one private transcript and its result is a report, so it must not hold the repair. Alternatives: keep one task, as decided on 2026-11-04 (rejected: a headless agent could finish the repair and be stopped here); drop it (rejected: the operator asked for it).
 
 Agent decision (2026-11-23, yolo): a transcript that cannot be read is a finding, not a blocker. Why: the agent may run where the session was never stored, with nobody to ask. Alternatives: block the task until the operator supplies it (rejected: the code and the recorded facts below still support a recommendation); resume the session to ask it (rejected: it spends a model turn and changes the evidence).
+
+Agent decision (2026-12-01, yolo): recommend an explicit agent-authored task disposition and clarify the conflicting output wording under EN-MW1GTT08VOEV. Why: the saved close explicitly deferred minting to the host, which only lands files. Alternatives: automatic host minting (rejected: adds a second authoring stage and duplicate risk); a new prevention task (rejected: duplicates the existing intake owner).
 
 ## Evidence to start from
 
