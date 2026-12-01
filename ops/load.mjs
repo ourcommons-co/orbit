@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { STRAY_AGE_S, readStrays, straysText } from './load_strays.mjs';
 // LOAD reads local machine/run state and records history in the user cache, without account readers.
 // `run` executes caller argv while holding the user-wide heavy slot; the command may write its project.
 // --row-file is only the Ops menu's temporary presentation cache, supplied by its background watch.
@@ -459,13 +460,13 @@ function decodeLsofPath(s) {
 }
 
 /** The user's processes with their CPU share and working folder, or { value: null, reason }. */
-export function readProcs({ sh = spawnRunner, uid = process.getuid?.(), platform = process.platform, minCpu = SALVAGE_MIN_CPU } = {}) {
+export function readProcs({ sh = spawnRunner, uid = process.getuid?.(), platform = process.platform, minCpu = SALVAGE_MIN_CPU, minAge = 0, partial = false } = {}) {
   const ps = sh('ps', ['-U', String(uid), '-o', 'pid=,ppid=,pcpu=,etime=,command=']);
   if (ps.code !== 0) return { value: null, reason: `ps: ${ps.stderr.trim().split('\n').pop() || `exit ${ps.code}`}` };
   const procs = ps.stdout.split('\n').map(l => l.trim().match(/^(\d+)\s+(\d+)\s+([\d.]+)\s+(\S+)\s+(.*)$/)).filter(Boolean)
     .map(m => ({ pid: +m[1], ppid: +m[2], cpu: +m[3], elapsed_s: etimeSec(m[4]), command: m[5], cwd: null }));
   // Folders only for the processes that matter, so lsof does not walk the whole table.
-  const busy = procs.filter(p => p.cpu >= minCpu);
+  const busy = procs.filter(p => p.cpu >= minCpu && p.elapsed_s >= minAge);
   if (!busy.length) return procs;
   const byPid = new Map(procs.map(p => [p.pid, p]));
   if (platform === 'linux') {
@@ -473,7 +474,7 @@ export function readProcs({ sh = spawnRunner, uid = process.getuid?.(), platform
   } else {
     const lsofLocale = platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8';
     const r = sh('lsof', ['-a', '-p', busy.map(p => p.pid).join(','), '-d', 'cwd', '-Fpn'], { env: { LC_ALL: lsofLocale } });
-    if (r.code !== 0 && r.stderr.trim()) {
+    if (!partial && r.code !== 0 && r.stderr.trim()) {
       return { value: null, reason: `lsof: ${r.stderr.trim().split('\n').filter(Boolean).pop()}` };
     }
     let pid = null;
@@ -482,7 +483,7 @@ export function readProcs({ sh = spawnRunner, uid = process.getuid?.(), platform
       else if (line[0] === 'n' && byPid.has(pid)) byPid.get(pid).cwd = decodeLsofPath(line.slice(1));
     }
     const missing = busy.filter(p => !p.cwd).map(p => p.pid);
-    if (missing.length) return { value: null, reason: `lsof: no cwd for ${missing.join(',')}` };
+    if (!partial && missing.length) return { value: null, reason: `lsof: no cwd for ${missing.join(',')}` };
   }
   return procs;
 }
@@ -537,7 +538,7 @@ async function askLine(question) {
   try { return await new Promise(res => rl.question(question, res)); } finally { rl.close(); }
 }
 
-const USAGE = 'usage: orbit load check [--mem-gb <n>] [--cpu <cores>] [--json] | orbit load forecast [--horizon <minutes>] [--json] | orbit load salvage [--json | --ask | --kill <pid>...] | orbit load run [--priority program|side] [--wait <minutes>] -- <command>';
+const USAGE = 'usage: orbit load check [--mem-gb <n>] [--cpu <cores>] [--json] | orbit load forecast [--horizon <minutes>] [--json] | orbit load strays [--json] | orbit load salvage [--json | --ask | --kill <pid>...] | orbit load run [--priority program|side] [--wait <minutes>] -- <command>';
 async function salvage(args, { procs, kill, ask, out, usage }) {
   const [flag, ...rest] = args;
   if (flag === '--kill') {
@@ -572,12 +573,19 @@ function releaseOnSignal() {
 }
 
 export async function main(argv, { read = readLoad, thresholds = thresholdsFrom(CHAIN.headroom), out = s => process.stdout.write(s), err = s => process.stderr.write(s),
-  procs = readProcs, kill = salvageKill, ask = askLine, state = readLoadState, history = readHistory,
+  strays = () => readStrays({ procs: () => readProcs({ minCpu: 0, minAge: STRAY_AGE_S, partial: true }) }), procs = readProcs, kill = salvageKill, ask = askLine, state = readLoadState, history = readHistory,
   record = appendSample, forecasts = record === appendSample ? { read: readForecast, write: writeForecast } : null, processLoads = readProcessLoads, now = Date.now, maintenance = gitMaintenanceWarning, fseventsd = fseventsdWarning } = {}) {
   const args = [...argv], mode = args.shift();
   let memGb = null, cpu = null, json = false, width = 80, rowFile = null, hint = 'preview', horizonMin = 60;
   const seen = new Set();
   const usage = () => { err(`${USAGE}\n`); return 2; };
+  if (mode === '--help' && !args.length) { out(`${USAGE}\n`); return 0; }
+  if (mode === 'strays') {
+    if (args.length && !(args.length === 1 && args[0] === '--json')) return usage();
+    const report = await strays();
+    out(args.length ? `${JSON.stringify(report, null, 2)}\n` : straysText(report));
+    return 0;
+  }
   if (mode === 'run') { const options = parseLoadRun(args); return options ? runLoadCommand(options) : usage(); }
   if (mode === 'salvage') return salvage(args, { procs, kill, ask, out, usage });
   if (!['check', '--pane', 'forecast'].includes(mode)) return usage();
@@ -661,6 +669,12 @@ export async function main(argv, { read = readLoad, thresholds = thresholdsFrom(
     return 0;
   }
   const result = checkLoad(reading, { memGb, cpu }, thresholds);
+  if (result.refusals.some(r => r.resource === 'memory')) {
+    try {
+      const report = await strays();
+      if (report.count) result.strays = report;
+    } catch { /* Diagnostics never change the capacity verdict. */ }
+  }
   // Advisory warnings: each raises a normal or unknown level to warn, naming itself, and never refuses.
   for (const warning of [maintenance(), fseventsd()]) {
     if (!warning) continue;
@@ -673,6 +687,7 @@ export async function main(argv, { read = readLoad, thresholds = thresholdsFrom(
     for (const r of result.refusals) out(`  refuse ${r.resource}: ${r.reason}\n`);
     for (const r of result.unreadable) out(`  unknown ${r.resource}: ${r.reason}\n`);
     for (const w of result.load.warn.filter(w => w.code !== 'headroom-unknown')) out(`  warn ${w.detail}\n`);
+    if (result.strays) out(`  ${result.strays.count} strays hold ${(result.strays.memory_bytes / 1024 ** 3).toFixed(2)} GB measured${result.strays.memory_unknown ? ` (${result.strays.memory_unknown} footprints unknown)` : ''}; orbit load strays lists them.\n`);
     if (result.refusals.length) out('Wait and re-check, or reduce the work and run serially.\n');
   }
   return result.refusals.length ? 1 : 0;

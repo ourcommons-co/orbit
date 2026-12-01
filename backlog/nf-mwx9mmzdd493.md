@@ -2,7 +2,7 @@
 id: NF-MWX9MMZDD493
 title: "Name aged stray processes in orbit load: idle orphans of deleted folders, forgotten containers and debug browsers"
 type: NF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,6 +13,7 @@ created: 2026-11-26
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "tests/ops-load.test.mjs has the test 'strays: aged idle processes nothing owns are named, live work never is': over a hand-built process table and injected readers, `orbit load strays --json` lists (a) a process at 0% CPU, older than the age floor, whose working folder no longer exists, (b) a browser started with --remote-debugging-port whose --user-data-dir is under an agent job folder and older than the floor, (c) a container runtime's virtual machine that is up with no container running, and (d) a container older than the floor that no live session's process tree started; each row gives pid or name, age, and memory from a reader that counts compressed pages. It lists none of: this process's ancestors, a process in a live folder, a session's own children, anything younger than the floor."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "tests/ops-load.test.mjs has the test 'a refused load check says what strays hold': when `orbit load check --mem-gb <n>` refuses for memory and strays exist, its output adds one line with their count and total memory and points at `orbit load strays`; when it fits, or no reader could run (no container runtime installed, a failed process read), it adds nothing and its exit code is what it was. `orbit load strays` ends no process and offers no kill."
     check:
@@ -27,6 +29,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md, in the LOAD section beside salvage, says what `orbit load strays` lists, the age floor, that it only reports, and that memory is read with compressed pages counted; `orbit load --help` lists the command."
     check:
@@ -55,6 +58,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a23155-2578-7f43-a9a0-ba2b3811a685, usage: { input: 79531, cache_read: 2241280, output: 16837 }, context_pct: 21.5 }
 ---
 
 Minted by BF-MWX7469EX092 (docs/research/harness-memory.md, finding F7). `orbit load check` refuses lanes for lack of
@@ -98,3 +102,7 @@ Killing or stopping anything. The KEEP AWAKE toggle (EN-MWX9MND75W7H). The tests
 tests/ops-load.test.mjs, in the style of 'salvagePlan offers only busy processes in deleted folders, never this
 process tree, and names the busiest live ones': a pure planner over a hand-built table and injected readers. The
 failure modes: a container CLI that is missing or times out, and a process whose folder cannot be read.
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): use local Docker inspection with live PID labels, bind mounts and Compose working folders as container ownership evidence, and leave unavailable container footprints unknown. Why: Docker does not retain launcher ancestry and its stats are not a compressed-page footprint, so this keeps the report read-only and honest about observable evidence. Alternatives: treat Docker stats or RSS as footprint (rejected: compressed pages would be omitted); require a new persistent container-launch registry (rejected: changes launch contracts beyond this diagnostic task).
