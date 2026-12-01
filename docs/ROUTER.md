@@ -50,8 +50,8 @@ across `small`, `ordinary`, `complex` and `consequential` (with `google-sub` sub
 paid `google` profiles); `extraction` has none. A decision for one launches through the chooser's "Let Orbit decide",
 `orbit dispatch --headless --provider auto` or `orbit drain --provider auto` (the headless dispatch with
 `--router-harness`) only where yolo's flag is given; otherwise it cannot apply and the fixed harness runs.
-A dispatch pinned to another harness never moves to it (`site-harness`), and a BATCH plan selects it with `engine.provider: antigravity`. Each recovers onto a stronger profile (`hydrogen-low` to `sol-medium`
-or `fable-medium`, the other tiers to `neon-xhigh`, `astra-high` or `opus-high`). Their only permission is `unrestricted-write`: one unattended turn
+A dispatch pinned to another harness never moves to it (`site-harness`), and a BATCH plan selects it with `engine.provider: antigravity`. Each recovers off Google, onto `opus-high` and then
+`astra-high` ("Preference order and trust" below). Their only permission is `unrestricted-write`: one unattended turn
 with every tool call approved, so they need yolo, and workspace-only, read-only and child assignments exclude them.
 On the pinned build the scoped file rule denied a sibling edit, but the terminal could still write outside the
 worktree. [Workspace qualification results](PROVIDERS.md#antigravity-workspace-mode)
@@ -68,6 +68,54 @@ before a worktree is cut, each refusal names its setup command, and there is no 
 reports tokens and never dollars: the monitor prices them at Google's list rates (chain/prices.json) and settles the
 reservation at that estimate, or keeps it when usage is unknown. `orbit router report` lists the launch with provider
 `google` (or `google-sub`) and reason `profile-pinned`.
+
+### Preference order and trust
+
+`PREFERENCES` and `RECOVERY` in `lib/router/profiles.mjs` are the policy's order. Selection takes the first profile
+of the work's class that is eligible; a profile the activation leaves out, or one that is not ready, is passed over.
+
+| Class | Order |
+|---|---|
+| `extraction` | `flash-none`, `fable-low`, `sol-low` |
+| `small` | `hydrogen-sub-low`, `hydrogen-low`, `beam-low`, `flash-low`, `sol-low` |
+| `ordinary` | `hydrogen-sub-xhigh`, `carbon-sub-medium`, `hydrogen-xhigh`, `carbon-medium`, `sol-medium`, `opus-high`, `fable-medium`, `pro-high` |
+| `complex` | `neon-sub-xhigh`, `opus-high`, `neon-xhigh`, `neon-sub-high`, `neon-high`, `sol-high`, `astra-high` |
+| `consequential` | `opus-high`, `neon-sub-xhigh`, `astra-high`, `neon-xhigh` |
+
+Claude Opus leads consequential work and outranks `astra-high` and `sol-high` on complex work and `fable-medium` on
+ordinary work (operator decision, 2026-12-01; [BF-MX4KRPE43MX2](../backlog/bf-mx4krpe43mx2.md)). Recovery after a
+verified failure escalates to another provider first:
+
+| Failed profile | Successors, in order |
+|---|---|
+| `sol-medium`, `sol-high` | `opus-high`, `neon-sub-xhigh`, `astra-high` |
+| `astra-high` | `opus-high`, `neon-sub-xhigh` |
+| `opus-high` | `neon-sub-xhigh`, `astra-high` |
+| every Gemini profile (`hydrogen-*`, `carbon-*`, `neon-*`) | `opus-high`, `astra-high` |
+| `fable-medium` | `opus-high`, `astra-high` |
+| `pro-high` | `astra-high`, `opus-high` |
+| `sol-low` | `sol-high`, `opus-high` |
+| `fable-low` | `sol-medium`, `opus-high` |
+| `flash-none`, `flash-low`, `beam-low` | `sol-medium`, `fable-medium` |
+
+An activation **trusts** seven profiles with high-consequence work: `sol-medium`, `sol-high`, `astra-high`,
+`fable-medium`, `opus-high` and, where the activation holds them, `neon-sub-xhigh` and `neon-xhigh`. Each is an
+incumbent, its qualification covers `high`, and it has a fallback record; every other activated profile is qualified
+for `low` only (`consequence-not-covered` on anything else). `neon-sub-xhigh` and `neon-xhigh` are one harness and
+model on two providers, so one incumbent row and one fallback row cover both, and an activation that leaves a Google
+provider out trusts nothing of it.
+
+Both the trusted grants and the recovery ladders are **frozen into the activation record** when it is written. A
+recovery uses the successors the record and the current table both name, in the record's order, and the record lists
+only successors the activation holds. So a change to either table reaches a project when the operator runs
+`orbit router activate` again; until then the record's own grants and ladders apply.
+
+Work is `reversible`, and so can need only `low` coverage, when its launch has a declared write scope in a git
+worktree of its own and either asks for sandboxed permissions (`workspace-write`, `read-only`) or is declared `low`
+consequence and asks for nothing beyond yolo's `unrestricted-write`. Yolo dispatches with `unrestricted-write`, so
+without the second case every yolo task needed `high` coverage and no low-qualified profile was ever eligible for
+the low-consequence work it is there for. An undeclared or `high` consequence, no worktree, no declared scope or any
+other permission keeps reversibility unknown.
 
 The activation preview is read-only:
 
@@ -836,6 +884,14 @@ Claude, Codex and Beam (Mirror) rows, `orbit dispatch --headless --provider <h>`
 like BATCH and bare wrappers it asks with `--harness <h>`, and a decision for another harness refuses the launch
 (`site-harness`). BACKLOG's "Let Orbit decide", `orbit dispatch --headless --provider auto` and `orbit drain --provider auto` (`dispatch_headless.mjs launch --router-harness`) launch the
 decision's harness when automatic can apply it, falling back to Codex when no decision can be built.
+The harness is not known until that launch has routed, so the dispatch prepares for all of them
+([BF-MX4KRPE43MX2](../backlog/bf-mx4krpe43mx2.md)). It reserves the worktree as a launch (`orbit:launch=<ms>`), the
+one reservation the Claude, Codex and Antigravity SessionStart claims all take; a named provider keeps its own lasting
+lock (`orbit:session=<tool>:<ms>`), which only that provider's session claims. Mirror runs no hook, so a launch routed
+to Mirror re-keys the reservation to `orbit:session=mirror:<ms>` and releases it if it then fails to start. It
+renders the task brief once per harness and passes the others as `--brief-for <harness>=<file>`: the session is sent
+the form of the harness that runs (`CLAUDE.md` or `AGENTS.md`, launched inside its worktree or not, Antigravity's and
+Mirror's one-turn guidance, its run-inbox delivery), and all forms are kept in the run folder's `briefs.json`.
 When a routed interactive wrapper returns, it looks up the native transcript or rollout for that launch.
 A fresh Claude session gets the launch UUID as its session ID. A named resume can use its explicit session ID.
 For a session whose ID the harness selects,
@@ -884,9 +940,17 @@ harness as its surface. `fixed` and `shadow` never read the store.
   an activated Mirror build that changed or cannot be observed (`build-unqualified`), a Mirror or agy whose
   `--version` did not answer within 15 s (`build-timeout`: the first run after an upgrade is slow while macOS checks
   the new binary, so every build probe shares that bound, `VERSION_TIMEOUT_MS`; a Codex or Claude timeout runs fixed
-  and says so), a Mirror assignment outside the pinned adapter contract, a writable Codex worker without
+  and says so), a pinned Gemini profile whose agy is not the activated build, a Mirror assignment outside the pinned adapter contract, a writable Codex worker without
   `router.workerHome`, or Codex effort `ultra`. BATCH stops
   the unit; the interactive wrapper starts nothing (any other resolver failure there runs the fixed command).
+- **An unverifiable agy runs fixed under "Let Orbit decide".** There the site's fixed configuration is on another
+  harness (Codex), so a Gemini route whose agy drifted from the activated build, cannot be observed, did not answer
+  `--version`, or is not the release the adapter was checked on (`build-unqualified`, `build-timeout`,
+  `antigravity-build-unqualified`) runs that configuration, with the reason ending "Running fixed", and reserves no
+  Gemini spend. A pinned `--provider antigravity --profile <id>` has no other configuration and still refuses, as
+  Mirror does on both paths. The automatic upgrade probe (`autoProbeUpdates`, `lib/router/check-upgrades.mjs`) does
+  not cover agy: the adapter runs one checked release, so a newer build has no qualification to earn until the
+  adapter itself moves.
 - **A malformed decision names `decision-unreadable` on stderr.** Fixed never reads it; shadow reports it and
   launches the fixed configuration. In automatic, BATCH and headless stop, while the interactive wrapper reports
   the error and runs fixed. BATCH distinguishes a resolver failure (exit 2) from a routing refusal (exit 3) in its
@@ -1176,6 +1240,14 @@ orbit router grant withdraw <kind> <id> --reference <why>
 G5 exception covers two worker attempts in total for the same artifact. `lib/router/attempts.mjs` checks that
 the predecessor has stopped, CI is settled and a configured successor is eligible within the original grant.
 Missing or withdrawn authority holds the retry.
+
+A headless recovery runs as its first attempt was dispatched. A pinned harness recovers within itself. Under "Let
+Orbit decide" the monitor asks the Router again from the harness and flags the dispatch was given (`run.json`'s
+`requested` and `requested_flags`), not from the harness the first attempt was routed to, so the successor may run on
+another harness (a Gemini attempt escalating to `opus-high` starts Claude) and is sent that harness's brief. Before it
+starts, the monitor hands the worktree on: the ended attempt's own lock (its ended process's session lock, its own
+pid-less conversation lock, or an unclaimed reservation) becomes a launch reservation the successor claims. A lock
+that is anyone else's stops the recovery with `recovery stopped` in the run's `stderr.log`, and starts nothing.
 
 `lib/router/recovery.mjs` implements the general R09 and R10 contract. Qualifying a broader cascade through E5
 still requires G1–G4 and the design baseline's

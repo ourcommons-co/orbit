@@ -2559,7 +2559,10 @@ _task_existing() {
 # _task_headless <id> <claude|codex|mirror|antigravity> [note file] [--outside-program] [decide] [profile]: orbit dispatch <id> --headless
 # (bin/orbit). The provider is the harness that runs, pinned: under automatic routing the Router chooses a model within
 # it and never another harness. `decide` is the chooser's "Let Orbit decide": the Router may choose the harness, and the
-# provider only runs when no decision can be applied. The dispatched line names what the launch recorded. Ops' dispatch with
+# provider only runs when no decision can be applied. The harness is then unknown until the launch has routed, so the
+# worktree is reserved as a launch (orbit:launch=<ms>, which the Claude, Codex and Antigravity SessionStart claims take;
+# the launch re-keys it for Mirror) and the brief is rendered once per harness, the launch sending the form of the one
+# that runs (BF-MX4KRPE43MX2). The dispatched line names what the launch recorded. Ops' dispatch with
 # no terminal: the main checkout pulled, the same double-dispatch guard (a task a live agent holds, or a closed, blocked
 # or stranded one, is refused, with exit 1), the work continued where it already is, else a worktree cut on the
 # task's branch under .claude/worktrees for any provider, then npm ci there when it has a lockfile and no current
@@ -2570,8 +2573,8 @@ _task_existing() {
 # the key, the usage notice) is checked first, before anything is cut or reserved; a missing piece refuses and never
 # starts another provider. Antigravity runs only a pinned Gemini profile (profile-ready checks it before anything is cut).
 _task_headless() {
-  local id=$1 engine=$2 note=$3 outside_program=$4 decide=$5 profile=$6 c act why where ewt='' ebr='' dir brief rows fresh='' inside='' made='' why_not out line launched=''
-  local -a f
+  local id=$1 engine=$2 note=$3 outside_program=$4 decide=$5 profile=$6 c act why where ewt='' ebr='' dir brief rows fresh='' made='' why_not out line launched='' forms='' h form
+  local -a f hold brief_args
   [[ $engine == (claude|codex|mirror|antigravity) ]] || { print -u2 'orbit dispatch: --provider must be claude, codex, mirror or antigravity'; return 2; }
   [[ $engine == antigravity && -z $profile ]] && { print -u2 'orbit dispatch: --provider antigravity needs --profile (e.g. neon-xhigh, neon-sub-xhigh, carbon-medium, hydrogen-low)'; return 2; }
   [[ -z $note || -r $note ]] || { print -u2 -r -- "orbit dispatch: cannot read the note $note"; return 2; }
@@ -2613,29 +2616,52 @@ _task_headless() {
     dir=$(_bg_wt "$ebr") || { print -u2 "could not create a worktree for $id"; return 1; }
     [[ -n $made ]] && made+=$'\t'$(git -C "$dir" rev-parse HEAD)
   fi
-  [[ $engine == (claude|mirror|antigravity) ]] && inside=1   # started in dir, so already isolated there
   _agent_guard "$engine" "$dir" >&2 || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
-  brief=$(_task_brief "$rows" "$id" "$engine" "$ORBIT_MAIN" "$ebr" "$dir" "$fresh" "$inside" headless) || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
-  [[ -n $note ]] && brief+=$'\n\n## Note from the operator\n'$(<"$note")
+  brief=$(_task_headless_brief "$rows" "$id" "$engine" "$ebr" "$dir" "$fresh" "$note") || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
+  # "Let Orbit decide": the brief in the form of every other harness the Router may choose. The launch reads these
+  # before it returns and keeps them with the run, so the folder goes when the launch has answered.
+  if [[ -n $decide ]]; then
+    forms=$(mktemp -d "${TMPDIR:-/tmp}/ops-briefs.XXXXXX") || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
+    for h in claude codex mirror antigravity; do
+      [[ $h == $engine ]] && continue
+      form=$(_task_headless_brief "$rows" "$id" "$h" "$ebr" "$dir" "$fresh" "$note") || { rm -rf "$forms"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
+      print -r -- "$form" > "$forms/$h.md" || { rm -rf "$forms"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
+      brief_args+=(--brief-for "$h=$forms/$h.md")
+    done
+  fi
   _task_pack "$rows" "$id" "$dir"   # no harness: dispatch_headless.mjs records the delivery once routing has settled it
   # npm ci deletes node_modules and writes it again: hundreds of thousands of file events. A worktree whose install
   # is current (npm's own record, node_modules/.package-lock.json, no older than package-lock.json: a continued
   # worktree, or one the project's newWorktree command installed) keeps it.
   if [[ -f $dir/package-lock.json ]] && { [[ ! -f $dir/node_modules/.package-lock.json ]] || [[ $dir/package-lock.json -nt $dir/node_modules/.package-lock.json ]]; }; then
-    (cd "$dir" && npm ci --prefer-offline --no-audit --no-fund) >&2 || { print -u2 -r -- "not dispatched: $id (npm ci failed in ${dir/#$HOME/~})"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
+    (cd "$dir" && npm ci --prefer-offline --no-audit --no-fund) >&2 || { print -u2 -r -- "not dispatched: $id (npm ci failed in ${dir/#$HOME/~})"; [[ -n $forms ]] && rm -rf "$forms"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
   fi
   local -a yolo profile_args; yolo=(${(f)"$(_yolo_flags "$engine" "$dir")"})
   [[ -n $profile ]] && profile_args=(--profile "$profile")
-  # Codex, Mirror and Antigravity run no claim hook, so their reservation is the lasting lock (orbit:session=<tool>:<ms>).
-  _wt_take "$dir" ${${(M)engine:#codex}:+--codex} ${${(M)engine:#mirror}:+--mirror} ${${(M)engine:#antigravity}:+--antigravity} || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
+  # A pinned Codex, Mirror or Antigravity is reserved under its own lasting lock (orbit:session=<tool>:<ms>): Mirror runs
+  # no claim hook, and the other two claim only their own provider's reservation or a launch's. Under `decide` the
+  # harness is not known yet, and a Codex lock is one no Claude or Antigravity session can claim: reserve as a launch.
+  [[ -z $decide ]] && hold=(${${(M)engine:#codex}:+--codex} ${${(M)engine:#mirror}:+--mirror} ${${(M)engine:#antigravity}:+--antigravity})
+  _wt_take "$dir" "${hold[@]}" || { [[ -n $forms ]] && rm -rf "$forms"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
   _wt_auto_trigger
-  out=$(print -r -- "$brief" | node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$OPS_DIR/dispatch_headless.mjs" launch --task "$id" --provider "$engine" --dir "$dir" ${decide:+--router-harness} "${profile_args[@]}" -- "${yolo[@]}") ||
-    { _wt_untake "$dir"; print -u2 -r -- "not dispatched: $id (the headless launch failed; ${dir/#$HOME/~} released, so you can retry at once)"; return 1; }
+  out=$(print -r -- "$brief" | node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$OPS_DIR/dispatch_headless.mjs" launch --task "$id" --provider "$engine" --dir "$dir" ${decide:+--router-harness} "${brief_args[@]}" "${profile_args[@]}" -- "${yolo[@]}") ||
+    { [[ -n $forms ]] && rm -rf "$forms"; _wt_untake "$dir"; print -u2 -r -- "not dispatched: $id (the headless launch failed; ${dir/#$HOME/~} released, so you can retry at once)"; return 1; }
+  [[ -n $forms ]] && rm -rf "$forms"
   # launched= is what run.json says started, which under "Let Orbit decide" may not be the provider asked for.
   for line in "${(@f)out}"; do
     if [[ $line == launched=* ]]; then launched=${line#launched=}; else print -r -- "$line"; fi
   done
   print -r -- "dispatched $id headless${launched:+ to $launched} in ${dir/#$HOME/~}: orbit dispatch status"
+}
+
+# _task_headless_brief <rows> <id> <harness> <branch> <dir> <fresh> [note file]: the headless task brief in <harness>'s
+# form, the operator's note appended. Claude, Mirror and Antigravity are told they were launched inside the worktree.
+_task_headless_brief() {
+  local rows=$1 id=$2 harness=$3 branch=$4 dir=$5 fresh=$6 note=$7 inside='' brief
+  [[ $harness == (claude|mirror|antigravity) ]] && inside=1   # started in dir, so already isolated there
+  brief=$(_task_brief "$rows" "$id" "$harness" "$ORBIT_MAIN" "$branch" "$dir" "$fresh" "$inside" headless) || return 1
+  [[ -n $note ]] && brief+=$'\n\n## Note from the operator\n'$(<"$note")
+  print -r -- "$brief"
 }
 
 # _agent_tab <claude|codex> <dir> <title> <command>: open a Ghostty tab in dir that runs <command>

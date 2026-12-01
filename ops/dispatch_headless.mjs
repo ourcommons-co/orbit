@@ -3,7 +3,7 @@
 // shell half (_task_headless in agents.zsh) does what Ops' dispatch does first: the guard, the main checkout's pull,
 // the task worktree and its brief. This starts the session and reads it back.
 //
-//   <brief> | node dispatch_headless.mjs launch --task <id> --provider claude|codex|mirror|antigravity --dir <worktree> [--router-harness] [--profile <id>] [--state <dir>] [-- flags...]
+//   <brief> | node dispatch_headless.mjs launch --task <id> --provider claude|codex|mirror|antigravity --dir <worktree> [--router-harness] [--brief-for <harness>=<file>]... [--profile <id>] [--state <dir>] [-- flags...]
 //       start `claude -p`, `codex exec` or one unattended `mirror exec` turn in <worktree>, detached in a session of
 //       its own (so the caller's shell ending kills nothing), under a monitor that logs it to <state>/dispatch/<run>/:
 //       brief.md, run.json, events.jsonl (the provider's event stream; Mirror prints none), stderr.log, final.md (its
@@ -15,6 +15,13 @@
 //       decision may choose the harness, and --provider is only what runs when no decision can be applied. run.json's
 //       `requested` ({ harness, pinned }) is what was asked for; `launched` ({ harness, model, effort, model_provider })
 //       is what started, a null model or effort being the harness's own default.
+//       Under --router-harness the harness is not known until the launch has routed (BF-MX4KRPE43MX2), so the caller
+//       gives the brief once per harness the Router may choose: stdin is --provider's own form and each --brief-for
+//       names another's. The session gets the form of the harness that runs; all of them are kept in briefs.json, and
+//       the flags the launch was given in run.json's requested_flags, for a recovery that runs on another harness. The
+//       caller's worktree reservation is then a launch reservation (orbit:launch=<ms>), which the Claude, Codex and
+//       Antigravity SessionStart claims take; Mirror runs no hook, so a launch routed to Mirror re-keys it to the
+//       lasting orbit:session=mirror:<ms> and releases that lock if it then fails to start.
 //       run.json's inbox_delivery says how its notices reach it (lib/inbox.mjs): hook, prose or none.
 //       A pack the shell wrote to <worktree>/.orbit/pack.md is recorded as run.json's pack_delivery and in the state
 //       folder's pack-delivery.jsonl (lib/pack-delivery.mjs), and starts Mirror's one turn.
@@ -60,6 +67,8 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeAtomic } from '../plugin/lib/state.mjs';
+import { mainCheckout } from '../plugin/lib/config.mjs';
+import { ended, listTrees, owner, release, reserve, treeAt } from '../plugin/lib/worktree-owner.mjs';
 import { VERSION_TIMEOUT_MS, versionTimedOut, versionTimeoutDetail } from '../lib/harness-version.mjs';
 import { MirrorAdapterError, consentStatus, launch as launchMirror, launchPlan, preflight, readSessionActivitySync } from '../lib/mirror-adapter.mjs';
 import { AntigravityAdapterError, launch as launchAntigravity, launchPlan as antigravityPlan, workerHomeProblem } from '../lib/antigravity-adapter.mjs';
@@ -339,14 +348,68 @@ export function pinnedProfileReady({ dir, provider, profile, env = process.env, 
   return { context, activation, decision, gates, result };
 }
 
+/** The briefs a launch was given, by harness: each a nonempty text for a harness this launcher starts. */
+function briefForms(briefs) {
+  for (const [harness, text] of Object.entries(briefs)) {
+    if (!PROVIDERS.includes(harness)) throw new Error(`--brief-for takes <harness>=<file> for claude, codex, mirror or antigravity, not ${harness}`);
+    if (typeof text !== 'string' || !text.trim()) throw new Error(`the ${harness} brief is empty`);
+  }
+  return briefs;
+}
+
+/** The linked worktree `dir` is, with who holds it (plugin/lib/worktree-owner.mjs owner); null in a main checkout or outside a repository. */
+function worktreeHold(dir) {
+  const main = mainCheckout(dir), tree = main ? treeAt(listTrees(main), dir) : null;
+  return tree && !tree.main ? { tree, held: owner(tree) } : null;
+}
+
+/**
+ * Re-key the caller's launch reservation to Mirror's lasting lock (orbit:session=mirror:<ms>): Mirror runs no claim
+ * hook, so a launch reservation would lapse with Mirror still at work. Returns the reason written, for the launch to
+ * release if it then fails; null when `dir` holds no launch reservation (a pinned Mirror dispatch reserved its own).
+ */
+function holdForMirror(dir) {
+  if (worktreeHold(dir)?.held.kind !== 'launch') return null;
+  const r = reserve(dir, { takeover: true, mirror: true });
+  if (!r.ok) throw new Error(`Mirror cannot hold its worktree: ${r.message}`);
+  return r.reason;
+}
+
+const PROVIDER_RESERVE = /^(codex|mirror|antigravity):\d+$/;
+
+/**
+ * Before a "Let Orbit decide" recovery starts its successor: put the worktree back under a launch reservation, which
+ * the SessionStart claim of whichever harness the Router names next takes. The lock there is the ended attempt's: a
+ * session lock whose process has ended, the pid-less lock of its own conversation (Antigravity claims without a pid
+ * and releases nothing), or a reservation nobody claimed. No other harness's session claims any of those, and a
+ * successor in a worktree it cannot claim is refused every edit. A foreign lock, a live process's, or a pid-less lock
+ * that is not this run's is someone else's: the recovery stops. `session` is the session the monitor saw end.
+ */
+function handOver(dir, session) {
+  const hold = worktreeHold(dir);
+  if (!hold) return;
+  const { tree, held } = hold;
+  const own = held.kind === 'unlocked' || held.kind === 'launch'
+    || (held.kind === 'session' && (held.pid !== null ? ended(held.pid) : held.id === session || PROVIDER_RESERVE.test(held.id)));
+  if (!own) {
+    const who = held.kind === 'session' ? `session ${held.id}` : `a lock that is not Orbit's to hand on (${held.reason})`;
+    throw new Error(`${tree.path} is held by ${who}, not by the attempt that ended: no successor could claim it`);
+  }
+  const r = reserve(dir, { takeover: true });
+  if (!r.ok) throw new Error(r.message);
+}
+
 /** launch: write the run folder, start the monitor in a session of its own, record its pid. */
 export function launch(...args) {
   const release = acquireActivation({ home: args[0]?.env?.HOME, env: args[0]?.env });
   try { return launchActivated(...args); } finally { release(); }
 }
 
-function launchActivated({ task, provider, dir, brief, flags = [], route = null, decision = null, gates = null, decisionFile = null, gatesFile = null, routerHarness = false, profile = null, root, env = process.env, now, say = line => process.stderr.write(`dispatch: ${line}\n`) }) {
+function launchActivated({ task, provider, dir, brief, briefs = null, flags = [], route = null, decision = null, gates = null, decisionFile = null, gatesFile = null, routerHarness = false, profile = null, root, env = process.env, now, say = line => process.stderr.write(`dispatch: ${line}\n`) }) {
   if (!PROVIDERS.includes(provider)) throw new Error(`--provider must be claude, codex, mirror or antigravity, not ${provider}`);
+  // The brief in each harness's own form, when the caller gave more than --provider's: what was asked for keeps stdin.
+  const forms = briefs ? briefForms({ ...briefs, [provider]: briefs[provider] ?? brief }) : null;
+  const requestedFlags = [...flags];
   if (provider === 'antigravity' && !profile) throw new Error(`Antigravity runs only a pinned Gemini profile: give --profile ${GEMINI_PROFILES.join('|')}`);
   if (!task || !dir || !existsSync(dir)) throw new Error('launch needs --task and an existing --dir');
   const context = launchContext(dir);
@@ -362,7 +425,7 @@ function launchActivated({ task, provider, dir, brief, flags = [], route = null,
   now ??= new Date();
   const activation = context.config.router?.policy ? readActivation(context.main, { env, now: +now }) : null;
   const fixed = { harness: provider, model: modelIndex >= 0 ? flags[modelIndex + 1] ?? null : flags.find(f => f.startsWith('--model='))?.slice(8) ?? (provider === 'mirror' ? BEAM.model : null), effort: null };
-  let result = null, failure = null, id = null, paidReservation = null, monitorStarted = false, admission = null;
+  let result = null, failure = null, id = null, paidReservation = null, monitorStarted = false, admission = null, mirrorLock = null;
   const warnings = [], launchId = randomUUID();
   try {
     // A drain's launch (ORBIT_DRAIN_PLAN, its plan input): the plan is there before routing or the session reads it, and
@@ -435,7 +498,11 @@ function launchActivated({ task, provider, dir, brief, flags = [], route = null,
       try { requireProjectGuards({ harness: provider, cwd: dir, main: context.main, workerHome: route.workerHome, flags, env }); }
       catch (e) { failure = 'project-guards-unavailable'; throw new Error(`route refused: ${failure}: ${e.message}`); }
     }
-    // Routing has settled the harness, so this is the launch's pack delivery. Mirror's one turn starts with the pack.
+    // Routing has settled the harness: the session is briefed in that harness's form, and a Mirror the Router chose
+    // takes the lasting lock its pinned dispatch reserves, since no hook of Mirror's will claim the launch reservation.
+    if (forms?.[provider]) brief = forms[provider];
+    if (routerHarness && provider === 'mirror') mirrorLock = holdForMirror(dir);
+    // This is the launch's pack delivery. Mirror's one turn starts with the pack.
     const delivery = existsSync(join(dir, PACK_FILE)) ? PACK_DELIVERY[provider] : null;
     if (provider === 'mirror' || provider === 'antigravity') brief = prependPack(dir, brief);
     let mirror = null;
@@ -455,6 +522,7 @@ function launchActivated({ task, provider, dir, brief, flags = [], route = null,
     const runDir = join(root, id);
     mkdirSync(runDir, { recursive: true });
     writeFileSync(join(runDir, 'brief.md'), brief);
+    if (forms) writeAtomic(join(runDir, 'briefs.json'), `${JSON.stringify(forms)}\n`);
     // A routed Claude launch's guard reads its assignment from the run folder; revoking it is rewriting this file.
     if (route?.harness === 'claude') {
       route = { ...route, assignmentFile: join(runDir, 'assignment.json') };
@@ -482,7 +550,7 @@ function launchActivated({ task, provider, dir, brief, flags = [], route = null,
     // Claude's session id is chosen here, so `claude --resume <session>` can reopen the run; Codex names its own thread,
     // Mirror its own conversation (recorded once printed; its hosted provider, model and endpoint are named now)
     const launched = { harness: provider, model: route?.assignment.model ?? fixed.model, effort: route?.assignment.effort ?? null, model_provider: route?.assignment.provider ?? (provider === 'mirror' ? BEAM.provider : null) };
-    const run = { id, task, provider, requested, launched, worktree: resolve(dir), flags, child_caps: caps, session: provider === 'claude' ? randomUUID() : null, started: now.toISOString(), pid: null,
+    const run = { id, task, provider, requested, ...(routerHarness ? { requested_flags: requestedFlags } : {}), launched, worktree: resolve(dir), flags, child_caps: caps, session: provider === 'claude' ? randomUUID() : null, started: now.toISOString(), pid: null,
       ...(mirror ? { harness: 'mirror', model: route?.assignment.model ?? BEAM.model, model_provider: route?.assignment.provider ?? BEAM.provider, host: hostOf(route?.assignment.provider ?? BEAM.provider), record: join(mirror.dir, 'record.json') } : {}), ...(route ? { route } : {}), ...(delivery ? { pack_delivery: delivery } : {}), inbox_delivery: INBOX_DELIVERY[provider],
       ...(route && decision?.plan ? { stage: decision.plan } : {}),
       ...(paidReservation ? { paid_reservation: paidReservation } : {}),
@@ -502,6 +570,11 @@ function launchActivated({ task, provider, dir, brief, flags = [], route = null,
     return { id, pid: child.pid, log: runDir };
   } catch (e) {
     if (paidReservation && !monitorStarted) settlePaid(paidReservation, 0, { env });
+    // Nothing started: give back the lock this launch took, so the caller's retry finds the worktree free.
+    if (mirrorLock && !monitorStarted) {
+      const freed = release(dir, mirrorLock);
+      if (!freed.ok) say(`worktree lock kept: ${freed.message}`);
+    }
     if (!result?.refused) failure ??= 'launch-site-error';
     throw e;
   }
@@ -536,7 +609,7 @@ async function monitorMirror(runDir, run, brief, release) {
     // Publish the completed native record before the exit marker lets readers observe or tear down the run.
     patchRecord({ phase: outcome.session || run.session ? 'ended' : 'failed', pid: null, ended: new Date().toISOString(), exec: { state: outcome.state, failure: outcome.failure ?? null, exit: outcome.exit ?? null } });
     writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ ...identity, code: outcome.exit?.code ?? null, signal: outcome.exit?.signal ?? null, ended, state: outcome.state, session: outcome.session ?? run.session ?? null, failure: outcome.failure ?? null, cost_usd: null, ...(usage ? { usage: usage.tokens } : {}), ...extra })}\n`);
-    completeWorker(runDir, run, brief, { code: outcome.state === 'answered' ? 0 : 1, signal: outcome.exit?.signal, usage: usage?.tokens });
+    completeWorker(runDir, run, brief, { code: outcome.state === 'answered' ? 0 : 1, signal: outcome.exit?.signal, usage: usage?.tokens, session: outcome.session ?? run.session });
   };
   // The adapter's default: `mirror --no-update --api reflection --model Beam-1.0-501B-A23B --approval-mode <auto in yolo, else
   // approve> exec -`, the brief on stdin (docs/PROVIDERS.md, "Launch sites").
@@ -600,7 +673,7 @@ async function monitorAntigravity(runDir, run, brief, release) {
     writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ harness: 'antigravity', model, model_provider: provider, code: answered ? 0 : 1,
       signal: outcome.exit?.signal ?? null, process: outcome.exit ?? null, ended: at, state: outcome.state, session: outcome.session ?? null,
       failure: outcome.failure ?? null, cost_usd: cost, ...(tokens ? { usage: tokens } : {}) })}\n`);
-    completeWorker(runDir, run, brief, { code: answered ? 0 : 1, signal: outcome.exit?.signal, usage: tokens, paid_usd: paidUsd });
+    completeWorker(runDir, run, brief, { code: answered ? 0 : 1, signal: outcome.exit?.signal, usage: tokens, paid_usd: paidUsd, session: outcome.session });
   };
   let plan;
   try {
@@ -649,8 +722,8 @@ function endLaunch(runDir, run, usage, extra = {}) {
     message => writeFileSync(join(runDir, 'stderr.log'), `dispatch: ${message}\n`, { flag: 'a' }));
 }
 
-/** Both monitors publish exit before transferring the same artifact to a bounded successor. */
-function completeWorker(runDir, run, brief, { code, signal, usage = null, paid_usd = null, env = process.env }) {
+/** Both monitors publish exit before transferring the same artifact to a bounded successor. `session` is the session the monitor saw end. */
+function completeWorker(runDir, run, brief, { code, signal, usage = null, paid_usd = null, env = process.env, session = null }) {
   if (!run.recovery) return;
   try {
     const verified = verifyCompletion({ dir: run.worktree, acceptance: run.recovery.acceptance, env });
@@ -658,8 +731,17 @@ function completeWorker(runDir, run, brief, { code, signal, usage = null, paid_u
     completeAttempt({ ...run.recovery, ...verified, usage: { tokens: usage, paid_usd } });
     const state = readAttempts(run.recovery.main, run.recovery.artifact);
     if (!run.requested?.profile && state.attempts.length === 1 && verified.failure && verified.pending_ci === false) {
-      launch({ task: run.task, provider: run.provider, dir: run.worktree, flags: run.flags, routerHarness: run.requested?.pinned === false, root: resolve(runDir, '..'), env,
-        brief: `${brief}\n\nBounded recovery: the predecessor has stopped. Continue the existing branch and PR. Preserve its changes. This is the final worker attempt.\n${JSON.stringify(verified.diagnostics)}` });
+      const note = `\n\nBounded recovery: the predecessor has stopped. Continue the existing branch and PR. Preserve its changes. This is the final worker attempt.\n${JSON.stringify(verified.diagnostics)}`;
+      // "Let Orbit decide" recovers as it was dispatched: from the harness and flags that were asked for, with the
+      // Router naming the successor, which may run on another harness. The harness that ran is only where the first
+      // attempt was routed: relaunching it as --provider refused an Antigravity attempt for its missing --profile
+      // before the Router could escalate (BF-MX4KRPE43MX2). A pinned harness recovers within itself, as before.
+      const open = run.requested?.pinned === false;
+      const forms = open ? readJson(join(runDir, 'briefs.json')) : null;
+      if (open) handOver(run.worktree, session ?? run.session ?? null);
+      launch({ task: run.task, provider: open ? run.requested.harness : run.provider, dir: run.worktree, flags: open ? run.requested_flags ?? run.flags : run.flags,
+        routerHarness: open, root: resolve(runDir, '..'), env, brief: `${forms?.[run.requested.harness] ?? brief}${note}`,
+        ...(forms ? { briefs: Object.fromEntries(Object.entries(forms).map(([harness, text]) => [harness, `${text}${note}`])) } : {}) });
     }
   } catch (e) { writeFileSync(join(runDir, 'stderr.log'), `dispatch: recovery stopped: ${e.message}\n`, { flag: 'a' }); }
 }
@@ -720,7 +802,7 @@ function monitorActivated(runDir, release) {
     const final = (existsSync(last) ? readFileSync(last, 'utf8') : '').trim() || finalFromEvents(run.provider, events);
     writeAtomic(join(runDir, 'final.md'), `${final}\n`);
     writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ code, signal, ended })}\n`);
-    completeWorker(runDir, run, brief, { code, signal, usage: actuals?.usage, paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, env });
+    completeWorker(runDir, run, brief, { code, signal, usage: actuals?.usage, paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, env, session });
   };
   const strictMcp = Boolean(process.env.ORBIT_DRAIN_ID && process.env.ORBIT_ALLOW_MCP !== '1');
   const argv = providerArgs(run.provider, { brief, runDir, flags: run.flags ?? [], childArgs: run.child_caps?.args ?? [], route: run.route ?? null, strictMcp, ...(run.session ? { session: run.session } : {}) });
@@ -752,7 +834,15 @@ async function main(argv) {
   }
   if (cmd === 'launch') {
     const decisionFile = opt('--router-decision') ?? process.env.ORBIT_ROUTER_DECISION, gatesFile = opt('--router-gates') ?? process.env.ORBIT_ROUTER_GATES;
-    const r = launch({ task: opt('--task'), provider: opt('--provider'), profile: opt('--profile'), dir: opt('--dir'), brief: readFileSync(0, 'utf8'), flags, decisionFile, gatesFile, routerHarness: args.includes('--router-harness'), root: dispatchDir({ state: opt('--state') }) });
+    // --brief-for <harness>=<file>, once per harness the Router may choose in place of --provider.
+    const briefs = {};
+    for (let i = args.indexOf('--brief-for'); i !== -1; i = args.indexOf('--brief-for', i + 1)) {
+      const [, harness, file] = /^([a-z]+)=(.+)$/.exec(args[i + 1] ?? '') ?? []; // safety-allow: regular-expression match, no child process
+      if (!PROVIDERS.includes(harness)) throw new Error(`--brief-for takes <harness>=<file> for claude, codex, mirror or antigravity, not ${harness ?? args[i + 1] ?? 'nothing'}`);
+      try { briefs[harness] = readFileSync(file, 'utf8'); } catch (e) { throw new Error(`cannot read the ${harness} brief ${file}: ${e.message}`, { cause: e }); }
+      if (!briefs[harness].trim()) throw new Error(`the ${harness} brief ${file} is empty`);
+    }
+    const r = launch({ task: opt('--task'), provider: opt('--provider'), profile: opt('--profile'), dir: opt('--dir'), brief: readFileSync(0, 'utf8'), ...(Object.keys(briefs).length ? { briefs } : {}), flags, decisionFile, gatesFile, routerHarness: args.includes('--router-harness'), root: dispatchDir({ state: opt('--state') }) });
     console.log(`run=${r.id} pid=${r.pid} log=${r.log}`);
     // What started, from the launch record: the shell's dispatched line names this, never the requested --provider.
     const launched = launchedText(readJson(join(r.log, 'run.json')));
@@ -774,7 +864,7 @@ async function main(argv) {
     console.log(args.includes('--json') ? JSON.stringify(!rows.length && why ? { unavailable: why, runs: [] } : rows, null, 2) : statusText(runs, Date.now(), lanes));
     return;
   }
-  process.stderr.write('usage: dispatch_headless.mjs launch --task <id> --provider claude|codex|mirror|antigravity --dir <worktree> [--router-harness] [--profile <id>] [-- flags] | status [--silent-minutes <n>] [--json]\n');
+  process.stderr.write('usage: dispatch_headless.mjs launch --task <id> --provider claude|codex|mirror|antigravity --dir <worktree> [--router-harness] [--brief-for <harness>=<file>]... [--profile <id>] [-- flags] | status [--silent-minutes <n>] [--json]\n');
   process.exitCode = 2;
 }
 

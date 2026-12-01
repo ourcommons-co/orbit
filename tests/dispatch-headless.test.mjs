@@ -29,6 +29,7 @@ import { budgetFile } from '../lib/router/budget.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
 import { main as routerCommand } from '../ops/router.mjs';
 import { agentTool, processLayer } from '../ops/agent_holds.mjs';
+import { claim, listTrees, treeAt } from '../plugin/lib/worktree-owner.mjs';
 import { cliVersion, listRuns, providerArgs } from '../ops/dispatch_headless.mjs';
 import { VERSION_TIMEOUT_MS } from '../lib/harness-version.mjs';
 
@@ -451,6 +452,82 @@ test('Let Orbit decide: only that path lets the decision choose the harness, and
   const [call] = fx.calls('claude');
   assert.equal(call.argv[call.argv.indexOf('--model') + 1], 'claude-fable-5-1[1m]');
   assert.deepEqual(fx.calls('codex'), []);
+});
+
+// BF-MX4KRPE43MX2. `orbit dispatch --provider auto` names Codex only as what runs when no decision can be applied, but
+// the shell reserved the worktree and rendered the brief for Codex before the Router had chosen: the worktree was locked
+// orbit:session=codex:<ms>, which only Codex's SessionStart claims, so a routed Claude or Antigravity session was refused
+// every edit by the worktree guard; and it was told to read AGENTS.md and never that it was already inside its worktree.
+const lockReason = (fx, dir) => {
+  const block = fx.git('-C', fx.main, 'worktree', 'list', '--porcelain').split('\n\n').find((b) => b.split('\n')[0] === `worktree ${dir}`);
+  assert.ok(block, `no worktree ${dir}`);
+  return block.split('\n').find((l) => l.startsWith('locked'))?.slice(7) ?? null;
+};
+// What each harness's SessionStart claim may take: Claude's (plugin/hooks/worktree-claim.mjs) accepts no provider's reservation.
+const claudeClaims = (fx, dir) => claim(treeAt(listTrees(fx.main), dir), 'claude-session-fixture', Date.now(), null);
+
+test('R1: --provider auto reserves the worktree as a launch the routed session can claim, and briefs the harness that runs', { skip: NO_ZSH }, async (t) => {
+  for (const [harness, title] of [['claude', 'Claude'], ['codex', 'Codex']]) await t.test(`the Router chooses ${title}`, (t) => {
+    const fx = fixture(t, [row(ID, 'TODO')], { router: 'automatic' });
+    writeFileSync(join(fx.base, 'note.md'), 'Start with the parser.\n');
+    const r = fx.orbit(['dispatch', ID, '--headless', '--provider', 'auto', '--note', join(fx.base, 'note.md')], decided(fx, harness));
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    const [run] = fx.runs();
+    fx.waitFor(join(run, 'exit.json'));
+    const record = JSON.parse(readFileSync(join(run, 'run.json'), 'utf8'));
+    assert.deepEqual([record.requested, record.launched.harness], [{ harness: 'codex', pinned: false }, harness]);
+    const [call] = fx.calls(harness), wt = realpathSync(call.cwd);
+    // The stub runs no SessionStart hook, so the lock is still the one the dispatch reserved.
+    assert.match(lockReason(fx, wt), /^orbit:launch=\d+$/, 'a launch reservation, whichever harness the Router then chose');
+    assert.equal(claudeClaims(fx, wt), true, 'which a Claude session claims at SessionStart');
+    assert.match(lockReason(fx, wt), /^orbit:session=claude-session-fixture$/);
+    const brief = call.argv.at(-1);
+    assert.equal(readFileSync(join(run, 'brief.md'), 'utf8').trim(), brief.trim());
+    assert.match(brief, /No operator is at a terminal/);
+    assert.match(brief, /## Note from the operator\nStart with the parser\./, 'the note is on the form that was sent');
+    if (harness === 'claude') {
+      assert.match(brief, /launched inside that worktree, so it is already isolated: do not call EnterWorktree/);
+      assert.match(brief, /Read CLAUDE\.md first/);
+      assert.doesNotMatch(brief, /AGENTS\.md|Re-read `\.orbit\/pack\.md`/, 'nothing of the Codex form');
+    } else {
+      assert.match(brief, /Read AGENTS\.md first/);
+      assert.doesNotMatch(brief, /EnterWorktree|CLAUDE\.md/, 'the fallback harness keeps its own form');
+    }
+    // Every form the shell rendered is kept with the run, so a recovery on another harness is briefed for it too.
+    const forms = JSON.parse(readFileSync(join(run, 'briefs.json'), 'utf8'));
+    assert.deepEqual(Object.keys(forms).sort(), ['antigravity', 'claude', 'codex', 'mirror']);
+    assert.match(forms.antigravity, /This session is one unattended Antigravity turn\..*git push and gh pr create use this repository's token/s);
+    assert.match(forms.mirror, /This session is one unattended Mirror turn/);
+    for (const form of Object.values(forms)) assert.match(form, /## Note from the operator\nStart with the parser\./);
+  });
+});
+
+test('a pinned --provider codex keeps its lasting Codex reservation, which no Claude session claims, and writes no other brief', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t);
+  const r = fx.orbit(['dispatch', ID, '--headless', '--provider', 'codex']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const [run] = fx.runs();
+  fx.waitFor(join(run, 'exit.json'));
+  const wt = realpathSync(fx.calls('codex')[0].cwd);
+  assert.match(lockReason(fx, wt), /^orbit:session=codex:\d+$/);
+  assert.equal(claudeClaims(fx, wt), false);
+  assert.equal(existsSync(join(run, 'briefs.json')), false);
+});
+
+test('a brief named for a harness the launcher cannot start, or one that cannot be read, refuses the launch', (t) => {
+  const fx = fixture(t);
+  const launch = (...forms) => spawnExited(process.execPath, [join(ROOT, 'ops', 'dispatch_headless.mjs'), 'launch', '--task', ID, '--provider', 'codex', '--router-harness',
+    '--dir', fx.main, '--state', join(fx.main, '.orbit'), ...forms.flatMap((f) => ['--brief-for', f])], { cwd: fx.main, env: fx.env, input: 'the brief', encoding: 'utf8', timeout: 60_000 });
+  writeFileSync(join(fx.base, 'form.md'), 'a form\n');
+  writeFileSync(join(fx.base, 'empty.md'), '');
+  for (const [form, expected] of [[`gemini=${join(fx.base, 'form.md')}`, /--brief-for takes <harness>=<file>.*not gemini/], ['claude', /--brief-for takes <harness>=<file>/],
+    [`claude=${join(fx.base, 'missing.md')}`, /cannot read the claude brief .*missing\.md/], [`claude=${join(fx.base, 'empty.md')}`, /the claude brief .*empty\.md is empty/]]) {
+    const r = launch(form);
+    assert.equal(r.status, 1, form + r.stdout);
+    assert.match(r.stderr, expected, form);
+    assert.equal(r.stdout, '');
+  }
+  assert.deepEqual([fx.runs(), fx.calls('codex'), fx.calls('claude')], [[], [], []]);
 });
 
 test('continues its existing worktree: the same task dispatched twice runs in one worktree, cut once through the project\'s newWorktree command and installed once', { skip: NO_ZSH }, (t) => {
@@ -901,6 +978,54 @@ console.log('fixture answer');
   assert.equal(f.calls('codex').length + f.calls('claude').length, 0);
 });
 
+// BF-MX4KRPE43MX2: Mirror runs no SessionStart hook, so nothing claims a launch reservation for it and the reservation
+// would lapse after ten minutes with Mirror still working. When the Router chooses Mirror the launch re-keys it to the
+// lasting lock a pinned Mirror dispatch writes.
+test('R1: --provider auto re-keys the launch reservation to a lasting Mirror lock only when the Router chooses Mirror', { skip: NO_ZSH }, async t => {
+  const f = deepseekFixture(t);
+  const beam = profileConfig(profileById('beam-low')), decision = join(f.base, 'mirror-decision.json');
+  writeFileSync(decision, JSON.stringify({ outcome: 'selected', choice: beam, reasons: [] }));
+  const env = { ...f.env, REFLECTION_API_KEY: 'fixture-only', ORBIT_ROUTER_DECISION: decision };
+  writeFileSync(join(f.base, 'bin/mirror'), `#!${process.execPath}
+if (process.argv[2] === '--version') { console.log('mirror 0.1.1'); process.exit(0); }
+const fs = require('node:fs');
+fs.appendFileSync(${JSON.stringify(join(f.base, 'calls.jsonl'))}, JSON.stringify({ tool: 'mirror', cwd: process.cwd(), argv: process.argv.slice(2), brief: fs.readFileSync(0, 'utf8') }) + '\\n');
+console.error('mirror: session ${MIRROR_SESSION}');
+console.log('fixture answer');
+`, { mode: 0o755 });
+  mkdirSync(join(env.HOME, '.mirror'));
+  writeFileSync(join(env.HOME, '.mirror/config.json'), JSON.stringify({ usage_warning_acknowledged: true, trusted_directories: [] }));
+  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'auto'], env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const [dir] = f.runs(); f.waitFor(join(dir, 'exit.json'));
+  const run = JSON.parse(readFileSync(join(dir, 'run.json')));
+  await waitExit(run.pid);
+  assert.deepEqual([run.requested, run.launched.harness, run.launched.model], [{ harness: 'codex', pinned: false }, 'mirror', beam.model]);
+  const [call] = f.calls('mirror');
+  assert.match(lockReason(f, realpathSync(call.cwd)), /^orbit:session=mirror:\d+$/, 'the lasting lock a pinned Mirror dispatch reserves');
+  assert.match(call.brief, /This session is one unattended Mirror turn/, 'the Mirror form of the brief');
+  assert.match(call.brief, /launched inside that worktree/);
+  assert.equal(f.calls('codex').length + f.calls('claude').length, 0);
+});
+
+// The launch that re-keyed the reservation gives the worktree back when it then fails, so the dispatch can be retried at once.
+test('a routed Mirror launch that fails after taking its lock leaves the worktree unlocked', { skip: NO_ZSH }, t => {
+  const f = deepseekFixture(t);
+  const beam = profileConfig(profileById('beam-low')), decision = join(f.base, 'mirror-decision.json');
+  writeFileSync(decision, JSON.stringify({ outcome: 'selected', choice: beam, reasons: [] }));
+  writeFileSync(join(f.base, 'bin/mirror'), `#!${process.execPath}\nif (process.argv[2] === '--version') { console.log('mirror 0.1.1'); process.exit(0); }\nprocess.exit(1);\n`, { mode: 0o755 });
+  // Mirror's usage notice is not accepted: its setup is read only once routing has settled on Mirror, after the re-key.
+  mkdirSync(join(f.env.HOME, '.mirror'));
+  writeFileSync(join(f.env.HOME, '.mirror/config.json'), JSON.stringify({ usage_warning_acknowledged: false, trusted_directories: [] }));
+  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'auto'], { ...f.env, REFLECTION_API_KEY: 'fixture-only', ORBIT_ROUTER_DECISION: decision });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /dispatch: Mirror cannot launch: /);
+  assert.match(r.stderr, new RegExp(`not dispatched: ${ID} \\(the headless launch failed; .* released, so you can retry at once\\)`));
+  const wt = join(f.main, '.claude', 'worktrees', 'feat-t-headless0001-headless-task-0001');
+  assert.equal(lockReason(f, wt), null, r.stderr);
+  assert.deepEqual([f.runs().length, f.calls('codex').length], [0, 0]);
+});
+
 test('DeepSeek launch rechecks readiness even without the shell preflight', t => {
   const f = deepseekFixture(t);
   const r = spawnExited(process.execPath, [join(ROOT, 'ops/dispatch_headless.mjs'), 'launch', '--task', ID,
@@ -979,6 +1104,9 @@ if (argv[0] === '--version') {
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ tool: 'agy', argv, cwd: process.cwd(), env: { HOME: process.env.HOME, KEY: process.env.GEMINI_API_KEY ?? null,
   UPDATE: process.env.AGY_CLI_DISABLE_AUTO_UPDATE ?? null, ORBIT_HEADLESS: process.env.ORBIT_HEADLESS ?? null } }) + '\\n');
 fs.writeFileSync('gemini-was-here.txt', 'ok\\n');
+// STUB_CLAIM: Orbit's own Antigravity SessionStart hook claims the worktree for this conversation, as agy runs it.
+if (process.env.STUB_CLAIM) require('child_process').execFileSync(process.execPath, [${JSON.stringify(join(ROOT, 'plugin/antigravity/orbit/hooks/session-start.mjs'))}],
+  { input: JSON.stringify({ cwd: process.cwd(), conversationId: process.env.STUB_CLAIM }), stdio: ['pipe', 'ignore', 'inherit'] });
 if (process.env.STUB_PUBLISH) {
   const { execFileSync } = require('child_process');
   execFileSync('git', ['add', 'gemini-was-here.txt']);
@@ -992,14 +1120,24 @@ process.stdout.write(fs.readFileSync(process.env.STUB_STREAM || ${JSON.stringify
 process.exit(Number(process.env.STUB_EXIT || 0));
 `;
 
-function geminiFixture(t, { yolo = true } = {}) {
+// failure: the task's one criterion is a check that fails in every worktree, and the task has no pull request, so an
+// attempt that exits 0 is a verified implementation failure (completeWorker in ops/dispatch_headless.mjs).
+function geminiFixture(t, { yolo = true, failure = false } = {}) {
   const f = fixture(t, undefined, { router: 'automatic' });
   const file = join(f.main, '.orbit/config.json'), config = JSON.parse(readFileSync(file));
   config.router.policy = POLICY_VERSION;
   if (yolo) config.yolo = { migrations: 'none' };
   writeFileSync(file, JSON.stringify(config));
   mkdirSync(join(f.main, 'docs/backlog'), { recursive: true });
-  writeFileSync(join(f.main, `docs/backlog/${ID.toLowerCase()}.md`), `---\n${JSON.stringify({ acceptance_criteria: row(ID, 'TODO').acceptance_criteria })}\n---\n`);
+  const acceptance = row(ID, 'TODO').acceptance_criteria;
+  if (failure) {
+    mkdirSync(join(f.main, 'tests'));
+    writeFileSync(join(f.main, 'tests/failure.test.mjs'), "import assert from 'node:assert/strict'; assert.fail('fixture failure');\n");
+    acceptance[0].check = { command: 'node --test tests/failure.test.mjs', expected_exit: 0 };
+    f.git('-C', f.main, 'add', 'tests/failure.test.mjs');
+    writeFileSync(join(f.base, 'bin/gh'), '#!/bin/sh\necho "no pull requests found" >&2\nexit 1\n');
+  }
+  writeFileSync(join(f.main, `docs/backlog/${ID.toLowerCase()}.md`), `---\n${JSON.stringify({ acceptance_criteria: acceptance })}\n---\n`);
   f.git('-C', f.main, 'add', '.orbit/config.json', 'docs/backlog');
   f.git('-C', f.main, 'commit', '-qm', 'enable fixture policy');
   f.git('-C', f.main, 'push', '-q');
@@ -1140,6 +1278,109 @@ for (const [name, stream, extra, check] of [
   check(exit, JSON.parse(readFileSync(budgetFile(f.env))).reservations[run.paid_reservation], f);
   assert.equal(f.runs().length, 1, 'a pinned attempt starts no recovery on another provider');
   assert.equal(f.calls('claude').length + f.calls('codex').length, 0);
+});
+
+// ---- Gemini under --provider auto (BF-MX4KRPE43MX2) -----------------------------------------------------------------
+
+// The decision a launch site hands the launcher, for one Gemini profile; `--provider auto` names Codex as the fallback.
+function decidedGemini(f, profile = 'neon-high') {
+  const decision = join(f.base, 'gemini-decision.json'), gates = join(f.base, 'gates.json');
+  writeFileSync(decision, JSON.stringify({ outcome: 'selected', choice: profileConfig(profileById(profile)), reasons: [] }));
+  writeFileSync(gates, JSON.stringify(PASS));
+  return { ORBIT_ROUTER_DECISION: decision, ORBIT_ROUTER_GATES: gates };
+}
+// The Router command a recovery asks for its decision (lib/router/dispatch.mjs buildDecision): a stub that answers
+// `router request` and `plan route` with a decision offering `eligible`, as the Router lists what the work may run on.
+function routerStub(f, eligible) {
+  const offered = eligible.map(id => ({ ...profileConfig(profileById(id)), admission: 'incumbent', qualification: `activation-${id}`, authority: 'operator-exception', reference: 'fixture-only' }));
+  writeFileSync(join(f.base, 'bin/orbit'), `#!${process.execPath}
+const fs = require('fs'), args = process.argv.slice(2), flag = name => args[args.indexOf(name) + 1];
+fs.appendFileSync(${JSON.stringify(join(f.base, 'calls.jsonl'))}, JSON.stringify({ tool: 'orbit', argv: args }) + '\\n');
+if (args[0] === 'router' && args[1] === 'request') fs.writeFileSync(flag('--out'), JSON.stringify({ request: { task: { id: args[2] } }, writer: JSON.parse(fs.readFileSync(flag('--dispatch'))).writer }));
+else if (args[0] === 'plan' && args[1] === 'route') fs.writeFileSync(flag('--out'), JSON.stringify(${JSON.stringify({ outcome: 'selected', choice: offered[0], eligible: offered, reasons: [] })}));
+else process.exit(2);
+`, { mode: 0o755 });
+}
+// The run a first attempt's monitor starts, once it is there: its folder and record, with its own monitor ended.
+async function successor(f, first, ms = 60_000) {
+  let dir;
+  for (const end = Date.now() + ms; !(dir = f.runs().find(d => d !== first && existsSync(join(d, 'run.json')))) && Date.now() < end;) await delay(50);
+  if (!dir) return null;
+  for (const end = Date.now() + ms; !JSON.parse(readFileSync(join(dir, 'run.json'))).pid && Date.now() < end;) await delay(25);
+  f.waitFor(join(dir, 'exit.json'), ms);
+  const run = JSON.parse(readFileSync(join(dir, 'run.json')));
+  await waitExit(run.pid);
+  return { dir, run };
+}
+
+// The first attempt ran on Antigravity, so its run named that as its provider, and the monitor started the recovery with
+// it: an Antigravity launch without --profile, refused before the Router could name the successor. And the worktree was
+// still locked to the Gemini conversation, a lock no other harness's session claims.
+test('R3: bounded recovery after a failed --provider auto Antigravity attempt escalates to Opus on Claude, in a worktree its session can claim', { skip: NO_ZSH }, async t => {
+  const f = geminiFixture(t, { failure: true });
+  routerStub(f, ['opus-high', 'astra-high']);
+  const conversation = 'c13f1ece-6947-486b-ba5d-60607d34b230';
+  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'auto'], { ...decidedGemini(f), STUB_CLAIM: conversation });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /dispatched T-HEADLESS0001 headless to Antigravity, gemini-4-neon-high high on google/);
+  const [first] = f.runs(); f.waitFor(join(first, 'exit.json'));
+  const one = JSON.parse(readFileSync(join(first, 'run.json')));
+  await waitExit(one.pid);
+  const next = await successor(f, first);
+  const said = existsSync(join(first, 'stderr.log')) ? readFileSync(join(first, 'stderr.log'), 'utf8') : '';
+  assert.ok(next, `the monitor started no successor: ${said}`);
+  assert.doesNotMatch(said, /recovery stopped/);
+  assert.deepEqual([one.requested, one.launched.harness, one.requested_flags, one.flags], [{ harness: 'codex', pinned: false }, 'antigravity',
+    ['--dangerously-bypass-approvals-and-sandbox'], ['--dangerously-skip-permissions']], 'what was asked for is kept beside what ran');
+  const opus = profileById('opus-high');
+  assert.deepEqual([next.run.requested, next.run.launched], [{ harness: 'codex', pinned: false }, { harness: 'claude', model: opus.model, effort: opus.effort, model_provider: 'anthropic' }]);
+  assert.equal(next.run.worktree, one.worktree, 'the same worktree and branch');
+  const [call, ...more] = f.calls('claude');
+  assert.ok(call && !more.length && f.calls('codex').length === 0, 'one Claude session, and Codex never stands in');
+  assert.ok(call.argv.includes('--dangerously-skip-permissions') && !call.argv.includes('--dangerously-bypass-approvals-and-sandbox'), 'yolo in Claude\'s own word');
+  const brief = call.argv.at(-1).split('\n## Delegating read-only sub-work')[0];
+  assert.match(brief, /Read CLAUDE\.md first/, 'the Claude form of the brief');
+  assert.match(brief, /launched inside that worktree, so it is already isolated: do not call EnterWorktree/);
+  assert.doesNotMatch(brief, /one unattended Antigravity turn/);
+  assert.match(brief, /Bounded recovery: the predecessor has stopped\. Continue the existing branch and PR\. Preserve its changes\. This is the final worker attempt\.\n\[\{"criterion":"AC1"/);
+  // Gemini claimed the worktree for its conversation; the monitor handed it on as a launch, which Claude claims.
+  assert.match(lockReason(f, one.worktree), /^orbit:launch=\d+$/);
+  assert.equal(claudeClaims(f, one.worktree), true);
+  assert.equal(f.runs().length, 2, 'this was the final attempt: its own failure starts nothing');
+});
+
+test('a recovery stops, and starts nothing, when the worktree is locked to someone other than the attempt that ended', { skip: NO_ZSH }, async t => {
+  const f = geminiFixture(t, { failure: true });
+  routerStub(f, ['opus-high', 'astra-high']);
+  // The conversation the stream names is not the one that holds the worktree: a pid-less lock with no known owner.
+  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'auto'], { ...decidedGemini(f), STUB_CLAIM: 'another-conversation' });
+  assert.equal(r.status, 0, r.stderr);
+  const [first] = f.runs(); f.waitFor(join(first, 'exit.json'));
+  const one = JSON.parse(readFileSync(join(first, 'run.json')));
+  await waitExit(one.pid);
+  assert.match(readFileSync(join(first, 'stderr.log'), 'utf8'), /dispatch: recovery stopped: .* is held by session another-conversation, not by the attempt that ended: no successor could claim it/);
+  assert.equal(lockReason(f, one.worktree), 'orbit:session=another-conversation', 'the lock is left as it was');
+  assert.deepEqual([f.runs().length, f.calls('claude').length, f.calls('codex').length], [1, 0, 0]);
+});
+
+test('R4: under --provider auto a drifted agy runs the Codex fixed configuration and says why; nothing is refused', { skip: NO_ZSH }, async t => {
+  const f = geminiFixture(t);
+  // The operator's own Codex is signed in to its subscription: the fixed launch is theirs and reserves no paid bound.
+  mkdirSync(join(f.env.HOME, '.codex'));
+  writeFileSync(join(f.env.HOME, '.codex/auth.json'), JSON.stringify({ tokens: { account_id: 'fixture-only' } }));
+  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'auto'], { ...decidedGemini(f), STUB_AGY_VERSION: '9.9.9' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /router: build-unqualified: agy qualified 1\.5\.20, observed 9\.9\.9\. Running fixed\./);
+  assert.match(r.stdout, /dispatched T-HEADLESS0001 headless to Codex in /);
+  const [dir] = f.runs(); f.waitFor(join(dir, 'exit.json'));
+  const run = JSON.parse(readFileSync(join(dir, 'run.json')));
+  await waitExit(run.pid);
+  assert.deepEqual([run.requested, run.launched, run.route, run.paid_reservation], [{ harness: 'codex', pinned: false }, { harness: 'codex', model: null, effort: null, model_provider: null }, undefined, undefined]);
+  const [call] = f.calls('codex');
+  assert.ok(call.argv.includes('--dangerously-bypass-approvals-and-sandbox'), 'the fixed launch keeps the words it was given');
+  assert.match(call.argv.at(-1), /Read AGENTS\.md first/);
+  assert.equal(f.calls('agy').length + f.calls('claude').length, 0);
+  assert.deepEqual(readParsed(budgetFile(f.env))?.reservations ?? {}, {}, 'no Gemini spend is reserved for a launch that did not route');
 });
 
 for (const [name, change, expected] of [

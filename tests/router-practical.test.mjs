@@ -176,7 +176,7 @@ test('missing characterization and failed advice keep the capable default; kind 
   const a = characterizeWork({ task: { ...task, spec: null, kind: 'docs', points: 1 }, context: { complexity: 'small' } });
   assert.equal(a.classification, 'unknown');
   ctx.predictor = practicalPredictor(a, { classification: null, reason: 'timeout' });
-  assert.equal(route(request, ctx).choice.profile, 'sol-high');
+  assert.equal(route(request, ctx).choice.profile, 'opus-high', 'unknown work is routed as complex, where Opus leads what is eligible here');
   assert.equal(practicalPredictor(a, { classification: 'small' })(ctx.candidates).profile, 'neon-sub-xhigh');
 });
 test("a task spec's complexity classifies a complete task; a launch's complexity still wins; extraction is never a task's claim", () => {
@@ -198,8 +198,79 @@ test('a criterion whose covers lists suite-green is left out of characterization
   assert.deepEqual(work.acceptance.map(a => a.id), ['AC1']);
 });
 
-// Gemini 4 profiles lead implementation tiers (subscription first, then API-key), per operator instruction (2026-11-28),
-// and each recovers onto a stronger profile of another provider.
+// BF-MX4KRPE43MX2, decision 2A (2026-12-01). The order before it put astra-high and both Neon xhigh profiles ahead of
+// opus-high on consequential work, sol-high ahead of it on complex work and fable-medium ahead of it on ordinary work,
+// and every ladder but opus-high's stayed on, or ended at, astra-high.
+test('R6: opus-high outranks astra-high and sol-high on consequential and complex work and fable-medium on ordinary work, and recovery escalates across providers', () => {
+  assert.deepEqual(PREFERENCES.consequential, ['opus-high', 'neon-sub-xhigh', 'astra-high', 'neon-xhigh']);
+  assert.deepEqual(PREFERENCES.complex, ['neon-sub-xhigh', 'opus-high', 'neon-xhigh', 'neon-sub-high', 'neon-high', 'sol-high', 'astra-high']);
+  assert.deepEqual(PREFERENCES.ordinary, ['hydrogen-sub-xhigh', 'carbon-sub-medium', 'hydrogen-xhigh', 'carbon-medium', 'sol-medium', 'opus-high', 'fable-medium', 'pro-high'],
+    'the DeepSeek entry stays until its retirement lands');
+  const ahead = (tier, first, second) => PREFERENCES[tier].includes(first) && PREFERENCES[tier].indexOf(first) < PREFERENCES[tier].indexOf(second);
+  for (const [tier, later] of [['consequential', 'astra-high'], ['complex', 'astra-high'], ['complex', 'sol-high'], ['ordinary', 'fable-medium']]) assert.ok(ahead(tier, 'opus-high', later), `${tier}: opus-high before ${later}`);
+  // With no Antigravity harness available, consequential and complex work go to Claude Opus, not to Codex.
+  for (const tier of ['consequential', 'complex']) {
+    const { request, ctx } = input(tier);
+    request.requires.permissions = ['unrestricted-write'];
+    assert.equal(route(request, ctx).choice?.profile, 'opus-high', tier);
+  }
+  const ladders = {
+    'sol-medium': ['opus-high', 'neon-sub-xhigh', 'astra-high'], 'sol-high': ['opus-high', 'neon-sub-xhigh', 'astra-high'],
+    'astra-high': ['opus-high', 'neon-sub-xhigh'], 'opus-high': ['neon-sub-xhigh', 'astra-high'],
+    ...Object.fromEntries(PROFILES.filter(p => /^(neon|carbon|hydrogen)-/.test(p.id)).map(p => [p.id, ['opus-high', 'astra-high']])),
+  };
+  assert.equal(Object.keys(ladders).length, 14, 'four incumbents and the ten Gemini profiles');
+  for (const [from, to] of Object.entries(ladders)) {
+    assert.deepEqual(RECOVERY[from], to, from);
+    assert.notEqual(profileById(to[0]).provider, profileById(from).provider, `${from} first escalates to another provider`);
+  }
+  // A ladder never names itself or an unregistered profile, and every registered profile has one.
+  assert.deepEqual(Object.keys(RECOVERY).sort(), PROFILES.map(p => p.id).sort());
+  for (const [from, to] of Object.entries(RECOVERY)) for (const id of to) assert.ok(profileById(id) && id !== from, `${from} → ${id}`);
+  // A verified failure of astra-high, which had no successor, now escalates to Opus through the recovery decision.
+  const { request, ctx } = input('consequential');
+  const decision = route(request, ctx), astra = profileConfig(profileById('astra-high'));
+  const activation = { reference: 'grant', recovery: { max_attempts: 2, mapping: RECOVERY }, gates: { codex: { G5: { verdict: 'excepted', seat: 'operator', reference: 'grant',
+    surface: 'codex', expires_at: future, policy: POLICY_VERSION, scope: 'verified-implementation-recovery', max_attempts: 2 } } } };
+  const failed = { artifact: 'a', attempts: [{ id: 'one', state: 'stopped', pending_ci: false, choice: astra, failure: { class: 'local-code-error', verified: true } }] };
+  assert.equal(recoveryDecision(decision, failed, activation).choice?.profile, 'opus-high');
+  // An activation written before this change keeps its own, narrower mapping until `orbit router activate` runs again.
+  const older = { ...activation, recovery: { max_attempts: 2, mapping: { ...RECOVERY, 'astra-high': [] } } };
+  assert.deepEqual([recoveryDecision(decision, failed, older).outcome, recoveryDecision(decision, failed, older).choice], ['held', null]);
+});
+
+// BF-MX4KRPE43MX2, decision 1A. Yolo dispatches with unrestricted-write, which left every worktree task's reversibility
+// unknown: the work then needed high coverage, and each low-qualified profile was excluded as consequence-not-covered.
+test('R5: a low-consequence task with a declared write scope in its own git worktree stays reversible under unrestricted-write', () => {
+  const requires = { permissions: ['unrestricted-write'] }, context = { gitWorktree: true };
+  const required = work => characterize({ role: 'implement', policy_version: POLICY_VERSION, declared: {}, work }).required_consequence;
+  const work = characterizeWork({ task, requires, context });
+  assert.deepEqual(work.facts.reversibility, { value: 'reversible', source: 'launch.isolation', inferred: true });
+  assert.equal(required(work), 'low');
+  assert.ok(work.eligible_classes.includes('small'), 'the small-fix contract can hold again');
+  // The caller's own declaration of low consequence counts as the task's does.
+  assert.equal(characterizeWork({ task: { ...task, spec: { effects: task.spec.effects } }, declared: { consequence: 'low' }, requires, context }).facts.reversibility.value, 'reversible');
+  // Each part of the contract is required: without it reversibility stays unknown and the work needs high coverage.
+  const missing = {
+    'no git worktree': { context: {} },
+    'no declared write scope': { task: { ...task, spec: { consequence: 'low' } } },
+    'an undeclared consequence': { task: { ...task, spec: { effects: task.spec.effects } } },
+    'a high consequence': { task: { ...task, spec: { ...task.spec, consequence: 'high' } } },
+    'a permission beyond the worktree': { requires: { permissions: ['unrestricted-write', 'production-write'] } },
+    'an unknown permission': { requires: { permissions: ['unrestricted-write', 'write'] } },
+  };
+  for (const [name, over] of Object.entries(missing)) {
+    const without = characterizeWork({ task, requires, context, ...over });
+    assert.equal(without.facts.reversibility.value, 'unknown', name);
+    assert.equal(required(without), 'high', name);
+  }
+  // What already inferred it is unchanged, and a caller's declaration still wins.
+  assert.equal(characterizeWork({ task: { ...task, spec: { effects: task.spec.effects } }, requires: { permissions: ['workspace-write'] }, context }).facts.reversibility.value, 'reversible');
+  assert.deepEqual(characterizeWork({ task, declared: { reversibility: 'irreversible' }, requires, context }).facts.reversibility, { value: 'irreversible', source: 'caller', inferred: false });
+});
+
+// Gemini 4 profiles lead the small, ordinary and complex tiers (subscription first, then API-key), per operator
+// instruction (2026-11-28), and each recovers onto a stronger profile of another provider.
 test('gemini profiles lead implementation tiers and recover off-provider', t => {
   const gemini = { small: 'hydrogen-low', ordinary: 'carbon-medium', complex: 'neon-high', xhigh: 'neon-xhigh' };
   assert.deepEqual(Object.fromEntries(Object.entries(gemini).map(([, id]) => [id, [profileById(id).harness, profileById(id).provider, profileById(id).model, profileById(id).effort, profileById(id).paid]])), {
@@ -209,8 +280,8 @@ test('gemini profiles lead implementation tiers and recover off-provider', t => 
     'neon-xhigh': ['antigravity', 'google', 'gemini-4-neon-xhigh', 'xhigh', true],
   });
   assert.deepEqual(PREFERENCES.extraction, ['flash-none', 'fable-low', 'sol-low'], 'extraction has no Antigravity profile');
-  assert.deepEqual(PREFERENCES.consequential, ['neon-sub-xhigh', 'neon-xhigh', 'astra-high', 'opus-high'], 'consequential promotes Neon xhigh ahead of incumbents');
-  for (const [tier, expectedLead] of [['small', 'hydrogen-sub-low'], ['ordinary', 'hydrogen-sub-xhigh'], ['complex', 'neon-sub-xhigh'], ['consequential', 'neon-sub-xhigh']]) {
+  // Decision 2A (BF-MX4KRPE43MX2): Claude Opus leads consequential work; Gemini still leads the other implementation tiers.
+  for (const [tier, expectedLead] of [['small', 'hydrogen-sub-low'], ['ordinary', 'hydrogen-sub-xhigh'], ['complex', 'neon-sub-xhigh'], ['consequential', 'opus-high']]) {
     assert.equal(PREFERENCES[tier][0], expectedLead, `${expectedLead} leads ${tier}`);
     const { request, ctx } = input(tier);
     request.requires.permissions = ['unrestricted-write'];
@@ -223,12 +294,10 @@ test('gemini profiles lead implementation tiers and recover off-provider', t => 
   }
   assert.equal(nativeEfforts('antigravity', 'gemini-pro-orchestrator'), null, 'an unpinned slug keeps the harness values');
   // Recovery leaves Google for a stronger profile on another provider.
-  assert.deepEqual(RECOVERY['hydrogen-low'], ['sol-medium', 'fable-medium']);
-  assert.deepEqual(RECOVERY['carbon-medium'], ['astra-high', 'opus-high']);
-  assert.deepEqual(RECOVERY['neon-high'], ['astra-high', 'opus-high']);
-  assert.deepEqual(RECOVERY['neon-xhigh'], ['astra-high', 'opus-high']);
-  for (const id of Object.values(gemini)) for (const next of RECOVERY[id]) assert.ok(!['google', 'google-sub'].includes(profileById(next).provider), `${id} → ${next}`);
-  for (const [from, to] of Object.entries(RECOVERY)) if (!['google', 'google-sub'].includes(profileById(from).provider)) assert.ok(to.every(id => !['google', 'google-sub'].includes(profileById(id).provider)), `${from} never recovers onto Gemini`);
+  for (const id of Object.values(gemini)) {
+    assert.deepEqual(RECOVERY[id], ['opus-high', 'astra-high'], id);
+    for (const next of RECOVERY[id]) assert.ok(!['google', 'google-sub'].includes(profileById(next).provider), `${id} → ${next}`);
+  }
 
   // Readiness: each missing piece is a named exclusion, which eligibility reports for that profile alone.
   const env = { ...fixture(t), GEMINI_API_KEY: 'fixture' };
@@ -481,7 +550,7 @@ test('recovery survives restart, transfers the contract and consumes exactly one
   completeAttempt({ main, artifact, id: 'one', failure: { class: 'local-code-error', verified: true }, diagnostics: ['failed check'], pending_ci: false, usage: { paid_usd: 3 }, pr: 'pr:1' });
   const retry = recoveryDecision(decision, readAttempts(main, artifact), activation);
   assert.equal(recoveryDecision(decision, readAttempts(main, artifact), activation, { gates: { G5: { verdict: 'fail', expires_at: future } } }).outcome, 'held');
-  assert.equal(retry.choice.profile, 'astra-high'); assert.equal(retry.recovery.pr, 'pr:1');
+  assert.equal(retry.choice.profile, 'opus-high'); assert.equal(retry.recovery.pr, 'pr:1');
   assert.deepEqual(retry.recovery.acceptance, acceptance); assert.equal(retry.recovery.usage.paid_usd, 3);
   assert.throws(() => beginAttempt({ main, artifact, id: 'unauthorized', choice: retry.choice, acceptance, branch: 'task', grant: 'grant' }), /authorized stronger successor/);
   beginAttempt({ main, artifact, id: 'two', choice: retry.choice, acceptance, branch: 'task', grant: 'grant', recovery: retry.recovery });
@@ -648,7 +717,8 @@ test('an activation that outlives a paid bound is refused with the days that fit
 });
 
 // T-MWX86ROYAX6G: making Reflection and DeepSeek optional changes nothing for settings that name them. The fixture is
-// the record the base commit (04ca2f4f) wrote for the fixture settings at this `now`, its paths relative to the project.
+// the record the base commit (04ca2f4f) wrote for the fixture settings at this `now`, its paths relative to the project,
+// with the recovery ladders of decision 2A (BF-MX4KRPE43MX2): sol-medium, sol-high and astra-high escalate to opus-high.
 test('every provider named keeps the activation record unchanged', async t => {
   const now = Date.parse('2026-11-26T00:00:00.000Z');
   const root = makeProject({ patch: config => ({ ...config, router: { mode: 'automatic', policy: POLICY_VERSION } }) });

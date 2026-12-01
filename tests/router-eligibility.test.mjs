@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readUsage } from '../chain/usage.mjs';
 import { promotion } from '../lib/router/acceptance.mjs';
-import { profileById, profileConfig } from '../lib/router/profiles.mjs';
+import { POLICY_VERSION, profileById, profileConfig } from '../lib/router/profiles.mjs';
+import { characterizeWork } from '../lib/router/characterization.mjs';
 import { launchEnd } from '../lib/router/launch-log.mjs';
 import { route } from '../lib/router/controller.mjs';
 import { CONSEQUENCES, DECLARED, admission, characterize, coversConsequence, handoutReasons } from '../lib/router/eligibility.mjs';
@@ -179,6 +180,28 @@ test('one consequence scale: what work requires is what a record covers, and any
   for (const [held, required] of [['medium', 'low'], [undefined, 'low'], ['high', 'medium'], ['high', undefined]]) assert.equal(coversConsequence(held, required), false, `${held} for ${required}`);
   const medium = route(request({ declared: { ...LOW } }), ctx({ qualifications: [qual(OPUS, { consequence: 'medium' })] }));
   assert.deepEqual(excludedCodes(medium, OPUS), ['consequence-not-covered']);
+});
+
+// BF-MX4KRPE43MX2, decision 1A: under yolo every dispatch asks for unrestricted-write, which left reversibility unknown,
+// so a profile the activation qualifies for low consequence was excluded from the low-consequence work it is there for.
+test('R5: under orbit-best-guess-v1 a low-qualified profile takes low-consequence worktree work under unrestricted-write; without the worktree it is still not covered', () => {
+  const hydrogen = profileConfig(profileById('hydrogen-sub-xhigh'));
+  const requires = { tools: ['shell'], permissions: ['unrestricted-write'] };
+  const row = task({ spec: { consequence: 'low', effects: { writes: ['lib/converter.mjs'] } },
+    acceptance_criteria: [{ id: 'AC1', text: 'it converts', check: { command: 'node --test tests/converter.test.mjs', expected_exit: 0 } }] });
+  const asked = (context, over = row) => request({ task: over, boundary: 'headless', declared: {}, requires, policy_version: POLICY_VERSION,
+    work: characterizeWork({ task: over, requires, context }) });
+  const granted = ctx({ candidates: [hydrogen], approvedBounds: ['antigravity'],
+    exceptions: [{ ...hydrogen, roles: ['implement'], authorized_by: 'operator', reference: 'fixture:activation' }],
+    qualifications: [qual(hydrogen, { effort: hydrogen.effort, consequence: 'low', permissions: ['unrestricted-write'], authority: 'operator-exception' })] });
+  const isolated = route(asked({ gitWorktree: true }), granted);
+  assert.equal(isolated.characterization.required_consequence, 'low');
+  assert.deepEqual([isolated.outcome, isolated.choice], ['selected', hydrogen]);
+  for (const [name, decision] of [['no git worktree', route(asked({}), granted)],
+    ['an undeclared consequence', route(asked({ gitWorktree: true }, task({ ...row, spec: { effects: row.spec.effects } })), granted)]]) {
+    assert.equal(decision.characterization.required_consequence, 'high', name);
+    assert.deepEqual([decision.outcome, decision.excluded.map(e => codes(e.reasons))], ['refused', [['consequence-not-covered']]], name);
+  }
 });
 
 const beam = profileConfig(profileById('beam-low'));
