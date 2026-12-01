@@ -4,6 +4,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, chmodSync, mkdtempSync, realpathSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, renameSync, rmSync, watch } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { connect } from 'node:net';
 import { BacklogIndex, repositoryIdentity, staleReason } from '../lib/backlog-index.mjs';
 import { parseTask, projectRows } from '../lib/backlog-source.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
@@ -150,6 +151,22 @@ test('SQLite restart reuses content and publishes complete generations; clones r
   await index.reconcile(otherDesc);
   assert.equal(second.generation, first.generation + 1); assert.equal(index.stats.reads, 0); assert.equal(index.stats.parses, 0);
 });
+test('stored snapshots reference source rows, including deletions, and reload without duplicated task bodies', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const f = fixture(t), desc = await f.desc(), path = join(f.root, 'compact.sqlite');
+  writeFileSync(f.file, task(ID, { done: true }));
+  rmSync(join(f.main, 'backlog/t-bbbbbbbbbbbb.md'));
+  let db = new DatabaseSync(path), index = new BacklogIndex(db);
+  const first = await index.reconcile(desc);
+  const stored = db.prepare('SELECT body FROM snapshots').get().body;
+  assert.ok(!stored.includes('Example summary'), 'snapshots store no task bodies or projected ledger copies');
+  assert.equal(JSON.parse(stored).rowReferences, true);
+  assert.deepEqual(first.observations.map(o => o.delivery).sort(), ['local-deletion', 'local-progress']);
+  db.close(); db = new DatabaseSync(path); t.after(() => db.close());
+  index = new BacklogIndex(db);
+  assert.deepEqual(index.snapshots.get(desc.common), first, 'restart reconstructs both local rows and deleted landed rows');
+  assert.equal((await index.reconcile(desc, { verify: true })).state, 'fresh');
+});
 // T-MW22UH220H30: a source's rows are compared by their parsed record and stored as file names, never serialised whole.
 test('stored sources hold no row text; a restart rebuilds the rows, and reads a source again when a parsed record is gone', async t => {
   const { DatabaseSync } = await import('node:sqlite');
@@ -240,6 +257,66 @@ test('observer concurrent startup and subscribers share a collector; direct writ
   await client.next(editedTask, `${ID} acceptance criterion edit`);
   const status = await stateCommand(f, env, 'status');
   assert.equal(status.owner.token, owner.token); assert.equal(status.diagnostics.subscribers, 1);
+});
+test('a reconcile that changed nothing publishes nothing a subscriber must parse', async t => {
+  const f = fixture(t), second = join(f.root, 'second');
+  f.git('worktree', 'add', '-qb', `task-${ID}`, second);
+  const o = await manyObserver(t, f, 'quiet-home'), desc = await f.desc();
+  const { lineReader, backlogOf } = await import('../lib/backlog-state.mjs');
+  const { progressFromSnapshot } = await import('../ops/backlog_view.mjs');
+  await o.snapshot(f.main, { fresh: true });
+  function subscribe(reply) {
+    const socket = connect(o.paths.socket), lines = [], waiting = new Set();
+    t.after(() => socket.destroy());
+    socket.setEncoding('utf8');
+    socket.once('connect', () => socket.write(JSON.stringify({ command: 'watch', descriptor: desc, reply }) + '\n'));
+    socket.on('data', lineReader(line => {
+      lines.push({ bytes: Buffer.byteLength(line), value: JSON.parse(line) });
+      for (const check of waiting) check();
+    }));
+    return { lines, next: predicate => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { waiting.delete(check); reject(new Error('subscription did not publish expected state')); }, 10000);
+      const check = () => {
+        const found = lines.find(({ value }) => predicate(value));
+        if (found) { clearTimeout(timer); waiting.delete(check); resolve(found.value); }
+      };
+      waiting.add(check); check();
+    }) };
+  }
+  const full = subscribe(), narrow = subscribe('backlog');
+  const first = await full.next(() => true), projected = await narrow.next(() => true);
+  // A watcher-registration reconcile can verify again between the two initial requests. Verification clocks
+  // may differ; the projections and marks must still contain the same task content.
+  const content = value => JSON.parse(JSON.stringify(value, (key, value) => key === 'verifiedAt' ? undefined : value));
+  assert.deepEqual(content(projected), content(backlogOf(first)));
+  assert.deepEqual(content(progressFromSnapshot(projected)), content(progressFromSnapshot(first)));
+  assert.equal(progressFromSnapshot(projected).marks[ID].criteria[0].done, false, 'unchanged held tasks get their marks from landed rows');
+  assert.ok(!JSON.stringify(projected.landed).includes('Example summary'), 'landed task bodies never cross the view subscription');
+  assert.match(readFileSync(join(ROOT, 'ops/backlog_view.mjs'), 'utf8'), /command: 'watch', reply: 'backlog'/, 'the view requests its projection');
+  const before = readFileSync(o.paths.database);
+  for (let i = 0; i < 3; i++) {
+    const current = await o.snapshot(f.main, { fresh: true });
+    assert.equal(current.generation, first.generation);
+    assert.equal(current.publishedAt, first.publishedAt);
+    assert.equal(current.state, 'fresh');
+  }
+  assert.deepEqual(readFileSync(o.paths.database), before, 'quiet reconciles do not rewrite the SQLite snapshot or source clocks');
+  const late = subscribe('backlog'), initial = await late.next(() => true);
+  assert.equal(initial.state, 'fresh'); assert.equal(initial.generation, first.generation);
+  assert.deepEqual(initial.ledger, first.ledger, 'a subscriber joining after quiet reconciles still gets a complete first projection');
+  writeFileSync(join(second, 'backlog/t-aaaaaaaaaaaa.md'), task(ID, { done: true }));
+  const changed = await full.next(editedTask), changedProjection = await narrow.next(editedTask);
+  await late.next(editedTask);
+  assert.deepEqual(changedProjection, backlogOf(changed));
+  assert.deepEqual(progressFromSnapshot(changedProjection), progressFromSnapshot(changed));
+  assert.equal(progressFromSnapshot(changedProjection).marks[ID].criteria[0].done, true, 'local observations replace landed criterion marks');
+  assert.ok(!JSON.stringify(changedProjection.observations).includes('Example summary'), 'local task bodies are not sent as criterion marks');
+  for (const client of [full, narrow]) {
+    const quiet = client.lines.filter(({ value }) => value.generation === first.generation).slice(1);
+    assert.ok(quiet.every(({ bytes }) => bytes <= 300), `quiet reconciles sent ${quiet.map(l => l.bytes)} bytes`);
+    assert.equal(client.lines.filter(({ value }) => value.generation > first.generation).length, 1, 'the edit is delivered once');
+  }
+  assert.deepEqual(changed.ledger, (await o.snapshot(f.main, { fresh: true })).ledger);
 });
 async function gatedWatch(t) {
   const f = fixture(t), home = join(f.root, 'home'), control = join(f.root, 'control');

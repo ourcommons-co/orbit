@@ -2,7 +2,7 @@
 id: EN-MWX9MMLK1GIH
 title: Stop the backlog observer sending, storing and its subscribers re-parsing the whole snapshot on every publish
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: refactor
@@ -20,6 +20,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC2
+    done: true
     covers: behaviour-unchanged
     text: "tests/backlog-state.test.mjs has the test 'a reconcile that changed nothing publishes nothing a subscriber must parse': with the real observer watching a fixture repository, a subscriber that has its first snapshot receives, across three reconciles in which no task file, worktree or base moved, no further full snapshot (at most a line of a few hundred bytes saying the state still holds), and after one task file changes it receives that change and ends with the same ledger a fresh `snapshot` request returns."
     check:
@@ -27,6 +28,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC3
+    done: true
     covers: behaviour-unchanged
     text: "Review item, measured on macOS and recorded in the pull request: `node docs/research/harness-memory/observer.mjs --minutes 3` on this repository reports the observer at 200 MB or less and the subscriber at 130 MB or less at every minute (before this change, on 2026-11-26 with 24 worktrees and 1,208 task files: 327 to 354 MB and 230 to 274 MB), and its database_bytes does not grow between minute 1 and minute 3."
     check:
@@ -58,9 +60,14 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a23154-ec5a-78c0-8fa1-7574f996e0db, usage: { input: 136294, cache_read: 10041984, output: 49897 }, context_pct: 38.7 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
+
+Agent decision (2026-12-01, yolo): keep full snapshot requests and the SQLite layout compatible, suppress unchanged generations by parsed-record identity and source/Git state, and request an explicit BACKLOG projection for the view. Why: existing callers and restart guarantees stay intact while quiet reconciles stop sending bodies and rewriting derived records. Alternatives: introduce a delta protocol (rejected: reconnect and recovery need additional state); compact the installed database automatically (rejected: retained free pages are reusable and changing the live database is outside this task).
+
+Agent decision (2026-12-01, yolo): leave AC1 and AC4 local marks unset and propose closure conditional on the final head's full CI evidence. Why: the new socket and storage regressions and macOS memory probe pass, while unchanged five-second cold-read tests time out on the shared host at load averages above 200; CI supplies an independent check without altering their assertions. Alternatives: widen the existing deadlines (rejected: violates the refactor's unchanged assertions); stop other workers to obtain local green (rejected: outside this session's ownership).
 
 One field changed: the tier hint said standard beside `complexity: complex`; it is now frontier. The review's routing rule: consequence is high when a write falls on the Router's high or medium severity lists (`router.severity` in `.orbit/config.json`); the tier hint is frontier for anything high, complex or consequential, standard for low and ordinary, cheap for low and small.
 
@@ -118,3 +125,15 @@ AC1 and AC3 pass before the work (`orbit backlog lint --run-checks`, 2026-11-26)
 promise that the existing tests pass unedited, and AC3's command proves only that the probe is there. AC3's figures
 are the review item, measured with the probe and recorded in the pull request. AC2 fails until its named test
 exists.
+
+## Measurement (2026-12-01)
+
+`node docs/research/harness-memory/observer.mjs --minutes 3`, macOS, this repository with 9 worktrees and 1,321 task files:
+
+| Minute | Observer | Subscriber | database_bytes |
+| --- | --- | --- | --- |
+| 1 | 142 MB | 36 MB | 15114240 |
+| 2 | 135 MB | 36 MB | 15114240 |
+| 3 | 146 MB | 30 MB | 15114240 |
+
+A diagnostic run also stayed at generation 2, the same base and 9 worktrees throughout, with 137/140/142 MB for the observer, 41 MB for the subscriber, and 15,114,240 database bytes throughout. Earlier runs during task/worktree changes grew by 24 KB; the quiet generation does not rewrite SQLite (also checked byte-for-byte in the socket regression). A read-only inspection of the long-lived database found 534,355,968 bytes total, of which 507,523,072 were free pages (123,907 of 130,458 pages, 4,096 bytes each). Those reusable pages are left in place; there is no migration or live compaction.

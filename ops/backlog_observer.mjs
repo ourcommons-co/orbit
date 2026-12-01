@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { BacklogIndex, repositoryIdentity, staleReason } from '../lib/backlog-index.mjs';
-import { statePaths, select, associationsOf } from '../lib/backlog-state.mjs';
+import { statePaths, select, associationsOf, backlogOf } from '../lib/backlog-state.mjs';
 import { isMain } from '../lib/is-main.mjs';
 const REPLY_ONLY = new Set(['snapshot', 'status', 'watch', 'harness', 'harness-watch', 'plan', 'plan-watch']);
 const startIdentity = pid => {
@@ -78,11 +78,12 @@ export async function serve() {
     db = new DatabaseSync(paths.database); index = new BacklogIndex(db);
   }
   const enqueue = fn => { const task = serial.then(fn); serial = task.catch(() => {}); return task; };
-  const send = (socket, value) => {
-    if (socket.destroyed) return;
-    if (socket.writableLength > 8 << 20) { socket.destroy(); return; }
-    socket.write(JSON.stringify(value) + '\n');
+  const writable = socket => {
+    if (socket.destroyed) return false;
+    if (socket.writableLength > 8 << 20) { socket.destroy(); return false; }
+    return true;
   };
+  const send = (socket, value) => { if (writable(socket)) socket.write(JSON.stringify(value) + '\n'); };
   let harnessEngine;
   const cues = new Set();
   function pruneNativeWatchers() {
@@ -133,7 +134,20 @@ export async function serve() {
     return entry.snapshot;
   }
   function publish(entry) {
-    for (const [socket, task] of entry.subscribers) send(socket, select({ ...entry.snapshot, owner, indexed: true }, task));
+    const key = JSON.stringify([entry.snapshot.generation, entry.snapshot.state, entry.snapshot.error, entry.snapshot.watchErrors]);
+    if (key === entry.publishedKey) return;
+    entry.publishedKey = key;
+    // Serialize once per requested shape, shared by every subscriber of that shape for this publication.
+    const lines = new Map();
+    for (const [socket, { task, reply }] of entry.subscribers) {
+      if (!writable(socket)) continue;
+      const shape = JSON.stringify([task, reply]);
+      if (!lines.has(shape)) {
+        const value = select({ ...entry.snapshot, owner, indexed: true }, task);
+        lines.set(shape, JSON.stringify(reply === 'backlog' ? backlogOf(value) : reply === 'associations' ? associationsOf(value) : value) + '\n');
+      }
+      socket.write(lines.get(shape));
+    }
   }
   // Durable plans: one collector over every worktree's canonical record (lib/durable-plan-observations.mjs), fanned
   // out to the tabs that watch it. Records live under the private plans state root; a watcher there, debounced,
@@ -304,9 +318,9 @@ export async function serve() {
         if (m.command === 'rebuild') { for (const [id, s] of index.sources) if (s.repo === d.common) index.sources.delete(id); entry.full = true; }
         if (!entry.snapshot || m.fresh || m.command === 'rebuild' || Date.now() - entry.reconciledAt >= 30000) { entry.full = true; await refresh(entry, m.fresh ? 5000 : 25000); }
         if (m.fresh && entry.snapshot.state !== 'fresh') throw new Error(staleReason(entry.snapshot));
-        if (m.command === 'watch') entry.subscribers.set(socket, m.task);
+        if (m.command === 'watch') entry.subscribers.set(socket, { task: m.task, reply: m.reply });
         const value = { ...entry.snapshot, owner, indexed: true, harness: harnessEntries.get(d.common)?.snapshot ?? { state: 'unavailable', reason: 'no harness subscriber' } };
-        send(socket, m.command === 'status' ? { ...value, landed: undefined, observations: undefined, ledger: undefined, diagnostics: { ...index.stats, subscribers: entry.subscribers.size, watchers: entry.watchers.size } } : m.reply === 'associations' ? associationsOf(value) : select(value, m.task));
+        send(socket, m.command === 'status' ? { ...value, landed: undefined, observations: undefined, ledger: undefined, diagnostics: { ...index.stats, subscribers: entry.subscribers.size, watchers: entry.watchers.size } } : m.reply === 'associations' ? associationsOf(value) : m.reply === 'backlog' ? backlogOf(select(value, m.task)) : select(value, m.task));
       }).catch(e => { send(socket, { error: e.message }); socket.end(); });
     });
   });
