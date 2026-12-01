@@ -795,7 +795,24 @@ is left alone and reported as manual. `install.sh --check` previews the link wit
 The default MINT brief renders the skill's body directly, so its interview always gets the shared rules.
 In an existing execution session, use the skill with `orbit backlog new "<title>"` to capture found
 work in that session's branch and pull request. The skill keeps the session's role and approval rules;
-MINT's interview still owns standalone landing consent.
+MINT's interview owns landing consent for the interview path.
+
+**Two mint paths.** Mint in place with `orbit mint --from <draft>` when the session has read the
+code the task touches and can cite its evidence, has no open operator decision, is not capturing found
+work inside an execution task, and has the operator's request or permission under its session rules.
+Copy decisions the operator gave in this session as `Operator decision` lines in the draft.
+Hand the idea to Ops MINT's interview when research is missing, what done looks like is unsettled,
+a decision belongs to the operator, or the session has not read the target code. Seedling is the
+**proposed** replacement once EN-MW1GTTDN5FST lands. A headless session cannot ask and routes instead.
+See [the mint-path research](research/lean-mint-path.md), decisions d and e.
+
+Write the ordinary task draft in the session's own worktree or a scratch folder, never in the command's
+mint worktree; never `cd` or run `git -C` against that worktree, which `ops/agent_holds.mjs` counts as
+a hold. `orbit mint --from <draft> --check` previews the checks. To repair a failed check or CI failure,
+correct the draft and rerun with the same draft path to resume the command's own attempt, within the
+session's CI repair and recovery limits. This command currently needs the repository's built-in backlog.
+Found work still uses `orbit backlog new` in the execution task's own pull request; BATCH
+`authorisation.mint` is unchanged; the retired `orbit morse propose-mint` path is not restored (see [Morse](MORSE.md)).
 
 **The MINT description.** MINT asks for the task name (which alone sets the worktree and the
 `chore/mint-<slug>` branch) and then an optional description: what is wrong or wanted and what done
@@ -827,7 +844,12 @@ picker of the codes and their labels (`backlog_mint.mjs --types`) with untyped (
 as `--type`, so the task's id, file and brief carry its code (`BF-…`). A project's own mint command is not asked.
 BACKLOG shows each row's code when the backlog CLI gives a `type`, and its header counts the open rows by type.
 
-**Landing consent in the mint interview**. On 2026-10-01 two MINT sessions committed
+**Landing consent in the mint interview**. An operator-requested mint through
+`orbit mint --from <draft>` includes its push and pull request: a task is on the backlog only once it
+is on `origin/<base>`. Merge is separate and waits for yolo or the operator; the command itself lands
+only under yolo. The interview path below keeps its existing landing-consent question.
+
+On 2026-10-01 two MINT sessions committed
 their task and then asked "Should I push?" as text after a two-to-four-minute pre-commit; the tab
 showed done, nobody answered, and both tasks stayed invisible to DISPATCH until they were landed by
 hand. Now the brief (the project's mintBrief command) collects landing consent inside the interview, in

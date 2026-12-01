@@ -30,14 +30,14 @@ test('orbit-mint has portable frontmatter and request-specific discovery text', 
   for (const request of [/mint/i, /task/i, /found work/i, /seedling/i]) assert.match(front.description, request);
   assert.match(body, /orbit backlog new/);
   assert.match(body, /orbit backlog lint/);
-  assert.doesNotMatch(body, /ops\//);
+  assert.doesNotMatch(body, /`ops\//, "Orbit implementation references must carry an explicit root");
 });
 
 test('every Orbit path and kind template named by the skill resolves', () => {
   const { body } = readSkill();
   const paths = [...body.matchAll(/`([^`]*\/[^`]*)`/g)].map(m => m[1]);
   assert.ok(paths.includes('$ORBIT_HOME/templates/kinds/<kind>.md'));
-  for (const path of paths) {
+  for (const path of paths.filter(path => path !== "origin/<base>")) {
     assert.ok(path.startsWith('$ORBIT_HOME/'), `path has an explicit Orbit root: ${path}`);
     const relative = path.slice('$ORBIT_HOME/'.length);
     for (const expanded of relative.includes('<kind>') ? KINDS.map(k => relative.replace('<kind>', k)) : [relative]) {
@@ -87,7 +87,10 @@ test('skill commands run in an adopted scratch project and its criteria cover ev
   // Each command mentioned by the skill has an actual invocation here; adding one requires proof.
   const commands = new Set([...body.matchAll(/`(orbit [^`]+)`/g)].map(m => m[1]));
   assert.deepEqual([...commands].sort(), ['orbit backlog lint', 'orbit backlog lint --run-checks <id>', 'orbit backlog list', 'orbit backlog new "<title>"',
-    'orbit backlog ready <id>', 'orbit config get backlog.dir', 'orbit yolo rules'].sort());
+    'orbit backlog ready <id>', 'orbit config get backlog.dir', 'orbit mint --from <draft>',
+    'orbit mint --from <draft> --check', 'orbit yolo rules'].sort());
+  assert.match(orbit('help', 'mint'), /orbit mint --from <draft> \[--check\]/);
+  // tests/mint-land.test.mjs exercises draft publication, preview and resume in a built-in backlog.
   assert.equal(orbit('config', 'get', 'backlog.dir'), 'backlog');
   orbit('yolo', 'rules');
   orbit('backlog', 'list');

@@ -1,0 +1,1 @@
+- The next `orbit update` teaches sessions when to use `orbit mint --from <draft>` and when to hand an idea to the MINT interview, including push consent and draft retry rules; keep using Ops MINT to choose the interview path instead.

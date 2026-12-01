@@ -105,3 +105,32 @@ test('the clean-up paragraph names what runs it automatically and the opt-out', 
   assert.match(readFileSync(join(ROOT, 'docs/DRAIN.md'), 'utf8'), /wt clean --unattended/);
   assert.match(readFileSync(join(ROOT, 'ops/task_brief.mjs'), 'utf8'), /leave its worktree in place/);
 });
+
+test('mint guidance preserves draft ownership, retry and publication contracts', () => {
+  const read = file => readFileSync(join(ROOT, file), 'utf8').replace(/\s+/g, ' ');
+  const docs = read('docs/OPS-MENU.md');
+  const skill = read('plugin/skills/orbit-mint/SKILL.md');
+  const cli = read('ops/mint_land.mjs');
+  const landing = read('lib/backlog-land.mjs');
+  for (const text of [docs, skill]) {
+    for (const claim of [/orbit mint --from <draft>/, /cite (?:its )?evidence/,
+      /operator decision/, /Operator decision/, /headless session cannot ask/,
+      /own worktree or a scratch folder/, /never in the (?:command's )?mint worktree/,
+      /git -C/, /ops\/agent_holds\.mjs/, /same draft path/,
+      /origin\/<base>/, /authorisation\.mint/, /retired.*path is not restored/,
+      /\*\*proposed\*\* replacement once EN-MW1GTTDN5FST lands/]) assert.match(text, claim);
+  }
+  assert.match(docs, /research\/lean-mint-path\.md/);
+  assert.match(read('docs/MORSE.md'), /# Morse \(retired\)/);
+  assert.doesNotMatch(read('bin/orbit'), /\n  morse\)/);
+  assert.match(read('AGENTS.md'), /An operator-requested mint through `orbit mint --from <draft>` includes its push and pull request; merge still waits for yolo or the operator\./);
+  // Pair the operational claims with the actual command: allocation, retries, publication and yolo gate.
+  assert.match(cli, /draft = realpathSync\(resolve\(cwd, from\)\)/);
+  assert.match(cli, /mintPaths\(p.main, draft\)/);
+  assert.match(cli, /stampDraft\(text, record.stamps\)/);
+  assert.match(cli, /'push', '--set-upstream', 'origin', record.branch/);
+  assert.match(cli, /publishPullRequest\(/);
+  assert.match(cli, /yolo: autonomy\(p.main\).yolo/);
+  assert.match(landing, /if \(!yolo\)/);
+  assert.match(read('ops/backlog_mint_brief.mjs'), /orbit-mint/);
+});

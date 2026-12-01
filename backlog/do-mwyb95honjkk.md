@@ -2,7 +2,7 @@
 id: DO-MWYB95HONJKK
 title: Say when a session mints in place and when it hands the idea to the interview
 type: DO
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -13,12 +13,14 @@ created: 2026-11-27
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "The orbit-mint skill and the operations list tell a session which path to take: mint in place with `orbit mint --from` when it has read the code, can cite its evidence, has no open operator decision and the work is not found work inside an execution task; hand the idea to the interview otherwise. The list's Mint row names the command, docs/AGENT-REFERENCE.md's table is rendered from it, and the command exists in bin/orbit."
     check:
       command: "grep -q 'orbit mint --from' plugin/skills/orbit-mint/SKILL.md && grep -q 'orbit mint' plugin/lib/operations.mjs && grep -q 'orbit mint' docs/AGENT-REFERENCE.md && grep -q 'mint)' bin/orbit && node --test tests/operations-list.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-accurate
     text: "AGENTS.md's rules for agents say in one sentence that a mint the operator asked for includes its push and pull request through `orbit mint --from`, and that the merge still waits for yolo or the operator; docs/OPS-MENU.md's MINT section says the same of the two paths and points at docs/research/lean-mint-path.md."
     check:
@@ -49,6 +51,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22f57-0b26-7f01-b25a-a50c14133467, usage: { input: 66173, cache_read: 872704, output: 5778 }, context_pct: 16.2 }
 ---
 
 Once `orbit mint --from` exists (NF-MWYB9589QOU9), nothing a session reads tells it when to use it. The operations
@@ -109,3 +112,7 @@ Operator decision (2026-11-27): Spike first: an RS task that settles the open qu
 Operator decision (2026-11-27): Session's push grant is enough: outside yolo the lean command pushes and opens the pull request without a separate consent prompt, and merges only under yolo or a standing grant.
 
 Agent decision (2026-11-27, yolo): the rule is written into AGENTS.md as one sentence, not left to the skill alone. Why: AGENTS.md's "only when the operator asks" is the rule a session weighs a push against, so the exception that a requested mint includes its push must stand beside it. Alternatives: the skill only (rejected: a Codex or Mirror session keeps its rules from AGENTS.md, not from a Claude skill); a new docs page (rejected: nothing would lead a session to open it).
+
+Agent decision (2026-12-01, yolo): document the shipped single-repository mint flags and retain Ops MINT as the current interview path, marking Seedling as proposed. Why: the command parser and current menu establish the available interfaces. Alternatives: document --repo now (rejected: the parser does not accept it); make Seedling the current path (rejected: the replacement has not landed).
+
+Agent decision (2026-12-01, yolo): identify Morse proposals as retired rather than document propose-mint as an available command. Why: docs/MORSE.md records retirement and bin/orbit has no Morse dispatch. Alternatives: describe the old command as current (rejected: violates docs-accurate); restore Morse (rejected: outside this wording-only task).
