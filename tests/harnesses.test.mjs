@@ -19,7 +19,7 @@ const FIELDS = ['title', 'metering', 'resume', 'guards', 'sandbox', 'headroom', 
 test('the registry has the four harnesses that exist, claude first, each with every capability field', () => {
   assert.deepEqual(HARNESS_IDS, ['claude', 'codex', 'mirror', 'antigravity']);
   assert.equal(DEFAULT_HARNESS, 'claude');
-  for (const id of HARNESS_IDS) assert.deepEqual(Object.keys(HARNESSES[id]).sort(), [...FIELDS].sort(), id);
+  for (const id of HARNESS_IDS) assert.deepEqual(Object.keys(HARNESSES[id]).sort(), [...FIELDS, ...(id === 'mirror' ? ['default_models_by_provider'] : [])].sort(), id);
   assert.ok(Object.isFrozen(HARNESSES) && HARNESS_IDS.every(id => Object.isFrozen(HARNESSES[id])));
 });
 

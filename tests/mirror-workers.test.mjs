@@ -79,6 +79,34 @@ test('Reflection worker: a plan with its explicit host and model launches --api 
   assert.deepEqual(f.otherCalls(), []);
 });
 
+test('D5 Mirror defaults match the selected host', async t => {
+  const plan = fixturePlan(t);
+  for (const [host, model] of [['reflection', 'Beam-1.0-501B-A23B'], ['openrouter', BEAM_MODEL]]) {
+    const engine = { provider: 'mirror', model_provider: host };
+    const checked = checkEngine(plan, engine);
+    assert.deepEqual(checked.errors, [], host);
+    assert.deepEqual(checked.plan.engine, { ...engine, model }, 'the snapshot keeps the resolved model');
+    // Pass the original two-field engine through real run initialization and launch in a temporary HOME.
+    const f = providerLaunch(t, 'mirror', 'complete', { engine });
+    await waitExit(f.pid); await waitExit(f.argv.pid);
+    assert.deepEqual(f.argv.args, ['--no-update', '--api', host, '--model', model, '--approval-mode', 'auto', 'exec', '-']);
+    const launch = events(readLog(f.dir), 'agent-launched')[0];
+    assert.equal(launch.model, model);
+    assert.equal(launch.model_provider, host);
+    assert.equal(launch.host, HOSTED_PROVIDERS[host].endpoint);
+    assert.deepEqual(f.otherCalls(), []);
+  }
+  for (const engine of [
+    { provider: 'mirror', model_provider: 'unknown-host' },
+    { provider: 'mirror', model: BEAM_MODEL, model_provider: 'reflection' },
+    { provider: 'mirror', model: 'Beam-1.0-501B-A23B', model_provider: 'openrouter' },
+  ]) {
+    const refused = checkEngine(plan, engine);
+    assert.equal(refused.ok, false);
+    assert.match(refused.errors.join('\n'), /engine.model_provider/);
+  }
+});
+
 test('Reflection worker: plan-check refuses an unknown model_provider before a run can start', t => {
   const checked = checkEngine(fixturePlan(t), { provider: 'mirror', model: 'Beam-1.0-501B-A23B', model_provider: 'unknown-host' });
   assert.equal(checked.ok, false);

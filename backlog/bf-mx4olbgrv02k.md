@@ -2,7 +2,7 @@
 id: BF-MX4OLBGRV02K
 title: Choose a Mirror plan default model from its explicit hosted provider
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -16,6 +16,7 @@ origin:
   drain: en-mx4lohg465om
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: A two-field engine with provider mirror and model_provider reflection validates and launches the
       Reflection model with --api reflection. The corresponding OpenRouter two-field engine keeps its existing
@@ -47,12 +48,15 @@ spec:
       - chain/plan-check.mjs
       - chain/harnesses.mjs
       - tests/mirror-workers.test.mjs
+      - tests/harnesses.test.mjs
+      - changelog.d/BF-MX4OLBGRV02K.md
   capabilities:
     required:
       - node-tests
     tier_hint: frontier
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a231a5-7b4b-7800-9de8-96acdc900997, usage: { input: 68240, cache_read: 2717184, output: 7368 }, context_pct: 18.7 }
 ---
 
 Found during T-MW2B00DOWRNF by reading the frozen D5 packet 98672241, its review and verifier, against the merged contract for EN-MVUIVYPUX0R3. See docs/research/router-d5-results.md for the merge SHA and verdict.
@@ -62,3 +66,17 @@ chain/plan-check.mjs:232 resolves an omitted model from the harness-wide OpenRou
 Root-cause hypothesis before implementation: chain/plan-check.mjs:232 resolves an omitted model from the harness-wide OpenRouter default before validating the explicit reflection host at :241. Confirm or refute it with the smallest fixture through the real exported function or CLI before changing runtime code.
 
 Tests that prove it: add the named case "D5 Mirror defaults match the selected host" in tests/mirror-workers.test.mjs next to existing coverage, and run it against the parent before the fix and after. Use a temporary HOME and fixture repository, with no live providers. The grep deliberately fails until that missing named regression exists. Preserve existing failure-path assertions and add no model calls.
+
+## Investigation
+
+Hypothesis before runtime changes: plan-check resolves an omitted Mirror model from the harness-wide OpenRouter default before validating the explicitly selected Reflection host, then repeats that default in the snapshot. A two-field Reflection engine failing with a provider mismatch confirms it; successful validation and a Reflection snapshot would refute it.
+
+Reproduction on parent f93219030d65b57fa22872f0e795367b749ebfae with only the regression added: `node --test --test-name-pattern='D5 Mirror defaults match the selected host' tests/mirror-workers.test.mjs` exited 1. The Reflection engine reported `engine.model_provider: must be "openrouter", the provider reflection/beam-1.0-501b-a23b's model row names`. This confirms the hypothesis at chain/plan-check.mjs:237 and the duplicate snapshot resolution at :336.
+
+Agent decision (2026-12-01, yolo): keep explicit Mirror defaults per hosted provider in the harness registry and reuse the resolved model in the snapshot. Why: preserves existing OpenRouter and other harness defaults while making host choice authoritative. Alternatives: change the global Mirror default to Reflection (rejected: breaks the existing OpenRouter two-field engine); infer the first model row for a host (rejected: makes defaults depend on registry ordering).
+
+The regression passes after the fix, including both fixture launches. Validation and the normalized snapshot now share one resolved model; the harness registry pins both hosted-provider defaults. The registry schema assertion also names the new optional field.
+
+Sibling search: searched `default_model` and `model_provider` through chain/, ops/, and lib/. The duplicate snapshot resolution is part of this fix. Other harness-default reads are display/report fallbacks, not Mirror plan validation/launch selection; Ops/headless selection is already tracked by BF-MX4OL9P7K5YR. No new initiative work identified.
+
+Local verification: AC1's exact grep-and-test command exited 0 (27 tests); the registry file also passed (16 tests). Proposed DONE closure remains conditional on final-head ci-ok and merge. AC2 is deliberately unmarked pending CI evidence.

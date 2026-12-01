@@ -26,6 +26,7 @@
 //                  no account window to read or warn on (its spend is capped at its hosted provider).
 //   model_pattern  the model ids plan-check accepts for the harness (`engine.model`) besides its model rows below.
 //   default_model  the model a plan without `engine.model` gets.
+//   default_models_by_provider  optional hosted-provider overrides for a plan without `engine.model`.
 //   effort_values  the `engine.reasoning_effort` values the harness accepts; an empty list refuses the key.
 //   time_limited   whether a unit runs under `limits.agent_minutes` (the plan snapshot always carries it then).
 //   session_id     the shape of the session id the harness assigns and publishes (null: Orbit chooses a UUID).
@@ -80,6 +81,10 @@ export const HARNESSES = Object.freeze({
     headroom: null,
     model_pattern: /^(?!)/,
     default_model: 'reflection/beam-1.0-501b-a23b',
+    default_models_by_provider: Object.freeze({
+      openrouter: 'reflection/beam-1.0-501b-a23b',
+      reflection: 'Beam-1.0-501B-A23B',
+    }),
     effort_values: Object.freeze(['none', 'low', 'medium', 'high', 'xhigh', 'max']),
     time_limited: true,
     session_id: /^[0-9a-f]{32}$/,
