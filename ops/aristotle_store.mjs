@@ -104,7 +104,7 @@ export function persistSession(session, proposal, {finish=false, now=new Date().
     if(existsSync(receipt)) return json(receipt);
     validateProfileProposal(proposal,now);
     const state=snapshot(root);
-    if(proposal.expectedProfileHash!==state.profileHash) throw new Error('profile conflict: reload and propose again');
+    if(proposal.expectedProfileHash!==state.profileHash) throw Object.assign(new Error('profile conflict: reload and propose again'), {code:'PROFILE_CONFLICT'});
     for(const update of proposal.resolvedNotes??[]) {
       const old=state.index.find(e=>e.id===update.id);
       if(!old)throw new Error('unknown resolved note');

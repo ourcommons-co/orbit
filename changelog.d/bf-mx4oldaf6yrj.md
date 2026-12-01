@@ -1,0 +1,1 @@
+- After the next `orbit update`, an Aristotle finish refused for a stale profile accepts a corrected proposal on retry while retaining its note; note-only finishes preserve the latest profile. There is no opt-out for this recovery fix.

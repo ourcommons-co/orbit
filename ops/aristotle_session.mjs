@@ -3,7 +3,7 @@
 import { VERSION_TIMEOUT_MS, versionTimedOut, versionTimeoutDetail } from '../lib/harness-version.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aristotleProfile } from './brainstorm.mjs';
@@ -254,13 +254,13 @@ function finishSnapshot(session,now) {
     if(profile && profile.note!==files['note.md'])throw new Error('conflicting note proposals; use one note representation');
     if(!profile) {
       const history=loadHistory(session.ideas);
-      profile={profile:history.profile,expectedProfileHash:session.profileHash,note:files['note.md'],topics:[],critiques:[],rebaselined:false,date:now.slice(0,10)};
+      profile={profile:history.profile,expectedProfileHash:history.profileHash,note:files['note.md'],topics:[],critiques:[],rebaselined:false,date:now.slice(0,10)};
     }
   }
   if(profile)validateProfileProposal(profile,now);
   return {files,profile,answer:files['answer.md']?parseProposalText(files['answer.md']):null};
 }
-/** Explicit host finish. Freeze validated bytes before publication; stable inbox keys are idempotent upserts. */
+/** Explicit host finish. Freeze validated bytes for recovery; rejected revisions remain correctable. */
 export function finishSession(session,{finish=false,current,env=process.env,orbit=join(HERE,'..','bin','orbit'),memoryDir=null,now=new Date().toISOString()}={}) {
   if(!finish)throw new Error('explicit finish required; abort leaves proposals pending');
   return withLock(safePath(session.host,'.finish-lock'),()=>{
@@ -273,13 +273,19 @@ export function finishSession(session,{finish=false,current,env=process.env,orbi
       const answer=snapshot.answer?answerEnvelope(session,snapshot.answer,{current,now}):null;
       if(status.state==='finished')return status;
       writeAtomic(snapshotFile,JSON.stringify(snapshot));
+      if(snapshot.profile)persistSession(session,snapshot.profile,{finish:true,now});
       if(answer) {
         writeAtomic(safePath(session.host,'answer.json'),JSON.stringify(answer,null,2));
         status.preview=answer;status.answer='answer-ready';save();
       }
-      if(snapshot.profile)persistSession(session,snapshot.profile,{finish:true,now});
       status.state='finished';delete status.error;save();return status;
-    }catch(e){status.state='pending';status.error=e.message;save();throw e;}
+    }catch(e){
+      // The store rejects a stale revision before starting its transaction. Keep the
+      // agent's proposals, but release the rejected host snapshot for a corrected retry.
+      // Other failures may have begun a transaction and must retain frozen bytes.
+      if(e.code==='PROFILE_CONFLICT')rmSync(snapshotFile,{force:true});
+      status.state='pending';status.error=e.message;save();throw e;
+    }
   });
 }
 // Synchronous host operation; kept separate from the tool protocol.
