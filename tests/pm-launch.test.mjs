@@ -1,17 +1,82 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { buildPmLaunch } from '../ops/pm.mjs';
 import { renderPmBrief } from '../ops/pm_brief.mjs';
+import { critiquePath } from '../ops/socrates.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PM_CLI = join(ROOT, 'ops', 'pm.mjs');
+
+function critiqueFixture(t) {
+  const fixture = makeFixture(t);
+  const { base, main, ideas } = fixture;
+  writeFileSync(join(main, 'backlog', 'en-aaa111222333.md'), `---
+id: EN-AAA111222333
+title: Fixture initiative
+type: EN
+status: TODO
+owner: agent
+stream: implement
+points: 1
+depends_on: []
+created: 2026-11-28
+---
+
+Fixture initiative specification.
+`);
+  const bin = join(base, 'bin');
+  mkdirSync(bin);
+  const log = join(base, 'review-input');
+  writeFileSync(join(bin, 'claude'), `#!${process.execPath}
+const fs = require('node:fs');
+fs.writeFileSync(process.env.REVIEW_INPUT, fs.readFileSync(0, 'utf8'));
+if (process.env.REVIEW_FAIL) { console.error('fixture reviewer failed'); process.exit(7); }
+console.log(JSON.stringify({ subtype: 'success', result: 'Fixture critique preserved.' }));
+`, { mode: 0o755 });
+  return { ...fixture, log, env: hermeticEnv({
+    HOME: base, PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`, ORBIT_IDEAS: ideas,
+    ORBIT_PERSONAL_SYNC: 'off', REVIEW_INPUT: log,
+  }) };
+}
+
+test('orbit pm critique <EN-id> stages its bundle inside the checkout so socrates accepts it', (t) => {
+  const { main, ideas, log, env } = critiqueFixture(t);
+  const r = spawnExited(process.execPath, [PM_CLI, 'critique', 'EN-AAA111222333', '--reviewer', 'claude', '--json'], {
+    cwd: main, env, encoding: 'utf8',
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const input = readFileSync(log, 'utf8');
+  assert.match(input, /# Pre-Drain Initiative Critique Bundle: EN-AAA111222333/);
+  const bundle = input.match(/<idea-note path="([^"]+)">/)[1];
+  const staging = join(realpathSync(main), '.orbit', 'pm', 'critique');
+  assert.equal(dirname(dirname(bundle)), staging);
+  assert.equal(existsSync(dirname(bundle)), false, 'disposable bundle directory is removed');
+  assert.deepEqual(readdirSync(staging), []);
+  const output = JSON.parse(r.stdout).output;
+  assert.equal(output, critiquePath(bundle, 'claude', { ideas, main: realpathSync(main) }));
+  assert.equal(dirname(output), join(realpathSync(main), '.orbit', 'reviews'));
+  assert.match(readFileSync(output, 'utf8'), /Fixture critique preserved\./);
+});
+
+test('orbit pm critique <EN-id> cleans up its bundle when the reviewer fails', (t) => {
+  const { main, log, env } = critiqueFixture(t);
+  const r = spawnExited(process.execPath, [PM_CLI, 'critique', 'EN-AAA111222333', '--reviewer', 'claude'], {
+    cwd: main, env: { ...env, REVIEW_FAIL: '1' }, encoding: 'utf8',
+  });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /socrates failed:.*claude exited 7: fixture reviewer failed/s);
+  const bundle = readFileSync(log, 'utf8').match(/<idea-note path="([^"]+)">/)[1];
+  assert.equal(existsSync(dirname(bundle)), false);
+  assert.deepEqual(readdirSync(join(main, '.orbit', 'pm', 'critique')), []);
+  assert.equal(existsSync(join(main, '.orbit', 'reviews')), false);
+});
 
 function makeFixture(t) {
   const base = mkdtempSync(join(tmpdir(), 'orbit-pm-launch-'));

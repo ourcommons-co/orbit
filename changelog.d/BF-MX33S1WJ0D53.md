@@ -1,0 +1,1 @@
+- The next `orbit update` fixes `orbit pm critique <EN-id>` by staging its disposable bundle inside the checkout, retaining the review after cleanup; no configuration change is required. To opt out, skip initiative critique.
