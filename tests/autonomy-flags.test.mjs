@@ -23,7 +23,7 @@ function fixture(t) {
   const logger = (tool) => `#!${process.execPath}\nrequire('fs').appendFileSync(process.env.OPS_LOG, JSON.stringify({ tool: '${tool}', argv: process.argv.slice(2), role: process.env.ORBIT_SESSION_ROLE ?? null }) + '\\n');\n`;
   for (const tool of ["claude", "codex"]) { writeFileSync(join(bin, tool), logger(tool)); chmodSync(join(bin, tool), 0o755); }
   spawnSync("git", ["init", "-q", "-b", "staging", main]); hermeticGit(main);
-  adoptFixture(main, { extra: { yolo: { migrations: "additive" } } });
+  adoptFixture(main, { extra: { yolo: { migrations: "additive" }, worktrees: { autoClean: false } } });
   spawnSync("git", ["-C", main, "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A"]);
   spawnSync("git", ["-C", main, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init"]);
   // Hold checks read the unmerged commits against the configured remote base.
@@ -57,9 +57,9 @@ test("dispatch, resume and clean: the sources reserve, take over and unlock work
   assert.match(src, /_agent_launch claude "\$dir" --bg "\$\{yolo\[@\]\}" -n "\$name" "\$brief"/, "dispatch passes the yolo flags");
   // A refusal there stops the dispatch and drops the worktree it cut, while untouched (BF-MVEWBSCR3A6B).
   const refuse = String.raw`\|\| \{ _task_uncut "\$dir" "\$ebr" "\$made"; return 1; \}`;
-  assert.match(src, new RegExp(String.raw`_wt_take "\$dir" ${refuse}\n\s+\(local _agent_reserved_dir=\$dir; cd "\$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "\$dir" --bg`), "Claude reserves before launch; refusal stops it");
+  assert.match(src, new RegExp(String.raw`_wt_take "\$dir" ${refuse}\n\s+_wt_auto_trigger\n\s+\(local _agent_reserved_dir=\$dir; cd "\$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "\$dir" --bg`), "Claude reserves before launch; refusal stops it");
   const codex = src.match(/^    codex\|codex-tab\)\n([\s\S]*?)^      ;;/m)[1];
-  assert.match(codex, new RegExp(String.raw`_wt_take "\$dir" --codex ${refuse}\n\s+if \[\[ \$engine == codex \]\]; then[^\n]*\n\s+AGENT_ROLE=\$\{AGENT_ROLE:-codex\}\n\s+cd "\$dir" \|\| return 1\n\s+_agent_retitle\n\s+unset ORBIT_SESSION_ROLE\n\s+print -rz`), "both Codex paths reserve before the same-shell branch changes folder and pre-types");
+  assert.match(codex, new RegExp(String.raw`_wt_take "\$dir" --codex ${refuse}\n\s+_wt_auto_trigger\n\s+if \[\[ \$engine == codex \]\]; then[^\n]*\n\s+AGENT_ROLE=\$\{AGENT_ROLE:-codex\}\n\s+cd "\$dir" \|\| return 1\n\s+_agent_retitle\n\s+unset ORBIT_SESSION_ROLE\n\s+print -rz`), "both Codex paths reserve before the same-shell branch changes folder and pre-types");
   assert.match(codex, /print -rz[^\n]*\n\s+_agent_ops_hint\n\s+return\n\s+fi\n\s+_codex_tab/, "new-tab Codex dispatch follows the shared reservation");
   const resume = src.match(/^_wt_resume\(\) \{[\s\S]*?^\}$/m)[0];
   assert.doesNotMatch(resume, /_wt_reserve/, "resume leaves the reservation to the tab's wrapper, which would refuse a fresh one");

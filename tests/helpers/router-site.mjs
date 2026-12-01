@@ -17,7 +17,8 @@ export function routerProject(t, router) {
   const root = makeProject(), dir = mkdtempSync(path.join(tmpdir(), 'router-site-'));
   t.after(() => { rmSync(root, { recursive: true, force: true }); rmSync(dir, { recursive: true, force: true }); });
   const file = path.join(root, '.orbit', 'config.json');
-  if (router) writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), router }));
+  // Routing fixtures own harnesses, not the independently detached cleanup service.
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), worktrees: { autoClean: false }, ...(router ? { router } : {}) }));
   return { root, dir };
 }
 
