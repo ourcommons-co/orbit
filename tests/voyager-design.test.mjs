@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { lint, parseTask, readTasks } from '../ops/backlog_cli.mjs';
+import { lint, parseTask, readTasks, taskPath } from '../ops/backlog_cli.mjs';
 import { chainConfig, checkPlan, parsePlan } from '../chain/plan-check.mjs';
 import { makeProject } from './helpers/project.mjs';
 import { stringify } from 'yaml';
@@ -257,7 +257,7 @@ test('every repository interface the design cites is still where it says', () =>
 });
 
 test('the archived design task names the design where it lives, so its checks still run', () => {
-  const file = read('backlog/archive/do-muxjeobm19fy.md');
+  const file = readFileSync(taskPath('DO-MUXJEOBM19FY', join(import.meta.dirname, '..')), 'utf8');
   const archived = parseTask(file);
   assert.equal(archived.fm.id, 'DO-MUXJEOBM19FY');
   assert.doesNotMatch(file, /docs\/folio/, 'the folder was renamed to docs/voyager');

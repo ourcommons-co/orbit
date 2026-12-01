@@ -273,8 +273,8 @@ pin that budget separately. Suggested alternative providers never authorize subs
 
 ## Recovery disposition (EN-MW1TUJHQ8NK4)
 
-[Recovery closeout](../docs/research/design-map-depth/closeout.md) and
-[public provenance](../docs/research/design-map-depth/public/recovery.json) preserve the
+[Recovery closeout](https://github.com/ourcommons-co/orbit/blob/58753d6732e72097173c7859c4442b402ecd0f88/docs/research/design-map-depth/closeout.md) and
+[public provenance](https://github.com/ourcommons-co/orbit/blob/58753d6732e72097173c7859c4442b402ecd0f88/docs/research/design-map-depth/public/recovery.json) preserve the
 prospectively authorized exception, eight attempts, one accepted question and zero
 answers/judgments. The interrupted checkpoint passes historical-runtime verification
 and rejects terminal completion. The subsequent November 3 operator decision parked

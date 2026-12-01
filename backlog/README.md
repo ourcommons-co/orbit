@@ -11,6 +11,15 @@ MINT writes a task, BACKLOG dispatches it, and NOT LANDED lists a minted task th
   and nothing is migrated out; the lint refuses an open status inside it, and reopening one of its tasks
   (`status <id> TODO`) moves the file out, the one move that remains.
 
+The local Markdown link check in `tests/operator-docs.test.mjs` covers README.md, top-level docs and task files
+in both backlog folders. It defines validity for CI only: a reader's Markdown renderer follows no fallback.
+An existing target always wins. Otherwise the check resolves a task id in either folder and interprets the
+frozen archive's older relative links (such as `../docs/` and `../design/`) as written from `backlog/`.
+Anchors are checked against the resolved target. New links should resolve as written; closing a task leaves its
+file in place, so links to `backlog/<id>.md` need no repoint on close. Only the frozen archive's own older links
+rely on the relative-path fallback. Tests can use `taskPath(id, root)` from `ops/backlog_cli.mjs` to find a task
+under a repository root, preferring `backlog/` over `backlog/archive/`, or returning null when neither exists.
+
 A task id starts with its work type, so `list`, a branch or a PR title shows what kind of work it is: `AR`
 architecture, `DB` data or schema, `BF` bug fix or remediation, `NF` new feature (greenfield), `EN` enhancement to an
 existing feature, `CH` chore, tooling or CI, `DO` docs, `RS` research, decision or spike, and `T` untyped (every

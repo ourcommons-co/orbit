@@ -217,8 +217,8 @@ pin that budget separately. Suggested alternative providers never authorize subs
 
 ## Recovery publication (EN-MW1TUJHQ8NK4)
 
-[Recovery closeout](../docs/research/design-map-depth/closeout.md) and
-[public provenance](../docs/research/design-map-depth/public/recovery.json) publish the
+[Recovery closeout](https://github.com/ourcommons-co/orbit/blob/58753d6732e72097173c7859c4442b402ecd0f88/docs/research/design-map-depth/closeout.md) and
+[public provenance](https://github.com/ourcommons-co/orbit/blob/58753d6732e72097173c7859c4442b402ecd0f88/docs/research/design-map-depth/public/recovery.json) publish the
 retained analysis once. Private replay reproduced the machine and adjudicated tables:
 56/60 cards versus 59/60 cards plus sections, three gains, zero losses, p=.25,
 inconclusive. The review gate passed. Original evidence and handoffs remain sealed.

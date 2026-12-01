@@ -109,7 +109,7 @@
 import { reason } from '../lib/child-reason.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
@@ -219,6 +219,17 @@ export function newId(now = Date.now(), rand = randomBytes(8), type = 'T') {
 }
 
 export const fileOf = (id) => `${id.toLowerCase()}.md`;
+
+/** Find a task in a repository's backlog, preferring its current non-archive location. */
+export function taskPath(id, root) {
+  if (!TASK_ID.test(String(id).toUpperCase())) return null;
+  const file = fileOf(String(id));
+  for (const sub of ['', ARCHIVE]) {
+    const path = join(root, 'backlog', sub, file);
+    if (existsSync(path) && statSync(path).isFile()) return path;
+  }
+  return null;
+}
 
 /** The backlog of one checkout: { root, dir, rel, cli, operator }. Use the shell's ORBIT_* facts unless they name another repository, else the checkout's config. */
 export function backlogOf(cwd = process.cwd(), env = process.env) {
@@ -699,7 +710,7 @@ export function create(b, { title, type = null, owner = 'agent', stream = 'imple
 }
 
 /**
- * Set a task's status (and blocked_reason); a closed status moves it to the archive, an open one back out. actuals
+ * Set a task's status (and blocked_reason); a close keeps the file in place; reopening an archived task moves it out. actuals
  * (closeActuals) are written as one `actuals:` line: merged into the task's own when they are of the same run and
  * unit, so a later pass that cannot see a field keeps it, else in their place.
  */
