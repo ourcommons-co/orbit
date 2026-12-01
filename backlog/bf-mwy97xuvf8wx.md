@@ -88,3 +88,12 @@ The hypothesis is confirmed: with only the outer budget increased and the existi
 AC1's exact check passed (9 tests). Clock-coordination, child-status and static-safety checks passed (69 tests). The affected-file selection is run separately. AC2's local mark remains unset: closure is conditional on final-head `ci-ok`, whose run ID, SHA and result belong in the PR body. Per the operator-reviewed dispatch gate, the PR must remain open with auto-merge disabled for operator inspection. Full-suite merge-push evidence follows that inspection and merge.
 
 The durable lesson is captured by the enclosing-hook tests: a bounded child probe still needs an outer envelope that leaves time to return its result or fallback.
+
+## Found work and affected-test results
+
+The 37-file affected selection completed: 915 tests, 913 passed and two failed outside the changed code. A serial recheck of `tests/plan-select.test.mjs` and `tests/router-child-request.test.mjs` completed with 81/83 passing and the same two failures. AC1 and both new enclosing-hook regressions passed in the affected run. These failures remain explicit local limitations; final-head CI is still required.
+
+- BF-MX4E94DI6T9O — Return a bounded child concurrency verdict when parent requests race. The race test parses empty stdout as JSON. Direct subprocess reproduction exposed exit 1 and `state lock busy` on one parent request while the other succeeds; it is unrelated to the Codex hook envelope.
+- BF-MX4E9H1DSRUS — Make the initial-fetch drain regression finish its held workers. The affected run hit the 90 s fixture envelope after a and b landed; the serial recheck instead timed out awaiting b at plan-select.test.mjs:377. This follows the completed initial-fetch retry fix and needs its own deterministic investigation.
+
+Agent decision (2026-12-01, yolo): Record both reproduced concurrency failures as found work in this PR and keep the hook fix scoped to its proven cause. Why: parent-lock contention and drain worker progress are independent of the generated Codex timeout. Alternatives: alter unrelated concurrency code without a deterministic regression (rejected: broadens control-plane risk beyond the evidence); hide the failures by raising test timeouts or dropping selected files (rejected: loses verification evidence).
