@@ -2,11 +2,17 @@
 // plan with `writePlan`, resolves a stage with `resolveStage`, records the returned revise input and reads it back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { planPaths, readPlan, writePlan } from '../lib/durable-plan-store.mjs';
 import { resolveStage, stageHistory, toProfile } from '../lib/router/assignments.mjs';
 import { fixture, actor, task as boundTask, createInput } from './helpers/durable-plan-fixture.mjs';
 import { OPUS, FABLE, LOW, request, ctx, qual, unreachable, scoring } from './helpers/router-fixture.mjs';
+
+import { fixtureActivation } from './helpers/practical-router.mjs';
+import { recordGrant, withdrawGrant } from '../lib/router/grants.mjs';
+import { stageRoute } from '../lib/durable-plan-dispatch.mjs';
+import { activationFile } from '../lib/router/activation.mjs';
+import { POLICY_VERSION, profileById, profileConfig } from '../lib/router/profiles.mjs';
 
 const refs = { acceptance_ref: 'acceptance:v1', policy_ref: 'policy:v1', scope: 'fixture acceptance' };
 const initiative = { kind: 'initiative', id: 'EN-INITIATIVE1' };
@@ -151,4 +157,69 @@ test('an operator lock on a recorded stage is an override revision recorded as s
   assert.equal(locked.record.operator_lock, true);
   record(s, locked);
   assert.equal(stageHistory(s.read(), 'build', boundTask).length, 2);
+});
+
+
+test('D5 stage reuse checks current launch authority', (t) => {
+  const s = store(t);
+  const now = Date.now();
+  const { env, record: activation } = fixtureActivation(s.f.main, s.f.home, { now });
+  const choice = profileConfig(profileById('opus-high'));
+  const fallbackChoice = profileConfig(profileById('fable-medium'));
+  let predictions = 0;
+  const context = twoEligible({ home: s.f.home, now, candidates: [choice, fallbackChoice],
+    qualifications: [qual(choice, { effort: choice.effort }), qual(fallbackChoice, { effort: fallbackChoice.effort })],
+    predictor: () => { predictions++; return choice; } });
+  const stage = { stepId: 'build', scope: boundTask, request: request({ policy_version: POLICY_VERSION, requires: { tools: ['shell'], permissions: [] } }),
+    refs: { ...refs, policy_ref: POLICY_VERSION } };
+  const first = resolveStage(s.plan, stage, context);
+  assert.equal(first.outcome, 'selected');
+  record(s, first);
+  const before = s.read();
+  const file = activationFile(s.f.main, env);
+  const persist = value => writeFileSync(file, JSON.stringify(value));
+  const checkHeld = () => {
+    predictions = 0;
+    const held = resolveStage(s.read(), stage, context);
+    assert.equal(held.outcome, 'held');
+    assert.equal(held.assignment, null, 'withhold the executable assignment');
+    assert.equal(held.decision.choice, null);
+    assert.equal(held.decision.predictor.called, false);
+    assert.equal(held.record, null);
+    assert.equal(predictions, 0);
+    assert.deepEqual(s.read(), before, 'revalidation cannot renew or rewrite authority');
+  };
+  assert.equal(resolveStage(s.read(), stage, context).outcome, 'reused');
+  // Withdraw launch authority alone: qualification, availability and caller flag remain unchanged.
+  persist({ ...activation, profiles: activation.profiles.filter(id => id !== choice.profile) });
+  checkHeld();
+  // A restored request cannot shed the policy recorded with its assignment.
+  assert.equal(resolveStage(s.read(), { ...stage, request: request(), refs }, context).outcome, 'held');
+  const dispatched = stageRoute({ cwd: s.f.worktree, home: s.f.home, planId: before.plan_id,
+    ...stage, ctx: { ...context, home: undefined }, writer: actor });
+  assert.equal(dispatched.outcome, 'held');
+  assert.equal(dispatched.decision.choice, null);
+  assert.equal(dispatched.decision.plan, null);
+  const fallback = { step_id: 'build', requested: toProfile(fallbackChoice), authorized_by: 'operator', reference: 'fixture:independent' };
+  stage.fallbacks = [fallback];
+  checkHeld(); // the serialized authorized_by flag is insufficient
+  const grant = recordGrant(s.f.main, 'fallback', { harness: fallbackChoice.harness, model: fallbackChoice.model,
+    effort: fallbackChoice.effort, role: ['implement'], consequence: 'high', reference: fallback.reference,
+    expires: '2099-01-01' }, { now });
+  predictions = 0;
+  const fell = resolveStage(s.read(), stage, context);
+  assert.equal(fell.outcome, 'fallback');
+  assert.deepEqual(fell.decision.choice, fallbackChoice);
+  assert.equal(fell.decision.predictor.called, false);
+  assert.equal(predictions, 0);
+  assert.equal(fell.record, null);
+  withdrawGrant(s.f.main, 'fallback', grant.id, { reference: 'fixture:revoked', now });
+  checkHeld();
+  persist({ ...activation, expires_at: new Date(now - 1).toISOString() });
+  context.now = now - 60_000; // an old request timestamp cannot extend the expired authority
+  checkHeld();
+  rmSync(file);
+  checkHeld();
+  writeFileSync(file, '{malformed');
+  checkHeld();
 });

@@ -1,0 +1,1 @@
+- Router policy-backed stage assignments now recheck current activation and fallback grants before reuse; revoked, expired or unreadable authority holds the stage without prediction. Set `router.mode` to `fixed` to opt out of automatic routing.
