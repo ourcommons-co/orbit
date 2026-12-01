@@ -599,7 +599,9 @@ as `laneOutcomes({ jobs: <folder>, ... })`). `working`, `running`, `idle`, `bloc
 `running`; `failed`, `error`, `stopped` or cancellation give `failed`, with any recorded failure; `done` or
 `completed` gives `unlanded` or `ended` from the worktree facts. A non-zero launch exit is `failed`. A missing launch,
 missing printed job id, malformed job entry, or job removed before its terminal state was copied gives `unknown`
-with the reason. A successful launch command alone never proves the background session ended. The observer stops
+with the reason. A successful launch command alone never proves the background session ended. When a missing launch can be identified
+only from its surviving job, or a Mirror record cannot be read, last write time orders that unknown evidence if its
+launch time is unavailable, so an older successful run does not hide it. The observer stops
 if its job entry disappears or becomes unreadable; that gap remains unknown rather than guessing success.
 
 Only a task's newest run counts; an older failure is history. A verdict of `crashed`, `failed`, `unlanded` or
@@ -611,7 +613,7 @@ exit code, end time, worktree, the dirty and unpushed counts, the drain attempt 
 None of this needs the project's backlog CLI or a pull request: the reader runs no command and no git, makes no
 network call and writes nothing. The caller supplies the worktrees' facts, the backlog rows and its cached open pull
 requests. The scan is bounded: a launch names its record `<task>-<UTC stamp>-<suffix>`, so of a task's run folders
-only the newest is opened; Mirror records and job entries with no task in their folder name are bounded to 200 per source. The task file still changes only through `--land-routes`, below.
+only the newest is opened (background launches tied to the same second are read together to compare their recorded millisecond starts); Mirror records and job entries with no task in their folder name are bounded to 200 per source. The task file still changes only through `--land-routes`, below.
 
 ## After the end
 

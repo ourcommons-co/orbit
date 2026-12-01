@@ -266,7 +266,7 @@ function fixture() {
 // processes with fixture data, then run body. Every process wt clean could signal is a fake one: procs is
 // "<pid><TAB><parent pid><TAB><command><TAB><folder><TAB>dies|stays" lines, and the replaced _wt_signal
 // only logs "<signal> <pid>" to <base>/signals and marks a "dies" pid dead in <base>/dead.
-function zsh(fx, body, { roots = '', sessions = '', holds = '', procs = '', env = {} } = {}) {
+function zsh(fx, body, { roots = '', sessions = '', holds = '', procs = '', env = {}, timeout = 60_000 } = {}) {
   const prelude = [
     `source ${JSON.stringify(AGENTS)}`,
     '_agent_roots() { [[ -n $STUB_ROOTS ]] && print -r -- "$STUB_ROOTS"; return 0; }',
@@ -279,7 +279,7 @@ function zsh(fx, body, { roots = '', sessions = '', holds = '', procs = '', env 
     '_wt_signal() { print -r -- "$1 $2" >> "$STUB_BASE/signals"; [[ $(_stub_proc "$2" | cut -f5) == dies ]] && print -r -- "$2" >> "$STUB_BASE/dead"; return 0; }',
   ].join('\n');
   return spawnExited('zsh', ['-f', '-c', `${prelude}\n${body}`], {
-    cwd: fx.main, encoding: 'utf8', timeout: 60_000,
+    cwd: fx.main, encoding: 'utf8', timeout,
     env: { ...fx.env, STUB_ROOTS: roots, STUB_SESSIONS: sessions, STUB_HOLDS: holds, STUB_PROCS: procs, STUB_BASE: fx.base, ...env },
   });
 }
@@ -1300,7 +1300,7 @@ test('a background Claude launch leaves its launch record', { skip: NO_ZSH }, as
   const job = { state: 'done', sessionId: 'session-123' };
   writeFileSync(join(jobdir, 'state.json'), JSON.stringify(job));
   const bin = join(fx.base, 'bin', 'claude');
-  writeFileSync(bin, '#!/bin/sh\nprintf "Job ID: job-123\\n"\nexit "${STUB_RC:-0}"\n'); chmodSync(bin, 0o755);
+  writeFileSync(bin, '#!/bin/sh\nprintf "Job ID: job-123\\n"\n[ -n "$STUB_SIGNAL" ] && kill -s "$STUB_SIGNAL" $$\nexit "${STUB_RC:-0}"\n'); chmodSync(bin, 0o755);
   const run = extra => zsh(fx, `_agent_launch claude ${JSON.stringify(wt)} --bg -n fixture brief`, { env: { ...withoutOrbitEnv(fx.env), ...extra } });
   const r = run({});
   assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -1320,6 +1320,10 @@ test('a background Claude launch leaves its launch record', { skip: NO_ZSH }, as
   assert.equal(failed.status, 7, failed.stderr + failed.stdout);
   const [bad] = laneOutcomes({ state: join(fx.main, '.orbit'), jobs });
   assert.deepEqual([bad.verdict, bad.exit_code], ['failed', 7], 'the launcher failure is durable too');
+  const signalled = run({ STUB_SIGNAL: 'KILL', AGENT_SHARE: '1' });
+  assert.equal(signalled.status, 137, signalled.stderr + signalled.stdout);
+  const [killed] = laneOutcomes({ state: join(fx.main, '.orbit'), jobs });
+  assert.deepEqual([killed.verdict, killed.exit_code], ['failed', 137], 'the wrapper preserves the signal exit code');
 });
 
 test('lane collection includes a Mirror-only state folder', async (t) => {
@@ -2173,7 +2177,8 @@ test('a launch starts one unattended clean-up and never waits on it', { skip: NO
   t.after(async () => { writeFileSync(release, 'release'); try { await wait(ended); } finally { fx.cleanup(); } });
   const dirs = Array.from({ length: 10 }, (_, n) => join(fx.base, 'wt', `launch-${n}`));
   for (const [n, dir] of dirs.entries()) fx.git('-C', fx.main, 'worktree', 'add', '-q', '-b', `chore/launch-${n}`, dir, 'origin/staging');
-  const r = zsh(fx, dirs.map(dir => `_agent_launch claude ${JSON.stringify(dir)} --bg brief || exit $?`).join('\n') + '\nprint launch-returned', { env });
+  // Ten complete launches share this child budget. The held cleaner, rather than elapsed time, proves they never wait.
+  const r = zsh(fx, dirs.map(dir => `_agent_launch claude ${JSON.stringify(dir)} --bg brief || exit $?`).join('\n') + '\nprint launch-returned', { env, timeout: 120_000 });
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, /launch-returned/);
   assert.equal(existsSync(ended), false, 'all ten launches returned before the cleaner could finish');

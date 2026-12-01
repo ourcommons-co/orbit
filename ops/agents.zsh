@@ -3064,7 +3064,6 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
   elif ! _agent_passthrough "$1"; then   # a background session needs its worktree reserved too
     _agent_reserve "$tool" "$target" || return 1
     _wt_auto_trigger
-    [[ $tool == claude ]] && bgrec=(${(f)"$(_agent_exit_plan "$tool" "$target" "$@")"})
   fi
   if ! _agent_passthrough "$1" && [[ -z $ORBIT_INTERACTIVE_NO_YOLO ]] && ! _yolo_own_flag "$tool" "$@"; then
     local -a yolo; yolo=(${(f)"$(_yolo_flags "$tool" "$target")"})
@@ -3077,6 +3076,10 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
     label=${label:-$(_task_label "$target")}
     # Any backlog type's task id (T-, BF-, EN-, CH-, …), not only T-: the launch is logged against it and may be a parent.
     [[ $label =~ '^[A-Z]+-[A-Z0-9]+( |$)' ]] && route_meta+=(--task "${label%% *}")
+    # Non-task background sessions leave no lane record. Reuse the label this launch already read before planning.
+    if [[ $tool == claude && $label =~ "^(${_task_codes})-[0-9A-Z]{12}( |$)" ]] && (( ${argv[(I)(--bg|--background)]} )); then
+      bgrec=(${(f)"$(_agent_exit_plan "$tool" "$target" "$@")"})
+    fi
     if [[ $tool == codex ]]; then
       for a in "$@"; do [[ $a == -* ]] && route_meta+=(--client-flag "$a"); done
     fi

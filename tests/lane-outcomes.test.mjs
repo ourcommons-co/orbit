@@ -283,6 +283,9 @@ test('a background Claude dispatch has a verdict', (t) => {
   writeFileSync(file, JSON.stringify({ ...record, job: { state: 'done', sessionId: 'session-1' }, ended: '2026-11-01T13:00:00.000Z' }));
   rmSync(jobfile);
   assert.equal(read().verdict, 'ended', 'the launch retains its terminal evidence after Claude prunes the job');
+  writeFileSync(join(dir, `${id.replace(/abcd$/, 'eeee')}.json`), JSON.stringify({ ...record,
+    started: '2026-11-01T12:05:00.500Z', job: { state: 'failed', sessionId: 'session-1', failure: 'newer failure' } }));
+  assert.deepEqual([read().verdict, read().failure], ['failed', 'newer failure'], 'launches in the same second are ordered by their recorded millisecond starts');
 });
 
 test('a missing or cut-short background record or job is unknown with its reason', (t) => {
@@ -290,6 +293,7 @@ test('a missing or cut-short background record or job is unknown with its reason
   mkdirSync(join(jobs, 'job-1'), { recursive: true });
   const jobfile = join(jobs, 'job-1', 'state.json');
   writeFileSync(jobfile, JSON.stringify({ name: `${A} fixture`, cwd: worktree, state: 'done', sessionId: 'session-1' }));
+  fx.run(A, 0, { exit: { code: 0 } }); // missing newer launch evidence must never expose an older success
   const read = () => one(laneOutcomes({ state: fx.state, jobs, probe: GONE, worktrees: [clean(worktree, { branch: `feat/${A.toLowerCase()}-fixture` })] }), A);
   assert.deepEqual([read().verdict, read().reason], ['unknown', 'the background launch record is missing']);
   const dir = join(fx.state, 'dispatch-bg'); mkdirSync(dir, { recursive: true });

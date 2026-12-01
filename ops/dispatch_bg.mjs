@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { constants, homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isMain } from '../lib/is-main.mjs';
@@ -75,7 +75,7 @@ async function launch(args) {
   });
   const code = await new Promise(resolveCode => {
     child.once('error', error => { process.stderr.write(`dispatch-bg: ${error.message}\n`); resolveCode(1); });
-    child.once('close', (code, signal) => resolveCode(code ?? (signal === 'SIGINT' ? 130 : 143)));
+    child.once('close', (code, signal) => resolveCode(code ?? 128 + (constants.signals[signal] ?? 1)));
   });
   const root = jobsRoot();
   record = { ...record, job_id: printedJob(output, root), launch_exit_code: code };

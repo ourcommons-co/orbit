@@ -121,3 +121,5 @@ Ops dispatches as well as headless ones.
 ## Implementation decision
 
 Agent decision (2026-12-01, yolo): preserve Claude terminal job states with a detached observer in ops/dispatch_bg.mjs and include the two new source folders in ops/lane_status.mjs. Why: a launch exit cannot prove a session ended, pruned jobs need durable terminal evidence, and the collector otherwise skips these lanes. Alternatives: infer completion when a registry entry disappears (rejected: removal proves no successful outcome); install Claude completion hooks (rejected: changes operator hook settings and may miss daemon-hosted launches).
+
+Agent decision (2026-12-01, yolo): give the ten-launch cleanup fixture a bounded 120-second child budget while retaining its blocked-cleaner handshake. Why: it exhausted the shared 60-second budget under concurrent local testing even after non-task launches skipped record planning, and the handshake independently proves nonblocking launches. Alternatives: reduce the ten-launch case (rejected: loses repeated-launch coalescing coverage); remove its timeout (rejected: permits an unbounded hang).
