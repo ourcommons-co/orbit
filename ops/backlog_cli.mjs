@@ -940,11 +940,13 @@ export function setDone(b, id, acId, done = true) {
     const first = lines.slice(at + 1).find((l) => /^\s*- /.test(l));
     const indent = first == null ? null : /^(\s*)- /.exec(first)[1]; // safety-allow: regular-expression match, no child process
     const starts = [];
-    if (indent != null) for (let i = at + 1; i < lines.length && !/^\S/.test(lines[i]); i++) if (lines[i].startsWith(`${indent}- `) || lines[i] === `${indent}-`) starts.push(i);
+    // Like setKind, include column-zero list items and comments until the next top-level key.
+    const inList = (l) => /^(\s|- |-$|#|$)/.test(l);
+    if (indent != null) for (let i = at + 1; i < lines.length && inList(lines[i]); i++) if (lines[i].startsWith(`${indent}- `) || lines[i] === `${indent}-`) starts.push(i);
     const cannot = () => new Error(`${t.rel}: its acceptance_criteria have a layout this command cannot edit safely; set done: ${done} on ${ac} by hand`);
     if (at < 0 || starts.length !== acs.length) throw cannot();
     const start = starts[n];
-    let end = starts[n + 1] ?? lines.findIndex((l, i) => i > start && /^\S/.test(l));   // the next item, or the next top-level key
+    let end = starts[n + 1] ?? lines.findIndex((l, i) => i > start && !inList(l));   // the next item, or the next top-level key
     if (end < 0) end = lines.length;
     const item = lines.slice(start, end);
     const flow = /^\s*- \{.*\}\s*$/.test(item.join(' '));
