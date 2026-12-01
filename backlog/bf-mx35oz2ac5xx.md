@@ -3,8 +3,8 @@ id: BF-MX35OZ2AC5XX
 title: Isolate PM fixtures from the dispatch's inherited state directory
 type: BF
 status: TODO
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 kind: bugfix
 points: 2
 depends_on: []
@@ -20,6 +20,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: regression-test
     text: "Absent or unreadable inherited PM state cannot change fixture results or cause a production-state write. The named failure-mode test proves fixture-local absent-state semantics and no mutation of the parent store."
     check:
@@ -47,6 +48,7 @@ spec:
   capabilities: { required: [node-tests], tier_hint: standard }
   consequence: low
   complexity: ordinary
+route: { class: product, detail: "premise: Parent a339c03 already includes the complete fixture fix d397f8c (T-MX37KFS29K3J); the new regression passes unchanged fixtures, so AC1 cannot truthfully fail on the dispatched parent. Added missing unavailable-parent coverage; operator must reconcile duplicate task acceptance." }
 ---
 
 Isolate all PM fixture operations from the launcher's state directory. These tests build hermetic child environments but omit explicit env on some in-process notebook/monitor calls, which use process.env.ORBIT_STATE_DIR. Under a headless dispatch they read and write shared runtime PM records instead of only the scratch repository. Preserve production environment semantics; fix the fixtures and add a subprocess regression over an isolated sentinel parent store.
@@ -64,3 +66,20 @@ The original affected run and unsanitized recheck wrote PM records through the d
 Follow the bugfix kind: add the named smallest subprocess regression before changing fixtures, run it on the parent, record the observed failure and hypothesis. Parent state must be a scratch sentinel, never a live ORBIT_STATE_DIR. Run the three cases above under a deliberately inherited sentinel state and verify its bytes remain unchanged; also cover an absent/unreadable parent store. Pass explicit fixture env to all relevant in-process PM calls (or an existing contained test harness) while preserving production defaults. Run affected tests and final-head ci-ok; no full local suite.
 
 This fits EN-MX32L31EQGL5's CI/test flake and backlog stability scope. No prerequisites; backlog/archive search found no matching task.
+
+
+## Investigation (2026-12-01)
+
+The launched parent a339c03 already includes d397f8c (T-MX37KFS29K3J), which fixed this exact leak before this dispatch. Before changing any existing fixture, `node --test tests/pm-env-isolation.test.mjs` with only the new regression added passed both named tests and both failure-mode subtests. The current-parent failure requirement cannot truthfully be met: the supplied hypothesis is refuted for this parent. The previous task records the actual failing-parent evidence on a175c8fd5c33a3b74454a443f62703d4138f5ffb, including all three reported failures.
+
+Current cause evidence: lib/pm-notebook.mjs:18-20 intentionally selects env.ORBIT_STATE_DIR and defaults to process.env. tests/pm-snapshot.test.mjs:105 and :163 already forward fixture env; tests/pm-mint.test.mjs:24-32 already executes the monitor CLI with fixture env. No production fix remains necessary. All readLastSession/writeLastSession/runMonitor callers in tests/, lib/pm*, and ops/pm* were checked; the remaining default-env calls are production CLI boundaries, not sibling fixture leaks.
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): retain the already-landed fixture fixes and consolidate subprocess coverage into tests/pm-env-isolation.test.mjs, adding absent and unreadable parent stores. Why: this closes the remaining coverage gap without changing production semantics or duplicating the expensive wrapper. Alternatives: revert the landed fixes to manufacture a current-parent failure (rejected: falsifies baseline evidence and reintroduces the leak); change production environment defaults (rejected: the defaults are correct for production CLI processes).
+
+The new wrapper inspects the entire scratch parent tree, including exact file bytes and extra entries, without changing process.env. Unreadability uses a directory in place of JSON, deterministic even under root. The absent parent must remain absent; the existing info fixture proves fixture-local absence. The old snapshot wrapper is replaced by the stronger dedicated tests.
+
+Local criterion checks: AC1's exact command passed 13/13 tests; AC2's exact command passed 4/4 tests. AC2 is marked. AC1 remains unmarked because its additional current-parent-failure condition is impossible after the earlier fix; routed product/premise for reconciliation. AC3 stays unset, with CI evidence to be recorded in the PR. No local full suite was run, and no live PM store was inspected or modified. This task remains routed rather than falsely proposed closed.
+
+Affected validation: all 149 tests in the seven additional affected files passed; the PM files passed in the exact criterion runs above. Final affected selection unchanged (nine files); git diff --check passed. No sibling work was found to mint.
