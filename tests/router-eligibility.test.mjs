@@ -2,7 +2,11 @@
 // baseline's proposed tests T01, T02, T05–T08, T23 and T24, over hand-built tasks, roster rows and qualification records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { makeProject } from './helpers/project.mjs';
+import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { readUsage } from '../chain/usage.mjs';
 import { promotion } from '../lib/router/acceptance.mjs';
 import { POLICY_VERSION, profileById, profileConfig } from '../lib/router/profiles.mjs';
@@ -76,6 +80,70 @@ test('T02: a child request through an unqualified boundary is unsupported, with 
 
   assert.deepEqual(codes(route(request({ boundary: 'tab' }), ctx()).reasons), ['boundary-undeclared']);
   assert.deepEqual(codes(route(request({ caller: { authorized: false } }), ctx()).reasons), ['caller-unauthorized']);
+});
+
+test('D5 child selection matches the qualified harness', async t => {
+  const root = makeProject(), home = join(root, 'home');
+  mkdirSync(home);
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const child = request({ boundary: 'child', child: { harness: 'claude', mechanism: 'native' } });
+  const config = model => ({ ...model, effort: null });
+  const record = { harness: 'claude', mechanism: 'native', build: 'fixture-build', status: 'qualified' };
+  const context = ctx({ builds: { claude: record.build, codex: record.build }, boundaryQualifications: [record],
+    qualifications: [OPUS, FABLE, SOL, ASTRA].map(model => qual(model)), incumbents: [OPUS, FABLE, SOL, ASTRA] });
+  // Exercise the exported controller in a scratch repository/HOME. The predictor is a local stub; no harness runs.
+  const decide = (req, candidates, mode = 'first', extra = {}) => JSON.parse(execFileSync(process.execPath,
+    ['--input-type=module', '-e', `
+      import { readFileSync } from 'node:fs';
+      import { route } from ${JSON.stringify(new URL('../lib/router/controller.mjs', import.meta.url).href)};
+      const { request, context, mode, codex } = JSON.parse(readFileSync(0, 'utf8'));
+      let offered = null;
+      context.predictor = configs => { offered = configs; return mode === 'codex' ? codex : configs[0]; };
+      console.log(JSON.stringify({ decision: route(request, context), offered }));
+    `], { cwd: root, env: hermeticEnv({ HOME: home }), encoding: 'utf8',
+      input: JSON.stringify({ request: req, context: { ...context, candidates: candidates.map(config), ...extra }, mode, codex: config(SOL) }) }));
+  const unsupported = ({ decision }) => {
+    assert.equal(decision.outcome, 'unsupported');
+    assert.equal(decision.coverage, 'unsupported');
+    assert.equal(decision.choice, null);
+    assert.equal(decision.receipt, null);
+    assert.ok(codes(decision.reasons).includes('child-harness-mismatch'));
+  };
+  for (const [name, req, candidates, mode] of [
+    ['single candidate', child, [SOL]],
+    ['operator lock', { ...child, locks: [{ by: 'operator', ...SOL }] }, [OPUS, SOL]],
+    ['model-only lock', { ...child, locks: [{ by: 'operator', model: SOL.model }] }, [OPUS, SOL]],
+    ['predictor', child, [OPUS, FABLE, SOL], 'codex'],
+    ['only mismatched candidates', child, [SOL, ASTRA]],
+    ['recorded binding', { ...child, binding: config(SOL) }, [OPUS, SOL]],
+    ['plan units', { ...child, plan: { units: [{ ...request(), id: 'unit' }] } }, [SOL]],
+  ]) await t.test(name, () => unsupported(decide(req, candidates, mode)));
+
+  await t.test('matching children and mechanism qualifications', () => {
+    const matching = decide(child, [OPUS, SOL]);
+    assert.deepEqual([matching.decision.outcome, matching.decision.coverage, matching.decision.choice], ['selected', 'child', config(OPUS)]);
+    assert.equal(matching.offered, null, 'excluded harnesses cannot force prediction');
+    const predicted = decide(child, [OPUS, FABLE, SOL]);
+    assert.deepEqual(predicted.offered, [config(OPUS), config(FABLE)], 'the predictor only sees the qualified harness');
+    assert.equal(predicted.decision.outcome, 'selected');
+    const managedCodex = decide({ ...child, child: { harness: 'codex', mechanism: 'managed' } }, [OPUS, SOL], 'first',
+      { boundaryQualifications: [{ ...record, harness: 'codex', mechanism: 'managed' }] }).decision;
+    assert.deepEqual([managedCodex.outcome, managedCodex.coverage, managedCodex.choice], ['selected', 'child', config(SOL)]);
+    const unavailable = decide(child, [OPUS], 'first', { availability: { claude: 'exhausted' } }).decision;
+    assert.equal(unavailable.outcome, 'refused', 'a matching harness still needs capacity');
+    assert.deepEqual(excludedCodes(unavailable, OPUS), ['unavailable']);
+    const bothQualified = decide(child, [SOL], 'first',
+      { boundaryQualifications: [record, { ...record, harness: 'codex' }] });
+    unsupported(bothQualified);
+    for (const [mechanism, other] of [['managed', 'native'], ['native', 'managed']]) {
+      const req = { ...child, child: { harness: 'claude', mechanism } };
+      const uncovered = decide(req, [OPUS], 'first', { boundaryQualifications: [{ ...record, mechanism: other }] }).decision;
+      assert.deepEqual([uncovered.outcome, uncovered.coverage, uncovered.choice, ...codes(uncovered.reasons)],
+        ['unsupported', 'unsupported', null, 'child-boundary-unqualified']);
+      const covered = decide(req, [OPUS], 'first', { boundaryQualifications: [{ ...record, mechanism }] }).decision;
+      assert.deepEqual([covered.outcome, covered.coverage], ['selected', 'child']);
+    }
+  });
 });
 
 test('T05: an unqualified or tool-incompatible candidate is excluded with its reason before scoring', () => {
