@@ -374,6 +374,65 @@ test('liveChains: an unreadable run log is reported, not skipped', t => {
   assert.match(view, /claude 41/);
 });
 
+test('D5 monitored Claude units retain chain nesting', t => {
+  const { main, dir } = chainScanFixture(t);
+  const home = join(main, 'home'), sessions = join(home, '.claude', 'sessions');
+  const projects = join(home, '.claude', 'projects'), unit = join(main, 'unit');
+  for (const d of [sessions, projects, unit, join(dir, 'run1')]) mkdirSync(d, { recursive: true });
+  const env = { HOME: home, OPS_CLAUDE_SESSIONS: sessions, OPS_CLAUDE_PROJECTS: projects };
+  const record = (pid, sessionId, startedAt = 3000000) => writeFileSync(join(sessions, `${pid}.json`),
+    JSON.stringify({ pid, sessionId, startedAt, status: 'working' }));
+  record(20, 'supervisor'); record(41, 'unit-session'); record(42, 'unrelated');
+  const supervisor = { pid: 20, ppid: 1, args: 'claude', cwd: main, started: 2000 };
+  const monitor = { pid: 40, ppid: 1, args: 'node --import /orbit/lib/activation-entry.mjs /orbit/chain/claude-agent.mjs run1 7 unit-session -p --session-id unit-session', cwd: main, started: 3000 };
+  const child = { pid: 41, ppid: 40, args: 'claude -p --session-id unit-session', cwd: unit, started: 3000 };
+  const unrelated = { pid: 42, ppid: 40, args: 'claude -p --session-id unrelated', cwd: unit, started: 3000 };
+  const log = rows => writeFileSync(join(dir, 'run1', 'log.jsonl'), rows.map(JSON.stringify).join('\n') + '\n');
+  const events = [
+    { event: 'supervisor-start', session_id: 'supervisor' },
+    { event: 'agent-launched', pid: 40, unit: 7, session_id: 'unit-session' },
+  ];
+  log(events);
+  const probe = processes => collect({ main, worktrees: [main, unit], env, processes });
+  for (const liveSupervisor of [true, false]) {
+    const facts = probe([...(liveSupervisor ? [supervisor] : []), monitor, child, unrelated]);
+    const agent = facts.agents.get('claude:41');
+    assert.equal(agent.name, 'unit 7');
+    assert.equal(agent.parent, liveSupervisor ? 'claude:20' : 'chain:run1');
+    assert.ok(facts.agents.has(agent.parent), 'every parent is present in the view');
+    assert.equal(facts.agents.get('claude:42').parent, '', 'unrelated sibling inherits nothing');
+    assert.equal(facts.holds.get(`${unit}\tclaude:41`).how, 'folder');
+  }
+  log([events[0], { event: 'recovery-launched', pid: 40, unit: 7,
+    session_id: 'supervisor', agent_session_id: 'unit-session' }]);
+  assert.equal(probe([supervisor, monitor, child]).agents.get('claude:41').parent, 'claude:20', 'recovery uses the agent session');
+  log(events);
+  record(42, 'unit-session');
+  assert.equal(probe([monitor, child, unrelated]).agents.get('claude:41').parent, '', 'ambiguous children prove no ownership');
+  record(42, 'unrelated');
+  log([events[0], { ...events[1], pid: 41 }]);
+  assert.equal(probe([supervisor, child]).agents.get('claude:41').parent, 'claude:20', 'legacy direct launch');
+  record(41, 'other-session');
+  assert.equal(probe([supervisor, child]).agents.get('claude:41').parent, '', 'reused direct Claude PID');
+  record(41, 'unit-session');
+  log(events);
+  for (const badMonitor of [
+    { ...monitor, args: 'node unrelated.mjs' },
+    { ...monitor, args: monitor.args.replace('run1 7', 'other-run 7') },
+    { ...monitor, args: monitor.args.replace('run1 7', 'run1 8') },
+  ]) assert.equal(probe([badMonitor, child]).agents.get('claude:41').parent, '', 'reused monitor PID');
+  record(41, 'other-session');
+  assert.equal(probe([monitor, child]).agents.get('claude:41').parent, '', 'session identity must match');
+  record(41, 'unit-session', 2999000);
+  assert.equal(probe([monitor, child]).agents.get('claude:41').parent, '', 'stale session record after child PID reuse');
+  rmSync(join(sessions, '41.json'));
+  assert.equal(probe([monitor, child]).agents.get('claude:41').parent, '', 'missing session record proves no ownership');
+  record(41, 'unit-session');
+  assert.equal(probe([child]).agents.get('claude:41').parent, '', 'missing monitor proves no ownership');
+  log([...events, { event: 'supervisor-stop' }]);
+  assert.equal(probe([supervisor, monitor, child]).agents.get('claude:41').parent, '', 'stopped runs do not nest');
+});
+
 test('collect: agents hold their folder, their sub-agents\' and child processes\' worktrees, and a chain nests its units', (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-holds-')));
   t.after(() => rmSync(base, { recursive: true, force: true }));

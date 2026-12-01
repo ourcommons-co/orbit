@@ -537,7 +537,7 @@ export function worktreeResolver(worktrees, main) {
 }
 
 /**
- * {runs, errors}: live runs {run, supervisor, launched [{pid, unit}]} from .orbit/chain logs.
+ * {runs, errors}: live runs {run, supervisor, launched [{pid, unit, session?}]} from .orbit/chain logs.
  * Missing roots/logs mean no runs; other read failures are keyed by root path or run id.
  */
 export function liveChains(main) {
@@ -562,7 +562,10 @@ export function liveChains(main) {
       try { e = JSON.parse(line); } catch { continue; }
       if (e.event === 'supervisor-start') { sup = e.session_id; stopped = false; launched = []; }
       else if (e.event === 'supervisor-stop') stopped = true;
-      else if ((e.event === 'agent-launched' || e.event === 'recovery-launched') && e.pid) launched.push({ pid: Number(e.pid), unit: e.unit });
+      else if ((e.event === 'agent-launched' || e.event === 'recovery-launched') && e.pid) {
+        const session = e.event === 'recovery-launched' ? e.agent_session_id : e.session_id;
+        launched.push({ pid: Number(e.pid), unit: e.unit, ...(session ? { session } : {}) });
+      }
     }
     if (sup && !stopped && launched.length) runs.push({ run, supervisor: sup, launched });
   }
@@ -726,7 +729,22 @@ export function collect({ worktrees, main, env = process.env, processes = null, 
   if (main) {
     const bySession = new Map([...agents.values()].filter((a) => a.session).map((a) => [a.session, a.key]));
     for (const c of runs) {
-      const units = c.launched.filter((l) => agents.has(`claude:${l.pid}`));
+      const units = c.launched.flatMap(l => {
+        const direct = agents.get(`claude:${l.pid}`);
+        if (direct) return !l.session || direct.session === l.session ? [{ agent: direct, unit: l.unit }] : [];
+        // launch-agent execs the monitor under the logged PID; Claude is its direct child.
+        // Require the monitor's launch identity and the child's validated session record:
+        // a reused PID, unrelated descendant or stale record must not acquire chain ownership.
+        const monitor = byPid.get(l.pid);
+        const words = String(monitor?.args ?? '').trim().split(/\s+/);
+        const script = words.findIndex(w => /(?:^|\/)claude-agent\.mjs$/.test(w));
+        if (!l.session || basename(words[0]) !== 'node' || script < 1 ||
+            words[script + 1] !== c.run || words[script + 2] !== String(l.unit) ||
+            words[script + 3] !== l.session) return [];
+        const children = (kids.get(l.pid) ?? []).map(pid => agents.get(`claude:${pid}`))
+          .filter(a => a?.session === l.session);
+        return children.length === 1 ? [{ agent: children[0], unit: l.unit }] : [];
+      });
       if (!units.length) continue;
       let parent = bySession.get(c.supervisor);
       if (!parent) {
@@ -734,7 +752,7 @@ export function collect({ worktrees, main, env = process.env, processes = null, 
         agents.set(parent, { key: parent, tool: 'chain', pid: '', parent: '', kind: 'chain', status: '', started: 0, cwd: '', name: c.run, helpers: [] });
       } else if (!agents.get(parent).name) agents.get(parent).name = `chain ${c.run}`;
       for (const u of units) {
-        const a = agents.get(`claude:${u.pid}`);
+        const a = u.agent;
         if (a.key !== parent) { a.parent = parent; a.name ||= `unit ${u.unit}`; }
       }
     }
