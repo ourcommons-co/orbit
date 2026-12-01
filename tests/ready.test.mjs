@@ -520,3 +520,39 @@ test('BATCH and PROGRAM pre-flight gathers requireSpec and preserves sound specs
   save();
   assert.deepEqual(judge(await gatherFacts()).drop, [], 'gather must retain the block rather than dropping every task');
 });
+
+test('WONTFIX closure parity: BATCH preserves tags from files and keeps adapter refusals authoritative', async t => {
+  const root = makeProject({ patch: c => { c.backlog.cli = 'bin/backlog_cli.mjs'; } });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(path.join(root, 'bin', 'backlog_cli.mjs'), '// fixture built-in CLI marker\n');
+  const text = readFileSync(path.join(root, PLAN), 'utf8').replaceAll('pool: "nothing: the dry agent does no unit work"', `tasks: [${T1}]`);
+  writeFileSync(path.join(root, PLAN), text);
+  const file = path.join(root, 'backlog', 'closure.md');
+  const put = tags => writeFileSync(file, `---\n${JSON.stringify(row(T1, 'TODO', { tags, depends_on: [DEP] }))}\n---\n`);
+  writeFileSync(path.join(root, 'backlog', 'member.md'), `---\n${JSON.stringify(row(DEP, 'WONTFIX'))}\n---\n`);
+  const sh = (cmd, args) => ({ code: 0, stdout: args.includes('show') ? text : args.includes('--show-current') ? 'staging\n' : args.includes('rev-list') ? '0\n' : '', stderr: '' });
+  const opts = { planPath: PLAN, runId: 'closure-parity', main: root, sh, dryRun: false, headroom: null };
+  put(['initiative-closure']);
+  const facts = await gather(opts);
+  assert.deepEqual(facts.rows[T1].tags, ['initiative-closure']);
+  assert.equal(facts.depStatus[DEP], 'WONTFIX');
+  assert.deepEqual(judge(facts).drop, []);
+  const refusal = { code: 'unmet_dependencies', detail: 'adapter requires DONE for all edges' };
+  assert.ok(judge(facts, { handOut: () => ({ free: false, reasons: [refusal] }) }).drop.every(d => d.reasons[0].detail === refusal.detail));
+  put([]);
+  const ordinary = await gather(opts);
+  assert.equal(judge(ordinary).drop.length, 2);
+  assert.ok(judge(ordinary).drop.every(d => d.reasons[0].code === 'unmet_dependencies'));
+  for (const f of [facts, ordinary]) {
+    f.depStatus[DEP] = null;
+    assert.ok(judge(f).drop.every(d => /not found/.test(d.reasons[0].detail)));
+  }
+  // A WONTFIX member outside the plan must not hide a viable earlier open member.
+  const waiting = clean();
+  waiting.plan.tasks = [{ task: T1, unit: 1 }, { task: T2, unit: 2 }];
+  waiting.rows[T2] = row(T2, 'TODO', { tags: ['initiative-closure'], depends_on: [T1, DEP] });
+  waiting.depStatus = { [T1]: 'TODO', [DEP]: 'WONTFIX' };
+  const verdict = judge(waiting);
+  assert.deepEqual(verdict.drop, []);
+  assert.deepEqual(verdict.warn.find(w => w.code === 'in-plan-dependency').waits_on, [{ task: T1, unit: 1 }]);
+});

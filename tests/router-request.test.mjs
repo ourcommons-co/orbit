@@ -272,7 +272,7 @@ test('AC1: the command writes the input from the live sources and no plan', (t) 
   const r = f.request('--session', 'session-a', '--boundary', 'headless', '--declare', 'consequence=low', '--tool', 'shell', '--permission', 'write');
   assert.equal(r.status, 0, r.stderr);
   const { request, ctx, sources } = f.read();
-  assert.deepEqual(request.task, { id: f.id, status: 'TODO', owner: 'agent', depends_on: [f.dep], kind: request.task.kind, points: 2 });
+  assert.deepEqual(request.task, { id: f.id, status: 'TODO', owner: 'agent', depends_on: [f.dep], tags: [], kind: request.task.kind, points: 2 });
   assert.deepEqual([request.boundary, request.caller, request.role, request.declared, request.requires],
     ['headless', { authorized: true, session: 'session-a' }, 'implement', { consequence: 'low' }, { tools: ['shell'], permissions: ['write'] }]);
   assert.equal(ctx.rows[f.dep].status, 'DONE');
@@ -616,4 +616,17 @@ test('missing cached ledger starts a refresh and reports input pending without w
   // Wait for the fixture-owned worker before removing its project and HOME.
   for (let i = 0; i < 200 && !existsSync(join(f.stores, 'ledger-rows.json')); i++) await new Promise(r => setTimeout(r, 50));
   assert.ok(existsSync(join(f.stores, 'ledger-rows.json')));
+});
+
+test('WONTFIX closure parity: Router request retains tags and distinguishes terminal, open and missing dependencies', () => {
+  for (const tags of [[], ['initiative-closure']]) for (const status of ['DONE', 'WONTFIX', 'TODO', null]) {
+    const input = build({}, { row: id => id === 'T-A'
+      ? { id, status: 'TODO', owner: 'agent', kind: 'docs', tags, depends_on: ['T-B'] }
+      : status === null ? null : { id, status } });
+    assert.deepEqual(input.request.task.tags, tags);
+    const reasons = handoutReasons(input.request, input.ctx);
+    assert.deepEqual(codes(reasons), status === null ? ['dependency-unknown']
+      : status === 'DONE' || (tags.length && status === 'WONTFIX') ? [] : ['dependency-unmet']);
+    if (status) assert.equal(input.ctx.rows['T-B'].status, status);
+  }
 });

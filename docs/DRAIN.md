@@ -39,6 +39,15 @@ events and change neither the report nor the exit code. Set `worktrees.autoClean
 to disable the triggers. `--check` starts nothing, and SIGKILL has no end hook; the next launch or drain start
 provides the next opportunity.
 
+A task with `tags: [initiative-closure]` declares that all its `depends_on` edges
+are members whose terminal outcome it accepts: `DONE` or `WONTFIX`. Ordinary tasks
+still require `DONE`, including untagged EN/docs tasks. Missing dependencies block
+both. A nested closure waits only on its open members in scope; an outside WONTFIX
+member does not hold it. The tag changes neither the member's status nor the other
+hand-out holds, and project adapter refusals remain authoritative. Remove the tag
+to restore the ordinary DONE rule. The compiled check also omits dependencies
+already satisfied for that particular row; required spec inputs still have to exist.
+
 ## The grant
 
 Dispatch is the operator's (AGENTS.md), so an unattended drain needs their recorded grant. A project names it in
@@ -104,7 +113,7 @@ A tick runs once a minute, and at once after a launch. In order:
 |---|---|---|
 | landed | the task is DONE on the base | nothing more |
 | running | a run this drain launched for it has not exited | counts it against `--workers` |
-| free | never launched, the hand-out rule (`ops/hand_out.mjs`, or the adapter's) says free (open, not BLOCKED or DEFERRED, not the operator's, every dependency DONE, not held by a worktree with work the base lacks, an open pull request or a live headless run), and its fields are complete | launches it |
+| free | never launched, the hand-out rule (`ops/hand_out.mjs`, or the adapter's) says free (open, not BLOCKED or DEFERRED, not the operator's, every dependency satisfied (see `initiative-closure` above), not held by a worktree with work the base lacks, an open pull request or a live headless run), and its fields are complete | launches it |
 | waiting | never launched, held back only by dependencies in scope that can still land here | waits |
 | retry | its one run ended without landing, and no pull request of its branch is open | launches it once more |
 | waiting-pr | its run ended and its pull request is open, or its pull requests could not be read | waits, for 90 minutes after the run ended; never relaunches. A pull request labelled `ready-to-land` while no lander will take it reads `pinned_no_lander` from the first tick ([landing](#landing-per-authority)) |
@@ -129,7 +138,7 @@ The checks run in this order, and the first that fails is the task's hold:
 |---|---|---|---|
 | 1 | `existence` | no open pull request or worktree with commits for the task, and the hand-out rule's other refusals clear | blocked, with the hand-out's reasons (`held`, `blocked`, `owned_by_operator`...) |
 | 2 | `fields` | `kind` resolves and every required tag has a criterion with a check (`ops/readiness.mjs`) | blocked, `incomplete(<field>)`: `acceptance_criteria`, `kind`, `covers` (the reason names the tag) or `check` |
-| 3 | `dependencies` | every `depends_on` is DONE | waiting while each can still land in this drain, else blocked with `unmet_dependencies` |
+| 3 | `dependencies` | every `depends_on` is satisfied (DONE normally; DONE or WONTFIX with `initiative-closure`) | waiting while each can still land in this drain, else blocked with `unmet_dependencies` |
 | 4 | load and headroom | the machine and CI can take a launch | a [hold](#holds) on launches, since it passes by itself: the `hold` row, not a blocked task |
 | 5 | `plan` | `orbit plan validate` in the task's worktree passes | blocked, `plan_validate` |
 
@@ -509,7 +518,7 @@ It stays finite and visible. Only that stamp brings a task in: the operator's ow
 unrelated work never enter. When folded-in tasks outnumber the members, the loop warns (`fold-in`), and stops
 launching under `--hard`. `orbit backlog list --json --origin drain:<drain-id>` lists a drain's open mints.
 
-A member whose dependency is outside the scope and not DONE is never waited on: the loop cannot start that
+A member whose dependency is outside the scope and unsatisfied is never waited on: the loop cannot start that
 dependency, so the member is reported blocked with the dependency named.
 
 ## The report

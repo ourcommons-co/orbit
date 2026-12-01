@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { ledger, lint, parseTask } from '../ops/backlog_cli.mjs';
-import { scopeOf } from '../ops/drain.mjs';
+import { classify, scopeOf } from '../ops/drain.mjs';
 import { drainProject, outcomes } from './helpers/drain-fixture.mjs';
 
 const report = (r) => JSON.parse(r.stdout);
@@ -155,4 +155,44 @@ test('scopeOf: members come from the delivery map (depends_on and linked task fi
   assert.deepEqual(scope.missing, []);
   assert.equal(scopeOf(all, 'EN-ZZZZZZZZZZZZ'), null);
   assert.deepEqual(scopeOf([row('EN-AAAAAAAAAAAA', { depends_on: ['T-ZZZZZZZZZZZZ'] })], 'EN-AAAAAAAAAAAA').missing, ['T-ZZZZZZZZZZZZ']);
+});
+
+test('nested closure waits only for its open member, then launches once; ordinary WONTFIX dependency stays blocked', async t => {
+  const p = drainProject(t, { workers: 1, tasks: [
+    { key: 'terminal', outside: true, status: 'WONTFIX' }, { key: 'open' },
+    { key: 'closure', deps: ['terminal', 'open'] }, { key: 'ordinary', deps: ['terminal', 'open'] },
+  ] });
+  const closure = ledger(p.b).all.find(r => r.id === p.ids.closure);
+  const file = join(p.main, closure.file);
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/^status: TODO$/m, 'status: TODO\ntags: [initiative-closure]'));
+  p.git('-C', p.main, 'add', closure.file); p.git('-C', p.main, 'commit', '-q', '-m', 'opt closure into terminal members');
+  p.git('-C', p.main, 'push', '-q', 'origin', p.config.branches.base);
+  const check = await p.drain(['--check', '--json']);
+  assert.equal(check.status, 0, check.stderr);
+  const planned = report(check);
+  assert.deepEqual(Object.fromEntries(planned.tasks.map(s => [p.key(s.id), s.state])), { open: 'free', closure: 'waiting', ordinary: 'blocked' });
+  assert.ok(!planned.scope.members.includes(p.ids.terminal));
+  assert.equal(planned.compiled.result, 'ORDER', JSON.stringify(planned.compiled));
+  assert.deepEqual(planned.compiled.order, [p.ids.open, p.ids.closure]);
+  const result = await p.drain(['--workers', '1', '--json']);
+  assert.equal(result.status, 1, result.stderr);
+  const out = report(result);
+  assert.deepEqual(outcomes(p, out), { landed: ['closure', 'open'], blocked: ['ordinary'], failed: [], pending: [] });
+  assert.deepEqual(p.calls().map(c => p.key(c.task)), ['open', 'closure']);
+  assert.deepEqual(p.attempts().map(a => [p.key(a.task), a.attempt]), [['open', 1], ['closure', 1]]);
+  assert.equal(out.blocked[0].attempts, 0);
+  assert.deepEqual(out.blocked[0].reasons[0].dependencies, [p.ids.terminal]);
+  assert.match(out.blocked[0].reasons[0].detail, /WONTFIX: outside this drain's scope/);
+  assert.equal(ledger(p.b).statusOf(p.ids.terminal), 'WONTFIX');
+});
+
+
+test('WONTFIX closure parity: drain retains an adapter dependency refusal when default edges are satisfied', () => {
+  const task = { id: 'EN-TEST00000001', status: 'TODO', owner: 'agent', tags: ['initiative-closure'], depends_on: ['BF-TEST00000002'],
+    kind: 'docs', acceptance_criteria: ['docs-accurate', 'suite-green'].map(covers => ({ covers, check: { command: 'true' } })) };
+  const refusal = { code: 'unmet_dependencies', detail: 'adapter still requires the member DONE' };
+  const states = classify({ scope: { members: [task.id], folded: [] }, rows: [task], statusOf: () => 'WONTFIX',
+    rule: () => ({ free: false, reasons: [refusal] }) });
+  assert.equal(states.get(task.id).state, 'blocked');
+  assert.deepEqual(states.get(task.id).reasons, [refusal]);
 });

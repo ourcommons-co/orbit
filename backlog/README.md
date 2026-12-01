@@ -75,6 +75,14 @@ merge without conflict and touch neither the EN- file nor docs/.
 `backlog.requireSpec: true` holds open feature, bugfix, refactor and hook tasks without spec blocks (`spec_missing`);
 Orbit enables it, while adopters default to warning-only readiness.
 
+Dependencies normally require `DONE`. A task explicitly tagged `initiative-closure` accepts
+`DONE` or `WONTFIX` for every `depends_on` edge: those edges declare initiative members,
+not required implementations. Use the tag only when the closure's acceptance criteria
+accept both terminal outcomes. Missing IDs and open members still block it, and other
+hand-out holds and project adapter rules still apply. The member stays `WONTFIX` with its
+reason in its own file. Remove the tag to restore the ordinary `DONE` requirement;
+being an EN task or having kind `docs` does not opt in.
+
 `ready <id>` computes readiness separately from lint and ownership/dependency checks. It refuses absent criteria,
 missing or unknown kinds, required tags without checked coverage, verbatim placeholder check defaults from the
 kind templates, blank check commands and expected exits outside integer 0–255. Optional manual criteria may omit
