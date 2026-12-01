@@ -10,7 +10,7 @@ import { CONFIG_FILE, mainCheckout } from '../../../lib/config.mjs';
 import { renderOperations } from '../../../lib/operations.mjs';
 import { autonomy, yoloRules } from '../../../lib/autonomy.mjs';
 import { logEvent } from '../../../lib/yolo-log.mjs';
-import { claim, claudePid, listTrees, owner, standing, treeAt } from '../../../lib/worktree-owner.mjs';
+import { claim, listTrees, owner, treeAt } from '../../../lib/worktree-owner.mjs';
 
 let payload = {};
 try { payload = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { payload = {}; }
@@ -38,11 +38,13 @@ if (main && existsSync(join(main, CONFIG_FILE))) {
   try {
     const trees = listTrees(main), t = treeAt(trees, cwd);
     if (t && !t.main) {
-      const o = owner(t);
-      const isAgyReserve = o.kind === 'session' && /^antigravity:\d+$/.test(o.id);
-      const mine = o.kind === 'unlocked' || o.kind === 'launch' || isAgyReserve
-        || (session && o.kind === 'session' && standing(t, session, Date.now(), claudePid) === 'own');
-      if (mine && session) claim(t, session, Date.now(), claudePid());
+      // A hook parent can be shared by conversations or end with the hook. Only the conversation id identifies us.
+      if (session) {
+        try { claim(t, session, Date.now(), null, { acceptReserve: 'antigravity' }); }
+        catch { /* re-read below: a failed claim must not announce ownership */ }
+      }
+      const o = owner(treeAt(listTrees(main), cwd));
+      const mine = !!session && o.kind === 'session' && o.id === session;
       if (mine) {
         messages.push(`WORKTREE: this session works in its own worktree, ${t.path} (branch '${t.branch || 'detached HEAD'}'), locked to it by Orbit. Work here.`);
       } else {

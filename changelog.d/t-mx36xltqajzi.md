@@ -1,0 +1,1 @@
+- After `orbit update`, Antigravity SessionStart claims its reserved worktree by conversation ID, so that conversation's edits and commits pass the ownership guard while other conversations remain blocked; failed claims show a launch notice. Locks stay pid-less until explicitly released or taken over. There is no separate opt-out beyond disabling the Orbit Antigravity plugin.

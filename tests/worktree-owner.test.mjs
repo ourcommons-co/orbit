@@ -134,6 +134,32 @@ test("a Codex reservation (orbit:session=codex:<ms>) is claimed only with accept
   assert.equal(claim(treeAt(listTrees(l.main), mirror), "S2", now, null, { acceptCodexReserve: true }), false, "only Codex's reservation");
 });
 
+test("provider reservation claims require the matching opt-in and recheck a competing session", (t) => {
+  const l = lanes(t), now = Date.now();
+  for (const provider of ['antigravity', 'codex']) {
+    const cwd = l.add(`${provider}-opt-in`, `${SESSION_PREFIX}${provider}:${now}`);
+    const tree = () => treeAt(listTrees(l.main), cwd);
+    assert.equal(claim(tree(), 'new-session', now), false);
+    assert.equal(claim(tree(), 'new-session', now, null, { acceptReserve: provider === 'codex' ? 'antigravity' : 'codex' }), false);
+    assert.equal(claim(tree(), 'new-session', now, null, { acceptReserve: 'mirror' }), false);
+    const stale = tree();
+    assert.equal(claim(tree(), 'new-session', now, null, { acceptReserve: provider }), true);
+    assert.deepEqual(owner(tree()), { kind: 'session', id: 'new-session', pid: null });
+    assert.equal(claim(stale, 'competitor', now, null, { acceptReserve: provider }), false, 'transition rechecks the current lock');
+    assert.equal(tree().locked, `${SESSION_PREFIX}new-session`);
+  }
+  for (const [name, reason] of [
+    ['mirror', `${SESSION_PREFIX}mirror:42`],
+    ['malformed', `${SESSION_PREFIX}antigravity:not-a-timestamp`],
+    ['live-pid', `${SESSION_PREFIX}antigravity:42@${process.pid}`],
+    ['foreign', 'operator hold'],
+  ]) {
+    const cwd = l.add(name, reason);
+    assert.equal(claim(treeAt(listTrees(l.main), cwd), 'new-session', now, null, { acceptReserve: 'antigravity' }), false);
+    assert.equal(treeAt(listTrees(l.main), cwd).locked, reason);
+  }
+});
+
 test("codexPid: the nearest Codex ancestor, never a shared Codex server, null when there is none", (t) => {
   assert.equal(codexComm("/opt/homebrew/bin/codex"), true);
   assert.equal(codexComm("codex-aarch64-apple-darwin"), true);
