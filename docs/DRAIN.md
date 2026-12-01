@@ -578,11 +578,29 @@ records the launchers already leave, the moment it is asked:
 | `ended` | exit 0 otherwise: a pushed, clean branch, or a pull request named by `final.json` or the caller's open-PR cache | the same |
 | `unknown` | a record cannot be read: a torn line in `attempts.jsonl`, an unreadable `run.json` or `exit.json`, a run folder that vanished during the read, a worktree whose state was not supplied. It carries the reason, and is never `ended` | whichever record failed |
 
-It reads three sources under `<state>`: headless runs (`dispatch/<run>/`: `run.json`, `exit.json`, `final.md`,
+It reads five sources under `<state>`: headless runs (`dispatch/<run>/`: `run.json`, `exit.json`, `final.md`,
 `final.json`), every drain's `attempts.jsonl`, and the exit record an interactive dispatch leaves
 (`dispatch-tab/<launch>.json`, [OPS-MENU.md](OPS-MENU.md#headless-dispatch-orbit-dispatch---headless)). A drain attempt and its headless run
 are one run, joined by run id and never counted twice: the run's verdict carries the attempt number and the drain.
 An attempt with no run folder is read alone.
+
+Beam (Mirror) tab dispatches are read from `<state>/mirror/<worktree>-<hash>/record.json`. A recorded pid whose
+command is still Mirror gives `running`, including the interactive view after the unattended turn. Once it stops,
+`exec.state` of `failed` or `interrupted` gives `failed`, passing through `exec.failure`; `answered` gives `unlanded`
+or `ended` using the same worktree and pull request facts above. The later of `started` and `prepared` orders the run (including a prepared resume) and
+`ended` (or `exec.ended`) supplies its end time. A missing or unreadable launch record, unreadable process identity,
+or absent terminal turn outcome gives `unknown` with its reason.
+
+Ops' background Claude dispatch writes `<state>/dispatch-bg/<launch>.json` before starting `claude --bg`, then adds
+the printed `job_id`, task, worktree and launch exit code. A detached observer copies the job's state from
+`~/.claude/jobs/<job-id>/state.json` once a second, stopping at a terminal state and retaining it when Claude prunes
+its registry. The reader uses that terminal copy, otherwise the current job entry (a fixture registry can be passed
+as `laneOutcomes({ jobs: <folder>, ... })`). `working`, `running`, `idle`, `blocked`, `pending` and `starting` give
+`running`; `failed`, `error`, `stopped` or cancellation give `failed`, with any recorded failure; `done` or
+`completed` gives `unlanded` or `ended` from the worktree facts. A non-zero launch exit is `failed`. A missing launch,
+missing printed job id, malformed job entry, or job removed before its terminal state was copied gives `unknown`
+with the reason. A successful launch command alone never proves the background session ended. The observer stops
+if its job entry disappears or becomes unreadable; that gap remains unknown rather than guessing success.
 
 Only a task's newest run counts; an older failure is history. A verdict of `crashed`, `failed`, `unlanded` or
 `unknown` has `needs_operator` set, and **clears** (it stays listed, with `cleared` saying why) when the task reads
@@ -593,7 +611,7 @@ exit code, end time, worktree, the dirty and unpushed counts, the drain attempt 
 None of this needs the project's backlog CLI or a pull request: the reader runs no command and no git, makes no
 network call and writes nothing. The caller supplies the worktrees' facts, the backlog rows and its cached open pull
 requests. The scan is bounded: a launch names its record `<task>-<UTC stamp>-<suffix>`, so of a task's run folders
-only the newest is opened. The task file still changes only through `--land-routes`, below.
+only the newest is opened; Mirror records and job entries with no task in their folder name are bounded to 200 per source. The task file still changes only through `--land-routes`, below.
 
 ## After the end
 

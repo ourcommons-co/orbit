@@ -31,7 +31,7 @@ export function lanesText(lanes) {
 export async function readLanes(repo, { state, env = process.env, tasks, worktrees, prs = [], now = Date.now(), probe } = {}) {
   try {
     state ??= env.ORBIT_STATE_DIR ? resolve(env.ORBIT_STATE_DIR) : join(mainCheckout(repo) ?? repo, '.orbit');
-    const nonempty = ['dispatch', 'dispatch-tab', 'drain'].some(source => {
+    const nonempty = ['dispatch', 'dispatch-tab', 'dispatch-bg', 'mirror', 'drain'].some(source => {
       try { return readdirSync(join(state, source)).length > 0; }
       catch (e) { if (e.code === 'ENOENT') return false; throw e; }
     });
@@ -82,7 +82,7 @@ export async function readLanes(repo, { state, env = process.env, tasks, worktre
       });
     }
     const { laneOutcomes } = await import('../lib/lane-outcomes.mjs');
-    const rows = laneOutcomes({ state, tasks, worktrees, prs, now, ...(probe ? { probe } : {}) });
+    const rows = laneOutcomes({ state, tasks, worktrees, prs, now, ...(env.HOME ? { jobs: join(env.HOME, '.claude', 'jobs') } : {}), ...(probe ? { probe } : {}) });
     const unavailable = lanesUnavailable(rows);
     return unavailable ? { unavailable, rows } : rows;
   } catch (e) { return { unavailable: e.message }; }

@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { laneOutcomes } from '../lib/lane-outcomes.mjs';
+import { adoptFixture } from './helpers/ops-fixture.mjs';
 import { recordExit } from '../ops/dispatch_tab.mjs';
 
 const A = 'EN-AAAAAAAAAAA1', B = 'BF-BBBBBBBBBBB2', C = 'NF-CCCCCCCCCCC3';
@@ -17,6 +18,7 @@ const GONE = () => null;   // no process has the pid
 function fixture(t) {
   const state = realpathSync(mkdtempSync(join(tmpdir(), 'lane-outcomes-')));
   t.after(() => rmSync(state, { recursive: true, force: true }));
+  adoptFixture(state, { backlog: false, chain: false, adapter: false });
   const wt = (name) => join(state, 'worktrees', name);
   let n = 0;
   /** A headless run folder named as the launch names it; `at` is its start, minutes after noon. */
@@ -212,4 +214,91 @@ test('an empty or missing state folder has no verdicts', (t) => {
   const fx = fixture(t);
   assert.deepEqual(laneOutcomes({ state: fx.state }), []);
   assert.deepEqual(laneOutcomes({ state: join(fx.state, 'absent') }), []);
+});
+
+test('a Mirror tab dispatch is read from its launch record', (t) => {
+  const fx = fixture(t), worktree = fx.wt(A);
+  mkdirSync(worktree, { recursive: true });
+  const name = `${A}-${createHash('sha1').update(worktree).digest('hex').slice(0, 8)}`;
+  const dir = join(fx.state, 'mirror', name), file = join(dir, 'record.json');
+  mkdirSync(dir, { recursive: true });
+  const record = { harness: 'mirror', task: A, worktree, provider: 'reflection', prepared: '2026-11-01T12:05:00.000Z', started: '2026-11-01T12:06:00.000Z', phase: 'exec', pid: 4242, session: 'conversation-1', exec: null, ended: null };
+  const write = extra => writeFileSync(file, JSON.stringify({ ...record, ...extra }));
+  const read = (extra = {}) => one(laneOutcomes({ state: fx.state, worktrees: [clean(worktree)], probe: GONE, ...extra }), A);
+  fx.run(A, 0, { exit: { code: 9 } }); // the newer Mirror launch replaces this older failure
+  write({});
+  assert.deepEqual([read({ probe: () => 'python3 /bin/mirror exec -' }).verdict, read({ probe: () => 'mirror exec -' }).source], ['running', 'mirror']);
+  assert.match(read({ probe: () => undefined }).reason, /ps cannot read/);
+  assert.equal(read({ probe: () => 'sleep 60' }).verdict, 'unknown', 'a reused pid cannot prove a live Mirror turn');
+  const failure = { kind: 'credentials', message: 'missing key' };
+  for (const state of ['failed', 'interrupted']) {
+    write({ phase: 'ended', pid: null, ended: '2026-11-01T13:00:00.000Z', exec: { state, failure, exit: { code: 1 } } });
+    assert.deepEqual([read().verdict, read().failure, read().reason, read().ended], ['failed', failure, 'credentials: missing key', '2026-11-01T13:00:00.000Z']);
+  }
+  write({ phase: 'ended', pid: null, ended: '2026-11-01T13:00:00.000Z', exec: { state: 'answered', failure: null, exit: { code: 0 } } });
+  assert.equal(read().verdict, 'ended');
+  assert.equal(read({ worktrees: [clean(worktree, { unpushed: 2 })] }).verdict, 'unlanded');
+  assert.equal(read({ worktrees: [clean(worktree, { dirty: 1 })], prs: [{ number: 42, ids: [A] }] }).pr, 42);
+  // A failed exec is still running while its later interactive view is alive.
+  write({ phase: 'interactive', exec: { state: 'interrupted', failure } });
+  assert.equal(read({ probe: () => 'mirror --conversation-id conversation-1' }).verdict, 'running');
+  fx.run(A, 10, { exit: { code: 9 } });
+  write({ prepared: '2026-11-01T12:15:00.000Z', phase: 'ended', pid: null, exec: { state: 'answered' } });
+  assert.equal(read().verdict, 'ended', 'a newer prepared resume sorts after another source even when its original start is older');
+});
+
+test('a missing or cut-short Mirror launch record is unknown with its reason', (t) => {
+  const fx = fixture(t), worktree = fx.wt(A);
+  const dir = join(fx.state, 'mirror', `${A}-${createHash('sha1').update(worktree).digest('hex').slice(0, 8)}`);
+  mkdirSync(dir, { recursive: true });
+  fx.run(A, 0, { exit: { code: 0 } }); // unreadable newer Mirror evidence must not reveal an older success
+  const read = () => one(laneOutcomes({ state: fx.state, worktrees: [clean(worktree, { branch: `feat/${A.toLowerCase()}-fixture` })], probe: GONE }), A);
+  assert.deepEqual([read().verdict, read().reason], ['unknown', 'the Mirror launch record is missing']);
+  writeFileSync(join(dir, 'record.json'), '{"phase":"ended"');
+  assert.deepEqual([read().verdict, read().reason], ['unknown', 'the Mirror launch record is unreadable (not valid JSON)']);
+});
+
+test('a background Claude dispatch has a verdict', (t) => {
+  const fx = fixture(t), jobs = join(fx.state, 'jobs');
+  const id = `${A.toLowerCase()}-20261101T120500Z-abcd`, dir = join(fx.state, 'dispatch-bg'), worktree = fx.wt(A);
+  mkdirSync(dir, { recursive: true }); mkdirSync(join(jobs, 'job-1'), { recursive: true });
+  const file = join(dir, `${id}.json`), jobfile = join(jobs, 'job-1', 'state.json');
+  const record = { id, task: A, worktree, provider: 'claude', started: '2026-11-01T12:05:00.000Z', ended: null, launch_exit_code: 0, job_id: 'job-1', job: { state: 'working', sessionId: 'session-1' } };
+  writeFileSync(file, JSON.stringify(record));
+  const job = extra => writeFileSync(jobfile, JSON.stringify({ sessionId: 'session-1', state: 'working', ...extra }));
+  const read = (extra = {}) => one(laneOutcomes({ state: fx.state, jobs, probe: GONE, worktrees: [clean(worktree)], ...extra }), A);
+  fx.run(A, 0, { exit: { code: 9 } });
+  job({});
+  assert.deepEqual([read().verdict, read().source, read().session, read().job_id], ['running', 'background', 'session-1', 'job-1']);
+  job({ state: 'done', ended: '2026-11-01T13:00:00.000Z' });
+  assert.deepEqual([read().verdict, read().ended], ['ended', '2026-11-01T13:00:00.000Z']);
+  assert.equal(read({ worktrees: [clean(worktree, { dirty: 1 })] }).verdict, 'unlanded');
+  for (const state of ['failed', 'stopped', 'cancelled']) {
+    const failure = { kind: 'subprocess', message: 'worker stopped' };
+    job({ state, failure });
+    assert.deepEqual([read().verdict, read().failure, read().reason], ['failed', failure, 'subprocess: worker stopped']);
+  }
+  job({ state: 'done', sessionId: 'another-session' });
+  assert.deepEqual([read().verdict, read().reason], ['unknown', 'the Claude job id now names another session']);
+  writeFileSync(file, JSON.stringify({ ...record, job: { state: 'done', sessionId: 'session-1' }, ended: '2026-11-01T13:00:00.000Z' }));
+  rmSync(jobfile);
+  assert.equal(read().verdict, 'ended', 'the launch retains its terminal evidence after Claude prunes the job');
+});
+
+test('a missing or cut-short background record or job is unknown with its reason', (t) => {
+  const fx = fixture(t), jobs = join(fx.state, 'jobs'), worktree = fx.wt(A);
+  mkdirSync(join(jobs, 'job-1'), { recursive: true });
+  const jobfile = join(jobs, 'job-1', 'state.json');
+  writeFileSync(jobfile, JSON.stringify({ name: `${A} fixture`, cwd: worktree, state: 'done', sessionId: 'session-1' }));
+  const read = () => one(laneOutcomes({ state: fx.state, jobs, probe: GONE, worktrees: [clean(worktree, { branch: `feat/${A.toLowerCase()}-fixture` })] }), A);
+  assert.deepEqual([read().verdict, read().reason], ['unknown', 'the background launch record is missing']);
+  const dir = join(fx.state, 'dispatch-bg'); mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${A.toLowerCase()}-20261101T120500Z-abcd.json`);
+  writeFileSync(file, '{"job_id":"job-1"');
+  assert.deepEqual([read().verdict, read().reason], ['unknown', 'the background launch record is unreadable (not valid JSON)']);
+  writeFileSync(file, JSON.stringify({ task: A, worktree, job_id: 'job-1', launch_exit_code: 0 }));
+  writeFileSync(jobfile, '{"state":"done"');
+  assert.deepEqual([read().verdict, read().reason], ['unknown', 'the Claude job entry is unreadable (not valid JSON)']);
+  rmSync(jobfile);
+  assert.deepEqual([read().verdict, read().reason], ['unknown', 'the Claude job entry is missing and no terminal state was recorded']);
 });

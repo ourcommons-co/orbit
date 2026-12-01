@@ -1,0 +1,1 @@
+- After `orbit update`, lane outcomes include Beam (Mirror) tab turns and Ops background Claude sessions. Background task launches retain their job id and terminal state under `dispatch-bg/`; missing evidence stays unknown. To avoid background recording, launch the task interactively instead of using Ops' background Claude dispatch.

@@ -2,9 +2,9 @@
 id: EN-MWEWJOU7RHMJ
 title: "Lane outcomes: classify the end of a background Claude dispatch and a Beam (Mirror) tab dispatch"
 type: EN
-status: TODO
-owner: agent
-stream: implement
+status: DONE
+owner: operator
+stream: needs_operator
 kind: feature
 points: 5
 depends_on: [EN-MWEN51OK3GDY]
@@ -13,6 +13,7 @@ created: 2026-11-13
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`laneOutcomes` (lib/lane-outcomes.mjs) returns a verdict for a task whose newest run is a Beam (Mirror) tab dispatch, read from its launch record `<state>/mirror/<worktree>-<hash>/record.json` (`phase`, `exec.state`, `exec.failure`, `ended`): `running` while its recorded process lives, `failed` with the failure passed through for a failed or interrupted turn, `unlanded` or `ended` by the worktree facts for an answered one, and `unknown` with the reason for a record that cannot be read. tests/lane-outcomes.test.mjs covers each in a test named 'a Mirror tab dispatch is read from its launch record'."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "A background Claude dispatch (Ops' `claude --bg` in a task worktree) whose session has ended is classified from a durable record: the record is one the launch writes, `<state>/dispatch-bg/<launch>.json` (task, worktree and the job id `claude --bg` prints), read together with Claude's own job entry where it still exists, and the reader returns `unknown` with the reason, never `ended`, when the launch record is missing. tests/lane-outcomes.test.mjs covers it in a test named 'a background Claude dispatch has a verdict'."
     check:
@@ -27,12 +29,14 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: docs-updated
     text: "docs/DRAIN.md's 'Lane outcomes' names both sources and what each verdict reads from them: the Mirror launch record and the background launch record, by path. Review item: the check pins the two paths; the passage is reviewed in the pull request."
     check:
       command: "grep -q 'dispatch-bg/' docs/DRAIN.md && grep -q 'mirror/<worktree>' docs/DRAIN.md"
       expected_exit: 0
   - id: AC5
+    done: true
     covers: behaviour-test
     text: "A background Claude launch from Ops leaves its launch record: the `--bg` branch of the launch writes `<state>/dispatch-bg/<launch>.json` holding the task, the worktree and the job id the client printed. tests/ops-tooling.test.mjs proves it with a stand-in `claude` that prints an id, in the test 'a background Claude launch leaves its launch record'."
     check:
@@ -50,20 +54,25 @@ spec:
     - { kind: path, ref: lib/lane-outcomes.mjs }
     - { kind: path, ref: ops/mirror_dispatch.mjs }
     - { kind: path, ref: ops/agents.zsh }
+    - { kind: path, ref: ops/lane_status.mjs }
   outputs:
     - { kind: path, ref: lib/lane-outcomes.mjs, ac: [AC1, AC2] }
     - { kind: path, ref: tests/lane-outcomes.test.mjs, ac: [AC1, AC2] }
     - { kind: path, ref: ops/agents.zsh, ac: [AC5] }
+    - { kind: path, ref: ops/dispatch_bg.mjs, ac: [AC2, AC5] }
+    - { kind: path, ref: ops/lane_status.mjs, ac: [AC1, AC2] }
     - { kind: path, ref: tests/ops-tooling.test.mjs, ac: [AC5] }
     - { kind: doc, ref: docs/DRAIN.md, ac: [AC3] }
   effects:
-    writes: [lib/lane-outcomes.mjs, ops/agents.zsh, tests/lane-outcomes.test.mjs, tests/ops-tooling.test.mjs, docs/DRAIN.md, changelog.d/en-mwewjou7rhmj.md]
+    writes: [ops/dispatch_bg.mjs, ops/lane_status.mjs, lib/lane-outcomes.mjs, ops/agents.zsh, tests/lane-outcomes.test.mjs, tests/ops-tooling.test.mjs, docs/DRAIN.md, changelog.d/en-mwewjou7rhmj.md]
     changes: [run-log]
   capabilities:
     required: [node-tests, shell-zsh]
     tier_hint: frontier
   consequence: low
   complexity: complex
+route: { class: ops, detail: "Optional read-only Router review refused: symlink input/record path refused. Delegation stopped without retry or workaround; implementation and independent tests can finish. Recorded for operator visibility." }
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22f95-a617-7073-a2d3-399c213effc8, usage: { input: 223057, cache_read: 4841344, output: 36533 }, context_pct: 29.5 }
 ---
 
 ## Review note (2026-11-27, checked at 086665a8)
@@ -108,3 +117,7 @@ Ops dispatches as well as headless ones.
   one named test per source (tests/lane-outcomes.test.mjs).
 - A failure mode for each: a record cut short, and a record that is missing, asserting `unknown` with the reason.
 - No real HOME: a temporary state folder and, for the session registry, a fixture folder passed in.
+
+## Implementation decision
+
+Agent decision (2026-12-01, yolo): preserve Claude terminal job states with a detached observer in ops/dispatch_bg.mjs and include the two new source folders in ops/lane_status.mjs. Why: a launch exit cannot prove a session ended, pruned jobs need durable terminal evidence, and the collector otherwise skips these lanes. Alternatives: infer completion when a registry entry disappears (rejected: removal proves no successful outcome); install Claude completion hooks (rejected: changes operator hook settings and may miss daemon-hosted launches).
