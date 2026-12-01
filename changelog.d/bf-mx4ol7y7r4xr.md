@@ -1,0 +1,1 @@
+- Router now keeps a running BATCH snapshot’s native default effort when `reasoning_effort` is omitted, refusing conflicting effort locks or unqualified defaults instead of silently selecting high effort. To use explicit effort, authorize a re-plan with that effort.

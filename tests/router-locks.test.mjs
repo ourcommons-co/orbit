@@ -2,6 +2,10 @@
 // and T04, over hand-built requests, roster rows and qualification records.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { route } from '../lib/router/controller.mjs';
 import { OPUS, FABLE, SOL, LOW, request, qual, ctx, unreachable, codes } from './helpers/router-fixture.mjs';
 
@@ -51,4 +55,41 @@ test('T04: a conflicting lock, unsupported effort, plan-snapshot change or no co
   const locked = route(request({ boundary: 'batch-plan', plan: { revision: 1, units }, locks: [opLock(SOL)] }), split);
   refused(locked, 'lock', ['replan-required', 'unqualified-role']);
   assert.equal(locked.excluded.find(x => x.config.model === SOL.model && x.config.effort === null).unit, 'U1', 'the refusal names the unit the engine cannot serve');
+});
+
+test('D5 running snapshot pins native default effort', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'router-snapshot-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const home = join(root, 'home');
+  const repo = join(root, 'repo');
+  mkdirSync(home);
+  mkdirSync(join(repo, '.git'), { recursive: true });
+  const decisions = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { route } from ${JSON.stringify(new URL('../lib/router/controller.mjs', import.meta.url).href)};
+    import { SOL, request, qual, ctx, unreachable } from ${JSON.stringify(new URL('./helpers/router-fixture.mjs', import.meta.url).href)};
+    const plan = { revision: 4, running: true, snapshot: { provider: SOL.harness, model: SOL.model } };
+    const context = qualifications => ctx({ qualifications, incumbents: [SOL], predictor: unreachable });
+    const input = { boundary: 'batch-replan', plan };
+    console.log(JSON.stringify({
+      conflict: route(request({ ...input, locks: [{ by: 'operator', ...SOL, effort: 'high' }] }), context([qual(SOL), qual(SOL, { effort: 'high' })])),
+      highOnly: route(request(input), context([qual(SOL, { effort: 'high' })])),
+      native: route(request(input), context([qual(SOL), qual(SOL, { effort: 'high' })])),
+    }));
+  `], { cwd: repo, env: { ...process.env, HOME: home }, encoding: 'utf8' }));
+  for (const [name, code] of [['conflict', 'lock-snapshot-conflict'], ['highOnly', 'replan-required']]) {
+    await t.test(name, () => {
+      const decision = decisions[name];
+      assert.equal(decision.outcome, 'refused');
+      assert.equal(decision.stage, 'lock');
+      assert.ok(codes(decision.reasons).includes(code));
+      assert.equal(decision.choice, null, 'no silent switch to high effort');
+      assert.equal(decision.predictor.called, false);
+    });
+  }
+  await t.test('qualified native default reuses the snapshot without prediction', () => {
+    assert.equal(decisions.native.outcome, 'selected');
+    assert.equal(decisions.native.lock.source, 'snapshot');
+    assert.deepEqual(decisions.native.choice, { ...SOL, effort: null });
+    assert.equal(decisions.native.predictor.called, false);
+  });
 });
