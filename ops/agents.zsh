@@ -2238,7 +2238,7 @@ _engine_preview() {
     gemini) node "$OPS_DIR/router_dispatch_choice.mjs" "$ORBIT_MAIN" "$2" --gemini-preview ;;
     claude) print "${OPS_WARN}🟠 Claude, background${OPS_RESET}\nPulls $ORBIT_BASE, cuts the task worktree under .claude/worktrees and starts a named\nbackground session inside it. It shows in claude agents (⌘2)." ;;
     codex-tab) print "${OPS_SPINNER_COLOR}🟣 Codex, new tab${OPS_RESET}\nCuts the task worktree from fresh origin/$ORBIT_BASE and starts codex there in its own\ntab, whose title then shows Codex's live state." ;;
-    mirror-tab) print "${OPS_ACCENT}🪞 Beam (Mirror), new tab${OPS_RESET}\nCuts the task worktree from fresh origin/$ORBIT_BASE and runs Reflection's mirror there in its\nown tab: the brief as one unattended turn on hosted Beam (OpenRouter), then the same conversation\ninteractively. Needs mirror on PATH and OPENROUTER_API_KEY; missing setup refuses, never Claude or Codex." ;;
+    mirror-tab) print "${OPS_ACCENT}🪞 Beam (Mirror), new tab${OPS_RESET}\nCuts the task worktree from fresh origin/$ORBIT_BASE and runs Reflection's mirror there in its\nown tab: the brief as one unattended turn on hosted Beam (Reflection by default), then the same conversation\ninteractively. Needs mirror on PATH and REFLECTION_API_KEY; task mirror-tab --host openrouter uses OPENROUTER_API_KEY; missing setup refuses, never Claude or Codex." ;;
   esac
   print; cd "$ORBIT_MAIN" && $ORBIT_BACKLOG_CLI show "$2"
 }
@@ -2261,8 +2261,12 @@ _task_backlog_read() {
 # view that could not sync the main checkout (<cache>/stale, from _task_select) was for inspection only, so
 # nothing is dispatched or continued from it, for Claude or Codex.
 _task_pick() {
-  local picked id title engine=$1 name ewt ebr dir brief rows c act why where stale outside_program='' confirmation line
-  local -a f
+  local picked id title engine=$1 mirror_host='' name ewt ebr dir brief rows c act why where stale outside_program='' confirmation line
+  local -a f mirror_args
+  if [[ -n $2 ]]; then
+    [[ $engine == (mirror|mirror-tab) && $2 == --host && $3 == (reflection|openrouter) && $# == 3 ]] || { print -u2 'task: use task mirror|mirror-tab --host reflection|openrouter'; return 2; }
+    mirror_host=$3; mirror_args=(--host "$mirror_host")
+  fi
   c=$(mktemp -d "${TMPDIR:-/tmp}/ops-backlog.XXXXXX") || return 1
   picked=$(_task_select "$c") || { rm -rf "$c"; ops_result cancelled; return 0; }
   [[ -z $picked ]] && { rm -rf "$c"; ops_result cancelled; return 0; }
@@ -2409,7 +2413,7 @@ _task_pick() {
       # Setup comes first, before anything is cut or reserved: a shell Mirror cannot start from dispatches nothing,
       # and never another provider.
       local fresh='' made='' why_not
-      if ! why_not=$(node "$OPS_DIR/mirror_dispatch.mjs" ready 2>&1); then
+      if ! why_not=$(node "$OPS_DIR/mirror_dispatch.mjs" ready "${mirror_args[@]}" 2>&1); then
         print -P "${OPS_WARN}$id not dispatched to Beam (Mirror): ${why_not//\%/%%}${OPS_RESET}"; ops_result --outcome not-performed "not dispatched: $id"; return 0
       fi
       if [[ -z $ewt ]]; then
@@ -2421,12 +2425,13 @@ _task_pick() {
         dir=$(wt "$ebr" >/dev/null && pwd) || { print -u2 "could not open a worktree for $id"; return 1; }
         [[ -n $made ]] && made+=$'\t'$(git -C "$dir" rev-parse HEAD)
       fi
-      _task_route_dispatch "$engine"; local route_rc=$?
+      local route_rc=1
+      if [[ -z $mirror_host ]]; then _task_route_dispatch "$engine"; route_rc=$?; fi
       (( route_rc == 2 )) && { _wt_untake "$dir"; _task_uncut "$dir" "$ebr" "$made"; }
       (( route_rc != 1 )) && return $route_rc
       _task_pack "$rows" "$id" "$dir" mirror
       brief=$(_brief mirror "$ORBIT_MAIN" "$ebr" "$dir" "$fresh") || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
-      print -r -- "$brief" | node "$OPS_DIR/mirror_dispatch.mjs" prepare --task "$id" --dir "$dir" >/dev/null || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
+      print -r -- "$brief" | node "$OPS_DIR/mirror_dispatch.mjs" prepare --task "$id" --dir "$dir" "${mirror_args[@]}" >/dev/null || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
       # Mirror's lasting lock, as Codex's (no claim hook runs in a Mirror session); the tab's _mirror_run takes it over.
       # A handoff refusal here drops it again: nothing has started, so nothing holds the worktree.
       _wt_take "$dir" --mirror || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
@@ -2581,8 +2586,12 @@ _task_existing() {
 # the key, the usage notice) is checked first, before anything is cut or reserved; a missing piece refuses and never
 # starts another provider. Antigravity runs only a pinned Gemini profile (profile-ready checks it before anything is cut).
 _task_headless() {
-  local id=$1 engine=$2 note=$3 outside_program=$4 decide=$5 profile=$6 c act why where ewt='' ebr='' dir brief rows fresh='' made='' why_not out line launched='' forms='' h form
-  local -a f hold brief_args
+  local id=$1 engine=$2 note=$3 outside_program=$4 decide=$5 profile=$6 mirror_host=$7 c act why where ewt='' ebr='' dir brief rows fresh='' made='' why_not out line launched='' forms='' h form
+  local -a f hold brief_args mirror_args
+  if [[ -n $mirror_host ]]; then
+    [[ $engine == mirror && -z $decide && $mirror_host == (reflection|openrouter) ]] || { print -u2 'orbit dispatch: --host requires --provider mirror and reflection|openrouter'; return 2; }
+    mirror_args=(--host "$mirror_host")
+  fi
   [[ $engine == (claude|codex|mirror|antigravity) ]] || { print -u2 'orbit dispatch: --provider must be claude, codex, mirror or antigravity'; return 2; }
   [[ $engine == antigravity && -z $profile ]] && { print -u2 'orbit dispatch: --provider antigravity needs --profile (e.g. neon-xhigh, neon-sub-xhigh, carbon-medium, hydrogen-low)'; return 2; }
   [[ -z $note || -r $note ]] || { print -u2 -r -- "orbit dispatch: cannot read the note $note"; return 2; }
@@ -2594,7 +2603,7 @@ _task_headless() {
       return 1
     fi
   fi
-  if [[ $engine == mirror ]] && ! why_not=$(node "$OPS_DIR/mirror_dispatch.mjs" ready 2>&1); then
+  if [[ $engine == mirror ]] && ! why_not=$(node "$OPS_DIR/mirror_dispatch.mjs" ready "${mirror_args[@]}" 2>&1); then
     print -u2 -r -- "$id not dispatched to Beam (Mirror): ${why_not}"; return 1
   fi
   if [[ ${ORBIT_ADMISSION_BY:-} != drain ]]; then
@@ -2652,7 +2661,7 @@ _task_headless() {
   [[ -z $decide ]] && hold=(${${(M)engine:#codex}:+--codex} ${${(M)engine:#mirror}:+--mirror} ${${(M)engine:#antigravity}:+--antigravity})
   _wt_take "$dir" "${hold[@]}" || { [[ -n $forms ]] && rm -rf "$forms"; _task_uncut "$dir" "$ebr" "$made"; return 1; }
   _wt_auto_trigger
-  out=$(print -r -- "$brief" | node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$OPS_DIR/dispatch_headless.mjs" launch --task "$id" --provider "$engine" --dir "$dir" ${decide:+--router-harness} "${brief_args[@]}" "${profile_args[@]}" -- "${yolo[@]}") ||
+  out=$(print -r -- "$brief" | node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$OPS_DIR/dispatch_headless.mjs" launch --task "$id" --provider "$engine" --dir "$dir" ${decide:+--router-harness} "${brief_args[@]}" "${profile_args[@]}" "${mirror_args[@]}" -- "${yolo[@]}") ||
     { [[ -n $forms ]] && rm -rf "$forms"; _wt_untake "$dir"; print -u2 -r -- "not dispatched: $id (the headless launch failed; ${dir/#$HOME/~} released, so you can retry at once)"; return 1; }
   [[ -n $forms ]] && rm -rf "$forms"
   # launched= is what run.json says started, which under "Let Orbit decide" may not be the provider asked for.

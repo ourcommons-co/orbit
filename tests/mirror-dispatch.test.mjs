@@ -167,6 +167,103 @@ const noOtherProvider = (fx) => { assert.equal(fx.calls('claude').length, 0, 'cl
 
 // ---- AC1: dispatch ----------------------------------------------------------------------------------------------
 
+test('D5 explicit Mirror host reaches dispatch', async t => {
+  const fx = fixture(t, { key: false });
+  fx.env.OPENROUTER_API_KEY = 'fixture-key-not-real';
+  const configFile = join(fx.main, '.orbit', 'config.json');
+  const config = JSON.parse(readFileSync(configFile, 'utf8'));
+  writeFileSync(configFile, JSON.stringify({ ...config, router: { mode: 'automatic' } }));
+  const dir = join(fx.base, 'wt', 'openrouter');
+  fx.git('-C', fx.main, 'worktree', 'add', '-q', '-b', 'openrouter', dir, 'origin/staging');
+  writeFileSync(join(dir, '.orbit', 'config.json'), JSON.stringify({ ...config, router: { mode: 'automatic' } }));
+  const invoke = (file, args) => spawnExited(process.execPath, [join(ROOT, 'ops', file), ...args,
+    '--dir', dir, '--state', join(fx.main, '.orbit'), '--host', 'openrouter'],
+  { env: fx.env, cwd: fx.main, input: 'Complete the fixture task.\n', encoding: 'utf8' });
+  const prepared = invoke('mirror_dispatch.mjs', ['prepare', '--task', TASK.id]);
+  assert.equal(prepared.status, 0, prepared.stderr);
+  const expected = { provider: 'openrouter', api: 'openrouter', model: 'reflection/beam-1.0-501b-a23b', endpoint: 'https://openrouter.ai/api/v1' };
+  for (const [key, value] of Object.entries(expected)) assert.equal(JSON.parse(prepared.stdout).record[key], value, key);
+  const ready = invoke('mirror_dispatch.mjs', ['ready']);
+  assert.equal(ready.status, 0, ready.stdout + ready.stderr);
+  const started = invoke('dispatch_headless.mjs', ['launch', '--task', TASK.id, '--provider', 'mirror']);
+  assert.equal(started.status, 0, started.stdout + started.stderr);
+  const [, , pid, log] = /run=(\S+) pid=(\d+) log=(.+)/.exec(started.stdout);
+  fx.track(Number(pid));
+  for (let i = 0; !existsSync(join(log, 'exit.json')) && i < 100; i++) await new Promise(resolve => setTimeout(resolve, 50));
+  const record = readRecord(recordDir(fx.stateRoot, dir));
+  for (const [key, value] of Object.entries(expected)) assert.equal(record[key], value, key);
+  assert.equal(record.exec?.state, 'answered');
+  const run = JSON.parse(readFileSync(join(log, 'run.json'), 'utf8'));
+  assert.equal(run.route, undefined, 'explicit host stays pinned under automatic routing');
+  assert.equal(run.model_provider, expected.provider);
+  assert.equal(run.model, expected.model);
+  assert.equal(run.launched.model_provider, expected.provider);
+  assert.equal(run.launched.model, expected.model);
+  assert.equal(run.host, expected.endpoint);
+  assert.deepEqual(fx.calls('mirror').map(c => c.argv), [['--no-update', '--api', 'openrouter', '--model', expected.model, '--approval-mode', 'approve', 'exec', '-']]);
+  noOtherProvider(fx);
+});
+
+test('explicit OpenRouter host in Ops reaches exec and the same interactive conversation', { skip: NO_ZSH }, t => {
+  const fx = fixture(t, { key: false });
+  fx.env.OPENROUTER_API_KEY = 'fixture-key-not-real';
+  const r = zsh(fx, 'task mirror-tab --host openrouter');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const calls = fx.calls('mirror');
+  assert.equal(calls.length, 2);
+  for (const call of calls) {
+    assert.equal(call.argv[call.argv.indexOf('--api') + 1], 'openrouter');
+    assert.equal(call.argv[call.argv.indexOf('--model') + 1], 'reflection/beam-1.0-501b-a23b');
+  }
+  const record = JSON.parse(readFileSync(calls[0].env.ORBIT_MIRROR_RECORD, 'utf8'));
+  assert.equal(record.provider, 'openrouter');
+  assert.equal(record.endpoint, 'https://openrouter.ai/api/v1');
+  assert.equal(record.exec.state, 'answered');
+  assert.equal(record.session, SESSION);
+  noOtherProvider(fx);
+});
+
+test('orbit dispatch forwards explicit OpenRouter host through the headless shell', { skip: NO_ZSH }, async t => {
+  const fx = fixture(t, { key: false });
+  fx.env.OPENROUTER_API_KEY = 'fixture-key-not-real';
+  const r = spawnExited(join(ROOT, 'bin', 'orbit'), ['dispatch', TASK.id, '--headless', '--provider', 'mirror', '--host', 'openrouter'],
+    { cwd: fx.main, env: { ...fx.env, ORBIT_ADMISSION_BY: 'drain' }, encoding: 'utf8', timeout: 30_000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const [, pid, log] = /pid=(\d+) log=(.+)/.exec(r.stdout);
+  fx.track(Number(pid));
+  for (let i = 0; !existsSync(join(log, 'exit.json')) && i < 100; i++) await new Promise(resolve => setTimeout(resolve, 50));
+  const run = JSON.parse(readFileSync(join(log, 'run.json'), 'utf8'));
+  assert.equal(run.model_provider, 'openrouter');
+  assert.equal(run.model, 'reflection/beam-1.0-501b-a23b');
+  assert.equal(run.host, 'https://openrouter.ai/api/v1');
+  assert.equal(JSON.parse(readFileSync(run.record, 'utf8')).exec?.state, 'answered');
+  assert.match(r.stdout, /on openrouter/);
+  noOtherProvider(fx);
+});
+
+test('explicit Mirror hosts refuse unknown hosts, missing selected keys and endpoint overrides before spawn', async t => {
+  for (const mode of ['unknown', 'missing-key', 'endpoint']) await t.test(mode, t => {
+    const fx = fixture(t);
+    const dir = join(fx.base, 'wt', 'refused');
+    fx.git('-C', fx.main, 'worktree', 'add', '-q', '-b', 'refused', dir, 'origin/staging');
+    if (mode === 'endpoint') {
+      fx.env.OPENROUTER_API_KEY = 'fixture-key-not-real';
+      fx.env.OPENROUTER_BASE_URL = 'http://127.0.0.1:9/v1';
+    }
+    const host = mode === 'unknown' ? 'unknown-host' : 'openrouter';
+    const expected = mode === 'unknown' ? /unsupported Mirror host/ : mode === 'missing-key' ? /OPENROUTER_API_KEY/ : /OPENROUTER_BASE_URL/;
+    for (const [file, args] of [['mirror_dispatch.mjs', ['ready']], ['dispatch_headless.mjs', ['launch', '--task', TASK.id, '--provider', 'mirror']]]) {
+      const r = spawnExited(process.execPath, [join(ROOT, 'ops', file), ...args, '--host', host, '--dir', dir, '--state', join(fx.main, '.orbit')],
+        { env: fx.env, cwd: fx.main, input: 'Complete the fixture task.\n', encoding: 'utf8' });
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stdout + r.stderr, expected);
+    }
+    assert.deepEqual(fx.calls('mirror'), []);
+    assert.equal(existsSync(join(fx.main, '.orbit', 'dispatch')), false, 'no monitor run created');
+    noOtherProvider(fx);
+  });
+});
+
 test('Reflection default: headless --provider mirror records the host, fixed endpoint and model', async t => {
   const fx = fixture(t, { baseUrl: true });
   const dir = join(fx.base, 'wt', 'headless');

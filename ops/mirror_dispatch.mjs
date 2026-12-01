@@ -8,7 +8,7 @@
 //   mirror_dispatch.mjs ready                                        exit 0 when a Mirror dispatch can start here
 //                                                                    (executable, key, no base-URL override, the usage
 //                                                                    notice accepted), else the problems, one per line
-//   <brief> | mirror_dispatch.mjs prepare --dir <worktree> [--task <id>] [--model <id>] [--resume <session>]
+//   <brief> | mirror_dispatch.mjs prepare --dir <worktree> [--task <id>] [--host reflection|openrouter] [--model <id>] [--resume <session>]
 //                                                                    write the launch record and the brief (or, for a
 //                                                                    resume, the resume brief beside the recorded session)
 //   mirror_dispatch.mjs run --dir <worktree> [--resume] [-- --approval-mode auto|approve]
@@ -51,6 +51,11 @@ const MIRROR_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 export const HARNESS = 'mirror';
 /** The hosted Beam dispatch default: Reflection's own route qualified by RS-MVUBTHCDWW48. */
 export const BEAM = Object.freeze({ provider: 'reflection', model: 'Beam-1.0-501B-A23B' });
+/** Resolve an explicit host as a pair; the provider's native model id differs between hosts. */
+export function mirrorSelection(host = BEAM.provider, model = null) {
+  if (!Object.hasOwn(HOSTED_PROVIDERS, host)) refuse(`unsupported Mirror host ${JSON.stringify(host)}: use reflection or openrouter`);
+  return { provider: host, model: model ?? (host === 'reflection' ? BEAM.model : 'reflection/beam-1.0-501b-a23b') };
+}
 export { CONVERSATION_ID as MIRROR_SESSION_ID };
 
 /** A refusal of this consumer's own: the message says what to do; nothing falls back to another harness. */
@@ -109,13 +114,14 @@ const samePath = (a, b) => { try { return realpathSync(a) === realpathSync(b); }
  * PATH, the hosted route's key in the environment (its presence, never its value), no base-URL override, and
  * Mirror's usage notice accepted once by the operator. Directory trust is per worktree and handled at launch.
  */
-export function ready({ env = process.env, dir = process.cwd() } = {}) {
+export function ready({ env = process.env, dir = process.cwd(), host = BEAM.provider } = {}) {
   const problems = [];
   const push = (code, message) => problems.push({ code, message });
   if (!env.HOME) push('configuration', 'the shell has no HOME; Mirror reads ~/.mirror');
   if (!findExecutable(env)) push('executable', `mirror is not on PATH: install the pinned release (${MIRROR_CHECKED.pin})`);
-  const hosted = HOSTED_PROVIDERS[BEAM.provider];
-  if (!providerKey(BEAM.provider, { env, dir, presenceOnly: true })) push('credentials', `${hosted.key_env} is not set: export the hosted route's key in the shell that dispatches`);
+  const { provider } = mirrorSelection(host);
+  const hosted = HOSTED_PROVIDERS[provider];
+  if (!env[hosted.key_env]?.trim() && !providerKey(provider, { env, dir, presenceOnly: true })) push('credentials', `${hosted.key_env} is not set: export the hosted route's key in the shell that dispatches`);
   if (hosted.base_url_env && env[hosted.base_url_env]) push('base_url', `${hosted.base_url_env} is set: it would redirect the hosted route away from ${hosted.endpoint}; unset it`);
   if (env.HOME) {
     const consent = consentStatus(env, env.HOME);
@@ -153,7 +159,7 @@ export function trustDirectory({ env = process.env, worktree } = {}) {
  * explicitly (BEAM unless the caller chose another id) and starts with no conversation; a resume (`resume` is the
  * recorded conversation id) keeps the record and saves the resume brief beside it. Returns {dir, record}.
  */
-export function prepare({ task = null, worktree, brief, provider = BEAM.provider, model = BEAM.model, root, resume = null, now = new Date() } = {}) {
+export function prepare({ task = null, worktree, brief, provider = BEAM.provider, model = mirrorSelection(provider).model, root, resume = null, now = new Date() } = {}) {
   if (typeof brief !== 'string' || !brief.trim()) refuse('the brief is empty');
   if (!Object.hasOwn(HOSTED_PROVIDERS, provider)) refuse(`unsupported provider ${JSON.stringify(provider)}: the qualified hosted route is ${BEAM.provider}`);
   if (typeof model !== 'string' || !model.trim() || model.startsWith('-')) refuse(`the model must be an explicit id, got ${JSON.stringify(model)}`);
@@ -407,18 +413,18 @@ export async function main(argv = process.argv.slice(2), { env = process.env, ou
   const dir = () => flags.dir ?? refuse('--dir <worktree> is required');
   try {
     switch (rest[0]) {
-      case 'ready': { const problems = ready({ env, dir: flags.dir ?? process.cwd() }); for (const p of problems) out.write(`${p.message}\n`); return problems.length ? 1 : 0; }
+      case 'ready': { const problems = ready({ env, dir: flags.dir ?? process.cwd(), host: flags.host }); for (const p of problems) out.write(`${p.message}\n`); return problems.length ? 1 : 0; }
       case 'prepare': {
         // A fresh turn starts with the task's pack (docs/PACKS.md#delivery); a resume's brief is only what it asks.
         const input = readFileSync(0, 'utf8');
-        const r = prepare({ task: flags.task ?? null, worktree: dir(), brief: flags.resume ? input : prependPack(dir(), input), model: flags.model ?? BEAM.model, root: root(), resume: flags.resume ?? null });
+        const r = prepare({ task: flags.task ?? null, worktree: dir(), brief: flags.resume ? input : prependPack(dir(), input), ...mirrorSelection(flags.host, flags.model), root: root(), resume: flags.resume ?? null });
         print({ dir: r.dir, record: r.record }); return 0;
       }
       case 'run': return await run({ worktree: dir(), root: root(), env, flags: passed, resume: Boolean(flags.resume), stdout: out, stderr: err, spawn });
       case 'status': { const s = status({ worktree: dir(), root: root() }); if (flags.json) print(s); else out.write(`${statusText(s)}\n`); return s.state === 'none' ? 1 : 0; }
       case 'record': { const r = readRecord(recordDir(root(), dir())); print(r); return r ? 0 : 1; }
       case 'conversation': { const c = mirrorConversation({ worktree: dir(), root: root(), env }); print(c); return c.ok ? 0 : 1; }
-      default: refuse('usage: mirror_dispatch.mjs ready | prepare --dir <worktree> [--task <id>] [--model <id>] [--resume <session>] | run --dir <worktree> [--resume] [-- flags] | status --dir <worktree> [--json] | record --dir <worktree> | conversation --dir <worktree>');
+      default: refuse('usage: mirror_dispatch.mjs ready | prepare --dir <worktree> [--task <id>] [--host reflection|openrouter] [--model <id>] [--resume <session>] | run --dir <worktree> [--resume] [-- flags] | status --dir <worktree> [--json] | record --dir <worktree> | conversation --dir <worktree>');
     }
   } catch (e) {
     if (!(e instanceof MirrorDispatchError) && !(e instanceof MirrorAdapterError)) throw e;

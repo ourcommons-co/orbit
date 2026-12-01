@@ -1,0 +1,1 @@
+- Mirror dispatch now carries an explicit host through setup and launch. Reflection remains the default; after `orbit update`, keep the OpenRouter alternative with `task mirror-tab --host openrouter` (or `task mirror --host openrouter`) or `orbit dispatch <task-id> --headless --provider mirror --host openrouter`, using `OPENROUTER_API_KEY`.

@@ -153,3 +153,14 @@ test('mint preview and retry instructions use the published command flags', () =
   assert.match(cli, /check: \{ type: 'boolean' \}/);
   assert.match(help, /Retry the same draft path to resume its id, branch and pull request/);
 });
+
+test('Mirror help publishes the Reflection default and explicit OpenRouter dispatch', () => {
+  for (const topic of ['task', 'dispatch']) {
+    const help = operatorHelp(topic);
+    assert.match(help, /Reflection/);
+    assert.match(help, /REFLECTION_API_KEY/);
+    assert.match(help, /--host openrouter/);
+    assert.match(help, /OPENROUTER_API_KEY/);
+  }
+  assert.match(operatorHelp('dispatch'), /bypasses automatic routing/);
+});
