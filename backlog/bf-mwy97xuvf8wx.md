@@ -2,7 +2,7 @@
 id: BF-MWY97XUVF8WX
 title: Hook envelopes can terminate shared harness version probes before enrollment or fallback
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-11-27
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: A 7 second first Codex version read survives the configured durable-plan hook envelope; an explicit durable-plan fallback completes when a version probe times out. Named enclosing-hook regressions fail before the fix; bounded timeout failures leave no poisoned version cache.
     check:
@@ -36,6 +37,7 @@ spec:
   capabilities: { required: [node-tests], tier_hint: frontier }
   consequence: high
   complexity: ordinary
+actuals: { model: gpt-6-astra, harness: codex, session: 01a23075-e7a8-7cc2-bcb8-8c09b7f83d13, usage: { input: 61974, cache_read: 615040, output: 5824 }, context_pct: 28.1 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -67,3 +69,22 @@ Found during T-MWY2FDUHFAZW's sibling search. `hookConfiguration()` in lib/durab
 ## Clean-slate reconciliation (2026-11-30)
 
 The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Do not recreate retired subsystems to satisfy historical examples.
+
+## Investigation (2026-12-01)
+
+- Parent: `4d6e8c229ac86e3e037aebba7d3af4aa6a8d01ab`. Before changing runtime code, ran `node --test --test-name-pattern='a slow first Codex|a durable-plan version timeout' tests/durable-plan-codex-capability.test.mjs`: both new tests failed with `configured hook envelope expired`, status null, SIGKILL, empty stdout. The runner executes the emitted command and kills its process group at the configured 5 s limit.
+- Root-cause hypothesis, recorded before the fix: `lib/durable-plan-codex-capability.mjs:13` gives the enclosing hook 5 s, but `discover()` at line 44 permits 15 s for the version probe and `readClientControls()` at line 60 permits another 2.5 s. The enclosing timer therefore kills the process before it can restore the plan or report the bounded timeout fallback. Confirmation: keeping both child bounds intact and budgeting their sum plus existing hook overhead should make both enclosing regressions pass. Refutation: either regression still cannot return with that budget.
+- The clean-slate reconciliation retires the routed design map and Morse; neither is recreated. The current Claude plugin hooks do not invoke harness version discovery, so `plugin/hooks/hooks.json` needs no change.
+- Sibling search: inspected the shared-bound callers in `lib/router/`, `lib/tools.mjs`, `lib/antigravity-adapter.mjs`, and the `plugin/` and `codex/` hook entry points. All three generated Codex events share this configuration; the native Router guard already uses its own 1.5 s bound. No additional enclosing-hook mismatch was found.
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): Derive the Codex hook envelope from the unchanged 15 s version bound plus the 2.5 s app-server bound and 5 s for hook overhead, rounded up to 23 s. Why: permits first-launch discovery and explicit timeout fallback while retaining bounded execution. Alternatives: shorten the shared version bound (rejected: breaks slow first launches and violates scope); introduce a version cache or asynchronous discovery (rejected: adds state and lifecycle complexity beyond the timeout mismatch).
+
+## Fix and verification
+
+The hypothesis is confirmed: with only the outer budget increased and the existing app-server bound named for reuse, both enclosing regressions pass. The seven-second executable restores and attaches the authorized thread; the never-answering executable is killed by the unchanged 15 s child bound, emits an explicit fallback, leaves the plan and delivery cache byte-identical, and permits successful attachment on the next healthy probe. Codex does not maintain a version cache; the regression verifies no timeout result poisons delivery or subsequent discovery.
+
+AC1's exact check passed (9 tests). Clock-coordination, child-status and static-safety checks passed (69 tests). The affected-file selection is run separately. AC2's local mark remains unset: closure is conditional on final-head `ci-ok`, whose run ID, SHA and result belong in the PR body. Per the operator-reviewed dispatch gate, the PR must remain open with auto-merge disabled for operator inspection. Full-suite merge-push evidence follows that inspection and merge.
+
+The durable lesson is captured by the enclosing-hook tests: a bounded child probe still needs an outer envelope that leaves time to return its result or fallback.
