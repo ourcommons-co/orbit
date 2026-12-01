@@ -26,6 +26,7 @@
 // Blockers come ordered major-easy, major-hard, minor-easy, minor-hard, cycle, within each ready, blocked, in flight,
 // then by impact: the first frees the most work for the least effort, and nothing holds it. `backlog_cli.mjs map`
 // prints it, and the BACKLOG view's map lens shows it (with the live scan's in-flight tasks laid over the states).
+import { dependencySatisfied } from './hand_out.mjs';
 import { operatorOwner } from './hand_out.mjs';
 
 export const KINDS = ['decision', 'signoff', 'pick_option', 'build', 'external'];
@@ -201,7 +202,7 @@ export function blockerMap(rows, { operator = operatorOwner(), statusOf = null }
     const impact = freed(inCycle ? cycles[cycleOf.get(id)] : [id]);
     const major = impact >= MAJOR;
     // what it waits on: the open tasks, and any other dependency the caller reports not done, in the row's order
-    const waits_on = [...new Set((r.depends_on ?? []).filter((d) => d !== id && (open.has(d) || (statusOf && statusOf(d) !== 'DONE'))))];
+    const waits_on = [...new Set((r.depends_on ?? []).filter((d) => d !== id && (open.has(d) || (statusOf && !dependencySatisfied(r, statusOf(d))))))];
     const state = inCycle ? 'cycle' : FLIGHT[r.status] ? 'flight' : waits_on.length || r.status === 'BLOCKED' || r.status === 'DEFERRED' ? 'blocked' : 'ready';
     blockers.push({
       id, title: r.title, status: r.status, owner: r.owner, points: r.points ?? null, ...c, impact, major,

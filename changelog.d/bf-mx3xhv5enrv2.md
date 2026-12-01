@@ -1,0 +1,1 @@
+- Initiative closures can opt into `tags: [initiative-closure]` so backlog views, BATCH, Router and drain accept DONE or WONTFIX members; ordinary tasks still require DONE. The next `orbit update` applies this rule and tags the three existing Orbit closures with that contract. Remove the tag to opt out. Missing dependencies and other holds still block dispatch.

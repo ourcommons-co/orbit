@@ -24,7 +24,7 @@
 //   owner: agent            # agent, either, or the operator (backlog.operator)
 //   stream: implement       # implement, plan, needs_operator, ... (the BACKLOG view's lenses)
 //   points: 2
-//   depends_on: []          # task ids that must be DONE first
+//   depends_on: []          # task ids that must be DONE first (initiative-closure also accepts WONTFIX)
 //   blocked_reason: null
 //   kind: bugfix            # the task's kind: templates/kinds/<kind>.md (docs/TEMPLATES.md); required once it has
 //                           # criteria, and its required tags must each be covered by a criterion with a check

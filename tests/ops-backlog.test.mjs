@@ -39,6 +39,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { collect, format } from '../ops/agent_holds.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
 import { LENSES, agentPhrase, counts, countsLine, cut, fullText, guard, hasDetail, header, inFlightTag, laneResumeTarget, lensMembers, listWidth, loadLedger, mapPreviewText, paragraphs, parseLive, previewText, textCols, useHandOut, useReadiness, viewRow, wrap } from '../ops/backlog_view.mjs';
+import { projectRows, rowOf } from '../lib/backlog-source.mjs';
 import { handOut as defaultHandOut } from '../ops/hand_out.mjs';
 import { draftTag } from '../ops/readiness.mjs';
 import { backlogKeyHints } from '../ops/help_view.mjs';
@@ -2537,4 +2538,47 @@ test('failed lane resume reuses the guarded worktree chooser and retains strande
   });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, `stranded ${id} --fresh\n`);
+});
+
+
+test('WONTFIX closure parity: hand-out accepts only tagged terminal members and keeps other holds', () => {
+  const ordinary = { id: 'EN-TEST00000001', type: 'EN', kind: 'docs', status: 'TODO', owner: 'agent', depends_on: ['BF-TEST00000002'] };
+  const closure = { ...ordinary, tags: ['initiative-closure'] };
+  assert.equal(defaultHandOut(closure, { statusOf: () => 'WONTFIX' }).free, true);
+  assert.deepEqual(defaultHandOut(ordinary, { statusOf: () => 'WONTFIX' }).reasons.map(r => r.code), ['unmet_dependencies']);
+  for (const task of [ordinary, closure]) {
+    assert.equal(defaultHandOut(task, { statusOf: () => 'DONE' }).free, true);
+    const missing = defaultHandOut(task, { statusOf: () => null });
+    assert.deepEqual(missing.reasons, [{ code: 'unmet_dependencies', detail: 'BF-TEST00000002 not found' }]);
+  }
+  for (const [extra, code] of [[{ status: 'BLOCKED' }, 'blocked'], [{ status: 'DEFERRED' }, 'deferred'], [{ owner: 'operator' }, 'owned_by_operator'], [{ status: 'IN_PROGRESS' }, 'in_progress'], [{ status: 'IN_REVIEW' }, 'in_review']]) {
+    assert.deepEqual(defaultHandOut({ ...closure, ...extra }, { statusOf: () => 'WONTFIX' }).reasons.map(r => r.code), [code]);
+  }
+  assert.deepEqual(defaultHandOut(closure, { statusOf: () => 'WONTFIX', holds: ['other lane'] }).reasons.map(r => r.code), ['held']);
+});
+
+
+test('WONTFIX closure parity: backlog projections, Ready/Blocked, map and preview agree', t => {
+  const ordinary = rowOf({ id: 'EN-TEST00000001', type: 'EN', kind: 'docs', status: 'TODO', depends_on: ['BF-TEST00000002'] }, '', 'ordinary.md');
+  const closure = rowOf({ ...ordinary, id: 'EN-TEST00000003', tags: ['initiative-closure'] }, '', 'closure.md');
+  const waiter = rowOf({ ...ordinary, id: 'EN-TEST00000004', depends_on: [ordinary.id, closure.id] }, '', 'waiter.md');
+  const terminal = rowOf({ id: 'BF-TEST00000002', status: 'WONTFIX' }, '', 'member.md');
+  const ledger = projectRows([ordinary, closure, waiter, terminal]);
+  assert.deepEqual(ledger.actionable, [closure.id]);
+  assert.deepEqual(ledger.blockers.map(r => r.id), [ordinary.id, waiter.id]);
+  const lenses = lensMembers(ledger);
+  assert.deepEqual(lenses.ready.map(r => r.id), [closure.id]);
+  assert.deepEqual(lenses.blocked.map(r => r.id), [ordinary.id, waiter.id]);
+  const map = blockerMap(ledger.rows, { statusOf: id => id === terminal.id ? terminal.status : 'TODO' });
+  assert.deepEqual(map.blockers.find(r => r.id === closure.id).waits_on, []);
+  assert.equal(map.blockers.find(r => r.id === closure.id).state, 'ready');
+  assert.deepEqual(map.blockers.find(r => r.id === ordinary.id).waits_on, [terminal.id]);
+  assert.ok(!previewText(closure, ledger).includes(terminal.id));
+  const missing = projectRows([ordinary, closure]);
+  assert.deepEqual(missing.actionable, []);
+  assert.ok(missing.blockers.every(b => b.reasons[0].edges[0].state === 'unknown'));
+  assert.deepEqual(lensMembers(missing).ready, []);
+  useHandOut(() => ({ free: false, reasons: [{ code: 'adapter_refusal', detail: 'project hold' }] }));
+  t.after(() => useHandOut(null));
+  assert.deepEqual(lensMembers(ledger).ready, []);
 });

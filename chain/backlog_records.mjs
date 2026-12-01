@@ -37,6 +37,7 @@ export function loadBacklogRecords(dir) {
         const fm = frontMatter(readFileSync(p, "utf8"));
         if (fm?.id) out.push({ id: String(fm.id), ...(typeof fm.title === 'string' && fm.title.trim() ? { title: fm.title } : {}),
           status: fm.status ?? null, owner: fm.owner ?? null, depends_on: Array.isArray(fm.depends_on) ? fm.depends_on.map(String) : [],
+          ...(fm.tags === undefined ? {} : { tags: Array.isArray(fm.tags) ? fm.tags.filter(t => typeof t === 'string').map(t => t.toLowerCase()) : [] }),
           kind: fm.kind ?? null, ...(fm.blocks === undefined ? {} : { blocks: fm.blocks }),
           ...(fm.critical === undefined ? {} : { critical: fm.critical }), ...(fm.origin === undefined ? {} : { origin: fm.origin }),
           ...(fm.points === undefined ? {} : { points: fm.points }),

@@ -5,11 +5,15 @@
 // with its own by exporting handOut (and HAND_OUT_REASONS) from its adapter (docs/ADAPTER.md).
 //
 // A row is free when it is open; not BLOCKED or DEFERRED; not owned by the operator (backlog.operator in
-// the project's Orbit config: a human's row is theirs to do); every dependency is DONE; it is not
+// the project's Orbit config: a human's row is theirs to do); every dependency is DONE (or WONTFIX for an initiative-closure); it is not
 // IN_PROGRESS or IN_REVIEW; and nothing else holds it (a live agent, another lane's worktree or branch,
 // an open PR that declares it: the caller gathers those).
 //
 // Pure: the caller gathers the holds (git, gh, the agent probes).
+
+/** Whether this row accepts a dependency's recorded status. Missing statuses never satisfy an edge. */
+export const dependencySatisfied = (row, status) => status === 'DONE'
+  || (status === 'WONTFIX' && Array.isArray(row?.tags) && row.tags.includes('initiative-closure'));
 
 const OPEN = new Set(['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'BLOCKED', 'DEFERRED']);
 
@@ -23,7 +27,7 @@ export const operatorOwner = (env = process.env) => env.ORBIT_BACKLOG_OPERATOR |
 
 /**
  * Judge one row.
- * @param {{id: string, status: string, owner?: string, depends_on?: string[]} | null} row  a backlog CLI
+ * @param {{id: string, status: string, owner?: string, depends_on?: string[], tags?: string[]} | null} row  a backlog CLI
  *   `list --json` row; null when the id was not found
  * @param {{statusOf?: (id: string) => string | null, holds?: string[]}} context  statusOf answers a
  *   dependency's status; holds names who else has the row, one phrase each
@@ -38,7 +42,7 @@ export function handOut(row, { statusOf = () => null, holds = [] } = {}) {
   if (row.status === 'BLOCKED') add('blocked', 'status BLOCKED');
   if (row.status === 'DEFERRED') add('deferred', 'status DEFERRED');
   if (row.owner === operator) add('owned_by_operator', `owner ${operator}`);
-  const unmet = (row.depends_on ?? []).filter((d) => statusOf(d) !== 'DONE');
+  const unmet = (row.depends_on ?? []).filter((d) => !dependencySatisfied(row, statusOf(d)));
   if (unmet.length) add('unmet_dependencies', unmet.map((d) => `${d} ${statusOf(d) ?? 'not found'}`).join(', '));
   if (row.status === 'IN_PROGRESS') add('in_progress', 'status IN_PROGRESS: another lane has started it');
   if (row.status === 'IN_REVIEW') add('in_review', 'status IN_REVIEW: its work is in review');

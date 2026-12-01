@@ -6,6 +6,7 @@ status: DEFERRED
 owner: agent
 stream: implement
 kind: docs
+tags: [initiative-closure]
 points: 1
 depends_on:
   - T-MW4MLLRF9AXA

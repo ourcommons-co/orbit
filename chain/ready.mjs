@@ -51,6 +51,7 @@
 // baseCiStatus({ main, base, sh }), openPrHolds({ main, sh, tasks: [{ id, status }] }), extractTaskIds(...names), handOut.
 //
 // Exit: 0 no block, 1 a block, 2 usage.
+import { dependencySatisfied } from '../ops/hand_out.mjs';
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -209,6 +210,7 @@ export async function gather({ planPath, runId, sh = spawnRunner, main = mainChe
   facts.rows = Object.fromEntries(facts.plan.tasks.map(({ task }) => {
     const f = byId.get(task);
     return [task, f ? { id: f.id, status: f.status, owner: f.owner ?? null, route: f.route ?? null, depends_on: f.depends_on ?? [],
+      ...(Object.hasOwn(f, 'tags') ? { tags: f.tags } : {}),
       ...(Object.hasOwn(f, 'kind') ? { kind: f.kind } : {}),
       ...(Object.hasOwn(f, 'spec') ? { spec: f.spec } : {}),
       ...(Object.hasOwn(f, 'acceptance_criteria') ? { acceptance_criteria: f.acceptance_criteria } : {}) } : null];
@@ -327,7 +329,7 @@ export function judge(f, { handOut = lastAdapter.handOut } = {}) {
       readinessReasons.push({ code: 'not_ready', detail: ready.reasons.map(r => `${r.code}${r.criterion != null ? ` (${r.criterion})` : ''}: ${r.detail}`).join('; '), reasons: ready.reasons });
     }
     if (verdict.free && !readinessReasons.length) continue;
-    const unmet = (row?.depends_on ?? []).filter((d) => statusOf(d) !== "DONE").map((d) => ({ d, ...depCase(d, t.unit) }));
+    const unmet = (row?.depends_on ?? []).filter((d) => !dependencySatisfied(row, statusOf(d))).map((d) => ({ d, ...depCase(d, t.unit) }));
     const reasons = [...verdict.reasons, ...readinessReasons].map((r) => (r.code === "unmet_dependencies" && unmet.length
       ? { ...r, detail: unmet.map((u) => `${u.d} ${statusOf(u.d) ?? "not found"}: ${u.why}`).join("; ") } : r));
     if (unmet.length && unmet.every((u) => u.ok) && reasons.every((r) => r.code === "unmet_dependencies")) {

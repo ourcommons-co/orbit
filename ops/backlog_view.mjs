@@ -60,6 +60,7 @@
 //        the task's full view (enter on a row): the same head, every criterion with its check, the whole summary
 // rows, live and the lens keys also take the terminal's columns (--cols, else fzf's $FZF_COLUMNS) and keep them in
 // <dir>/cols, so the header's lens description wraps to the list pane rather than being cut off.
+import { dependencySatisfied } from './hand_out.mjs';
 import { backgroundLabel } from './agent_labels.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
 import { paint, pathLink, taskLink } from './style.mjs';
@@ -619,7 +620,7 @@ function relations(row, ledger) {
   const ix = indexLedger(ledger);
   const byId = new Map(ledger.rows.map((r) => [r.id, r]));
   const about = (id) => ({ id, status: byId.get(id)?.status ?? ix.statusOf(id) ?? 'unknown', title: byId.get(id)?.title ?? '' });
-  const waits = (row.depends_on ?? []).map(about).filter((d) => d.status !== 'DONE');
+  const waits = (row.depends_on ?? []).map(about).filter((d) => !dependencySatisfied(row, d.status));
   const u = ledger.unblockers.find((x) => x?.id === row.id);
   const blocks = (u?.direct ?? []).map((d) => about(d.id));
   return { waits, blocks, more: u?.transitive?.length ?? 0 };

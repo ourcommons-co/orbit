@@ -50,6 +50,7 @@
 //
 // Test knobs, read from the environment: ORBIT_DRAIN_TICK_SECONDS (60), ORBIT_DRAIN_SPACING_SECONDS (5),
 // ORBIT_DRAIN_PR_WAIT_MINUTES (90).
+import { dependencySatisfied } from './hand_out.mjs';
 import { drainStartupInterrupted, releaseStartup } from '../lib/activation-entry.mjs';
 import { lifetimeUpdateFreeze } from '../lib/run-update-freeze.mjs';
 import { acquireActivation } from '../lib/update-gate.mjs';
@@ -227,18 +228,18 @@ export function classify({ scope, rows, statusOf, attempts = [], holds = () => [
     else set(id, 'free');
   }
   // A task held back only by dependencies waits while each of them is in scope and can still land here.
-  const unmetOf = (id) => (byId.get(id)?.depends_on ?? []).filter((d) => statusOf(d) !== 'DONE');
+  const unmetOf = (id) => (byId.get(id)?.depends_on ?? []).filter((d) => !dependencySatisfied(byId.get(id), statusOf(d)));
   for (let changed = true; changed;) {
     changed = false;
     for (const s of out.values()) {
       if (s.state !== 'held' || !s.reasons.every((r) => r.code === 'unmet_dependencies')) continue;
-      if (unmetOf(s.id).every((d) => inScope.has(d) && ALIVE.has(out.get(d)?.state))) { s.state = 'waiting'; changed = true; }
+      if (unmetOf(s.id).length && unmetOf(s.id).every((d) => inScope.has(d) && ALIVE.has(out.get(d)?.state))) { s.state = 'waiting'; changed = true; }
     }
   }
   // Whatever is still held will not start here: blocked, each unmet dependency named with where it stands.
   const held = [...out.values()].filter((s) => s.state === 'held');
   for (const s of held) s.state = 'blocked';
-  for (const s of held) s.reasons = s.reasons.map((r) => (r.code !== 'unmet_dependencies' ? r : dependencyReason(unmetOf(s.id), { statusOf, inScope, states: out })));
+  for (const s of held) s.reasons = s.reasons.map((r) => (r.code !== 'unmet_dependencies' || !unmetOf(s.id).length ? r : dependencyReason(unmetOf(s.id), { statusOf, inScope, states: out })));
   return out;
 }
 
@@ -1002,7 +1003,7 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
       const reasons = s.state === 'blocked' ? s.reasons.map((r) => (r.code === 'paid_bound' ? { code: 'paid_bound', detail: paidBoundDetail(ctx, r.detail) } : r))
         : s.state === 'running' ? [{ code: 'still_running', detail: `its run is still live (${mine.at(-1)?.run_dir})` }]
         : s.state === 'waiting-pr' ? s.reasons
-        : s.state === 'waiting' ? [dependencyReason((row.depends_on ?? []).filter((d) => facts.ledger.statusOf(d) !== 'DONE'), { statusOf: facts.ledger.statusOf, inScope: new Set([...facts.scope.members, ...facts.scope.folded, ...kept]), states })]
+        : s.state === 'waiting' ? [dependencyReason((row.depends_on ?? []).filter((d) => !dependencySatisfied(row, facts.ledger.statusOf(d))), { statusOf: facts.ledger.statusOf, inScope: new Set([...facts.scope.members, ...facts.scope.folded, ...kept]), states })]
         : [unlaunched[endedBy] ?? { code: 'not_launched', detail: s.state === 'retry' ? 'eligible for its one continuation, not launched' : 'free, not launched' }];
       out.blocked.push({ ...base, state: s.state, reasons });
     }
@@ -1093,7 +1094,10 @@ async function compiledProblem(ctx, facts, states) {
   if (head.status !== 0) throw new Error(`the base could not be read: ${lastLine(head.stderr) || `git exited ${head.status}`}`);
   const sha = head.stdout.trim(), byId = new Map(facts.ledger.all.map((r) => [r.id, r]));
   const alive = [...states.values()].filter((s) => ALIVE.has(s.state));
-  const problem = compile({ tasks: byUnblocking(alive.map((s) => s.id), facts.ledger.rows).map((id) => byId.get(id)),
+  const problem = compile({ tasks: byUnblocking(alive.map((s) => s.id), facts.ledger.rows).map((id) => {
+      const row = byId.get(id);
+      return { ...row, depends_on: (row.depends_on ?? []).filter(d => !dependencySatisfied(row, facts.ledger.statusOf(d))) };
+    }),
     live: alive.filter((s) => s.state === 'running' || s.state === 'waiting-pr').map((s) => s.id), provider: ctx.limits.provider,
     done: (id) => facts.ledger.statusOf(id) === 'DONE',
     exists: (ref) => spawnSync('git', ['-C', ctx.main, 'cat-file', '-e', `${sha}:${ref}`], { stdio: 'ignore' }).status === 0 });
@@ -1112,7 +1116,7 @@ async function projectedPlans(ctx, facts, states, attempts, precompiled = null) 
     const select = ctx.selectPlans ?? selectPlans;
     const byId = new Map(facts.ledger.all.map((r) => [r.id, r])), alive = [...states.values()].filter((s) => ALIVE.has(s.state));
     const mine = (id) => attempts.rows().filter((a) => a.task === id && COUNTED.has(a.outcome));
-    const tasks = alive.map((s) => ({ id: s.id, kind: byId.get(s.id)?.kind ?? null, depends_on: byId.get(s.id)?.depends_on ?? [], state: s.state, attempts: mine(s.id).length,
+    const tasks = alive.map((s) => ({ id: s.id, kind: byId.get(s.id)?.kind ?? null, depends_on: (byId.get(s.id)?.depends_on ?? []).filter(d => !dependencySatisfied(byId.get(s.id), facts.ledger.statusOf(d))), state: s.state, attempts: mine(s.id).length,
       elapsed_ms: s.state === 'running' ? Date.now() - Date.parse(mine(s.id).at(-1)?.at ?? iso()) : 0 }));
     const history = readHistory(dirname(dirname(ctx.dir)), [...facts.runs.values()]);
     const found = precompiled && !precompiled.error ? precompiled : search((await compiledProblem(ctx, facts, states)).problem);
