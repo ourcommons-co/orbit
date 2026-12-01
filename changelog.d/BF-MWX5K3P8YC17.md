@@ -1,0 +1,1 @@
+- `orbit update` fixes activated routing's torn gate-store diagnostic: it names the unreadable file and line and keeps automatic routing unavailable until G1 is recorded again. Existing gate records are unchanged; set `router.mode` to `fixed` to opt out of automatic routing.

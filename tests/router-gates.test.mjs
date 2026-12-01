@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appendGateRecord, gateStore } from '../lib/router/gates.mjs';
+import { activationGates } from '../lib/router/activation.mjs';
+import { POLICY_VERSION } from '../lib/router/profiles.mjs';
 import { gateGaps } from '../lib/router/modes.mjs';
 import { readLog } from '../chain/run.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -18,6 +20,7 @@ import { makeProject } from './helpers/project.mjs';
 import { providerLaunch, waitExit } from './helpers/provider-launch.mjs';
 import { ownedProcesses } from './helpers/owned-processes.mjs';
 import { NO_ZSH, interactiveLaunch, routerProject } from './helpers/router-site.mjs';
+import { fixtureActivation } from './helpers/practical-router.mjs';
 
 void chainEnv;
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -361,6 +364,41 @@ test('the resolver: an unreadable store line runs fixed and says which; fixed an
   const failed = resolver(broken.root, decision);
   assert.equal(failed.status, 2, 'automatic with an unreadable store fails rather than guessing');
   assert.match(failed.stderr, /launch-site: .*EISDIR/);
+});
+
+test('activated routing names an unreadable gate-store line', (t) => {
+  const { root, dir } = routerProject(t, { mode: 'automatic', policy: POLICY_VERSION });
+  const { env, record: activation } = fixtureActivation(root, path.join(dir, 'home'));
+  const decision = path.join(dir, 'decision.json');
+  writeFileSync(decision, JSON.stringify(DECISION));
+  seed(root, passing());
+  const before = readFileSync(gateStore(root), 'utf8');
+  const line = before.trimEnd().split('\n').length + 1;
+  appendFileSync(gateStore(root), '{torn');
+  const resolve = () => spawnExited(process.execPath, [SITE, 'claude', root, '--site', 'headless',
+    '--model', 'claude-opus-5-5[1m]', '--decision', decision, '--assignment-file', `${decision}.assignment`],
+  { encoding: 'utf8', env });
+  const refused = resolve();
+  assert.ok(refused.stderr.includes(`router: gate-store-unreadable: line ${line} of ${gateStore(root)}`), refused.stderr);
+  assert.equal(refused.stderr.match(/gate-store-unreadable/g)?.length, 1, 'one diagnostic per launch');
+  assert.deepEqual([refused.status, refused.stdout], [0, ''], 'the automatic choice is not applied');
+  assert.match(refused.stderr, /automatic-unavailable: gate evidence missing or stale: G1;/);
+  assert.equal(existsSync(`${decision}.assignment`), false);
+  const unavailable = activationGates(root, 'claude', activation);
+  assert.equal(unavailable.G1, undefined, 'neither the store nor the activation can restore the old G1');
+  assert.deepEqual(gateGaps(unavailable, { surface: 'claude' }), ['G1']);
+  assert.deepEqual(activationGates(root, 'codex', null), {}, 'callers without a warning sink still fail closed');
+
+  appendGateRecord(root, row('G1'));
+  const recovered = resolve();
+  assert.equal(recovered.status, 0, recovered.stderr);
+  assert.ok(recovered.stdout.includes(`model=${FABLE.model}\n`), recovered.stdout);
+  assert.match(recovered.stdout, /excepted=G2,G3,G4/);
+  assert.doesNotMatch(recovered.stderr, /automatic-unavailable|warn is not a function/);
+  const current = activationGates(root, 'claude', activation);
+  assert.deepEqual(gateGaps(current, { surface: 'claude' }), []);
+  for (const gate of ['G2', 'G3', 'G4']) assert.equal(current[gate].verdict, 'excepted');
+  assert.ok(readFileSync(gateStore(root), 'utf8').startsWith(`${before}{torn\n`), 'recovery preserves the torn line');
 });
 
 test('no store at all: automatic runs fixed and names all four gates', (t) => {
