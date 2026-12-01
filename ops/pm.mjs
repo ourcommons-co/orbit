@@ -12,7 +12,7 @@
 //   orbit pm notebook [--decide "<text>"] [--prune] [--json]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -160,7 +160,9 @@ async function runCritique(target, { reviewer = null, json = false, cwd = proces
           return `\n### ${m.id}: ${m.title ?? 'missing'}\n\n${text}`;
         }),
       ].join('\n');
-      tempDir = mkdtempSync(join(tmpdir(), 'orbit-pm-critique-'));
+      const critiqueDir = join(main, '.orbit', 'pm', 'critique');
+      mkdirSync(critiqueDir, { recursive: true });
+      tempDir = mkdtempSync(join(critiqueDir, 'orbit-pm-critique-'));
       fileToReview = join(tempDir, `${dm.id.toLowerCase()}-pre-drain.md`);
       writeFileSync(fileToReview, bundle, 'utf8');
     } else {
