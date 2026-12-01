@@ -2,10 +2,80 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { spawn } from 'node:child_process';
 import { VERSION_TIMEOUT_MS } from '../lib/harness-version.mjs';
-import { qualify, discover } from '../lib/durable-plan-codex-capability.mjs';
+import { qualify, discover, hookConfiguration } from '../lib/durable-plan-codex-capability.mjs';
 import { codexFixture, discoveryResponses } from './helpers/durable-plan-codex-fixture.mjs';
 import { actor, task } from './helpers/durable-plan-fixture.mjs';
+
+// Execute the emitted command with its provider envelope, including killing descendants on expiry.
+function configuredHook(f, payload, extra = {}) {
+  const { command, timeout } = hookConfiguration().hooks[payload.hook_event_name][0].hooks[0];
+  return new Promise((resolve, reject) => {
+    const child = spawn('/bin/sh', ['-c', `exec ${command}`], {
+      cwd: f.worktree, env: { ...f.env, ...extra }, detached: true, stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '', stderr = '', expired = false;
+    // clock-allow: enforce the generated provider hook timeout, not a test-only allowance
+    const timer = setTimeout(() => {
+      expired = true;
+      try { process.kill(-child.pid, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') reject(e); }
+    }, timeout * 1000);
+    child.stdout.on('data', c => { stdout += c; });
+    child.stderr.on('data', c => { stderr += c; });
+    child.stdin.on('error', reject);
+    child.on('error', e => { clearTimeout(timer); reject(e); });
+    child.on('close', (status, signal) => {
+      clearTimeout(timer);
+      resolve({ status, stdout, stderr, signal, expired });
+    });
+    child.stdin.end(JSON.stringify(payload));
+  });
+}
+
+function versionFixture(f, body) {
+  writeFileSync(join(f.root, 'bin', 'codex'), `#!${process.execPath}
+if (process.argv[2] === '--version') {
+  ${body}
+  console.log('codex-cli 0.167.0');
+} else require('./server.cjs');
+`, { mode: 0o755 });
+}
+
+test('a slow first Codex version read survives the durable-plan hook envelope', async t => {
+  const f = codexFixture(t); f.seed();
+  versionFixture(f, `
+    // clock-allow: reproduce a seven-second first-launch version read inside the actual hook
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 7000);
+  `);
+  const result = await configuredHook(f, f.start('startup', 'slow-first'), { ORBIT_PLAN_BINDING: 'task:' + task.id });
+  assert.equal(result.expired, false, `configured hook envelope expired: ${JSON.stringify(result)}`);
+  assert.match(f.context(result), /Current: \[build\]/);
+  assert.ok(f.show().attachments.some(a => a.writer.session_id === 'slow-first'));
+  const timeouts = Object.values(hookConfiguration().hooks).map(rows => rows[0].hooks[0].timeout);
+  assert.ok(timeouts.every(timeout => timeout === timeouts[0]), 'every discovery caller needs the same envelope');
+});
+
+test('a durable-plan version timeout reports fallback within the hook envelope and permits recovery', async t => {
+  const f = codexFixture(t); f.seed();
+  const before = f.recordBytes();
+  const cache = () => readdirSync(f.home, { recursive: true }).filter(p => p.includes('codex-delivered/') && p.endsWith('.json'))
+    .sort().map(p => [p, readFileSync(join(f.home, p), 'utf8')]);
+  const beforeCache = cache();
+  versionFixture(f, `
+    // clock-allow: never answer; the real shared version-probe bound must terminate this process
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
+  `);
+  const payload = f.prompt('timeout-first'), extra = { ORBIT_PLAN_BINDING: 'task:' + task.id };
+  const result = await configuredHook(f, payload, extra);
+  assert.equal(result.expired, false, `configured hook envelope expired: ${JSON.stringify(result)}`);
+  assert.match(f.context(result), /native adapter unavailable: codex --version did not answer within 15 s.*orbit plan update/s);
+  assert.equal(f.recordBytes(), before, 'timeout must not attach the thread or change its plan');
+  assert.deepEqual(cache(), beforeCache, 'timeout must not cache a successful delivery or unknown version');
+  versionFixture(f, '');
+  assert.match(f.context(await configuredHook(f, payload, extra)), /Current: \[build\]/);
+  assert.ok(f.show().attachments.some(a => a.writer.session_id === 'timeout-first'));
+});
 
 test('qualified version requires explicit update_plan enable plus all reviewed project hooks', t => {
   const f = codexFixture(t), d = discoveryResponses(f.worktree);
