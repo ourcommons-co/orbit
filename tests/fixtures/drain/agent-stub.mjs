@@ -3,6 +3,7 @@
 // orbit-stub.mjs in the task's worktree. It does what its step says, then ends the run the way the headless monitor
 // does (evidence.json, final.md, exit.json). A step, every field optional:
 //   hold     a file name under <base>: wait until it exists before doing anything (a run a test keeps live)
+//   reportHold a file name under <base>: wait after work/landing, before reporting the run's exit
 //   mint     a title, or several: mint a task with the project's own backlog CLI, in this worktree, under the environment the
 //            loop gave it (so ORBIT_DRAIN_ID stamps the origin), and commit it
 //   land     false: end without landing (the commits stay on the branch). Default: close the task and push the branch
@@ -65,6 +66,10 @@ try {
     pr('MERGED');
   }
 } catch (e) { code = 1; final = `agent stub failed: ${e.message}`; }
+if (step.reportHold) {
+  writeFileSync(join(runDir, 'awaiting-report'), step.reportHold);
+  while (!existsSync(join(base, step.reportHold))) { if (!existsSync(base)) process.exit(0); await sleep(40); }
+}
 const ended = new Date().toISOString();
 writeFileSync(join(runDir, 'evidence.json'), `${JSON.stringify({ provider: run.provider, model: 'stub-model', cost_usd: step.cost ?? 1.5, context_pct: 12, ended })}\n`);
 if (step.events === null) mkdirSync(join(runDir, 'events.jsonl'));

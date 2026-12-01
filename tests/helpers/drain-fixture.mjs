@@ -100,10 +100,21 @@ export function drainProject(t, { tasks = [], grant = true, missing = [], worker
     failInitialFetch(error, times = 1) {
       const git = spawnExited('sh', ['-c', 'command -v git'], { env, encoding: 'utf8' }).stdout.trim();
       const shim = join(bin, 'git');
-      writeFileSync(shim, `#!${process.execPath}
+      const injector = join(p.base, 'initial-fetch.mjs');
+      // Only the injected boundary needs Node. A Node/spawnSync trampoline on every Git read multiplies drain's
+      // report-back work while workers are held, and can exhaust the fixture's bounded waits on a loaded host.
+      const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+      writeFileSync(shim, `#!/bin/sh
+if [ -n "$ORBIT_DRAIN_PLAN" ] && [ "$1" = -C ] && [ "$2" = ${quote(p.main)} ] && [ "$3" = fetch ]; then
+  exec ${quote(process.execPath)} ${quote(injector)} "$@"
+fi
+exec ${quote(git)} "$@"
+`);
+      writeFileSync(injector, `#!${process.execPath}
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 const args = process.argv.slice(2), base = process.env.DRAIN_STUB;
+appendFileSync(base + '/calls.jsonl', JSON.stringify({ cmd: 'fetch-injector', args }) + String.fromCharCode(10));
 if (process.env.ORBIT_DRAIN_PLAN && args[0] === '-C' && args[1] === ${JSON.stringify(p.main)} && args[2] === 'fetch') {
   const file = base + '/initial-fetch-count';
   let previous = 0;
@@ -172,7 +183,11 @@ process.exit(r.status ?? 1);
     /** Poll until fn() is truthy; fails after ms, naming what was waited for. */
     async until(fn, what, ms = 30_000) {
       for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) { const v = fn(); if (v) return v; }
-      assert.fail(`timed out waiting for ${what}`);
+      const runs = this.attempts().map(a => {
+        const read = name => { try { return readFileSync(join(a.run_dir, name), 'utf8'); } catch { return null; } };
+        return { task: this.key(a.task), outcome: a.outcome, exit: read('exit.json'), final: read('final.md') };
+      });
+      assert.fail(`timed out waiting for ${what}: ${JSON.stringify({ runs, log: this.log().slice(-8) })}`);
     },
   };
 }
