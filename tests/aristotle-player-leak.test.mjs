@@ -22,6 +22,26 @@ async function until(read, ms, message) {
   }
   assert.fail(message);
 }
+function waitForExit(child, timeoutMs) {
+  // OS disappearance (including zombie state) can precede Node's exit event.
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timer);
+      child.off('exit', onExit);
+      child.off('error', onError);
+    };
+    const onExit = () => { cleanup(); resolve(); };
+    const onError = error => { cleanup(); reject(error); };
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error(`child ${child.pid} did not settle exit within ${timeoutMs} ms (exitCode=${child.exitCode}, signalCode=${child.signalCode})`));
+    }, timeoutMs);
+    child.once('exit', onExit);
+    child.once('error', onError);
+  });
+}
+
 function fixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-player-leak-')));
   const track = ownedProcesses(t, root);
@@ -74,8 +94,7 @@ test('a held player rejects a reused owner PID', async t => {
     env: hermeticEnv({ TEST_ARISTOTLE_PLAYER_OWNER: JSON.stringify(owner) }), detached: true, stdio: 'ignore',
   });
   track(child.pid);
-  // A ps probe can see a zombie before Node delivers the child's exit event and records its status.
-  await until(() => child.exitCode !== null || child.signalCode !== null, 3000, 'held player accepted a reused owner PID');
+  await waitForExit(child, 3000);
   assert.equal(child.signalCode, null);
   assert.equal(child.exitCode, 0);
 });
@@ -91,7 +110,48 @@ test('an unreadable owner probe still bounds the held player lifetime', async t 
   track(child.pid);
   const start = performance.now();
   await until(() => readParsed(log, jsonLines), 3000, 'held player never started with unreadable ps');
-  await until(() => child.exitCode !== null || child.signalCode !== null, Math.max(1, 10_000 - (performance.now() - start)), 'held player survived its independent deadline');
+  await waitForExit(child, Math.max(1, 10_000 - (performance.now() - start)));
   assert.equal(child.signalCode, null);
   assert.equal(child.exitCode, 0);
+});
+
+test('waitForExit waits for Node exit settlement after OS PID disappearance', async t => {
+  const { track } = fixture(t);
+  const child = spawn(process.execPath, ['-e', 'process.exit(0)'], {
+    env: hermeticEnv(), detached: true, stdio: 'ignore',
+  });
+  track(child.pid);
+  // Keep libuv from dispatching exit while the OS ends the real child. This
+  // deterministically creates the same gap as the intermittent CI failure.
+  const deadline = performance.now() + 3000;
+  while (!exited(child.pid)) {
+    assert.ok(performance.now() < deadline, `child ${child.pid} never exited at the OS`);
+  }
+  assert.equal(child.exitCode, null, 'Node has not dispatched exit yet');
+  await waitForExit(child, 3000);
+  assert.equal(child.signalCode, null);
+  assert.equal(child.exitCode, 0);
+});
+
+test('waitForExit rejects with timeout details when a child survives', async t => {
+  const { track } = fixture(t);
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+    env: hermeticEnv(), detached: true, stdio: 'ignore',
+  });
+  track(child.pid);
+  const exitListeners = child.listenerCount('exit');
+  const errorListeners = child.listenerCount('error');
+  try {
+    await assert.rejects(waitForExit(child, 25), {
+      message: `child ${child.pid} did not settle exit within 25 ms (exitCode=null, signalCode=null)`,
+    });
+    assert.equal(child.listenerCount('exit'), exitListeners);
+    assert.equal(child.listenerCount('error'), errorListeners);
+  } finally {
+    child.kill('SIGKILL');
+    await waitForExit(child, 3000);
+  }
+  assert.equal(child.signalCode, 'SIGKILL');
+  // Waiting after settlement must not miss the already-dispatched event.
+  await waitForExit(child, 25);
 });
