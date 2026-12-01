@@ -2,7 +2,7 @@
 id: T-MW2B00DOWRNF
 title: "Triage the D5 reviewer's 12 findings on merged code: which are real defects, which are over-strict"
 kind: docs
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 5
@@ -12,8 +12,9 @@ created: 2026-11-04
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
-    text: "docs/research/router-d5-results.md gains a table of the 12 findings below, each classed by reading the code and contract as a real contract violation, a real defect the contract never promised, a test-coverage gap, or over-strict, with the over-rejection rate that leaves. Each real defect is minted as its own task, or named as already tracked. The verifier's failing tests are read, not trusted: a test that only restates the claim counts for nothing."
+    text: "docs/research/router-d5-results.md gains a table of the 12 findings below, each classed by reading the code and contract as a real contract violation, a real defect the contract never promised, a test-coverage gap, or over-strict, with the over-rejection rate that leaves. Each real defect is minted as its own task, or named as already tracked. The verifier's failing tests are read, not trusted: a test that only restates the claim counts for nothing. Review item: the substance is reviewed in the pull request, not proven by the check; its matches establish only the section, source-task names and rate line."
     check: { command: "s=$(sed -n '/^## Triage of the findings/,$p' docs/research/router-d5-results.md); for id in EN-MUXHG8MVXT5C EN-MVZTVY7P16U3 T-MVS12VPX6VIZ EN-MVUIVYPUX0R3 NF-MVK74O9GRDIT EN-MVZTVYHNURUE T-MUVZAARE8429 EN-MUYZUZPSEUV0 T-MVTDP8C3CBRK EN-MVNHYCNTKWAA EN-MV7QZUIXSKS1 NF-MUYXRBZOQL5H; do printf '%s\\n' \"$s\" | grep -q \"$id\" || exit 1; done; printf '%s\\n' \"$s\" | grep -qE '^Over-rejection rate after triage: '", expected_exit: 0 }
   - id: AC2
     covers: suite-green
@@ -33,6 +34,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a23194-5daa-7203-9926-e7bc0835765b, usage: { input: 187792, cache_read: 5342464, output: 28451 }, context_pct: 46.6 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1583)
@@ -77,3 +79,27 @@ open, and any later D5 run depends on the answer. One finding like these, in Rou
 
 Tests that prove it: none beyond the check. This is a reading task. Read the code and contract at the merged commit, not
 the current main.
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): read the hash-verified frozen packet exports for the original merge SHAs. Why: the private manifest and all twelve packet hashes match, while the historical merge objects are absent from the current repository and origin. Alternatives: triage current main (rejected: it includes later repairs and removals); route solely for missing Git objects (rejected: the complete frozen merged-code exports are readable and authenticated by the recorded manifest).
+
+Agent decision (2026-12-01, yolo): preserve the original D5 fail and report product-level and revised-clean denominators separately. Why: the renderer packet omits the accepted renderer contract, and several verifier tests prove different claims from the named findings. Alternatives: count every red test as confirmation (rejected: changed behavior or a different defect does not establish the cited violation); rerun report and replace the frozen score (rejected: the task forbids report and the historical outcome must remain reproducible).
+
+Agent decision (2026-12-01, yolo): mint twelve scoped implementation follow-ups and five historical disposition records, closing four retired records WONTFIX and the already-bounded query record DONE conditional on CI. Why: every established defect remains tracked without reviving retired design-map, Jev, Program or Memory Inbox code. Alternatives: leave retired repairs dispatchable (rejected: their runtime and test entry points were deliberately removed); omit records for historical defects (rejected: AC1 requires an explicit tracking disposition).
+
+## Local review evidence
+
+The private manifest SHA-256 matches dde4f1ee62d4876f8c475cdddc2af7bab0ae495bf9f0980b1dea5b4745661089;
+all twelve correct-packet hashes match their entries. Read the original reviews, contracts, merged-code exports,
+diffs and all twelve verifier files. The results note distinguishes nine primary contract violations, one unpromised
+liveness defect, one coverage gap and one packet-context over-rejection. Independent verifier defects keep eleven
+of the twelve artifact rejections justified. No model was called and no original evidence was rewritten.
+
+Found work and its exact IDs are linked in docs/research/router-d5-results.md. Current runtime code is unchanged.
+Local suite-green remains unset; proposed closure is conditional on final-head ci-ok and merge.
+
+Validation: the exact AC1 command passes. All 101 targeted tests passed across backlog lint, the generality scan,
+operator documentation and operator help. The research note's local links and current follow-up write targets were
+checked separately; the five closed historical records' source-paired checks pass. Whole-backlog lint passes for
+1,340 task files. The active follow-ups' named regression checks intentionally remain unmet until their repairs.
