@@ -39,7 +39,7 @@ import './helpers/ansi-env.mjs';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { ptyRunFixture } from './helpers/pty-run.mjs';
 import { exited, spawnExited } from './helpers/child-status.mjs';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -47,7 +47,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readerClock } from './helpers/reader-clock.mjs';
-import { adoptFixture } from './helpers/ops-fixture.mjs';
+import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { fixtureChainRun, FIXTURE_RUN, LIVE_RUN_SENTINEL } from './helpers/ops-chain-run.mjs';
 import { collect, format, roots } from '../ops/agent_holds.mjs';
@@ -56,6 +56,7 @@ import { branchLabel, commitsText, fit, parse, prState, render, visibleWidth } f
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { localeLsof, lsofNames } from './helpers/locale-lsof.mjs';
 import { localePs } from './helpers/locale-ps.mjs';
+import { triggerCleanup } from '../ops/wt_autoclean.mjs';
 import { CODEX_CONTRACT } from '../lib/router/launch.mjs';
 
 const OPS = fileURLToPath(new URL('../ops/', import.meta.url)).replace(/\/$/, '');
@@ -2080,4 +2081,114 @@ test('shared output style: ops_fzf children keep OPS_GIT_COLOR at always through
       assert.equal(r.stdout, expected, `${shell}, ${JSON.stringify(preferences)}`);
     }
   }
+});
+
+
+test('a launch starts one unattended clean-up and never waits on it', { skip: NO_ZSH }, async t => {
+  const fx = fixture();
+  const release = join(fx.base, 'cleanup-release'), started = join(fx.base, 'cleanup-started'), ended = join(fx.base, 'cleanup-ended');
+  // The real orbit process boundary is held until the launch has returned. Inherit no operator Orbit facts.
+  const stub = join(fx.base, 'bin', 'orbit');
+  writeFileSync(stub, `#!${process.execPath}\n` + `
+    const fs = require('fs'), cp = require('child_process');
+    fs.appendFileSync(${JSON.stringify(started)}, JSON.stringify({ args: process.argv.slice(2),
+      trees: cp.execFileSync('git', ['worktree', 'list', '--porcelain'], {encoding:'utf8'}) }) + '\\n');
+    const timer = setInterval(() => { if (fs.existsSync(${JSON.stringify(release)})) {
+      clearInterval(timer); fs.writeFileSync(${JSON.stringify(ended)}, 'done'); process.exit(7);
+    } }, 20);
+  `);
+  chmodSync(stub, 0o755);
+  const env = { ...withoutOrbitEnv(fx.env), ORBIT_MAIN: fx.main };
+  const wait = async (file) => {
+    for (let n = 0; n < 400; n++) {
+      if (existsSync(file)) return;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    assert.fail(`no cleanup handshake: ${file}`);
+  };
+  t.after(async () => { writeFileSync(release, 'release'); try { await wait(ended); } finally { fx.cleanup(); } });
+  const dirs = Array.from({ length: 10 }, (_, n) => join(fx.base, 'wt', `launch-${n}`));
+  for (const [n, dir] of dirs.entries()) fx.git('-C', fx.main, 'worktree', 'add', '-q', '-b', `chore/launch-${n}`, dir, 'origin/staging');
+  const r = zsh(fx, dirs.map(dir => `_agent_launch claude ${JSON.stringify(dir)} --bg brief || exit $?`).join('\n') + '\nprint launch-returned', { env });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /launch-returned/);
+  assert.equal(existsSync(ended), false, 'all ten launches returned before the cleaner could finish');
+  await wait(started);
+  const rows = readFileSync(started, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(rows.map(row => row.args), [['wt', 'clean', '--unattended']], 'the stamp admits exactly one sweep');
+  assert.match(rows[0].trees, /branch refs\/heads\/chore\/launch-0\nlocked orbit:/, 'reserved before the cleaner judges');
+  writeFileSync(release, 'release'); await wait(ended);
+  const afterFailure = zsh(fx, '_wt_auto_trigger; print still-ok', { env });
+  assert.equal(afterFailure.status, 0, afterFailure.stderr);
+  assert.equal(afterFailure.stdout, 'still-ok\n');
+  assert.deepEqual(readFileSync(started, 'utf8').trim().split('\n').map(JSON.parse).map(r => r.args), [['wt', 'clean', '--unattended']]);
+
+  // A disabled project never creates a stamp or starts a monitor, even for a forced end trigger.
+  const config = join(fx.main, '.orbit', 'config.json');
+  const value = JSON.parse(readFileSync(config, 'utf8'));
+  writeFileSync(config, JSON.stringify({ ...value, worktrees: { autoClean: false } }));
+  triggerCleanup(fx.main, { env, force: true });
+  assert.equal(readFileSync(started, 'utf8').trim().split('\n').length, 1);
+
+});
+
+test('launch cleanups follow reservations outside the launch lock (source)', () => {
+  // Keep the wiring covered on hosts where the functional zsh test is skipped.
+  for (const name of ['_task_pick', '_task_route_dispatch', '_task_headless']) {
+    const body = fn(name);
+    const reservations = [...body.matchAll(/^ +_wt_take "\$dir"[^\n]*\n/gm)];
+    assert.ok(reservations.length, name);
+    for (const match of reservations) assert.match(body.slice(match.index + match[0].length), /^ +_wt_auto_trigger\n/, name);
+  }
+  assert.match(fn('_agent_launch'), /_agent_reserve "\$tool" "\$target" \|\| return 1\n +_wt_auto_trigger/g);
+  assert.doesNotMatch(fn('_wt_take'), /_wt_auto_trigger/);
+});
+
+
+test('parallel launches share a stamp only within their repository and a failed spawn is harmless', { skip: NO_ZSH }, async t => {
+  const a = fixture(), b = fixture(); t.after(a.cleanup); t.after(b.cleanup);
+  const log = join(a.base, 'cleaned.jsonl');
+  const stub = join(a.base, 'bin', 'orbit');
+  writeFileSync(stub, `#!${process.execPath}\nrequire('fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify({cwd:process.cwd(), args:process.argv.slice(2)}) + '\\n');`);
+  chmodSync(stub, 0o755);
+  const env = { ...withoutOrbitEnv(a.env), HOME: a.env.HOME };
+  const rows = () => { try { return readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse); } catch { return []; } };
+  const until = async n => {
+    for (let i = 0; i < 400; i++) {
+      if (rows().length === n) return;
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    assert.fail(`expected ${n} completed cleanups: ${JSON.stringify(rows())}`);
+  };
+  await Promise.all(Array.from({ length: 10 }, () => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [join(OPS, 'wt_autoclean.mjs'), a.main], { env, stdio: 'ignore' });
+    child.on('error', reject); child.on('close', code => code === 0 ? resolve() : reject(new Error(`trigger exited ${code}`)));
+  })));
+  await until(1);
+  triggerCleanup(b.main, { env }); await until(2);
+  assert.deepEqual(rows().map(r => r.cwd).sort(), [a.main, b.main].sort());
+  assert.ok(rows().every(r => JSON.stringify(r.args) === JSON.stringify(['wt', 'clean', '--unattended'])));
+  const key = createHash('sha256').update(a.main).digest('hex');
+  const stamp = join(env.HOME, '.cache', 'orbit', 'wt-clean', key, 'started');
+  writeFileSync(stamp, '0');
+  triggerCleanup(a.main, { env }); await until(3);
+  // git still works, but nohup cannot be found: the helper reports the failed process boundary and returns.
+  const bin = join(a.base, 'git-only'); mkdirSync(bin);
+  writeFileSync(join(bin, 'git'), '#!/bin/sh\nexec /usr/bin/git "$@"\n'); chmodSync(join(bin, 'git'), 0o755);
+  const failureLog = join(a.base, 'failures.jsonl');
+  triggerCleanup(a.main, { force: true, env: { ...env, PATH: bin }, logFile: failureLog });
+  for (let i = 0; i < 400 && !existsSync(failureLog); i++) await new Promise(resolve => setTimeout(resolve, 25));
+  const failure = JSON.parse(readFileSync(failureLog, 'utf8'));
+  assert.equal(failure.event, 'cleanup-failed'); assert.match(failure.detail, /nohup.*ENOENT/);
+  assert.equal(rows().length, 3, 'failed startup ran no sweep');
+  writeFileSync(join(bin, 'nohup'), '#!/bin/sh\nexec /usr/bin/nohup "$@"\n'); chmodSync(join(bin, 'nohup'), 0o755);
+  triggerCleanup(a.main, { force: true, env: { ...env, PATH: bin }, logFile: failureLog });
+  let failures = [];
+  for (let i = 0; i < 400; i++) {
+    failures = readFileSync(failureLog, 'utf8').trim().split('\n').map(JSON.parse);
+    if (failures.length === 2) break;
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  assert.equal(failures.length, 2);
+  assert.match(failures[1].detail, /zsh.*ENOENT/, 'a host without zsh reports its own missing boundary');
 });

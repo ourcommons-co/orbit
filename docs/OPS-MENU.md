@@ -2768,11 +2768,18 @@ number of eligible worktrees remaining. A held clean-up lock skips immediately w
 with no retention period. There are no progress phases or toast; removals, operator attention and refusals
 produce one summary line in the activity log, with counts and reasons.
 
-Unattended clean-up is enabled by default; set `worktrees.autoClean: false` in `.orbit/config.json` to make
-this mode a no-op. Manual `wt clean` is unaffected. This command adds no automatic trigger yet:
-EN-MWEN512Z6MB7 wires Ops, headless dispatch and drain callers. Until then, press `c` in the view or run the
-command. The batch supervisor still runs its documented manual preview and clean at the end of a run
-(chain/briefs/SUPERVISOR.md section 3).
+**What runs the clean-up automatically.** Each launch (interactive task, headless dispatch, mint and brainstorm)
+triggers `orbit wt clean --unattended` after reserving its worktree. A drain triggers it after its first gather
+and after writing its final report, including STOP and SIGINT/SIGTERM ends. These runs are detached, ignore HUP,
+and send output to `~/.cache/orbit/wt-clean/<repository-key>/cleanup.log`; failures never change launch output
+or exit status. A per-repository stamp written at the start throttles launches and drain starts to one run in
+10 minutes; drain ends ignore that stamp. The whole-run lock still prevents overlapping sweeps. No timer,
+scheduled job or GitHub call is added; `orbit update` and Ops refreshes do not trigger it.
+
+Unattended clean-up is enabled by default; set `worktrees.autoClean: false` in `.orbit/config.json` to stop
+these triggers before they spawn anything and make the unattended command a no-op. Manual `c` in the view and
+`wt clean` are unchanged and remain the only clean-up runs that end idle sessions. The BATCH supervisor still
+runs its documented manual preview and clean at the end of a run (chain/briefs/SUPERVISOR.md section 3).
 
 Orbit's TypeScript memory protection is `install.sh`'s `claude-settings` step: it merges
 `claude/settings.json` into the user settings, setting `typescript-lsp@claude-plugins-official` to `false`

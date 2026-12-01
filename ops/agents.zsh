@@ -1381,6 +1381,13 @@ _wt_cwd_in() {
   awk -F'\t' -v d="$1" '$1 == "PROC" && ($4 == d || index($4, d "/") == 1) { print $3 " (pid " $2 ")" }'
 }
 
+# The helper serializes only the ten-minute stamp, then detaches the sweep outside launch.lock.
+_wt_auto_trigger() {
+  [[ -n $ORBIT_MAIN && ${ORBIT_WT_AUTO_CLEAN:-1} != 0 ]] || return 0
+  node "$OPS_DIR/wt_autoclean.mjs" "$ORBIT_MAIN" >/dev/null 2>&1 || true
+  return 0
+}
+
 # Dynamic counters span the recursive whole-run lock. Exactly one plain activity record, even on refusal.
 _wt_unattended() {
   local _wt_unattended_run=1 _wt_auto_removed=0 _wt_auto_kept=0 _wt_auto_left=0
@@ -2352,6 +2359,7 @@ _task_pick() {
       # A launch that never started (claude --bg refused: an unaccepted bypass disclaimer, a bad flag) would
       # otherwise hold the reservation for LAUNCH_WINDOW_MS, and the retry be refused as "being launched into".
       _wt_take "$dir" || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
+      _wt_auto_trigger
       (local _agent_reserved_dir=$dir; cd "$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "$dir" --bg "${yolo[@]}" -n "$name" "$brief") || { _wt_untake "$dir"; print -u2 -r -- "not dispatched: $id (claude --bg failed; ${dir/#$HOME/~} released, so you can retry at once)"; return 1; }
       print -P "${OPS_WARN}🟠 dispatched $name${OPS_RESET} in ${dir/#$HOME/~}: open it from claude agents (⌘2)"
       ops_result "dispatched $id to Claude"
@@ -2373,6 +2381,7 @@ _task_pick() {
       _task_pack "$rows" "$id" "$dir" codex
       brief=$(_brief codex "$ORBIT_MAIN" "$ebr" "$dir" "$fresh") || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
       _wt_take "$dir" --codex || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
+      _wt_auto_trigger
       if [[ $engine == codex ]]; then   # same brief, submitted by the operator in this shell
         AGENT_ROLE=${AGENT_ROLE:-codex}
         cd "$dir" || return 1
@@ -2413,6 +2422,7 @@ _task_pick() {
       # Mirror's lasting lock, as Codex's (no claim hook runs in a Mirror session); the tab's _mirror_run takes it over.
       # A handoff refusal here drops it again: nothing has started, so nothing holds the worktree.
       _wt_take "$dir" --mirror || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
+      _wt_auto_trigger
       if [[ $engine == mirror ]]; then   # the same run, started by the operator in this shell
         AGENT_ROLE=${AGENT_ROLE:-mirror}
         cd "$dir" || return 1
@@ -2450,6 +2460,7 @@ _task_route_dispatch() {
   _task_pack "$rows" "$id" "$dir" "$provider"
   brief=$(_brief "$provider" "$ORBIT_MAIN" "$ebr" "$dir" "$fresh" "$route_inside") || return 2
   _wt_take "$dir" ${${(M)provider:#codex}:+--codex} ${${(M)provider:#mirror}:+--mirror} || return 2
+  _wt_auto_trigger
   if [[ $provider == mirror ]]; then
     _route_flags mirror "$dir" --task "$id" --decision "$decision" >/dev/null; rc=$?
     (( rc != 3 )) || { _wt_untake "$dir"; return 2; }
@@ -2617,6 +2628,7 @@ _task_headless() {
   [[ -n $profile ]] && profile_args=(--profile "$profile")
   # Codex, Mirror and Antigravity run no claim hook, so their reservation is the lasting lock (orbit:session=<tool>:<ms>).
   _wt_take "$dir" ${${(M)engine:#codex}:+--codex} ${${(M)engine:#mirror}:+--mirror} ${${(M)engine:#antigravity}:+--antigravity} || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
+  _wt_auto_trigger
   out=$(print -r -- "$brief" | node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$OPS_DIR/dispatch_headless.mjs" launch --task "$id" --provider "$engine" --dir "$dir" ${decide:+--router-harness} "${profile_args[@]}" -- "${yolo[@]}") ||
     { _wt_untake "$dir"; print -u2 -r -- "not dispatched: $id (the headless launch failed; ${dir/#$HOME/~} released, so you can retry at once)"; return 1; }
   # launched= is what run.json says started, which under "Let Orbit decide" may not be the provider asked for.
@@ -3033,6 +3045,7 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
   if ! _agent_passthrough "$1" && (( ! ${argv[(I)(--bg|--background)]} )); then
     _agent_guard "$tool" "$target" || return 1
     _agent_reserve "$tool" "$target" || return 1
+    _wt_auto_trigger
     _agent_term   # before any retitle, so every title targets this tab
     _agent_tab_record
     AGENT_ROLE=$tool
@@ -3050,6 +3063,7 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
     _plan_companion "$target"
   elif ! _agent_passthrough "$1"; then   # a background session needs its worktree reserved too
     _agent_reserve "$tool" "$target" || return 1
+    _wt_auto_trigger
   fi
   if ! _agent_passthrough "$1" && [[ -z $ORBIT_INTERACTIVE_NO_YOLO ]] && ! _yolo_own_flag "$tool" "$@"; then
     local -a yolo; yolo=(${(f)"$(_yolo_flags "$tool" "$target")"})

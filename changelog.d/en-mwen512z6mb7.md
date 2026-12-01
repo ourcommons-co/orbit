@@ -1,0 +1,1 @@
+- The next `orbit update` enables detached unattended worktree clean-up after launches and at drain start and end, throttled per repository to ten minutes except at drain end; it keeps every session. Set `worktrees.autoClean: false` in `.orbit/config.json` to opt out; manual `c` and `wt clean` are unchanged.
