@@ -259,28 +259,17 @@ caller. Declarative files are checked/rendered by their consumer's test. Origina
 two session loggers, statusline wrapper and memory-lint hook (R12/R16); remaining original Node modules
 already had execution through existing suites. New path/state/template/push helpers have dedicated tests.
 
-`tests/fixtures/review-coverage.json` also maps CI inputs outside the runtime roots for `orbit test affected`.
-R16 still requires every tracked runtime file to have a review row and a covering test; every map key must
-name an existing tracked file and every value an existing test. Removed or untracked helpers fail the gate.
-The extra map, the `*.json` files in `tests/fixtures/review-coverage-extra/`, names further tests that also read a
-file, one test or a list per row, under the same key and value rules; `orbit test affected` selects them too. A
-change adds its rows in a file of its own there, named for what they cover: a path two files name selects both
-files' tests, so pull requests that add rows at once do not conflict. A row named twice in one file (which
-`JSON.parse` would quietly cut to its last tests) fails `tests/review-inventory.test.mjs`. The extra map holds the
-files the study claim checks run by `tests/operator-docs.test.mjs` read, and that test fails on a claim-checked
-file that selects it from neither map. It also routes each doc or brief a suite test reads by path (`docs/**`,
-`chain/briefs/**`, a top-level `*.md`) to that test, and `tests/review-inventory.test.mjs` fails on such a read
-neither map routes: a quoted path, one relative to the test, or one joined from the repository root. It fails the
-same way on a test that reads the repository's `.orbit/config.json`, or the file a key path it reads there names
-(`chain.standingGrant.file`), when neither map routes that file to it. Fixtures name their own config, so for the
-config only a path relative to the test, a join off a name the test binds to the repository root, or a bare
-`read`/`readFileSync` of the path quoted whole counts as this repository's. It is apart
-from the main map so an older `orbit test affected`, which reads one test per row, still parses the main map.
+Static ESM discovery follows test imports to depth four and direct ops script spawns.
+`tests/fixtures/review-coverage.json` supplies overrides for paths that discovery cannot cover. R16 requires each
+tracked runtime file to be discovered or mapped, and each map entry to name an existing tracked path and test.
+Optional adopter maps in `tests/fixtures/review-coverage-extra/` can add more tests per path; Orbit keeps none.
+Changes there select the inventory and selector tests.
 
-A change under the extra-map directory selects its readers (`tests/review-inventory.test.mjs`,
-`tests/operator-docs.test.mjs`, `tests/ops-test-affected.test.mjs` and `tests/test-affected.test.mjs`) without a
-self-row for each new map. Existing per-file reader rows stay for older installed readers; the directory rule
-reaches the installed command after `orbit update`.
+For observed dependencies that static discovery misses, run
+`orbit load run --priority side -- orbit test affected --measure --json` (T-MW1GF6V6T2MA).
+This costs a full suite plus tracing and writes evidence only to a temporary directory. It does not update
+coverage. The report separates experimental paths, names blind spots such as shell-child reads, and marks
+failed or partial suites incomplete. See docs/BATCH.md's test-selection section for report fields and limits.
 
 Every changed runtime path also selects `tests/static-safety.test.mjs`, including mapped edits and new files
 without coverage rows. Static safety discovers sources independently of the maps; the reader rule reaches the
@@ -600,6 +589,7 @@ checks the browser wiring and the planning launch's single reservation through t
 | `ops/tab_status.mjs` | `tests/ops-ui.test.mjs` |
 | `ops/task_brief.mjs` | `tests/ops-tooling.test.mjs` |
 | `ops/test_affected.mjs` | `tests/ops-test-affected.test.mjs` |
+| `ops/test_affected_trace.mjs` | `tests/test-affected-measure.test.mjs` |
 | `ops/task-spec.mjs` | `tests/backlog-spec.test.mjs` |
 | `ops/templates.mjs` | `tests/templates.test.mjs` |
 | `ops/ui_design.mjs` | `tests/ui-design-flow.test.mjs` — `orbit ui-design` preflight, handoff and smoke as child processes on a fixture machine with stubbed clients |

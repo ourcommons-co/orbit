@@ -227,8 +227,8 @@ are all present; every one of the ten it listed as open on 2026-10-13 is DONE at
 | T-MVIHGGWJV3OV | 2026-10-21 | DONE | launch-agent.test.mjs | chain/launch.mjs maps omitted launch-agent, program-check and program-state, which execute the launcher, so a launcher change would not select them. | Dedicated review-coverage-extra/launch-execution.json row adds the three measured executors; existing maps unchanged. | R7 |
 | BF-MVIV6WALSD7E | 2026-10-22 | DONE | headroom.test.mjs | Adding a model row changed modelProviders('codex'); affected selection omitted headroom, so CI run 39705148039 failed on one Ubuntu shard and macOS. | Dedicated extra-map file routes chain/harnesses.mjs to tests/headroom.test.mjs. | R7 |
 | BF-MVK4JI81658D | 2026-10-23 | DONE | batch-briefs.test.mjs | Grant widening changed PROGRAM-GRANT.md and config; affected selection omitted batch-briefs, which deep-equals the grant terms, so CI failed. | Extra-map rows route batches/PROGRAM-GRANT.md and .orbit/config.json to tests/batch-briefs.test.mjs. | R7 |
-| T-MVKXJZQ2138Y | 2026-10-23 | TODO | batch-briefs.test.mjs | batch-briefs reads the configured standing grant, but no map row covers batches/STANDING-GRANT.md, so a grant-only change selects no test. | open | R7 |
-| T-MVKYS8COSVC5 | 2026-10-23 | TODO | operator-docs.test.mjs | The chain-module rule required a nonempty basename, so chain/.mjs selected nothing although operator-docs' recursive walk reads it. | open | R7 |
+| T-MVKXJZQ2138Y | 2026-10-23 | DONE | batch-briefs.test.mjs | batch-briefs reads the configured standing grant, but no map row covers batches/STANDING-GRANT.md, so a grant-only change selects no test. | Closed (historical selection fix). | R7 |
+| T-MVKYS8COSVC5 | 2026-10-23 | DONE | operator-docs.test.mjs | The chain-module rule required a nonempty basename, so chain/.mjs selected nothing although operator-docs' recursive walk reads it. | Closed (historical selection fix). | R7 |
 
 ### CI infrastructure and verdict reading (13)
 
@@ -630,13 +630,14 @@ wall time. Would have prevented: BF-MV4TRZX0YARL, BF-MV61L4CHCQKC, BF-MUYXRBWQQJ
 half of BF-MVFC51PRDC2J. Guard today: the fixes themselves, each with its regression. Guard to write: none separate;
 R4's rule covers the wall-time half.
 
-**R7. Selection is measured, not declared.** Every file a test reads, imports or executes has a coverage row, so a
-change to it selects the test locally and the backlog-only CI path cannot skip a test that reads a task file. Would
-have prevented the 22 test-selection records, two of them open (T-MVKXJZQ2138Y, T-MVKYS8COSVC5). Guard today:
-tests/review-inventory.test.mjs's R16 doc guard, tests/helpers/backlog-read-audit.mjs (an unlisted test reading a
-task file fails the suite), the reader rules in ops/test_affected.mjs. Guard to write: none new; the two open rows
-and the execution-count probe the records describe (a temporary preload counting which tests execute a module) made
-permanent as `orbit test affected --measure`, so a new reader is found by running, not by review.
+**R7. Selection is measured, not declared.** Static import discovery, override maps and reader rules select
+local tests; tests/review-inventory.test.mjs checks runtime coverage, and tests/helpers/backlog-read-audit.mjs
+rejects unlisted reads of unnamed task files. The two formerly open rows T-MVKXJZQ2138Y and T-MVKYS8COSVC5
+are DONE. T-MW1GF6V6T2MA builds the permanent execution/read probe:
+`orbit load run --priority side -- orbit test affected --measure --json`. It compares observed pairs with the
+current selector without changing its maps. Failed or partial runs are incomplete; shell reads, sanitized child
+reads and unexecuted paths remain blind spots. The task records the first measurement and scratch mutation
+samples; a cadence requires a later operator decision.
 
 **R8. A stub executable never silently inherits the operator's PATH.** A missing executable must stay missing in
 the fixture. On 2026-10-30, the first version of tests/mirror-dispatch.test.mjs prepended its scratch bin and

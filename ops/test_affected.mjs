@@ -256,20 +256,49 @@ export function prescreen({ cwd = process.cwd(), base } = {}) {
   return { fallOpen: reasons.length > 0, reasons, tests: selected };
 }
 
-export function main(argv) {
+export async function main(argv) {
   const command = argv.shift();
-  if (command !== 'affected' && command !== 'prescreen') throw new Error('usage: orbit test affected [--base <ref>] [--json]');
-  let base, json = false;
+  if (command !== 'affected' && command !== 'prescreen') throw new Error('usage: orbit test affected [--base <ref>] [--json] [--measure]');
+  let base, json = false, measure = false;
   while (argv.length) {
     const arg = argv.shift();
     if (arg === '--json') json = true;
+    else if (arg === '--measure' && command === 'affected') measure = true;
     else if (arg === '--base' && argv[0] && !argv[0].startsWith('-')) base = argv.shift();
-    else throw new Error('usage: orbit test affected [--base <ref>] [--json]');
+    else throw new Error('usage: orbit test affected [--base <ref>] [--json] [--measure]');
   }
   if (command === 'prescreen') {
     const plan = prescreen({ base });
     for (const reason of plan.reasons) console.error(`test affected: ${reason}`);
     console.log(`fall_open=${plan.fallOpen}\ntests=${JSON.stringify(plan.tests)}`);
+    return;
+  }
+  if (measure) {
+    // Validate exactly the maps/base used by ordinary selection before running a costly suite.
+    affectedTests({ base });
+    const root = git(process.cwd(), 'rev-parse', '--show-toplevel').trim();
+    const config = readConfig(root) ?? readConfig(mainCheckout(root));
+    const branch = (base || config?.branches?.base || 'main').replace(/^origin\//, '');
+    const fork = git(root, 'merge-base', `origin/${branch}`, 'HEAD').trim();
+    const coverage = existsSync(join(root, MAP)) ? parseMap(readFileSync(join(root, MAP), 'utf8')) : null;
+    const previous = git(root, 'ls-tree', '--name-only', fork, '--', MAP).trim()
+      ? parseMap(git(root, 'show', `${fork}:${MAP}`)) : null;
+    const extra = readExtra(root, fork), staticCoverage = staticImportCoverage(root);
+    const { measureSelection } = await import('./test_affected_trace.mjs');
+    const result = measureSelection({ root, expectedTests: walkTestFiles(root).sort(), runtime,
+      select: file => selectAffected([file], coverage, previous, extra,
+        { backlogDir: config?.backlog?.dir, staticCoverage }).tests });
+    if (json) console.log(JSON.stringify(result));
+    else {
+      console.log(`Measurement ${result.complete ? 'complete' : 'incomplete'}: ${result.unselected.length} unselected pairs`);
+      for (const pair of result.unselected) console.log(`${pair.module} -> ${pair.test} (${pair.observed.join(', ')})`);
+      console.log(`By runtime root: ${JSON.stringify(result.byRoot)}`);
+      console.log(`Experimental pairs (outside selection): ${result.experimental.length}`);
+      for (const issue of result.issues) console.log(`Incomplete: ${issue}`);
+      for (const spot of result.blindSpots) console.log(`Blind spot: ${spot}`);
+      console.log(`Trace and report: ${result.traceDirectory}`);
+    }
+    if (!result.complete) process.exitCode = 1;
     return;
   }
   const result = affectedTests({ base });
@@ -280,6 +309,6 @@ export function main(argv) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { main(process.argv.slice(2)); }
+  try { await main(process.argv.slice(2)); }
   catch (e) { console.error(`test affected: ${e.message}`); process.exitCode = 2; }
 }

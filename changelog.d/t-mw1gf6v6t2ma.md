@@ -1,0 +1,1 @@
+- The next `orbit update` adds opt-in `orbit test affected --measure [--json]`: run it through `orbit load run --priority side` to compare one suite's observed execution and reads with test selection, retaining temporary evidence and reporting incomplete runs and blind spots. Ordinary selection is unchanged; omit `--measure` to avoid the full-suite cost.

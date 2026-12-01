@@ -197,6 +197,7 @@
   "ops/task_brief.mjs": "tests/ops-tooling.test.mjs",
   "ops/ui_design.mjs": "tests/ui-design-flow.test.mjs",
   "ops/test_affected.mjs": "tests/ops-test-affected.test.mjs",
+  "ops/test_affected_trace.mjs": "tests/test-affected-measure.test.mjs",
   "ops/templates.mjs": "tests/templates.test.mjs",
   "ops/tokens.mjs": "tests/ops-tokens.test.mjs",
   "ops/unblock.mjs": "tests/unblock.test.mjs",
