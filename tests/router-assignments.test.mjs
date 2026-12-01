@@ -162,6 +162,65 @@ test('T40: an explicitly bound new task reuses the stage; a child with different
   assert.equal(child.reasons[0].code, 'own-assignment-required');
 });
 
+test('D5 child requirements need an explicit matching stage', async (t) => {
+  const child = { harness: 'claude', mechanism: 'native' };
+  const childContext = (over = {}) => twoEligible({ builds: { claude: 'fixture-build' },
+    boundaryQualifications: [{ ...child, build: 'fixture-build', status: 'qualified' }], ...over });
+  for (const assigned of [false, true]) {
+    for (const [label, parentRef, childRefs] of [
+      ['different', 'requirements:parent', { requirements_ref: 'requirements:child' }],
+      ['omitted', 'requirements:parent', {}],
+      ['both unknown', null, { requirements_ref: null }],
+    ]) await t.test(`${label}, parent ${assigned ? 'assigned' : 'unassigned'}`, (t) => {
+      const input = createInput();
+      input.steps[0].requirements_ref = parentRef;
+      const s = store(t, input);
+      const stage = { stepId: 'build', scope: boundTask, request: request(), refs };
+      if (assigned) record(s, resolveStage(s.read(), stage, ctx({ home: s.f.home })));
+      stage.request = request({ boundary: 'child', child, ...childRefs });
+      let predictions = 0;
+      const context = childContext({ home: s.f.home, predictor: configs => { predictions++; return configs[0]; } });
+      const before = s.read();
+      const path = planPaths(before.identity, { home: s.f.home }).record;
+      const bytes = readFileSync(path);
+      const refused = resolveStage(before, stage, context);
+      assert.equal(refused.outcome, 'refused');
+      assert.equal(refused.reasons[0].code, 'own-assignment-required');
+      assert.equal(refused.record, null);
+      assert.equal(refused.decision, null);
+      assert.equal(predictions, 0);
+      const dispatched = stageRoute({ cwd: s.f.worktree, home: s.f.home, planId: before.plan_id,
+        ...stage, ctx: context, writer: actor });
+      assert.equal(dispatched.outcome, 'refused');
+      assert.equal(dispatched.decision.choice, null);
+      assert.equal(dispatched.decision.plan, null);
+      assert.equal(predictions, 0);
+      assert.deepEqual(s.read(), before);
+      assert.deepEqual(readFileSync(path), bytes, 'refusal leaves the parent stage history unchanged');
+    });
+  }
+  await t.test('an explicitly bound matching child stage selects and reuses', (t) => {
+    const input = createInput();
+    input.steps[0].requirements_ref = 'requirements:parent';
+    input.steps.push({ id: 'child', text: 'Child work', status: 'pending', requirements_ref: 'requirements:child' });
+    const s = store(t, input);
+    const stage = { stepId: 'child', scope: boundTask,
+      request: request({ boundary: 'child', child, requirements_ref: 'requirements:child' }), refs };
+    const first = resolveStage(s.read(), stage, childContext({ home: s.f.home, predictor: scoring({ [FABLE.model]: 2 }) }));
+    assert.equal(first.outcome, 'selected');
+    assert.equal(first.record.step_id, 'child');
+    assert.deepEqual(first.record.input_refs, ['requirements:child']);
+    record(s, first);
+    const reused = resolveStage(s.read(), stage, childContext({ home: s.f.home, predictor: unreachable }));
+    assert.equal(reused.outcome, 'reused');
+    assert.equal(reused.decision.predictor.called, false);
+    assert.equal(reused.record, null);
+    assert.deepEqual(reused.decision.choice, first.decision.choice);
+    assert.equal(stageHistory(s.read(), 'child', boundTask).length, 1);
+    assert.equal(stageHistory(s.read(), 'build', boundTask).length, 0);
+  });
+});
+
 test('T40: after clear, compact or resume a revoked qualification holds, or uses only an authorized recorded fallback', (t) => {
   const s = store(t);
   record(s, resolveStage(s.plan, { stepId: 'build', scope: boundTask, request: request(), refs }, ctx()));
