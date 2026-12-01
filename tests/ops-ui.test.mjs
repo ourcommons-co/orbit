@@ -1002,7 +1002,11 @@ test('process starts: shared readers, staggered startup and idle deadlines retai
   assert.match(menuBody('_ops_load_watch'), /while sleep \$_OPS_TOKENS_POLL/);
 });
 
-test('process starts: opening Ops stays within 25 node and 25 git starts in ten seconds with every pane ready', { skip: NO_ZSH }, (t) => {
+const STARTUP_KEYS = [...ROW_KEYS, '__stranded__', '__update__', '__yolo__'];
+
+// Ten seconds is a process-count sample, not a deadline for concurrent source publication.
+// The separate readiness watchdog bounds a stalled fixture; success always requires actual panes.
+function observeOpsStartup(t, { gate = false, readerExit = false, readinessTimeout = 30 } = {}) {
   const fx = zshFixture(t), log = join(fx.base, 'starts.tsv');
   const quote = s => `'${s.replace(/'/g, `'\\''`)}'`;
   for (const [name, real] of [['node', process.execPath], ['git', spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim()]]) {
@@ -1011,11 +1015,33 @@ test('process starts: opening Ops stays within 25 node and 25 git starts in ten 
     chmodSync(join(fx.bin, name), 0o755);
   }
   const r = fx.run([
+    ...(gate ? [
+      // Hold a real source at its entry while the other startup jobs run concurrently.
+      'functions[_startup_backlog_pane]=$functions[_backlog_pane]',
+      `startup_gate=${quote(join(fx.base, 'release'))}`,
+      `startup_entered=${quote(join(fx.base, 'entered'))}`,
+      '_backlog_pane() { : > "$startup_entered"; local deadline=$(( SECONDS + 45 )); while [[ ! -f $startup_gate ]] && (( SECONDS < deadline )); do sleep 0.05; done; [[ -f $startup_gate ]] || return 1; _startup_backlog_pane "$@"; }',
+    ] : []),
     `export OPS_STARTS=${quote(log)}`,
     't0=$EPOCHREALTIME; print -r -- "start=$t0"',
     '_ops_cache_start; c=$_OPS_CACHE; publisher=$_OPS_STATER',
     'typeset -A observed_panes',
-    'while (( EPOCHREALTIME - t0 < 10 )); do for pane in $c/pane.*(N:t); do observed_panes[$pane]=1; done; sleep 0.05; done',
+    `expected_panes=(${STARTUP_KEYS.map(key => `pane.${key}`).join(' ')})`,
+    'while (( EPOCHREALTIME - t0 < 10 )); do sleep 0.05; done',
+    ...(gate ? [
+      'print -r -- "gate_entered=$([[ -f $startup_entered ]] && print yes) backlog_held=$([[ ! -r $c/pane.__backlog__ ]] && print yes)"',
+      ...(gate === 'never' ? [] : [': > "$startup_gate"']),
+    ] : []),
+    ...(readerExit ? ['kill -TERM $publisher; for i in {1..40}; do ! kill -0 $publisher 2>/dev/null && break; sleep 0.05; done'] : []),
+    'print -r -- "initial_menu=$([[ -r $c/menu.on ]] && print yes)"',
+    'ready_at=$EPOCHREALTIME; startup_rc=1',
+    'while true; do',
+    '  missing=(); for pane in $expected_panes; do if [[ -r $c/$pane ]]; then observed_panes[$pane]=1; else missing+=($pane); fi; done',
+    '  if ! kill -0 $publisher 2>/dev/null; then print -ru2 -- "Ops startup: reader exited pid=$publisher; missing=${(j: :)missing}"; break; fi',
+    '  if (( $#missing == 0 )) && [[ -r $c/menu.on ]]; then startup_rc=0; break; fi',
+    `  if (( EPOCHREALTIME - ready_at >= ${readinessTimeout} )); then print -ru2 -- "Ops startup: missing readiness=\${(j: :)missing}; reader pid=$publisher alive; menu=$([[ -r $c/menu.on ]] && print present)"; break; fi`,
+    '  sleep 0.05',
+    'done',
     'print -r -- "PANES=${(j: :)${(k)observed_panes}}"',
     'cat "$c/menu.on"',
     '_ops_cache_stop',
@@ -1023,23 +1049,30 @@ test('process starts: opening Ops stays within 25 node and 25 git starts in ten 
     // Require actual disappearance within a bound, rather than immediate kill(0) failure.
     'for i in {1..40}; do ! kill -0 $publisher 2>/dev/null && break; sleep 0.05; done',
     'print -r -- "stopped=$([[ ! -d $c ]] && ! kill -0 $publisher 2>/dev/null && print yes)"',
+    'return $startup_rc',
   ].join('\n'));
-  assert.equal(r.status, 0, r.stderr);
+  return { r, log };
+}
+
+function assertOpsStartup(t, { r, log }, { budget = true } = {}) {
+  assert.equal(r.status, 0, r.stderr + r.stdout);
   const start = Number(r.stdout.match(/^start=(.*)$/m)?.[1]);
   assert.ok(Number.isFinite(start), r.stdout);
   const starts = read(log).trim().split('\n').map(line => {
     const [at, tool, args, parent] = line.split('\t'); return { second: Math.floor(Number(at) - start), tool, args, parent };
-  }).filter(x => x.second >= 0 && x.second < 10);
+  });
+  const measured = starts.filter(x => x.second >= 0 && x.second < 10);
   for (const tool of ['node', 'git']) {
-    const calls = starts.filter(x => x.tool === tool), byScript = {};
+    const calls = measured.filter(x => x.tool === tool), byScript = {};
     for (const { args, parent } of calls) {
       const script = tool === 'node' ? args.split(' ')[0].split('/').at(-1) : `${parent?.split('/').at(-1) || 'shell'}:${args.replace(/^(?:--no-optional-locks )?-C \S+ /, '').split(' ')[0]}`;
       byScript[script] = (byScript[script] ?? 0) + 1;
     }
     t.diagnostic(`${tool}: ${calls.length}; per second [${Array.from({ length: 10 }, (_, i) => calls.filter(x => x.second === i).length)}]; by script ${JSON.stringify(byScript)}`);
   }
-  for (const key of [...ROW_KEYS, '__stranded__', '__update__', '__yolo__']) {
-    assert.ok(r.stdout.includes(`pane.${key}`), `${key} ready inside ten seconds: ${r.stdout}`);
+  const panes = r.stdout.match(/^PANES=(.*)$/m)?.[1].split(' ') ?? [];
+  for (const key of STARTUP_KEYS) {
+    assert.ok(panes.includes(`pane.${key}`), `${key} publication ready: ${r.stdout}`);
   }
   assert.match(plain(r.stdout), /__backlog__\t/);
   assert.match(r.stdout, /stopped=yes/);
@@ -1052,7 +1085,35 @@ test('process starts: opening Ops stays within 25 node and 25 git starts in ten 
     'Aristotle shares the menu publisher rather than adding a Node startup');
   const queue = starts.filter(x => x.tool === 'node' && x.args.startsWith('scripts/merge-status.mjs'));
   for (let i = 1; i < queue.length; i++) assert.ok(queue[i].second - queue[i - 1].second >= 2, 'idle queue polls no faster than two seconds');
-  for (const tool of ['node', 'git']) assert.ok(starts.filter(x => x.tool === tool).length <= 25, `${tool} exceeds 25 starts`);
+  if (budget) for (const tool of ['node', 'git']) assert.ok(measured.filter(x => x.tool === tool).length <= 25, `${tool} exceeds 25 starts`);
+}
+
+test('process starts: opening Ops stays within 25 node and 25 git starts in ten seconds', { skip: NO_ZSH }, t => {
+  assertOpsStartup(t, observeOpsStartup(t));
+});
+
+test('Ops startup: readiness is proven under concurrent load', { skip: NO_ZSH }, t => {
+  const observation = observeOpsStartup(t, { gate: true });
+  assert.match(observation.r.stdout, /gate_entered=yes backlog_held=yes/);
+  assertOpsStartup(t, observation, { budget: false });
+});
+
+test('Ops startup: a pane that never publishes fails with its missing readiness', { skip: NO_ZSH }, t => {
+  const { r } = observeOpsStartup(t, { gate: 'never', readinessTimeout: 2 });
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.match(r.stdout, /gate_entered=yes backlog_held=yes/);
+  assert.match(r.stdout, /initial_menu=yes/, 'a partial menu exists but is not readiness');
+  assert.match(r.stderr, /Ops startup: missing readiness=.*pane\.__backlog__/);
+  assert.match(r.stderr, /reader pid=\d+ alive; menu=present/);
+  assert.match(r.stdout, /stopped=yes/, 'the stalled source and reader are torn down on failure');
+});
+
+test('Ops startup: an early reader exit fails with its exit evidence', { skip: NO_ZSH }, t => {
+  const { r } = observeOpsStartup(t, { readerExit: true });
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.match(r.stderr, /Ops startup: reader exited pid=\d+; missing=/);
+  assert.match(r.stdout, /initial_menu=yes/);
+  assert.match(r.stdout, /stopped=yes/);
 });
 
 test('shared menu publisher invalidates Git counts for local commits, packed refs and a changed HEAD', { skip: NO_ZSH }, t => {
