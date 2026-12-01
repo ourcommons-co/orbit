@@ -1,0 +1,1 @@
+- `orbit update` makes BACKLOG show a subscriber startup failure and its cause in the header when automatic refresh stops, including a fallback when stderr is empty. Dispatch still runs its fresh guard; no restart policy or opt-out is added.

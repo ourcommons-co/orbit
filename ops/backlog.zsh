@@ -84,6 +84,23 @@ _backlog_live() {   # _backlog_live <cache> [--no-stranded]
   return $rc
 }
 
+# Own the child so closing the picker also stops a healthy subscription. Only a failed exit publishes an
+# unavailable marker; stderr remains in the cache, never on fzf's terminal descriptors.
+_backlog_subscribe() {
+  local c=$1 main=$2 worker rc gen=0
+  trap 'kill $worker 2>/dev/null; wait $worker 2>/dev/null; exit 0' TERM INT
+  node "$OPS_DIR/backlog_view.mjs" subscribe --repo "$main" --cache "$c" > /dev/null 2> "$c/subscriber.stderr" </dev/null &
+  worker=$!
+  wait $worker; rc=$?
+  (( rc == 0 )) && return 0
+  [[ -s $c/subscriber.stderr ]] || print -r -- "exited with status $rc" > "$c/subscriber.stderr"
+  mv -f "$c/subscriber.stderr" "$c/subscriber.error"
+  node "$OPS_DIR/backlog_view.mjs" rows --repo "$main" --cache "$c" >/dev/null 2>&1 </dev/null || return
+  [[ -r $c/gen ]] && gen=$(<"$c/gen")
+  [[ $gen == <-> ]] || gen=0
+  print -r -- $(( gen + 1 )) > "$c/.subscriber.gen" && mv -f "$c/.subscriber.gen" "$c/gen"
+}
+
 # _task_select [cache] [lens]: the BACKLOG view; prints "id<TAB>title" for the row dispatched from its full view.
 # enter opens the row's full view (_backlog_open), where d dispatches it and esc or ← comes back to the list on
 # the same lens and row; tab and shift-tab step through the lenses (ready to dispatch, for me, in flight,
@@ -109,13 +126,14 @@ _task_select() {
   local c=$1 lens=${2:-${OPS_BACKLOG_LENS:-ready}} main=$ORBIT_MAIN own='' rows src="source ${(q)OPS_DIR}/agents.zsh" view="sh ${(q)OPS_DIR}/ops_view.sh"
   [[ -n $c ]] || { c=$(mktemp -d "${TMPDIR:-/tmp}/ops-backlog.XXXXXX") || return 1; own=1; }
   print -r -- "$lens" > "$c/lens"
+  rm -f "$c/subscriber.error" "$c/subscriber.stderr"
   rm -f "$c/stale"; _main_sync >&2 || print -r -- "$REPLY" > "$c/stale"
   ( _backlog_live "$c" >/dev/null 2>&1 & )   # the in-flight tags: the tick reloads once it lands
   rm -f "$c/pick"
   rows="node ${(q)OPS_DIR}/backlog_view.mjs rows --repo ${(q)main} --cache ${(q)c}"
   eval "$rows --cols ${COLUMNS:-0}" > /dev/null || { [[ -n $own ]] && rm -rf "$c"; return 1; }   # first draw: the ledger alone
   local subscriber
-  node "$OPS_DIR/backlog_view.mjs" subscribe --repo "$main" --cache "$c" >/dev/null 2>&1 </dev/null &
+  ( _backlog_subscribe "$c" "$main" ) &
   subscriber=$!
   # enter opens the full view; only its d writes <cache>/pick, and then the list closes with that row
   cat "$c/rows" | ops_fzf --title backlog --prompt task --mode multi --size wide --header="$(<"$c/header")" \

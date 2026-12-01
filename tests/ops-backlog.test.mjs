@@ -38,7 +38,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { collect, format } from '../ops/agent_holds.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
-import { agentPhrase, counts, countsLine, cut, fullText, guard, hasDetail, header, inFlightTag, laneResumeTarget, lensMembers, listWidth, loadLedger, mapPreviewText, paragraphs, parseLive, previewText, textCols, useHandOut, useReadiness, viewRow, wrap } from '../ops/backlog_view.mjs';
+import { LENSES, agentPhrase, counts, countsLine, cut, fullText, guard, hasDetail, header, inFlightTag, laneResumeTarget, lensMembers, listWidth, loadLedger, mapPreviewText, paragraphs, parseLive, previewText, textCols, useHandOut, useReadiness, viewRow, wrap } from '../ops/backlog_view.mjs';
 import { handOut as defaultHandOut } from '../ops/hand_out.mjs';
 import { draftTag } from '../ops/readiness.mjs';
 import { backlogKeyHints } from '../ops/help_view.mjs';
@@ -1823,6 +1823,74 @@ const failingScan = (stderr) => `ORBIT_BACKLOG_BUILTIN=1
     if [[ $1 == */backlog_state.mjs ]]; then ${stderr ? `print -u2 -r -- ${JSON.stringify(stderr)}; ` : ''}return 1; fi
     command node "$@"
   }`;
+
+test('a subscriber that fails to start is named in the BACKLOG header and dispatch stays guarded', { skip: NO_ZSH }, async (t) => {
+  for (const cause of ['indexed monitoring unavailable', '']) await t.test(cause || 'silent failure', (t) => {
+    const fx = zshFixture(t), cache = join(fx.base, 'cache');
+    mkdirSync(cache);
+    const r = fx.run(`
+      node() {
+        if [[ $1 == */backlog_view.mjs && $2 == subscribe ]]; then
+          ${cause ? `print -u2 -r -- ${JSON.stringify(cause)};` : ''} return 1
+        fi
+        command node "$@"
+      }
+      _main_sync() { return 0; }
+      ops_fzf() {
+        cat >/dev/null
+        wait $subscriber 2>/dev/null
+        sh "$OPS_DIR/ops_view.sh" regen "$c" > "$c/regen.out"
+        cat "$c/header" > "$c/header.out"
+        print -r -- 'T-RDY0IMPL0001'$'\\t'free > "$c/pick"
+        return 0
+      }
+      _task_select ${JSON.stringify(cache)}
+      cat ${JSON.stringify(join(cache, 'regen.out'))} ${JSON.stringify(join(cache, 'header.out'))}
+      ${failingScan('fresh dispatch scan failed')}
+      _task_select() { cat ${JSON.stringify(join(cache, 'pick'))}; }
+      _task_pick claude
+    `);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(plain(r.stdout), new RegExp('subscriber unavailable: ' + (cause || 'exited with status 1')));
+    assert.match(r.stdout, /transform-header\(cat .*header.*\)\+reload-sync/);
+    assert.match(plain(r.stdout), /not dispatched: the live agent scan is unavailable: fresh dispatch scan failed/);
+    assert.deepEqual(fx.calls('claude'), []);
+    assert.equal(fx.calls('fzf').length, 0, 'dispatch guard refuses before the agent choice');
+    for (const lens of LENSES) assert.match(plain(read(join(cache, `header.${lens}`))), /subscriber unavailable:/);
+  });
+
+  await t.test('healthy subscriber updates the view without an unavailable line', (t) => {
+    const fx = zshFixture(t), cache = join(fx.base, 'cache');
+    mkdirSync(cache);
+    // Reusing a cache must clear an earlier failure before drawing or starting the subscriber.
+    writeFileSync(join(cache, 'subscriber.error'), 'old startup failure');
+    const r = fx.run(`
+      node() {
+        if [[ $1 == */backlog_view.mjs && $2 == subscribe ]]; then
+          command node -e 'const fs = require("fs"); const p = process.argv[1]; const l = JSON.parse(fs.readFileSync(p)); l.rows[0].title = "updated by subscriber"; fs.writeFileSync(p, JSON.stringify(l));' ${JSON.stringify(join(fx.base, 'ledger.json'))}
+          command node "$OPS_DIR/backlog_view.mjs" rows --refresh --repo "$ORBIT_MAIN" --cache "$c" >/dev/null
+          print -r -- 42 > "$c/gen"
+          return 0
+        fi
+        command node "$@"
+      }
+      _main_sync() { return 0; }
+      _backlog_live() { return 0; }
+      ops_fzf() {
+        cat >/dev/null
+        wait $subscriber
+        sh "$OPS_DIR/ops_view.sh" regen "$c" > "$c/regen.out"
+        return 130
+      }
+      _task_select ${JSON.stringify(cache)}
+    `);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(read(join(cache, 'regen.out')), /transform-header\(cat .*header.*\)\+reload-sync/);
+    assert.match(read(join(cache, 'rows')), /updated by subscriber/);
+    assert.doesNotMatch(plain(read(join(cache, 'header'))), /subscriber unavailable|old startup failure/);
+    assert.equal(existsSync(join(cache, 'subscriber.error')), false);
+  });
+});
 
 test('a failed live scan names its cause in the dispatch refusal', { skip: NO_ZSH }, (t) => {
   const fx = zshFixture(t);
