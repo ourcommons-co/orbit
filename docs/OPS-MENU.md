@@ -3255,7 +3255,7 @@ the network), or none, gets no backlog worktree, and its sessions launch exactly
 
 **The idea note.** One per session at `<ideas>/<date>-<topic slug>.md`, outside any repo;
 the same topic on the same day continues the same note. Its sections: Idea, Who it is for, Verdict
-(parked, rejected or ready), Decisions, What already exists, Related task ids, Open questions, Socrates.
+(parked, rejected, duplicate or ready), Decisions, What already exists, Related task ids, Open questions, Socrates.
 Decisions is a curated log, one line per `Operator decision (YYYY-MM-DD): ...` or
 `Agent decision (YYYY-MM-DD, yolo): ...`, kept current with the reasons and considered options. It is the
 source for criteria and specs alongside verified facts. When minting directly in the backlog worktree or through
@@ -3269,11 +3269,90 @@ The session never writes cross-session memory. Commercial or pricing ideas stay 
 folder: the brief sends them to the private commercial store (Google Drive `Commercial/`, which
 replaced the archived private commercial repo), with only a pointer in the note.
 
-**The brief** (`ops/brainstorm_brief.mjs`) carries the topic, the snapshot SHA and the note path:
-the sandbox rules; the checks before reacting (backlog, code, claims with their sources, the project's
-data); how to work (one question at a time, verified apart from assumed, relative effort only); and how
-to end. It keeps the superpowers brainstorming skill's questions but replaces its write-and-commit-a-spec
-ending with the idea note.
+**The adaptive brief** (`ops/brainstorm_brief.mjs`) is shared by Claude and Codex, on fresh launches and
+when continuing a note. Its ordered stages are freestyle capture → intent clarification → split / research
+route → proportionate investigation → decisions → qualification / mint → host handoff. Depth follows
+uncertainty: a small already-specified fix gets quick qualification without a full interview or web survey.
+The agent reuses known answers and asks one consequential missing question at a time. Early orientation reads
+can inform clarification. Before substantive research it displays the corpus, domains and question that guide
+the lookups; brief progress does not ask permission for every read. Deep research becomes a bounded RS task,
+with sources and a stopping condition. Split proposals name the matters assigned to each session and require
+explicit approval, renewed for further subdivision. This change launches no children.
+
+**Intent coverage.** The agent maintains a fenced `seedling-intake` JSON record under Idea, alongside the
+existing prose. There is no second spec document. The eight sections and Project, Provider, Session, Launch
+and Backlog worktree metadata keep their existing meaning. The record covers problem/current symptom,
+users, outcome/success signal, scope/non-goals, constraints/risks, evidence/assumptions and unresolved questions.
+`lib/seedling-intake.mjs` defines the canonical shape, also shown in the brief. Each coverage cell is known
+(with value and source), unknown (a named question), assumption (attributed), or not-applicable (with reason).
+`questions` is an array of cells, empty when none remain. Unknowns and assumptions are decision-critical by
+default; `critical:false` needs a reason in the value. Research can target unknowns; implementation-task
+minting requires critical unknowns to be resolved or carried as explicit prerequisite tasks/checks into the
+criteria and dependency review. Increment `revision` when intent changes; revisit clarification, route,
+evidence and decisions before updating `reviewedRevision`. An inferred answer never silently becomes an
+operator decision. Legacy notes acquire the record as the agent continues them; launch does not reject them. Einstein qualification
+keeps one active proposal record under Qualification and retains earlier evidence in prose, preserving its
+PROPOSALS.md format rather than adding ordinary idea-note sections.
+
+From the read-only snapshot, run the installed module by its absolute path (the brief supplies the command):
+
+```sh
+node <orbit>/lib/seedling-intake.mjs --note <idea-note.md>
+node <orbit>/lib/seedling-intake.mjs --note <idea-note.md> --handoff
+```
+
+The first prints JSON and exits 1 for missing/malformed coverage. `researchReady` means coverage and a
+corpus/domain/question route are present; `mayMint` also requires ready disposition, a reviewed revision and
+resolved or prerequisite-backed critical unknowns. `--handoff` emits Markdown only for qualified ready work,
+otherwise diagnostics and exit 1. Copy the handoff into the task alongside applicable verbatim decisions and
+the existing origin provenance. Neither command writes files. Ready, duplicate, parked and rejected remain
+distinct: a duplicate cites existing task ids and comparison evidence rather than minting another task.
+The checker validates recorded coverage, not semantic quality, actual model compliance or detection accuracy.
+It is a read-only aid, not an enforced mint gate. Rendered-brief/record tests establish those contracts;
+model behavior and the substance of a proposed task still need review. A custom adapter can replace the brief
+([ADAPTER.md](ADAPTER.md#seedling-briefs)).
+
+**Bug / defect intake.** An operator report or an agent's suspicion can enter the shared playbook. The agent
+shows “suspected bug” and its reason, invites correction in ordinary conversation and reuses existing answers.
+Automatic recognition avoids a preliminary form but can misclassify feature requests or expected variation.
+Explicit selection expresses reporter intent but adds friction and still does not prove a defect. Neither
+is a launch contract: no mandatory picker, classifier service or persisted launch mode is added. The optional
+note-local `bug.classification` is `suspected-bug` or `other`; correction does not force bugfix kind, discard
+reported facts or imply dispatch priority.
+
+The playbook fills actual versus expected behavior and the expectation's source; exact trigger/inputs,
+environment/version, reproducibility/frequency, first/last occurrence, impact, urgency, coordination, evidence
+and workaround. Observations stay separate from unconfirmed causes. Compare open/archived tasks and history,
+then implicated code/tests/logs and recent changes, working versus failing conditions, and the smallest check
+that could refute a hypothesis. Identical reproduction/symptom reports can reuse a task with their evidence;
+similar words or a guessed cause do not make distinct failures duplicates. Already-fixed or premise-disproved
+reports retain their evidence and parked/rejected reason. Intermittency alone does not disprove a defect.
+Impact and urgency may differ and do not assign dispatch priority or create severity fields.
+
+For model-output complaints, establish success criteria before assessing systematic failure versus expected
+variation; this guidance does not apply to deterministic components. No prescribed rerun counts, paid/mutating
+reruns, clean builds or implementation happen in intake. Unknown cause can remain noncritical for a bounded
+bugfix with clear scope and regression acceptance. Unknown expectations or unbounded acceptance require a
+research question or explicit prerequisite. Unavailable reproduction is recorded as unavailable/not-run,
+with a bounded next check instead of a fabricated result.
+
+The note-to-task handoff carries reproduction conditions, actual/expected and source, reported versus observed
+verification and what was not run, candidate regression, hypotheses/next check, related tasks, current repository
+practices and historical references with applicability. References are current, stale, unavailable or explicitly
+none; recheck historical claims against current sources. Use repository documentation first; no retired map
+service is required. Follow Orbit's `templates/kinds/bugfix.md` and `plugin/skills/orbit-mint/SKILL.md` with
+the repository mint instructions; the execution agent
+rechecks sources and hypotheses and supplies its own failing-before/passing-after proof. Intake stays bounded
+and read-only within the existing sandbox, and the existing host landing and dispatch boundary still applies.
+
+**Grounding and limits.** [GOV.UK discovery](https://www.gov.uk/service-manual/agile-delivery/how-the-discovery-phase-works)
+supports understanding users, constraints and the problem before building; government durations and approval
+rules are not imported. The [Double Diamond](https://www.designcouncil.org.uk/resources/the-double-diamond/)
+informs separating discovery from definition while allowing a changed premise to reopen clarification.
+[Mozilla's bug-writing guidance](https://bugzilla.mozilla.org/page.cgi?id=bug-writing.html) informs exact
+reproduction and expected/actual results; lack of reproduction here does not automatically reject a report.
+[Google SRE troubleshooting](https://sre.google/sre-book/effective-troubleshooting/) informs comparing system
+evidence and testing falsifiable hypotheses. These are scoping aids, not authority to execute outside the sandbox.
 
 **Socrates.** When you ask for Socrates or a "second opinion" (the old name), the seedling updates the note and calls
 the `review` tool of Orbit's `socrates` MCP server with the note's path. It reads the critique and records what it

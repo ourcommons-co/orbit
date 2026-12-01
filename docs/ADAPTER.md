@@ -39,6 +39,33 @@ null ([ROUTER.md](ROUTER.md#the-route-input), "The launch ledger").
 Orbit's tests run its own code against a stand-in adapter (`tests/fixtures/merge-lock-adapter.mjs`); a project
 should test its adapter against this table in its own CI.
 
+## Seedling briefs
+
+`brainstormBrief(ctx)` receives `ctx.defaultBrief` for either provider and for fresh or continued notes.
+The default uses freestyle capture, intent clarification, split / research route, proportionate investigation,
+decisions, qualification / mint and host handoff. It asks one consequential missing question, reuses answers
+and scales depth to uncertainty; a small specified fix needs no full interview or web survey.
+The agent displays the corpus/domain/question route before substantive research and maintains intent coverage
+in a `seedling-intake` JSON block under Idea. The eight note sections and Project/Provider/Session/Launch/Backlog
+worktree identity remain stable. The read-only `lib/seedling-intake.mjs --note <path>` checker reports coverage;
+`--handoff` emits task Markdown only for ready, reviewed intent with critical unknowns resolved or explicit
+prerequisites. Unknown research targets and not-applicable reasons are supported. Neither command proves model
+compliance or semantic quality, and neither is an enforced mint gate.
+
+The shared bug/defect playbook shows a correctable suspected-bug label, records actual/expected and expectation
+source, reproduction, impact separately from urgency, evidence separately from hypotheses and verification
+including not-run/unavailable. Correcting the label reuses answers and does not force bugfix kind or priority.
+Neither automatic recognition nor explicit selection is a launch contract. Investigation remains bounded and
+read-only; handoff retains provenance, related tasks and current/stale/unavailable references. Execution still
+uses canonical kind templates and supplies failing-before/passing-after regression proof. See
+[Seedling](OPS-MENU.md#seedling-brainstorm-a-read-only-sandbox-for-idea-sessions) for the full record and playbook.
+
+To keep these defaults, return `ctx.defaultBrief` or build on it. To opt out of the changed default interview,
+return a complete custom string from `brainstormBrief`; omitting the export keeps Orbit's default. The adapter
+replaces prompt guidance, not launch identity, host landing or sandbox permissions. No new adapter export,
+persisted launch mode or required operator form is introduced. Review custom briefs for the intent coverage and
+handoff they promise; Orbit does not infer those guarantees from adapter text.
+
 ## A project's CI workflow
 
 An adopting project owns its CI workflow and chooses the checks its product needs. Orbit supplies this adapter

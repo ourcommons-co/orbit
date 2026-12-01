@@ -2,7 +2,7 @@
 id: EN-MW1GTT08VOEV
 title: "Make Seedling interviews follow adaptive intent and research stages"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,6 +13,7 @@ created: 2026-11-04
 origin: {"by":"operator","via":"seedling","note":"~/orbit-dev-ideas/2026-11-04-a-bunch-of-different-ideas-for-seedlings-and-min.md"}
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "Both Claude and Codex default Seedling briefs expose the ordered adaptive flow: freestyle capture, intent clarification, split/research-route proposal, proportionate investigation, decisions, qualification/mint, host handoff. The agent fills intent coverage from the conversation, asks one consequential missing question at a time, reuses already-known answers, and may return to clarification when evidence changes. A small already-specified fix does not require a full interview or web survey. Rendered-brief fixtures cover both providers, fresh/resumed sessions, and adapter fallback; review explicitly distinguishes prompt-contract coverage from demonstrated model compliance. The test 'the rendered brief orders capture, intent, route, investigation, decisions, mint and handoff' in tests/seedling-intake.test.mjs proves the order for both providers. Review item: model compliance is reviewed in the pull request, not checked."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "A canonical intent-record representation and checker, integrated with the rendered workflow and existing note, records problem/current symptom, users, desired outcome/success signal, initial scope/non-goals, constraints/risks, evidence/assumptions and unresolved questions. Before substantive research the brief requires a concise corpus/domain/question route; unknowns may be named research targets. Before implementation-task minting, decision-critical unknowns must be resolved or represented by an explicit prerequisite. Fixtures through the checker entry point cover complete, missing, unknown, not-applicable and changed-intent records; no inferred operator answer silently becomes a decision. Preserve the existing eight note sections and Project/Provider/Session/Launch/Backlog-worktree metadata. The test 'the intent checker flags missing, unknown and changed-intent records' in tests/seedling-intake.test.mjs proves the checker."
     check:
@@ -27,6 +29,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: behaviour-test
     text: "Existing ready, duplicate, parked and rejected outcomes remain distinct. Only qualified ready work is minted; duplicate evidence points to existing tasks. Split proposals require explicit approval and do not launch children in this task. Early orientation reads are allowed only to inform clarification; deep research is routed into a bounded task. Progress can be expressed briefly without asking approval for every lookup. Existing mint provenance, sandbox limits, host landing and custom-adapter behavior continue to pass their focused tests. The test 'ready, duplicate, parked and rejected outcomes stay distinct and a split launches no child' in tests/seedling-intake.test.mjs proves the outcomes."
     check:
@@ -34,6 +37,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC4
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md and relevant adapter documentation describe the adaptive stages, required agent-maintained intent coverage, research-route display, bug/defect intake playbook and limits of automated enforcement. Explain how the bug path is entered/corrected, its read-only investigation boundary and its evidence handoff to mint/dispatch. changelog.d/en-mw1gtt08voev.md describes the changed default brief and the existing custom-brief opt-out. Documentation checks pair the new claims with the rendered/checker behavior."
     check:
@@ -41,6 +45,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC5
+    done: true
     covers: behaviour-test
     text: "The shared Seedling workflow includes a canonical bug/defect intake playbook informed by the applicable map entries in this task. It fills known facts before asking one consequential missing question, preserves actual versus expected behavior and the expectation's source, triggering inputs/environment, reproducibility/frequency, impact/urgency and evidence, and distinguishes observations from unconfirmed causes. Suspected bug classification is visible and correctable; it never silently proves a defect, forces bugfix kind or implies dispatch priority. Explore and document automatic recognition versus explicit selection during this task rather than treating either as an approved launch contract. Real rendered-brief and record/checker fixtures cover both providers, a clear report, an intermittent report, missing evidence, a corrected classification and a duplicate. Review the substantive playbook and selection rationale; deterministic fixtures establish the prompt/record contract, not model detection accuracy."
     check:
@@ -48,6 +53,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC6
+    done: true
     covers: behaviour-test
     text: "The bug playbook connects bounded read-only investigation to the resulting task: inspect duplicates/history and relevant code/tests/logs, distinguish evidence from hypotheses, and identify a discriminating next check without requiring Seedling to implement or reproduce through forbidden writes. The note-to-task handoff preserves reported reproduction conditions, observed versus not-run verification, related tasks, relevant repository documentation and historical references with applicability, current internal-practice pointers and remaining unknowns. A bounded bugfix can proceed with an unknown cause when scope and regression acceptance are clear; otherwise record the research question or missing prerequisite instead of inventing a fix. Reuse canonical kind templates and execution consultation; intake evidence does not discharge the implementer's failing-before/passing-after proof. Fixtures through the actual handoff/checker path cover unknown cause, unavailable reproduction, stale or unavailable historical references, duplicate reuse and correction away from bugfix, while preserving origin and sandbox boundaries."
     check:
@@ -73,12 +79,13 @@ spec:
     - { kind: path, ref: tests/seedling-bug-intake.test.mjs, ac: [AC5, AC6] }
     - { kind: doc, ref: docs/OPS-MENU.md, ac: [AC4] }
   effects:
-    writes: [ops/brainstorm_brief.mjs, ops/brainstorm.mjs, lib/seedling-intake.mjs, tests/seedling-intake.test.mjs, tests/seedling-bug-intake.test.mjs, tests/seedling-intake-docs.test.mjs, tests/brainstorm-brief.test.mjs, docs/OPS-MENU.md, docs/ADAPTER.md, changelog.d/en-mw1gtt08voev.md]
+    writes: [ops/brainstorm_brief.mjs, ops/brainstorm.mjs, lib/seedling-intake.mjs, tests/seedling-intake.test.mjs, tests/seedling-bug-intake.test.mjs, tests/seedling-intake-docs.test.mjs, tests/brainstorm-brief.test.mjs, tests/templates.test.mjs, docs/OPS-MENU.md, docs/ADAPTER.md, changelog.d/en-mw1gtt08voev.md]
   capabilities:
     required: [ node-tests ]
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22f94-a609-7bd0-9995-ae9c117f70ec, usage: { input: 112745, cache_read: 4031360, output: 32100 }, context_pct: 31.3 }
 ---
 
 ## Review note (2026-11-27, checked at 43cd7f01)
@@ -223,3 +230,11 @@ suite-green evidence were added, and no implementation or whole-suite tests were
 ## Clean-slate reconciliation (2026-11-30)
 
 The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Use current repository documentation for knowledge handoff; map consultation is no longer a required capability or regression.
+
+## Implementation decisions and review
+
+Agent decision (2026-12-01, yolo): keep intent coverage as one JSON block in the existing idea note, checked by a read-only module/CLI and copied as a task handoff through the shared default brief. Why: both provider launch paths already render this brief, so no launcher or sandbox change is needed. Alternatives: add a new persisted launch mode and mandatory form (rejected: outside scope and interrupts freestyle intake); enforce a semantic mint gate (rejected: recorded strings cannot establish intent quality or model compliance).
+
+Agent decision (2026-12-01, yolo): retain visible, correctable suspected-bug guidance and document automatic recognition versus explicit selection without choosing a launch contract. Why: ordinary conversational correction meets the accepted scope and preserves known answers. Alternatives: mandatory launch selection (rejected: not approved and adds friction); automatic kind/priority assignment (rejected: a suspected classification proves neither a defect nor urgency).
+
+Local validation uses the actual renderer, checker and read-only handoff command. Deterministic fixtures prove prompt/record contracts only; model compliance and detection accuracy have not been demonstrated with paid model runs. Review of the substantive playbook: expectation source precedes hypothesis, duplicate comparisons use symptoms/reproduction, impact stays separate from urgency, and unavailable reproduction/history stay explicit. Historical map guidance remains context only after clean-slate retirement; current repository kind/mint instructions govern execution. Task closure is proposed conditional on final-head ci-ok and merge; AC-SUITE remains locally unset.
