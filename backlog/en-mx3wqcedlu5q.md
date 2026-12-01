@@ -2,7 +2,7 @@
 id: EN-MX3WQCEDLU5Q
 title: "Wave 2 compounding drain: close EN-MWEN53FDRT8P, PM/drain/CI flake killers, observer/REFRESH reliability and Einstein/mint fixes"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2

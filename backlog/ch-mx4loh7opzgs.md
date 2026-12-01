@@ -2,7 +2,7 @@
 id: CH-MX4LOH7OPZGS
 title: Close completed Waves 1-2 drain umbrellas after EN-MWEN53FDRT8P lands
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -14,6 +14,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "EN-MX32L31EQGL5 and EN-MX3WQCEDLU5Q are marked DONE (`status: DONE`) under `backlog/` or `backlog/archive/`, with every member in their `depends_on` list DONE or WONTFIX."
     check:
@@ -53,6 +54,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: small
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a231a3-d2ac-7911-ba63-c8b5a06c596e, usage: { input: 58616, cache_read: 136704, output: 1026 }, context_pct: 10 }
 ---
 
 Close the two completed drain umbrellas EN-MX32L31EQGL5 (Wave 1, all 26 members DONE/WONTFIX) and EN-MX3WQCEDLU5Q (Wave 2, all 14 real tasks DONE + EN-MWEN53FDRT8P DONE once its prerequisite lands) via `ops/backlog_cli.mjs done`. Leave BF-MX35OZ2AC5XX (`owner: operator`) and Wave 3 (`EN-MX43XDHBXGOB`) untouched for operator reconciliation.
