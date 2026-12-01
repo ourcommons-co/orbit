@@ -852,8 +852,25 @@ async function manyObserver(t, f, name, { traceWatchers = false, closeLatency = 
     try { await request({ command: 'ping' }, { timeout: 500 }); break; }
     catch (e) { if (i >= 250) throw e; await new Promise(res => setTimeout(res, 20)); }
   }
-  return { observer, request, snapshot, paths: statePaths(), trace: () => readFileSync(trace, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse), serialised: () => Number(readFileSync(log, 'utf8')) };
+  return { observer, request, snapshot, paths: statePaths(), trace: () => readFileSync(trace, 'utf8').split('\n').slice(0, -1).filter(Boolean).map(JSON.parse), serialised: () => Number(readFileSync(log, 'utf8')) };
 }
+test('manyObserver trace reader ignores an unterminated trailing JSONL fragment', async t => {
+  const cleanups = [], f = fixture({ after: cleanup => cleanups.push(cleanup) });
+  const name = 'partial-trace-home', o = await manyObserver(t, f, name);
+  t.after(() => { for (const cleanup of cleanups) cleanup(); });
+  const trace = join(f.root, name, 'watchers.jsonl');
+  assert.deepEqual(o.trace(), []);
+  writeFileSync(trace, '{"event":"op');
+  assert.deepEqual(o.trace(), []);
+  writeFileSync(trace, '{"event":"open"}\n\n{"event":"clo');
+  assert.deepEqual(o.trace(), [{ event: 'open' }]);
+  writeFileSync(trace, '{"event":"open"}\n\n{"event":"closed"}');
+  assert.deepEqual(o.trace(), [{ event: 'open' }], 'even valid JSON waits for its terminating newline');
+  writeFileSync(trace, '{"event":"open"}\n\n{"event":"closed"}\n');
+  assert.deepEqual(o.trace(), [{ event: 'open' }, { event: 'closed' }]);
+  writeFileSync(trace, '{"event":}\n');
+  assert.throws(() => o.trace(), SyntaxError, 'malformed complete lines must still fail');
+});
 test('a fresh reconcile on many worktrees stays inside its deadline', async t => {
   const f = manyWorktrees(), o = await manyObserver(t, f, 'deadline-home');
   const start = performance.now(), value = await o.snapshot(f.main, { fresh: true }), elapsed = performance.now() - start;
