@@ -210,9 +210,9 @@ fallback. Runtime/configuration, transport responses, account credit headroom,
 sampling, labels and complete cards stay private. No private CI attachment exists.
 
 All freeze and final-evidence hashes are recorded in
-[the public aggregate](../../docs/research/design-map-depth/public/audit.json).
+[the public aggregate](https://github.com/ourcommons-co/orbit/blob/58753d6732e72097173c7859c4442b402ecd0f88/docs/research/design-map-depth/public/audit.json).
 The report and schema/verification contract are in
-[the audit document](../../docs/research/design-map-depth/audit.md).
+[the audit document](https://github.com/ourcommons-co/orbit/blob/58753d6732e72097173c7859c4442b402ecd0f88/docs/research/design-map-depth/audit.md).
 
 ## Routes, found work and hand-off
 

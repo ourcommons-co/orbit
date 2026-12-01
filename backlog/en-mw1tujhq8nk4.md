@@ -118,8 +118,8 @@ Mint validation (2026-11-04): backlog lint passed across 822 task files. The mai
 
 ## Recovery implementation and evidence
 
-[Closeout](../docs/research/design-map-depth/closeout.md) ·
-[Public provenance](../docs/research/design-map-depth/public/recovery.json).
+[Closeout](https://github.com/ourcommons-co/orbit/blob/58753d6732e72097173c7859c4442b402ecd0f88/docs/research/design-map-depth/closeout.md) ·
+[Public provenance](https://github.com/ourcommons-co/orbit/blob/58753d6732e72097173c7859c4442b402ecd0f88/docs/research/design-map-depth/public/recovery.json).
 
 The selected S4, S5 registration/interruption and selector deltas were transplanted
 once onto the current-main baseline. S4 copies have identical research deltas with

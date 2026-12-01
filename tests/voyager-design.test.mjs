@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { lint, parseTask, readTasks } from '../ops/backlog_cli.mjs';
+import { lint, parseTask, readTasks, taskPath } from '../ops/backlog_cli.mjs';
 import { chainConfig, checkPlan, parsePlan } from '../chain/plan-check.mjs';
 import { makeProject } from './helpers/project.mjs';
 import { stringify } from 'yaml';
@@ -252,12 +252,14 @@ test('every repository interface the design cites is still where it says', () =>
   assert.match(design, /still names a `tools\/plan-debate` that is absent from this checkout/);
   assert.ok(!existsSync(new URL('../tools', import.meta.url)), 'the design says tools/plan-debate is absent');
   assert.match(design, /the brainstorm brief "keeps the superpowers brainstorming skill's questions but\s+replaces its write-and-commit-a-spec ending with the idea note"/);
-  assert.match(read('docs/OPS-MENU.md'), /keeps the superpowers brainstorming skill's questions but replaces its write-and-commit-a-spec\s+ending with the idea note/);
+  // Baseline preserves the earlier brief's wording; the current interface is its idea-note ending.
+  assert.match(design, /brainstorm brief's ending \(an idea note, docs\/OPS-MENU\.md\) stays/);
+  assert.match(read('docs/OPS-MENU.md'), /\*\*The idea note\.\*\* One per session at `<ideas>\/<date>-<topic slug>\.md`, outside any repo/);
   assert.match(design, /No implementation, no plugin installed, no global configuration changed/);
 });
 
 test('the archived design task names the design where it lives, so its checks still run', () => {
-  const file = read('backlog/archive/do-muxjeobm19fy.md');
+  const file = readFileSync(taskPath('DO-MUXJEOBM19FY', join(import.meta.dirname, '..')), 'utf8');
   const archived = parseTask(file);
   assert.equal(archived.fm.id, 'DO-MUXJEOBM19FY');
   assert.doesNotMatch(file, /docs\/folio/, 'the folder was renamed to docs/voyager');
