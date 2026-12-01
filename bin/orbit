@@ -135,13 +135,15 @@ case "$cmd" in
   # ops/dispatch_headless.mjs starts and logs the session; status reads the logs back.
   dispatch)
     if [ "${1:-}" = status ]; then shift; exec node "$ORBIT_HOME/ops/dispatch_headless.mjs" status "$@"; fi
-    id=''; provider=''; note=''; headless=false; outside_program=''; profile=''
+    id=''; provider=''; note=''; headless=false; outside_program=''; profile=''; mirror_host=''
     while [ $# -gt 0 ]; do
       case "$1" in
         --headless) headless=true ;;
         --outside-program) outside_program=--outside-program ;;
         --provider) provider=${2:-}; [ $# -gt 1 ] && shift ;;
         --provider=*) provider=${1#*=} ;;
+        --host) [ -n "${2:-}" ] || { echo 'orbit dispatch: --host needs reflection or openrouter' >&2; exit 2; }; mirror_host=$2; shift ;;
+        --host=*) mirror_host=${1#*=}; [ -n "$mirror_host" ] || { echo 'orbit dispatch: --host needs reflection or openrouter' >&2; exit 2; } ;;
         --profile) [ -n "${2:-}" ] || { echo 'orbit dispatch: --profile needs a profile: flash-low or pro-high (codex), or a Gemini profile (antigravity)' >&2; exit 2; }; profile=$2; shift ;;
         --profile=*) profile=${1#*=}; [ -n "$profile" ] || { echo 'orbit dispatch: --profile needs a profile: flash-low or pro-high (codex), or a Gemini profile (antigravity)' >&2; exit 2; } ;;
         --note) note=${2:-}; [ $# -gt 1 ] && shift ;;
@@ -154,6 +156,9 @@ case "$cmd" in
     [ -n "$id" ] || { usage dispatch >&2; exit 2; }
     [ "$headless" = true ] || { echo "orbit dispatch: only --headless dispatches from here; the task command (Ops BACKLOG) dispatches to a terminal" >&2; exit 2; }
     case "$provider" in claude|codex|mirror|antigravity|auto) ;; *) echo "orbit dispatch: --provider must be claude, codex, mirror, antigravity or auto" >&2; exit 2 ;; esac
+    if [ -n "$mirror_host" ]; then
+      case "$provider:$mirror_host" in mirror:reflection|mirror:openrouter) ;; *) echo 'orbit dispatch: --host requires --provider mirror and reflection|openrouter' >&2; exit 2 ;; esac
+    fi
     if [ "$provider" = auto ] && [ -n "$profile" ]; then
       echo 'orbit dispatch: --provider auto cannot be combined with --profile' >&2; exit 2
     fi
@@ -171,7 +176,7 @@ case "$cmd" in
     if [ "$provider" = auto ]; then
       exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && _orbit_here && _task_headless "$@"' orbit-dispatch "$id" codex "$note" "$outside_program" decide ''
     fi
-    exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && _orbit_here && _task_headless "$@"' orbit-dispatch "$id" "$provider" "$note" "$outside_program" '' "$profile" ;;
+    exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && _orbit_here && _task_headless "$@"' orbit-dispatch "$id" "$provider" "$note" "$outside_program" '' "$profile" "$mirror_host" ;;
   # The drain loop (docs/DRAIN.md): no model call of its own; each launch is an orbit dispatch --headless.
   drain) exec node --import "$ORBIT_HOME/lib/activation-entry.mjs" "$ORBIT_HOME/ops/drain.mjs" "$@" ;;
   inbox) exec node "$ORBIT_HOME/ops/inbox.mjs" "$@" ;;

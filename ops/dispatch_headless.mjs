@@ -74,7 +74,7 @@ import { MirrorAdapterError, consentStatus, launch as launchMirror, launchPlan, 
 import { AntigravityAdapterError, launch as launchAntigravity, launchPlan as antigravityPlan, workerHomeProblem } from '../lib/antigravity-adapter.mjs';
 import { antigravityRunUsage } from '../chain/antigravity.mjs';
 import { autonomy } from '../plugin/lib/autonomy.mjs';
-import { BEAM, launchEnv as mirrorEnv, mirrorDir, permissionModeFrom, prepare as prepareMirror, readRecord, trustDirectory } from './mirror_dispatch.mjs';
+import { BEAM, mirrorSelection, launchEnv as mirrorEnv, mirrorDir, permissionModeFrom, prepare as prepareMirror, readRecord, trustDirectory } from './mirror_dispatch.mjs';
 import { hostOf, mirrorSessionUsage } from '../chain/mirror.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
 import { restoreTrust, trustSnapshot } from '../lib/codex-trust.mjs';
@@ -250,9 +250,10 @@ export function statusText(runs, now = Date.now(), lanes = []) {
  * only a linked worktree of the adopted repository, only once the operator accepted the usage notice). Returns the
  * trust result, so the caller can say what was written.
  */
-export function mirrorReady({ dir, env = process.env, say = () => {} }) {
+export function mirrorReady({ dir, host = BEAM.provider, env = process.env, say = () => {} }) {
   const real = resolve(dir);
-  const problems = preflight({ env: providerEnv(BEAM.provider, env, { dir: real }), worktree: real, provider: BEAM.provider }).filter(p => p.code !== 'consent' || !consentStatus(env, real).usage);
+  const { provider } = mirrorSelection(host);
+  const problems = preflight({ env: providerEnv(provider, env, { dir: real }), worktree: real, provider }).filter(p => p.code !== 'consent' || !consentStatus(env, real).usage);
   if (problems.length) throw new Error(`Mirror cannot launch: ${problems.map(p => p.message).join('; ')}`);
   if (consentStatus(env, real).directory) return { ok: true, wrote: false };
   const trust = trustDirectory({ env, worktree: real });
@@ -405,8 +406,10 @@ export function launch(...args) {
   try { return launchActivated(...args); } finally { release(); }
 }
 
-function launchActivated({ task, provider, dir, brief, briefs = null, flags = [], route = null, decision = null, gates = null, decisionFile = null, gatesFile = null, routerHarness = false, profile = null, root, env = process.env, now, say = line => process.stderr.write(`dispatch: ${line}\n`) }) {
+function launchActivated({ task, provider, dir, brief, briefs = null, flags = [], route = null, decision = null, gates = null, decisionFile = null, gatesFile = null, routerHarness = false, profile = null, host = null, root, env = process.env, now, say = line => process.stderr.write(`dispatch: ${line}\n`) }) {
   if (!PROVIDERS.includes(provider)) throw new Error(`--provider must be claude, codex, mirror or antigravity, not ${provider}`);
+  if (host !== null && (provider !== 'mirror' || routerHarness || profile || route)) throw new Error('--host requires a pinned --provider mirror without a profile or route');
+  const mirrorChoice = mirrorSelection(host ?? BEAM.provider);
   // The brief in each harness's own form, when the caller gave more than --provider's: what was asked for keeps stdin.
   const forms = briefs ? briefForms({ ...briefs, [provider]: briefs[provider] ?? brief }) : null;
   const requestedFlags = [...flags];
@@ -419,12 +422,12 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
   for (const x of context.reasons) say(`router: ${x.code}: ${x.detail}`);
   const modelIndex = flags.findIndex(f => f === '-m' || f === '--model');
   const ownModel = modelIndex >= 0 || flags.some(f => f.startsWith('--model='));
-  if (!ownModel && context.mode === 'automatic' && context.config.router?.policy === POLICY_VERSION) {
+  if (!host && !ownModel && context.mode === 'automatic' && context.config.router?.policy === POLICY_VERSION) {
     checkUpgrades(context.main, { env });
   }
   now ??= new Date();
   const activation = context.config.router?.policy ? readActivation(context.main, { env, now: +now }) : null;
-  const fixed = { harness: provider, model: modelIndex >= 0 ? flags[modelIndex + 1] ?? null : flags.find(f => f.startsWith('--model='))?.slice(8) ?? (provider === 'mirror' ? BEAM.model : null), effort: null };
+  const fixed = { harness: provider, model: modelIndex >= 0 ? flags[modelIndex + 1] ?? null : flags.find(f => f.startsWith('--model='))?.slice(8) ?? (provider === 'mirror' ? mirrorChoice.model : null), effort: null, ...(provider === 'mirror' ? { provider: mirrorChoice.provider } : {}) };
   let result = null, failure = null, id = null, paidReservation = null, monitorStarted = false, admission = null, mirrorLock = null;
   const warnings = [], launchId = randomUUID();
   try {
@@ -444,7 +447,7 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
       route = { harness: provider, assignment: { model: result.executed.model, effort: result.executed.effort, provider: result.executed.provider },
         writable: true, workerHome: result.env.CODEX_HOME ?? result.workerHome ?? null, build: activation?.builds?.[provider] ?? null };
     }
-    if (context.mode !== 'fixed' && !ownModel && !route) {
+    if (context.mode !== 'fixed' && !host && !ownModel && !route) {
       const portableFlags = flags.length === 0 || (flags.length === 1 && ['--dangerously-skip-permissions', '--dangerously-bypass-approvals-and-sandbox'].includes(flags[0]))
         || (provider === 'mirror' && flags.join(' ') === '--approval-mode auto');
       try { if (decisionFile) decision = JSON.parse(readFileSync(decisionFile, 'utf8')); }
@@ -507,13 +510,13 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
     if (provider === 'mirror' || provider === 'antigravity') brief = prependPack(dir, brief);
     let mirror = null;
     if (provider === 'mirror') {
-      // Mirror's one profile is Reflection's: an activation that leaves Reflection out leaves Mirror unactivated.
-      if (activation && context.mode === 'automatic' && !route && !activatesHarness(activation, 'mirror'))
+      // Automatic Mirror routing is qualified on Reflection; an explicit host retains its fixed pair.
+      if (!host && activation && context.mode === 'automatic' && !route && !activatesHarness(activation, 'mirror'))
         say('router: reflection-left-out: the current activation leaves Reflection out, so Mirror runs its fixed configuration; name bounds.reflection in the settings file and activate again to route it');
       permissionModeFrom(flags);   // only yolo's --approval-mode reaches Mirror; anything else refuses here
-      mirrorReady({ dir, env, say });
+      mirrorReady({ dir, env, say, host: route?.assignment.provider ?? mirrorChoice.provider });
       // The Ops dispatch's record: the conversation a closure or resume reads, under the state folder's mirror/.
-      mirror = prepareMirror({ task, worktree: dir, brief, root: mirrorDir({ state: resolve(root, '..') }), provider: route?.assignment.provider ?? BEAM.provider, model: route?.assignment.model ?? BEAM.model, now });
+      mirror = prepareMirror({ task, worktree: dir, brief, root: mirrorDir({ state: resolve(root, '..') }), provider: route?.assignment.provider ?? mirrorChoice.provider, model: route?.assignment.model ?? mirrorChoice.model, now });
     }
     // A launcher that names itself (drain) is admitted under the project's one lock until its run folder exists
     // (lib/admission.mjs): one live run per task, and every live run against the launcher's ceiling.
@@ -549,9 +552,9 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
       `${JSON.stringify({ status: 'active', ...route.assignment, children: { parent } })}\n`);
     // Claude's session id is chosen here, so `claude --resume <session>` can reopen the run; Codex names its own thread,
     // Mirror its own conversation (recorded once printed; its hosted provider, model and endpoint are named now)
-    const launched = { harness: provider, model: route?.assignment.model ?? fixed.model, effort: route?.assignment.effort ?? null, model_provider: route?.assignment.provider ?? (provider === 'mirror' ? BEAM.provider : null) };
+    const launched = { harness: provider, model: route?.assignment.model ?? fixed.model, effort: route?.assignment.effort ?? null, model_provider: route?.assignment.provider ?? (provider === 'mirror' ? mirrorChoice.provider : null) };
     const run = { id, task, provider, requested, ...(routerHarness ? { requested_flags: requestedFlags } : {}), launched, worktree: resolve(dir), flags, child_caps: caps, session: provider === 'claude' ? randomUUID() : null, started: now.toISOString(), pid: null,
-      ...(mirror ? { harness: 'mirror', model: route?.assignment.model ?? BEAM.model, model_provider: route?.assignment.provider ?? BEAM.provider, host: hostOf(route?.assignment.provider ?? BEAM.provider), record: join(mirror.dir, 'record.json') } : {}), ...(route ? { route } : {}), ...(delivery ? { pack_delivery: delivery } : {}), inbox_delivery: INBOX_DELIVERY[provider],
+      ...(mirror ? { harness: 'mirror', model: route?.assignment.model ?? mirrorChoice.model, model_provider: route?.assignment.provider ?? mirrorChoice.provider, host: hostOf(route?.assignment.provider ?? mirrorChoice.provider), record: join(mirror.dir, 'record.json') } : {}), ...(route ? { route } : {}), ...(delivery ? { pack_delivery: delivery } : {}), inbox_delivery: INBOX_DELIVERY[provider],
       ...(route && decision?.plan ? { stage: decision.plan } : {}),
       ...(paidReservation ? { paid_reservation: paidReservation } : {}),
       ...(recovery ? { recovery } : {}),
@@ -842,7 +845,7 @@ async function main(argv) {
       try { briefs[harness] = readFileSync(file, 'utf8'); } catch (e) { throw new Error(`cannot read the ${harness} brief ${file}: ${e.message}`, { cause: e }); }
       if (!briefs[harness].trim()) throw new Error(`the ${harness} brief ${file} is empty`);
     }
-    const r = launch({ task: opt('--task'), provider: opt('--provider'), profile: opt('--profile'), dir: opt('--dir'), brief: readFileSync(0, 'utf8'), ...(Object.keys(briefs).length ? { briefs } : {}), flags, decisionFile, gatesFile, routerHarness: args.includes('--router-harness'), root: dispatchDir({ state: opt('--state') }) });
+    const r = launch({ task: opt('--task'), provider: opt('--provider'), profile: opt('--profile'), host: opt('--host') ?? (args.includes('--host') ? '' : undefined), dir: opt('--dir'), brief: readFileSync(0, 'utf8'), ...(Object.keys(briefs).length ? { briefs } : {}), flags, decisionFile, gatesFile, routerHarness: args.includes('--router-harness'), root: dispatchDir({ state: opt('--state') }) });
     console.log(`run=${r.id} pid=${r.pid} log=${r.log}`);
     // What started, from the launch record: the shell's dispatched line names this, never the requested --provider.
     const launched = launchedText(readJson(join(r.log, 'run.json')));
@@ -864,7 +867,7 @@ async function main(argv) {
     console.log(args.includes('--json') ? JSON.stringify(!rows.length && why ? { unavailable: why, runs: [] } : rows, null, 2) : statusText(runs, Date.now(), lanes));
     return;
   }
-  process.stderr.write('usage: dispatch_headless.mjs launch --task <id> --provider claude|codex|mirror|antigravity --dir <worktree> [--router-harness] [--brief-for <harness>=<file>]... [--profile <id>] [-- flags] | status [--silent-minutes <n>] [--json]\n');
+  process.stderr.write('usage: dispatch_headless.mjs launch --task <id> --provider claude|codex|mirror|antigravity --dir <worktree> [--router-harness] [--brief-for <harness>=<file>]... [--profile <id>] [--host reflection|openrouter] [-- flags] | status [--silent-minutes <n>] [--json]\n');
   process.exitCode = 2;
 }
 
