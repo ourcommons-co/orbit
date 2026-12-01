@@ -64,14 +64,16 @@ test('native guard uses a recorded child profile, denies unrecorded children and
   assert.equal(call({ description: 'orbit-child:one', prompt: spec.summary }).permissionDecision, 'deny', 'no duplicate dispatch');
 });
 
+// Decision 2A (BF-MX4KRPE43MX2) ranks opus-high ahead of fable-medium on ordinary work, so an ordinary Claude child now
+// runs Opus (T31 below) and the Fable alias is reached through the extraction tier: both of its roles are covered here.
 test('a Fable child runs the Fable release its profile names, or is refused', t => {
-  for (const background of [false, true]) for (const role of ['extract', 'investigate']) {
+  for (const background of [false, true]) for (const role of ['extract', 'summarize']) {
     const base = practicalFixture(t), bg = background ? backgroundParent(base) : null;
     const f = bg ? { ...base, parent: bg.parent } : base;
     const hook = bg ? bg.hook : routedSession(f), spec = childSpec({ role, complexity: 'ordinary' });
     passingCheck(f);
     const d = childRequest(f.parent, spec, { env: f.env });
-    assert.equal(d.choice.profile, role === 'extract' ? 'fable-low' : 'fable-medium');
+    assert.equal(d.choice.profile, 'fable-low');
     assert.equal(d.choice.model, 'claude-fable-5-1[1m]');
     const actual = transcript(f, 'fable-5-2', spec, { ...d.choice, model: 'claude-fable-5-2' });
     const answer = hook(agentCall({ description: 'orbit-child:one', prompt: spec.summary })).out;
@@ -165,8 +167,10 @@ test('the read-only agent a read-only child runs as has only reading tools', () 
 test('T31: two children with different roles in one session each obey their own recorded decision', t => {
   const f = practicalFixture(t), hook = routedSession(f);
   passingCheck(f);
-  const review = childSpec(), investigate = childSpec({ key: 'two', role: 'investigate', complexity: 'ordinary', depends_on: ['one'],
-    summary: 'Investigate why the parser rejects nested quotes across its three modules and explain the root cause' });
+  const review = childSpec(), summarize = childSpec({ key: 'two', role: 'summarize', complexity: 'ordinary', depends_on: ['one'],
+    summary: 'Summarize why the parser rejects nested quotes across its three modules' });
+  // An ordinary investigation, which ran fable-medium before decision 2A, now runs Opus like the review beside it.
+  const investigate = childSpec({ key: 'three', role: 'investigate', complexity: 'ordinary', summary: 'Investigate why the parser rejects nested quotes' });
   const first = childRequest(f.parent, review, { env: f.env });
   const one = hook(agentCall({ description: 'orbit-child:one', prompt: review.summary, subagent_type: 'general-purpose', model: 'opus' })).out;
   assert.equal(one.permissionDecision, 'allow');
@@ -178,13 +182,14 @@ test('T31: two children with different roles in one session each obey their own 
   assert.equal(readParent(f.parent).children.one.receipt.observation, 'confirmed');
   assert.equal(readParent(f.parent).children.one.state, 'accepted', 'an independently re-run check accepted it');
   // The successor is released only because its predecessor was provisionally accepted.
-  const second = childRequest(f.parent, investigate, { env: f.env });
+  const second = childRequest(f.parent, summarize, { env: f.env });
   assert.ok(second.choice, JSON.stringify(second.reasons));
-  const two = hook(agentCall({ description: 'orbit-child:two', prompt: investigate.summary, subagent_type: 'general-purpose' })).out;
-  assert.equal(second.choice.profile, 'fable-medium');
+  const two = hook(agentCall({ description: 'orbit-child:two', prompt: summarize.summary, subagent_type: 'general-purpose' })).out;
+  assert.equal(second.choice.profile, 'fable-low');
   assert.equal(two.permissionDecision, 'deny', 'the next role has its own choice, whose alias is unqualified');
   assert.match(two.permissionDecisionReason, /child-model-alias-unqualified/);
   assert.equal(readParent(f.parent).status, 'active');
+  assert.equal(childRequest(f.parent, investigate, { env: f.env }).choice?.profile, 'opus-high');
 });
 
 test("T15: a child's own statement never accepts; an uncorrelated stop is unknown and releases nothing", t => {

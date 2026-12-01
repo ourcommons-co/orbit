@@ -76,8 +76,8 @@
         "opus-high"
       ],
       "sol-medium": [
-        "astra-high",
-        "opus-high"
+        "opus-high",
+        "astra-high"
       ],
       "fable-medium": [
         "opus-high",
@@ -88,13 +88,15 @@
         "opus-high"
       ],
       "sol-high": [
-        "astra-high",
-        "opus-high"
+        "opus-high",
+        "astra-high"
       ],
       "opus-high": [
         "astra-high"
       ],
-      "astra-high": []
+      "astra-high": [
+        "opus-high"
+      ]
     },
     "authority": "operator-exception"
   },

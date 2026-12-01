@@ -8,12 +8,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { activationPreview, writeActivation, readActivation } from '../lib/router/activation.mjs';
-import { PROFILES, POLICY_VERSION } from '../lib/router/profiles.mjs';
+import { PROFILES, POLICY_VERSION, profileConfig } from '../lib/router/profiles.mjs';
+import { prepareGoogleSubHome } from '../lib/router/provider-home.mjs';
 import { fixtureActivation } from './helpers/practical-router.mjs';
 import { makeProject } from './helpers/project.mjs';
 import { main as routerCommand } from '../ops/router.mjs';
 import { appendGateRecord, gateRecord } from '../lib/router/gates.mjs';
-import { boundaryCheck } from '../lib/router/eligibility.mjs';
+import { boundaryCheck, characterize, eligibility } from '../lib/router/eligibility.mjs';
 import { driftCheck } from '../lib/router/drift.mjs';
 import { launchGuard, tupleHash, validFallback } from '../lib/router/fallback.mjs';
 import { BOUNDARY_EVIDENCE, KINDS, grantHistory, recordProblems, recordGrant, readStore, grantView, withdrawGrant } from '../lib/router/grants.mjs';
@@ -556,6 +557,54 @@ test('T48: through orbit plan route the label reaches the decision file and the 
   assert.equal(shown.status, 0, shown.stderr);
   const [assignment] = JSON.parse(shown.stdout).plan.extensions.routing.assignments;
   assert.deepEqual([assignment.admission, assignment.qualification_ref, assignment.qualification_authority, assignment.qualification_reference], ['exception', 'qualification-1', 'operator-exception', 'amendment:3']);
+});
+
+// BF-MX4KRPE43MX2, decision 1B: the activation trusted only Claude and Codex profiles, so the Gemini profiles the
+// preference order puts on consequential and complex work were qualified for low consequence and never eligible there.
+test('R4: an activation that names Google trusts neon-sub-xhigh and neon-xhigh for high-consequence work, and no other Gemini profile', t => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'router-trusted-gemini-')));
+  const main = makeProject({ patch: c => ({ ...c, router: { mode: 'automatic', policy: POLICY_VERSION } }) });
+  t.after(() => { rmSync(base, { recursive: true, force: true }); rmSync(main, { recursive: true, force: true }); });
+  const home = join(base, 'operator');
+  mkdirSync(home);
+  const now = Date.parse('2026-12-01T00:00:00.000Z');
+  const { env, homes, record, settings, gates } = fixtureActivation(main, home, { google: true, publish: false, now });
+  const sub = prepareGoogleSubHome({ env, home: join(home, 'google-sub') }).home;
+  const both = { ...settings, homes: { ...homes, 'google-sub': sub },
+    verification: { ...settings.verification, 'antigravity-sub-profile': { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' } } };
+  const preview = activationPreview(main, { env, now, gates, builds: record.builds, settings: both });
+  assert.equal(preview.ready, true, preview.blockers.join('; '));
+  const { grants } = preview.record, neon = { harness: 'antigravity', model: 'gemini-4-neon-xhigh' };
+  const consequence = id => grants.qualifications.find(q => q.id === `activation-${id}`).consequence;
+  assert.deepEqual(PROFILES.filter(p => p.harness === 'antigravity' && consequence(p.id) === 'high').map(p => p.id).sort(), ['neon-sub-xhigh', 'neon-xhigh']);
+  assert.deepEqual(PROFILES.filter(p => consequence(p.id) === 'high').map(p => p.id).sort(),
+    ['astra-high', 'fable-medium', 'neon-sub-xhigh', 'neon-xhigh', 'opus-high', 'sol-high', 'sol-medium']);
+  // One harness and model on two providers: one incumbent and one fallback row covers both profiles.
+  assert.deepEqual(grants.incumbents.filter(i => i.harness === 'antigravity'), [{ ...neon, reference: preview.record.reference }]);
+  assert.deepEqual(grants.fallbacks.filter(f => f.harness === 'antigravity').map(f => [f.model, f.effort, f.consequence, f.roles]),
+    [[neon.model, 'xhigh', 'high', ['implement']]], 'Antigravity implements only, as its qualification says');
+  // Work whose consequence is undeclared needs high coverage: the two trusted Neon profiles are eligible, the rest of Gemini is not.
+  const request = { task: { id: 'T-TRUSTED', status: 'TODO', owner: 'agent', depends_on: [] }, caller: { authorized: true }, boundary: 'headless', role: 'implement',
+    declared: {}, requires: { tools: ['read', 'shell', 'edit'], permissions: ['unrestricted-write'] }, policy_version: POLICY_VERSION };
+  const offered = eligibility(request, characterize(request), { ...grants, candidates: PROFILES.map(profileConfig), now });
+  const gemini = PROFILES.filter(p => p.harness === 'antigravity').map(p => p.id);
+  assert.deepEqual(offered.eligible.map(e => e.config.profile).filter(id => gemini.includes(id)).sort(), ['neon-sub-xhigh', 'neon-xhigh']);
+  for (const id of gemini.filter(id => !['neon-sub-xhigh', 'neon-xhigh'].includes(id))) {
+    assert.deepEqual(offered.excluded.find(x => x.config.profile === id).reasons.map(r => r.code), ['consequence-not-covered'], id);
+  }
+  // The recovery ladders the record freezes name only successors this activation holds.
+  assert.deepEqual(preview.record.recovery.mapping['sol-high'], ['opus-high', 'neon-sub-xhigh', 'astra-high']);
+  // Left out of the activation, Google gets no trust: the grants name no Antigravity row, and no ladder a Gemini successor.
+  const plain = activationPreview(main, { env, now, gates, builds: { claude: 'fixture', codex: 'fixture', mirror: 'mirror 0.1.1' },
+    settings: { ...settings, homes: { openai: homes.openai, deepseek: homes.deepseek }, bounds: { deepseek: settings.bounds.deepseek, reflection: settings.bounds.reflection },
+      verification: Object.fromEntries(Object.entries(settings.verification).filter(([name]) => name !== 'antigravity-profile')) } });
+  assert.equal(plain.ready, true, plain.blockers.join('; '));
+  assert.deepEqual([plain.record.grants.incumbents, plain.record.grants.fallbacks].map(rows => rows.filter(r => r.harness === 'antigravity')), [[], []]);
+  assert.deepEqual(plain.record.recovery.mapping['sol-high'], ['opus-high', 'astra-high']);
+  // With only the API-key provider named, its Neon xhigh profile alone carries the trust.
+  const api = activationPreview(main, { env, now, gates, builds: record.builds, settings });
+  assert.deepEqual(api.record.grants.qualifications.filter(q => q.harness === 'antigravity' && q.consequence === 'high').map(q => q.id), ['activation-neon-xhigh']);
+  assert.deepEqual(api.record.recovery.mapping['sol-high'], ['opus-high', 'astra-high'], 'neon-sub-xhigh is not activated, so no ladder names it');
 });
 
 // NF-MWWRKC0OCHUR: Google is the one optional part of an activation. Naming homes.google or bounds.google opts the

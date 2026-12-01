@@ -160,6 +160,40 @@ test("provider reservation claims require the matching opt-in and recheck a comp
   }
 });
 
+// BF-MX4KRPE43MX2: `orbit dispatch --provider auto` reserves the worktree before the Router has chosen the harness. It
+// reserved as Codex, a lock only a Codex session claims, so a routed Claude or Antigravity session was left outside its
+// own worktree. These are the claims each harness's SessionStart hook makes (plugin/hooks/worktree-claim.mjs,
+// codex/hooks/session-start.mjs, plugin/antigravity/orbit/hooks/session-start.mjs) against each reservation.
+test("R1: a launch reservation is claimed by the SessionStart of whichever harness runs; a Codex reservation only by Codex's; Mirror's by none", (t) => {
+  const l = lanes(t), now = Date.now();
+  const hooks = { claude: [process.pid, {}], codex: [process.pid, { acceptCodexReserve: true }], antigravity: [null, { acceptReserve: "antigravity" }] };
+  const tree = (dir) => treeAt(listTrees(l.main), dir);
+  for (const [harness, [pid, options]] of Object.entries(hooks)) {
+    const launched = l.add(`launch-${harness}`);
+    assert.equal(reserve(launched, { now }).reason, `${LAUNCH_PREFIX}${now}`, "no provider named: a launch reservation");
+    assert.equal(claim(tree(launched), `${harness}-session`, now, pid, options), true, `${harness} claims a launch reservation`);
+    assert.deepEqual(owner(tree(launched)), { kind: "session", id: `${harness}-session`, pid });
+    const codex = l.add(`codex-${harness}`);
+    assert.equal(reserve(codex, { now, codex: true }).reason, `${SESSION_PREFIX}codex:${now}`);
+    assert.equal(claim(tree(codex), `${harness}-session`, now, pid, options), harness === "codex", `${harness} and a Codex reservation`);
+    if (harness !== "codex") assert.equal(tree(codex).locked, `${SESSION_PREFIX}codex:${now}`, "left as it was: the session stays locked out");
+  }
+  // Mirror runs no hook. Its launch re-keys the reservation to the lasting lock, which takes a takeover and no claim.
+  const mirror = l.add("launch-mirror");
+  reserve(mirror, { now });
+  const refused = reserve(mirror, { now, mirror: true });
+  assert.equal(refused.ok, false);
+  assert.match(refused.message, /is held by another launch/);
+  assert.equal(reserve(mirror, { now: now + 1, mirror: true, takeover: true }).reason, `${SESSION_PREFIX}mirror:${now + 1}`);
+  for (const [harness, [pid, options]] of Object.entries(hooks)) assert.equal(claim(tree(mirror), `${harness}-late`, now, pid, options), false, `${harness} never takes Mirror's lock`);
+  // It does not lapse as a launch reservation does.
+  const later = now + 11 * 60_000;
+  assert.deepEqual(owner(tree(mirror), later), { kind: "session", id: `mirror:${now + 1}`, pid: null });
+  const lapsed = l.add("launch-lapsed");
+  reserve(lapsed, { now });
+  assert.deepEqual(owner(tree(lapsed), later), { kind: "unlocked", stale: true });
+});
+
 test("codexPid: the nearest Codex ancestor, never a shared Codex server, null when there is none", (t) => {
   assert.equal(codexComm("/opt/homebrew/bin/codex"), true);
   assert.equal(codexComm("codex-aarch64-apple-darwin"), true);
