@@ -851,6 +851,8 @@ _ops_run() {
   print -r -- "■"$'\t'"$(strftime '%Y-%m-%d %H:%M:%S' $EPOCHSECONDS)"$'\t'"$label"$'\t'"$rc"$'\t'"$secs"$'\t'"$result"$'\t'"$outcome"$'\t'"$action"$'\t'"$project"$'\t'"$main" | node "$OPS_DIR/activity.mjs" append "$log" rotate || rc=1
   if [[ $result != viewed || $rc != 0 ]]; then
     typeset -ga _OPS_LAST; _OPS_LAST=("$label" "$rc" "$secs" "$result" "$outcome" "$(strftime '%H:%M' $EPOCHSECONDS)")
+    # WORKTREES's fzf execute shell cannot update the parent's array directly.
+    [[ -n $OPS_LAST_FILE ]] && printf '%s\0' "${_OPS_LAST[@]}" > "$OPS_LAST_FILE"
     _ops_toast "$label" "$rc" "$secs" "$result" "$outcome"
   fi
   return "$rc"
