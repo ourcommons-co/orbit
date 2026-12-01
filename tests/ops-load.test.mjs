@@ -13,7 +13,7 @@ import { DEFAULT_THRESHOLDS as T } from '../chain/headroom.mjs';
 
 import { setTimeout as delay } from 'node:timers/promises';
 import { adoptFixture } from './helpers/ops-fixture.mjs';
-import { ownedProcesses } from './helpers/owned-processes.mjs';
+import { endGroups, endPids, ownedProcesses } from './helpers/owned-processes.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -467,11 +467,18 @@ function finalReleaseFixture(t, { unreadable = false, pauseLateStart = false, pa
   let f;
   // Register before slotFixture's directory teardown. A premature-release bug
   // must not orphan the injected child just because holder.json is gone.
-  t.after(() => {
+  t.after(async () => {
     const file = join(f.dir, 'drained.json');
     if (existsSync(file)) { // safety-allow: the supervisor hook publishes drained.json whole by rename
-      const { supervisor } = JSON.parse(readFileSync(file, 'utf8'));
-      try { process.kill(-supervisor, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') throw e; }
+      const { supervisor, descendant } = JSON.parse(readFileSync(file, 'utf8'));
+      // Group EPERM can mean the leader has exited, but must not hide an owned
+      // descendant we cannot kill. Signal the recorded PIDs with strict errors
+      // before the shared helpers tolerate group reaping races and await reaping.
+      for (const pid of [supervisor, descendant]) {
+        try { process.kill(pid, 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') throw e; }
+      }
+      await endGroups([supervisor]);
+      await endPids([supervisor, descendant]);
     }
   });
   f = slotFixture(t);
@@ -558,6 +565,45 @@ if (process.argv[2] === '--slot-supervisor') {
 `);
   return { ...f, extra: { NODE_OPTIONS: `${f.env.NODE_OPTIONS || ''} --import=${JSON.stringify(preload)}` } };
 }
+
+test('finalReleaseFixture teardown tolerates an EPERM race on an already-exited supervisor', async t => {
+  for (const scenario of [
+    { name: 'exited supervisor with a live owned descendant', live: ['descendant'] },
+    { name: 'both recorded processes already exited', live: [] },
+    { name: 'live owned supervisor and descendant', live: ['supervisor', 'descendant'] },
+    { name: 'owned descendant permission failure is reported', live: ['descendant'], denied: 'descendant' },
+    { name: 'owned supervisor permission failure is reported', live: ['supervisor'], denied: 'supervisor' },
+    { name: 'unexpected group failure is reported', live: [], groupError: 'EINVAL' },
+  ]) await t.test(scenario.name, async t => {
+    const hooks = [];
+    const f = finalReleaseFixture({ after: hook => hooks.push(hook) });
+    t.after(async () => { for (const hook of hooks.slice(1)) await hook(); });
+    const supervisor = 123456789, descendant = 123456790;
+    const pids = { supervisor, descendant };
+    writeFileSync(join(f.dir, 'drained.json'), JSON.stringify(pids));
+    const live = new Set(scenario.live.map(name => pids[name]));
+    const calls = [];
+    const fail = code => { throw Object.assign(new Error(`kill ${code}`), { code }); };
+    const kill = t.mock.method(process, 'kill', (pid, signal) => {
+      calls.push([pid, signal]);
+      if (pid === -supervisor) return fail(scenario.groupError || (signal === 'SIGKILL' ? 'EPERM' : 'ESRCH'));
+      assert.ok(pid === supervisor || pid === descendant, `unexpected kill target ${pid}`);
+      if (pid === pids[scenario.denied]) return fail('EPERM');
+      if (!live.has(pid)) return fail('ESRCH');
+      if (signal === 'SIGKILL') live.delete(pid);
+      return true;
+    });
+    try {
+      if (scenario.denied || scenario.groupError) {
+        await assert.rejects(hooks[0], { code: scenario.groupError || 'EPERM' });
+      } else {
+        await assert.doesNotReject(hooks[0]);
+        assert.equal(live.size, 0, 'all recorded owned processes must be killed');
+        assert.ok(calls.some(([pid, signal]) => pid === -supervisor && signal === 'SIGKILL'));
+      }
+    } finally { kill.mock.restore(); }
+  });
+});
 
 test('load run final caller releases after a descendant appears between drained and release snapshots', { timeout: 20000 }, async t => {
   const f = finalReleaseFixture(t);
