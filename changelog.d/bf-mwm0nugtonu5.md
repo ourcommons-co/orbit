@@ -1,0 +1,1 @@
+- Scheduled Einstein now builds and checks Codex MCP overrides in the Router-selected worker home, preserving URL transports and refusing failed worker inventories before investigation. This applies on the next `orbit update`; use an unscheduled `orbit einstein run` to keep using the caller's Codex home.

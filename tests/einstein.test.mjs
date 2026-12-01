@@ -11,6 +11,8 @@ import { readPidFile } from './helpers/pid-file.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
 import { validate, resolveConfig } from '../plugin/lib/config.mjs';
+import { fixtureActivation } from './helpers/practical-router.mjs';
+import { POLICY_VERSION } from '../lib/router/profiles.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
 const orbit = resolve('bin/orbit');
@@ -119,6 +121,72 @@ test('Claude budget exhaustion and an unsafe Codex inventory are recorded', t =>
   const r = f.run(['--provider', 'codex'], { BAD_MCP: '1' }); assert.equal(r.status, 1);
   assert.equal(f.rows()[1].outcome, 'failed'); assert.match(f.rows()[1].reason, /MCP|rogue/);
   assert.ok(!f.calls().some(c => c.tool === 'codex'));
+});
+
+// Use the real unattended Router boundary; only the native provider is a stand-in.
+function routedEinstein(t, config = '') {
+  const f = fixture(t, { provider: 'codex' });
+  const { homes } = fixtureActivation(f.main, f.home, { stubs: false, deepseek: false, reflection: false });
+  const file = join(f.main, '.orbit/config.json');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), router: { mode: 'automatic', policy: POLICY_VERSION } }));
+  mkdirSync(join(f.state, 'einstein'), { recursive: true });
+  writeFileSync(join(f.state, 'einstein/schedule.json'), JSON.stringify({ cadence: 'daily' }));
+  mkdirSync(f.env.CODEX_HOME, { recursive: true });
+  writeFileSync(join(f.env.CODEX_HOME, 'config.toml'), '[mcp_servers.operator_only]\ncommand="operator-tool"\n[mcp_servers.operator_only.env]\nSETTING="value"\n');
+  writeFileSync(join(homes.openai, 'config.toml'), config);
+  const codex = join(f.root, 'bin/codex');
+  const original = readFileSync(codex, 'utf8').split('\n').slice(1).join('\n');
+  writeFileSync(codex, `#!${process.execPath}
+if (process.argv.includes('--version')) { console.log('fixture'); process.exit(0); }
+{
+  const fs = require('fs'), args = process.argv.slice(2), home = process.env.CODEX_HOME;
+  const toml = require(${JSON.stringify(resolve('node_modules/@iarna/toml'))});
+  const path = home + '/config.toml';
+  const config = fs.existsSync(path) ? toml.parse(fs.readFileSync(path, 'utf8')) : {};
+  const merge = (a, b) => { for (const [k, v] of Object.entries(b)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) merge(a[k] ??= {}, v); else a[k] = v;
+  } };
+  for (let i = 0; i < args.length; i++) if (args[i] === '-c') merge(config, toml.parse(args[++i]));
+  fs.appendFileSync(process.env.CALLS, JSON.stringify({tool: args.includes('mcp') ? 'inventory' : 'exec-config', home, config, argv: args})+'\\n');
+  for (const server of Object.values(config.mcp_servers ?? {})) {
+    if (!!server.command === !!server.url) { console.error('invalid transport'); process.exit(2); }
+  }
+  if (args.includes('mcp')) {
+    if (process.env.FAIL_WORKER_INVENTORY && home === ${JSON.stringify(homes.openai)}) { console.error('worker inventory failed'); process.exit(3); }
+    console.log(JSON.stringify(Object.entries(config.mcp_servers ?? {}).map(([name, s]) => ({ name, enabled: s.enabled !== false, transport: s }))));
+    process.exit(0);
+  }
+}
+${original}`);
+  return { ...f, worker: homes.openai };
+}
+
+for (const config of ['', '[mcp_servers.worker_only]\nurl="https://worker.invalid/mcp"\n']) {
+  test(`routed Einstein inventories the worker home (${config ? 'URL server' : 'empty config'})`, t => {
+    const f = routedEinstein(t, config), r = f.run(['--scheduled']);
+    assert.equal(r.status, 0, r.stderr);
+    const calls = f.calls().filter(c => ['inventory', 'exec-config'].includes(c.tool));
+    assert.deepEqual(calls.map(c => c.home), [f.worker, f.worker, f.worker]);
+    const effective = calls.at(-1).config.mcp_servers;
+    assert.equal(effective.operator_only, undefined, 'operator config never becomes a worker override');
+    if (config) {
+      assert.equal(effective.worker_only.enabled, false);
+      assert.equal(effective.worker_only.url, 'https://worker.invalid/mcp');
+      assert.equal(effective.worker_only.command, undefined, 'URL transport is preserved');
+    }
+    const args = calls.at(-1).argv;
+    assert.match(args[args.indexOf('-m') + 1], /^gpt-/, 'routing model survives rebuilding config');
+    assert.ok(args.includes('permissions.brainstorm.extends=":read-only"'));
+  });
+}
+
+test('routed Einstein refuses a failed worker inventory before exec', t => {
+  const f = routedEinstein(t), r = f.run(['--scheduled'], { FAIL_WORKER_INVENTORY: '1' });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(f.rows()[0].reason, /codex mcp list failed: worker inventory failed/);
+  assert.ok(f.calls().some(c => c.tool === 'inventory' && c.home === f.worker));
+  assert.ok(!f.calls().some(c => ['exec-config', 'codex'].includes(c.tool)));
+  assert.ok(!existsSync(join(f.state, 'einstein/live.lock')));
 });
 
 test('Codex time cap terminates a process that ignores SIGTERM', t => {
