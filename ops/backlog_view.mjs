@@ -869,6 +869,15 @@ const staleLine = (dir) => {
   return why ? `\n${paint('33', `⚠ not synced with ${trunkRef()}: ${why}. Inspection only: nothing is dispatched until Ops PULL brings it level.`)}` : '';
 };
 
+/** Subscriber startup errors are separate from sync and live-scan failures: dispatch still rescans. */
+const subscriberLine = (dir) => {
+  let why;
+  try { why = readFileSync(join(dir, 'subscriber.error'), 'utf8').trim(); } catch { return ''; }
+  // Keep one useful cause rather than a Node stack or a multi-line startup diagnostic.
+  why = why.split('\n').find(line => /^Error:/.test(line)) ?? why.split('\n').filter(Boolean).at(-1);
+  return `\n${paint('33', `⚠ backlog subscriber unavailable: ${flat(why) || 'subscriber exited'}. Automatic refresh stopped.`)}`;
+};
+
 /** An id the view can keep a file under (<dir>/preview.<id>): no slash, no leading dot, nothing else odd. */
 const fileId = (id) => /^[^/.\0][^/\0]*$/.test(String(id ?? ''));
 
@@ -888,7 +897,7 @@ function draw(ledger, dir, lensHow) {
   const members = lensMembers(ledger, live);
   const c = counts(members, live), width = listWidth(colsNow(dir)), pane = paneWidth(colsNow(dir)), stale = staleLine(dir);
   const errors = [holdsUnavailable(live), lanesUnavailable(live?.lanes) && `lanes: unavailable · ${lanesUnavailable(live.lanes)}`].filter(Boolean).join('; ');
-  const warning = (errors ? `\n⚠ ${errors}` : '') + (ledger.state && ledger.state !== 'fresh' ? `\n⚠ backlog ${ledger.state}; inspect source freshness with orbit backlog-state status` : '');
+  const warning = subscriberLine(dir) + (errors ? `\n⚠ ${errors}` : '') + (ledger.state && ledger.state !== 'fresh' ? `\n⚠ backlog ${ledger.state}; inspect source freshness with orbit backlog-state status` : '');
   for (const l of LENSES) {
     const t = members[l].map((e) => viewRow(e, l)).join('\n');
     publish(join(dir, `rows.${l}`), t ? `${t}\n` : '');
