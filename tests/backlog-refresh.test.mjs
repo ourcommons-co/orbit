@@ -474,3 +474,24 @@ test('on a yes it pushes the branch, opens one PR to the base branch, waits for 
   assert.match(r.stderr, /merged https:\/\/example.invalid\/pr\/7/);
   assert.equal(p.git('-C', p.main, 'branch', '--show-current'), p.config.branches.base);
 });
+
+
+test('an fzf failure at the pick is reported, not read as nothing picked', (t) => {
+  const p = project(t), fzf = join(p.base, 'fake-bin', 'fzf');
+  for (const picker of ['fzfPick', 'fzfProposals']) {
+    const argument = picker === 'fzfPick' ? '{ closable: [{ id: "T-PICK", title: "pick" }], unblockable: [] }' : '[{ key: "proposal", line: "pick", card: "detail" }]';
+    const line = picker === 'fzfPick' ? 'T-PICK\tclose\tpick' : '0\tpick';
+    for (const [status, output, want] of [[2, line, null], [130, line, []], [1, line, []], [0, '', []], [0, line, [picker === 'fzfPick' ? 'T-PICK' : 'proposal']]]) {
+      writeFileSync(fzf, `#!/bin/sh\ncat >/dev/null\nprintf '%s' '${output}'\nexit ${status}\n`);
+      chmodSync(fzf, 0o755);
+      const r = p.script(`import * as refresh from ${JSON.stringify(join(OPS, 'backlog_refresh.mjs'))}; console.log(JSON.stringify(refresh.${picker}(${argument})));`);
+      if (status === 2) {
+        assert.notEqual(r.status, 0, r.stderr);
+        assert.match(r.stderr, /fzf[^\n]*exit(?:ed| status)?[^\n]*2/i);
+      } else {
+        assert.equal(r.status, 0, r.stderr);
+        assert.deepEqual(JSON.parse(r.stdout), want);
+      }
+    }
+  }
+});

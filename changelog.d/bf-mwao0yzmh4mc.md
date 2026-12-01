@@ -1,0 +1,1 @@
+- REFRESH now rolls back interrupted applies before the commit, refreshes lockfile dependencies on same-day reruns, diagnoses deleted day worktrees and fzf failures, and gives landing hints that name the lander where configured. Both same-day reuse refusals remain; there is no opt-out for these safety fixes, and `--no` still stops at the commit.
