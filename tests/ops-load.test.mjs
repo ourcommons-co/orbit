@@ -4,12 +4,13 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadWaitNotice, parseLoadRun, checkCapacity, checkLoad, fseventsdWarning, loadHeadroom, loadPane, loadRow, main, readLoad, readProcs, salvageKill, salvagePlan, salvageText, slotHolder } from '../ops/load.mjs';
 import { readStrays, readFootprints, readStrayContainers, straysPlan } from '../ops/load_strays.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { readPs } from './helpers/probe.mjs';
+import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { DEFAULT_THRESHOLDS as T } from '../chain/headroom.mjs';
 
 import { setTimeout as delay } from 'node:timers/promises';
@@ -1096,16 +1097,16 @@ test('strays command runs in a scratch adopted project through process boundarie
   adoptFixture(dir);
   const home = join(dir, 'home'), bins = join(dir, 'bin');
   mkdirSync(home); mkdirSync(bins);
-  assert.equal(spawnSync('git', ['init', '-q', dir]).status, 0);
+  const env = { ...withoutOrbitEnv(), HOME: home, PATH: `${bins}:${dirname(process.execPath)}:/usr/bin:/bin` };
+  assert.equal(spawnExited('git', ['init', '-q', dir], { cwd: dir, env }).status, 0); hermeticGit(dir, { env });
   const script = `#!${process.execPath}\nimport { basename } from 'node:path';\nconst cmd = basename(process.argv[1]);\nif (cmd === 'ps') console.log('999999 1 0.0 2-00:00:00 node forgotten.mjs');\nelse if (cmd === 'lsof') console.log('p999999\\nn${dir}/gone');\nelse if (cmd === 'readlink') console.log(process.argv[2] === '-f' ? '${ROOT}/bin/orbit' : '${dir}/gone (deleted)');\nelse if (cmd === 'top') console.log('PID MEM CMPRS\\n999999 1G 200M');\nelse { console.error('docker missing'); process.exitCode = 1; }\n`;
   for (const cmd of ['ps', 'lsof', 'readlink', 'top', 'docker']) { const path = join(bins, cmd); writeFileSync(path, script); chmodSync(path, 0o755); }
-  const env = { ...withoutOrbitEnv(), HOME: home, PATH: `${bins}:${process.env.PATH}` };
-  const r = spawnSync(process.execPath, [join(ROOT, 'ops/load.mjs'), 'strays', '--json'], { cwd: dir, env, encoding: 'utf8' });
+  const r = spawnExited(process.execPath, [join(ROOT, 'ops/load.mjs'), 'strays', '--json'], { cwd: dir, env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const result = JSON.parse(r.stdout);
   assert.deepEqual(result.rows.map(r => [r.class, r.pid, r.age_s]), [['deleted-folder', 999999, 172800]]);
   assert.ok(result.omitted.some(r => r.class === 'containers' && /missing/.test(r.reason)));
-  const help = spawnSync(join(ROOT, 'bin/orbit'), ['load', '--help'], { cwd: dir, env, encoding: 'utf8' });
+  const help = spawnExited(join(ROOT, 'bin/orbit'), ['load', '--help'], { cwd: dir, env, encoding: 'utf8' });
   assert.equal(help.status, 0, help.stderr); assert.match(help.stdout, /orbit load strays/);
 });
 
