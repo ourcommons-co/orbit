@@ -26,7 +26,7 @@ export function triggerCleanup(main, { force = false, logFile = '', phase = 'lau
     mkdirSync(dir, { recursive: true });
     // Another launch holding this tiny transaction already supplies the trigger; never wait for it.
     try { release = acquireHeldLock(join(dir, 'stamp.lock'), { waitMs: 0 }); }
-    catch { return; }
+    catch { if (!force) return; } // A drain end bypasses a launch's short stamp transaction too.
     const stamp = join(dir, 'started');
     let started = 0;
     try { started = Number(readFileSync(stamp, 'utf8')); } catch { /* first run */ }

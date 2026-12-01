@@ -648,7 +648,7 @@ test('a drain resumes after a reboot even if the old lease pid was reused', asyn
 
 
 test('a drain starts the unattended clean-up at its start and end', async t => {
-  for (const ending of ['drained', 'STOP', 'SIGINT', 'SIGTERM', 'failure', 'no-zsh', 'disabled']) await t.test(ending, async t => {
+  for (const ending of ['drained', 'STOP', 'SIGINT', 'SIGTERM', 'failure', 'no-zsh', 'trigger-failure', 'disabled']) await t.test(ending, async t => {
     const p = drainProject(t, { tasks: [{ key: 'a' }, ...(['STOP', 'SIGINT', 'SIGTERM'].includes(ending) ? [{ key: 'b', deps: ['a'] }] : [])] });
     const bin = join(p.base, 'stub-bin'), orbit = join(bin, 'orbit');
     renameSync(orbit, `${orbit}-dispatch`);
@@ -670,6 +670,10 @@ test('a drain starts the unattended clean-up at its start and end', async t => {
     if (ending === 'no-zsh') {
       // The actual zsh spawn fails at its process boundary; no host binaries are altered.
       writeFileSync(join(bin, 'zsh'), '#!/bin/sh\necho zsh unavailable >&2\nexit 127\n'); chmodSync(join(bin, 'zsh'), 0o755);
+    }
+    if (ending === 'trigger-failure') {
+      const cache = join(p.env.HOME, '.cache', 'orbit'); mkdirSync(cache, { recursive: true });
+      writeFileSync(join(cache, 'wt-clean'), 'not a directory');
     }
     if (ending === 'disabled') {
       const file = join(p.main, '.orbit', 'config.json');
@@ -696,10 +700,10 @@ test('a drain starts the unattended clean-up at its start and end', async t => {
     const out = report(r);
     assert.equal(out.ended_by, ['SIGINT', 'SIGTERM'].includes(ending) ? 'signal' : ending === 'STOP' ? 'stop' : 'drained');
     assert.deepEqual(p.json('report.json'), out, 'clean-up never rewrites the report');
-    if (['failure', 'no-zsh'].includes(ending)) {
+    if (['failure', 'no-zsh', 'trigger-failure'].includes(ending)) {
       await p.until(() => p.log('cleanup-failed').length === 2, 'both detached failures logged');
       assert.deepEqual(p.log('cleanup-failed').map(e => e.phase).sort(), ['end', 'start']);
-      assert.ok(p.log('cleanup-failed').every(e => /7|127/.test(e.detail)));
+      assert.ok(p.log('cleanup-failed').every(e => (ending === 'trigger-failure' ? /ENOTDIR|EEXIST/ : /7|127/).test(e.detail)));
     } else if (ending === 'disabled') {
       assert.equal(existsSync(calls), false);
       assert.equal(existsSync(join(p.env.HOME, '.cache', 'orbit', 'wt-clean')), false);

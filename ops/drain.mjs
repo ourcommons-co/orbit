@@ -1274,6 +1274,7 @@ export async function main(argv, env = process.env, deps = {}) {
   if (interrupted) return refuse('interrupted during startup');
   if (!first.scope) return refuse(`no task ${args.initiative} in the backlog or its archive`);
   if (first.scope.missing.length) return refuse(`${args.initiative}'s delivery map names ${first.scope.missing.join(', ')}, in neither the backlog folder nor its archive: fix the initiative's file first`);
+  mkdirSync(dir, { recursive: true }); // A synchronous trigger failure needs its log before the drain's notes exist.
   triggerCleanup(main_, { env: childEnv, logFile: join(dir, 'log.jsonl'), phase: 'start' });
   if ((args.socratesReview || env.ORBIT_DRAIN_SOCRATES_GATE === '1') && !args.skipSocrates) {
     const byId = new Map(first.ledger.rows.map((r) => [r.id, r]));

@@ -2172,6 +2172,10 @@ test('parallel launches share a stamp only within their repository and a failed 
   const stamp = join(env.HOME, '.cache', 'orbit', 'wt-clean', key, 'started');
   writeFileSync(stamp, '0');
   triggerCleanup(a.main, { env }); await until(3);
+  const held = join(env.HOME, '.cache', 'orbit', 'wt-clean', key, 'stamp.lock');
+  mkdirSync(held); writeFileSync(join(held, 'holder.json'), JSON.stringify({ pid: process.pid, token: 'fixture', at: Date.now() }));
+  triggerCleanup(a.main, { force: true, env }); await until(4);
+  rmSync(held, { recursive: true });
   // git still works, but nohup cannot be found: the helper reports the failed process boundary and returns.
   const bin = join(a.base, 'git-only'); mkdirSync(bin);
   writeFileSync(join(bin, 'git'), '#!/bin/sh\nexec /usr/bin/git "$@"\n'); chmodSync(join(bin, 'git'), 0o755);
@@ -2180,7 +2184,7 @@ test('parallel launches share a stamp only within their repository and a failed 
   for (let i = 0; i < 400 && !existsSync(failureLog); i++) await new Promise(resolve => setTimeout(resolve, 25));
   const failure = JSON.parse(readFileSync(failureLog, 'utf8'));
   assert.equal(failure.event, 'cleanup-failed'); assert.match(failure.detail, /nohup.*ENOENT/);
-  assert.equal(rows().length, 3, 'failed startup ran no sweep');
+  assert.equal(rows().length, 4, 'failed startup ran no sweep');
   writeFileSync(join(bin, 'nohup'), '#!/bin/sh\nexec /usr/bin/nohup "$@"\n'); chmodSync(join(bin, 'nohup'), 0o755);
   triggerCleanup(a.main, { force: true, env: { ...env, PATH: bin }, logFile: failureLog });
   let failures = [];
