@@ -47,6 +47,63 @@ test('T01: routing happens only after the handout checks; a recorded assignment 
   assert.deepEqual(codes(operator.reasons), ['task-not-open', 'task-owner']);
 });
 
+test('D5 fresh routing cannot reclaim an in-progress task', t => {
+  const root = makeProject(), home = join(root, 'home');
+  mkdirSync(home);
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const req = request({ task: task({ status: 'IN_PROGRESS' }) });
+  const own = { task: req.task.id, holder: req.caller.session };
+  const binding = { ...OPUS, effort: null };
+  const decide = (request, holds, extra = {}) => JSON.parse(execFileSync(process.execPath,
+    ['--input-type=module', '-e', `
+      import { readFileSync } from 'node:fs';
+      import { route } from ${JSON.stringify(new URL('../lib/router/controller.mjs', import.meta.url).href)};
+      import { handOut } from ${JSON.stringify(new URL('../ops/hand_out.mjs', import.meta.url).href)};
+      const { request, context } = JSON.parse(readFileSync(0, 'utf8'));
+      let calls = 0;
+      context.predictor = configs => { calls++; return configs[0]; };
+      const decision = route(request, context);
+      console.log(JSON.stringify({ decision, calls, handout: handOut(request.task) }));
+    `], { cwd: root, env: hermeticEnv({ HOME: home }), encoding: 'utf8',
+      input: JSON.stringify({ request, context: ctx({ holds, qualifications: [qual(OPUS), qual(SOL)], incumbents: [OPUS, SOL], ...extra }) }) }));
+  for (const [name, request, holds] of [
+    ['fresh request', req, []],
+    ['binding alone', { ...req, binding }, []],
+    ['another task', req, [{ ...own, task: 'EN-OTHER00001' }]],
+    ['another caller', req, [{ ...own, holder: 'session-b' }]],
+    ['missing identity', { ...req, caller: { authorized: true } }, [{ task: req.task.id }]],
+    ['empty identity', { ...req, caller: { authorized: true, session: '' } }, [{ ...own, holder: '' }]],
+    ['unauthorized caller', { ...req, caller: { ...req.caller, authorized: false } }, [own]],
+    ['unread holds', { ...req, binding }, null],
+  ]) {
+    const { decision, calls, handout } = decide(request, holds);
+    assert.equal(handout.free, false, name);
+    assert.ok(codes(handout.reasons).includes('in_progress'), name);
+    assert.equal(decision.outcome, 'refused', name);
+    assert.equal(decision.stage, 'handout', name);
+    assert.ok(codes(decision.reasons).includes('task-in-progress'), name);
+    assert.equal(decision.eligible, null, name);
+    assert.equal(decision.choice, null, name);
+    assert.equal(decision.predictor.called, false, name);
+    assert.equal(calls, 0, name);
+  }
+  const continued = decide({ ...req, binding }, [own]);
+  assert.equal(continued.decision.outcome, 'reused');
+  assert.deepEqual(continued.decision.choice, binding);
+  assert.equal(continued.calls, 0);
+  assert.equal(decide(req, [own]).decision.outcome, 'selected', 'verified ownership permits routing');
+  const stale = decide({ ...req, binding }, [own], { availability: { claude: 'exhausted', codex: 'available' } });
+  assert.equal(stale.decision.outcome, 'held', 'ownership does not bypass binding eligibility');
+  assert.equal(stale.calls, 0);
+  const competed = decide({ ...req, binding }, [own, { ...own, holder: 'session-b' }]);
+  assert.deepEqual(codes(competed.decision.reasons), ['competing-work']);
+  assert.equal(competed.calls, 0);
+  const fresh = decide(request(), []);
+  assert.equal(fresh.handout.free, true);
+  assert.equal(fresh.decision.outcome, 'selected');
+  assert.equal(fresh.calls, 1, 'a free TODO reaches prediction');
+});
+
 test('handout distinguishes the launcher and a competitor and still exempts the matching caller session', () => {
   const req = request();
   const holds = [
