@@ -952,7 +952,7 @@ test('taskless BATCH replaces unavailable input, records its parent and uses a d
   const f = practicalFixture(t), decision = join(f.root, 'decision.json'), launch = join(f.root, 'launch.json');
   writeFileSync(decision, JSON.stringify({ outcome: 'unavailable', choice: null, reasons: [] }));
   let output = '';
-  assert.equal(launchSite(['claude', f.root, '--site', 'batch', '--run', 'batch:unit-2', '--decision', decision,
+  assert.equal(launchSite(['claude', f.root, '--model', profileById('opus-high').model, '--effort', 'high', '--site', 'batch', '--run', 'batch:unit-2', '--decision', decision,
     '--assignment-file', join(f.root, 'assignment.json'), '--launch-file', launch],
     { env: f.env, out: text => { output += text; }, err: () => {} }), 0);
   assert.match(output, /ORBIT_ROUTER_PARENT=/);
