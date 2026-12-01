@@ -183,6 +183,13 @@ export function pruneMintReceipts(main, { env = process.env, now = Date.now(), m
   return { pruned };
 }
 
+// Mint subprocesses are workers, not interactive PM sessions. Keep the parent's role intact.
+function mintWorkerEnv(env) {
+  const childEnv = { ...env };
+  delete childEnv.ORBIT_SESSION_ROLE;
+  return childEnv;
+}
+
 /** Run a child command with hard wall-clock timeout and process-group teardown (SIGTERM -> 2s -> SIGKILL). */
 export async function runBounded(command, args, { cwd, env = process.env, timeoutMs = DEFAULT_TIMEOUT_MS, logFile = null } = {}) {
   return new Promise((resolveRun) => {
@@ -397,7 +404,7 @@ export async function runMonitor(jobFile, { runWorker = null } = {}) {
         budgetUsd: job.budgetUsd ?? DEFAULT_BUDGET_USD, profile: job.profile ?? null,
       });
       const res = await runBounded(inv.command, inv.args, {
-        cwd: inv.cwd, timeoutMs: job.timeoutMs ?? DEFAULT_TIMEOUT_MS, logFile: job.logFile,
+        cwd: inv.cwd, env: mintWorkerEnv(process.env), timeoutMs: job.timeoutMs ?? DEFAULT_TIMEOUT_MS, logFile: job.logFile,
       });
       if (res.timedOut) throw new Error(`mint worker timed out after ${Math.round((job.timeoutMs ?? DEFAULT_TIMEOUT_MS) / 1000)}s`);
       if (res.error) throw res.error;
@@ -518,7 +525,7 @@ export function startMintJob({
     let child;
     try {
       child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--monitor', jobFile], {
-        cwd: main, env, detached: true, stdio: ['ignore', fd, fd],
+        cwd: main, env: mintWorkerEnv(env), detached: true, stdio: ['ignore', fd, fd],
       });
     } finally { closeSync(fd); }
     job.pid = child.pid;
