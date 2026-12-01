@@ -272,14 +272,16 @@ test('custom backlog briefs and bugfix dispatch retain the baseline apart from m
     assert.equal(fixture.texts[name].split(holdWarning).length - 1, 1, `${name}: one hold warning`);
     fixture.texts[name] = fixture.texts[name].replace(holdWarning, '');
   }
+  // EN-MW1GTT08VOEV changes both Seedling defaults to adaptive intake; its renderer/checker tests pin
+  // the new contracts. Update only their snapshots; dispatch, resume and handover bytes stay pinned.
   const actual = digestBriefs(legacyRoleGuidance(fixture));
   // EN-MV8S57WOV4AV compacts generated program Entry facts to keep the MCP pointer within the
   // unchanged prompt budget. Pin the new program bytes; every other brief keeps its prior digest.
   assert.deepEqual(actual, {
     handover: '1279c3310f1be8993aa8be6997d0e279149936e5f71d80722924a615bdf848c7',
     resume: 'cf0c2e55294262495d5982bb09cf9d9855f0753f5d9e43680bc9f18f29d64bf0',
-    brainstorm: '2aafdb1b9832c5b18531c87e7b5d172d3e71c0978b83364f1d84bbdcb762ecb6',
-    noWorktree: '05a5bfe4d6458740f38bbf36fd99d4e524ebbce95d3ba9a1fc008c0551bdbce8',
+    brainstorm: '24c19a67768a67e7aae0da3a94cbac1d86d7439dcc3da0e468f7f66501130c1d',
+    noWorktree: '62e32b8fcfda618b2b5264df95ade83b720727188d6e799ab115456bc16623d7',
     dispatchClaude: '01fd1bf9175efe70627449638fa2e5c13f0802a74f71783cdfd8701d406ace6f',
     dispatchCodex: 'b976c107e98ff2d409b0d60091a7158a68e84eea9259994920bb3608df371401',
   });
@@ -289,5 +291,6 @@ test('built-in brainstorm without a backlog worktree retains its pre-pointer bas
   // NF-MV64MQQ8N2H1: the Socrates section asks through the socrates MCP server's review tool.
   // EN-MW2WV8AY6IYA: the Sandbox section names the github_read MCP server's tools.
   // EN-MW2WV8NHSRBN: Claude writes the note with Write or Edit, and "No edits" says "No code edits".
-  assert.equal(digestBriefs(legacyRoleGuidance(await templateBriefs(t, true))).noWorktree, '869b75d51a1518f4843f2d23112dee2a719cc6b9f4d5bc1fbdfa77aad66868b2');
+  // EN-MW1GTT08VOEV intentionally replaces investigation-first guidance with adaptive intake.
+  assert.equal(digestBriefs(legacyRoleGuidance(await templateBriefs(t, true))).noWorktree, '1927ddf2f1540981ac5f0ccc689368d8677825ad469b6b59a78884bd616eba39');
 });
