@@ -364,16 +364,22 @@ test('R1: when c reports back after b, the last plans hold c alone and the launc
 
 const REF_CONTENTION = "error: cannot lock ref 'refs/remotes/origin/staging': is at aaaaaaa but expected bbbbbbb";
 
-test('initial fetch contention preserves the drain landing verdict', async (t) => {
+test('initial fetch contention preserves held-worker progress under delayed report back', async (t) => {
   const p = drainProject(t, { tasks: TASKS });
   p.failInitialFetch(REF_CONTENTION);
-  p.plan({ a: [{ hold: 'release-a', final: 'scripted worker landed' }], c: [{ hold: 'release-c' }] });
+  p.plan({ a: [{ hold: 'release-a', final: 'scripted worker landed' }], b: [{ reportHold: 'report-b' }], c: [{ hold: 'release-c' }] });
   const { done } = p.start(['--budget-usd', '500'], { ORBIT_DRAIN_SHADOW_PLAN: '1' });
   await p.until(() => ['a', 'c'].every(k => p.attempts().some(a => a.task === p.ids[k] && a.outcome === 'live')), 'both held workers');
   assert.equal(existsSync(join(p.worktree('a'), `work-${p.ids.a.toLowerCase()}.txt`)), false, 'the scripted hold is respected');
   p.put('release-a');
   const a = await p.reported('a');
   assert.equal(readFileSync(join(a.run_dir, 'final.md'), 'utf8').trim(), 'scripted worker landed');
+  const b = await p.until(() => p.attempts().find(a => a.task === p.ids.b && a.outcome === 'live'), 'b to start');
+  await p.until(() => existsSync(join(b.run_dir, 'awaiting-report')), 'b to finish work before its delayed report');
+  assert.equal(existsSync(join(b.run_dir, 'exit.json')), false, 'b has not reported its exit');
+  // Let drain look again while c is held and b has landed but has not reported back.
+  await p.ticks(2);
+  p.put('report-b');
   await p.reported('b');
   p.put('release-c');
   const r = await done;
@@ -384,6 +390,9 @@ test('initial fetch contention preserves the drain landing verdict', async (t) =
   for (const k of ['a', 'b', 'c']) {
     assert.equal(readFileSync(join(p.worktree(k), `work-${p.ids[k].toLowerCase()}.txt`), 'utf8').trim().split('\n').length, 1, `${k} runs once`);
   }
+  assert.equal(p.calls('fetch-injector').length, 4, 'only the four initial fetch attempts enter the injector');
+  const unrelated = p.calls('fetch-injector').filter(c => c.args[0] !== '-C' || c.args[1] !== p.main || c.args[2] !== 'fetch');
+  assert.equal(unrelated.length, 0, `initial-fetch injection must not trampoline unrelated Git work during delayed report back: ${JSON.stringify(unrelated.slice(0, 3))}`);
   const s = p.json('drain.json').projected_plans;
   assert.equal(s.error, undefined);
   assert.deepEqual(s.baseline.order, [p.ids.c]);
