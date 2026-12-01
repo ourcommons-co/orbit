@@ -1,4 +1,5 @@
 {
+  "tests/fixtures/aristotle-player.mjs": "tests/aristotle-player-leak.test.mjs",
   "tests/helpers/sibling-producer-pty.py": "tests/ops-ui.test.mjs",
   "lib/backlog-land.mjs": "tests/mint-land.test.mjs",
   "ops/mint_land.mjs": "tests/mint-land.test.mjs",
