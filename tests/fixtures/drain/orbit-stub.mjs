@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { appendLaunch, launchRecord } from '../../../lib/router/launch-log.mjs';
 import { ensureTaskPlan } from '../../../lib/durable-plan-dispatch.mjs';
 import { spawnExited } from '../../helpers/child-status.mjs';
@@ -54,15 +55,22 @@ const continued = existsSync(dir);
 record({ cmd: 'dispatch', task, provider, ...(profile ? { profile } : {}), dispatch: n, continued, drain: process.env.ORBIT_DRAIN_ID ?? null, note: note ? readFileSync(note, 'utf8') : null });
 if (step.refuse) { consumeStep(); for (const l of step.stderr ?? []) console.error(l); console.error(`${task} not dispatched: ${step.refuse}`); process.exit(1); }
 
-const git = (...a) => {
-  const r = spawnExited('git', a, { encoding: 'utf8' });
+const git = async (...a) => {
+  let r;
+  // Initial fetches share origin/<base> with landing workers. Retry ref contention here, before a refusal can
+  // become reported()'s landing verdict; other errors still refuse immediately with their original stderr.
+  for (let i = 0; i < 20; i++) {
+    r = spawnExited('git', a, { encoding: 'utf8' });
+    if (r.status === 0 || a[2] !== 'fetch' || !r.stderr.includes('cannot lock ref') || i === 19) break;
+    await sleep(50);
+  }
   if (r.status !== 0) { console.error(`orbit stub: git ${a.join(' ')}: ${r.stderr}`); process.exit(1); }
   return r.stdout.trim();
 };
 const trunk = json(join(main, '.orbit', 'config.json'), {}).branches.base;
 if (!continued) {
-  git('-C', main, 'fetch', '-q', 'origin', trunk);
-  git('-C', main, 'worktree', 'add', '-q', dir, '-b', branch, `origin/${trunk}`);
+  await git('-C', main, 'fetch', '-q', 'origin', trunk);
+  await git('-C', main, 'worktree', 'add', '-q', dir, '-b', branch, `origin/${trunk}`);
 }
 if (process.env.ORBIT_DRAIN_PLAN) ensureTaskPlan({ cwd: dir, home: process.env.HOME, task, input: json(process.env.ORBIT_DRAIN_PLAN) });
 // Incidental setup failures (for example a shared fetch ref lock) refuse the launch without consuming its worker

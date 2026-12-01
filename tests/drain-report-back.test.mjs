@@ -203,12 +203,8 @@ test('a second run replaces the first run\'s status, never appends; history keep
 test('a pre-launch Git failure does not consume the worker report configured by the fixture', async (t) => {
   const p = drainProject(t, { tasks: [{ key: 'broken' }] });
   p.plan({ broken: [{ record: '{ not json' }] });
-  const git = spawnExited('sh', ['-c', 'command -v git'], { env: p.env, encoding: 'utf8' }).stdout.trim();
-  const shim = join(p.base, 'stub-bin', 'git');
-  // Force the dispatch stub's initial fetch to fail once, as a shared ref lock can do.
-  // Drain retries this refusal; it must still launch the configured first worker step.
-  writeFileSync(shim, `#!/bin/sh\nif [ -n "$ORBIT_DRAIN_PLAN" ] && [ "$1" = -C ] && [ "$3" = fetch ] && [ ! -f "$DRAIN_STUB/fetch-failed" ]; then\n  touch "$DRAIN_STUB/fetch-failed"\n  echo 'fixture: initial fetch refused' >&2\n  exit 1\nfi\nexec ${JSON.stringify(git)} "$@"\n`);
-  chmodSync(shim, 0o755);
+  // A non-contention refusal must still preserve the configured malformed worker report for drain's retry.
+  p.failInitialFetch('fixture: initial fetch refused');
   const r = await p.drain(['--json']);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(p.attempts().map(a => a.outcome), ['refused', 'landed']);
