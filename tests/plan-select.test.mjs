@@ -3,7 +3,7 @@
 // hand-built corpus, then `orbit drain` and the replay script as child processes over a scratch project.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RETRY_1, RETRY_2_OTHER_FAMILY, ROLLOUTS, buildPhi, observationsOf, otherFamilyRoute, routeOf, seedFrom, selectPlans, simulate } from '../ops/plan_select.mjs';
@@ -360,6 +360,51 @@ test('R1: when c reports back after b, the last plans hold c alone and the launc
   assert.equal(s.error, undefined);
   assert.deepEqual(s.baseline.order, [p.ids.c]);
   assert.deepEqual(launched(p), ['a', 'c', 'b']);
+});
+
+const REF_CONTENTION = "error: cannot lock ref 'refs/remotes/origin/staging': is at aaaaaaa but expected bbbbbbb";
+
+test('initial fetch contention preserves the drain landing verdict', async (t) => {
+  const p = drainProject(t, { tasks: TASKS });
+  p.failInitialFetch(REF_CONTENTION);
+  p.plan({ a: [{ hold: 'release-a', final: 'scripted worker landed' }], c: [{ hold: 'release-c' }] });
+  const { done } = p.start(['--budget-usd', '500'], { ORBIT_DRAIN_SHADOW_PLAN: '1' });
+  await p.until(() => ['a', 'c'].every(k => p.attempts().some(a => a.task === p.ids[k] && a.outcome === 'live')), 'both held workers');
+  assert.equal(existsSync(join(p.worktree('a'), `work-${p.ids.a.toLowerCase()}.txt`)), false, 'the scripted hold is respected');
+  p.put('release-a');
+  const a = await p.reported('a');
+  assert.equal(readFileSync(join(a.run_dir, 'final.md'), 'utf8').trim(), 'scripted worker landed');
+  await p.reported('b');
+  p.put('release-c');
+  const r = await done;
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(launched(p), ['a', 'c', 'b']);
+  assert.deepEqual(p.attempts().map(a => a.outcome), ['landed', 'landed', 'landed']);
+  assert.equal(p.calls('initial-fetch').length, 4, 'one retry plus one fetch per task');
+  for (const k of ['a', 'b', 'c']) {
+    assert.equal(readFileSync(join(p.worktree(k), `work-${p.ids[k].toLowerCase()}.txt`), 'utf8').trim().split('\n').length, 1, `${k} runs once`);
+  }
+  const s = p.json('drain.json').projected_plans;
+  assert.equal(s.error, undefined);
+  assert.deepEqual(s.baseline.order, [p.ids.c]);
+});
+
+test('a permanent initial fetch failure reports its original refusal promptly', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  const error = 'fatal: fixture origin does not appear to be a git repository';
+  p.failInitialFetch(error, null);
+  const { done } = p.start();
+  await assert.rejects(p.reported('a'), /reported back as refused, not landed: .*fatal: fixture origin does not appear to be a git repository/);
+  const r = await done;
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(p.calls('initial-fetch').length, 3, 'one fetch per refused dispatch, without internal retries');
+  assert.equal(p.attempts().length, 3);
+  for (const a of p.attempts()) {
+    assert.equal(a.outcome, 'refused');
+    assert.ok(a.detail.includes(error), a.detail);
+    assert.equal(a.run_dir, null);
+  }
+  assert.equal(existsSync(p.worktree('a')), false);
 });
 
 test('the fixture reports a run that ended without landing, where a test waits for it to land', async (t) => {

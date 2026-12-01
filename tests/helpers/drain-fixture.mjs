@@ -13,6 +13,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { create, setStatus } from '../../ops/backlog_cli.mjs';
 import { project } from './backlog-fixture.mjs';
 import { testOwner } from './test-owner.mjs';
+import { spawnExited } from './child-status.mjs';
 import { makeReady } from '../fixtures/drain/ready-task.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
@@ -92,6 +93,33 @@ export function drainProject(t, { tasks = [], grant = true, missing = [], worker
     endLog: join(p.main, '.orbit', 'project-map', 'drain-end.log'),
     /** What each dispatch of a task does, by task key: { a: [<first dispatch>, <second>] } (orbit-stub.mjs). */
     plan: (steps) => writeFileSync(join(p.base, 'plan.json'), JSON.stringify(Object.fromEntries(Object.entries(steps).map(([k, v]) => [ids[k] ?? k, v])))),
+    /** Fail only dispatch's initial fetch, deterministically; null times keeps failing. Calls remain inspectable. */
+    failInitialFetch(error, times = 1) {
+      const git = spawnExited('sh', ['-c', 'command -v git'], { env, encoding: 'utf8' }).stdout.trim();
+      const shim = join(bin, 'git');
+      writeFileSync(shim, `#!${process.execPath}
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+const args = process.argv.slice(2), base = process.env.DRAIN_STUB;
+if (process.env.ORBIT_DRAIN_PLAN && args[0] === '-C' && args[1] === ${JSON.stringify(p.main)} && args[2] === 'fetch') {
+  const file = base + '/initial-fetch-count';
+  let previous = 0;
+  try { previous = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  if (!Number.isSafeInteger(previous) || previous < 0) throw new Error('invalid initial-fetch counter');
+  const n = previous + 1;
+  writeFileSync(file, String(n));
+  appendFileSync(base + '/calls.jsonl', JSON.stringify({ cmd: 'initial-fetch', n }) + String.fromCharCode(10));
+  if (${JSON.stringify(times)} === null || n <= ${JSON.stringify(times)}) {
+    console.error(${JSON.stringify(error)});
+    process.exit(1);
+  }
+}
+const r = spawnSync(${JSON.stringify(git)}, args, { stdio: 'inherit' });
+if (r.error) throw r.error;
+process.exit(r.status ?? 1);
+`);
+      chmodSync(shim, 0o755);
+    },
     /** Create a file under the scratch folder: the release a held agent waits for, load.json, gh-fail. */
     put: (name, text = '') => writeFileSync(join(p.base, name), text),
     calls: (cmd = 'dispatch') => lines(join(p.base, 'calls.jsonl')).filter((c) => c.cmd === cmd),
