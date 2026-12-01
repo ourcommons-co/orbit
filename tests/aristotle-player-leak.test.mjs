@@ -74,7 +74,8 @@ test('a held player rejects a reused owner PID', async t => {
     env: hermeticEnv({ TEST_ARISTOTLE_PLAYER_OWNER: JSON.stringify(owner) }), detached: true, stdio: 'ignore',
   });
   track(child.pid);
-  await until(() => exited(child.pid), 3000, 'held player accepted a reused owner PID');
+  // A ps probe can see a zombie before Node delivers the child's exit event and records its status.
+  await until(() => child.exitCode !== null || child.signalCode !== null, 3000, 'held player accepted a reused owner PID');
   assert.equal(child.signalCode, null);
   assert.equal(child.exitCode, 0);
 });
@@ -90,7 +91,7 @@ test('an unreadable owner probe still bounds the held player lifetime', async t 
   track(child.pid);
   const start = performance.now();
   await until(() => readParsed(log, jsonLines), 3000, 'held player never started with unreadable ps');
-  await until(() => exited(child.pid), Math.max(1, 10_000 - (performance.now() - start)), 'held player survived its independent deadline');
+  await until(() => child.exitCode !== null || child.signalCode !== null, Math.max(1, 10_000 - (performance.now() - start)), 'held player survived its independent deadline');
   assert.equal(child.signalCode, null);
   assert.equal(child.exitCode, 0);
 });

@@ -1,7 +1,7 @@
 ---
 id: T-MW01MN0WF7C3
 title: Check the links inside task files, resolving a task by id wherever its file lives
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2
@@ -13,12 +13,14 @@ origin: { by: operator }
 kind: feature
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`taskPath(id, root)` in ops/backlog_cli.mjs returns the task's current path (backlog/<file> if it exists, else backlog/archive/<file>, else null). One shared link resolver, used by tests/operator-docs.test.mjs, applies existing-target precedence (a link that resolves as written is taken as written), then the legacy fallbacks: `backlog/<id>.md` and `backlog/archive/<id>.md` to whichever exists, and `../docs/...` written in a task file that later moved to archive/ as if written from backlog/; it validates anchors on the resolved target; a link to an id that exists in neither folder is reported with the file and link text."
     check:
       command: "test -f tests/backlog-links.test.mjs && node --test tests/backlog-links.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "The docs link check also covers links inside backlog/*.md and backlog/archive/*.md; the links that today dangle only because their task file moved to archive/ resolve under the fallback; tests cover reopening a task that sits in archive/ (the one move left), both relative-link forms found in the archive today (`../docs/` and `../../docs/`), and a missing id. The test 'task files have valid local Markdown targets and anchors' in tests/operator-docs.test.mjs proves it."
     check:
@@ -26,6 +28,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: docs-updated
     text: "Tests that hardcode backlog/archive/ paths (tests/operator-docs.test.mjs, tests/voyager-design.test.mjs) use taskPath, and backlog/README.md says this check defines validity for CI only: a reader's Markdown renderer follows no fallback; a task file stays where it is when it closes, so a link to `backlog/<id>.md` needs no repoint on close, and only the frozen archive's own older links rely on the fallback."
     check:
@@ -54,6 +57,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22f94-e647-7512-be0a-a75c2e836496, usage: { input: 73014, cache_read: 970880, output: 7306 }, context_pct: 16.3 }
 ---
 
 ## Review note (2026-11-27, checked at 8d7d78b2)
@@ -105,3 +109,11 @@ useful after a no-move design (T-MW030MP5QK0K) because the historical archive ke
 ## Clean-slate reconciliation (2026-11-30)
 
 The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. The project-map review item AC4 is retired with the map; link validation and frozen-archive resolution remain wanted.
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): Point eight citations to removed research files at their immutable pre-retirement Git revision. Why: the expanded link check exposes genuine missing targets and the citations should retain their original evidence without reviving a retired subsystem. Alternatives: restore the retired research tree (rejected: reverses the clean slate); exempt these missing targets from CI (rejected: hides broken links and weakens the missing-target contract).
+
+Agent decision (2026-12-01, yolo): Repair the held-player test exit-status race in this pull request. Why: CI proved a process probe can report a zombie before Node records its exit code, and required CI must pass to land this task. Alternatives: rerun unchanged CI (rejected: leaves the observed ordering defect intact); weaken or skip the assertion (rejected: loses the successful-exit contract).
+
+Agent decision (2026-12-01, yolo): Validate Voyager against the stable idea-note handoff instead of requiring retired Superpowers wording in current operator docs. Why: the adaptive Seedling change on main removed that prose while retaining the interface the design reuses. Alternatives: restore the old operator-doc wording (rejected: contradicts the new intake behavior); rerun unchanged CI (rejected: the prose mismatch is deterministic).

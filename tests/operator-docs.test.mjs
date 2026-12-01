@@ -3,11 +3,13 @@
 // unpinned from CI prose assertions so documentation remains lightweight for a single operator.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+
+import { taskPath, TASK_FILE } from '../ops/backlog_cli.mjs';
+import { localMarkdownErrors } from './helpers/task-links.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const slug = s => s.toLowerCase().replace(/[`*_~]/g, '').replace(/[^a-z0-9 -]/g, '').trim().replace(/ /g, '-');
 
 /** README plus top-level operator guides in docs/*.md (excluding docs/research/** & docs/superpowers/**). */
 function topLevelDocs() {
@@ -19,27 +21,17 @@ function topLevelDocs() {
 }
 
 test('top-level operator docs have valid local Markdown links and anchors', () => {
-  for (const file of topLevelDocs()) {
-    const abs = join(ROOT, file);
-    const text = readFileSync(abs, 'utf8').replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '');
-    for (const m of text.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
-      if (/^(?:https?:|mailto:)/.test(m[1])) continue;
-      const [relPath, anchor] = m[1].split('#');
-      let target = relPath ? resolve(dirname(abs), relPath) : abs;
-      const archived = target.replace(/([/\\]backlog)([/\\][a-z]+-[a-z0-9]{12}\.md)$/, '$1/archive$2');
-      if (!existsSync(target) && archived !== target && existsSync(archived)) target = archived;
-      assert.ok(existsSync(target), `${file}: broken local link ${m[1]}`);
-      if (statSync(target).isDirectory()) {
-        assert.ok(!anchor, `${file}: directory link cannot carry anchor ${m[1]}`);
-        continue;
-      }
-      if (anchor) {
-        const content = readFileSync(target, 'utf8');
-        const headings = [...content.matchAll(/^#+ (.+)$/gm)].map(h => slug(h[1]));
-        assert.ok(headings.includes(anchor), `${file}: missing heading anchor ${m[1]}`);
-      }
-    }
-  }
+  const errors = topLevelDocs().flatMap(file => localMarkdownErrors(file, ROOT));
+  assert.deepEqual(errors, []);
+});
+
+test('task files have valid local Markdown targets and anchors', () => {
+  const files = ['backlog', 'backlog/archive'].flatMap(dir =>
+    readdirSync(join(ROOT, dir)).filter(name => TASK_FILE.test(name))
+      .map(name => join(dir, name)));
+  for (const file of files) assert.ok(taskPath(basename(file, '.md'), ROOT), `cannot find task ${file}`);
+  const errors = files.flatMap(file => localMarkdownErrors(file, ROOT));
+  assert.deepEqual(errors, []);
 });
 
 test('bin/orbit subcommand dispatch targets exist on disk', () => {
