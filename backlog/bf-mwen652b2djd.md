@@ -118,4 +118,24 @@ rename failure while leaving the original intact. The generality scan passes
 Sibling search: Aristotle and Einstein use topicSlug; MINT, PM MINT, mint landing,
 and seedling ownership use slugOf. They share the corrected builder without caller
 edits; their affected tests are included in local validation. No separate sibling
-fix was identified. The invariant is retained in the regression tests.
+runtime fix was identified. The invariant is retained in the regression tests.
+
+Found work BF-MX3XMFF8OBRV: Repair the PTY cleanup failure stub for the
+deadline-aware snapshot signature. The affected run and an isolated reproduction
+both fail because the pre-existing no-argument stub rejects snapshot's deadline
+keyword before reaching its intended controlled failure. The parent has the same
+stub and helper signature. The one-line fixture repair is included to unblock
+local validation, with its own regression and conditional task closure.
+
+Agent decision (2026-12-01, yolo): include the one-line PTY failure-stub compatibility repair with its found-work task in this pull request. Why: it is a reproduced baseline blocker of the required affected validation and preserves the intended safety assertions. Alternatives: change the cleanup helper (rejected: its deadline contract is correct); leave the validation failure for another pull request (rejected: prevents a clean local verification and costs another CI cycle).
+
+Final affected validation: all 45 selected files ran (1697 tests, 1693 passed,
+four failures before the fixture repair). The repaired PTY file passes 5/5. The
+other three failures are the existing inherited ORBIT_STATE_DIR leak tracked by
+T-MX37KFS29K3J and BF-MX35OZ2AC5XX: both PM files pass 8/8 unchanged under
+tests/helpers/hermetic-env.mjs. A separate temporary-state reproduction confirms
+the same three failures without touching the launcher's state. No additional
+defect was minted for that known issue. The complete Ops UI file passed. Final
+backlog lint and generality scan after the found-task closure pass 80/80.
+
+Agent decision (2026-12-01, yolo): validate the known PM fixture failures through the repository's hermeticEnv wrapper and reuse their existing tasks. Why: a controlled inherited-state reproduction confirms fixture leakage and both files pass unchanged with clean state. Alternatives: repair PM isolation in this pull request (rejected: already tracked and outside the slug fix); rerun against the live launch state (rejected: the fixtures can read and write it).
