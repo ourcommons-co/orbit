@@ -1,0 +1,410 @@
+{
+  "argv": [
+    "--server",
+    "/tmp/orbit-native-lsp/bin/tsc7-lsp",
+    "--root",
+    "/tmp/orbit-native-lsp/vscode",
+    "--open",
+    "src/vs/workbench/workbench.desktop.main.ts",
+    "--open",
+    "src/vs/workbench/services/editor/common/editorService.ts",
+    "--open",
+    "src/vs/platform/instantiation/common/instantiation.ts",
+    "--hover",
+    "src/vs/workbench/services/editor/common/editorService.ts:17:31",
+    "--refs",
+    "src/vs/platform/instantiation/common/instantiation.ts:103:17",
+    "--init",
+    "{}",
+    "--hold",
+    "30",
+    "--diag-timeout",
+    "120",
+    "--out",
+    "docs/research/native-typescript-lsp/result-vscode-bare.json"
+  ],
+  "initializationOptions": {},
+  "initialize": {
+    "ms": 438,
+    "error": null,
+    "serverInfo": {
+      "name": "typescript-go",
+      "version": "7.0.2"
+    },
+    "pullDiagnostics": true
+  },
+  "firstDiagnostics": {
+    "t": 1.5,
+    "count": 0,
+    "first": [],
+    "pulled": true
+  },
+  "hover": {
+    "ms": 17,
+    "timedOut": false,
+    "error": null,
+    "text": "{\"kind\":\"plaintext\",\"value\":\"(alias) function createDecorator<IEditorService>(serviceId: string): ServiceIdentifier<IEditorService>The *only* valid way to create a {{ServiceIdentifier}}.\"}"
+  },
+  "references": {
+    "ms": 69,
+    "timedOut": false,
+    "error": null,
+    "count": 700
+  },
+  "peakTreeMb": 1358,
+  "peakAtSeconds": 1.6,
+  "processes": [
+    {
+      "pid": 54271,
+      "role": "other",
+      "rssKb": 1390656,
+      "maxOldSpace": null,
+      "firstSeen": 0.5,
+      "rssMb": 1358
+    }
+  ],
+  "tsserverPids": [],
+  "events": [
+    {
+      "t": 31.6,
+      "kind": "window/logMessage",
+      "detail": "error handling method 'exit': EOF"
+    },
+    {
+      "t": 31.6,
+      "kind": "stderr",
+      "detail": "context canceled\n"
+    },
+    {
+      "t": 31.6,
+      "kind": "server-exit",
+      "detail": {
+        "code": 1,
+        "signal": null
+      }
+    }
+  ],
+  "samples": [
+    {
+      "t": 0.5,
+      "treeKb": 28400,
+      "n": 1
+    },
+    {
+      "t": 1.1,
+      "treeKb": 872752,
+      "n": 1
+    },
+    {
+      "t": 1.6,
+      "treeKb": 1390656,
+      "n": 1
+    },
+    {
+      "t": 2,
+      "treeKb": 1385280,
+      "n": 1
+    },
+    {
+      "t": 2.6,
+      "treeKb": 1385280,
+      "n": 1
+    },
+    {
+      "t": 3.1,
+      "treeKb": 1385280,
+      "n": 1
+    },
+    {
+      "t": 3.6,
+      "treeKb": 1385280,
+      "n": 1
+    },
+    {
+      "t": 4.1,
+      "treeKb": 1344672,
+      "n": 1
+    },
+    {
+      "t": 4.6,
+      "treeKb": 1330416,
+      "n": 1
+    },
+    {
+      "t": 5.1,
+      "treeKb": 1256592,
+      "n": 1
+    },
+    {
+      "t": 5.6,
+      "treeKb": 1251360,
+      "n": 1
+    },
+    {
+      "t": 6.1,
+      "treeKb": 1251360,
+      "n": 1
+    },
+    {
+      "t": 6.6,
+      "treeKb": 1251360,
+      "n": 1
+    },
+    {
+      "t": 7.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 7.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 8.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 8.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 9.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 9.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 10.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 10.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 11.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 11.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 12.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 12.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 13.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 13.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 14.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 14.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 15.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 15.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 16.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 16.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 17.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 17.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 18.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 18.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 19.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 19.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 20.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 20.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 21.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 21.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 22.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 22.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 23.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 23.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 24.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 24.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 25.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 25.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 26.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 26.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 27.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 27.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 28.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 28.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 29.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 29.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 30.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 30.6,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 31.1,
+      "treeKb": 1251376,
+      "n": 1
+    },
+    {
+      "t": 31.6,
+      "treeKb": 1336848,
+      "n": 1
+    }
+  ],
+  "shutdown": {
+    "ms": 1,
+    "timedOut": false,
+    "killedAfterExit": 0
+  },
+  "survivors": []
+}

@@ -1,8 +1,9 @@
 // Structural contract checks for top-level operator documentation and CLI entrypoints.
 // Research notes (docs/research/**) and historical plans (docs/superpowers/**) are intentionally
-// unpinned from CI prose assertions so documentation remains lightweight for a single operator.
+// generally unpinned from CI prose assertions; explicitly required research evidence contracts are checked below.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
@@ -125,4 +126,97 @@ test('mint guidance preserves draft ownership, retry and publication contracts',
   assert.match(cli, /yolo: autonomy\(p.main\).yolo/);
   assert.match(landing, /if \(!yolo\)/);
   assert.match(read('ops/backlog_mint_brief.mjs'), /orbit-mint/);
+});
+
+// This research task explicitly requires evidence checks: claims must follow the committed observations.
+test('native TypeScript research measurements and verdict follow the probe evidence', () => {
+  const read = name => readFileSync(join(ROOT, 'docs/research', name), 'utf8');
+  const result = name => JSON.parse(read(`native-typescript-lsp/${name}.json`));
+  const note = read('native-typescript-lsp.md');
+  const environment = result('environment');
+  const previous = JSON.parse(read('capped-typescript-lsp/result-ts6-unset.json'));
+  const oldNative = JSON.parse(read('capped-typescript-lsp/result-ts7-native.json'));
+  const bare = result('result-vscode-bare');
+  const installed = result('result-vscode-installed');
+  assert.equal(environment.commit, '912bb683695358a54ae0c670461738984cbb5b95');
+  assert.equal(environment.probeSha256, createHash('sha256').update(readFileSync(join(ROOT, environment.probe))).digest('hex'));
+  assert.ok(environment.dependencyInstall.logTail.some(line => line.includes(`added ${environment.dependencyInstall.addedPackages} packages`)));
+  assert.ok(note.includes(environment.commit));
+  assert.equal(environment.dependencyInstall.exitCode, 0);
+  assert.equal(environment.dependencyInstall.command, 'npm ci --ignore-scripts');
+  assert.ok(environment.dependencyInstall.typesDirectories > 0);
+  assert.ok(note.includes(`${environment.dependencyInstall.addedPackages.toLocaleString('en-US')} packages`));
+  assert.ok(note.indexOf('## Decision rule') < note.indexOf('## Measurements'));
+  for (const [label, run] of [
+    ['Prior TS 6.0.3 uncapped', previous], ['Prior TS 7.0.2 native, bare', oldNative],
+    ['Repeat TS 7.0.2 native, bare', bare], ['Repeat TS 7.0.2 native, installed', installed],
+  ]) {
+    assert.ok(note.includes(`| ${label} | ${run.peakTreeMb} | ${run.hover.ms} | ${run.references.count} | ${run.references.ms} |`), label);
+  }
+  for (const run of [bare, installed]) {
+    assert.deepEqual(run.initialize.serverInfo, { name: 'typescript-go', version: environment.typescriptVersion });
+    assert.equal(run.initialize.pullDiagnostics, true);
+    assert.equal(run.firstDiagnostics.pulled, true);
+    assert.equal(run.references.count, 700);
+    assert.ok(run.hover.text.includes('createDecorator'));
+    for (const response of [run.initialize, run.hover, run.references]) {
+      assert.equal(response.error, null);
+      assert.ok(!response.timedOut);
+    }
+    assert.ok(run.peakTreeMb < previous.peakTreeMb);
+    assert.equal(run.processes.length, 1);
+    assert.equal(run.peakTreeMb, Math.round(Math.max(...run.samples.map(s => s.treeKb)) / 1024));
+    assert.deepEqual(run.survivors, []);
+    assert.equal(run.shutdown.killedAfterExit, 0);
+    assert.equal(run.shutdown.timedOut, false);
+    // The nonzero exit is after shutdown, not evidence of a query-time crash.
+    const exit = run.events.find(e => e.kind === 'server-exit');
+    assert.equal(exit.detail.code, 1);
+    assert.ok(exit.t >= 30);
+  }
+  assert.deepEqual(bare.argv.slice(0, -1), installed.argv.slice(0, -1), 'identical probe except output file');
+  assert.match(note, /Verdict: park/);
+  assert.match(note, /not a fully built VS Code/);
+  assert.deepEqual(localMarkdownErrors('docs/research/native-typescript-lsp.md', ROOT), []);
+  assert.match(readFileSync(join(ROOT, 'docs/README.md'), 'utf8'), /research\/native-typescript-lsp\.md/);
+  const settings = JSON.parse(readFileSync(join(ROOT, 'claude/settings.json'), 'utf8'));
+  assert.equal(settings.enabledPlugins['typescript-lsp@claude-plugins-official'], false);
+});
+
+test('native TypeScript edit-diagnostic claim distinguishes client delivery from server correctness', () => {
+  const read = name => JSON.parse(readFileSync(join(ROOT, 'docs/research/native-typescript-lsp', name), 'utf8'));
+  const claude = read('result-claude.json');
+  const control = read('result-diagnostics-control.json');
+  const note = readFileSync(join(ROOT, 'docs/research/native-typescript-lsp.md'), 'utf8');
+  assert.match(note, /## Diagnostics after edits/);
+  assert.ok(note.includes(`Claude Code ${claude.claudeVersion} with TypeScript ${claude.typescriptVersion}`));
+  assert.match(note, /0 → 1 → 0/);
+  assert.match(note, /clearing is therefore \*\*unproven in Claude Code\*\*/);
+  const config = claude.plugin.lspServers['typescript-native'];
+  assert.equal(config.diagnostics, true);
+  const client = claude.wire.filter(m => m.direction === 'client');
+  const server = claude.wire.filter(m => m.direction === 'server');
+  const initialize = client.find(m => m.method === 'initialize');
+  assert.equal(initialize.params.clientInfo.version, claude.claudeVersion);
+  assert.equal(initialize.params.capabilities.textDocument.diagnostic, undefined);
+  assert.ok(server.find(m => m.id === initialize.id && m.result)?.result.capabilities.diagnosticProvider);
+  assert.equal(client.filter(m => m.method === 'textDocument/diagnostic').length, 0);
+  const pushes = server.filter(m => m.method === 'textDocument/publishDiagnostics');
+  assert.equal(pushes.length, 1);
+  assert.ok(pushes[0].params.uri.endsWith('/tsconfig.json'));
+  assert.deepEqual(pushes[0].params.diagnostics, []);
+  assert.ok(claude.debugDiagnostics.some(line => line.includes('0 pending')));
+  assert.ok(!claude.debugDiagnostics.some(line => /[1-9]\d* pending/.test(line)));
+  const edits = claude.transcript.filter(m => m.type === 'tool_use' && m.name === 'Edit');
+  assert.equal(edits.length, 2);
+  assert.ok(edits[0].input.new_string.includes('"native-error"'));
+  assert.equal(edits[1].input.new_string, edits[0].input.old_string);
+  assert.equal(claude.transcript.filter(m => m.type === 'tool_use' && m.name === 'Bash' && m.input.command === 'sleep 10').length, 2); // clock-allow: checks recorded tool text; this test runs no sleep
+  assert.match(claude.agentReport, /No diagnostic messages from the system/);
+  assert.equal(control.initialize.serverInfo.version, claude.typescriptVersion);
+  assert.deepEqual(control.before.items, []);
+  assert.equal(control.afterEdit.items.length, 1);
+  assert.equal(control.afterEdit.items[0].code, 2322);
+  assert.ok(note.includes(control.afterEdit.items[0].message));
+  assert.deepEqual(control.afterRepair.items, []);
 });

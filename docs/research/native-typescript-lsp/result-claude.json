@@ -1,0 +1,574 @@
+{
+  "date": "2026-12-01",
+  "claudeVersion": "2.1.330",
+  "typescriptVersion": "7.0.2",
+  "model": "haiku",
+  "scratchHome": "/tmp/orbit-native-lsp/home",
+  "authMethod": "claude.ai subscription (Max)",
+  "plugin": {
+    "name": "native-typescript-research",
+    "version": "1.0.0",
+    "lspServers": {
+      "typescript-native": {
+        "command": "node",
+        "args": [
+          "/tmp/orbit-native-lsp/tap.mjs"
+        ],
+        "extensionToLanguage": {
+          ".ts": "typescript"
+        },
+        "diagnostics": true
+      }
+    }
+  },
+  "fixture": {
+    "index.ts": "export const nativeProbe: number = 1;\n",
+    "tsconfig.json": {
+      "compilerOptions": {
+        "strict": true,
+        "noEmit": true
+      },
+      "include": [
+        "index.ts"
+      ]
+    }
+  },
+  "wire": [
+    {
+      "time": "2026-12-01T11:21:16.141Z",
+      "direction": "client",
+      "jsonrpc": "2.0",
+      "id": 0,
+      "method": "initialize",
+      "params": {
+        "processId": 61359,
+        "clientInfo": {
+          "name": "Claude Code",
+          "version": "2.1.330"
+        },
+        "initializationOptions": {},
+        "workspaceFolders": [
+          {
+            "uri": "file:///private/tmp/orbit-native-lsp/fixture",
+            "name": "fixture"
+          }
+        ],
+        "rootPath": "/private/tmp/orbit-native-lsp/fixture",
+        "rootUri": "file:///private/tmp/orbit-native-lsp/fixture",
+        "capabilities": {
+          "workspace": {
+            "configuration": false,
+            "workspaceFolders": false,
+            "didChangeWatchedFiles": {
+              "dynamicRegistration": false
+            }
+          },
+          "textDocument": {
+            "synchronization": {
+              "dynamicRegistration": false,
+              "willSave": false,
+              "willSaveWaitUntil": false,
+              "didSave": true
+            },
+            "publishDiagnostics": {
+              "relatedInformation": true,
+              "tagSupport": {
+                "valueSet": [
+                  1,
+                  2
+                ]
+              },
+              "versionSupport": false,
+              "codeDescriptionSupport": true,
+              "dataSupport": false
+            },
+            "hover": {
+              "dynamicRegistration": false,
+              "contentFormat": [
+                "markdown",
+                "plaintext"
+              ]
+            },
+            "definition": {
+              "dynamicRegistration": false,
+              "linkSupport": true
+            },
+            "references": {
+              "dynamicRegistration": false
+            },
+            "documentSymbol": {
+              "dynamicRegistration": false,
+              "hierarchicalDocumentSymbolSupport": true
+            },
+            "callHierarchy": {
+              "dynamicRegistration": false
+            }
+          },
+          "general": {
+            "positionEncodings": [
+              "utf-16"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-12-01T11:21:16.218Z",
+      "direction": "server",
+      "jsonrpc": "2.0",
+      "id": 0,
+      "result": {
+        "capabilities": {
+          "positionEncoding": "utf-16",
+          "textDocumentSync": {
+            "openClose": true,
+            "change": 2,
+            "save": true
+          },
+          "completionProvider": {
+            "triggerCharacters": [
+              ".",
+              "\"",
+              "'",
+              "`",
+              "/",
+              "@",
+              "<",
+              "#",
+              " ",
+              "*"
+            ],
+            "resolveProvider": true,
+            "completionItem": {
+              "labelDetailsSupport": true
+            }
+          },
+          "hoverProvider": true,
+          "signatureHelpProvider": {
+            "triggerCharacters": [
+              "(",
+              ",",
+              "<"
+            ],
+            "retriggerCharacters": [
+              ")"
+            ]
+          },
+          "definitionProvider": true,
+          "typeDefinitionProvider": true,
+          "implementationProvider": true,
+          "referencesProvider": true,
+          "documentHighlightProvider": true,
+          "documentSymbolProvider": true,
+          "codeActionProvider": {
+            "codeActionKinds": [
+              "quickfix",
+              "source.organizeImports",
+              "source.removeUnusedImports",
+              "source.sortImports",
+              "source.fixAll"
+            ]
+          },
+          "codeLensProvider": {
+            "resolveProvider": true
+          },
+          "workspaceSymbolProvider": true,
+          "documentFormattingProvider": true,
+          "documentRangeFormattingProvider": true,
+          "documentOnTypeFormattingProvider": {
+            "firstTriggerCharacter": "{",
+            "moreTriggerCharacter": [
+              "}",
+              ";",
+              "\n"
+            ]
+          },
+          "renameProvider": {
+            "prepareProvider": true
+          },
+          "foldingRangeProvider": true,
+          "selectionRangeProvider": true,
+          "callHierarchyProvider": true,
+          "linkedEditingRangeProvider": true,
+          "semanticTokensProvider": {
+            "legend": {
+              "tokenTypes": [],
+              "tokenModifiers": []
+            },
+            "range": true,
+            "full": true
+          },
+          "inlayHintProvider": true,
+          "diagnosticProvider": {
+            "identifier": "typescript",
+            "interFileDependencies": true,
+            "workspaceDiagnostics": false
+          },
+          "workspace": {
+            "fileOperations": {
+              "willRename": {
+                "filters": [
+                  {
+                    "scheme": "file",
+                    "pattern": {
+                      "glob": "**/*.{ts,tsx,js,jsx,cts,cjs,mts,mjs,json}"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "experimental": {
+            "customSourceDefinitionProvider": true,
+            "customMultiDocumentHighlightProvider": true
+          },
+          "_vs_onAutoInsertProvider": {
+            "_vs_triggerCharacters": [
+              ">"
+            ]
+          },
+          "_vs_referencesProvider": true
+        },
+        "serverInfo": {
+          "name": "typescript-go",
+          "version": "7.0.2"
+        }
+      }
+    },
+    {
+      "time": "2026-12-01T11:21:16.220Z",
+      "direction": "client",
+      "jsonrpc": "2.0",
+      "method": "initialized",
+      "params": {}
+    },
+    {
+      "time": "2026-12-01T11:21:16.220Z",
+      "direction": "client",
+      "jsonrpc": "2.0",
+      "method": "textDocument/didOpen",
+      "params": {
+        "textDocument": {
+          "uri": "file:///private/tmp/orbit-native-lsp/fixture/index.ts",
+          "languageId": "typescript",
+          "version": 1,
+          "text": "export const nativeProbe: number = \"native-error\";\n"
+        }
+      }
+    },
+    {
+      "time": "2026-12-01T11:21:16.220Z",
+      "direction": "client",
+      "jsonrpc": "2.0",
+      "method": "textDocument/didSave",
+      "params": {
+        "textDocument": {
+          "uri": "file:///private/tmp/orbit-native-lsp/fixture/index.ts"
+        }
+      }
+    },
+    {
+      "time": "2026-12-01T11:21:16.220Z",
+      "direction": "server",
+      "jsonrpc": "2.0",
+      "id": "ts1",
+      "method": "client/registerCapability",
+      "params": {
+        "registrations": [
+          {
+            "id": "typescript-config-watch-id",
+            "method": "workspace/didChangeConfiguration",
+            "registerOptions": {
+              "section": [
+                "js/ts",
+                "typescript",
+                "javascript",
+                "editor"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "time": "2026-12-01T11:21:16.221Z",
+      "direction": "client",
+      "jsonrpc": "2.0",
+      "id": "ts1",
+      "result": null
+    },
+    {
+      "time": "2026-12-01T11:21:16.253Z",
+      "direction": "server",
+      "jsonrpc": "2.0",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "uri": "file:///private/tmp/orbit-native-lsp/fixture/tsconfig.json",
+        "diagnostics": []
+      }
+    },
+    {
+      "time": "2026-12-01T11:21:29.999Z",
+      "direction": "client",
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "textDocument/hover",
+      "params": {
+        "textDocument": {
+          "uri": "file:///private/tmp/orbit-native-lsp/fixture/index.ts"
+        },
+        "position": {
+          "line": 0,
+          "character": 13
+        }
+      }
+    },
+    {
+      "time": "2026-12-01T11:21:30.050Z",
+      "direction": "server",
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "contents": {
+          "kind": "markdown",
+          "value": "```typescript\nconst nativeProbe: number\n```\n"
+        },
+        "range": {
+          "start": {
+            "line": 0,
+            "character": 13
+          },
+          "end": {
+            "line": 0,
+            "character": 24
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-12-01T11:21:31.631Z",
+      "direction": "client",
+      "jsonrpc": "2.0",
+      "method": "textDocument/didChange",
+      "params": {
+        "textDocument": {
+          "uri": "file:///private/tmp/orbit-native-lsp/fixture/index.ts",
+          "version": 2
+        },
+        "contentChanges": [
+          {
+            "text": "export const nativeProbe: number = 1;\n"
+          }
+        ]
+      }
+    },
+    {
+      "time": "2026-12-01T11:21:31.631Z",
+      "direction": "client",
+      "jsonrpc": "2.0",
+      "method": "textDocument/didSave",
+      "params": {
+        "textDocument": {
+          "uri": "file:///private/tmp/orbit-native-lsp/fixture/index.ts"
+        }
+      }
+    },
+    {
+      "time": "2026-12-01T11:21:46.771Z",
+      "direction": "client",
+      "jsonrpc": "2.0",
+      "id": 2,
+      "method": "shutdown"
+    },
+    {
+      "time": "2026-12-01T11:21:46.773Z",
+      "direction": "server",
+      "jsonrpc": "2.0",
+      "id": 2,
+      "result": null
+    },
+    {
+      "time": "2026-12-01T11:21:46.776Z",
+      "direction": "client",
+      "jsonrpc": "2.0",
+      "method": "exit"
+    }
+  ],
+  "omittedWindowLogMessages": 201,
+  "transcript": [
+    {
+      "role": "assistant",
+      "type": "tool_use",
+      "id": "toolu_018rkknRKJvGVbyde5H2Pqa7",
+      "name": "Read",
+      "input": {
+        "file_path": "/private/tmp/orbit-native-lsp/fixture/index.ts"
+      }
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "tool_use_id": "toolu_018rkknRKJvGVbyde5H2Pqa7",
+          "type": "tool_result",
+          "content": "1\texport const nativeProbe: number = 1;\n2\t"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "type": "tool_use",
+      "id": "toolu_01XQgm137aSPev4KbbCAZeHY",
+      "name": "Edit",
+      "input": {
+        "replace_all": false,
+        "file_path": "/private/tmp/orbit-native-lsp/fixture/index.ts",
+        "old_string": "export const nativeProbe: number = 1;",
+        "new_string": "export const nativeProbe: number = \"native-error\";"
+      }
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "tool_use_id": "toolu_01XQgm137aSPev4KbbCAZeHY",
+          "type": "tool_result",
+          "content": "The file /private/tmp/orbit-native-lsp/fixture/index.ts has been updated successfully. (file state is current in your context \u2014 no need to Read it back)"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "type": "tool_use",
+      "id": "toolu_01BWhEnB2GM9Lz7EsBBPkHpS",
+      "name": "ToolSearch",
+      "input": {
+        "query": "select:LSP",
+        "max_results": 1
+      }
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01BWhEnB2GM9Lz7EsBBPkHpS",
+          "content": [
+            {
+              "type": "tool_reference",
+              "tool_name": "LSP"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "type": "tool_use",
+      "id": "toolu_01QasxdQimKL8D1xB2L7jHsf",
+      "name": "Bash",
+      "input": {
+        "command": "sleep 10",
+        "description": "Wait 10 seconds for diagnostics to arrive"
+      }
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "tool_use_id": "toolu_01QasxdQimKL8D1xB2L7jHsf",
+          "type": "tool_result",
+          "content": "(Bash completed with no output)",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "type": "tool_use",
+      "id": "toolu_01FYjRaZT5s2bHJF1V1nhq19",
+      "name": "LSP",
+      "input": {
+        "operation": "hover",
+        "filePath": "/private/tmp/orbit-native-lsp/fixture/index.ts",
+        "line": 1,
+        "character": 14
+      }
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "tool_use_id": "toolu_01FYjRaZT5s2bHJF1V1nhq19",
+          "type": "tool_result",
+          "content": "Hover info at 1:14:\n\n```typescript\nconst nativeProbe: number\n```\n"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "type": "tool_use",
+      "id": "toolu_014BDa21u9vUhshPdx9s74Ns",
+      "name": "Edit",
+      "input": {
+        "replace_all": false,
+        "file_path": "/private/tmp/orbit-native-lsp/fixture/index.ts",
+        "old_string": "export const nativeProbe: number = \"native-error\";",
+        "new_string": "export const nativeProbe: number = 1;"
+      }
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "tool_use_id": "toolu_014BDa21u9vUhshPdx9s74Ns",
+          "type": "tool_result",
+          "content": "The file /private/tmp/orbit-native-lsp/fixture/index.ts has been updated successfully. (file state is current in your context \u2014 no need to Read it back)"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "type": "tool_use",
+      "id": "toolu_01CLWqXgPaA2a9Nb4knA37C9",
+      "name": "Bash",
+      "input": {
+        "command": "sleep 10",
+        "description": "Wait 10 seconds after restoring the edit"
+      }
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "tool_use_id": "toolu_01CLWqXgPaA2a9Nb4knA37C9",
+          "type": "tool_result",
+          "content": "(Bash completed with no output)",
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "type": "text",
+      "text": "The first half is done, and I'm stopping here because your instructions put the diagnostic reports on the next turn.\n\n- **Edit 1:** `index.ts` line 1 now reads `export const nativeProbe: number = \"native-error\";`, with the `: number` annotation kept.\n- **Wait 1:** `sleep 10` completed.\n- **Hover:** LSP hover at `1:14` returned `const nativeProbe: number`.\n- **Edit 2:** the line is restored to `= 1`.\n- **Wait 2:** `sleep 10` completed.\n\nNo diagnostic messages from the system have appeared in my context so far, so `diagnosticsReceived` is currently NONE. Tell me to continue and I'll quote any diagnostics delivered after the first edit, and report whether the diagnostic cleared after the restore. The final JSON will follow then."
+    }
+  ],
+  "debugDiagnostics": [
+    "2026-12-01T11:21:12.611Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called",
+    "2026-12-01T11:21:12.611Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending",
+    "2026-12-01T11:21:13.905Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called",
+    "2026-12-01T11:21:13.905Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending",
+    "2026-12-01T11:21:16.305Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called",
+    "2026-12-01T11:21:16.305Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending",
+    "2026-12-01T11:21:28.709Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called",
+    "2026-12-01T11:21:28.709Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending",
+    "2026-12-01T11:21:30.054Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called",
+    "2026-12-01T11:21:30.054Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending",
+    "2026-12-01T11:21:31.629Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called",
+    "2026-12-01T11:21:31.629Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending",
+    "2026-12-01T11:21:42.701Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called",
+    "2026-12-01T11:21:42.701Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending"
+  ],
+  "agentReport": "The first half is done, and I'm stopping here because your instructions put the diagnostic reports on the next turn.\n\n- **Edit 1:** `index.ts` line 1 now reads `export const nativeProbe: number = \"native-error\";`, with the `: number` annotation kept.\n- **Wait 1:** `sleep 10` completed.\n- **Hover:** LSP hover at `1:14` returned `const nativeProbe: number`.\n- **Edit 2:** the line is restored to `= 1`.\n- **Wait 2:** `sleep 10` completed.\n\nNo diagnostic messages from the system have appeared in my context so far, so `diagnosticsReceived` is currently NONE. Tell me to continue and I'll quote any diagnostics delivered after the first edit, and report whether the diagnostic cleared after the restore. The final JSON will follow then."
+}
