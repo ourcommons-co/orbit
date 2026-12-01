@@ -481,6 +481,10 @@ list, yolo rules and pack delivery. Worker homes register it through `ensureAnti
 (`lib/antigravity-adapter.mjs`), and `install.sh` (step `agy-plugin`) and `orbit update` (`lib/antigravity-plugin.mjs`)
 register the same plugin in the operator's personal `~/.gemini/config/plugins.json` whenever `agy` or `~/.gemini` is
 present so interactive `agy` sessions receive the same guards.
+SessionStart claims `orbit:session=antigravity:<ms>` reservations with the conversation ID and reports ownership
+only after reading that ID back from the lock. Antigravity claims are pid-less: a hook parent is not a verified
+per-conversation process. The plugin has no SessionEnd hook, so these locks remain until explicitly released or
+taken over; a different conversation cannot inherit them through a shared parent PID.
 Session identity is the `conversation_id` the stream names, recorded in run.json. Yolo applies through
 `plugin/lib/autonomy.mjs`'s `--dangerously-skip-permissions`, and the pinned dispatch refuses where yolo is off. The
 brief carries Orbit's rules; whether `agy` reads AGENTS.md itself is not checked (see [MORSE.md](MORSE.md) for the retired Morse capability table).

@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { copyHolding, installedCopies, resolvePath } from '../../../lib/installed.mjs';
 import { context, judge } from '../../../lib/rule-guard.mjs';
 import { judgePm, PM_READ_TOOLS } from '../../../lib/pm-guard.mjs';
-import { claudePid } from '../../../lib/worktree-owner.mjs';
 import { CONFIG_FILE, mainCheckout } from '../../../lib/config.mjs';
 import { evaluateCodexCommand, evaluateCodexFileEdit } from '../../../../lib/router/codex-controls.mjs';
 
@@ -78,7 +77,7 @@ if (main && existsSync(join(main, CONFIG_FILE))) {
       mapped = { tool_name: WRITE_TOOLS.has(tool) ? 'Write' : 'Edit', tool_input: { file_path: targetPath(args) }, cwd, session_id: session };
     }
     if (mapped) {
-      const ctx = context({ cwd, session, pid: claudePid });
+      const ctx = context({ cwd, session });
       const reason = judge(mapped, ctx);
       if (reason) deny(`BLOCKED: ${reason} (Orbit's rule-bypass guard).`);
     }

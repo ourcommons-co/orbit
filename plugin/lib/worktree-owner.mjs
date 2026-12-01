@@ -3,8 +3,8 @@
 // owns it too: a new session id in the same Claude process (/clear, resume), or any session once that process has
 // ended. A lock without a pid (an older lock, or
 // Codex's orbit:session=codex:<ms>, Mirror's orbit:session=mirror:<ms>, Antigravity's orbit:session=antigravity:<ms>) has no successor.
-// Codex's SessionStart hook claims its reservation (claim's acceptCodexReserve), re-keying it to the Codex session and
-// its Codex process (codexPid), so from then on it is an ordinary session lock.
+// Provider SessionStart hooks opt into claiming their reservations, re-keying to the session id. Codex also records
+// its Codex process (codexPid); Antigravity stays pid-less because its hook parent may serve multiple conversations.
 // A launcher reserves a worktree for the session it starts (orbit:launch=<epoch ms>); that session claims it within
 // LAUNCH_WINDOW_MS. A lock with any other reason is foreign: neither refused nor claimed, and never handed out. Two
 // such reasons are Orbit's own: the brainstorm space's `ops brainstorm space` and a brainstorm's backlog worktree's
@@ -237,20 +237,24 @@ export function releaseEnded(main, { trees = listTrees(main), waitMs = SWEEP_WAI
 
 // A Codex launcher's reservation (reserveIn, --codex): the session lock orbit:session=codex:<launch ms>.
 export const isCodexReserve = (o) => o?.kind === "session" && /^codex:\d+$/.test(o.id);
+const isProviderReserve = (o, provider) => o?.kind === "session" && o.pid === null
+  && (provider === "codex" || provider === "antigravity")
+  && o.id.startsWith(`${provider}:`) && /^\d+$/.test(o.id.slice(provider.length + 1));
 
 // Locks tree to session@pid: an unlocked or reserved worktree, or a session lock that is own (claimable, or this
 // session's from another process). False when there is nothing to change or it is not this session's to take. The
-// judgement is made again inside the transition, on the lock as it is then. acceptCodexReserve: a Codex launcher's
-// reservation is takeable too; only the Codex SessionStart hook sets it, for the session that reservation was made
-// for, so no Claude or other caller takes one. Once claimed the lock names that session, and is another's to the rest.
-export function claim(tree, session, now = Date.now(), pid = null, { acceptCodexReserve = false } = {}) {
+// judgement is made again inside the transition, on the lock as it is then. acceptReserve opts a provider's
+// SessionStart into taking only that provider's reservation; acceptCodexReserve retains the existing Codex API.
+// Default callers cannot take provider reservations. Once claimed, normal session ownership applies.
+export function claim(tree, session, now = Date.now(), pid = null, { acceptReserve = null, acceptCodexReserve = false } = {}) {
   if (!tree || !session) return false;
   const p = pidOf(pid), reason = `${SESSION_PREFIX}${session}${p ? `@${p}` : ""}`;
   if (tree.locked === reason) return false;
   const may = (t) => {
     const o = owner(t, now);
     return o.kind === "unlocked" || o.kind === "launch"
-      || (o.kind === "session" && (standing(t, session, now, p) === "own" || (acceptCodexReserve && isCodexReserve(o))));
+      || (o.kind === "session" && (standing(t, session, now, p) === "own"
+        || isProviderReserve(o, acceptReserve ?? (acceptCodexReserve ? "codex" : null))));
   };
   if (!may(tree)) return false;
   return withTransition(tree.path, () => {
@@ -368,7 +372,7 @@ function reserveIn(first, main, dir, { now, takeover, codex, mirror, antigravity
       const who = o.kind === "session" ? `session ${o.id}` : "another launch";
       return { ok: false, message: `${tree.path} is held by ${who}. If that session has finished, resume it from Ops (wt stranded), which takes it over.` };
     }
-    // Codex and Mirror run no claim hook, so their reservation is the lasting session lock itself, keyed by the launch time.
+    // Provider reservations last until claimed or explicitly released; Mirror has no claim hook.
     const reason = codex ? `${SESSION_PREFIX}codex:${now}` : mirror ? `${SESSION_PREFIX}mirror:${now}` : antigravity ? `${SESSION_PREFIX}antigravity:${now}` : `${LAUNCH_PREFIX}${now}`;
     lockTo(tree, reason);
     return { ok: true, message: `${tree.path} reserved`, reason };

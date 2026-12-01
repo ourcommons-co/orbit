@@ -10,10 +10,94 @@ import { switchFile } from '../plugin/lib/autonomy.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
+import { lanes } from './helpers/yolo.mjs';
+import { listTrees, owner, SESSION_PREFIX, transitionLockPath, treeAt } from '../plugin/lib/worktree-owner.mjs';
+import { acquireHeldLock } from '../plugin/lib/state.mjs';
 
 const ORBIT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const PRE_TOOL = join(ORBIT, 'plugin/antigravity/orbit/hooks/pre-tool.mjs');
 const SESSION_START = join(ORBIT, 'plugin/antigravity/orbit/hooks/session-start.mjs');
+
+function reservationHooks(t) {
+  const l = lanes(t);
+  const home = mkdtempSync(join(tmpdir(), 'orbit-agy-claim-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const env = hermeticEnv({ HOME: home, ORBIT_OWNER_WAIT: '0' });
+  const run = (hook, cwd, conversationId, extra = {}) => {
+    const r = spawnExited(process.execPath, [hook], {
+      input: JSON.stringify({ cwd, conversationId, ...extra }), encoding: 'utf8', env,
+    });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  return { ...l, run, tree: (cwd) => treeAt(listTrees(l.main), cwd) };
+}
+
+const sessionMessage = (out) => out.injectSteps?.map(s => s.systemMessage?.systemMessage ?? '').join('\n') ?? '';
+
+test('antigravity session-start claims an antigravity:<ms> worktree reservation so pre-tool allows edits and commits', (t) => {
+  const l = reservationHooks(t);
+  const cwd = l.add('agy-reserved', `${SESSION_PREFIX}antigravity:${Date.now()}`);
+  const message = sessionMessage(l.run(SESSION_START, cwd, 'agy-session'));
+  assert.deepEqual(owner(l.tree(cwd)), { kind: 'session', id: 'agy-session', pid: null });
+  assert.match(message, /WORKTREE: .*Work here\./);
+  assert.doesNotMatch(message, /WORKTREE LAUNCH NOTICE/);
+  for (const toolCall of [
+    { name: 'edit_file', args: { Path: join(cwd, 'file.txt'), Target: 'a', Replacement: 'b' } },
+    { name: 'run_command', args: { CommandLine: 'git commit -m fixture' } },
+  ]) {
+    assert.equal(l.run(PRE_TOOL, cwd, 'agy-session', { toolCall }).decision, 'allow');
+    const other = l.run(PRE_TOOL, cwd, 'another-session', { toolCall });
+    assert.equal(other.decision, 'deny');
+    assert.match(other.reason, /another session/);
+  }
+  assert.match(sessionMessage(l.run(SESSION_START, cwd, 'agy-session')), /WORKTREE: .*Work here\./, 'repeat start stays owned');
+  assert.match(sessionMessage(l.run(SESSION_START, cwd, 'another-session')), /WORKTREE LAUNCH NOTICE/);
+  assert.equal(owner(l.tree(cwd)).id, 'agy-session');
+});
+
+test('antigravity session-start leaves foreign and other session locks and gives only a launch notice', (t) => {
+  const l = reservationHooks(t);
+  for (const cwd of [l.space, l.other, l.add('codex-reserved', `${SESSION_PREFIX}codex:42`)]) {
+    const before = l.tree(cwd).locked;
+    const message = sessionMessage(l.run(SESSION_START, cwd, 'agy-session'));
+    assert.equal(l.tree(cwd).locked, before);
+    assert.match(message, /WORKTREE LAUNCH NOTICE/);
+    assert.doesNotMatch(message, /WORKTREE: .*Work here\./);
+  }
+  const cwd = l.add('agy-no-session', `${SESSION_PREFIX}antigravity:42`);
+  const message = sessionMessage(l.run(SESSION_START, cwd, ''));
+  assert.equal(l.tree(cwd).locked, `${SESSION_PREFIX}antigravity:42`);
+  assert.match(message, /WORKTREE LAUNCH NOTICE/);
+  assert.doesNotMatch(message, /WORKTREE: .*Work here\./);
+});
+
+test('antigravity session-start reports a launch notice when the claim transition is busy', (t) => {
+  const l = reservationHooks(t);
+  const cwd = l.add('agy-busy', `${SESSION_PREFIX}antigravity:42`);
+  const release = acquireHeldLock(transitionLockPath(cwd));
+  try {
+    const message = sessionMessage(l.run(SESSION_START, cwd, 'agy-session'));
+    assert.equal(l.tree(cwd).locked, `${SESSION_PREFIX}antigravity:42`);
+    assert.match(message, /WORKTREE LAUNCH NOTICE/);
+    assert.doesNotMatch(message, /WORKTREE: .*Work here\./);
+  } finally { release(); }
+});
+
+test('antigravity pre-tool never treats a shared hook parent as another conversation owner', (t) => {
+  const l = reservationHooks(t);
+  const cwd = l.add('agy-shared-parent', `${SESSION_PREFIX}another-session@${process.pid}`);
+  for (const toolCall of [
+    { name: 'edit_file', args: { Path: join(cwd, 'file.txt'), Target: 'a', Replacement: 'b' } },
+    { name: 'run_command', args: { CommandLine: 'git commit -m fixture' } },
+  ]) {
+    assert.equal(l.run(PRE_TOOL, cwd, 'agy-session', { toolCall }).decision, 'deny');
+  }
+  const message = sessionMessage(l.run(SESSION_START, cwd, 'agy-session'));
+  assert.match(message, /WORKTREE LAUNCH NOTICE/);
+  assert.doesNotMatch(message, /WORKTREE: .*Work here\./);
+  assert.equal(l.tree(cwd).locked, `${SESSION_PREFIX}another-session@${process.pid}`);
+});
 
 test('antigravityPluginStep skips cleanly when neither agy nor ~/.gemini is present', (t) => {
   const home = mkdtempSync(join(tmpdir(), 'orbit-agy-none-'));
