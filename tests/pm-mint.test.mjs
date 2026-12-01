@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,7 @@ import {
   validateMintPlan,
 } from '../ops/pm_mint.mjs';
 import { readMintJobs } from '../lib/pm-snapshot.mjs';
+import { judgePm } from '../plugin/lib/pm-guard.mjs';
 
 // Production runs the monitor in a detached child with startMintJob's env.
 // Use the same process boundary so its process.env is the fixture's, too.
@@ -26,12 +27,12 @@ function runFixtureMonitor(job, env) {
   const result = spawnExited(process.execPath, [
     fileURLToPath(new URL('../ops/pm_mint.mjs', import.meta.url)), '--monitor', file,
   ], { cwd: job.main, env, encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(result.status, 0, result.stdout + result.stderr + readFileSync(file, 'utf8') + readFileSync(job.logFile, 'utf8'));
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
 function makeMintRepo(t) {
-  const base = mkdtempSync(join(tmpdir(), 'orbit-pm-mint-'));
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-pm-mint-')));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const origin = join(base, 'origin.git');
   const main = join(base, 'repo');
@@ -232,4 +233,79 @@ test('pm-mint batch --plan supports spec + acceptance_criteria (under requireSpe
   assert.equal(fin2.status, 'dry-run', fin2.error || '');
   assert.equal(fin2.taskIds.length, 1);
   assert.match(fin2.taskIds[0], /^EN-/);
+});
+
+function singleMintWorkerFixture(t, { writeDraft = true } = {}) {
+  const { base, main, ideas } = makeMintRepo(t);
+  const bin = join(base, 'bin');
+  mkdirSync(bin);
+  const env = hermeticEnv({
+    ORBIT_STATE_DIR: join(main, '.orbit'),
+    ORBIT_SESSION_ROLE: 'pm',
+    ORBIT_PM_IDEAS: ideas,
+  });
+  env.PATH = `${bin}:${env.PATH}`;
+  const job = startMintJob({ cwd: main, title: 'Guarded mint', provider: 'codex', dryRun: true, env, spawnMonitor: false });
+  const guardUrl = new URL('../plugin/lib/pm-guard.mjs', import.meta.url).href;
+  const evidence = join(job.dir, 'worker-env.json');
+  const draft = `---
+id: MINT-ID
+title: Guarded mint
+type: BF
+kind: bugfix
+status: TODO
+owner: agent
+stream: implement
+points: 1
+depends_on: []
+acceptance_criteria:
+  - id: AC1
+    covers: regression-test
+    text: Regression passes
+    check: { command: node --test tests/regression.test.mjs, expected_exit: 0 }
+  - id: AC2
+    covers: suite-green
+    text: The whole suite passes
+    check: { command: npm test, expected_exit: 0 }
+---
+Regression fixture.
+`;
+  writeFileSync(join(bin, 'codex'), `#!${process.execPath}
+const { writeFileSync } = await import('node:fs');
+const { judgePm } = await import(${JSON.stringify(guardUrl)});
+const target = ${JSON.stringify(job.draftFile)};
+const denial = judgePm({ tool: 'Write', targets: [target] });
+writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({ hasRole: Object.hasOwn(process.env, 'ORBIT_SESSION_ROLE'), denial, stateDir: process.env.ORBIT_STATE_DIR }));
+if (denial) { console.error(denial); process.exit(1); }
+if (${writeDraft}) writeFileSync(target, ${JSON.stringify(draft)});
+`, { mode: 0o755 });
+  return { main, env, job, evidence };
+}
+
+test('single-task pm mint worker strips ORBIT_SESSION_ROLE', (t) => {
+  const { main, env, job, evidence } = singleMintWorkerFixture(t);
+  const event = { tool: 'Write', targets: [job.draftFile], cwd: main };
+  assert.match(judgePm(event, { env }), /outside the ideas folder/);
+  const finished = runFixtureMonitor(job, env);
+  const child = JSON.parse(readFileSync(evidence, 'utf8'));
+  assert.equal(child.hasRole, false);
+  assert.equal(child.denial, null);
+  assert.equal(child.stateDir, env.ORBIT_STATE_DIR);
+  assert.equal(existsSync(job.draftFile), true);
+  assert.equal(finished.status, 'dry-run', finished.error || '');
+  assert.equal(env.ORBIT_SESSION_ROLE, 'pm');
+  assert.match(judgePm(event, { env }), /outside the ideas folder/);
+});
+
+test('single-task pm mint reports a worker that omits draft.md', (t) => {
+  const { env, job, evidence } = singleMintWorkerFixture(t, { writeDraft: false });
+  const result = spawnExited(process.execPath, [
+    fileURLToPath(new URL('../ops/pm_mint.mjs', import.meta.url)), '--monitor', join(job.dir, 'job.json'),
+  ], { cwd: job.main, env, encoding: 'utf8' });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.equal(JSON.parse(readFileSync(evidence, 'utf8')).hasRole, false);
+  const finished = JSON.parse(readFileSync(join(job.dir, 'job.json'), 'utf8'));
+  assert.equal(finished.status, 'failed');
+  assert.equal(finished.error, 'mint worker exited without writing draft.md');
+  assert.equal(existsSync(job.draftFile), false);
 });

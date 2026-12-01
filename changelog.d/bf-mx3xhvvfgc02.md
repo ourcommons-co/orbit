@@ -1,0 +1,1 @@
+- `orbit update` fixes single-task `orbit pm mint` workers launched from a PM session by clearing the inherited session role, allowing them to write their draft while keeping the parent PM guard active. No configuration change or opt-out is needed.
