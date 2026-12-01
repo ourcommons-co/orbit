@@ -1,0 +1,1 @@
+- `orbit update` makes shared BACKLOG monitoring publish and store a generation only when task content, source health or Git state changes, and sends the BACKLOG view only the fields it uses. Fresh requests still verify sources; set `backlog.liveIndex.enabled` to `false` in the project config to use bounded direct reads instead.

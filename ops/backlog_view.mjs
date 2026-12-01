@@ -959,7 +959,7 @@ export async function main(argv, { stdin = () => readFileSync(0, 'utf8') } = {})
   if (Number(cols) > 0) writeFileSync(join(dir, 'cols'), `${Number(cols)}\n`);
   if (cmd === 'subscribe') {
     const { snapshot } = await import('../lib/backlog-state.mjs');
-    await snapshot(repo, { command: 'watch', onSnapshot: state => {
+    await snapshot(repo, { command: 'watch', reply: 'backlog', onSnapshot: state => {
       const ledger = { ...state.ledger, state: state.state, generation: state.generation, observedBaseSha: state.observedBaseSha, observations: state.observations };
       publish(join(dir, 'ledger.json'), JSON.stringify(ledger));
       const live = readJson(join(dir, 'live.json'));
