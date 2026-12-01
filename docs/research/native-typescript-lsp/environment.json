@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-01",
+  "platform": "Darwin 25.6.0 arm64 arm",
+  "nodeVersion": "v26.14.0",
+  "typescriptVersion": "7.0.2",
+  "repository": "https://github.com/microsoft/vscode.git",
+  "tag": "1.95.0",
+  "commit": "912bb683695358a54ae0c670461738984cbb5b95",
+  "dependencyInstall": {
+    "command": "npm ci --ignore-scripts",
+    "exitCode": 0,
+    "addedPackages": 1574,
+    "typesDirectories": 36,
+    "packageLockSha256": "d873cd722fe91f573ffc5a79dbb0868b610bd4f80539333b325da4dac11454e3",
+    "logTail": [
+      "npm warn deprecated glob@7.1.6: Glob versions prior to v9 are no longer supported",
+      "",
+      "added 1574 packages, and audited 1575 packages in 26s",
+      "",
+      "171 packages are looking for funding",
+      "  run `npm fund` for details",
+      "",
+      "73 vulnerabilities (6 low, 26 moderate, 36 high, 5 critical)",
+      "",
+      "To address issues that do not require attention, run:",
+      "  npm audit fix",
+      "",
+      "To address all issues (including breaking changes), run:",
+      "  npm audit fix --force",
+      "",
+      "Run `npm audit` for details."
+    ]
+  },
+  "probe": "docs/research/capped-typescript-lsp/lsp-probe.mjs",
+  "probeSha256": "d9026b8f681a02ba529a2b56410cea3c6e5f82c0f95fa02d91bb847825b2e7d9",
+  "loadCheckBeforeEach": "fit",
+  "installedRunCpuWarning": "CPU 0% idle, under 10%",
+  "runs": [
+    "result-vscode-bare.json",
+    "result-vscode-installed.json"
+  ]
+}

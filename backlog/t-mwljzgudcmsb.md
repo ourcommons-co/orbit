@@ -2,7 +2,7 @@
 id: T-MWLJZGUDCMSB
 title: Research TypeScript 7's native language server (tsc --lsp) as an opt-in for Orbit projects, with off staying the default
 type: RS
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -13,18 +13,21 @@ created: 2026-11-18
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Review item: docs/research/native-typescript-lsp.md has a '## Diagnostics after edits' section that says, from a headless Claude Code session in a scratch HOME with the Claude Code and TypeScript versions named, whether the edited file's own diagnostics reach the agent from `tsc --lsp --stdio` (RS-MVZTE3LGFNRJ saw only the tsconfig's pushed diagnostics with Claude Code 2.1.311 and TypeScript 7.0.2), and whether any documented setting on either side changes that; its substance is reviewed in the pull request, not proven by the check."
     check:
       command: "f=docs/research/native-typescript-lsp.md; test -f $f && grep -q '^## Diagnostics after edits' $f && grep -q 'tsc --lsp' $f"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-accurate
     text: "Review item: the note has a '## Measurements' section recording peak RSS of the native server on the same repository and commit as docs/research/capped-typescript-lsp.md (vscode 1.95.0), repeated with docs/research/capped-typescript-lsp/lsp-probe.mjs, beside a run on a repository with its dependencies installed; it proposes no memory setting the TypeScript or Claude Code docs do not document (project-map decisions PHD36C6A99DF7E02166B2D-S1-NO_LANGUAGE_SERVER_MEMORY_CAP and PH7D158585DA3BC5D88CF5-S1-LANGUAGE_SERVER_MEMORY_UNDOCUMENTED); its substance is reviewed in the pull request."
     check:
       command: "f=docs/research/native-typescript-lsp.md; test -f $f && grep -q '^## Measurements' $f && grep -q 'lsp-probe.mjs' $f && ls docs/research/native-typescript-lsp/result-*.json >/dev/null 2>&1"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: docs-accurate
     text: "Review item: the note has '## Decision rule' (written before its measurements) and '## Verdict' sections, build, park or reject; if build, the feature task's acceptance criteria, reusing the per-project opt-in path docs/research/capped-typescript-lsp.md proved; its substance is reviewed in the pull request."
     check:
@@ -51,6 +54,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a23154-7925-7d53-83c7-93b6f78ea26b, usage: { input: 89774, cache_read: 2434176, output: 17087 }, context_pct: 23.8 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1583)
@@ -92,3 +96,13 @@ installed but off at user scope, enabled in one checkout's `.claude/settings.jso
 
 - A grep for each claim, paired with a test of the evidence it rests on (committed probe results, as
   tests/operator-docs.test.mjs does for docs/research/capped-typescript-lsp.md).
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): compare the identical VS Code commit before and after dependency installation and require edit-error delivery plus clearing before build. Why: this isolates dependency cost and prevents navigation alone from passing the diagnostics gate. Alternatives: use a smaller installed repository (rejected: confounds dependency cost with project size); build on references alone (rejected: does not resolve the task's diagnostics question).
+
+## Research result
+
+Verdict: park. Claude Code 2.1.330 did not pull edited-file diagnostics from TypeScript 7.0.2 even with diagnostics explicitly enabled; the direct control returned 0, 1, then 0 diagnostics. Native VS Code peaks were 1358 MiB bare and 1377 MiB with root dependencies installed, with 700 references in each run. See docs/research/native-typescript-lsp.md and its committed results. AC1–AC3 pass locally; proposed closure remains conditional on final-head ci-ok and merge, with AC4 intentionally unmarked.
+
+Agent decision (2026-12-01, yolo): install the pinned VS Code root dependencies with npm ci --ignore-scripts and document the generated/native-workspace limitation. Why: language-service dependencies and type declarations are present without building an old Electron development environment. Alternatives: full historical native build (rejected: adds unrelated toolchain and generated-workspace variables); a different smaller repository (rejected: loses the identical-source comparison).

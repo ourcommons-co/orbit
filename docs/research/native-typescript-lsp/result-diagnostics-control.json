@@ -1,0 +1,162 @@
+{
+  "command": "tsc --lsp --stdio",
+  "initialize": {
+    "capabilities": {
+      "positionEncoding": "utf-16",
+      "textDocumentSync": {
+        "openClose": true,
+        "change": 2,
+        "save": true
+      },
+      "completionProvider": {
+        "triggerCharacters": [
+          ".",
+          "\"",
+          "'",
+          "`",
+          "/",
+          "@",
+          "<",
+          "#",
+          " ",
+          "*"
+        ],
+        "resolveProvider": true,
+        "completionItem": {
+          "labelDetailsSupport": true
+        }
+      },
+      "hoverProvider": true,
+      "signatureHelpProvider": {
+        "triggerCharacters": [
+          "(",
+          ",",
+          "<"
+        ],
+        "retriggerCharacters": [
+          ")"
+        ]
+      },
+      "definitionProvider": true,
+      "typeDefinitionProvider": true,
+      "implementationProvider": true,
+      "referencesProvider": true,
+      "documentHighlightProvider": true,
+      "documentSymbolProvider": true,
+      "codeActionProvider": {
+        "codeActionKinds": [
+          "quickfix",
+          "source.organizeImports",
+          "source.removeUnusedImports",
+          "source.sortImports",
+          "source.fixAll"
+        ]
+      },
+      "codeLensProvider": {
+        "resolveProvider": true
+      },
+      "workspaceSymbolProvider": true,
+      "documentFormattingProvider": true,
+      "documentRangeFormattingProvider": true,
+      "documentOnTypeFormattingProvider": {
+        "firstTriggerCharacter": "{",
+        "moreTriggerCharacter": [
+          "}",
+          ";",
+          "\n"
+        ]
+      },
+      "renameProvider": {
+        "prepareProvider": true
+      },
+      "foldingRangeProvider": true,
+      "selectionRangeProvider": true,
+      "callHierarchyProvider": true,
+      "linkedEditingRangeProvider": true,
+      "semanticTokensProvider": {
+        "legend": {
+          "tokenTypes": [],
+          "tokenModifiers": []
+        },
+        "range": true,
+        "full": true
+      },
+      "inlayHintProvider": true,
+      "diagnosticProvider": {
+        "identifier": "typescript",
+        "interFileDependencies": true,
+        "workspaceDiagnostics": false
+      },
+      "workspace": {
+        "fileOperations": {
+          "willRename": {
+            "filters": [
+              {
+                "scheme": "file",
+                "pattern": {
+                  "glob": "**/*.{ts,tsx,js,jsx,cts,cjs,mts,mjs,json}"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "experimental": {
+        "customSourceDefinitionProvider": true,
+        "customMultiDocumentHighlightProvider": true
+      },
+      "_vs_onAutoInsertProvider": {
+        "_vs_triggerCharacters": [
+          ">"
+        ]
+      },
+      "_vs_referencesProvider": true
+    },
+    "serverInfo": {
+      "name": "typescript-go",
+      "version": "7.0.2"
+    }
+  },
+  "before": {
+    "kind": "full",
+    "items": []
+  },
+  "afterEdit": {
+    "kind": "full",
+    "items": [
+      {
+        "range": {
+          "start": {
+            "line": 0,
+            "character": 13
+          },
+          "end": {
+            "line": 0,
+            "character": 24
+          }
+        },
+        "severity": 1,
+        "code": 2322,
+        "source": "ts",
+        "message": "Type 'string' is not assignable to type 'number'."
+      }
+    ]
+  },
+  "afterRepair": {
+    "kind": "full",
+    "items": []
+  },
+  "notifications": [
+    {
+      "uri": "file:///tmp/orbit-native-lsp/fixture/tsconfig.json",
+      "diagnostics": []
+    }
+  ],
+  "stderr": [
+    "context canceled\n"
+  ],
+  "exit": {
+    "code": 1,
+    "signal": null
+  }
+}
