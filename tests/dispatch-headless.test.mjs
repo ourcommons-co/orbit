@@ -22,6 +22,7 @@ import { jsonLines, readParsed } from './helpers/probe.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { MIRROR_SESSION, MIRROR_VERSION, waitExit } from './helpers/provider-launch.mjs';
 import { fixtureActivation } from './helpers/practical-router.mjs';
+import { readLaunches } from '../lib/router/launch-log.mjs';
 import { activationFile } from '../lib/router/activation.mjs';
 import { POLICY_VERSION, profileById, profileConfig } from '../lib/router/profiles.mjs';
 import { budgetFile } from '../lib/router/budget.mjs';
@@ -801,6 +802,67 @@ test('DeepSeek refuses when the activation leaves it out', { skip: NO_ZSH }, t =
   assert.match(direct.stderr, expected);
   assert.equal(f.runs().length, 0);
   assert.equal(f.calls('codex').length + f.calls('claude').length, 0);
+});
+
+// The monitor must read native inference from its scratch HOME (or explicit store override).
+async function mirrorCompletionFixture(t, { store = 'home', records = 'matching' } = {}) {
+  const f = fixture(t, undefined, { router: 'fixed' });
+  const env = { ...f.env, REFLECTION_API_KEY: 'fixture-only' };
+  delete env.MIRROR_STATE_DB; delete env.MIRROR_CLI_DB;
+  const nativeHome = join(env.HOME, '.mirror');
+  mkdirSync(nativeHome);
+  writeFileSync(join(nativeHome, 'config.json'), JSON.stringify({ usage_warning_acknowledged: true, trusted_directories: [f.main] }));
+  const database = store === 'home' ? join(nativeHome, 'state.db') : join(f.base, 'override.db');
+  if (store !== 'home') env.MIRROR_STATE_DB = database;
+  const inference = { model: 'native-observed-model', api: 'reflection', reasoning_effort: 'high' };
+  if (records === 'corrupt') writeFileSync(database, 'not sqlite');
+  else if (records === 'unreadable') mkdirSync(database); // a directory cannot be opened as a database, even as root
+  else if (records !== 'missing') {
+    const db = new DatabaseSync(database);
+    try {
+      db.exec('CREATE TABLE react_session (id TEXT, workspace TEXT); CREATE TABLE react_entry (session_id TEXT, sequence INTEGER, entry_id TEXT, payload BLOB)');
+      const session = records === 'unrelated-session' ? 'b'.repeat(32) : MIRROR_SESSION;
+      db.prepare('INSERT INTO react_session VALUES (?, ?)').run(session, f.main);
+      const payload = records === 'malformed' ? Uint8Array.from([0x12, 0x40, 0x41]) : assistantEntry({ inference });
+      db.prepare('INSERT INTO react_entry VALUES (?, 1, ?, ?)').run(session, 'assistant', payload);
+    } finally { db.close(); }
+  }
+  writeFileSync(join(f.base, 'bin/mirror'), `#!${process.execPath}
+if (process.argv[2] === '--version') { console.log(${JSON.stringify(MIRROR_VERSION)}); process.exit(0); }
+require('node:fs').readFileSync(0);
+console.error('mirror: session ${MIRROR_SESSION}');
+console.log('fixture answer');
+`, { mode: 0o755 });
+  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'mirror'], env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const [dir] = f.runs();
+  f.waitFor(join(dir, 'exit.json'));
+  const run = JSON.parse(readFileSync(join(dir, 'run.json')));
+  await waitExit(Number(/^run=\S+ pid=(\d+)/m.exec(r.stdout)[1]));
+  assert.equal(readFileSync(join(dir, 'final.md'), 'utf8'), 'fixture answer\n');
+  const exit = JSON.parse(readFileSync(join(dir, 'exit.json')));
+  assert.equal(exit.state, 'answered'); assert.equal(exit.code, 0); assert.equal(exit.session, MIRROR_SESSION);
+  const log = readLaunches(f.main);
+  assert.deepEqual(log.unreadable, []);
+  assert.equal(log.rows.length, 1);
+  assert.equal(log.rows[0].attempt_outcome, 'exited-successfully');
+  return { run, row: log.rows[0], inference };
+}
+
+test('Mirror completion reads native environment', { skip: NO_ZSH }, async t => {
+  for (const store of ['home', 'override']) await t.test(store, async t => {
+    const { run, row, inference } = await mirrorCompletionFixture(t, { store });
+    assert.notEqual(run.model, inference.model, 'native evidence differs from the requested model');
+    assert.deepEqual(row.observed, { model: inference.model, provider: inference.api, effort: inference.reasoning_effort });
+  });
+});
+
+test('Mirror completion missing records stay unknown', { skip: NO_ZSH }, async t => {
+  for (const records of ['missing', 'corrupt', 'unreadable', 'malformed', 'unrelated-session']) await t.test(records, async t => {
+    const { row } = await mirrorCompletionFixture(t, { records });
+    assert.equal(row.observed, null);
+    assert.equal(row.receipt, 'unknown');
+  });
 });
 
 // Mirror's one profile is Reflection's, so an activation without Reflection leaves Mirror an unactivated harness: its

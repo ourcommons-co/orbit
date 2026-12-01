@@ -530,7 +530,7 @@ async function monitorMirror(runDir, run, brief, release) {
     writeAtomic(join(runDir, 'evidence.json'), `${JSON.stringify({ provider: 'mirror', model: usage?.model ?? run.model,
       ...(usage ? { tokens: usage.tokens } : {}), ended })}\n`);
     let observed = null;
-    try { observed = observedMirror(readSessionActivitySync({ session: outcome.session })?.entries); } catch { /* unknown stays unknown */ }
+    try { observed = observedMirror(readSessionActivitySync({ session: outcome.session, env: process.env })?.entries); } catch { /* unknown stays unknown */ }
     endLaunch(runDir, run, usage?.tokens, { observed, outcome: outcome.state === 'answered' ? 'exited-successfully' : 'failed' });
     writeAtomic(join(runDir, 'final.md'), `${outcome.answer ?? ''}\n`);
     // Publish the completed native record before the exit marker lets readers observe or tear down the run.

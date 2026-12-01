@@ -1,0 +1,1 @@
+- Headless Mirror completions now read observed model, provider and effort from the monitor's native environment, including MIRROR_STATE_DB overrides; missing or unreadable evidence stays unknown. No configuration change is required; opt out by using another dispatch provider.
