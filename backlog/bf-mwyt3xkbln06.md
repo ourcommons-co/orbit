@@ -2,7 +2,7 @@
 id: BF-MWYT3XKBLN06
 title: Bound the held Aristotle player fixture when its test is interrupted
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-11-27
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: An interrupted speech test holding the player leaves no player or worker within 10 seconds, and the named regression fails before the fix.
     check:
@@ -32,13 +33,14 @@ spec:
   outputs:
     - { kind: path, ref: tests/aristotle-player-leak.test.mjs, ac: [AC1] }
   effects:
-    writes: [tests/fixtures/aristotle-player.mjs, tests/aristotle-player-leak.test.mjs, tests/aristotle-speech.test.mjs, "tests/fixtures/review-coverage-extra/*.json"]
+    writes: [tests/fixtures/aristotle-player.mjs, tests/aristotle-player-leak.test.mjs, tests/aristotle-speech.test.mjs, tests/fixtures/review-coverage.json]
     changes: []
   capabilities:
     required: [node-tests]
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22eee-142b-77f0-bfa1-0618d2029674, usage: { input: 44631, cache_read: 575104, output: 4469 }, context_pct: 14.1 }
 ---
 
 ## Review note (2026-11-27, after its mint)
@@ -73,3 +75,41 @@ an unreadable owner probe as a failure mode, then verify ordinary speech playbac
 Reproduce before changing the helper, record a root-cause hypothesis, consult the routed
 design map, fix the independent lifetime bound, rerun the regression and related speech
 tests, search sibling fixtures, and leave suite-green evidence to CI.
+
+## Reproduction and hypothesis (2026-12-01)
+
+Before changing the fixture, `node --test tests/aristotle-player-leak.test.mjs` against
+parent 317a848e61678b15eb9b733dc90e137e2b35652d failed both new cases: the interrupted
+held-player case reported player 71671 or worker 71669 surviving the 10000 ms bound;
+the reused-owner case reported a live held player after 3000 ms. Emergency cleanup
+ended each fixture's process group after the assertions.
+
+Root-cause hypothesis: tests/fixtures/aristotle-player.mjs:5 polls only the hold file,
+so SIGKILL of the test-file owner bypasses t.after and leaves that timer alive forever.
+The worker reads stdin and should exit on its owner's pipe closing. Confirm by adding
+the shared test-owner watchdog and observing both child PIDs exit within 10 seconds;
+refute if either survives despite the watchdog, then investigate before broadening scope.
+
+Agent decision (2026-12-01, yolo): use exitWithTestOwner with an 8000 ms ceiling, capturing the parent identity by default and allowing an explicit fixture owner token for PID-reuse tests. Why: the shared helper already handles death, zombies, PID reuse and unreadable probes, and the ceiling fits the 10-second criterion. Alternatives: a new watchdog (rejected: duplicates the existing helper); only t.after cleanup (rejected: SIGKILL cannot execute it).
+
+## Cause and verification
+
+The watchdog confirmed the hypothesis: with the fixture change the interrupted test's
+player and worker exited 499 ms after owner SIGKILL; all 32 regression and speech tests
+passed. PID reuse exits cleanly; with ps unavailable through an empty PATH the held
+player still exits at its 8000 ms ceiling (observed 8148 ms including startup).
+The eight-second maximum is independent of both the hold file and owner probe.
+
+Consulted docs/DESIGN-MAP.md: the routed project/design-map retrieval engine is retired;
+used direct source inspection and the established tests/helpers/test-owner.mjs pattern.
+Sibling search covered tests/fixtures/aristotle* and tests/aristotle*.test.mjs: other
+held-player callers use this same fixture and inherit its bound. The worker consumes
+stdin and exits on owner pipe closure. No additional unbounded sibling fixture found.
+No production audio behavior changed. AC2 remains pending final-head CI; closure is
+proposed conditionally on its required ci-ok result, with no local full-suite run.
+
+Agent decision (2026-12-01, yolo): register the fixture regression in tests/fixtures/review-coverage.json instead of an extra-map file. Why: current main explicitly requires zero hand-maintained extra maps (tests/test-affected.test.mjs:18), superseding the task's older location guidance. Alternatives: retain the extra map (rejected: fails the repository invariant); refactor the executable fixture solely to allow a static import (rejected: adds unnecessary runtime structure to this small fix).
+
+The first broader local run passed 244 of 245 tests, including all Aristotle callers;
+the sole failure was the retired extra-map location. Moved the row to the canonical
+map without changing the fixture fix, and reran the final affected selection.
