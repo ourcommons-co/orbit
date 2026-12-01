@@ -2383,6 +2383,27 @@ orbit load salvage [--json | --ask | --kill <pid>...]
 With no flag it lists; `--kill` ends only the pids that are still candidates when read again (exit 1 if any was
 skipped or survived); `--json` prints `candidates`, `busiest` and their total `cpu`.
 
+`orbit load strays [--json]` reports aged strays, including idle processes in deleted folders,
+agent debug browsers whose job profile folder is gone, Docker virtual machines with no running
+containers, and containers with no live session ownership evidence. The age floor is **one day**.
+It excludes this command's ancestors and live session process trees; ordinary processes in live
+folders, containers with live bind mounts or Compose working folders, and containers labelled
+`orbit.session.pid` with a live owner are excluded. Debug browsers must have both
+`--remote-debugging-port` and an agent job `--user-data-dir` under `agent-jobs`, `jobs`, `.orbit`,
+`.claude` or `.codex`. This is an advisory ownership snapshot: container launchers are not retained
+by Docker, so an unlabelled container with no live project mount has no observable session owner.
+Only the local Docker Unix socket is read; remote contexts are omitted.
+
+The command **only reports**: it ends no process and offers no kill. macOS memory comes from
+`top -l 1 -stats pid,mem,cmprs`: MEM counts compressed pages already, so CMPRS is not added twice.
+Where a footprint reader is unavailable (including container footprints and other platforms),
+the row says memory is unknown; RSS never stands in for a footprint. JSON gives `rows`, `count`,
+`memory_bytes` (the measured subtotal), `memory_unknown`, and `omitted` with probe failure reasons.
+Missing or timed-out Docker probes omit container and VM classifications; denied folder reads
+omit that candidate. A memory-refused `orbit load check` adds the count and measured memory total
+with a pointer to `orbit load strays`; unknown footprints are named separately. A fitting check
+performs no stray scan. Ignore this advisory if you want to keep these processes.
+
 Before heavy local work, agents run:
 
 ```sh

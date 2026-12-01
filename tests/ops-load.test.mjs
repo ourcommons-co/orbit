@@ -2,13 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadWaitNotice, parseLoadRun, checkCapacity, checkLoad, fseventsdWarning, loadHeadroom, loadPane, loadRow, main, readLoad, readProcs, salvageKill, salvagePlan, salvageText, slotHolder } from '../ops/load.mjs';
+import { readStrays, readFootprints, readStrayContainers, straysPlan } from '../ops/load_strays.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { readPs } from './helpers/probe.mjs';
+import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { DEFAULT_THRESHOLDS as T } from '../chain/headroom.mjs';
 
 import { setTimeout as delay } from 'node:timers/promises';
@@ -24,7 +26,7 @@ const none = () => Object.fromEntries(['memory', 'cpu_idle_pct', 'gpu', 'process
 const changed = (level, name) => ({ ...fine(), memory: { ...fine().memory, level, name } });
 const run = async (args, reading = fine(), extra = {}) => {
   let out = '', err = '', reads = 0;
-  const code = await main(args, { maintenance: () => null, fseventsd: () => null, state: () => ({ programs: [], units: [], errors: [] }), record: sample => [sample],
+  const code = await main(args, { strays: () => straysPlan([]), maintenance: () => null, fseventsd: () => null, state: () => ({ programs: [], units: [], errors: [] }), record: sample => [sample],
     processLoads: () => [], history: () => [], now: () => 1, read: async () => { reads++; return reading; }, thresholds: T, out: s => { out += s; }, err: s => { err += s; }, ...extra });
   return { code, out: plain(out), err, reads };
 };
@@ -1025,4 +1027,114 @@ test('the menu\'s pane build writes load.headroom.json beside its row, from the 
   assert.deepEqual(readdirSync(dir).sort(), ['load.headroom.json', 'load.row.new'], 'no temporary file left behind');
   const plainPane = await run(['--pane'], reading);
   assert.equal(plainPane.code, 0, 'without a row file nothing extra is written');
+});
+
+const strayProc = (pid, cwd, command = 'node forgotten.mjs', ppid = 1, elapsed_s = 172800) => ({ pid, ppid, cwd, command, elapsed_s, cpu: 0 });
+const strayMemory = keys => new Map(keys.map(key => [key, { bytes: 1024 ** 3, includes_compressed: true, source: 'fixture footprint including compressed pages' }]));
+
+test('strays: aged idle processes nothing owns are named, live work never is', async () => {
+  const processes = [strayProc(20, '/gone', 'node load.mjs', 10), strayProc(10, '/gone', 'shell', 1),
+    strayProc(30, '/gone'), strayProc(31, '/gone', 'node child', 20), strayProc(32, '/live'),
+    strayProc(33, '/gone', 'node young', 1, 60), strayProc(40, '/live', 'claude'), strayProc(41, '/gone', 'node owned', 40),
+    strayProc(50, '/gone', 'Chrome --remote-debugging-port=9222 --user-data-dir="/tmp/agent-jobs/old/profile"'),
+    strayProc(51, '/live', 'Chrome --remote-debugging-port=9222 --user-data-dir=/tmp/jobs/live/profile'),
+    strayProc(60, '/live', '/Applications/Docker.app/Contents/MacOS/com.docker.virtualization')];
+  const containers = [{ id: 'old', name: 'forgotten', age_s: 172800, running: false },
+    { id: 'owned', name: 'owned', age_s: 172800, owner_pid: 40 }, { id: 'young', age_s: 10 },
+    { id: 'mounted', age_s: 172800, folders: ['/live'] }];
+  const options = { procs: () => processes, containers: () => containers, memory: () => strayMemory([30, 50, 60, 'container:old']),
+    folder: path => path === '/live' || path.includes('/live/') ? 'live' : 'gone', self: 20 };
+  const r = await run(['strays', '--json'], fine(), { strays: () => readStrays(options), kill: () => assert.fail('read-only') });
+  assert.equal(r.code, 0);
+  const report = JSON.parse(r.out);
+  assert.deepEqual(report.rows.map(r => [r.class, r.pid ?? r.name, r.age_s, r.memory_bytes]), [
+    ['deleted-folder', 30, 172800, 1024 ** 3], ['debug-browser', 50, 172800, 1024 ** 3],
+    ['runtime-vm', 60, 172800, 1024 ** 3], ['container', 'forgotten', 172800, 1024 ** 3]]);
+  assert.equal(report.memory_bytes, 4 * 1024 ** 3);
+  assert.ok(report.rows.every(r => /compressed/.test(r.memory_source)));
+  const active = readStrays({ ...options, containers: () => [{ ...containers[0], running: true }] });
+  assert.ok(!active.rows.some(r => r.class === 'runtime-vm'));
+  assert.equal((await run(['strays', '--kill', '30'], fine(), { kill: () => assert.fail('read-only') })).code, 2);
+});
+
+test('strays probes: missing or timed-out containers and unreadable folders are reported; RSS never substitutes', async () => {
+  for (const reason of ['docker: ENOENT', 'docker: ETIMEDOUT']) {
+    const containers = readStrayContainers({ sh: () => ({ code: 1, stdout: '', stderr: reason }) });
+    const report = readStrays({ procs: () => [strayProc(30, '/denied'), strayProc(31, '/gone')], containers: () => containers,
+      memory: () => readFootprints({ platform: 'linux' }), self: 99,
+      folder: path => { if (path === '/denied') throw new Error('EACCES'); return 'gone'; } });
+    assert.deepEqual(report.rows.map(r => [r.pid, r.memory_bytes]), [[31, null]]);
+    assert.match(report.rows[0].memory_reason, /unavailable on linux/);
+    assert.ok(report.omitted.some(r => r.class === 'containers' && r.reason.includes(reason)));
+    assert.ok(report.omitted.some(r => r.reason.includes('EACCES')));
+  }
+  const denied = readStrays({ procs: () => ({ value: null, reason: 'ps: denied' }), containers: () => [], memory: () => new Map() });
+  assert.equal(denied.count, 0); assert.match(denied.omitted[0].reason, /ps: denied/);
+  const footprints = readFootprints({ platform: 'darwin', sh: () => ({ code: 0, stdout: 'PID MEM CMPRS\n30 4.6G 3G\n31 634M+ 10M\n', stderr: '' }) });
+  const report = straysPlan([strayProc(30, '/gone')], { self: 99, folder: () => 'gone', memory: footprints, containers: [] });
+  assert.equal(report.memory_bytes, 4.6 * 1024 ** 3, 'MEM includes CMPRS already: never add twice');
+  assert.match(readFootprints({ platform: 'darwin', sh: () => ({ code: 1, stderr: 'denied' }) }).reason, /denied/);
+});
+
+test('a refused load check says what strays hold', async () => {
+  const report = straysPlan([strayProc(30, '/gone')], { self: 99, folder: () => 'gone', memory: strayMemory([30]), containers: [] });
+  const strays = () => report;
+  let r = await run(['check', '--mem-gb', '9'], fine(), { strays });
+  assert.equal(r.code, 1); assert.match(r.out, /1 strays hold 1.00 GB measured; orbit load strays lists them/);
+  r = await run(['check', '--mem-gb', '8'], fine(), { strays: () => assert.fail('fits need no probe') });
+  assert.equal(r.code, 0); assert.doesNotMatch(r.out, /strays/);
+  r = await run(['check', '--cpu', '9'], fine(), { strays: () => assert.fail('CPU-only refusal needs no probe') });
+  assert.equal(r.code, 1); assert.doesNotMatch(r.out, /strays/);
+  r = await run(['check', '--mem-gb', '9'], fine(), { strays: () => readStrays({ procs: () => ({ value: null, reason: 'denied' }), containers: () => ({ value: null, reason: 'missing' }), memory: () => new Map() }) });
+  assert.equal(r.code, 1); assert.doesNotMatch(r.out, /strays/);
+  r = await run(['check', '--json', '--mem-gb', '9'], fine(), { strays });
+  assert.equal(JSON.parse(r.out).strays.memory_bytes, 1024 ** 3);
+});
+
+test('strays command runs in a scratch adopted project through process boundaries', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'orbit-strays-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  adoptFixture(dir);
+  const home = join(dir, 'home'), bins = join(dir, 'bin');
+  mkdirSync(home); mkdirSync(bins);
+  const env = { ...withoutOrbitEnv(), HOME: home, PATH: `${bins}:${dirname(process.execPath)}:/usr/bin:/bin` };
+  assert.equal(spawnExited('git', ['init', '-q', dir], { cwd: dir, env }).status, 0); hermeticGit(dir, { env });
+  const script = `#!${process.execPath}\nimport { basename } from 'node:path';\nconst cmd = basename(process.argv[1]);\nif (cmd === 'ps') console.log('999999 1 0.0 2-00:00:00 node forgotten.mjs');\nelse if (cmd === 'lsof') console.log('p999999\\nn${dir}/gone');\nelse if (cmd === 'readlink') console.log(process.argv[2] === '-f' ? '${ROOT}/bin/orbit' : '${dir}/gone (deleted)');\nelse if (cmd === 'top') console.log('PID MEM CMPRS\\n999999 1G 200M');\nelse { console.error('docker missing'); process.exitCode = 1; }\n`;
+  for (const cmd of ['ps', 'lsof', 'readlink', 'top', 'docker']) { const path = join(bins, cmd); writeFileSync(path, script); chmodSync(path, 0o755); }
+  const r = spawnExited(process.execPath, [join(ROOT, 'ops/load.mjs'), 'strays', '--json'], { cwd: dir, env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const result = JSON.parse(r.stdout);
+  assert.deepEqual(result.rows.map(r => [r.class, r.pid, r.age_s]), [['deleted-folder', 999999, 172800]]);
+  assert.ok(result.omitted.some(r => r.class === 'containers' && /missing/.test(r.reason)));
+  const help = spawnExited(join(ROOT, 'bin/orbit'), ['load', '--help'], { cwd: dir, env, encoding: 'utf8' });
+  assert.equal(help.status, 0, help.stderr); assert.match(help.stdout, /orbit load strays/);
+});
+
+test('container inspection preserves live ownership and reports malformed inspection', () => {
+  const at = Date.parse('2026-01-03T00:00:00Z');
+  const inspect = [{ Id: 'abc', Name: '/forgotten', Created: '2026-01-01T00:00:00Z', State: { Running: true },
+    Config: { Labels: { 'orbit.session.pid': '40' } }, Mounts: [{ Type: 'bind', Source: '/live' }] }];
+  // Supply a local context independent of this test runner's Docker environment.
+  const prior = process.env.DOCKER_HOST;
+  try {
+    delete process.env.DOCKER_HOST;
+    const sh = (_cmd, args) => ({ code: 0, stderr: '', stdout: args[0] === 'context' ? '[{"Endpoints":{"docker":{"Host":"unix:///tmp/fixture.sock"}}}]' : args.includes('ps') ? 'abc\n' : JSON.stringify(inspect) });
+    const containers = readStrayContainers({ sh, at });
+    assert.deepEqual(containers, [{ id: 'abc', name: 'forgotten', age_s: 172800, running: true, owner_pid: 40, owner_unknown: false, folders: ['/live'] }]);
+    const report = straysPlan([strayProc(40, '/live', 'claude')], { containers, self: 99, folder: () => 'live' });
+    assert.equal(report.count, 0);
+    const broken = readStrayContainers({ sh: (_cmd, args) => args.includes('inspect') && args[0] !== 'context' ? { code: 0, stdout: 'not JSON', stderr: '' } : sh(_cmd, args), at });
+    assert.equal(broken.value, null); assert.match(broken.reason, /containers/);
+  } finally { if (prior === undefined) delete process.env.DOCKER_HOST; else process.env.DOCKER_HOST = prior; }
+});
+
+test('strays process probe tolerates one missing aged cwd and skips young folder probes', () => {
+  const processes = readProcs({ platform: 'darwin', minCpu: 0, minAge: 86400, partial: true, sh: (cmd, args) => {
+    if (cmd === 'ps') return { code: 0, stdout: '30 1 0.0 2-00:00:00 node old\n31 1 0.0 2-00:00:00 node denied\n32 1 0.0 00:01 node young\n', stderr: '' };
+    // A process boundary: lsof cannot describe a process which disappeared or denied access.
+    return { code: 1, stdout: 'p30\nn/gone\n', stderr: 'cwd unavailable for one pid' };
+  } });
+  const report = straysPlan(processes, { self: 99, folder: () => 'gone', containers: [], memory: strayMemory([30]) });
+  assert.deepEqual(report.rows.map(r => [r.pid, r.memory_bytes]), [[30, 1024 ** 3]]);
+  assert.ok(report.omitted.some(r => /working folder unavailable/.test(r.reason)));
 });
