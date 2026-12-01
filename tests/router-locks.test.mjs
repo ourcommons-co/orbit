@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { route } from '../lib/router/controller.mjs';
 import { OPUS, FABLE, SOL, LOW, request, qual, ctx, unreachable, codes } from './helpers/router-fixture.mjs';
 
@@ -75,7 +76,7 @@ test('D5 running snapshot pins native default effort', async t => {
       highOnly: route(request(input), context([qual(SOL, { effort: 'high' })])),
       native: route(request(input), context([qual(SOL), qual(SOL, { effort: 'high' })])),
     }));
-  `], { cwd: repo, env: { ...process.env, HOME: home }, encoding: 'utf8' }));
+  `], { cwd: repo, env: hermeticEnv({ HOME: home }), encoding: 'utf8' }));
   for (const [name, code] of [['conflict', 'lock-snapshot-conflict'], ['highOnly', 'replan-required']]) {
     await t.test(name, () => {
       const decision = decisions[name];

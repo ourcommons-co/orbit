@@ -563,8 +563,8 @@ function assertMirrorLaunch(root, site, mode) {
   const row = readLaunches(root).rows.find(r => r.site === site);
   if (mode === 'shadow') {
     assert.deepEqual(row.shadow.recommended, beam);
-    assert.equal(row.shadow.disagrees, true);
-    assert.equal(row.executed.effort, null);
+    assert.equal(row.shadow.disagrees, site !== 'batch');
+    assert.equal(row.executed.effort, site === 'batch' ? beam.effort : null);
   } else if (mode === 'automatic') {
     assert.deepEqual(row.executed, beam);
     assert.equal(row.outcome, 'routed');
@@ -580,7 +580,7 @@ for (const [mode, build] of [
   const scenario = `${mode}, ${build ?? 'unobservable version'}`;
   test(`BATCH unrestricted Mirror launch: ${scenario}`, async t => {
     const f = providerLaunch(t, 'mirror', 'complete', {
-      engine: { provider: 'mirror', model: beam.model, model_provider: 'reflection' },
+      engine: { provider: 'mirror', model: beam.model, model_provider: 'reflection', reasoning_effort: beam.effort },
       config: { router: { mode, policy: POLICY_VERSION } },
       setup({ root, home }) {
         const { record, env } = fixtureActivation(root, home, { stubs: false, publish: false });
@@ -602,7 +602,7 @@ for (const [mode, build] of [
     }
     assert.equal(f.launched.status, 0, f.launched.stderr);
     await waitExit(f.pid);
-    assert.deepEqual(f.argv.args, mirrorArgs(mode));
+    assert.deepEqual(f.argv.args, [...fixedMirrorArgs, '--reasoning-effort', beam.effort, 'exec', '-']);
     assertMirrorLaunch(f.root, 'batch', mode);
   });
 
