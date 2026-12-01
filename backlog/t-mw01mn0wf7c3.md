@@ -113,3 +113,5 @@ The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM.
 ## Agent decisions
 
 Agent decision (2026-12-01, yolo): Point eight citations to removed research files at their immutable pre-retirement Git revision. Why: the expanded link check exposes genuine missing targets and the citations should retain their original evidence without reviving a retired subsystem. Alternatives: restore the retired research tree (rejected: reverses the clean slate); exempt these missing targets from CI (rejected: hides broken links and weakens the missing-target contract).
+
+Agent decision (2026-12-01, yolo): Repair the held-player test exit-status race in this pull request. Why: CI proved a process probe can report a zombie before Node records its exit code, and required CI must pass to land this task. Alternatives: rerun unchanged CI (rejected: leaves the observed ordering defect intact); weaken or skip the assertion (rejected: loses the successful-exit contract).
