@@ -32,13 +32,15 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { spawnExited } from './helpers/child-status.mjs';
 import { createHash } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { collect, format } from '../ops/agent_holds.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
 import { LENSES, agentPhrase, counts, countsLine, cut, fullText, guard, hasDetail, header, inFlightTag, laneResumeTarget, lensMembers, listWidth, loadLedger, mapPreviewText, paragraphs, parseLive, previewText, textCols, useHandOut, useReadiness, viewRow, wrap } from '../ops/backlog_view.mjs';
+import { project } from './helpers/backlog-fixture.mjs';
+import { ledger, parseTask, readTasks } from '../ops/backlog_cli.mjs';
 import { projectRows, rowOf } from '../lib/backlog-source.mjs';
 import { handOut as defaultHandOut } from '../ops/hand_out.mjs';
 import { draftTag } from '../ops/readiness.mjs';
@@ -2581,4 +2583,144 @@ test('WONTFIX closure parity: backlog projections, Ready/Blocked, map and previe
   useHandOut(() => ({ free: false, reasons: [{ code: 'adapter_refusal', detail: 'project hold' }] }));
   t.after(() => useHandOut(null));
   assert.deepEqual(lensMembers(ledger).ready, []);
+});
+
+
+test('a second ledger read in one process sees every change to the task files', t => {
+  const p = project(t), dir = p.b.dir;
+  const file = n => join(dir, `t-cache000000${n}.md`);
+  const text = (n, status = 'TODO', done = false) => `---
+id: T-CACHE000000${n}
+title: Cached task ${n}
+status: ${status}
+acceptance_criteria:
+  - id: AC1
+    text: A nested criterion
+    done: ${done}
+route: {class: ops, detail: Original}
+---
+Body ${n}
+`;
+  for (const n of [1, 2, 3, 4, 6]) writeFileSync(file(n), text(n));
+  // Explicit subsecond mtimes, independent of test timing and filesystem write cadence.
+  const second = Math.floor(Date.now() / 1000) - 10;
+  utimesSync(file(1), second + 0.1, second + 0.1);
+  const first = ledger(p.b), snapshot = structuredClone(first.all);
+  writeFileSync(file(1), text(1, 'DONE'));
+  utimesSync(file(1), second + 0.2, second + 0.2);
+  assert.equal(Buffer.byteLength(text(1)), Buffer.byteLength(text(1, 'DONE')));
+  assert.equal(Math.floor(Number(statSync(file(1)).mtimeMs) / 1000), second);
+  writeFileSync(file(2), text(2, 'TODO', true));
+  mkdirSync(join(dir, 'archive'));
+  renameSync(file(3), join(dir, 'archive', 't-cache0000003.md'));
+  rmSync(file(4));
+  writeFileSync(file(5), text(5));
+  const secondRead = ledger({ ...p.b }); // backlogOf constructs a new descriptor on every drain tick.
+  const fresh = spawnExited(process.execPath, ['--input-type=module', '-e', `
+    import { ledger } from ${JSON.stringify(pathToFileURL(join(OPS, 'backlog_cli.mjs')).href)};
+    console.log(JSON.stringify(ledger(${JSON.stringify(p.b)}).all));
+  `], { env: p.env, encoding: 'utf8' });
+  assert.equal(fresh.status, 0, fresh.stderr);
+  assert.deepEqual(secondRead.all, JSON.parse(fresh.stdout));
+  assert.deepEqual(first.all, snapshot, 'refresh leaves earlier rows intact');
+  const byId = new Map(secondRead.all.map(r => [r.id, r]));
+  assert.equal(byId.get('T-CACHE0000001').status, 'DONE');
+  assert.equal(byId.get('T-CACHE0000002').acceptance_criteria[0].done, true);
+  assert.equal(byId.get('T-CACHE0000003').archived, true);
+  assert.equal(byId.has('T-CACHE0000004'), false);
+  assert.equal(byId.has('T-CACHE0000005'), true);
+  // Even unchanged records must not share mutable nested data with the cache or earlier reads.
+  byId.get('T-CACHE0000006').acceptance_criteria[0].done = true;
+  byId.get('T-CACHE0000006').route.detail = 'Caller mutation';
+  assert.equal(first.all.find(r => r.id === 'T-CACHE0000006').route.detail, 'Original');
+  const raw = readTasks(p.b).find(r => r.fm.id === 'T-CACHE0000006');
+  assert.equal(raw.fm.acceptance_criteria[0].done, false);
+  raw.fm.route.detail = 'Raw caller mutation';
+  assert.equal(ledger(p.b).all.find(r => r.id === raw.fm.id).route.detail, 'Original');
+});
+
+test('ledger checks coarse timestamps, inode replacements, archive subfolders and malformed edits', t => {
+  const p = project(t), file = join(p.b.dir, 't-cache0000001.md');
+  const content = status => `---\nid: T-CACHE0000001\ntitle: Cached\nstatus: ${status}\n---\n`;
+  const second = Math.floor(Date.now() / 1000) - 10;
+  writeFileSync(file, content('TODO'));
+  utimesSync(file, second, second);
+  assert.equal(ledger(p.b).all[0].status, 'TODO');
+  writeFileSync(file, content('DONE'));
+  utimesSync(file, second, second);
+  assert.equal(ledger(p.b).all[0].status, 'DONE');
+  const replacement = join(p.b.dir, 'replacement');
+  writeFileSync(replacement, content('TODO'));
+  utimesSync(replacement, second, second);
+  renameSync(replacement, file);
+  assert.equal(ledger(p.b).all[0].status, 'TODO');
+  const folder = join(p.b.dir, 'archive', 'month');
+  mkdirSync(folder, { recursive: true });
+  renameSync(file, join(folder, 't-cache0000001.md'));
+  assert.equal(ledger(p.b).all[0].archived, true);
+  writeFileSync(join(folder, 't-cache0000001.md'), 'not front matter');
+  assert.deepEqual(ledger(p.b).all, []);
+  rmSync(join(p.b.dir, 'archive'), { recursive: true });
+  assert.deepEqual(ledger(p.b).all, []);
+  writeFileSync(file, content('DONE'));
+  assert.equal(ledger(p.b).all[0].status, 'DONE');
+});
+
+
+test('unchanged ledger ticks reuse task parses without reading task bytes', t => {
+  const p = project(t), file = join(p.b.dir, 't-cache0000001.md');
+  writeFileSync(file, '---\nid: T-CACHE0000001\ntitle: Cached\nstatus: TODO\n---\n');
+  const second = Math.floor(Date.now() / 1000) - 10;
+  utimesSync(file, second + 0.1, second + 0.1);
+  const r = spawnExited(process.execPath, ['--input-type=module', '-e', `
+    import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    import { ledger } from ${JSON.stringify(pathToFileURL(join(OPS, 'backlog_cli.mjs')).href)};
+    const original = fs.readFileSync;
+    let reads = 0;
+    fs.readFileSync = function(path, ...args) {
+      if (String(path) === ${JSON.stringify(file)}) reads++;
+      return original.call(this, path, ...args);
+    };
+    syncBuiltinESMExports();
+    const b = ${JSON.stringify(p.b)};
+    ledger(b);
+    const first = reads;
+    for (let i = 0; i < 5; i++) ledger({ ...b });
+    console.log(JSON.stringify({ first, later: reads - first }));
+  `], { env: p.env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), { first: 1, later: 0 });
+});
+
+
+test('cached task copies preserve YAML aliases, cycles and explicit collection tags', t => {
+  const p = project(t), file = join(p.b.dir, 't-cache0000001.md');
+  const content = `---
+id: T-CACHE0000001
+title: Cached
+status: TODO
+route: &route {class: ops, detail: Original}
+other: *route
+cycle: &cycle {self: *cycle}
+set: !!set {one: null, two: null}
+map: !!omap [{one: 1}, {two: 2}]
+binary: !!binary YWJj
+---
+`;
+  writeFileSync(file, content);
+  const first = readTasks(p.b)[0], next = readTasks(p.b)[0];
+  assert.deepEqual(next, first);
+  assert.deepEqual(next.fm, parseTask(content).fm, 'copies retain the types a fresh parse returns');
+  assert.equal(next.fm.route, next.fm.other);
+  assert.equal(next.fm.cycle, next.fm.cycle.self);
+  assert.notEqual(first.fm.route, next.fm.route);
+  assert.ok(next.fm.set instanceof Set);
+  assert.ok(next.fm.map instanceof Map);
+  next.fm.set.add('three');
+  next.fm.map.set('one', 3);
+  next.fm.binary[0] = 0;
+  assert.equal(first.fm.set.has('three'), false);
+  assert.equal(first.fm.map.get('one'), 1);
+  assert.equal(first.fm.binary[0], 97);
 });

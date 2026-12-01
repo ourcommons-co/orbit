@@ -251,22 +251,83 @@ export function backlogOf(cwd = process.cwd(), env = process.env) {
   return { root, dir: containedPath(root, dir), rel: dir, cli: cli || null, operator: operator || 'operator' };
 }
 
+// Bound retained backlogs in processes that inspect multiple checkouts. Entries disappear on
+// the next scan after deletion; each hand-out clones the parsed data so writers cannot poison it.
+const taskCaches = new Map();
+// YAML normally uses arrays, plain mappings and scalar values. Copy containers while retaining
+// immutable strings, including long criterion commands and summaries; preserve YAML aliases.
+function copyTask(value, seen = new Map()) {
+  if (value === null || typeof value !== 'object') return value;
+  if (seen.has(value)) return seen.get(value);
+  if (value instanceof Map || value instanceof Set) {
+    const copy = value instanceof Map ? new Map() : new Set();
+    seen.set(value, copy);
+    for (const entry of value) {
+      if (value instanceof Map) copy.set(copyTask(entry[0], seen), copyTask(entry[1], seen));
+      else copy.add(copyTask(entry, seen));
+    }
+    return copy;
+  }
+  if (Buffer.isBuffer(value)) {
+    const copy = Buffer.from(value);
+    seen.set(value, copy);
+    return copy;
+  }
+  if (!Array.isArray(value) && ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+    const copy = structuredClone(value); // Explicit YAML tags can produce binary or date values.
+    seen.set(value, copy);
+    return copy;
+  }
+  const copy = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value));
+  seen.set(value, copy);
+  for (const key of Object.keys(value)) Object.defineProperty(copy, key, {
+    value: copyTask(value[key], seen), writable: true, enumerable: true, configurable: true,
+  });
+  return copy;
+}
+const taskStamp = s => `${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`;
+function taskCache(dir) {
+  const cache = taskCaches.get(dir) ?? new Map();
+  taskCaches.delete(dir);
+  taskCaches.set(dir, cache);
+  if (taskCaches.size > 8) taskCaches.delete(taskCaches.keys().next().value);
+  return cache;
+}
+function cachedTask(path, cache) {
+  const before = statSync(path, { bigint: true }), stamp = taskStamp(before);
+  let entry = cache.get(path), text;
+  // Whole-second timestamps cannot distinguish same-length edits on coarse filesystems.
+  if (before.mtimeNs % 1000000000n === 0n) text = readFileSync(path, 'utf8');
+  if (!entry || entry.stamp !== stamp || (text !== undefined && text !== entry.text)) {
+    text ??= readFileSync(path, 'utf8');
+    entry = { stamp, text, parsed: parseTask(text) };
+    if (taskStamp(statSync(path, { bigint: true })) === stamp) cache.set(path, entry);
+    else cache.delete(path); // A concurrent write is read again next time.
+  }
+  return copyTask(entry.parsed);
+}
+
 /** Every task file under dir and dir/archive: [{ path, rel, archived, fm, body, error }]. */
 export function readTasks(b) {
-  const out = [];
+  const out = [], cache = taskCache(resolve(b.dir)), seen = new Set();
   // archive/ may hold its tasks directly or one folder down (a project that files them by month, say).
   let folders;
   try { folders = readdirSync(containedPath(b.dir, ARCHIVE), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort(); } catch (e) { if (e.code !== 'ENOENT') throw e; folders = []; }
   for (const [sub, archived] of [['', false], [ARCHIVE, true], ...folders.map((f) => [join(ARCHIVE, f), true])]) {
     const d = sub ? containedPath(b.dir, sub) : b.dir;
     let names;
-    try { names = readdirSync(d); } catch (e) { if (e.code === 'ENOENT') continue; throw e; }
-    for (const n of names.sort()) {
+    try { names = readdirSync(d, { withFileTypes: true }); } catch (e) { if (e.code === 'ENOENT') continue; throw e; }
+    for (const entry of names.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
+      const n = entry.name;
       if (!TASK_FILE.test(n)) continue;
-      const path = containedPath(b.dir, join(sub, n));
-      out.push({ path, rel: relative(b.root, path), name: n, archived, ...parseTask(readFileSync(path, 'utf8')) });
+      // d was checked above, and TASK_FILE permits no traversal. Recheck symlink
+      // targets each scan, without resolving every regular file's ancestors again.
+      const path = entry.isSymbolicLink() ? containedPath(b.dir, join(sub, n)) : join(d, n);
+      seen.add(path);
+      out.push({ path, rel: relative(b.root, path), name: n, archived, ...cachedTask(path, cache) });
     }
   }
+  for (const path of cache.keys()) if (!seen.has(path)) cache.delete(path);
   return out;
 }
 
