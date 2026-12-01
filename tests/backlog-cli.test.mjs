@@ -1027,6 +1027,44 @@ test('route <id> <class> --detail sets the route with owner and stream in one wr
   assert.equal(errs.length, 3, errs.join('\n'));
 });
 
+test('D5 criterion marks support column-zero lists', (t) => {
+  const { b, cli } = project(t);
+  const id = create(b, { title: 'Column-zero criteria' }).id;
+  const file = join(b.dir, `${id.toLowerCase()}.md`);
+  const before = readFileSync(file, 'utf8').replace('acceptance_criteria: []\n', [
+    'kind: bugfix',
+    'acceptance_criteria:',
+    '# comment before the first item',
+    '- id: AC1',
+    '  text: First criterion',
+    '  covers: regression-test',
+    '  check: { command: node --test tests/x.test.mjs }',
+    '# comment between items',
+    '- id: AC2',
+    '# column-zero comment within the last item',
+    '  text: Last criterion',
+    '  covers: suite-green',
+    '  check: { command: npm test }',
+    'extra: Preserve this top-level field',
+    '',
+  ].join('\n')) + '\nBody with - id: AC1 and done: false stays verbatim.\n';
+  writeFileSync(file, before);
+  assert.deepEqual(lint(b), [], 'column-zero lists are valid task YAML');
+  for (const ac of ['AC1', 'AC2']) {
+    const marked = cli(['ac', id, ac]);
+    assert.equal(marked.status, 0, marked.stderr);
+    assert.equal(readFileSync(file, 'utf8'), before.replace(`- id: ${ac}\n`, `- id: ${ac}\n  done: true\n`));
+    assert.deepEqual(lint(b), []);
+    const undone = cli(['ac', id, ac, '--undo']);
+    assert.equal(undone.status, 0, undone.stderr);
+    assert.equal(readFileSync(file, 'utf8'), before, 'undo preserves every original byte');
+  }
+  const unknown = cli(['ac', id, 'AC9']);
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /has no criterion AC9/);
+  assert.equal(readFileSync(file, 'utf8'), before);
+});
+
 test('ac <id> <AC-id> marks one criterion done in place, --undo clears it, unknown ids are errors, lint wants a boolean', (t) => {
   const { b, cli } = project(t);
   const pathOf = (id) => join(b.dir, `${id.toLowerCase()}.md`);
@@ -1556,7 +1594,8 @@ test('the dispatch brief marks progress on the branch: mark each local criterion
   assert.ok(marks.indexOf('Mark each local criterion') < marks.indexOf('Close the task in the same pull request'), 'marks come before the close step');
   // a backlog CLI that closes a task but has no ac command (another project's): the brief as before, no word of marks
   const without = brief(row);
-  assert.doesNotMatch(without, /mark|done: true/i);
+  // The kind-template source path can itself contain "mark" (for example, this task's worktree).
+  assert.doesNotMatch(without.replaceAll(ROOT, '/orbit-source'), /mark|done: true/i);
   assert.match(without, /Close the task in the same pull request: run `bin\/backlog done T-ABCDEFGHIJKL`/);
   assert.equal(marks.replace(/^- Mark each local criterion[^\n]*\n/m, ''), without, 'the one bullet is all that changes');
 });
