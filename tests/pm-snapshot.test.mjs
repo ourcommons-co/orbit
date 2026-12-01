@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
@@ -94,16 +94,15 @@ Ready API task.
   assert.equal(spawnExited('git', ['-C', main, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost.invalid', 'commit', '-m', 'add readme'], { encoding: 'utf8' }).status, 0);
   assert.equal(spawnExited('git', ['-C', main, 'push', 'origin', 'main'], { encoding: 'utf8' }).status, 0);
 
-  return { base, main, ideas, wt, sha1 };
+  const env = hermeticEnv({ ORBIT_STATE_DIR: join(base, 'state'), ORBIT_IDEAS: ideas, ORBIT_PM_START_SHA: sha1, OPS_PROCS: '' });
+  return { base, main, ideas, wt, sha1, env };
 }
 
 test('pm-snapshot rolls up initiatives, ranked dispatch candidates, tip drift, and since-last-PM delta', async (t) => {
-  const { main, ideas, sha1 } = makeRepoFixture(t);
+  const { main, ideas, sha1, env } = makeRepoFixture(t);
   writeFileSync(join(ideas, '2026-11-29-pricing.md'), '# Pricing rethink\n\nStatus: exploring\n\n## Idea\nExplore tiers.\n');
   recordDecision(ideas, 'Keep checkout v2 behind a feature flag');
-  writeLastSession(main, { sha: sha1, at: new Date(Date.now() - 2 * 3_600_000).toISOString(), provider: 'claude' });
-
-  const env = hermeticEnv({ ORBIT_IDEAS: ideas, ORBIT_PM_START_SHA: sha1, OPS_PROCS: '' });
+  writeLastSession(main, { sha: sha1, at: new Date(Date.now() - 2 * 3_600_000).toISOString(), provider: 'claude' }, { env });
   const snap = await collectPmSnapshot(main, { env, offline: true, skipStatus: true });
   assert.equal(snap.project.name, 'sample-app');
   assert.equal(snap.initiatives.length, 1);
@@ -152,8 +151,8 @@ test('pm-notebook caps DECISIONS.md and archives overflow cleanly without writin
 });
 
 test('pm-info inspects Orbit deployment config, controls, and docs index', (t) => {
-  const { main, ideas } = makeRepoFixture(t);
-  const info = collectOrbitInfo(main, { env: hermeticEnv({ ORBIT_IDEAS: ideas }) });
+  const { main, env } = makeRepoFixture(t);
+  const info = collectOrbitInfo(main, { env });
   assert.equal(info.project.name, 'sample-app');
   assert.equal(info.project.base, 'main');
   assert.equal(info.controls.landingAuthority, 'agents');
@@ -161,5 +160,43 @@ test('pm-info inspects Orbit deployment config, controls, and docs index', (t) =
   const text = renderOrbitInfo(info);
   assert.match(text, /Project:\s+sample-app/);
   assert.match(text, /Docs:/);
-  assert.equal(readLastSession(main), null);
+  assert.equal(readLastSession(main, { env }), null);
+});
+
+// Run the real fixture tests in a dispatched-session environment, excluding this
+// wrapper by name so it cannot recursively launch itself.
+test('PM fixtures ignore launcher ORBIT_STATE_DIR and leave its checkpoint untouched', (t) => {
+  const state = mkdtempSync(join(tmpdir(), 'orbit-pm-launcher-'));
+  t.after(() => rmSync(state, { recursive: true, force: true }));
+  mkdirSync(join(state, 'pm'));
+  const checkpoint = join(state, 'pm', 'last-session.json');
+  const sentinel = JSON.stringify({ sha: 'abc1234', at: '2026-11-30T00:00:00.000Z', provider: 'claude' });
+  writeFileSync(checkpoint, sentinel);
+  const previous = process.env.ORBIT_STATE_DIR;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ORBIT_STATE_DIR;
+    else process.env.ORBIT_STATE_DIR = previous;
+  });
+  process.env.ORBIT_STATE_DIR = state;
+  const result = spawnExited(process.execPath, [
+    '--test', '--test-name-pattern=^(pm-snapshot rolls|pm-info inspects|pm-mint batch)',
+    'tests/pm-snapshot.test.mjs', 'tests/pm-mint.test.mjs',
+  ], { env: hermeticEnv({ ORBIT_STATE_DIR: process.env.ORBIT_STATE_DIR }), encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(readFileSync(checkpoint, 'utf8'), sentinel);
+  assert.deepEqual(readdirSync(join(state, 'pm')), ['last-session.json']);
+});
+
+test('pm-notebook returns null for malformed or unreadable fixture checkpoints', (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'orbit-pm-invalid-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const env = hermeticEnv({ ORBIT_STATE_DIR: join(base, 'state') });
+  const file = join(env.ORBIT_STATE_DIR, 'pm', 'last-session.json');
+  mkdirSync(join(env.ORBIT_STATE_DIR, 'pm'), { recursive: true });
+  writeFileSync(file, '{broken json');
+  assert.equal(readLastSession(base, { env }), null);
+  rmSync(file);
+  // A directory is deterministically unreadable as a JSON file, even as root.
+  mkdirSync(file);
+  assert.equal(readLastSession(base, { env }), null);
 });

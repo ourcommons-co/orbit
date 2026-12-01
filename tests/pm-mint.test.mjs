@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -13,11 +14,21 @@ import {
   formatPmNotices,
   mintsRoot,
   pruneMintReceipts,
-  runMonitor,
   startMintJob,
   validateMintPlan,
 } from '../ops/pm_mint.mjs';
 import { readMintJobs } from '../lib/pm-snapshot.mjs';
+
+// Production runs the monitor in a detached child with startMintJob's env.
+// Use the same process boundary so its process.env is the fixture's, too.
+function runFixtureMonitor(job, env) {
+  const file = join(job.dir, 'job.json');
+  const result = spawnExited(process.execPath, [
+    fileURLToPath(new URL('../ops/pm_mint.mjs', import.meta.url)), '--monitor', file,
+  ], { cwd: job.main, env, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
 
 function makeMintRepo(t) {
   const base = mkdtempSync(join(tmpdir(), 'orbit-pm-mint-'));
@@ -125,7 +136,7 @@ test('pm-mint batch --plan --dry-run wires initiative + child depends_on, lints,
     spawnMonitor: false,
   });
 
-  const finished = await runMonitor(join(job.dir, 'job.json'));
+  const finished = runFixtureMonitor(job, env);
   assert.equal(finished.status, 'dry-run', finished.error || '');
   assert.equal(finished.taskIds.length, 3);
   assert.match(finished.taskIds[0], /^EN-/);
@@ -202,7 +213,7 @@ test('pm-mint batch --plan supports spec + acceptance_criteria (under requireSpe
     env,
     spawnMonitor: false,
   });
-  const fin1 = await runMonitor(join(job1.dir, 'job.json'));
+  const fin1 = runFixtureMonitor(job1, env);
   assert.equal(fin1.status, 'dry-run', fin1.error || '');
   assert.equal(fin1.taskIds.length, 2);
 
@@ -217,7 +228,7 @@ test('pm-mint batch --plan supports spec + acceptance_criteria (under requireSpe
     env,
     spawnMonitor: false,
   });
-  const fin2 = await runMonitor(join(job2.dir, 'job.json'));
+  const fin2 = runFixtureMonitor(job2, env);
   assert.equal(fin2.status, 'dry-run', fin2.error || '');
   assert.equal(fin2.taskIds.length, 1);
   assert.match(fin2.taskIds[0], /^EN-/);
