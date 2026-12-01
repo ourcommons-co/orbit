@@ -362,6 +362,78 @@ test('AC2 launcher leaves a real parent transcript, git worktree lock and reposi
   assert.deepEqual({trees:git('worktree','list','--porcelain'),head:git('rev-parse','HEAD'),status:git('status','--porcelain'),code:readFileSync(join(wt,'code.md'),'utf8')},before);
 });
 
+test('D5 stale Aristotle finish accepts a corrected proposal', async t => {
+  const f = await prepared(t), {m, session: winner, env} = f;
+  const prepare = () => m.prepareSession({...f, provider:'claude', digest:m.buildDigest(f.input)});
+  const stale = prepare(), noteOnly = prepare();
+  assert.equal(stale.profileHash, winner.profileHash);
+  assert.equal(noteOnly.profileHash, winner.profileHash);
+  const propose = (session, profile, expectedProfileHash) => m.createTools(session)('propose', {
+    name:'profile.md', markdown:'```json\n'+JSON.stringify({profile, expectedProfileHash,
+      note:'Retained lesson, quiz and citations.', topics:[], critiques:[], rebaselined:false,
+      date:'2026-10-20'})+'\n```',
+  });
+  propose(winner, 'Winner', winner.profileHash);
+  propose(stale, 'Stale', stale.profileHash);
+  m.createTools(stale)('propose', {name:'answer.md', markdown:'```json\n'+JSON.stringify({
+    parent:stale.digest.parent, digestHash:stale.digest.hash, decisions:['Retain'], questions:[], citations:[],
+  })+'\n```'});
+  const options = {finish:true, env, current:{parent:stale.digest.parent, digestHash:stale.digest.hash}};
+  m.finishSession(winner, {finish:true, env});
+  const before = m.loadHistory(winner.ideas);
+  const proposalFile = join(stale.output, 'profile.md');
+  const original = readFileSync(proposalFile, 'utf8');
+  assert.throws(() => m.finishSession(stale, {finish:false, env}), /explicit finish/);
+  assert.equal(readFileSync(proposalFile, 'utf8'), original);
+  assert.equal(existsSync(join(stale.host, 'proposals.json')), false);
+  assert.equal(existsSync(join(stale.host, 'finish.json')), false);
+  assert.deepEqual(m.loadHistory(winner.ideas), before);
+  assert.throws(() => m.finishSession(stale, options), /profile conflict/);
+  assert.deepEqual(m.loadHistory(winner.ideas), before);
+  assert.equal(existsSync(join(winner.ideas, 'aristotle', 'receipts', stale.id+'.json')), false);
+  assert.equal(readFileSync(proposalFile, 'utf8'), original);
+  assert.equal(existsSync(join(stale.host, 'answer.json')), false);
+  const latest = m.loadHistory(stale.ideas);
+  propose(stale, 'Corrected', latest.profileHash);
+  // Reload the host manifest too: recovery must survive the original process exiting.
+  const reloaded = JSON.parse(readFileSync(stale.manifest, 'utf8'));
+  const finished = m.finishSession(reloaded, options);
+  assert.equal(finished.state, 'finished');
+  assert.equal(m.loadHistory(stale.ideas).profile, 'Corrected');
+  assert.equal(m.readHistoryNote(stale.ideas, stale.id), 'Retained lesson, quiz and citations.');
+  // Later edits cannot change the already accepted package or create a second note.
+  propose(stale, 'Ignored', latest.profileHash);
+  assert.deepEqual(m.finishSession(reloaded, options), finished);
+  assert.equal(m.loadHistory(stale.ideas).profile, 'Corrected');
+  assert.equal(m.loadHistory(stale.ideas).index.filter(e => e.id===stale.id).length, 1);
+  m.createTools(noteOnly)('propose', {name:'note.md', markdown:'Standalone lesson.'});
+  assert.equal(m.finishSession(noteOnly, {finish:true, env}).state, 'finished');
+  assert.equal(m.loadHistory(stale.ideas).profile, 'Corrected');
+  assert.equal(m.readHistoryNote(stale.ideas, noteOnly.id), 'Standalone lesson.');
+});
+
+test('Aristotle finish retains frozen bytes after a post-store publication failure', async t => {
+  const {m, session, env, parent} = await prepared(t);
+  const profile = {profile:'Accepted', expectedProfileHash:session.profileHash, note:'Original lesson.',
+    topics:[], critiques:[], rebaselined:false, date:'2026-10-20'};
+  writeFileSync(join(session.output, 'profile.md'), '```json\n'+JSON.stringify(profile)+'\n```');
+  writeFileSync(join(session.output, 'answer.md'), '```json\n'+JSON.stringify({
+    parent, digestHash:session.digest.hash, decisions:['Retain'], questions:[], citations:[],
+  })+'\n```');
+  const options = {finish:true, env, current:{parent, digestHash:session.digest.hash}};
+  const answerFile = join(session.host, 'answer.json');
+  mkdirSync(answerFile); // Refuse publication after the store commits its receipt.
+  assert.throws(() => m.finishSession(session, options), /EISDIR/);
+  assert.equal(m.loadHistory(session.ideas).profile, 'Accepted');
+  const frozen = readFileSync(join(session.host, 'proposals.json'), 'utf8');
+  writeFileSync(join(session.output, 'profile.md'), 'invalid replacement');
+  rmSync(answerFile, {recursive:true});
+  assert.equal(m.finishSession(session, options).state, 'finished');
+  assert.equal(readFileSync(join(session.host, 'proposals.json'), 'utf8'), frozen);
+  assert.equal(m.readHistoryNote(session.ideas, session.id), 'Original lesson.');
+  assert.equal(m.loadHistory(session.ideas).index.length, 1);
+});
+
 test('AC4 an invalid profile is correctable before the finish package is frozen', async t => {
   const {m,session,env}=await prepared(t),file=join(session.output,'profile.md');
   writeFileSync(file,'```json\n{"profile":"Bad"}\n```');
