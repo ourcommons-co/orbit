@@ -2,7 +2,7 @@
 id: EN-MWX9MM5R4XFD
 title: "Stop long-lived backlog readers parsing every task file on every tick: reuse unchanged tasks across ledger reads"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: refactor
@@ -13,6 +13,7 @@ created: 2026-11-26
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-unchanged
     text: "tests/backlog-cli.test.mjs, tests/ops-backlog.test.mjs and tests/drain.test.mjs pass with none of their existing assertions edited."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC2
+    done: true
     covers: behaviour-unchanged
     text: "tests/ops-backlog.test.mjs has the test 'a second ledger read in one process sees every change to the task files': between two reads of a fixture backlog in one process, a task rewritten with a new status at the same byte length, a task whose criterion was marked done, a task moved into archive/, a new task and a deleted task each show in the second read exactly as a fresh process reads them, and a row returned by the first read is not altered by the second."
     check:
@@ -27,6 +29,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: behaviour-unchanged
     text: "Review item, measured on macOS and recorded in the pull request: `node docs/research/harness-memory/backlog-ticks.mjs --reader drain --ticks 68 --nap 60 --every 4` on this repository's backlog reports cpu_ms of 150 or less and a footprint of 200 MB or less on every sample after tick 1 (before this change, on 2026-11-26 with 1,208 task files: 650 to 1,000 ms of CPU for each read and 227 to 314 MB)."
     check:
@@ -49,13 +52,14 @@ spec:
     - { kind: path, ref: ops/backlog_cli.mjs, ac: [AC1, AC2, AC3] }
     - { kind: path, ref: tests/ops-backlog.test.mjs, ac: [AC2] }
   effects:
-    writes: ["ops/backlog_cli.mjs", "lib/backlog-source.mjs", "tests/ops-backlog.test.mjs", "tests/backlog-cli.test.mjs"]
+    writes: ["ops/backlog_cli.mjs", "lib/backlog-source.mjs", "tests/ops-backlog.test.mjs", "tests/backlog-cli.test.mjs", "docs/research/harness-memory/backlog-ticks.mjs"]
     changes: []
   capabilities:
     required: [node-tests, macos-only]
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a23154-b43e-70d0-bd26-809c94d64da8, usage: { input: 144172, cache_read: 13360896, output: 62176 }, context_pct: 37.3 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -120,3 +124,8 @@ test exists.
 ## Clean-slate reconciliation (2026-11-30)
 
 The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Only the drain reader remains in the measurement and regression scope; the Morse measurements are historical.
+
+
+## Agent decisions
+
+Agent decision (2026-12-01, yolo): cache parsed tasks per backlog with a bounded eight-backlog LRU, clone containers on hand-out, and repair the measurement probe to read drain only. Why: this preserves mutable caller records, limits retained checkouts and makes the reconciled drain measurement executable after Morse retirement. Alternatives: freeze returned rows (rejected: changes callers' mutation contract); retain the retired Morse import (rejected: prevents the required drain probe from starting).
