@@ -259,9 +259,10 @@ test('observer concurrent startup and subscribers share a collector; direct writ
   assert.equal(status.owner.token, owner.token); assert.equal(status.diagnostics.subscribers, 1);
 });
 test('a reconcile that changed nothing publishes nothing a subscriber must parse', async t => {
-  const f = fixture(t), second = join(f.root, 'second');
+  const cleanups = [], f = fixture({ after: cleanup => cleanups.push(cleanup) }), second = join(f.root, 'second');
   f.git('worktree', 'add', '-qb', `task-${ID}`, second);
   const o = await manyObserver(t, f, 'quiet-home'), desc = await f.desc();
+  t.after(() => { for (const cleanup of cleanups) cleanup(); });
   const { lineReader, backlogOf } = await import('../lib/backlog-state.mjs');
   const { progressFromSnapshot } = await import('../ops/backlog_view.mjs');
   await o.snapshot(f.main, { fresh: true });
