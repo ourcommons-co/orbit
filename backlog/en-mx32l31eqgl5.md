@@ -2,7 +2,7 @@
 id: EN-MX32L31EQGL5
 title: "Wave 1 compounding drain: worktrees, CI flake killers, Router/provider fixes and backlog stability"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2
