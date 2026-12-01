@@ -15,6 +15,7 @@ import { brainstormProject, brainstormServers, claudeArgs, claudeSettings, codex
 import { topicSlug, today } from './brainstorm_brief.mjs';
 import { renderEinsteinBrief } from './einstein_brief.mjs';
 import { proposalBackpressure, parseProposals } from './einstein_pool.mjs';
+import { outcomesMain } from './einstein_outcomes.mjs';
 import { scanMain } from './einstein_scan.mjs';
 import { scheduleMain, scheduleState } from './einstein_schedule.mjs';
 
@@ -128,9 +129,10 @@ function resultOf(provider, turn) {
 
 export async function main(argv, { env = process.env } = {}) {
   if (argv[0] === 'schedule') return scheduleMain(argv.slice(1), { env });
+  if (argv[0] === 'outcomes') return outcomesMain(argv.slice(1), { env });
   if (argv[0] === 'scan') return scanMain(argv.slice(1), { env });
   const options = {};
-  if (argv[0] !== 'run') { console.error('usage: orbit einstein run [--lens <lens>] [--provider claude|codex] [--dry-run] [--scheduled] | schedule daily|weekly|off [--check] | scan [--json]'); return 64; }
+  if (argv[0] !== 'run') { console.error('usage: orbit einstein run [--lens <lens>] [--provider claude|codex] [--dry-run] [--scheduled] | schedule daily|weekly|off [--check] | scan [--json] | outcomes'); return 64; }
   for (let i = 1; i < argv.length; i++) {
     const flag = argv[i];
     if (flag === '--dry-run') options.dryRun = true;

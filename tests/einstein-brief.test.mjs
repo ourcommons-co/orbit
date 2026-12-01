@@ -192,3 +192,21 @@ test('chain evidence links version counts to local unit traces with --units', ()
   assert.match(brief, /brief version.s counts.*handover, agent log and PR/);
   assert.match(brief, /paths are this machine.s/);
 });
+
+test('parseProposals carries a falsifier mapping or a none reason and refuses any other shape', () => {
+  const withField = value => note.replace('  rank: 1', `  falsifier: ${JSON.stringify(value)}\n  rank: 1`);
+  for (const value of [{ command: 'git log -1', baseline: 'abc123', window: 'HEAD abc on 2026-11-01' }, 'none — needs field observation'])
+    assert.deepEqual(parseProposals(withField(value)).problems[0].falsifier, value);
+  for (const value of [3, null, [], {}, { command: 'git log -1', baseline: 'abc' }, { command: 'git log -1', baseline: 'abc', window: '' }, { command: 'git log -1', baseline: 'abc', window: 'HEAD', extra: true }, 'none — ', 'unmeasurable'])
+    assert.throws(() => parseProposals(withField(value)), /invalid falsifier/);
+  assert.equal('falsifier' in parseProposals(note).problems[0], false);
+  const c = renderedContract(renderFor('codex'));
+  assert.equal(typeof parseProposals(noteFrom(c, fence(c.record))).problems[0].falsifier.command, 'string');
+  assert.match(parseProposals(noteFrom(c, fence(c.unknown))).problems[0].falsifier, /^none — /);
+});
+
+test('the brief names OUTCOMES.md and asks for the raw files', () => {
+  const brief = renderFor('codex');
+  assert.ok(brief.indexOf('/ideas/einstein/*/OUTCOMES.md') < brief.indexOf('## Repeat check'));
+  for (const phrase of ["operator's verdicts with reasons", "graduated task's landing state", 'raw files and the traces themselves rather than a summary', 'write your own reading of them in SHORTLIST.md']) assert.ok(brief.includes(phrase), phrase);
+});

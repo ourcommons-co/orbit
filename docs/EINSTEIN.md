@@ -303,3 +303,43 @@ is positive, and bounds Claude only. `einstein.agentMinutes` defaults to 60, is 
 chooses a named profile. Einstein uses the existing `brainstorm.model` and `brainstorm.mcpServers`.
 
 `einstein.maxOpenProposals` is a positive safe integer (default 10), limiting scheduled runs only.
+
+## Outcome feedback
+
+Run `orbit einstein outcomes` in an adopted project with the built-in backlog to refresh
+`<ideas>/einstein/<run>/OUTCOMES.md`. It reads this machine's
+`<state>/einstein/qualified.json` and `verdicts.json`, earlier `PROPOSALS.md` files, and task front
+matter in the configured backlog and its archive. `ORBIT_IDEAS` and `ORBIT_STATE_DIR` select the
+same roots as other Einstein commands. It writes only to the pool, with no model, host-state,
+map or memory updates. It does not execute falsifiers or infer whether an open task will land.
+Runs with no host verdicts get no file. Re-running replaces each file in place.
+
+A proposal may include an optional `falsifier`, the same read-only probe recorded in `test_result`:
+
+```yaml
+falsifier:
+  command: git log -1 --format=%H
+  baseline: "abc123 (the raw reading at proposal time)"
+  window: "HEAD abc123 on 2026-11-01"
+```
+
+All three values must be nonempty text. If no command measures the observation, record
+`falsifier: "none — requires field observation"` with the actual reason; never invent scores.
+Old proposals without a falsifier remain valid. The parser checks its shape; it does not certify
+a shell command as read-only. This command only carries the recorded value and never runs it.
+
+Each OUTCOMES.md contains fenced YAML with `run`, the join's ISO `date`, repository `head`, and
+`proposals`. Every proposal record contains its `proposal` id, `lens`, `family`, host `verdict`
+(`graduated`, `parked`, `rejected`, or `unqualified`), `reason`, recorded `falsifier` and empty
+`readings: []`. A graduated record also has `task`, the task's current `status`, and `actuals`:
+all recorded fields, including dispatch `session` and `harness`, plus explicit `pr`, `outcome`,
+`ci_attempts`, `cost_usd`, `run` and `unit`. Missing or null fields print `unknown`, including
+missing tasks and absent falsifiers or reasons. A qualification records a task id but normally
+no reason. A close outside BATCH may have no PR or outcome; an open task is simply still open.
+Task matches must carry `origin.via: einstein` and the same `origin.run`; mismatches refuse.
+Malformed proposals or host verdict state report an error before replacing any outcome files.
+
+The next investigator reads these raw files alongside earlier PROPOSALS.md and traces before
+its repeat check, then writes its own reading in SHORTLIST.md. The host does not summarise them
+into the brief. Refresh manually when new verdicts or task actuals are available; automatic
+triggers and bounded falsifier replay are separate work. To opt out, do not run the command.

@@ -1,0 +1,1 @@
+- The next `orbit update` adds `orbit einstein outcomes`, which joins this machine's proposal verdicts and task actuals into raw OUTCOMES.md files, writes only to the pool and never executes falsifiers. Proposals can now record a falsifier; subsequent Einstein briefs ask investigators to read the raw outcomes. Opt out of the join by not running the command.
