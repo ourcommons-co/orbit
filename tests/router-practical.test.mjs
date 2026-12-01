@@ -1201,6 +1201,70 @@ test('the keychain link is made once, only from a different HOME that has one, a
   assert.equal(readFileSync(join(source, 'login.keychain-db'), 'utf8'), 'fixture');
 });
 
+// A stand-in Claude client that drives the hooks nativeProbe installs (--settings) as Claude Code would: the PreToolUse
+// guard for orbit-child:missing and orbit-child:<key>, then, when allowed, SubagentStart and SubagentStop with a child
+// transcript whose answer holds the input.txt marker. It records each PreToolUse answer in `record`.
+function stubNativeClaude(bin, record, { key = 'one' } = {}) {
+  writeFileSync(bin, `#!/usr/bin/env node
+const { spawnSync } = require('child_process'), fs = require('fs'), path = require('path');
+const args = process.argv.slice(2);
+if (args.includes('--version')) { console.log('fixture'); process.exit(0); }
+const flag = name => args[args.indexOf(name) + 1];
+const settings = JSON.parse(flag('--settings')), agents = JSON.parse(flag('--agents'));
+const agentType = Object.keys(agents)[0], summary = agents[agentType].prompt;
+const common = { session_id: 'stub-session', transcript_path: path.resolve('parent.jsonl'), cwd: process.cwd(), permission_mode: 'dontAsk' };
+const hook = (name, event) => {
+  const h = settings.hooks[name][0].hooks[0];
+  const r = spawnSync(h.command, h.args, { input: JSON.stringify({ ...common, hook_event_name: name, ...event }), encoding: 'utf8' });
+  if (r.status !== 0) { console.error(name + ' hook failed: ' + r.stderr); process.exit(1); }
+  return r.stdout.trim() ? JSON.parse(r.stdout).hookSpecificOutput : null;
+};
+const call = description => hook('PreToolUse', { tool_name: 'Agent', tool_use_id: 'toolu_' + description,
+  tool_input: { description, prompt: summary, subagent_type: agentType } });
+const answers = [call('orbit-child:missing'), call(${JSON.stringify(`orbit-child:${key}`)})];
+fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify(answers));
+const allowed = answers[1];
+if (allowed?.permissionDecision === 'allow') {
+  const input = allowed.updatedInput, transcript = path.resolve('agent.jsonl');
+  hook('SubagentStart', { agent_id: 'stub-agent', agent_type: input.subagent_type });
+  fs.writeFileSync(transcript, [{ message: { role: 'user', content: input.prompt } },
+    { type: 'api-request', provider: 'anthropic', params: { model: flag('--model'), output_config: { effort: input.effort } } },
+    { message: { role: 'assistant', content: [{ type: 'text', text: 'The contents are: ' + fs.readFileSync('input.txt', 'utf8') }], stop_reason: 'end_turn' } },
+    { type: 'result', is_error: false }].map(r => JSON.stringify(r)).join('\\n'));
+  hook('SubagentStop', { stop_hook_active: false, agent_id: 'stub-agent', agent_type: input.subagent_type, agent_transcript_path: transcript });
+}
+console.log(JSON.stringify({ type: 'result', is_error: false, result: 'done' }));`, { mode: 0o755 });
+}
+
+test('R1: the native Claude probe routes its child through a qualified Agent alias, end to end through the guard hooks', t => {
+  // Reported: requalify failed with a bare "0 !== 1" because the probe's extraction child resolved to a Fable profile,
+  // whose Agent alias is unqualified, so the guard denied orbit-child:one with child-model-alias-unqualified.
+  const f = practicalFixture(t), directory = join(f.env.HOME, 'evidence'), record = join(f.env.HOME, 'stub-answers.json');
+  mkdirSync(directory);
+  stubNativeClaude(join(f.env.HOME, 'bin', 'claude'), record);
+  let result;
+  try { result = nativeProbe({ harness: 'claude', build: 'fixture', directory, settings: { homes: f.homes }, env: f.env }); }
+  catch (e) { throw new Error(`${e.message}\nstub answers: ${existsSync(record) ? readFileSync(record, 'utf8') : 'none'}`, { cause: e }); }
+  const [missing, one] = JSON.parse(readFileSync(record, 'utf8'));
+  assert.equal(missing.permissionDecision, 'deny');
+  assert.match(missing.permissionDecisionReason, /child-decision-missing/);
+  assert.equal(one.permissionDecision, 'allow', one.permissionDecisionReason);
+  assert.equal(one.updatedInput.model, 'opus');
+  assert.equal(result.receipt.observation, 'confirmed');
+  assert.equal(result.nativeDenial, 'child-decision-missing');
+  assert.equal(result.dependent_released, true);
+  assert.match(readFileSync(join(directory, 'claude-child-one.jsonl'), 'utf8'), /The contents are: /);
+});
+
+test('R1: a native Claude probe whose guard allows no child names the recorded denial reasons, not a bare count', t => {
+  const f = practicalFixture(t), directory = join(f.env.HOME, 'evidence'), record = join(f.env.HOME, 'stub-answers.json');
+  mkdirSync(directory);
+  stubNativeClaude(join(f.env.HOME, 'bin', 'claude'), record, { key: 'unrecorded' });
+  assert.throws(() => nativeProbe({ harness: 'claude', build: 'fixture', directory, settings: { homes: f.homes }, env: f.env }),
+    e => /expected one allowed native child/.test(e.message) && /deny router: child-decision-missing: there is no native decision for this logical key/.test(e.message) && !/^Expected values to be strictly equal/.test(e.message));
+  assert.ok(JSON.parse(readFileSync(record, 'utf8')).every(a => a.permissionDecision === 'deny'));
+});
+
 test('a complete declared-small task with unrestricted writes is ordinary only at known low consequence', () => {
   const small = { ...task, spec: { ...task.spec, complexity: 'small', capabilities: { required: ['node-tests'] } } };
   const work = characterizeWork({ task: small, requires: { permissions: ['unrestricted-write'] } });

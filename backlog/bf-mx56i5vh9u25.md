@@ -2,7 +2,7 @@
 id: BF-MX56I5VH9U25
 title: Use a qualified native Claude alias in orbit router requalify probe and report guard denial reasons
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2
@@ -13,6 +13,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "nativeProbe({ harness: 'claude', ... }) selects a Claude profile with a qualified native agentAlias (role: 'review' -> opus-high), asserts agentAlias(choice.model) before spawning claude, includes recorded guard denial reasons when the allow-count assertion fails, and passes an end-to-end stubbed PreToolUse/SubagentStart/SubagentStop regression test in tests/router-practical.test.mjs that fails on the parent commit with child-model-alias-unqualified and passes after the fix."
     check:
@@ -58,6 +59,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: small
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 1.139756, session: 7eb6580b-4d67-4145-9290-11210148adc0, usage: { input: 40, cache_creation: 75214, cache_read: 1421722, output: 12677 }, context_pct: 8.8 }
 ---
 
 Running `orbit router requalify` against Claude fails with `Expected values to be strictly equal: 0 !== 1` in `lib/router/probes/native.mjs:123`.
@@ -72,3 +74,24 @@ Fix:
 Tests that prove it:
 - Add a deterministic regression test in `tests/router-practical.test.mjs` next to the existing `nativeProbe` tests (lines 1144-1190) using a stub `claude` CLI (no live provider calls) that reads the hook config passed by `nativeProbe` (`--settings` / `guard.mjs` + `ORBIT_ROUTER_ASSIGNMENT`), invokes the PreToolUse guard for `orbit-child:missing` (expecting `deny` / `child-decision-missing`) and `orbit-child:one` (expecting `allow` with `updatedInput.model === 'opus'`), then invokes the `SubagentStart` and `SubagentStop` hooks with a transcript containing the `input.txt` marker. Confirm this test fails on the parent commit (reproducing `child-model-alias-unqualified`) and passes after the fix.
 - Also assert a failure-mode case where the stub triggers only denied guard calls and `nativeProbe` throws an error message containing the recorded guard denial reason rather than bare `0 !== 1`.
+
+## Root cause (recorded by the fixing agent)
+
+Hypothesis: the probe's native child uses the default `extract` role, which routes to `fable-low`
+(`claude-fable-5-1[1m]`). Fable has no qualified Agent alias, so the guard denies `orbit-child:one` and no `allow` event
+is recorded. A stubbed client that drives the probe's own `--settings` hooks would confirm it if the guard's answer for
+`orbit-child:one` is `child-model-alias-unqualified` naming a Fable model. An `allow`, or another reason, would refute it.
+
+Reproduction (parent commit 67a8c04, regression test added first, fix not applied):
+`node --test --test-name-pattern='^R1: (the|a) native Claude probe' tests/router-practical.test.mjs` failed both
+new tests with `0 !== 1`. The stub's record of the guard answers was
+`deny router: child-decision-missing ...` for `orbit-child:missing` and
+`deny router: child-model-alias-unqualified: the assigned model "claude-fable-5-1[1m]" has no Agent alias qualified for its exact release`
+for `orbit-child:one`. That confirms the hypothesis (`lib/router/probes/native.mjs:69` → `lib/router/children.mjs:561`).
+
+Fix: the native probe requests its child with `role: 'review'`, which routes to `opus-high` (alias `opus`), while the
+Codex probe keeps `extract`. It asserts `agentAlias(choice.model)` before spawning `claude`. The allow-count assertion
+now names every recorded guard decision and reason. After the fix, both regression tests pass. The happy path goes end
+to end through PreToolUse, SubagentStart and SubagentStop, with the receipt `confirmed` and `updatedInput.model === 'opus'`.
+
+Siblings: none. `nativeProbe` is the only runtime caller that builds a native Claude child spec (`grep childSpec( lib ops plugin bin`).
