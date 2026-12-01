@@ -1,0 +1,1 @@
+- After the next `orbit update`, Router refuses fresh handouts of `IN_PROGRESS` tasks before eligibility or prediction unless an authorized caller has a matching live hold on that task. A model binding or empty holds list is insufficient; verified continuations and free `TODO` routing remain available. This ownership check has no opt-out within Router selection.
