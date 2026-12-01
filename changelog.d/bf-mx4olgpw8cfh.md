@@ -1,0 +1,1 @@
+- The next `orbit update` withholds historical Router assignments from held results for deleted stages and retired plans. Explicit assignment history remains available for audit; there is no opt-out from this invalidation check.

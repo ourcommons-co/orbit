@@ -115,6 +115,40 @@ test('T39: a deleted stage and an unrelated binding are withheld; a material cha
   assert.equal(unrelated.operation, 'select');
 });
 
+test('D5 invalidated stages expose no actionable assignment', async (t) => {
+  for (const invalidation of ['deleted', 'retired']) await t.test(invalidation, (t) => {
+    const s = store(t);
+    const stage = { stepId: 'build', scope: boundTask, request: request(), refs };
+    const context = ctx({ home: s.f.home, predictor: unreachable });
+    record(s, resolveStage(s.plan, stage, context));
+    const history = stageHistory(s.read(), 'build', boundTask);
+    const live = resolveStage(s.read(), stage, context);
+    assert.equal(live.outcome, 'reused');
+    assert.deepEqual(live.assignment, history.at(-1));
+    assert.equal(live.decision.predictor.called, false);
+    assert.equal(live.record, null);
+    if (invalidation === 'deleted') {
+      s.write('update', { steps: steps([['verify', 'Verify', 'pending']]) });
+    } else {
+      s.write('retire', {});
+    }
+    const before = s.read();
+    const path = planPaths(before.identity, { home: s.f.home }).record;
+    const bytes = readFileSync(path);
+    const held = resolveStage(before, stage, context);
+    assert.equal(held.state, 'invalidated');
+    assert.equal(held.outcome, 'held');
+    assert.equal(held.reasons[0].code, 'stage-invalidated');
+    assert.equal(held.assignment, null, 'withhold the requested profile and its references');
+    assert.equal(held.record, null);
+    assert.equal(held.decision, null);
+    assert.equal(held.fallback, undefined);
+    assert.deepEqual(s.read(), before);
+    assert.deepEqual(readFileSync(path), bytes, 'resolution must not rewrite durable history');
+    assert.deepEqual(stageHistory(s.read(), 'build', boundTask), history, 'explicit audit retains the assignment');
+  });
+});
+
 test('T40: an explicitly bound new task reuses the stage; a child with different requirements needs its own assignment', (t) => {
   const input = createInput();
   input.bindings = [boundTask, initiative];
