@@ -20,6 +20,9 @@
 // otherwise one question to open a pull request). NOT LANDED warns on failed, declined or refused lands.
 import { isMain } from '../lib/is-main.mjs';
 import { homedir } from 'node:os';
+import { createHash } from 'node:crypto';
+import { existsSync, renameSync } from 'node:fs';
+import { createTextScanner, DENYLIST } from '../plugin/lib/generality.mjs';
 import { homeRelative, shq } from '../plugin/lib/config.mjs';
 const shellWord = value => /^[A-Za-z0-9_./:-]+$/.test(value) ? value : shq(value);
 import { join } from 'node:path';
@@ -38,10 +41,21 @@ export const NOTE_SECTIONS = ['Idea', 'Who it is for', 'Verdict', 'Decisions', '
 const OTHER = { claude: 'codex', codex: 'claude' };
 const NAME = { claude: 'Claude', codex: 'Codex' };
 
-/** "Levy reminders by SMS!" -> "levy-reminders-by-sms", at most 48 characters. */
-export function topicSlug(topic) {
-  const s = String(topic).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 48).replace(/-+$/, '');
-  return s || 'idea';
+/** A scan-safe topic slug. Filter before truncating so embedded long names cannot leak a prefix. */
+export function topicSlug(topic, denylist = DENYLIST, { limit = 48, empty = 'idea', date = today() } = {}) {
+  const words = String(topic).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const scan = createTextScanner(denylist);
+  let slug = '';
+  for (const word of words) {
+    if (scan(word).length) continue;
+    const candidate = [slug, word].filter(Boolean).join('-').slice(0, limit).replace(/-+$/, '');
+    // The scanner also detects names spanning words, and a truncation can expose a short name.
+    if (!scan(candidate).length) slug = candidate;
+  }
+  if (slug) return slug;
+  if (!words.length) return empty;
+  const id = createHash('sha256').update(String(topic)).digest('hex').slice(0, 8);
+  return date ? `${date}-${id}` : id;
 }
 
 /** The local date as YYYY-MM-DD (the note is named for the day the idea came up, in local time). */
@@ -51,8 +65,17 @@ export function today(now = new Date()) {
 }
 
 /** The session's one idea note: <ideas>/<date>-<topic slug>.md. Same topic, same day = the same note. */
-export function notePath(topic, { ideas = IDEAS_DIR, date = today() } = {}) {
-  return join(ideas, `${date}-${topicSlug(topic)}.md`);
+export function notePath(topic, { ideas = IDEAS_DIR, date = today(), denylist = DENYLIST } = {}) {
+  return join(ideas, `${date}-${topicSlug(topic, denylist, { date: null })}.md`);
+}
+
+/** Continue today's legacy note at its safe name, preserving its contents rather than duplicating it. */
+export function continueNotePath(topic, { ideas = IDEAS_DIR, date = today(), denylist = DENYLIST } = {}) {
+  const note = notePath(topic, { ideas, date, denylist });
+  const oldSlug = String(topic).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 48).replace(/-+$/, '') || 'idea';
+  const oldNote = join(ideas, `${date}-${oldSlug}.md`);
+  if (oldNote !== note && !existsSync(note) && existsSync(oldNote)) renameSync(oldNote, note);
+  return note;
 }
 
 /**

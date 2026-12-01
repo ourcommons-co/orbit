@@ -1,0 +1,1 @@
+- BRAINSTORM now omits denylisted project names from idea-note filenames, backlog branches and lock reasons, using the date and a short id when no words remain. Reopening today's legacy note moves it to its safe filename and preserves its contents. This generality fix has no opt-out; note text and topic titles remain unrestricted.

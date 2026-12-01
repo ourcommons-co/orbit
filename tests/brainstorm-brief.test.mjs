@@ -4,14 +4,18 @@
 // to check before reacting, how to work and how to end. The sandbox enforces the writes (ops-brainstorm.test.mjs);
 // this file pins the words.
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync, existsSync, readFileSync, readdirSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NOTE_SECTIONS, notePath, renderBrief, today, topicSlug } from '../ops/brainstorm_brief.mjs';
+import { NOTE_SECTIONS, notePath, continueNotePath, renderBrief, today, topicSlug } from '../ops/brainstorm_brief.mjs';
 import { mintBrief } from '../ops/backlog_mint_brief.mjs';
+import { slugOf } from '../ops/backlog_mint.mjs';
+import { backlogLockReason } from '../ops/brainstorm.mjs';
+import { scanText } from '../plugin/lib/generality.mjs';
 import { adoptFixture } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -25,6 +29,82 @@ const brief = (agent, project = PROJECT) => renderBrief({ agent, topic: 'Levy re
 
 // The brief's own sections, in order.
 const HEADINGS = ['## Sandbox', '## Before reacting to the idea', '## How to work', '## The idea note', '## Socrates', '## Ending'];
+
+test('a topic that names a project yields a note path, branch and lock reason the scan accepts', () => {
+  const probe = 'quartzprobe';
+  const denylist = [[probe.length, createHash('sha256').update(probe).digest('hex')]];
+  const date = '2026-10-01';
+  for (const topic of [`Plan ${probe} reminders`, `Plan pre${probe}post reminders`, probe]) {
+    const note = notePath(topic, { ideas: '/fixture/ideas', date, denylist });
+    const slug = slugOf(topic, denylist);
+    const branch = `chore/mint-brainstorm-${slug}`;
+    const lock = backlogLockReason(topic, denylist);
+    for (const value of [note, branch, lock, topicSlug(topic, denylist)]) {
+      assert.deepEqual(scanText(value, denylist), [], value);
+    }
+    if (topic === probe) {
+      assert.match(note, /\/2026-10-01-[a-f0-9]{8}\.md$/);
+      assert.match(slug, /^\d{4}-\d{2}-\d{2}-[a-f0-9]{8}$/);
+      assert.equal(notePath(topic, { ideas: '/fixture/ideas', date, denylist }), note, 'same topic and day reuse the note');
+    } else {
+      assert.equal(note, '/fixture/ideas/2026-10-01-plan-reminders.md');
+      assert.equal(slug, 'plan-reminders');
+      assert.equal(lock, 'orbit:brainstorm=plan-reminders');
+    }
+  }
+});
+
+test('slug filtering rejects names across words and names exposed by truncation', () => {
+  const entry = word => [word.length, createHash('sha256').update(word).digest('hex')];
+  const denylist = [entry('quartzprobe'), entry('probe')];
+  for (const topic of ['quartz pro be planning', `${'x'.repeat(42)} probeextra`, `${'x'.repeat(34)} probeextra`]) {
+    for (const slug of [topicSlug(topic, denylist), slugOf(topic, denylist)]) {
+      assert.deepEqual(scanText(slug, denylist), [], slug);
+    }
+  }
+  assert.equal(slugOf(' ** '), 'task', 'keep the existing punctuation-only fallback');
+  assert.equal(slugOf('x'.repeat(80)).length, 40);
+});
+
+test('continuing a legacy note moves its contents to the safe path without creating a duplicate', t => {
+  const ideas = realpathSync(mkdtempSync(join(tmpdir(), 'brief-legacy-')));
+  t.after(() => rmSync(ideas, { recursive: true, force: true }));
+  const probe = 'quartzprobe';
+  const denylist = [[probe.length, createHash('sha256').update(probe).digest('hex')]];
+  const options = { ideas, date: '2026-10-01', denylist };
+  for (const topic of [`Plan ${probe} reminders`, probe]) {
+    const legacy = notePath(topic, { ...options, denylist: [] });
+    const safe = notePath(topic, options);
+    const content = `# ${topic}\n\nExisting decisions and session metadata.\n`;
+    writeFileSync(legacy, content);
+    assert.equal(continueNotePath(topic, options), safe);
+    assert.equal(readFileSync(safe, 'utf8'), content);
+    assert.equal(existsSync(legacy), false);
+    assert.equal(continueNotePath(topic, options), safe, 'reopening is idempotent');
+  }
+  assert.equal(readdirSync(ideas).length, 2);
+  const topic = `Plan ${probe} reminders`;
+  const legacy = notePath(topic, { ...options, denylist: [] });
+  const safe = notePath(topic, options);
+  writeFileSync(legacy, 'Older note');
+  assert.equal(continueNotePath(topic, options), safe);
+  assert.equal(readFileSync(legacy, 'utf8'), 'Older note', 'never overwrite either note when both names already exist');
+  assert.match(readFileSync(safe, 'utf8'), /Existing decisions/);
+});
+
+test('a failed legacy rename reports the error and preserves the original note', { skip: process.getuid?.() === 0 }, t => {
+  const ideas = realpathSync(mkdtempSync(join(tmpdir(), 'brief-readonly-')));
+  t.after(() => { chmodSync(ideas, 0o700); rmSync(ideas, { recursive: true, force: true }); });
+  const probe = 'quartzprobe';
+  const denylist = [[probe.length, createHash('sha256').update(probe).digest('hex')]];
+  const options = { ideas, date: '2026-10-01', denylist };
+  const oldNote = notePath(probe, { ...options, denylist: [] });
+  writeFileSync(oldNote, 'Preserve this note');
+  chmodSync(ideas, 0o500);
+  assert.throws(() => continueNotePath(probe, options), { code: 'EACCES' });
+  assert.equal(readFileSync(oldNote, 'utf8'), 'Preserve this note');
+  assert.equal(existsSync(notePath(probe, options)), false);
+});
 
 test('the idea note path is <ideas>/<date>-<topic slug>.md, outside the repo', () => {
   assert.equal(notePath('Levy reminders by SMS!', { ideas: '/home/someone/project-ideas', date: '2026-10-01' }), NOTE);

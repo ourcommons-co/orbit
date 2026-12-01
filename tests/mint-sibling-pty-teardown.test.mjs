@@ -157,7 +157,7 @@ test('MINT sibling PTY teardown: failed ownership query retains scratch until a 
 import sys
 sys.path.insert(0, ${JSON.stringify(helpers)})
 import open_view_processes as owner
-def failed_query():
+def failed_query(*, deadline=None):
     raise RuntimeError('controlled ownership query failure')
 owner.snapshot = failed_query
 owner.end_sessions(sys.argv[2])
