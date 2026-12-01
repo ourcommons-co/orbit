@@ -112,6 +112,8 @@ console.log([
     'Do not edit the kind templates (templates/kinds/) unless this task is about them.'] : []),
   ...(uiSection ? [uiSection] : []),
   `## Where to work\n${where}`,
+  'When the agent finishes, leave its worktree in place: Orbit removes it once landed and no session holds it.',
+
   ...(runInbox ? [runInbox] : []),
   `## Found work\nFollow the repository's found-work authorisation; in yolo, mint without asking. ${FOUND_WORK_STEP}\nKind templates: ${templatePath('<kind>')} (choose the new task's kind).`,
   '## How to finish\n' + [

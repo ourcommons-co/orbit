@@ -2,7 +2,7 @@
 id: EN-MWEN512Z6MB7
 title: "Run the unattended clean-up after each launch and at a drain's start and end"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -15,6 +15,7 @@ created: 2026-11-13
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "After a launch has reserved its worktree, each of the interactive task dispatch (claude, codex, mirror and routed), `_task_headless`, the mint launch and the brainstorm launch starts `orbit wt clean --unattended` detached, outside launch.lock, without waiting for it; a clean-up that exits non-zero or cannot start never fails or delays the launch. A per-repository stamp written when a run starts makes a second trigger within 10 minutes a no-op, so ten launches in a row start one clean-up. tests/ops-tooling.test.mjs proves it with a stub orbit that records its calls, in the test 'a launch starts one unattended clean-up and never waits on it'."
     check:
@@ -22,6 +23,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "`orbit drain` starts the unattended clean-up once after its first gather and once after it has written its report, the second time ignoring the 10-minute stamp, on a clean end, a STOP file and a SIGINT or SIGTERM alike; the child is detached and unref'd so the loop's exit never waits on it; a host without zsh, or a clean-up that fails, is logged in the drain's log.jsonl and changes neither the report nor the exit code. tests/drain.test.mjs covers the three ends and the failing clean-up in the test 'a drain starts the unattended clean-up at its start and end'."
     check:
@@ -29,6 +31,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md's clean-up paragraph says what now runs the clean-up and when (each launch, a drain's start and end, the BATCH supervisor at a run's end), that the manual `c` and `wt clean` are unchanged and still the only runs that end idle sessions, and how to turn it off; docs/DRAIN.md names the two drain runs; tests/operator-docs.test.mjs is updated with the paragraph it splits on; the dispatch brief (ops/task_brief.mjs) tells the agent to leave its worktree in place when it finishes, since Orbit removes it once landed; a changelog fragment says what the next orbit update changes and the opt-out. The test 'the clean-up paragraph names what runs it automatically and the opt-out' in tests/operator-docs.test.mjs pins the paragraph."
     check:
@@ -54,13 +57,14 @@ spec:
     - { kind: path, ref: tests/drain.test.mjs, ac: [AC2] }
     - { kind: doc, ref: docs/OPS-MENU.md, ac: [AC3] }
   effects:
-    writes: [ops/agents.zsh, ops/drain.mjs, ops/task_brief.mjs, tests/ops-tooling.test.mjs, tests/drain.test.mjs, tests/operator-docs.test.mjs, docs/OPS-MENU.md, docs/DRAIN.md, changelog.d/en-mwen512z6mb7.md]
+    writes: [ops/wt_autoclean.mjs, ops/agents.zsh, ops/drain.mjs, ops/task_brief.mjs, tests/ops-tooling.test.mjs, tests/drain.test.mjs, tests/operator-docs.test.mjs, tests/templates.test.mjs, tests/dispatch-headless.test.mjs, tests/helpers/drain-fixture.mjs, tests/autonomy-flags.test.mjs, tests/helpers/router-site.mjs, docs/OPS-MENU.md, docs/DRAIN.md, changelog.d/en-mwen512z6mb7.md]
     changes: [run-log]
   capabilities:
     required: [node-tests, shell-zsh]
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22ed7-f020-7932-8f08-792c3c6ee40d, usage: { input: 141016, cache_read: 9479552, output: 35943 }, context_pct: 36.8 }
 ---
 
 EN-MWEN50VCZALS adds a clean-up mode that is safe with nobody watching. This task makes it run: at the moments the
@@ -123,3 +127,7 @@ Operator decision (2026-11-13): automatic clean-up is triggered by every launch 
 Operator decision (2026-11-13): automatic clean-up is on by default for every adopting project, with a config opt-out. Options considered: off and opt-in per project; on but report-only for a first release.
 
 Source: the seedling idea note of 2026-11-13 (session 6c8f88ba-ee26-47fd-b0c8-1b0bb5bb534d), under initiative EN-MWEN53FDRT8P.
+
+Agent decision (2026-12-01, yolo): share the launch and drain stamp transaction and detached failure monitor in ops/wt_autoclean.mjs. Why: one atomic per-repository throttle covers both entry points and the monitor can log failures after a drain exits. Alternatives: duplicate stamp logic in zsh and Node (rejected: concurrent callers could disagree); wait for the cleaner in the drain (rejected: delays exit and loses the detached contract).
+
+Agent decision (2026-12-01, yolo): opt unrelated launch, dispatch and drain fixtures out of automatic clean-up while dedicated launch and drain fixtures keep it enabled. Why: those fixtures own their agent monitors, not an independent detached cleaner, so deleting their temporary HOME can race its cache writes. Alternatives: wait for the cleaner in dispatch (rejected: violates the feature contract); stub the trigger in every fixture (rejected: bypasses the real opt-out and couples fixtures to implementation details).

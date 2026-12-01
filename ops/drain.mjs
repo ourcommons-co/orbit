@@ -53,6 +53,7 @@
 import { drainStartupInterrupted, releaseStartup } from '../lib/activation-entry.mjs';
 import { lifetimeUpdateFreeze } from '../lib/run-update-freeze.mjs';
 import { acquireActivation } from '../lib/update-gate.mjs';
+import { triggerCleanup } from './wt_autoclean.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
@@ -1273,6 +1274,8 @@ export async function main(argv, env = process.env, deps = {}) {
   if (interrupted) return refuse('interrupted during startup');
   if (!first.scope) return refuse(`no task ${args.initiative} in the backlog or its archive`);
   if (first.scope.missing.length) return refuse(`${args.initiative}'s delivery map names ${first.scope.missing.join(', ')}, in neither the backlog folder nor its archive: fix the initiative's file first`);
+  mkdirSync(dir, { recursive: true }); // A synchronous trigger failure needs its log before the drain's notes exist.
+  triggerCleanup(main_, { env: childEnv, logFile: join(dir, 'log.jsonl'), phase: 'start' });
   if ((args.socratesReview || env.ORBIT_DRAIN_SOCRATES_GATE === '1') && !args.skipSocrates) {
     const byId = new Map(first.ledger.rows.map((r) => [r.id, r]));
     const memberTasks = first.scope.members.map((m) => byId.get(m)).filter(Boolean);
@@ -1522,6 +1525,7 @@ export async function main(argv, env = process.env, deps = {}) {
   const c = report.counts;
   process.stdout.write(args.json ? `${JSON.stringify(report, null, 2)}\n`
     : `drain ${id} ${report.complete ? 'complete' : 'not complete'} (${endedBy}): ${c.landed} landed, ${c.blocked} blocked, ${c.failed} failed, ${c.pending} pending\n${join(dir, 'REPORT.md')}\n`);
+  triggerCleanup(main_, { force: true, env: childEnv, logFile: join(dir, 'log.jsonl'), phase: 'end' });
   await drainEnded(ctx, endedBy, say, deps, attempts);
   return report.complete ? 0 : 1;
   } finally {

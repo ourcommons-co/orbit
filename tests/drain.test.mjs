@@ -5,7 +5,7 @@
 // and wrote (its exit code, report.json, attempts.jsonl, log.jsonl), and the backlog the stub agents landed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, renameSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { uptime } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -506,7 +506,7 @@ test('a closed terminal (SIGHUP) ends the loop with its report', async (t) => {
   assert.equal(meta.pid, null);
   assert.ok(meta.ended);
   assert.equal(meta.ended_by, 'signal');
-  assert.equal(p.log().at(-1).event, 'end');
+  assert.equal(p.log().filter(e => e.event !== 'cleanup-failed').at(-1).event, 'end', 'detached clean-up may log after the lifecycle ends');
   assert.deepEqual(tasksOf(p), ['a'], 'no further launch');
   assert.deepEqual(p.spawned(), []);
   assert.equal(existsSync(p.endLog), false);
@@ -644,4 +644,75 @@ test('a drain resumes after a reboot even if the old lease pid was reused', asyn
   assert.equal(report(result).complete, true);
   assert.equal(report(result).landed[0].id, p.ids.a);
   assert.equal(existsSync(lease), false);
+});
+
+
+test('a drain starts the unattended clean-up at its start and end', async t => {
+  for (const ending of ['drained', 'STOP', 'SIGINT', 'SIGTERM', 'failure', 'no-zsh', 'trigger-failure', 'disabled']) await t.test(ending, async t => {
+    const p = drainProject(t, { autoClean: true, tasks: [{ key: 'a' }, ...(['STOP', 'SIGINT', 'SIGTERM'].includes(ending) ? [{ key: 'b', deps: ['a'] }] : [])] });
+    const bin = join(p.base, 'stub-bin'), orbit = join(bin, 'orbit');
+    renameSync(orbit, `${orbit}-dispatch`);
+    const calls = join(p.base, 'cleanup-calls.jsonl'), release = join(p.base, 'cleanup-release');
+    writeFileSync(orbit, `#!${process.execPath}\n` + `
+      const fs = require('fs'), cp = require('child_process');
+      if (process.argv[2] !== 'wt') {
+        const r = cp.spawnSync(${JSON.stringify(`${orbit}-dispatch`)}, process.argv.slice(2), {stdio:'inherit'});
+        process.exit(r.status ?? 2);
+      }
+      fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify({args:process.argv.slice(2),
+        report: fs.existsSync(${JSON.stringify(join(p.dir, 'REPORT.md'))}) && fs.existsSync(${JSON.stringify(join(p.dir, 'report.json'))})}) + '\\n');
+      if (${JSON.stringify(ending)} === 'failure') process.exit(7);
+      const timer = setInterval(() => { if (fs.existsSync(${JSON.stringify(release)}) || !fs.existsSync(${JSON.stringify(p.base)})) { clearInterval(timer); process.exit(0); } }, 20);
+    `);
+    chmodSync(orbit, 0o755);
+    const rows = () => { try { return readFileSync(calls, 'utf8').trim().split('\n').map(JSON.parse); } catch { return []; } };
+    t.after(() => { if (existsSync(p.base)) writeFileSync(release, 'release'); });
+    if (ending === 'no-zsh') {
+      // The actual zsh spawn fails at its process boundary; no host binaries are altered.
+      writeFileSync(join(bin, 'zsh'), '#!/bin/sh\necho zsh unavailable >&2\nexit 127\n'); chmodSync(join(bin, 'zsh'), 0o755);
+    }
+    if (ending === 'trigger-failure') {
+      const cache = join(p.env.HOME, '.cache', 'orbit'); mkdirSync(cache, { recursive: true });
+      writeFileSync(join(cache, 'wt-clean'), 'not a directory');
+    }
+    if (ending === 'disabled') {
+      const file = join(p.main, '.orbit', 'config.json');
+      writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), worktrees: { autoClean: false } }));
+      p.git('-C', p.main, 'add', '.orbit/config.json'); p.git('-C', p.main, 'commit', '-qm', 'disable unattended clean-up');
+      p.git('-C', p.main, 'push', '-q', 'origin', p.config.branches.base);
+    }
+
+    if (['STOP', 'SIGINT', 'SIGTERM'].includes(ending)) p.plan({ a: [{ hold: 'agent-release' }] });
+    const loop = p.start(['--json']);
+    if (['STOP', 'SIGINT', 'SIGTERM'].includes(ending)) {
+      await p.until(() => p.attempts().some(a => a.outcome === 'live'), 'live lane before signal');
+      await p.until(() => rows().length === 1, 'start cleaner before stopping');
+      if (ending === 'STOP') writeFileSync(join(p.dir, 'STOP'), 'stop');
+      else loop.child.kill(ending);
+      if (ending === 'STOP') p.put('agent-release');
+    }
+    const r = await loop.done;
+    if (['SIGINT', 'SIGTERM'].includes(ending)) {
+      p.put('agent-release');
+      await p.until(() => existsSync(join(p.attempts()[0].run_dir, 'exit.json')), 'signalled lane to finish before fixture teardown');
+    }
+    assert.equal(r.status, ['STOP', 'SIGINT', 'SIGTERM'].includes(ending) ? 1 : 0, r.stderr);
+    const out = report(r);
+    assert.equal(out.ended_by, ['SIGINT', 'SIGTERM'].includes(ending) ? 'signal' : ending === 'STOP' ? 'stop' : 'drained');
+    assert.deepEqual(p.json('report.json'), out, 'clean-up never rewrites the report');
+    if (['failure', 'no-zsh', 'trigger-failure'].includes(ending)) {
+      await p.until(() => p.log('cleanup-failed').length === 2, 'both detached failures logged');
+      assert.deepEqual(p.log('cleanup-failed').map(e => e.phase).sort(), ['end', 'start']);
+      assert.ok(p.log('cleanup-failed').every(e => (ending === 'trigger-failure' ? /ENOTDIR|EEXIST/ : /7|127/).test(e.detail)));
+    } else if (ending === 'disabled') {
+      assert.equal(existsSync(calls), false);
+      assert.equal(existsSync(join(p.env.HOME, '.cache', 'orbit', 'wt-clean')), false);
+    } else {
+      await p.until(() => rows().length === 2, 'both cleaners started without their release file');
+      assert.deepEqual(rows().map(row => row.args), [['wt', 'clean', '--unattended'], ['wt', 'clean', '--unattended']]);
+      assert.deepEqual(rows().map(row => row.report), [false, true], 'start precedes and end follows final report');
+      assert.equal(existsSync(release), false, 'drain exited while both cleaners remain blocked');
+    }
+    writeFileSync(release, 'release');
+  });
 });

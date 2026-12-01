@@ -31,6 +31,14 @@ task in scope landed. Exit 1: the loop ended and the report names tasks that did
 start (no grant, a worker count outside the grant, an unknown initiative, a member that is in neither backlog
 folder, a loop of the same drain already running, or an unready Antigravity profile).
 
+After its first gather and after writing its final `report.json` and `REPORT.md`, the drain starts
+`orbit wt clean --unattended` detached. The end run also happens on STOP, SIGINT and SIGTERM, ignoring the
+per-repository ten-minute launch stamp; the start run shares that stamp with headless dispatches. Neither run
+waits for the cleaner. Failures (including a host without zsh) go to the drain's `log.jsonl` as `cleanup-failed`
+events and change neither the report nor the exit code. Set `worktrees.autoClean: false` in `.orbit/config.json`
+to disable the triggers. `--check` starts nothing, and SIGKILL has no end hook; the next launch or drain start
+provides the next opportunity.
+
 ## The grant
 
 Dispatch is the operator's (AGENTS.md), so an unattended drain needs their recorded grant. A project names it in

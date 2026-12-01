@@ -92,3 +92,16 @@ test('Ops testing guidance matches CI zsh installation and preserves portable so
   }
   assert.match(template, /\{ skip: NO_ZSH \}.*machines without zsh/);
 });
+
+
+test('the clean-up paragraph names what runs it automatically and the opt-out', () => {
+  const text = readFileSync(join(ROOT, 'docs/OPS-MENU.md'), 'utf8');
+  const section = text.split('**What runs the clean-up automatically.**')[1]?.split("Orbit's TypeScript")[0];
+  assert.ok(section, 'the automatic clean-up section exists');
+  for (const pattern of [/Each launch/, /interactive task, headless dispatch, mint and brainstorm/,
+    /after reserving its worktree/, /first gather/, /final report/, /STOP and SIGINT\/SIGTERM/,
+    /10 minutes/, /drain ends ignore/, /worktrees\.autoClean: false/, /Manual `c`/, /`wt clean`/,
+    /only clean-up runs that end idle sessions/, /BATCH supervisor/, /end of a run/]) assert.match(section, pattern);
+  assert.match(readFileSync(join(ROOT, 'docs/DRAIN.md'), 'utf8'), /wt clean --unattended/);
+  assert.match(readFileSync(join(ROOT, 'ops/task_brief.mjs'), 'utf8'), /leave its worktree in place/);
+});
