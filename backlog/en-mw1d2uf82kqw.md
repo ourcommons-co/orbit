@@ -2,7 +2,7 @@
 id: EN-MW1D2UF82KQW
 title: Einstein proposals carry a falsifier; orbit einstein outcomes joins verdicts and landing state into OUTCOMES.md, which the next brief reads
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,28 +13,28 @@ created: 2026-11-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-11-04-the-prompt-is-written-to-tmp-claude-0-home-user.md", session: 21bd9313-c9b0-4970-9a11-ccd8234f42ef }
 acceptance_criteria:
   - id: AC1
-    done: false
+    done: true
     covers: behaviour-test
     text: "`parseProposals` accepts an optional `falsifier` on a problem record: either a mapping `{command, baseline, window}` (a read-only shell command, the baseline reading it gave at proposal time, and the dated window or HEAD it was read against) or the string `none — <reason>`; a record with a falsifier of any other shape is rejected like every other malformed field, and a record without one still parses. The brief's example proposal shows both forms. Nothing in this task executes a falsifier. The test 'parseProposals carries a falsifier mapping or a none reason and refuses any other shape' in tests/einstein-brief.test.mjs proves it."
     check:
       command: "grep -q \"^test('parseProposals carries a falsifier mapping or a none reason and refuses any other shape'\" tests/einstein-brief.test.mjs && node --test tests/einstein-brief.test.mjs"
       expected_exit: 0
   - id: AC2
-    done: false
+    done: true
     covers: behaviour-test
     text: "`orbit einstein outcomes` (ops/einstein_outcomes.mjs) over a fixture pool, state dir and backlog writes one `<run>/OUTCOMES.md` per run that has at least one qualified or parked/rejected proposal, with one record per proposal: the operator's verdict and reason from qualified.json/verdicts.json (or `unqualified`); for a graduated proposal the task id, its status read from the task file, and whichever of `actuals` pr, outcome, ci_attempts, cost_usd, run, unit are present, each absent one printed `unknown` (a dispatch close records `session` and `harness` and none of pr/outcome), never `not landed`; a graduated task is found in `backlog/` or, once closed and archived, `backlog/archive/`; the proposal's recorded `falsifier` verbatim with a `readings:` list that this task leaves empty; and the date and HEAD of this join. The file carries raw fields and ids, no interpretation. Re-running rewrites the file in place and never doubles a record; a run with no verdicts gets no file. Nothing is written to host state, the map or memory."
     check:
       command: "test -f tests/einstein-outcomes.test.mjs && node --test tests/einstein-outcomes.test.mjs"
       expected_exit: 0
   - id: AC3
-    done: false
+    done: true
     covers: behaviour-test
     text: "The rendered Einstein brief names `<pool>/*/OUTCOMES.md` among the files the investigator reads before the repeat check, says it holds the operator's verdicts with reasons and each graduated task's landing state for earlier proposals, and tells the investigator to read those files and the traces themselves rather than a summary, and to write its own reading of them in SHORTLIST.md. The test 'the brief names OUTCOMES.md and asks for the raw files' in tests/einstein-brief.test.mjs proves it."
     check:
       command: "grep -q \"^test('the brief names OUTCOMES.md and asks for the raw files'\" tests/einstein-brief.test.mjs && node --test tests/einstein-brief.test.mjs"
       expected_exit: 0
   - id: AC4
-    done: false
+    done: true
     covers: docs-updated
     text: "docs/EINSTEIN.md documents the `falsifier` field (both forms, not executed by this command), `orbit einstein outcomes` and OUTCOMES.md's record fields with `unknown` semantics; changelog.d/en-mw1d2uf82kqw.md says the next `orbit update` adds the command and that it writes only to the pool."
     check:
@@ -69,6 +69,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a22f94-6ebe-7fc0-84b4-28c1f07d9b95, usage: { input: 92649, cache_read: 712832, output: 7865 }, context_pct: 18.1 }
 ---
 
 Retirement triage (2026-11-06; docs/research/drain-vs-program.md): Keep as written: the falsifier schema, outcomes join and Einstein brief do not depend on programs; the downstream end trigger moves to drains in EN-MW3FCCLJ9KX4, which follows up EN-MW1E5UMS3FSL.
@@ -147,3 +148,5 @@ test file does not exist. Points: 5 (4 is not on the scale).
   (dispatch-shaped actuals, `unknown` fields), one closed and archived, one still open, a parked and a rejected proposal with reasons, a run with no verdicts (no
   file), and the idempotent re-run.
 - tests/einstein-brief.test.mjs: the rendered brief names OUTCOMES.md and the raw-reading instruction.
+
+Agent decision (2026-12-01, yolo): write OUTCOMES.md as fenced YAML with raw per-proposal fields and refuse mismatched task provenance before writing. Why: this preserves the recorded values in a readable, reusable artifact and avoids attributing another run's task. Alternatives: prose summaries (rejected: hides raw evidence); trust task id without the Einstein back-link (rejected: can attribute unrelated task actuals).

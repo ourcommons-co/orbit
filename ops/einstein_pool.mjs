@@ -30,6 +30,10 @@ export function parseProposals(markdown) {
   problems = problems.map(p => {
     if (!object(p) || fields.filter(f => !['rank', 'solutions'].includes(f)).some(f => !text(p[f])) ||
       !(text(p.rank) || (Number.isFinite(p.rank) && p.rank > 0)) || !Array.isArray(p.solutions)) throw new Error('incomplete problem record');
+    if ('falsifier' in p && !(
+      (text(p.falsifier) && /^none — \S[\s\S]*$/.test(p.falsifier)) ||
+      (object(p.falsifier) && Object.keys(p.falsifier).length === 3 && ['command', 'baseline', 'window'].every(k => text(p.falsifier[k])))
+    )) throw new Error(`invalid falsifier for ${p.id}`);
     if (ids.has(p.id)) throw new Error(`duplicate problem id: ${p.id}`);
     ids.add(p.id);
     for (const s of p.solutions) {
@@ -37,7 +41,7 @@ export function parseProposals(markdown) {
         !/^(yes|partly|no)\s*(?:—|–|-|:|\.|,)\s*\S.*$/is.test(s.executable_by_ai)) throw new Error(`invalid solution for ${p.id}: Executable by AI needs yes, partly or no and why`);
     }
     if (!p.solutions.length && !/solution unknown:\s*investigate|^(graduated|parked|rejected):\s*\S/i.test(p.verdict)) throw new Error(`${p.id} has no solutions or investigation verdict`);
-    return { ...Object.fromEntries(fields.map(f => [f, p[f]])), ...(text(p.qualification) ? { qualification: p.qualification } : {}) };
+    return { ...Object.fromEntries(fields.map(f => [f, p[f]])), ...('falsifier' in p ? { falsifier: p.falsifier } : {}), ...(text(p.qualification) ? { qualification: p.qualification } : {}) };
   });
   return { run: meta.run, lenses: meta.lenses, why: text(meta.why) ? meta.why : '', problems };
 }
