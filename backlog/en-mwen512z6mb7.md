@@ -57,7 +57,7 @@ spec:
     - { kind: path, ref: tests/drain.test.mjs, ac: [AC2] }
     - { kind: doc, ref: docs/OPS-MENU.md, ac: [AC3] }
   effects:
-    writes: [ops/wt_autoclean.mjs, ops/agents.zsh, ops/drain.mjs, ops/task_brief.mjs, tests/ops-tooling.test.mjs, tests/drain.test.mjs, tests/operator-docs.test.mjs, tests/templates.test.mjs, docs/OPS-MENU.md, docs/DRAIN.md, changelog.d/en-mwen512z6mb7.md]
+    writes: [ops/wt_autoclean.mjs, ops/agents.zsh, ops/drain.mjs, ops/task_brief.mjs, tests/ops-tooling.test.mjs, tests/drain.test.mjs, tests/operator-docs.test.mjs, tests/templates.test.mjs, tests/dispatch-headless.test.mjs, tests/helpers/drain-fixture.mjs, docs/OPS-MENU.md, docs/DRAIN.md, changelog.d/en-mwen512z6mb7.md]
     changes: [run-log]
   capabilities:
     required: [node-tests, shell-zsh]
@@ -129,3 +129,5 @@ Operator decision (2026-11-13): automatic clean-up is on by default for every ad
 Source: the seedling idea note of 2026-11-13 (session 6c8f88ba-ee26-47fd-b0c8-1b0bb5bb534d), under initiative EN-MWEN53FDRT8P.
 
 Agent decision (2026-12-01, yolo): share the launch and drain stamp transaction and detached failure monitor in ops/wt_autoclean.mjs. Why: one atomic per-repository throttle covers both entry points and the monitor can log failures after a drain exits. Alternatives: duplicate stamp logic in zsh and Node (rejected: concurrent callers could disagree); wait for the cleaner in the drain (rejected: delays exit and loses the detached contract).
+
+Agent decision (2026-12-01, yolo): opt unrelated dispatch and drain fixtures out of automatic clean-up while dedicated launch and drain fixtures keep it enabled. Why: those fixtures own their agent monitors, not an independent detached cleaner, so deleting their temporary HOME can race its cache writes. Alternatives: wait for the cleaner in dispatch (rejected: violates the feature contract); stub the trigger in every fixture (rejected: bypasses the real opt-out and couples fixtures to implementation details).

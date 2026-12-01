@@ -649,7 +649,7 @@ test('a drain resumes after a reboot even if the old lease pid was reused', asyn
 
 test('a drain starts the unattended clean-up at its start and end', async t => {
   for (const ending of ['drained', 'STOP', 'SIGINT', 'SIGTERM', 'failure', 'no-zsh', 'trigger-failure', 'disabled']) await t.test(ending, async t => {
-    const p = drainProject(t, { tasks: [{ key: 'a' }, ...(['STOP', 'SIGINT', 'SIGTERM'].includes(ending) ? [{ key: 'b', deps: ['a'] }] : [])] });
+    const p = drainProject(t, { autoClean: true, tasks: [{ key: 'a' }, ...(['STOP', 'SIGINT', 'SIGTERM'].includes(ending) ? [{ key: 'b', deps: ['a'] }] : [])] });
     const bin = join(p.base, 'stub-bin'), orbit = join(bin, 'orbit');
     renameSync(orbit, `${orbit}-dispatch`);
     const calls = join(p.base, 'cleanup-calls.jsonl'), release = join(p.base, 'cleanup-release');

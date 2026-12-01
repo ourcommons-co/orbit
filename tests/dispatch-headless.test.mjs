@@ -71,7 +71,7 @@ if (until) { const t = setInterval(() => { if (fs.existsSync(until)) { clearInte
 
 // newWorktree: the project names a newWorktree command (scripts/new-worktree.sh) that logs each run's arguments and
 // install hint to new-worktree.log, then cuts the worktree with git worktree add.
-function fixture(t, rows = [row(ID, 'TODO')], { newWorktree = false, router = null, morse = null, completionMs = 30_000 } = {}) {
+function fixture(t, rows = [row(ID, 'TODO')], { newWorktree = false, router = null, morse = null, completionMs = 30_000, autoClean = false } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'dispatch-headless-')));
   const monitors = [];
   t.after(async () => {
@@ -120,7 +120,8 @@ function fixture(t, rows = [row(ID, 'TODO')], { newWorktree = false, router = nu
       'dir=$1; shift\n[ "$1" = --no-track ] && shift\nexec git worktree add -q "$dir" "$@"\n');
     chmodSync(join(main, 'scripts', 'new-worktree.sh'), 0o755);
   }
-  const config = adoptFixture(main, { chain: false, commands: { newWorktree: newWorktree ? 'scripts/new-worktree.sh' : undefined, mint: undefined, mintBrief: undefined, batchPlanBrief: undefined, refresh: undefined, mergeStatus: undefined } });
+  // Cleanup has its own enabled launch/drain tests; these fixtures own only dispatch monitors at teardown.
+  const config = adoptFixture(main, { chain: false, extra: { worktrees: { autoClean } }, commands: { newWorktree: newWorktree ? 'scripts/new-worktree.sh' : undefined, mint: undefined, mintBrief: undefined, batchPlanBrief: undefined, refresh: undefined, mergeStatus: undefined } });
   if (router || morse) writeFileSync(join(main, '.orbit', 'config.json'), `${JSON.stringify({ ...config, ...(router ? { router: { mode: router, workerHome: join(home, 'worker') } } : {}), ...(morse ? { morse } : {}) }, null, 2)}\n`);
   const git = (...a) => {
     const r = spawnExited('git', a, { env, encoding: 'utf8' });
@@ -1240,4 +1241,19 @@ test('profile-ready --json carries paid_ceiling and paid_bound codes for money r
   const setup = check();
   assert.equal(setup.status, 1);
   assert.equal(JSON.parse(setup.stdout).code, null);
+});
+
+
+test('headless dispatch triggers enabled cleanup after reserving its worktree', { skip: NO_ZSH }, async t => {
+  const f = fixture(t, [row(ID, 'TODO')], { autoClean: true });
+  const marker = join(f.base, 'cleanup-launch.json'), stub = join(f.base, 'bin', 'orbit');
+  writeFileSync(stub, `#!${process.execPath}\n` +
+    `require('fs').writeFileSync(${JSON.stringify(marker)}, JSON.stringify({ args:process.argv.slice(2), trees:require('child_process').execFileSync('git', ['worktree','list','--porcelain'], {encoding:'utf8'}) }));\n`);
+  chmodSync(stub, 0o755);
+  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'claude']);
+  assert.equal(r.status, 0, r.stderr);
+  f.waitFor(marker);
+  const cleanup = JSON.parse(readFileSync(marker, 'utf8'));
+  assert.deepEqual(cleanup.args, ['wt', 'clean', '--unattended']);
+  assert.match(cleanup.trees, /locked orbit:/, 'the cleanup sees the launch reservation');
 });
