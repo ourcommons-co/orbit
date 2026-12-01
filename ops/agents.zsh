@@ -3001,8 +3001,8 @@ _wt_unlock_orbit() {
   git -C "$ORBIT_MAIN" worktree unlock "$1" 2>/dev/null
 }
 
-# _agent_exit_plan <tool> <dir> <args...>: for an interactive launch in a task worktree of an adopted repository,
-# the arguments of its exit record (ops/dispatch_tab.mjs record), one per line: the state folder, the task, the
+# _agent_exit_plan <tool> <dir> <args...>: for a launch in a task worktree of an adopted repository,
+# the arguments of its interactive exit or background launch record, one per line: the state folder, the task, the
 # worktree, the provider, the start time and, where the command line names one, the session. Nothing otherwise.
 _agent_exit_plan() {
   local tool=$1 dir m task a prev session; shift
@@ -3023,7 +3023,7 @@ _agent_exit_plan() {
 
 _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
   local tool=$1 target=$2 label exitf='' rc; shift 2
-  local -a exitrec
+  local -a exitrec bgrec
   local receipt='' receipt_session=''
   # Read and validate before reserving a worktree. Pass-through commands receive no added argv or environment.
   if ! _agent_passthrough "$1"; then
@@ -3076,6 +3076,10 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
     label=${label:-$(_task_label "$target")}
     # Any backlog type's task id (T-, BF-, EN-, CH-, …), not only T-: the launch is logged against it and may be a parent.
     [[ $label =~ '^[A-Z]+-[A-Z0-9]+( |$)' ]] && route_meta+=(--task "${label%% *}")
+    # Non-task background sessions leave no lane record. Reuse the label this launch already read before planning.
+    if [[ $tool == claude && $label =~ "^(${_task_codes})-[0-9A-Z]{12}( |$)" ]] && (( ${argv[(I)(--bg|--background)]} )); then
+      bgrec=(${(f)"$(_agent_exit_plan "$tool" "$target" "$@")"})
+    fi
     if [[ $tool == codex ]]; then
       for a in "$@"; do [[ $a == -* ]] && route_meta+=(--client-flag "$a"); done
     fi
@@ -3154,7 +3158,11 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
     fi
     local bin=$tool
     [[ $tool == antigravity ]] && bin=agy
-    command "$bin" "$@"; rc=$?
+    if (( $#bgrec )); then
+      node "$OPS_DIR/dispatch_bg.mjs" launch "${bgrec[@]}" -- "$bin" "$@"; rc=$?
+    else
+      command "$bin" "$@"; rc=$?
+    fi
   } always {
     [[ -n $route_parent ]] && node "$ORBIT_HOME/lib/router/children.mjs" revoke-parent "$route_parent" >/dev/null 2>&1
     # A background parent outlives this command: bind it to the job `claude --bg` started, which owns it from now on.

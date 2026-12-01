@@ -39,6 +39,7 @@ import './helpers/ansi-env.mjs';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import { ptyRunFixture } from './helpers/pty-run.mjs';
 import { exited, spawnExited } from './helpers/child-status.mjs';
@@ -52,6 +53,7 @@ import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { fixtureChainRun, FIXTURE_RUN, LIVE_RUN_SENTINEL } from './helpers/ops-chain-run.mjs';
 import { collect, format, roots } from '../ops/agent_holds.mjs';
 import { laneOutcomes } from '../lib/lane-outcomes.mjs';
+import { readLanes } from '../ops/lane_status.mjs';
 import { branchLabel, commitsText, fit, parse, prState, render, visibleWidth } from '../ops/clean_view.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { localeLsof, lsofNames } from './helpers/locale-lsof.mjs';
@@ -264,7 +266,7 @@ function fixture() {
 // processes with fixture data, then run body. Every process wt clean could signal is a fake one: procs is
 // "<pid><TAB><parent pid><TAB><command><TAB><folder><TAB>dies|stays" lines, and the replaced _wt_signal
 // only logs "<signal> <pid>" to <base>/signals and marks a "dies" pid dead in <base>/dead.
-function zsh(fx, body, { roots = '', sessions = '', holds = '', procs = '', env = {} } = {}) {
+function zsh(fx, body, { roots = '', sessions = '', holds = '', procs = '', env = {}, timeout = 60_000 } = {}) {
   const prelude = [
     `source ${JSON.stringify(AGENTS)}`,
     '_agent_roots() { [[ -n $STUB_ROOTS ]] && print -r -- "$STUB_ROOTS"; return 0; }',
@@ -277,7 +279,7 @@ function zsh(fx, body, { roots = '', sessions = '', holds = '', procs = '', env 
     '_wt_signal() { print -r -- "$1 $2" >> "$STUB_BASE/signals"; [[ $(_stub_proc "$2" | cut -f5) == dies ]] && print -r -- "$2" >> "$STUB_BASE/dead"; return 0; }',
   ].join('\n');
   return spawnExited('zsh', ['-f', '-c', `${prelude}\n${body}`], {
-    cwd: fx.main, encoding: 'utf8', timeout: 60_000,
+    cwd: fx.main, encoding: 'utf8', timeout,
     env: { ...fx.env, STUB_ROOTS: roots, STUB_SESSIONS: sessions, STUB_HOLDS: holds, STUB_PROCS: procs, STUB_BASE: fx.base, ...env },
   });
 }
@@ -1283,10 +1285,76 @@ test('an interactive dispatch records its exit', (t) => {
   assert.equal(name, `${rec.id}.json`);
   const [verdict] = laneOutcomes({ state: join(fx.main, '.orbit'), probe: () => null });
   assert.deepEqual([verdict.task, verdict.verdict, verdict.source, verdict.exit_code], [TASK, 'failed', 'tab', 7], 'the lane reader includes it');
-  // a session outside any task worktree (the main checkout), and a background launch, leave no record
+  // A session outside a task worktree and a background launch leave no interactive exit record.
   const other = zsh(fx, '_agent_launch claude "$PWD" hello; _agent_launch claude ' + JSON.stringify(wt) + ' --bg -n fixture brief', { env: { AGENT_SHARE: '1' } });
   assert.equal(other.status, 0, other.stderr + other.stdout);
   assert.deepEqual(readdirSync(tabs), [name]);
+});
+
+test('a background Claude launch leaves its launch record', { skip: NO_ZSH }, async (t) => {
+  const fx = fixture(); t.after(fx.cleanup);
+  const task = 'EN-BGEXIT000001', wt = join(fx.base, 'wt', 'background-exit');
+  fx.git('-C', fx.main, 'worktree', 'add', '-q', '-b', `feat/${task.toLowerCase()}-background-exit`, wt, 'origin/staging');
+  const jobs = join(fx.env.HOME, '.claude', 'jobs'), jobdir = join(jobs, 'job-123');
+  mkdirSync(jobdir, { recursive: true });
+  const job = { state: 'done', sessionId: 'session-123' };
+  writeFileSync(join(jobdir, 'state.json'), JSON.stringify(job));
+  const bin = join(fx.base, 'bin', 'claude');
+  writeFileSync(bin, '#!/bin/sh\nprintf "Job ID: job-123\\n"\n[ -n "$STUB_SIGNAL" ] && kill -s "$STUB_SIGNAL" $$\nexit "${STUB_RC:-0}"\n'); chmodSync(bin, 0o755);
+  const run = extra => zsh(fx, `_agent_launch claude ${JSON.stringify(wt)} --bg -n fixture brief`, { env: { ...withoutOrbitEnv(fx.env), ...extra } });
+  const r = run({});
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /Job ID: job-123/);
+  const dir = join(fx.main, '.orbit', 'dispatch-bg'), files = readdirSync(dir);
+  assert.equal(files.length, 1);
+  const record = JSON.parse(readFileSync(join(dir, files[0]), 'utf8'));
+  assert.deepEqual([record.task, record.worktree, record.job_id, record.job.state, record.session], [task, wt, 'job-123', 'done', 'session-123']);
+  assert.ok(Date.parse(record.ended) >= Date.parse(record.started));
+  rmSync(jobdir, { recursive: true });
+  const [out] = laneOutcomes({ state: join(fx.main, '.orbit'), jobs, worktrees: [{ path: wt, dirty: 0, unpushed: 0 }] });
+  assert.deepEqual([out.task, out.source, out.verdict], [task, 'background', 'ended']);
+  const lanes = await readLanes(fx.main, { state: join(fx.main, '.orbit'), env: fx.env, tasks: [{ id: task, status: 'TODO' }], worktrees: [{ path: wt, dirty: 0, unpushed: 0 }] });
+  assert.equal(lanes[0].verdict, 'ended', JSON.stringify(lanes));
+
+  const failed = run({ STUB_RC: '7', AGENT_SHARE: '1' });
+  assert.equal(failed.status, 7, failed.stderr + failed.stdout);
+  const [bad] = laneOutcomes({ state: join(fx.main, '.orbit'), jobs });
+  assert.deepEqual([bad.verdict, bad.exit_code], ['failed', 7], 'the launcher failure is durable too');
+  const signalled = run({ STUB_SIGNAL: 'KILL', AGENT_SHARE: '1' });
+  assert.equal(signalled.status, 137, signalled.stderr + signalled.stdout);
+  const [killed] = laneOutcomes({ state: join(fx.main, '.orbit'), jobs });
+  assert.deepEqual([killed.verdict, killed.exit_code], ['failed', 137], 'the wrapper preserves the signal exit code');
+});
+
+test('lane collection includes a Mirror-only state folder', async (t) => {
+  const fx = fixture(); t.after(fx.cleanup);
+  const dir = join(fx.main, '.orbit', 'mirror', 'fixture-hash'); mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'record.json'), JSON.stringify({ task: 'EN-BGEXIT000001', worktree: fx.main, provider: 'reflection',
+    phase: 'ended', started: '2026-11-01T12:05:00.000Z', ended: '2026-11-01T13:00:00.000Z', exec: { state: 'answered' } }));
+  const lanes = await readLanes(fx.main, { state: join(fx.main, '.orbit'), env: fx.env, tasks: [], worktrees: [{ path: fx.main, dirty: 0, unpushed: 0 }] });
+  assert.deepEqual(lanes.map(v => [v.task, v.source, v.verdict]), [['EN-BGEXIT000001', 'mirror', 'ended']]);
+});
+
+test('the background job observer preserves a terminal state after registry removal', { timeout: 10000 }, async (t) => {
+  const fx = fixture(); t.after(fx.cleanup);
+  const jobs = join(fx.env.HOME, '.claude', 'jobs'), jobdir = join(jobs, 'job-123');
+  mkdirSync(jobdir, { recursive: true });
+  writeFileSync(join(jobdir, 'state.json'), JSON.stringify({ state: 'working', sessionId: 'session-123' }));
+  const dir = join(fx.main, '.orbit', 'dispatch-bg'); mkdirSync(dir, { recursive: true });
+  const file = join(dir, 'en-bgexit000001-20261101T120500Z-abcd.json');
+  writeFileSync(file, JSON.stringify({ task: 'EN-BGEXIT000001', worktree: fx.main, job_id: 'job-123', launch_exit_code: 0 }));
+  const child = spawn(process.execPath, [join(OPS, 'dispatch_bg.mjs'), 'watch', file, jobs], { env: withoutOrbitEnv(fx.env), stdio: 'ignore' });
+  t.after(() => { if (child.exitCode === null) child.kill(); });
+  const closed = once(child, 'close');
+  await once(child, 'spawn');
+  const failure = { kind: 'subprocess', message: 'worker failed' };
+  writeFileSync(join(jobdir, 'state.json'), JSON.stringify({ state: 'failed', sessionId: 'session-123', failure }));
+  const [code] = await closed;
+  assert.equal(code, 0);
+  rmSync(jobdir, { recursive: true });
+  const [out] = laneOutcomes({ state: join(fx.main, '.orbit'), jobs });
+  assert.deepEqual([out.verdict, out.failure, out.reason], ['failed', failure, 'subprocess: worker failed']);
+  assert.ok(Date.parse(out.ended) > 0);
 });
 
 // The view's tick is the change probe, never a timed reload; ctrl-r shares its load lifecycle. The
@@ -2109,7 +2177,8 @@ test('a launch starts one unattended clean-up and never waits on it', { skip: NO
   t.after(async () => { writeFileSync(release, 'release'); try { await wait(ended); } finally { fx.cleanup(); } });
   const dirs = Array.from({ length: 10 }, (_, n) => join(fx.base, 'wt', `launch-${n}`));
   for (const [n, dir] of dirs.entries()) fx.git('-C', fx.main, 'worktree', 'add', '-q', '-b', `chore/launch-${n}`, dir, 'origin/staging');
-  const r = zsh(fx, dirs.map(dir => `_agent_launch claude ${JSON.stringify(dir)} --bg brief || exit $?`).join('\n') + '\nprint launch-returned', { env });
+  // Ten complete launches share this child budget. The held cleaner, rather than elapsed time, proves they never wait.
+  const r = zsh(fx, dirs.map(dir => `_agent_launch claude ${JSON.stringify(dir)} --bg brief || exit $?`).join('\n') + '\nprint launch-returned', { env, timeout: 120_000 });
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.match(r.stdout, /launch-returned/);
   assert.equal(existsSync(ended), false, 'all ten launches returned before the cleaner could finish');
