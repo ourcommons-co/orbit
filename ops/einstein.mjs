@@ -149,7 +149,7 @@ export async function main(argv, { env = process.env } = {}) {
   const cancellation = new AbortController();
   const interrupt = signal => cancellation.abort(new Error(`interrupted by ${signal}`));
   if (!options.dryRun) for (const signal of EINSTEIN_SIGNALS) process.on(signal, interrupt);
-  let release, live = null;
+  let release, live = null, routed = null;
   const t0 = Date.now();
   const phase = name => {
     say(`▸ ${name}`);
@@ -162,7 +162,8 @@ export async function main(argv, { env = process.env } = {}) {
     const runDir = containedPath(pool, id);
     const recent = readRuns(ledger);
     const brief = renderEinsteinBrief({ provider: row.provider, main, run: id, runDir, pool, ops: OPS, project, recent, lens: options.lens, socratesProfile: resolved.einstein.socratesProfile });
-    const launch = einsteinLaunch({ ...resolved.einstein, provider: row.provider, main, runDir, worktrees: resolved.worktrees, brief, session, project, yolo: autonomy(main, { env }).yolo, env });
+    const buildLaunch = (launchEnv, names = null) => einsteinLaunch({ ...resolved.einstein, provider: row.provider, main, runDir, worktrees: resolved.worktrees, brief, session, project, yolo: autonomy(main, { env }).yolo, env: launchEnv, names });
+    let launch = row.provider === 'claude' || options.dryRun ? buildLaunch(env) : null;
     if (options.dryRun) { console.log(JSON.stringify(launch)); return 0; }
     try { release = acquireStateLock(join(state, 'live.lock'), { retries: 0 }); }
     catch (e) { if (!e.message.startsWith('state lock busy:')) throw e; row.outcome = 'skipped'; row.reason = 'another Einstein run is live or its lock needs inspection'; return 1; }
@@ -198,29 +199,37 @@ export async function main(argv, { env = process.env } = {}) {
     writeFileSync(join(runDir, 'BRIEF.md'), brief, { flag: 'wx', mode: 0o600 });
     const childEnv = { ...env, ORBIT_IDEAS: dirname(pool), ORBIT_WORKTREE_GUARD_SKIP: '1', AGENT_SHARE: '1', ORBIT_SESSION_ROLE: 'scoping' };
     for (const key of Object.keys(childEnv)) if (key.startsWith('CHAIN_') || CREDENTIAL_VARS.includes(key)) delete childEnv[key];
+    const args = launch ? launch.argv.slice(0, -1) : ['exec', '--json', '-C', main];
+    routed = options.scheduled ? prepareUnattended({ dir: main, run: id, role: 'investigate',
+      fixed: { harness: row.provider, model: project.model ?? null, effort: null }, args,
+      env: childEnv, summary: 'Investigate repository signals and produce proposals under the Einstein acceptance contract', scope: [runDir],
+      assignmentFile: join(runDir, 'router-assignment.json') }) : { args, env: childEnv, finish: () => {} };
+    // Codex config is home-specific: build it only after the Router selects CODEX_HOME.
+    if (!launch) {
+      launch = buildLaunch(routed.env);
+    }
     if (launch.inventory) {
       phase('checking the Codex MCP inventory');
       const inventory = async config => {
-        const result = await agentTurn({ provider: 'codex', argv: [...config, 'mcp', 'list', '--json'], cwd: main, timeoutMs: 60000 }, childEnv, cancellation.signal);
+        const result = await agentTurn({ provider: 'codex', argv: [...config, 'mcp', 'list', '--json'], cwd: main, timeoutMs: 60000 }, routed.env, cancellation.signal);
         if (result.failure || result.code !== 0) throw new Error(`codex mcp list failed: ${result.failure || result.stderr || result.code}`);
         const list = JSON.parse(result.stdout);
         if (!Array.isArray(list)) throw new Error('Codex MCP inventory is not a list');
         return list;
       };
       const initial = await inventory(launch.inventory);
-      const checked = einsteinLaunch({ ...resolved.einstein, provider: row.provider, main, runDir, worktrees: resolved.worktrees, brief, session, project, yolo: autonomy(main, { env }).yolo, env: childEnv, names: initial.filter(s => s.enabled !== false).map(s => s.name) });
+      const checked = buildLaunch(routed.env, initial.filter(s => s.enabled !== false).map(s => s.name));
       const bad = unexpectedServers(await inventory(checked.inventory), brainstormServers({ main, servers: project.servers }));
       if (bad.length) throw new Error(`unsafe Codex MCP inventory: ${bad.join(', ')}`);
-      launch.argv = checked.argv;
+      launch = checked;
     }
     phase('investigating');
     const prompt = launch.argv.at(-1);
-    const routed = options.scheduled ? prepareUnattended({ dir: main, run: id, role: 'investigate',
-      fixed: { harness: row.provider, model: project.model ?? null, effort: null }, args: launch.argv.slice(0, -1),
-      env: childEnv, summary: 'Investigate repository signals and produce proposals under the Einstein acceptance contract', scope: [runDir],
-      assignmentFile: join(runDir, 'router-assignment.json') }) : { args: launch.argv.slice(0, -1), env: childEnv, finish: () => {} };
-    const turn = await watchNotes(runDir, t0, () => agentTurn({ ...launch, argv: [...routed.args, prompt] }, routed.env, cancellation.signal));
+    // Router overrides follow the sandbox config so its selected model and effort win.
+    const turnArgs = launch.inventory ? [...launch.argv.slice(0, -1), ...routed.args.slice(args.length), prompt] : [...routed.args, prompt];
+    const turn = await watchNotes(runDir, t0, () => agentTurn({ ...launch, argv: turnArgs }, routed.env, cancellation.signal));
     routed.finish({ stdout: turn.stdout, outcome: turn.code === 0 ? 'exited-successfully' : 'failed', paid_usd: resultOf(row.provider, turn).cost_usd });
+    routed = null;
     writeFileSync(join(runDir, 'AGENT.md'), `# Agent output\n\n${turn.stdout}\n\n## stderr\n${turn.stderr}\n`, { flag: 'wx', mode: 0o600 });
     Object.assign(row, resultOf(row.provider, turn));
     if (row.reason) return 1;
@@ -233,6 +242,7 @@ export async function main(argv, { env = process.env } = {}) {
     return 0;
   } catch (e) { row.reason = e.message; row.outcome = cancellation.signal.aborted ? 'capped' : 'failed'; console.error(`einstein: ${e.message}`); return 1; }
   finally {
+    routed?.finish({ outcome: 'failed' });
     for (const signal of EINSTEIN_SIGNALS) process.off(signal, interrupt);
     if (!options.dryRun) {
       if (live) rmSync(live.file, { force: true });
