@@ -4044,7 +4044,7 @@ test('worktree picker refresh: Escape during a tracked refresh aborts with one k
 // Preload only instruments the target process: its real pane builder and service isolation
 // stay intact. Completion markers are emitted with its actual rows, never by a replacement pane.
 function remainingRefreshPicker(t, name, { failReload = false, salvage = false, holdFirstReload = false,
-  initialEofBarrier = false, missingReadiness = false, missingAcknowledgement = false, startupDelayMs = 0,
+  initialEofBarrier = false, missingReadiness = false, missingAcknowledgement = false, startupDelayMs = 0, reloadStartDelayMs = 0,
   reloadDelayMs = salvage ? 1000 : 400 } = {}) {
   const fx = remainingProducerFixture(t), producer = `${name.toLowerCase()}.mjs`;
   const traceFile = join(fx.base, 'refresh-trace'), preload = join(fx.base, 'refresh.mjs');
@@ -4065,6 +4065,8 @@ function remainingRefreshPicker(t, name, { failReload = false, salvage = false, 
       }
       const generation = existsSync(file) ? Number(readFileSync(file, 'utf8')) + 1 : 0; // safety-allow: the producer's own counter, written whole at the start of the producer before it
       writeFileSync(file, String(generation));
+      // Controlled scheduling fault: delay reload readiness, not its acknowledgement deadline.
+      if (generation && ${reloadStartDelayMs}) await new Promise(r => setTimeout(r, ${reloadStartDelayMs}));
       trace(generation ? 'reload-started' : 'initial-started', generation);
       if (generation) {
         writeFileSync(${JSON.stringify(started)}, 'ready');
@@ -4133,6 +4135,7 @@ function remainingRefreshPicker(t, name, { failReload = false, salvage = false, 
       let r;
       try {
         r = siblingPicker(fx, { producer, command: `_ops_${name.toLowerCase()}_view`, initialEofBarrier,
+          expectedError: missingAcknowledgement ? { afterFile: started, file: ackError } : undefined,
           // Startup, each expected visible generation and Escape have bounded phases.
           // Producer traces and action readiness do not renew these publication waits.
           publications: Array.from({ length: lastGeneration + 1 }, (_, i) => `${name}_GENERATION_${i}`),
@@ -4366,6 +4369,74 @@ test('remaining producer: LOAD missing pending-key acknowledgement fails without
   assert.ok(pane.trace().some(row => row.event === 'reload-started' && row.generation === 1));
   assert.equal(pane.trace().some(row => ['reload-completed', 'salvage'].includes(row.event)), false,
     'expiry never releases a pending generation or salvage');
+  assert.deepEqual(pane.fx.paths(), []);
+});
+
+test('remaining producer: LOAD delayed missing acknowledgement reports its filename', { skip: NO_SIBLING_PTY }, t => {
+  const pane = remainingRefreshPicker(t, 'LOAD', { missingAcknowledgement: true, reloadStartDelayMs: 6000 });
+  let trace = [];
+  t.after(() => {
+    assert.equal(existsSync(pane.fx.base), false, 'session cleanup removes the fixture');
+    for (const row of trace.filter(row => row.event.endsWith('-started'))) {
+      assert.ok(sessionAbsent(row.pid, { marker: 'load.mjs' }), 'fixture producer was reaped');
+    }
+  });
+  assert.throws(() => pane.run('', [
+    { after: 'LOAD_GENERATION_0', afterFile: pane.started, send: 's' },
+    { after: 'LOAD_GENERATION_1', ready: 'LOAD_ACTION_READY_1', send: 's' },
+    { after: 'LOAD_GENERATION_3', send: '\x1b' },
+  ]), error => {
+    trace = pane.trace();
+    const file = join(pane.fx.base, 'reload-ack-error');
+    t.diagnostic(`acknowledgement error exists at driver exit: ${existsSync(file)}`);
+    assert.ok(error.message.includes('missing acknowledgement: ' + join(pane.fx.base, 'reload-key-0-sent')), error.message);
+    assert.equal(read(file), `missing acknowledgement: ${join(pane.fx.base, 'reload-key-0-sent')}`);
+    const { events, output } = JSON.parse(error.message.split('\n')[0]);
+    assert.deepEqual(events, ['producer-started-before-raw', 'producer-exited-after-raw',
+      'awaiting-expected-error', 'input-0', 'expected-error-observed']);
+    assert.doesNotMatch(output, /LOAD_GENERATION_[1-9]/);
+    initialPublicationElapsed(error, 'LOAD_GENERATION_0');
+    return true;
+  });
+  assert.ok(trace.find(row => row.event === 'reload-started').at - trace[1].at >= 6000,
+    'reload acknowledgement wait starts late in the publication phase');
+  assert.equal(trace.some(row => ['reload-completed', 'salvage'].includes(row.event)), false,
+    'expiry never releases a pending generation or salvage');
+  assert.deepEqual(pane.fx.paths(), []);
+});
+
+test('remaining producer: LOAD delayed missing acknowledgement fails when the error file is absent', { skip: NO_SIBLING_PTY }, t => {
+  const pane = remainingRefreshPicker(t, 'LOAD', { missingAcknowledgement: true, reloadStartDelayMs: 6000 });
+  const instrument = join(pane.fx.base, 'refresh.mjs'), file = join(pane.fx.base, 'reload-ack-error');
+  const source = read(instrument);
+  const faulty = source.replace(`writeFileSync(${JSON.stringify(file)}, message);`, '/* error publication withheld */');
+  assert.notEqual(faulty, source, 'fault injection removes producer error publication');
+  writeFileSync(instrument, faulty);
+  let trace = [];
+  t.after(() => {
+    assert.equal(existsSync(pane.fx.base), false, 'session cleanup removes the fixture');
+    for (const row of trace.filter(row => row.event.endsWith('-started'))) {
+      assert.ok(sessionAbsent(row.pid, { marker: 'load.mjs' }), 'fixture producer was reaped');
+    }
+  });
+  assert.throws(() => pane.run('', [
+    { after: 'LOAD_GENERATION_0', afterFile: pane.started, send: 's' },
+    { after: 'LOAD_GENERATION_1', ready: 'LOAD_ACTION_READY_1', send: 's' },
+    { after: 'LOAD_GENERATION_3', send: '\x1b' },
+  ]), error => {
+    assert.ok(error.message.includes(`PTY deadline awaiting expected error file '${file}'`));
+    assert.doesNotMatch(error.message, /missing acknowledgement:/);
+    const { events, output } = JSON.parse(error.message.split('\n')[0]);
+    assert.deepEqual(events, ['producer-started-before-raw', 'producer-exited-after-raw',
+      'awaiting-expected-error', 'input-0']);
+    assert.doesNotMatch(output, /LOAD_GENERATION_[1-9]/);
+    initialPublicationElapsed(error, 'LOAD_GENERATION_0');
+    return true;
+  });
+  assert.equal(existsSync(file), false);
+  trace = pane.trace();
+  assert.ok(trace.some(row => row.event === 'reload-started' && row.generation === 1));
+  assert.equal(trace.some(row => ['reload-completed', 'salvage'].includes(row.event)), false);
   assert.deepEqual(pane.fx.paths(), []);
 });
 
