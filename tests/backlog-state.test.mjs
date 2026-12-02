@@ -209,7 +209,7 @@ test('stored sources hold no row text; a restart rebuilds the rows, and reads a 
   assert.deepEqual([...index.sources.keys()], [], 'the base and both worktrees held the lost record');
   const again = await index.reconcile(desc, { verify: true, timeout: 5000 });
   assert.equal(again.state, 'fresh'); assert.deepEqual(again.landed.map(r => r.id), [ID, OTHER]);
-  assert.equal(index.stats.reads, 4, 'both worktrees\' two tasks are read again'); assert.equal(index.stats.parses, 1, 'only the lost record is parsed');
+  assert.equal(index.stats.reads, 1, 'only the edited task needs a worktree read'); assert.equal(index.stats.parses, 1, 'only the lost record is parsed');
 });
 // A deadline bounds only the named missing event. Readiness and success come from complete JSON lines;
 // a watch child exiting (including exit 0 after observer loss) rejects immediately with its own diagnosis.
@@ -613,7 +613,7 @@ test('a deadline says to run it again, and the observer\'s index parses nothing 
   const { parses, reads } = index.stats;
   index.fileSource = read;
   assert.equal((await index.reconcile(desc, { verify: true, timeout: 5000 })).state, 'fresh');
-  assert.equal(index.stats.parses, parses, 'the second run parses nothing again'); assert.equal(index.stats.reads, reads + 2, 'it reads the files again');
+  assert.equal(index.stats.parses, parses, 'the second run parses nothing again'); assert.equal(index.stats.reads, reads, 'the retry reuses both verified base blobs');
   // Without a database nothing outlives the process, and the message claims nothing: here the deadline passes at verification.
   let revisions = 0;
   const direct = new BacklogIndex(null, { now: () => clock }), command = direct.command.bind(direct);
@@ -936,7 +936,7 @@ async function associationObserver(t, f, { count = false, refuseHead = null } = 
     ${count ? `for (const name of ['readFile', 'lstat', 'stat']) {
       const original = fs.promises[name];
       fs.promises[name] = function(path, ...args) {
-        if (/\\/backlog\\/(?:archive\\/)?[a-z]{1,3}-[a-z0-9]{12}\\.md$/i.test(String(path))) fs.appendFileSync(${JSON.stringify(log)}, name + '\\n');
+        if (/\\/backlog\\/(?:archive\\/)?[a-z]{1,3}-[a-z0-9]{12}\\.md$/i.test(String(path))) fs.appendFileSync(${JSON.stringify(log)}, name + ' ' + path + '\\n');
         return original.call(this, path, ...args);
       };
     }` : ''}
@@ -967,6 +967,8 @@ async function associationObserver(t, f, { count = false, refuseHead = null } = 
   return {
     start, stop,
     fresh: () => snapshot(f.main, { fresh: true, reply: 'associations' }),
+    tasks: () => snapshot(f.main, { fresh: true }),
+    reads: () => readFileSync(log, 'utf8').split('\n').filter(line => line.startsWith('readFile ')).map(line => line.slice(9)),
     count: () => readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
     reset: () => writeFileSync(log, ''),
   };
@@ -1018,6 +1020,86 @@ function manyWorktrees() {
   for (let i = 0; i < 47; i++) f.git('worktree', 'add', '-qb', `many-${i}`, join(f.root, `many-${i}`));
   return many.fixture = f;
 }
+test("a cold reconcile does not read each worktree's unchanged task files", async t => {
+  const f = manyWorktrees(), unstaged = join(f.root, 'many-0'), staged = join(f.root, 'many-1');
+  const rel = 'backlog/t-aaaaaaaaaaaa.md';
+  t.after(() => {
+    f.git('-C', unstaged, 'restore', '--', rel);
+    f.git('-C', staged, 'restore', '--staged', '--worktree', '--', rel);
+  });
+  writeFileSync(join(unstaged, rel), task(ID, { status: 'IN_PROGRESS' }));
+  writeFileSync(join(staged, rel), task(ID, { status: 'DONE', done: true }));
+  f.git('-C', staged, 'add', rel);
+  const observer = await associationObserver(t, f, { count: true });
+  try {
+    const start = performance.now(), value = await observer.tasks(), calls = observer.count();
+    const bound = value.worktrees.length * value.landed.length;
+    assert.equal(value.state, 'fresh');
+    assert.deepEqual(value.observations.map(o => [o.worktree, o.task, o.row.status]).sort(),
+      [[unstaged, ID, 'IN_PROGRESS'], [staged, ID, 'DONE']]);
+    assert.deepEqual([...new Set(observer.reads())].sort(), [join(unstaged, rel), join(staged, rel)]);
+    assert.equal(bound, 48 * 66);
+    t.diagnostic(`cold verification took ${Math.round(performance.now() - start)} ms and ${calls} task-file calls`);
+    assert.ok(calls < bound, `${calls} task-file calls for ${bound} worktree files`);
+  } finally { await observer.stop(); }
+});
+
+test('an unreadable worktree index falls back to verifying the task files', async t => {
+  const f = fixture(t), desc = await f.desc(), index = new BacklogIndex(null);
+  const second = join(f.root, 'second'), file = join(second, 'backlog/t-aaaaaaaaaaaa.md');
+  f.git('worktree', 'add', '-qb', 'second', second);
+  writeFileSync(f.git('-C', second, 'rev-parse', '--path-format=absolute', '--git-path', 'index'), 'invalid index');
+  writeFileSync(file, task(ID, { status: 'IN_PROGRESS' }));
+  const fresh = () => index.reconcile(desc, { verify: true, timeout: 5000 });
+  const value = await fresh();
+  assert.equal(value.state, 'fresh');
+  assert.equal(index.stats.reads, 2, 'every task in the affected checkout was read');
+  assert.deepEqual(value.observations.map(o => [o.worktree, o.row.status]), [[second, 'IN_PROGRESS']]);
+  writeFileSync(file, 'unreadable task');
+  await assert.rejects(fresh(), /fresh backlog state unavailable.*no front matter/);
+});
+
+test('Git flags and checkout conversions cannot hide different task bytes', async t => {
+  const f = fixture(t), desc = await f.desc();
+  const file = 'backlog/t-aaaaaaaaaaaa.md', other = 'backlog/t-bbbbbbbbbbbb.md';
+  f.git('update-index', '--assume-unchanged', file);
+  writeFileSync(f.file, task(ID, { status: 'IN_PROGRESS' }));
+  f.git('update-index', '--skip-worktree', other);
+  writeFileSync(join(f.main, other), task(OTHER, { status: 'DONE' }));
+  const fresh = () => new BacklogIndex(null).reconcile(desc, { verify: true, timeout: 5000 });
+  assert.deepEqual((await fresh()).observations.map(o => [o.task, o.row.status]), [[ID, 'IN_PROGRESS'], [OTHER, 'DONE']]);
+
+  f.git('update-index', '--no-assume-unchanged', file);
+  f.git('update-index', '--no-skip-worktree', other);
+  // A same-size smudge leaves the index clean and the worktree with a different, valid title.
+  f.git('config', 'filter.title.smudge', 'sed s/Example/Changed/g');
+  writeFileSync(join(f.main, '.gitattributes'), `${file} filter=title\n`);
+  rmSync(f.file); f.git('restore', '--worktree', '--', file);
+  assert.equal((await fresh()).observations.find(o => o.task === ID).row.title, 'Changed');
+});
+
+test('the base source yields to the event loop while it parses', async t => {
+  const f = fixture(t), index = new BacklogIndex(null), desc = await f.desc();
+  for (let i = 2; i < 300; i++) {
+    const id = `T-${String(i).padStart(12, '0')}`;
+    writeFileSync(join(f.main, 'backlog', `${id.toLowerCase()}.md`), task(id));
+  }
+  f.git('add', 'backlog'); f.git('commit', '-qm', '300 base tasks');
+  let ticks = 0, timer;
+  const tick = () => {
+    if (index.stats.parses > 0 && index.stats.parses < 300) ticks++;
+    timer = setImmediate(tick);
+  };
+  const start = performance.now();
+  tick();
+  try {
+    const base = await index.baseSource(desc.common, 'HEAD', f.config, Date.now() + 5000);
+    assert.equal(base.rows.length, 300);
+    t.diagnostic(`base read and parse took ${Math.round(performance.now() - start)} ms with ${ticks} event-loop turns during parsing`);
+    assert.ok(ticks > 0, 'setImmediate ran between parsed tasks');
+  } finally { clearImmediate(timer); }
+});
+
 // The real observer on an empty index, in its own home. serialised() is the length of every JSON text it has written.
 async function manyObserver(t, f, name, { traceWatchers = false, closeLatency = 0, watchFault = null } = {}) {
   const home = join(f.root, name), preload = join(home, 'serialised-seam.mjs'), log = join(home, 'serialised.log');

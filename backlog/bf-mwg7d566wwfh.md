@@ -2,7 +2,7 @@
 id: BF-MWG7D566WWFH
 title: Read a worktree's unchanged task files without three file calls each on a cold backlog reconcile, and parse the base's tasks off one synchronous loop
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 5
@@ -13,6 +13,7 @@ kind: bugfix
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "With a fixture of at least 47 linked worktrees whose task files are unchanged from the base, the test 'a cold reconcile does not read each worktree's unchanged task files' in tests/backlog-state.test.mjs passes: it counts the observer's file calls on task files, as 'a fresh association request does not grow with worktrees times task files' does, and a verifying reconcile from an empty index makes fewer of them than one call for each worktree and task file (today it makes about four); a task edited in one worktree, staged or not, is still read and observed, and a task changing during verification is still refused. It fails on the code before the fix."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: regression-test
     text: "Parsing the base's tasks no longer holds the event loop for the whole parse: with an index over about 300 base tasks, the test 'the base source yields to the event loop while it parses' in tests/backlog-state.test.mjs passes, a counter driven by setImmediate advancing while the parse runs. It fails on the code before the fix."
     check:
@@ -46,6 +48,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a23492-0211-7633-820e-f2412ce721c6, usage: { input: 153423, cache_read: 2400896, output: 17736 }, context_pct: 41.4 }
 ---
 
 ## Review note (2026-11-27, checked at 8d7d78b2)
@@ -98,3 +101,15 @@ still refused.
 Tests: count file calls rather than time, as the association tests in tests/backlog-state.test.mjs do. A failure
 mode: a worktree whose Git index cannot be read falls back to reading its files, and says nothing is fresh that was
 not read.
+
+## Regression evidence
+
+On parent 88d0e597, `node --test --test-name-pattern='a cold reconcile does not read|the base source yields' tests/backlog-state.test.mjs` failed both checks. The cold observer request made 15,499 task-file calls in 1,388 ms for 48 × 66 files (bound 3,168). The base read and parse took 72 ms for 300 tasks, with zero event-loop turns between parsed tasks.
+
+Hypothesis before the fix: fileSource at lib/backlog-index.mjs:212–218 lacks a shared identity for unchanged files and reconcile at line 413 checks each again. The batch parse at line 256 runs synchronously. Reusing verified index blob identities and yielding between batches should bring the file count below 3,168 and advance the parse counter. Either unchanged measurement would refute the hypothesis.
+
+Cause confirmed. The observer checked each clean task separately on both passes. It now compares each checkout's Git stat cache to its working tree in bulk, reuses the base record only for a matching blob and working size, and checks that identity again during fresh verification. Edits, flagged entries, filtered content and unreadable indexes take the filesystem path. On the same fixture the observer made 10 task-file calls and read only the two edited paths. Yielding every 32 blobs and rows gave the counter nine turns during the 300-task parse. Both local criterion commands passed all 52 tests, including the existing change-during-verification refusals.
+
+Agent decision (2026-12-02, yolo): use read-only Git stat checks on both passes and retain the file reader as fallback. Why: Git compares each checkout to its own index in bulk and the second check preserves fresh verification. Alternatives: trust the staged blob alone (rejected: misses unstaged changes); refresh the index before reading (rejected: writes checkout metadata and competes with staging).
+
+Sibling search covered the observer's other Git reads and both cat-file batches in the backlog CLI. The CLI batches serve synchronous history commands and share no observer event loop.
