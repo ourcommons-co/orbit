@@ -74,7 +74,7 @@ import { readStateRecord } from '../lib/state-record.mjs';
 import { readLaunches } from '../lib/router/launch-log.mjs';
 import { readActivation, readActivationRecord } from '../lib/router/activation.mjs';
 import { budgetSummary } from '../lib/router/budget.mjs';
-import { profileById } from '../lib/router/profiles.mjs';
+import { POLICY_VERSION, profileById } from '../lib/router/profiles.mjs';
 import { refusalText, refusedSkills } from '../lib/router/skill-refusals.mjs';
 import { appendEnvelope, changedUnder, INBOX_DELIVERY, mainMovedText, orbitNotice, planRevision, readInbox, WORKER_KINDS } from '../lib/inbox.mjs';
 import { ciState } from '../lib/status.mjs';
@@ -611,8 +611,8 @@ function paidBoundDetail(ctx, reason = '') {
   if (budget) parts.push(`paid ledger: USD ${budget.remaining_usd} remaining of USD ${budget.ceiling_usd} ceiling`);
   const expired = bound && !(Date.parse(bound.expires_at) > Date.now());
   parts.push(expired
-    ? 'renew with orbit router activate --policy orbit-best-guess-v1 --settings <file>, then rerun the drain'
-    : 'inspect with orbit router usage show and orbit router usage settle --id <id> --usd <amount> --reference <reference>, or renew with orbit router activate --policy orbit-best-guess-v1 --settings <file>');
+    ? `renew with orbit router activate --policy ${POLICY_VERSION} --settings <file>, then rerun the drain`
+    : `inspect with orbit router usage show and orbit router usage settle --id <id> --usd <amount> --reference <reference>, or renew with orbit router activate --policy ${POLICY_VERSION} --settings <file>`);
   return parts.join('; ');
 }
 

@@ -26,10 +26,10 @@ test('adopter activation runbook names shipped Router commands and operator help
     assert.ok(cli.includes(`family === '${family}'`), family);
   }
   for (const usage of [
-    'orbit router activate --policy orbit-best-guess-v1 [--settings <file.json>] [--days <n>] [--check] [--json]',
+    'orbit router activate --policy orbit-best-guess-v2 [--settings <file.json>] [--days <n>] [--check] [--json]',
     'orbit router requalify --settings <file> [--check]',
   ]) assert.ok(cli.includes(usage), usage);
-  assert.match(doc, /orbit router activate --check --policy orbit-best-guess-v1/);
+  assert.match(doc, /orbit router activate --check --policy orbit-best-guess-v2/);
   for (const command of ['gate record', 'gate show', 'grant show', 'grant qualification']) {
     assert.ok(doc.includes(`orbit router ${command}`), command);
     if (command === 'grant qualification') assert.ok(operatorHelp('router').includes('orbit router grant qualification|'));

@@ -446,6 +446,12 @@ test("BF-MWRHO0TUW1MT: config get reads the Router mode and policy from the main
   }
 });
 
+test("EN-MX5EMS5HMMFF: router.policy accepts orbit-best-guess-v2 and the superseded v1, and refuses any other", () => {
+  for (const policy of ["orbit-best-guess-v2", "orbit-best-guess-v1"]) assert.deepEqual(validate({ ...minimal(), router: { mode: "automatic", policy } }), [], policy);
+  for (const policy of ["orbit-best-guess-v3", "best-guess", 2]) assert.ok(validate({ ...minimal(), router: { mode: "automatic", policy } })
+    .some(e => e.startsWith("router.policy: orbit-best-guess-v2 (orbit-best-guess-v1 also opts in)")), String(policy));
+});
+
 test("config get defaults to fixed and reports a missing Router policy", (t) => {
   const root = makeProject({ patch: minimal });
   t.after(() => rmSync(root, { recursive: true, force: true }));

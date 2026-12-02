@@ -12,7 +12,7 @@ import { characterizeWork, offlineSmallTask } from '../lib/router/characterizati
 import { practicalPredictor } from '../lib/router/policy.mjs';
 import { route } from '../lib/router/controller.mjs';
 import { reservePaid, settlePaid, budgetSummary, readBudget, reconcilePaid } from '../lib/router/budget.mjs';
-import { activationPreview, writeActivation, readActivation, activationFile, activationGates, profileReadiness, activatesProvider, activatesHarness } from '../lib/router/activation.mjs';
+import { activationPreview, writeActivation, readActivation, readActivationRecord, supersededActivation, activationGap, activationFile, activationGates, profileReadiness, activatesProvider, activatesHarness } from '../lib/router/activation.mjs';
 import { readAttempts, recoveryDecision, beginAttempt, completeAttempt, completeBatchAttempt } from '../lib/router/attempts.mjs';
 import { verifyCompletion, freezeAcceptance } from '../lib/router/completion.mjs';
 import { CODEX_CONTRACT, antigravityLaunch, codexLaunch, mirrorLaunch, observedMirror, launchReceipt } from '../lib/router/launch.mjs';
@@ -137,6 +137,46 @@ test('a consequential assignment holds when only a lower policy tier is availabl
   assert.equal(route(request, ctx).reasons[0].code, 'capable-profile-unavailable');
 });
 
+// EN-MX5EMS5HMMFF: a launch pinned to Claude narrows the candidates to Claude's profiles. v1's small tier held none of
+// them, so a pinned Claude launch refused small work with capable-profile-unavailable (the launch ledger, 2026-12-01).
+// Every orbit-best-guess-v2 tier holds an eligible Claude profile.
+for (const tier of Object.keys(PREFERENCES)) test(`a launch pinned to Claude routes ${tier} work to its tier's Claude profile`, () => {
+  const { request, ctx } = input(tier);
+  if (tier !== 'extraction') request.requires.permissions = ['unrestricted-write'];
+  ctx.candidates = ctx.candidates.filter(c => c.harness === 'claude');
+  const decision = route(request, ctx);
+  assert.equal(decision.policy?.classification, tier);
+  assert.equal(decision.choice?.harness, 'claude', JSON.stringify(decision.reasons));
+  assert.equal(decision.choice.profile, PREFERENCES[tier].find(id => profileById(id).harness === 'claude'));
+});
+
+test('pinned to Claude, small work holds with capable-profile-unavailable when its Claude profile is not a candidate', () => {
+  const { request, ctx } = input('small');
+  assert.equal(route(request, { ...ctx, candidates: ctx.candidates.filter(c => c.harness === 'claude') }).choice?.profile, 'sonnet-medium');
+  ctx.candidates = ctx.candidates.filter(c => c.harness === 'claude' && c.profile !== 'sonnet-medium');
+  const decision = route(request, ctx);
+  assert.equal(decision.outcome, 'held');
+  assert.equal(decision.reasons[0].code, 'capable-profile-unavailable');
+});
+
+test('orbit-best-guess-v2 ranks every frontier profile once per tier, keeps the v1 leaders and gives each ranked profile a recovery', () => {
+  for (const [tier, ids] of Object.entries(PREFERENCES)) {
+    assert.equal(new Set(ids).size, ids.length, `${tier} names a profile twice`);
+    for (const id of ids) {
+      assert.ok(profileById(id), `${tier}: ${id} is not a profile`);
+      assert.ok(RECOVERY[id]?.length, `${tier}: ${id} has no recovery`);
+    }
+  }
+  for (const successors of Object.values(RECOVERY)) for (const id of successors) assert.ok(profileById(id), `recovery names ${id}`);
+  const ranked = new Set(Object.values(PREFERENCES).flat());
+  for (const id of ['carbon-sub-high', 'carbon-high', 'sonnet-medium', 'sonnet-high', 'astra-62-high']) assert.ok(ranked.has(id), `${id} is in no tier`);
+  assert.deepEqual(Object.fromEntries(Object.entries(PREFERENCES).map(([tier, ids]) => [tier, ids[0]])),
+    { extraction: 'fable-low', small: 'hydrogen-sub-low', ordinary: 'hydrogen-sub-xhigh', complex: 'neon-sub-xhigh', consequential: 'opus-high' });
+  // A verified failure of a frontier or Gemini profile leaves its vendor first (decision 2A).
+  for (const id of ['opus-high', 'sonnet-high', 'astra-high', 'astra-62-high', 'sol-high', 'neon-sub-xhigh', 'carbon-sub-high', 'carbon-high'])
+    assert.notEqual(profileById(RECOVERY[id][0]).provider.replace(/-sub$/, ''), profileById(id).provider.replace(/-sub$/, ''), id);
+});
+
 test('provider home preparation is read-only in check mode, idempotent and never overwrites operator configuration', t => {
   const env = fixture(t);
   // DeepSeek is retired (BF-MX3WI4TYVTEF): the OpenAI home is the one Codex worker home Orbit prepares.
@@ -187,9 +227,10 @@ test('a criterion whose covers lists suite-green is left out of characterization
 // opus-high on consequential work, sol-high ahead of it on complex work and fable-medium ahead of it on ordinary work,
 // and every ladder but opus-high's stayed on, or ended at, astra-high.
 test('R6: opus-high outranks astra-high and sol-high on consequential and complex work and fable-medium on ordinary work, and recovery escalates across providers', () => {
-  assert.deepEqual(PREFERENCES.consequential, ['opus-high', 'neon-sub-xhigh', 'astra-high', 'neon-xhigh']);
-  assert.deepEqual(PREFERENCES.complex, ['neon-sub-xhigh', 'opus-high', 'neon-xhigh', 'neon-sub-high', 'neon-high', 'sol-high', 'astra-high']);
-  assert.deepEqual(PREFERENCES.ordinary, ['hydrogen-sub-xhigh', 'carbon-sub-medium', 'hydrogen-xhigh', 'carbon-medium', 'sol-medium', 'opus-high', 'fable-medium']);
+  // orbit-best-guess-v2 keeps decision 2A's order and only appends behind it (EN-MX5EMS5HMMFF).
+  assert.deepEqual(PREFERENCES.consequential, ['opus-high', 'neon-sub-xhigh', 'astra-high', 'neon-xhigh', 'astra-62-high', 'sonnet-high']);
+  assert.deepEqual(PREFERENCES.complex, ['neon-sub-xhigh', 'opus-high', 'neon-xhigh', 'neon-sub-high', 'carbon-sub-high', 'neon-high', 'carbon-high', 'sol-high', 'astra-high', 'astra-62-high', 'sonnet-high']);
+  assert.deepEqual(PREFERENCES.ordinary, ['hydrogen-sub-xhigh', 'carbon-sub-medium', 'hydrogen-xhigh', 'carbon-medium', 'sol-medium', 'opus-high', 'fable-medium', 'sonnet-medium']);
   const ahead = (tier, first, second) => PREFERENCES[tier].includes(first) && PREFERENCES[tier].indexOf(first) < PREFERENCES[tier].indexOf(second);
   for (const [tier, later] of [['consequential', 'astra-high'], ['complex', 'astra-high'], ['complex', 'sol-high'], ['ordinary', 'fable-medium']]) assert.ok(ahead(tier, 'opus-high', later), `${tier}: opus-high before ${later}`);
   // With no Antigravity harness available, consequential and complex work go to Claude Opus, not to Codex.
@@ -224,10 +265,10 @@ test('R6: opus-high outranks astra-high and sol-high on consequential and comple
   assert.deepEqual([recoveryDecision(decision, failed, older).outcome, recoveryDecision(decision, failed, older).choice], ['held', null]);
 });
 
-// EN-MX4KRPJM16HU: five profiles join the policy on three models. None changes the preference order, which the paired
-// benchmark (EN-MX4KRPQ1Q1OJ) decides; each has a native effort, a recovery ladder off its failure, and is reached when
-// pinned or as a recovery successor.
-test('the sonnet, astra-62 and carbon-high profiles carry their models and native efforts, rank in no tier and recover upward', () => {
+// EN-MX4KRPJM16HU: five profiles join the policy on three models. orbit-best-guess-v2 (EN-MX5EMS5HMMFF) ranks each
+// behind every v1 entry of its tiers, so none moves a leader; each has a native effort and a recovery ladder off its
+// failure.
+test('the sonnet, astra-62 and carbon-high profiles carry their models and native efforts, rank behind every v1 entry and recover upward', () => {
   const facts = id => { const p = profileById(id); return [p.harness, p.provider, p.model, p.effort, p.paid ?? false]; };
   assert.deepEqual(Object.fromEntries(['sonnet-medium', 'sonnet-high', 'astra-62-high', 'carbon-sub-high', 'carbon-high'].map(id => [id, facts(id)])), {
     'sonnet-medium': ['claude', 'anthropic', 'claude-sonnet-5-5[1m]', 'medium', false],
@@ -240,8 +281,17 @@ test('the sonnet, astra-62 and carbon-high profiles carry their models and nativ
   assert.deepEqual(nativeEfforts('antigravity', 'gemini-4-carbon-high'), ['high'], 'the slug names its effort');
   assert.equal(nativeEfforts('codex', 'gpt-6.2-astra'), null, 'Codex keeps its harness effort values');
   for (const id of ['carbon-sub-high', 'carbon-high']) assert.deepEqual(profileById(id).permissions, ['unrestricted-write'], id);
-  for (const [tier, ids] of Object.entries(PREFERENCES)) for (const id of ['sonnet-medium', 'sonnet-high', 'astra-62-high', 'carbon-sub-high', 'carbon-high'])
-    assert.ok(!ids.includes(id), `${id} is in no ${tier} preference until the benchmark ranks it`);
+  const v1 = { extraction: ['fable-low', 'sol-low'], small: ['hydrogen-sub-low', 'hydrogen-low', 'beam-low', 'sol-low'],
+    ordinary: ['hydrogen-sub-xhigh', 'carbon-sub-medium', 'hydrogen-xhigh', 'carbon-medium', 'sol-medium', 'opus-high', 'fable-medium'],
+    complex: ['neon-sub-xhigh', 'opus-high', 'neon-xhigh', 'neon-sub-high', 'neon-high', 'sol-high', 'astra-high'],
+    consequential: ['opus-high', 'neon-sub-xhigh', 'astra-high', 'neon-xhigh'] };
+  for (const [tier, ids] of Object.entries(PREFERENCES)) {
+    assert.deepEqual(ids.filter(id => v1[tier].includes(id)), v1[tier], `${tier} keeps the v1 order`);
+    const last = Math.max(...v1[tier].map(id => ids.indexOf(id)));
+    for (const id of ['sonnet-medium', 'sonnet-high', 'astra-62-high']) if (ids.includes(id)) assert.ok(ids.indexOf(id) > last, `${id} ranks behind every v1 ${tier} entry`);
+    // Carbon high follows the Neon high profile of its own provider, the one v1 entry it may precede being that provider's other Neon.
+    for (const [carbon, neon] of [['carbon-sub-high', 'neon-sub-high'], ['carbon-high', 'neon-high']]) if (ids.includes(carbon)) assert.equal(ids.indexOf(carbon), ids.indexOf(neon) + 1, `${carbon} follows ${neon}`);
+  }
   assert.deepEqual(RECOVERY['sonnet-medium'], ['opus-high', 'astra-high']);
   // Routed work with every new profile eligible still goes where it went before.
   for (const [tier, lead] of [['ordinary', 'sol-medium'], ['complex', 'opus-high'], ['consequential', 'opus-high']]) {
@@ -755,12 +805,16 @@ test('an activation that outlives a paid bound is refused with the days that fit
 // and the sonnet-medium, sonnet-high and astra-62-high profiles, ladders and trust of EN-MX4KRPJM16HU added. It still
 // names DeepSeek's profiles, home and bound: since DeepSeek's retirement (BF-MX3WI4TYVTEF) the record written is that
 // one less every DeepSeek part, and the fixture itself is a record written before the retirement, which must still route.
+// The fixture was written under orbit-best-guess-v1: orbit-best-guess-v2 (EN-MX5EMS5HMMFF) writes the same record under
+// its own policy name, and a record that names a retired profile under the current policy still routes.
+const V1_RECORD = readFileSync(new URL('./fixtures/router-activation-record-04ca2f4f.json', import.meta.url), 'utf8');
+const currentPolicy = text => text.replaceAll('"orbit-best-guess-v1"', JSON.stringify(POLICY_VERSION));
 test('every provider named keeps the activation record unchanged, less the retired DeepSeek', async t => {
   const now = Date.parse('2026-11-26T00:00:00.000Z');
   const root = makeProject({ patch: config => ({ ...config, router: { mode: 'automatic', policy: POLICY_VERSION } }) });
   t.after(() => removeFixture(root));
   const f = fixtureActivation(root, join(root, 'operator'), { publish: false, now });
-  const written = readFileSync(new URL('./fixtures/router-activation-record-04ca2f4f.json', import.meta.url), 'utf8');
+  const written = currentPolicy(V1_RECORD);
   const retired = ['flash-none', 'flash-low', 'pro-high'];
   const expected = JSON.parse(written);
   delete expected.bounds.typesafe; delete expected.bounds.deepseek; delete expected.homes.deepseek;
@@ -802,6 +856,49 @@ test('every provider named keeps the activation record unchanged, less the retir
   assert.equal(preview({ settings, days: 2.5 }).ready, true);
 });
 
+// EN-MX5EMS5HMMFF: the record above, byte for byte as orbit-best-guess-v1 wrote it, is superseded. Every reader treats it
+// as no activation (nothing routes on it and nothing throws), the diagnostics name the re-activation step, activating
+// under v1 refuses with the policy to use, v1 evidence blocks with what to change, and the renewal under v2 routes again.
+test('an orbit-best-guess-v1 activation is superseded: it never routes, never throws, and names its re-activation', async t => {
+  const now = Date.parse('2026-11-26T00:00:00.000Z');
+  const root = makeProject({ patch: config => ({ ...config, router: { mode: 'automatic', policy: 'orbit-best-guess-v1' } }) });
+  t.after(() => removeFixture(root));
+  const f = fixtureActivation(root, join(root, 'operator'), { publish: false, now });
+  const v1 = JSON.parse(V1_RECORD.replaceAll('<root>', root));
+  assert.equal(v1.policy, 'orbit-best-guess-v1');
+  writeAtomic(activationFile(root, f.env), `${JSON.stringify(v1, null, 2)}\n`);
+
+  assert.equal(readActivationRecord(root, { env: f.env }), null);
+  assert.equal(readActivation(root, { env: f.env, now: now + 1 }), null);
+  assert.equal(supersededActivation(root, { env: f.env }), 'orbit-best-guess-v1');
+  assert.match(activationGap(root, { env: f.env }), /recorded under orbit-best-guess-v1, which orbit-best-guess-v2 supersedes.*set its policy to orbit-best-guess-v2.*orbit router activate --check --policy orbit-best-guess-v2/);
+  // A project config still naming v1 opts into practical routing; with the record superseded it grants nothing.
+  const d = selected({ root, env: f.env }, 'ordinary', now + 1);
+  assert.equal(d.choice, null);
+  assert.equal(d.policy?.version, POLICY_VERSION);
+
+  assert.throws(() => activationPreview(root, { env: f.env, now, policy: 'orbit-best-guess-v1', gates: f.gates, builds: f.builds, settings: f.settings }),
+    /orbit-best-guess-v1 is superseded by orbit-best-guess-v2: activate with --policy orbit-best-guess-v2/);
+  // The operator's command says the same and exits 1, writing nothing.
+  const settingsFile = join(root, 'operator', 'activation-settings.json');
+  writeFileSync(settingsFile, JSON.stringify(f.settings));
+  let said = '';
+  assert.equal(routerCommand(['activate', '--check', '--policy', 'orbit-best-guess-v1', '--settings', settingsFile], { env: f.env, cwd: root, out: () => {}, err: text => { said += text; } }), 1);
+  assert.match(said, /orbit router activate: orbit-best-guess-v1 is superseded by orbit-best-guess-v2/);
+  assert.equal(supersededActivation(root, { env: f.env }), 'orbit-best-guess-v1', 'the superseded record is left as it was');
+  const stale = { ...f.settings, verification: Object.fromEntries(Object.entries(f.settings.verification).map(([k, v]) => [k, { ...v, policy: 'orbit-best-guess-v1' }])) };
+  const blocked = activationPreview(root, { env: f.env, now, gates: f.gates, builds: f.builds, settings: stale });
+  assert.equal(blocked.ready, false);
+  assert.ok(blocked.blockers.includes('unattended-launches: evidence names orbit-best-guess-v1; once it still holds, set its policy to orbit-best-guess-v2'), blocked.blockers.join('; '));
+
+  const renewal = activationPreview(root, { env: f.env, now, gates: f.gates, builds: f.builds, settings: f.settings });
+  assert.equal(renewal.ready, true, renewal.blockers.join('; '));
+  writeActivation(root, renewal, { env: f.env });
+  assert.equal(supersededActivation(root, { env: f.env }), null);
+  assert.equal(readActivation(root, { env: f.env, now: now + 1 }).policy, POLICY_VERSION);
+  assert.equal(selected({ root, env: f.env }, 'ordinary', now + 1).choice.profile, 'sol-medium');
+});
+
 // What automatic selection chooses for `tier` under the project's current activation: the request practicalInput
 // enriches with the activation's grants and each profile's readiness, routed as a launch routes it.
 function selected(f, tier, now = Date.now()) {
@@ -820,7 +917,7 @@ test('a provider left out of the activation hands its tier to the next profile',
     return { root, ...fixtureActivation(root, join(root, 'home'), options) };
   };
   const all = project(), noReflection = project({ reflection: false });
-  assert.deepEqual(PREFERENCES.small.filter(id => !['google', 'google-sub'].includes(profileById(id).provider)), ['beam-low', 'sol-low']);
+  assert.deepEqual(PREFERENCES.small.filter(id => !['google', 'google-sub'].includes(profileById(id).provider)), ['beam-low', 'sol-low', 'sonnet-medium']);
   assert.equal(selected(all, 'small').choice.profile, 'beam-low');
   const next = selected(noReflection, 'small');
   assert.equal(next.choice.profile, 'sol-low');

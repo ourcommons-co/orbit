@@ -79,8 +79,8 @@ import { hostOf, mirrorSessionUsage } from '../chain/mirror.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
 import { restoreTrust, trustSnapshot } from '../lib/codex-trust.mjs';
 import { antigravityLaunch, claudeLaunch, codexLaunch, mirrorLaunch, observedClaude, observedCodex, observedMirror } from '../lib/router/launch.mjs';
-import { readActivation, activationGates, profileReadiness, activatesHarness, activatesProvider, OPTIONAL_PROVIDERS } from '../lib/router/activation.mjs';
-import { DEEPSEEK_RETIRED, POLICY_VERSION, RETIRED_PROFILES, profileById, profileConfig } from '../lib/router/profiles.mjs';
+import { readActivation, activationGap, activationGates, profileReadiness, activatesHarness, activatesProvider, OPTIONAL_PROVIDERS } from '../lib/router/activation.mjs';
+import { DEEPSEEK_RETIRED, POLICY_VERSION, RETIRED_PROFILES, practicalPolicy, profileById, profileConfig } from '../lib/router/profiles.mjs';
 import { admitPaidLaunch } from '../lib/router/unattended.mjs';
 import { budgetSummary, settlePaid } from '../lib/router/budget.mjs';
 import { sessionObservation } from '../lib/router/session-observation.mjs';
@@ -280,7 +280,7 @@ export const GEMINI_PROFILES = Object.freeze([
 // retirement (BF-MX3WI4TYVTEF): its profile ids now refuse with DEEPSEEK_RETIRED.
 const PINNED = Object.freeze({
   antigravity: Object.freeze({ label: 'Gemini', provider: 'google', profiles: GEMINI_PROFILES,
-    renew: 'run orbit router activate --policy orbit-best-guess-v1 --settings <file>',
+    renew: `run orbit router activate --policy ${POLICY_VERSION} --settings <file>`,
     notReady: 'prepare the home with orbit router provider-home --provider google (or google-sub), export GEMINI_API_KEY (or store it in Keychain via ~/.config/orbit/router-keychains.json) or sign in to google-sub when missing' }),
 });
 
@@ -304,15 +304,15 @@ export function pinnedProfileReady({ dir, provider, profile, env = process.env, 
   // The adapter's one permission mode approves every tool call: it runs only where the operator has yolo on.
   if (provider === 'antigravity' && !autonomy(dir, { env }).yolo)
     throw new Error('Gemini runs only unattended, every tool call approved, which needs yolo for this repository; switch it on with orbit yolo on, or dispatch another provider');
-  if (context.mode !== 'automatic' || context.config.router?.policy !== POLICY_VERSION)
-    throw new Error(`${label} requires automatic routing with orbit-best-guess-v1; run orbit config set router.policy orbit-best-guess-v1 and orbit config set router.mode automatic`);
+  if (context.mode !== 'automatic' || !practicalPolicy(context.config.router?.policy))
+    throw new Error(`${label} requires automatic routing with ${POLICY_VERSION}; run orbit config set router.policy ${POLICY_VERSION} and orbit config set router.mode automatic`);
   const activation = readActivation(context.main, { env, now });
-  if (!activation) throw new Error(`${label} activation missing or expired; run orbit router activate --policy orbit-best-guess-v1 --settings <file>`);
+  if (!activation) throw new Error(`${label} ${activationGap(context.main, { env })}`);
   // The provider's settings keys were left out of the activation (docs/ROUTER.md, "in or out per activation"): nothing
   // to requalify, so the refusal names the keys that opt it in.
   if (!activatesProvider(activation, providerId)) {
     const keys = OPTIONAL_PROVIDERS[providerId].keys;
-    throw new Error(`${label} is not in the current activation: its settings name no ${keys.join(' or ')}; add ${keys.length > 1 ? 'them' : 'it'} to the settings file, then run orbit router activate --policy orbit-best-guess-v1 --settings <file>`);
+    throw new Error(`${label} is not in the current activation: its settings name no ${keys.join(' or ')}; add ${keys.length > 1 ? 'them' : 'it'} to the settings file, then run orbit router activate --policy ${POLICY_VERSION} --settings <file>`);
   }
   if (!activation.profiles.includes(profile)) throw new Error(`${label} profile ${profile} is not activated; ${renew}`);
   const choice = profileConfig(p);
@@ -414,7 +414,7 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
   for (const x of context.reasons) say(`router: ${x.code}: ${x.detail}`);
   const modelIndex = flags.findIndex(f => f === '-m' || f === '--model');
   const ownModel = modelIndex >= 0 || flags.some(f => f.startsWith('--model='));
-  if (!host && !ownModel && context.mode === 'automatic' && context.config.router?.policy === POLICY_VERSION) {
+  if (!host && !ownModel && context.mode === 'automatic' && practicalPolicy(context.config.router?.policy)) {
     checkUpgrades(context.main, { env });
   }
   now ??= new Date();

@@ -341,7 +341,7 @@ test('status says when the router activation expires', async t => {
     assert.equal(digest(f.root), before, 'status must not change activation or other fixture bytes');
     const router = JSON.parse(json.stdout).router;
     if (router) {
-      assert.match(router.renew, /orbit router activate --policy orbit-best-guess-v1 --settings .* --days <n>$/);
+      assert.match(router.renew, /orbit router activate --policy orbit-best-guess-v2 --settings .* --days <n>$/);
       assert.ok(plain.stdout.includes(router.renew));
     }
     return { router, text: plain.stdout };
@@ -366,6 +366,13 @@ test('status says when the router activation expires', async t => {
     const activation = record(-1); writeFileSync(file, JSON.stringify(activation));
     const r = read(); assert.equal(r.router.state, 'expired'); assert.equal(r.router.expires_at, activation.expires_at);
     assert.ok(r.text.includes(`router: expired; expires ${activation.expires_at}`));
+    assert.equal(readActivation(f.repo, { env: f.env }), null);
+  });
+  await t.test('a grant recorded under the superseded orbit-best-guess-v1 says so and names the re-activation', () => {
+    writeFileSync(file, JSON.stringify({ ...record(7), policy: 'orbit-best-guess-v1' }));
+    const r = read(); assert.equal(r.router.state, 'superseded');
+    assert.match(r.router.detail, /recorded under orbit-best-guess-v1, which orbit-best-guess-v2 supersedes; set each verification entry's policy .* to orbit-best-guess-v2/);
+    assert.match(r.text, /router: superseded \(recorded under orbit-best-guess-v1/); assert.doesNotMatch(r.text, /router: current/);
     assert.equal(readActivation(f.repo, { env: f.env }), null);
   });
   await t.test('missing grant is none', () => {
