@@ -2,7 +2,7 @@
 id: T-MW1RBOD2U316
 title: Research whether backlog lifecycle state should move to an off-branch event log
 type: RS
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -13,10 +13,11 @@ created: 2026-11-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-11-04-ideation-does-pull-staging-and-refresh-stale-bac.md", session: 19175240-325d-4e48-a448-87d9d9a507e1 }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
-    text: "docs/research/backlog-state-log.md has the measurements with their sources, a section per need, the prior art with URLs and evidence quality, and a recommendation with what would change it; it is listed in docs/README.md."
+    text: "docs/research/backlog-state-log.md has the measurements with their sources, a section per need, the prior art with URLs and evidence quality, and a recommendation with what would change it; it is listed in docs/README.md. Review item: the substance is reviewed in the pull request; the structural checks establish presence only."
     check:
-      command: "f=docs/research/backlog-state-log.md; grep -q '^## Recommendation$' $f && grep -qE '^Recommendation: ' $f && grep -q '^## Measurements' $f && grep -q '^## Prior art' $f && [ \"$(grep -c 'https://' $f)\" -ge 4 ] && grep -q 'backlog-state-log' docs/README.md"
+      command: "f=docs/research/backlog-state-log.md; grep -q '^## Recommendation$' $f && grep -qE '^Recommendation: ' $f && grep -q '^## Measurements' $f && grep -q '^## Prior art' $f && [ \"$(grep -c 'https://' $f)\" -ge 4 ] && grep -q 'backlog-state-log' docs/README.md && grep -q 'pendingMints' $f && grep -q '^function pendingMints' ops/drain.mjs && grep -q 'statusLandings' $f && grep -q '^export function statusLandings' ops/backlog_cli.mjs"
       expected_exit: 0
       timeout_s: 300
   - id: AC2
@@ -41,6 +42,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a23450-9878-71b3-a411-deb15de80175, usage: { input: 168198, cache_read: 1614848, output: 15743 }, context_pct: 47 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1583)
@@ -74,3 +76,7 @@ Decisions from the brainstorm note that bear on this task:
 
 - Operator decision (2026-11-04): Derive first, research the log. Dependency waits become computed, other waits become typed, REFRESH becomes a manual audit; a separate research task tests an off-branch event log against real needs (the drain loop, claims, closing after CI), with no migration until there is evidence. Considered: move lifecycle state off-branch now (large migration, a second source of truth, loses close-lands-with-work, and backlog PRs already land in about 3 minutes); keep the state and schedule REFRESH (rows waiting on free text still need judgement).
 - Operator decision (2026-11-04): Do not choose among automating REFRESH's piles. "The fact that its piling up says to me its not being run frequently enough, or maybe its not the right solution at all. The answer may well be that there is a better way to accomplish what REFRESH does." Examine git + PR as currently structured; "Speed vs reliability may not be mutually exclusive." Considered: both piles opt-in, unblock only, notify only.
+
+## Agent decisions
+
+Agent decision (2026-12-02, yolo): Use merged PRs, completed local drains and fixed-revision adopter snapshots as the evidence for the recommendation. Why: each observation has a reproducible population and clock. Alternatives: include the active drain (rejected: its outcomes are still changing); infer adopter staleness from PR titles (rejected: they omit rows that were never picked).
