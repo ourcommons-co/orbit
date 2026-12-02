@@ -62,7 +62,7 @@ import { acquireActivation } from '../lib/update-gate.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { childCaps } from '../lib/launch-caps.mjs';
 import { spawnFrozen } from '../lib/run-update-freeze.mjs';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,6 +83,7 @@ import { readActivation, activationGap, activationGates, profileReadiness, activ
 import { DEEPSEEK_RETIRED, POLICY_VERSION, RETIRED_PROFILES, practicalPolicy, profileById, profileConfig } from '../lib/router/profiles.mjs';
 import { admitPaidLaunch } from '../lib/router/unattended.mjs';
 import { budgetSummary, settlePaid } from '../lib/router/budget.mjs';
+import { skillEvidence } from '../lib/router/skill-refusals.mjs';
 import { sessionObservation } from '../lib/router/session-observation.mjs';
 import { jsonLines } from '../chain/codex.mjs';
 import { readAttempts, recoveryDecision, beginAttempt, completeAttempt } from '../lib/router/attempts.mjs';
@@ -516,7 +517,8 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
     id = `${task.toLowerCase()}-${now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')}-${randomUUID().slice(0, 4)}`;
     const runDir = join(root, id);
     mkdirSync(runDir, { recursive: true });
-    writeFileSync(join(runDir, 'brief.md'), brief);
+    const briefFile = join(runDir, 'brief.md');
+    writeFileSync(briefFile, brief);
     if (forms) writeAtomic(join(runDir, 'briefs.json'), `${JSON.stringify(forms)}\n`);
     // A routed Claude launch's guard reads its assignment from the run folder; revoking it is rewriting this file.
     if (route?.harness === 'claude') {
@@ -539,13 +541,14 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
     const parent = activation && result?.routed && provider !== 'antigravity' ? registerParent({ main: context.main, dir, id: launchId, choice: result.executed, activation, ownerPid: null }) : null;
     if (parent && route) route.childRouting = true;
     // Only a registered parent is told it may delegate; the monitor launches from brief.md (Mirror's turn is prepared).
-    if (parent && !['mirror', 'antigravity'].includes(provider)) appendFileSync(join(runDir, 'brief.md'), delegationBrief({ harness: provider, limit: readParent(parent).grant.limit }));
+    if (parent && !['mirror', 'antigravity'].includes(provider)) appendFileSync(briefFile, delegationBrief({ harness: provider, limit: readParent(parent).grant.limit }));
     if (parent && route?.assignmentFile) writeAtomic(route.assignmentFile,
       `${JSON.stringify({ status: 'active', ...route.assignment, children: { parent } })}\n`);
     // Claude's session id is chosen here, so `claude --resume <session>` can reopen the run; Codex names its own thread,
     // Mirror its own conversation (recorded once printed; its hosted provider, model and endpoint are named now)
     const launched = { harness: provider, model: route?.assignment.model ?? fixed.model, effort: route?.assignment.effort ?? null, model_provider: route?.assignment.provider ?? (provider === 'mirror' ? mirrorChoice.provider : null) };
-    const run = { id, task, provider, requested, ...(routerHarness ? { requested_flags: requestedFlags } : {}), launched, worktree: resolve(dir), flags, child_caps: caps, session: provider === 'claude' ? randomUUID() : null, started: now.toISOString(), pid: null,
+    const brief_digest = createHash('sha256').update(readFileSync(briefFile)).digest('hex');
+    const run = { id, task, provider, requested, brief_digest, ...(routerHarness ? { requested_flags: requestedFlags } : {}), launched, worktree: resolve(dir), flags, child_caps: caps, session: provider === 'claude' ? randomUUID() : null, started: now.toISOString(), pid: null,
       ...(mirror ? { harness: 'mirror', model: route?.assignment.model ?? mirrorChoice.model, model_provider: route?.assignment.provider ?? mirrorChoice.provider, host: hostOf(route?.assignment.provider ?? mirrorChoice.provider), record: join(mirror.dir, 'record.json') } : {}), ...(route ? { route } : {}), ...(delivery ? { pack_delivery: delivery } : {}), inbox_delivery: INBOX_DELIVERY[provider],
       ...(route && decision?.plan ? { stage: decision.plan } : {}),
       // Who admitted the launch (lib/admission.mjs): drain, morse, backlog, or pm for an interactive PM session.
@@ -656,11 +659,11 @@ async function monitorAntigravity(runDir, run, brief, release) {
   const authMode = provider === 'google-sub' ? 'subscription' : 'api-key';
   // started: agy ran. A turn that never started spent nothing, so its reservation is released at 0, not held as unknown.
   const ended = (outcome, { started = true } = {}) => {
-    let events = '';
+    let events;
     try { events = readFileSync(join(runDir, 'events.jsonl'), 'utf8'); } catch { /* no stream: usage unknown */ }
-    const usage = antigravityRunUsage(events, model);
+    const usage = events === undefined ? null : antigravityRunUsage(events, model);
     const tokens = usage?.tokens ?? null, cost = started ? usage?.cost_usd ?? null : 0, at = new Date().toISOString();
-    writeAtomic(join(runDir, 'evidence.json'), `${JSON.stringify({ provider: 'antigravity', model, ...(tokens ? { tokens } : {}), cost_usd: cost, ended: at })}\n`);
+    writeAtomic(join(runDir, 'evidence.json'), `${JSON.stringify({ provider: 'antigravity', model, ...(events === undefined ? {} : skillEvidence(events)), ...(tokens ? { tokens } : {}), cost_usd: cost, ended: at })}\n`);
     const answered = outcome.state === 'answered';
     const paidUsd = authMode === 'subscription' ? null : cost;
     const subEstimate = authMode === 'subscription' ? cost : null;
@@ -777,7 +780,7 @@ function monitorActivated(runDir, release) {
     done = true;
     if (trust) { const r = restoreTrust(trust); if (r.error) writeFileSync(join(runDir, 'stderr.log'), `dispatch: codex trust entry kept: ${r.error}\n`, { flag: 'a' }); }
     closeSync(out); closeSync(err);
-    let events = '';
+    let events;
     try { events = readFileSync(join(runDir, 'events.jsonl'), 'utf8'); }
     catch (e) { writeFileSync(join(runDir, 'stderr.log'), `dispatch: cannot read events: ${e.message}\n`, { flag: 'a' }); }
     // Closure and the monitor use the same identity checks, transcript lookup and partial-measurement rules.
@@ -785,18 +788,18 @@ function monitorActivated(runDir, release) {
       env: { ...env, ORBIT_STATE_DIR: resolve(runDir, '../..'), ORBIT_DISPATCH_RUN: basename(runDir) },
       warn: message => writeFileSync(join(runDir, 'stderr.log'), `dispatch: ${message}\n`, { flag: 'a' }) });
     const ended = new Date().toISOString();
-    const evidence = { provider: run.provider, model: actuals?.model ?? run.model ?? run.route?.assignment?.model,
+    const evidence = { provider: run.provider, ...(events === undefined ? {} : skillEvidence(events)), model: actuals?.model ?? run.model ?? run.route?.assignment?.model,
       ...(actuals?.usage ? { [run.provider === 'codex' ? 'tokens' : 'usage']: actuals.usage } : {}),
       ...(actuals?.cost_usd !== undefined ? { cost_usd: actuals.cost_usd } : {}),
       ...(actuals?.context_pct !== undefined ? { context_pct: actuals.context_pct } : {}), ended };
     writeAtomic(join(runDir, 'evidence.json'), `${JSON.stringify(evidence)}\n`);
-    const rows = [...jsonLines(events)];
+    const rows = [...jsonLines(events ?? '')];
     const session = run.provider === 'codex' ? rows.find(r => r.type === 'thread.started')?.thread_id : run.session;
     const observed = sessionObservation(run.provider, session, { main: run.launch?.main, cwd: run.worktree, env })
       ?? (run.provider === 'codex' ? observedCodex(rows) : observedClaude(rows));
     endLaunch(runDir, run, actuals?.usage, { observed, outcome: code === 0 ? 'exited-successfully' : 'failed', paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, subscription_estimate_usd: !run.paid_reservation && authMode(run.provider, env) === 'login' ? actuals?.cost_usd ?? null : null });
     const last = join(runDir, 'last-message.txt');
-    const final = (existsSync(last) ? readFileSync(last, 'utf8') : '').trim() || finalFromEvents(run.provider, events);
+    const final = (existsSync(last) ? readFileSync(last, 'utf8') : '').trim() || finalFromEvents(run.provider, events ?? '');
     writeAtomic(join(runDir, 'final.md'), `${final}\n`);
     writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ code, signal, ended })}\n`);
     completeWorker(runDir, run, brief, { code, signal, usage: actuals?.usage, paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, env, session });

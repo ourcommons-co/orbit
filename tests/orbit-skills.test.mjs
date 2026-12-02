@@ -9,6 +9,7 @@ import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { KINDS, TEMPLATES } from '../ops/templates.mjs';
 import { FOUND_WORK_STEP } from '../plugin/lib/autonomy.mjs';
 import { mintBrief } from '../ops/backlog_mint_brief.mjs';
+import { discoverSkills } from '../lib/personal-sync.mjs';
 import { TYPES } from '../ops/backlog_cli.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
@@ -21,7 +22,7 @@ const readSkill = (name = 'orbit-mint') => {
   return { front: parse(front[1]), body: text.slice(front[0].length).trim() };
 };
 
-for (const name of ['orbit-mint', 'orbit-pm']) {
+for (const name of discoverSkills(SKILLS)) {
   test(`${name} has portable frontmatter`, () => {
     const { front } = readSkill(name);
     assert.deepEqual(Object.keys(front).sort(), ['description', 'name']);

@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync,
+  chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -66,7 +66,7 @@ function machine({ brew = true } = {}) {
 }
 
 function run(m, args = [], env = {}) {
-  const r = spawnExited("bash", [INSTALL, ...args], {
+  const r = spawnExited("bash", [m.install ?? INSTALL, ...args], {
     encoding: "utf8",
     env: installEnv(m, env),
   });
@@ -177,18 +177,27 @@ test("a run sets everything up, a second run changes nothing, and --check then h
 test("Codex skill link is previewed without writes, installed from the plugin and idempotent", t => {
   const m = machine();
   t.after(() => rmSync(m.base, { recursive: true, force: true }));
-  const target = join(m.home, '.agents/skills/orbit-mint');
-  const source = join(ORBIT, 'plugin/skills/orbit-mint');
+  const checkout = join(m.base, 'orbit fixture');
+  cpSync(ORBIT, checkout, { recursive: true, verbatimSymlinks: true,
+    filter: path => !['.git', '.orbit', '.claude', 'tests', 'backlog'].includes(relative(ORBIT, path).split('/')[0]) });
+  m.install = join(checkout, 'install.sh');
+  const source = join(checkout, 'plugin/skills/new-skill');
+  mkdirSync(source);
+  writeFileSync(join(source, 'SKILL.md'), '---\nname: new-skill\ndescription: Fixture skill\n---\n');
+  mkdirSync(join(checkout, 'plugin/skills/non-skill'));
+  const target = join(m.home, '.agents/skills/new-skill');
   const before = snapshot(m.home);
   const check = run(m, ['--check']);
   assert.equal(check.status, 3, check.out); // logins still need the operator
-  assert.match(line(check, 'codex-skills'), /^\s+would\s.*~\/\.agents\/skills\/orbit-mint/);
+  assert.match(line(check, 'codex-skills'), /^\s+would\s.*~\/\.agents\/skills\/new-skill/);
   assert.ok(line(check, 'codex-skills').includes(source));
   assert.deepEqual(snapshot(m.home), before);
   const first = run(m);
   assert.equal(first.status, 3, first.out);
   assert.match(line(first, 'codex-skills'), /^\s+set\s/);
   assert.ok(lstatSync(target).isSymbolicLink());
+  assert.equal(existsSync(join(m.home, '.claude/skills/new-skill')), false);
+  assert.equal(existsSync(join(m.home, '.agents/skills/non-skill')), false);
   assert.equal(readlinkSync(target), source);
   assert.equal(realpathSync(join(target, 'SKILL.md')), realpathSync(join(source, 'SKILL.md')));
   const after = snapshot(m.home);

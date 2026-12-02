@@ -569,6 +569,10 @@ notice says the operator can run `orbit router requalify --settings <file>` from
 with these launches: they do not hold, stop or retry it. Routed, fixed and shadow launches are not listed. A missing
 launch log is silent; an unreadable record gets a diagnostic naming the fault, and the loop carries on.
 
+The `Skill loads` section lists successful skill calls and file reads observed in each attempt. The JSON report
+records these as `skill_loads` with the skill name and count. Each attempt’s `brief_digest` identifies the
+delivered brief. Use `orbit chain briefs-report --json` to compare the recorded loads and outcomes across drains.
+
 The report's `refused_skills` and `## Refused skill calls (n)` section list the skills the Router's delegation guard
 refused in each attempt's Claude run (or Claude blocked because the guard failed), with the reason and how often, read from the run's `events.jsonl`
 ([Skills in a routed launch](ROUTER.md#skills-in-a-routed-launch)); each also shows under its attempt. A refused skill
