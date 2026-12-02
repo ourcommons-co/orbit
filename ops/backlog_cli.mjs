@@ -756,11 +756,15 @@ export function actualsErrors(a) {
 }
 
 /** Write a new task file, stamped with its origin (null: none); returns { id, file }. */
-export function create(b, { title, type = null, owner = 'agent', stream = 'implement', points = null, dependsOn = [], summary = '', origin = { by: 'operator' }, now = new Date() }) {
+export function create(b, { title, reservedId = null, type = null, owner = 'agent', stream = 'implement', points = null, dependsOn = [], summary = '', origin = { by: 'operator' }, now = new Date() }) {
   if (!title || !String(title).trim()) throw new Error('a task needs a title');
   const code = type == null ? 'T' : String(type).toUpperCase();
-  let id;
-  do id = newId(now.getTime(), undefined, code); while (existsSync(join(b.dir, fileOf(id))) || existsSync(join(b.dir, ARCHIVE, fileOf(id))));
+  let id = reservedId;
+  if (reservedId === null) {
+    do id = newId(now.getTime(), undefined, code); while (existsSync(join(b.dir, fileOf(id))) || existsSync(join(b.dir, ARCHIVE, fileOf(id))));
+  } else if (!TASK_ID.test(id) || !id.startsWith(code + '-') || readTasks(b).some(t => t.fm?.id === id)) {
+    throw new Error('Invalid or already allocated reserved task ID.');
+  }
   const fm = { id, title: String(title).trim(), ...(type == null ? {} : { type: code }), status: 'TODO', owner, stream, points, depends_on: dependsOn, blocked_reason: null, created: now.toISOString().slice(0, 10), ...(origin == null ? {} : { origin }), acceptance_criteria: [] };
   const doc = new Document(fm);
   if (origin != null) doc.get('origin', true).flow = true;   // one line, as route is written

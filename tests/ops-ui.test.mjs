@@ -4634,7 +4634,7 @@ test('file opener keys are advertised in both pickers and only change the result
   // The recent-seedlings picker filters on typed text, so its opener is a chord: a bare o opened the
   // highlighted note on every o typed into a new topic. The view-mode lists keep the letter.
   const seedlings = read(AGENTS).match(/^_wt_brainstorm\(\) \{[\s\S]*?^\}/m)[0];
-  assert.match(seedlings, /--keys='enter continue,ctrl-o open file,esc cancel,ctrl-r review split,ctrl-l launch split'/);
+  assert.match(seedlings, /--keys='enter continue,ctrl-o open file,esc cancel,ctrl-r review split,ctrl-l launch split,ctrl-e child results'/);
   assert.match(seedlings, /--bind="ctrl-o:transform-header:[^\n]*open_file\.mjs/);
   assert.doesNotMatch(seedlings, /--bind="o:/);
 });

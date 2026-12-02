@@ -45,7 +45,7 @@ import { listTrees } from '../plugin/lib/worktree-owner.mjs';
 import { brainstormProject, checkCodexSeedling, codexArgs, codexEffectiveServers, launch, seedlingServers, seedlingTmp, sq } from './brainstorm.mjs';
 import { childBrief } from './brainstorm_brief.mjs';
 import { readSeedling, writeSeedlingHeader } from './seedling.mjs';
-import { approvedSplit, readSplitLedger, splitLocation } from './seedling_split_review.mjs';
+import { approvedSplit, readLaunch, readSplitLedger, splitLocation } from './seedling_split_review.mjs';
 
 export const SNAPSHOT_LOCK = 'ops seedling split snapshot';
 export const PROVIDERS = ['claude', 'codex'];
@@ -66,16 +66,6 @@ const launchFile = (ctx) => ctx.file.replace(/\.json$/, '.launch.json');
 const projectLock = (ctx) => join(dirname(ctx.file), '.launch.lock');
 const attemptsDir = (ctx) => join(dirname(ctx.file), 'attempts');
 
-/** The parent's launch ledger, or null. One that names another parent or project is refused, never adopted. */
-function readLaunch(ctx) {
-  let text;
-  try { text = readFileSync(launchFile(ctx), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
-  const ledger = JSON.parse(text);
-  if (ledger.schema !== 1 || ledger.binding !== ctx.binding || ledger.note !== ctx.note || !Array.isArray(ledger.waves)) {
-    throw new Error('The split launch ledger belongs to a different parent or project.');
-  }
-  return ledger;
-}
 const saveLaunch = (ctx, ledger) => writeAtomic(launchFile(ctx), `${JSON.stringify(ledger, null, 2)}\n`);
 
 /** Every parent's launch ledger in the project, for the shared cap. One that cannot be read holds admission. */
