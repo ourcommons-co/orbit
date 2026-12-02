@@ -5,12 +5,13 @@ import { test } from 'node:test';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
 const ops = join(import.meta.dirname, '../ops');
+const resultsModule = new URL('../ops/seedling_split_results.mjs', import.meta.url);
 const archived = 'BF-000000000001';
 const fence = (tag, data) => '```' + tag + '\n' + JSON.stringify(data) + '\n```\n';
 const ok = r => { assert.equal(r.status, 0, r.stderr + r.stdout); return r.stdout.trim(); };
@@ -87,11 +88,11 @@ else process.exit(91);
   };
   const exit = (id, code = 0) => ok(node('seedling_split_launch.mjs', ['exited', main, note, id, claims[id], String(code)]));
   const allocateWithoutAck = key => proc(process.execPath, ['--input-type=module', '-e', `
-    import { allocate } from '${pathToFileURL(join(ops, 'seedling_split_results.mjs')).href}';
+    import { allocate } from '${resultsModule.href}';
     allocate(...process.argv.slice(1));
     process.exit(73); // the parent died before it could report or review the allocation
   `, main, note, key], tree);
-  const run = (cmd, ...args) => node('seedling_split_results.mjs', [cmd, main, note, ...args], builtin && cmd === 'allocate' ? tree : main);
+  const run = (cmd, ...args) => proc(process.execPath, [fileURLToPath(resultsModule), cmd, main, note, ...args], builtin && cmd === 'allocate' ? tree : main);
   const call = (cmd, ...args) => JSON.parse(ok(run(cmd, ...args)));
   const resume = () => ok(node('brainstorm.mjs', ['command', 'claude', '--topic', 'Parent', '--main', main, '--ideas', ideas,
     '--note', note, '--fresh', '--dir', main, '--wt', wt, '--sha', draft.checkout, ...(builtin ? ['--backlog-wt', tree] : [])]));
