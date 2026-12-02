@@ -7,6 +7,7 @@ import { parse, stringify } from 'yaml';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { KINDS, TEMPLATES } from '../ops/templates.mjs';
+import { FOUND_WORK_STEP } from '../plugin/lib/autonomy.mjs';
 import { mintBrief } from '../ops/backlog_mint_brief.mjs';
 import { TYPES } from '../ops/backlog_cli.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -53,8 +54,17 @@ test('every Orbit path and kind template named by the skill resolves', () => {
 
 test('skill kind and type guidance matches the canonical registries', () => {
   const { body } = readSkill();
-  assert.ok(body.includes(`one of ${KINDS.join(', ')}, and set \`kind:\``));
+  assert.ok(body.includes(`one of ${KINDS.join(', ')}.`));
+  assert.match(body, /3\. Pick [^\n]*run `<backlog cli> kind <id> <kind>`/);
   assert.ok(body.includes(Object.entries(TYPES).map(([code, label]) => `${code} ${label}`).join(', ')));
+});
+
+test('found-work briefs carry the execution and BATCH rules from the skill’s authority section', () => {
+  const { body } = readSkill();
+  const section = body.split("## Keep the session's authority\n")[1].split('\n## ')[0];
+  const foundWork = section.split('\n\n').find(paragraph => paragraph.startsWith('During execution,'));
+  assert.ok(foundWork, 'the authority section contains the found-work rules');
+  assert.ok(FOUND_WORK_STEP.includes(foundWork.trim()), 'the brief carries the complete paragraph verbatim');
 });
 
 test('Claude exposes the canonical skill and MINT renders that same authoring body', () => {
@@ -92,11 +102,15 @@ test('skill commands run in an adopted scratch project and its criteria cover ev
   // Each command mentioned by the skill has an actual invocation here; adding one requires proof.
   const commands = new Set([...body.matchAll(/`(orbit [^`]+)`/g)].map(m => m[1]));
   assert.deepEqual([...commands].sort(), ['orbit backlog lint', 'orbit backlog lint --run-checks <id>', 'orbit backlog list', 'orbit backlog new "<title>"',
-    'orbit backlog ready <id>', 'orbit config get backlog.dir', 'orbit mint --from <draft>',
+    'orbit backlog ready <id>', 'orbit config get backlog.cli', 'orbit config get backlog.dir', 'orbit mint --from <draft>',
     'orbit mint --from <draft> --check', 'orbit yolo rules'].sort());
   assert.match(orbit('help', 'mint'), /orbit mint --from <draft> \[--check\]/);
   // tests/mint-land.test.mjs exercises draft publication, preview and resume in a built-in backlog.
   assert.equal(orbit('config', 'get', 'backlog.dir'), 'backlog');
+  const cli = orbit('config', 'get', 'backlog.cli');
+  const missing = spawnExited(join(cwd, cli), ['kind', 'T-ABCDEFGHIJKL', 'feature'], { cwd, env, encoding: 'utf8' });
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /no task T-ABCDEFGHIJKL/);
   orbit('yolo', 'rules');
   orbit('backlog', 'list');
   let strengthTask;
@@ -104,11 +118,13 @@ test('skill commands run in an adopted scratch project and its criteria cover ev
     const [id, file] = orbit('backlog', 'new', `Fixture ${kind}`).split('\t');
     strengthTask = id;
     assert.match(id, /^T-[A-Z0-9]{12}$/);
+    run(join(cwd, cli), ['kind', id, kind]);
     const path = join(cwd, file);
     const original = readFileSync(path, 'utf8');
     const front = /^---\n([\s\S]*?)\n---/.exec(original); // safety-allow: regular-expression match, no child process
     const fm = parse(front[1]);
-    fm.kind = kind; fm.points = 2;
+    assert.equal(fm.kind, kind);
+    fm.points = 2;
     fm.acceptance_criteria = TEMPLATES[kind].required.map(({ tag, text }, i) => ({
       id: `AC${i + 1}`, covers: tag, text,
       check: { command: 'node --test tests/fixture.test.mjs', expected_exit: 0 },

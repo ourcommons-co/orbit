@@ -1,0 +1,1 @@
+- After `orbit update`, single-task `orbit pm mint` includes the orbit-mint skill in its worker prompt, and found-work briefs point to that skill for task fields. To supply task definitions directly, use `orbit pm mint --plan`.

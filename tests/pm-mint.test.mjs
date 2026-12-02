@@ -11,6 +11,7 @@ import { spawnExited } from './helpers/child-status.mjs';
 import {
   MAX_CONCURRENT_MINTS,
   appendPmNotice,
+  buildSingleMintPrompt,
   consumePmNotices,
   formatPmNotices,
   mintsRoot,
@@ -287,6 +288,19 @@ if (${writeDraft}) writeFileSync(target, ${JSON.stringify(draft)});
 `, { mode: 0o755 });
   return { main, env, job, evidence };
 }
+
+test('single-task pm mint gives the draft worker the complete skill without discovery frontmatter', () => {
+  const prompt = buildSingleMintPrompt({
+    main: '/fixture/repo', draftFile: '/fixture/job/draft.md', title: 'Guarded mint',
+    type: 'EN', kind: 'feature', note: 'idea.md', brief: 'Use the existing command.',
+  });
+  const skill = readFileSync(new URL('../plugin/skills/orbit-mint/SKILL.md', import.meta.url), 'utf8');
+  const frontEnd = skill.indexOf('\n---\n') + '\n---\n'.length;
+  assert.ok(prompt.includes(skill.slice(frontEnd).trim()));
+  assert.ok(!prompt.includes(skill.slice(0, frontEnd).trim()));
+  assert.ok(prompt.includes('id: MINT-ID'));
+  assert.ok(prompt.includes('The host lands /fixture/job/draft.md'));
+});
 
 test('single-task pm mint confines the mint worker at launch', async (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-mint-policy-')));

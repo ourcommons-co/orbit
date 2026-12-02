@@ -37,7 +37,8 @@ orbit pm notebook [--decide "<text>"] [--prune] [--json]
 
 ### Single-task mint workers
 
-For `orbit pm mint --title`, the worker reads the repository and writes a task draft. The monitor validates
+Single-task `orbit pm mint --title` inlines the body of `plugin/skills/orbit-mint/SKILL.md` into the worker prompt.
+The worker uses the skill to research the repository and write an unallocated task draft. The monitor validates
 and lands `draft.md`. The provider determines where the worker can write.
 
 | Provider | Worker write access |

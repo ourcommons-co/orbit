@@ -1561,7 +1561,7 @@ test('the mint brief: the file to fill, isolation, one blocking question with la
   assert.match(brief, /T-ABCDEFGHIJKL is committed but not landed/);
   assert.doesNotMatch(brief, /as the operator typed it/, 'no description, no quote');
   // the kind templates, as rules: pick a kind, read its template, cover every required tag; never edit a template
-  assert.match(brief, /Pick the task's kind, one of bugfix, docs, feature, hook, ops-view, refactor, and set `kind:`/);
+  assert.match(brief, /Pick the task's kind, one of bugfix, docs, feature, hook, ops-view, refactor.*run `<backlog cli> kind <id> <kind>`/);
   assert.match(brief, /templates\/kinds\/<kind>\.md/);
   assert.match(brief, /as rules, not suggestions: every tag its `required` lists is covered by a criterion that carries `covers: <tag>` and a check command/);
   assert.match(brief, /Never change a template in a mint/);
@@ -1618,7 +1618,7 @@ test("the dispatch brief adds only the assigned kind's method and tests, with fo
   const before = brief(row);
   assert.doesNotMatch(before, /^## (?:Tests that prove it|How \(a )/m, 'an untyped assigned task gets no kind-specific method or test section');
   assert.match(before, /^## Found work\n/m, 'even an untyped assigned task receives the discovery step');
-  assert.match(before, /Choose a kind and fill the task file from its kind template/);
+  assert.ok(before.includes('$ORBIT_HOME/plugin/skills/orbit-mint/SKILL.md'));
   const typed = brief({ ...row, kind: 'bugfix' });
   const m = typed.match(/\n\n## Tests that prove it \(a bugfix\)\n[\s\S]*?\n\n(?=## Where to work)/);
   assert.ok(m, typed);

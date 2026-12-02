@@ -111,6 +111,8 @@ export function validateMintPlan(plan) {
 
 /** Build the single-task headless worker prompt instructing it to write one validated draft.md. */
 export function buildSingleMintPrompt({ title, type, kind, brief, note, draftFile, main }) {
+  const mintSkill = readFileSync(new URL('../plugin/skills/orbit-mint/SKILL.md', import.meta.url), 'utf8')
+    .replace(/^---\n[\s\S]*?\n---\n/, '').trim();
   return [
     `You are a scoped Orbit background minting worker for ${main}.`,
     `Your ONLY job is to research the codebase and backlog (read-only), then write ONE finished Orbit backlog task draft to: ${draftFile}`,
@@ -123,11 +125,12 @@ export function buildSingleMintPrompt({ title, type, kind, brief, note, draftFil
     ...(note ? [`- Source idea note (read and carry relevant Operator/Agent decision lines verbatim): ${resolve(main, note)}`] : []),
     ...(brief ? ['', 'Context / decisions from PM session:', brief] : []),
     '',
-    `Requirements (read the orbit-mint skill at ${join(OPS, '../plugin/skills/orbit-mint/SKILL.md')}):`,
-    '1. Use `id: MINT-ID`, `status: TODO`, `owner: agent`, `stream: implement`, appropriate `type`, `kind`, `points` (1|2|3|5|8), and verified `depends_on`.',
-    `2. Read ${join(OPS, '../templates/kinds/<kind>.md')} and include every required \`covers:\` tag with real check commands (\`check: { command, expected_exit: 0 }\`) that fail before the change and pass after.`,
-    '3. Include a typed `spec:` block (`inputs`, `outputs`, `effects.writes`, `effects.changes`, `capabilities`, `consequence`, `complexity`) grounded in the files you actually read.',
-    '4. Write ONLY the final Markdown task file (YAML frontmatter + summary body) to the exact draft path above.',
+    'Follow the unallocated draft path below. Write Markdown with YAML frontmatter, using `id: MINT-ID`, `owner: agent` and `stream: implement`. The host handles allocation, validation and landing.',
+    `For the skill’s $ORBIT_HOME paths, use ${resolve(OPS, '..')}.`,
+    '',
+    '## Shared orbit-mint skill',
+    '',
+    mintSkill,
   ].join('\n');
 }
 
