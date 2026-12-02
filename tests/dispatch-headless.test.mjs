@@ -53,7 +53,7 @@ const argv = process.argv.slice(2);
 if (argv[0] === '--version') { console.log('fixture'); process.exit(0); }
 const pgid = spawnSync('ps', ['-o', 'pgid=', '-p', String(process.pid)], { encoding: 'utf8' }).stdout.trim(); // probe-allow: the stub logs its own group as a fact, not a probe of another process
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ tool: '${tool}', cwd: process.cwd(), argv, pid: process.pid, ppid: process.ppid, pgid,
-  env: { CODEX_HOME: process.env.CODEX_HOME, ORBIT_HEADLESS: process.env.ORBIT_HEADLESS, ORBIT_STATE_DIR: process.env.ORBIT_STATE_DIR, CI: process.env.CI, CHAIN_RUN_ID: process.env.CHAIN_RUN_ID ?? null, ORBIT_SESSION_ROLE: process.env.ORBIT_SESSION_ROLE ?? null, CLAUDECODE: process.env.CLAUDECODE ?? null } }) + '\\n');
+  env: { CODEX_HOME: process.env.CODEX_HOME, ORBIT_HEADLESS: process.env.ORBIT_HEADLESS, ORBIT_STATE_DIR: process.env.ORBIT_STATE_DIR, CI: process.env.CI, CHAIN_RUN_ID: process.env.CHAIN_RUN_ID ?? null, ORBIT_SESSION_ROLE: process.env.ORBIT_SESSION_ROLE ?? null, ORBIT_ADMISSION_BY: process.env.ORBIT_ADMISSION_BY ?? null, CLAUDECODE: process.env.CLAUDECODE ?? null } }) + '\\n');
 ${tool === 'claude'
     ? "console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's-1' }));"
     : "console.log(JSON.stringify({ type: 'thread.started', thread_id: 't-1' }));"}
@@ -73,7 +73,7 @@ if (until) { const t = setInterval(() => { if (fs.existsSync(until)) { clearInte
 
 // newWorktree: the project names a newWorktree command (scripts/new-worktree.sh) that logs each run's arguments and
 // install hint to new-worktree.log, then cuts the worktree with git worktree add.
-function fixture(t, rows = [row(ID, 'TODO')], { newWorktree = false, router = null, morse = null, completionMs = 30_000, autoClean = false } = {}) {
+function fixture(t, rows = [row(ID, 'TODO')], { newWorktree = false, router = null, morse = null, pm = null, completionMs = 30_000, autoClean = false } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'dispatch-headless-')));
   const monitors = [];
   t.after(async () => {
@@ -124,7 +124,7 @@ function fixture(t, rows = [row(ID, 'TODO')], { newWorktree = false, router = nu
   }
   // Cleanup has its own enabled launch/drain tests; these fixtures own only dispatch monitors at teardown.
   const config = adoptFixture(main, { chain: false, extra: { worktrees: { autoClean } }, commands: { newWorktree: newWorktree ? 'scripts/new-worktree.sh' : undefined, mint: undefined, mintBrief: undefined, batchPlanBrief: undefined, refresh: undefined, mergeStatus: undefined } });
-  if (router || morse) writeFileSync(join(main, '.orbit', 'config.json'), `${JSON.stringify({ ...config, ...(router ? { router: { mode: router, workerHome: join(home, 'worker') } } : {}), ...(morse ? { morse } : {}) }, null, 2)}\n`);
+  if (router || morse || pm) writeFileSync(join(main, '.orbit', 'config.json'), `${JSON.stringify({ ...config, ...(router ? { router: { mode: router, workerHome: join(home, 'worker') } } : {}), ...(morse ? { morse } : {}), ...(pm ? { pm } : {}) }, null, 2)}\n`);
   const git = (...a) => {
     const r = spawnExited('git', a, { env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
@@ -277,7 +277,7 @@ test('claude: pulls the main checkout, cuts the task worktree, runs npm ci and s
   assert.equal(call.argv[call.argv.indexOf('--session-id') + 1], session, 'the session id run.json records, for claude --resume');
   assert.notEqual(call.pgid, String(process.pid), 'its own process group, away from the caller');
   assert.equal(call.pgid, String(call.ppid), 'the group the detached monitor leads');
-  assert.deepEqual(call.env, { ORBIT_HEADLESS: '1', ORBIT_STATE_DIR: join(fx.main, '.orbit'), CI: 'true', CHAIN_RUN_ID: null, ORBIT_SESSION_ROLE: null, CLAUDECODE: null }, 'headless, with its run state directory and no caller run, session or role');
+  assert.deepEqual(call.env, { ORBIT_HEADLESS: '1', ORBIT_STATE_DIR: join(fx.main, '.orbit'), CI: 'true', CHAIN_RUN_ID: null, ORBIT_SESSION_ROLE: null, ORBIT_ADMISSION_BY: null, CLAUDECODE: null }, 'headless, with its run state directory and no caller run, session or role');
 
   const brief = call.argv.at(-1);
   assert.equal(readFileSync(join(run, 'brief.md'), 'utf8').trim(), brief.trim(), 'the brief is logged as sent');
@@ -353,6 +353,44 @@ test('a named launcher can dispatch from the same process tree', { skip: NO_ZSH 
   const r = launch({ ORBIT_ADMISSION_BY: 'drain' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(fx.runs().length, 1);
+});
+
+// EN-MX4M70W9HFDW: an interactive PM session (ORBIT_SESSION_ROLE=pm) may dispatch where the main checkout's config grants
+// pm.allowDispatch; the launch is admitted as `pm`, and the worker it starts carries neither the role nor the launcher.
+test('a PM session dispatches headless under pm.allowDispatch, admitted as pm, and its worker inherits no PM authority', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t, undefined, { pm: { allowDispatch: true } });
+  const launch = agentShell(fx);
+  const r = launch({ ORBIT_SESSION_ROLE: 'pm' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, new RegExp(`dispatched ${ID} headless`));
+  const [run] = fx.runs();
+  const record = JSON.parse(readFileSync(join(run, 'run.json'), 'utf8'));
+  assert.equal(record.admission_by, 'pm');
+  fx.waitFor(join(run, 'exit.json'));
+  const [call] = fx.calls('codex');
+  assert.equal(call.env.ORBIT_SESSION_ROLE, null, 'the worker is not a PM session');
+  assert.equal(call.env.ORBIT_ADMISSION_BY, null, 'the worker launches nothing as pm');
+});
+
+test('a PM session is refused like any agent where pm.allowDispatch is false or absent, and nothing is cut', { skip: NO_ZSH }, async (t) => {
+  for (const [name, pm] of [['absent', null], ['false', { allowDispatch: false, allowDrain: true, allowMerge: true }]]) await t.test(name, (t) => {
+    const fx = fixture(t, undefined, { pm });
+    const branches = fx.git('-C', fx.main, 'branch', '--list');
+    const r = agentShell(fx)({ ORBIT_SESSION_ROLE: 'pm' });
+    assert.equal(r.status, 1, r.stderr + r.stdout);
+    assert.equal(r.stderr, `${ID} not dispatched: an agent session cannot launch a headless dispatch: hand the operator the list (orbit backlog ready)\n` +
+      "a PM session may dispatch only where the main checkout's .orbit/config.json sets pm.allowDispatch: true\n");
+    assert.equal(fx.git('-C', fx.main, 'branch', '--list'), branches);
+    assert.deepEqual(fx.runs(), []);
+  });
+});
+
+test('pm.allowDispatch grants nothing to an agent session that is not a PM session', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t, undefined, { pm: { allowDispatch: true } });
+  const r = agentShell(fx)({ ORBIT_SESSION_ROLE: 'scoping' });
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.equal(r.stderr, `${ID} not dispatched: an agent session cannot launch a headless dispatch: hand the operator the list (orbit backlog ready)\n`);
+  assert.deepEqual(fx.runs(), []);
 });
 
 test('an unreadable launcher process table refuses before pulling', { skip: NO_ZSH }, (t) => {

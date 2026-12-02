@@ -5,11 +5,13 @@
 // while hard-blocking:
 //   1. File writes/edits outside <ideas>/ or to non-.md files
 //   2. Direct file reads of secret/credential paths (~/.ssh, ~/.aws, .env*, auth files, keychains)
-//   3. Direct git/PR mutations (git commit/push/worktree add/branch create, gh pr create/merge)
+//   3. Direct git/PR mutations (git commit/push/worktree add/branch create, gh pr create)
+//   4. PR merges, unless the main checkout's .orbit/config.json sets pm.allowMerge: true; a merge with --admin or
+//      --bypass (which skips the base branch's required checks) is refused even then.
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { resolvePath } from './installed.mjs';
-import { loadProject, mainCheckout } from './config.mjs';
+import { loadProject, mainCheckout, pmAuthority, pmAuthorityOf } from './config.mjs';
 
 export const PM_EDIT_TOOLS = new Set([
   'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch',
@@ -36,8 +38,13 @@ const PM_DIRECT_MUTATIONS = [
   { re: /(?:^|[;&|(\n]\s*)(?:\S+\/)?git(?:\s+-[^\s]+(?:\s+[^\s]+)?)*\s+push\b/, why: 'direct `git push` is disabled in PM sessions; use `orbit pm mint` for backlog tasks' },
   { re: /(?:^|[;&|(\n]\s*)(?:\S+\/)?git(?:\s+-[^\s]+(?:\s+[^\s]+)?)*\s+worktree\s+add\b/, why: 'direct `git worktree add` is disabled in PM sessions; `orbit pm mint` manages disposable mint worktrees' },
   { re: /(?:^|[;&|(\n]\s*)(?:\S+\/)?git(?:\s+-[^\s]+(?:\s+[^\s]+)?)*\s+(?:checkout\s+-b|switch\s+-c)\b/, why: 'creating branches directly is disabled in PM sessions' },
-  { re: /(?:^|[;&|(\n]\s*)(?:\S+\/)?gh\s+pr\s+(?:create|merge)\b/, why: 'direct `gh pr create`/`merge` is disabled in PM sessions; use `orbit pm mint` to publish tasks' },
+  { re: /(?:^|[;&|(\n]\s*)(?:\S+\/)?gh\s+pr\s+create\b/, why: 'direct `gh pr create` is disabled in PM sessions; use `orbit pm mint` to publish tasks or dispatch a worker for code' },
+  { re: /(?:^|[;&|(\n]\s*)(?:\S+\/)?gh\s+api\b[^;&|\n]*\/pulls\/[^/\s]+\/merge\b/, why: 'merging through `gh api` is disabled in PM sessions; use `gh pr merge` where pm.allowMerge allows it' },
 ];
+
+// A PR merge: allowed only under pm.allowMerge, and never one that bypasses the base branch's required checks.
+const PM_MERGE = /(?:^|[;&|(\n]\s*)(?:\S+\/)?gh\s+pr\s+merge\b/;
+const PM_MERGE_BYPASS = /(?:^|\s)--(?:admin|bypass)(?:[=\s]|$)/;
 
 const inside = (target, dir) => target === dir || target.startsWith(dir + sep);
 
@@ -104,7 +111,7 @@ export function pmEditAllowed(target, { cwd = process.cwd(), ideas = null, env =
  * Returns a string denial reason to block, or null to allow.
  * Outside `ORBIT_SESSION_ROLE === 'pm'`, always returns null immediately.
  */
-export function judgePm({ tool, targets = [], readPath = '', command = '', cwd = process.cwd() }, { ideas = null, home = homedir(), env = process.env } = {}) {
+export function judgePm({ tool, targets = [], readPath = '', command = '', cwd = process.cwd() }, { ideas = null, home = homedir(), env = process.env, pm = null } = {}) {
   if (env?.ORBIT_SESSION_ROLE !== 'pm') return null;
 
   if (PM_EDIT_TOOLS.has(tool)) {
@@ -128,16 +135,29 @@ export function judgePm({ tool, targets = [], readPath = '', command = '', cwd =
     for (const rule of PM_DIRECT_MUTATIONS) {
       if (rule.re.test(cmd)) return `PM guard: ${rule.why}`;
     }
+    if (PM_MERGE.test(cmd)) {
+      if (PM_MERGE_BYPASS.test(cmd)) return 'PM guard: `gh pr merge --admin`/`--bypass` skips the required checks (ci-ok) and is refused in PM sessions, whatever pm.allowMerge says';
+      // Read from the main checkout's config only (pmAuthority), so a feature worktree cannot raise it.
+      const authority = pm ? pmAuthorityOf(pm) : pmAuthority(cwd, { home });
+      if (!authority.allowMerge) return "PM guard: `gh pr merge` is disabled in PM sessions unless the main checkout's .orbit/config.json sets pm.allowMerge: true";
+    }
     return null;
   }
 
   return null;
 }
 
-/** Claude Code read-only + wide-open web/browser + ideas-Markdown permission allowlist for `orbit pm`. */
-export function pmClaudeAllow(ideas) {
+/**
+ * Claude Code read-only + wide-open web/browser + ideas-Markdown permission allowlist for `orbit pm`, plus the
+ * dispatch, drain and merge commands of each pm authority flag that is true (`pm`, the main checkout's `pm` block).
+ */
+export function pmClaudeAllow(ideas, pm = null) {
   const ideasRule = ideas ? [`Edit(/${ideas}/**)`, `Write(/${ideas}/**)`] : [];
+  const authority = pmAuthorityOf(pm);
   return [
+    ...(authority.allowDispatch ? ['Bash(orbit dispatch * --headless*)', 'Bash(orbit dispatch status*)'] : []),
+    ...(authority.allowDrain ? ['Bash(orbit drain *)'] : []),
+    ...(authority.allowMerge ? ['Bash(gh pr merge *)'] : []),
     'Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch(domain:*)', 'Skill', 'Agent',
     ...ideasRule,
     'Bash(orbit pm status*)',

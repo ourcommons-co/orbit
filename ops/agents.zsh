@@ -2644,12 +2644,21 @@ _task_headless() {
   [[ $engine == (claude|codex|mirror|antigravity) ]] || { print -u2 'orbit dispatch: --provider must be claude, codex, mirror or antigravity'; return 2; }
   [[ $engine == antigravity && -z $profile ]] && { print -u2 'orbit dispatch: --provider antigravity needs --profile (e.g. neon-xhigh, neon-sub-xhigh, carbon-medium, hydrogen-low)'; return 2; }
   [[ -z $note || -r $note ]] || { print -u2 -r -- "orbit dispatch: cannot read the note $note"; return 2; }
+  # An interactive PM session (ORBIT_SESSION_ROLE=pm) dispatches as the launcher `pm` where the main checkout's config
+  # grants pm.allowDispatch (read there whatever checkout this is, so a worktree cannot grant it; any doubt is a no).
+  # The launch then goes through the shared admission, and the worker it starts never inherits the role or the launcher
+  # (dispatch_headless.mjs NOT_INHERITED). Any other agent session above this shell is refused, as before.
   if [[ -z ${ORBIT_ADMISSION_BY:-} ]]; then
-    local launcher
-    launcher=$(node "$OPS_DIR/agent_holds.mjs" --agent-ancestor) || return 1
-    if [[ -n $launcher ]]; then
-      print -u2 -r -- "$id not dispatched: an agent session cannot launch a headless dispatch: hand the operator the list (orbit backlog ready)"
-      return 1
+    if [[ ${ORBIT_SESSION_ROLE:-} == pm ]] && [[ $(node "$ORBIT_HOME/plugin/lib/config.mjs" get pm.allowDispatch "$ORBIT_MAIN" 2>/dev/null) == true ]]; then
+      local -x ORBIT_ADMISSION_BY=pm
+    else
+      local launcher
+      launcher=$(node "$OPS_DIR/agent_holds.mjs" --agent-ancestor) || return 1
+      if [[ -n $launcher ]]; then
+        print -u2 -r -- "$id not dispatched: an agent session cannot launch a headless dispatch: hand the operator the list (orbit backlog ready)"
+        [[ ${ORBIT_SESSION_ROLE:-} == pm ]] && print -u2 -r -- "a PM session may dispatch only where the main checkout's .orbit/config.json sets pm.allowDispatch: true"
+        return 1
+      fi
     fi
   fi
   if [[ $engine == mirror ]] && ! why_not=$(node "$OPS_DIR/mirror_dispatch.mjs" ready "${mirror_args[@]}" 2>&1); then

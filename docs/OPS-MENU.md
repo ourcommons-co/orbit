@@ -1632,7 +1632,11 @@ automatic decision can be built) and refuses `--profile`. `orbit dispatch <task-
 ([ROUTER.md](ROUTER.md#practical-unattended-routing)); Antigravity has no unpinned form. The operator can run it from their terminal, script or cron job.
 Their unattended launchers include `orbit drain` and the Morse host. In every routing mode, the command refuses
 a direct launch from an agent session's shell before pulling or preparing a worktree. The session uses
-`orbit backlog ready` and hands the operator a ranked list, as described in [AGENTS.md](../AGENTS.md).
+`orbit backlog ready` and hands the operator a ranked list, as described in [AGENTS.md](../AGENTS.md). The one
+exception is an interactive PM session (`ORBIT_SESSION_ROLE=pm`) where the main checkout's `.orbit/config.json` sets
+`pm.allowDispatch: true` ([PM.md](PM.md#orchestration-authority)): its launch is admitted as the launcher `pm`
+(`ORBIT_ADMISSION_BY=pm`, through the shared admission lock, recorded as `admission_by` in `run.json`), and the worker
+it starts inherits neither the role nor the launcher. A PM session without the flag is refused like any other.
 For an admitted caller, the shell layer's `_task_headless` (`ops/agents.zsh`) performs the following steps.
 
 1. **Pull.** The main checkout is fast-forwarded to `origin/<base>` (`_main_sync`); a dirty or diverged one

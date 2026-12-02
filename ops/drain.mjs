@@ -25,7 +25,8 @@
 //
 // State, in <state>/drain/<drain id>/ (<state> is $ORBIT_STATE_DIR, else <main checkout>/.orbit; the drain id is the
 // initiative's id in lower case, so a rerun of the same command resumes):
-//   drain.json       initiative, grant, grant_sha256, limits, started, resumed, ticks and last_tick (the heartbeat),
+//   drain.json       initiative, grant, grant_sha256, limits, started, started_by (pm or operator), resumed, ticks
+//                    and last_tick (the heartbeat),
 //                    ended, pid, and phases: the phase stash, task to { phase, n, at, run, run_dir, worktree } while a
 //                    launch is `launching` or `dispatched-awaiting-report`, so a restart resumes that run (settle);
 //                    projected_plans: the top three plans by rollouts, in shadow (projectedPlans); inbox: run to
@@ -1190,6 +1191,9 @@ async function check(ctx, json) {
   return 0;
 }
 
+/** Who starts a drain, for drain.json's started_by: `pm` from an interactive PM session, else `operator`. */
+export const startedByOf = (env) => (env.ORBIT_SESSION_ROLE === 'pm' ? 'pm' : 'operator');
+
 const refuse = (why) => { process.stderr.write(`orbit drain: ${why}\n`); return 2; };
 
 /** Another loop of this drain that is still running, by the pid drain.json records and that process's own command line. */
@@ -1248,6 +1252,10 @@ export async function main(argv, env = process.env, deps = {}) {
   };
   ctx.observeRouting = routingObserver(ctx, log, say);
   if (args.check) return check(ctx, args.json);
+  // Who starts it: an interactive PM session only where the main checkout's config grants pm.allowDrain (project, loaded
+  // from the main checkout, so a feature worktree cannot grant it); anyone else is the operator, as before.
+  const startedBy = startedByOf(env);
+  if (startedBy === 'pm' && project.pm?.allowDrain !== true) return refuse("a PM session may start a drain only where the main checkout's .orbit/config.json sets pm.allowDrain: true; hand the operator the command instead");
 
   const releaseActivation = acquireActivation({ home: env.HOME, env });
   let interrupted = drainStartupInterrupted();
@@ -1292,7 +1300,7 @@ export async function main(argv, env = process.env, deps = {}) {
   mkdirSync(join(dir, 'notes'), { recursive: true });
   mkdirSync(join(dir, 'plans'), { recursive: true });
   const meta = { id, initiative: args.initiative, land_routes: args.landRoutes, grant: grant.file, grant_sha256: grant.sha256, limits: args.limits,
-    started: prior?.started ?? iso(), resumed: prior ? [...(prior.resumed ?? []), iso()] : [], ticks: prior?.ticks ?? 0, last_tick: prior?.last_tick ?? null, ended: null, ended_by: null, pid: process.pid, phases: prior?.phases ?? {}, inbox: prior?.inbox ?? {} };
+    started: prior?.started ?? iso(), started_by: prior?.started_by ?? startedBy, resumed: prior ? [...(prior.resumed ?? []), iso()] : [], ticks: prior?.ticks ?? 0, last_tick: prior?.last_tick ?? null, ended: null, ended_by: null, pid: process.pid, phases: prior?.phases ?? {}, inbox: prior?.inbox ?? {} };
   writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
   writeAtomic(join(dir, 'authorisation.md'), grant.text);
   ctx.phases = () => meta.phases;
@@ -1305,7 +1313,7 @@ export async function main(argv, env = process.env, deps = {}) {
     else delete meta.phases[task];
     writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
   };
-  log(prior ? 'resume' : 'start', { initiative: args.initiative, grant_sha256: grant.sha256, limits: args.limits, ...(prior && prior.grant_sha256 !== grant.sha256 ? { grant_changed_from: prior.grant_sha256 } : {}) });
+  log(prior ? 'resume' : 'start', { initiative: args.initiative, by: startedBy, grant_sha256: grant.sha256, limits: args.limits, ...(prior && prior.grant_sha256 !== grant.sha256 ? { grant_changed_from: prior.grant_sha256 } : {}) });
   say(`${prior ? 'resumed' : 'started'} for ${args.initiative}: ${first.scope.members.length} member(s), ${first.scope.folded.length} folded in, ${args.limits.workers} worker(s), state ${dir}`);
 
   releaseActivation(); releaseStartup();

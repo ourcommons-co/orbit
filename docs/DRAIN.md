@@ -62,6 +62,15 @@ its Orbit config:
 missing. `--workers` above `terms.atMost.workers` (2 when the key is absent) refuses too. A resumed drain reads the
 grant again and logs the old hash when it changed. Orbit's own grant is [batches/DRAIN-GRANT.md](../batches/DRAIN-GRANT.md).
 
+### Started by a PM session
+
+An interactive PM session (`orbit pm`, `ORBIT_SESSION_ROLE=pm`) starts a drain only where the main checkout's
+`.orbit/config.json` sets `pm.allowDrain: true` ([PM.md](PM.md#orchestration-authority)); it is `false` when absent, and
+a feature worktree's config cannot set it. Without it the drain refuses, naming `pm.allowDrain`, before it writes any
+state or launches anything; `orbit drain <EN-id> --check` still reads. With it the drain runs exactly as the operator's
+would, under the same grant and worker ceiling. `drain.json` records who started it as `started_by`: `pm` or
+`operator`. The workers it launches never inherit the PM role.
+
 A drain's start and resume also run `orbit gates check` ([GATES.md](GATES.md)), at most 15 seconds. A backend that is
 not ok is a warning on stderr and a `gates-check` row in `log.jsonl`; it never refuses or holds the drain. `--check`
 sends nothing.
@@ -431,7 +440,7 @@ A drain's id is its initiative's id in lower case, so the same command always fi
 
 | File | What it holds |
 |---|---|
-| `drain.json` | `id`, `initiative`, `grant` and `grant_sha256`, `limits` (workers, provider, profile, budget_usd, wall_clock_hours, hard), `started`, `resumed` (each later start), `ticks` and `last_tick` (the heartbeat: a running loop moves them each minute), `ended`, `ended_by`, the loop's `pid` while it runs, `phases` (the [phase stash](#the-phase-stash)) and `projected_plans` ([in shadow](#the-projected-plans)); `inbox`: run to `{ tip, worker }`, the base each run was last told about and the worker messages already logged |
+| `drain.json` | `id`, `initiative`, `grant` and `grant_sha256`, `limits` (workers, provider, profile, budget_usd, wall_clock_hours, hard), `started`, `started_by` (`pm` for an interactive PM session, else `operator`; kept on resume), `resumed` (each later start), `ticks` and `last_tick` (the heartbeat: a running loop moves them each minute), `ended`, `ended_by`, the loop's `pid` while it runs, `phases` (the [phase stash](#the-phase-stash)) and `projected_plans` ([in shadow](#the-projected-plans)); `inbox`: run to `{ tip, worker }`, the base each run was last told about and the worker messages already logged |
 | `authorisation.md` | the grant as it stood when the drain started or last resumed |
 | `attempts.jsonl` | one row per launch: `task`, `attempt` (1 or 2), `at`, `provider`, `profile` (when pinned), `run`, `run_dir`, `worktree`, `branch`, `outcome`, and `ended`, `exit_code` and `report_back` ([the state record](#the-state-record)) once the run is over |
 | `log.jsonl` | append-only events: `start`, `resume`, `prelaunch`, `launched`, `refused`, `outcome`, `hold`, `hold-cleared`, `limit-warning`, `stop`, `sync-failed`, `unsure`, `inbox`, `inbox-failed`, `gates-check`, `pinned_no_lander`, `end`. A `launched` row carries `replan`, the changed inputs, when `orbit plan validate` said `replan-required` |
