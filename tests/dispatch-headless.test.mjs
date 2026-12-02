@@ -4,6 +4,7 @@
 // session is launched. The provider stubs print a short event stream and a final message; STUB_WAIT names a file they
 // wait for, so a test can watch a run while it is still going.
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { assistantEntry } from './helpers/mirror-activity.mjs';
 import { decodeActivity } from '../lib/mirror-adapter.mjs';
@@ -64,6 +65,7 @@ const end = () => {
 ${tool === 'claude'
     ? "  console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'claude finished ' + process.env.STUB_TAG }));"
     : `  const out = argv[argv.indexOf('--output-last-message') + 1];
+  console.log(JSON.stringify({ type: 'item.completed', item: { type: 'command_execution', command: 'cat skills/observed/SKILL.md', exit_code: 0, status: 'completed' } }));
   console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'codex finished ' + process.env.STUB_TAG } }));
   fs.writeFileSync(out, 'codex finished ' + process.env.STUB_TAG + '\\n');`}
   process.exit(Number(process.env.STUB_EXIT || 0));
@@ -281,6 +283,7 @@ test('claude: pulls the main checkout, cuts the task worktree, runs npm ci and s
 
   const brief = call.argv.at(-1);
   assert.equal(readFileSync(join(run, 'brief.md'), 'utf8').trim(), brief.trim(), 'the brief is logged as sent');
+  assert.equal(record.brief_digest, createHash('sha256').update(brief).digest('hex'));
   assert.match(brief, new RegExp(`backlog task ${ID}`));
   assert.match(brief, /launched inside that worktree, so it is already isolated: do not call EnterWorktree/, 'the Claude form says it was launched inside its worktree');
   assert.match(brief, /headless/i);
@@ -419,6 +422,7 @@ test('codex: starts codex exec --json in the task worktree; the final message co
   assert.doesNotMatch(brief, /EnterWorktree/, 'the launched-inside sentence is the Claude form');
   assert.doesNotMatch(brief, /The operator is at this terminal/);
   assert.match(readFileSync(join(run, 'events.jsonl'), 'utf8'), /thread\.started/);
+  assert.deepEqual(JSON.parse(readFileSync(join(run, 'evidence.json'), 'utf8')).skill_loads, [{ skill: 'observed', count: 1 }]);
   assert.equal(readFileSync(join(run, 'final.md'), 'utf8').trim(), 'codex finished codex-run');
   assert.deepEqual(fx.calls('claude'), []);
   const [s] = fx.status();

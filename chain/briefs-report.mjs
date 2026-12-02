@@ -38,10 +38,14 @@ export function drainOutcomes(state, since) {
     if (since !== undefined && !(Date.parse(rows[0].at) >= since)) continue;
     const { pack = null, pack_sha = null } = packOf.get(rows[0].run) ?? {};
     const key = JSON.stringify([pack, pack_sha]);
-    if (!groups.has(key)) groups.set(key, { pack, pack_sha, tasks: [], attempts: 0, landed: 0, first: 0 });
+    if (!groups.has(key)) groups.set(key, { pack, pack_sha, tasks: [], attempt_details: [], attempts: 0, landed: 0, first: 0 });
     const group = groups.get(key);
     group.tasks.push(task);
     group.attempts += rows.length;
+    for (const row of rows) {
+      group.attempt_details.push({ task, attempt: row.attempt, run: row.run, outcome: row.outcome,
+        brief_digest: row.brief_digest ?? null, skill_loads: row.skill_loads ?? null });
+    }
     if (rows.some(a => a.outcome === 'landed')) group.landed++;
     if (rows[0].outcome === 'landed') group.first++;
   }

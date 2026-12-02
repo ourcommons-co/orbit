@@ -31,7 +31,7 @@
 #   codex-notifier  ~/.codex/orbit-notify.sh, the Codex session notifier
 #   codex-config    ~/.codex/config.toml from codex/config.toml when there is none; then only its
 #                   notify line, which must run the notifier (an existing notifier is chained)
-#   codex-skills    ~/.agents/skills/orbit-mint links to the plugin's shared skill; conflicts are manual
+#   codex-skills    ~/.agents/skills links to each shipped plugin skill; conflicts are manual
 #   codex-agents    Orbit's operations block in ~/.codex/AGENTS.md (lib/codex-agents.mjs): only the block
 #                   between Orbit's markers is written; an AGENTS.override.md is manual
 #   codex-hooks     Orbit's user hooks in ~/.codex/hooks.json (lib/codex-hooks.mjs): installed-copy and
@@ -324,40 +324,40 @@ step_context7() {
 }
 
 step_codex_skills() {
-  local name src dst label
-  local -a names=(orbit-mint orbit-pm)
-  local missing='' manual='' pending=0
-  for name in "${names[@]}"; do
-    src="$ORBIT/plugin/skills/$name"
+  local file name src dst label links='' pending=0
+  local -a sources=()
+  for file in "$ORBIT"/plugin/skills/*/SKILL.md; do
+    [ -f "$file" ] || continue
+    src=${file%/SKILL.md}
+    name=${src##*/}
     dst="$HOME/.agents/skills/$name"
     label="~/.agents/skills/$name"
-    if [ ! -f "$src/SKILL.md" ]; then
-      missing="$src/SKILL.md"; break
-    elif [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
-      :
+    sources+=("$src")
+    links="${links:+$links and }$label to $src"
+    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
+      continue
     elif [ -e "$dst" ] || [ -L "$dst" ]; then
-      manual="$label"; break
+      report manual codex-skills "$label already exists and is not this Orbit link; move it aside yourself to use Orbit's skill"
+      return
     else
       pending=$((pending + 1))
     fi
   done
-  if [ -n "$missing" ]; then
-    report FAIL codex-skills "missing $missing"
-  elif [ -n "$manual" ]; then
-    report manual codex-skills "$manual already exists and is not this Orbit link; move it aside yourself to use Orbit's skill"
+  if [ -z "$links" ]; then
+    report FAIL codex-skills "no SKILL.md files under $ORBIT/plugin/skills"
   elif [ "$pending" = 0 ]; then
-    report ok codex-skills "~/.agents/skills/orbit-mint links to $ORBIT/plugin/skills/orbit-mint and ~/.agents/skills/orbit-pm links to $ORBIT/plugin/skills/orbit-pm"
+    report ok codex-skills "linked $links"
   elif [ "$CHECK" = 1 ]; then
-    report would codex-skills "link ~/.agents/skills/orbit-mint to $ORBIT/plugin/skills/orbit-mint and ~/.agents/skills/orbit-pm to $ORBIT/plugin/skills/orbit-pm"
+    report would codex-skills "link $links"
   else
     mkdir -p "$HOME/.agents/skills" || { report FAIL codex-skills "could not create ~/.agents/skills"; return; }
-    for name in "${names[@]}"; do
-      src="$ORBIT/plugin/skills/$name"
+    for src in "${sources[@]}"; do
+      name=${src##*/}
       dst="$HOME/.agents/skills/$name"
       if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then continue; fi
       ln -s "$src" "$dst" || { report FAIL codex-skills "could not link ~/.agents/skills/$name to $src"; return; }
     done
-    report set codex-skills "linked ~/.agents/skills/orbit-mint to $ORBIT/plugin/skills/orbit-mint and ~/.agents/skills/orbit-pm to $ORBIT/plugin/skills/orbit-pm"
+    report set codex-skills "linked $links"
   fi
 }
 

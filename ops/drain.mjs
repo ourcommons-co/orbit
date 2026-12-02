@@ -747,7 +747,7 @@ async function settle(ctx, facts, attempts) {
       claimed.add(found.id);
       ctx.phase(a.task, DISPATCHED, { n: a.n, run: found.id, run_dir: found.log, worktree: found.worktree });
       const actualProvider = found.launched?.harness ?? (found.provider && found.provider !== 'auto' ? found.provider : a.provider);
-      attempts.set(a.n, { provider: actualProvider, run: found.id, run_dir: found.log, worktree: found.worktree, branch: treeOf(found.worktree)?.branch ?? null, outcome: 'live' });
+      attempts.set(a.n, { provider: actualProvider, run: found.id, run_dir: found.log, brief_digest: found.brief_digest ?? null, worktree: found.worktree, branch: treeOf(found.worktree)?.branch ?? null, outcome: 'live' });
     }
   }
   for (const a of attempts.rows()) {
@@ -762,7 +762,7 @@ async function settle(ctx, facts, attempts) {
       // The plan is written before the row moves: a loop killed between the two reads the same record again, and writes nothing.
       const reportBack = readReportBack(ctx, a);
       const paidBound = !done && exit?.failure?.code === 'paid_bound';
-      await commit(a, { outcome: done ? 'landed' : 'ended', ended: exit?.ended ?? iso(), exit_code: exit?.code ?? null, report_back: reportBack,
+      await commit(a, { ...attemptSkills(a), outcome: done ? 'landed' : 'ended', ended: exit?.ended ?? iso(), exit_code: exit?.code ?? null, report_back: reportBack,
         ...(paidBound ? { paid_bound: true, paid_bound_detail: exit.failure.message ?? 'Google paid allowance depleted' } : {}),
         ...(r ? {} : { detail: 'its run folder is gone' }) });
     } else if (a.outcome === 'ended' && done && !attempts.rows().some((o) => o.task === a.task && o.n > a.n && COUNTED.has(o.outcome))) {
@@ -868,14 +868,22 @@ async function keepInbox(ctx, facts, attempts, log, say) {
   if (JSON.stringify(ctx.inbox) !== before) ctx.saveMeta();
 }
 
+function attemptSkills(attempt, evidence = attempt.run_dir && readJson(join(attempt.run_dir, 'evidence.json'))) {
+  for (const source of [attempt, evidence]) {
+    if (source?.refused_skills_error) return { refused_skills_error: source.refused_skills_error };
+    if (Array.isArray(source?.skill_loads)) return { skill_loads: source.skill_loads, ...(source.refused_skills ? { refused_skills: source.refused_skills } : {}) };
+  }
+  return attempt.run_dir ? refusedSkills(join(attempt.run_dir, 'events.jsonl')) : {};
+}
+
 const evidenceOf = (a) => {
   const e = a.run_dir ? readJson(join(a.run_dir, 'evidence.json')) : null;
   const said = fromWorker(a).map((m) => {
     const confidence = m.parts.find((p) => p.kind === 'data')?.data?.confidence;
     return { kind: m.kind, text: wordsOf(m), ...(confidence ? { confidence } : {}) };
   });
-  return { run: a.run, run_dir: a.run_dir, attempt: a.attempt, outcome: a.outcome, exit_code: a.exit_code ?? null, report_back: a.report_back ?? null, ...(said.length ? { inbox: said } : {}), ...(e ?? { evidence: 'none recorded' }),
-    ...(a.run_dir ? refusedSkills(join(a.run_dir, 'events.jsonl')) : {}) };
+  return { run: a.run, run_dir: a.run_dir, brief_digest: a.brief_digest ?? null, attempt: a.attempt, outcome: a.outcome, exit_code: a.exit_code ?? null, report_back: a.report_back ?? null, ...(said.length ? { inbox: said } : {}), ...(e ?? { evidence: 'none recorded' }),
+    ...attemptSkills(a, e) };
 };
 const spendOf = (attempts) => attempts.rows().reduce((n, a) => {
   const c = a.run_dir ? readJson(join(a.run_dir, 'evidence.json'))?.cost_usd : null;
@@ -1019,6 +1027,8 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
   // Nothing left to do is complete; a WONTFIX member is closed for good and leaves nothing either.
   const open = out.blocked.filter((b) => !(b.reasons.length && b.reasons.every((r) => r.code === 'closed')));
   const meta = readJson(join(ctx.dir, 'drain.json')) ?? {};
+  const skills = key => [...out.landed, ...out.blocked, ...out.failed].flatMap(t => t.evidence.flatMap(e =>
+    (e[key] ?? []).map(row => ({ task: t.id, attempt: e.attempt, run: e.run, ...row }))));
   return {
     drain: ctx.id, initiative: facts.scope.initiative, grant: meta.grant ?? null, grant_sha256: meta.grant_sha256 ?? null, limits: meta.limits ?? ctx.limits,
     started: meta.started ?? null, ended: iso(), ended_by: endedBy, live, complete: !live && !open.length && !out.failed.length && !out.pending.length,
@@ -1026,7 +1036,7 @@ async function buildReport(ctx, facts, attempts, states, { endedBy, hard = [], p
     spend_usd: Number(spendOf(attempts).toFixed(4)),
     ...out, found,
     unrouted_launches: log.filter(e => e.event === 'unrouted-launch'),
-    refused_skills: [...out.landed, ...out.blocked, ...out.failed].flatMap((t) => t.evidence.flatMap((e) => (e.refused_skills ?? []).map((r) => ({ task: t.id, attempt: e.attempt, run: e.run, ...r })))),
+    refused_skills: skills('refused_skills'), skill_loads: skills('skill_loads'),
     limit_warnings: log.filter((e) => e.event === 'limit-warning').map((e) => ({ at: e.at, kind: e.kind, detail: e.detail, hard: Boolean(e.hard) })),
     holds,
   };
@@ -1066,6 +1076,7 @@ export function reportText(r) {
     ...section('Failed', r.failed, (t) => [`- ${task(t)}: routed to the operator after ${t.attempts} attempts. Record it on the backlog with \`${t.route.command}\``, ...evidence(t)]),
     ...section('Pending', r.pending, (t) => [`- ${t.id} ${t.title}: minted by ${t.minted_by}'s agent on ${t.branch ?? t.worktree}, not yet on the base`]),
     ...section('Unrouted launches', r.unrouted_launches ?? [], a => [`- ${unroutedText(a)}`]),
+    ...section('Skill loads', r.skill_loads ?? [], x => [`- ${x.task} attempt ${x.attempt}: ${x.skill} (${x.count})`]),
     ...section('Refused skill calls', r.refused_skills ?? [], (x) => [`- ${x.task} attempt ${x.attempt}: ${refusalText(x)}`]),
     ...section('Found work', r.found, (f) => [`- ${f.task} (${f.source}):`, ...f.lines.map((l) => `  - ${l}`)]),
     ...section('Limit warnings', r.limit_warnings, (w) => [`- ${w.at} ${w.kind}: ${w.detail}${w.hard ? ' (hard: launches stopped)' : ''}`]),
@@ -1609,7 +1620,7 @@ async function launch(ctx, { task, facts, attempts, refusals, grant, log, say, p
   const launchedProvider = found.launched?.harness ?? (found.provider && found.provider !== 'auto' ? found.provider : ctx.limits.provider);
   ctx.phase(task, DISPATCHED, { n: row.n, run: found.id, run_dir: found.log, worktree: found.worktree });
   ctx.atPhase(DISPATCHED, task);
-  attempts.set(row.n, { provider: launchedProvider, run: found.id, run_dir: found.log, worktree: found.worktree, branch: tree?.branch ?? null, outcome: 'live' });
+  attempts.set(row.n, { provider: launchedProvider, run: found.id, run_dir: found.log, brief_digest: found.brief_digest ?? null, worktree: found.worktree, branch: tree?.branch ?? null, outcome: 'live' });
   ctx.atPhase('live', task);
   log('launched', { task, attempt, run: found.id, run_dir: found.log, worktree: found.worktree, provider: launchedProvider, ...(ctx.limits.profile ? { profile: ctx.limits.profile } : {}), note, ...capacity, ...(replan?.length ? { replan: replan.map((c) => c.input) } : {}) });
   say(`launched ${task} (attempt ${attempt}): ${found.log}`);

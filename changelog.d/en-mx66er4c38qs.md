@@ -1,0 +1,1 @@
+- After updating, run `install.sh --check` to preview links for every shipped plugin skill, then apply with `install.sh` when ready. Headless runs record observed skill loads and the delivered brief’s SHA-256. Inspect settled drain attempts with `orbit chain briefs-report --json`. Collection is passive and requires no configuration.

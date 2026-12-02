@@ -906,6 +906,16 @@ run folder and applies the adapter. The BATCH and interactive launch sites apply
 
 ## Skills in a routed launch
 
+Headless Claude, Codex and Antigravity runs record passive `skill_loads` in `evidence.json`. Each row names the
+skill and counts observed successful calls to `Skill` or reads of a named skill directory’s `SKILL.md`. The reader
+recognizes native file reads and simple shell reads with `cat`, `head`, `tail` or `sed -n`. Providers can load
+context without emitting a tool event. Claude guard denials still appear under `refused_skills`.
+
+Each launch records `brief_digest`, the SHA-256 of the exact UTF-8 bytes in its final `brief.md`, including
+provider-specific additions. Drain attempts retain that digest and the observed loads. Run
+`orbit chain briefs-report --json` and inspect `drains[].attempt_details[]` to compare each settled attempt’s
+digest, loads and outcome, including retries. Older attempts show `null` for evidence they did not record.
+
 A skill that does not fork adds text to the turn the assignment already covers; any agent that text asks for is an
 `Agent` call, which the guard decides as it does every other. So the strict guard lets a `Skill` call through when its
 name resolves to a project, user or plugin skill file, or a project or user legacy command (`.claude/commands/<name>.md`),

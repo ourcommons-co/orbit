@@ -413,15 +413,21 @@ const delivery = (run, pack_sha, pack = 'feature') => ({ v: 1, task: 'x', run, p
 
 test('briefs-report reads drain run folders and reports pass^k by pack revision, a retried task as one family', (t) => {
   const r = report(t, [
-    attempt('T-A', 1, 'a1', 'landed'),
-    attempt('T-B', 1, 'b1', 'ended'), attempt('T-B', 2, 'b2', 'landed'),
+    { ...attempt('T-A', 1, 'a1', 'landed'), brief_digest: 'a'.repeat(64), skill_loads: [{ skill: 'sample', count: 2 }] },
+    attempt('T-B', 1, 'b1', 'ended'), { ...attempt('T-B', 2, 'b2', 'landed'), brief_digest: 'b'.repeat(64) },
     attempt('T-C', 1, 'c1', 'landed'),
     attempt('T-D', 1, 'd1', 'landed'),
     attempt('T-E', 1, 'e1', 'live'),
     attempt('T-F', 1, 'f1', 'refused'),
   ], [delivery('a1', 'sha1'), delivery('b1', 'sha1'), delivery('b2', 'sha1'), delivery('c1', 'sha1'), delivery('e1', 'sha1'), delivery('d1', 'sha2')], '--json');
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout).drains, [
+  const groups = JSON.parse(r.stdout).drains;
+  assert.deepEqual(groups[0].attempt_details.slice(0, 3), [
+    { task: 'T-A', attempt: 1, run: 'a1', outcome: 'landed', brief_digest: 'a'.repeat(64), skill_loads: [{ skill: 'sample', count: 2 }] },
+    { task: 'T-B', attempt: 1, run: 'b1', outcome: 'ended', brief_digest: null, skill_loads: null },
+    { task: 'T-B', attempt: 2, run: 'b2', outcome: 'landed', brief_digest: 'b'.repeat(64), skill_loads: null },
+  ]);
+  assert.deepEqual(groups.map(({ attempt_details, ...summary }) => summary), [
     { pack: 'feature', pack_sha: 'sha1', families: 3, attempts: 4, landed: 3, pass_at_1: 0.667, pass_k: { 1: 0.667, 2: 0.444, 3: 0.296 }, tasks: ['T-A', 'T-B', 'T-C'] },
     { pack: 'feature', pack_sha: 'sha2', families: 1, attempts: 1, landed: 1, pass_at_1: 1, pass_k: { 1: 1, 2: 1, 3: 1 }, tasks: ['T-D'] },
   ]);
@@ -430,7 +436,7 @@ test('briefs-report reads drain run folders and reports pass^k by pack revision,
 test('briefs-report: a run with no delivery row is an unknown pack, shown and not dropped; --since filters by the first attempt', (t) => {
   const r = report(t, [attempt('T-A', 1, 'a1', 'landed', '2026-10-01T00:00:00.000Z'), attempt('T-B', 1, 'b1', 'ended', '2026-11-05T00:00:00.000Z')], [], '--json', '--since', '2026-11-01');
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout).drains, [{ pack: null, pack_sha: null, families: 1, attempts: 1, landed: 0, pass_at_1: 0, pass_k: { 1: 0, 2: 0, 3: 0 }, tasks: ['T-B'] }]);
+  assert.deepEqual(JSON.parse(r.stdout).drains, [{ attempt_details: [{ task: 'T-B', attempt: 1, run: 'b1', outcome: 'ended', brief_digest: null, skill_loads: null }], pack: null, pack_sha: null, families: 1, attempts: 1, landed: 0, pass_at_1: 0, pass_k: { 1: 0, 2: 0, 3: 0 }, tasks: ['T-B'] }]);
 });
 
 test('briefs-report prints the drain table beside the brief versions', (t) => {
