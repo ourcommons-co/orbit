@@ -2,7 +2,7 @@
 id: EN-MX5F870DQCSN
 title: Reconcile Seedling child questions and results in the parent
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -15,18 +15,21 @@ created: 2026-12-02
 origin: { by: agent, via: drain, drain: en-mx5em9pgiuc7 }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: Through the parent review/resume entry, list every approved ID with revision, attempt and result state. Queue one unanswered parent question at a time, coalesce equivalent questions with their sources, deliver attributed in-scope answers only to affected children and retain unresolved questions across restart. Separate declined, missing, stale and failed results from confirmed evidence. New scope requires a new parent review.
     check:
       command: test -f tests/seedling-split-results.test.mjs && grep -q 'the parent serializes questions and preserves unknowns' tests/seedling-split-results.test.mjs && node --test tests/seedling-split-results.test.mjs
       expected_exit: 0
   - id: AC2
+    done: true
     covers: behaviour-test
     text: Compare overlapping findings by evidence and symptom, preserve disagreement and existing task links, and persist disposition and task ID with recoverable mint intent before landing. Replay after a crash cannot allocate a second task or PR for the same finding. Partial closure names remaining unknowns and prerequisites. Only the parent writes its backlog tree and uses its existing host lander, or the custom-backlog draft path.
     check:
       command: test -f tests/seedling-split-results.test.mjs && grep -q 'reconciliation replay reuses the parent task' tests/seedling-split-results.test.mjs && node --test tests/seedling-split-results.test.mjs
       expected_exit: 0
   - id: AC3
+    done: true
     covers: docs-updated
     text: Document child result reconciliation in docs/OPS-MENU.md, including pending questions, unknown outputs, parent-only minting and resuming a partial review. Add the adopter changelog fragment with opt-out.
     check:
@@ -70,7 +73,11 @@ spec:
       - ops/seedling_split_results.mjs
       - tests/seedling-split-results.test.mjs
       - ops/agents.zsh
-      - ops/seedling.mjs
+      - ops/seedling_land.mjs
+      - ops/seedling_split_launch.mjs
+      - ops/seedling_split_review.mjs
+      - ops/backlog_cli.mjs
+      - tests/ops-ui.test.mjs
       - ops/brainstorm.mjs
       - ops/brainstorm_brief.mjs
       - docs/OPS-MENU.md
@@ -84,6 +91,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a2349a-008e-7c02-ba58-b187dc005f8a, usage: { input: 127405, cache_read: 4958464, output: 31871 }, context_pct: 65.3 }
 ---
 
 Return questions and evidence to a single parent. Restore its approved ledger on resume, compare results with the existing backlog, and hand qualified findings to the ordinary parent mint/landing path exactly once.
@@ -101,3 +109,7 @@ Use the real parent host review and resume with private fixture result roots and
 Operator decision (2026-11-04): Session splitting must be proposed for explicit approval, with the matters assigned to each proposed session shown first. Prefer running the approved sessions concurrently. Prevent recursive uncontrolled spawning; further subdivision must remain under a manual check rather than inheriting blanket approval from the first split. The operator used two or three sessions as an example, not a fixed concurrency cap.
 
 Operator decision (2026-11-04): Accept the proposed adaptive Seedling stages and agent-maintained intent coverage, visible host progress through verified merge with safe background handoff, and a flat set of explicitly approved concurrent child sessions whose further splits require fresh approval. Finalize this note and mint the work now; no further operator input is needed for the scoped implementation and bounded investigation tasks.
+
+## Agent decisions
+
+Agent decision (2026-12-02, yolo): Reserve the built-in task ID in the host mint intent and let the parent allocate it through the ordinary backlog writer. Why: Exclusive creation and the finding marker recover the same task after a lost acknowledgement. Alternatives: Allocate by title on retry (rejected: overlapping symptoms can share titles); let each child mint its own task (rejected: separate write owners cannot reconcile the evidence before publication).

@@ -731,11 +731,17 @@ _wt_brainstorm() {
       # topic no row matches and pressing enter prints the query (no tab, --exact so an old topic is only a
       # substring match): that names the new seedling and skips the topic box.
       selected=$(print -r -- "$rows" | ops_fzf --title 'recent seedlings' --prompt seedling \
-        --header='SEEDLING (brainstorm): resume a recent idea, or type a new topic and press enter' --keys='enter continue,ctrl-o open file,esc cancel,ctrl-r review split,ctrl-l launch split' -- \
+        --header='SEEDLING (brainstorm): resume a recent idea, or type a new topic and press enter' --keys='enter continue,ctrl-o open file,esc cancel,ctrl-r review split,ctrl-l launch split,ctrl-e child results' -- \
         --bind="ctrl-o:transform-header:node ${(q)OPS_DIR}/open_file.mjs --bar {1}" --bind=enter:accept-or-print-query --exact \
-        --bind='ctrl-r:print(review-split)+accept' --bind='ctrl-l:print(launch-split)+accept' \
+        --bind='ctrl-r:print(review-split)+accept' --bind='ctrl-l:print(launch-split)+accept' --bind='ctrl-e:print(review-results)+accept' \
         --delimiter=$'\t' --with-nth=2 --no-sort)
       [[ -n $selected ]] || { ops_result cancelled; return 0; }
+      if [[ $selected == review-results$'\n'* ]]; then
+        selected=${selected#*$'\n'}; selected=${selected%%$'\t'*}
+        [[ $selected != __new__ ]] || { ops_result 'select a saved parent to review its children'; return 0; }
+        node "$OPS_DIR/seedling_split_results.mjs" show "$ORBIT_MAIN" "$selected"
+        return
+      fi
       if [[ $selected == launch-split$'\n'* ]]; then
         selected=${selected#*$'\n'}; selected=${selected%%$'\t'*}
         [[ $selected != __new__ ]] || { ops_result 'select a saved parent to launch its approved split'; return 0; }
@@ -1707,6 +1713,11 @@ _wt_clean() {
     [[ -n $jhit ]] && why+=("job"$'\x1f'"${jobtask[$jhit]}")
     for k in ${(u)=held[$wpath]}; do why+=("held"$'\x1f'"$k"); done
     if [[ $wlockwhy == orbit:brainstorm=?* ]]; then
+      if [[ -d $ORBIT_MAIN/.orbit/seedling-splits ]]; then
+        local split_hold
+        split_hold=$(node "$OPS_DIR/seedling_split_results.mjs" holds-tree "$ORBIT_MAIN" "$wpath") || split_hold='cannot verify split review'
+        [[ -z $split_hold ]] || why+=("held"$'\x1f'"$split_hold")
+      fi
       for k in ${(u)=seedlings[${wlockwhy#orbit:brainstorm=}]}; do
         why+=("held"$'\x1f'"$k")
         holds+=$'\n'"HOLD"$'\t'"$wpath"$'\t'"$k"$'\t'"seedling"$'\t'"$EPOCHSECONDS"$'\t'

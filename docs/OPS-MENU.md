@@ -3035,6 +3035,7 @@ status titles (`AGENT_LABEL`), for example `🟠 ⏳ 💡 Levy reminders by SMS`
 | Enter | Resume the highlighted idea, start New seedling, or, when nothing matches the typed text, start a new seedling with that text as its topic. |
 | `ctrl-o` | Open the highlighted idea note in the system viewer, keeping the picker open. New seedling has no file and says so in the bar. A chord, not a bare letter: the picker filters on what you type. |
 | `ctrl-r` | Review the highlighted parent's split proposal ("Review a Seedling split" below). |
+| `ctrl-e` | Review child results and the next pending question for the highlighted parent. |
 | `ctrl-l` | Launch the highlighted parent's approved split, or show its children again ("Launch an approved split" below). |
 | Esc | Cancel. |
 
@@ -3373,6 +3374,46 @@ nonzero exit). `rename <main> <note> <child> <alias>` changes the shown name onl
 result stay bound. `resume` always refuses: an ambiguous attempt is never reopened, a Codex resume's policy
 cannot be checked, and a new attempt needs a fresh parent review. To disable split launches, set
 `brainstorm.splitMaxChildren` back to `0`; running children are left to finish.
+
+**Child result reconciliation.** Highlight the saved root parent in Ops → Seedling and press **Ctrl-E**.
+Each approved child has a row with its ID, revision, launch attempt and result state. Reopening that parent
+with Enter restores the host report and its original registered backlog tree. This also works with fresh
+provider context. The parent can keep investigating independent issues while waiting for children.
+
+Children preserve their result header and maintain the fenced `seedling-result` record described in their
+brief. Questions can arrive while a child is running. The first accepted terminal result is frozen. Its
+observations retain their source children, checkout and supporting evidence. An absent output, a declined
+or failed attempt, an older revision, and a result naming the wrong attempt remain unknown. Older prose-only
+results remain available to inspect. A successful exit alone supplies no finding.
+
+From the host shell, run `node ops/seedling_split_results.mjs review <main> <note>` for the JSON report
+and the path the parent can read. The following actions take the same main checkout and saved note after
+the action name. Use the installed copy's `ops/seedling_split_results.mjs` when working on an adopter.
+
+- **Answer a pending question.** Read `nextQuestion`, including every source's blocking scope and reason.
+  Equivalent questions share one entry. Run `answer <main> <note> <question-key> clarify "<answer>"` to
+  confirm the answer clarifies every displayed scope. Each affected attempt receives the dated operator
+  answer in its own `answers.md`. Repeating an answer repairs an interrupted delivery. Unanswered questions
+  persist on restart. For a changed decision, new scope or further split, stage a higher revision at the
+  root and use Ctrl-R for fresh approval.
+- **Compare findings.** Read each finding's observations and reproductions side by side, including disagreement
+  and any matching open or archived tasks. Search the backlog for equivalent symptoms described in different
+  words. The parent records its judgment with `decide <main> <note> <key> <digest> ready|duplicate|parked|rejected "<comparison>" [task-ID ...]`.
+  A duplicate links existing IDs and preserves their origins. A ready finding needs qualified parent
+  `seedling-intake` coverage. Include the matching IDs and explain distinct evidence before minting.
+- **Allocate in the parent.** The host saves the comparison, provenance and mint intent first. In the
+  parent's registered backlog tree, run `node <orbit>/ops/seedling_split_results.mjs allocate <main> <note> <key>`.
+  It writes the reserved ID and finding marker together. Finish that task in the ordinary parent session
+  with its kind, criteria, checks, points and dependencies. Keep the finding marker and evidence in its body.
+  An interrupted allocation reuses the same ID. On a custom backlog the same allocation adds a Draft task
+  to the parent note for Ops → MINT. Finish its first-cut criteria there.
+- **Resume or close.** Reopen the saved parent and refresh with Ctrl-E to see pending questions, missing outputs,
+  unfinished tasks and recorded dispositions. While review is open, the host defers landing and retains the
+  parent tree. Run `close <main> <note> full` after reconciliation, or `close <main> <note> partial "<prerequisite>"`
+  to acknowledge the listed unknowns and name the check or task they still need. The parent's next exit uses
+  its ordinary host lander and its consent setting. A repeated exit reuses the recorded handoff. The custom
+  backlog ends at the draft without a Git handoff. To opt out, continue an unsplit parent or leave
+  `brainstorm.splitMaxChildren` at zero.
 
 **Intent coverage.** The agent maintains a fenced `seedling-intake` JSON record under Idea, alongside the
 existing prose. There is no second spec document. The eight sections and Project, Provider, Session, Launch

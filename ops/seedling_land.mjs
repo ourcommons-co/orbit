@@ -18,6 +18,7 @@ import { writeAtomic } from '../plugin/lib/state.mjs';
 import { findPullRequest, github, repository, publishPullRequest, landPullRequest } from '../lib/backlog-land.mjs';
 export { mergeFlag } from '../lib/backlog-land.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
+import { claimParentLanding, claimParentWorker } from './seedling_split_results.mjs';
 import { parseTask } from './backlog_cli.mjs';
 
 const OPS = dirname(fileURLToPath(import.meta.url));
@@ -160,11 +161,16 @@ function unchanged(report) {
 export async function land(options) {
   const main = realpathSync(options.main), worktree = realpathSync(options.worktree);
   const paths = landingPaths(main, worktree);
+  const splitHandoff = claimParentLanding({ main, note: options.note, worktree }, paths.status);
+  if (!splitHandoff) {
+    process.stdout.write('Seedling: parent split landing deferred or already handed off. Review the saved parent for its disposition.\n');
+    return;
+  }
   mkdirSync(paths.dir, { recursive: true });
   const log = `${paths.logPrefix}-${Date.now()}-${randomUUID()}.log`;
   writeFileSync(log, '', { mode: 0o600 });
   const report = journal(paths.status, { version: 1, state: 'landing', step: 'validation', pr: null, log,
-    main, worktree, base: options.base, note: options.note, yolo: autonomy(main).yolo, pid: null });
+    main, worktree, base: options.base, note: options.note, yolo: autonomy(main).yolo, pid: null, ...(typeof splitHandoff === 'string' ? { splitHandoff } : {}) });
   report.update({});
   try {
     const p = prepare(options);
@@ -183,7 +189,9 @@ export async function land(options) {
     let child;
     try {
       // A new session, closed stdin, and file descriptors for BOTH output streams: no terminal survives here.
-      child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--worker', paths.status], {
+      const worker = [fileURLToPath(import.meta.url), '--worker', paths.status];
+      if (report.record.splitHandoff) worker.push('--split-handoff', report.record.splitHandoff);
+      child = spawn(process.execPath, worker, {
         cwd: worktree, detached: true, stdio: ['ignore', fd, fd],
       });
     } finally { closeSync(fd); }
@@ -219,9 +227,11 @@ export async function land(options) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const { values } = parseArgs({ options: Object.fromEntries(['main', 'worktree', 'base', 'note', 'worker'].map(k => [k, { type: 'string' }])) });
+    const { values } = parseArgs({ options: Object.fromEntries(['main', 'worktree', 'base', 'note', 'worker', 'split-handoff'].map(k => [k, { type: 'string' }])) });
     if (values.worker) {
       const report = journal(values.worker, JSON.parse(readFileSync(values.worker, 'utf8')));
+      if (values['split-handoff'] && (report.record.splitHandoff !== values['split-handoff'] ||
+          !claimParentWorker(report.record.main, report.record.note, report.record.worktree, values['split-handoff']))) process.exit(0);
       report.update({ pid: process.pid, step: 'validation' });
       try {
         const p = prepare(report.record);

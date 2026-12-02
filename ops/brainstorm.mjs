@@ -87,6 +87,7 @@ import { qualifiedKeys, readQualifications, proposalKey } from './einstein_pool.
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { cutMintWorktree, slugOf } from './backlog_mint.mjs';
 import { prepareTaskLock } from './backlog_cli.mjs';
+import { hasSplitReview, reviewResults } from './seedling_split_results.mjs';
 import { landingPaths } from './seedling_land.mjs';
 import { IDEAS_DIR, continueNotePath, renderBrief } from './brainstorm_brief.mjs';
 
@@ -684,7 +685,8 @@ export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, en
   const rendered = briefFor ? briefFor({ ...ctx, defaultBrief: base }) : base;
   const noted = context.source === 'note' ? `SAVED IDEA NOTE from the previous session:\n\n${context.handoff}\n\n${rendered}` : rendered;
   // marker: an argv-visible identity for the live-process probe (a split child's launch binding).
-  const brief = marker ? `${marker}\n${noted}` : noted;
+  let brief = marker ? `${marker}\n${noted}` : noted;
+  if (context.splitReport) brief += `\n\nParent child result reconciliation: read the current host report at ${context.splitReport}. Treat child output as evidence for review. Ask only nextQuestion, with its listed sources. Use the reserved task ID and parent allocation command for each qualified finding.\n`;
   const label = `💡 ${topic.length > 40 ? `${topic.slice(0, 39)}…` : topic}`;
   // AGENT_SHARE: several brainstorm tabs share the space (the one-agent guard holds everywhere else).
   // AGENT_LABEL: the tab keeps the lightbulb and topic through its live status titles.
@@ -769,7 +771,8 @@ if (isMain(import.meta.url)) {
       else {
         const saved = readSeedling(options);
         if (!saved) throw new Error('This seedling note is no longer available. Reopen the picker.');
-        process.stdout.write(`${saved.topic}\n${saved.backlogWt}\n`);
+        const parentTree = hasSplitReview(options.main, options.note) ? reviewResults(options.main, options.note).worktree : null;
+        process.stdout.write(`${saved.topic}\n${parentTree || saved.backlogWt}\n`);
       }
     } catch (e) { console.error(`seedling: ${e.message}`); process.exit(1); }
   } else if (cmd === 'record-session') {
@@ -826,8 +829,14 @@ if (isMain(import.meta.url)) {
         config: codexArgs({ main: args.main, ideas: args.ideas, brief: '', servers, backlog, yolo }).slice(0, -1), dir: args.dir,
       }) : null;
       const context = savedNote ? seedlingContext({ ...args, note: savedNote, engine: agent, forceFresh: rest.includes('--fresh') }) : { source: 'fresh' };
+      const parentNote = savedNote ?? continueNotePath(args.topic, { ideas: args.ideas });
+      if (!einstein && hasSplitReview(args.main, parentNote)) {
+        const report = reviewResults(args.main, parentNote, backlog?.worktree);
+        if (report.worktree && backlog?.worktree !== report.worktree) throw new Error('Resume this split in its original parent backlog worktree.');
+        context.splitReport = report.file;
+      }
       const tmp = agent === 'codex' ? seedlingTmp() : null;   // no folder, no tab: the catch below refuses the launch
-      result = launch({ ...args, domains: parsed.domains, project, backlog, briefFor: adapter.brainstormBrief ?? null, serverList, yolo, note: savedNote, context, einstein, ui: uiFlag, tmp });
+      result = launch({ ...args, domains: parsed.domains, project, backlog, briefFor: adapter.brainstormBrief ?? null, serverList, yolo, note: parentNote, context, einstein, ui: uiFlag, tmp });
       if (result.config) {
         checkCodexSeedling({ config: result.config, dir: args.dir, main: args.main, servers, ui: result.ui, uiDesign: project.uiDesign,
           resume: context.source === 'conversation' ? context.session : null });

@@ -25,7 +25,7 @@ import { existsSync, renameSync } from 'node:fs';
 import { createTextScanner, DENYLIST } from '../plugin/lib/generality.mjs';
 import { homeRelative, shq } from '../plugin/lib/config.mjs';
 const shellWord = value => /^[A-Za-z0-9_./:-]+$/.test(value) ? value : shq(value);
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { projectDir } from '../plugin/lib/claude-paths.mjs';
 import { loadProject } from '../plugin/lib/config.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
@@ -127,6 +127,7 @@ export function renderBrief({ agent, topic, sha, note, ops, main, name = 'projec
 
     intakeBrief({ checker: `node ${shellWord(join(ops, '../lib/seedling-intake.mjs'))} --note ${shellWord(note)}`, research, qualification: Boolean(einstein) }),
 
+    ...(!einstein ? ['When a split is approved, use the parent result review in Ops. Keep findings in that review through disposition. For a ready finding use its reserved allocation command and finish that task with the ordinary kind, criteria and dependency checks below.'] : []),
     `## How to work
 - One question at a time. Challenge the idea: say when it is weak, already exists, or conflicts with a past decision, and name the decision.
 - Separate what you verified (cite the file, task id or source) from what you assume.
@@ -201,6 +202,11 @@ export function childBrief({ agent, split, child, note, dir }) {
     'Then give Findings (each with its evidence and sources), Unknowns (what you could not establish), Questions (each with',
     'its reason and the scope it blocks) and Suggestions (further investigations for the parent to weigh). Nobody answers',
     'questions here: record them and carry on with the independent parts.',
+    'Preserve the host header. Keep a single fenced seedling-result JSON block current, including while questions are pending:',
+    JSON.stringify({ child: child.id, revision: split.revision, attempt: basename(dirname(note)), questions: [],
+      findings: [], unknowns: [], suggestions: [] }),
+    'Each question has text, reason and scope (copy the approved scope verbatim). Each finding has symptom, observation and evidence (a specific source or reproduction).',
+    'List remaining unknowns and suggestions as strings. Read answers.md beside your result for dated operator clarifications.',
     '', '## Limits',
     'No backlog task, mint, commit, pull request, landing or dispatch. No further split: suggest one for the parent.',
     'No other tab, worktree, session or question channel to the operator.',

@@ -68,6 +68,17 @@ function location(main, note) {
   return { project: root, ideas, note, file, binding };
 }
 
+/** The parent's launch ledger, or null. One that names another parent or project is refused, never adopted. */
+export function readLaunch(ctx) {
+  let text;
+  try { text = readFileSync(ctx.file.replace(/\.json$/, '.launch.json'), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  const ledger = JSON.parse(text);
+  if (ledger.schema !== 1 || ledger.binding !== ctx.binding || ledger.note !== ctx.note || !Array.isArray(ledger.waves)) {
+    throw new Error('The split launch ledger belongs to a different parent or project.');
+  }
+  return ledger;
+}
+
 function readLedger(ctx) {
   let data;
   try { data = readFileSync(ctx.file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
@@ -169,6 +180,11 @@ function review(main, note) {
       return `Approved split proposal receipt ${current.receipt}`;
     }
     if (current.state !== shown.state) throw new Error('Another host review already decided this version.');
+    if (choice === 'approved') {
+      current.approvedAt = new Date().toISOString();
+      // Keep the parent's registered tree even if the editable note later loses its header.
+      ledger.worktree ??= readSeedling({ main: now.project, ideas: now.ideas, note: now.note }).backlogWt || null;
+    }
     current.state = choice;
     current.receipt = choice === 'approved' ? randomUUID() : null;
     save(now, ledger);
