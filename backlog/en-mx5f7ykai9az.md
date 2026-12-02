@@ -72,6 +72,7 @@ spec:
     writes:
       - ops/seedling_split_review.mjs
       - tests/seedling-split-review.test.mjs
+      - tests/templates.test.mjs
       - ops/agents.zsh
       - ops/brainstorm_brief.mjs
       - lib/seedling-intake.mjs
