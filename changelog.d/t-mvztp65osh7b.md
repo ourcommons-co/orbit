@@ -1,0 +1,1 @@
+- BACKLOG now continues a Claude task in its existing background conversation when its worktree has a finished Agent View row. To start fresh, use the fresh-start action on a stranded task.

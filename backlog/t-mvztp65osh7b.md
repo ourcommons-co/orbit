@@ -3,7 +3,7 @@ id: T-MVZTP65OSH7B
 title: Continue a dispatched Claude task in its existing background session instead of a second claude --bg
 type: BF
 kind: bugfix
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 5
@@ -13,6 +13,7 @@ created: 2026-11-02
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-11-03-dispatching-to-claude-background-rather-than-jus.md", session: 34e87158-bc49-442e-ac9a-0cca7c7de2d5 }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "A named regression 'continue reuses the background session' drives _task_pick's claude branch with a `continue` verdict (task IN_PROGRESS, worktree exists under .claude/worktrees, no live agent) and a stubbed `claude` whose `agents --json --all` lists a done or stopped background row with cwd = that worktree; it asserts the stub receives `--bg --resume <sessionId>` and never a second plain `--bg`, so the worktree still has one row. With no existing row, `--bg` is used as today. It fails on the parent commit, which always runs `--bg`."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC2
+    done: true
     covers: regression-test
     text: "A row in state working or blocked for that worktree refuses the continue with a message naming the row and 'claude agents' (today's `_wt_take` refusal, kept), and a resume that fails (exit nonzero) releases the reservation and prints 'not dispatched' as the `--bg` failure path does (BF-MVEWBSCR3A6B). The tests 'continue refuses a live row' and 'a failed continue releases the reservation' in tests/ops-tooling.test.mjs prove it."
     check:
@@ -27,6 +29,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC4
+    done: true
     covers: regression-test
     text: "The routed dispatch path resumes too: with the Router's decision applied, a `continue` verdict resumes the worktree's ended background session with `--bg --resume <sessionId>` and starts no second one. The test 'routed continue resumes the background session' in tests/router-dispatch-decision.test.mjs proves it and fails on the code before the fix."
     check:
@@ -34,6 +37,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC5
+    done: true
     text: "docs/OPS-MENU.md's dispatch passage says a continued Claude task resumes its background session and when a new one starts instead. Review item: the check pins the phrase; the passage is reviewed in the pull request."
     check:
       command: "grep -q 'resumes its background session' docs/OPS-MENU.md"
@@ -62,6 +66,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a236a5-962a-7713-95f2-c3d2bbf0352a, usage: { input: 102530, cache_read: 3143808, output: 11986 }, context_pct: 48.3 }
 ---
 
 ## Review note (2026-11-27, checked at 086665a8)
@@ -159,3 +164,15 @@ Seedling: ~/orbit-dev-ideas/2026-11-03-dispatching-to-claude-background-rather-t
 BF-MVEWBSCR3A6B, EN-MV3G8PNPWKN9 (resume from previous conversation), T-MVUD3KAWIMP3 (:194-197, :358: whether
 opening a stopped row restarts it). Companions: T-MVZTP5WF8AWN (rm on clean, which gives `_bg_sessions --all`),
 T-MVZTP613F46M, T-MVZTP6AGE4NH, T-MVZTP6F5SCN1.
+
+## Reproduction and cause (2026-12-02)
+
+On parent b6dde2aa, `node --test --test-name-pattern='continue reuses the background session|routed continue resumes the background session' tests/ops-tooling.test.mjs tests/router-dispatch-decision.test.mjs` failed both tests. The fixed-path stub received two plain `--bg -n` commands for an IN_PROGRESS task with a stopped row. The routed stub also received `--bg -n` with the selected model and no session ID.
+
+Hypothesis before the fix: the guard selects the existing worktree, but the fixed and routed calls at ops/agents.zsh:2431 and :2540 submit only a name and brief. The row probe at :380 omits the conversation ID. The same tests should pass when both launches carry the matching sessionId and the continue brief; an additional plain background launch would refute the fix.
+
+Agent decision (2026-12-02, yolo): scan all background rows under the launch reservation, using the first resumable ended row for the exact worktree in Agent View order. Why: existing duplicate rows can be continued without deleting work, and a later live row must still block dispatch. Alternatives: refuse whenever multiple ended rows exist (rejected: it strands the affected tasks); launch a new conversation when the row scan fails (rejected: it can recreate the duplicate).
+
+The two launcher traces confirmed the hypothesis. Both paths now pass their verdict to the same launcher after `_wt_take`. It reads the extra sessionId field only for a continue, matches the exact worktree, checks all matching rows for a live holder and sends the current brief through `--bg --resume`. The fixed regression observed the same session ID twice and one row. The routed regression observed one launch carrying both the selected model and the existing session ID. An unreadable listing or a matching row with no usable session ID refuses the launch and releases the reservation.
+
+Found work outside this initiative: manually running `claude --bg` in the main checkout still has no linked-worktree reservation. The legacy launch from main for an external `ORBIT_WT` folder can likewise leave a row whose cwd names main, as also recorded in T-MVZTP5WF8AWN. Neither row identifies a dispatched conversation for a particular worktree.

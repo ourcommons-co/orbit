@@ -269,7 +269,7 @@ test('AC1 BACKLOG task and dispatch key share the builder after the worktree cut
   assert.match(source, /task\(\)[\s\S]*?_task_pick "\$@"/);
   assert.match(source, /_task_route_dispatch "\$engine"/);
   assert.match(source, /routed=\$\(node "\$ORBIT_HOME\/lib\/router\/dispatch.mjs" "\$dir" "\$id" "\$provider"\)/);
-  assert.match(source, /ORBIT_ROUTER_DECISION="\$decision" _agent_launch claude "\$dir" --bg/);
+  assert.match(source, /ORBIT_ROUTER_DECISION="\$decision" _task_claude_bg "\$act" "\$dir"/);
   assert.match(source, /ORBIT_ROUTER_DECISION=\$\{\(q\)decision\} codex/);
   assert.match(readFileSync(join(ROOT, 'ops/backlog.zsh'), 'utf8'), /_task_pick/);
 });
@@ -289,14 +289,18 @@ test('BATCH request failure replaces the previous unit decision and logs fixed f
   assert.match(log(f.root).details[0].detail, /request fixture failure/);
 });
 
-for (const [harness, policy, outcome = 'success'] of [['claude', false], ['claude', true], ['claude', true, 'failure'], ['claude', true, 'held']]) test(`BACKLOG automatic launches ${harness} in a fresh reserved worktree (policy=${policy}, ${outcome})`, { skip: NO_ZSH }, t => {
+function backlogLaunch(t, harness, policy, outcome, continuing = false) {
   const f = fixture(t), home = f.env.HOME, bin = orbitStub(home, { decision: chosen(harness) });
   const config = join(f.main, '.orbit/config.json');
   writeFileSync(config, JSON.stringify({ ...json(config), router: { mode: 'automatic', ...(policy ? { policy: 'fixture' } : {}), workerHome: join(home, 'worker') } }));
   f.git('-C', f.main, 'add', '-A'); f.git('-C', f.main, 'commit', '-qm', 'routing fixture');
   const wt = join(f.base, 'task'); f.git('-C', f.main, 'worktree', 'add', '-q', '-b', 'feat/route', wt);
   for (const provider of ['claude', 'codex']) writeFileSync(join(bin, provider), `#!/usr/bin/env node
-require('fs').writeFileSync(${JSON.stringify(join(home, 'backlog-call.json'))}, JSON.stringify({ provider: ${JSON.stringify(provider)}, args: process.argv.slice(2), cwd: process.cwd() }));
+if (process.argv[2] === 'agents') {
+  console.log(JSON.stringify([{kind: 'background', state: 'done', id: 'job', sessionId: 'conversation', cwd: ${JSON.stringify(wt)}}]));
+  process.exit(0);
+}
+require('fs').appendFileSync(${JSON.stringify(join(home, 'backlog-calls.jsonl'))}, JSON.stringify({ provider: ${JSON.stringify(provider)}, args: process.argv.slice(2), cwd: process.cwd() }) + '\\n');
 `, { mode: 0o755 });
   if (outcome === 'failure') writeFileSync(join(bin, 'claude'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   const heldLock = `orbit:launch=${Date.now()}`;
@@ -310,6 +314,7 @@ _brief() { print 'fixture brief'; }
 _task_label() { print ${JSON.stringify(f.id)}; }
 _codex_tab() { (cd "$1" && eval "$3"); }
 run_fixture() {
+  local act=${continuing ? 'continue' : 'dispatch'}
   local ORBIT_MAIN=${JSON.stringify(f.main)} ORBIT_BASE=${JSON.stringify(f.config.branches.base)} dir=${JSON.stringify(wt)} id=${JSON.stringify(f.id)} title=fixture ebr=fixture fresh=1 inside=1 launch=${JSON.stringify(wt)} outside_program=''
   _task_route_dispatch claude
 }
@@ -318,7 +323,7 @@ run_fixture`;
   const trees = f.git('-C', f.main, 'worktree', 'list', '--porcelain');
   if (outcome !== 'success') {
     assert.equal(r.status, 2, r.stderr);
-    assert.equal(existsSync(join(home, 'backlog-call.json')), false);
+    assert.equal(existsSync(join(home, 'backlog-calls.jsonl')), false);
     if (outcome === 'held') {
       assert.match(r.stderr, /is being launched into/);
       assert.ok(trees.includes(`locked ${heldLock}`), 'the other launcher retains its reservation');
@@ -327,13 +332,24 @@ run_fixture`;
   }
   assert.equal(r.status, 0, r.stderr);
   assert.match(trees, new RegExp(`locked orbit:${harness === 'claude' ? 'launch=' : 'session=codex:'}`));
-  const call = json(join(home, 'backlog-call.json'));
+  const calls = readFileSync(join(home, 'backlog-calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(calls.length, 1, 'one launch into the reserved worktree');
+  const [call] = calls;
   assert.equal(call.provider, harness);
   assert.equal(call.cwd, wt);
   assert.equal(call.args.includes(chosen(harness).choice.model), !policy);
   if (!policy) assert.deepEqual(log(f.main).chosen, chosen(harness).choice);
   else assert.deepEqual([log(f.main).outcome, log(f.main).reasons], ['kept-default', ['manual-unrouted']], 'a policy keeps the row on its fixed launch and says why');
-});
+  if (continuing) {
+    const bg = call.args.indexOf('--bg');
+    assert.deepEqual(call.args.slice(bg, bg + 3), ['--bg', '--resume', 'conversation']);
+    assert.equal(call.args.at(-1), 'fixture brief');
+  }
+}
+
+for (const [harness, policy, outcome = 'success'] of [['claude', false], ['claude', true], ['claude', true, 'failure'], ['claude', true, 'held']]) test(`BACKLOG automatic launches ${harness} in a fresh reserved worktree (policy=${policy}, ${outcome})`, { skip: NO_ZSH }, t => backlogLaunch(t, harness, policy, outcome));
+
+test('routed continue resumes the background session', { skip: NO_ZSH }, t => backlogLaunch(t, 'claude', false, 'success', true));
 
 for (const harness of ['claude', 'codex']) test(`BACKLOG automatic, the Claude row with a decision for ${harness}: ${harness === 'claude' ? 'Claude launches on the decided model' : 'refused, and Codex never starts'}`, { skip: NO_ZSH }, t => {
   const f = fixture(t), home = f.env.HOME, bin = orbitStub(home, { decision: chosen(harness) });

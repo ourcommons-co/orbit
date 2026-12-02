@@ -1425,6 +1425,9 @@ dispatch guard and a launch refuse until it reads again. An agent inspecting ano
 still follows the repository's isolation rules: read its files by path instead of running `cd` or `git -C` there.
 Dispatch itself is interactive and the
 operator's: the pick and the agent choice are fzf pickers, and a Claude dispatch first syncs the main checkout.
+A continued Claude task resumes its background session with the current task brief when Agent View lists a finished
+row for that worktree. If several rows finished there, Orbit uses the first one with a session ID. A live row
+blocks the launch. A new dispatch, or a continue with no background row for that worktree, starts a new session.
 
 **Tasks a batch run will take.** A task named in a batch plan's unit (`scope.tasks`, docs/BATCH.md) belongs to
 the run, but until that unit's agent starts it the task is TODO on <base> with no worktree or agent. The live
