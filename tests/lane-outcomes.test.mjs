@@ -159,6 +159,23 @@ test('a verdict clears', (t) => {
   assert.equal(one(kept, C).needs_operator, true, 'a worktree that is gone with its branch unlanded still needs the operator');
 });
 
+test('an exit 0 whose worktree was removed: ended once its branch landed, unknown with the cause until then', (t) => {
+  const fx = fixture(t);
+  fx.run(A, 0, { exit: { code: 0 }, final: true });
+  fx.run(B, 0, { exit: { code: 0 }, final: true });
+  const tasks = [{ id: A, status: 'WONTFIX' }, { id: B, status: 'IN_PROGRESS' }];
+  const removed = (id, landed) => ({ path: fx.wt(id), branch: `feat/${id.toLowerCase()}-x`, dirty: null, unpushed: null, gone: true, landed });
+  const out = laneOutcomes({ state: fx.state, probe: GONE, tasks, worktrees: [removed(A, true), removed(B, false)] });
+  assert.deepEqual([one(out, A).verdict, one(out, A).needs_operator, one(out, A).branch], ['ended', false, `feat/${A.toLowerCase()}-x`]);
+  assert.deepEqual([one(out, B).verdict, one(out, B).reason, one(out, B).needs_operator],
+    ['unknown', 'the worktree is gone and its branch is not known to have landed', true]);
+  // A job the registry still lists for a removed worktree is not a missing launch: there is no folder to launch in.
+  const jobs = join(fx.state, 'jobs'), job = join(jobs, 'job-1'); mkdirSync(job, { recursive: true });
+  writeFileSync(join(job, 'state.json'), JSON.stringify({ state: 'done', name: `${B} fixture`, cwd: fx.wt(B), started: '2026-11-02T00:00:00.000Z' }));
+  const withJobs = laneOutcomes({ state: fx.state, probe: GONE, tasks, jobs, worktrees: [removed(A, true), removed(B, false)] });
+  assert.deepEqual([one(withJobs, B).source, one(withJobs, B).reason], ['headless', 'the worktree is gone and its branch is not known to have landed']);
+});
+
 test('an unreadable record is unknown, never fine', (t) => {
   const fx = fixture(t);
   fx.run(A, 0, { exit: { code: 0 }, final: true });

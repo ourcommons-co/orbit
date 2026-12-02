@@ -984,7 +984,8 @@ FOR YOU appears below HOME and above WORK only when something currently needs th
   the existing chooser (`stranded_resume.mjs worktree-launch`). One `lanes.row` from the local collection feeds
   both FOR YOU and HOME's NEEDS YOU; a running drain's failed attempts appear without changing DRAIN's rules.
   Orphaned tasks stay in `orbit status`, outside this count. Unreadable records show `lanes: unavailable` with
-  the reason. An expired or failed local snapshot also shows unavailable, never a zero count.
+  the reason: the first five lanes are named and the rest counted (`+N more`). An expired or failed local snapshot
+  also shows unavailable, never a zero count.
 
 - `✋  Claude · <ID> waiting on you` uses warn `#ff9e64`; Codex uses spinner
   `#bb9af7`. Unknown tasks keep a session row with an honest task-unknown label.
@@ -1252,8 +1253,10 @@ tasks a live agent was on. DISPATCH is gone. BACKLOG is one view with six lenses
 same task. A cleared verdict leaves no lane tag. Opening the task shows one detail entry with its run,
 exit code or signal, end time (unknown after a crash with no exit record), worktree, dirty files and unpushed
 commits, and the ctrl-o resume key in the list. Long entries wrap to the pane's width. A read failure is
-`lanes: unavailable` with its reason in the header and menu pane. Views consume the shared reader and
-write only their external cache; no task file is changed by displaying a failure.
+`lanes: unavailable` with its reason in the header and menu pane, naming at most five lanes and counting the
+rest. Views consume the shared reader and write only their external cache; no task file is changed by displaying a
+failure. The BACKLOG and WORKTREES panes say `Local snapshot unavailable` only when the local collection failed or
+its snapshot expired; while a fresh cache waits for its first collection they show the loading spinner.
 
 **Keys.** Enter on the row opens the view on Ready to dispatch. In it, tab and shift-tab step through the
 lenses, ctrl-r re-reads the ledger and rescans the agents, typing filters, and enter opens the row's full view;

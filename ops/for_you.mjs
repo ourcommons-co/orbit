@@ -182,7 +182,10 @@ export function publish(cache, snapshot, options = {}) {
   for (const [key, source] of [['__backlog__', 'agents'], ['__worktrees__', 'agents']]) {
     const file = `unavailable.${key}`;
     files.push(file);
-    writeFileSync(join(dir, file), snapshot.freshness[source]?.available ? ''
+    // `missing` is a cold cache before the first local collection ends: nothing has failed, so the pane keeps its
+    // loading spinner (ops_view.sh). A failed or expired source is the error.
+    const fresh = snapshot.freshness[source];
+    writeFileSync(join(dir, file), fresh?.available || fresh?.reason === 'missing' ? ''
       : 'Local snapshot unavailable; waiting for a local refresh.\n');
   }
   const next = `${dir}.link`;
