@@ -362,7 +362,7 @@ test('R4: orbit pm mints --prune removes dry-run and superseded failures; --clea
 
 test('R4: orbit pm mints --clear-failed is a CLI flag', (t) => {
   const { main, env, root } = seedMints(t);
-  assert.equal(spawnExited('git', ['init', '-q', '-b', 'main', main], { encoding: 'utf8' }).status, 0);
+  assert.equal(spawnExited('git', ['init', '-q', '-b', 'main', main], { encoding: 'utf8' }).status, 0); hermeticGit(main);
   const r = spawnExited(process.execPath, [fileURLToPath(new URL('../ops/pm_mint.mjs', import.meta.url)), '--clear-failed', '--json'],
     { cwd: main, env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);

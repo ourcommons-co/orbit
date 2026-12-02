@@ -2,7 +2,7 @@
 id: BF-MX5UB2ZXDR6G
 title: Fix Ops HOME false warnings, LIMITS layout, router daily budget leak, and telemetry 0%
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 5
@@ -13,6 +13,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: 'Six Ops HOME and system-state regressions fail on the parent commit and pass after the fix: (1) Router paid budget (`lib/router/budget.mjs`, `ops/router-usage.mjs`): prior-day unresolved reservations (`state === "reserved" && day !== today`) stay counted in `reserved_usd` / `remaining_usd` / `total` ceiling exposure, while `today_reserved_usd` scopes `prefer_subscription` and the `router` `day` window strictly to today (`day === today`), and `settlePaid(id, null, ...)` settles `amount === 0` (`provider-free-allowance`) reservations to `spent: 0`; (2) HOME `LIMITS` & `HEADROOM` (`ops/for_you.mjs`): `renderHome` compacts `systems` before `headroom`, `headroomBlock` adds an intermediate `limits` form keeping grouped `LIMITS` bars while compacting `HEADROOM` to 1 line before full `compact`, and compact `HEADROOM`/`LIMITS` align labels in a left column (`padEnd(10)`) rather than right-justifying values with `spread()`; (3) `NEEDS YOU` truncation (`ops/for_you.mjs`): overlong item text clips with `…` before dropping the right-aligned `view` hint; (4) `pm mint` noise (`ops/pm_mint.mjs`, `ops/systems_state.mjs`): `pmMintsStateSummary` excludes `dryRun === true` failures and failures superseded by a newer successful job with the same `slug`, `orbit pm mints --prune` removes `dryRun`/superseded/expired failed receipts and supports `--clear-failed`, and 1-task `--plan` jobs without an initiative default `title` to `tasks[0].title` instead of `batch-1-tasks`; (5) closed-initiative `DRAIN` parity (`ops/drain_view.mjs`, `ops/pm_status.mjs`): `drainState` judges an ended drain `complete` when its `meta.initiative` row in `byId` is `DONE` or `WONTFIX`, and `ops/pm_status.mjs` uses `drainState` with `byId` so `pm status` and `HOME` agree; (6) health telemetry (`ops/health_scorecard.mjs`, `ops/reconcile_actuals.mjs`, `ops/maintain.mjs`): `telemetryMetrics` scopes its 40-close denominator to session/run-backed `DONE` tasks (excluding `WONTFIX` and non-session umbrella closes), `reconcileBacklog` sorts by `created` + `id` matching `telemetryMetrics`, `queryPr` includes `title` in `gh pr list --json` and falls back to local `gitLogLines` merge-PR parsing when `gh` returns null, and `maintain.mjs` recomputes a same-day scorecard if the cached entry had `scanned > 0 && completeness_pct === 0`.'
     check:
@@ -115,6 +116,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 6.521822, session: af4dbac3-7a61-4318-9270-1e8228962278, usage: { input: 208, cache_creation: 222383, cache_read: 16477631, output: 72320 }, context_pct: 23.6 }
 ---
 
 Forensic audit of Ops HOME / FOR YOU / TOKENS / SYSTEMS uncovered six concrete code and formatting bugs producing false or misformatted warnings:
