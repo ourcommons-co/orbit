@@ -731,11 +731,17 @@ _wt_brainstorm() {
       # topic no row matches and pressing enter prints the query (no tab, --exact so an old topic is only a
       # substring match): that names the new seedling and skips the topic box.
       selected=$(print -r -- "$rows" | ops_fzf --title 'recent seedlings' --prompt seedling \
-        --header='SEEDLING (brainstorm): resume a recent idea, or type a new topic and press enter' --keys='enter continue,ctrl-o open file,esc cancel,ctrl-r review split' -- \
+        --header='SEEDLING (brainstorm): resume a recent idea, or type a new topic and press enter' --keys='enter continue,ctrl-o open file,esc cancel,ctrl-r review split,ctrl-l launch split' -- \
         --bind="ctrl-o:transform-header:node ${(q)OPS_DIR}/open_file.mjs --bar {1}" --bind=enter:accept-or-print-query --exact \
-        --bind='ctrl-r:print(review-split)+accept' \
+        --bind='ctrl-r:print(review-split)+accept' --bind='ctrl-l:print(launch-split)+accept' \
         --delimiter=$'\t' --with-nth=2 --no-sort)
       [[ -n $selected ]] || { ops_result cancelled; return 0; }
+      if [[ $selected == launch-split$'\n'* ]]; then
+        selected=${selected#*$'\n'}; selected=${selected%%$'\t'*}
+        [[ $selected != __new__ ]] || { ops_result 'select a saved parent to launch its approved split'; return 0; }
+        _wt_seedling_split_launch "$selected"
+        return
+      fi
       if [[ $selected == review-split$'\n'* ]]; then
         selected=${selected#*$'\n'}; selected=${selected%%$'\t'*}
         [[ $selected != __new__ ]] || { ops_result 'select a saved parent to review'; return 0; }
@@ -795,6 +801,36 @@ _wt_brainstorm() {
     print -P "${OPS_WARN}💡 a seedling opened in a new tab${OPS_RESET} on $sha; its idea note: ${note/#$HOME/~}" &&
     { [[ -z $bwt ]] || print -P "${OPS_MUTED}its backlog changes go to ${bwt/#$HOME/~}; on exit the host lints, commits and pushes them (yolo: merge when checks pass; otherwise one question, then a pull request to $ORBIT_BASE); NOT LANDED warns if landing fails, is declined or is refused${OPS_RESET}"; } &&
     ops_result "opened with $agent in a new tab"
+}
+
+# _wt_seedling_split_launch <note>: Ops → SEEDLING ctrl-l. Admit the saved root parent's approved split
+# (seedling_split_launch.mjs: the project's brainstorm.splitMaxChildren, capacity and headroom), then for each
+# reserved child: claim it (saved as starting before any tab), open its tab and record the result. A child runs in
+# a checkout pinned at the approved SHA and writes only its private result folder: no backlog worktree or landing.
+# A held split prints its reason and starts nothing; pressing ctrl-l again replays the admission and recovers by
+# launch identity, never opening a claimed child twice.
+_wt_seedling_split_launch() {
+  local note=$1 split=$OPS_DIR/seedling_split_launch.mjs out child provider dir title term launch
+  if ! _in_ghostty; then
+    print -u2 'seedling split: children open as Ghostty tabs; run Ops in Ghostty to launch them'
+    ops_result 'split not launched: not in Ghostty'; return 1
+  fi
+  out=$(node "$split" admit "$ORBIT_MAIN" "$note") || { ops_result 'split held: zero children started'; return 1; }
+  [[ $out == *'already admitted'* ]] && print -r -- "${out%%$'\n'*}"
+  for child in ${(f)"$(node "$split" waiting "$ORBIT_MAIN" "$note")"}; do
+    out=$(node "$split" claim "$ORBIT_MAIN" "$note" "$child") || continue
+    provider=${out%%$'\n'*}; out=${out#*$'\n'}; dir=${out%%$'\n'*}; out=${out#*$'\n'}
+    title=${out%%$'\n'*}; out=${out#*$'\n'}; term=${out%%$'\n'*}; out=${out#*$'\n'}
+    launch=${out%%$'\n'*}; out=${out#*$'\n'}
+    if _agent_tab "$provider" "$dir" "$title" "$out" "$term"; then
+      node "$split" opened "$ORBIT_MAIN" "$note" "$child" "$launch" >/dev/null
+    else
+      node "$split" open-failed "$ORBIT_MAIN" "$note" "$child" "$launch" >/dev/null
+    fi
+  done
+  out=$(node "$split" status "$ORBIT_MAIN" "$note") || return 1
+  print -r -- "$out"
+  ops_result "${${(f)out}[2]}"
 }
 
 # Scroll bindings for views that manage their own fzf preview viewport.
@@ -2691,14 +2727,15 @@ _task_headless_brief() {
   print -r -- "$brief"
 }
 
-# _agent_tab <claude|codex> <dir> <title> <command>: open a Ghostty tab in dir that runs <command>
+# _agent_tab <claude|codex> <dir> <title> <command> [term file]: open a Ghostty tab in dir that runs <command>
 # at its first prompt (through the claude/codex wrapper, so the worktree guard, tint and title
-# apply), and switch to it. The new tab's terminal id goes to the file named in its AGENT_TERM_FILE.
+# apply), and switch to it. The new tab's terminal id goes to the term file (a fresh temporary one by default),
+# also named in its AGENT_TERM_FILE: a Seedling split child names a host file, so recovery sees a created tab.
 _agent_tab() {
   if ! _in_ghostty; then print -u2 "not in Ghostty: run this yourself in $2: $4"; return 1; fi
   # Tabs inherit the caller's environment. Clear its role; a scoping command declares its own.
   local cmd="unset ORBIT_SESSION_ROLE; $4"
-  local tf="${TMPDIR:-/tmp}/ops-term.$$.${EPOCHREALTIME/./}"
+  local tf=${5:-"${TMPDIR:-/tmp}/ops-term.$$.${EPOCHREALTIME/./}"}
   osascript -e 'on run argv' -e 'tell application "Ghostty"
     set t to new tab in front window with configuration {initial working directory:(item 2 of argv), environment variables:{"AGENT_ROLE=" & (item 1 of argv), "AGENT_RUN=" & (item 4 of argv), "AGENT_TERM_FILE=" & (item 5 of argv)}}
     perform action ("set_tab_title:" & (item 3 of argv)) on focused terminal of t

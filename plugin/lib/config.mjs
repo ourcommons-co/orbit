@@ -496,8 +496,11 @@ function configProblems(config, { root } = {}) {
   if (bs !== undefined) {
     if (!isObject(bs)) err("brainstorm", "an object");
     else {
-      for (const k of Object.keys(bs)) if (!["model", "mcpServers", "reviewerServers"].includes(k)) unknown(`brainstorm.${k}`, "unknown (model, mcpServers, reviewerServers)", bs, k);
+      for (const k of Object.keys(bs)) if (!["model", "mcpServers", "reviewerServers", "splitMaxChildren"].includes(k)) unknown(`brainstorm.${k}`, "unknown (model, mcpServers, reviewerServers, splitMaxChildren)", bs, k);
       if (bs.model !== undefined && !isString(bs.model)) err("brainstorm.model", "a Claude model alias");
+      if (bs.splitMaxChildren !== undefined && !(Number.isSafeInteger(bs.splitMaxChildren) && bs.splitMaxChildren >= 0)) {
+        err("brainstorm.splitMaxChildren", "a whole number of approved Seedling split children that may be outstanding at once in this project (0, the default, disables split launches)");
+      }
       if (bs.reviewerServers !== undefined && !(Array.isArray(bs.reviewerServers) && bs.reviewerServers.every((n) => isString(n) && isObject(bs.mcpServers) && n in bs.mcpServers))) {
         err("brainstorm.reviewerServers", "a list of brainstorm.mcpServers names the Socrates reviewer may run");
       }

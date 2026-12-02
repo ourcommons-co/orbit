@@ -81,6 +81,9 @@ function readLedger(ctx) {
 }
 const save = (ctx, ledger) => writeAtomic(ctx.file, JSON.stringify(ledger, null, 2) + '\n');
 
+/** The parent's host-state location and its review ledger, for admission (ops/seedling_split_launch.mjs). */
+export { location as splitLocation, readLedger as readSplitLedger };
+
 /** Resolve only the current approved receipt, from host state. Admission must
  * share the review lock when checking this and reserving its starts. */
 export function approvedSplit(main, note, receipt) {
