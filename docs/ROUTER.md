@@ -127,6 +127,10 @@ Completed trials are appended before the next one begins. Setup or evaluator err
 
 `PREFERENCES` and `RECOVERY` in `lib/router/profiles.mjs` are the policy's order. Selection takes the first profile
 of the work's class that is eligible; a profile the activation leaves out, or one that is not ready, is passed over.
+An Antigravity profile is not ready while the activation's recorded agy is not the release the adapter was checked on
+(`AGY_CHECKED` in `lib/antigravity-adapter.mjs`): selection takes the next eligible profile instead of choosing one the
+launch would refuse. Activation still succeeds on such a build and warns, naming the release to install
+([BF-MX5U4B3IMOU9](../backlog/bf-mx5u4b3imou9.md)).
 
 | Class | Order |
 |---|---|
@@ -1039,7 +1043,9 @@ harness as its surface. `fixed` and `shadow` never read the store.
   harness (Codex), so a Gemini route whose agy drifted from the activated build, cannot be observed, did not answer
   `--version`, or is not the release the adapter was checked on (`build-unqualified`, `build-timeout`,
   `antigravity-build-unqualified`) runs that configuration, with the reason ending "Running fixed", and reserves no
-  Gemini spend. A pinned `--provider antigravity --profile <id>` has no other configuration and still refuses, as
+  Gemini spend. Selection already passes over Gemini on an activated agy that is not the checked release, so this check
+  is the last guard, for a decision made before it; a refusal with nothing else eligible names that build
+  (`antigravity-build-unqualified`). A pinned `--provider antigravity --profile <id>` has no other configuration and still refuses, as
   Mirror does on both paths. The automatic upgrade probe (`autoProbeUpdates`, `lib/router/check-upgrades.mjs`) does
   not cover agy: the adapter runs one checked release, so a newer build has no qualification to earn until the
   adapter itself moves.
