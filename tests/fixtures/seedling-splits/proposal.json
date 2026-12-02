@@ -1,0 +1,13 @@
+{
+  "project": "fixture",
+  "parent": "root-a",
+  "proposal": "wave-a",
+  "revision": 1,
+  "checkout": "abc123",
+  "decisions": ["Preserve old notes"],
+  "concurrency": 2,
+  "children": [
+    { "id": "picker", "name": "Picker", "provider": "claude", "scope": "Repeated picker rows", "exclude": "Transcript selection", "output": "Inputs and displayed rows" },
+    { "id": "resume", "name": "Resume", "provider": "codex", "scope": "Saved conversation selection", "exclude": "Picker rendering", "output": "Trace from header to conversation or fallback" }
+  ]
+}

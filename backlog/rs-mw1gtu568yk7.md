@@ -2,7 +2,7 @@
 id: RS-MW1GTU568YK7
 title: "Specify approved concurrent Seedling splits without recursive spawning"
 type: RS
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -13,6 +13,7 @@ created: 2026-11-04
 origin: {"by":"operator","via":"seedling","note":"~/orbit-dev-ideas/2026-11-04-a-bunch-of-different-ideas-for-seedlings-and-min.md"}
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Review item: docs/research/seedling-splits.md specifies a flat, operator-approved concurrent-session contract. Before launch the parent shows child names, scope/non-goals, shared decisions, expected outputs and the exact requested concurrency. Approval covers only that version/set; cancellation launches nothing; changed scope/count or a child requesting descendants requires a new parent proposal and explicit approval. Points or a generic yolo grant do not authorize recursive splits. Distinguish operator-visible Seedling sessions from internal research subagents."
     check:
@@ -20,12 +21,14 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     text: "Review item: choose a compatible host launch/approval boundary, stable parent/child identities, immutable approved context plus explicit amendments, note/worktree ownership, concurrency/headroom behavior, serialized operator questions, partial failure/resume and reconciliation/deduplication ownership. Preserve read-only brainstorm and credential boundaries; child self-authored approval must not launch work. Propose display-name updates without changing provenance identity. Include a state/transition table tested against stale approvals, replay/duplicate launch, crash, declined child, child-of-child, overlapping results and unavailable provider."
     check:
       command: "f=docs/research/seedling-splits.md; t=tests/seedling-split-contract.test.mjs; grep -q '^## States and transitions' $f && grep -q 'a stale approval launches nothing' $t && grep -q 'a replayed approval launches once' $t && node --test $t"
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     text: "Review item: compare the existing host Seedling launcher and supported session/provider primitives, identify reusable parts and any missing capability, then mint the bounded implementation tasks with concrete contract checks and dependencies in this PR. Report task IDs and verify their files exist. Code-shaped proposals are labelled proposed; no real child sessions, new dispatches, live provider calls, sandbox widening or runtime orchestration are executed in this research task."
     check:
       command: "ids=$(awk '/^## Implementation tasks/{on=1;next} /^## /{on=0} on' docs/research/seedling-splits.md | grep -oE '[A-Z]{1,2}-[A-Z0-9]{12}' | sort -u); test -n \"$ids\" && for i in $ids; do test -f \"backlog/$(echo $i | tr 'A-Z' 'a-z').md\" || exit 1; done"
@@ -54,6 +57,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a23444-a8ae-7640-a2f7-b633196d5699, usage: { input: 85878, cache_read: 2055424, output: 16073 }, context_pct: 41.5 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1583)
@@ -112,3 +116,9 @@ Agent decision (2026-11-04, yolo): Split delivery into seven tasks: stratified q
 The proposed test/report paths are intentionally new. The non-suite commands guard those paths before running tests, so absent implementation fails instead of a zero-test run appearing green. No implementation or test success is claimed by this task draft. Canonical template: templates/kinds/docs.md.
 
 Mint validation (2026-11-04): backlog lint passed across 791 task files. The main checkout's backlog CLI ran lint --run-checks RS-MW1GTU568YK7 in the assigned backlog worktree and returned 0 with no already-passing warnings; suite-green checks were intentionally skipped by that command. ready RS-MW1GTU568YK7 --json returned ready:true, unknown:false, reasons:[] (structural readiness only, not dependency clearance or proof of implementation). No done marks were set and no local whole-suite run was made.
+
+## Research disposition
+
+Agent decision (2026-12-02, yolo): Extend the operator-side Seedling host with version-bound review and project-wide, opt-in whole-roster admission, then reconcile in the parent alone. Why: the existing launcher already owns both provider walls and the parent landing tail, and replay can preserve a single write owner. Alternatives: restore Morse coordination (rejected: Morse was retired and enrollment never authorized splits); let each child mint and land (rejected: overlapping evidence could produce duplicate tasks or conflicting decisions).
+
+The staged interview has landed. Three successors consume it explicitly. The coverage map now derives the contract test from its static imports. The docs and in-memory fixture model carry the proposed behavior. Live tab isolation and recovery are implementation criteria for the successors.
