@@ -143,3 +143,55 @@ Forensic audit of Ops HOME / FOR YOU / TOKENS / SYSTEMS uncovered six concrete c
    - `reconcileBacklog` sliced `ledger(b).all.filter(...).slice(-last)` in alphabetical ID order (`T-*` tasks) instead of sorting by `created` + `id` like `telemetryMetrics`, so `maintain --tick` reconciled the wrong 40 tasks.
    - `queryPr` omitted `title` from `gh pr list --json` while matching `p.title`, and had no offline/launchd fallback when `gh` returned null. Add `title` to `--json` and fall back to matching merge commits (`Merge pull request #<N>` mentioning the task ID or branch slug) in `gitLogLines` to populate `pr` and `outcome: "accepted"` (plus `ci_attempts: 1, first_pass: true` only when verifiable, or let `telemetryMetrics` treat git-verified merged PRs or reconciled tasks accurately; ensure offline/launchd reconciliation populates `pr`, `outcome`, and `ci_attempts` when merge commit proves landed on protected `main`, or check `telemetryMetrics` fields accordingly — specifically: on repositories where `main` requires `ci-ok`, a merged PR commit in `gitLogLines` proves `pr`, `outcome: "accepted"`, and `ci_attempts >= 1` fallback `1` when `gh` rollup is unavailable, or check `reconcileTask` tests so existing `reconcile-actuals.test.mjs` contracts stay satisfied).
    - In `maintain.mjs`, do not skip recomputing today's scorecard when the cached same-day scorecard recorded `scanned > 0 && completeness_pct === 0`.
+
+## Root cause (BF-MX5UB2ZXDR6G, recorded by the executing agent)
+
+Hypothesis, stated before each fix: every false warning comes from a reader that judges a wider or older set than the
+condition it reports, not from bad input data. Refuted if a regression test built from the reported inputs passed on
+the parent commit. Each of the tests below failed on the parent (9a7ce92) and passes with the fix.
+
+1. Router day window. `budgetSummary` (lib/router/budget.mjs:22-30) summed every `state: reserved` row into
+   `reserved_usd`, and both `prefer_subscription` and `routerUsage`'s day window (ops/router-usage.mjs:24) added it to
+   today's spend, so one reservation left unresolved yesterday held every later day at 120%. Fix: `today_reserved_usd`
+   (reserved and `day === today`) feeds the day window and the preference; `reserved_usd`, `remaining_usd` and the
+   total window keep every unresolved reservation. `settlePaid(id, null)` left a `provider-free-allowance` row (amount 0)
+   reserved for good; it now settles at 0, marked `assumed_free`, and a later bill still replaces that zero once and is
+   reported as `bound-exceeded`. Tests: tests/router-usage.test.mjs `R1: ...` (two), tests/router-practical.test.mjs.
+2. HOME shrink order and the compact chasm. `renderHome`'s steps shrank `headroom` before `systems`
+   (ops/for_you.mjs:880), and `headroomBlock().compact` right-justified its figures with `spread()`. Fix: SYSTEMS
+   compacts first, a `limits` form keeps the grouped LIMITS bars under a one-line HEADROOM, and compact lines are
+   `"  " + label.padEnd(10) + " " + value`. Tests: tests/ops-home.test.mjs `R2: ...` (two).
+3. NEEDS YOU hint. `spread()` drops its right part when both do not fit, so an overlong item lost `view` and was then
+   clipped by `fitPreviewLine`. Fix: `needsBlock` clips the item text with `…` to leave room for the hint. Test:
+   tests/ops-home.test.mjs `R3: ...`.
+4. pm mint noise. `pmMintsStateSummary` (ops/systems_state.mjs) and `readMintJobs` (lib/pm-snapshot.mjs) listed every
+   failed receipt, dry-run probes and failures a later landed mint of the same slug superseded included;
+   `pruneMintReceipts` never pruned a failure; a one-task plan without an initiative fell back to `batch-1-tasks`.
+   Fix: `staleMintFailure` (lib/pm-notices.mjs) filters both readers and drives `--prune`, failures past the TTL prune,
+   `--clear-failed` prunes every failed or crashed receipt, and a lone task names the job. Tests: tests/pm-mint.test.mjs
+   `R4: ...` (four).
+5. Closed-initiative drains. `drainState` (ops/drain_view.mjs:223-238) never looked at the initiative's own row, and
+   `orbit pm status` (lib/pm-snapshot.mjs `summarizeDrains`; there is no ops/pm_status.mjs) judged ended drains from
+   report.json alone. Fix: an ended drain whose initiative is DONE or WONTFIX in `byId` is `complete` ("initiative
+   closed"), and pm status judges ended drains through `drainState(d, { byId })`. Tests: tests/drain-view.test.mjs
+   `R5: ...`, tests/pm-snapshot.test.mjs `R5: ...`.
+6. Telemetry 0%. `telemetryMetrics` (ops/health_scorecard.mjs:87-90) took the last 40 of every DONE or WONTFIX close,
+   so WONTFIX and hand-closed umbrellas without a session or run filled the denominator; `reconcileBacklog` sliced in
+   ledger order, not created + id; `queryPr` matched on `title` without asking gh for it and had no fallback when gh
+   returned null; `maintain --tick` kept a same-day 0% card all day. Fix: `telemetryCloses` (DONE with a session or run,
+   by created then id) is shared by both; `queryPr` asks for `title`; with gh unavailable, `mergedPrFromGit` reads a
+   `Merge pull request #<n>` commit naming the task and sets `pr`, `outcome: accepted` and `ci_attempts: 1` (a lower
+   bound: the base requires ci-ok; `first_pass` stays unset); `scorecardCurrent` makes the tick recompute a same-day
+   card that read 0% over scanned closes. Tests: tests/health-scorecard.test.mjs `R6: ...` (two),
+   tests/reconcile-actuals.test.mjs `R6: ...` (three).
+
+Siblings searched: other `budgetSummary` readers (lib/router/practical.mjs, ops/drain.mjs, ops/router.mjs,
+lib/router/report.mjs) read `prefer_subscription` or `remaining_usd` and get the corrected values; no other HOME block
+uses `spread()` for a compact block line; `readMintJobs` was the one other failed-mint reader and is fixed here. No
+found work minted.
+
+Agent decision (2026-12-02, yolo): fix `orbit pm status` in lib/pm-snapshot.mjs, the module behind it, since the named ops/pm_status.mjs does not exist. Why: the spec's intent is parity between pm status and HOME, and lib/pm-snapshot.mjs is where pm status judges drains. Alternatives: create ops/pm_status.mjs as a wrapper (rejected: a second home for the same snapshot logic, nothing would call it); leave pm status unchanged (rejected: the AC requires parity).
+Agent decision (2026-12-02, yolo): a free-allowance reservation settled without usage is marked `assumed_free`, and the first real amount replaces it through `settlePaid` or `reconcilePaid`. Why: keeps the existing guarantee that a later bill is reported (`bound-exceeded`) and trips `provider-free-allowance-violated`, while ending the stuck `reserved` state. Alternatives: settle to 0 as final (rejected: a later bill would throw `already settled to a different amount` and be lost); keep it reserved (rejected: the bug).
+Agent decision (2026-12-02, yolo): the git-log fallback sets `ci_attempts: 1` and leaves `first_pass` unset. Why: a merge into a base that requires ci-ok proves at least one passing run but not how many failed first. Alternatives: also set `first_pass: true` (rejected: unverifiable offline); leave `ci_attempts` unset (rejected: the scorecard would still count the merged task incomplete).
+Agent decision (2026-12-02, yolo): failed and crashed mint receipts past the 14-day TTL prune with `--prune` and on each new mint, and the existing test that kept an old failure was changed to expect it pruned. Why: the task asks for expired failures to prune; a two-week-old failure is no longer actionable. Alternatives: a separate longer failure TTL (rejected: a new constant with no stated need); prune failures only with `--clear-failed` (rejected: contradicts the task).
+

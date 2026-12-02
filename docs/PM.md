@@ -12,7 +12,7 @@ orbit pm orbit-info [--json]
 orbit pm pulse [--offline]
 orbit pm mint --title "<title>" [--type CODE] [--kind <kind>] [--brief <file>|-] [--note <idea.md>] [--provider claude|codex|antigravity] [--dry-run] [--json]
 orbit pm mint --plan <plan.json> [--provider claude|codex|antigravity] [--dry-run] [--json]
-orbit pm mints [--prune] [--json]
+orbit pm mints [--prune] [--clear-failed] [--json]
 orbit pm critique <note.md | EN-id> [--reviewer claude|codex] [--json]
 orbit pm notebook [--decide "<text>"] [--prune] [--json]
 ```
@@ -32,7 +32,7 @@ orbit pm notebook [--decide "<text>"] [--prune] [--json]
 2. **Design drains:** Decompose an `EN-` initiative + child tasks, mint the whole batch in one PR with `orbit pm mint --plan <plan.json>`, check PDDL order/write-sets/Monte-Carlo projections via `orbit drain <EN-id> --check --json`, and critique the pre-drain bundle via `orbit pm critique <EN-id>`.
 3. **Orbit deployment Q&A:** Inspect live config, checkout role, version, controls, drain grant, and `$ORBIT_HOME/docs/` via `orbit pm orbit-info --json`.
 4. **Status briefings:** Run `orbit pm status --json` for ranked Needs You items, in-flight initiatives, blockers/unblockers, open PRs/CI, tip drift, and ranked next-dispatch candidates.
-5. **Async background task minting:** `orbit pm mint` returns a `jobId` immediately (<100 ms) so your conversation continues uninterrupted. A bounded detached worker (10 min wall clock, `$2` Claude cap, max 3 concurrent, duplicate-slug refusal) drafts, lints, and opens a PR via `ops/mint_land.mjs` (or one cohesive PR for `--plan`), removes its disposable worktree immediately, and delivers a completion notice at your next turn boundary across Claude, Codex, and Antigravity. Completed receipts older than 14 days prune automatically.
+5. **Async background task minting:** `orbit pm mint` returns a `jobId` immediately (<100 ms) so your conversation continues uninterrupted. A bounded detached worker (10 min wall clock, `$2` Claude cap, max 3 concurrent, duplicate-slug refusal) drafts, lints, and opens a PR via `ops/mint_land.mjs` (or one cohesive PR for `--plan`), removes its disposable worktree immediately, and delivers a completion notice at your next turn boundary across Claude, Codex, and Antigravity. Completed and failed receipts older than 14 days prune automatically, as do dry-run failures and failures a later mint of the same title landed past; neither shows on HOME or in `orbit pm status`. `orbit pm mints --clear-failed` clears every failed receipt at once. A one-task `--plan` without an initiative takes its task's title.
 6. **Internal Orbit maintenance & health:** Run read-only checks (`orbit pm health`, `orbit wt clean -n`, `orbit backlog refresh --summary`, `orbit einstein scan`) freely; confirm before mutating runs (`orbit wt clean`, `orbit backlog refresh`, `orbit einstein run`, `orbit drain`). `orbit pm health` checks systems state, Einstein pool/backpressure, Claude auto-memory (`MEMORY.md` 25 KiB cap & broken repo-path refs), cross-harness skills/personal-rules sync drift, `packs/*.md` budgets, worktrees, and stale >30d idea notes.
 
 ## Orchestration authority

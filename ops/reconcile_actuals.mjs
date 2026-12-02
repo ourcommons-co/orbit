@@ -15,6 +15,7 @@ import { parseTask, TASK_FILE } from '../lib/backlog-source.mjs';
 import { ARCHIVE, backlogOf, CLOSED, ledger } from './backlog_cli.mjs';
 import { sessionActuals, sessionGrowth, transcriptForSession, USAGE_FIELDS } from './task_actuals.mjs';
 import { dispatchDir } from './dispatch_headless.mjs';
+import { telemetryCloses } from './health_scorecard.mjs';
 
 const SUBSCRIPTION_HARNESSES = new Set(['codex', 'antigravity']);
 const BILLING_RE = /402|payment required|insufficient_quota|credit balance|budget_exhausted|error_max_budget_usd|billing/i;
@@ -90,11 +91,27 @@ function findDispatchRun(root, taskId, session = null) {
 }
 
 function queryPr(gh, main, taskId, env) {
-  const rows = gh(main, ['pr', 'list', '--state', 'all', '--search', taskId, '--limit', '10', '--json', 'number,state,headRefName,createdAt,mergedAt,mergeStateStatus,statusCheckRollup'], env);
+  const rows = gh(main, ['pr', 'list', '--state', 'all', '--search', taskId, '--limit', '10', '--json', 'number,title,state,headRefName,createdAt,mergedAt,mergeStateStatus,statusCheckRollup'], env);
   if (!Array.isArray(rows) || !rows.length) return null;
   const upper = taskId.toUpperCase();
   const match = rows.find((p) => String(p.headRefName ?? '').toUpperCase().includes(upper) || String(p.title ?? '').toUpperCase().includes(upper)) ?? rows[0];
   return match ?? null;
+}
+
+/**
+ * The newest merge commit on the checked-out base that names the task (`Merge pull request #<n> from <owner>/<branch>`,
+ * the task ID in the branch or subject), from `git log` lines `<sha>\t<iso>\t<subject>`, newest first. Null when none.
+ */
+export function mergedPrFromGit(gitLogLines, taskId) {
+  const id = String(taskId ?? '').toUpperCase();
+  if (!id) return null;
+  for (const raw of gitLogLines ?? []) {
+    const [sha, iso, ...rest] = String(raw).split('\t');
+    const subject = rest.join('\t').trim();
+    const m = subject.match(/^Merge pull request #(\d+) from (\S+)/);
+    if (m && subject.toUpperCase().includes(id)) return { number: Number(m[1]), sha: sha || null, at: iso || null };
+  }
+  return null;
 }
 
 function sumTokens(usage) {
@@ -175,9 +192,20 @@ export function reconcileTask(task, { main, env = process.env, gh = defaultGh, g
         next.failure_class = classifyFailure({ checks, mergeState: pr.mergeStateStatus, exitCode: runInfo?.exit?.code ?? null, errorText: runInfo?.exit?.error ?? '', ciAttempts: next.ci_attempts, firstPass: next.first_pass });
         changes.push('failure_class');
       }
-    } else if (next.failure_class == null && runInfo?.exit) {
-      next.failure_class = classifyFailure({ exitCode: runInfo.exit.code ?? null, errorText: runInfo.exit.error ?? '' });
-      changes.push('failure_class');
+    } else {
+      // gh unavailable (offline, or a launchd tick without its credentials): a merge commit on the base still proves
+      // the pull request and its acceptance. The base requires ci-ok, so one passing run is a lower bound for
+      // ci_attempts; whether it passed first time is not known, so first_pass stays unset.
+      const merged = mergedPrFromGit(gitLogLines, task.id);
+      if (merged) {
+        if (next.pr == null) { next.pr = merged.number; changes.push('pr'); }
+        if (next.outcome == null) { next.outcome = 'accepted'; changes.push('outcome'); }
+        if (next.ci_attempts == null) { next.ci_attempts = 1; changes.push('ci_attempts'); }
+      }
+      if (next.failure_class == null && runInfo?.exit) {
+        next.failure_class = classifyFailure({ exitCode: runInfo.exit.code ?? null, errorText: runInfo.exit.error ?? '' });
+        changes.push('failure_class');
+      }
     }
   }
 
@@ -201,13 +229,13 @@ function writeActualsToFile(file, actuals) {
   return true;
 }
 
-/** Reconcile the last N closed tasks (or explicit ids) in a backlog. */
+/** Reconcile the last N agent-executed closes (the telemetry window's order) or explicit ids in a backlog. */
 export function reconcileBacklog(b, { last = 40, dryRun = false, ids = [], env = process.env, gh = defaultGh, gitLog = defaultGitLog } = {}) {
   const all = ledger(b).all;
-  const closed = all.filter((r) => CLOSED.includes(r.status) && r.actuals?.session);
+  // By default, the sessions in the health scorecard's telemetry window: the newest closes by created, then id.
   const selected = ids.length
-    ? closed.filter((r) => ids.includes(r.id))
-    : closed.slice(-last);
+    ? all.filter((r) => CLOSED.includes(r.status) && r.actuals?.session && ids.includes(r.id))
+    : telemetryCloses(all, last).filter((r) => r.actuals?.session);
   let dispatchRoot = null;
   try { dispatchRoot = dispatchDir({ env, cwd: b.root }); } catch { /* not in git */ }
   const gitLogLines = gitLog ? gitLog(b.root, null) : [];

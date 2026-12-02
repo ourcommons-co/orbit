@@ -335,3 +335,26 @@ test('drain view: quarantined tasks, tripwires, triple-axis budgets, and Socrate
   assert.match(rep, /⊘ quarantined: T-QUAR/);
   assert.match(rep, /⚠ tripwire repeated_failure \(T-QUAR\)/);
 });
+
+// BF-MX5UB2ZXDR6G: an ended drain whose initiative was closed still read "needs you" from an old pending mint.
+test('R5: an ended drain whose initiative is DONE or WONTFIX reads complete, whatever its report left pending', async () => {
+  for (const status of ['DONE', 'WONTFIX']) {
+    const d = leftovers();
+    d.meta.initiative = 'EN-X';
+    d.report.pending.push({ id: 'I', title: 'old pending mint', minted_by: 'A' });
+    d.report.counts.pending++;
+    const [{ state }] = await judgeAll([d], () => [{ id: 'EN-X', status }, { id: 'I', status: 'TODO' }]);
+    assert.equal(state.word, 'complete', status);
+    assert.equal(state.why, 'initiative closed');
+    assert.match(drainRow([{ d, state }]), /^idle\t/);
+  }
+  // An open initiative keeps the drain's leftovers in front of the operator.
+  const open = leftovers();
+  open.meta.initiative = 'EN-X';
+  const [{ state }] = await judgeAll([open], () => [{ id: 'EN-X', status: 'TODO' }]);
+  assert.equal(state.word, 'needs you');
+  // A backlog that cannot be read changes nothing.
+  const [{ state: unread }] = await judgeAll([open], () => { throw new Error('backlog unreadable'); });
+  assert.equal(unread.word, 'needs you');
+  assert.equal(unread.backlogError, 'backlog unreadable');
+});

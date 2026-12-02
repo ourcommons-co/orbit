@@ -88,7 +88,11 @@ for (const kind of ['empty', 'populated', 'stale', 'unavailable']) test(`HOME pu
         assert.match(out, /reading the local snapshot/);
         for (const label of ['main', 'merge q', 'budgets', 'machine']) assert.match(out, new RegExp(`${label} +reading`));
       }
-      if (kind === 'populated') { assert.match(out, /▶ ✋ MERGE QUEUE · stop · paused/); assert.match(out, /merge q +stop · paused/); }
+      // A narrow pane clips the item's text, never its view hint (BF-MX5UB2ZXDR6G).
+      if (kind === 'populated') {
+        assert.match(out, width >= 60 ? /▶ ✋ MERGE QUEUE · stop · paused/ : /▶ ✋ MERGE QUEUE · stop · … +↓ FOR YOU/);
+        assert.match(out, /merge q +stop · paused/);
+      }
     }
   }
   assert.equal(JSON.stringify(f), before);
@@ -776,5 +780,51 @@ test('HOME surfaces maintain, health, conditional lander/router, freezes, and he
   for (const width of [40, 60, 100]) {
     const out = home(f, { width, height: 60 });
     for (const line of out.trimEnd().split('\n')) assert.ok(textCols(line) <= width, line);
+  }
+});
+
+// ── BF-MX5UB2ZXDR6G: HOME's shrink order, compact HEADROOM and LIMITS, NEEDS YOU's view hint ──
+
+const fullHeadroom = out => /HEADROOM +machine · last 60 min/.test(out);
+const fullSystems = out => /^ {2}[●○✗⠿·] (keep awake|merge q) /m.test(out);
+const groupedLimits = out => /\n  agent plans\n/.test(out);
+test('R2: HOME compacts SYSTEMS before HEADROOM, and keeps the grouped LIMITS bars while HEADROOM is one line', () => {
+  const f = withHeadroom(loadSnap(), grouped());
+  let intermediate = null;
+  for (let height = 12; height <= 70; height++) {
+    const out = home(f, { width: 100, height });
+    if (fullSystems(out)) assert.ok(fullHeadroom(out), `height ${height}: SYSTEMS full while HEADROOM shrank\n${out}`);
+    if (!fullHeadroom(out) && groupedLimits(out) && /^ {2}HEADROOM +cpu 61%/m.test(out)) intermediate ??= height;
+  }
+  assert.ok(intermediate, 'some height shows a one-line HEADROOM above the grouped LIMITS bars');
+  const out = home(f, { width: 100, height: intermediate });
+  assert.match(out, /^SYSTEMS +[●○✗⠿·] \d/m, 'SYSTEMS is already its one-line tally');
+  assert.match(out, /\n  paid\n  ● router +day/, 'the grouped bars stay whole');
+});
+
+test('R2: compact HEADROOM and LIMITS sit in a left label column, with no chasm on a wide pane', () => {
+  const f = withHeadroom(loadSnap(), tokensSnap({ codex: 96 }));
+  const out = home(f, { width: 160, height: 20 });
+  const headroom = out.split('\n').find(l => /HEADROOM +cpu/.test(l)), limits = out.split('\n').find(l => /LIMITS +codex/.test(l));
+  assert.equal(headroom, '  HEADROOM   cpu 61% · mem normal · ⠿ slot');
+  assert.equal(limits, '  LIMITS     codex 96% · actions 71% · claude 62% · gh api 11%');
+});
+
+test('R3: an overlong NEEDS YOU item clips its text with … and keeps its view hint', () => {
+  const f = base();
+  f.data.stranded = '0';
+  f.data.worktreeDecisions = '3';
+  const long = 'a'.repeat(200);
+  f.snapshot.items.push({ id: 'mq', kind: 'merge-queue', level: 'blocked', summary: long, title: long });
+  for (const width of [60, 100]) {
+    const out = home(f, { width, height: 40 });
+    const lines = out.split('\n').filter(l => /aaaa/.test(l));
+    assert.ok(lines.length, out);
+    for (const line of lines) {
+      assert.match(line, /a…\s+↓ FOR YOU\s*$/, `width ${width}: ${line}`);
+      assert.ok(textCols(line) <= width, line);
+    }
+    const decisions = out.split('\n').find(l => /worktrees need a decision/.test(l));
+    assert.match(decisions, /WORKTREES$/, 'a line that fits keeps its text whole');
   }
 });

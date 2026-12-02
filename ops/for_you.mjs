@@ -328,6 +328,22 @@ const spread = (left, right, width) => {
   const gap = right && textWidth(right) ? width - textWidth(left) - textWidth(right) : -1;
   return gap >= 2 ? `${left}${' '.repeat(gap)}${right}` : left;
 };
+/** Plain text cut to at most `max` cells, its last cell `…` when anything was cut. */
+const clipText = (text, max) => {
+  if (textWidth(text) <= max) return text;
+  let out = '', used = 0;
+  for (const { segment } of segments.segment(text)) {
+    const w = cells(segment);
+    if (used + w > max - 1) break;
+    out += segment; used += w;
+  }
+  return `${out}…`;
+};
+/** An item's text, clipped so that `lead` + text + two cells + `right` fit `width`; whole when the hint cannot fit. */
+const fitBeside = (lead, text, right, width) => {
+  const room = width - textWidth(lead) - textWidth(right) - 2;
+  return room >= 1 ? clipText(text, room) : text;
+};
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const heading = (title, right, width) => spread(paint(`1;${rgb('info')}`, title), right ? tint('dim', right) : '', width);
 
@@ -476,12 +492,15 @@ function needsBlock(snapshot, data, now, width) {
     return { full: lines };
   }
   const [top, ...rest] = items;
+  // An overlong item loses the end of its text, not its view hint: the hint says where to act on it.
   // Input keeps red foreground; other urgent conditions retain reverse video in their own role.
-  const topText = `▶ ${top.glyph} ${top.text}`;
+  const topWidth = top.urgent ? Math.max(0, width - 2) : width;
+  const topBody = `${top.glyph} ${fitBeside(`▶ ${top.glyph} `, top.text, top.view, topWidth)}`;
   const topLine = top.urgent
-    ? paint(`1;${top.role === 'input' ? '' : '7;'}${rgb(top.role)}`, ` ${spread(topText, top.view, Math.max(0, width - 2))} `)
-    : spread(`${tint('accent', '▶')} ${tint(top.role, `${top.glyph} ${top.text}`)}`, tint('dim', top.view), width);
-  const others = rest.map(i => spread(`  ${tint(i.role, i.glyph)} ${tint(i.role, i.text)}`, tint('dim', i.view), width));
+    ? paint(`1;${top.role === 'input' ? '' : '7;'}${rgb(top.role)}`, ` ${spread(`▶ ${topBody}`, top.view, topWidth)} `)
+    : spread(`${tint('accent', '▶')} ${tint(top.role, topBody)}`, tint('dim', top.view), width);
+  const others = rest.map(i => spread(`  ${tint(i.role, i.glyph)} ${tint(i.role, fitBeside(`  ${i.glyph} `, i.text, i.view, width))}`,
+    tint('dim', i.view), width));
   return { full: [head, topLine, ...others], compact: [head, topLine, ...(rest.length ? [tint('dim', `  +${rest.length} more`)] : [])] };
 }
 
@@ -845,11 +864,16 @@ function headroomBlock(data, now, width) {
   }).sort((a, b) => b.pct - a.pct);
   const worst = tokensState === 'ok' ? tallies.map(t => tint(levelRole[t.level], `${t.name} ${t.pct}%`)).join(tint('dim', ' · '))
     : tint('dim', tokensState);
-  return { full: [...lines, '', ...limits],
-    compact: [spread(paint(`1;${rgb('info')}`, 'HEADROOM'), loadLine, width), spread(paint(`1;${rgb('info')}`, 'LIMITS'), worst, width)] };
+  // A compact line reads as a SYSTEMS row: its label in a left column, its figures beside it, never pushed to the far
+  // edge of a wide pane.
+  const compactLine = (label, value) => `  ${paint(`1;${rgb('info')}`, label.padEnd(10))} ${value}`;
+  const headroomLine = compactLine('HEADROOM', loadLine);
+  // limits: HEADROOM shrinks to its line first and the grouped LIMITS bars stay; compact: both one line.
+  return { full: [...lines, '', ...limits], limits: [headroomLine, '', ...limits], compact: [headroomLine, compactLine('LIMITS', worst)] };
 }
 
-/** HOME: header, then the blocks in order; when the pane is short they shrink, then go: agents, backlog, headroom, systems. */
+/** HOME: header, then the blocks in order; when the pane is short they shrink (agents, backlog, systems, headroom), then go:
+ * agents, backlog, headroom, systems. */
 export function renderHome(snapshot, data = {}, { now = snapshot?.capturedAt ?? 0, width = 80, height = 24 } = {}) {
   const date = new Date(now), clock = Number.isFinite(date.getTime())
     ? `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}` : '';
@@ -878,7 +902,9 @@ export function renderHome(snapshot, data = {}, { now = snapshot?.capturedAt ?? 
   const shown = Object.fromEntries(order.map(k => [k, blocks[k].full]));
   let gaps = true;
   const lines = () => order.filter(k => shown[k]?.length).flatMap((k, i) => [...(i && gaps ? [''] : []), ...shown[k]]);
-  const steps = [['agents', 'compact'], ['backlog', 'compact'], ['headroom', 'compact'], ['systems', 'compact'],
+  // SYSTEMS shrinks to its tally before HEADROOM does: its rows are mostly steady facts, while LIMITS' bars say how
+  // close each budget is. HEADROOM then keeps the LIMITS bars under a one-line HEADROOM before both go to a line.
+  const steps = [['agents', 'compact'], ['backlog', 'compact'], ['systems', 'compact'], ['headroom', 'limits'], ['headroom', 'compact'],
     ['agents', null], ['backlog', null], ['headroom', null], ['systems', null], ['needs', 'compact'], ['header', 'compact'], ['gaps', null]];
   for (const [key, form] of steps) {
     if (lines().length <= height) break;

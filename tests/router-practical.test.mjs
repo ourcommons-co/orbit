@@ -544,8 +544,10 @@ test('an evidenced free provider allowance reserves zero without inventing measu
   assert.equal(reserve('paid', bound(75)).status, 'reserved');
   assert.equal(reserve('free', free).status, 'reserved', 'free work fits even with the paid ceiling reserved');
   assert.equal(reserve('free', free).reason, 'reservation-already-used');
-  assert.equal(settlePaid('free', null, { env }).status, 'pending-usage');
-  assert.equal(readBudget({ env }).reservations.free.state, 'reserved');
+  // BF-MX5UB2ZXDR6G: zero enforced exposure with no usage reported settles at zero, never stuck unresolved.
+  assert.equal(settlePaid('free', null, { env }).status, 'settled');
+  assert.equal(readBudget({ env }).reservations.free.state, 'settled');
+  assert.equal(readBudget({ env }).reservations.free.spent, 0);
   assert.equal(budgetSummary({ env }).reserved_usd, 75);
   for (const b of [bound(0), { ...free, usd: 1 }, { ...free, usd: -1 }, { ...free, reference: '' }, { ...free, expires_at: '2000-01-01' }]) {
     assert.equal(reserve('invalid', b).reason, 'paid-exposure-unbounded');
@@ -562,7 +564,9 @@ test('unknown usage and reservations survive restart and midnight; recovery shar
   assert.equal(reservePaid({ id: 'first', project: 'a', provider: 'deepseek', bound: bound(30), env, now }).status, 'reserved');
   assert.equal(settlePaid('first', null, { env, now }).status, 'pending-usage');
   assert.equal(budgetSummary({ env, now: later }).reserved_usd, 30);
-  assert.equal(budgetSummary({ env, now: later }).prefer_subscription, true);
+  // BF-MX5UB2ZXDR6G: yesterday's exposure holds the ceiling, not today's target.
+  assert.equal(budgetSummary({ env, now: later }).today_reserved_usd, 0);
+  assert.equal(budgetSummary({ env, now: later }).prefer_subscription, false);
   assert.equal(reservePaid({ id: 'retry', project: 'b', provider: 'reflection', bound: bound(45), env, now: later, recovery: true }).status, 'reserved');
   assert.equal(reservePaid({ id: 'over', project: 'a', provider: 'deepseek', bound: bound(1), env, now: later }).reason, 'paid-ceiling');
   assert.equal(settlePaid('first', 10, { env, now: later }).released, 20);

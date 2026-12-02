@@ -9,9 +9,10 @@ const window = (label, used, limit, spend, { warn_only = true } = {}) => ({ labe
 
 /**
  * The Router paid budget: every reservation in ~/.orbit/router/paid-usage.json, whatever its provider (a legacy DeepSeek
- * one included), against the machine's daily target and total ceiling. Settled spend and unresolved exposure are
- * different quantities, and no account-wide percentage is inferred from this machine's receipts. No row while the ledger
- * holds no launch, or cannot be read.
+ * one included), against the machine's daily target and total ceiling. The day window holds today's settled spend and
+ * today's unresolved reservations; the total holds every unresolved reservation, whatever its day. Settled spend and
+ * unresolved exposure are different quantities, and no account-wide percentage is inferred from this machine's receipts.
+ * No row while the ledger holds no launch, or cannot be read.
  */
 export async function routerUsage(options = {}) {
   const { env = process.env, now = Date.now() } = options;
@@ -21,7 +22,7 @@ export async function routerUsage(options = {}) {
   const providers = [];
   if (rows.length) {
     const s = budgetSummary({ state, now }), open = s.unresolved ? ` · ${s.unresolved} usage unknown` : '';
-    const day = s.today_usd + s.reserved_usd, total = s.spent_usd + s.reserved_usd;
+    const day = s.today_usd + s.today_reserved_usd, total = s.spent_usd + s.reserved_usd;
     providers.push({ name: 'router', title: 'Router paid budget', status: 'ok',
       note: `Machine-wide router accounting: ${usd(s.spent_usd)} settled · ${usd(s.reserved_usd)} reserved${open}; subscription estimates excluded. Day target prefers subscriptions; total is the ceiling.`,
       windows: [window('day', day, s.target_usd, `${usd(day)} of ${usd(s.target_usd)}`),

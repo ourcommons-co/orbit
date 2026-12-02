@@ -4,7 +4,7 @@
 // Supports:
 //   - Single task: `orbit pm mint --title "<t>" [--type CODE] [--kind K] [--brief <file>|-] [--note <idea.md>] [--provider claude|codex|antigravity] [--profile <id>] [--dry-run] [--json]`
 //   - Initiative batch (one PR): `orbit pm mint --plan <plan.json> [--provider ...] [--dry-run] [--json]`
-//   - List/prune jobs: `orbit pm mints [--prune] [--json]`
+//   - List/prune jobs: `orbit pm mints [--prune] [--clear-failed] [--json]`
 //
 // Returns a job receipt immediately (<100ms) so the PM conversation continues uninterrupted.
 // The detached monitor bounds wall clock (10m) and Claude spend ($2), lands single tasks via
@@ -25,7 +25,7 @@ import { writeAtomic } from '../plugin/lib/state.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { findPullRequest, github, landPullRequest, publishPullRequest, repository } from '../lib/backlog-land.mjs';
 import { parseTask, rowOf } from '../lib/backlog-source.mjs';
-import { appendPmNotice, consumePmNotices, formatPmNotices, mintsRoot } from '../lib/pm-notices.mjs';
+import { appendPmNotice, consumePmNotices, formatPmNotices, MINT_LANDED, mintsRoot, staleMintFailure } from '../lib/pm-notices.mjs';
 import { slugOf, cutMintWorktree } from './backlog_mint.mjs';
 import { TASK_ID, TYPES } from './backlog_cli.mjs';
 import { mintFrom } from './mint_land.mjs';
@@ -160,11 +160,15 @@ export function workerInvocation({ provider = 'claude', prompt, main, budgetUsd 
   throw new Error(`pm mint: unsupported provider "${provider}" (expected claude, codex or antigravity)`);
 }
 
-/** Prune completed mint receipts older than maxAgeDays; keeps running and failed/crashed receipts intact. */
-export function pruneMintReceipts(main, { env = process.env, now = Date.now(), maxAgeDays = RECEIPT_TTL_DAYS } = {}) {
+/**
+ * Prune mint receipts: landed and dry-run ones older than maxAgeDays; failed and crashed ones older than maxAgeDays,
+ * dry-run probes, and failures a later mint of the same slug landed past; with clearFailed, every failed or crashed
+ * receipt. A running receipt is never pruned, nor a corrupt one.
+ */
+export function pruneMintReceipts(main, { env = process.env, now = Date.now(), maxAgeDays = RECEIPT_TTL_DAYS, clearFailed = false } = {}) {
   const root = mintsRoot(main, env);
   if (!existsSync(root)) return { pruned: 0 };
-  let pruned = 0;
+  const receipts = [];
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const dir = join(root, entry.name);
@@ -172,13 +176,20 @@ export function pruneMintReceipts(main, { env = process.env, now = Date.now(), m
     if (!existsSync(file)) continue;
     try {
       const job = JSON.parse(readFileSync(file, 'utf8'));
-      if (!['landed', 'pr-open', 'merge-queued', 'lander-queued', 'dry-run'].includes(job.status)) continue;
-      const endedMs = Date.parse(job.endedAt ?? job.startedAt ?? '');
-      if (Number.isFinite(endedMs) && now - endedMs > maxAgeDays * DAY_MS) {
-        rmSync(dir, { recursive: true, force: true });
-        pruned++;
-      }
+      if (job && typeof job === 'object') receipts.push({ dir, job });
     } catch { /* skip corrupt */ }
+  }
+  const jobs = receipts.map((r) => r.job);
+  let pruned = 0;
+  for (const { dir, job } of receipts) {
+    const endedMs = Date.parse(job.endedAt ?? job.startedAt ?? '');
+    const expired = Number.isFinite(endedMs) && now - endedMs > maxAgeDays * DAY_MS;
+    const drop = MINT_LANDED.has(job.status) || job.status === 'dry-run' ? expired
+      : job.status === 'failed' || job.status === 'crashed' ? clearFailed || expired || staleMintFailure(job, jobs)
+        : false;
+    if (!drop) continue;
+    rmSync(dir, { recursive: true, force: true });
+    pruned++;
   }
   return { pruned };
 }
@@ -460,7 +471,9 @@ export function startMintJob({
   let effectiveTitle = String(title ?? '').trim();
   if (plan) {
     validatedPlan = validateMintPlan(plan);
-    effectiveTitle ||= validatedPlan.initiative?.title || `batch-${validatedPlan.tasks.length}-tasks`;
+    // A lone task without an initiative names the job; several are a batch.
+    effectiveTitle ||= validatedPlan.initiative?.title
+      || (validatedPlan.tasks.length === 1 ? String(validatedPlan.tasks[0].title).trim() : `batch-${validatedPlan.tasks.length}-tasks`);
   }
   if (!effectiveTitle) throw new Error('orbit pm mint: --title or --plan is required');
   if (type && !Object.hasOwn(TYPES, type)) throw new Error(`orbit pm mint: invalid --type ${type}`);
@@ -573,6 +586,7 @@ export async function main(argv) {
       'budget-usd': { type: 'string' },
       list: { type: 'boolean', default: false },
       prune: { type: 'boolean', default: false },
+      'clear-failed': { type: 'boolean', default: false },
       json: { type: 'boolean', default: false },
     },
   });
@@ -585,9 +599,10 @@ export async function main(argv) {
   const root = topLevel();
   const mainDir = root ? mainCheckout(root) : null;
 
-  if (values.list || values.prune) {
+  if (values.list || values.prune || values['clear-failed']) {
     if (!mainDir) { console.error('orbit pm mints: run inside a git repository'); return 2; }
-    const pruned = values.prune ? pruneMintReceipts(mainDir) : { pruned: 0 };
+    const clearFailed = values['clear-failed'];
+    const pruned = values.prune || clearFailed ? pruneMintReceipts(mainDir, { clearFailed }) : { pruned: 0 };
     const jobs = readMintJobs(mainDir);
     console.log(values.json ? JSON.stringify({ ...jobs, ...pruned }, null, 2) : renderMintJobs(jobs));
     return 0;
