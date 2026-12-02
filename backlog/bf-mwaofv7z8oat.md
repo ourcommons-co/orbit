@@ -2,7 +2,7 @@
 id: BF-MWAOFV7Z8OAT
 title: Clear a backlog observer watch error once its path is no longer watched, and name the unlock for a locked worktree whose folder is gone
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-11-10
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "With an observer that recorded a watch error for a path in a worktree, and that worktree then removed with `git worktree remove`, the test 'a watch error for a path no longer watched is dropped' in tests/backlog-state.test.mjs passes: the next fresh read answers fresh and its status lists no watch error for that path, while a watch error for a path still wanted keeps the read refused, naming the path. It fails on the code before the fix."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: regression-test
     text: "With a locked worktree whose folder is gone, the test 'a locked worktree whose folder is gone names the unlock' in tests/backlog-state.test.mjs passes: the fresh read's refusal names `git worktree unlock <path>` before `git worktree prune`, and an unlocked one keeps today's message. It fails on the code before the fix."
     check:
@@ -49,6 +51,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a2345b-3c6d-75a1-a0dc-33c33d58d0d0, usage: { input: 80458, cache_read: 2765696, output: 7612 }, context_pct: 38.1 }
 ---
 
 ## Review note (2026-11-27, checked at 086665a8)
@@ -96,3 +99,18 @@ only the last line of the live gather's error, so a refusal of several lines los
 Tests: the two named cases in tests/backlog-state.test.mjs, each run once against the parent commit to see it fail.
 For the watch error, make the watch fail through a seam the test owns (the preload
 tests/helpers/slow-backlog-observer.mjs shows the shape), not by exhausting file handles.
+
+## Reproduction and diagnosis
+
+On parent `6d3cb717`, before editing runtime code, each of these exited 1:
+
+- `node --test --test-name-pattern='a watch error for a path no longer watched is dropped' tests/backlog-state.test.mjs` still refused the first fresh read after removal with `cannot watch …/second/backlog (EMFILE: fixture watch limit)`. The observer had verified the same error while the worktree existed.
+- `node --test --test-name-pattern='a locked worktree whose folder is gone names the unlock' tests/backlog-state.test.mjs` reported only `git worktree prune` at lib/backlog-index.mjs:403. The fixture had already locked the registration and deleted its folder.
+
+Hypothesis: each refusal uses incomplete bookkeeping about the current Git worktree list. At ops/backlog_observer.mjs:206–220 a failed watch has an error but no handle, so retiring obsolete handles cannot remove the error. At lib/backlog-index.mjs:54–58 the porcelain parser discards the lock, and lines 337 and 403 always suggest pruning. A cold task index can also have no stamps for a missing folder to check at verification. Confirmation requires the same observer to recover after removal while naming an active failure, and both index read paths to give the unlock before prune only while Git reports the lock. A failure of either regression after reconciling those records would refute this diagnosis.
+
+Agent decision (2026-12-02, yolo): Use Git's current worktree registration to give the recovery command, including on the first verified read with no indexed task stamps. Why: an operator needs the same actionable refusal after an observer restart. Alternatives: use the last published lock state (rejected: a lock can change between reads); infer the lock from a missing folder (rejected: both locked and unlocked folders can be missing).
+
+Both named regressions pass with the fix. The observer now removes error entries outside the desired watch set independently of handles. Git's porcelain lock flag drives one missing-folder message shared by verified task and association reads. The tests cover an active watch failure, recovery in the original process, warm and cold reads, and the same registration after unlocking and pruning.
+
+Found work outside this initiative: the day-worktree reuse path in ops/unblock.mjs (`cutDayWorktree`, shared by REFRESH) also suggests pruning without checking whether a missing worktree is locked.

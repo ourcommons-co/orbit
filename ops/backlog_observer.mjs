@@ -204,6 +204,8 @@ export async function serve() {
       add(join(w.path, d.config.dir), w.path); add(join(w.path, d.config.dir, 'archive'), w.path);
     }
     for (const [path, watcher] of entry.watchers) if (!desired.has(path)) { retire(watcher); entry.watchers.delete(path); }
+    // A failed watch can have an error without ever having installed a handle.
+    for (const path of Object.keys(entry.watchErrors)) if (!desired.has(path)) delete entry.watchErrors[path];
     for (const [path, spec] of desired) if (!entry.watchers.has(path)) {
       try {
         const watcher = watch(path, { recursive: spec.recursive }, (event, name) => {

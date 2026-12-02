@@ -1,0 +1,1 @@
+- After the next `orbit update`, removing a worktree clears its backlog watch errors on the next reconciliation. If a registered worktree's folder is gone, fresh reads name the unlock command before pruning when Git reports a lock. These fixes apply automatically and have no opt-out.
