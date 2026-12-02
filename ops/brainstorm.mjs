@@ -754,7 +754,7 @@ export function editAllowed(target, { cwd = process.cwd(), allow = [] } = {}) {
 export function brainstormProject(r) {
   const bs = r.brainstormConfig ?? {};
   return {
-    gates: r.gates, name: r.name, description: r.description ?? '', base: r.base, backlog: r.backlog,
+    gates: r.gates, name: r.name, description: r.description ?? '', base: r.base, backlog: r.backlog, mintInterview: Boolean(r.commands?.mint && r.commands?.mintBrief),
     servers: bs.mcpServers ?? {}, model: bs.model ?? DEFAULT_MODEL, reviewerServers: bs.reviewerServers ?? [],
     splitMaxChildren: bs.splitMaxChildren ?? 0,
     uiDesign: uiDesignConfig(r.uiDesign),

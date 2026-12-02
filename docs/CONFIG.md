@@ -55,7 +55,7 @@ and auto-mode rules.
 | `paths.ideas` | no | The brainstorm sessions' one writable folder, outside the repository. Default `<main checkout>-ideas`. |
 | `environments` | no | Named deployment targets, `{ "<name>": { "supabaseRef": "...", "url": "...", "readOnly": true, "hosts": [...] } }`. The brainstorm's Supabase server takes `--environment <name>`; auto-mode rules usually name the same targets. |
 | `backlog.dir` | with a backlog | The folder holding the task files (`<dir>/**/<type>-<id>.md`, such as `t-<id>.md` or `bf-<id>.md`, with YAML front matter: `id`, `status`, `owner`, `depends_on`). NOT LANDED and the chain pre-flight read it. |
-| `backlog.cli` | with a backlog | The backlog CLI (below). Enables BACKLOG and task scanning. MINT also needs mint and mintBrief; REFRESH needs refresh. Unavailable actions are hidden by default (Ops u shows why). |
+| `backlog.cli` | with a backlog | The backlog CLI (below). Enables BACKLOG and task scanning. `wt mint` uses mint and mintBrief; REFRESH needs refresh. Unavailable actions are hidden by default (Ops u shows why). |
 | `backlog.liveIndex.enabled` | no | Default true for built-in backlogs on Node 22.13+. One shared local observer; false uses bounded on-demand reads. |
 | `backlog.specBlock` | no | `optional` (the default) or `starter`. With `starter`, `backlog kind <id> feature\|bugfix\|refactor\|hook` gives an open task with no `spec:` block a starter one (`effects.writes: []`, `consequence: unfilled`, `complexity: unfilled`) that lint refuses until it is filled (docs/TEMPLATES.md, "The typed spec block"). Orbit's own config sets `starter`. |
 | `backlog.requireSpec` | no | Boolean, default `false`; Orbit sets `true`. Holds open `feature`, `bugfix`, `refactor` and `hook` tasks without a spec block with `spec_missing`. Before opting in, backfill verified blocks or review the tasks it will hold. Set `false` to restore warning-only readiness. Independent of `backlog.specBlock`, which controls starter creation. |
@@ -301,7 +301,7 @@ otherwise; `session` is its launcher's recorded `Session` header, omitted when m
 blank or `pending` (never the `Launch` id). The minting session reads the current note, copies the decision lines
 that bear on each task verbatim from its Decisions section into the task body, and uses them with verified facts
 as the source for criteria and specs. The seedling can mint directly in its backlog worktree, or pass its note
-through Ops → MINT; both preserve this provenance. Editing an existing task preserves its original origin.
+through `wt mint`; both preserve this provenance. Editing an existing task preserves its original origin.
 Lint requires a nonempty note path for `via: seedling` and a nonempty, non-pending string when session is present;
 it does not require the external note to exist on the machine running lint. Note and session are seedling-only
 fields on an operator origin. Einstein qualification mints `origin: { by: agent, via: einstein, note: <PROPOSALS.md path, home-relative as ~/…>, run: <Einstein run id> }`;

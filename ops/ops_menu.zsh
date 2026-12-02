@@ -32,10 +32,6 @@ _OPS_TOKENS_POLL=30  # seconds between TOKENS/LOAD pane rebuilds (and their full
 
 # Missing config keys, by semantic action key.
 _ops_capabilities() {
-  local -a missing
-  missing=(); _orbit_has mint || missing+=(commands.mint)
-  _orbit_has mint_brief || missing+=(commands.mintBrief)
-  (( $#missing )) && print -r -- "__mint__"$'\t'"${(j:, :)missing}"
   [[ -n $ORBIT_BACKLOG_CLI ]] || print -r -- $'__backlog__\tbacklog'
   [[ -n $ORBIT_BACKLOG_CLI ]] || print -r -- $'__unblock__\tbacklog'
   [[ -n $ORBIT_BACKLOG_CLI ]] || print -r -- $'__drain__\tbacklog'
@@ -105,7 +101,8 @@ _ops_preview() {
       node "$OPS_DIR/pm.mjs" pulse --offline --preview --main "$main" 2>/dev/null || true ;;
     __brainstorm__)
       print "${OPS_BOLD}SEEDLING (brainstorm)${OPS_RESET}"
-      print "Talk an idea through with Claude ($(_bs_model)) or Codex before it is a task."
+      print "Start an idea or task with Claude ($(_bs_model)) or Codex. Qualify a clear fix"
+      print "quickly, or investigate open questions before deciding what is ready."
       print "\nChoose a recent note to resume its conversation, or continue from the note"
       print "when its transcript is unavailable or you change models. New seedling asks"
       print "for a topic. Then pick the model. A new tab opens in the"
@@ -113,10 +110,16 @@ _ops_preview() {
       print "branch, reset to origin/$ORBIT_BASE on every open and shared by every brainstorm tab."
       print "\nThe session has the open web (search, fetch, shell), reads everything but credential"
       print "files (repo, backlog, memory, Ops files, the project's read-only MCP servers, context7)"
-      print "and writes only Markdown: its idea note in ${ORBIT_IDEAS/#$HOME/~}/. Edits, commits, backlog"
-      print "changes, memory writes, server writes and any non-.md file are refused by the"
-      print "sandbox, not just the brief. Ask for Socrates to get one critique turn"
-      print "from the other model; a ready idea ends as a draft task for MINT."
+      print "and writes only Markdown. Its idea note goes in ${ORBIT_IDEAS/#$HOME/~}/."
+      if [[ $ORBIT_BACKLOG_BUILTIN == 1 ]]; then
+        print "Ready tasks go in the assigned backlog worktree. The host handles landing."
+      elif [[ -n $ORBIT_BACKLOG_CLI ]] && _orbit_has mint && _orbit_has mint_brief; then
+        print "A ready idea stays in the note as a draft. Use wt mint with the note path"
+        print "to start the project's configured interview outside Seedling."
+      else
+        print "A ready idea stays in the note as a draft for your own task workflow."
+      fi
+      print "Ask for Socrates to get one critique turn from the other model."
       local -a notes; notes=($ORBIT_IDEAS/*.md(N.om)); notes=(${notes:#*.socrates-*.md}); notes=(${notes:#*.second-opinion-*.md})
       if (( $#notes )); then
         print "\n${OPS_BOLD}Recent ideas${OPS_RESET}"
@@ -137,21 +140,6 @@ _ops_preview() {
            print "destructive-staging) to .orbit/config.json through a pull request (docs/CONFIG.md)." ;;
       esac
       print "\nWhat yolo sessions did: orbit yolo report --since 1d" ;;
-    __mint__)
-      _orbit_has mint || { print "${OPS_WARN}This project's Orbit config names no mint command (docs/CONFIG.md).${OPS_RESET}"; return 0; }
-      print "Mint a new backlog task: you type its name, then (optional) a description,"
-      print "whole and any length, in \$VISUAL or \$EDITOR (else a multi-line prompt)."
-      print "\nThe name sets the worktree and branch: the project's mint command mints the id"
-      print "in a fresh worktree, then a Claude minting session opens in a new tab on the"
-      print "project's mint brief (the one its own mint command and skills use). It"
-      print "starts its interview from your description and asks only what it can't infer,"
-      print "then writes the summary, criteria with check commands, sizing, placement and"
-      print "dependencies (it searches the backlog and proposes them for you to confirm)."
-      print "\nLanding: the last interview question asks you once whether to land the task."
-      print "Yes, and it commits, pushes, opens the PR and enqueues it, asking nothing more;"
-      print "no, and it stops at the commit. The task reaches BACKLOG's Ready to dispatch only"
-      print "once it has landed; until then the tab reads 📤 not landed rather than ✅ done, and"
-      print "it is listed under NOT LANDED (and tagged stranded in BACKLOG's All open)." ;;
     __mq__)
       _orbit_has merge_status || { print "${OPS_WARN}This project's Orbit config names no mergeStatus command (docs/CONFIG.md).${OPS_RESET}"; return 0; }
       # given the cache (_ops_mq_put): the live status first, and the row's "<level> <short>" for _ops_menu_state
@@ -611,7 +599,7 @@ _ops_cache_build() {
   local c=$1 k local_pid='' remote_pid='' stage='' now local_at=0 remote_at=0 expired=0 pane_size=''
   export FZF_PREVIEW_COLUMNS=$(_ops_pane_width)
   mkdir -p "$c/tmp" && export TMPDIR=$c/tmp   # temp files go with the cache when the menu stops this job
-  { for k in __pm__ __brainstorm__ __mint__ __terminal__ __refresh__ __yolo__ __diagrams__; do _ops_cache_put "$c" $k; done; _ops_aristotle_put "$c"; } &   # EINSTEIN: _ops_einstein_watch
+  { for k in __pm__ __brainstorm__ __terminal__ __refresh__ __yolo__ __diagrams__; do _ops_cache_put "$c" $k; done; _ops_aristotle_put "$c"; } &   # EINSTEIN: _ops_einstein_watch
   # DRAIN-TRIAL: DRAIN's row and pane are built once as the menu opens, as UNBLOCK's are. PROGRAMS polls its pane every
   # _OPS_CHAIN_POLL seconds; decide after the first real drain whether DRAIN needs a poll too, and at what interval.
   for k in __unblock__ __drain__; do { _ops_cache_put "$c" $k; _ops_menu_state "$c" >/dev/null; } & done   # the rows get their counts
@@ -1268,7 +1256,6 @@ _ops_menu_step() {
     __aristotle__) _ops_aristotle ;;
     __pm__) _ops_run 'PM (front door)' _wt_pm ;;
     __brainstorm__) _ops_run 'SEEDLING (brainstorm)' _wt_brainstorm ;;
-    __mint__) _ops_run MINT _wt_mint ;;
     __backlog__) _ops_run BACKLOG _ops_backlog ;;
     __refresh__) _ops_run REFRESH _ops_refresh ;;
     __mq__) _ops_mq_view ;;   # a viewer too: it refreshes itself until esc

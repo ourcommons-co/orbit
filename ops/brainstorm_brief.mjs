@@ -11,7 +11,7 @@
 // A brainstorm is a thinking session with you in a sandbox (docs/OPS-MENU.md, "SEEDLING"): it has the open
 // web, reads everything but credentials, and writes Markdown only: one idea note outside the repo. The
 // superpowers brainstorming skill ends by writing a spec into the repo and committing it; here the idea note
-// replaces that ending, and an idea that is ready goes on to the project's mint flow (Ops → MINT).
+// replaces that ending, and an idea that is ready goes on to the project's mint flow (wt mint when configured).
 //
 // On Orbit's built-in backlog the session also gets a backlog worktree (backlogWt: brainstorm.mjs cuts it on a
 // chore/mint-brainstorm-* branch, locked for the brainstorm): then the brief lets it mint tasks and edit their
@@ -84,7 +84,7 @@ export function continueNotePath(topic, { ideas = IDEAS_DIR, date = today(), den
  * checkout, whose backlog CLI has the dependencies the snapshot lacks; name, description, base and backlog
  * from the project's Orbit config; servers: the names of its brainstorm MCP servers.
  */
-export function renderBrief({ agent, topic, sha, note, ops, main, name = 'project', description = '', base = 'main', backlog = null, servers = [], backlogWt = null, session = null, sessionMetadata = Boolean(session), einstein = null, home = homedir(), ui = false, uiBy = null, uiDesign = undefined }) {
+export function renderBrief({ agent, topic, sha, note, ops, main, name = 'project', description = '', base = 'main', backlog = null, servers = [], backlogWt = null, mintInterview = false, session = null, sessionMetadata = Boolean(session), einstein = null, home = homedir(), ui = false, uiBy = null, uiDesign = undefined }) {
   if (!OTHER[agent]) throw new Error(`brainstorm_brief: unknown agent ${agent}`);
   const other = OTHER[agent];
   const bw = backlog && backlogWt ? backlogWt : null;
@@ -106,7 +106,7 @@ export function renderBrief({ agent, topic, sha, note, ops, main, name = 'projec
   const sections = NOTE_SECTIONS.map((s) => `## ${s}`).join(', ');
   const reads = ['this repo', backlog && 'the backlog', `cross-session memory (${join(projectDir(main), 'memory')}/)`,
     servers.length && `the read-only MCP servers (${servers.join(', ')})`, 'context7 (library docs)'].filter(Boolean).join(', ');
-  const research = bw ? `mint it as an RS task in the backlog worktree below` : 'draft it as an RS task in the note (title, question, sources to start from) for Ops → MINT';
+  const research = bw ? `mint it as an RS task in the backlog worktree below` : 'draft it as an RS task in the note (title, question, sources to start from)';
   // A UI-scoped brainstorm (a #ui topic tag or --ui): the UI tools, the handoff and the evidence record (docs/UI-DESIGN.md).
   const uiSection = ui ? uiDesignBrief({ flow: 'brainstorm', provider: agent, topic, handoffs: uiDesign?.handoffs, by: uiBy ?? 'flag' }) : '';
   const standard = [
@@ -147,7 +147,7 @@ Keep exactly one idea note for this session at ${note}. If it already exists (th
 - Related task ids: every task id you saw that touches it, open or archived, one line each on how.
 - Open questions: what is still undecided, and who decides.
 - Socrates: the outcome of Socrates, or "none".
-- When minting from this note: copy verbatim the decision lines that bear on each new task into its body, and derive its criteria and specs from Decisions alongside the verified facts. On the built-in backlog set \`origin: { by: operator, via: seedling, note: ${JSON.stringify(homeRelative(note, home))}, session: <id> }\`. Re-read the current note's Session field in its header when minting; if it is missing, blank or pending, omit the session key, never guess from a shared checkout or use Launch as a session id. An existing task you edit must preserve its original origin. Without a backlog worktree, carry these instructions into Draft task for Ops → MINT.`,
+- When minting from this note: copy verbatim the decision lines that bear on each new task into its body, and derive its criteria and specs from Decisions alongside the verified facts. On the built-in backlog set \`origin: { by: operator, via: seedling, note: ${JSON.stringify(homeRelative(note, home))}, session: <id> }\`. Re-read the current note's Session field in its header when minting; if it is missing, blank or pending, omit the session key, never guess from a shared checkout or use Launch as a session id. An existing task you edit must preserve its original origin. Without a backlog worktree, carry these instructions into the draft task in the note.`,
 
     `## Socrates
 When the operator asks for Socrates or for a "second opinion" (the old name), update the note first, then call the \`review\` tool of Orbit's \`socrates\` MCP server with file set to ${note}. That is this seedling's authenticated review: the server runs on the host side, outside this sandbox, and asks ${NAME[other]} for one critique turn on the note with its own login, which your shell and Read tool cannot read. It writes the critique beside the note in the ideas folder and returns it. Read it and record under "Socrates" what it challenged, what you accept, what you reject and why. One turn only. If the tool refuses or the review fails (authentication included), record the failure and the reason it returns under "Socrates"; do not run socrates.mjs from the shell (the login it needs is denied there), bypass a guard or ask the operator to run it outside.`,
@@ -157,9 +157,9 @@ When the operator asks for Socrates or for a "second opinion" (the old name), up
 - Parked or rejected: say why in the note and stop there.
 - Duplicate: cite existing task ids and matching symptom/reproduction evidence; preserve distinct failures rather than minting from matching words. Do not mint a duplicate.
 ${bw ? `- The backlog worktree is yours to write in: it is locked for this brainstorm, so Orbit hands it to no other session and clean-up keeps it while it holds your task files.
-- Ready: mint the task or tasks in the backlog worktree with the operator (title, summary, acceptance criteria with check commands, points, depends_on between them and on the related tasks you confirmed), run lint there, and list their ids under "Related task ids" in the note. Then tell the operator the branch ${bw.branch} holds them, uncommitted, in ${bw.worktree}. Do not offer Ops → MINT.
+- Ready: mint the task or tasks in the backlog worktree with the operator (title, summary, acceptance criteria with check commands, points, depends_on between them and on the related tasks you confirmed), run lint there, and list their ids under "Related task ids" in the note. Then tell the operator the branch ${bw.branch} holds them, uncommitted, in ${bw.worktree}.
 - ${landing}`
-    : `- Ready: add a "Draft task" section to the note with a task title, a short task brief (the problem, the outcome, what is out of scope) and first-cut acceptance criteria, each with a check command where one is obvious. Then offer to mint it: that cannot run in this sandbox, so the operator starts it from Ops → MINT, pointing it at ${note}. Do not map dependencies: list the related task ids you saw and leave the dependency review to the mint flow.`}`,
+    : `- Ready: add a "Draft task" section to the note with a task title, a short task brief (the problem, the outcome, what is out of scope) and first-cut acceptance criteria, each with a check command where one is obvious. ${backlog && mintInterview ? `To start the project's configured interview outside this sandbox, use wt mint and include ${note} in the description.` : 'Keep the draft in the note for the operator’s own task workflow.'} Do not map dependencies: list the related task ids you saw and leave the dependency review to the mint flow.`}`,
   ].join('\n\n');
   if (!einstein) return standard;
   // Home-relative, so a graduated task's origin passes the generality scan; the host expands it to compare.
@@ -227,7 +227,7 @@ if (isMain(import.meta.url)) {
     let project = {};
     try {
       const r = loadProject(main);
-      project = { name: r.name, description: r.description ?? '', base: r.base, backlog: r.backlog, servers: Object.keys(r.brainstormConfig?.mcpServers ?? {}), uiDesign: r.uiDesign };
+      project = { name: r.name, description: r.description ?? '', base: r.base, backlog: r.backlog, mintInterview: Boolean(r.commands?.mint && r.commands?.mintBrief), servers: Object.keys(r.brainstormConfig?.mcpServers ?? {}), uiDesign: r.uiDesign };
     } catch { /* not adopted: the generic wording */ }
     const scope = uiScope({ topic, flag: argv.includes('--ui'), config: project.uiDesign });
     console.log(renderBrief({ agent, topic, sha, note, ops, main, ...project, ui: scope.ui, uiBy: scope.by }));

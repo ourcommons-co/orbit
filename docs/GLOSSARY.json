@@ -29,12 +29,12 @@
     {
       "term": "SEEDLING",
       "where": "Ops · WORK",
-      "short": "Explore ideas in a strict OS-sandboxed brainstorm session",
-      "text": "Explore an idea in a sandboxed session; the preview describes its current permissions. It can save an idea note and, when configured, mint tasks in its assigned backlog worktree. The host handles their landing under the session’s rules. It does not implement the idea."
+      "short": "Start an idea or task in a sandboxed session",
+      "text": "Qualify a clear fix quickly or investigate an uncertain idea. Seedling saves an idea note. With Orbit’s built-in backlog it mints ready tasks in the assigned backlog worktree. The host handles their landing under the session’s rules. It does not implement the idea."
     },
     {
       "term": "MINT",
-      "where": "Ops · WORK",
+      "where": "wt mint · configured project interview",
       "short": "Turn an idea into a backlog task",
       "text": "Turn an idea into a backlog task in a fresh worktree from the configured origin base. An interview writes its scope and acceptance criteria. Landing follows the session’s approval rules; outside YOLO, the interview asks for landing consent."
     },

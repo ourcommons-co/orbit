@@ -13,7 +13,7 @@ export const OPERATIONS = Object.freeze([
     commands: ["orbit mint", "orbit backlog new"],
     skills: ["orbit-mint"],
     example: 'orbit mint --from <draft>',
-    note: "Mint when authorized, target code read, evidence cited, done settled, no open operator decision. Otherwise Ops MINT interview (headless: route). Execution found work: backlog new in assigned PR.",
+    note: "Mint when authorized, target code read, evidence cited, done settled, no open operator decision. Otherwise WORK → SEEDLING (headless: route). Execution found work: backlog new in assigned PR.",
   }),
   Object.freeze({
     name: "Identify work",

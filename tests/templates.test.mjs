@@ -186,7 +186,7 @@ test('kind-template pointers reach every built-in brief with one absolute direct
   }
   assert.ok(texts.dispatchClaude.includes(join(TEMPLATE_DIR, 'bugfix.md')));
   assert.ok(texts.dispatchCodex.includes(join(TEMPLATE_DIR, 'bugfix.md')));
-  assert.equal(texts.noWorktree.includes(templates.TEMPLATE_POINTER), false, 'read-only brainstorm still goes on to MINT');
+  assert.equal(texts.noWorktree.includes(templates.TEMPLATE_POINTER), false, 'a note-only draft needs no built-in task template pointer');
 });
 
 // NF-MV3G8ORUXYLF changes only the shared yolo guidance. Keep the old digests proving every other byte.
@@ -280,9 +280,9 @@ test('custom backlog briefs and bugfix dispatch retain the baseline apart from m
   assert.deepEqual(actual, {
     handover: '1279c3310f1be8993aa8be6997d0e279149936e5f71d80722924a615bdf848c7',
     resume: 'cf0c2e55294262495d5982bb09cf9d9855f0753f5d9e43680bc9f18f29d64bf0',
-    // The split stage now describes the inert draft and the host's Ctrl-R review.
-    brainstorm: 'f64b8793ab381c01e148d17ca2ca6a64e7f75a84d7f5805b878efb46a6ac19d2',
-    noWorktree: '4b7e140475039da2977a206a49e334bad8d1202232e38983a3ae47f9df9f4f5f',
+    // WORK now uses Seedling intake. The ending offers the interview only with a configured adapter.
+    brainstorm: '1eb4ef8c4510d20632593d449d27fb27c53a14909838bbc4acfbcd0b34503981',
+    noWorktree: '461fcb58488269b6d944ee709f9726dbd3e200ccfb4bde5a9f244c4d89403ca1',
     dispatchClaude: '01fd1bf9175efe70627449638fa2e5c13f0802a74f71783cdfd8701d406ace6f',
     dispatchCodex: 'b976c107e98ff2d409b0d60091a7158a68e84eea9259994920bb3608df371401',
   });
@@ -293,5 +293,5 @@ test('built-in brainstorm without a backlog worktree retains its pre-pointer bas
   // EN-MW2WV8AY6IYA: the Sandbox section names the github_read MCP server's tools.
   // EN-MW2WV8NHSRBN: Claude writes the note with Write or Edit, and "No edits" says "No code edits".
   // EN-MW1GTT08VOEV intentionally replaces investigation-first guidance with adaptive intake.
-  assert.equal(digestBriefs(legacyRoleGuidance(await templateBriefs(t, true))).noWorktree, '8d97cec51f03dc70f46954cd98634579d9f23670f687f693e404a43ce6fe08be');
+  assert.equal(digestBriefs(legacyRoleGuidance(await templateBriefs(t, true))).noWorktree, '9dbe07339203102f8489e8d80d33d8e697fbc7500948c5154147d3da5076e14f');
 });

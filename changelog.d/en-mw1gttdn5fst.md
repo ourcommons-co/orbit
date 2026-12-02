@@ -1,0 +1,1 @@
+- After `orbit update`, start ideas and tasks from WORK → SEEDLING. It qualifies ready work for Orbit’s built-in backlog and saves drafts for other projects. For the compatibility interview, run `wt mint` with the project’s `commands.mint` and `commands.mintBrief`. Finished built-in task drafts can still use `orbit mint --from <draft>`.

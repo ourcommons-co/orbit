@@ -69,7 +69,7 @@ test("Mint routes researched, authorized drafts separately from interviews and e
   const mint = OPERATIONS[0];
   assert.equal(mint.example, 'orbit mint --from <draft>');
   for (const claim of [/authorized/, /target code read/, /evidence cited/, /done settled/,
-    /no open operator decision/, /Otherwise Ops MINT interview/, /headless: route/,
+    /no open operator decision/, /Otherwise WORK → SEEDLING/, /headless: route/,
     /Execution found work: backlog new in assigned PR/]) assert.match(mint.note, claim);
   assert.match(operatorHelp('mint'), /orbit mint --from <draft>/);
   assert.match(bin, /mint\) exec node "\$ORBIT_HOME\/ops\/mint_land\.mjs"/);
