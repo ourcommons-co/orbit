@@ -158,9 +158,12 @@ export function claudeOnlySeatProblem(model, rows = MODELS) {
 export const MODELS = Object.freeze([
   Object.freeze({ id: 'claude-opus-5-5[1m]', harness: 'claude', provider: null }),
   Object.freeze({ id: 'claude-fable-5-1[1m]', harness: 'claude', provider: null }),
+  // Claude Sonnet 5.5 at its 1M context, the id Claude Code accepts (`claude --model claude-sonnet-5-5[1m]`).
+  Object.freeze({ id: 'claude-sonnet-5-5[1m]', harness: 'claude', provider: null }),
   Object.freeze({ id: 'gpt-6.1-sol', harness: 'codex', provider: 'openai' }),
   // Codex's frontier model, on Codex's own account like gpt-6.1-sol.
   Object.freeze({ id: 'gpt-6-astra', harness: 'codex', provider: 'openai' }),
+  Object.freeze({ id: 'gpt-6.2-astra', harness: 'codex', provider: 'openai' }),
   Object.freeze({ id: 'deepseek-flash', harness: 'codex', provider: 'deepseek' }),
   Object.freeze({ id: 'deepseek-v4-pro', harness: 'codex', provider: 'deepseek' }),
   // The open-weight trial's candidate (CH-MVHREO6SD9QN): OpenRouter's slug, served to Codex through the machine's
@@ -177,6 +180,7 @@ export const MODELS = Object.freeze([
   Object.freeze({ id: 'gemini-4-hydrogen-low', harness: 'antigravity', provider: 'google' }),
   Object.freeze({ id: 'gemini-4-hydrogen-xhigh', harness: 'antigravity', provider: 'google' }),
   Object.freeze({ id: 'gemini-4-carbon-medium', harness: 'antigravity', provider: 'google' }),
+  Object.freeze({ id: 'gemini-4-carbon-high', harness: 'antigravity', provider: 'google' }),
   Object.freeze({ id: 'gemini-4-neon-high', harness: 'antigravity', provider: 'google' }),
   Object.freeze({ id: 'gemini-4-neon-xhigh', harness: 'antigravity', provider: 'google' }),
 ]);

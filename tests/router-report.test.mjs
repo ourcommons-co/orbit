@@ -8,7 +8,7 @@ import { cacheWrite, mainHead } from '../lib/router/report-cache.mjs';
 import { appendGateRecord, gateRecord, gateException } from '../lib/router/gates.mjs';
 import { recordGrant } from '../lib/router/grants.mjs';
 import { fixtureActivation, practicalFixture } from './helpers/practical-router.mjs';
-import { HARNESS_IDS } from '../chain/harnesses.mjs';
+import { HARNESS_IDS, MODELS } from '../chain/harnesses.mjs';
 import { POLICY_VERSION } from '../lib/router/profiles.mjs';
 import { writeActivation } from '../lib/router/activation.mjs';
 import { routerProject } from './helpers/router-site.mjs';
@@ -98,7 +98,7 @@ test('AC3 report CLI prints both grains, per-model metrics, null unknowns and ca
 
 test('AC4 no log prints no data, JSON launches null, every roster row and exit 0; usage errors exit 2', t => {
   const f = fixture(t), r = f.report('--fresh');
-  assert.equal(r.launches, null); assert.equal(r.problems, null); assert.equal(r.shadow, null); assert.equal(r.models.length, 14);
+  assert.equal(r.launches, null); assert.equal(r.problems, null); assert.equal(r.shadow, null); assert.equal(r.models.length, MODELS.length, 'one row per model row in chain/harnesses.mjs');
   assert.ok(r.models.every(m => m.launches === null && m.share === null && m.first_pass === null && m.cost_per_task === null));
   assert.match(f.cmd().stdout, /Launches: no data/);
   for (const args of [['--since', '-1'], ['--since', 'foo'], ['--since', '1.5'], ['--bad'], ['extra']]) assert.equal(f.cmd(...args).status, 2, args.join(' '));

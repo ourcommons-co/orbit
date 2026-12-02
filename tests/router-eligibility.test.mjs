@@ -15,6 +15,7 @@ import { launchEnd } from '../lib/router/launch-log.mjs';
 import { route } from '../lib/router/controller.mjs';
 import { CONSEQUENCES, DECLARED, admission, characterize, coversConsequence, handoutReasons } from '../lib/router/eligibility.mjs';
 import { OPUS, FABLE, SOL, ASTRA, LOW, task, request, qual, ctx, ledger, unreachable, scoring, codes, excludedCodes } from './helpers/router-fixture.mjs';
+import { MODELS } from '../chain/harnesses.mjs';
 
 test('T01: routing happens only after the handout checks; a recorded assignment is revalidated with no prediction', () => {
   const fresh = route(request(), ctx({ predictor: unreachable }));
@@ -225,7 +226,7 @@ test('T06: an empty eligible set, or unknown quota without an approved bound, st
   assert.equal(empty.outcome, 'refused');
   assert.deepEqual(codes(empty.reasons), ['no-eligible-candidate']);
   assert.equal(empty.choice, null);
-  assert.equal(empty.excluded.length, 14, 'every roster row is listed with its reasons');
+  assert.equal(empty.excluded.length, MODELS.length, 'every roster row is listed with its reasons');
   assert.ok(empty.excluded.every(x => x.reasons.length > 0));
 
   const unknown = route(request(), ctx({ availability: {}, predictor: unreachable }));

@@ -306,6 +306,14 @@ and billing evidence current when either changes. Repeat step
 Renewal still requires complete readiness. Activation does not extend the G1 or
 provider-bound evidence's own expiry.
 
+An activation freezes the profiles, trust and recovery ladders of the Orbit it was written with. Profiles added
+later reach a project only when step 5 runs again: after the `orbit update` that adds `sonnet-medium` and
+`sonnet-high` (Claude Sonnet 5.5, `claude-sonnet-5-5[1m]`), `astra-62-high` (Codex's `gpt-6.2-astra`), and
+`carbon-high` and `carbon-sub-high` (`gemini-4-carbon-high`), rerun the preview and `orbit router activate` with the
+same settings. The first three need nothing new beyond the Claude and Codex evidence; each Carbon high profile comes
+in with its Google provider's settings. None changes automatic selection ([ROUTER.md](ROUTER.md#preference-order-and-trust));
+until the renewal the record's own profiles apply, and `--profile carbon-high` is refused as not activated.
+
 ## 7. Roll back
 
 Stop new automatic decisions on this machine immediately by recording a later,
@@ -374,7 +382,7 @@ activation it has, without the Gemini profiles. To add it, on each machine that 
    dispatch. A value exported across a shell session is available to its other children too.
    [GitHub's token setup](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens).
 8. **Dispatch** a pinned turn, in a repository with yolo on:
-   `orbit dispatch <id> --headless --provider antigravity --profile hydrogen-low` (or `hydrogen-xhigh`, `carbon-medium`, `neon-high`, `neon-xhigh`, or their `-sub-` subscription profiles), or run an initiative drain with
+   `orbit dispatch <id> --headless --provider antigravity --profile hydrogen-low` (or `hydrogen-xhigh`, `carbon-medium`, `carbon-high`, `neon-high`, `neon-xhigh`, or their `-sub-` subscription profiles), or run an initiative drain with
    `orbit drain <EN-id> --provider antigravity --profile <id>` (each launch reserves the Google bound; paid-ceiling
    holds and `paid-bound` stops apply). The chooser's "Let Orbit decide", `orbit dispatch --headless --provider auto`
    and `orbit drain --provider auto` may also pick an activated Gemini profile under yolo;

@@ -201,7 +201,7 @@ test('antigravity harness row describes agy', () => {
   assert.deepEqual([...row.effort_values], ['low', 'medium', 'high', 'xhigh', 'max'], 'the native agy --effort values');
   for (const id of ['claude', 'codex', 'mirror']) assert.equal(HARNESSES[id].batch, true, `${id} has a BATCH unit`);
   // Every model enters by a pinned row: the pattern matches nothing, so a slug Google is retiring cannot slip in.
-  const slugs = ['gemini-4-hydrogen-low', 'gemini-4-hydrogen-xhigh', 'gemini-4-carbon-medium', 'gemini-4-neon-high', 'gemini-4-neon-xhigh'];
+  const slugs = ['gemini-4-hydrogen-low', 'gemini-4-hydrogen-xhigh', 'gemini-4-carbon-medium', 'gemini-4-carbon-high', 'gemini-4-neon-high', 'gemini-4-neon-xhigh'];
   assert.deepEqual(MODELS.filter(m => m.harness === 'antigravity').map(m => [m.id, m.provider]), slugs.map(id => [id, 'google']));
   for (const id of slugs) {
     assert.ok(acceptsModel('antigravity', id), id);
@@ -215,4 +215,19 @@ test('antigravity harness row describes agy', () => {
   // Run-log provider fields accept the id once the row exists.
   assert.equal(isHarness('antigravity'), true);
   assert.equal(metering('antigravity'), 'metered-dollars');
+});
+
+// EN-MX4KRPJM16HU: Claude Sonnet 5.5, Codex's gpt-6.2-astra and Gemini 4 Carbon at high effort each have a row on their
+// own harness, and every other harness refuses them. A neighbouring id with no row stays out.
+test('the sonnet 5.5, gpt-6.2-astra and carbon-high rows are accepted by their own harness only', () => {
+  const rows = { 'claude-sonnet-5-5[1m]': ['claude', null], 'gpt-6.2-astra': ['codex', 'openai'], 'gemini-4-carbon-high': ['antigravity', 'google'] };
+  for (const [id, [harnessId, provider]] of Object.entries(rows)) {
+    assert.deepEqual(modelRow(id), { id, harness: harnessId, provider }, id);
+    assert.equal(acceptsModel(harnessId, id), true, `${harnessId} takes ${id}`);
+    for (const other of HARNESS_IDS.filter(h => h !== harnessId)) assert.equal(acceptsModel(other, id), false, `${other} never takes ${id}`);
+  }
+  assert.equal(claudeOnlySeatProblem('claude-sonnet-5-5[1m]'), null, 'a Claude-only seat takes Sonnet');
+  assert.match(claudeOnlySeatProblem('gpt-6.2-astra'), /Codex model/);
+  assert.match(claudeOnlySeatProblem('gemini-4-carbon-high'), /Antigravity model/);
+  for (const id of ['gemini-4-carbon-low', 'gemini-4-carbon-xhigh']) assert.equal(acceptsModel('antigravity', id), false, `${id} has no row`);
 });

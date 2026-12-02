@@ -13,10 +13,13 @@
     "fable-low",
     "fable-medium",
     "opus-high",
+    "sonnet-medium",
+    "sonnet-high",
     "sol-low",
     "sol-medium",
     "sol-high",
     "astra-high",
+    "astra-62-high",
     "beam-low"
   ],
   "homes": {
@@ -96,6 +99,17 @@
       ],
       "astra-high": [
         "opus-high"
+      ],
+      "sonnet-medium": [
+        "opus-high",
+        "astra-high"
+      ],
+      "sonnet-high": [
+        "astra-high",
+        "opus-high"
+      ],
+      "astra-62-high": [
+        "opus-high"
       ]
     },
     "authority": "operator-exception"
@@ -113,6 +127,16 @@
         "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
       },
       {
+        "harness": "claude",
+        "model": "claude-sonnet-5-5[1m]",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "claude",
+        "model": "claude-sonnet-5-5[1m]",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
         "harness": "codex",
         "model": "gpt-6.1-sol",
         "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
@@ -125,6 +149,11 @@
       {
         "harness": "codex",
         "model": "gpt-6-astra",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.2-astra",
         "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
       }
     ],
@@ -214,6 +243,34 @@
         "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
       },
       {
+        "harness": "claude",
+        "model": "claude-sonnet-5-5[1m]",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "claude",
+        "model": "claude-sonnet-5-5[1m]",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
         "harness": "codex",
         "model": "gpt-6.1-sol",
         "roles": [
@@ -258,6 +315,20 @@
       {
         "harness": "codex",
         "model": "gpt-6-astra",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.2-astra",
         "roles": [
           "implement",
           "review",
@@ -455,6 +526,64 @@
         "expires_at": "2026-12-03T00:00:00.000Z"
       },
       {
+        "id": "activation-sonnet-medium",
+        "harness": "claude",
+        "model": "claude-sonnet-5-5[1m]",
+        "effort": "medium",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-sonnet-high",
+        "harness": "claude",
+        "model": "claude-sonnet-5-5[1m]",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
         "id": "activation-sol-low",
         "harness": "codex",
         "model": "gpt-6.1-sol",
@@ -571,6 +700,35 @@
         "expires_at": "2026-12-03T00:00:00.000Z"
       },
       {
+        "id": "activation-astra-62-high",
+        "harness": "codex",
+        "model": "gpt-6.2-astra",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
         "id": "activation-beam-low",
         "harness": "mirror",
         "model": "Beam-1.0-501B-A23B",
@@ -632,6 +790,38 @@
         "authority": "operator:docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
       },
       {
+        "harness": "claude",
+        "model": "claude-sonnet-5-5[1m]",
+        "effort": "medium",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "valid_until": "2026-12-03T00:00:00.000Z",
+        "authority": "operator:docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "claude",
+        "model": "claude-sonnet-5-5[1m]",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "valid_until": "2026-12-03T00:00:00.000Z",
+        "authority": "operator:docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
         "harness": "codex",
         "model": "gpt-6.1-sol",
         "effort": "medium",
@@ -666,6 +856,22 @@
       {
         "harness": "codex",
         "model": "gpt-6-astra",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "high",
+        "valid_until": "2026-12-03T00:00:00.000Z",
+        "authority": "operator:docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "codex",
+        "model": "gpt-6.2-astra",
         "effort": "high",
         "roles": [
           "implement",

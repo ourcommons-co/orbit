@@ -578,7 +578,7 @@ test('R4: an activation that names Google trusts neon-sub-xhigh and neon-xhigh f
   const consequence = id => grants.qualifications.find(q => q.id === `activation-${id}`).consequence;
   assert.deepEqual(PROFILES.filter(p => p.harness === 'antigravity' && consequence(p.id) === 'high').map(p => p.id).sort(), ['neon-sub-xhigh', 'neon-xhigh']);
   assert.deepEqual(PROFILES.filter(p => consequence(p.id) === 'high').map(p => p.id).sort(),
-    ['astra-high', 'fable-medium', 'neon-sub-xhigh', 'neon-xhigh', 'opus-high', 'sol-high', 'sol-medium']);
+    ['astra-62-high', 'astra-high', 'fable-medium', 'neon-sub-xhigh', 'neon-xhigh', 'opus-high', 'sol-high', 'sol-medium', 'sonnet-high', 'sonnet-medium']);
   // One harness and model on two providers: one incumbent and one fallback row covers both profiles.
   assert.deepEqual(grants.incumbents.filter(i => i.harness === 'antigravity'), [{ ...neon, reference: preview.record.reference }]);
   assert.deepEqual(grants.fallbacks.filter(f => f.harness === 'antigravity').map(f => [f.model, f.effort, f.consequence, f.roles]),
@@ -605,6 +605,57 @@ test('R4: an activation that names Google trusts neon-sub-xhigh and neon-xhigh f
   const api = activationPreview(main, { env, now, gates, builds: record.builds, settings });
   assert.deepEqual(api.record.grants.qualifications.filter(q => q.harness === 'antigravity' && q.consequence === 'high').map(q => q.id), ['activation-neon-xhigh']);
   assert.deepEqual(api.record.recovery.mapping['sol-high'], ['opus-high', 'astra-high'], 'neon-sub-xhigh is not activated, so no ladder names it');
+});
+
+// EN-MX4KRPJM16HU: the activation preview holds the Sonnet and gpt-6.2-astra profiles in every activation, as it holds
+// the other Claude and Codex ones, and the two Carbon high profiles only with their own Google provider named. The
+// Sonnet and astra-62 profiles are trusted with high-consequence work; Carbon at high is not.
+test('activation preview holds sonnet-medium, sonnet-high and astra-62-high always, and carbon-high and carbon-sub-high only with their provider', t => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'router-added-profiles-')));
+  const main = makeProject({ patch: c => ({ ...c, router: { mode: 'automatic', policy: POLICY_VERSION } }) });
+  t.after(() => { rmSync(base, { recursive: true, force: true }); rmSync(main, { recursive: true, force: true }); });
+  const home = join(base, 'operator');
+  mkdirSync(home);
+  const now = Date.parse('2026-12-01T00:00:00.000Z');
+  const { env, homes, record, settings, gates } = fixtureActivation(main, home, { google: true, publish: false, now });
+  const sub = prepareGoogleSubHome({ env, home: join(home, 'google-sub') }).home;
+  const subRecord = { 'antigravity-sub-profile': { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' } };
+  const preview = over => activationPreview(main, { env, now, gates, builds: record.builds, settings: { ...settings, ...over } });
+  const added = ['sonnet-medium', 'sonnet-high', 'astra-62-high', 'carbon-sub-high', 'carbon-high'];
+  const held = p => added.filter(id => p.record.profiles.includes(id));
+
+  const both = preview({ homes: { ...homes, 'google-sub': sub }, verification: { ...settings.verification, ...subRecord } });
+  assert.equal(both.ready, true, both.blockers.join('; '));
+  assert.deepEqual(held(both), added);
+  const q = id => both.record.grants.qualifications.find(x => x.id === `activation-${id}`);
+  assert.deepEqual(Object.fromEntries(added.map(id => [id, [q(id).model, q(id).effort, q(id).consequence, q(id).roles.length]])), {
+    'sonnet-medium': ['claude-sonnet-5-5[1m]', 'medium', 'high', 6],
+    'sonnet-high': ['claude-sonnet-5-5[1m]', 'high', 'high', 6],
+    'astra-62-high': ['gpt-6.2-astra', 'high', 'high', 6],
+    'carbon-sub-high': ['gemini-4-carbon-high', 'high', 'low', 1],
+    'carbon-high': ['gemini-4-carbon-high', 'high', 'low', 1],
+  });
+  assert.deepEqual(both.record.grants.fallbacks.filter(f => ['claude-sonnet-5-5[1m]', 'gpt-6.2-astra'].includes(f.model)).map(f => [f.model, f.effort]),
+    [['claude-sonnet-5-5[1m]', 'medium'], ['claude-sonnet-5-5[1m]', 'high'], ['gpt-6.2-astra', 'high']]);
+  assert.deepEqual(both.record.recovery.mapping['sonnet-high'], ['neon-sub-xhigh', 'astra-high', 'opus-high']);
+  assert.deepEqual(both.record.recovery.mapping['carbon-sub-high'], ['opus-high', 'astra-high']);
+
+  // Only the API-key provider named: carbon-high is in, carbon-sub-high is not, and no ladder names a Gemini successor it lacks.
+  const api = preview({});
+  assert.deepEqual(held(api), ['sonnet-medium', 'sonnet-high', 'astra-62-high', 'carbon-high']);
+  assert.deepEqual(api.record.recovery.mapping['sonnet-high'], ['astra-high', 'opus-high']);
+
+  // Google left out: the Claude and Codex profiles stay and neither Carbon high profile is activated.
+  const plain = preview({ homes: { openai: homes.openai, deepseek: homes.deepseek }, bounds: { deepseek: settings.bounds.deepseek, reflection: settings.bounds.reflection },
+    verification: Object.fromEntries(Object.entries(settings.verification).filter(([name]) => name !== 'antigravity-profile')) });
+  assert.equal(plain.ready, true, plain.blockers.join('; '));
+  assert.deepEqual(held(plain), ['sonnet-medium', 'sonnet-high', 'astra-62-high']);
+
+  // Named but not ready: a google-sub home without its settings blocks carbon-sub-high by name, and the preview refuses.
+  const bare = join(home, 'bare-sub'); mkdirSync(bare);
+  const broken = preview({ homes: { ...homes, 'google-sub': bare }, verification: { ...settings.verification, ...subRecord } });
+  assert.equal(broken.ready, false);
+  assert.ok(broken.blockers.some(b => /^carbon-sub-high: Antigravity subscription worker settings missing/.test(b)), broken.blockers.join('; '));
 });
 
 // NF-MWWRKC0OCHUR: Google is the one optional part of an activation. Naming homes.google or bounds.google opts the
