@@ -129,6 +129,36 @@ documentation change. Adopter-supplied commands and manual provider launches can
 | Claude-only roles | The BATCH and program supervisors, the program boundary session and `program ask` | Not available: asking an ended Codex unit returns `unavailable` | codex-cli 0.163.0 |
 | UI design tools ([UI-DESIGN.md](UI-DESIGN.md)) | Refero from the `refero@refero` plugin or the claude.ai synced plugin, signed in with `/mcp` or `claude mcp login refero`; Claude Design through the built-in `/design` and `/design-sync` skills in an attended session (2.1.265 or later), exports into the handoff folder | Refero from the `refero@refero` Codex plugin, signed in with `codex mcp login refero`; no Claude Design surface: it records and builds from an export placed in the handoff folder. `orbit ui-design preflight --provider codex` | Claude Code 2.1.310, codex-cli 0.163.0, 2026-10-26 |
 
+## Reading exact native session evidence
+
+Call `readNativeSessionEvidence` from `lib/session-native-evidence.mjs` with a provider, its native
+ID, the absolute path of the selected store, and the absolute `cwd` recorded for the workspace.
+A caller in the main checkout can pass a linked worktree's path. Supply the store used by the launch,
+including the worker home when a provider has multiple homes.
+
+```js
+const result = await readNativeSessionEvidence({ provider: 'codex', nativeId: threadId, store: workerHome, cwd: worktree });
+```
+
+| Provider | Store and additional inputs | Evidence and lineage |
+|---|---|---|
+| Claude | Claude configuration home. For a child, pass its agent ID as `nativeId` and its parent's UUID as `parentId`. | Searches the home's project folders for a unique UUID transcript or `<parentId>/subagents/agent-<nativeId>.jsonl`. User or assistant records must confirm the session and cwd. A child record must also name the agent. The parent transcript identifies a root. |
+| Codex | One Codex home, primary or worker. | A unique matching rollout under `sessions/` must start with `session_meta` naming the exact thread and cwd. A parent thread ID or subagent source identifies a child. Both parent fields must agree when present. A CLI, exec or VS Code source identifies a root. Other sources leave lineage unknown. |
+| Mirror | Path of the native CLI database, typically `~/.mirror/cli.db`. Supply `recordFile` (the Orbit launch record) and `hostedProvider` (`reflection` or `openrouter`). | Checks the launch's harness, host, conversation, worktree and model against the selected scope. The native conversation's message rows must agree on the launch cwd and model. The CLI store supplies no qualified parent link. |
+| Antigravity | Selected worker home. Supply `runDir`, the headless dispatch directory containing `run.json` and `events.jsonl`. | Verifies the launch provider, worktree and routed worker home, then reads the stream's conversation ID. A populated run session and the stream's reported IDs and init cwd must agree. The stream can verify identity while the run session is still pending. Lineage is unknown. |
+
+On success, `ok: true` comes with `provider`, `nativeId`, the canonical `store` path, `cwd`, the
+`sources` paths, `lineage` (`root`, `child` or `unknown`) and `parentId` (null when unavailable).
+Mirror also returns `hostedProvider`. Keep the provider and store with the native ID, and the parent
+UUID with a Claude agent ID. These records can identify a conversation after it exits.
+
+An unresolved result has the shape `{ ok: false, reason }`. An unsupported provider, invalid ID or
+incomplete scope yields `unsupported-provider`, `invalid-id` or `invalid-scope`. Missing records or
+identity fields that have yet to arrive can yield `missing-evidence`. Unreadable or malformed files
+yield `unreadable-evidence` or `malformed-evidence`. Conflicting metadata yields `record-mismatch`,
+a source outside the selected store yields `scope-mismatch`, and multiple candidate records yield
+`ambiguous-evidence`. For activity and newest-copy lookup, use `orbit chain transcript`.
+
 ## Which guards cover a session
 
 [AGENTS.md](../AGENTS.md#what-stops-a-mistake) lists each guard and whether it covers a Codex session. They come in

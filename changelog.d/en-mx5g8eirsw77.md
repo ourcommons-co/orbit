@@ -1,0 +1,1 @@
+- After `orbit update`, callers can opt in to the read-only `readNativeSessionEvidence` module to verify a Claude, Codex, Mirror or Antigravity conversation in its selected store and workspace.

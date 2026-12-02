@@ -3018,6 +3018,8 @@ status titles (`AGENT_LABEL`), for example `🟠 ⏳ 💡 Levy reminders by SMS`
 | type | Filter recent seedlings by substring. |
 | Enter | Resume the highlighted idea, start New seedling, or, when nothing matches the typed text, start a new seedling with that text as its topic. |
 | `ctrl-o` | Open the highlighted idea note in the system viewer, keeping the picker open. New seedling has no file and says so in the bar. A chord, not a bare letter: the picker filters on what you type. |
+| `ctrl-r` | Review the highlighted parent's split proposal ("Review a Seedling split" below). |
+| `ctrl-l` | Launch the highlighted parent's approved split, or show its children again ("Launch an approved split" below). |
 | Esc | Cancel. |
 
 **Resume a seedling.** Recent notes show whether Enter resumes a conversation or continues from the note.
@@ -3282,7 +3284,79 @@ The agent reuses known answers and asks one consequential missing question at a 
 can inform clarification. Before substantive research it displays the corpus, domains and question that guide
 the lookups; brief progress does not ask permission for every read. Deep research becomes a bounded RS task,
 with sources and a stopping condition. Split proposals name the matters assigned to each session and require
-explicit approval, renewed for further subdivision. This change launches no children.
+explicit approval, renewed for further subdivision.
+
+**Review a Seedling split.** In Ops → Seedling, highlight the saved root parent and press **Ctrl-R**.
+You can do this while the parent tab is open. Scroll through the host's review to see the project,
+parent ID and note, proposal ID and revision, full checkout SHA, shared decisions and exact concurrent
+count. Each child has a stable ID, display name, provider, scope, exclusions and expected output.
+Two children can share a display name. **Ctrl-Y** approves every listed assignment together. The host
+returns a **split proposal receipt** for the displayed snapshot. Capacity and tab opening belong to
+admission. Review alone reserves zero slots and opens zero tabs.
+
+**Esc** cancels a pending review. **Ctrl-D** declines the roster, including when you want to decline
+only one member. EOF leaves the pending version without approval. Have the parent stage a higher
+revision and review it to try again. On an approved version, reopening shows the original receipt.
+Esc returns and Ctrl-D revokes unused approval. Enter in the recent Seedlings picker continues the
+ordinary unsplit session. To keep working in one session, use Enter and skip split review.
+
+The parent stages one fenced `seedling-split` JSON object in its ordinary idea note. It supplies
+`project` (absolute main checkout), `proposal` (stable ID), positive integer `revision`, `checkout`
+(full commit SHA), `decisions` (verbatim single-line strings), `concurrency` (the roster size), and
+`children`. Each child supplies `id`, `name`, `provider` (`claude` or `codex`), `scope`, `exclude`
+and `output`. Use single-line text, unique child IDs and at most 64 KiB of proposal JSON. Parent and
+child IDs in the review identify the participants independently of their names or provider sessions.
+Ops assigns a root ID on the first review, including for an older note without launch metadata.
+It stores the version history in the main checkout's `.orbit/seedling-splits/` outside the session
+write roots. An approval written in a note or transcript carries no authority.
+
+An edit made while review is open leaves the displayed snapshot intact. For changed decisions,
+scope, provider, checkout or roster, keep the proposal ID and raise the revision. Presenting the
+higher revision in Ops supersedes unused prior approval immediately, even if you cancel the new
+review. A concurrent confirmation of the old review then fails. Send a child's proposed subdivision
+back to the root parent, who can stage additional siblings for fresh review.
+
+**Launch an approved split.** Highlight the approved root parent and press **Ctrl-L**. It is off until the
+project sets `brainstorm.splitMaxChildren` above zero ([CONFIG.md](CONFIG.md)); with `0`, the default, Ctrl-L
+says so and starts nothing. Admission (`ops/seedling_split_launch.mjs`) takes the project's launch lock, then
+the parent's review lock, and starts the roster only if every check passes for the whole of it: the current
+approved receipt (a revoked, superseded or forged one is stale), each child's provider on `PATH`, the pinned
+commit, a private result folder, free slots, and fresh machine and provider headroom. Slots count every
+parent's reserved, starting, opened and unknown children. When any check fails it prints the reason, reserves
+nothing and starts zero children; fix the cause and press Ctrl-L again for the same receipt. A smaller roster,
+another provider or a changed assignment needs a new revision and review.
+
+Each child then opens in its own Ghostty tab, through the same command builder as an ordinary seedling. It
+runs in a detached checkout pinned at the approved commit (`seedling-split-<parent>-<sha>` in the worktrees
+folder, locked `ops seedling split snapshot`, so a shared-space refresh or `wt clean` leaves it alone) and writes
+only `result.md` in its own private folder under `~/.local/state/orbit/seedling-children/`, never the ideas
+folder, a sibling's folder or the checkout. Every folder on that path is created by the host; a link there holds
+the split. A child gets no backlog worktree, landing step, Socrates server, adapter brief or way to reach the
+operator. Its frozen brief carries its assignment and the shared decisions, and asks it to start its result
+with `Status: complete`, `partial` or `declined`. Claude keeps its sandbox, subagents without worktrees and a
+host-assigned session ID. Codex keeps its permission profile, its policy check before the tab opens and no
+sub-agents. A Codex session ID is only what its notifier reports, so the report shows `unverified` without one.
+The checkout is removed once the last child exits or is released.
+
+The report after each launch shows the approved against the actual counts: `requested`, `approved`, `reserved`
+(slots held), `started` (tabs created), `waiting`, `unknown`, `returned`, `missing`, `declined`, `failed`,
+`withdrawn` and `released`. It also shows the project's held slots, and one line per child with its tab,
+session, launch ID and result file. Run `node ops/seedling_split_launch.mjs status <main> <note>` for the same
+report without launching.
+
+**Safe recovery.** Before it opens a tab, the host records the child as `starting` under a fresh launch ID.
+Pressing Ctrl-L again never starts a child that already has an attempt. If Ops dies before or after the tab
+is created, the report shows that child as `unknown`, saying whether a tab was created. The child keeps its
+slot. A process whose command line carries that exact launch ID reattaches it as `opened`; a topic, name or
+thread does not. A child whose tab closes without its exit step stays `opened`, with `no live session seen`.
+Once the tab is gone, free an unknown or abandoned slot with
+`node ops/seedling_split_launch.mjs release <main> <note> <child>`, which refuses while the session is live. A
+provider that disappears or a failed Codex policy check marks that child `failed` before any tab opens and frees
+its slot; its siblings carry on. Exit with no `Status:` line in the result reads `missing` (or `failed` on a
+nonzero exit). `rename <main> <note> <child> <alias>` changes the shown name only; the approved name, launch and
+result stay bound. `resume` always refuses: an ambiguous attempt is never reopened, a Codex resume's policy
+cannot be checked, and a new attempt needs a fresh parent review. To disable split launches, set
+`brainstorm.splitMaxChildren` back to `0`; running children are left to finish.
 
 **Intent coverage.** The agent maintains a fenced `seedling-intake` JSON record under Idea, alongside the
 existing prose. There is no second spec document. The eight sections and Project, Provider, Session, Launch

@@ -2,7 +2,7 @@
 id: EN-MX5F7YKAI9AZ
 title: Record operator approval for an exact Seedling split proposal
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -15,18 +15,21 @@ created: 2026-12-02
 origin: { by: agent, via: drain, drain: en-mx5em9pgiuc7 }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: Through the real host review entry from the Seedling picker, show project and parent, version, immutable decisions, pinned checkout, each child ID/name/provider, scope and exclusions, expected output and exact concurrency. Only explicit confirmation in the host Ops view records the displayed snapshot and its receipt. Two equal names have distinct IDs. Reopening or double confirmation of one version returns its original receipt.
     check:
       command: test -f tests/seedling-split-review.test.mjs && grep -q 'the host reviews an exact roster' tests/seedling-split-review.test.mjs && node --test tests/seedling-split-review.test.mjs
       expected_exit: 0
   - id: AC2
+    done: true
     covers: behaviour-test
     text: Read the draft only as validated inert data. Missing fields, duplicate IDs, changed count/scope, stale receipt, cancellation/EOF, partial decline, terminal control text, child-authored approval and yolo must yield no usable approval for a new set. A new revision revokes unused old authority. A child subdivision goes to the root for a fresh review. No tab is opened by this slice.
     check:
       command: test -f tests/seedling-split-review.test.mjs && grep -q 'a changed or forged review admits nothing' tests/seedling-split-review.test.mjs && node --test tests/seedling-split-review.test.mjs
       expected_exit: 0
   - id: AC3
+    done: true
     covers: docs-updated
     text: Document the operator review, cancellation and revision rules in docs/OPS-MENU.md. Describe the split proposal receipt and how to keep using an unsplit Seedling. Add the adopter changelog fragment with opt-out.
     check:
@@ -69,6 +72,7 @@ spec:
     writes:
       - ops/seedling_split_review.mjs
       - tests/seedling-split-review.test.mjs
+      - tests/templates.test.mjs
       - ops/agents.zsh
       - ops/brainstorm_brief.mjs
       - lib/seedling-intake.mjs
@@ -86,6 +90,7 @@ spec:
 unblock:
   kind: build
   effort: hard
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a23450-541c-74a1-8243-3e445a607880, usage: { input: 92014, cache_read: 2631168, output: 17931 }, context_pct: 46.8 }
 ---
 
 Add the operator-side review that turns a staged Seedling split into a versioned host receipt. Today the parent brief presents matters and stops. This slice ends at a durable approval or refusal. Opening tabs belongs to the next slice.
@@ -103,3 +108,7 @@ Drive the actual Ops review action with the existing picker fixture pattern in t
 Operator decision (2026-11-04): Session splitting must be proposed for explicit approval, with the matters assigned to each proposed session shown first. Prefer running the approved sessions concurrently. Prevent recursive uncontrolled spawning; further subdivision must remain under a manual check rather than inheriting blanket approval from the first split. The operator used two or three sessions as an example, not a fixed concurrency cap.
 
 Operator decision (2026-11-04): Accept the proposed adaptive Seedling stages and agent-maintained intent coverage, visible host progress through verified merge with safe background handoff, and a flat set of explicitly approved concurrent child sessions whose further splits require fresh approval. Finalize this note and mint the work now; no further operator input is needed for the scoped implementation and bounded investigation tasks.
+
+## Agent decisions
+
+Agent decision (2026-12-02, yolo): Use Ctrl-R on a saved root note and store its immutable revisions in a locked host ledger in the main checkout. Why: the picker already identifies the parent and the host can bind confirmation to the displayed snapshot across concurrent reviews. Alternatives: confirm in the provider conversation (rejected: a transcript cannot authenticate host input); insert a review prompt on every resume (rejected: it interrupts ordinary unsplit Seedlings).

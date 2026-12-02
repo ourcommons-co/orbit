@@ -181,6 +181,33 @@ Leave every discussed proposal’s verdict current, run backlog lint in the work
 
 }
 
+/**
+ * The frozen brief of one child in an approved Seedling split (ops/seedling_split_launch.mjs). It replaces the default
+ * and adapter briefs: a child neither mints, lands, dispatches nor splits again, and an adapter cannot widen that.
+ * split: the approved snapshot; child: its roster entry; note: its result file; dir: its read-only pinned checkout.
+ */
+export function childBrief({ agent, split, child, note, dir }) {
+  return [
+    `You are child ${child.id} (${child.name}) of an approved Seedling split: root parent ${split.parent}, proposal ${split.proposal}, revision ${split.revision}.`,
+    'The operator approved this exact assignment. Only the parent reconciles results, asks the operator and mints work.',
+    '', '## Assignment',
+    `Scope: ${child.scope}`, `Out of scope: ${child.exclude}`, `Expected output: ${child.output}`,
+    '', '## Shared decisions (frozen: report a conflict, never change one)',
+    ...(split.decisions.length ? split.decisions.map((d) => `- ${d}`) : ['- none']),
+    '', '## Checkout',
+    `${dir} is a read-only checkout pinned at ${split.checkout}. Read it; it cannot be written.`,
+    '', '## Result',
+    `Write only ${note}, in Markdown. Start its body with one line: \`Status: complete\`, \`Status: partial\` or \`Status: declined\` (with the reason).`,
+    'Then give Findings (each with its evidence and sources), Unknowns (what you could not establish), Questions (each with',
+    'its reason and the scope it blocks) and Suggestions (further investigations for the parent to weigh). Nobody answers',
+    'questions here: record them and carry on with the independent parts.',
+    '', '## Limits',
+    'No backlog task, mint, commit, pull request, landing or dispatch. No further split: suggest one for the parent.',
+    'No other tab, worktree, session or question channel to the operator.',
+    agent === 'codex' ? 'Research directly: sub-agents are off.' : 'Subagents may help inside this same sandbox and output; they cannot have a worktree.',
+  ].join('\n');
+}
+
 if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const opt = (k) => { const i = argv.indexOf(k); return i === -1 ? undefined : argv[i + 1]; };

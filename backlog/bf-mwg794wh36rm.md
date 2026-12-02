@@ -2,7 +2,7 @@
 id: BF-MWG794WH36RM
 title: "Make shared harness cache reuse verification independent of host scheduling"
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-11-14
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "A controlled regression reproduces the shared harness requests reuse one collection and isolate repository observations failure, fails on the parent and passes after the cause is fixed. Preserve cache reuse and cross-repository isolation assertions; distinguish cache expiry from wrong ownership before changing behavior."
     check:
@@ -25,6 +26,7 @@ acceptance_criteria:
       command: npm test
       expected_exit: 0
   - id: AC3
+    done: true
     covers: regression-test
     text: "An expired cache or failed collection must refresh or report unavailable explicitly, never reuse stale ownership as fresh. A named failure case covers this alongside successful reuse."
     check:
@@ -45,6 +47,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a23489-7f9f-7423-9c0d-d77a8782b58c, usage: { input: 72532, cache_read: 2361344, output: 8718 }, context_pct: 35.4 }
 ---
 
 ## Review note (2026-11-27, checked at 8d7d78b2)
@@ -82,3 +85,15 @@ Reproduce with `node --test --test-name-pattern='shared harness requests' tests/
 
 - Keep the smallest controlled failing interleaving as a named regression beside the affected test. Record its failure against the parent runtime before fixing.
 - Add the explicit failure case in AC3; verify that diagnostics and teardown survive an absent publication or failed source.
+
+## Investigation
+
+Hypothesis (parent 88d0e597): the assertion at tests/backlog-state.test.mjs:538 assumes two clients share a sample. The observer starts the two-second reuse window when collection finishes (ops/backlog_observer.mjs:139,299). An expired request should advance observedAt and the collection count by one while keeping the same repository's ownership. An extra collection with the original timestamp or ownership from the other repository would refute this explanation.
+
+On that parent, `node --test --test-name-pattern='shared harness requests' tests/backlog-state.test.mjs` passed as written. Polling until the first reply's two-second window had elapsed before starting the second client made the same command exit 1 at the original collection-count assertion: `2 !== 1`. The two observedAt values were 2,216 ms apart and both observations named the same worktree. This confirms a legitimate refresh.
+
+The reuse case holds the observer clock fixed across clients, including the request for the other repository. The two expiry cases use the real clock and wait from receipt, because observedAt precedes completion of collection. A failed refresh after removing the process fixture returned unavailable, the missing source path, and the original observations and timestamp. All three named cases pass. A sibling search found the ten-second discovery count in the same test, now covered by the controlled reuse case.
+
+A diagnostic run suppressed just the unavailable reply on the observer socket. The test failed with `missing failed harness collection reply`, and both the fixture observer PID and its temporary home were gone after teardown.
+
+Agent decision (2026-12-02, yolo): keep this fix in the tests and task record. Why: the observer refreshed on expiry and labelled the retained sample unavailable on failure. Alternatives: extend the cache lifetime (rejected: changes monitoring freshness and leaves the scheduling race); change the observer's error response (rejected: the existing reply identifies the failure and preserves provenance).
