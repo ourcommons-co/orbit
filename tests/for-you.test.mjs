@@ -174,6 +174,34 @@ test('publication includes bounded attention panes and source availability in th
   assert.equal(readFileSync(join(cache, 'unavailable.__backlog__'), 'utf8'), '', 'recovery clears the stale message');
 });
 
+test('a cold cache shows the loading spinner; a failed or expired local source says so (orbit#172)', t => {
+  const cache = temp(t), f = fixture();
+  const pane = key => spawnExited('sh', [join(ROOT, 'ops/ops_view.sh'), 'pane', cache, key], {
+    encoding: 'utf8', env: hermeticEnv({ NO_COLOR: '1', OPS_NOW_MS: String(NOW) }) });
+  // Before the first local collection ends there is no agents source at all: nothing has failed yet.
+  const { agents, ...cold } = f;
+  const missing = aggregate(cold);
+  assert.equal(missing.freshness.agents.reason, 'missing');
+  attention.publish(cache, missing);
+  for (const key of ['__backlog__', '__worktrees__']) {
+    assert.equal(readFileSync(join(cache, `unavailable.${key}`), 'utf8'), '', key);
+    const r = pane(key); assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /building the (BACKLOG|WORKTREES) preview/);
+    assert.doesNotMatch(r.stdout, /snapshot unavailable/);
+  }
+  const message = 'Local snapshot unavailable; waiting for a local refresh.\n';
+  for (const [reason, snapshot] of [
+    ['failed', aggregate({ ...f, agents: { capturedAt: NOW, available: false, data: null } })],
+    ['expired', aggregate(f, NOW + attention.MAX_AGE + 1)]]) {
+    assert.equal(snapshot.freshness.agents.reason, reason);
+    attention.publish(cache, snapshot);
+    for (const key of ['__backlog__', '__worktrees__']) {
+      assert.equal(readFileSync(join(cache, `unavailable.${key}`), 'utf8'), message, `${reason} ${key}`);
+      assert.equal(pane(key).stdout, message, `${reason} ${key}`);
+    }
+  }
+});
+
 test('terminal mapping joins live shell birth and session, rejects stale shell records and closed terminals', () => {
   const a = agent(), live = { agents: [a], processes: [{ pid: 101, ppid: 90, started: 100 }, { pid: 90, ppid: 1, started: 80 }] };
   const tabs = [{ terminalId: 'right', tabIndex: 9, tabCount: 10 }];
@@ -527,6 +555,20 @@ _ops_worktrees_put "$CACHE"`, { CACHE: cache });
     assert.equal(readFileSync(join(cache, 'published'), 'utf8').trim(), expected);
     assert.equal(existsSync(join(cache, '.worktrees.row.tmp')), false);
   }
+});
+
+test('unreadable lanes are named up to a bound, then counted (orbit#172)', async () => {
+  const { lanesUnavailable, lanesRow, lanesText } = await import('../ops/lane_status.mjs');
+  const unknown = n => Array.from({ length: n }, (_, i) => ({ task: `T-AAAAAAAAAAA${i}`, verdict: 'unknown', needs_operator: true, reason: 'run.json is missing' }));
+  const five = lanesUnavailable(unknown(5));
+  assert.equal(five.split('; ').length, 5);
+  assert.doesNotMatch(five, /more/);
+  const many = lanesUnavailable(unknown(230));
+  assert.equal(many, `${five}; +225 more`);
+  assert.equal(lanesUnavailable({ rows: unknown(6) }), `${five}; +1 more`);
+  assert.equal(lanesRow(unknown(230)), `needs\tlanes: unavailable · ${many}`);
+  assert.equal(lanesText(unknown(230)), `lanes: unavailable · ${many}`);
+  assert.equal(lanesUnavailable({ unavailable: many, rows: unknown(230) }), many, 'a collected summary is not bounded twice');
 });
 
 test('FOR YOU counts failed lanes', async t => {

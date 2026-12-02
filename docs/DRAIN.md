@@ -594,7 +594,17 @@ records the launchers already leave, the moment it is asked:
 | `failed` | a non-zero exit code or a signal; Mirror's `failed` or `interrupted` turn, with its failure passed through; a drain launch that was `refused` or `not-launched` | `exit.json`, `attempts.jsonl`, `<state>/dispatch-tab/<launch>.json` |
 | `unlanded` | exit 0, but the worktree holds uncommitted or unpushed work and no pull request is known | the exit record, and the worktree facts the caller supplies |
 | `ended` | exit 0 otherwise: a pushed, clean branch, or a pull request named by `final.json` or the caller's open-PR cache | the same |
-| `unknown` | a record cannot be read: a torn line in `attempts.jsonl`, an unreadable `run.json` or `exit.json`, a run folder that vanished during the read, a worktree whose state was not supplied. It carries the reason, and is never `ended` | whichever record failed |
+| `unknown` | a record cannot be read: a torn line in `attempts.jsonl`, an unreadable `run.json` or `exit.json`, a run folder that vanished during the read, a worktree whose state was not supplied, a worktree that is gone with nothing proving its branch landed. It carries the reason, and is never `ended` | whichever record failed |
+
+The shared reader (`readLanes`, `ops/lane_status.mjs`) supplies the facts outside the state folder. The backlog rows are
+every task as the base holds it, closed ones too: with the built-in backlog, the task files on `origin/<base>`; with a
+project's own backlog CLI, its `list --json` rows (which win for a task both name) joined with the `id` and `status`
+front matter of every Markdown file under `backlog.dir` on `origin/<base>`, archive folders included, since a project's
+`list` may answer open rows only. A worktree a record names that Git no longer lists and whose folder is gone (CLEAN UP
+removed it) is supplied as gone, and as landed only on proof: the task reads DONE on the base, or a branch is still
+held for the run, locally or on `origin`, and every such branch is merged into `origin/<base>` (the branch the record
+names, else the branches naming its task id). An exit 0 in a gone, landed worktree is `ended`; gone with no proof stays
+`unknown` and needs the operator. A summary of unreadable lanes names the first five and counts the rest (`+N more`).
 
 It reads five sources under `<state>`: headless runs (`dispatch/<run>/`: `run.json`, `exit.json`, `final.md`,
 `final.json`), every drain's `attempts.jsonl`, and the exit record an interactive dispatch leaves

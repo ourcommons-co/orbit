@@ -504,3 +504,85 @@ test('lane collection clears only DONE on the committed base, without a network 
   assert.match(lanes[0].cleared, /DONE on the base/);
   assert.equal(digest(f.root), before);
 });
+
+// A project with its own backlog CLI: `list --json` answers open rows only, closed tasks sit in the folder's archive
+// on the base, and CLEAN UP has removed the worktrees of old runs (orbit#172).
+function customLanes(t, open = []) {
+  const f = fixture(t), state = join(f.root, 'lane-state');
+  f.git('switch', '-q', 'staging');
+  writeFileSync(join(f.repo, 'scripts/backlog.sh'), `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify({ ok: true, data: open })}'\n`, { mode: 0o755 });
+  const base = (file, id, status) => {
+    mkdirSync(dirname(join(f.repo, 'docs/backlog', file)), { recursive: true });
+    writeFileSync(join(f.repo, 'docs/backlog', file), `---\nid: ${id}\ntitle: "A task: closed"\nstatus: ${status}\n---\nExample:\nstatus: TODO\n`);
+  };
+  const land = () => { f.git('add', '.'); f.git('commit', '-qm', 'base backlog'); f.git('update-ref', 'refs/remotes/origin/staging', 'HEAD'); };
+  let n = 0;
+  const gone = name => join(f.root, 'cleaned-up', name);   // never created: a worktree CLEAN UP removed
+  const run = (task, worktree, exit = { code: 0 }) => {
+    const dir = join(state, 'dispatch', `run-${n++}`); mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ id: `run-${n}`, task, worktree, started: `2026-11-01T12:0${n}:00.000Z` }));
+    writeFileSync(join(dir, 'exit.json'), JSON.stringify(exit));
+  };
+  f.stub('throw new Error("lane collection must never call GitHub");');
+  return { ...f, state, base, land, gone, run };
+}
+
+test('lane collection on a custom backlog CLI reads archived closures and cleaned-up worktrees', async t => {
+  const { readLanes, lanesUnavailable, failedLanes } = await import('../ops/lane_status.mjs');
+  const DONE = 'T-AAAAAAAAAAA1', WONTFIX = 'T-BBBBBBBBBBB2', OPEN = 'T-CCCCCCCCCCC3', DRAINED = 'T-DDDDDDDDDDD4', FAILED = 'T-EEEEEEEEEEE5';
+  const f = customLanes(t, [{ id: OPEN, status: 'TODO' }, { id: DRAINED, status: 'IN_PROGRESS' }]);
+  f.base('archive/2026-11/t-aaaaaaaaaaa1.md', DONE, 'DONE');
+  f.base('archive/2026-11/t-bbbbbbbbbbb2.md', WONTFIX, 'WONTFIX');
+  f.base('archive/2026-11/t-eeeeeeeeeee5.md', FAILED, 'DONE');
+  f.base('archive/2026-06/b51.md', 'B.51', 'DONE');   // a project names its task files as it likes
+  f.land();
+  // Landed branches whose worktrees are gone: two found by the task id they name, one named by its drain attempt.
+  f.git('branch', `feat/${WONTFIX.toLowerCase()}-dropped`, 'staging');
+  f.git('update-ref', `refs/remotes/origin/feat/${OPEN.toLowerCase()}-merged`, 'staging');
+  f.git('branch', 'feat/drained', 'staging');
+  f.run(DONE, f.gone('done'));           // its branch was deleted after the merge; the base says DONE
+  f.run(WONTFIX, f.gone('wontfix'));
+  f.run(OPEN, f.gone('open'));
+  f.run(FAILED, f.gone('failed'), { code: 1 });
+  mkdirSync(join(f.state, 'drain/en-1'), { recursive: true });
+  writeFileSync(join(f.state, 'drain/en-1/attempts.jsonl'), `${JSON.stringify({ task: DRAINED, outcome: 'ended', exit_code: 0,
+    worktree: f.gone('drained'), branch: 'feat/drained', at: '2026-11-01T12:30:00.000Z' })}\n`);
+  const before = digest(f.root);
+  const lanes = await readLanes(f.repo, { state: f.state, env: f.env });
+  assert.ok(Array.isArray(lanes), JSON.stringify(lanes));
+  assert.equal(lanesUnavailable(lanes), '');
+  assert.deepEqual(failedLanes(lanes), []);
+  const by = Object.fromEntries(lanes.map(v => [v.task, v]));
+  assert.deepEqual(Object.keys(by).sort(), [DONE, WONTFIX, OPEN, DRAINED, FAILED].sort());
+  for (const id of [DONE, WONTFIX, OPEN, DRAINED]) assert.deepEqual([by[id].verdict, by[id].needs_operator, by[id].orphaned], ['ended', false, false], id);
+  assert.deepEqual([by[FAILED].verdict, by[FAILED].needs_operator, by[FAILED].cleared], ['failed', false, 'the task is DONE on the base']);
+  assert.equal(digest(f.root), before, 'the read writes nothing');
+});
+
+test('lane collection never calls a vanished worktree landed without proof, and an open CLI row outranks the base', async t => {
+  const { readLanes, lanesUnavailable, failedLanes } = await import('../ops/lane_status.mjs');
+  const UNLANDED = 'T-AAAAAAAAAAA1', NOREF = 'T-BBBBBBBBBBB2', AHEAD = 'T-CCCCCCCCCCC3', REOPENED = 'T-DDDDDDDDDDD4', PRESENT = 'T-EEEEEEEEEEE5';
+  const f = customLanes(t, [{ id: NOREF, status: 'TODO' }, { id: AHEAD, status: 'TODO' }, { id: REOPENED, status: 'TODO' }, { id: PRESENT, status: 'TODO' }]);
+  f.base('archive/2026-11/t-aaaaaaaaaaa1.md', UNLANDED, 'WONTFIX');
+  f.base('archive/2026-11/t-ddddddddddd4.md', REOPENED, 'DONE');
+  f.land();
+  f.git('branch', `feat/${UNLANDED.toLowerCase()}-kept`, 'feat/unlanded');                      // commits the base lacks
+  f.git('branch', `feat/${AHEAD.toLowerCase()}-pushed`, 'staging');                             // the local branch landed,
+  f.git('update-ref', `refs/remotes/origin/feat/${AHEAD.toLowerCase()}-pushed`, 'feat/unlanded');   // its remote did not
+  const present = join(f.root, 'not-a-worktree'); mkdirSync(present);
+  f.run(UNLANDED, f.gone('unlanded'));
+  f.run(NOREF, f.gone('noref'));
+  f.run(AHEAD, f.gone('ahead'));
+  f.run(REOPENED, f.gone('reopened'), { code: 1 });
+  f.run(PRESENT, present);
+  const lanes = await readLanes(f.repo, { state: f.state, env: f.env });
+  const by = Object.fromEntries(lanes.rows.map(v => [v.task, v]));
+  for (const id of [UNLANDED, NOREF, AHEAD]) {
+    assert.deepEqual([by[id].verdict, by[id].needs_operator], ['unknown', true], id);
+    assert.match(by[id].reason, /worktree is gone.*not known to have landed/, id);
+  }
+  assert.deepEqual([by[PRESENT].verdict, by[PRESENT].reason], ['unknown', "the worktree's state was not supplied"], 'a folder that still exists is not gone');
+  assert.deepEqual([by[REOPENED].verdict, by[REOPENED].needs_operator, by[REOPENED].cleared], ['failed', true, null], 'the CLI row is open, so the archived DONE does not clear it');
+  assert.deepEqual(failedLanes(lanes).map(v => v.task), [REOPENED]);
+  assert.match(lanesUnavailable(lanes), new RegExp(`${UNLANDED}: the worktree is gone`));
+});
