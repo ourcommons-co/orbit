@@ -267,7 +267,7 @@ async function observerLifecycle(t) {
     rmSync(folder, { recursive: true, force: true });
     rmSync(home, { recursive: true, force: true });
   });
-  const start = (seam = '') => {
+  const start = (seam = '', env = {}) => {
     const ready = join(home, `listening-${children.length}`);
     const preload = join(home, `observer-${children.length}.mjs`);
     writeFileSync(preload, `import fs from 'node:fs';
@@ -278,7 +278,7 @@ async function observerLifecycle(t) {
       ${seam}
       syncBuiltinESMExports();`);
     const child = spawn(process.execPath, ['--import', preload, join(ROOT, 'ops/backlog_observer.mjs')], {
-      env: hermeticEnv({ HOME: home }), stdio: ['ignore', 'ignore', 'pipe'], timeout: 20000, killSignal: 'SIGKILL',
+      env: hermeticEnv({ ...env, HOME: home }), stdio: ['ignore', 'ignore', 'pipe'], timeout: 20000, killSignal: 'SIGKILL',
     });
     let stderr = '';
     child.stderr.on('data', bytes => { stderr += bytes; });
@@ -517,37 +517,79 @@ test('a stalled observer fails naming the requested edit and is cleaned up', asy
   assert.throws(() => process.kill(o.observer.pid, 0), { code: 'ESRCH' });
   assert.throws(() => process.kill(client.child.pid, 0), { code: 'ESRCH' });
 });
-test('shared harness requests reuse one collection and isolate repository observations', async t => {
-  const f = fixture(t), other = fixture(t), home = join(f.root, 'home'); mkdirSync(home);
+async function sharedHarness(t, { freezeClock = false } = {}) {
+  const observer = await observerLifecycle(t), f = fixture(t), other = fixture(t);
   const sessions = join(f.root, 'sessions'), projects = join(f.root, 'projects'), project = join(projects, 'fixture');
   mkdirSync(sessions); mkdirSync(project, { recursive: true });
-  const procs = join(f.root, 'processes.json'), started = Math.floor(Date.now() / 1000);
+  const procs = join(f.root, 'processes.json'), now = Date.now(), started = Math.floor(now / 1000);
   writeFileSync(procs, JSON.stringify([{ pid: 900001, ppid: 1, started, cwd: f.main, args: 'claude' }, { pid: 900002, ppid: 1, started, cwd: other.main, args: 'mirror exec' }]));
-  writeFileSync(join(sessions, '900001.json'), JSON.stringify({ pid: 900001, startedAt: Date.now(), sessionId: 'fixture-session', status: 'busy' }));
+  writeFileSync(join(sessions, '900001.json'), JSON.stringify({ pid: 900001, startedAt: now, sessionId: 'fixture-session', status: 'busy' }));
   writeFileSync(join(project, 'fixture-session.jsonl'), JSON.stringify({ message: { model: 'fixture-model', content: [] } }) + '\n');
-  const env = hermeticEnv({ HOME: home, OPS_PROCS: procs, OPS_CLAUDE_SESSIONS: sessions, OPS_CLAUDE_PROJECTS: projects });
-  const run = (repo, script = null) => new Promise((res, rej) => {
-    const source = script ?? `import { harnessSnapshot, request } from ${JSON.stringify(join(ROOT, 'lib/backlog-state.mjs'))}; console.log(JSON.stringify({value:await harnessSnapshot(process.argv[1]),owner:(await request({command:'ping'})).owner}));`;
-    const child = spawn(process.execPath, ['--input-type=module', '-e', source, repo], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-    let output = '', error = ''; child.stdout.on('data', b => output += b); child.stderr.on('data', b => error += b);
-    child.on('error', rej); child.on('exit', code => code ? rej(new Error(error)) : res(JSON.parse(output)));
-  });
-  const first = await run(f.main); f.beforeRemove(() => stopObserverPid(first.owner.pid));
-  const second = await run(f.main), third = await run(other.main);
-  assert.equal(first.value.state, 'fresh', first.value.error);
-  assert.equal(second.value.diagnostics.collections, first.value.diagnostics.collections);
-  assert.equal(third.value.diagnostics.discoveries, 1);
-  assert.equal(first.value.observations.filter(a => a.harness === 'claude').length, 1);
-  assert.equal(first.value.observations.some(a => a.harness === 'mirror'), false);
-  assert.equal(third.value.observations.some(a => a.harness === 'claude'), false);
-  assert.equal(third.value.observations.find(a => a.harness === 'mirror').activity, 'unknown');
-  // Nobody subscribes: the observer collects when asked, never between requests.
-  // The wait is the observer's own timer: three pushes to a plan subscriber are at least two of its two-second periods.
-  const waited = `import { harnessSnapshot, planSnapshot, request } from ${JSON.stringify(join(ROOT, 'lib/backlog-state.mjs'))}; const stop = new AbortController(); let pushes = 0;
-    await new Promise(done => planSnapshot(process.argv[1], { signal: stop.signal, onSnapshot: () => { if (++pushes === 3) done(); } }).catch(() => {})); stop.abort();
-    console.log(JSON.stringify({value:await harnessSnapshot(process.argv[1]),owner:(await request({command:'ping'})).owner}));`;
-  const later = await run(f.main, waited);
-  assert.equal(later.value.diagnostics.collections, third.value.diagnostics.collections + 1, 'one collection for the one request, none on the timer');
+  await observer.start(freezeClock ? `Date.now = () => ${now};` : '', {
+    OPS_PROCS: procs, OPS_CLAUDE_SESSIONS: sessions, OPS_CLAUDE_PROJECTS: projects,
+  }).wait();
+  const source = `import { harnessSnapshot } from ${JSON.stringify(join(ROOT, 'lib/backlog-state.mjs'))};
+    console.log(JSON.stringify(await harnessSnapshot(process.argv[1])));`;
+  const snapshot = (repo = f.main) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', source, repo], {
+    env: hermeticEnv({ HOME: observer.home }), encoding: 'utf8', timeout: 15000,
+  }));
+  return { f, other, procs, snapshot };
+}
+async function waitForHarnessExpiry(sample) {
+  assert.equal(sample.state, 'fresh', sample.error);
+  const receivedAt = Date.now();
+  assert.ok(Number.isFinite(sample.observedAt) && sample.observedAt <= receivedAt);
+  // observedAt dates the start of collection. Its reuse window starts at completion, at or before receipt.
+  const expiresBy = receivedAt + 2000;
+  while (Date.now() < expiresBy) await new Promise(resolve => setTimeout(resolve, 20));
+}
+test('shared harness requests reuse one collection and isolate repository observations', async t => {
+  const { snapshot, other } = await sharedHarness(t, { freezeClock: true });
+  const first = snapshot(), second = snapshot(), third = snapshot(other.main);
+  for (const reply of [first, second, third]) assert.equal(reply.state, 'fresh', reply.error);
+  assert.equal(second.observedAt, first.observedAt);
+  assert.equal(second.diagnostics.collections, first.diagnostics.collections);
+  assert.equal(third.diagnostics.collections, second.diagnostics.collections + 1);
+  assert.equal(third.diagnostics.discoveries, 1);
+  assert.equal(first.observations.filter(a => a.harness === 'claude').length, 1);
+  assert.equal(first.observations.some(a => a.harness === 'mirror'), false);
+  assert.deepEqual(second.observations, first.observations);
+  assert.equal(third.observations.some(a => a.harness === 'claude'), false);
+  assert.equal(third.observations.find(a => a.harness === 'mirror').activity, 'unknown');
+});
+test('shared harness requests: a request after the two-second sample window is a refresh, not a reuse failure', async t => {
+  const { f, snapshot } = await sharedHarness(t), first = snapshot();
+  await waitForHarnessExpiry(first);
+  const requestedAt = Date.now(), second = snapshot();
+  assert.equal(second.state, 'fresh', second.error);
+  assert.ok(second.observedAt >= requestedAt, 'the request collected the expired sample');
+  assert.equal(second.diagnostics.collections, first.diagnostics.collections + 1, 'one collection for the request, none on the timer');
+  assert.deepEqual(second.observations.map(a => [a.harness, a.repository, a.worktrees]), [['claude', f.main, [f.main]]]);
+});
+test('shared harness requests: a failed collection is reported unavailable, never as a fresh sample', async t => {
+  const { f, procs, snapshot } = await sharedHarness(t), first = snapshot();
+  await waitForHarnessExpiry(first);
+  rmSync(procs);
+  // The public client rejects replies with an error. Read the wire reply to check the retained sample's state.
+  const { statePaths } = await import('../lib/backlog-state.mjs');
+  const descriptor = await f.desc(), socket = connect(statePaths().socket);
+  socket.setEncoding('utf8');
+  socket.setTimeout(10000, () => socket.destroy(new Error('missing failed harness collection reply')));
+  try {
+    socket.write(JSON.stringify({ command: 'harness', descriptor }) + '\n');
+    let line = '';
+    for await (const chunk of socket) {
+      line += chunk;
+      if (line.includes('\n')) break;
+    }
+    assert.ok(line.endsWith('\n'), 'observer disconnected before publishing the failed collection');
+    const failed = JSON.parse(line);
+    assert.equal(failed.state, 'unavailable');
+    assert.match(failed.error, /ENOENT/);
+    assert.ok(failed.error.includes(procs), failed.error);
+    assert.equal(failed.observedAt, first.observedAt);
+    assert.deepEqual(failed.observations, first.observations);
+  } finally { socket.destroy(); }
 });
 test('fresh verification rejects a task changing after its source was read', async t => {
   const f = fixture(t), index = new BacklogIndex(null), desc = await f.desc();
