@@ -84,7 +84,7 @@ launching it; validation does not require installing a development checkout.
 | Think through an idea | SEEDLING (brainstorm) / `wt seedling` | A sandboxed idea session. Its current permissions are in the preview. |
 | Create a task | MINT / `wt mint` | Name, optional description, then an interview; the session asks for landing consent. |
 | Dispatch work | BACKLOG / `task` | Tab/shift-tab changes lens, typing filters, Enter opens the full task view; `d` there selects an agent. In-flight work is continued or its holder identified. |
-| Close stale backlog rows | REFRESH | Runs the project's refresh command, when configured. On the built-in backlog, `ops/backlog_refresh.mjs`: pick closable (IN_REVIEW, every AC done) and unblockable (BLOCKED, every dependency DONE and no blocked reason waiting on anything else) rows, confirm once, and it applies them on `chore/refresh-<YYYY-MM-DD>` and lands one backlog-only close-out PR. With `--propose`, an advisory proposal step offers drafted summaries, criteria and edges to accept one by one. |
+| Close stale backlog rows | REFRESH | Runs the project's refresh command, when configured. On the built-in backlog, the manual audit records its findings. Pick closable (IN_REVIEW, every AC done) and unblockable (untyped BLOCKED, every dependency DONE and no blocked reason waiting on anything else) rows, confirm once, and it applies them on `chore/refresh-<YYYY-MM-DD>` and lands one backlog-only close-out PR. With `--propose`, an advisory proposal step offers drafted summaries, criteria and edges to accept one by one. |
 | Inspect historical programs and batch runs | `wt chain --browse` | Programs are retired from Ops; historical **Program status** and **Run history** remain inspectable from the CLI. Use **DRAIN** / `orbit drain` for a set of tasks, with the project’s own `drain.grant`. |
 | Inspect PR flow | MERGE QUEUE | The project's advisory, queue and lock; Enter opens the live view. |
 | Inspect account limits | TOKENS | Read model and GitHub budgets; Enter opens the live provider view. |
@@ -708,7 +708,14 @@ phases are its command's own; `ops/backlog_refresh.mjs` prints 1 scanning the ba
 3 confirming, 4 applying, and its result names what it applied and dropped and the PR it merged, or that
 nothing changed.
 
-**REFRESH on the built-in backlog.** `ops/backlog_refresh.mjs` (a project's `commands.refresh`, and
+**REFRESH on the built-in backlog is a manual audit.** Each completed scan appends its UTC timestamp
+and the count and task IDs in each pile to `orbit/refresh-audit.jsonl` in the repository's common Git
+directory. REFRESH prints the path. Read the history from any worktree with
+`cat "$(git rev-parse --path-format=absolute --git-common-dir)/orbit/refresh-audit.jsonl"`.
+Even an empty scan or a run with no picks leaves a record. The menu's `--summary` preview only displays
+the piles. A row with `waits_for` resolves on read and is never offered for a manual unblock.
+
+`ops/backlog_refresh.mjs` (a project's `commands.refresh`, and
 `--summary` its `commands.refreshSummary`, the pane text) sorts the backlog CLI's open rows by plain rules
 into four piles: closable (IN_REVIEW with every acceptance criterion `done: true`), unblockable (BLOCKED
 with every `depends_on` task DONE, archived ones included, and a `blocked_reason` that is empty or names at

@@ -17,6 +17,44 @@ export const dependencySatisfied = (row, status) => status === 'DONE'
 
 const OPEN = new Set(['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'BLOCKED', 'DEFERRED']);
 
+const remoteKind = kind => kind === 'pr' || kind === 'ci-run';
+const validDay = ref => typeof ref === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ref)
+  && Number.isFinite(Date.parse(ref)) && new Date(ref).toISOString().startsWith(ref + 'T');
+
+/** The same schema is checked by lint and the reader, including before any gh request. */
+export function validWait(wait) {
+  if (!wait || typeof wait !== 'object' || Array.isArray(wait)) return false;
+  const { kind, ref, repo } = wait;
+  if (Object.keys(wait).some(k => !['kind', 'ref'].includes(k) && !(k === 'repo' && remoteKind(kind)))) return false;
+  if (remoteKind(kind)) return (repo === undefined || (typeof repo === 'string' && /^[a-z0-9][a-z0-9-]*\/[a-z0-9_.-]+$/i.test(repo)))
+    && (typeof ref === 'string' || Number.isSafeInteger(ref)) && /^[1-9]\d*$/.test(ref);
+  if (kind === 'task') return typeof ref === 'string' && /^[A-Z]{1,3}-[A-Z0-9]{12}$/.test(ref);
+  if (kind === 'date') return validDay(ref);
+  return kind === 'operator' && typeof ref === 'string' && ref.trim().length > 0;
+}
+
+export const waitLabel = ({ kind, ref, repo }) => `${kind} ${repo ? repo + '#' : ''}${ref}`;
+
+/** Project a stored row for one read. A caller re-reading a projection starts from the recorded status. */
+export function projectWait(row, context = {}) {
+  if (!row || !Object.hasOwn(row, 'waits_for')) return row;
+  const stored = row.stored_status ?? row.status;
+  if (!OPEN.has(stored)) return row;
+  const { statusOf = () => null, waitFacts = {}, today = new Date().toISOString().slice(0, 10) } = context;
+  const pending = [];
+  if (!Array.isArray(row.waits_for)) pending.push('invalid waits_for');
+  else for (const wait of row.waits_for) {
+    if (!validWait(wait)) { pending.push('invalid waits_for entry'); continue; }
+    const label = waitLabel(wait);
+    const resolved = remoteKind(wait.kind) ? waitFacts[label] === true
+      : wait.kind === 'task' ? statusOf(wait.ref) === 'DONE'
+      : wait.kind === 'date' && validDay(today) && today >= wait.ref;
+    if (!resolved) pending.push(label);
+  }
+  const status = ['TODO', 'BLOCKED'].includes(stored) ? (pending.length ? 'BLOCKED' : 'TODO') : stored;
+  return { ...row, stored_status: stored, status, pending_waits: pending };
+}
+
 /** Why a row is not free, in the order they are checked. */
 export const HAND_OUT_REASONS = Object.freeze([
   'not_found', 'closed', 'blocked', 'deferred', 'owned_by_operator', 'unmet_dependencies', 'in_progress', 'in_review', 'held',
@@ -33,13 +71,16 @@ export const operatorOwner = (env = process.env) => env.ORBIT_BACKLOG_OPERATOR |
  *   dependency's status; holds names who else has the row, one phrase each
  * @returns {{free: boolean, reasons: {code: string, detail: string}[]}}
  */
-export function handOut(row, { statusOf = () => null, holds = [] } = {}) {
+export function handOut(row, context = {}) {
+  const { statusOf = () => null, holds = [] } = context;
+  if (context.typedWaits !== false && (!row?.pending_waits || context.waitFacts !== undefined)) row = projectWait(row, context);
   if (!row) return { free: false, reasons: [{ code: 'not_found', detail: 'no such record' }] };
   const reasons = [];
   const add = (code, detail) => reasons.push({ code, detail });
   const operator = operatorOwner();
   if (!OPEN.has(row.status)) add('closed', `status ${row.status}`);
-  if (row.status === 'BLOCKED') add('blocked', 'status BLOCKED');
+  if (context.typedWaits !== false && row.pending_waits?.length) add('blocked', `waiting for ${row.pending_waits.join(', ')}`);
+  else if (row.status === 'BLOCKED') add('blocked', 'status BLOCKED');
   if (row.status === 'DEFERRED') add('deferred', 'status DEFERRED');
   if (row.owner === operator) add('owned_by_operator', `owner ${operator}`);
   const unmet = (row.depends_on ?? []).filter((d) => !dependencySatisfied(row, statusOf(d)));

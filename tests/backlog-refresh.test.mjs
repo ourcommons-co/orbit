@@ -402,6 +402,36 @@ test('BF-MWXKY7Q30N92: a backlog CLI that fails still reports its own reason', a
   });
 });
 
+test('a REFRESH run records what it found', (t) => {
+  const p = project(t);
+  const audit = join(p.main, '.git', 'orbit', 'refresh-audit.jsonl');
+  const dir = join(p.main, 'backlog');
+  const typed = 'T-TYPEDHOLD001';
+  task(dir, typed, { status: 'BLOCKED', depends_on: ['T-LANDED000001'], blocked_reason: 'waits on T-LANDED000001',
+    waits_for: [{ kind: 'operator', ref: 'approve the change' }] });
+  liveRun(p, 'T-PLAINTODO001');
+  const preview = p.run('--summary');
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.equal(existsSync(audit), false);
+  const first = p.run('--pick', typed, '--no');
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stderr, /not closable or unblockable, so not picked: T-TYPEDHOLD001/);
+  assert.equal(existsSync(p.wt), false);
+  task(dir, 'T-UNBLOCKME001', { status: 'TODO' });
+  const second = p.run();
+  assert.equal(second.status, 0, second.stderr);
+  const runs = readFileSync(audit, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  assert.equal(runs.length, 2);
+  assert.ok(Number.isFinite(Date.parse(runs[0].at)));
+  assert.deepEqual(runs[0].piles, {
+    closable: { count: 2, ids: ['T-CLOSEME00001', 'T-FAILSCHECK01'] },
+    unblockable: { count: 1, ids: ['T-UNBLOCKME001'] },
+    unjudged: { count: 1, ids: ['T-NOCHECK00001'] },
+    kept: { count: 1, ids: ['T-PLAINTODO001'] },
+  });
+  assert.deepEqual(runs[1].piles, { ...runs[0].piles, unblockable: { count: 0, ids: [] } });
+});
+
 test('with no terminal and no pick it prints the piles and changes nothing', (t) => {
   const p = project(t);
   const r = p.run();

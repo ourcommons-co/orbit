@@ -26,7 +26,7 @@
 // Blockers come ordered major-easy, major-hard, minor-easy, minor-hard, cycle, within each ready, blocked, in flight,
 // then by impact: the first frees the most work for the least effort, and nothing holds it. `backlog_cli.mjs map`
 // prints it, and the BACKLOG view's map lens shows it (with the live scan's in-flight tasks laid over the states).
-import { dependencySatisfied } from './hand_out.mjs';
+import { dependencySatisfied, projectWait } from './hand_out.mjs';
 import { operatorOwner } from './hand_out.mjs';
 
 export const KINDS = ['decision', 'signoff', 'pick_option', 'build', 'external'];
@@ -162,7 +162,8 @@ export function rankBlockers(blockers) {
  * statusOf(id), when given, says what a dependency off the list is (the CLI's ledger, or the view's blockers query);
  * without it the open rows are all the map knows, and such a dependency is taken as met.
  */
-export function blockerMap(rows, { operator = operatorOwner(), statusOf = null } = {}) {
+export function blockerMap(rows, { operator = operatorOwner(), statusOf = null, waitFacts, typedWaits = true } = {}) {
+  if (typedWaits) rows = rows.map(r => r.pending_waits ? r : projectWait(r, { statusOf: statusOf ?? (() => null), waitFacts }));
   const byId = new Map(rows.map((r) => [r.id, r]));
   const open = new Set(byId.keys());
   const waitersOf = new Map(), depsOf = new Map(), edges = [], seen = new Set();
@@ -207,7 +208,7 @@ export function blockerMap(rows, { operator = operatorOwner(), statusOf = null }
     blockers.push({
       id, title: r.title, status: r.status, owner: r.owner, points: r.points ?? null, ...c, impact, major,
       quadrant: inCycle ? 'cycle' : `${major ? 'major' : 'minor'}-${c.effort}`,
-      state, waits_on, blocked_reason: r.blocked_reason ?? null, flight: FLIGHT[r.status] ?? null,
+      state, waits_on, ...(r.pending_waits ? { pending_waits: r.pending_waits } : {}), blocked_reason: r.blocked_reason ?? null, flight: FLIGHT[r.status] ?? null,
     });
   }
   return { blockers: rankBlockers(blockers), edges, cycles };

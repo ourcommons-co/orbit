@@ -456,6 +456,36 @@ elapsed days and reopen count then remain null rather than implying a zero estim
 can still be shown when a committed closed revision is visible, but close date is unknown in a shallow repository.
 The table uses `?` for unknown data. The command writes nothing and needs no run logs on this machine.
 
+**Waiting for an event.** Keep ordinary prerequisites in `depends_on`. To hold a built-in
+task for another event, add an optional `waits_for` list to its front matter. For example:
+
+```yaml
+status: TODO
+waits_for:
+  - { kind: pr, repo: example/project, ref: 42 }
+  - { kind: date, ref: '2027-01-15' }
+```
+
+| Kind | What resolves the wait |
+| --- | --- |
+| `pr` | GitHub reports the numbered pull request merged. |
+| `ci-run` | GitHub reports the numbered Actions run completed successfully. |
+| `task` | The task ID in `ref` has status DONE, including in the archive. A future task may be named before it exists. |
+| `date` | The UTC calendar date reaches the ISO date in `ref` (YYYY-MM-DD). |
+| `operator` | The operator removes this entry after completing the action described by `ref`. |
+
+PR and CI references take a positive number and an optional `repo: owner/name` (default: this
+checkout's GitHub repository). Reads use `gh` with the reader's credentials. A missing task, unreadable
+GitHub answer or malformed entry keeps the task waiting. Every entry must resolve. For a typed TODO or
+BLOCKED task, `list` and `show` report the effective status, the file's `stored_status`, and the
+unresolved labels in `pending_waits`. Once clear, the usual dependency, owner and in-flight checks
+still apply. Leave `waits_for: []` when clearing the last operator wait on a stored BLOCKED row,
+or change its stored status to TODO. Omitting the field preserves the existing status rules.
+
+Lint refuses a dependency-only BLOCKED row created on or after 2026-12-02 and warns for older rows.
+Use TODO with `depends_on` for that case. A free-text reason that also names another event can be
+converted to a typed wait when its resolution is known.
+
 A criterion may carry
 `done: true`, the mark BACKLOG shows as ✓: `ac <id> <AC-id>` sets it and `ac <id> <AC-id> --undo` clears it,
 changing nothing else in the file; an unknown task or criterion id is an error, and lint rejects a `done` that is
@@ -468,7 +498,7 @@ directly or transitively) and whether it can start, then a top-down flow of wher
 `blockers` the ranked rows (`id`, `title`, `status`, `owner`, `points`, `kind`, `effort`, `source`, `impact`,
 `major`, `quadrant` one of major-easy, major-hard, minor-easy, minor-hard or cycle, `state` ready (TODO, every
 dependency done), blocked (BLOCKED or DEFERRED, or an unmet dependency), flight (IN_PROGRESS or IN_REVIEW) or cycle,
-`waits_on`, the unmet dependencies, `blocked_reason` and `flight`, the started status in words); `edges` every `[blocker, waiter]` pair between open tasks; `cycles`
+`waits_on`, the unmet dependencies, optional `pending_waits` for typed waits, `blocked_reason` and `flight`, the started status in words); `edges` every `[blocker, waiter]` pair between open tasks; `cycles`
 each group of tasks that wait on each other in a ring, which none of them can start, so they rank in the cycle
 bucket and count toward no other blocker's impact. `map --mermaid` prints the same as a Mermaid flowchart. `delivery-map <id>` prints an initiative's delivery map on demand
 (ops/delivery_map.mjs): the member tasks its file names, every id in its `depends_on` and every task file its body
