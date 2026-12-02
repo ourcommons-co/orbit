@@ -334,7 +334,7 @@ test('interactive automatic: a refused decision starts nothing', { skip: NO_ZSH 
 import { practicalFixture, fixtureActivation } from './helpers/practical-router.mjs';
 import { findSessionParent, readParent } from '../lib/router/children.mjs';
 import { readLaunches } from '../lib/router/launch-log.mjs';
-import { POLICY_VERSION, profileById, profileConfig } from '../lib/router/profiles.mjs';
+import { POLICY_VERSION, PREFERENCES, profileById, profileConfig } from '../lib/router/profiles.mjs';
 import { writeActivation } from '../lib/router/activation.mjs';
 
 test('under a policy, an interactive task launch with an activation registers a parent and prints only its variable', (t) => {
@@ -635,3 +635,84 @@ for (const [mode, build] of [
     assertMirrorLaunch(root, 'headless', mode);
   });
 }
+
+// ---- An agy that is not the checked release (BF-MX5U4B3IMOU9) -------------------------------------------------------
+// The launch ledger, 2026-11-30 to 2026-12-02: 13 headless launches chose a Gemini leader (neon-sub-xhigh on complex
+// work) over an activation whose recorded agy was not AGY_CHECKED.version, then ran fixed with
+// antigravity-build-unqualified, so no Gemini profile ran and nothing else the ladder held did either. Readiness now
+// asks the adapter's release question, so selection passes over those profiles; the launch-time check stays the last guard.
+import { practicalInput } from '../lib/router/practical.mjs';
+import { route } from '../lib/router/controller.mjs';
+import { activationGates, readActivation } from '../lib/router/activation.mjs';
+import { AGY_CHECKED } from '../lib/antigravity-adapter.mjs';
+import { switchFile } from '../plugin/lib/autonomy.mjs';
+
+const UNCHECKED_AGY = '1.5.19';
+const COMPLEX = { id: 'T-FIXTURE', title: 'Implement a complex change', status: 'TODO', owner: 'agent', depends_on: [], spec: { complexity: 'complex', effects: { writes: ['lib/fixture.mjs'] } },
+  acceptance_criteria: [{ id: 'AC1', text: 'The change holds', check: { command: 'node --test tests/fixture.test.mjs', expected_exit: 0 } }] };
+
+/** A current activation holding both Google providers on agy 1.5.19, recorded and installed alike, with yolo on. */
+function uncheckedAgy(t) {
+  const { root, dir } = project(t, { mode: 'automatic', policy: POLICY_VERSION });
+  const { env } = fixtureActivation(root, dir, { google: true, googleSub: true, agy: UNCHECKED_AGY });
+  const yolo = switchFile(env);
+  mkdirSync(path.dirname(yolo), { recursive: true });
+  writeFileSync(yolo, JSON.stringify({ [root]: { since: '2026-11-30' } }));
+  // The operator's own Codex is signed in, so the fixed configuration could run had the Router kept it.
+  mkdirSync(path.join(dir, '.codex'));
+  writeFileSync(path.join(dir, '.codex/auth.json'), JSON.stringify({ tokens: { account_id: 'fixture-only' } }));
+  writeFileSync(path.join(root, 'backlog/t-fixture.md'), '---\nacceptance_criteria: [{ id: AC1, covers: suite-green, text: CI passes }]\n---\n');
+  return { root, dir, env, activation: readActivation(root, { env }) };
+}
+/** The Router's selection for complex headless work under yolo, as `orbit router request` and `plan route` make it. */
+function selectComplex({ root, env }, narrow = c => c) {
+  const request = { task: COMPLEX, caller: { authorized: true }, boundary: 'headless', role: 'implement', declared: {},
+    requires: { tools: ['read', 'shell', 'edit'], permissions: ['unrestricted-write'] } };
+  const input = practicalInput({ request, ctx: { holds: [], qualifications: [], availability: { claude: 'available', codex: 'available', mirror: 'available', antigravity: 'available' } }, sources: {} },
+    { main: root, task: COMPLEX, env, advice: false, context: { complexity: 'complex', gitWorktree: true } });
+  input.ctx.candidates = input.ctx.candidates.filter(narrow);
+  return route(input.request, input.ctx);
+}
+const notChecked = new RegExp(`agy ${UNCHECKED_AGY.replaceAll('.', '\\.')} is not the release the Antigravity adapter was checked on \\(${AGY_CHECKED.version.replaceAll('.', '\\.')}\\)`);
+
+test('R1: a headless launch of complex work on an unchecked agy routes past neon-sub-xhigh to opus-high instead of keeping the default', async t => {
+  const f = uncheckedAgy(t), state = path.join(f.dir, 'state'), decision = path.join(f.dir, 'decision.json');
+  assert.equal(PREFERENCES.complex[0], 'neon-sub-xhigh', 'the complex ladder is led by neon-sub-xhigh');
+  const selected = selectComplex(f);
+  assert.equal(selected.characterization?.classification ?? selected.policy?.classification, 'complex');
+  writeFileSync(decision, JSON.stringify(selected));
+  // "Let Orbit decide" under yolo: Codex is what runs when no decision applies.
+  const r = spawnExited(process.execPath, [path.join(ROOT, 'ops/dispatch_headless.mjs'), 'launch', '--task', 'T-FIXTURE', '--provider', 'codex',
+    '--router-harness', '--dir', f.root, '--state', state, '--router-decision', decision, '--', '--dangerously-bypass-approvals-and-sandbox'],
+  { cwd: f.root, env: f.env, input: 'fixture brief', encoding: 'utf8', timeout: 30_000 });
+  assert.equal(r.status, 0, r.stderr);
+  await waitExit(Number(/pid=(\d+)/.exec(r.stdout)[1]));
+  const row = readLaunches(f.root).rows.find(x => x.site === 'headless');
+  assert.deepEqual([row.outcome, row.executed], ['routed', profileConfig(profileById('opus-high'))], JSON.stringify(row));
+  assert.doesNotMatch(r.stderr, /antigravity-build-unqualified|Running fixed/);
+  // The next eligible profile of the complex ladder, and the leader passed over with the build named.
+  assert.equal(PREFERENCES.complex[1], 'opus-high');
+  const leader = selected.excluded.find(x => x.config.profile === 'neon-sub-xhigh');
+  assert.ok(leader.reasons.some(x => x.code === 'profile-unavailable' && notChecked.test(x.detail)), JSON.stringify(leader.reasons));
+});
+
+test('R1 failure mode: with no other eligible profile the launch refuses naming the agy build, and a decision that still names Gemini runs fixed saying so', t => {
+  const f = uncheckedAgy(t);
+  // Only Gemini in the class, as a launch on the Antigravity harness asks: nothing is eligible, and the refusal names the build.
+  const gemini = selectComplex(f, c => c.harness === 'antigravity');
+  assert.equal(gemini.choice ?? null, null);
+  const held = siteRoute({ config: { router: { mode: 'automatic', policy: POLICY_VERSION } }, fixed: { harness: 'antigravity', model: null, effort: null },
+    decision: gemini, gates: activationGates(f.root, 'antigravity', f.activation), writable: true, activation: f.activation, env: f.env });
+  assert.deepEqual([held.refused, held.routed, held.executed], [true, false, null]);
+  const named = held.reasons.find(x => x.code === 'antigravity-build-unqualified');
+  assert.ok(named && notChecked.test(named.detail), JSON.stringify(held.reasons));
+  // The launch-time check is still the last guard: a decision recorded before readiness asked still names the
+  // Gemini leader, and under "Let Orbit decide" it runs the fixed configuration with the build in its reason.
+  const stale = { outcome: 'selected', choice: profileConfig(profileById('neon-sub-xhigh')), reasons: [] };
+  const fixed = { harness: 'codex', model: null, effort: null };
+  const kept = siteRoute({ config: { router: { mode: 'automatic', policy: POLICY_VERSION } }, fixed, launchHarness: 'antigravity',
+    decision: stale, gates: activationGates(f.root, 'antigravity', f.activation), writable: true, activation: f.activation, env: f.env });
+  assert.deepEqual([kept.refused, kept.routed, kept.executed], [false, false, fixed]);
+  assert.deepEqual(codes(kept), ['antigravity-build-unqualified']);
+  assert.match(kept.reasons[0].detail, new RegExp(`observed ${UNCHECKED_AGY.replaceAll('.', '\\.')}\\. Running fixed`));
+});

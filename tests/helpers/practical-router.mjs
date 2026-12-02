@@ -7,7 +7,7 @@ import { makeProject } from './project.mjs';
 import { activationPreview, writeActivation } from '../../lib/router/activation.mjs';
 import { appendGateRecord, gateRecord } from '../../lib/router/gates.mjs';
 import { POLICY_VERSION, profileById, profileConfig } from '../../lib/router/profiles.mjs';
-import { prepareGoogleHome } from '../../lib/router/provider-home.mjs';
+import { prepareGoogleHome, prepareGoogleSubHome } from '../../lib/router/provider-home.mjs';
 import { registerParent } from '../../lib/router/children.mjs';
 
 /**
@@ -41,18 +41,22 @@ export function practicalFixture(t, { readOnly = true, harness = 'claude', maxCh
  * build (a stub `agy` with stubs) and GEMINI_API_KEY. With reflection false, the settings name none of Reflection's
  * keys and the fixture holds none of its parts (T-MWX86ROYAX6G): no reflection bound or key, no mirror build, stub or
  * G1 and no mirror-profile record. With legacyDeepseek, the settings still name the retired homes.deepseek and
- * bounds.deepseek, as a machine's file written before DeepSeek's retirement does (BF-MX3WI4TYVTEF). `now` fixes the gate records' and the activation's times. Also returns the `settings`, `gates` and `builds` it passed.
+ * bounds.deepseek, as a machine's file written before DeepSeek's retirement does (BF-MX3WI4TYVTEF). With googleSub, it also
+ * opts in to the Google subscription: a prepared google-sub worker home and its antigravity-sub-profile record. `agy` is
+ * the antigravity build it records and its stub reports (the checked release unless a test changes it). `now` fixes the
+ * gate records' and the activation's times. Also returns the `settings`, `gates` and `builds` it passed.
  */
-export function fixtureActivation(root, home, { fallbacks, stubs = true, publish = true, writableBoundary = false, google = false, legacyDeepseek = false, reflection = true, now = Date.now() } = {}) {
+export function fixtureActivation(root, home, { fallbacks, stubs = true, publish = true, writableBoundary = false, google = false, googleSub = false, agy = '1.5.20', legacyDeepseek = false, reflection = true, now = Date.now() } = {}) {
   const bin = join(home, 'bin'); mkdirSync(bin, { recursive: true });
   const env = hermeticEnv({ HOME: home, TYPESAFE_API_KEY: 'fixture-only', ...(reflection ? { REFLECTION_API_KEY: 'fixture-only' } : {}), ...(google ? { GEMINI_API_KEY: 'fixture-only' } : {}), PATH: `${bin}:${process.env.PATH}` }); // path-allow: child fixture resolves only stub native CLIs first
   delete env.CODEX_API_KEY; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;
   const f = { root };
-  const homes = { openai: join(home, 'openai'), ...(google ? { google: join(home, 'google') } : {}) };
+  const homes = { openai: join(home, 'openai'), ...(google ? { google: join(home, 'google') } : {}), ...(googleSub ? { 'google-sub': join(home, 'google-sub') } : {}) };
   for (const dir of Object.values(homes)) mkdirSync(dir);
   if (google) prepareGoogleHome({ env, home: homes.google });
+  if (googleSub) prepareGoogleSubHome({ env, home: homes['google-sub'] });
   writeFileSync(join(homes.openai, 'auth.json'), JSON.stringify({ tokens: { account_id: 'fixture-only' } }));
-  const builds = { claude: 'fixture', codex: 'fixture', ...(reflection ? { mirror: 'mirror 0.1.1' } : {}), ...(google ? { antigravity: '1.5.20' } : {}) }, gates = {};
+  const builds = { claude: 'fixture', codex: 'fixture', ...(reflection ? { mirror: 'mirror 0.1.1' } : {}), ...(google || googleSub ? { antigravity: agy } : {}) }, gates = {};
   const future = '2099-01-01T00:00:00Z';
   for (const [h, version] of Object.entries(builds)) {
     if (stubs) writeFileSync(join(bin, h === 'antigravity' ? 'agy' : h), `#!/bin/sh\nif [ "$1" = --version ]; then printf '%s\\n' '${version}'; exit 0; fi\nexit 99\n`, { mode: 0o755 });
@@ -60,7 +64,7 @@ export function fixtureActivation(root, home, { fallbacks, stubs = true, publish
     appendGateRecord(f.root, gates[h].G1);
   }
   const bounds = Object.fromEntries([...(reflection ? ['reflection'] : []), ...(google ? ['google'] : [])].map(p => [p, { usd: 1, kind: 'provider-allowance', reference: 'fixture-only', expires_at: future }]));
-  const verification = Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', ...(reflection ? ['mirror-profile'] : []), ...(google ? ['antigravity-profile'] : [])]
+  const verification = Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', ...(reflection ? ['mirror-profile'] : []), ...(google ? ['antigravity-profile'] : []), ...(googleSub ? ['antigravity-sub-profile'] : [])]
     .map(s => [s, { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' }]));
   const boundaries = [['claude', 'native'], ['codex', 'managed']].map(([harness, mechanism]) => ({ harness, mechanism, build: builds[harness], ...(harness === 'codex' && writableBoundary && { writable: true }), status: 'qualified', reference: 'fixture-only' }));
   const settings = legacyDeepseek

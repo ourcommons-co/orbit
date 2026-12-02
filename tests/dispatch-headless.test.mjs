@@ -1354,7 +1354,8 @@ for (const [name, change, expected] of [
   ['missing google bound', (f, a) => { delete a.bounds.google; }, /Gemini not ready: google requires an enforced paid allowance.*orbit router activate/],
   ['expired google bound', (f, a) => { a.bounds.google.expires_at = '2000-01-01'; }, /Gemini needs a current provider-enforced paid allowance/],
   ['paid ceiling', (f, a) => { a.bounds.google.usd = 76; }, /Gemini paid ceiling exhausted.*orbit router usage show/],
-  ['unqualified agy build', (f, a) => { a.builds.antigravity = '1.5.16'; }, /Gemini profile refused.*build-unqualified/],
+  // BF-MX5U4B3IMOU9: readiness asks the adapter's release question, so the refusal names the build before any launch check.
+  ['unqualified agy build', (f, a) => { a.builds.antigravity = '1.5.16'; }, /Gemini not ready: agy 1\.5\.16 is not the release the Antigravity adapter was checked on \(1\.5\.20\)/],
 ]) test(`antigravity pinned dispatch refuses before the worktree: ${name}`, { skip: NO_ZSH }, t => {
   const f = geminiFixture(t, { yolo: name !== 'yolo off' });
   const file = activationFile(f.main, f.env), activation = JSON.parse(readFileSync(file));
