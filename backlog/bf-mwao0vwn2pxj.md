@@ -2,7 +2,7 @@
 id: BF-MWAO0VWN2PXJ
 title: Remove the backlog observer's socket folder under /tmp when the observer exits
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-11-10
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "With an observer started for a temporary state directory and then stopped, the test 'an observer that exits removes its socket folder' in tests/backlog-state.test.mjs passes: the observer's `/tmp/orbit-state-<uid>-<hash>` folder is gone after a clean exit and after an idle exit, and an observer that does not own the lock removes nothing. A second observer that claims the lock while the first is leaving still answers a ping: the test 'an observer that starts while another leaves still listens' in the same file passes. Both fail on the code before the fix."
     check:
@@ -40,6 +41,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a2343b-29dc-7600-a30a-a805a10e5e45, usage: { input: 85339, cache_read: 2583296, output: 16268 }, context_pct: 43.5 }
 ---
 
 ## Review note (2026-11-27, checked at 086665a8)
@@ -81,3 +83,13 @@ T-MVZSK9Q8E0YG added to that file do.
 
 Tests: the named case in tests/backlog-state.test.mjs, with the state directory under a temporary HOME as the other
 cases there do, run once against the parent commit to see it fail.
+
+## Diagnosis
+
+On parent `3a124eaf176f69686b8a1d2ed5995c2212c76534`, `node --test --test-name-pattern='an observer that (exits|starts while)' tests/backlog-state.test.mjs` failed both named cases. SIGTERM and idle exit left the folder behind. After a replacement took ownership, its ping failed with ENOENT. Removing the empty folder before the successor's lock claim made its listen fail with EACCES on macOS.
+
+Hypothesis before the fix: the socket directory's lifetime extends outside lock ownership. Creation happens before the claim (lib/backlog-state.mjs:23, ops/backlog_observer.mjs:44), the exit path closes the Unix server before checking the token, and the owner removes only the socket and lock (ops/backlog_observer.mjs:64-66). If ownership bounds both setup and cleanup, both exit modes should remove the empty folder, a replacement should keep answering after the old owner exits, and a new claimant should bind after the directory disappears. A remaining folder or failed ping would refute this.
+
+The same exit and handoff cases pass after the observer prepares its private socket directory under the lock and closes the listener and removes the empty directory before releasing that lock. An offline ping now returns ENOENT without creating a folder. A pre-existing file also survives cleanup while the lock is released. The stand-in servers clean up their fixture folders, and real observers get to finish before their fixture removes the lock.
+
+Agent decision (2026-12-02, yolo): Remove only the empty socket folder of the exiting lock owner. Why: the lock identifies the state directory and rmdir preserves unexpected contents. Alternatives: sweep older folders under /tmp (rejected: their ownership is unknown); recursively delete the owned folder (rejected: this could remove unrelated files).
