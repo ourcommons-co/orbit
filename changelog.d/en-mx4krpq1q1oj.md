@@ -1,0 +1,1 @@
+- After the next `orbit update`, use `node ops/router_benchmark.mjs --manifest frontier.yaml --check` in the Orbit checkout to validate a paired historical Router benchmark. Run the manifest to collect first-pass checks, scope, timing and usage per profile. Benchmarking is opt-in and runs only when invoked.
