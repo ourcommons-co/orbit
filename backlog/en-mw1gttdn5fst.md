@@ -2,7 +2,7 @@
 id: EN-MW1GTTDN5FST
 title: "Route operator task creation through Seedling and remove the MINT menu choice"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: ops-view
@@ -13,6 +13,7 @@ created: 2026-11-04
 origin: {"by":"operator","via":"seedling","note":"~/orbit-dev-ideas/2026-11-04-a-bunch-of-different-ideas-for-seedlings-and-min.md"}
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: view-test
     text: "For Orbit's built-in backlog, WORK exposes Seedling as the single normal operator idea/task-creation entry and no standalone MINT menu choice. Entering an idea routes to the staged Seedling flow; existing backlog dispatch/resume and parked/rejected outcomes are unchanged. Pure menu/view fixture assertions cover row membership, order and preview/help, and real zsh wiring tests confirm the selected action."
     check:
@@ -20,12 +21,14 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     text: "orbit backlog new, the shared orbit-mint skill, wt mint compatibility and project commands.mint/commands.mintBrief contracts remain usable. Custom-backlog or no-backlog projects receive an accurate supported path and never a falsely advertised writable built-in Seedling worktree. Older saved/resumed MINT work is still accessible through existing recovery paths. Fixtures cover built-in, custom-adapter, no-backlog, cancellation and stranded legacy tasks."
     check:
       command: "grep -q 'custom-backlog and no-backlog projects get a supported path, and legacy MINT work resumes' tests/seedling-entry.test.mjs && node --test tests/seedling-entry.test.mjs tests/orbit-backlog.test.mjs"
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md, command help and the view's pinned behavior list describe Seedling as operator intake and the retained CLI/adapter compatibility route. CHANGELOG.md under Unreleased states what orbit update changes and how an operator/adopter can use the retained compatibility command/custom adapter. No docs claim legacy mint machinery was deleted."
     check:
@@ -57,6 +60,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a23704-403c-76b2-a247-c19114d1bc2c, usage: { input: 145871, cache_read: 3346816, output: 13927 }, context_pct: 63.8 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -111,3 +115,9 @@ Agent decision (2026-11-04, yolo): Preserve existing mint CLI and project adapte
 The proposed test/report paths are intentionally new. The non-suite commands guard those paths before running tests, so absent implementation fails instead of a zero-test run appearing green. No implementation or test success is claimed by this task draft. Canonical template: templates/kinds/ops-view.md.
 
 Mint validation (2026-11-04): backlog lint passed across 791 task files. The main checkout's backlog CLI ran lint --run-checks EN-MW1GTTDN5FST in the assigned backlog worktree and returned 0 with no already-passing warnings; suite-green checks were intentionally skipped by that command. ready EN-MW1GTTDN5FST --json returned ready:true, unknown:false, reasons:[] (structural readiness only, not dependency clearance or proof of implementation). No done marks were set and no local whole-suite run was made.
+
+## Implementation decisions
+
+Agent decision (2026-12-03, yolo): Keep Seedling available for note-only intake and offer wt mint from that note when a custom backlog configures both mint commands. Why: the existing sandbox and adapter determine supported writes. Alternatives: disable Seedling without the built-in backlog (rejected: loses note-only intake); send every ready draft to wt mint (rejected: incomplete adapters cannot run the interview).
+
+Agent decision (2026-12-03, yolo): Keep the existing interview and stranded recovery and use the current static test coverage map. Why: Morse is retired on this base (docs/MORSE.md), and tests/test-affected.test.mjs requires zero extra map files. Alternatives: reinstate the retired Morse picker (rejected: conflicts with the documented retirement); add a review-coverage-extra file (rejected: violates the current inventory test).

@@ -11,7 +11,7 @@ export const glossary = JSON.parse(readFileSync(new URL('../docs/GLOSSARY.json',
 const actionTerms = {
   __home__: 'HOME',
   __pm__: 'PM',
-  __pull__: 'PULL', __worktrees__: 'WORKTREES', __brainstorm__: 'SEEDLING', __mint__: 'MINT',
+  __pull__: 'PULL', __worktrees__: 'WORKTREES', __brainstorm__: 'SEEDLING',
   __backlog__: 'BACKLOG', __refresh__: 'REFRESH', __terminal__: 'TERMINAL',
   __mq__: 'MERGE QUEUE', __tokens__: 'TOKENS', __load__: 'LOAD', __keep_awake__: 'KEEP AWAKE',
   __unblock__: 'UNBLOCK', __einstein__: 'EINSTEIN', __stranded__: 'NOT LANDED', __yolo__: 'YOLO', __update__: 'UPDATE', __rollback__: 'UPDATE',

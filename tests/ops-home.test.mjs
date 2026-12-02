@@ -19,7 +19,7 @@ const OPS = join(ROOT, 'ops'), NOW = Date.parse('2026-10-30T12:04:00Z');
 const NO_ZSH = spawnSync('zsh', ['--version']).status !== 0;
 const NO_PTY = NO_ZSH || spawnSync('fzf', ['--version']).status !== 0
   || spawnSync('python3', ['-c', 'import pty, termios']).status !== 0;
-const regular = ['__home__\t  ⌂   HOME: project overview', '__backlog__\tBACKLOG', '__mint__\tMINT', '__pull__\tPULL', '__tokens__\tTOKENS'];
+const regular = ['__home__\t  ⌂   HOME: project overview', '__backlog__\tBACKLOG', '__refresh__\tREFRESH', '__pull__\tPULL', '__tokens__\tTOKENS'];
 const first = rows => rowId(rows.find(row => !isSeparator(rowId(row))));
 const q = s => `'${s.replaceAll("'", "'\\''")}'`;
 
@@ -142,13 +142,13 @@ test('HOME preview generation refreshes stale facts even when no menu rows chang
 
 test('HOME preserves capability gates, section jumps and identity-based recovery', t => {
   const { cache, run } = fixture(t);
-  writeFileSync(join(cache, 'unavailable'), '__backlog__\tbacklog\n__mint__\tcommands.mint\n');
+  writeFileSync(join(cache, 'unavailable'), '__backlog__\tbacklog\n__refresh__\tcommands.refresh\n');
   let rows = parseRows(run(['rows', '0', '0', 'on', '0', '', '', '', '', '', cache]));
   assert.equal(first(rows), '__home__');
-  assert.ok(!rows.some(row => ['__backlog__', '__mint__'].includes(rowId(row))));
+  assert.ok(!rows.some(row => ['__backlog__', '__refresh__'].includes(rowId(row))));
   writeFileSync(join(cache, 'show-unavailable'), '');
   rows = parseRows(run(['rows', '0', '0', 'on', '0', '', '', '', '', '', cache]));
-  assert.match(plain(rows.join('\n')), /MINT.*unavailable/);
+  assert.match(plain(rows.join('\n')), /REFRESH.*unavailable/);
   const base = groupRows(regular), a = '__for_you_mq__\tqueue', b = '__for_you_memory__\tmemory';
   const alerts = groupRows(regular, [a, b]);
   for (const [digit, id] of [[1, '__home__'], [2, '__backlog__'], [3, '__pull__'], [4, '__tokens__']]) {

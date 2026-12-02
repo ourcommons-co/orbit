@@ -168,7 +168,7 @@ test('brainstorm Node children: guard and seedling writers use the shared hermet
 });
 
 test('brainstorm row: Ops lists SEEDLING (brainstorm) with a preview and opens it through _agent_tab and ops_fzf (source)', () => {
-  assert.match(readFileSync(join(OPS, 'ops_view.sh'), 'utf8'), /^__brainstorm__\t\$\{OPS_BRIGHT_WARN\}💡  SEEDLING \(sandboxed brainstorm\)\$\{OPS_RESET\}$/m, 'the Ops menu row, coloured through ops/style.sh (EN-MV3IAFFWEXJ0)');
+  assert.match(readFileSync(join(OPS, 'ops_view.sh'), 'utf8'), /^__brainstorm__\t\$\{OPS_BRIGHT_WARN\}💡  SEEDLING · start an idea or task\$\{OPS_RESET\}$/m, 'the Ops menu row, coloured through ops/style.sh (EN-MV3IAFFWEXJ0)');
   assert.match(MENU, /^ {4}__brainstorm__\) _ops_run 'SEEDLING \(brainstorm\)' _wt_brainstorm ;;$/m, 'choosing it runs _wt_brainstorm');
   assert.match(MENU, /^ {4}__brainstorm__\)$/m, 'it has a preview');
   assert.ok(fn('wt').includes('if [[ $branch == (brainstorm|seedling) ]]; then _wt_brainstorm; return; fi'), 'both aliases');
@@ -242,7 +242,7 @@ test('brainstorm row: the topic box and model choice open a Ghostty tab in the s
   const before = fx.calls('fzf').length;
   assert.equal(zsh(fx, 'COLUMNS=120; ops').status, 0);
   const [menu] = fx.calls('fzf').slice(before);
-  assert.match(menu.stdin, /^__brainstorm__\t.*💡  SEEDLING \(sandboxed brainstorm\)/m);
+  assert.match(menu.stdin, /^__brainstorm__\t.*💡  SEEDLING · start an idea or task/m);
   writeFileSync(join(fx.env.ORBIT_IDEAS, 'old.second-opinion-codex.md'), '# Old critique\n');
   writeFileSync(join(fx.env.ORBIT_IDEAS, 'new.socrates-claude.md'), '# New critique\n');
   const pv = zsh(fx, '_ops_preview __brainstorm__');

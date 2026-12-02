@@ -111,7 +111,7 @@ test('mint guidance preserves draft ownership, retry and publication contracts',
       /own worktree or a scratch folder/, /never in the (?:command's )?mint worktree/,
       /git -C/, /ops\/agent_holds\.mjs/, /same draft path/,
       /origin\/<base>/, /authorisation\.mint/, /retired.*path is not restored/,
-      /\*\*proposed\*\* replacement once EN-MW1GTTDN5FST lands/]) assert.match(text, claim);
+      /WORK → SEEDLING for operator intake/]) assert.match(text, claim);
   }
   assert.match(docs, /research\/lean-mint-path\.md/);
   assert.match(read('docs/MORSE.md'), /# Morse \(retired\)/);

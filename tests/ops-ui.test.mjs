@@ -980,7 +980,7 @@ const MENU = read(MENU_FILE);
 const NO_PTY = NO_ZSH || (onPath('python3') ? false : 'python3 is not installed here (it drives the pseudo-terminal)');
 const view = (args, env = {}) => spawnExited('sh', [VIEW, ...args], { encoding: 'utf8', env: childEnv({ ...env }) });
 const menuBody = (name) => MENU.match(new RegExp(`^${name}\\(\\) \\{[^\\n]*\\n([\\s\\S]*?)^\\}$`, 'm'))?.[1] ?? assert.fail(`ops_menu.zsh defines ${name}()`);
-const ROW_KEYS = ['__pm__', '__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
+const ROW_KEYS = ['__pm__', '__backlog__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
 const actionRows = rows => rows.filter(row => !/^__(?:sep|spacer)_/.test(row));
 // rows with a live pane of their own (a watch job beside the builder), not built by _ops_cache_build
 const LIVE_KEYS = ['__mq__', '__tokens__', '__load__', '__einstein__'];
@@ -1273,18 +1273,18 @@ for (const unknown of [false, true]) test(`menu lifecycle stalled progress: shar
 const SECTION_PICKER = `
 stty cols 100 rows 30
 c=$TMPDIR/menu; mkdir -p "$c"
-printf '%s\\n' $'__sep_work__\\tWORK' $'__mint__\\tMINT' $'__sep_maintain__\\tMAINTAIN' $'__spacer_maintain__\\t ' $'__pull__\\tPULL' $'__sep_config__\\tCONFIG' $'__tokens__\\tTOKENS' $'__sep_end__\\tEND' > "$c/menu.on"
+printf '%s\\n' $'__sep_work__\\tWORK' $'__brainstorm__\\tSEEDLING' $'__sep_maintain__\\tMAINTAIN' $'__spacer_maintain__\\t ' $'__pull__\\tPULL' $'__sep_config__\\tCONFIG' $'__tokens__\\tTOKENS' $'__sep_end__\\tEND' > "$c/menu.on"
 binds=$(_ops_menu_bindings "$c")
 `;
 test('grouped menu PTY: section digits move, arrows skip dividers, Home/End normalize, Enter alone accepts', { skip: NO_PTY || NO_FZF }, t => {
   const { out } = onTty(t, SECTION_PICKER + `
 sel=$(ops_fzf --title Ops --mode menu --preview='printf "FOCUS:%s" {1}' -- --delimiter=$'\\t' --with-nth=2.. --no-sort --track --id-nth=1 --bind="$binds" < "$c/menu.on")
 print -r -- "RESULT=$sel"
-`, [[0.1, '3', 'FOCUS:__mint__'], [0.1, '4', 'FOCUS:__pull__'],
+`, [[0.1, '3', 'FOCUS:__brainstorm__'], [0.1, '4', 'FOCUS:__pull__'],
     [0.1, '\x1b[A', 'FOCUS:__tokens__'], [0.1, '\x1b[B', 'FOCUS:__pull__'],
-    [0.1, '\x1b[H', 'FOCUS:__tokens__'], [0.1, '\x1b[F', 'FOCUS:__mint__'],
-    [0.1, '2', 'FOCUS:__tokens__'], [0.1, '1\r', 'FOCUS:__mint__']]);
-  assert.match(out, /RESULT=__mint__\tMINT/);
+    [0.1, '\x1b[H', 'FOCUS:__tokens__'], [0.1, '\x1b[F', 'FOCUS:__brainstorm__'],
+    [0.1, '2', 'FOCUS:__tokens__'], [0.1, '1\r', 'FOCUS:__brainstorm__']]);
+  assert.match(out, /RESULT=__brainstorm__\tSEEDLING/);
 });
 
 test('grouped menu PTY: Enter and double-click on separators cannot accept, including after reload', { skip: NO_PTY || NO_FZF }, t => {
@@ -1294,7 +1294,7 @@ sel=$(ops_fzf --title Ops --mode menu --preview='printf "FOCUS:%s" {1}' -- --del
   --bind='alt-e:pos(1)+trigger(enter)+change-header(E-GUARDED),alt-d:pos(1)+trigger(double-click)+change-header(D-GUARDED),ctrl-x:change-header(MOUSE-GUARDED)' \\
   --bind="r:reload-sync(cat $c/next)" < "$c/menu.on")
 print -r -- "RESULT=$sel"
-`, [[0.1, '\x1be', 'FOCUS:__mint__'], [0.1, '\x1bd', 'E-GUARDED'],
+`, [[0.1, '\x1be', 'FOCUS:__brainstorm__'], [0.1, '\x1bd', 'E-GUARDED'],
     [0.1, '\x1b[<0;5;3M\x1b[<0;5;3m\x1b[<0;5;3M\x1b[<0;5;3m\x18', 'D-GUARDED'],
     [0.1, 'r', 'MOUSE-GUARDED'], [0.1, '\r', 'FOCUS:__tokens__']]);
   assert.match(out, /RESULT=__tokens__\tRELOADED/);
@@ -1302,18 +1302,18 @@ print -r -- "RESULT=$sel"
 
 test('grouped menu PTY: the tick recovers a removed attention row to the next surviving action', { skip: NO_PTY || NO_FZF }, t => {
   const { out } = onTty(t, SECTION_PICKER + `
-printf '%s\\n' $'__sep_for_you__\\tFOR YOU' $'__attention_a__\\tATTENTION A' $'__attention_b__\\tATTENTION B' $'__sep_work__\\tWORK' $'__mint__\\tMINT' $'__tokens__\\tTOKENS' > "$c/menu.on"
-printf '%s\\n' $'__sep_work__\\tWORK' $'__mint__\\tMINT' $'__tokens__\\tTOKENS' > "$c/next"
+printf '%s\\n' $'__sep_for_you__\\tFOR YOU' $'__attention_a__\\tATTENTION A' $'__attention_b__\\tATTENTION B' $'__sep_work__\\tWORK' $'__brainstorm__\\tSEEDLING' $'__tokens__\\tTOKENS' > "$c/menu.on"
+printf '%s\\n' $'__sep_work__\\tWORK' $'__brainstorm__\\tSEEDLING' $'__tokens__\\tTOKENS' > "$c/next"
 print 1 > "$c/menu.gen"; print 1 > "$c/menu.seen"
 sel=$(ops_fzf --title Ops --mode menu --preview='printf "FOCUS:%s" {1}' -- --delimiter=$'\\t' --with-nth=2.. --no-sort --track --id-nth=1 --bind="$binds" \\
   --bind="r:execute-silent(cp $c/next $c/menu.on; echo 2 > $c/menu.gen)+transform(sh $OPS_DIR/ops_view.sh tick $c {1} {*f})" < "$c/menu.on")
 print -r -- "RESULT=$sel"
-`, [[0.1, '\x1b[B', 'FOCUS:__attention_a__'], [0.1, 'r', 'FOCUS:__attention_b__'], [0.1, '\r', 'FOCUS:__mint__']]);
-  assert.match(out, /RESULT=__mint__\tMINT/);
+`, [[0.1, '\x1b[B', 'FOCUS:__attention_a__'], [0.1, 'r', 'FOCUS:__attention_b__'], [0.1, '\r', 'FOCUS:__brainstorm__']]);
+  assert.match(out, /RESULT=__brainstorm__\tSEEDLING/);
 });
 
 function firstLocalSnapshot(t, { moved = false, attention = false, missingFocus = false } = {}) {
-  const initial = attention ? '__for_you_agent_fixture__' : '__mint__';
+  const initial = attention ? '__for_you_agent_fixture__' : '__brainstorm__';
   const target = moved ? '__pull__' : initial;
   const { out, base } = onTty(t, SECTION_PICKER + `
 ${attention ? `printf '%s\\n' $'__sep_for_you__\\tFOR YOU' $'__for_you_agent_fixture__\\tWAITING' > "$c/first"; cat "$c/menu.on" >> "$c/first"; mv "$c/first" "$c/menu.on"` : ''}
@@ -1325,7 +1325,7 @@ print 1 > "$c/menu.gen"; print 1 > "$c/menu.seen"
   while [[ ! -e $c/focus.${target} ]] && (( EPOCHREALTIME < deadline )); do sleep 0.02; done
   [[ -e $c/focus.${target} ]] || { print -r -- "STALLED stage=focus-before-publication owner=$$ writer=$sysparams[pid] gen=$(<$c/menu.gen) seen=$(<$c/menu.seen) observed=\$(print -l -- $c/focus.*(N:t))" > /dev/tty; kill -TERM $$; exit 1; }
   mkdir -p "$c/local"; print '{}' > "$c/local/sources.json"
-  printf '%s\\n' $'__sep_for_you__\\tFOR YOU' $'__for_you_agent_fixture__\\tWAITING READY' $'__sep_work__\\tWORK' $'__mint__\\tMINT READY' $'__sep_maintain__\\tMAINTAIN' $'__pull__\\tPULL READY' > "$c/next"
+  printf '%s\\n' $'__sep_for_you__\\tFOR YOU' $'__for_you_agent_fixture__\\tWAITING READY' $'__sep_work__\\tWORK' $'__brainstorm__\\tSEEDLING READY' $'__sep_maintain__\\tMAINTAIN' $'__pull__\\tPULL READY' > "$c/next"
   mv "$c/next" "$c/menu.on"; print 2 > "$c/menu.gen"
 ) &
 writer=$!
@@ -1335,8 +1335,8 @@ sel=$(ops_fzf --title Ops --mode menu --preview='printf "FOCUS:%s %s" {1} {2}; $
 print -r -- "RESULT=$sel"
 wait $writer || exit 1
 `, moved ? [[0.1, '3', `FOCUS:${initial}`], [0.1, '\r', 'FOCUS:__pull__ PULL READY']]
-    : [[0.1, '\r', `FOCUS:${initial} ${attention ? 'WAITING' : 'MINT'} READY`]]);
-  assert.match(out, new RegExp(`RESULT=${target}\\t${moved ? 'PULL' : attention ? 'WAITING' : 'MINT'} READY`));
+    : [[0.1, '\r', `FOCUS:${initial} ${attention ? 'WAITING' : 'SEEDLING'} READY`]]);
+  assert.match(out, new RegExp(`RESULT=${target}\\t${moved ? 'PULL' : attention ? 'WAITING' : 'SEEDLING'} READY`));
   assert.equal(read(join(base, 'menu', 'menu.gen')).trim(), '2', 'the local snapshot was published');
   assert.equal(read(join(base, 'menu', 'menu.seen')).trim(), '2', 'the real tick observed the new generation');
   assert.ok(existsSync(join(base, 'menu', `focus.${target}`)), 'fzf shell-quotes the placeholder, outside the quoted filename prefix');
@@ -1788,7 +1788,7 @@ test('completion toast: the action, its result and elapsed time; success returns
   // through _ops_run, ops-worktrees.test.mjs) and TERMINAL leaves
   assert.match(MENU, /^ {4}__worktrees__\) _wt_view ;;/m);
   for (const [key, label, fn] of [['__pull__', '"PULL \\$ORBIT_BASE"', '_ops_pull'], ['__brainstorm__', "'SEEDLING \\(brainstorm\\)'", '_wt_brainstorm'],
-    ['__mint__', 'MINT', '_wt_mint'], ['__backlog__', 'BACKLOG', '_ops_backlog'], ['__refresh__', 'REFRESH', '_ops_refresh']]) {
+    ['__backlog__', 'BACKLOG', '_ops_backlog'], ['__refresh__', 'REFRESH', '_ops_refresh']]) {
     assert.match(MENU, new RegExp(`^ {4}${key}\\) _ops_run ${label} ${fn} ;;$`, 'm'), `${key} ends in the toast`);
   }
   const toastFn = menuBody('_ops_toast');
@@ -3279,11 +3279,12 @@ test('unavailable destinations are hidden without changing section shortcut mean
   assert.deepEqual(keys, ['__sep_home__', '__home__', '__sep_work__', '__pm__', '__brainstorm__', '__einstein__', '__aristotle__', '__sep_maintain__', '__pull__', '__worktrees__', '__sep_config__', '__tokens__', '__load__', '__keep_awake__', '__terminal__']);
   assert.match(out.stdout, /pos\(9\)/); // MAINTAIN starts at PULL in this displayed fixture
   assert.doesNotMatch(out.stdout, /accept/, 'section navigation never executes');
-  const toggled = fx.run('COLUMNS=400; _ops_toggle_unavailable "$CAP"; cat "$CAP/menu.on"; _ops_preview __mint__', { CAP: c });
-  assert.match(toggled.stdout, /unavailable: commands.mint, commands.mintBrief/);
-  assert.match(toggled.stdout, /Unavailable: configure commands.mint, commands.mintBrief/);
+  const toggled = fx.run('COLUMNS=400; _ops_toggle_unavailable "$CAP"; cat "$CAP/menu.on"; _ops_preview __refresh__', { CAP: c });
+  assert.match(toggled.stdout, /unavailable: commands.refresh/);
+  assert.match(toggled.stdout, /Unavailable: configure commands.refresh/);
   const back = fx.run('_ops_toggle_unavailable "$CAP"; cat "$CAP/menu.on"', { CAP: c });
-  assert.doesNotMatch(back.stdout, /__mint__/);
+  assert.doesNotMatch(back.stdout, /__refresh__/);
+  assert.doesNotMatch(toggled.stdout, /__mint__/);
 });
 
 test('presentation outcomes preserve raw cleanup states and distinguish non-actions', { skip: NO_ZSH }, t => {

@@ -593,7 +593,7 @@ _wt_mint() {
   local d_title='' d_desc='' d_type='' d_unreviewed='' d_origin=''
   local -a flags
   _orbit_has mint && _orbit_has mint_brief || { print -u2 "wt mint: the project's config names no mint and mintBrief commands (docs/CONFIG.md)"; return 1; }
-  header="$(_ops_preview __mint__)"
+  header="Name the task, then add an optional description. The project's mint interview opens in a new worktree and asks whether to land the task."
   if command -v fzf >/dev/null; then
     title=$(ops_fzf --title 'mint a backlog task' --prompt 'task name' --mode input \
       --header="$header" --keys='enter next,esc cancel' -- \
@@ -676,9 +676,13 @@ _bs_model() { node "$OPS_DIR/brainstorm.mjs" model --main "$ORBIT_MAIN" 2>/dev/n
 # _bs_engine_preview <claude|codex>: the model-choice pane of BRAINSTORM.
 _bs_engine_preview() {
   case $1 in
-    claude) print "${OPS_WARN}🟠 Claude on $(_bs_model)${OPS_RESET}\nEdit and Write are off. Every shell command runs in Claude Code's sandbox: writable\nonly in the ideas folder, .md files only, no way to run unsandboxed." ;;
-    codex) print "${OPS_SPINNER_COLOR}🟣 Codex at high reasoning${OPS_RESET}\nCodex's read-only permission profile plus the ideas folder (.md files only), and no\napprovals, so nothing can escalate. Apps, sub-agents, browser and computer control are off." ;;
+    claude) print "${OPS_WARN}🟠 Claude on $(_bs_model)${OPS_RESET}" ;;
+    codex) print "${OPS_SPINNER_COLOR}🟣 Codex at high reasoning${OPS_RESET}" ;;
   esac
+  print "The session can write Markdown in the ideas folder."
+  if [[ $ORBIT_BACKLOG_BUILTIN == 1 ]]; then
+    print "It can also write tasks in its assigned backlog worktree."
+  fi
   print "\nBoth have the open web and context7, read everything but credential files, get the"
   print "project's MCP servers read-only (brainstorm.mcpServers in its Orbit config), and the"
   print "other model gives Socrates on request."

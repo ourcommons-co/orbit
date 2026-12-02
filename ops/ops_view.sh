@@ -178,8 +178,7 @@ __home__	${OPS_INFO}⌂   HOME: project overview${OPS_RESET}
 __pm__	${OPS_BRIGHT_WARN}🧭  PM (front door)${OPS_RESET}
 __pull__	PULL
 __worktrees__	${OPS_BOLD_WARN}🧹  WORKTREES: map and clean up${OPS_RESET}
-__brainstorm__	${OPS_BRIGHT_WARN}💡  SEEDLING (sandboxed brainstorm)${OPS_RESET}
-__mint__	${OPS_OK}＋  MINT a new backlog task${OPS_RESET}
+__brainstorm__	${OPS_BRIGHT_WARN}💡  SEEDLING · start an idea or task${OPS_RESET}
 __backlog__	${OPS_WARN}📋  BACKLOG: ready to dispatch, for me, in flight${OPS_RESET}
 __refresh__	${OPS_ACCENT}♻   REFRESH stale backlog rows${OPS_RESET}
 __terminal__	${OPS_FOREGROUND}⌨   TERMINAL: the Ops pane's shell${OPS_RESET}
@@ -335,7 +334,7 @@ name() {
   case $1 in
     __home__) echo HOME ;; __keep_awake__) echo 'KEEP AWAKE' ;;
     __pull__) echo "PULL $(base_name "${2:-}")" ;; __worktrees__) echo WORKTREES ;; __pm__) echo 'PM (front door)' ;; __brainstorm__) echo 'SEEDLING (brainstorm)' ;;
-    __mint__) echo MINT ;; __backlog__) echo BACKLOG ;; __refresh__) echo REFRESH ;;
+    __backlog__) echo BACKLOG ;; __refresh__) echo REFRESH ;;
     __terminal__) echo TERMINAL ;; __drain__) echo DRAIN ;; __mq__) echo 'MERGE QUEUE' ;; __diagrams__) echo DIAGRAMS ;;
     __einstein__) echo EINSTEIN ;; __aristotle__) echo ARISTOTLE ;; __unblock__) echo UNBLOCK ;; __load__) echo LOAD ;; __tokens__) echo TOKENS ;; __stranded__) echo 'NOT LANDED' ;; __update__) echo 'UPDATE Orbit' ;; __rollback__) echo 'ROLL BACK Orbit' ;; __yolo__) echo YOLO ;;
     *) echo "$1" ;;

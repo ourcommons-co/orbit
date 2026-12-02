@@ -81,8 +81,7 @@ launching it; validation does not require installing a development checkout.
 | Bring Orbit's tools current | UPDATE Orbit | Appears while the installed copy is behind origin. Enter runs `orbit update`; local changes or commits point to AGENTS.md's recovery steps. |
 | Take Orbit's tools back a version | ROLL BACK Orbit | Appears beside UPDATE when an eligible version older than the installed copy's exists. Enter asks first, then runs `orbit update --to <that version>`. |
 | Inspect/open existing work | WORKTREES / `wt map`; `wt` to open | Enter locates a live agent; `r` resumes idle work, `R` starts fresh. `c` cleans; `n` previews cleanup. |
-| Think through an idea | SEEDLING (brainstorm) / `wt seedling` | A sandboxed idea session. Its current permissions are in the preview. |
-| Create a task | MINT / `wt mint` | Name, optional description, then an interview; the session asks for landing consent. |
+| Start an idea or create a task | WORK → SEEDLING / `wt seedling` | Qualify a clear fix quickly or investigate an uncertain idea. With the built-in backlog, Seedling mints ready tasks in its assigned worktree. |
 | Dispatch work | BACKLOG / `task` | Tab/shift-tab changes lens, typing filters, Enter opens the full task view; `d` there selects an agent. In-flight work is continued or its holder identified. |
 | Close stale backlog rows | REFRESH | Runs the project's refresh command, when configured. On the built-in backlog, `ops/backlog_refresh.mjs`: pick closable (IN_REVIEW, every AC done) and unblockable (BLOCKED, every dependency DONE and no blocked reason waiting on anything else) rows, confirm once, and it applies them on `chore/refresh-<YYYY-MM-DD>` and lands one backlog-only close-out PR. With `--propose`, an advisory proposal step offers drafted summaries, criteria and edges to accept one by one. |
 | Inspect historical programs and batch runs | `wt chain --browse` | Programs are retired from Ops; historical **Program status** and **Run history** remain inspectable from the CLI. Use **DRAIN** / `orbit drain` for a set of tasks, with the project’s own `drain.grant`. |
@@ -266,7 +265,7 @@ cost no attention between actions.
 |---|---|---|
 | 1 | HOME | Permanent project home base (what needs you, backlog, agents, systems), selected on a fresh Ops open |
 | — | FOR YOU | Attention rows below HOME; omitted when empty |
-| 2 | WORK | BACKLOG, MINT, SEEDLING, EINSTEIN, ARISTOTLE, DRAIN, UNBLOCK |
+| 2 | WORK | PM, BACKLOG, SEEDLING, EINSTEIN, ARISTOTLE, DRAIN, UNBLOCK |
 | 3 | MAINTAIN | PULL, WORKTREES, MERGE QUEUE, REFRESH, DIAGRAMS, conditional NOT LANDED, UPDATE and ROLL BACK |
 | 4 | CONFIG | TOKENS, LOAD, KEEP AWAKE, TERMINAL, YOLO |
 
@@ -376,7 +375,7 @@ single click or key only selects or focuses, and anything that writes a record o
 | `y` (`ctrl-y` in BACKLOG) | the Ops menu, BACKLOG, the console's MESSAGES | copies the row's value through OSC 52 (below) | EN-MWLIA2ZWJSCA |
 | ctrl+` | any app | pulls the quick terminal down on the Morse console | EN-MWLIA2AQF8G2 |
 | `p` | an Ops row with a hand-run command | places it at the prompt; nothing runs (below) | EN-MWLIA34E7PDU |
-| Mint it, Edit first, Discard | a mint proposal in Morse's answer picker | opens MINT's interview prefilled, or discards it (docs/MORSE.md, "Mint proposals") | EN-MWLIA21BRM31 |
+| Mint it, Edit first, Discard | the retired Morse answer picker | historically opened a prefilled mint interview or discarded the proposal (docs/MORSE.md) | EN-MWLIA21BRM31 |
 
 **Clicking a hint or a lens name.** Every Ops picker's footer hints are clickable (`ops_fzf` binds fzf's
 `click-footer`). A click on a hint's word does what its key does: `ops/fzf_click.sh` finds the hint's key and fzf runs
@@ -625,7 +624,7 @@ The action entry points accept `--automatic` (`orbit update`, the built-in backl
 and REFRESH functions); explicit menu presses use press mode. This command introduces no scheduler.
 
 **The completion toast and auto-return.** Every action (PULL, CLEAN UP from the WORKTREES view,
-SEEDLING, MINT, BACKLOG, REFRESH) runs through `_ops_run` and ends in a completion toast naming the action, its result and the
+SEEDLING, BACKLOG, REFRESH) runs through `_ops_run` and ends in a completion toast naming the action, its result and the
 time it took, for example `✓ PULL <base>  pulled 3 commit(s) · 4s`. The time is measured once, on the
 real clock (`EPOCHREALTIME`), and cut to whole seconds, so a near-instant action reads `0s` even across a
 second boundary and the toast and the log line agree. On success, a cancelled pick (esc in a
@@ -805,9 +804,8 @@ MINT's interview owns landing consent for the interview path.
 code the task touches and can cite its evidence, has no open operator decision, is not capturing found
 work inside an execution task, and has the operator's request or permission under its session rules.
 Copy decisions the operator gave in this session as `Operator decision` lines in the draft.
-Hand the idea to Ops MINT's interview when research is missing, what done looks like is unsettled,
-a decision belongs to the operator, or the session has not read the target code. Seedling is the
-**proposed** replacement once EN-MW1GTTDN5FST lands. A headless session cannot ask and routes instead.
+Use WORK → SEEDLING for operator intake when research is missing, what done looks like is unsettled,
+a decision belongs to the operator, or the session has not read the target code. A headless session cannot ask and routes instead.
 See [the mint-path research](research/lean-mint-path.md), decisions d and e.
 
 Write the ordinary task draft in the session's own worktree or a scratch folder, never in the command's
@@ -867,7 +865,7 @@ until it lands. Every question goes to you as a blocking question: AskUserQuesti
 whose message is the question alone, which the tab reads as waiting. A change to anything you
 confirmed (title, points, placement, dependencies) is asked again before the commit, naming the old and
 new values. The shared `orbit-mint` skill preserves these consent rules for Claude and Codex;
-MINT's launch line and preview say the session asks once, in its interview, whether to
+The `wt mint` launch line and name prompt say the session asks once, in its interview, whether to
 land the task.
 
 **One status summary.** Run `orbit status` for short tables of your open PRs and their `ci-ok` states,
@@ -3009,10 +3007,9 @@ permission is expanded to permit host JSON writes. The row refreshes when the Op
 
 ## SEEDLING (brainstorm): a read-only sandbox for idea sessions
 
-Ops → **💡 SEEDLING (brainstorm)** (or `wt seedling`; `wt brainstorm` remains an alias) is where you talk an idea through with a frontier
-model before it is ready to be a task. A chat in the main checkout or a task worktree
-can leave stray edits, commits or backlog rows behind; a brainstorm cannot, by mechanism and not only
-by instruction.
+Choose **💡 SEEDLING · start an idea or task** in WORK, or run `wt seedling` (`wt brainstorm` is an alias).
+Seedling qualifies a clear fix quickly and investigates an uncertain idea in stages. The session keeps its idea
+note outside the repository. On the built-in backlog it can also write qualified tasks in its assigned worktree.
 
 **The flow.** When there are saved idea notes, the row first offers recent seedlings or **New seedling**.
 Typing filters them by substring; a topic no row matches becomes the new seedling's topic on Enter, so you can
@@ -3284,7 +3281,7 @@ the same topic on the same day continues the same note. Its sections: Idea, Who 
 Decisions is a curated log, one line per `Operator decision (YYYY-MM-DD): ...` or
 `Agent decision (YYYY-MM-DD, yolo): ...`, kept current with the reasons and considered options. It is the
 source for criteria and specs alongside verified facts. When minting directly in the backlog worktree or through
-Ops → MINT from the note, the session copies the decision lines that bear on each new task verbatim into its body.
+`wt mint` from the note, the session copies the decision lines that bear on each new task verbatim into its body.
 On the built-in backlog it sets `origin: { by: operator, via: seedling, note: <path>, session: <id> }` (docs/CONFIG.md),
 writing the note path home-relative as `~/…` when under the home folder, and keeping its absolute path otherwise.
 It reads Session from the current note header at mint time. Missing, blank or `pending` Session means the session
@@ -3407,7 +3404,7 @@ the action name. Use the installed copy's `ops/seedling_split_results.mjs` when 
   It writes the reserved ID and finding marker together. Finish that task in the ordinary parent session
   with its kind, criteria, checks, points and dependencies. Keep the finding marker and evidence in its body.
   An interrupted allocation reuses the same ID. On a custom backlog the same allocation adds a Draft task
-  to the parent note for Ops → MINT. Finish its first-cut criteria there.
+  to the parent note. Finish its first-cut criteria there and use the project's configured task workflow.
 - **Resume or close.** Reopen the saved parent and refresh with Ctrl-E to see pending questions, missing outputs,
   unfinished tasks and recorded dispositions. While review is open, the host defers landing and retains the
   parent tree. Run `close <main> <note> full` after reconciliation, or `close <main> <note> partial "<prerequisite>"`
@@ -3540,11 +3537,11 @@ without following it. Repository review directories that resolve outside the che
 Codex switches off every MCP server except those named by `brainstorm.reviewerServers`, including plugin
 servers. A plugin-only name receives a disabled inert transport entry; the second inventory confirms it is off.
 
-**Ending.** Every session leaves the note current with its verdict. A ready idea gets a draft task
-(title, brief, first-cut acceptance criteria) in the note, and the session offers Ops → MINT (`wt mint`).
-Start it from the main checkout and include the note path in the optional description. The
-brainstorm lists related task ids only; dependency mapping stays with the mint flow. With a backlog
-worktree, the session mints the tasks itself, dependencies included. On exit, the host lands that backlog worktree:
+**Ending.** Every session leaves the note current with its verdict. On a custom backlog or a project
+without a backlog, a ready idea stays in the note as a draft task with a title, brief and first-cut criteria.
+A custom backlog with both `commands.mint` and `commands.mintBrief` supports `wt mint` from the
+main checkout. Include the note path in the description. Otherwise take the draft to your own task workflow.
+With the built-in backlog, the session mints ready tasks in its assigned worktree, dependencies included. On exit, the host lands that backlog worktree:
 yolo merges under its landing rule; otherwise one question authorizes a pull request only. NOT LANDED warns if
 the land failed, was declined or was refused.
 
@@ -4038,7 +4035,10 @@ viewer (`ops/open_file.mjs`).
   ineligible, a live holder appearing after the draw, live task jobs running in another folder, and unchanged
   task records associated through folder names or unpushed commits. `tests/autonomy-flags.test.mjs` additionally pins
   the wrapper refusing a live holder even on an unlocked worktree.
-- **Ops → MINT (`wt mint`) uses the configured mint flow.** It runs the project's `commands.mint`
+- **SEEDLING is the WORK entry for new ideas and tasks.** `tests/seedling-entry.test.mjs` covers WORK order,
+  help, the staged launch, cancellation, custom and absent backlogs, and recovery of a stranded mint.
+  `tests/seedling-entry-docs.test.mjs` checks operator intake and the compatibility commands in help and docs.
+- **`wt mint` uses the configured mint flow.** It runs the project's `commands.mint`
   with `--root <worktrees> <title>` (the built-in backlog uses branch `chore/mint-<slug>`), then starts
   the Claude tab on the output of `commands.mintBrief`. These keys live under `commands` in
   `.orbit/config.json` (docs/CONFIG.md). The optional description reaches that brief as its fifth
@@ -4321,7 +4321,7 @@ viewer (`ops/open_file.mjs`).
   `origin/<base>` with a clean tree; the main checkout, an unmarked worktree and a foreign folder at
   the path are refused and left as they were. `tests/brainstorm-brief.test.mjs` pins
   the brief: the note path and sections, the four checks, the memory and commercial rules, the second
-  opinion and the Ops → MINT ending, or with a backlog worktree the NOT LANDED one.
+  opinion and the draft task ending, or with a backlog worktree the NOT LANDED one.
 - **The `wt` picker stays current.** The ⌘3 Codex tab opens the picker once, when the tab opens, and
   it can sit there for hours. It rebuilds its list every 10 seconds while the keyboard has been
   idle for 3, and on ctrl-r, and keeps the cursor on the same worktree across reloads. Before this,
@@ -4535,7 +4535,7 @@ a pseudo-terminal (python3's `pty`) to type keys and time the countdown.
 | `ops/dispatch_tab.mjs` | An interactive dispatch's durable exit record: `record` writes `<state>/dispatch-tab/<launch id>.json` atomically, run by `_agent_launch` first in its exit path. |
 | `lib/lane-outcomes.mjs` | The lane verdicts: each task's newest run across headless runs, drain attempts and interactive exits, classified on read as running, crashed, failed, unlanded, ended or unknown ([DRAIN.md](DRAIN.md#lane-outcomes)). Reads the state folder only; writes nothing. |
 | `ops/drain.mjs` | The drain loop (`orbit drain`, [DRAIN.md](DRAIN.md)): reads the backlog fresh each tick, takes an initiative's delivery-map members plus the tasks its own agents minted, and starts `orbit dispatch --headless` for the free ones under the project's drain grant; its state, attempts and report are under `<state>/drain/<drain-id>/`. It makes no model call. |
-| `ops/task_brief.mjs` | The starting brief for a dispatched task (Claude or Codex; its headless form for `orbit dispatch --headless`) and the branch name (`--branch`, through `the project's taskBrief command`). Ops → MINT (`wt mint`) runs the project's `commands.mint` and opens Claude on the output of `commands.mintBrief`; both keys are under `commands` in `.orbit/config.json`. |
+| `ops/task_brief.mjs` | The starting brief for a dispatched task (Claude or Codex; its headless form for `orbit dispatch --headless`) and the branch name (`--branch`, through `the project's taskBrief command`). `wt mint` runs the project's `commands.mint` and opens Claude on the output of `commands.mintBrief`; both keys are under `commands` in `.orbit/config.json`. |
 | `ops/agent_holds.mjs` | Which live agent holds which worktree: its own folder, or one it works in by path (a Codex orchestrator's sub-agents, a Claude session's `cd` / writing or unrecognized `git -C` / edits and sub-agents, a chain supervisor's unit agents). `wt clean` keeps those; the WORKTREES view groups by them. |
 | `ops/clean_view.mjs` | Renders the WORKTREES view (`wt map`, `wt clean --preview`): the trunk band, then the grouped clean-up tree, from the records `_wt_clean --preview` prints and the plain facts `_wt_facts` adds. It lays out; `_wt_clean` alone decides what goes. |
 | `ops/seedling.mjs` | Recent idea-note rows, exact conversation lookup through the worktree resume chooser, and session metadata that preserves saved work. |

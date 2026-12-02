@@ -103,7 +103,7 @@ test('clear-on-refresh removes waiting, exited, recovered queue and below-trigge
   const before = aggregate(f);
   f.agents.data.agents[0].status = 'working'; f.agents.data.agents.pop(); f.queue.data = 'ready clear'; f.memory.data = '19 20 0';
   assert.deepEqual(aggregate(f).items, []);
-  const regular = ['__backlog__\tBACKLOG', '__mint__\tMINT'];
+  const regular = ['__backlog__\tBACKLOG', '__brainstorm__\tSEEDLING'];
   const first = groupRows(regular, attention.renderRows(before).trim().split('\n'));
   const next = groupRows(regular);
   assert.equal(navigation(first, { id: '__sep_for_you__' }), 'pos(3)');
@@ -398,7 +398,7 @@ test('stale Claude registry after PID reuse is unavailable even when a new shell
 });
 
 test('first completed local snapshot and later refresh preserve focus', t => {
-  const cache = temp(t), snapshot = aggregate(), regular = ['__backlog__\tBACKLOG', '__mint__\tMINT'];
+  const cache = temp(t), snapshot = aggregate(), regular = ['__backlog__\tBACKLOG', '__brainstorm__\tSEEDLING'];
   const rows = groupRows(regular, attention.renderRows(snapshot).trim().split('\n')).join('\n');
   mkdirSync(join(cache, 'local')); writeFileSync(join(cache, 'local/sources.json'), '{}');
   writeFileSync(join(cache, 'menu.on'), rows);

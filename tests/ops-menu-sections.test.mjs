@@ -25,7 +25,7 @@ function fixture(t) {
   const rows = (env = {}) => run(['rows', '3', '0', 'on', '2', '', '', '', '', '', c], env);
   return { c, run, rows };
 }
-const work = ['__pm__', '__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__'];
+const work = ['__pm__', '__backlog__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__'];
 const maintain = ['__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__stranded__', '__update__', '__rollback__'];
 const config = ['__tokens__', '__load__', '__keep_awake__', '__terminal__', '__yolo__'];
 const ids = s => s.trimEnd().split('\n').map(l => l.split('\t')[0]);
@@ -69,7 +69,7 @@ test('40/60/80-column rows fit and align icons; the header is centred and loader
     const out = rows({ OPS_LIST_COLUMNS: String(width), NO_COLOR: '1' });
     assert.doesNotMatch(out, /\x1b|··/);
     for (const row of out.trimEnd().split('\n')) assert.ok(textCols(row.split('\t')[1]) <= width, row);
-    for (const [id, label] of [['__pull__', 'PULL'], ['__load__', 'LOAD'], ['__einstein__', 'EINSTEIN'], ['__aristotle__', 'ARISTOTLE'], ['__mint__', 'MINT']]) {
+    for (const [id, label] of [['__pull__', 'PULL'], ['__load__', 'LOAD'], ['__einstein__', 'EINSTEIN'], ['__aristotle__', 'ARISTOTLE'], ['__brainstorm__', 'SEEDLING']]) {
       const line = out.split('\n').find(l => l.startsWith(id + '\t')).split('\t')[1];
       assert.equal(textCols(line.slice(0, line.indexOf(label))), 6, line);
     }
@@ -78,7 +78,7 @@ test('40/60/80-column rows fit and align icons; the header is centred and loader
     assert.equal(header[0].indexOf(asset[0]), Math.floor((width - textCols(asset[0])) / 2));
   }
   assert.match(plain(rows()), /PULL release · 3 behind origin\/release · ~\/checkout/);
-  assert.doesNotMatch(run(['pane', c, '__mint__']), /it fills in by itself/);
+  assert.doesNotMatch(run(['pane', c, '__backlog__']), /it fills in by itself/);
 });
 
 test('dividers use role colours and one whole spacer only when all rows fit', t => {
@@ -108,7 +108,7 @@ test('footer preserves active help while trimming optional hints, omits inactive
 test('navigation uses the displayed snapshot, skips boundary/consecutive separators and guards activation', t => {
   const { c, run } = fixture(t);
   const snapshot = join(c, 'displayed');
-  writeFileSync(snapshot, ['__sep_work__\tWORK', '__spacer_work__\t ', '__mint__\tMINT',
+  writeFileSync(snapshot, ['__sep_work__\tWORK', '__spacer_work__\t ', '__backlog__\tBACKLOG',
     '__sep_maintain__\tMAINTAIN', '__sep_config__\tCONFIG', '__tokens__\tTOKENS', '__sep_end__\tend'].join('\n'));
   writeFileSync(join(c, 'menu.on'), '__wrong__\tunpublished snapshot\n');
   const nav = (mode, id, pos, action = '') => run(['navigate', c, mode, id, String(pos), snapshot], { FZF_ACTION: action });
@@ -121,16 +121,16 @@ test('navigation uses the displayed snapshot, skips boundary/consecutive separat
   for (const id of ['__sep_work__', '__spacer_work__', '__removed__', ')+execute(touch nope)']) {
     assert.equal(nav('accept', id, 1), '');
   }
-  assert.equal(nav('accept', '__mint__', 3), 'accept\n');
-  writeFileSync(join(c, 'unavailable'), '__mint__\tcommands.mint\n');
-  assert.equal(nav('accept', '__mint__', 3), '');
-  assert.equal(nav('focus', '__mint__', 3), '', 'unavailable rows remain inspectable');
+  assert.equal(nav('accept', '__backlog__', 3), 'accept\n');
+  writeFileSync(join(c, 'unavailable'), '__backlog__\tbacklog\n');
+  assert.equal(nav('accept', '__backlog__', 3), '');
+  assert.equal(nav('focus', '__backlog__', 3), '', 'unavailable rows remain inspectable');
 });
 
 test('focus (the cursor path, sh and awk) gives the same positions as navigation over the displayed snapshot', t => {
   const { c, run } = fixture(t);
   const snapshot = join(c, 'displayed');
-  writeFileSync(snapshot, ['__sep_work__\tWORK', '__spacer_work__\t ', '__mint__\tMINT',
+  writeFileSync(snapshot, ['__sep_work__\tWORK', '__spacer_work__\t ', '__backlog__\tBACKLOG',
     '__sep_maintain__\tMAINTAIN', '__sep_config__\tCONFIG', '__tokens__\tTOKENS', '__sep_end__\tend'].join('\n'));
   writeFileSync(join(c, 'menu.on'), '__wrong__\tunpublished snapshot\n');
   const focus = (id, pos, action = '') => run(['focus', c, id, String(pos), snapshot], { FZF_ACTION: action });
@@ -139,9 +139,9 @@ test('focus (the cursor path, sh and awk) gives the same positions as navigation
   assert.equal(focus('__sep_maintain__', 4, 'down'), 'pos(6)\n');
   assert.equal(focus('__sep_end__', 7, 'last'), 'pos(6)\n');
   assert.equal(focus('__spacer_work__', 2, 'page-up'), 'pos(3)\n', 'nothing above: the other way');
-  assert.equal(focus('__mint__', 3), '', 'an action row: nothing');
-  writeFileSync(join(c, 'unavailable'), '__mint__\tcommands.mint\n');
-  assert.equal(focus('__mint__', 3), '', 'unavailable rows remain inspectable');
+  assert.equal(focus('__backlog__', 3), '', 'an action row: nothing');
+  writeFileSync(join(c, 'unavailable'), '__backlog__\tbacklog\n');
+  assert.equal(focus('__backlog__', 3), '', 'unavailable rows remain inspectable');
   assert.doesNotMatch(readFileSync(VIEW, 'utf8').match(/^focus\(\) \{[\s\S]*?^\}/m)[0], /node/, 'the handler starts no node');
 });
 
@@ -162,19 +162,19 @@ test('zsh wiring protects every activation route and uses current displayed rows
 
 test('tick recovery stores IDs as data, load resolves its own snapshot, and consumes stale recovery', t => {
   const { c, run } = fixture(t), old = join(c, 'displayed');
-  writeFileSync(old, '__sep_for_you__\tFOR YOU\n__a__\tA\n__b__\tB\n__sep_work__\tWORK\n__mint__\tMINT\n__tokens__\tTOKENS\n');
-  writeFileSync(join(c, 'menu.on'), '__sep_work__\tWORK\n__mint__\tMINT\n__tokens__\tTOKENS\n');
+  writeFileSync(old, '__sep_for_you__\tFOR YOU\n__a__\tA\n__b__\tB\n__sep_work__\tWORK\n__backlog__\tBACKLOG\n__tokens__\tTOKENS\n');
+  writeFileSync(join(c, 'menu.on'), '__sep_work__\tWORK\n__backlog__\tBACKLOG\n__tokens__\tTOKENS\n');
   writeFileSync(join(c, 'menu.gen'), '2');
   writeFileSync(join(c, 'menu.seen'), '1');
   assert.equal(run(['tick', c, '__b__', old]), `reload-sync(cat '${c}/menu.on')\n`);
-  assert.equal(readFileSync(join(c, 'menu.restore'), 'utf8'), '__mint__\n');
+  assert.equal(readFileSync(join(c, 'menu.restore'), 'utf8'), '__backlog__\n');
   const loaded = join(c, 'loaded');
-  writeFileSync(loaded, '__sep_for_you__\tFOR YOU\n__c__\tC\n__sep_work__\tWORK\n__mint__\tMINT\n__tokens__\tTOKENS\n');
+  writeFileSync(loaded, '__sep_for_you__\tFOR YOU\n__c__\tC\n__sep_work__\tWORK\n__backlog__\tBACKLOG\n__tokens__\tTOKENS\n');
   assert.equal(run(['restore', c, '__tokens__', '5', loaded]), 'pos(4)\n');
   assert.ok(!existsSync(join(c, 'menu.restore')));
   writeFileSync(join(c, 'menu.restore'), '__gone__');
   assert.equal(run(['restore', c, '__c__', '2', loaded]), 'pos(4)\n', 'lost target falls back to WORK');
   writeFileSync(join(c, 'menu.restore'), '__stale__');
-  run(['prepare_reload', c, '__mint__', old]);
+  run(['prepare_reload', c, '__backlog__', old]);
   assert.ok(!existsSync(join(c, 'menu.restore')), 'retained identity clears any stale recovery');
 });

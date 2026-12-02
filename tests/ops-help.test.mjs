@@ -42,7 +42,7 @@ test('help maps every shipped menu action and excludes dividers and unshipped ac
   for (const [index, [, label]] of sections.entries()) {
     assert.ok(keyEntries().some(r => r.key === String(index + 1) && r.action.includes(label)));
   }
-  for (const term of ['MINT', 'SEEDLING', 'WORKTREES', 'UPDATE']) {
+  for (const term of ['SEEDLING', 'WORKTREES', 'UPDATE']) {
     assert.equal(keyEntries().find(row => row.term === term).key, 'enter on row', 'section jump does not select each action');
   }
 });
