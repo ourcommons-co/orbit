@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { plainData } from '../lib/durable-plan.mjs';
 import { handoutReasons } from '../lib/router/eligibility.mjs';
 import { routeInput } from '../lib/router/request.mjs';
+import { create } from '../ops/backlog_cli.mjs';
 import { childRouteInput } from '../lib/router/children.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { actor } from './helpers/durable-plan-fixture.mjs';
@@ -629,4 +630,73 @@ test('WONTFIX closure parity: Router request retains tags and distinguishes term
       : status === 'DONE' || (tags.length && status === 'WONTFIX') ? [] : ['dependency-unmet']);
     if (status) assert.equal(input.ctx.rows['T-B'].status, status);
   }
+});
+
+// BF-MX5MS4ZKCZTA: a CI retry in the task's own worktree, after its first attempt proposed the closure there. The task
+// row and its dependency rows are main's; the worktree answers only for a task main does not have.
+function linkedWorktree(t, { mainStatus = 'TODO', branchStatus = 'DONE' } = {}) {
+  const f = fixture(t), file = (root, id) => join(root, 'backlog', `${id.toLowerCase()}.md`);
+  const setStatus = (root, id, status) => writeFileSync(file(root, id), readFileSync(file(root, id), 'utf8').replace(/^status: \S+$/m, `status: ${status}`));
+  f.git('-C', f.main, 'add', '-A');
+  f.git('-C', f.main, 'commit', '-q', '-m', 'tasks');
+  const wt = join(f.base, 'wt');
+  f.git('-C', f.main, 'worktree', 'add', '-q', '-b', `feat/${f.id.toLowerCase()}-route-me`, wt);
+  setStatus(wt, f.id, branchStatus);
+  writeFileSync(file(wt, f.id), `${readFileSync(file(wt, f.id), 'utf8')}\nEvidence: the first attempt's proposed closure.\n`);
+  f.git('-C', wt, 'commit', '-q', '-am', 'proposed closure');
+  setStatus(f.main, f.id, mainStatus);
+  const request = (id = f.id) => {
+    const r = f.orbit(['router', 'request', id, '--role', 'implement', '--out', f.out], { cwd: wt });
+    assert.equal(r.status, 0, r.stderr);
+    return f.read();
+  };
+  return { ...f, wt, file, setStatus, request };
+}
+
+test('BF-MX5MS4ZKCZTA (a): a worktree\'s proposed closure is not the task\'s status: main\'s TODO is, and the retry is not refused', t => {
+  const f = linkedWorktree(t);
+  const input = f.request();
+  assert.deepEqual(f.decide().reasons.filter(r => r.code === 'task-not-open'), []);
+  assert.equal(input.sources.task.status, 'read');
+  assert.equal(input.request.task.status, 'TODO');
+});
+
+test('BF-MX5MS4ZKCZTA (b): a task closed on main is refused task-not-open, even from a worktree that still reads TODO', t => {
+  for (const [mainStatus, branchStatus] of [['DONE', 'DONE'], ['DONE', 'TODO'], ['WONTFIX', 'TODO'], ['BLOCKED', 'TODO']]) {
+    const f = linkedWorktree(t, { mainStatus, branchStatus });
+    assert.equal(f.request().request.task.status, mainStatus);
+    assert.deepEqual(codes(f.decide().reasons).filter(c => c === 'task-not-open'), ['task-not-open'], `${mainStatus} on main, ${branchStatus} on the branch`);
+  }
+});
+
+test('BF-MX5MS4ZKCZTA (b): dependency rows are main\'s too', t => {
+  const f = linkedWorktree(t);
+  f.setStatus(f.wt, f.dep, 'TODO');   // a branch cut before the dependency closed on main
+  assert.equal(f.request().ctx.rows[f.dep].status, 'DONE');
+  assert.ok(!codes(f.decide().reasons).includes('dependency-unmet'), JSON.stringify(f.decide().reasons));
+  f.setStatus(f.wt, f.dep, 'DONE');
+  f.setStatus(f.main, f.dep, 'TODO');  // reopened on main
+  assert.equal(f.request().ctx.rows[f.dep].status, 'TODO');
+  assert.ok(codes(f.decide().reasons).includes('dependency-unmet'));
+});
+
+test('BF-MX5MS4ZKCZTA (c): a branch-only task main does not have is read from the worktree', t => {
+  const f = linkedWorktree(t);
+  const draft = create({ root: f.wt, dir: join(f.wt, 'backlog'), rel: 'backlog', cli: 'bin/backlog' }, { title: 'Branch-only draft', points: 1 }).id;
+  assert.ok(!existsSync(f.file(f.main, draft)));
+  const input = f.request(draft);
+  assert.equal(input.sources.task.status, 'read', input.sources.task.detail);
+  assert.equal(input.request.task.id, draft);
+  assert.equal(input.request.task.status, 'TODO');
+  assert.ok(!codes(f.decide().reasons).includes('task-not-open'));
+});
+
+test('BF-MX5MS4ZKCZTA: a main checkout whose backlog CLI cannot run is unknown, never answered by the worktree', t => {
+  const f = linkedWorktree(t, { mainStatus: 'DONE', branchStatus: 'TODO' });
+  chmodSync(join(f.main, 'bin', 'backlog'), 0o644);
+  const input = f.request();
+  assert.equal(input.sources.task.status, 'unknown');
+  assert.match(input.sources.task.detail, /EACCES/);
+  assert.deepEqual(input.request.task, { id: f.id });
+  assert.ok(codes(f.decide().reasons).includes('task-not-open'));
 });

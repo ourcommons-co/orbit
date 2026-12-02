@@ -550,7 +550,7 @@ task fields the handout reads enter the file, and each ledger row keeps only wha
 
 | `ctx` or `request` field | Source | Reported as unknown when |
 |---|---|---|
-| `request.task`, `rows` | the project's backlog CLI, `show <id> --json`, for the task and each `depends_on` | the CLI fails (`task`, `dependency:<id>`); `task` holds only its id and the handout refuses; a missing dependency refuses `dependency-unknown` |
+| `request.task`, `rows` | the project's backlog CLI, `show <id> --json`, for the task and each `depends_on`, answered by the main checkout (its CLI, in it), so a linked worktree's proposed closure is not the task's status; the worktree answers only for a task main's CLI answers no for (a branch-only draft) or when main has no CLI file | the CLI fails (`task`, `dependency:<id>`); `task` holds only its id and the handout refuses; a missing dependency refuses `dependency-unknown` |
 | `holds` | `ops/agent_holds.mjs`'s hold scan over worktrees carrying the task's token in their branch or folder name, and `ops/batch_claims.mjs`'s live batch claims | the scan is incomplete or a run cannot be read; `holds` is null, which refuses the handout with `holds-unknown` |
 | `roster` | `MODELS` in `chain/harnesses.mjs` | never: it ships with Orbit |
 | `qualifications`, `exceptions`, `incumbents`, `approvedBounds`, `fallbacks`, `boundaryQualifications` | `qualifications.json`, `exceptions.json`, `incumbents.json`, `approved-bounds.json`, `fallbacks.json` and `boundary-qualifications.json` in `.orbit/router/` of the main checkout, written by [`orbit router grant`](#operator-grants) | the file is missing, unreadable or not a list, or any record in it is malformed (the detail names the record and field) |

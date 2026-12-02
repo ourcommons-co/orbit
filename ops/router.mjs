@@ -53,7 +53,7 @@ import { childRequest, childRouteInput, childTemplate, findSessionParent } from 
 const childParent = (env, cwd) => env.ORBIT_ROUTER_PARENT
   || findSessionParent(mainCheckout(cwd), env.CLAUDE_CODE_SESSION_ID, { env });
 import { runManagedChild, managedChildText } from '../lib/router/managed-child.mjs';
-import { readFileSync, lstatSync } from 'node:fs';
+import { existsSync, readFileSync, lstatSync } from 'node:fs';
 import { severityText } from '../lib/router/severity.mjs';
 import { severity } from './router_severity.mjs';
 
@@ -130,11 +130,27 @@ function backlogAnswer(cli, root, env, args) {
   const what = `${basename(cli)} ${args.join(' ')}`;
   const r = spawnSync(cli, args, { cwd: root, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: BACKLOG_TIMEOUT });
   if (r.error) throw new Error(`${what}: ${r.error.message}`);
-  if (r.status !== 0) throw new Error(`${what}: exit ${r.status}: ${lastLine(r.stderr)}`);
+  if (r.status !== 0) throw Object.assign(new Error(`${what}: exit ${r.status}: ${lastLine(r.stderr)}`), { answered: true });
   let answer;
   try { answer = JSON.parse(r.stdout); } catch { throw new Error(`${what}: the answer is not JSON`); }
   if (answer?.ok !== true || answer.data === undefined || answer.data === null) throw new Error(`${what}: no data in the answer`);
   return answer.data;
+}
+
+/**
+ * A backlog row as main has it. A linked worktree may carry its own task's proposed closure (`status: DONE`, conditional
+ * on CI), so a CI retry there must not read the branch's status as the task's. Only a task main's CLI answers no for
+ * (it ran and exited non-zero: a branch-only draft), or a main with no backlog CLI file, is read from the worktree;
+ * a CLI that cannot run or times out throws, so the row is unknown rather than the branch's word.
+ */
+function mainRow(id, { cli, root, mainCli, main, env }) {
+  const args = ['show', id, '--json'];
+  if (root === main || !existsSync(mainCli)) return backlogAnswer(cli, root, env, args);
+  try { return backlogAnswer(mainCli, main, env, args); }
+  catch (e) {
+    if (!e.answered) throw e;
+    return backlogAnswer(cli, root, env, args);
+  }
 }
 
 /** Live work on the task: agents the hold scan finds on a worktree carrying its token, and live batch claims. */
@@ -200,6 +216,8 @@ function request(argv, { env, cwd, out, err, now, preview = false }) {
   const root = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8', env }).stdout.trim();
   const config = loadProject(readConfig(root) ? root : main, { fromMain: false });
   const cli = resolve(root, config.backlog?.cli ?? join(import.meta.dirname, 'backlog_cli.mjs'));
+  const mainConfig = root !== main && readConfig(main) ? loadProject(main, { fromMain: false }) : config;
+  const mainCli = resolve(main, mainConfig.backlog?.cli ?? join(import.meta.dirname, 'backlog_cli.mjs'));
   const at = { root, main, env, now };
   const mode = launchContext(root);
   for (const r of mode.reasons) err(`router: ${r.code}: ${r.detail}\n`);
@@ -213,7 +231,8 @@ function request(argv, { env, cwd, out, err, now, preview = false }) {
     taskId: o.taskId, role: o.role, boundary: o.boundary, declared: o.declared, requires: { tools: o.tools, permissions: o.permissions }, now,
     session: o.session ?? operatorSession(env)?.session ?? env.CODEX_THREAD_ID ?? null,
     read: {
-      row: (id) => { const row = backlogAnswer(cli, root, env, ['show', id, '--json']); if (id === o.taskId) taskRow = row; return row; },
+      // Task and dependency rows are main's: a worktree's proposed closure is not the task's status (BF-MX5MS4ZKCZTA).
+      row: (id) => { const row = mainRow(id, { cli, root, mainCli, main, env }); if (id === o.taskId) taskRow = row; return row; },
       ledger: () => {
         if (cached) {
           if (!Array.isArray(cached.rows)) throw new Error(cached.why ?? 'ledger refresh pending');
