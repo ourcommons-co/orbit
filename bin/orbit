@@ -168,7 +168,7 @@ case "$cmd" in
     fi
     if [ -n "$profile" ]; then
       case "$provider:$profile" in
-        codex:flash-low|codex:pro-high|antigravity:hydrogen-low|antigravity:hydrogen-xhigh|antigravity:carbon-medium|antigravity:neon-high|antigravity:neon-xhigh|antigravity:hydrogen-sub-low|antigravity:hydrogen-sub-xhigh|antigravity:carbon-sub-medium|antigravity:neon-sub-high|antigravity:neon-sub-xhigh) ;;
+        codex:flash-low|codex:pro-high|antigravity:hydrogen-low|antigravity:hydrogen-xhigh|antigravity:carbon-medium|antigravity:carbon-high|antigravity:neon-high|antigravity:neon-xhigh|antigravity:hydrogen-sub-low|antigravity:hydrogen-sub-xhigh|antigravity:carbon-sub-medium|antigravity:carbon-sub-high|antigravity:neon-sub-high|antigravity:neon-sub-xhigh) ;;
         antigravity:*) echo 'orbit dispatch: --profile with --provider antigravity must be a Gemini profile (e.g. neon-xhigh, neon-sub-xhigh, carbon-medium, hydrogen-low)' >&2; exit 2 ;;
         *) echo 'orbit dispatch: --profile requires --provider codex and flash-low or pro-high' >&2; exit 2 ;;
       esac

@@ -41,11 +41,12 @@ including unresolved exposure; `orbit router usage show` reads its ledger. Selec
 to retain the existing provider behavior. See [the dispatch chooser](OPS-MENU.md#deepseek-in-the-dispatch-chooser).
 
 Gemini 4 runs through Google's Antigravity CLI (`agy`), a fourth harness ([PROVIDERS.md](PROVIDERS.md#antigravity-adapter)),
-in five paid profiles on provider `google` (`hydrogen-low`, `hydrogen-xhigh`, `carbon-medium`, `neon-high`, `neon-xhigh`)
-and five subscription profiles on provider `google-sub` (`hydrogen-sub-low`, `hydrogen-sub-xhigh`, `carbon-sub-medium`,
-`neon-sub-high`, `neon-sub-xhigh`), backed by `gemini-4-hydrogen-low`, `gemini-4-hydrogen-xhigh`,
-`gemini-4-carbon-medium`, `gemini-4-neon-high` and `gemini-4-neon-xhigh`. The slug names its effort and the profile passes
-the same `--effort`; no cross-provider equivalence is implied. Activated Gemini profiles participate in `PREFERENCES`
+in six paid profiles on provider `google` (`hydrogen-low`, `hydrogen-xhigh`, `carbon-medium`, `carbon-high`, `neon-high`,
+`neon-xhigh`) and six subscription profiles on provider `google-sub` (`hydrogen-sub-low`, `hydrogen-sub-xhigh`,
+`carbon-sub-medium`, `carbon-sub-high`, `neon-sub-high`, `neon-sub-xhigh`), backed by `gemini-4-hydrogen-low`,
+`gemini-4-hydrogen-xhigh`, `gemini-4-carbon-medium`, `gemini-4-carbon-high`, `gemini-4-neon-high` and `gemini-4-neon-xhigh`.
+The slug names its effort and the profile passes the same `--effort`; no cross-provider equivalence is implied. Activated
+Gemini profiles other than `carbon-high` and `carbon-sub-high` participate in `PREFERENCES`
 across `small`, `ordinary`, `complex` and `consequential` (with `google-sub` subscription profiles preferred ahead of
 paid `google` profiles); `extraction` has none. A decision for one launches through the chooser's "Let Orbit decide",
 `orbit dispatch --headless --provider auto` or `orbit drain --provider auto` (the headless dispatch with
@@ -61,7 +62,7 @@ Antigravity plugin (`plugin/antigravity/orbit/`); it copies no credential and re
 existing different settings file. In API-key mode, `GEMINI_API_KEY` comes from
 the environment or the project's Keychain account (`~/.config/orbit/router-keychains.json`) and reaches only the
 `agy` process. `orbit dispatch <id> --headless --provider antigravity --profile neon-xhigh` (or `hydrogen-low`,
-`hydrogen-xhigh`, `carbon-medium`, `neon-high`, or their `-sub-` counterparts) pins one, as DeepSeek's pinned dispatch does: yolo, automatic mode, a current activation that lists
+`hydrogen-xhigh`, `carbon-medium`, `carbon-high`, `neon-high`, or their `-sub-` counterparts) pins one, as DeepSeek's pinned dispatch does: yolo, automatic mode, a current activation that lists
 the profile, the worker home and its settings, the key and a current `bounds.google` within the remaining paid budget
 (in API-key mode), the activated `agy` build, `.codex` project control enforceability and current gates are all checked
 before a worktree is cut, each refusal names its setup command, and there is no Claude, Codex or Mirror fallback. agy
@@ -89,21 +90,31 @@ verified failure escalates to another provider first:
 | Failed profile | Successors, in order |
 |---|---|
 | `sol-medium`, `sol-high` | `opus-high`, `neon-sub-xhigh`, `astra-high` |
-| `astra-high` | `opus-high`, `neon-sub-xhigh` |
+| `astra-high`, `astra-62-high` | `opus-high`, `neon-sub-xhigh` |
 | `opus-high` | `neon-sub-xhigh`, `astra-high` |
+| `sonnet-high` | `neon-sub-xhigh`, `astra-high`, `opus-high` |
 | every Gemini profile (`hydrogen-*`, `carbon-*`, `neon-*`) | `opus-high`, `astra-high` |
-| `fable-medium` | `opus-high`, `astra-high` |
+| `fable-medium`, `sonnet-medium` | `opus-high`, `astra-high` |
 | `pro-high` | `astra-high`, `opus-high` |
 | `sol-low` | `sol-high`, `opus-high` |
 | `fable-low` | `sol-medium`, `opus-high` |
 | `flash-none`, `flash-low`, `beam-low` | `sol-medium`, `fable-medium` |
 
-An activation **trusts** seven profiles with high-consequence work: `sol-medium`, `sol-high`, `astra-high`,
-`fable-medium`, `opus-high` and, where the activation holds them, `neon-sub-xhigh` and `neon-xhigh`. Each is an
+An activation **trusts** ten profiles with high-consequence work: `sol-medium`, `sol-high`, `astra-high`,
+`astra-62-high`, `fable-medium`, `opus-high`, `sonnet-medium`, `sonnet-high` and, where the activation holds them,
+`neon-sub-xhigh` and `neon-xhigh`. Each is an
 incumbent, its qualification covers `high`, and it has a fallback record; every other activated profile is qualified
 for `low` only (`consequence-not-covered` on anything else). `neon-sub-xhigh` and `neon-xhigh` are one harness and
 model on two providers, so one incumbent row and one fallback row cover both, and an activation that leaves a Google
 provider out trusts nothing of it.
+
+Five profiles are in the policy without a place in `PREFERENCES` yet ([EN-MX4KRPJM16HU](../backlog/en-mx4krpjm16hu.md)):
+`sonnet-medium` and `sonnet-high` (Claude Sonnet 5.5, `claude-sonnet-5-5[1m]`, on `claude`/`anthropic`),
+`astra-62-high` (Codex's `gpt-6.2-astra` at `high`, on `codex`/`openai`), and `carbon-sub-high` and `carbon-high`
+(`gemini-4-carbon-high` on `google-sub` and `google`). An activation holds the first three always and each Carbon high
+profile with its Google provider; they run when pinned (`--profile carbon-high` or `carbon-sub-high`), as a recovery
+successor where a ladder names one, or when a benchmark selects them by id. Their rank in each class waits for the
+paired benchmark ([EN-MX4KRPQ1Q1OJ](../backlog/en-mx4krpq1q1oj.md)), so automatic selection is unchanged.
 
 Both the trusted grants and the recovery ladders are **frozen into the activation record** when it is written. A
 recovery uses the successors the record and the current table both name, in the record's order, and the record lists

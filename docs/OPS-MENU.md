@@ -1638,7 +1638,7 @@ with no readable runs it returns `{ unavailable, runs: [] }`. Other readable run
 
 `orbit dispatch <task-id> --headless --provider claude|codex|mirror|auto [--note <file>] [--outside-program]` dispatches a backlog task the way
 the BACKLOG view's `d` key does. `--provider auto` lets the Router choose the harness (falling back to Codex when no
-automatic decision can be built) and refuses `--profile`. `orbit dispatch <task-id> --headless --provider antigravity --profile hydrogen-low|hydrogen-xhigh|carbon-medium|neon-high|neon-xhigh`
+automatic decision can be built) and refuses `--profile`. `orbit dispatch <task-id> --headless --provider antigravity --profile hydrogen-low|hydrogen-xhigh|carbon-medium|carbon-high|neon-high|neon-xhigh`
 (or their `-sub-` subscription counterparts) runs a pinned Gemini 4 profile through Google's `agy`, one unattended turn under yolo only
 ([ROUTER.md](ROUTER.md#practical-unattended-routing)); Antigravity has no unpinned form. The operator can run it from their terminal, script or cron job.
 Their unattended launchers include `orbit drain` and the Morse host. In every routing mode, the command refuses

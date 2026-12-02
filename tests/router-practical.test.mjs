@@ -217,9 +217,10 @@ test('R6: opus-high outranks astra-high and sol-high on consequential and comple
   const ladders = {
     'sol-medium': ['opus-high', 'neon-sub-xhigh', 'astra-high'], 'sol-high': ['opus-high', 'neon-sub-xhigh', 'astra-high'],
     'astra-high': ['opus-high', 'neon-sub-xhigh'], 'opus-high': ['neon-sub-xhigh', 'astra-high'],
+    'astra-62-high': ['opus-high', 'neon-sub-xhigh'], 'sonnet-high': ['neon-sub-xhigh', 'astra-high', 'opus-high'],
     ...Object.fromEntries(PROFILES.filter(p => /^(neon|carbon|hydrogen)-/.test(p.id)).map(p => [p.id, ['opus-high', 'astra-high']])),
   };
-  assert.equal(Object.keys(ladders).length, 14, 'four incumbents and the ten Gemini profiles');
+  assert.equal(Object.keys(ladders).length, 18, 'six frontier profiles and the twelve Gemini profiles');
   for (const [from, to] of Object.entries(ladders)) {
     assert.deepEqual(RECOVERY[from], to, from);
     assert.notEqual(profileById(to[0]).provider, profileById(from).provider, `${from} first escalates to another provider`);
@@ -237,6 +238,49 @@ test('R6: opus-high outranks astra-high and sol-high on consequential and comple
   // An activation written before this change keeps its own, narrower mapping until `orbit router activate` runs again.
   const older = { ...activation, recovery: { max_attempts: 2, mapping: { ...RECOVERY, 'astra-high': [] } } };
   assert.deepEqual([recoveryDecision(decision, failed, older).outcome, recoveryDecision(decision, failed, older).choice], ['held', null]);
+});
+
+// EN-MX4KRPJM16HU: five profiles join the policy on three models. None changes the preference order, which the paired
+// benchmark (EN-MX4KRPQ1Q1OJ) decides; each has a native effort, a recovery ladder off its failure, and is reached when
+// pinned or as a recovery successor.
+test('the sonnet, astra-62 and carbon-high profiles carry their models and native efforts, rank in no tier and recover upward', () => {
+  const facts = id => { const p = profileById(id); return [p.harness, p.provider, p.model, p.effort, p.paid ?? false]; };
+  assert.deepEqual(Object.fromEntries(['sonnet-medium', 'sonnet-high', 'astra-62-high', 'carbon-sub-high', 'carbon-high'].map(id => [id, facts(id)])), {
+    'sonnet-medium': ['claude', 'anthropic', 'claude-sonnet-5-5[1m]', 'medium', false],
+    'sonnet-high': ['claude', 'anthropic', 'claude-sonnet-5-5[1m]', 'high', false],
+    'astra-62-high': ['codex', 'openai', 'gpt-6.2-astra', 'high', false],
+    'carbon-sub-high': ['antigravity', 'google-sub', 'gemini-4-carbon-high', 'high', false],
+    'carbon-high': ['antigravity', 'google', 'gemini-4-carbon-high', 'high', true],
+  });
+  assert.deepEqual(nativeEfforts('claude', 'claude-sonnet-5-5[1m]'), ['low', 'medium', 'high', 'max']);
+  assert.deepEqual(nativeEfforts('antigravity', 'gemini-4-carbon-high'), ['high'], 'the slug names its effort');
+  assert.equal(nativeEfforts('codex', 'gpt-6.2-astra'), null, 'Codex keeps its harness effort values');
+  for (const id of ['carbon-sub-high', 'carbon-high']) assert.deepEqual(profileById(id).permissions, ['unrestricted-write'], id);
+  for (const [tier, ids] of Object.entries(PREFERENCES)) for (const id of ['sonnet-medium', 'sonnet-high', 'astra-62-high', 'carbon-sub-high', 'carbon-high'])
+    assert.ok(!ids.includes(id), `${id} is in no ${tier} preference until the benchmark ranks it`);
+  assert.deepEqual(RECOVERY['sonnet-medium'], ['opus-high', 'astra-high']);
+  // Routed work with every new profile eligible still goes where it went before.
+  for (const [tier, lead] of [['ordinary', 'sol-medium'], ['complex', 'opus-high'], ['consequential', 'opus-high']]) {
+    const { request, ctx } = input(tier);
+    request.requires.permissions = ['unrestricted-write'];
+    assert.equal(route(request, ctx).choice?.profile, lead, tier);
+  }
+  // A verified failure of a new profile escalates to its first successor, never back onto itself.
+  const { request, ctx } = input('consequential');
+  const decision = route(request, ctx);
+  const activation = { reference: 'grant', recovery: { max_attempts: 2, mapping: RECOVERY }, gates: Object.fromEntries(['claude', 'codex'].map(h => [h, { G5: { verdict: 'excepted', seat: 'operator', reference: 'grant',
+    surface: h, expires_at: future, policy: POLICY_VERSION, scope: 'verified-implementation-recovery', max_attempts: 2 } }])) };
+  for (const [from, to] of [['sonnet-medium', 'opus-high'], ['astra-62-high', 'opus-high']]) {
+    const failed = { artifact: 'a', attempts: [{ id: 'one', state: 'stopped', pending_ci: false, choice: profileConfig(profileById(from)), failure: { class: 'local-code-error', verified: true } }] };
+    assert.equal(recoveryDecision(decision, failed, activation).choice?.profile, to, from);
+  }
+  // An activation without Google holds no Gemini successor: sonnet-high's ladder then starts at astra-high.
+  const withoutGoogle = { ...activation, recovery: { max_attempts: 2, mapping: { ...RECOVERY, 'sonnet-high': ['astra-high', 'opus-high'] } } };
+  const sonnet = { artifact: 'a', attempts: [{ id: 'one', state: 'stopped', pending_ci: false, choice: profileConfig(profileById('sonnet-high')), failure: { class: 'local-code-error', verified: true } }] };
+  assert.equal(recoveryDecision(decision, sonnet, withoutGoogle).choice?.profile, 'astra-high');
+  // An unverified failure is not recovered, whichever profile failed.
+  const unverified = { artifact: 'a', attempts: [{ ...sonnet.attempts[0], failure: { class: 'local-code-error', verified: false } }] };
+  assert.equal(recoveryDecision(decision, unverified, activation).choice, null);
 });
 
 // BF-MX4KRPE43MX2, decision 1A. Yolo dispatches with unrestricted-write, which left every worktree task's reversibility
@@ -718,7 +762,8 @@ test('an activation that outlives a paid bound is refused with the days that fit
 
 // T-MWX86ROYAX6G: making Reflection and DeepSeek optional changes nothing for settings that name them. The fixture is
 // the record the base commit (04ca2f4f) wrote for the fixture settings at this `now`, its paths relative to the project,
-// with the recovery ladders of decision 2A (BF-MX4KRPE43MX2): sol-medium, sol-high and astra-high escalate to opus-high.
+// with the recovery ladders of decision 2A (BF-MX4KRPE43MX2): sol-medium, sol-high and astra-high escalate to opus-high,
+// and the sonnet-medium, sonnet-high and astra-62-high profiles, ladders and trust of EN-MX4KRPJM16HU added.
 test('every provider named keeps the activation record unchanged', async t => {
   const now = Date.parse('2026-11-26T00:00:00.000Z');
   const root = makeProject({ patch: config => ({ ...config, router: { mode: 'automatic', policy: POLICY_VERSION } }) });

@@ -789,7 +789,7 @@ never to run; no model is called, and none of it is real-model qualification.
 
 #### Antigravity workers
 
-Select a registered Gemini model (`gemini-4-hydrogen-low`, `gemini-4-hydrogen-xhigh`, `gemini-4-carbon-medium`, `gemini-4-neon-high` or `gemini-4-neon-xhigh`) and its Google provider (`google` for API-key billing or `google-sub` for subscription) in the plan.
+Select a registered Gemini model (`gemini-4-hydrogen-low`, `gemini-4-hydrogen-xhigh`, `gemini-4-carbon-medium`, `gemini-4-carbon-high`, `gemini-4-neon-high` or `gemini-4-neon-xhigh`) and its Google provider (`google` for API-key billing or `google-sub` for subscription) in the plan.
 
 ```yaml
 engine: { provider: antigravity, model: gemini-4-carbon-medium, model_provider: google }

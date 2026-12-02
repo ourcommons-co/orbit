@@ -15,6 +15,9 @@
 // of its scratch paths (cwd /work/project), the init tool list and the one-time login URL; no key or account text was
 // in them. missing-usage, no-result, thinking-separate and unreconciled-usage are the success stream varied in one
 // respect.
+// carbon-high-success.ndjson is a live turn captured on 2026-12-02 on agy 1.5.21 under the Google subscription worker
+// home, on gemini-4-carbon-high at --effort high with --dangerously-skip-permissions (EN-MX4KRPJM16HU): the same brief
+// as neon-xhigh-success (a file written and a command run), trimmed the same way.
 // workspace-*.ndjson are live turns on agy 1.5.17 and the same model (T-MWWVV68MWYOZ), except workspace-terminal-tmp
 // and workspace-terminal-outside (+ .stderr), the terminal check repeated on 1.5.18 (T-MWXIG6T3TR3C): a write into the
 // run's TMPDIR outside the worktree, and one into a directory outside both. docs/PROVIDERS.md records the flags and
@@ -525,6 +528,24 @@ test('a captured neon-xhigh turn is answered at xhigh effort and priced at the N
   assert.equal(run.model, 'gemini-4-neon-xhigh');
   assert.deepEqual(run.tokens, expectedTokens);
   assert.equal(run.cost_usd, Math.round(14856 * 3 + 16300 * 0.15 + 558 * 15) / 1e6);
+});
+
+test('a captured carbon-high turn is answered at high effort and priced at the Carbon rate', () => {
+  const stdout = stream('carbon-high-success');
+  const out = readOutcome({ stdout, stderr: '', code: 0 });
+  assert.equal(out.state, 'answered');
+  assert.equal(out.model, 'gemini-4-carbon-high');
+  assert.equal(out.permission_mode, 'always-proceed');
+  assert.equal(out.answer, 'DONE');
+  const expectedTokens = { input: 14029, cache_creation: 0, cache_read: 15110, output: 351 };
+  assert.deepEqual(out.usage, expectedTokens);
+  assert.equal(slugEffort('gemini-4-carbon-high'), 'high');
+  const run = antigravityRunUsage(stdout, 'gemini-4-carbon-high');
+  assert.equal(run.model, 'gemini-4-carbon-high');
+  assert.equal(run.cost_usd, Math.round(14029 * 4 + 15110 * 0.2 + 351 * 20) / 1e6);
+  // The same turn cut off before its result is not an answer.
+  const cut = stdout.split('\n').filter(line => !line.includes('"event":"result"')).join('\n');
+  assert.notEqual(readOutcome({ stdout: cut, stderr: '', code: 0 }).state, 'answered');
 });
 
 test('a 402 depleted-credits stream carries paid_bound failure code while an invalid-key error does not', () => {

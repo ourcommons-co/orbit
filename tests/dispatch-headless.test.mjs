@@ -1509,6 +1509,36 @@ test('a pinned neon-xhigh dispatch launches gemini-4-neon-xhigh at xhigh effort'
   assert.equal(existsSync(join(f2.main, '.claude/worktrees')), false);
 });
 
+// EN-MX4KRPJM16HU: Carbon at high effort is pinned like the other Gemini profiles. The API-key profile launches
+// gemini-4-carbon-high at high effort; the subscription one passes the CLI's profile check and is refused by name when
+// the activation leaves its provider out, before a worktree exists; a Carbon effort with no profile is refused by the CLI.
+test('a pinned carbon-high dispatch launches gemini-4-carbon-high at high effort, and carbon-sub-high needs google-sub activated', { skip: NO_ZSH }, async t => {
+  const f = geminiFixture(t);
+  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'antigravity', '--profile', 'carbon-high'],
+    { STUB_STREAM: join(AGY_STREAMS, 'carbon-high-success.ndjson') });
+  assert.equal(r.status, 0, r.stderr);
+  const [dir] = f.runs(); f.waitFor(join(dir, 'exit.json'));
+  const run = JSON.parse(readFileSync(join(dir, 'run.json')));
+  await waitExit(run.pid);
+  assert.deepEqual(run.launched, { harness: 'antigravity', model: 'gemini-4-carbon-high', effort: 'high', model_provider: 'google' });
+  assert.deepEqual(run.requested, { harness: 'antigravity', pinned: true, profile: 'carbon-high' });
+  const [agyCall] = f.calls('agy');
+  assert.equal(agyCall.argv[agyCall.argv.indexOf('--model') + 1], 'gemini-4-carbon-high');
+  assert.equal(agyCall.argv[agyCall.argv.indexOf('--effort') + 1], 'high');
+  assert.equal(JSON.parse(readFileSync(join(dir, 'exit.json'))).state, 'answered');
+  assert.equal(JSON.parse(readFileSync(budgetFile(f.env))).reservations[run.paid_reservation].profile, 'carbon-high');
+
+  const f2 = geminiFixture(t);
+  const sub = f2.orbit(['dispatch', ID, '--headless', '--provider', 'antigravity', '--profile', 'carbon-sub-high']);
+  assert.equal(sub.status, 1, 'the CLI accepts the profile; readiness refuses it');
+  assert.match(sub.stderr, /Gemini is not in the current activation: its settings name no homes\.google-sub/);
+  const unknown = f2.orbit(['dispatch', ID, '--headless', '--provider', 'antigravity', '--profile', 'carbon-xhigh']);
+  assert.equal(unknown.status, 2);
+  assert.match(unknown.stderr, /must be a Gemini profile/);
+  assert.equal(existsSync(join(f2.main, '.claude/worktrees')), false, 'neither refusal cuts a worktree');
+  assert.equal(f2.calls('agy').length, 0);
+});
+
 test('Gemini refuses a project whose Codex controls it cannot enforce before the worktree', { skip: NO_ZSH }, t => {
   const f = geminiFixture(t);
   mkdirSync(join(f.main, '.codex', 'agents'), { recursive: true });

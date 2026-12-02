@@ -33,7 +33,7 @@
 //       key, the hosted route or Mirror's consent is missing, and records directory trust for the task worktree on
 //       the operator's behalf as the Ops dispatch does. exit.json carries the adapter's state (answered, failed,
 //       interrupted, unknown) and failure; an answered turn is a finished turn, never a finished task.
-//       Antigravity (NF-MWWRKC0OCHUR) runs only a pinned Gemini profile (--profile hydrogen-low|carbon-medium|neon-high),
+//       Antigravity (NF-MWWRKC0OCHUR) runs only a pinned Gemini profile (--profile hydrogen-low|carbon-medium|carbon-high|neon-high, or a -sub- variant),
 //       one unattended `agy -p` turn through lib/antigravity-adapter.mjs under the activation's dedicated google worker
 //       home; its stream-json events go to events.jsonl as they arrive, the conversation id to run.json, the answer to
 //       final.md and the adapter's outcome (answered, failed, interrupted, unknown) to exit.json. A soft-denied action,
@@ -271,8 +271,8 @@ export function launchedText(run) {
 }
 
 export const GEMINI_PROFILES = Object.freeze([
-  'hydrogen-low', 'hydrogen-xhigh', 'carbon-medium', 'neon-high', 'neon-xhigh',
-  'hydrogen-sub-low', 'hydrogen-sub-xhigh', 'carbon-sub-medium', 'neon-sub-high', 'neon-sub-xhigh',
+  'hydrogen-low', 'hydrogen-xhigh', 'carbon-medium', 'carbon-high', 'neon-high', 'neon-xhigh',
+  'hydrogen-sub-low', 'hydrogen-sub-xhigh', 'carbon-sub-medium', 'carbon-sub-high', 'neon-sub-high', 'neon-sub-xhigh',
 ]);
 
 // The pinned paid profiles, per harness: DeepSeek through Codex, Gemini through Antigravity. Each names what its
