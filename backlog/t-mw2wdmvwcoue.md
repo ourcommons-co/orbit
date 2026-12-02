@@ -2,7 +2,7 @@
 id: T-MW2WDMVWCOUE
 title: "Research and specify session identity across providers: work versus run, subagents, unmanaged sessions and a form the operator can say"
 type: RS
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -14,6 +14,7 @@ created: 2026-11-05
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-11-05-how-can-i-give-agent-sessions-a-proper-identifie.md", session: 8cbc11d1-63a9-468a-b750-6d3dff13ee1b }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: >-
       Review item: docs/research/session-identity.md has an "Identities today" section with one row per provider
@@ -26,6 +27,7 @@ acceptance_criteria:
       command: "test -f docs/research/session-identity.md && grep -q '^## Identities today' docs/research/session-identity.md && grep -q 'Codex' docs/research/session-identity.md && grep -q 'Mirror' docs/research/session-identity.md && grep -q 'ORBIT_MORSE_SESSION' docs/research/session-identity.md"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-accurate
     text: >-
       Review item: a "What the identifier names" section compares options and recommends one for each of: the work
@@ -38,6 +40,7 @@ acceptance_criteria:
       command: "grep -q '^## What the identifier names' docs/research/session-identity.md && grep -q '^## Operator decisions needed' docs/research/session-identity.md && grep -q 'T-MVUD3KAWIMP3' docs/research/session-identity.md"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: docs-accurate
     text: >-
       Review item: a "How a session learns and shows its identifier" section specifies, per provider and launch
@@ -51,6 +54,7 @@ acceptance_criteria:
       command: "grep -q '^## How a session learns and shows its identifier' docs/research/session-identity.md && grep -q '^## Use as an address' docs/research/session-identity.md && grep -q 'proposed' docs/research/session-identity.md"
       expected_exit: 0
   - id: AC4
+    done: true
     covers: docs-accurate
     text: >-
       Review item: the note says whether the identifier builds on the transcript resolver of BF-MW22ND8Y5YV2, what
@@ -58,9 +62,10 @@ acceptance_criteria:
       reading that task's state at the time of the research. The substance is reviewed in the pull request, not
       proven by the check.
     check:
-      command: "grep -q 'BF-MW22ND8Y5YV2' docs/research/session-identity.md"
+      command: "grep -q 'BF-MW22ND8Y5YV2' docs/research/session-identity.md && grep -qF 'thread.started' docs/research/session-identity.md && grep -qF \"r.type === 'thread.started'\" ops/dispatch_headless.mjs && grep -qF 'codexTranscript(session)' chain/transcript.mjs && grep -qF 'recorded.cwd !== real' ops/mirror_dispatch.mjs"
       expected_exit: 0
   - id: AC5
+    done: true
     covers: docs-accurate
     text: >-
       Review item: a "Follow-on tasks" section lists the bounded implementation tasks minted in this pull request,
@@ -71,6 +76,7 @@ acceptance_criteria:
       command: "ids=$(awk '/^## Follow-on tasks/{on=1;next} /^## /{on=0} on' docs/research/session-identity.md | grep -oE '[A-Z]{1,2}-[A-Z0-9]{12}' | sort -u); test -n \"$ids\" && for i in $ids; do test -f \"backlog/$(echo $i | tr 'A-Z' 'a-z').md\" || exit 1; done && node ops/backlog_cli.mjs lint"
       expected_exit: 0
   - id: AC6
+    done: true
     covers: docs-accurate
     text: The documentation index links the note.
     check:
@@ -102,6 +108,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a2345b-8205-73e3-8fe8-cd2ace7d2dcc, usage: { input: 213959, cache_read: 3120512, output: 18354 }, context_pct: 50.7 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1583)
@@ -234,3 +241,7 @@ last change and the files it lists; the documentation index change is covered by
 ## Clean-slate reconciliation (2026-11-30)
 
 The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Morse addresses are historical context only. Inventory current provider, dispatch and worktree identifiers; no Morse enrollment or addressing integration is proposed by this task.
+
+## Execution decision
+
+Agent decision (2026-12-02, yolo): Split delivery into an independent read-only provider evidence task and four implementation tasks gated by the explicit product choices in the research brief. Why: exact lookup can ship before the operator selects lifetime, child naming, persistence, spoken form and unmanaged registration. Alternatives: block the evidence reader too (rejected: its native joins do not depend on a naming policy); publish a default naming scheme immediately (rejected: it would settle the operator’s reserved choices before review).
