@@ -123,7 +123,9 @@ config, then change the project.
   opts in through `pm.allowDispatch`, `pm.allowDrain` and `pm.allowMerge` (each `false` unless set; a worktree's
   config cannot raise them): it may run `orbit dispatch <id> --headless`, `orbit drain` and `gh pr merge` as they allow,
   never `gh pr merge --admin`, and still never edits, commits, pushes or opens pull requests ([docs/PM.md](docs/PM.md)).
-  Orbit's own config opts in. No worker or subagent gains anything from it.
+  Orbit's own config opts in. No worker or subagent gains anything from it, and no agent claims it: a command never
+  sets `ORBIT_SESSION_ROLE=pm` (only `orbit pm` starts a PM session) or `ORBIT_ADMISSION_BY` (only Orbit's own
+  launchers set it, in code). The rule-bypass guard refuses both (docs/PM.md).
 
 ## When something goes wrong
 
