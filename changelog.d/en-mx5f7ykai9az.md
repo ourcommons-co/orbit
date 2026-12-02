@@ -1,0 +1,1 @@
+- After `orbit update`, Ops → Seedling offers Ctrl-R on a saved parent to review an exact split proposal and record a versioned receipt. Enter continues the unsplit Seedling as before.
