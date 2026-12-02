@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parse, stringify } from 'yaml';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
@@ -12,21 +12,26 @@ import { TYPES } from '../ops/backlog_cli.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const SKILL = join(ROOT, 'plugin/skills/orbit-mint/SKILL.md');
-const readSkill = () => {
-  assert.ok(existsSync(SKILL), 'the shared orbit-mint skill exists');
-  const text = readFileSync(SKILL, 'utf8');
+const SKILLS = join(ROOT, 'plugin/skills');
+const readSkill = (name = 'orbit-mint') => {
+  const text = readFileSync(join(SKILLS, name, 'SKILL.md'), 'utf8');
   const front = /^---\n([\s\S]*?)\n---\n/.exec(text); // safety-allow: regular-expression match, no child process
   assert.ok(front, 'portable YAML frontmatter');
   return { front: parse(front[1]), body: text.slice(front[0].length).trim() };
 };
 
-test('orbit-mint has portable frontmatter and request-specific discovery text', () => {
+for (const name of ['orbit-mint', 'orbit-pm']) {
+  test(`${name} has portable frontmatter`, () => {
+    const { front } = readSkill(name);
+    assert.deepEqual(Object.keys(front).sort(), ['description', 'name']);
+    assert.equal(front.name, name);
+    assert.equal(typeof front.description, 'string');
+    assert.ok(front.description.length > 0 && front.description.length <= 1024);
+  });
+}
+
+test('orbit-mint has request-specific discovery text', () => {
   const { front, body } = readSkill();
-  assert.deepEqual(Object.keys(front).sort(), ['description', 'name']);
-  assert.equal(front.name, 'orbit-mint');
-  assert.equal(front.name, basename(resolve(SKILL, '..')));
-  assert.ok(front.description.length > 0 && front.description.length <= 1024);
   for (const request of [/mint/i, /task/i, /found work/i, /seedling/i]) assert.match(front.description, request);
   assert.match(body, /orbit backlog new/);
   assert.match(body, /orbit backlog lint/);
@@ -55,7 +60,7 @@ test('skill kind and type guidance matches the canonical registries', () => {
 test('Claude exposes the canonical skill and MINT renders that same authoring body', () => {
   const marketplace = JSON.parse(readFileSync(join(ROOT, '.claude-plugin/marketplace.json'), 'utf8'));
   const plugin = marketplace.plugins.find(p => p.name === 'orbit');
-  assert.equal(realpathSync(join(ROOT, plugin.source, 'skills/orbit-mint/SKILL.md')), realpathSync(SKILL));
+  assert.equal(realpathSync(join(ROOT, plugin.source, 'skills/orbit-mint/SKILL.md')), realpathSync(join(SKILLS, 'orbit-mint/SKILL.md')));
   const { body } = readSkill();
   const brief = mintBrief({ id: 'T-ABCDEFGHIJKL', branch: 'chore/mint-x', worktree: '/fixture', title: 'X' }, {});
   assert.ok(brief.includes(body), 'the brief uses the shared body, without a second authored copy');
