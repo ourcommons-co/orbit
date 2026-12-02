@@ -1,0 +1,1 @@
+- Seedling tabs now show host progress through verified merge after the agent exits. Close the tab after handoff to let landing continue in the background, and reopen it with the printed progress command.

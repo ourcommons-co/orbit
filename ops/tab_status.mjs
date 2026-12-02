@@ -35,11 +35,8 @@
 // the branch has no merged pull request (stranded_tasks.mjs, mintLanding and mintPr). Once the agent
 // has exited, the watcher stays until the task lands, the tab's shell exits or another agent starts
 // there. OPS_TAB_LANDING_MS sets how often that is re-checked (default 30000; gh is asked at most then).
-// Seedling tabs: the launcher passes their landing record and backlog worktree explicitly, independently of
-// the read-only sandbox cwd. After agent exit, landing shows 📤 landing…, merge-queued shows 📤 merge queued ·
-// PR #N, and failed shows 📤 not landed. Local records refresh at OPS_TAB_POLL_MS; queued PRs are checked at
-// OPS_TAB_LANDING_MS. Merged shows done and uses the existing merged cue once. Unchanged shows exited;
-// missing, unreadable, malformed or stale records fall back to the existing exit/not-landed detector.
+// Seedling titles follow their host journal after agent exit and share the progress view's PR evidence.
+// A missing journal can show retained local work. Only a verified revision gets the merged cue.
 //
 // Spoken cues (NF-MVFZLFHGDP7F): on a change to waiting, to idle after a turn, or to exited, failed or merged, the
 // watcher rings one BEL on the tab's terminal device (--tty; Ghostty's bell-features flash the tab) and says
@@ -56,6 +53,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { TYPES } from './backlog_cli.mjs';
+import { landingProgress, observeLanding, ownerAlive } from './seedling_landing_progress.mjs';
 import { mintLanding, mintPr } from './stranded_tasks.mjs';
 
 export const GLYPH = { working: '⏳', waiting: '🔴 ✋', done: '✅', idle: '○ idle', interrupted: '⏸ interrupted', exited: '○ exited', failed: '✗', notlanded: '📤' };
@@ -173,17 +171,20 @@ export function landingNote(landing, pr) {
   return pr?.state === 'OPEN' ? `not landed · PR #${pr.number}` : 'not landed';
 }
 
-/** A version-1 seedling landing record -> title fields; invalid records preserve the ordinary fallback. */
-export function seedlingLandingTitle(record, pr = null) {
-  if (!record || record.version !== 1 || !['landing', 'merge-queued', 'merged', 'failed', 'unchanged', 'declined', 'proposed'].includes(record.state)) return null;
+/** Older journals retain their local outcome, but have no revision-bound merge receipt. */
+export function seedlingLandingTitle(record, observation = null, alive = true) {
+  if (record?.version === 2 && typeof record.attempt === 'string' && record.attempt) {
+    const view = landingProgress(record, observation, alive);
+    return { state: view.state, terminal: view.terminal, note: ['done', 'exited'].includes(view.state) ? undefined : view.text };
+  }
+  if (!record || record.version !== 1 || !['landing', 'merge-queued', 'lander-queued', 'merged', 'failed', 'unchanged', 'declined', 'proposed'].includes(record.state)) return null;
   if (record.pr !== null && (!Number.isSafeInteger(record.pr) || record.pr <= 0)) return null;
-  if (['merge-queued', 'merged', 'proposed'].includes(record.state) && record.pr === null) return null;
-  if (record.state === 'merged' || (record.pr && pr?.number === record.pr && pr.state === 'MERGED')) return { state: 'done' };
+  if (['merge-queued', 'lander-queued', 'merged', 'proposed'].includes(record.state) && record.pr === null) return null;
   if (record.state === 'unchanged') return { state: 'exited' };
-  const note = record.state === 'landing' ? 'landing…'
-    : record.state === 'merge-queued' ? (pr?.number === record.pr && pr.state === 'CLOSED' ? 'not landed' : `merge queued · PR #${record.pr}`)
-    : record.state === 'proposed' ? `not landed · PR #${record.pr}` : 'not landed';
-  return { state: 'notlanded', note };
+  const labels = { landing: 'landing…', 'merge-queued': 'merge queued', 'lander-queued': 'merge queued',
+    merged: 'merge unverified', proposed: 'not landed' };
+  const label = labels[record.state];
+  return { state: 'notlanded', note: label && record.pr ? `${label} · PR #${record.pr}` : label || 'not landed' };
 }
 
 /** Exit code to final state: 0 and 130 (Ctrl-C to quit) are done, anything else failed. */
@@ -474,31 +475,29 @@ export async function watch(o, deps = {}) {
     // including the handoff gap before the host writes its first record. Git/gh retain the slower cadence.
     const untilSeedlingLanded = async (state) => {
       if (o.role || !o.landingFile || !o.landingWorktree) return false;
-      let checkedAt = 0, fallback, wasUnlanded = false, pull = null, branch, previousRecordState;
+      let checkedAt = 0, fallback, previousRecordState;
       for (;;) {
         let record = null;
         try {
           const value = JSON.parse(readFileSync(o.landingFile, 'utf8'));
-          if (value?.worktree === o.landingWorktree && Date.parse(value.updatedAt) >= o.since && seedlingLandingTitle(value)) record = value;
+          if (value?.worktree === o.landingWorktree && Date.parse(value.startedAt ?? value.updatedAt) >= o.since && seedlingLandingTitle(value)) record = value;
         } catch { /* missing, unreadable or malformed: the NOT LANDED detector remains available */ }
-        const query = record ? ['merge-queued', 'proposed'].includes(record.state) : true;
-        if (query && (!checkedAt || Date.now() - checkedAt >= landingEvery)) {
+        if (!record && (!checkedAt || Date.now() - checkedAt >= landingEvery)) {
           checkedAt = Date.now();
-          if (record) {
-            branch ??= (spawnSync('git', ['-C', o.landingWorktree, 'branch', '--show-current'], { encoding: 'utf8' }).stdout ?? '').trim();
-            pull = branch ? pr(o.landingWorktree, branch) : null;
-          } else {
-            const l = landing(o.landingWorktree);
-            pull = l?.tasks.length ? pr(o.landingWorktree, l.branch) : null;
-            fallback = landingNote(l, pull);
-            wasUnlanded ||= Boolean(fallback);
-          }
+          fallback = landingNote(landing(o.landingWorktree), null);
         }
-        const fields = record ? seedlingLandingTitle(record, pull)
-          : fallback ? { state: 'notlanded', note: fallback } : { state: fallback === null && wasUnlanded ? 'done' : state };
+        const observation = record && observeLanding(record);
+        if (observation) {
+          // A new handoff can arrive during the bounded remote read.
+          try { if (JSON.parse(readFileSync(o.landingFile, 'utf8')).attempt !== record.attempt) continue; }
+          catch { continue; }
+        }
+        const fields = record ? seedlingLandingTitle(record, observation, record.state !== 'landing' || ownerAlive(record))
+          : fallback ? { state: 'notlanded', note: fallback } : { state };
         const title = titleFor({ badge: o.badge, label: o.label, ...fields });
         if (title !== shown) { shown = title; setTitle(term, title); }
         if (fields.state === 'done') { mergedCue(); return true; }
+        if (fields.terminal && fields.state === 'notlanded') { cue('failed'); return true; }
         if (record?.state === 'unchanged') { cue(state); return true; }
         // Even an empty fallback may precede the host's first record (for example, edits to existing tasks).
         // Keep the ordinary exit title while waiting; only an explicit unchanged record completes that handoff.

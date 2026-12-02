@@ -1780,7 +1780,7 @@ for (const agent of ['claude', 'codex']) test(`seedling host landing: ${agent} r
     assert.equal(calls[0].landingWorktree, fx.bwt, 'the launcher identifies the backlog worktree independently of its sandbox');
     assert.equal(calls[0].landingFile, landingPaths(fx.main, fx.bwt, join(fx.main, '.orbit')).status);
     assert.equal(calls[1].landingFile, null, 'watcher identity does not leak into the host environment');
-    assert.deepEqual(calls[1].argv, [join(OPS, 'seedling_land.mjs'), '--main', fx.main, '--worktree', fx.bwt, '--base', 'staging', '--note', note]);
+    assert.deepEqual(calls[1].argv, [join(OPS, 'seedling_land.mjs'), '--main', fx.main, '--worktree', fx.bwt, '--base', 'staging', '--note', note, '--follow']);
     assert.equal(calls[1].role, null, 'the agent scoping role does not leak into the host step');
     assert.equal(calls[1].share, null, 'the host runs after the agent command environment');
   }

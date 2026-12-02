@@ -14,11 +14,12 @@ import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { loadProject } from '../plugin/lib/config.mjs';
 import { resolvePath } from '../plugin/lib/installed.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
-import { writeAtomic } from '../plugin/lib/state.mjs';
+import { withHeldLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { findPullRequest, github, repository, publishPullRequest, landPullRequest } from '../lib/backlog-land.mjs';
 export { mergeFlag } from '../lib/backlog-land.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { claimParentLanding, claimParentWorker } from './seedling_split_results.mjs';
+import { followLanding, landingProgress, ownerAlive } from './seedling_landing_progress.mjs';
 import { parseTask } from './backlog_cli.mjs';
 
 const OPS = dirname(fileURLToPath(import.meta.url));
@@ -89,16 +90,17 @@ function prepare({ main, worktree, base, note }) {
   if (!/^chore\/mint-brainstorm-.+/.test(branch)) throw new Error('the branch is not chore/mint-brainstorm-*');
   const outside = changes.filter(f => !inside(f, dir));
   if (outside.length) throw new Error(`changes outside the backlog folder: ${outside.join(', ')}`);
-  const tasks = new Map();
+  const tasks = new Map(), files = [];
   for (const file of [...new Set(net)].sort()) {
     const path = containedPath(worktree, file);
     const text = existsSync(path) ? readFileSync(path, 'utf8') : git('show', `${ref}:${file}`);
+    files.push({ path: file, blob: existsSync(path) ? git('hash-object', '--', file).trim() : null });
     const fm = parseTask(text).fm;
     if (fm?.id && fm?.title) tasks.set(fm.id, `${fm.id}: ${String(fm.title).replace(/[\r\n]+/g, ' ')}`);
   }
   const title = `Mint seedling tasks (${tasks.size})`;
   const body = `Seedling note: ${noteLabel(note)}\n\n${[...tasks.values()].map(t => `- ${t}`).join('\n')}\n`;
-  return { main, worktree, base, dir, branch, config, tasks, title, body, run, checked, git };
+  return { main, worktree, base, dir, branch, config, tasks, files, title, body, run, checked, git };
 }
 
 function perform(p, report, yolo) {
@@ -115,19 +117,32 @@ function perform(p, report, yolo) {
 
   report.update({ step: 'commit' });
   git('add', '-A', '--', dir);
+  const stagedTree = git('write-tree').trim();
+  const entries = names(git('ls-tree', '-z', stagedTree, '--', ...p.files.map(f => f.path)));
+  const blobs = new Map(entries.map(entry => {
+    const tab = entry.indexOf('\t');
+    return [entry.slice(tab + 1), entry.slice(0, tab).split(' ')[2]];
+  }));
+  if (p.files.some(f => (blobs.get(f.path) ?? null) !== f.blob) ||
+      JSON.stringify(prepare(report.record)?.files) !== JSON.stringify(p.files)) {
+    throw new Error('backlog contents changed since handoff; review the retained work');
+  }
   const staged = run('git', ['diff', '--cached', '--quiet', '--', dir]);
   if (staged.status === 1) {
     checked('git', ['commit', '-F', '-'], { input: `${title}\n\n${body}` });
     report.line('✓ commit');
   } else if (staged.status === 0) report.line('✓ already committed');
   else throw new Error(`could not inspect staged backlog: ${staged.stderr}`);
-  report.update({ step: 'push' });
+  const head = git('rev-parse', 'HEAD').trim();
+  if (git('rev-parse', `${head}^{tree}`).trim() !== stagedTree) throw new Error('committed contents differ from the reviewed index');
+  report.update({ step: 'push', repo: repo.nameWithOwner, head });
   git('push', '--set-upstream', 'origin', branch);
   report.line('✓ push');
   report.update({ step: 'pull request' });
 
   const published = publishPullRequest({ api, pr, base, branch, title, body });
-  landPullRequest({ api, repo, pr: published, base, branch, head: git('rev-parse', 'HEAD').trim(),
+  report.update({ url: published.url });
+  landPullRequest({ api, repo, pr: published, base, branch, head,
     yolo, authority: config.landing?.authority, report, watchOptions: { stdio: ['ignore', 1, 'pipe'] } });
 }
 
@@ -139,10 +154,13 @@ export function landingPaths(main, worktree, stateDir = process.env.ORBIT_STATE_
 }
 
 function journal(file, record) {
-  const update = fields => {
+  const update = (fields, { start = false } = {}) => withHeldLock(file + '.lock', () => {
+    const old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+    if (start && old?.state === 'landing' && ownerAlive(old)) throw new Error('another landing is in progress: ' + old.log);
+    if (!start && old?.attempt !== record.attempt) throw new Error('landing attempt superseded');
     Object.assign(record, fields, { updatedAt: new Date().toISOString() });
     writeAtomic(file, `${JSON.stringify(record)}\n`);
-  };
+  });
   const line = text => appendFileSync(record.log, `${text}\n`);
   const fail = error => {
     line(`✗ ${record.step}: ${error.message}\nNot landed: Ops → NOT LANDED lists it\nLog: ${record.log}`);
@@ -157,7 +175,7 @@ function unchanged(report) {
   report.update({ state: 'unchanged' });
 }
 
-/** Foreground consent and log follower. Only the detached worker mutates Git or contacts GitHub. */
+/** Foreground consent and log follower. The detached worker owns publication. The view only observes it. */
 export async function land(options) {
   const main = realpathSync(options.main), worktree = realpathSync(options.worktree);
   const paths = landingPaths(main, worktree);
@@ -167,16 +185,21 @@ export async function land(options) {
     return;
   }
   mkdirSync(paths.dir, { recursive: true });
-  const log = `${paths.logPrefix}-${Date.now()}-${randomUUID()}.log`;
+  const attempt = randomUUID();
+  const log = `${paths.logPrefix}-${Date.now()}-${attempt}.log`;
   writeFileSync(log, '', { mode: 0o600 });
-  const report = journal(paths.status, { version: 1, state: 'landing', step: 'validation', pr: null, log,
+  const report = journal(paths.status, { version: 2, attempt, startedAt: new Date().toISOString(), foregroundPid: process.pid, state: 'landing', step: 'validation', pr: null, log,
     main, worktree, base: options.base, note: options.note, yolo: autonomy(main).yolo, pid: null, ...(typeof splitHandoff === 'string' ? { splitHandoff } : {}) });
-  report.update({});
+  report.update({}, { start: true });
+  const quote = arg => "'" + arg.replaceAll("'", "'\\''") + "'";
+  process.stdout.write(`Reopen progress: node ${quote(fileURLToPath(import.meta.url))} --progress ${quote(paths.status)}\n`);
   try {
     const p = prepare(options);
     if (!p) { unchanged(report); process.stdout.write(readFileSync(log)); return; }
+    report.update({ files: p.files, taskIds: [...p.tasks.keys()] });
     if (!report.record.yolo) {
       report.update({ step: 'consent' });
+      process.stdout.write(landingProgress(report.record).text + '\n');
       if (!await consent(p.branch)) {
         report.line('Seedling: landing declined; the worktree is unchanged. NOT LANDED will warn.');
         report.update({ state: 'declined' });
@@ -189,7 +212,7 @@ export async function land(options) {
     let child;
     try {
       // A new session, closed stdin, and file descriptors for BOTH output streams: no terminal survives here.
-      const worker = [fileURLToPath(import.meta.url), '--worker', paths.status];
+      const worker = [fileURLToPath(import.meta.url), '--worker', paths.status, '--attempt', attempt];
       if (report.record.splitHandoff) worker.push('--split-handoff', report.record.splitHandoff);
       child = spawn(process.execPath, worker, {
         cwd: worktree, detached: true, stdio: ['ignore', fd, fd],
@@ -206,8 +229,22 @@ export async function land(options) {
       const bytes = readFileSync(log);
       if (bytes.length > offset) { process.stdout.write(bytes.subarray(offset)); offset = bytes.length; }
     };
-    while (!outcome) { follow(); await delay(100); }
+    let previous;
+    while (!outcome) {
+      follow();
+      if (options.follow) {
+        const r = JSON.parse(readFileSync(paths.status, 'utf8'));
+        if (r.attempt !== attempt) return;
+        if (r.state === 'landing') {
+          const view = landingProgress(r);
+          if (view.text !== previous) process.stdout.write(view.text + '\n');
+          previous = view.text;
+        }
+      }
+      await delay(100);
+    }
     const final = JSON.parse(readFileSync(paths.status, 'utf8'));
+    if (final.attempt !== attempt) return;
     if (final.state === 'landing') {
       const failure = journal(paths.status, final);
       failure.fail(outcome.error || new Error(`landing worker exited with ${outcome.signal || outcome.code}`));
@@ -219,24 +256,38 @@ export async function land(options) {
     }
   } catch (error) {
     // A worker already recorded its failure. Before spawning, validation/start failures need the same receipt.
-    if (JSON.parse(readFileSync(paths.status, 'utf8')).state !== 'failed') report.fail(error);
+    const current = JSON.parse(readFileSync(paths.status, 'utf8'));
+    if (current.attempt !== attempt) throw error;
+    if (current.state !== 'failed') report.fail(error);
     const failed = JSON.parse(readFileSync(paths.status, 'utf8'));
     throw new Error(`✗ ${failed.step}: ${failed.error}\nNot landed: Ops → NOT LANDED lists it\nLog: ${log}`);
   }
+  if (options.follow) await followLanding(paths.status);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const { values } = parseArgs({ options: Object.fromEntries(['main', 'worktree', 'base', 'note', 'worker', 'split-handoff'].map(k => [k, { type: 'string' }])) });
-    if (values.worker) {
+    const strings = ['main', 'worktree', 'base', 'note', 'worker', 'attempt', 'progress', 'split-handoff'];
+    const options = Object.fromEntries(strings.map(k => [k, { type: 'string' }]));
+    const { values } = parseArgs({ options: { ...options, follow: { type: 'boolean' } } });
+    if (values.progress) {
+      const file = values.main
+        ? landingPaths(realpathSync(values.main), realpathSync(values.progress)).status
+        : values.progress;
+      await followLanding(file);
+    } else if (values.worker) {
       const report = journal(values.worker, JSON.parse(readFileSync(values.worker, 'utf8')));
+      if (values.attempt !== report.record.attempt) throw new Error('landing attempt superseded');
       if (values['split-handoff'] && (report.record.splitHandoff !== values['split-handoff'] ||
           !claimParentWorker(report.record.main, report.record.note, report.record.worktree, values['split-handoff']))) process.exit(0);
       report.update({ pid: process.pid, step: 'validation' });
+      report.line('Handoff accepted · closing this view leaves the host worker running.');
       try {
         const p = prepare(report.record);
-        if (p) perform(p, report, report.record.yolo);
-        else unchanged(report);
+        if (!p || JSON.stringify(p.files) !== JSON.stringify(report.record.files)) {
+          throw new Error('backlog contents changed since handoff; review the retained work');
+        }
+        perform(p, report, report.record.yolo);
       } catch (error) { report.fail(error); process.exitCode = 1; }
     } else {
       if (!['main', 'worktree', 'base', 'note'].every(k => values[k])) throw new Error('usage: seedling_land.mjs --main M --worktree W --base B --note N');

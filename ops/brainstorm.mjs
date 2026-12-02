@@ -859,8 +859,8 @@ if (isMain(import.meta.url)) {
         const command = host.map(sq).join(' ');
         // A hangup cannot consent: retain the import, then let landing record its normal EOF decline.
         result.command += einstein
-          ? `; if [ "$_seedling_hungup" = 1 ]; then ${command} </dev/null >>${sq(importLog)} 2>&1; else ${command}; fi; )`
-          : `; ${command}`;
+          ? `; if [ "$_seedling_hungup" = 1 ]; then ${command} </dev/null >>${sq(importLog)} 2>&1; else ${command} --follow; fi; )`
+          : `; ${command} --follow`;
       }
       if (tmp) result.command += `; rm -rf -- ${sq(tmp)}`;
       if (backlog || tmp) result.command += '; (exit "$_seedling_agent_status")';
