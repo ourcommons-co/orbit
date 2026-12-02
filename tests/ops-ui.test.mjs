@@ -5697,7 +5697,7 @@ test('palette entries only navigate', () => {
   /** The fields of one entry: title, description and action, each possibly quoted. */
   const fields = (line) => Object.fromEntries([...line.replace(/^command-palette-entry\s*=\s*/, '').matchAll(/(title|description|action):("(?:[^"\\]|\\.)*"|[^,]*)/g)].map(([, k, v]) => [k, v.replace(/^"|"$/g, '')]));
   const byTitle = Object.fromEntries(entries.map((l) => { const f = fields(l); return [f.title, f.action]; }));
-  assert.deepEqual(byTitle, { 'Orbit: Ops (HOME)': 'goto_tab:1', 'Orbit: Claude': 'goto_tab:2', 'Orbit: Codex': 'goto_tab:3', 'Orbit: focus the other split': 'goto_split:next' });
+  assert.deepEqual(byTitle, { 'Orbit: Ops (HOME)': 'goto_tab:1', 'Orbit: Claude': 'goto_tab:2', 'Orbit: WORKTREES': 'goto_tab:3', 'Orbit: focus the other split': 'goto_split:next' });
   for (const line of entries) {
     const { action } = fields(line);
     assert.match(action, /^(?:goto_tab|goto_split):[\w]+$/, `${line}: a navigation action`);

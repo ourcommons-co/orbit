@@ -3,7 +3,7 @@ id: T-MVZTP6F5SCN1
 title: Show every worktree and agent pair across providers in one WORKTREES view
 type: EN
 kind: ops-view
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 8
@@ -13,24 +13,28 @@ created: 2026-11-02
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-11-03-dispatching-to-claude-background-rather-than-jus.md", session: 34e87158-bc49-442e-ac9a-0cca7c7de2d5 }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: view-test
     text: "A pure function in ops/clean_view.mjs (or a new ops/agent_rows.mjs it calls) builds WORKTREES rows from fixture inputs covering every launch route in docs/research/launch-destinations-and-navigation.md's inventory: a Claude Agent View row (from `claude agents --json --all`, joined to its worktree by cwd, state working/blocked/done/failed/stopped), a Codex daemon task (from `codex agents` output, format recorded in the PR body after running it on the installed CLI), a Claude/Codex/Mirror tab session (agent_holds), a headless run (dispatch_headless run.json), a BATCH unit under its supervisor, and a worktree with no agent. Each row names provider, worktree, task id, state and the one action available to the operator (attach, focus tab, resume, stop, remove row, clean). A blocked or waiting row is flagged distinctly from working and done. Tests over the fixture rows, ANSI stripped."
     check:
       command: "grep -q 'WORKTREES rows cover every launch route' tests/ops-worktrees.test.mjs && node --test --test-name-pattern='WORKTREES rows cover every launch route' tests/ops-worktrees.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: view-test
     text: "Row actions dispatch per provider and mode, pinned at source level and behind { skip: NO_ZSH } against a throwaway checkout with stubbed `claude`/`codex`: Enter on a Claude background row runs `claude attach <id>`; on a Codex daemon row opens `codex agents` (or `codex resume <thread>` when the thread id is known); on a tab row focuses the recorded terminal (`_wt_agent_go`, unchanged); on a headless row prints `orbit dispatch status` for it; `x` stops (`claude stop` / existing Codex and Mirror stops, never the daemon or the main checkout); `d` removes a finished Claude row (`claude rm`, refused with Claude's reason when it says not deleted). A row never offers an action its mode cannot do (the study's capability table)."
     check:
       command: "grep -qF 'claude attach' ops/agents.zsh && grep -qF 'codex agents' ops/agents.zsh && zsh -n ops/agents.zsh && grep -q 'WORKTREES row actions dispatch per provider and mode' tests/ops-tooling.test.mjs && node --test --test-name-pattern='WORKTREES row actions dispatch per provider and mode' tests/ops-tooling.test.mjs"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: view-test
     text: "The view never writes to the repository or to any provider state: a digest of the fixture tree and of the stubbed provider call log before and after rendering are equal (as tests/ops-backlog.test.mjs 'view writes nothing' does), and a provider listing that fails or times out renders the rows it has with an 'unavailable: <provider>' band rather than an empty view (OKF/for_you freshness rule: never silently healthy)."
     check:
       command: "grep -q 'WORKTREES writes nothing to the repository or to a provider' tests/ops-worktrees.test.mjs && grep -q 'WORKTREES shows an unavailable band for a provider it cannot read' tests/ops-worktrees.test.mjs && node --test --test-name-pattern='WORKTREES writes nothing to the repository or to a provider|WORKTREES shows an unavailable band' tests/ops-worktrees.test.mjs"
       expected_exit: 0
   - id: AC4
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md's WORKTREES section describes the per-provider rows, the state flags, the keys (enter, r, R, c, n, x, d) and what each does per provider, names the new tests in 'Behaviour the tests pin', and the deck section says ⌘3 opens this view (not a 'Codex' tab); docs/PROVIDERS.md's launch table says where each mode shows up."
     check:
@@ -61,6 +65,7 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a236dd-2c5b-73c2-9acf-dcd64f262abc, usage: { input: 125943, cache_read: 2579200, output: 6906 }, context_pct: 55.7 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -189,3 +194,9 @@ blocking: T-MVZTP613F46M, T-MVZTP65OSH7B. Archived: T-MVUD3KAWIMP3 (study; packa
 EN-MVOFH5ALM0M1 and T-MUV6RM12EGSO (deck), BF-MVT21WI2VYV1 (background session process identity). Open:
 EN-MVZ2GQPWX1P7 and T-MVYYJT2CVD48 (durable plan progress per agent tab; the same rows could carry it later),
 BF-MVUYYW0JIX5K (Mirror activity for headless rows).
+
+## Agent decisions
+
+Agent decision (2026-12-02, yolo): Show Codex daemon roots with unknown state and open `codex agents`. Why: codex-cli 0.173.0 provides a terminal UI without a machine listing. Alternatives: parse terminal output (rejected: unstable presentation); resume every detected thread (rejected: opening the UI preserves the operator's choice of session).
+
+Agent decision (2026-12-02, yolo): Title new ⌘3 tabs WORKTREES and retain native Claude Agent View at ⌘2. Why: the third tab serves every provider and the second retains Claude-specific controls. Alternatives: keep the Codex title (rejected: implies provider-specific contents); replace ⌘2 (rejected: removes direct access to the provider's session manager).

@@ -54,6 +54,7 @@
 // statusCheckRollup` output, which agents.zsh refreshes at most once a minute. OPS_VIEW_SELF is the pid
 // of the shell drawing the view: it and everything under it (fzf, lsof, this node) are never shown.
 import { textCols } from './markdown_view.mjs';
+import { agentRows, identity } from './agent_rows.mjs';
 import { backgroundLabel } from './agent_labels.mjs';
 import { isMain } from '../lib/is-main.mjs';
 import { paint as stylePaint, reset, ansiPattern, ansiTokens, ansiPrefix, shellBold, shellReset } from './style.mjs';
@@ -112,7 +113,7 @@ export function age(seconds) {
 /** Parse the records into {wts, spaces, agents, holds} and the plain facts {trunk, main, branches, tabs, procs}. */
 export function parse(text) {
   const wts = [], spaces = [], agents = new Map(), holds = new Map(), details = new Map();
-  const facts = { trunk: null, main: null, branches: [], tabs: [], procs: [], chainErrors: [] };
+  const facts = { trunk: null, main: null, branches: [], tabs: [], procs: [], chainErrors: [], sessions: [], runs: [], units: [], unavailable: [], processes: new Map() };
   for (const line of text.split('\n')) {
     const f = line.split('\t');
     if (f[0] === 'WT') {
@@ -127,9 +128,20 @@ export function parse(text) {
     } else if (f[0] === 'SPACE') {
       const [, path, name, sha] = f;
       spaces.push({ path, name: name || basename(path), sha: sha ?? '' });
+    } else if (f[0] === 'SESSION') {
+      const [, pid, id, state, cwd, metadata] = f;
+      facts.sessions.push({ pid, id, state, cwd, ...(metadata ? JSON.parse(metadata) : {}) });
+    } else if (f[0] === 'RUN' || f[0] === 'UNIT') {
+      (f[0] === 'RUN' ? facts.runs : facts.units).push(JSON.parse(f[1]));
+    } else if (f[0] === 'UNAVAILABLE') {
+      facts.unavailable.push(f[1]);
+    } else if (f[0] === 'CAPTURED') {
+      facts.captured = Number(f[1]);
+    } else if (f[0] === 'PROCESS') {
+      facts.processes.set(f[1], f[2]);
     } else if (f[0] === 'AGENT') {
-      const [, key, tool, pid, parent, kind, status, started, cwd, name, helpers] = f;
-      agents.set(key, { key, tool, pid, parent, kind, status, started: Number(started) || 0, cwd, name, helpers: (helpers ?? '').split(',').filter(Boolean) });
+      const [, key, tool, pid, parent, kind, status, started, cwd, name, helpers, session, processStarted, roots] = f;
+      agents.set(key, { key, tool, pid, parent, kind, status, started: Number(started) || 0, cwd, name, session, processStarted: Number(processStarted), sessions: roots ? JSON.parse(roots) : [], helpers: (helpers ?? '').split(',').filter(Boolean) });
     } else if (f[0] === 'HOLD') {
       const [, wt, key, how, at, via] = f;
       holds.set(`${wt}\t${key}`, { wt, key, how, at: Number(at) || 0, via: (via ?? '').split(',').filter(Boolean) });
@@ -481,6 +493,8 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
   const W = Math.max(60, width);
   const parsed = parse(text);
   const { wts, spaces, agents, holds } = parsed;
+  if (parsed.captured && (now - parsed.captured > 30 || now < parsed.captured)) parsed.unavailable.push('claude (listing expired)');
+  const pairs = agentRows(parsed);
   const decisions = needsDecision(parsed, now);
   const out = [];
   let tip = '', target = '';   // every fact under a worktree shares its target
@@ -519,15 +533,17 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
         : detail(sub, ' ', 'running', procText(o)));
     }
   };
+  const worktreeTips = new Map();
   const wtTip = (wt) => {
     target = targetToken({ path: wt.path, ...(decisions.includes(wt) ? { archive: true } : {}) });
+    if (worktreeTips.has(wt.path)) return worktreeTips.get(wt.path).message;
     const local = git?.(wt.path, ['rev-list', '--count', 'HEAD', '--not', '--remotes']);
     const facts = { ...parsed, terminals, unpushed: Number(local) || 0, now };
     const available = rowAction(wt, facts);
     const action = available.kind === 'resume' ? rowAction(wt, { ...facts, context: contextFor(wt.path) }) : available;
     const o = open.get(wt.path);
     const kinds = [...new Set(wt.blockers.filter((b) => b.kind !== 'rest').map((b) => KEPT_WORDS[b.kind] ?? b.kind))];
-    return tipOf([
+    const message = tipOf([
       `📁 ${short(wt.path)}${wt.branch ? `  ·  ${wt.branch}` : '  ·  no branch (detached HEAD)'}`,
       wt.eligible ? 'Eligible: c removes it with its branch, after a fresh fetch and judgement.' : `Kept: ${kinds.join(', ')}.`,
       wt.eligible && wt.note && `Its session goes first: ${wt.note}. The conversation stays resumable (claude --resume, codex resume).`,
@@ -538,8 +554,32 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
       action.tip,
       decisions.includes(wt) && "a archives the files and commits, then removes this worktree; its branch stays.",
     ]);
+    worktreeTips.set(wt.path, { message, action });
+    return message;
   };
 
+  const textField = value => String(value || '').replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
+  const pairTarget = r => targetToken({ pair: identity(r) });
+  const pairKeys = r => [r.enter && `enter ${r.enter}`, r.stop && 'x stop', r.remove && 'd remove'].filter(Boolean).join(' · ');
+  const rank = r => r.attention || ['failed', 'crashed', 'silent'].includes(r.state) ? 0 : r.live ? 1 : 2;
+  push(bold('WORKTREES AND AGENTS'));
+  for (const source of new Set(parsed.unavailable)) push(yellow(`! unavailable: ${textField(source)}`));
+  for (const r of pairs.sort((a, b) => rank(a) - rank(b))) {
+    const label = [r.provider, r.mode, r.mode !== 'worktree' && r.id, r.unit, r.run && `under ${r.run}`].filter(Boolean).join(' ');
+    const state = r.attention ? yellow(`! ${r.state} · needs you`) : rank(r) === 0 ? yellow(`! ${r.state}`) : textField(r.state);
+    const location = r.path ? basename(r.path) : 'worktree unknown';
+    let keys = pairKeys(r);
+    if (r.worktree) {
+      tip = wtTip(r.worktree);
+      keys = r.worktree.eligible ? 'c clean' : worktreeTips.get(r.path).action.kind === 'resume' ? 'r resume' : '';
+    } else {
+      target = pairTarget(r);
+      const report = ['background', 'headless'].includes(r.mode) ? `Last activity: ${textField(r.reported) || 'unknown'}` : '';
+      tip = tipOf([textField(label), textField(r.path), textField(r.tasks.join(' ')), textField(r.detail), report, keys]);
+    }
+    push('  ' + [state, textField([r.provider, r.mode].filter(Boolean).join(' ')), textField(r.tasks.join(' ')), textField(location), keys, textField(r.run || r.id)].filter(Boolean).join(' · '));
+  }
+  target = ''; tip = ''; push('');
   tip = tipOf([
     'WORKTREES: map and clean up',
     'c cleans now: wt clean, with a fresh fetch and judgement (never this snapshot), then the view reloads. a explicitly archives the selected decision row.',
@@ -688,7 +728,7 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
 }
 
 const defaultGit = (cwd, args) => {
-  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
+  const r = spawnSync('git', ['--no-optional-locks', '--git-dir', join(cwd, '.git'), '--work-tree', cwd, ...args], { encoding: 'utf8' });
   return r.status === 0 ? r.stdout : null;
 };
 
@@ -699,6 +739,13 @@ if (isMain(import.meta.url)) {
     console.log(needsDecision(parse(text)).length);
   } else if (process.argv.includes('--decisions')) {
     console.log(decisionLines(parse(text)).join('\n'));
+  } else if (process.argv.includes('--pair-action')) {
+    const [action, token] = process.argv.slice(3);
+    const wanted = JSON.parse(Buffer.from(token, 'base64url')).pair;
+    const r = agentRows(parse(text)).find(row => JSON.stringify(identity(row)) === JSON.stringify(wanted));
+    const verb = action === 'goto' ? r?.enter : action === 'stop' && r?.stop ? 'stop' : action === 'remove' && r?.remove ? 'remove' : '';
+    if (!verb) { console.error('This session or action is unavailable. Refresh WORKTREES.'); process.exitCode = 1; }
+    else console.log([verb, r.provider, r.id, r.path, r.key || '', r.stopPid || '', r.run || ''].join('\x1f'));
   } else if (process.argv.includes('--holder')) {
     const dir = process.argv[process.argv.indexOf('--holder') + 1];
     process.stdout.write(`${rowAction({ path: dir, blockers: [] }, parse(text)).agent?.key || ''}\n`);
@@ -713,6 +760,6 @@ if (isMain(import.meta.url)) {
     const parsed = parse(text);
     process.stdout.write(`${render({ text, width, prs, git: defaultGit, tips: env.OPS_VIEW_TIPS === '1', self: env.OPS_VIEW_SELF ?? '',
       actions: env.OPS_VIEW_ACTIONS === '1', terminals: savedTerminals(parsed.procs, env),
-      contextFor: dir => { try { return worktreeContext(dir, { withAge: true }); } catch { return { source: 'task' }; } } })}\n`);
+      contextFor: dir => { try { return worktreeContext(dir, { withAge: true, main: parsed.main?.path, admin: defaultGit(dir, ['rev-parse', '--absolute-git-dir'])?.trim() }); } catch { return { source: 'task' }; } } })}\n`);
   }
 }

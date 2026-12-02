@@ -1,0 +1,1 @@
+- After `orbit update`, WORKTREES shows sessions and run history across providers. New Agent Deck third tabs open WORKTREES. Run `wt` for the original picker or use ⌘2 for Claude Agent View.

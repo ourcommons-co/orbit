@@ -37,7 +37,7 @@ split-preserve-zoom = navigation
 # csi: or esc:, which would type into whatever pane is focused, a Claude or Codex session included (tests/ops-ui.test.mjs).
 command-palette-entry = title:"Orbit: Ops (HOME)",description:"Go to the Agent Deck's Ops tab.",action:goto_tab:1
 command-palette-entry = title:"Orbit: Claude",description:"Go to the Agent Deck's Claude tab.",action:goto_tab:2
-command-palette-entry = title:"Orbit: Codex",description:"Go to the Agent Deck's Codex tab.",action:goto_tab:3
+command-palette-entry = title:"Orbit: WORKTREES",description:"Go to the Agent Deck's WORKTREES view.",action:goto_tab:3
 command-palette-entry = title:"Orbit: focus the other split",description:"Move between HOME and the Morse console.",action:goto_split:next
 # Hover focus stays off: a mouse drift while typing would move keystrokes to the other split. To opt in for the
 # split deck, add `focus-follows-mouse = true` to local.ghostty (docs/OPS-MENU.md, "Agent Deck recovery").

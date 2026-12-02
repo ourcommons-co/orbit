@@ -25,12 +25,12 @@ backlog are marked `orphaned`. This source reads local records and Git only; it 
 
 ## Agent Deck recovery
 
-Agent Deck saves versioned Ops, Claude and Codex tab IDs, terminal UUIDs and launch tokens in
+Agent Deck saves versioned Ops, Claude and WORKTREES tab IDs, terminal UUIDs and launch tokens in
 `~/Library/Caches/orbit/decks/<project-key>`. The key derives from the configured project's main checkout.
 Writes replace the state atomically with owner-only permissions. A saved terminal UUID must still belong to
 its tab, so a reused tab ID cannot adopt unrelated work. Titles never establish identity. The launch token
 also lets each role shell read its own terminal identity from this state, without following later focus.
-Any surviving saved role locates the deck: launch recreates only missing roles, moves Ops/Claude/Codex to
+Any surviving saved role locates the deck: launch recreates only missing roles, moves Ops/Claude/WORKTREES to
 tabs **1/2/3**, preserves additional task tabs and their relative order, and selects Ops. No surviving tab is
 closed or retitled during repair. Other projects' windows are left alone.
 
@@ -41,7 +41,7 @@ If saved roles have been dragged into different windows, launch reports that amb
 one window and relaunch. Creation progress is saved after each new tab, so a later failure can be retried.
 
 **The command palette** (Cmd+Shift+P in Ghostty) has four Orbit entries from the shipped `ghostty/config.ghostty`:
-**Orbit: Ops (HOME)** (`goto_tab:1`), **Orbit: Claude** (`goto_tab:2`), **Orbit: Codex** (`goto_tab:3`) and **Orbit:
+**Orbit: Ops (HOME)** (`goto_tab:1`), **Orbit: Claude** (`goto_tab:2`), **Orbit: WORKTREES** (`goto_tab:3`) and **Orbit:
 focus the other split** (`goto_split:next`, between HOME and the Morse console). Each only navigates: none sends text
 (`text:`, `csi:` or `esc:`), which would type into whatever pane has focus, a Claude or Codex session included. Spec:
 "palette entries only navigate" in `tests/ops-ui.test.mjs`.
@@ -56,16 +56,16 @@ focus-follows-mouse = true
 The trade-off: hover moves focus, so a mouse drift while typing moves the keystrokes that follow into the other split,
 an agent's prompt included.
 
-The three deck launchers explicitly mark their persistent views: `ops`, `claude agents` and `wt`.
+The deck opens Ops at ⌘1, Claude Agent View (`claude agents`) at ⌘2 and WORKTREES (`wt map`) at ⌘3.
+An existing third tab keeps its current view until it is closed and Agent Deck recreates it.
 When a view returns, it prints `↩ <view> exited · enter reopens <view> · esc shell`.
 Enter reopens that view; Escape or Ctrl-D leaves the interactive shell. Ctrl-C reports an interrupted
 view and offers the same explicit choice. A failed view also reports its exit
-status and keeps a failure title. The Codex picker's pretyped command remains available on returning to the
-shell. Task and background dispatch commands using `AGENT_RUN` run once; they never enter this reopen loop.
+status and keeps a failure title. Task and background dispatch commands using `AGENT_RUN` run once; they never enter this reopen loop.
 The loop is iterative, owns no background watcher, and skips the prompt for nonterminal input/output.
 
 Role tabs print the dim hint **back to Ops: ⌘1 · ⌘esc** after launch/dispatch. ⌘1 and ⌘Escape return to Ops;
-⌘2 selects Claude and ⌘3 selects Codex. Ghostty's supported
+⌘2 selects Claude and ⌘3 selects WORKTREES. Ghostty's supported
 [`move_tab` action](https://ghostty.org/docs/config/keybind/reference#move_tab) restores those positions.
 Additional tabs still open at the end. Existing close-confirmation defaults and `local.ghostty` overrides
 remain in force; recovery adds no close prompts.
@@ -94,7 +94,7 @@ launching it; validation does not require installing a development checkout.
 | Switch yolo mode | YOLO / `orbit yolo on\|off` | The row reads `🔥 YOLO · on` or `· off`. Enter switches it off at once, or on after a typed `y`. Reads `· not allowed here` until the repository allows yolo (`yolo` in `.orbit/config.json`). |
 | Use the shell / inspect past actions | TERMINAL or Esc / `a` | Exit the menu, or open activity by project and inspect the full retained output of an action. Type `ops` to return. |
 
-The Codex task picker in Deck and Ops BACKLOG both supply the complete dispatch brief, including the task's
+The Codex task picker (`wt`) and Ops BACKLOG both supply the complete dispatch brief, including the task's
 criteria and continuation instructions. The current-shell picker pretypes that command for you to submit.
 Opening an ordinary worktree still pretypes only the agent command. `wt --help`, `task --help` and
 `orbit help <family>` work without an adopted project and never start a lifecycle action.
@@ -368,7 +368,7 @@ single click or key only selects or focuses, and anything that writes a record o
 |---|---|---|---|
 | `1`–`9`, Tab, click, double-click | Morse's answer picker (FOR YOU, the MORSE panel, the console) | a number picks that option, Tab moves, a click selects; a double-click opens the review, which still saves | EN-MWLIA1WUPNIL |
 | Cmd+click | an id, pull request or path a view draws on a terminal | opens its OSC 8 link (docs/STYLE.md, "Links") | EN-MWLIA2KXVLJT |
-| the command palette (Cmd+Shift+P) | Ghostty | `Orbit: Ops (HOME)`, `Orbit: Claude`, `Orbit: Codex`, `Orbit: focus the other split`: navigation only | EN-MWLIA2V7WNKH |
+| the command palette (Cmd+Shift+P) | Ghostty | `Orbit: Ops (HOME)`, `Orbit: Claude`, `Orbit: WORKTREES`, `Orbit: focus the other split`: navigation only | EN-MWLIA2V7WNKH |
 | a click on a desktop notification | a Morse question that waits for you | focuses the Ops pane, where FOR YOU and the console are | EN-MWLIA2G5GUJL |
 | Tab or a click, `ctrl-a`, `ctrl-d` | BACKLOG's Ready lens | mark a task, mark all; `ctrl-d` opens one review that dispatches the marked tasks | EN-MWLIA25VT8YS |
 | a click on a footer hint | every Ops picker | does what the hint's key does; a hint with no key does nothing | EN-MWLIA2Q0FPIM |
@@ -1261,7 +1261,7 @@ its snapshot expired; while a fresh cache waits for its first collection they sh
 **Keys.** Enter on the row opens the view on Ready to dispatch. In it, tab and shift-tab step through the
 lenses, ctrl-r re-reads the ledger and rescans the agents, typing filters, and enter opens the row's full view;
 ctrl-o resumes a stranded row with its best saved context; ctrl-f starts it fresh from the task record; ctrl-u opens `/unblock` (below). In the full view, `d` dispatches the task and esc
-or ← goes back to the list, on the same lens and row. `task` and the ⌘3 picker's "new worktree from a backlog
+or ← goes back to the list, on the same lens and row. `task` and the `wt` picker's "new worktree from a backlog
 task" row open the same view: `_task_select` is the view, and `_task_pick` keeps the dispatch itself as it was
 (Claude in the background, Codex in a new tab or Beam (Mirror) in a new tab, below, continuing a worktree or branch
 that already carries the id).
@@ -1407,7 +1407,7 @@ dispatch and For me.
 
 **No double dispatch.** `d` on any task first asks the guard (`_backlog_guard`, judged by the hand-out rule):
 a task a live agent holds is pointed at (where the agent is, and for a background session that it is in
-`claude agents`; the ⌘3 picker goes to its worktree) and never dispatched a second time; an in-flight task with
+`claude agents`; the `wt` picker goes to its worktree) and never dispatched a second time; an in-flight task with
 no live agent is continued; a closed, BLOCKED or DEFERRED task, one with unmet prerequisites and a stranded one
 are refused with the reason. While the live agent scan cannot run, every dispatch is refused, naming the error the
 scan last wrote. A free task, or one of your own, goes on to the agent choice as before. A live agent
@@ -2630,6 +2630,11 @@ enter on CLEAN UP removed worktrees with no look first.
 `_wt_clean --summary`), built in the background like every pane. Enter opens the full view (`_wt_view`),
 an `ops_fzf --mode view` list with a bar under it that explains the highlighted line. Top to bottom:
 
+- **WORKTREES AND AGENTS** lists each provider session with its worktree, known task IDs, state
+  and keys. Blocked and waiting sessions say **needs you**. Failed, crashed and silent runs also
+  rise to the top. An idle session, a stopped session and a completed turn have distinct states.
+  The preview gives the session or run ID, full folder and last reported activity when available.
+  A failed, timed-out or expired listing adds an `unavailable` band. Other sources still supply rows.
 - **TRUNK AND BRANCHES**: `origin/<base>` as a line through time (● is now, a ┳ marks where each branch
   split off), every branch with commits not in it (a ◆ per commit, up to eight) pointing at its folder,
   parked branches with no folder (shown only: nothing in the view deletes a branch), and how far the main
@@ -2677,13 +2682,22 @@ checkout. An agent's call targeting another session's worktree is refused by the
 **Keys.** `c` runs CLEAN UP: the unchanged `_wt_clean`, which fetches `origin/<base>` and judges every
 worktree afresh, never from the rows on screen, with its phase progress, its activity-log entry and the
 completion toast; then the view reloads. `n` runs the dry run (`_wt_clean -n`) and waits for a key before
-the view reloads. **Enter selects the live agent's tab**, following its process to the Ghostty terminal ID
-Orbit recorded when it launched the tab. If no tab is known, it says where the agent runs (its folder,
-or the provider-specific background destination: Claude’s Agent View via `claude agents` (⌘2),
-Codex background via `codex agents`). Worktree rows and their fact lines navigate to the
-  strongest live holder; agent headings navigate to that agent. A background Agent View job never opens a second agent.
+the view reloads. Each agent row offers the controls its mode supports.
 
-The ⌘3 worktree picker’s FROM column reads headless run records: `claude headless`, `codex headless`,
+| Selected row | Enter | Other controls |
+|---|---|---|
+| Claude background, including finished sessions from `claude agents --json --all` | `claude attach <id>`. Attaching to a stopped session can restart it. | `x` runs `claude stop <id>` on a live session. `d` runs `claude rm <id>` on a finished session. Claude may also remove its worktree and prints its reason if it refuses. |
+| Codex daemon task | Open the `codex agents` terminal UI. The CLI has no machine-readable listing, so the row shows unknown state. | Use the provider UI for controls. |
+| Claude, Codex, Mirror or Antigravity tab | Focus the recorded terminal. If the terminal is unknown, show the agent’s folder. | `x` can end a verified idle Codex tab or cancel the exec phase of a Mirror tab through its adapter. |
+| Headless run, including retained history | Show the selected run from `orbit dispatch status` with its log path. | The run records supply status and last activity. |
+| BATCH unit | Show its supervisor’s run status. | The supervisor owns unit control. |
+| Worktree with no live agent | Inspect its cleanup or resume details. | `r` resumes eligible work and `R` starts fresh. |
+
+WORKTREES rechecks the execution identity when a key is pressed. Stop and remove require a linked
+worktree. A live peer keeps the worktree from being removed. The cleanup tree below the agent rows
+retains its holder navigation.
+
+The `wt` picker’s FROM column reads headless run records: `claude headless`, `codex headless`,
 or `mirror headless`, even though all three use `.claude/worktrees`. It uses the newest matching run under
 `$ORBIT_STATE_DIR/dispatch` (default `<main>/.orbit/dispatch`). Without readable provider evidence, `bg` means
 a background worktree with unknown provider; it is not a pointer to Agent View. Unknown recorded providers
@@ -3644,6 +3658,11 @@ viewer (`ops/open_file.mjs`).
 
 ## Behaviour the tests pin
 
+- `tests/ops-worktrees.test.mjs` covers **WORKTREES rows cover every launch route**,
+  **WORKTREES writes nothing to the repository or to a provider** and **WORKTREES shows an unavailable band for a provider it cannot read**.
+- `tests/ops-tooling.test.mjs` checks **WORKTREES row actions dispatch per provider and mode**
+  against provider stubs and pins the fzf keys. `tests/agent-deck.test.mjs` checks the persistent ⌘3 command.
+
 - **BACKLOG shows a failed lane on its task** (`tests/ops-backlog.test.mjs`): pure reader fixtures cover crashed,
   failed and unlanded tags, details, continuation and clearing; **view writes nothing** also exercises live lane
   collection while digesting the fixture tree.
@@ -3928,7 +3947,7 @@ viewer (`ops/open_file.mjs`).
   tags from `agent_holds.mjs` against fake processes and Claude sessions, joined to fake worktree and branch
   records. `blocked shows why`. `one hand-out rule`: `hand-out.mjs` has no imports, the lens and the guard call
   it, and the chain pre-flight imports it. `backlog row replaces dispatch`: the row, the view through `ops_fzf`
-  on Ready with the `backlog_view.mjs preview` preview, tab to the next lens, the tick, and `task` and the ⌘3 picker
+  on Ready with the `backlog_view.mjs preview` preview, tab to the next lens, the tick, and `task` and the `wt` picker
   opening it. The preview and the full view: the order of the preview's sections, every line within 60, 80 and
   120 columns with no word broken, the `show <id>` fallback, the lens description wrapped to the list pane, and
   enter, `d` and esc driven through the fake fzf. `in-flight progress`: against a fixture main checkout and
@@ -4322,8 +4341,7 @@ viewer (`ops/open_file.mjs`).
   the path are refused and left as they were. `tests/brainstorm-brief.test.mjs` pins
   the brief: the note path and sections, the four checks, the memory and commercial rules, the second
   opinion and the Ops → MINT ending, or with a backlog worktree the NOT LANDED one.
-- **The `wt` picker stays current.** The ⌘3 Codex tab opens the picker once, when the tab opens, and
-  it can sit there for hours. It rebuilds its list every 10 seconds while the keyboard has been
+- **The `wt` picker stays current.** The picker rebuilds its list every 10 seconds while the keyboard has been
   idle for 3, and on ctrl-r, and keeps the cursor on the same worktree across reloads. Before this,
   the list was a snapshot and showed worktrees `wt clean` had already removed (2026-09-29).
 
@@ -4508,7 +4526,7 @@ a pseudo-terminal (python3's `pty`) to type keys and time the countdown.
 | File | What it does |
 |---|---|
 | `ops/agents.zsh` | Everything interactive: `wt`, `task`, `wt clean`, `wt mint`, `wt map` (the WORKTREES view), `wt chain`, the one-agent-per-worktree guard on `claude` / `codex`, Ghostty tab titles and tints. It sources the files below. |
-| `ops/backlog.zsh` | The BACKLOG view (`_task_select`, which `task`, the ⌘3 picker and the Ops BACKLOG row open), its live gather (`_backlog_live`), the double-dispatch guard (`_backlog_guard`) and the menu pane (`_backlog_pane`). |
+| `ops/backlog.zsh` | The BACKLOG view (`_task_select`, which `task`, the `wt` picker and the Ops BACKLOG row open), its live gather (`_backlog_live`), the double-dispatch guard (`_backlog_guard`) and the menu pane (`_backlog_pane`). |
 | `ops/open_file.mjs` | Validates file and resolved-target containment, chooses the system viewer or `ORBIT_OPENER`, and opens one literal file argument. Its pure plan executes nothing. |
 | `ops/backlog_view.mjs` | What BACKLOG shows: the six lenses as pure functions over `the backlog CLI list --json` rows, the in-flight tags, the guard, the counts and the rows. Read-only; it writes only to the cache folder it is given, outside the repo. |
 | `ops/durable_plan_view.mjs` | The PLAN view (`orbit plan view`, `wt plan`): pure compact and full frames over the shared plan projection (`lib/durable-plan-observations.mjs`), the Claude status line's segment and the companion tab. Read-only. |
@@ -4543,7 +4561,7 @@ a pseudo-terminal (python3's `pty`) to type keys and time the countdown.
 | `ops/brainstorm_brief.mjs` | The grounding brief a brainstorm session starts on, and the path of its idea note. |
 | `ops/socrates.mjs` | One critique turn on Markdown in the ideas folder or main checkout; output beside the idea or in `.orbit/reviews/`. |
 | `ops/socrates_mcp.mjs` | The seedling's authenticated review: an MCP server, started host-side by the seedling's agent, whose one tool runs a `socrates.mjs` turn on the session's own note with the other provider's login. |
-| `ops/agent-deck.applescript` | Source of `~/Applications/Agent Deck.app`: one Ghostty window with ⌘1 Ops, ⌘2 Claude (`claude agents`), ⌘3 Codex (the `wt` picker). |
+| `ops/agent-deck.applescript` | Source of `~/Applications/Agent Deck.app`: one Ghostty window with ⌘1 Ops, ⌘2 Claude (`claude agents`), ⌘3 WORKTREES (`wt map`). |
 | `tests/ops-tooling.test.mjs`, `tests/ops-ui.test.mjs`, `tests/ops-tokens.test.mjs`, `tests/ops-worktrees.test.mjs`, `tests/ops-backlog.test.mjs`, `tests/ops-chain-watch.test.mjs`, `tests/ops-codex.test.mjs`, `tests/ops-brainstorm.test.mjs`, `tests/brainstorm-brief.test.mjs` | Pin the behaviour below. Auto-discovered by the CI `docs` job. |
 
 `agents.zsh` finds the other files through `OPS_DIR`, the folder it was sourced from, so nothing in
