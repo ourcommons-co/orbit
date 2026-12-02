@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { LONG_BLOCK_MS, longBlocks, readFreezes } from '../lib/freeze.mjs';
 import { POLICY_VERSION, SUPERSEDED_POLICIES } from '../lib/router/profiles.mjs';
 import { routerStatus } from '../lib/status.mjs';
+import { staleMintFailure } from '../lib/pm-notices.mjs';
 import { landerState } from '../plugin/lib/lander-state.mjs';
 
 const DAY_MS = 86_400_000;
@@ -306,7 +307,7 @@ export function headlessStateSummary(main, { env = process.env, now = Date.now()
   return out;
 }
 
-/** Running and failed/crashed background PM mint jobs under `<state>/pm/mints/`. Zero network. */
+/** Running and failed/crashed background PM mint jobs under `<state>/pm/mints/`, stale failures left out. Zero network. */
 export function pmMintsStateSummary(main, { env = process.env, probe = commandOfPid } = {}) {
   const out = { running: [], failed: [] };
   if (!main) return out;
@@ -314,16 +315,20 @@ export function pmMintsStateSummary(main, { env = process.env, probe = commandOf
   if (!existsSync(root)) return out;
   let names = [];
   try { names = readdirSync(root); } catch { return out; }
+  const jobs = [];
   for (const name of names) {
     const dir = join(root, name);
     let st;
     try { st = statSync(dir); } catch { continue; }
     if (!st.isDirectory()) continue;
     const job = readJsonStrict(join(dir, 'job.json')).value;
-    if (!job || typeof job !== 'object') continue;
+    if (job && typeof job === 'object') jobs.push({ name, job });
+  }
+  for (const { name, job } of jobs) {
     const base = { id: job.id ?? name, title: job.title ?? name, mode: job.mode ?? 'single', startedAt: job.startedAt ?? null, error: job.error ?? null };
     if (job.status === 'failed' || job.status === 'crashed') {
-      out.failed.push({ ...base, status: job.status });
+      // A dry-run probe, or a failure a later mint of the same slug landed past, needs nobody.
+      if (!staleMintFailure(job, jobs.map((j) => j.job))) out.failed.push({ ...base, status: job.status });
     } else if (job.status === 'running') {
       const cmd = Number.isInteger(job.pid) ? probe(job.pid) : null;
       if (cmd === null) out.failed.push({ ...base, status: 'crashed', error: base.error || 'monitor exited unexpectedly' });

@@ -131,3 +131,57 @@ test('triple-axis drain budget caps enforce --budget-tokens and --budget-wall-mi
   assert.match(detail, /— \(sub\)/);
   assert.doesNotMatch(detail, /USD 0\.00/);
 });
+
+// ── BF-MX5UB2ZXDR6G: reconcile the scorecard's window, and record a merged PR when gh is unavailable ──
+
+function closedBacklog(t, tasks) {
+  const dir = temp(t);
+  assert.equal(spawnExited('git', ['init', '-q', dir]).status, 0); hermeticGit(dir);
+  mkdirSync(join(dir, 'backlog'), { recursive: true });
+  for (const { id, created, status = 'DONE' } of tasks) {
+    writeFileSync(join(dir, 'backlog', `${id.toLowerCase()}.md`), `---\nid: ${id}\ntitle: Task ${id}\ntype: T\nstatus: ${status}\nowner: agent\ncreated: ${created}\n`
+      + `actuals: {session: ${SESSION.replace(/5$/, String(tasks.findIndex((x) => x.id === id)))}, harness: claude}\n---\n\nDone.\n`);
+  }
+  return { dir, b: backlogOf(dir, { ORBIT_BACKLOG_DIR: 'backlog' }), env: { HOME: join(dir, 'home') } };
+}
+
+test('R6: reconcileBacklog takes the newest closes by created then id, as the telemetry window does', (t) => {
+  const { b, env } = closedBacklog(t, [
+    { id: 'T-AAAA00000001', created: '2026-11-29' }, { id: 'T-ZZZZ00000001', created: '2026-11-01' },
+    { id: 'T-MMMM00000001', created: '2026-11-15' }, { id: 'T-BBBB00000001', created: '2026-11-29', status: 'WONTFIX' },
+  ]);
+  const report = reconcileBacklog(b, { last: 2, dryRun: true, env, gh: () => null, gitLog: () => [] });
+  assert.deepEqual(report.tasks.map((r) => r.id), ['T-MMMM00000001', 'T-AAAA00000001']);
+});
+
+test('R6: queryPr asks gh for the title it matches on', (t) => {
+  const { b, env } = closedBacklog(t, [{ id: 'T-AAAA00000001', created: '2026-11-29' }]);
+  const calls = [];
+  const gh = (_main, args) => {
+    calls.push(args);
+    return [{ number: 5, state: 'OPEN', headRefName: 'feat/other', title: 'Unrelated' },
+      { number: 9, state: 'MERGED', headRefName: 'fix/renamed', title: 'Fix T-AAAA00000001 for good', statusCheckRollup: [{ name: 'ci-ok', conclusion: 'SUCCESS' }] }];
+  };
+  const [task] = reconcileBacklog(b, { last: 1, dryRun: true, env, gh, gitLog: () => [] }).tasks;
+  assert.ok(calls[0].at(-1).split(',').includes('title'), calls[0].join(' '));
+  assert.equal(task.actuals.pr, 9, 'the title match, not the first row');
+  assert.equal(task.actuals.outcome, 'accepted');
+});
+
+test('R6: with gh unavailable a merge commit on the base records the PR, accepted, and at least one CI run', (t) => {
+  const { b, env } = closedBacklog(t, [{ id: 'T-AAAA00000001', created: '2026-11-29' }, { id: 'T-CCCC00000001', created: '2026-11-29' }]);
+  const log = [
+    'aaaa111\t2026-11-29T03:00:00Z\tMerge pull request #171 from acme/feat/t-cccc00000002-other',
+    'bbbb222\t2026-11-29T02:00:00Z\tRecord T-CCCC00000001 notes',
+    'cccc333\t2026-11-29T01:00:00Z\tMerge pull request #166 from acme/feat/t-aaaa00000001-fix-the-thing',
+  ];
+  const report = reconcileBacklog(b, { last: 5, dryRun: true, env, gh: () => null, gitLog: () => log });
+  const byId = Object.fromEntries(report.tasks.map((r) => [r.id, r.actuals]));
+  assert.equal(byId['T-AAAA00000001'].pr, 166);
+  assert.equal(byId['T-AAAA00000001'].outcome, 'accepted');
+  assert.equal(byId['T-AAAA00000001'].ci_attempts, 1, 'a merge on the protected base proves one passing run, a lower bound');
+  assert.equal(byId['T-AAAA00000001'].first_pass, undefined, 'whether it passed first time is not known offline');
+  // No merge names the other task: nothing is invented.
+  assert.equal(byId['T-CCCC00000001'].pr, undefined);
+  assert.equal(byId['T-CCCC00000001'].outcome, undefined);
+});

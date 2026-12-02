@@ -11,6 +11,7 @@ import { spawnExited } from './helpers/child-status.mjs';
 import {
   computeHealthScorecard,
   readHealthScorecard,
+  scorecardCurrent,
   scorecardFile,
   scorecardHistoryFile,
   stateDirOf,
@@ -51,9 +52,9 @@ function makeProject(t, { withBacklog = true } = {}) {
   return { dir, home, main, env, stateDir };
 }
 
-function writeClosedTask(main, id, actuals) {
+function writeClosedTask(main, id, actuals, { status = 'DONE', created = '2026-11-28' } = {}) {
   const actLine = actuals ? `actuals: ${JSON.stringify(actuals)}\n` : '';
-  const body = `---\nid: ${id}\ntitle: Task ${id}\ntype: T\nstatus: DONE\nowner: agent\ncreated: 2026-11-28\n${actLine}---\n\nDone.\n`;
+  const body = `---\nid: ${id}\ntitle: Task ${id}\ntype: T\nstatus: ${status}\nowner: agent\ncreated: ${created}\n${actLine}---\n\nDone.\n`;
   writeFileSync(join(main, 'docs', 'backlog', `${id.toLowerCase()}.md`), body);
 }
 
@@ -125,7 +126,9 @@ test('computeHealthScorecard flags warn on telemetry <95%, shared-session duplic
   for (let i = 1; i <= 18; i++) writeClosedTask(fx.main, `T-WARN00${String(i).padStart(6, '0')}`, COMPLETE_ACTUALS(i));
   // 2 incomplete tasks -> 18/20 = 90% (< 95%) + 1 shared-session duplicate
   writeClosedTask(fx.main, 'T-WARN00000019', { ...COMPLETE_ACTUALS(19), pr: null, cost_attribution: 'shared-session' });
-  writeClosedTask(fx.main, 'T-WARN00000020', null);
+  // A session-backed close with no PR, CI or outcome recorded (BF-MX5UB2ZXDR6G: a close with no session or run is
+  // outside the denominator, so the incomplete one here is an agent's).
+  writeClosedTask(fx.main, 'T-WARN00000020', { session: '00000000-0000-4000-8000-000000000020', harness: 'claude' });
 
   const drainDir = join(fx.stateDir, 'drain', 'en-noisy000001');
   mkdirSync(drainDir, { recursive: true });
@@ -243,4 +246,37 @@ test('computeHealthScorecard overlays in-memory reconciled actuals without mutat
   assert.equal(withOverlay.telemetry.completeness_pct, 100);
   assert.equal(withOverlay.telemetry.status, 'ok');
   assert.equal(readFileSync(taskPath, 'utf8'), beforeDisk, 'on-disk task file must remain untouched');
+});
+
+// BF-MX5UB2ZXDR6G: telemetry read 0% (<95%) because WONTFIX closes and umbrella closes no agent ran (no session or
+// run in actuals) filled the 40-close denominator.
+test('R6: telemetry completeness counts only agent-executed DONE closes, the newest by created then id', (t) => {
+  const fx = makeProject(t);
+  const now = Date.parse('2026-11-29T12:00:00Z');
+  for (let i = 1; i <= 20; i++) writeClosedTask(fx.main, `T-AGENT${String(i).padStart(7, '0')}`, COMPLETE_ACTUALS(i), { created: '2026-11-20' });
+  writeClosedTask(fx.main, 'T-RUNONLY00001', { run: '2026-11-20-1-tooling-0-1', unit: 1, harness: 'claude', model: 'claude-opus-5-5', pr: 7, ci_attempts: 1, outcome: 'accepted', usage: { input_tokens: 1 } }, { created: '2026-11-20' });
+  for (let i = 1; i <= 30; i++) {
+    writeClosedTask(fx.main, `EN-UMBR${String(i).padStart(8, '0')}`, null, { created: '2026-11-27' });
+    writeClosedTask(fx.main, `T-WONT${String(i).padStart(8, '0')}`, { session: `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`, harness: 'claude' },
+      { status: 'WONTFIX', created: '2026-11-28' });
+  }
+  const card = computeHealthScorecard({ main: fx.main, env: fx.env, now, stateDir: fx.stateDir });
+  assert.equal(card.telemetry.scanned, 21, 'twenty session closes and one run close; no WONTFIX, no umbrella');
+  assert.equal(card.telemetry.completeness_pct, 100);
+  assert.equal(card.telemetry.status, 'ok');
+  // The window keeps the newest 40 by created, then id.
+  for (let i = 1; i <= 40; i++) writeClosedTask(fx.main, `T-NEWER${String(i).padStart(7, '0')}`, { session: `00000000-0000-4000-a000-${String(i).padStart(12, '0')}`, harness: 'claude' }, { created: '2026-11-29' });
+  const newer = computeHealthScorecard({ main: fx.main, env: fx.env, now, stateDir: fx.stateDir });
+  assert.equal(newer.telemetry.scanned, 40);
+  assert.equal(newer.telemetry.completeness_pct, 0, 'a real zero still reads zero');
+});
+
+test('R6: a same-day scorecard that read telemetry 0% over scanned closes is not current, so the tick recomputes it', () => {
+  const card = (telemetry) => ({ version: 1, date: '2026-11-29', status: 'warn', telemetry });
+  assert.equal(scorecardCurrent(card({ scanned: 40, completeness_pct: 0 }), '2026-11-29'), false);
+  assert.equal(scorecardCurrent(card({ scanned: 40, completeness_pct: 97.5 }), '2026-11-29'), true);
+  assert.equal(scorecardCurrent(card({ scanned: 0, completeness_pct: null }), '2026-11-29'), true);
+  assert.equal(scorecardCurrent(card({ scanned: 40, completeness_pct: 97.5 }), '2026-11-30'), false, 'another day');
+  assert.equal(scorecardCurrent({ unavailable: 'corrupt' }, '2026-11-29'), false);
+  assert.equal(scorecardCurrent(null, '2026-11-29'), false);
 });

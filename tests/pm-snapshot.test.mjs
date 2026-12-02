@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
-import { collectPmSnapshot, renderPmStatus, renderProjectPulse } from '../lib/pm-snapshot.mjs';
+import { collectPmSnapshot, readAllBuiltinTasks, renderPmStatus, renderProjectPulse } from '../lib/pm-snapshot.mjs';
+import { judgeAll, readDrains } from '../ops/drain_view.mjs';
 import { collectOrbitInfo, renderOrbitInfo } from '../lib/pm-info.mjs';
 import { pruneDecisions, readDecisions, readLastSession, recordDecision, scanIdeaNotes, writeLastSession } from '../lib/pm-notebook.mjs';
 
@@ -175,4 +176,48 @@ test('pm-notebook returns null for malformed or unreadable fixture checkpoints',
   // A directory is deterministically unreadable as a JSON file, even as root.
   mkdirSync(file);
   assert.equal(readLastSession(base, { env }), null);
+});
+
+// BF-MX5UB2ZXDR6G: orbit pm status judged ended drains from report.json alone, so it listed drains HOME's DRAIN row
+// (drainState over the backlog) already read complete: a closed initiative, or leftovers that landed since.
+test('R5: pm status judges ended drains as HOME does: a closed initiative or landed leftovers are complete', async (t) => {
+  const { main, env } = makeRepoFixture(t);
+  writeFileSync(join(main, 'backlog', 'en-ddd111222333.md'), `---
+id: EN-DDD111222333
+title: Retired umbrella
+type: EN
+status: WONTFIX
+owner: agent
+stream: implement
+points: 1
+depends_on: []
+created: 2026-11-28
+---
+
+Closed by the operator.
+`);
+  const ended = '2026-11-29T01:00:00Z';
+  const drain = (id, initiative, report) => {
+    const dir = join(env.ORBIT_STATE_DIR, 'drain', id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'drain.json'), JSON.stringify({ initiative, started: '2026-11-29T00:00:00Z', ended, ended_by: 'drained' }));
+    writeFileSync(join(dir, 'report.json'), JSON.stringify({ ended, ended_by: 'drained', complete: false, ...report }));
+  };
+  const empty = { landed: [], failed: [], blocked: [], pending: [] };
+  // The initiative is WONTFIX; its report still holds an unmerged pending mint.
+  drain('en-ddd111222333', 'EN-DDD111222333', { ...empty, counts: { landed: 0, failed: 0, blocked: 0, pending: 1 },
+    pending: [{ id: 'NF-ZZZ111222333', title: 'old pending mint' }] });
+  // The open initiative's one failed leftover has landed since the drain ended.
+  drain('en-aaa111222333', 'EN-AAA111222333', { ...empty, counts: { landed: 0, failed: 1, blocked: 0, pending: 0 },
+    failed: [{ id: 'NF-BBB111222333', attempts: 2 }] });
+  // A third drain still needs the operator: its failed leftover is open.
+  drain('en-eee111222333', 'EN-EEE111222333', { ...empty, counts: { landed: 0, failed: 1, blocked: 0, pending: 0 },
+    failed: [{ id: 'NF-CCC111222333', attempts: 2 }] });
+  const snap = await collectPmSnapshot(main, { env, offline: true, skipStatus: true, skipWorktrees: true });
+  const pmIncomplete = snap.drains.filter((d) => d.state === 'ended-incomplete').map((d) => d.initiative);
+  assert.deepEqual(pmIncomplete, ['EN-EEE111222333']);
+  assert.deepEqual(snap.needsYou.filter((n) => n.kind === 'drain').map((n) => n.text), ['drain EN-EEE111222333 ended-incomplete']);
+  const home = await judgeAll(readDrains(env.ORBIT_STATE_DIR), () => readAllBuiltinTasks(main, 'backlog'), () => false);
+  assert.deepEqual(home.filter(({ state }) => state.word === 'needs you').map(({ d }) => d.meta.initiative), pmIncomplete,
+    'pm status and HOME count the same incomplete drains');
 });
