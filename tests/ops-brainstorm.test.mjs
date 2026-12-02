@@ -436,6 +436,23 @@ test('brainstorm clean-up: the preview survives its view closing the pipe before
   assert.equal(r.stdout, 'view closed\n');
 });
 
+test('brainstorm clean-up: the preview defers background job notifications and restores the caller option', { skip: NO_ZSH }, (t) => {
+  const fx = bwFixture(t);
+  const r = zsh(fx, `
+    setopt notify
+    functions -c _wt_candidates fixture_candidates
+    _wt_candidates() {
+      print -ru2 -- "checking worktrees: notify=$options[notify]"
+      fixture_candidates "$@"
+    }
+    _wt_clean --preview || exit $?
+    print -ru2 -- "caller: notify=$options[notify]"
+  `);
+  assert.equal(r.status, 0, ended(r));
+  assert.match(r.stderr, /^checking worktrees: notify=off$/m);
+  assert.match(r.stderr, /^caller: notify=on$/m);
+});
+
 test('brainstorm clean-up: live topic matching uses the launch slug for Unicode, long and punctuation-only topics', { skip: NO_ZSH }, (t) => {
   const fx = bwFixture(t), space = join(fx.env.ORBIT_WT, 'brainstorm');
   const topics = ['İstanbul plans', 'A'.repeat(45), '!!!'];

@@ -1566,7 +1566,14 @@ _wt_clean() {
   (( dry )) || git -C "$main" worktree prune
   # gh, and the view's plain facts (_wt_facts: trunk band, tabs, processes), run while the checks do
   local prpid='' factfile='' factpid=''
-  (( preview )) && { _ops_prs_refresh & prpid=$!; factfile=$(mktemp "${TMPDIR:-/tmp}/wt-facts.XXXXXX") && { _wt_facts > "$factfile" & factpid=$!; }; }
+  if (( preview )); then
+    # Defer background job notifications while judging worktrees, including after _wt_probe returns.
+    setopt localoptions nonotify
+    _ops_prs_refresh & prpid=$!
+    if factfile=$(mktemp "${TMPDIR:-/tmp}/wt-facts.XXXXXX"); then
+      _wt_facts > "$factfile" & factpid=$!
+    fi
+  fi
 
   local probe; probe=$(mktemp -d "${TMPDIR:-/tmp}/wt-probe.XXXXXX") || return 1
   local probe_ok=0
