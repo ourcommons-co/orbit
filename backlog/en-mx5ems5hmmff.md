@@ -3,8 +3,8 @@ id: EN-MX5EMS5HMMFF
 title: Optimize Router model selection and tier routing into orbit-best-guess-v2 from paired benchmark evidence
 type: EN
 status: TODO
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 points: 5
 depends_on:
   - EN-MX4KRPQ1Q1OJ
@@ -115,6 +115,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+route: { class: ops, detail: "access: AC2's stratified paired router_benchmark trials need an operator-provided disposable runner with provider-only logins and CLAUDE_CODE_OAUTH_TOKEN for the Claude arms; a headless dispatch on the operator machine cannot provide them. v2 code, docs, ledger evidence and the paired-run plan are in the PR; run the matrix in docs/research/router-frontier-benchmark.md (orbit-best-guess-v2, 'The paired run that would move a leader'), record its rows there, then mark AC2 and close." }
 ---
 
 Following `EN-MX4KRPJM16HU` (3 added frontier profiles), `EN-MX4KRPQ1Q1OJ` (`ops/router_benchmark.mjs`), and `BF-MX3WI4TYVTEF` (DeepSeek retirement), replace the hand-guessed `orbit-best-guess-v1` routing ladders with an empirically validated `orbit-best-guess-v2` policy.
