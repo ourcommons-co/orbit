@@ -3616,18 +3616,16 @@ The companion tab opens only with `wt plan` or `ORBIT_PLAN_PANE=1`.
 
 ## Links in the views
 
-Where a view writes to a terminal with colour on, Orbit's own ids are OSC 8 links. Cmd+click opens one in Ghostty;
-docs/STYLE.md ("Links") says what they point to and when they are plain.
+Cmd+click a task id or worktree in Ghostty to open it. When Ops opens on a Ghostty terminal with colour
+enabled, it passes `ORBIT_LINKS=1` to the pane builders. The supported fzf versions (0.73 and later)
+carry the links through to the screen.
 
-- **The Morse console** (`orbit morse console`): each NEEDS YOU row's task id and each RECENT trail's task.
-- **BACKLOG's preview and full view** (`ops/backlog_view.mjs`): the task id in the head, and the worktree in the
-  progress line when it fits uncut.
-- **FOR YOU's detail**: the waiting agent's task id (through BACKLOG's formatter) and its worktree.
-- **HOME**: the task id in each AGENTS row.
+- **HOME** links the task id in each AGENTS row.
+- **FOR YOU** links the waiting agent’s task id and worktree in its detail pane.
+- **BACKLOG** links the task id in the preview and full view, and the worktree in the progress line when it fits.
 
-A task's title, a worker's question and any text an agent printed are never links. The fzf panes reach the screen
-through a pipe, so they stay plain until fzf previews carry links; the Morse console, which draws to its terminal,
-shows them now. Spec: "Orbit links ids, pull requests and paths without changing their width" in `tests/ops-ui.test.mjs`.
+Titles and questions are text. Ordinary pipes, files, `--json` and colour-disabled views show plain labels.
+See [Links in the style guide](STYLE.md#links).
 
 ## Markdown in the views
 
@@ -3655,6 +3653,8 @@ viewer (`ops/open_file.mjs`).
 
 ## Behaviour the tests pin
 
+- `tests/ops-ui.test.mjs` checks **the fzf panes link ids only when the menu says the terminal shows links** and
+  **the Ops menu signals links from a Ghostty terminal before redirecting preview output**.
 - `tests/ops-worktrees.test.mjs` covers **WORKTREES rows cover every launch route**,
   **WORKTREES writes nothing to the repository or to a provider** and **WORKTREES shows an unavailable band for a provider it cannot read**.
 - `tests/ops-tooling.test.mjs` checks **WORKTREES row actions dispatch per provider and mode**

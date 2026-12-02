@@ -2,7 +2,7 @@
 id: T-MWM6DSM1GN7T
 title: "OSC 8 links in the fzf panes: HOME, FOR YOU and BACKLOG previews"
 type: T
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: ops-view
@@ -15,6 +15,7 @@ created: 2026-11-19
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: view-test
     text: "The Ops menu's fzf panes carry Orbit's OSC 8 links (ops/style.mjs taskLink, prLink, pathLink): HOME's AGENTS task ids, FOR YOU's detail and BACKLOG's preview. The links appear when the menu draws in a terminal that shows them (Ghostty, with fzf 0.36 or later passing OSC 8 in previews), through an explicit signal from the menu to the pane builders (for example ORBIT_LINKS=1 set by ops_menu.zsh after checking fzf's version), never by guessing from a pipe. Under NO_COLOR, `--json` or an fzf that drops OSC 8, they stay plain. A test, 'the fzf panes link ids only when the menu says the terminal shows links', in tests/ops-ui.test.mjs renders a pane with and without the signal and asserts the links, their absence and unchanged widths."
     check:
@@ -22,6 +23,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: docs-updated
     text: "docs/STYLE.md's 'Links' and docs/OPS-MENU.md's 'Links in the views' say the fzf panes carry links, under which signal, and drop the note that they stay plain."
     check:
@@ -50,6 +52,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a23780-18b9-73a1-8633-d5a41ea1ea28, usage: { input: 116095, cache_read: 3018112, output: 15956 }, context_pct: 57.5 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -78,3 +81,9 @@ EN-MWLIA2KXVLJT added OSC 8 links for task ids, pull requests and paths, drawn o
 ## Clean-slate reconciliation (2026-11-30)
 
 The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Do not recreate retired subsystems to satisfy historical examples.
+
+## Agent decisions
+
+Agent decision (2026-12-03, yolo): Detect Ghostty on the menu's stdout and pass ORBIT_LINKS only to the preview builders and BACKLOG picker. Why: the menu owns the terminal before its children redirect output, and its existing fzf floor supports OSC 8. Alternatives: enable links for every FORCE_COLOR pipe (rejected: ordinary redirected output would contain hyperlinks); probe fzf on every open (rejected: the existing minimum already requires link support).
+
+The existing Links design in docs/STYLE.md supplies the labels and destinations. On success a displayed task id or worktree opens its recorded target. Loading, empty, unavailable and permission messages have no new targets. A refresh restores links with the data. Clipping and resizing must keep the same visible cells, graphemes and keyboard actions in both modes. Colour-disabled output and JSON carry no link frames.

@@ -199,9 +199,10 @@ way to make an id clickable.
 - **Only Orbit's own data.** Only https and file URLs are made, and only from an id matched by Orbit's own pattern or a
   path Orbit recorded. A URL in a task title, a worker's question or an agent's reply is never a link, and nothing a
   worker printed becomes a link target.
-- **Only to a terminal.** Links are drawn only where colour is on and stdout is a terminal (`linksOn`). Under
-  `NO_COLOR`, to a pipe or a file, or in `--json`, the text is plain. Most Ops panes reach fzf through a pipe, so they
-  stay plain there.
+- **Terminal and fzf previews.** With colour enabled, `linksOn` draws links on a terminal. When Ops opens in
+  Ghostty it sets `ORBIT_LINKS=1` for the HOME, FOR YOU and BACKLOG pane builders, whose output reaches fzf
+  through pipes and cache files. Ops requires fzf 0.73 or later, which passes these links through. Ordinary
+  pipes and files, `NO_COLOR`, `FORCE_COLOR=0` and `--json` output use plain link labels.
 - **Width is unchanged.** A link adds no visible text: `textCols`, `ansiPattern` and `ansiTokens` count it as zero cells,
   and `fitRow` closes a link it cuts through, so every width rule and width test holds.
 

@@ -5681,13 +5681,97 @@ test('Orbit links ids, pull requests and paths without changing their width', as
   assert.match(plainOf(preview), /evil\.example\/steal/, 'the title is still shown, as text');
 
   // Under NO_COLOR, and to a pipe, nothing is linked: the default decides from the real stdout.
-  const probe = (env) => spawnExited(process.execPath, ['--input-type=module', '-e', `const s = await import(${JSON.stringify(join(OPS, 'style.mjs'))}); process.stdout.write(JSON.stringify([s.linksOn(), s.taskLink('${id}', { repo: '${repo}' })]));`],
+  const probe = (env, args = []) => spawnExited(process.execPath, ['--input-type=module', '-e', `const s = await import(${JSON.stringify(join(OPS, 'style.mjs'))}); process.stdout.write(JSON.stringify([s.linksOn(), s.taskLink('${id}', { repo: '${repo}' })]));`, '--', ...args],
     { encoding: 'utf8', env: childEnv(env) });
   for (const env of [{ NO_COLOR: '1', FORCE_COLOR: '1' }, { NO_COLOR: '', FORCE_COLOR: '1' }]) {
     const r = probe(env);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(JSON.parse(r.stdout), [false, id], `${JSON.stringify(env)}: plain to a pipe`);
   }
+  const json = probe({ ORBIT_LINKS: '1', FORCE_COLOR: '1' }, ['--json']);
+  assert.equal(json.status, 0, json.stderr);
+  assert.deepEqual(JSON.parse(json.stdout), [false, id], 'JSON keeps the raw id even inside the menu');
+});
+
+test('the fzf panes link ids only when the menu says the terminal shows links', async t => {
+  const { ansiPattern, linkClose, linkPattern } = await import('../ops/style.mjs');
+  const { textCols } = await import('../ops/markdown_view.mjs');
+  const cache = realpathSync(mkdtempSync(join(tmpdir(), 'ops-preview-links-')));
+  t.after(() => rmSync(cache, { recursive: true, force: true }));
+  const backlog = join(cache, 'backlog'), worktree = '/project/wt', id = 'T-MWM592452M7Z';
+  mkdirSync(backlog);
+  const row = { id, title: 'Review 界 👩‍💻 at https://example.invalid', type: 'T', status: 'IN_PROGRESS',
+    summary: 'Task summary', acceptance_criteria: [] };
+  const ledger = { rows: [row], blockers: [], unblockers: [] };
+  const live = { agents: [{ key: 'codex:17', tool: 'codex', cwd: worktree, status: 'waiting', started: 10 }],
+    worktrees: [{ path: worktree, tasks: [id] }], holds: [], branches: [], marks: { [id]: { worktree, criteria: [] } } };
+  const now = 1000, source = data => ({ capturedAt: now, available: true, data });
+  writeFileSync(join(cache, 'sources.json'), JSON.stringify({ agents: source(live), ledger: source(ledger) }));
+  writeFileSync(join(backlog, 'ledger.json'), JSON.stringify(ledger));
+  writeFileSync(join(backlog, 'live.json'), JSON.stringify(live));
+  const taskUrl = 'file:///project/backlog/t-mwm592452m7z.md', treeUrl = 'file:///project/wt';
+  function panes(width, env) {
+    const run = (...args) => {
+      const r = spawnExited(process.execPath, args, { cwd: cache, encoding: 'utf8',
+        env: childEnv({ ORBIT_MAIN: '/project', FORCE_COLOR: '1', FZF_PREVIEW_COLUMNS: String(width), FZF_PREVIEW_LINES: '60', ...env }) });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout;
+    };
+    run(join(OPS, 'for_you.mjs'), 'publish', cache, String(now));
+    const snapshot = read(join(cache, 'for_you.json'));
+    const [agent] = JSON.parse(snapshot).items;
+    assert.doesNotMatch(snapshot, /\\u001b/i, 'the machine-readable attention snapshot contains raw data');
+    return [read(join(cache, 'pane.__home__')), read(join(cache, `pane.${agent.id}`)),
+      run(join(OPS, 'backlog_view.mjs'), 'preview', id, '--repo', '/project', '--cache', backlog, '--width', String(width))];
+  }
+  for (const width of [100, 48, 12]) {
+    const plain = panes(width, {}), linked = panes(width, { ORBIT_LINKS: '1' });
+    for (const [i, pane] of linked.entries()) {
+      assert.doesNotMatch(plain[i], /\x1b\]8;/, 'FORCE_COLOR alone keeps links off');
+      assert.equal(pane.replace(linkPattern, ''), plain[i]);
+      assert.deepEqual(pane.split('\n').map(textCols), plain[i].split('\n').map(textCols));
+      const frames = pane.match(linkPattern) ?? [];
+      for (let n = 0; n < frames.length; n += 2) assert.equal(frames[n + 1], linkClose, 'clipping closes each link');
+      if (width === 100) assert.deepEqual(frames.filter(f => f !== linkClose),
+        (i === 0 ? [taskUrl] : [taskUrl, treeUrl]).map(url => `\x1b]8;;${url}\x1b\\`));
+    }
+    if (width === 100) for (const env of [{ NO_COLOR: '1' }, { FORCE_COLOR: '0' }]) {
+      assert.deepEqual(panes(width, { ORBIT_LINKS: '1', ...env }), plain.map(p => p.replace(ansiPattern, '')));
+    }
+  }
+  // A control sequence embedded in source text must still be removed by the attention pane fitter.
+  row.title = `A \x1b]8;;https://example.invalid\x1b\\worker title\x1b]8;;\x1b\\`;
+  writeFileSync(join(backlog, 'ledger.json'), JSON.stringify(ledger));
+  const [home, detail] = panes(100, { ORBIT_LINKS: '1' });
+  for (const view of [home, detail]) {
+    assert.match(view.replace(ansiPattern, ''), /A worker title/);
+    assert.doesNotMatch(view, /\x1b\]8;;https:\/\/example\.invalid/);
+  }
+
+  const step = menuBody('_ops_menu_step');
+  assert.match(step, /-t 1.*_in_ghostty.*_ops_pane_links=1/);
+  assert.match(step, /ORBIT_LINKS=\$_ops_pane_links _ops_cache_start/);
+  const picker = read(join(OPS, 'backlog.zsh')).split('_task_select() {')[1].split('\n}')[0];
+  assert.match(picker, /local -x ORBIT_LINKS=\$\{_ops_pane_links:-0\}/);
+});
+
+test('the Ops menu signals links from a Ghostty terminal before redirecting preview output', { skip: NO_ZSH }, t => {
+  const fx = zshFixture(t);
+  const { out } = onTty(t, `
+    _orbit_here() { return 0; }
+    _ops_cache_start() {
+      print -r -- "publisher=$ORBIT_LINKS"
+      ( unset ORBIT_LINKS
+        _main_sync() { print -r -- "picker=$ORBIT_LINKS"; exit 0; }
+        _task_select "$TMPDIR" )
+      return 1
+    }
+    TERM_PROGRAM=ghostty _ops_menu_step
+    TERM_PROGRAM=unknown _ops_menu_step
+    NO_COLOR=1 TERM_PROGRAM=ghostty _ops_menu_step
+    TERM_PROGRAM=ghostty _ops_menu_step 2>&1 | cat
+  `, [], fx.env);
+  assert.deepEqual(out.match(/(?:publisher|picker)=[01]/g), [1, 0, 0, 0].flatMap(n => [`publisher=${n}`, `picker=${n}`]));
 });
 
 // EN-MWLIA2V7WNKH: the shipped Ghostty config's command-palette entries only navigate. An entry that sends input would

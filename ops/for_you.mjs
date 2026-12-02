@@ -3,7 +3,7 @@
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ansiPattern, notifySequence, palette, paint, pathLink, reset, taskLink } from './style.mjs';
+import { ansiPattern, linkClose, linkPattern, notifySequence, palette, paint, pathLink, reset, taskLink } from './style.mjs';
 import { cpCols } from './markdown_view.mjs';
 import { fitRow } from './menu_sections.mjs';
 import { status as keepAwakeStatus } from './keep_awake.mjs';
@@ -239,21 +239,40 @@ const cells = text => {
   if (/\p{Emoji_Presentation}|\uFE0F|\u20E3/u.test(text)) return 2;
   return [...visible].reduce((n, ch) => n + cpCols(ch.codePointAt(0)), 0);
 };
-function fitPreviewLine(line, width) {
-  // Retain only SGR styling; cache text must not move the cursor or emit OSC controls.
-  let safe = String(line).replace(/\x1b\][\s\S]*?(?:\x07|\x1b\\)/g, '')
+// Keep only the field the renderer itself linked. Text on either side still passes through
+// the control filter, even if a task title contains an entire OSC 8 sequence of its own.
+function previewLink(line, field) {
+  if (!field.endsWith(linkClose)) return line;
+  const start = line.indexOf(field);
+  if (start < 0) return line;
+  const [open] = field.match(linkPattern);
+  return { before: line.slice(0, start), open, label: field.slice(open.length, -linkClose.length), after: line.slice(start + field.length) };
+}
+
+function previewTokens(line) {
+  let safe = line.replace(/\x1b\][\s\S]*?(?:\x07|\x1b\\)/g, '')
     .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, code => /^\x1b\[[0-9;]*m$/.test(code) ? code : '')
     .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, ch => ch === '\x1b' ? ch : '').replace(/\t/g, ' ');
   if (!reset) safe = safe.replace(ansiPattern, '');
-  const tokens = (safe.match(/\x1b\[[0-9;]*m|[^\x1b]+/g) ?? []).flatMap(part => part.startsWith('\x1b')
+  return (safe.match(/\x1b\[[0-9;]*m|[^\x1b]+/g) ?? []).flatMap(part => part.startsWith('\x1b')
     ? [{ text: part, width: 0 }] : [...segments.segment(part)].map(s => ({ text: s.segment, width: cells(s.segment) })));
+}
+
+function fitPreviewLine(line, width) {
+  const tokens = typeof line === 'string' ? previewTokens(line) : [
+    ...previewTokens(line.before),
+    { text: line.open, width: 0, link: true }, ...previewTokens(line.label), { text: linkClose, width: 0, link: false },
+    ...previewTokens(line.after),
+  ];
   const clipped = tokens.reduce((n, t) => n + t.width, 0) > width;
-  let out = '', used = 0;
+  let out = '', used = 0, linkOpen = false;
   for (const token of tokens) {
     if (used + token.width > width - (clipped ? 1 : 0)) break;
     out += token.text; used += token.width;
+    if (token.link !== undefined) linkOpen = token.link;
   }
-  return out + (clipped ? '…' : '') + (out.includes('\x1b') ? reset : '');
+  if (linkOpen) out += linkClose;
+  return out + (clipped ? '…' : '') + (out.includes('\x1b[') ? reset : '');
 }
 
 function agentDetail(snapshot, item, data, now) {
@@ -275,8 +294,10 @@ function agentDetail(snapshot, item, data, now) {
     // Fit exactly once here: BACKLOG's code-point wrapping could otherwise split a ZWJ cluster.
     // Summary/relation sections aren't part of this compact detail, so don't lay out the summary.
     const task = previewText({ ...row, summary: '' }, ledger, Infinity, live).trimEnd().split('\n');
-    lines.push(...task.slice(0, task.indexOf('')));
-    lines.push(`worktree  ${item.worktree ? pathLink(item.worktree, { text: flat(item.worktree) }) : 'unavailable'}`, '');
+    const head = task.slice(0, task.indexOf(''));
+    head[0] = previewLink(head[0], taskLink(flat(row.id), { main: process.env.ORBIT_MAIN }));
+    const worktree = item.worktree ? pathLink(item.worktree, { text: flat(item.worktree) }) : 'unavailable';
+    lines.push(...head, previewLink(`worktree  ${worktree}`, worktree), '');
     if (hasDetail(row)) {
       const start = task.findIndex(line => line.replace(ansiPattern, '').startsWith('Acceptance '));
       const end = task.findIndex((line, index) => index > start && line === '');
@@ -605,17 +626,19 @@ function agentsBlock(snapshot, data, now, width) {
     const look = SESSION[g.state], who = Object.entries(g.tools).map(([tool, n]) => `${n} ${tool}`).join(' ');
     const name = textWidth(g.name) > nameW ? `${[...g.name].slice(0, nameW - 1).join('')}…` : g.name.padEnd(nameW);
     const word = `${who} · ${look.word}`;
-    const task = g.task.id ? `${tint(stale ? 'dim' : 'accent', taskLink(flat(g.task.id), { main: process.env.ORBIT_MAIN ?? null }))}${g.task.text ? tint('dim', ` · ${g.task.text}`) : ''}`
+    const id = taskLink(flat(g.task.id), { main: process.env.ORBIT_MAIN });
+    const task = g.task.id ? `${tint(stale ? 'dim' : 'accent', id)}${g.task.text ? tint('dim', ` · ${g.task.text}`) : ''}`
       : tint('dim', g.task.text);
-    return `  ${tint(look.role, look.glyph)} ${tint(stale ? 'dim' : 'info', name)}  ${tint(stale ? 'dim' : g.state === 'waiting' ? 'input' : 'secondary', word.padEnd(22))}  ${task}`;
+    return previewLink(`  ${tint(look.role, look.glyph)} ${tint(stale ? 'dim' : 'info', name)}  ${tint(stale ? 'dim' : g.state === 'waiting' ? 'input' : 'secondary', word.padEnd(22))}  ${task}`, id);
   });
   for (const r of headless) {
     const rawName = basename(flat(r.worktree || r.id || 'headless'));
     const name = textWidth(rawName) > nameW ? `${[...rawName].slice(0, nameW - 1).join('')}…` : rawName.padEnd(nameW);
     const word = `${flat(r.provider || 'headless')} · headless`;
     const row = r.task ? ledgerRows?.find(x => x?.id === r.task) : null;
-    const task = r.task ? `${tint(stale ? 'dim' : 'accent', taskLink(flat(r.task), { main: process.env.ORBIT_MAIN ?? null }))}${row?.title ? tint('dim', ` · ${flat(row.title)}`) : ''}` : tint('dim', 'no task linked');
-    lines.push(`  ${tint('spinner', '⠿')} ${tint(stale ? 'dim' : 'info', name)}  ${tint(stale ? 'dim' : 'secondary', word.padEnd(22))}  ${task}`);
+    const id = taskLink(flat(r.task), { main: process.env.ORBIT_MAIN });
+    const task = r.task ? `${tint(stale ? 'dim' : 'accent', id)}${row?.title ? tint('dim', ` · ${flat(row.title)}`) : ''}` : tint('dim', 'no task linked');
+    lines.push(previewLink(`  ${tint('spinner', '⠿')} ${tint(stale ? 'dim' : 'info', name)}  ${tint(stale ? 'dim' : 'secondary', word.padEnd(22))}  ${task}`, id));
   }
   return { full: [head, ...(lines.length ? lines : [`  ${tint('dim', '· no sessions running')}`])], compact: [head] };
 }
