@@ -78,20 +78,20 @@ test('AC1/AC2: Claude retains deduplicated usage and cost, and the last main-cha
   const { evidence, actuals } = fixture(t, 'claude', claude);
   const usage = { input: 692000, cache_creation: 6000, cache_read: 9000, output: 3000 };
   assert.deepEqual(actuals, { session: SESSION, harness: 'claude', model: 'claude-opus-5-5', usage, cost_usd: 2.8598, context_pct: 20 });
-  assert.deepEqual(evidence, { provider: 'claude', model: 'claude-opus-5-5', usage, cost_usd: 2.8598, context_pct: 20, ended: evidence.ended });
+  assert.deepEqual(evidence, { provider: 'claude', skill_loads: [], model: 'claude-opus-5-5', usage, cost_usd: 2.8598, context_pct: 20, ended: evidence.ended });
 });
 
 test('AC1/AC2: Codex reads its persisted rollout for the latest cumulative tokens and context', t => {
   const { evidence, actuals } = fixture(t, 'codex', codex, { persisted: true });
   const tokens = { input: 45000, cache_read: 5000, output: 2000 };
-  assert.deepEqual(evidence, { provider: 'codex', model: 'fixture-codex', tokens, context_pct: 26, ended: evidence.ended });
+  assert.deepEqual(evidence, { provider: 'codex', skill_loads: [], model: 'fixture-codex', tokens, context_pct: 26, ended: evidence.ended });
   assert.deepEqual(actuals, { session: SESSION, harness: 'codex', model: 'fixture-codex', usage: tokens, context_pct: 26 });
 });
 
 test('AC1/AC2: a headless stream without context keeps usage and omits context, model and cost', t => {
   const { evidence, actuals } = fixture(t, 'codex', noContext);
   const tokens = { input: 70, cache_read: 30, output: 20 };
-  assert.deepEqual(evidence, { provider: 'codex', tokens, ended: evidence.ended });
+  assert.deepEqual(evidence, { provider: 'codex', skill_loads: [], tokens, ended: evidence.ended });
   assert.deepEqual(actuals, { session: SESSION, harness: 'codex', usage: tokens });
 });
 
@@ -117,6 +117,6 @@ test('AC2: actuals validation accepts measured zero and rejects invalid context 
 test('AC1/AC2: Claude without usage measurements omits context and usage instead of inventing zero', t => {
   const text = jsonl([{ type: 'assistant', message: { model: 'unknown-model', usage: {} } }]);
   const { evidence, actuals } = fixture(t, 'claude', text);
-  assert.deepEqual(evidence, { provider: 'claude', model: 'unknown-model', ended: evidence.ended });
+  assert.deepEqual(evidence, { provider: 'claude', skill_loads: [], model: 'unknown-model', ended: evidence.ended });
   assert.deepEqual(actuals, { session: SESSION, harness: 'claude', model: 'unknown-model' });
 });
