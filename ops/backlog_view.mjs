@@ -287,7 +287,7 @@ export async function loadLedger(repo, dir, { authoritative = false, stamps = nu
   const kept = authoritative ? null : stamps;
   const [list, actionable, blockers, unblockers] = await boundedMap(QUERIES, 2, (a, n) => reusableQuery(repo, a, dir, n, kept));
   if (!list) throw new Error(`${backlogCli() || 'the backlog CLI'} list --json gave no answer in ${repo}`);
-  return { rows: data(list), actionable: data(actionable).map(r => r?.id).filter(Boolean), blockers: data(blockers), unblockers: data(unblockers),
+  return { typedWaits: builtinBacklog(repo, { cli: backlogCli(), dir: backlogDir() }), rows: data(list), actionable: data(actionable).map(r => r?.id).filter(Boolean), blockers: data(blockers), unblockers: data(unblockers),
     ...(kept?.reused.length ? { readAt: Math.min(...kept.reused) } : {}) };
 }
 
@@ -446,7 +446,7 @@ export function lensMembers(ledger, live = null) {
   };
   const ready = (holdsUnavailable(live) ? [] : ledger.rows)
     .filter((r) => r.status === 'TODO' && ix.actionable.has(r.id) && ['agent', 'either'].includes(r.owner) && READY_STREAMS.includes(r.stream))
-    .filter((r) => handOut(r, { statusOf: ix.statusOf, holds: agentHolds(r.id) }).free)
+    .filter((r) => handOut(r, { typedWaits: ledger.typedWaits, statusOf: ix.statusOf, holds: agentHolds(r.id) }).free)
     // free to hand out stays in the lens; criteria readiness(row) refuses tag it draft, to finish before dispatch
     .map((r) => { const draft = draftOf?.(r); return draft ? { ...r, draft } : { ...r }; })
     .sort((a, b) => READY_STREAMS.indexOf(a.stream) - READY_STREAMS.indexOf(b.stream));
@@ -467,7 +467,7 @@ export function lensMembers(ledger, live = null) {
   const flying = new Set(flight.map((r) => r.id));
   const blocked = ledger.rows.filter((r) => ix.blocked.has(r.id)).map((r) => {
     const waits = ix.waits.get(r.id) ?? [];
-    return { ...r, why: { reason: r.status === 'BLOCKED' ? (r.blocked_reason ?? ix.reasonOf.get(r.id) ?? '(no reason recorded)') : null, waits, flying: waits.filter((id) => flying.has(id)) } };
+    return { ...r, why: { reason: r.status === 'BLOCKED' ? (ix.reasonOf.get(r.id) ?? r.blocked_reason ?? '(no reason recorded)') : null, waits, flying: waits.filter((id) => flying.has(id)) } };
   });
   const known = new Set(ledger.rows.map((r) => r.id));
   const stranded = (live?.stranded ?? []).filter((t) => !known.has(t.id))
@@ -496,7 +496,7 @@ export function flightPhrase(entry) {
  * graph alone, the started rows in flight. The CLI's blockers query says what a dependency off the list is.
  */
 export function mapFacts(ledger, live, flight = null) {
-  const facts = blockerMap(ledger.rows, { statusOf: indexLedger(ledger).statusOf });
+  const facts = blockerMap(ledger.rows, { typedWaits: ledger.typedWaits, statusOf: indexLedger(ledger).statusOf });
   const flying = new Map((flight ?? lensMembers(ledger, live).flight).map((e) => [e.id, e]));
   const blockers = facts.blockers.map((b) => (b.state !== 'cycle' && flying.has(b.id) ? { ...b, state: 'flight', flight: flightPhrase(flying.get(b.id)) } : b));
   return { ...facts, blockers: rankBlockers(blockers) };
@@ -778,7 +778,7 @@ export function guard(id, ledger, live, { outsideProgram = false, scanError = ''
   // that workspace carries it and its agent is between turns, ended or relaunching
   if (tag?.kind === 'batch') return { action: 'refuse', why: `${id} is in ${batchPhrase(tag)}: the run will take it`, where: '' };
   if (['lane', 'worktree'].includes(tag?.kind) && tag.batch) return { action: 'refuse', why: `${id} is in ${batchPhrase(tag.batch)}: the run will take it (its worktree ${home(tag.worktree)} has no live agent)`, where: '' };
-  const verdict = handOut(row, { statusOf: ix.statusOf, holds: tag?.kind === 'agent' ? [agentPhrase(tag)] : [] });
+  const verdict = handOut(row, { typedWaits: ledger.typedWaits, statusOf: ix.statusOf, holds: tag?.kind === 'agent' ? [agentPhrase(tag)] : [] });
   const program = live.program?.[id];
   if (program?.length && !outsideProgram && (verdict.free || verdict.reasons.every(r => ['owned_by_operator', 'in_progress', 'in_review'].includes(r.code)))) {
     return { action: 'refuse', why: `${id} is ${program.map(programPhrase).join('; ')}; dispatch requires --outside-program (BACKLOG: typed confirmation)`, where };

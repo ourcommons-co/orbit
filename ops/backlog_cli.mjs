@@ -137,7 +137,9 @@ import { specErrors, specVerdict, SPEC_LINT_ROLLOUT, SPEC_KINDS, STARTER, STARTE
 import { missingNodeTestFiles, terminateCheckTree, tokenize } from './acceptance_evidence.mjs';
 import { dispatchedActuals, sessionGrowth, HARNESS_SESSION_ID, SESSION_HARNESSES, sessionStarts, USAGE_FIELDS } from './task_actuals.mjs';
 
-import { parseTask, rowOf, actionable, blockers, unblockers } from '../lib/backlog-source.mjs';
+import { githubWaitFacts } from '../lib/backlog-wait-facts.mjs';
+import { validWait } from './hand_out.mjs';
+import { parseTask, rowOf, actionable, blockers, unblockers, waitLedger } from '../lib/backlog-source.mjs';
 export { parseTask, rowOf, actionable, blockers, unblockers } from '../lib/backlog-source.mjs';
 
 export const OPEN = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'BLOCKED', 'DEFERRED'];
@@ -334,13 +336,20 @@ export function readTasks(b) {
 /** The ledger: { rows (open), all (every row, archived too), statusOf }. */
 export function ledger(b) {
   const all = readTasks(b).filter((t) => t.fm?.id).map((t) => ({ ...rowOf(t.fm, t.body, t.rel, b.cli), archived: t.archived }));
-  const status = new Map(all.map((r) => [r.id, r.status]));
-  const rows = all.filter((r) => OPEN.includes(r.status));
-  return { rows, all, statusOf: (id) => status.get(id) ?? null };
+  return waitLedger(all, githubWaitFacts(all, b.root));
+}
+
+// Recognize an empty reason, a list of the row's dependency IDs, or ordinary dependency-only wording.
+// Preserve a free-text reason naming an additional event, even if it mentions one of the dependencies.
+function onlyDependencies({ depends_on, blocked_reason }) {
+  if (!Array.isArray(depends_on) || !depends_on.length) return false;
+  const words = String(blocked_reason ?? '').toLowerCase().match(/[a-z0-9]+(?:[-_][a-z0-9]+)*/g) ?? [];
+  const edges = new Set(depends_on.map(id => String(id).toLowerCase()));
+  return words.every(w => edges.has(w) || /^(?:a|all|and|are|as|await(?:s|ing)?|be|before|blocked|by|complete[ds]?|completion|dependencies|dependency|depends(?:_on)?|done|finish(?:ed)?|for|is|it[s]?|land(?:s|ed|ing)?|merge[ds]?|of|on|pending|prerequisites?|tasks?|the|them|to|until|wait(?:s|ing)?)$/.test(w));
 }
 
 /** Every problem with the task files, as "<file>: <what is wrong>" strings. */
-export function lint(b) {
+export function lint(b, warnings = []) {
   const errs = [];
   const tasks = readTasks(b);
   // Library callers and legacy environment-only backlogs need not have adopted Orbit.
@@ -397,7 +406,16 @@ export function lint(b) {
     if (![...OPEN, ...CLOSED].includes(fm.status)) err(`status: one of ${[...OPEN, ...CLOSED].join(', ')}`);
     // status is the lifecycle: a closed task sits in either folder; archive/ is frozen history and holds only closed ones.
     else if (t.archived && !CLOSED.includes(fm.status)) err(`status ${fm.status} is open: ${ARCHIVE}/ is frozen history and holds only closed tasks; move it out (backlog_cli.mjs status ${fm.id} ${fm.status} does)`);
-    if (fm.status === 'BLOCKED' && !fm.blocked_reason) err('blocked_reason: required while BLOCKED');
+    if (fm.waits_for !== undefined && !(Array.isArray(fm.waits_for) && fm.waits_for.every(validWait))) {
+      err('waits_for: expected a list of { kind, ref } waits (pr and ci-run may also name repo)');
+    }
+    if (fm.status === 'BLOCKED' && !fm.waits_for?.length) {
+      if (onlyDependencies(fm)) {
+        const message = 'dependency-only BLOCKED: keep the row TODO and use depends_on';
+        if (typeof fm.created === 'string' && fm.created < '2026-12-02') warnings.push(`${t.rel}: ${message}`);
+        else err(message);
+      } else if (!fm.blocked_reason && !Array.isArray(fm.waits_for)) err('blocked_reason: required while BLOCKED');
+    }
     if (fm.depends_on !== undefined && !(Array.isArray(fm.depends_on) && fm.depends_on.every((d) => TASK_ID.test(String(d))))) err('depends_on: a list of task ids');
     if (fm.points != null && !(Number.isInteger(fm.points) && fm.points > 0)) err('points: a whole number above 0');
     if (fm.unblock != null) {
@@ -787,7 +805,8 @@ function setStatusUnlocked(b, id, status, reason, actuals) {
   if (![...OPEN, ...CLOSED].includes(status)) throw new Error(`status must be one of ${[...OPEN, ...CLOSED].join(', ')}`);
   const t = readTasks(b).find((x) => String(x.fm?.id) === id);
   if (!t) throw new Error(`no task ${id} under ${b.rel}`);
-  if (status === 'BLOCKED' && !reason && !t.fm.blocked_reason) throw new Error('BLOCKED needs --reason');
+  const hasTypedReason = Array.isArray(t.fm.waits_for) && t.fm.waits_for.length && t.fm.waits_for.every(validWait);
+  if (status === 'BLOCKED' && !reason && !t.fm.blocked_reason && !hasTypedReason) throw new Error('BLOCKED needs --reason');
   const text = readFileSync(t.path, 'utf8');
   const m = FRONT.exec(text); // safety-allow: regular-expression match, no child process
   // Edit the two lines in place, so the rest of the front matter keeps its hand-written layout.
@@ -1508,17 +1527,19 @@ async function main(argv) {
       return out(rows, ledgerText(rows));
     }
     case 'lint': {
-      const errs = lint(b);
-      if (errs.length) { process.exitCode = 1; return o.json ? JSON.stringify({ ok: false, errors: errs }) : errs.join('\n'); }
+      const warnings = [];
+      const errs = lint(b, warnings);
+      if (!o.json && (errs.length || !o['run-checks'])) for (const message of warnings) process.stderr.write(`warning: ${message}\n`);
+      if (errs.length) { process.exitCode = 1; return o.json ? JSON.stringify({ ok: false, errors: errs, ...(warnings.length ? { warnings } : {}) }) : errs.join('\n'); }
       if (o['run-checks']) {
         if (pos.length > 1) throw new Error('usage: backlog_cli.mjs lint --run-checks [<id>] [--strict] [--json]');
-        const warnings = await checkStrength(b, pos[0]?.toUpperCase());
+        warnings.push(...await checkStrength(b, pos[0]?.toUpperCase()));
         const rejected = Boolean(o.strict && warnings.some(w => w.startsWith('check already passes:')));
         if (rejected) process.exitCode = 1;
         return o.json ? JSON.stringify({ ok: !rejected, data: warnings })
           : [...warnings, `ok: ${readTasks(b).length} task file(s) under ${b.rel}`].join('\n');
       }
-      return out([], `ok: ${readTasks(b).length} task file(s) under ${b.rel}`);
+      return out(warnings, `ok: ${readTasks(b).length} task file(s) under ${b.rel}`);
     }
     default:
       throw new Error('usage: backlog_cli.mjs list [--actionable] [--json] | blockers --json | unblockers --json | map [--json|--mermaid] [--width n] | show <id> [--json] | delivery-map <id> [--json] | ready <id> [--json] | new <title> [--type CODE] | status <id> <STATUS> | type <id> <CODE> | kind <id> <kind> | kind --untagged [--json] | ac <id> <AC-id> [--undo] | route <id> <class> --detail <why> | route <id> --undo | done <id> [--run <run-id> --unit <n>] | actuals [--kind kind] [--origin origin] [--json] | ledger [--json] [--ci] [--since YYYY-MM-DD] | ledger --gate <harness>/<model> [--incumbent <harness>/<model>] [--json] | lint');

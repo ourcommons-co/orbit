@@ -2,7 +2,7 @@
 id: T-MW1RBO3DWZX6
 title: Type the waits that are not dependencies, refuse a dependency-only BLOCKED, and reduce REFRESH to a manual audit
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -14,6 +14,7 @@ created: 2026-11-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-11-04-ideation-does-pull-staging-and-refresh-stale-bac.md", session: 19175240-325d-4e48-a448-87d9d9a507e1 }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "A row with `waits_for` is handed out only once every wait resolves, computed at read with no file written; an unreadable fact keeps it waiting; lint refuses a new dependency-only BLOCKED; rows without the field behave as before."
     check:
@@ -21,6 +22,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: docs-updated
     text: "docs/CONFIG.md describes `waits_for`, docs/OPS-MENU.md describes REFRESH as a manual audit, and changelog.d/t-mw1rbo3dwzx6.md says what the next orbit update changes."
     check:
@@ -28,6 +30,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC4
+    done: true
     covers: behaviour-test
     text: "REFRESH is a manual audit: each run records what it found (how many rows in each pile, and which) where the next run and the operator can read it, and offers no unblock for a row whose wait is typed. The test 'a REFRESH run records what it found' in tests/backlog-refresh.test.mjs proves the record's contents over a fixture ledger."
     check:
@@ -53,13 +56,14 @@ spec:
     - { kind: path, ref: ops/backlog_refresh.mjs, ac: [AC4] }
     - { kind: doc, ref: docs/CONFIG.md, ac: [AC2] }
   effects:
-    writes: [ ops/hand_out.mjs, lib/backlog-source.mjs, ops/backlog_cli.mjs, ops/backlog_map.mjs, ops/backlog_refresh.mjs, ops/backlog_view.mjs, chain/ready.mjs, tests/backlog-typed-waits.test.mjs, tests/backlog-refresh.test.mjs, docs/CONFIG.md, docs/OPS-MENU.md, changelog.d/t-mw1rbo3dwzx6.md ]
+    writes: [ ops/hand_out.mjs, lib/backlog-source.mjs, lib/backlog-state.mjs, lib/backlog-wait-facts.mjs, lib/pm-snapshot.mjs, chain/backlog_records.mjs, ops/backlog_cli.mjs, ops/backlog_map.mjs, ops/backlog_refresh.mjs, ops/backlog_view.mjs, chain/ready.mjs, tests/backlog-typed-waits.test.mjs, tests/backlog-refresh.test.mjs, docs/CONFIG.md, docs/OPS-MENU.md, changelog.d/t-mw1rbo3dwzx6.md ]
     changes: [backlog-schema, cli-surface, ops-view]
   capabilities:
     required: [node-tests, gh-api]
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a2375a-1375-7753-92b5-5fdce5906999, usage: { input: 116100, cache_read: 2805632, output: 19214 }, context_pct: 56.5 }
 ---
 
 ## Review note (2026-11-27, checked at 8d7d78b2)
@@ -105,3 +109,8 @@ Decisions from the brainstorm note that bear on this task:
 ## Clean-slate reconciliation (2026-11-30)
 
 The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Do not recreate retired subsystems to satisfy historical examples.
+
+
+Agent decision (2026-12-03, yolo): Use kind and ref for each wait, with an optional repository for GitHub targets, and release on a merged PR or a successful completed run. Why: These are explicit positive results that a read-only gh call can verify. Alternatives: release on any closed PR (rejected: an abandoned PR would release work); release on any completed run (rejected: failed CI would release work).
+
+Agent decision (2026-12-03, yolo): Append one JSON line per completed manual scan to orbit/refresh-audit.jsonl in the common Git directory. Why: All worktrees share the history and a run with no picks still leaves durable evidence. Alternatives: commit a report on each run (rejected: an empty audit would trigger a PR and CI); record menu previews too (rejected: polling would inflate the evidence of operator use).

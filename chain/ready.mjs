@@ -58,6 +58,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadProject, optionalProject } from "../plugin/lib/config.mjs";
+import { githubWaitFacts } from '../lib/backlog-wait-facts.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { readiness } from '../ops/readiness.mjs';
 import { handOut as defaultHandOut } from "../ops/hand_out.mjs";
@@ -73,7 +74,7 @@ const TRUNK = `origin/${BASE}`;
 
 /** Orbit's defaults for everything the pre-flight asks a project (docs/ADAPTER.md). */
 export const DEFAULT_ADAPTER = Object.freeze({
-  loadBacklogRecords: (main, backlogDir) => (backlogDir ? readBacklogRecords(path.join(main, backlogDir)) : []),
+  loadBacklogRecords: (main, backlogDir, options) => (backlogDir ? readBacklogRecords(path.join(main, backlogDir), options) : []),
   staleRows: () => [],
   baseCiStatus: () => ({ status: "green", detail: "not checked: the project's adapter has no baseCiStatus" }),
   openPrHolds: () => ({ error: null, holds: {}, unknown: [], locks: [] }),
@@ -93,8 +94,8 @@ export async function projectAdapter(main) {
 let lastAdapter = DEFAULT_ADAPTER;
 
 /** Default runner: never throws, returns {code, stdout, stderr}. */
-export function spawnRunner(cmd, args, { cwd, env } = {}) {
-  const r = spawnSync(cmd, args, { cwd, env: { GIT_TERMINAL_PROMPT: "0", ...process.env, ...(env ?? {}) }, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+export function spawnRunner(cmd, args, { cwd, env, timeout } = {}) {
+  const r = spawnSync(cmd, args, { cwd, timeout, env: { GIT_TERMINAL_PROMPT: "0", ...process.env, ...(env ?? {}) }, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   return { code: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr || r.error?.message || "" };
 }
 
@@ -205,17 +206,25 @@ export async function gather({ planPath, runId, sh = spawnRunner, main = mainChe
   // Only Orbit's built-in records opt into its kind/criteria semantics. Custom adapters keep their contract.
   facts.requireSpec = project?.backlog?.requireSpec === true;
   facts.readinessRequired = builtinBacklog(main, project?.backlog) && a.loadBacklogRecords === DEFAULT_ADAPTER.loadBacklogRecords;
-  const all = records ?? await a.loadBacklogRecords(main, dir);
+  const all = records ?? await a.loadBacklogRecords(main, dir, { typedWaits: facts.readinessRequired });
   const byId = new Map(all.map((r) => [r.id, r]));
   facts.rows = Object.fromEntries(facts.plan.tasks.map(({ task }) => {
     const f = byId.get(task);
     return [task, f ? { id: f.id, status: f.status, owner: f.owner ?? null, route: f.route ?? null, depends_on: f.depends_on ?? [],
+      ...(facts.readinessRequired && Object.hasOwn(f, 'waits_for') ? { waits_for: f.waits_for } : {}),
       ...(Object.hasOwn(f, 'tags') ? { tags: f.tags } : {}),
       ...(Object.hasOwn(f, 'kind') ? { kind: f.kind } : {}),
       ...(Object.hasOwn(f, 'spec') ? { spec: f.spec } : {}),
       ...(Object.hasOwn(f, 'acceptance_criteria') ? { acceptance_criteria: f.acceptance_criteria } : {}) } : null];
   }));
-  facts.depStatus = Object.fromEntries([...new Set(Object.values(facts.rows).flatMap((r) => r?.depends_on ?? []))].map((d) => [d, byId.get(d)?.status ?? null]));
+  const planRows = Object.values(facts.rows);
+  facts.waitFacts = githubWaitFacts(planRows, main, (args, cwd) => {
+    const result = sh('gh', args, { cwd, timeout: 4000 });
+    return result.code === 0 ? result.stdout : '';
+  });
+  const refs = planRows.flatMap(r => [...(r?.depends_on ?? []),
+    ...(Array.isArray(r?.waits_for) ? r.waits_for.filter(w => w?.kind === 'task').map(w => w.ref) : [])]);
+  facts.depStatus = Object.fromEntries([...new Set(refs)].map((d) => [d, byId.get(d)?.status ?? null]));
   facts.stale = await a.staleRows(all);
 
   // Open PRs, by the project's own rule: which hold which plan task (each with its status, for a rule that
@@ -319,7 +328,7 @@ export function judge(f, { handOut = lastAdapter.handOut } = {}) {
   };
   for (const t of [...f.plan.tasks].sort((a, b) => a.unit - b.unit)) {
     const row = f.rows[t.task] ?? null;
-    const verdict = handOut(row, { statusOf, holds: holdsFor(t.task) });
+    const verdict = handOut(row, { statusOf, waitFacts: f.waitFacts, holds: holdsFor(t.task) });
     const ready = row ? readiness(row, { requireSpec: f.requireSpec }) : null;
     const readinessReasons = [];
     if (row && (ready.unknown || !f.readinessRequired)) {
