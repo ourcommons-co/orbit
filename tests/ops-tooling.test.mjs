@@ -449,7 +449,8 @@ if (argv[0] === 'agents') {
   const lock = listing.split('\\n\\n').find(r => r.startsWith('worktree ' + row.cwd + '\\n')) || '';
   fs.appendFileSync(process.env.OPS_LOG, JSON.stringify({tool: 'claude', argv, folder: fs.existsSync(row.cwd), locked: lock.includes('\\nlocked'), transition: fs.existsSync(path.join(process.env.ORBIT_MAIN, '.git', 'orbit-owner.lock'))}) + '\\n');
   if (argv[0] === 'rm') {
-    if (process.env.STUB_RM_FAIL) process.exit(1);
+    if (process.env.STUB_RM_FAIL) { console.error('not deleted: worktree has local changes'); process.exit(1); }
+    if (process.env.STUB_RM_ROW) fs.writeFileSync(path.join(process.env.STUB_BASE, 'rows.json'), JSON.stringify(rows.filter(r => r !== row)));
     if (process.env.STUB_RESERVE) cp.execFileSync('git', ['-C', process.env.ORBIT_MAIN, 'worktree', 'lock', '--reason', 'orbit:launch=new', row.cwd]);
     if (process.env.STUB_RM_FOLDER) fs.rmSync(row.cwd, {recursive: true, force: true});
   }
@@ -1238,7 +1239,7 @@ case "$*" in *"--state merged"*)
 
 test('merged pr guard: no session, interactive or background, is ended unless a merged PR carried its HEAD; a gh failure ends none', (t) => {
   const clean = fn('_wt_clean');
-  assert.ok(clean.includes('for k in ${=merged[${wbranch:-/}]}; do git -C "$wpath" merge-base --is-ancestor HEAD "${k#*:}" 2>/dev/null && { pr=${k%%:*}; break; }; done'),
+  assert.ok(clean.includes('for k in ${=merged[${wbranch:-/}]}; do _wt_read_git "$wpath" merge-base --is-ancestor HEAD "${k#*:}" 2>/dev/null && { pr=${k%%:*}; break; }; done'),
     'a merged PR of the branch counts only when it carried HEAD (a reused branch name does not)');
   assert.ok(clean.includes('if [[ -n ${istop[$wpath]}${bgstop[$wpath]}${bgremove[$wpath]} ]]; then') && clean.includes('why+=("nopr"'), 'interactive sessions and background rows with or without a process alike');
   const refresh = fn('_ops_merged_refresh');
@@ -2346,4 +2347,75 @@ test('parallel launches share a stamp only within their repository and a failed 
   }
   assert.equal(failures.length, 2);
   assert.match(failures[1].detail, /zsh.*ENOENT/, 'a host without zsh reports its own missing boundary');
+});
+
+test('WORKTREES row actions dispatch per provider and mode (source)', () => {
+  const view = fn('_wt_view'), dispatch = fn('_wt_pair_action');
+  for (const [key, verb] of [['enter', 'goto'], ['x', 'stop'], ['d', 'remove']]) {
+    assert.ok(view.includes(`${key}:execute($src; _wt_view_action ${verb} {3})`));
+  }
+  for (const command of ['claude attach "$id"', 'claude stop "$id"', 'claude rm "$id"', 'codex agents',
+    '_wt_agent_go "$key"', 'orbit dispatch status --json', '_wt_end "$dir" "$key"', '_wt_signal INT "$pid"']) assert.ok(dispatch.includes(command));
+});
+
+test('WORKTREES row actions dispatch per provider and mode', { skip: NO_ZSH }, t => {
+  const fx = fixture(); t.after(fx.cleanup);
+  const dir = rowWorktree(fx), done = rowWorktree(fx, 'ended'), daemon = rowWorktree(fx, 'daemon');
+  const session = (id, state, cwd) => ({ id, state, cwd, kind: 'background' });
+  const listing = [session('busy', 'blocked', dir), session('ended', 'done', done), session('main', 'working', fx.main)];
+  agentRows(fx, listing);
+  const holds = `AGENT\tcodex:23\tcodex\t23\t\tbg\tworking\t1\t\nHOLD\t${daemon}\tcodex:23\tcwd\t1\t`;
+  const text = [`MAIN\t${fx.main}\tstaging`, ...[dir, done, daemon].map(p => `WT\t${p}\tfix/work\t0`),
+    ...listing.map(s => `SESSION\t\t${s.id}\t${s.state}\t${s.cwd}`), holds].join('\n');
+  function tokenFor(match) {
+    const line = render({ text, width: 200, tips: true, actions: true }).split('\n').find(l => l.split('\t')[0].includes(match));
+    return line.split('\t')[2];
+  }
+  const act = (action, token, extra = {}) => zsh(fx, `${realBgSessions}\n_wt_procs() { :; }\n_wt_view_action ${action} ${token}`, { holds, env: extra });
+  const busy = tokenFor('background busy'), ended = tokenFor('background ended'), codex = tokenFor('daemon codex:23');
+  for (const [action, token] of [['goto', busy], ['stop', busy], ['goto', codex]]) {
+    const r = act(action, token); assert.equal(r.status, 0, r.stderr + r.stdout);
+  }
+  for (const [action, token] of [['remove', busy], ['stop', ended], ['stop', codex], ['stop', tokenFor('background main')], ['resume', busy]]) {
+    assert.equal(act(action, token).status, 1);
+  }
+  const refusal = act('remove', ended, { STUB_RM_FAIL: '1' });
+  assert.equal(refusal.status, 1);
+  assert.match(refusal.stderr, /not deleted: worktree has local changes/);
+  const removed = act('remove', ended, { STUB_RM_ROW: '1' });
+  assert.equal(removed.status, 0, removed.stderr);
+  agentRows(fx, [session('busy', 'done', dir)]);
+  assert.equal(act('stop', busy).status, 1, 'a completed turn cannot be stopped using its old row');
+  assert.deepEqual(fx.calls('claude').map(c => c.argv), [['attach','busy'], ['stop','busy'], ['rm','ended'], ['rm','ended']]);
+  assert.deepEqual(fx.calls('codex').map(c => c.argv), [['agents']]);
+});
+
+test('WORKTREES row actions dispatch per provider and mode for tab stops and headless status', { skip: NO_ZSH }, t => {
+  const fx = fixture(); t.after(fx.cleanup);
+  const dir = rowWorktree(fx);
+  const run = { id: 'run-a', task: 'T-A', provider: 'mirror', worktree: dir, state: 'exited', exit_code: 0 };
+  const folder = join(fx.main, '.orbit', 'dispatch', run.id);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'run.json'), JSON.stringify(run));
+  writeFileSync(join(folder, 'exit.json'), '{"code":0}');
+  const holds = tool => `AGENT\t${tool}:42\t${tool}\t42\t\tinteractive\tidle\t11\t${dir}\t\t\tsess\t11\t[]`;
+  const procs = tool => `PROC\t42\t${tool}\t${dir}\t17\t${tool === 'mirror' ? 'mirror exec -' : 'codex'}\nPROC\t17\tnode\t${dir}\t1\tnode /ops/mirror_dispatch.mjs run --dir ${dir}`;
+  function act(tool, key, select, change = '') {
+    const text = [`WT\t${dir}\tfix/example\t0`, holds(tool), procs(tool), 'RUN\t' + JSON.stringify(run)].join('\n');
+    const row = render({ text, width: 180, tips: true, actions: true }).split('\n').find(l => l.split('\t')[0].includes(select));
+    return zsh(fx, `_wt_procs() { print -r -- "$ROW_PROCS"; }
+_wt_agent_go() { print "focus $1"; }
+_wt_end() { print "end $1 $2"; }
+_wt_signal() { print "signal $1 $2"; }
+orbit() { [[ "$*" == "dispatch status --json" ]] && print -r -- "$STATUS_JSON"; }
+_wt_view_action ${key} ${row.split('\t')[2]}`, {
+      holds: change || holds(tool), env: { ROW_PROCS: procs(tool), STATUS_JSON: JSON.stringify([run, { ...run, task: 'OTHER', id: 'run-b' }]) },
+    });
+  }
+  assert.match(act('codex', 'goto', 'codex tab').stdout, /focus codex:42/);
+  assert.equal(act('codex', 'stop', 'codex tab').stdout.trim(), `end ${dir} codex:42`);
+  assert.equal(act('mirror', 'stop', 'mirror tab').stdout.trim(), 'signal INT 17');
+  assert.equal(act('codex', 'stop', 'codex tab', holds('codex').replace('interactive\tidle', 'interactive\tworking')).status, 1);
+  const status = act('mirror', 'goto', 'mirror headless');
+  assert.equal(status.status, 0, status.stderr); assert.match(status.stdout, /T-A/); assert.doesNotMatch(status.stdout, /OTHER/);
 });

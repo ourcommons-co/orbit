@@ -6,9 +6,9 @@
 //   node tab_status.mjs watch --tool claude|codex --shell <shell pid> --cwd <worktree>
 //        --badge 🟠 --label 'T-XXXXXXXXXXXX slug' --exit-file <path> [--pid <agent pid>] [--term <id>]
 //        [--tty <the agent shell's terminal device>] [--agent-label <AGENT_LABEL>]
-//        [--role claude|codex|ops] (persistent role title; requires --term)
+//        [--role claude|codex|ops|worktrees] (persistent role title; requires --term)
 //        [--landing-file <status json> --landing-worktree <seedling backlog worktree>]
-//   node tab_status.mjs title --role claude|codex|ops [--state exited]
+//   node tab_status.mjs title --role claude|codex|ops|worktrees [--state exited]
 //
 // It pins the Ghostty terminal it was launched from (by id, so it retitles that tab even after focus
 // moves), finds the agent among the shell's descendants, polls the agent's own session record and
@@ -57,7 +57,7 @@ import { landingProgress, observeLanding, ownerAlive } from './seedling_landing_
 import { mintLanding, mintPr } from './stranded_tasks.mjs';
 
 export const GLYPH = { working: '⏳', waiting: '🔴 ✋', done: '✅', idle: '○ idle', interrupted: '⏸ interrupted', exited: '○ exited', failed: '✗', notlanded: '📤' };
-const ROLE_TITLE = { claude: '🟠 Claude', codex: '🟣 Codex', ops: '🟢 Ops' };
+const ROLE_TITLE = { claude: '🟠 Claude', codex: '🟣 Codex', ops: '🟢 Ops', worktrees: 'WORKTREES' };
 const ROLE_GLYPH = { ...GLYPH, idle: '', exited: '↩' };
 
 /** Optional role selects a persistent title with a suffix; omitted preserves task identity/outcomes. */
@@ -605,7 +605,7 @@ if (isMain(import.meta.url)) {
     options: Object.fromEntries(['tool', 'shell', 'cwd', 'badge', 'label', 'exit-file', 'pid', 'term', 'tty', 'agent-label', 'role', 'state', 'landing-file', 'landing-worktree'].map((k) => [k, { type: 'string' }])),
   });
   if (v.role !== undefined && !Object.hasOwn(ROLE_TITLE, v.role)) {
-    process.stderr.write('tab role must be claude, codex or ops\n');
+    process.stderr.write('tab role must be claude, codex, ops or worktrees\n');
     process.exit(2);
   }
   if (positionals[0] === 'title') {
@@ -613,7 +613,7 @@ if (isMain(import.meta.url)) {
     process.exit(0);
   }
   if (positionals[0] !== 'watch' || !['claude', 'codex'].includes(v.tool) || !v.shell || !v.cwd || !v['exit-file']) {
-    process.stderr.write('usage: tab_status.mjs watch --tool claude|codex --shell <pid> --cwd <dir> --exit-file <path> [--badge B] [--label L] [--pid N] [--term ID] [--role claude|codex|ops]\n       tab_status.mjs title [--role claude|codex|ops] [--state STATE]\n');
+    process.stderr.write('usage: tab_status.mjs watch --tool claude|codex --shell <pid> --cwd <dir> --exit-file <path> [--badge B] [--label L] [--pid N] [--term ID] [--role claude|codex|ops|worktrees]\n       tab_status.mjs title [--role claude|codex|ops|worktrees] [--state STATE]\n');
     process.exit(2);
   }
   await watch({

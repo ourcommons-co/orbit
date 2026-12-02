@@ -158,11 +158,11 @@ function savedAntigravityRun(root, main, env) {
 }
 
 /** Read the selected worktree's saved sources without renaming its handoff or changing its lock. */
-export function worktreeContext(dir, { engine = null, forceFresh = false, env = process.env, withAge = false } = {}) {
+export function worktreeContext(dir, { engine = null, forceFresh = false, env = process.env, withAge = false, main: project = null, admin = null } = {}) {
   if (forceFresh) return resumeContext({ forceFresh });
-  const root = realpathSync(dir), main = mainCheckout(root);
+  const root = realpathSync(dir), main = project || mainCheckout(root);
   const trees = listTrees(main), tree = treeAt(trees, root);
-  const locked = tree && !tree.main && tree.locked === null ? lastSessionReason(tree.path) : tree?.locked;
+  const locked = tree && !tree.main && tree.locked === null ? lastSessionReason(admin || tree.path) : tree?.locked;
   const hold = owner(tree ? { ...tree, locked } : tree);
   let conversation = null, handoff = null, mirrorWhyNot = null;
   if (hold.kind === 'session') {
@@ -170,7 +170,7 @@ export function worktreeContext(dir, { engine = null, forceFresh = false, env = 
     if (mirror) {
       // Mirror's lock names no conversation; Orbit's own launch record does, checked against Mirror's store
       // (this worktree, this model). Nothing here reads the newest conversation.
-      const found = mirrorConversation({ worktree: root, root: mirrorDir({ env, cwd: root }), env });
+      const found = mirrorConversation({ worktree: root, root: mirrorDir({ env, cwd: main }), env });
       if (found.ok) conversation = { ...found.conversation };
       else mirrorWhyNot = found.reason;
     } else if (antigravity) {
