@@ -33,7 +33,7 @@ export function freshness(source, now) {
   return { capturedAt: Number.isFinite(capturedAt) ? capturedAt : null, available: !reason, ...(reason ? { reason } : {}) };
 }
 
-/** DRAIN's row (drain_view.mjs, "<level><TAB><label>") as a FOR YOU item: a drain ended not complete, stalled or unreadable. */
+/** DRAIN's row (drain_view.mjs, "<level><TAB><label>") as a FOR YOU item: a worker question, missing report, stalled loop or unreadable record. */
 export function drainItem(row) {
   const [level, label] = String(row ?? '').split('\t').map(flat);
   return level === 'needs' && label ? { id: '__for_you_drain__', kind: 'drain', label } : null;
@@ -926,7 +926,7 @@ export function renderPreview(snapshot, id, data = {}, { now = snapshot?.capture
   const item = id === '__for_you_lanes__' ? lanesItem(data.lanes, snapshot, now) : cachedItem(snapshot, id, now);
   let detail = { lines: ['Attention snapshot unavailable; waiting for a local refresh.'], action: '' };
   if (item?.kind === 'agent') detail = agentDetail(snapshot, item, data, now);
-  else if (item?.kind === 'lanes') detail = { lines: (item.unavailable ? item.label : lanesText(data.live?.lanes ?? { unavailable: 'local lane snapshot missing' })).split('\n'), action: 'Enter opens BACKLOG · in flight filtered to lane: · ctrl-o resumes a task' };
+  else if (item?.kind === 'lanes') detail = { lines: (item.unavailable ? item.label : lanesText(data.live?.lanes ?? { unavailable: 'local lane snapshot missing' }, { width })).split('\n'), action: 'Enter opens BACKLOG (In flight, lane: filter) · ctrl-o resumes a task' };
   else if (item?.kind === 'merge-queue') {
     const summary = flat(item.summary);
     const nextStep = item.level === 'stop' ? 'resolve the stop before merging'

@@ -52,6 +52,7 @@ _ops_toggle_unavailable() {
 # _ops_chain_put, MERGE QUEUE's by _ops_mq_put and TOKENS's by _ops_tokens_put (never by fzf itself). Given the
 # cache, NOT LANDED, PROGRAMS, MERGE QUEUE and TOKENS also write their counts, advisory or level there for the rows.
 _ops_preview() {
+  local -x ORBIT_OPS_PANE=1
   local main=$ORBIT_MAIN
   local missing=$(_ops_capabilities | awk -F '\t' -v k="$1" '$1 == k {print $2}')
   if [[ -n $missing ]]; then print -r -- "Unavailable: configure $missing (docs/CONFIG.md)."; return 0; fi
@@ -726,6 +727,7 @@ _ops_yolo() {
 # _ops_cache_start: a fresh cache folder, the rows from the local refs (so the menu opens at once), and
 # the builder in the background. _ops_cache_stop ends the builder and its children and removes the folder.
 _ops_cache_start() {
+  local -x ORBIT_OPS_PANE=1
   _ops_cache_stop
   local -x CHAIN_REPO_ROOT=$ORBIT_MAIN CHAIN_PROGRAMS_DIR=${CHAIN_PROGRAMS_DIR:-$ORBIT_MAIN/.orbit/programs} OPS_MENU_PARENT=$$
   typeset -g _OPS_CACHE; _OPS_CACHE=$(mktemp -d "${TMPDIR:-/tmp}/ops-cache.XXXXXX") || return 1
@@ -1104,7 +1106,7 @@ _ops_drain_view() {
       *) state=$(eval "$view state ${(q)id}" 2>/dev/null)
          case $state in
            stalled) _ops_drain_resume "$id" ;;
-           complete|'needs you') _ops_drain_report "$id" ;;
+           complete|ended|'needs you') _ops_drain_report "$id" ;;
          esac ;;
     esac
   done

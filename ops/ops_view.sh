@@ -205,9 +205,8 @@ ROWS
     [ -z "$unavailable" ] || unblockrow="$unblockrow · unavailable: $unavailable"
     printf '%s\t  🔓  %s\n' __unblock__ "$unblockrow"
   fi
-  # DRAIN (no key): from <cache>/drain.row ("<level><TAB><label>", drain_view.mjs pane --row-file). A drain that
-  # needs you (ended not complete, stalled, unreadable) uses input red, as PROGRAMS's does; holding or stopping bold yellow; working or
-  # waiting in the spinner colour; none, or only complete ones, plain.
+  # DRAIN uses input red for worker questions, missing reports, stalled loops and unreadable records.
+  # Holding and stopping use yellow, live drains the spinner colour, and ended drains the plain row.
   drainlevel=idle drainrow='DRAIN: an initiative, unattended'
   if [ -n "$cache" ] && [ -r "$cache/drain.row" ]; then IFS='	' read -r drainlevel drainrow < "$cache/drain.row" || :; fi
   unavailable=''

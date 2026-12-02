@@ -814,7 +814,7 @@ export function uiDesignConfig(value) {
 const warned = new Set();
 /** loadProject's default warning: stderr, once per message, since one command can load the config many times. */
 function warnOnce(message) {
-  if (warned.has(message)) return;
+  if (process.env.ORBIT_OPS_PANE === "1" || warned.has(message)) return;
   warned.add(message);
   process.stderr.write(`orbit: ${message}\n`);
 }

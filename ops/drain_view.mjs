@@ -38,6 +38,7 @@ export const STATES = Object.freeze({
   holding: { glyph: '⚠', role: 'warn', level: 'holding' },
   working: { glyph: '⠋', role: 'ok', level: 'live' },
   waiting: { glyph: '○', role: 'dim', level: 'live' },
+  ended: { glyph: '○', role: 'warn', level: 'idle' },
 });
 const LEVELS = ['needs', 'holding', 'stopping', 'live', 'idle'];
 
@@ -159,10 +160,10 @@ export function tripwireEvents(d) {
 }
 
 /** Landed and total, from the freshest record there is: the report, the tick's snapshot, else the attempts. */
-export function progress(d) {
-  if (d.report?.counts) {
-    const c = d.report.counts;
-    return { landed: c.landed, total: c.landed + c.blocked + c.failed, known: true };
+export function progress(d, counts = d.report?.counts) {
+  if (counts) {
+    const { landed, blocked, failed, pending = 0 } = counts;
+    return { landed, total: landed + blocked + failed + pending, known: true };
   }
   if (d.states?.states) {
     const s = d.states.states;
@@ -180,25 +181,22 @@ function reconcile(report, byId) {
   const counts = { ...report.counts };
   const remaining = {};
   const closedSince = [];
-  let addedToScope = 0;
   for (const kind of ['failed', 'blocked', 'pending']) {
     remaining[kind] = [];
     for (const t of report[kind] ?? []) {
-      const row = byId.get(t.id);
+      const row = byId?.get(t.id);
       if (kind === 'blocked' && reportedClosed(t) && row?.status !== 'DONE') {
         counts.blocked--;
       } else if (row?.status === 'DONE' || row?.status === 'WONTFIX') {
         counts[kind]--;
         if (row.status === 'DONE') counts.landed++;
-        // Pending mints were outside the reported scope until they reached the base backlog.
-        if (kind === 'pending') addedToScope++;
         closedSince.push({ id: t.id, status: row.status });
       } else {
         remaining[kind].push(row?.archived && t.route ? { ...t, route: null } : t);
       }
     }
   }
-  return { counts, remaining, closedSince, addedToScope };
+  return { counts, remaining, closedSince };
 }
 
 /**
@@ -207,7 +205,8 @@ function reconcile(report, byId) {
  * The view judges these statuses without rewriting report.json.
  *   unreadable  drain.json could not be read
  *   complete    ended, the report is complete, every leftover has closed, or the initiative itself is DONE or WONTFIX
- *   needs you   ended, tasks still need attention or the report is missing
+ *   ended       the report still has open failed, blocked or pending tasks
+ *   needs you   a live worker asked for input, or an ended drain has no readable report
  *   stalled     not ended, and the loop's process is gone (killed, a reboot): rerunning the command resumes it
  *   stopping    STOP is present: no new launches, live runs finishing
  *   holding     the machine or CI refused the last launch, and nothing has cleared it
@@ -217,27 +216,23 @@ function reconcile(report, byId) {
 export function drainState(d, { alive = false, byId } = {}) {
   const meta = d.meta;
   const live = d.attempts.filter((a) => LIVE.has(a.outcome)).length;
-  const p = progress(d);
-  const base = { live, ...p };
+  const overlay = meta?.ended && d.report?.counts ? reconcile(d.report, needsBacklog(d) ? byId : undefined) : null;
+  const base = { live, ...progress(d, overlay?.counts), ...(overlay && { overlay }) };
   if (!meta) return { word: 'unreadable', ...base, why: 'drain.json could not be read' };
   if (meta.ended) {
     if (d.report?.complete) return { word: 'complete', ...base, why: `ended ${meta.ended_by ?? ''}`.trim() };
-    const overlay = byId && needsBacklog(d) && d.report.counts ? reconcile(d.report, byId) : null;
-    const c = overlay?.counts ?? d.report?.counts ?? {};
-    if (overlay) {
-      base.overlay = overlay;
-      base.landed = c.landed;
-      base.total += overlay.addedToScope;
-      if (overlay.closedSince.length && !c.failed && !c.blocked && !c.pending) {
-        const verb = overlay.closedSince.every((t) => t.status === 'DONE') ? 'landed' : 'closed';
-        return { word: 'complete', ...base, why: `leftovers ${verb} since the drain ended` };
-      }
+    if (!overlay) return { word: 'needs you', ...base, total: null, known: false, why: 'its report is missing' };
+    const c = overlay.counts;
+    if (!c.failed && !c.blocked && !c.pending) {
+      const verb = overlay.closedSince.every((t) => t.status === 'DONE') ? 'landed' : 'closed';
+      const why = overlay.closedSince.length ? `leftovers ${verb} since the drain ended` : 'no open leftovers';
+      return { word: 'complete', ...base, why };
     }
     // The operator closed the initiative itself: what its report left over is settled with it.
     const initiative = byId && meta.initiative ? byId.get(String(meta.initiative).toUpperCase()) : null;
     if (initiative?.status === 'DONE' || initiative?.status === 'WONTFIX') return { word: 'complete', ...base, why: 'initiative closed' };
     const why = [c.failed && `${c.failed} failed`, c.blocked && `${c.blocked} blocked`, c.pending && `${c.pending} pending`].filter(Boolean).join(', ');
-    return { word: 'needs you', ...base, why: why || 'its report is missing' };
+    return { word: 'ended', ...base, why };
   }
   if (!alive) return { word: 'stalled', ...base, why: `loop gone${Number.isInteger(meta.pid) ? ` (pid ${meta.pid})` : ''}` };
   if (d.stop) return { word: 'stopping', ...base, why: `${plural(live, 'run')} finishing` };
@@ -273,13 +268,16 @@ export function drainRow(judged) {
   const counts = new Map();
   for (const { state } of current) counts.set(state.word, (counts.get(state.word) ?? 0) + 1);
   const order = Object.keys(STATES);
-  return `${level}\tDRAIN · ${[...counts].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([w, n]) => `${n} ${w}`).join(' · ')}`;
+  return `${level}\tDRAIN · ${[...counts].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([w, n]) => `${n} ${w === 'needs you' && n > 1 ? 'need you' : w}`).join(' · ')}`;
 }
 
+// Leave a cell (or percentage point) for open leftovers when rounding a nearly complete drain.
+const filled = (done, total, width, open) => Math.max(0, Math.min(open ? width - 1 : width, Math.round(done / total * width)));
+
 /** A progress bar of `width` cells: █ landed, ░ left. */
-export function bar(done, total, width = 24) {
+export function bar(done, total, width = 24, open = false) {
   if (!total) return paint('dim', '░'.repeat(width));
-  const n = Math.max(0, Math.min(width, Math.round((done / total) * width)));
+  const n = filled(done, total, width, open);
   return `${paint('ok', '█'.repeat(n))}${paint('dim', '░'.repeat(width - n))}`;
 }
 
@@ -304,8 +302,12 @@ export function drainPane(judged, { grant = null } = {}) {
       trips.length ? `${plural(trips.length, 'tripwire')}` : '',
     ].filter(Boolean).join(' · ');
     lines.push(`${glyph(state)} ${d.id}  ${stateLabel(state)} ${paint('dim', `· ${fraction(state)}${extras ? ` · ${extras}` : ''}`)}`);
-    if (state.total) lines.push(`  ${bar(state.landed, state.total, 26)}  ${paint('dim', `${Math.round((state.landed / state.total) * 100)}%`)}`);
-    if (STATES[state.word].level === 'needs') lines.push(`  ${paint('warn', state.why)}`);
+    if (state.total) {
+      const open = state.word === 'ended';
+      const percent = filled(state.landed, state.total, 100, open);
+      lines.push(`  ${bar(state.landed, state.total, 26, open)}  ${paint('dim', `${percent}%`)}`);
+    }
+    if (state.word === 'ended' || STATES[state.word].level === 'needs') lines.push(`  ${paint('warn', state.why)}`);
   }
   const backlogError = judged.find(({ state }) => state.backlogError)?.state.backlogError;
   if (backlogError) lines.push(paint('warn', `Backlog read failed: ${backlogError}`));
@@ -323,7 +325,7 @@ export function drainPane(judged, { grant = null } = {}) {
 /** The drain list's rows: running first, then ended, then the New drain row. */
 export function drainRows(judged) {
   const running = judged.filter(({ d }) => !d.meta?.ended), ended = judged.filter(({ d }) => d.meta?.ended);
-  return [...running, ...ended].map(({ d, state }) => `${d.id}\t${glyph(state)} ${d.id} ${stateLabel(state)}${d.meta?.ended ? paint('dim', ' · ended') : ''}`)
+  return [...running, ...ended].map(({ d, state }) => `${d.id}\t${glyph(state)} ${d.id} ${stateLabel(state)}${d.meta?.ended && state.word !== 'ended' ? paint('dim', ' · ended') : ''}`)
     .concat(`__new__\t${paint('accent', '＋')} New drain`).join('\n');
 }
 
@@ -460,7 +462,7 @@ export function reportDetail(d, state, { now = Date.now() } = {}) {
   const lines = [
     paint('bold', `Drain ${d.id}: ${r.initiative?.id ?? d.meta?.initiative ?? ''} ${r.initiative?.title ?? ''}`.trimEnd()),
     `${paint('info', 'State:')} ${stateLabel(state)} ${paint('dim', `· ${timing}`)}`,
-    `${paint('info', 'Landed ')}  ${bar(state.landed, state.total ?? 0, 28)}  ${state.landed}/${state.total ?? '?'} ${paint('dim', `· spend USD ${r.spend_usd ?? 0}${r.counts?.landed ? ` · USD ${(r.spend_usd / r.counts.landed).toFixed(2)} a landed task` : ''}`)}`,
+    `${paint('info', 'Landed ')}  ${bar(state.landed, state.total ?? 0, 28, state.word === 'ended')}  ${state.landed}/${state.total ?? '?'} ${paint('dim', `· spend USD ${r.spend_usd ?? 0}${r.counts?.landed ? ` · USD ${(r.spend_usd / r.counts.landed).toFixed(2)} a landed task` : ''}`)}`,
     '',
   ];
   if (state.backlogError) lines.push(paint('warn', `Backlog read failed: ${state.backlogError}`), '');

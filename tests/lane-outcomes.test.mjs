@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { laneOutcomes } from '../lib/lane-outcomes.mjs';
+import { laneDetail, laneResumeTarget } from '../ops/backlog_view.mjs';
 import { adoptFixture } from './helpers/ops-fixture.mjs';
 import { recordExit } from '../ops/dispatch_tab.mjs';
 
@@ -118,6 +119,29 @@ test('a drain attempt and its headless run are one run, and an attempt with no r
   assert.deepEqual([a.verdict, a.source, a.run, a.attempt, a.drain, a.branch, a.exit_code], ['failed', 'headless', r.id, 2, 'en-drain0000001', 'feat/a', 2]);
   const b = one(out, B);
   assert.deepEqual([b.verdict, b.source, b.attempt, b.provider, b.reason, b.exit_code], ['failed', 'drain', 1, 'codex', 'dispatch: the worktree is held', 1]);
+});
+
+test('BF-MX5X08Z9PSOO: a refused relaunch keeps the launched run', t => {
+  const fx = fixture(t);
+  const run = fx.run(A, 5, { exit: { code: 0 }, final: true, record: stateRecord(158) });
+  const older = { task: A, attempt: 1, outcome: 'ended', exit_code: 0, at: '2026-11-01T12:00:00Z',
+    run: 'old', worktree: fx.wt('old'), branch: 'feat/old' };
+  const launched = { ...older, attempt: 2, at: '2026-11-01T12:05:00Z', run: run.id, worktree: fx.wt(A), branch: 'feat/latest' };
+  for (const outcome of ['refused', 'not-launched']) {
+    const refusal = { task: A, attempt: 3, at: '2026-11-02T12:00:00Z', run: null, worktree: null, outcome, detail: 'dispatch: recovery-held' };
+    fx.attempts('en-drain', [older, launched, refusal, { ...refusal, task: B, attempt: 1 }]);
+    const lanes = laneOutcomes({ state: fx.state, probe: GONE, prs: [{ branch: launched.branch, number: 159 }] });
+    const lane = one(lanes, A);
+    assert.deepEqual([lane.verdict, lane.reason, lane.attempt, lane.run, lane.branch, lane.worktree, lane.pr],
+      ['failed', refusal.detail, 3, run.id, launched.branch, launched.worktree, 159]);
+    assert.deepEqual(JSON.parse(Buffer.from(laneResumeTarget(A, { lanes }), 'base64url')), { path: launched.worktree });
+    assert.ok(laneDetail(A, { lanes }).includes(launched.worktree.replace(process.env.HOME, '~')));
+    const first = one(lanes, B);
+    assert.deepEqual([first.verdict, first.reason, first.run, first.worktree, first.branch, first.pr],
+      ['failed', refusal.detail, null, null, null, null]);
+    assert.equal(laneResumeTarget(B, { lanes }), '');
+    assert.equal(one(laneOutcomes({ state: fx.state, probe: GONE }), A).pr, 158);
+  }
 });
 
 test('an interactive exit record is read like a run', (t) => {
