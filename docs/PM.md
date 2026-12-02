@@ -22,8 +22,8 @@ orbit pm notebook [--decide "<text>"] [--prune] [--json]
 1. **Deterministic control plane (`orbit pm status|health|orbit-info|mints`).** Every read runs in pure Node with zero model calls — usable directly from your terminal at `$0` or invoked by the interactive PM agent for hallucination-free ground truth. It composes `ops/agent_holds.mjs`, `ops/systems_state.mjs`, `ops/drain_view.mjs`, `ops/delivery_map.mjs`, `ops/backlog_map.mjs`, `ops/backlog_refresh.mjs`, `ops/einstein_view.mjs`, and `ops/status.mjs` without ever `cd`-ing into another session's worktree.
 2. **Temporal shift-work sessions.** Every `orbit pm` opens a **fresh session** on the latest `origin/<base>` tip, seeded with a compact **Project Pulse** (including a zero-LLM **"Since last PM"** delta of landed commits and finished mints) and a capped external notebook at `<ideas>/pm/DECISIONS.md`. Zero git worktrees and zero files are created on open; zero background LLM daemons run while idle. Switching harnesses (Claude ↔ Codex ↔ Antigravity) preserves decisions through `<ideas>/pm/DECISIONS.md`. Opt-in `--resume` exists for accidental same-sitting tab closes on Claude and Antigravity.
 3. **Wide visibility with cross-harness safety.** Interactive PM sessions run with yolo bypass disabled (`ORBIT_INTERACTIVE_NO_YOLO=1`), keeping full access to skills, web search/fetch, native browser tools, read-only DB/MCP servers, `gh`, and `ps`/`lsof`, while:
-   - `plugin/lib/pm-guard.mjs` (wired into Claude, Codex, and Antigravity `PreToolUse` hooks whenever `ORBIT_SESSION_ROLE=pm`) hard-blocks file writes outside `<ideas>/*.md`, direct reads of credential/secret files (`~/.ssh`, `~/.aws`, `~/.netrc`, `.env*`, auth files, Keychains), and direct `git commit`/`push`/`worktree add`/`gh pr create|merge`.
-   - Mutating shell commands (`orbit pm mint`, `orbit wt clean`, `orbit backlog refresh`, `orbit einstein run`, `orbit drain`) and arbitrary shell commands stay outside the read-only allowlist and prompt for native operator confirmation.
+   - `plugin/lib/pm-guard.mjs` (wired into Claude, Codex, and Antigravity `PreToolUse` hooks whenever `ORBIT_SESSION_ROLE=pm`) hard-blocks file writes outside `<ideas>/*.md`, direct reads of credential/secret files (`~/.ssh`, `~/.aws`, `~/.netrc`, `.env*`, auth files, Keychains), direct `git commit`/`push`/`worktree add`/branch creation/`gh pr create`, and `gh pr merge` unless the project grants `pm.allowMerge` ([Orchestration authority](#orchestration-authority)); a merge with `--admin` or `--bypass` is always refused.
+   - Mutating shell commands (`orbit pm mint`, `orbit wt clean`, `orbit backlog refresh`, `orbit einstein run`, and `orbit drain`, `orbit dispatch --headless` or `gh pr merge` where the project has not granted them) and arbitrary shell commands stay outside the read-only allowlist and prompt for native operator confirmation.
    - Pass `--sandbox` if you explicitly want the legacy strict OS-sandboxed seedling launcher (`ops/brainstorm.mjs`).
 
 ## Six core workflows
@@ -34,3 +34,36 @@ orbit pm notebook [--decide "<text>"] [--prune] [--json]
 4. **Status briefings:** Run `orbit pm status --json` for ranked Needs You items, in-flight initiatives, blockers/unblockers, open PRs/CI, tip drift, and ranked next-dispatch candidates.
 5. **Async background task minting:** `orbit pm mint` returns a `jobId` immediately (<100 ms) so your conversation continues uninterrupted. A bounded detached worker (10 min wall clock, `$2` Claude cap, max 3 concurrent, duplicate-slug refusal) drafts, lints, and opens a PR via `ops/mint_land.mjs` (or one cohesive PR for `--plan`), removes its disposable worktree immediately, and delivers a completion notice at your next turn boundary across Claude, Codex, and Antigravity. Completed receipts older than 14 days prune automatically.
 6. **Internal Orbit maintenance & health:** Run read-only checks (`orbit pm health`, `orbit wt clean -n`, `orbit backlog refresh --summary`, `orbit einstein scan`) freely; confirm before mutating runs (`orbit wt clean`, `orbit backlog refresh`, `orbit einstein run`, `orbit drain`). `orbit pm health` checks systems state, Einstein pool/backpressure, Claude auto-memory (`MEMORY.md` 25 KiB cap & broken repo-path refs), cross-harness skills/personal-rules sync drift, `packs/*.md` budgets, worktrees, and stale >30d idea notes.
+
+## Orchestration authority
+
+By default a PM session plans and hands the operator commands: it cannot launch headless workers, start a drain or merge.
+A project opts its PM sessions in to orchestrating end to end with the `pm` block of its **main checkout's**
+`.orbit/config.json` ([CONFIG.md](CONFIG.md)):
+
+```json
+"pm": { "allowDispatch": true, "allowDrain": true, "allowMerge": true }
+```
+
+| Key | Default | What a PM session (`ORBIT_SESSION_ROLE=pm`) may then do |
+|---|---|---|
+| `pm.allowDispatch` | `false` | `orbit dispatch <id> --headless`. The launch is admitted as the launcher `pm` (`ORBIT_ADMISSION_BY=pm`), under the shared admission lock that refuses a second live run of one task, and `run.json` records `admission_by: "pm"`. |
+| `pm.allowDrain` | `false` | `orbit drain <EN-id>` under the project's recorded drain grant and its worker ceiling ([DRAIN.md](DRAIN.md#started-by-a-pm-session)); `drain.json` records `started_by: "pm"`. Without it the drain refuses before anything launches. |
+| `pm.allowMerge` | `false` | `gh pr merge <n>` on a pull request of any consequence, once GitHub's required checks (`ci-ok`) let it merge. `--admin` and `--bypass` are always refused, so no required check is ever skipped. |
+
+The rules around it:
+
+- **Main-checkout ceiling.** The flags are read only from the main checkout's config (`pmAuthority` in
+  `plugin/lib/config.mjs`), whatever checkout the session or the command runs in, so a feature worktree's config can
+  raise nothing. Each flag must be `true` or `false`; `orbit config check` refuses anything else, and a config that does
+  not load grants nothing.
+- **Only the PM session.** Any other agent session is still refused headless dispatch, and every worker a PM session
+  launches starts without `ORBIT_SESSION_ROLE` or `ORBIT_ADMISSION_BY`, so no worker or subagent inherits the authority.
+- **Still an orchestrator.** Edits outside `<ideas>/*.md`, secret reads, `git commit`, `git push`, `git worktree add`,
+  branch creation, `gh pr create` and merges through `gh api` stay blocked whatever the flags say. The repository's
+  own rules still apply on top: under `landing.authority: lander` the rule-bypass guard refuses every `gh pr merge`.
+- **Allowlist and brief.** `orbit pm` adds Claude allow rules (`Bash(orbit dispatch * --headless*)`,
+  `Bash(orbit drain *)`, `Bash(gh pr merge *)`) only for the flags that are true, and the opening brief names each
+  granted flag; with none set, the brief and allowlist are as before.
+
+Orbit's own `.orbit/config.json` sets all three.

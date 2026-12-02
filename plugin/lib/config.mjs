@@ -124,7 +124,7 @@ export function readConfig(root) {
   }
 }
 
-const KNOWN_KEYS = new Set(["$comment", "orbit", "name", "description", "branches", "paths", "environments", "backlog", "commands", "adapter", "chain", "brainstorm", "socrates", "designMap", "projectMap", "einstein", "autoMode", "yolo", "memory", "ci", "update", "speech", "uiDesign", "router", "drain", "diagrams", "gates", "landing", "morse", "worktrees"]);
+const KNOWN_KEYS = new Set(["$comment", "orbit", "name", "description", "branches", "paths", "environments", "backlog", "commands", "adapter", "chain", "brainstorm", "socrates", "designMap", "projectMap", "einstein", "autoMode", "yolo", "memory", "ci", "update", "speech", "uiDesign", "router", "drain", "diagrams", "gates", "landing", "morse", "worktrees", "pm"]);
 const UNKNOWN_KEY = "unknown key (docs/CONFIG.md lists them)";
 
 /** The top-level keys of a config that this Orbit does not read: a newer Orbit's, or a misspelling. */
@@ -555,6 +555,16 @@ function configProblems(config, { root } = {}) {
     }
   }
 
+  // The PM session's opt-in authority (docs/PM.md, "Orchestration authority"): each flag a strict boolean, false unless set.
+  const pm = config.pm;
+  if (pm !== undefined) {
+    if (!isObject(pm)) err("pm", `an object: { ${PM_AUTHORITY_KEYS.join(", ")} }`);
+    else for (const [k, v] of Object.entries(pm)) {
+      if (!PM_AUTHORITY_KEYS.includes(k)) unknown(`pm.${k}`, `unknown (${PM_AUTHORITY_KEYS.join(", ")})`, pm, k);
+      else if (typeof v !== "boolean") err(`pm.${k}`, "true or false");
+    }
+  }
+
   const y = config.yolo;
   if (y !== undefined) {
     if (!isObject(y)) err("yolo", 'an object: { "migrations": "none" | "additive" | "destructive-staging" }');
@@ -756,7 +766,32 @@ export function resolveConfig(config, main, home = homedir()) {
     diagrams: isObject(config.diagrams) ? { command: config.diagrams.command, items: config.diagrams.items ?? [] } : null,
     gates: isObject(config.gates) ? config.gates : null,
     morse: isObject(config.morse) ? config.morse : null,
+    pm: pmAuthorityOf(config.pm),
   };
+}
+
+/** The flags of a project's `pm` block (docs/PM.md): what an interactive PM session may launch or merge. */
+export const PM_AUTHORITY_KEYS = Object.freeze(["allowDispatch", "allowDrain", "allowMerge"]);
+
+/** A `pm` block's authority with the defaults filled in: a flag holds only when it is literally true. */
+export function pmAuthorityOf(value) {
+  const v = isObject(value) ? value : {};
+  return Object.fromEntries(PM_AUTHORITY_KEYS.map((k) => [k, v[k] === true]));
+}
+
+/**
+ * The PM authority of the project holding `from`, read from its main checkout's config whatever checkout `from` is in,
+ * so a feature worktree's config cannot raise it. Every flag is false when there is no main checkout, no config, or a
+ * config that does not load: the authority fails closed.
+ */
+export function pmAuthority(from = process.cwd(), { home = homedir() } = {}) {
+  try {
+    const main = mainCheckout(from);
+    if (!main || !existsSync(join(main, CONFIG_FILE))) return pmAuthorityOf(null);
+    return loadProject(main, { home, warn: () => {} }).pm;
+  } catch {
+    return pmAuthorityOf(null);
+  }
 }
 
 /** The UI design tools' defaults: both on for UI-scoped work, the `ui` tag, handoff records under design/handoffs. */

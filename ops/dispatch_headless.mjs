@@ -548,6 +548,8 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
     const run = { id, task, provider, requested, ...(routerHarness ? { requested_flags: requestedFlags } : {}), launched, worktree: resolve(dir), flags, child_caps: caps, session: provider === 'claude' ? randomUUID() : null, started: now.toISOString(), pid: null,
       ...(mirror ? { harness: 'mirror', model: route?.assignment.model ?? mirrorChoice.model, model_provider: route?.assignment.provider ?? mirrorChoice.provider, host: hostOf(route?.assignment.provider ?? mirrorChoice.provider), record: join(mirror.dir, 'record.json') } : {}), ...(route ? { route } : {}), ...(delivery ? { pack_delivery: delivery } : {}), inbox_delivery: INBOX_DELIVERY[provider],
       ...(route && decision?.plan ? { stage: decision.plan } : {}),
+      // Who admitted the launch (lib/admission.mjs): drain, morse, backlog, or pm for an interactive PM session.
+      ...(admission?.checked && env.ORBIT_ADMISSION_BY ? { admission_by: env.ORBIT_ADMISSION_BY } : {}),
       ...(paidReservation ? { paid_reservation: paidReservation } : {}),
       ...(recovery ? { recovery } : {}),
       ...(parent ? { router_parent: parent } : {}),

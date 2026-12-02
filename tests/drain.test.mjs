@@ -44,6 +44,7 @@ test('launch order: a task never starts before its dependency lands, and the mos
   const meta = p.json('drain.json');
   assert.equal(meta.initiative, p.en);
   assert.match(meta.grant_sha256, /^[0-9a-f]{64}$/);
+  assert.equal(meta.started_by, 'operator', 'no PM session started it');
   assert.deepEqual(meta.limits, { workers: 1, provider: 'claude', budget_usd: null, wall_clock_hours: null, hard: false });
   assert.ok(meta.ticks >= 4 && Date.parse(meta.last_tick) >= Date.parse(meta.started), 'the heartbeat moved with the loop');
   assert.ok(Date.parse(meta.started) <= Date.parse(meta.ended));
@@ -448,6 +449,32 @@ test('refuses to start, writing nothing: no grant, a worker count outside it, an
   assert.match(r.stderr, /delivery map names T-ZZZZZZZZZZZZ, in neither the backlog folder nor its archive/);
   assert.equal(existsSync(gone.dir), false);
   assert.deepEqual(gone.calls(), []);
+});
+
+// EN-MX4M70W9HFDW: a PM session starts a drain only where the main checkout's config grants pm.allowDrain.
+test('a PM session is refused before anything launches where pm.allowDrain is not true; --check still reads', async (t) => {
+  for (const pm of [null, { allowDrain: false, allowDispatch: true, allowMerge: true }]) {
+    const p = drainProject(t, { tasks: [{ key: 'a' }], pm });
+    const r = await p.drain(['--json'], { ORBIT_SESSION_ROLE: 'pm' });
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /a PM session may start a drain only where the main checkout's \.orbit\/config\.json sets pm\.allowDrain: true/);
+    assert.equal(existsSync(p.dir), false, 'no drain state is written');
+    assert.deepEqual(p.calls(), [], 'nothing is dispatched');
+    const check = await p.drain(['--check', '--json'], { ORBIT_SESSION_ROLE: 'pm' });
+    assert.equal(check.status, 0, check.stderr);
+    assert.deepEqual(report(check).launch.map(p.key), ['a']);
+  }
+});
+
+test('a PM session drains under pm.allowDrain and the project grant, and drain.json records started_by pm', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }], pm: { allowDrain: true } });
+  const r = await p.drain(['--workers', '1', '--json'], { ORBIT_SESSION_ROLE: 'pm' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(outcomes(p, report(r)).landed, ['a']);
+  assert.equal(p.json('drain.json').started_by, 'pm');
+  const over = await p.drain(['--workers', '3'], { ORBIT_SESSION_ROLE: 'pm' });
+  assert.equal(over.status, 2, 'the drain grant still bounds a PM drain');
+  assert.match(over.stderr, /--workers 3 is outside the grant/);
 });
 
 test('a second loop of a drain that is still running refuses', async (t) => {
