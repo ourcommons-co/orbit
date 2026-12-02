@@ -23,11 +23,12 @@ export async function removeFixture(root) {
   rmSync(root, { recursive: true, force: true, maxRetries: 3 });
 }
 
-export function practicalFixture(t, { readOnly = true, harness = 'claude', maxChildren = 2, fallbacks, writableBoundary = false } = {}) {
+export function practicalFixture(t, { readOnly = true, harness = 'claude', maxChildren = 2, fallbacks, writableBoundary = false,
+  qualificationExpiries, now } = {}) {
   const f = { root: makeProject({ patch: c => ({ ...c, router: { mode: 'automatic', policy: POLICY_VERSION } }) }) };
   t.after(() => removeFixture(f.root));
   const home = join(f.root, 'home');
-  const { env, homes, record } = fixtureActivation(f.root, home, { fallbacks, writableBoundary });
+  const { env, homes, record } = fixtureActivation(f.root, home, { fallbacks, writableBoundary, qualificationExpiries, now });
   const choice = profileConfig(profileById(harness === 'claude' ? 'opus-high' : 'sol-high'));
   const parent = registerParent({ main: f.root, dir: f.root, id: 'parent-fixture', choice, readOnly, activation: record, maxChildren });
   return { ...f, env: { ...env, ORBIT_ROUTER_PARENT: parent }, parent, activation: record, homes };
@@ -46,7 +47,9 @@ export function practicalFixture(t, { readOnly = true, harness = 'claude', maxCh
  * the antigravity build it records and its stub reports (the checked release unless a test changes it). `now` fixes the
  * gate records' and the activation's times. Also returns the `settings`, `gates` and `builds` it passed.
  */
-export function fixtureActivation(root, home, { fallbacks, stubs = true, publish = true, writableBoundary = false, google = false, googleSub = false, agy = '1.5.20', legacyDeepseek = false, reflection = true, now = Date.now() } = {}) {
+export function fixtureActivation(root, home, { fallbacks, qualificationExpiries = {}, stubs = true, publish = true,
+  writableBoundary = false, google = false, googleSub = false, agy = '1.5.20', legacyDeepseek = false,
+  reflection = true, now = Date.now() } = {}) {
   const bin = join(home, 'bin'); mkdirSync(bin, { recursive: true });
   const env = hermeticEnv({ HOME: home, TYPESAFE_API_KEY: 'fixture-only', ...(reflection ? { REFLECTION_API_KEY: 'fixture-only' } : {}), ...(google ? { GEMINI_API_KEY: 'fixture-only' } : {}), PATH: `${bin}:${process.env.PATH}` }); // path-allow: child fixture resolves only stub native CLIs first
   delete env.CODEX_API_KEY; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;
@@ -73,6 +76,9 @@ export function fixtureActivation(root, home, { fallbacks, stubs = true, publish
   const preview = activationPreview(f.root, { env, gates, builds, now, settings });
   if (!preview.ready) throw new Error(preview.blockers.join('; '));
   if (fallbacks !== undefined) preview.record.grants.fallbacks = fallbacks;
+  for (const [id, expires] of Object.entries(qualificationExpiries)) {
+    preview.record.grants.qualifications.find(q => q.id === id).expires_at = expires;
+  }
   if (publish) writeActivation(f.root, preview, { env });
   return { env, homes, record: preview.record, settings, gates, builds };
 }
