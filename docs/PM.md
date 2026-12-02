@@ -35,6 +35,19 @@ orbit pm notebook [--decide "<text>"] [--prune] [--json]
 5. **Async background task minting:** `orbit pm mint` returns a `jobId` immediately (<100 ms) so your conversation continues uninterrupted. A bounded detached worker (10 min wall clock, `$2` Claude cap, max 3 concurrent, duplicate-slug refusal) drafts, lints, and opens a PR via `ops/mint_land.mjs` (or one cohesive PR for `--plan`), removes its disposable worktree immediately, and delivers a completion notice at your next turn boundary across Claude, Codex, and Antigravity. Completed and failed receipts older than 14 days prune automatically, as do dry-run failures and failures a later mint of the same title landed past; neither shows on HOME or in `orbit pm status`. `orbit pm mints --clear-failed` clears every failed receipt at once. A one-task `--plan` without an initiative takes its task's title.
 6. **Internal Orbit maintenance & health:** Run read-only checks (`orbit pm health`, `orbit wt clean -n`, `orbit backlog refresh --summary`, `orbit einstein scan`) freely; confirm before mutating runs (`orbit wt clean`, `orbit backlog refresh`, `orbit einstein run`, `orbit drain`). `orbit pm health` checks systems state, Einstein pool/backpressure, Claude auto-memory (`MEMORY.md` 25 KiB cap & broken repo-path refs), cross-harness skills/personal-rules sync drift, `packs/*.md` budgets, worktrees, and stale >30d idea notes.
 
+### Single-task mint workers
+
+For `orbit pm mint --title`, the worker reads the repository and writes a task draft. The monitor validates
+and lands `draft.md`. The provider determines where the worker can write.
+
+| Provider | Worker write access |
+|---|---|
+| Claude | Starts in the job directory with Read, Glob, Grep and Write. Its write permission names `draft.md`. A pre-tool hook checks the resolved destination before every Write and refuses paths outside the job directory. |
+| Codex | Starts in the job directory with a read-only filesystem profile. Its only writable root is that directory. The worker ignores user config and execution rules, disables external tools and runs with approvals off. |
+| Antigravity | **Unconfined.** The headless launch auto-approves tools. Even the CLI terminal sandbox permits writes to temporary directories outside the job folder. [Antigravity workspace evidence](PROVIDERS.md#antigravity-workspace-mode) |
+
+`orbit pm mint --plan` uses the supplied task definitions directly and skips the drafting worker.
+
 ## Orchestration authority
 
 By default a PM session plans and hands the operator commands: it cannot launch headless workers, start a drain or merge.
