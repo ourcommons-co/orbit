@@ -1,7 +1,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, chmodSync, mkdtempSync, realpathSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, renameSync, rmSync, watch } from 'node:fs';
+import { existsSync, chmodSync, mkdtempSync, realpathSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, renameSync, rmdirSync, rmSync, watch } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { connect } from 'node:net';
@@ -9,6 +9,8 @@ import { BacklogIndex, repositoryIdentity, staleReason } from '../lib/backlog-in
 import { parseTask, projectRows } from '../lib/backlog-source.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
+import { waitForWatcherReady } from './helpers/watcher-ready.mjs';
+import { waitForResidentCleanup } from './helpers/resident-cleanup.mjs';
 const ROOT = resolve(import.meta.dirname, '..');
 const ID = 'T-AAAAAAAAAAAA', OTHER = 'T-BBBBBBBBBBBB';
 function task(id = ID, { done = false, status = 'TODO', depends = [] } = {}) {
@@ -25,8 +27,16 @@ function fixture(t) {
   const file = join(main, 'backlog/t-aaaaaaaaaaaa.md'); writeFileSync(file, task());
   writeFileSync(join(main, 'backlog/t-bbbbbbbbbbbb.md'), task(OTHER, { depends: [ID] }));
   git('add', '.'); git('commit', '-qm', 'initial'); git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  return { root, main, file, config, git, desc: async () => ({ main, config, common: await repositoryIdentity(main), base: 'refs/remotes/origin/main' }) };
+  const beforeRemove = [];
+  t.after(async () => {
+    for (const stop of beforeRemove) await stop();
+    rmSync(root, { recursive: true, force: true });
+  });
+  return { root, main, file, config, git, beforeRemove: fn => beforeRemove.push(fn), desc: async () => ({ main, config, common: await repositoryIdentity(main), base: 'refs/remotes/origin/main' }) };
+}
+async function stopObserverPid(pid) {
+  try { process.kill(pid, 'SIGTERM'); } catch (e) { if (e.code !== 'ESRCH') throw e; }
+  await waitForResidentCleanup({ pids: [pid] });
 }
 test('35 worktrees share parsing; unchanged reconciliation reads no content; one edit parses one record', async t => {
   const f = fixture(t);
@@ -245,11 +255,106 @@ function stateCommand(f, env, command) {
     child.on('close', code => { try { if (code) throw new Error(err); resolve(JSON.parse(out)); } catch (error) { reject(error); } });
   });
 }
+async function observerLifecycle(t) {
+  const { statePaths, request } = await import('../lib/backlog-state.mjs');
+  const home = mkdtempSync(join(tmpdir(), 'observer-exit-')), children = [];
+  const previous = process.env.HOME;
+  process.env.HOME = home;
+  const { socket, lock } = statePaths({ prepareSocket: false }), folder = dirname(socket);
+  t.after(async () => {
+    for (const { child, ended } of children) { child.kill('SIGKILL'); await ended; }
+    process.env.HOME = previous;
+    rmSync(folder, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  });
+  const start = (seam = '') => {
+    const ready = join(home, `listening-${children.length}`);
+    const preload = join(home, `observer-${children.length}.mjs`);
+    writeFileSync(preload, `import fs from 'node:fs';
+      import net from 'node:net';
+      import { syncBuiltinESMExports } from 'node:module';
+      const createServer = net.createServer;
+      net.createServer = (...args) => createServer(...args).once('listening', () => fs.writeFileSync(${JSON.stringify(ready)}, ''));
+      ${seam}
+      syncBuiltinESMExports();`);
+    const child = spawn(process.execPath, ['--import', preload, join(ROOT, 'ops/backlog_observer.mjs')], {
+      env: hermeticEnv({ HOME: home }), stdio: ['ignore', 'ignore', 'pipe'], timeout: 20000, killSignal: 'SIGKILL',
+    });
+    let stderr = '';
+    child.stderr.on('data', bytes => { stderr += bytes; });
+    const ended = new Promise(resolve => child.once('close', (code, signal) => resolve({ code, signal })));
+    children.push({ child, ended });
+    const wait = (file = ready) => waitForWatcherReady({ child, file, stderr: () => stderr });
+    return { child, ended, wait };
+  };
+  return { home, folder, lock, start, ping: () => request({ command: 'ping' }) };
+}
+test('an observer that exits removes its socket folder', async t => {
+  for (const mode of ['SIGTERM', 'idle', 'lost lock']) await t.test(mode, async t => {
+    const f = await observerLifecycle(t), idle = join(f.home, 'idle');
+    const observer = f.start(mode === 'idle' ? `const now = Date.now;
+      Date.now = () => now() + (fs.existsSync(${JSON.stringify(idle)}) ? 61000 : 0);` : '');
+    await observer.wait();
+    assert.equal((await f.ping()).owner.pid, observer.child.pid);
+    let replacement;
+    if (mode === 'lost lock') {
+      renameSync(f.lock, `${f.lock}.old`);
+      replacement = f.start();
+      await replacement.wait();
+    }
+    if (mode === 'idle') writeFileSync(idle, '');
+    else observer.child.kill('SIGTERM');
+    assert.deepEqual(await observer.ended, { code: 0, signal: null });
+    if (replacement) {
+      assert.equal(JSON.parse(readFileSync(join(f.lock, 'owner.json'))).pid, replacement.child.pid);
+      assert.equal((await f.ping()).owner.pid, replacement.child.pid);
+    } else {
+      assert.equal(existsSync(f.folder), false, `${mode} left the socket folder behind`);
+      assert.equal(existsSync(f.lock), false);
+      await assert.rejects(f.ping(), { code: 'ENOENT' });
+      assert.equal(existsSync(f.folder), false, 'an offline client leaves the folder absent');
+    }
+  });
+});
+test('observer cleanup preserves other files in a reused socket folder', async t => {
+  const f = await observerLifecycle(t);
+  mkdirSync(f.folder, { mode: 0o700 });
+  const retained = join(f.folder, 'retained');
+  writeFileSync(retained, 'existing');
+  const owner = f.start();
+  await owner.wait();
+  owner.child.kill('SIGTERM');
+  assert.deepEqual(await owner.ended, { code: 0, signal: null });
+  assert.equal(readFileSync(retained, 'utf8'), 'existing');
+  assert.equal(existsSync(f.lock), false);
+});
+test('an observer that starts while another leaves still listens', async t => {
+  const f = await observerLifecycle(t), first = f.start();
+  await first.wait();
+  const claiming = join(f.home, 'claiming'), release = join(f.home, 'release');
+  const next = f.start(`const rename = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      if (to === ${JSON.stringify(f.lock)}) {
+        fs.writeFileSync(${JSON.stringify(claiming)}, '');
+        const gate = new Int32Array(new SharedArrayBuffer(4));
+        while (!fs.existsSync(${JSON.stringify(release)})) Atomics.wait(gate, 0, 0, 10);
+      }
+      return rename(from, to);
+    };`);
+  await next.wait(claiming);
+  first.child.kill('SIGTERM');
+  assert.deepEqual(await first.ended, { code: 0, signal: null });
+  // Model a departing owner that cleans up even when running this test against an older observer.
+  if (existsSync(f.folder)) rmdirSync(f.folder);
+  writeFileSync(release, '');
+  await next.wait();
+  assert.equal((await f.ping()).owner.pid, next.child.pid);
+});
 test('observer concurrent startup and subscribers share a collector; direct writes arrive through watchers', async t => {
   const f = fixture(t), home = join(f.root, 'home'); mkdirSync(home);
   const env = hermeticEnv({ HOME: home });
   const values = await Promise.all([stateCommand(f, env, 'snapshot'), stateCommand(f, env, 'snapshot'), stateCommand(f, env, 'snapshot')]);
-  const owner = values[0].owner; t.after(() => { try { process.kill(owner.pid, 'SIGTERM'); } catch {} });
+  const owner = values[0].owner; f.beforeRemove(() => stopObserverPid(owner.pid));
   assert.ok(values.every(v => v.owner.token === owner.token));
   const client = watchClient(t, f, env);
   await client.next(() => true, 'subscription readiness');
@@ -339,7 +444,7 @@ async function gatedWatch(t) {
     if (observer.exitCode === null && observer.signalCode === null) observer.kill();
     await ended;
   };
-  t.after(stop);
+  f.beforeRemove(stop);
   const trace = () => readFileSync(join(control, 'events.log'), 'utf8').trim().split('\n');
   const until = (matches, what) => new Promise((resolve, reject) => {
     const check = () => { if (matches(trace())) { clearTimeout(timer); events.close(); resolve(); } };
@@ -427,7 +532,7 @@ test('shared harness requests reuse one collection and isolate repository observ
     let output = '', error = ''; child.stdout.on('data', b => output += b); child.stderr.on('data', b => error += b);
     child.on('error', rej); child.on('exit', code => code ? rej(new Error(error)) : res(JSON.parse(output)));
   });
-  const first = await run(f.main); t.after(() => { try { process.kill(first.owner.pid, 'SIGTERM'); } catch {} });
+  const first = await run(f.main); f.beforeRemove(() => stopObserverPid(first.owner.pid));
   const second = await run(f.main), third = await run(other.main);
   assert.equal(first.value.state, 'fresh', first.value.error);
   assert.equal(second.value.diagnostics.collections, first.value.diagnostics.collections);
@@ -648,7 +753,7 @@ test('damaged derived storage and obsolete ownership recover; notification claim
   });
   const prefix = `import { snapshot, request } from ${JSON.stringify(join(ROOT, 'lib/backlog-state.mjs'))};`;
   const value = await run(`${prefix} console.log(JSON.stringify(await snapshot(process.argv[1], { task: '${ID}' })));`, [f.main]);
-  t.after(() => { try { process.kill(value.owner.pid, 'SIGTERM'); } catch {} });
+  f.beforeRemove(() => stopObserverPid(value.owner.pid));
   assert.equal(value.state, 'fresh'); assert.notEqual(value.owner.token, 'obsolete');
   assert.deepEqual(value.landed.map(r => r.id), [ID]);
   assert.equal(readFileSync(join(dir, 'index.sqlite.damaged'), 'utf8'), 'damaged derived state');
@@ -682,7 +787,7 @@ test('a busy observer still answers a fresh request; one that never answers stil
   const paths = statePaths(), seen = [];
   let server;
   const stop = () => new Promise(res => { server.closeAllConnections?.(); server.close(() => res()); });
-  t.after(() => stop());
+  t.after(async () => { await stop(); rmdirSync(dirname(paths.socket)); });
   const observe = delays => new Promise(res => {
     const server = createServer(socket => {
       socket.on('error', () => {});
@@ -710,7 +815,7 @@ test('a ping is answered during a reconcile and a departed client costs no recon
   const gate = join(f.root, 'gate'), log = join(f.root, 'git.log'), real = execFileSync('which', ['git'], { encoding: 'utf8', env: hermeticEnv() }).trim();
   writeFileSync(join(bin, 'git'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\ndeadline=$(( $(date +%s) + 70 ))\nwhile [ -e '${gate}' ] && [ -d '${f.root}' ] && [ \"$(date +%s)\" -lt \"$deadline\" ]; do sleep 0.02; done\n[ -d '${f.root}' ] && [ ! -e '${gate}' ] || exit 1\nexec '${real}' "$@"\n`, { mode: 0o755 });
   const observer = spawn(process.execPath, [join(ROOT, 'ops/backlog_observer.mjs')], { env: hermeticEnv({ HOME: home, PATH: `${bin}:/usr/bin:/bin` }), stdio: 'ignore' });
-  t.after(() => { rmSync(gate, { force: true }); observer.kill(); });
+  f.beforeRemove(async () => { rmSync(gate, { force: true }); await stopObserverPid(observer.pid); });
   const gitLog = () => { try { return readFileSync(log, 'utf8'); } catch { return ''; } };
   const pause = ms => new Promise(res => setTimeout(res, ms));
   const until = async (ready, what) => {
@@ -762,7 +867,7 @@ test('associations asks the observer for a narrow reply', async t => {
   writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase "$*" in *'log --format'*) if [ -e '${armed}' ]; then rm '${armed}'; printf '\\n' >> '${f.file}'; fi ;; esac\nexec '${real}' "$@"\n`, { mode: 0o755 });
   const env = hermeticEnv({ HOME: home, PATH: `${bin}:/usr/bin:/bin` });
   const observer = spawn(process.execPath, [join(ROOT, 'ops/backlog_observer.mjs')], { env, stdio: 'ignore' });
-  t.after(() => observer.kill());
+  f.beforeRemove(() => stopObserverPid(observer.pid));
   for (let i = 0; ; i++) {
     try { await request({ command: 'ping' }, { timeout: 500 }); break; }
     catch (e) { if (i >= 250) throw e; await new Promise(res => setTimeout(res, 20)); }
@@ -816,7 +921,7 @@ async function associationObserver(t, f, { count = false, refuseHead = null } = 
     if (observer.exitCode !== null || observer.signalCode !== null) return;
     const ended = new Promise(res => observer.once('exit', res)); observer.kill(); await ended;
   };
-  t.after(stop); await start();
+  f.beforeRemove(stop); await start();
   return {
     start, stop,
     fresh: () => snapshot(f.main, { fresh: true, reply: 'associations' }),
@@ -1103,8 +1208,13 @@ test('associations still reads an observer from before the narrow reply', async 
       socket.write(JSON.stringify(m.command === 'ping' ? { owner: {} } : { state: 'fresh', landed: [{ id: ID }], ledger: { rows: [] }, observations: [], worktrees: [{ path: f.main, branch: 'main', tasks: [] }, { path: '/elsewhere/wt', branch: 'task', tasks: [ID] }], branches: ['main', 'task'] }) + '\n');
     });
   });
-  await new Promise(res => server.listen(statePaths().socket, res));
-  t.after(() => { server.closeAllConnections?.(); server.close(); });
+  const { socket } = statePaths();
+  await new Promise(res => server.listen(socket, res));
+  t.after(async () => {
+    server.closeAllConnections?.();
+    await new Promise(res => server.close(res));
+    rmdirSync(dirname(socket));
+  });
   assert.equal(await associationsOutput(f.main, hermeticEnv({ HOME: home })), `WT\t/elsewhere/wt\ttask\t${ID}\nBR\tmain\nBR\ttask\n`);
   assert.equal(seen.at(-1).reply, 'associations');
 });
