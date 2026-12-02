@@ -396,6 +396,7 @@ test('gemini profiles lead implementation tiers and recover off-provider', t => 
     'worker settings': { ...ready, homes: { google: env.HOME } },
     'google bound': { ...ready, bounds: { reflection: bound(1) } },
     build: { ...ready, builds: { codex: '1' } },
+    'agy release': { ...ready, builds: { antigravity: '1.5.19' } },
   };
   const expected = {
     activation: /carbon-medium is not in the current activation/,
@@ -404,6 +405,7 @@ test('gemini profiles lead implementation tiers and recover off-provider', t => 
     'worker settings': /Antigravity worker settings missing or without "modelProvider": "gemini"/,
     'google bound': /google requires an enforced paid allowance/,
     build: /antigravity executable\/build unavailable/,
+    'agy release': /agy 1\.5\.19 is not the release the Antigravity adapter was checked on \(1\.5\.20\)/,
   };
   const { request, ctx } = input('ordinary');
   request.requires.permissions = ['unrestricted-write'];
