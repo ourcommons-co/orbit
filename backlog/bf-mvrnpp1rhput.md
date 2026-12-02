@@ -3,8 +3,8 @@ id: BF-MVRNPP1RHPUT
 title: Find and fix what kills _wt_clean --preview in the live-seedling brainstorm clean-up test on macOS
 type: BF
 status: TODO
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 kind: bugfix
 points: 3
 depends_on: []
@@ -46,7 +46,38 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
+route: { class: product, detail: "premise: The Ubuntu log identifies SIGABRT in the allocator. AC1 needs evidence that localizes the corruption to the failing preview. The option-lifetime regression verifies a mitigation. Keep AC1 open for a native trace from that preview." }
 ---
+
+## Investigation on 2026-12-02
+
+Hypothesis before the change: while the preview checks the worktrees, zsh can dispose of its
+completed background jobs from the SIGCHLD handler. In the parent shell, `_wt_clean` starts two
+jobs at `ops/agents.zsh:1569` and waits at lines 1857–1858. The local `nonotify` in `_wt_probe`
+ends before the worktree checks. zsh 5.9's `Src/jobs.c` (update_job, line 623) calls `printjob`
+for a completed background job when NOTIFY is set. That function can delete the job even in a
+noninteractive shell. On this machine a completed background `true` disappeared from zsh's
+`jobstates` before its explicit wait with NOTIFY on, and remained there as done with NOTIFY off.
+
+The confirming observation for the Orbit side is NOTIFY on in the shell checking candidates on
+the parent commit and off for the same call after the change, with the caller's setting restored.
+A stack from the failing preview implicating asynchronous job disposal would confirm that this
+also caused the historical corruption. A stack locating the corruption elsewhere would refute it.
+
+On parent `dfcf5b3`, `node --test --test-name-pattern='the preview defers background job notifications' tests/ops-brainstorm.test.mjs`
+failed with `checking worktrees: notify=on`. It passes on macOS with the preview-local option.
+The test also checks that the caller gets its original setting back. The WORKTREES view and its
+sibling test in `ops-tooling.test.mjs` use this same function. The other job owners in this
+path (`_wt_probe`, `_wt_facts`, and `ops_spin`) already defer notifications.
+
+Both original job logs were verified in the archived repository. Job 140475857986 used Ubuntu's
+zsh 5.9-6ubuntu2 and recorded SIGABRT in the live-seedling preview after a glibc allocator
+assertion. Job 122639430169 recorded only a null exit status on macOS. Neither supplied a native
+backtrace for the failing preview. The previously recorded macOS stack was from an interactive
+shell exiting. The regression establishes the option lifetime. AC1 stays open pending evidence
+that connects the failure in this particular process to the code that damaged its heap.
+
+Agent decision (2026-12-02, yolo): defer job notifications locally in the preview while keeping its parallel probes and explicit waits. Why: the outer shell owns the two jobs and only its notification setting spans the worktree checks. Alternatives: serialize the probes (rejected: delays the view while independent reads complete); change the user's shell options globally (rejected: alters notification behavior after the preview returns).
 
 ## Unblocked (2026-11-27): the CI log the block waited for
 
