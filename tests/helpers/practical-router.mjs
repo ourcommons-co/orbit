@@ -7,7 +7,7 @@ import { makeProject } from './project.mjs';
 import { activationPreview, writeActivation } from '../../lib/router/activation.mjs';
 import { appendGateRecord, gateRecord } from '../../lib/router/gates.mjs';
 import { POLICY_VERSION, profileById, profileConfig } from '../../lib/router/profiles.mjs';
-import { deepseekCatalogue, prepareGoogleHome } from '../../lib/router/provider-home.mjs';
+import { prepareGoogleHome } from '../../lib/router/provider-home.mjs';
 import { registerParent } from '../../lib/router/children.mjs';
 
 /**
@@ -38,21 +38,20 @@ export function practicalFixture(t, { readOnly = true, harness = 'claude', maxCh
  * claude, codex and mirror CLIs on its PATH: { env, homes, record }. Set publish to false to prepare the same
  * qualified environment without writing the activation record. With google, the activation also opts in to Gemini:
  * a prepared google worker home, a google bound, the antigravity-profile record, G1 for antigravity, the checked agy
- * build (a stub `agy` with stubs) and GEMINI_API_KEY. With deepseek or reflection false, the settings name none of
- * that provider's keys and the fixture holds none of its parts (T-MWX86ROYAX6G): no deepseek home, bound, key or
- * deepseek-tools record; no reflection bound or key, no mirror build, stub or G1 and no mirror-profile record. `now`
- * fixes the gate records' and the activation's times. Also returns the `settings`, `gates` and `builds` it passed.
+ * build (a stub `agy` with stubs) and GEMINI_API_KEY. With reflection false, the settings name none of Reflection's
+ * keys and the fixture holds none of its parts (T-MWX86ROYAX6G): no reflection bound or key, no mirror build, stub or
+ * G1 and no mirror-profile record. With legacyDeepseek, the settings still name the retired homes.deepseek and
+ * bounds.deepseek, as a machine's file written before DeepSeek's retirement does (BF-MX3WI4TYVTEF). `now` fixes the gate records' and the activation's times. Also returns the `settings`, `gates` and `builds` it passed.
  */
-export function fixtureActivation(root, home, { fallbacks, stubs = true, publish = true, writableBoundary = false, google = false, deepseek = true, reflection = true, now = Date.now() } = {}) {
+export function fixtureActivation(root, home, { fallbacks, stubs = true, publish = true, writableBoundary = false, google = false, legacyDeepseek = false, reflection = true, now = Date.now() } = {}) {
   const bin = join(home, 'bin'); mkdirSync(bin, { recursive: true });
-  const env = hermeticEnv({ HOME: home, TYPESAFE_API_KEY: 'fixture-only', ...(deepseek ? { DEEPSEEK_API_KEY: 'fixture-only' } : {}), ...(reflection ? { REFLECTION_API_KEY: 'fixture-only' } : {}), ...(google ? { GEMINI_API_KEY: 'fixture-only' } : {}), PATH: `${bin}:${process.env.PATH}` }); // path-allow: child fixture resolves only stub native CLIs first
+  const env = hermeticEnv({ HOME: home, TYPESAFE_API_KEY: 'fixture-only', ...(reflection ? { REFLECTION_API_KEY: 'fixture-only' } : {}), ...(google ? { GEMINI_API_KEY: 'fixture-only' } : {}), PATH: `${bin}:${process.env.PATH}` }); // path-allow: child fixture resolves only stub native CLIs first
   delete env.CODEX_API_KEY; delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;
   const f = { root };
-  const homes = { openai: join(home, 'openai'), ...(deepseek ? { deepseek: join(home, 'deepseek') } : {}), ...(google ? { google: join(home, 'google') } : {}) };
+  const homes = { openai: join(home, 'openai'), ...(google ? { google: join(home, 'google') } : {}) };
   for (const dir of Object.values(homes)) mkdirSync(dir);
   if (google) prepareGoogleHome({ env, home: homes.google });
   writeFileSync(join(homes.openai, 'auth.json'), JSON.stringify({ tokens: { account_id: 'fixture-only' } }));
-  if (deepseek) writeFileSync(join(homes.deepseek, 'models.json'), JSON.stringify(deepseekCatalogue()));
   const builds = { claude: 'fixture', codex: 'fixture', ...(reflection ? { mirror: 'mirror 0.1.1' } : {}), ...(google ? { antigravity: '1.5.20' } : {}) }, gates = {};
   const future = '2099-01-01T00:00:00Z';
   for (const [h, version] of Object.entries(builds)) {
@@ -60,11 +59,13 @@ export function fixtureActivation(root, home, { fallbacks, stubs = true, publish
     gates[h] = { G1: gateRecord({ gate: 'G1', verdict: 'pass', evidence: 'fixture-only', expires: future, surface: h, now }) };
     appendGateRecord(f.root, gates[h].G1);
   }
-  const bounds = Object.fromEntries([...(deepseek ? ['deepseek'] : []), ...(reflection ? ['reflection'] : []), ...(google ? ['google'] : [])].map(p => [p, { usd: 1, kind: 'provider-allowance', reference: 'fixture-only', expires_at: future }]));
-  const verification = Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', ...(deepseek ? ['deepseek-tools'] : []), ...(reflection ? ['mirror-profile'] : []), ...(google ? ['antigravity-profile'] : [])]
+  const bounds = Object.fromEntries([...(reflection ? ['reflection'] : []), ...(google ? ['google'] : [])].map(p => [p, { usd: 1, kind: 'provider-allowance', reference: 'fixture-only', expires_at: future }]));
+  const verification = Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', ...(reflection ? ['mirror-profile'] : []), ...(google ? ['antigravity-profile'] : [])]
     .map(s => [s, { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' }]));
   const boundaries = [['claude', 'native'], ['codex', 'managed']].map(([harness, mechanism]) => ({ harness, mechanism, build: builds[harness], ...(harness === 'codex' && writableBoundary && { writable: true }), status: 'qualified', reference: 'fixture-only' }));
-  const settings = { homes, bounds, verification, boundaries };
+  const settings = legacyDeepseek
+    ? { homes: { ...homes, deepseek: join(home, 'deepseek') }, bounds: { ...bounds, deepseek: { usd: 1, kind: 'provider-allowance', reference: 'fixture-only', expires_at: future } }, verification: { ...verification, 'deepseek-tools': { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' } }, boundaries }
+    : { homes, bounds, verification, boundaries };
   const preview = activationPreview(f.root, { env, gates, builds, now, settings });
   if (!preview.ready) throw new Error(preview.blockers.join('; '));
   if (fallbacks !== undefined) preview.record.grants.fallbacks = fallbacks;

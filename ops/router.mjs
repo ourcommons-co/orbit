@@ -39,10 +39,10 @@ import { agentSession } from './dispatch_review.mjs';
 import { planCacheFile } from './plan-limits.mjs';
 import { claudePlan, codexLimits, paths } from './tokens.mjs';
 import { practicalInput } from '../lib/router/practical.mjs';
-import { POLICY_VERSION } from '../lib/router/profiles.mjs';
+import { DEEPSEEK_RETIRED, POLICY_VERSION } from '../lib/router/profiles.mjs';
 import { activationPreview, writeActivation, readActivation } from '../lib/router/activation.mjs';
 import { requireProjectGuards } from '../lib/router/project-guards.mjs';
-import { prepareDeepseekHome, prepareGoogleHome, prepareGoogleSubHome, prepareOpenaiHome } from '../lib/router/provider-home.mjs';
+import { prepareGoogleHome, prepareGoogleSubHome, prepareOpenaiHome } from '../lib/router/provider-home.mjs';
 import { readBudget, budgetSummary, reconcilePaid } from '../lib/router/budget.mjs';
 import { childRequest, childRouteInput, childTemplate, findSessionParent } from '../lib/router/children.mjs';
 
@@ -59,13 +59,13 @@ import { severity } from './router_severity.mjs';
 
 const USAGE = `usage: orbit router request <task-id> --role <role> --out <file> [--ledger-cached] [--harness <h>] [--boundary manual|headless|batch-plan|child] [--input <child-contract.json>] [--session <id>] [--declare <field>=<value>]... [--tool <name>]... [--permission <name>]... [--dispatch <file.json>]
        orbit router activate --policy orbit-best-guess-v1 [--settings <file.json>] [--days <n>] [--check] [--json]
-       orbit router provider-home --provider openai|deepseek|google|google-sub [--home <dedicated-dir>] [--check]
+       orbit router provider-home --provider openai|google|google-sub [--home <dedicated-dir>] [--check]
        orbit router child request --input <child-contract.json> [--json]
        orbit router child run --input <child-contract.json> [--json] [--reconcile <codex-thread-id>]
        orbit router child template [--mechanism managed|native]
        orbit router usage show|settle [--id <reservation>] [--usd <amount>] [--reference <provider-evidence>]
        orbit router requalify --settings <file> [--check] [--harness claude|codex]
-       orbit router guard-check --provider openai|deepseek|mirror [--dir <worktree>]
+       orbit router guard-check --provider openai|mirror [--dir <worktree>]
        orbit router report [--since <days>] [--fresh] [--json]
        orbit router severity <base> <head> [--task <id>]... [--json]
        orbit router gate record <G1..G7> pass|fail|inconclusive --evidence <ref> --expires <date> [--surface <s>]
@@ -435,8 +435,9 @@ export function main(argv, { env = process.env, cwd = process.cwd(), out = (s) =
   if (family === 'provider-home') {
     try {
       const { values } = parseArgs({ args: rest, options: { provider: string, home: string, check: { type: 'boolean' } } });
-      const prepare = { openai: prepareOpenaiHome, deepseek: prepareDeepseekHome, google: prepareGoogleHome, 'google-sub': prepareGoogleSubHome }[values.provider];
-      if (!prepare) throw new Error('provider-home requires --provider openai, deepseek, google or google-sub');
+      if (values.provider === 'deepseek') throw new Error(DEEPSEEK_RETIRED);
+      const prepare = { openai: prepareOpenaiHome, google: prepareGoogleHome, 'google-sub': prepareGoogleSubHome }[values.provider];
+      if (!prepare) throw new Error('provider-home requires --provider openai, google or google-sub');
       out(`${JSON.stringify(prepare({ home: values.home, check: values.check, env }), null, 2)}\n`);
       return 0;
     } catch (e) { err(`orbit router provider-home: ${e.message}\n`); return 1; }
@@ -444,12 +445,11 @@ export function main(argv, { env = process.env, cwd = process.cwd(), out = (s) =
   if (family === 'guard-check') {
     try {
       const { values } = parseArgs({ args: rest, options: { provider: string, dir: string } });
-      if (!['openai', 'deepseek', 'mirror'].includes(values.provider)) throw new Error('--provider must be openai, deepseek or mirror');
+      if (values.provider === 'deepseek') throw new Error(DEEPSEEK_RETIRED);
+      if (!['openai', 'mirror'].includes(values.provider)) throw new Error('--provider must be openai or mirror');
       const dir = resolve(cwd, values.dir ?? '.'), main = project(dir);
       const active = readActivation(main, { env, now });
       if (!active) throw new Error('no current activation for this checkout');
-      // An activation that leaves DeepSeek out holds no DeepSeek home to inspect (docs/ROUTER.md, "in or out per activation").
-      if (values.provider === 'deepseek' && !active.homes.deepseek) throw new Error('DeepSeek is not in the current activation: there is no DeepSeek worker home to check');
       const guarded = requireProjectGuards({ harness: values.provider === 'mirror' ? 'mirror' : 'codex', cwd: dir,
         main, workerHome: active.homes[values.provider], env });
       out(JSON.stringify({ dir, provider: values.provider, projectControls: guarded ? 'verified' : 'none declared' }) + '\n');

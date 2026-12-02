@@ -74,20 +74,21 @@ mirror --version
 orbit router provider-home --provider openai --check
 orbit router provider-home --provider openai
 CODEX_HOME="$HOME/.orbit/router/workers/openai" codex login
-orbit router provider-home --provider deepseek --check
-orbit router provider-home --provider deepseek
 ```
 
 The OpenAI worker requires its own subscription login in its dedicated home; do
-not copy the operator's Codex home. Both `openai` and `deepseek` preparation
-install and trust Orbit's user-level Codex hooks (`hooks.json`, refreshed on
-`orbit update` too). DeepSeek preparation also creates the dedicated
-model catalogue, copies no credentials and refuses a conflicting catalogue or the
-operator's Codex home. Custom worker locations go in the settings below, using
-absolute paths. A JSON string does not expand `$HOME` or `~`.
+not copy the operator's Codex home. Its preparation installs and trusts Orbit's
+user-level Codex hooks (`hooks.json`, refreshed on `orbit update` too), copies no
+credentials and refuses the operator's Codex home. Custom worker locations go in
+the settings below, using absolute paths. A JSON string does not expand `$HOME` or `~`.
 
-Supply `TYPESAFE_API_KEY`, and `DEEPSEEK_API_KEY` and `REFLECTION_API_KEY` for the
-providers you opt in ([section 5](#5-preview-resolve-every-blocker-then-activate)), through the
+DeepSeek is retired from Orbit ([ROUTER.md](ROUTER.md#practical-unattended-routing)): it is no
+provider to prepare or opt in. A machine set up for it earlier keeps working without it; to
+clean up, remove `homes.deepseek`, `bounds.deepseek` and the `deepseek-tools` record from the
+settings and activate again, unset `DEEPSEEK_API_KEY`, and delete
+`~/.orbit/router/workers/deepseek` by hand.
+
+Supply `TYPESAFE_API_KEY`, and `REFLECTION_API_KEY` for Reflection if you opt it in ([section 5](#5-preview-resolve-every-blocker-then-activate)), through the
 launch environment. On macOS you can also map the absolute main checkout path to a
 Keychain account in `~/.config/orbit/router-keychains.json`, for example
 `{"/absolute/project": "orbit-router"}`. Store each key as a generic password
@@ -103,7 +104,7 @@ stop does not establish that maximum. A verified free plan that refuses exhauste
 requests may use `provider-free-allowance` with `usd: 0`; requalify if it becomes
 paid. See [provider bounds](ROUTER.md#practical-unattended-routing) for the pinned,
 expiring TypeSafe single-request alternative. The example below uses explicit
-provider allowances for all three providers rather than relying on that default.
+provider allowances for both providers rather than relying on that default.
 
 ## 3. Build the settings and collect compatibility evidence
 
@@ -116,11 +117,9 @@ not authorizations this document grants.
 ```json
 {
   "homes": {
-    "openai": "<absolute dedicated OpenAI home>",
-    "deepseek": "<absolute dedicated DeepSeek home>"
+    "openai": "<absolute dedicated OpenAI home>"
   },
   "bounds": {
-    "deepseek": { "kind": "provider-allowance", "usd": 5, "reference": "<DeepSeek enforced limit evidence>", "expires_at": "<future ISO timestamp>" },
     "reflection": { "kind": "provider-allowance", "usd": 5, "reference": "<Reflection enforced limit evidence>", "expires_at": "<future ISO timestamp>" },
     "typesafe": { "kind": "provider-allowance", "usd": 5, "reference": "<TypeSafe enforced limit evidence>", "expires_at": "<future ISO timestamp>" }
   },
@@ -131,17 +130,14 @@ not authorizations this document grants.
     "managed-children": { "policy": "orbit-best-guess-v1", "result": "pass", "reference": "<Codex managed child evidence>" },
     "runtime-recovery": { "policy": "orbit-best-guess-v1", "result": "pass", "reference": "<verified recovery evidence>" },
     "paid-budget": { "policy": "orbit-best-guess-v1", "result": "pass", "reference": "<reservation and budget evidence>" },
-    "deepseek-tools": { "policy": "orbit-best-guess-v1", "result": "pass", "reference": "<native DeepSeek tools evidence>" },
     "mirror-profile": { "policy": "orbit-best-guess-v1", "result": "pass", "reference": "<native Mirror profile evidence>" }
   }
 }
 ```
 
-This example opts in to DeepSeek and Reflection. Each paid provider is in or out by
-its keys here: leave out `bounds.reflection` to activate without Reflection (then
-`mirror-profile` and Mirror's G1 are not needed), or `homes.deepseek` and
-`bounds.deepseek` to activate without DeepSeek (then `deepseek-tools` is not needed).
-Section 5 says what each choice requires.
+This example opts in to Reflection. Each paid provider is in or out by its keys
+here: leave out `bounds.reflection` to activate without Reflection (then
+`mirror-profile` and Mirror's G1 are not needed). Section 5 says what each choice requires.
 
 Collect evidence for each named surface on the intended clients and permissions;
 exercise request, decision, applied native settings, artifact and independent
@@ -161,7 +157,7 @@ release. It writes evidence under `~/.orbit/router/requalify-*` and replaces bot
 `boundaries` entries in the settings together only after success. Each entry names
 `harness`, `mechanism`, the exact current `build`, `status: "qualified"` and an
 evidence `reference`. Requalification does not activate the adopter project or
-supply the seven policy-specific verification records above.
+supply the six policy-specific verification records above.
 
 If only one CLI changed before activation, add `--harness claude` or `--harness codex`
 to run just that probe. The other CLI keeps its existing evidence.
@@ -169,11 +165,10 @@ to run just that probe. The other CLI keeps its existing evidence.
 ## 4. Record this project's G1 controls and qualifications
 
 For a writable Codex route in a project with `.codex` controls, inspect the actual
-worktree separately in each provider's dedicated worker home. From the adopter checkout run
+worktree in the OpenAI dedicated worker home. From the adopter checkout run
 
 ```sh
 orbit router guard-check --provider openai --dir "$worktree"
-orbit router guard-check --provider deepseek --dir "$worktree"
 ```
 
 Set `worktree` to the checkout the worker will edit. The check queries the native
@@ -258,15 +253,16 @@ or out by the keys your settings name:
 | Provider | Opt in by naming | Opting in requires |
 |---|---|---|
 | Reflection | `bounds.reflection` | `beam-low`, the `mirror` build, G1 for `mirror`, `mirror-profile`, `REFLECTION_API_KEY`, a current bound |
-| DeepSeek | `homes.deepseek` or `bounds.deepseek` | `flash-none`, `flash-low`, `pro-high`, the prepared worker home, `DEEPSEEK_API_KEY`, `deepseek-tools`, a current bound |
 | Google | `homes.google` or `bounds.google` (and optional `homes["google-sub"]` for subscription) | [Adopting Gemini](#adopting-gemini-in-a-project) |
 
 A provider you opt in must be whole: fix each of its listed blockers, or renew a bound
 that would lapse first, rather than inventing a pass. A provider whose keys you leave
 out is not asked for anything: the preview's `record.left_out` names it, the activation
-warns that Reflection or DeepSeek is out, and its profiles are not activated. Selection
+warns that Reflection is out, and its profiles are not activated. Settings that still
+name the retired `homes.deepseek` or `bounds.deepseek` activate everything else and warn
+`deepseek: retired; remove homes.deepseek and bounds.deepseek`. Selection
 then takes the next eligible profile in each tier (small work goes from `beam-low` to
-`flash-low`, then `sol-low`), a pinned `--profile` dispatch of that provider refuses and
+`sol-low`), a pinned `--profile` dispatch of that provider refuses and
 names its keys, and `--provider mirror` runs Mirror's fixed configuration while
 Reflection is out. To opt a provider out later, for example when its allowance lapses,
 remove its keys from the settings file and activate again; restore them with current
@@ -351,7 +347,7 @@ activation it has, without the Gemini profiles. To add it, on each machine that 
 2. **Provide the key.** Export `GEMINI_API_KEY` in the shell that dispatches, or store it in the macOS Keychain
    under the account named for the project's main checkout in `~/.config/orbit/router-keychains.json`
    (service `GEMINI_API_KEY`). Only the `agy` process receives a Keychain value; an exported key is inherited by
-   every child of that shell, as an exported `DEEPSEEK_API_KEY` is. Never set `GOOGLE_GEMINI_BASE_URL` or
+   every child of that shell, as any exported key is. Never set `GOOGLE_GEMINI_BASE_URL` or
    `AGY_ADC_AUTH` for Orbit launches: the preflight refuses both.
 3. **Prepare the worker home.** `orbit router provider-home --provider google --check` previews it;
    `orbit router provider-home --provider google` writes `~/.orbit/router/workers/google/.gemini/antigravity-cli/settings.json`

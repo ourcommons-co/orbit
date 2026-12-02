@@ -164,8 +164,6 @@ export const MODELS = Object.freeze([
   // Codex's frontier model, on Codex's own account like gpt-6.1-sol.
   Object.freeze({ id: 'gpt-6-astra', harness: 'codex', provider: 'openai' }),
   Object.freeze({ id: 'gpt-6.2-astra', harness: 'codex', provider: 'openai' }),
-  Object.freeze({ id: 'deepseek-flash', harness: 'codex', provider: 'deepseek' }),
-  Object.freeze({ id: 'deepseek-v4-pro', harness: 'codex', provider: 'deepseek' }),
   // The open-weight trial's candidate (CH-MVHREO6SD9QN): OpenRouter's slug, served to Codex through the machine's
   // `[model_providers.openrouter]` table; a plan names it with `engine.model_provider: openrouter`.
   Object.freeze({ id: 'reflection/beam-1.0-501b-a23b', harness: 'codex', provider: 'openrouter' }),

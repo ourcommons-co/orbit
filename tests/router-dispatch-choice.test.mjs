@@ -7,7 +7,8 @@ import { fixtureActivation, practicalFixture } from './helpers/practical-router.
 import { routerProject } from './helpers/router-site.mjs';
 import { zshFixture } from './helpers/backlog-zsh-fixture.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
-import { deepseekPreview, geminiResumePlan, geminiResumePreview, recommendation, routingAvailable } from '../ops/router_dispatch_choice.mjs';
+import * as choiceModule from '../ops/router_dispatch_choice.mjs';
+import { geminiResumePlan, geminiResumePreview, recommendation, routingAvailable } from '../ops/router_dispatch_choice.mjs';
 import { activationFile } from '../lib/router/activation.mjs';
 import { appendGateRecord, gateRecord, gateStore } from '../lib/router/gates.mjs';
 import { POLICY_VERSION, PROFILES } from '../lib/router/profiles.mjs';
@@ -30,7 +31,7 @@ function setup(t, overrides = {}) {
 test('chooser recommendation reads the real task and policy without launching or reserving paid work', t => {
   const f = setup(t), budget = join(f.env.HOME, '.orbit/router/paid-usage.json');
   const before = existsSync(budget) ? readFileSync(budget, 'utf8') : null;
-  assert.match(recommendation(f.root, ID, { env: f.env }), /(?:gpt-|claude-|deepseek|Beam).+ · (?:none|low|medium|high)/);
+  assert.match(recommendation(f.root, ID, { env: f.env }), /(?:gpt-|claude-|Beam).+ · (?:none|low|medium|high)/);
   assert.equal(existsSync(budget) ? readFileSync(budget, 'utf8') : null, before);
   assert.equal(existsSync(join(f.root, '.orbit/dispatch')), false);
   assert.equal(existsSync(join(f.root, '.orbit/router/ledger-request.json')), false);
@@ -138,28 +139,26 @@ _task_pick
 });
 
 
-test('DeepSeek preview names the default profile, isolation, requirements and alternate profile command', () => {
-  const preview = deepseekPreview();
-  assert.match(preview, /pro-high: deepseek-v4-pro · high/);
-  assert.match(preview, /dedicated DeepSeek worker home/);
-  assert.match(preview, /DEEPSEEK_API_KEY.*provider-enforced allowance/);
-  assert.match(preview, /activation, build, gates and paid-budget checks/);
-  assert.match(preview, /--provider codex --profile flash-low/);
+// BF-MX3WI4TYVTEF: DeepSeek is retired, so the chooser offers no DeepSeek row and has no DeepSeek preview mode.
+test('the chooser has no DeepSeek preview', () => {
+  assert.equal(Object.hasOwn(choiceModule, 'deepseekPreview'), false);
+  assert.doesNotMatch(readFileSync(new URL('../ops/router_dispatch_choice.mjs', import.meta.url), 'utf8'), /deepseek/i);
 });
 
-test('DeepSeek chooser dispatches the pinned default through the headless path', { skip: NO_ZSH }, t => {
+test('the chooser offers no DeepSeek row', { skip: NO_ZSH }, t => {
   const f = zshFixture(t);
   const r = f.run(`
 _task_select() { print 'T-FIXTURE00001\\tFixture'; }
 _backlog_guard() { print 'dispatch\\t\\t'; }
 node() { if [[ $1 == *router_dispatch_choice.mjs ]]; then print 'unavailable'; else command node "$@"; fi; }
 _task_headless() { print -r -- "headless:$1:$2:$3:$4:$5:$6"; }
-ops_fzf() { local choices=$(cat); print -r -- "$choices" >&2; print 'deepseek\\tDeepSeek (via Codex), headless'; }
+ops_fzf() { local choices=$(cat); print -r -- "$choices" >&2; }
 _task_pick
 `);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stderr, /DeepSeek \(via Codex\), headless/);
-  assert.match(r.stdout, /headless:T-FIXTURE00001:codex::::pro-high$/m);
+  assert.match(r.stderr, /Gemini \(via Antigravity\), headless/);
+  assert.doesNotMatch(r.stderr, /DeepSeek/);
+  assert.doesNotMatch(r.stdout, /headless:/, 'nothing chosen, nothing dispatched');
 });
 
 test('the chooser offers Gemini with its readiness', t => {

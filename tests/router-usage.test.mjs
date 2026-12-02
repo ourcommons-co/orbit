@@ -1,137 +1,98 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { deepseekCredit, routerUsage } from '../ops/router-usage.mjs';
+import * as usageModule from '../ops/router-usage.mjs';
+import { routerUsage } from '../ops/router-usage.mjs';
 import { budgetFile, reservePaid, settlePaid } from '../lib/router/budget.mjs';
-import { atLimit, headroomSnapshot, judge, renderPane } from '../ops/tokens.mjs';
+import { headroomSnapshot, judge, renderPane } from '../ops/tokens.mjs';
 import { renderHome } from '../ops/for_you.mjs';
+import { main as routerCommand } from '../ops/router.mjs';
 
 const now = Date.UTC(2026, 10, 9, 12);
+// The operator's DeepSeek key is still in the environment: since DeepSeek's retirement (BF-MX3WI4TYVTEF) nothing reads it.
 function fixture(t) {
   const HOME = mkdtempSync(join(tmpdir(), 'router-usage-'));
   t.after(() => rmSync(HOME, { recursive: true, force: true }));
   return { HOME, DEEPSEEK_API_KEY: 'fixture-private-key' };
 }
-const reply = (available = true, balance = '9.98') => ({ ok: true, json: async () => ({ is_available: available,
-  balance_infos: [{ currency: 'USD', total_balance: balance }], secret: 'must-not-persist' }) });
+const bound = (usd = 30) => ({ kind: 'provider-allowance', usd, reference: 'fixture', expires_at: new Date(now + 86400000).toISOString() });
 
-test('balance reads are bounded, secret-free, currency-labelled and shared by concurrent panes', async t => {
-  const env = fixture(t); let calls = 0, resolve;
-  const fetcher = async (url, options) => {
-    calls++; assert.equal(url, 'https://api.deepseek.com/user/balance');
-    assert.equal(options.headers.Authorization, 'Bearer fixture-private-key');
-    assert.equal(options.redirect, 'error'); assert.ok(options.signal);
-    await new Promise(r => { resolve = r; }); return reply();
-  };
-  const first = deepseekCredit({ env, now, fetcher });
-  assert.match((await deepseekCredit({ env, now, fetcher })).summary, /unknown/);
-  resolve(); const good = await first;
-  assert.equal(good.summary, 'USD 9.98 credit remaining');
-  assert.deepEqual(good.windows, [], 'remaining balance has no invented percentage denominator');
-  assert.equal((await deepseekCredit({ env, now: now + 1000, fetcher })).summary, good.summary);
-  assert.equal(calls, 1);
-  const saved = readFileSync(join(env.HOME, '.cache/orbit/deepseek-credit.json'), 'utf8');
-  assert.doesNotMatch(saved, /fixture-private-key|must-not-persist|Authorization/);
-});
-
-test('failed refresh retains explicitly stale credit, throttles failures, and never leaks an old account balance', async t => {
-  const env = fixture(t); let failures = 0;
-  await deepseekCredit({ env, now, fetcher: async () => reply(false, '0') });
-  const failed = async () => { failures++; throw new Error('secret in remote error'); };
-  const result = await deepseekCredit({ env, now: now + 900000, fetcher: failed });
-  assert.match(result.summary, /USD 0.00.*stale/); assert.deepEqual(result.windows, []);
-  await deepseekCredit({ env, now: now + 900001, fetcher: failed }); assert.equal(failures, 1);
-  const changed = await deepseekCredit({ env: { ...env, DEEPSEEK_API_KEY: 'another-key' }, now: now + 900002, fetcher: failed });
-  assert.match(changed.summary, /unknown/); assert.doesNotMatch(changed.summary, /0.00|secret/);
-});
-
-test('disabled fetch, missing credentials and malformed balances do not fabricate readings', async t => {
-  const env = fixture(t); let calls = 0;
-  const fetcher = async () => { calls++; return reply(true, ''); };
-  await deepseekCredit({ env, now, minutes: 0, fetcher });
-  await deepseekCredit({ env: { HOME: env.HOME }, now, fetcher }); assert.equal(calls, 0);
-  assert.match((await deepseekCredit({ env, now, fetcher })).summary, /unknown/);
-  assert.equal(calls, 1);
-});
-
-test('provider refusal is a stop; account credit never becomes a local spend percentage', async t => {
+test('TOKENS has no DeepSeek or Beam row and reads no provider balance', async t => {
   const env = fixture(t);
-  const p = { name: 'deepseek', ...await deepseekCredit({ env, now, fetcher: async () => reply(false, '0') }) };
-  assert.equal(judge([p]).level, 'stop');
+  assert.equal(Object.hasOwn(usageModule, 'deepseekCredit'), false);
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (...args) => { calls.push(args); throw new Error('no request expected'); };
+  t.after(() => { globalThis.fetch = realFetch; });
+  assert.deepEqual(await routerUsage({ env, now }), [], 'an empty ledger is no row at all');
+  reservePaid({ id: 'beam-run', project: '/fixture', provider: 'reflection', bound: bound(), env, now });
+  const providers = await routerUsage({ env, now });
+  assert.deepEqual(providers.map(p => p.name), ['router'], 'Beam\'s dollars are in the paid budget, with no row of its own');
+  assert.deepEqual(calls, [], 'no request leaves the machine');
+  assert.equal(existsSync(join(env.HOME, '.cache/orbit/deepseek-credit.json')), false);
+  const pane = renderPane({ providers }, { width: 160, now });
+  assert.doesNotMatch(pane, /DeepSeek|Beam/);
 });
 
 test('router usage separates settled dollars, unknown exposure and local-day preference from the total ceiling', async t => {
   const env = fixture(t), yesterday = now - 86400000;
-  const bound = { kind: 'provider-allowance', usd: 30, reference: 'fixture', expires_at: new Date(now + 86400000).toISOString() };
-  reservePaid({ id: 'pending', project: '/fixture', provider: 'reflection', bound, env, now: yesterday });
-  reservePaid({ id: 'settled', project: '/fixture', provider: 'typesafe', bound: { ...bound, usd: 1 }, env, now });
+  reservePaid({ id: 'pending', project: '/fixture', provider: 'reflection', bound: bound(), env, now: yesterday });
+  reservePaid({ id: 'settled', project: '/fixture', provider: 'typesafe', bound: bound(1), env, now });
   settlePaid('settled', 0.003, { env, now });
   const before = readFileSync(budgetFile(env), 'utf8');
-  const providers = await routerUsage({ env, now, minutes: 0 });
-  assert.match(providers.find(p => p.name === 'beam').summary, /\$30.00 reserved · 1 usage unknown/);
+  const providers = await routerUsage({ env, now });
   const budget = providers.find(p => p.name === 'router');
   assert.equal(budget.windows[0].used, 30.003, 'yesterday unresolved exposure remains charged today');
   assert.equal(budget.windows[0].pct, 120); assert.equal(budget.windows[1].pct, 40);
   assert.equal(judge([budget]).level, 'warn', 'the day target is a preference, not a stop');
   const data = { providers }, rendered = renderPane(data, { width: 160, now });
-  assert.match(rendered, /DeepSeek/); assert.match(rendered, /Beam/);
+  assert.match(rendered, /Router paid budget/);
   assert.equal(budget.summary, undefined, 'the router\'s bars say its spend; no second line repeats it');
   assert.match(budget.windows[1].spend, /^\$30.003 of \$75.00 · 1 usage unknown$/);
   const snapshot = headroomSnapshot(data, now);
-  assert.match(snapshot.providers.find(p => p.name === 'beam').summary, /usage unknown/);
   assert.equal(snapshot.providers.find(p => p.name === 'router').windows[0].spend, '$30.003 of $25.00');
   assert.equal(readFileSync(budgetFile(env), 'utf8'), before, 'view never settles or modifies usage');
 });
 
-test('missing and corrupt ledgers remain explicitly unknown rather than a zero-use claim', async t => {
+test('missing and corrupt ledgers draw no paid-budget row rather than a zero-use claim', async t => {
   const env = fixture(t);
-  const empty = await routerUsage({ env, now, minutes: 0 });
-  assert.match(empty.find(p => p.name === 'beam').summary, /no local router usage recorded/);
-  assert.ok(!empty.some(p => p.name === 'router'));
+  assert.deepEqual(await routerUsage({ env, now }), []);
   mkdirSync(dirname(budgetFile(env)), { recursive: true }); writeFileSync(budgetFile(env), '{');
-  const broken = await routerUsage({ env, now, minutes: 0 });
-  assert.match(broken.find(p => p.name === 'beam').summary, /unavailable.*unreadable/);
-  const stated = await routerUsage({ env, now, minutes: 0, accounts: { reflection: { tokens: 1000 } } });
-  assert.deepEqual(stated.find(p => p.name === 'beam').windows, [], 'an unreadable ledger draws no zero-use bar');
+  assert.deepEqual(await routerUsage({ env, now }), []);
 });
 
-test('a stated DeepSeek budget turns a fresh USD balance into a bar; a stale or unstated one stays words', async t => {
-  const env = fixture(t), accounts = { deepseek: { budget_usd: 20 } };
-  const [p] = await routerUsage({ env, now, minutes: 15, accounts, fetcher: async () => reply(true, '9.98') });
-  assert.equal(p.summary, undefined);
-  assert.deepEqual(p.windows, [{ label: 'cr', used: 10.02, limit: 20, pct: 50, spend: '$9.98 left of $20.00', warn_only: true }]);
-  assert.equal(p.balances, undefined, 'the cache\'s balances stay out of the snapshot');
-  const [stale] = await routerUsage({ env, now: now + 3600000, minutes: 15, accounts, fetcher: async () => { throw new Error('down'); } });
-  assert.match(stale.summary, /stale/); assert.deepEqual(stale.windows, []);
-  const [plain] = await routerUsage({ env, now, minutes: 15, fetcher: async () => reply(true, '9.98') });
-  assert.deepEqual(plain.windows, []);
-});
-
-test('Beam counts today\'s settled receipt tokens from 00:00 UTC against a stated daily allowance', async t => {
+// AC2 and AC4(e): a reservation DeepSeek left in the ledger is still counted, shown and settled.
+test('a legacy DeepSeek reservation still counts in the paid budget and is shown and settled by orbit router usage', async t => {
   const env = fixture(t);
-  const bound = { kind: 'provider-free-allowance', usd: 0, reference: 'fixture', expires_at: new Date(now + 86400000).toISOString() };
-  for (const [id, at, tokens] of [['old', Date.UTC(2026, 10, 8, 23), 900], ['new', Date.UTC(2026, 10, 9, 1), 300]]) {
-    reservePaid({ id, project: '/fixture', provider: 'reflection', bound, env, now: at });
-    settlePaid(id, 0, { env, now: at, tokens: { input: 100, cache_creation: 0, cache_read: tokens - 150, output: 50 } });
-  }
-  const beam = (await routerUsage({ env, now, minutes: 0, accounts: { reflection: { tokens: 1000 } } })).find(p => p.name === 'beam');
-  assert.deepEqual(beam.windows, [{ label: 'day', used: 300, limit: 1000, pct: 30, spend: '300 of 1.0K tokens',
-    resets_at: Date.UTC(2026, 10, 10), warn_only: true }]);
-  assert.match((await routerUsage({ env, now, minutes: 0 })).find(p => p.name === 'beam').summary, /^300 tokens today · \$0.00 settled/);
+  reservePaid({ id: 'legacy', project: '/fixture', provider: 'deepseek', profile: 'flash-low', bound: bound(9.98), env, now });
+  const [budget] = await routerUsage({ env, now });
+  assert.equal(budget.name, 'router');
+  assert.equal(budget.windows[0].used, 9.98);
+  assert.match(budget.windows[1].spend, /1 usage unknown/);
+  let out = '', err = '';
+  const io = { env: { HOME: env.HOME }, now, cwd: env.HOME, out: s => { out += s; }, err: s => { err += s; } };
+  assert.equal(routerCommand(['usage', 'show'], io), 0, err);
+  const shown = JSON.parse(out);
+  assert.equal(shown.reservations.legacy.provider, 'deepseek');
+  assert.equal(shown.reservations.legacy.state, 'reserved');
+  out = '';
+  assert.equal(routerCommand(['usage', 'settle', '--id', 'legacy', '--usd', '0.42', '--reference', 'provider invoice'], io), 0, err);
+  assert.equal(JSON.parse(out).status, 'settled');
+  const [after] = await routerUsage({ env, now });
+  assert.equal(after.windows[0].used, 0.42);
+  assert.doesNotMatch(after.windows[1].spend, /unknown/);
 });
 
-test('HOME draws one row per router provider: bars with the at-limit text, no repeated summary row', async t => {
+test('HOME draws the Router paid budget in its paid group: bars with the at-limit text, no repeated summary row', async t => {
   const env = fixture(t);
-  reservePaid({ id: 'r', project: '/fixture', provider: 'deepseek', env, now,
-    bound: { kind: 'provider-allowance', usd: 20, reference: 'fixture', expires_at: new Date(now + 86400000).toISOString() } });
-  const providers = await routerUsage({ env, now, minutes: 15, accounts: { deepseek: { budget_usd: 20 } },
-    fetcher: async () => reply(true, '15.00') });
+  reservePaid({ id: 'r', project: '/fixture', provider: 'reflection', env, now, bound: bound(20) });
+  const providers = (await routerUsage({ env, now })).map(p => ({ ...p, at_limit: { outcome: 'falls-back', text: 'then subscriptions' } }));
   const text = renderHome({ capturedAt: now }, { tokensHeadroom: headroomSnapshot({ providers }, now) }, { now, width: 140, height: 200 })
     .replace(/\x1b\[[0-9;]*m/g, '');
   const limits = text.slice(text.indexOf('LIMITS'));
-  assert.match(limits, /deepseek\s+cr\s+█+░+\s+25% · \$15.00 left of \$20.00.*then subscriptions/);
-  assert.match(limits, /beam\s+no local router usage recorded/);
+  assert.match(limits, /\n  paid\n  ● router +day +█+░* +80%  \$20.00 of \$25.00 · then subscriptions\n +total +█+░+ +27%  \$20.00 of \$75.00 · 1 usage unknown/);
+  assert.doesNotMatch(limits, /deepseek|beam/i);
   assert.equal((limits.match(/^\s+. router\s/gm) ?? []).length, 1, 'the router has one row, its bars');
 });

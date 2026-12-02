@@ -14,12 +14,16 @@ test('only the opted-in project and requested provider use the macOS account', t
     calls.push({ command, args, opts });
     return { status: 0, stdout: 'fixture-key\n' };
   } };
-  assert.equal(providerKey('deepseek', options), null);
+  assert.equal(providerKey('reflection', options), null);
   writeFileSync(join(home, '.config/orbit/router-keychains.json'), JSON.stringify({ [main]: 'test-account' }));
-  assert.equal(providerKey('deepseek', { ...options, main: home }), null);
-  assert.equal(providerKey('deepseek', { ...options, platform: 'linux' }), null);
+  assert.equal(providerKey('reflection', { ...options, main: home }), null);
+  assert.equal(providerKey('reflection', { ...options, platform: 'linux' }), null);
   assert.equal(providerKey('openai', options), null);
-  assert.equal(providerKey('deepseek', { ...options, env: { ...env, DEEPSEEK_API_KEY: 'explicit' } }), 'explicit');
+  assert.equal(providerKey('reflection', { ...options, env: { ...env, REFLECTION_API_KEY: 'explicit' } }), 'explicit');
+  // DeepSeek is retired (BF-MX3WI4TYVTEF): a DEEPSEEK_API_KEY left in the environment or the Keychain is never read.
+  assert.equal(providerService('deepseek'), null);
+  assert.equal(providerKey('deepseek', { ...options, env: { ...env, DEEPSEEK_API_KEY: 'left-over' } }), null);
+  assert.equal(providerKey('deepseek', options), null);
   assert.equal(calls.length, 0);
   assert.equal(providerKey('reflection', { ...options, presenceOnly: true }), true);
   assert.deepEqual(calls[0].args, ['find-generic-password', '-a', 'test-account', '-s', 'REFLECTION_API_KEY']);
@@ -28,7 +32,9 @@ test('only the opted-in project and requested provider use the macOS account', t
   assert.equal(calls[1].command, '/usr/bin/security');
   assert.equal(calls[1].args.at(-1), '-w');
   assert.deepEqual(env, { HOME: home });
-  assert.equal(providerKey('deepseek', { ...options, run: () => ({ status: 1 }) }), null);
+  assert.equal(providerKey('reflection', { ...options, run: () => ({ status: 1 }) }), null);
+  assert.deepEqual(providerEnv('deepseek', env, options), env, 'no DeepSeek key is fetched for a child');
+  assert.equal(calls.length, 2, 'the Keychain was asked for Reflection and TypeSafe only');
 });
 
 // NF-MWWRKC0OCHUR: a project adopts Gemini by exporting GEMINI_API_KEY or by mapping its main checkout to a Keychain
@@ -62,9 +68,9 @@ test('google provider key resolves GEMINI_API_KEY per project', t => {
   assert.equal(providerKey('google', options), 'keychain-gemini');
   // Only the launch for google receives the value: another provider's launch environment gains no Gemini key.
   assert.deepEqual(providerEnv('google', env, options), { ...env, GEMINI_API_KEY: 'keychain-gemini' });
-  const forDeepseek = providerEnv('deepseek', env, { ...options, run: (c, args) => ({ status: 0, stdout: `${args[4]}-value\n` }) });
-  assert.deepEqual(forDeepseek, { ...env, DEEPSEEK_API_KEY: 'DEEPSEEK_API_KEY-value' });
-  assert.equal(Object.hasOwn(forDeepseek, 'GEMINI_API_KEY'), false);
+  const forReflection = providerEnv('reflection', env, { ...options, run: (c, args) => ({ status: 0, stdout: `${args[4]}-value\n` }) });
+  assert.deepEqual(forReflection, { ...env, REFLECTION_API_KEY: 'REFLECTION_API_KEY-value' });
+  assert.equal(Object.hasOwn(forReflection, 'GEMINI_API_KEY'), false);
   assert.deepEqual(env, { HOME: home }, 'the caller environment is never mutated');
   assert.equal(providerKey('google', { ...options, run: () => ({ status: 1 }) }), null, 'a missing Keychain item is no key');
 });

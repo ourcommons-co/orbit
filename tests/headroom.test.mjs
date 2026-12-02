@@ -330,7 +330,7 @@ test('model steering: highest window, thresholds, unknown and reset readings', (
 
 test('EN-MVHRENGU7JFE: meteredCaveat names the harness whose model rows name a provider, and nothing for one that selects none', () => {
   assert.equal(meteredCaveat('claude'), null);
-  assert.match(meteredCaveat('codex'), /^Codex windows are the account's plan limits; a plan naming engine\.model_provider \(openai, deepseek, openrouter\) draws on that provider's account, which they do not cover/);
+  assert.match(meteredCaveat('codex'), /^Codex windows are the account's plan limits; a plan naming engine\.model_provider \(openai, openrouter\) draws on that provider's account, which they do not cover/);
   assert.equal(meteredCaveat(null), null);
   assert.throws(() => meteredCaveat('other'), TypeError);
 });

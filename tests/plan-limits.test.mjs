@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fetchPlanLimits, planCacheFile, readCredentials } from '../ops/plan-limits.mjs';
+import { fetchPlanLimits, parseAgyUsage, planCacheFile, readCredentials, readPlanCache } from '../ops/plan-limits.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { PROXY_PASSWORD, PROXY_USER, basic, proxyWorld, runNode } from './helpers/fake-proxy.mjs';
 
@@ -78,6 +78,62 @@ for (const provider of ['claude', 'codex']) {
     });
   }
 }
+
+// BF-MX3WI4TYVTEF AC6: the reader no longer drops a failing attempt. Beside the last good reading stand the newest
+// attempt's time and error; with no good reading left, the attempt alone; a body or credential never.
+test('the cache reader exposes the last attempt\'s error and time beside the last good reading', async t => {
+  const w = world(t);
+  put(w.file('claude'), previous);
+  await fetchPlanLimits({ ...w.options, fetch: async () => ({ ok: false, status: 401, json: async () => ({}) }) });
+  assert.deepEqual(readPlanCache(w.file('claude')), { at: previous.at, windows: previous.windows, credits: null,
+    rate_limit_reached_type: null, spend_control_reached: null, attempted_at: AT, error: 'login refused' });
+  // A success clears the error.
+  await fetchPlanLimits({ ...w.options, now: AT + 16 * 60_000, fetch: async () => ({ ok: true, json: async () => response('claude') }) });
+  assert.deepEqual(['at', 'attempted_at', 'error'].map(k => readPlanCache(w.file('claude'))[k]), [AT + 16 * 60_000, AT + 16 * 60_000, null]);
+  // No good reading ever: the attempt alone, with no windows to draw.
+  const fresh = world(t);
+  await fetchPlanLimits({ ...fresh.options, fetch: async () => ({ ok: false, status: 403, json: async () => ({}) }) });
+  assert.deepEqual(readPlanCache(fresh.file('codex')), { at: null, windows: [], credits: null, rate_limit_reached_type: null,
+    spend_control_reached: null, attempted_at: AT, error: 'login refused' });
+  // An error the fetch never writes (a body, a token) is not passed on.
+  put(w.file('codex'), { ...previous, attempted_at: AT, error: `Bearer ${TOKEN}` });
+  assert.equal(readPlanCache(w.file('codex')).error, null);
+  assert.equal(readPlanCache(join(w.cache, 'absent.json')), null);
+});
+
+// The cause found for the refused read on a signed-in machine (BF-MX3WI4TYVTEF): the stored access token had lapsed.
+// Orbit never refreshes it; it now says so without sending a token it knows the endpoint refuses.
+test('claude: a login past its expiresAt is recorded as expired and never sent', async t => {
+  const w = world(t);
+  put(w.file('claude'), previous);
+  put(w.file('codex'), { ...previous, at: AT });
+  let calls = 0;
+  await fetchPlanLimits({ ...w.options, credentialReader: async () => ({ token: TOKEN, expires_at: AT - 1 }), fetch: async () => { calls++; return { ok: true, json: async () => response('claude') }; } });
+  assert.equal(calls, 0);
+  const c = readPlanCache(w.file('claude'));
+  assert.deepEqual([c.error, c.at, c.windows], ['login expired', previous.at, previous.windows]);
+  put(w.file('codex'), { ...previous, at: AT + 16 * 60_000 });
+  await fetchPlanLimits({ ...w.options, now: AT + 16 * 60_000, credentialReader: async () => ({ token: TOKEN, expires_at: AT + HOUR }), fetch: async () => { calls++; return { ok: true, json: async () => response('claude') }; } });
+  assert.equal(calls, 1, 'an unexpired login is sent');
+  const env = { HOME: w.home, CLAUDE_CONFIG_DIR: join(w.home, 'claude') };
+  put(join(env.CLAUDE_CONFIG_DIR, '.credentials.json'), { claudeAiOauth: { accessToken: TOKEN, expiresAt: AT + HOUR } });
+  assert.deepEqual(await readCredentials('claude', { env, platform: 'linux' }), { token: TOKEN, expires_at: AT + HOUR });
+});
+const HOUR = 3600_000;
+
+// BF-MX3WI4TYVTEF AC1: the parser behind TOKENS' Antigravity row (driven end to end in tests/ops-tokens.test.mjs).
+test('agy /usage: used is 100 less remaining, Five Hour is 5h and Weekly 7d, the epoch is no reset, and any other line is refused', () => {
+  const report = 'Gemini Models\tWeekly Limit Remaining\t67%\t2026-12-06T05:17:10Z\nGemini Models\tFive Hour Limit Remaining\t95%\t2026-12-01T02:17:10Z\n'
+    + 'Claude and GPT models\tWeekly Limit Remaining\t100%\t1970-01-01T00:00:00Z\n';
+  assert.deepEqual(parseAgyUsage(report), [
+    { name: 'Gemini Models', windows: [{ label: '5h', pct: 5, resets_at: Date.parse('2026-12-01T02:17:10Z') }, { label: '7d', pct: 33, resets_at: Date.parse('2026-12-06T05:17:10Z') }] },
+    { name: 'Claude and GPT models', windows: [{ label: '7d', pct: 0, resets_at: null }] }]);
+  for (const bad of ['', 'Gemini Models\tWeekly Limit Remaining\t67 %\t2026-12-06T05:17:10Z', 'Gemini Models\tMonthly Limit Remaining\t50%\t2026-12-06T05:17:10Z',
+    'Gemini Models\tWeekly Limit Remaining\t101%\t2026-12-06T05:17:10Z', 'Gemini Models\tWeekly Limit Remaining\t67%\tsoon',
+    'Claude and GPT models\tWeekly Limit Remaining\t100%\t1970-01-01T00:00:00Z', `${report}Usage: unknown command`]) {
+    assert.throws(() => parseAgyUsage(bad), /usage report/, JSON.stringify(bad));
+  }
+});
 
 test('disabled fetching reads no credentials and writes nothing; custom interval controls retries', async t => {
   const w = world(t); let calls = 0;

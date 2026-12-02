@@ -900,7 +900,7 @@ const COMMANDS = {
           if (!routed.decision.choice) throw refuse(`engine routing held: ${routed.decision.reasons.map(r => r.detail).join('; ')}`);
           const choice = routed.decision.choice;
           plan.engine = { ...engine, model: choice.model, reasoning_effort: choice.effort,
-            ...(['codex', 'mirror'].includes(choice.harness) && ['deepseek', 'reflection'].includes(choice.provider) ? { model_provider: choice.provider } : {}) };
+            ...(['codex', 'mirror'].includes(choice.harness) && choice.provider === 'reflection' ? { model_provider: choice.provider } : {}) };
           run.router_engine = routed.decision;
         }
       }

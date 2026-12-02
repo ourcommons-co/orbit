@@ -85,22 +85,6 @@ routes:
     max_context: null
     tools: []
   - harness: codex
-    model: deepseek-flash
-    efforts: [none, low, high, max]
-    hooks: false
-    metering: metered-dollars
-    resume: false
-    max_context: 1048576
-    tools: []
-  - harness: codex
-    model: deepseek-v4-pro
-    efforts: [none, low, high, max]
-    hooks: false
-    metering: metered-dollars
-    resume: false
-    max_context: 1048576
-    tools: []
-  - harness: codex
     model: reflection/beam-1.0-501b-a23b
     efforts: *codex-efforts
     hooks: false

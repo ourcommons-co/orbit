@@ -63,7 +63,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { childCaps } from '../lib/launch-caps.mjs';
 import { spawnFrozen } from '../lib/run-update-freeze.mjs';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeAtomic } from '../plugin/lib/state.mjs';
@@ -80,7 +80,7 @@ import { HARNESSES } from '../chain/harnesses.mjs';
 import { restoreTrust, trustSnapshot } from '../lib/codex-trust.mjs';
 import { antigravityLaunch, claudeLaunch, codexLaunch, mirrorLaunch, observedClaude, observedCodex, observedMirror } from '../lib/router/launch.mjs';
 import { readActivation, activationGates, profileReadiness, activatesHarness, activatesProvider, OPTIONAL_PROVIDERS } from '../lib/router/activation.mjs';
-import { POLICY_VERSION, profileById, profileConfig } from '../lib/router/profiles.mjs';
+import { DEEPSEEK_RETIRED, POLICY_VERSION, RETIRED_PROFILES, profileById, profileConfig } from '../lib/router/profiles.mjs';
 import { admitPaidLaunch } from '../lib/router/unattended.mjs';
 import { budgetSummary, settlePaid } from '../lib/router/budget.mjs';
 import { sessionObservation } from '../lib/router/session-observation.mjs';
@@ -275,37 +275,29 @@ export const GEMINI_PROFILES = Object.freeze([
   'hydrogen-sub-low', 'hydrogen-sub-xhigh', 'carbon-sub-medium', 'carbon-sub-high', 'neon-sub-high', 'neon-sub-xhigh',
 ]);
 
-// The pinned paid profiles, per harness: DeepSeek through Codex, Gemini through Antigravity. Each names what its
-// refusals say, so a missing piece names its own setup command and never falls back to another provider.
+// The pinned profiles, per harness: Gemini through Antigravity. Each names what its refusals say, so a missing piece
+// names its own setup command and never falls back to another provider. DeepSeek through Codex was the other until its
+// retirement (BF-MX3WI4TYVTEF): its profile ids now refuse with DEEPSEEK_RETIRED.
 const PINNED = Object.freeze({
-  codex: Object.freeze({ label: 'DeepSeek', provider: 'deepseek', profiles: Object.freeze(['flash-low', 'pro-high']),
-    renew: 'run orbit router requalify --settings <file>',
-    notReady: 'prepare the home with orbit router provider-home --provider deepseek, export DEEPSEEK_API_KEY when missing' }),
   antigravity: Object.freeze({ label: 'Gemini', provider: 'google', profiles: GEMINI_PROFILES,
     renew: 'run orbit router activate --policy orbit-best-guess-v1 --settings <file>',
     notReady: 'prepare the home with orbit router provider-home --provider google (or google-sub), export GEMINI_API_KEY (or store it in Keychain via ~/.config/orbit/router-keychains.json) or sign in to google-sub when missing' }),
 });
 
-/** Why the dedicated worker home is not one, or null: never the operator's own Codex or OpenAI home (DeepSeek), never HOME or its ~/.gemini (Gemini). */
-function pinnedHomeProblem(provider, activation, env, providerId = PINNED[provider]?.provider) {
-  if (provider === 'antigravity') {
-    const problem = workerHomeProblem(activation.homes?.[providerId], env.HOME);
-    return problem && `Gemini needs its dedicated worker home: ${problem}`;
-  }
-  const worker = realpathSync(activation.homes.deepseek);
-  const operatorHome = join(env.HOME, '.codex');
-  return worker === resolve(operatorHome) || existsSync(operatorHome) && worker === realpathSync(operatorHome)
-    || activation.homes.openai && existsSync(activation.homes.openai) && worker === realpathSync(activation.homes.openai)
-    ? 'DeepSeek needs its dedicated worker home, separate from the operator and OpenAI homes; run orbit router provider-home --provider deepseek then ' + PINNED.codex.renew : null;
+/** Why the dedicated worker home is not one, or null: never HOME or its ~/.gemini (Gemini). */
+function pinnedHomeProblem(activation, env, providerId) {
+  const problem = workerHomeProblem(activation.homes?.[providerId], env.HOME);
+  return problem && `Gemini needs its dedicated worker home: ${problem}`;
 }
 
 /** Explicit selection uses the routed adapter and live gates, but never selection or fallback. Also used before cutting a worktree. */
 export function pinnedProfileReady({ dir, provider, profile, env = process.env, now = Date.now() }) {
   const pin = PINNED[provider];
+  if (RETIRED_PROFILES.includes(profile)) throw new Error(DEEPSEEK_RETIRED);
   if (provider === 'antigravity' && !pin.profiles.includes(profile))
     throw new Error(`--profile with --provider antigravity requires ${GEMINI_PROFILES.join(', ')}`);
   if (!pin || !pin.profiles.includes(profile))
-    throw new Error('--profile requires --provider codex and flash-low or pro-high');
+    throw new Error(`--profile requires --provider antigravity and a Gemini profile (${GEMINI_PROFILES.join(', ')})`);
   const { label, renew } = pin;
   const p = profileById(profile), providerId = p?.provider ?? pin.provider;
   const context = launchContext(dir);
@@ -326,7 +318,7 @@ export function pinnedProfileReady({ dir, provider, profile, env = process.env, 
   const choice = profileConfig(p);
   const missing = profileReadiness(p, { ...activation, project: context.main, env });
   if (missing.length) throw new Error(`${label} not ready: ${missing.join('; ')}; ${pin.notReady}, then ${renew}`);
-  const home = pinnedHomeProblem(provider, activation, env, providerId);
+  const home = pinnedHomeProblem(activation, env, providerId);
   if (home) throw new Error(home);
   if (p.paid) {
     const bound = activation.bounds?.[providerId];

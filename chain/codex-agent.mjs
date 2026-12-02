@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Detached unit monitor: owns the exec process group, publishes its real thread ID,
 // enforces a wall time cap, and retains the final turn's usage after the agent logs unit-end.
-import { providerEnv } from '../lib/router/provider-key.mjs';
 import { releaseStartup } from '../lib/activation-entry.mjs';
 import { spawnFrozen as spawn } from '../lib/run-update-freeze.mjs';
 import { appendFileSync, existsSync, readFileSync, renameSync } from 'node:fs';
@@ -52,8 +51,7 @@ args.push(...childCaps('codex', launchContext(process.cwd()).config, { routed: B
 args.push(readFileSync(brief, 'utf8'));
 // A writable sandbox makes Codex persist trust for this directory in the operator's config: undo it on exit.
 const trust = study.length ? null : trustSnapshot(process.cwd(), { env });
-const workerEnv = routed && modelProvider === 'deepseek' ? providerEnv(modelProvider, env, { dir: process.cwd() }) : env;
-child = spawn('codex', args, { env: workerEnv, detached: true, stdio: ['ignore', 'pipe', 'inherit'] });
+child = spawn('codex', args, { env, detached: true, stdio: ['ignore', 'pipe', 'inherit'] });
 const startup = setTimeout(() => { failure = 'no thread.started within 30 seconds'; terminate(); }, 30_000);
 const deadline = setTimeout(() => {
   failure = `agent time limit of ${minutes} minutes reached`;

@@ -449,7 +449,7 @@ test('headless YOLO dispatch selects and records a bounded small Codex profile',
 if (process.argv.includes('--version')) { console.log('fixture'); process.exit(0); }
 const args = process.argv.slice(2), model = args[args.indexOf('-m')+1];
 require('fs').writeFileSync(${JSON.stringify(join(home, 'argv.json'))}, JSON.stringify(args));
-console.log(JSON.stringify({type:'turn_context',payload:{model,effort:'low',model_provider:model.startsWith('deepseek')?'deepseek':'openai'}}));
+console.log(JSON.stringify({type:'turn_context',payload:{model,effort:'low',model_provider:'openai'}}));
 `, { mode: 0o755 });
   f.git('-C', f.main, 'add', '-A');
   f.git('-C', f.main, 'commit', '-qm', 'small task');
@@ -467,7 +467,7 @@ console.log(JSON.stringify({type:'turn_context',payload:{model,effort:'low',mode
     assert.equal(run.route?.sandbox, 'workspace-write', JSON.stringify(row));
     assert.equal(args.includes('--dangerously-bypass-approvals-and-sandbox'), false);
     assert.equal(row.policy.classification, 'small');
-    assert.ok(['flash-low', 'sol-low'].includes(row.chosen.profile) || ['deepseek-flash', 'gpt-6.1-sol'].includes(row.chosen.model));
+    assert.ok(row.chosen.profile === 'sol-low' || row.chosen.model === 'gpt-6.1-sol', JSON.stringify(row.chosen));
     assert.equal(row.receipt, 'confirmed');
   } finally {
     await settled(dirname(runDir));

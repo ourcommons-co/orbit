@@ -144,8 +144,8 @@ case "$cmd" in
         --provider=*) provider=${1#*=} ;;
         --host) [ -n "${2:-}" ] || { echo 'orbit dispatch: --host needs reflection or openrouter' >&2; exit 2; }; mirror_host=$2; shift ;;
         --host=*) mirror_host=${1#*=}; [ -n "$mirror_host" ] || { echo 'orbit dispatch: --host needs reflection or openrouter' >&2; exit 2; } ;;
-        --profile) [ -n "${2:-}" ] || { echo 'orbit dispatch: --profile needs a profile: flash-low or pro-high (codex), or a Gemini profile (antigravity)' >&2; exit 2; }; profile=$2; shift ;;
-        --profile=*) profile=${1#*=}; [ -n "$profile" ] || { echo 'orbit dispatch: --profile needs a profile: flash-low or pro-high (codex), or a Gemini profile (antigravity)' >&2; exit 2; } ;;
+        --profile) [ -n "${2:-}" ] || { echo 'orbit dispatch: --profile needs a Gemini profile (antigravity)' >&2; exit 2; }; profile=$2; shift ;;
+        --profile=*) profile=${1#*=}; [ -n "$profile" ] || { echo 'orbit dispatch: --profile needs a Gemini profile (antigravity)' >&2; exit 2; } ;;
         --note) note=${2:-}; [ $# -gt 1 ] && shift ;;
         --note=*) note=${1#*=} ;;
         -*) echo "orbit dispatch: unknown option $1" >&2; usage dispatch >&2; exit 2 ;;
@@ -168,9 +168,11 @@ case "$cmd" in
     fi
     if [ -n "$profile" ]; then
       case "$provider:$profile" in
-        codex:flash-low|codex:pro-high|antigravity:hydrogen-low|antigravity:hydrogen-xhigh|antigravity:carbon-medium|antigravity:carbon-high|antigravity:neon-high|antigravity:neon-xhigh|antigravity:hydrogen-sub-low|antigravity:hydrogen-sub-xhigh|antigravity:carbon-sub-medium|antigravity:carbon-sub-high|antigravity:neon-sub-high|antigravity:neon-sub-xhigh) ;;
+        # DeepSeek is retired (BF-MX3WI4TYVTEF): its profiles refuse here, before anything is synced or cut.
+        codex:flash-none|codex:flash-low|codex:pro-high) echo 'orbit dispatch: DeepSeek is retired from Orbit: dispatch another provider; to clean up, remove homes.deepseek and bounds.deepseek from the activation settings, unset DEEPSEEK_API_KEY and delete ~/.orbit/router/workers/deepseek by hand' >&2; exit 1 ;;
+        antigravity:hydrogen-low|antigravity:hydrogen-xhigh|antigravity:carbon-medium|antigravity:carbon-high|antigravity:neon-high|antigravity:neon-xhigh|antigravity:hydrogen-sub-low|antigravity:hydrogen-sub-xhigh|antigravity:carbon-sub-medium|antigravity:carbon-sub-high|antigravity:neon-sub-high|antigravity:neon-sub-xhigh) ;;
         antigravity:*) echo 'orbit dispatch: --profile with --provider antigravity must be a Gemini profile (e.g. neon-xhigh, neon-sub-xhigh, carbon-medium, hydrogen-low)' >&2; exit 2 ;;
-        *) echo 'orbit dispatch: --profile requires --provider codex and flash-low or pro-high' >&2; exit 2 ;;
+        *) echo 'orbit dispatch: --profile requires --provider antigravity and a Gemini profile' >&2; exit 2 ;;
       esac
     fi
     if [ "$provider" = auto ]; then
