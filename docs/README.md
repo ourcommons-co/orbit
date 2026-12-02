@@ -160,6 +160,7 @@ For contributors and implementation agents:
 - [Codex steer probe](research/morse-codex-steer.md) — a notice reaches a running Codex turn through `turn/steer`; whether the agent adjusts is not shown.
 - [Morse impact replay](research/morse-impact.md) — how often a landing mattered to an agent at work, and whether Jev can tell: rules registered first.
 - [Morse sentences check](research/morse-sentences.md) — whether Jev can judge a sentence saying what changed, on hard examples: a pass that is not stable, and permits `watch` only.
+- [Backlog lifecycle state and event logs](research/backlog-state-log.md) — PR timing, five drains and a second adopter’s REFRESH counts inform whether to move status, criterion marks or claims off-branch.
 - [Backlog lifecycle as a field](superpowers/specs/2026-11-lifecycle-as-a-field.md) — a closed task stays where it is; `archive/` becomes frozen history (operator decision 2026-11-03; build T-MW07I8PZ6KTR).
 - [Router architecture probes](research/model-routing-probes.md) — bounded native protocol, deterministic persistence/failure evidence, foundation coordination and later evaluation protocols.
 - [ROUTER.md](ROUTER.md) — the Router's eligibility, lock and admission contract before launch, the route input (`orbit router request`), its operator modes, gate records (`orbit router gate`) and grants (`orbit router grant`), a change's severity tier (`orbit router severity`), and how to use it today.
