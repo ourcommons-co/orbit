@@ -191,7 +191,7 @@ _agent_deck_term() {
   [[ -n $_AGENT_DECK_STATE_FILE && -n $_AGENT_DECK_TOKEN ]] || return 1
   local slot i limit=30 tab_id terminal_id token
   local -a lines
-  case $_AGENT_DECK_ROLE in ops) slot=2 ;; claude) slot=3 ;; codex) slot=4 ;; *) return 1 ;; esac
+  case $_AGENT_DECK_ROLE in ops) slot=2 ;; claude) slot=3 ;; codex|worktrees) slot=4 ;; *) return 1 ;; esac
   [[ -n $_AGENT_DECK_WAITED ]] && limit=1
   for (( i=1; i<=limit; i++ )); do
     if [[ -f $_AGENT_DECK_STATE_FILE && ! -L $_AGENT_DECK_STATE_FILE ]]; then
@@ -307,7 +307,7 @@ if [[ -o interactive ]]; then
   [[ -n $AGENT_INPUT ]] && print -z -- "$AGENT_INPUT"
   if [[ -n $AGENT_RUN ]]; then
     case "$AGENT_DECK_ROLE:$AGENT_ROLE:$AGENT_RUN" in
-      ops:ops:ops|claude:claude:'claude agents'|codex:codex:wt)
+      ops:ops:ops|claude:claude:'claude agents'|worktrees:worktrees:'wt map'|codex:codex:wt)
         typeset -g _AGENT_DECK_ROLE=$AGENT_DECK_ROLE
         typeset -g _AGENT_DECK_STATE_FILE=$AGENT_DECK_STATE_FILE
         typeset -g _AGENT_DECK_TOKEN=$AGENT_DECK_TOKEN
@@ -330,7 +330,9 @@ _agent_root() { git -C "$1" rev-parse --show-toplevel 2>/dev/null; }
 # none). A warm spare can sit in the folder Agent View was opened from before any session claims it.
 _agent_layers() {
   local err rc
-  { err=$(node "$OPS_DIR/agent_holds.mjs" --roots 2>&1 >&3) } 3>&1
+  local -a scope
+  (( preview )) && scope=(--project "$ORBIT_MAIN")
+  { err=$(node "$OPS_DIR/agent_holds.mjs" --roots "${scope[@]}" 2>&1 >&3) } 3>&1
   rc=$?
   (( rc == 0 )) && return 0
   print -u2 -r -- "agent roots: exited $rc: ${err:-it printed no reason}"
@@ -372,13 +374,32 @@ PY
 # _bg_sessions: "pid<TAB>id<TAB>state<TAB>cwd<TAB>sessionId" per Agent View background row, completed ones too.
 # The pid is empty after exit, otherwise the worker _agent_roots reports as "claude bg (pid N)".
 _bg_sessions() {
-  setopt localoptions pipefail
   local err rc
-  { err=$({ command claude agents --json --all | python3 -c '
-import json, sys
-for s in json.load(sys.stdin):
-    if s.get("kind") == "background": print(*(s.get(k) or "" for k in ("pid", "id", "state", "cwd", "sessionId")), sep="\t")
-'; } 2>&1 >&3) } 3>&1
+  # A bounded claude agents --json --all read. Keep the five fields used by cleanup and task continue.
+  { err=$(python3 - "$1" 2>&1 >&3 <<'PYTHON'
+import json, re, subprocess, sys
+view = sys.argv[1] == "--view"
+try:
+    result = subprocess.run(["claude", "agents", "--json", "--all"], capture_output=True, timeout=5)
+    if result.returncode:
+        sys.stderr.buffer.write(result.stderr)
+        sys.exit(result.returncode)
+    rows = json.loads(result.stdout)
+    if not isinstance(rows, list): raise ValueError("expected a session array")
+    for s in rows:
+        if s.get("kind") != "background": continue
+        fields = [str(s.get(k) or "") for k in ("pid", "id", "state", "cwd", "sessionId")]
+        if any(re.search(r"[\x00-\x1f]", f) for f in fields): raise ValueError("invalid session field")
+        if not re.fullmatch(r"[A-Za-z0-9][\w.-]*", fields[1]): raise ValueError("invalid session id")
+        if view:
+            if not fields[3]: raise ValueError("missing session folder")
+            fields[4] = json.dumps(dict(session=s.get("sessionId"), name=s.get("name"),
+                waiting=s.get("waitingFor"), reported=s.get("updatedAt") or s.get("lastActivityAt")))
+        print(*fields, sep="\t")
+except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+    sys.exit(str(error))
+PYTHON
+  ) } 3>&1
   rc=$?
   (( rc == 0 )) && return 0
   print -u2 -r -- "background sessions: exited $rc: ${err:-it printed no reason}"
@@ -894,8 +915,8 @@ import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 const [dir, ref] = process.argv.slice(2);
 const run = (...args) => {
-  const r = spawnSync('git', ['--no-optional-locks', '--literal-pathspecs', '-c', 'core.fileMode=true', ...args],
-    { cwd: dir, encoding: 'utf8', timeout: 10000, maxBuffer: 8 * 1024 * 1024 });
+  const r = spawnSync('git', ['--no-optional-locks', '--literal-pathspecs', '-c', 'core.fileMode=true', '--git-dir', join(dir, '.git'), '--work-tree', dir, ...args],
+    { encoding: 'utf8', timeout: 10000, maxBuffer: 8 * 1024 * 1024 });
   if (r.error || r.status === null) throw Error('git failed');
   return r;
 };
@@ -944,7 +965,7 @@ try {
           if (!p.stat?.isFile() || p.entry?.[2] !== 'blob') continue;
           const mode = p.stat.mode & 0o100 ? '100755' : '100644';
           if (p.entry[1] !== mode) continue;
-          if (git('hash-object', '--path', p.path, '--', p.path).trim() === p.entry[3]) matching++;
+          if (git('hash-object', '--path', p.path, '--', join(dir, p.path)).trim() === p.entry[3]) matching++;
         } else {
           const work = run('diff', '--no-ext-diff', '--no-textconv', '--quiet', base, '--', p.path);
           const index = run('diff', '--cached', '--no-ext-diff', '--no-textconv', '--quiet', base, '--', p.path);
@@ -959,25 +980,33 @@ try {
 NODE
 }
 
+# Read a registered tree from the viewer's own directory. Its .git file identifies
+# the linked index and HEAD; Git must never take the viewer into the agent's cwd.
+_wt_read_git() {
+  local dir=$1; shift
+  if (( preview )); then git --no-optional-locks --git-dir="$dir/.git" --work-tree="$dir" "$@"
+  else GIT_OPTIONAL_LOCKS=0 git -C "$dir" "$@"; fi
+}
+
 # _wt_landed <dir> <branch> <merged PR records>: ancestry, exact merged PR head, or
 # identical changed paths since one merge-base. The caller supplies no PR records unattended.
 # Compare trees (including modes), with literal NUL-delimited paths and no external diff.
 _wt_landed() {
   local dir=$1 branch=$2 prs=$3 head base bases paths p k seen=0
-  head=$(git -C "$dir" rev-parse --verify HEAD^{commit} 2>/dev/null) || return 1
-  base=$(git -C "$dir" rev-parse --verify "origin/$ORBIT_BASE^{commit}" 2>/dev/null) || return 1
-  git -C "$dir" merge-base --is-ancestor "$head" "$base" 2>/dev/null && return 0
+  head=$(_wt_read_git "$dir" rev-parse --verify HEAD^{commit} 2>/dev/null) || return 1
+  base=$(_wt_read_git "$dir" rev-parse --verify "origin/$ORBIT_BASE^{commit}" 2>/dev/null) || return 1
+  _wt_read_git "$dir" merge-base --is-ancestor "$head" "$base" 2>/dev/null && return 0
   [[ -n $branch ]] || return 1
   for k in ${=prs}; do [[ ${k#*:} == "$head" ]] && return 0; done
-  [[ $(git -C "$dir" rev-parse --is-shallow-repository 2>/dev/null) == false ]] || return 1
-  bases=$(git -C "$dir" merge-base --all "$head" "$base" 2>/dev/null) || return 1
+  [[ $(_wt_read_git "$dir" rev-parse --is-shallow-repository 2>/dev/null) == false ]] || return 1
+  bases=$(_wt_read_git "$dir" merge-base --all "$head" "$base" 2>/dev/null) || return 1
   [[ -n $bases && $bases != *$'\n'* ]] || return 1
   paths=$(mktemp "${TMPDIR:-/tmp}/wt-landed.XXXXXX") || return 1
   {
-    git -C "$dir" diff --no-ext-diff --no-textconv --ignore-submodules=none --no-renames --name-only -z "$bases" "$head" -- > "$paths" 2>/dev/null || return 1
+    _wt_read_git "$dir" diff --no-ext-diff --no-textconv --ignore-submodules=none --no-renames --name-only -z "$bases" "$head" -- > "$paths" 2>/dev/null || return 1
     while IFS= read -r -d '' p; do
       seen=1
-      git --literal-pathspecs -C "$dir" diff --no-ext-diff --no-textconv --ignore-submodules=none --quiet "$head" "$base" -- "$p" 2>/dev/null || return 1
+      _wt_read_git "$dir" --literal-pathspecs diff --no-ext-diff --no-textconv --ignore-submodules=none --quiet "$head" "$base" -- "$p" 2>/dev/null || return 1
     done < "$paths"
     (( seen ))
   } always { rm -f "$paths"; }
@@ -1008,13 +1037,13 @@ _wt_detached() {
   local dir=$1 admin marker log orig unique st; local -a commits
   [[ ${dir:A} == ${ORBIT_WT:A}/* || ${dir:A} == ${ORBIT_MAIN:A}/.claude/worktrees/* ]] ||
     { print 'outside Orbit worktree roots'; return; }
-  admin=$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null) || { print 'cannot read git directory'; return; }
+  admin=$(_wt_read_git "$dir" rev-parse --absolute-git-dir 2>/dev/null) || { print 'cannot read git directory'; return; }
   for marker in rebase-merge rebase-apply sequencer MERGE_HEAD BISECT_LOG modules; do
     [[ -e $admin/$marker || -L $admin/$marker ]] && { print -r -- "in-progress or preserved state: $marker"; return; }
   done
-  git -C "$dir" merge-base --is-ancestor HEAD "origin/$ORBIT_BASE" 2>/dev/null ||
+  _wt_read_git "$dir" merge-base --is-ancestor HEAD "origin/$ORBIT_BASE" 2>/dev/null ||
     { print 'HEAD is not on the base'; return; }
-  st=$(git --no-optional-locks -C "$dir" status --porcelain=v2 -z --untracked-files=all --no-renames 2>/dev/null) ||
+  st=$(_wt_read_git "$dir" status --porcelain=v2 -z --untracked-files=all --no-renames 2>/dev/null) ||
     { print 'cannot read git status'; return; }
   [[ -z $st ]] || { print 'tree is not clean'; return; }
   [[ -s $admin/logs/HEAD ]] || { print 'HEAD reflog is missing or empty'; return; }
@@ -1024,10 +1053,10 @@ _wt_detached() {
   commits=("${(@f)log}")
   [[ -n $log ]] || { print 'HEAD reflog is missing or empty'; return; }
   if [[ -e $admin/ORIG_HEAD || -L $admin/ORIG_HEAD ]]; then
-    orig=$(git -C "$dir" rev-parse --verify ORIG_HEAD^{commit} 2>/dev/null) || { print 'cannot read ORIG_HEAD'; return; }
+    orig=$(_wt_read_git "$dir" rev-parse --verify ORIG_HEAD^{commit} 2>/dev/null) || { print 'cannot read ORIG_HEAD'; return; }
     commits+=("$orig")
   fi
-  unique=$(git -C "$dir" rev-list ${(u)commits} --not --remotes --tags 2>/dev/null) ||
+  unique=$(_wt_read_git "$dir" rev-list ${(u)commits} --not --remotes --tags 2>/dev/null) ||
     { print 'cannot verify reflog reachability'; return; }
   [[ -z $unique ]] || { print 'HEAD reflog or ORIG_HEAD holds commits on no remote or tag'; return; }
   return 0
@@ -1042,22 +1071,22 @@ _wt_times() {
   local w=$1 head ct f t newest mc sub edited merged rc
   local -a mtimes
   zmodload -F zsh/stat b:zstat 2>/dev/null
-  head=$(git -C "$w" rev-parse HEAD 2>/dev/null) || { print -r -- "-"$'\t'"-"$'\t'"-"; return; }
-  ct=$(git -C "$w" log -1 --format=%ct 2>/dev/null)
-  zstat -A mtimes +mtime -- "$(git -C "$w" rev-parse --absolute-git-dir 2>/dev/null)/index" 2>/dev/null
+  head=$(_wt_read_git "$w" rev-parse HEAD 2>/dev/null) || { print -r -- "-"$'\t'"-"$'\t'"-"; return; }
+  ct=$(_wt_read_git "$w" log -1 --format=%ct 2>/dev/null)
+  zstat -A mtimes +mtime -- "$(_wt_read_git "$w" rev-parse --absolute-git-dir 2>/dev/null)/index" 2>/dev/null
   newest=$mtimes[1]
-  for f in ${(f)"$(git --no-optional-locks -C "$w" status --porcelain 2>/dev/null | cut -c4- | grep -v '^\.husky/_')"}; do
+  for f in ${(f)"$(_wt_read_git "$w" status --porcelain 2>/dev/null | cut -c4- | grep -v '^\.husky/_')"}; do
     if zstat -A mtimes +mtime -- "$w/${f%/}" 2>/dev/null; then
       t=$mtimes[1]; (( t > newest )) && newest=$t
     fi
   done
   edited=$(_age "$newest")
-  git -C "$w" merge-base --is-ancestor HEAD origin/$ORBIT_BASE 2>/dev/null; rc=$?
+  _wt_read_git "$w" merge-base --is-ancestor HEAD origin/$ORBIT_BASE 2>/dev/null; rc=$?
   if (( rc == 1 )); then merged='not yet'
   elif (( rc )); then merged='-'   # the worktree is gone (or unreadable): neither answer
-  elif git -C "$w" rev-list --first-parent -n 4000 origin/$ORBIT_BASE 2>/dev/null | grep -qx "$head"; then merged='no own work'
+  elif _wt_read_git "$w" rev-list --first-parent -n 4000 origin/$ORBIT_BASE 2>/dev/null | grep -qx "$head"; then merged='no own work'
   else
-    mc=$(git -C "$w" log origin/$ORBIT_BASE --merges --ancestry-path --reverse --format='%ct%x1f%s' "$head"..origin/$ORBIT_BASE 2>/dev/null | head -1)
+    mc=$(_wt_read_git "$w" log origin/$ORBIT_BASE --merges --ancestry-path --reverse --format='%ct%x1f%s' "$head"..origin/$ORBIT_BASE 2>/dev/null | head -1)
     sub=${mc#*$'\x1f'}
     merged="$(_age "${mc%%$'\x1f'*}")"   # - when the lookup found nothing
     [[ $sub =~ 'pull request #([0-9]+)' ]] && merged+=" #$match[1]"
@@ -1073,7 +1102,7 @@ _wt_tasks() {
   local -a ids f tips=(HEAD)
   [[ $b =~ "(^|/)(${(L)_task_codes})-([0-9a-z]{12})(-|$)" ]] && ids+=("${(U)match[2]}-${(U)match[3]}")
   [[ ${w:t} =~ "^(${(L)_task_codes})-([0-9a-z]{12})(-|$)" ]] && ids+=("${(U)match[1]}-${(U)match[2]}")
-  gitdir=$(git -C "$w" rev-parse --absolute-git-dir) || return $?
+  gitdir=$(_wt_read_git "$w" rev-parse --absolute-git-dir) || return $?
   for backend in rebase-merge rebase-apply; do
     [[ -e $gitdir/$backend/head-name ]] || continue   # git am is not a rebase
     rebased=$(cat "$gitdir/$backend/head-name") || return $?
@@ -1090,7 +1119,7 @@ _wt_tasks() {
   commits=$(
     local err rc
     for tip in "${tips[@]}"; do
-      { err=$(git -C "$w" log --format='%s%n%b' "origin/$ORBIT_BASE..$tip" 2>&1 >&3) } 3>&1
+      { err=$(_wt_read_git "$w" log --format='%s%n%b' "origin/$ORBIT_BASE..$tip" 2>&1 >&3) } 3>&1
       rc=$?
       if (( rc != 0 )); then
         [[ -d $w ]] && print -u2 -r -- "cannot read commits in $w: ${err:-git exited $rc without a reason}"
@@ -1260,10 +1289,19 @@ _wt_probe() {
   setopt localoptions nomonitor nonotify
   local -a pids
   if (( ! unattended && ! preview && ! summary && ! decision_count && ! _wt_archive )); then _wt_sweep "$1" & pids+=($!); fi
-  _bg_sessions > "$1/sessions" & pids+=($!)
-  _agent_roots > "$1/roots" & pids+=($!)
-  _agent_holds > "$1/holds" & pids+=($!)
-  _agent_jobs > "$1/jobs" & pids+=($!)
+  local dir=$1
+  if (( preview )); then
+    # Keep independent evidence when a source fails. Every affected cleanup verdict stays kept.
+    { _bg_sessions --view > "$dir/sessions" || print claude >> "$dir/unavailable"; print -r -- "$EPOCHSECONDS" > "$dir/captured"; } & pids+=($!)
+    { _agent_roots > "$dir/roots" || print 'agent roots' >> "$dir/unavailable"; } & pids+=($!)
+    { _agent_holds > "$dir/holds" || print 'agent holds' >> "$dir/unavailable"; } & pids+=($!)
+    { _agent_jobs > "$dir/jobs" || print 'claude jobs' >> "$dir/unavailable"; } & pids+=($!)
+  else
+    _bg_sessions > "$1/sessions" & pids+=($!)
+    _agent_roots > "$1/roots" & pids+=($!)
+    _agent_holds > "$1/holds" & pids+=($!)
+    _agent_jobs > "$1/jobs" & pids+=($!)
+  fi
   if (( ! unattended && ! decision_count )); then _ops_merged_refresh & pids+=($!); fi
   local pid failed=0
   for pid in $pids; do wait "$pid" || failed=1; done
@@ -1634,6 +1672,9 @@ _wt_clean() {
   while IFS=$'\t' read -r sslug skey; do
     [[ -n $sslug && -n $skey ]] && seedlings[$sslug]+="$skey "
   done <<< "$seedling_facts"
+  local unavailable='' captured=''
+  [[ -s $probe/unavailable ]] && unavailable=$(<"$probe/unavailable")
+  [[ -s $probe/captured ]] && captured=$(<"$probe/captured")
   local jobs; jobs=$(<"$probe/jobs"); rm -rf "$probe"
   local -A merged; local mb mn mo   # branch -> "<number>:<head commit> ..." of its merged PRs (_ops_merged_refresh)
   if (( ! unattended )); then
@@ -1666,7 +1707,7 @@ _wt_clean() {
     [[ -n $_wt_target && $wpath != $_wt_target ]] && continue
     [[ $wpath == "$main" ]] && continue
     if [[ $wpath == "$ORBIT_BRAINSTORM" ]]; then   # SPACE <path> <name> <short sha>: shown, never judged
-      (( preview )) && records+=("SPACE"$'\t'"$wpath"$'\t'"brainstorm"$'\t'"$(git -C "$wpath" rev-parse --short HEAD 2>/dev/null)")
+      (( preview )) && records+=("SPACE"$'\t'"$wpath"$'\t'"brainstorm"$'\t'"$(_wt_read_git "$wpath" rev-parse --short HEAD 2>/dev/null)")
       continue
     fi
     # progress: "[ 3/31  9%] branch …" is printed before the slow checks, the verdict finishes the line
@@ -1678,6 +1719,7 @@ _wt_clean() {
       continue
     fi
     why=()
+    [[ -n $unavailable ]] && why+=("unavailable"$'\x1f'"live-agent checks incomplete")
     if (( unattended )); then
       created=$(_wt_created "$wpath")
       if [[ -z $created ]]; then why+=("new"$'\x1f'"cannot read creation time")
@@ -1714,7 +1756,9 @@ _wt_clean() {
     # An Orbit session lock (or an expired launch's) is released below; a launch still starting keeps its folder.
     if (( wlocked )) && [[ $wlockwhy != orbit:* ]]; then why+=("locked"$'\x1f'"$wlockwhy")
     elif (( unattended )) && [[ $wlockwhy == orbit:launch=* ]]; then why+=("locked"$'\x1f'"launch reservation (any age)")
-    elif [[ $wlockwhy == orbit:launch=* && $(_wt_owner "$wpath") == (launch|) ]]; then why+=("locked"$'\x1f'"launching")   # empty: the owner query failed, so keep it
+    elif (( preview )) && [[ $wlockwhy == orbit:launch=* ]]; then
+      [[ $(node "$OPS_DIR/wt_snapshot.mjs" lock-kind "$wlockwhy") == unlocked ]] || why+=("locked"$'\x1f'"launching")
+    elif [[ $wlockwhy == orbit:launch=* && $(_wt_owner "$wpath") == (launch|) ]]; then why+=("locked"$'\x1f'"launching")   # a failed owner query keeps it
     fi
     [[ -n ${busy[$wpath]} ]] && why+=("agent"$'\x1f'"${busy[$wpath]}")
     [[ -n $jhit ]] && why+=("job"$'\x1f'"${jobtask[$jhit]}")
@@ -1730,9 +1774,9 @@ _wt_clean() {
         holds+=$'\n'"HOLD"$'\t'"$wpath"$'\t'"$k"$'\t'"seedling"$'\t'"$EPOCHSECONDS"$'\t'
       done
     fi
-    judged_head=$(git -C "$wpath" rev-parse --verify HEAD^{commit} 2>/dev/null)
+    judged_head=$(_wt_read_git "$wpath" rev-parse --verify HEAD^{commit} 2>/dev/null)
     _wt_landed "$wpath" "$wbranch" "${merged[${wbranch:-/}]}" ||
-      why+=("unmerged"$'\x1f'"$(git -C "$wpath" rev-list --count origin/$ORBIT_BASE..HEAD 2>/dev/null)")
+      why+=("unmerged"$'\x1f'"$(_wt_read_git "$wpath" rev-list --count origin/$ORBIT_BASE..HEAD 2>/dev/null)")
     nested=''
     for p in $remaining; do [[ $p == "$wpath"/* ]] && { nested=$p; break; }; done
     [[ -n $nested ]] && why+=("nested"$'\x1f'"$nested")
@@ -1744,7 +1788,7 @@ _wt_clean() {
     if (( ! unattended )); then
       if [[ -n ${istop[$wpath]}${bgstop[$wpath]}${bgremove[$wpath]} ]]; then
         pr=''
-        for k in ${=merged[${wbranch:-/}]}; do git -C "$wpath" merge-base --is-ancestor HEAD "${k#*:}" 2>/dev/null && { pr=${k%%:*}; break; }; done
+        for k in ${=merged[${wbranch:-/}]}; do _wt_read_git "$wpath" merge-base --is-ancestor HEAD "${k#*:}" 2>/dev/null && { pr=${k%%:*}; break; }; done
         if [[ -n $pr ]]; then for k in ${=istop[$wpath]}; do rest[$wpath]+="$k "; done   # groups, never blocks
         else
           for k in ${=istop[$wpath]}; do why+=("nopr"$'\x1f'"${k%%:*} (pid ${k#*:})"); done
@@ -1863,7 +1907,14 @@ _wt_clean() {
   if (( preview )); then
     [[ -n $prpid ]] && wait $prpid 2>/dev/null
     [[ -n $factpid ]] && wait $factpid 2>/dev/null
-    { [[ -s $factfile ]] && cat "$factfile"; [[ -n $holds ]] && print -r -- "$holds"; print -rl -- $records; } |
+    { [[ -s $factfile ]] && cat "$factfile"
+      print -r -- "$holds"
+      print -rl -- $records
+      [[ -n $captured ]] && printf 'CAPTURED\t%s\n' "$captured"
+      for line in ${(f)unavailable}; do printf 'UNAVAILABLE\t%s\n' "$line"; done
+      for line in ${(f)sessions}; do printf 'SESSION\t%s\n' "$line"; done
+      node "$OPS_DIR/agent_rows.mjs" runs "$main" "${ORBIT_STATE_DIR:-$main/.orbit}"
+    } |
       OPS_VIEW_SELF=${OPS_VIEW_SELF:-$$} OPS_PRS_FILE=$_OPS_PRS node "$OPS_DIR/clean_view.mjs"
     rm -f "$factfile"
     return
@@ -2032,9 +2083,9 @@ _wt_facts() {
   while IFS=$'\t' read -r wpath b; do
     [[ -n $b ]] && out[$b]=1
     [[ $wpath == "$main" || $wpath == "$ORBIT_BRAINSTORM" || ! -d $wpath ]] && continue
-    ahead=$(git -C "$wpath" rev-list --count origin/$ORBIT_BASE..HEAD 2>/dev/null)
+    ahead=$(_wt_read_git "$wpath" rev-list --count origin/$ORBIT_BASE..HEAD 2>/dev/null)
     (( ${ahead:-0} )) || continue
-    behind=$(git -C "$wpath" rev-list --count HEAD..origin/$ORBIT_BASE 2>/dev/null)
+    behind=$(_wt_read_git "$wpath" rev-list --count HEAD..origin/$ORBIT_BASE 2>/dev/null)
     print -r -- "BRANCH"$'\t'"$b"$'\t'"$ahead"$'\t'"${behind:-0}"$'\t'"$wpath"
   done < <(git -C "$main" worktree list --porcelain | awk '
       /^worktree /{ if (w) print w "\t" b; w=substr($0,10); b="" }
@@ -2106,11 +2157,64 @@ _wt_agent_go() {
   else print -r -- "$key runs in $dir; its Ghostty tab is unknown. Use its existing terminal."; fi
 }
 
+# Read only the identities and capabilities required by the selected action. Reusing the
+# row builder prevents a stale stop/remove key from acquiring a different meaning.
+_wt_pair_action() {
+  setopt localoptions pipefail
+  local action=$1 token=$2 result verb provider id dir key pid run line folder branch
+  result=$({
+    printf 'MAIN\t%s\n' "$ORBIT_MAIN"
+    while IFS=$'\x1f' read -r folder branch _; do
+      [[ $folder == "$ORBIT_MAIN" ]] && continue
+      if [[ $folder == "$ORBIT_BRAINSTORM" ]]; then printf 'SPACE\t%s\n' "$folder"
+      else printf 'WT\t%s\t%s\n' "$folder" "$branch"; fi
+    done < <(_wt_candidates "$ORBIT_MAIN")
+    _agent_holds || printf 'UNAVAILABLE\tagent holds\n'
+    _wt_procs
+    local listed
+    if listed=$(_bg_sessions --view); then
+      for line in ${(f)listed}; do printf 'SESSION\t%s\n' "$line"; done
+    else printf 'UNAVAILABLE\tclaude\n'; fi
+    node "$OPS_DIR/agent_rows.mjs" runs "$ORBIT_MAIN" "${ORBIT_STATE_DIR:-$ORBIT_MAIN/.orbit}"
+  } | node "$OPS_DIR/clean_view.mjs" --pair-action "$action" "$token") || return 1
+  IFS=$'\x1f' read -r verb provider id dir key pid run <<< "$result"
+  case $verb in
+    attach) command claude attach "$id" ;;
+    'codex agents') command codex agents ;;
+    'focus tab') _wt_agent_go "$key" ;;
+    'dispatch status') orbit dispatch status --json | node "$OPS_DIR/agent_rows.mjs" status "$id" ;;
+    'run status') orbit chain run status "$run" ;;
+    stop)
+      [[ -n $dir && $dir != "$ORBIT_MAIN" ]] || return 1
+      case $provider in
+        claude) command claude stop "$id" ;;
+        codex) _wt_end "$dir" "$key" ;;
+        mirror) [[ $pid == <-> && $pid -gt 1 ]] && _wt_signal INT "$pid" ;;
+      esac ;;
+    remove)
+      [[ -n $dir && $dir != "$ORBIT_MAIN" ]] || return 1
+      command claude rm "$id" || return $?
+      # Some CLI versions report a refusal on stdout with a successful exit.
+      local remaining
+      remaining=$(_bg_sessions --view) || return 1
+      if print -r -- "$remaining" | awk -F'\t' -v id="$id" '$2==id { found=1 } END {exit !found}'; then
+        print -u2 'Claude still lists the selected row.'; return 1
+      fi ;;
+  esac
+}
+
 # fzf's hidden base64 target is data, never shell source. Recheck work and holders after the provider choice.
 _wt_view_action() {
   local action=$1 token=$2 dir key facts engine launch session brief command
   [[ $token != _ && -n $token ]] || { print 'Cannot resume: select a worktree with uncommitted or unpushed work.'; return 0; }
-  IFS=$'\x1f' read -r dir key < <(node -e 'const t=JSON.parse(Buffer.from(process.argv[1],"base64url")); console.log([t.path||"",t.agent||""].join("\x1f"))' "$token")
+  IFS=$'\x1f' read -r dir key < <(node -e 'const t=JSON.parse(Buffer.from(process.argv[1],"base64url")); console.log([t.path||"",t.pair?"@pair":t.agent||""].join("\x1f"))' "$token")
+  if [[ $key == @pair ]]; then
+    local rc
+    _wt_pair_action "$action" "$token"; rc=$?
+    if [[ -t 0 ]]; then print -n 'Press a key for WORKTREES'; read -sk 1; print; fi
+    return $rc
+  fi
+  [[ $action == (stop|remove) ]] && { print 'Select an agent row offering this action.'; return 1; }
   if [[ $action == archive ]]; then
     node -e 'const t=JSON.parse(Buffer.from(process.argv[1],"base64url")); process.exit(t.archive && t.path ? 0 : 1)' "$token" ||
       { print 'Select a NEEDS A DECISION worktree to archive.'; return 1; }
@@ -2176,11 +2280,13 @@ _wt_view() {
   { _wt_view_rows $$ |
     ops_fzf --title 'worktrees: map and clean up' --mode view --size tip \
         --header='✓ eligible · ✗ keeps it · ! warns only (tabs and shells never block) · c cleans · a archives selected decision' \
-        --keys='enter agent tab,r resume,R fresh,a archive,c clean now,n dry run,ctrl-r reload,esc q back' --preview='printf "%b\n" {1}' -- \
+        --keys='enter open,x stop,d remove,r resume,R fresh,a archive,c clean now,n dry run,ctrl-r reload,esc q back' --preview='printf "%b\n" {1}' -- \
         --delimiter=$'\t' --with-nth=2 --no-sort \
         --bind="c:execute($src; _wt_view_key clean)+$reload" \
         --bind="n:execute($src; _wt_view_key dry)+$reload" \
         --bind="enter:execute($src; _wt_view_action goto {3})" \
+        --bind="x:execute($src; _wt_view_action stop {3})+$reload" \
+        --bind="d:execute($src; _wt_view_action remove {3})+$reload" \
         --bind="r:execute($src; _wt_view_action resume {3})+$reload" \
         --bind="R:execute($src; _wt_view_action fresh {3})+$reload" \
         --bind="a:execute($src; _wt_view_action archive {3})+$reload" \

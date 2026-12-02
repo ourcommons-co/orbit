@@ -168,10 +168,9 @@ script ghosttyHost
 	end snapshot
 
 	on createRole(windowId, roleIndex, mainDir, wtDir, stateFile)
-		set roleName to item roleIndex of {"ops", "claude", "codex"}
-		set viewCommand to item roleIndex of {"ops", "claude agents", "wt"}
+		set roleName to item roleIndex of {"ops", "claude", "worktrees"}
+		set viewCommand to item roleIndex of {"ops", "claude agents", "wt map"}
 		set workingDir to mainDir
-		if roleIndex is 3 then set workingDir to wtDir
 		set launchToken to do shell script "/usr/bin/uuidgen"
 		tell application "Ghostty"
 			set config to {initial working directory:workingDir, environment variables:{"AGENT_ROLE=" & roleName, "AGENT_RUN=" & viewCommand, "AGENT_DECK_ROLE=" & roleName, "AGENT_DECK_STATE_FILE=" & stateFile, "AGENT_DECK_TOKEN=" & launchToken, "AGENT_TERM_FILE=", "AGENT_INPUT=", "AGENT_LABEL="}}

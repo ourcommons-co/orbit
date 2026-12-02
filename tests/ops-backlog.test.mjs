@@ -2420,7 +2420,7 @@ test('background sessions preserve either failed pipe status and hide successful
   writeFileSync(claude, `#!/bin/sh\necho '[{"kind":"background","pid":77,"id":"session","state":"idle"}]'\necho sessions-warning >&2\n`);
   const clean = fx.run(`${realConsequentialReads}\n_bg_sessions`);
   assert.equal(clean.status, 0, clean.stderr);
-  assert.equal(clean.stdout, '77\tsession\tidle\t\n');
+  assert.equal(clean.stdout, '77\tsession\tidle\t\t\n', 'preserve the empty cwd and conversation ID');
   assert.equal(clean.stderr, '');
   const python = join(fx.base, 'bin', 'python3');
   writeFileSync(python, '#!/bin/sh\ncat >/dev/null\necho parser-marker: unavailable >&2\nexit 9\n');

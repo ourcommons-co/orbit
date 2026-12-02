@@ -4,10 +4,11 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { owner } from '../plugin/lib/worktree-owner.mjs';
 import { isMain } from '../lib/is-main.mjs';
 
 function git(dir, args, env = {}) {
-  const r = spawnSync('git', ['--no-optional-locks', '-C', dir, ...args], {
+  const r = spawnSync('git', ['--no-optional-locks', '--git-dir', join(dir, '.git'), '--work-tree', dir, ...args], {
     encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 32 * 1024 * 1024,
   });
   if (r.status !== 0) throw new Error(r.stderr?.trim() || `git ${args[0]} failed`);
@@ -90,7 +91,8 @@ export function verifySnapshot(dir, ref, branch, head) {
 if (isMain(import.meta.url)) {
   const [command, dir, branch, head] = process.argv.slice(2);
   try {
-    if (command === 'facts') console.log(`DETAIL\t${dir}\t${JSON.stringify(decisionFacts(dir, head, branch))}`);
+    if (command === 'lock-kind') console.log(owner({ locked: dir }).kind);
+    else if (command === 'facts') console.log(`DETAIL\t${dir}\t${JSON.stringify(decisionFacts(dir, head, branch))}`);
     else if (command === 'archive') console.log(archiveSnapshot(dir, branch, head));
     else if (command === 'verify') verifySnapshot(dir, process.argv[6], branch, head);
     else if (command === 'list') {

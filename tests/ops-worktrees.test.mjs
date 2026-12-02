@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { band, openIn, parse, render, visibleWidth } from '../ops/clean_view.mjs';
+import { agentRows } from '../ops/agent_rows.mjs';
 import * as cleanView from '../ops/clean_view.mjs';
 import { decisionFacts } from '../ops/wt_snapshot.mjs';
 import { context as guardContext, judge as guardJudge } from '../plugin/lib/rule-guard.mjs';
@@ -1748,7 +1749,7 @@ test('keeps menu uplift: the menu builds the WORKTREES summary in the background
 
 test('preview ages survive a vanishing worktree: _age prints - for an empty or non-numeric reading, and every git call in _wt_times is silent (source)', () => {
   assert.match(body(SRC, '_age'), /^\s*\[\[ \$1 == <-> \]\] \|\| \{ print -r -- -; return; \}$/m, '_age guards its operand before the arithmetic');
-  const calls = body(SRC, '_wt_times').match(/git[^\n|;)]*-C "\$w"[^\n|;)]*/g);
+  const calls = body(SRC, '_wt_times').match(/_wt_read_git "\$w"[^\n|;)]*/g);
   assert.ok(calls.length >= 6, `the git calls of _wt_times: ${calls.length}`);
   for (const call of calls) assert.match(call, /2>\/dev\/null/, `silent, so a worktree gone under the scan prints nothing: ${call}`);
 });
@@ -2553,18 +2554,24 @@ wt archive '${dir}'`);
   }
 });
 
+function digest(folder) {
+  const hash = createHash('sha256');
+  function walk(path) {
+    for (const entry of readdirSync(path, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const file = join(path, entry.name);
+      hash.update(file);
+      if (entry.isDirectory()) walk(file);
+      else hash.update(readFileSync(file));
+    }
+  }
+  walk(folder);
+  return hash.digest('hex');
+}
+
 test('WORKTREES lists what needs a decision: view writes nothing, including ended session locks', { skip: NO_ZSH }, t => {
   const fx = fixture(t), dir = fx.add('view-only', { commit: true }), dead = endedPid();
   writeFileSync(join(dir, 'local'), 'untouched');
   fx.git('-C', fx.main, 'worktree', 'lock', '--reason', `orbit:session=ended@${dead}`, dir);
-  const digest = folder => {
-    const hash = createHash('sha256');
-    const walk = path => { for (const entry of readdirSync(path, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      const file = join(path, entry.name); hash.update(file);
-      if (entry.isDirectory()) walk(file); else hash.update(readFileSync(file));
-    } };
-    walk(folder); return hash.digest('hex');
-  };
   const before = digest(fx.main);
   for (const command of ['_wt_clean --preview', '_wt_clean --decision-count']) {
     const r = fx.run(command);
@@ -2583,4 +2590,70 @@ test('archive keeps a worktree: a key uses the selected decision target and refu
   assert.equal(r.status, 0, r.stdout + r.stderr); assert.equal(existsSync(dir), false);
   const ref = fx.git('-C', fx.main, 'for-each-ref', '--format=%(refname)', 'refs/orbit/archive/');
   assert.equal(fx.git('-C', fx.main, 'show', `${ref}:local`), 'saved from key');
+});
+
+test('WORKTREES rows cover every launch route', () => {
+  const text = [
+    'MAIN\t/repo\tstaging', 'WT\t/repo/w\tfeat/w\t0\tT-ONE', 'WT\t/w/empty\tfeat/free\t1',
+    ...['blocked', 'done', 'working', 'failed', 'stopped'].map(state => `SESSION\t\tbg-${state}\t${state}\t/repo/w/sub`),
+    'SESSION\t\tunrelated\tworking\t/repository',
+    ...['claude', 'codex', 'mirror'].map((provider,i) => `AGENT\t${provider}:${i+1}\t${provider}\t${i+1}\t\tinteractive\twaiting\t1\t/repo/w`),
+    'AGENT\tcodex:12\tcodex\t12\t\tbg\tworking\t1\t\tCodex app-server\t\t\t1\t[{"session":"x","cwd":"/repo/w"},{"session":"y","cwd":"/repo/w"}]',
+    'HOLD\t/repo/w\tcodex:12\tcwd\t1\t',
+    'UNIT\t{"run":"batch-1","unit":2,"provider":"mirror","session":"unit-s","pid":20,"tasks":["T-ONE"]}',
+    'AGENT\tmirror:21\tmirror\t21\t\tinteractive\tworking\t1\t/repo/w', 'PROCESS\t21\t20\t1',
+    'RUN\t{"id":"h","provider":"codex","worktree":"/repo/w","state":"silent","task":"T-ONE","pid":30}',
+    'AGENT\tcodex:31\tcodex\t31\t\tinteractive\tworking\t1\t/repo/w', 'PROCESS\t31\t30\t1',
+  ].join('\n');
+  const rows = agentRows(parse(text)), mode = m => rows.filter(r => r.mode === m);
+  assert.equal(rows.length, 13);
+  assert.deepEqual(mode('daemon').map(r => [r.id, r.state, r.enter, r.stop]), [['x','unknown','codex agents',false], ['y','unknown','codex agents',false]]);
+  assert.deepEqual(mode('tab').map(r => [r.provider,r.attention,r.enter]), ['claude','codex','mirror'].map(p => [p,true,'focus tab']));
+  assert.equal(mode('BATCH unit')[0].run, 'batch-1');
+  assert.equal(mode('headless')[0].state, 'silent');
+  assert.equal(mode('worktree')[0].worktree.eligible, true);
+  for (const r of mode('background')) {
+    assert.equal(r.path, '/repo/w'); assert.deepEqual(r.tasks, ['T-ONE']);
+    assert.equal(r.attention, r.state === 'blocked'); assert.equal(r.enter, 'attach');
+    assert.equal(r.remove, false, 'a live peer holds the same worktree');
+  }
+  const display = plain(render({ text, width: 180 }));
+  assert.match(display, /! blocked · needs you.*claude background.*T-ONE.*enter attach/);
+  assert.match(display, /silent.*codex headless.*dispatch status/);
+  assert.match(display, /mirror BATCH unit.*run status.*batch-1/);
+  assert.match(display, /no live agent.*empty.*c clean/);
+  assert.doesNotMatch(display, /unrelated/);
+  const nested = agentRows(parse(['WT\t/parent', 'WT\t/parent/child', 'SESSION\t\tended\tdone\t/parent'].join('\n')));
+  assert.equal(nested.find(r => r.id === 'ended').remove, false, 'removing the session could remove a nested worktree');
+});
+
+test('WORKTREES writes nothing to the repository or to a provider', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('live');
+  const run = join(fx.main, '.orbit', 'dispatch', 'run-one');
+  mkdirSync(run, { recursive: true });
+  writeFileSync(join(run, 'run.json'), JSON.stringify({ id: 'run-one', provider: 'mirror', task: 'T-FIXTURE', worktree: dir }));
+  writeFileSync(join(run, 'exit.json'), '{"code":1,"state":"failed"}');
+  const log = join(fx.base, 'mutating-calls');
+  writeFileSync(log, '');
+  writeFileSync(join(fx.base, 'bin', 'claude'), '#!/bin/sh\nif [ "$*" = "agents --json --all" ]; then cat "$LISTING"; else echo "$*" >> "$MUTATIONS"; fi\n');
+  const listing = join(fx.base, 'listing');
+  writeFileSync(listing, JSON.stringify([{ kind: 'background', id: 'waiting', cwd: dir, state: 'blocked' }]));
+  const before = [digest(fx.main), read(log)];
+  const r = fx.run(`_bg_sessions() {\n${body(SRC, '_bg_sessions')}\n}\n_wt_view --plain`, { env: { MUTATIONS: log, LISTING: listing } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(plain(r.stdout), /blocked · needs you.*claude background/);
+  assert.match(plain(r.stdout), /failed.*mirror headless.*T-FIXTURE/);
+  assert.deepEqual([digest(fx.main), read(log)], before);
+});
+
+test('WORKTREES shows an unavailable band for a provider it cannot read', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), dir = fx.add('held');
+  const r = fx.run('_bg_sessions() { return 1; }\n_wt_view --plain', {
+    holds: `AGENT\tmirror:42\tmirror\t42\t\tinteractive\tidle\t1\t${dir}`,
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(plain(r.stdout), /unavailable: claude/);
+  assert.match(plain(r.stdout), /mirror tab.*held/);
+  assert.match(plain(r.stdout), /ELIGIBLE NOW \(0\)/);
+  assert.match(plain(render({ text: 'CAPTURED\t100', now: 131 })), /unavailable: claude \(listing expired\)/);
 });
