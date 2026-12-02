@@ -2,9 +2,7 @@
 // sits inside Orbit's standing grant, and the grant's file says what its pinned terms say.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hermeticEnv } from "./helpers/hermetic-env.mjs";
@@ -404,7 +402,6 @@ test('BF-MV552KQA5NE6: Codex CI waits prepare a same-unit handover with five min
 });
 
 test('CH-MVHE44B5PLFQ (presence-only): draft during CI, then close out in one shell through the boundary judge', () => {
-  // These pins review the instructions, not shell execution; the next unit exercises the recipe.
   const agent = brief('chain/briefs/AGENT.md');
   const ending = agent.split('## 3. Ending a unit: close, land, record')[1].split('## 4. Stopping')[0];
   const prose = ending.replace(/\s+/g, ' ');
@@ -413,83 +410,14 @@ test('CH-MVHE44B5PLFQ (presence-only): draft during CI, then close out in one sh
     'ignored scratch directory', 'git check-ignore <path>',
     'CI evidence goes in the pull request body, never in a commit of its own',
     'queued-handover and Codex cap paths keep their own order']) assert.ok(prose.includes(rule), rule);
-  const recipe = ending.match(/```bash\n([\s\S]*?)\n```/)[1];
-  const commands = ['gh pr view', 'gh pr edit', 'orbit chain ci-rounds --pr "$PR" --json', 'orbit chain usage --session $CHAIN_SESSION_ID',
-    'orbit chain run log "$RUN" unit-end', 'orbit chain context-pct --session $CHAIN_SESSION_ID',
-    'orbit chain run log "$RUN" context', 'orbit chain run boundary "$RUN" --unit "$n" --pct "$p"',
-    'orbit chain run handover "$RUN" "$next_unit" --body-file', 'orbit chain run log "$RUN" handover-ready'];
-  let previous = -1;
-  for (const command of commands) {
-    const position = recipe.indexOf(command);
-    assert.ok(position > previous, `${command} follows ${commands[commands.indexOf(command) - 1] ?? 'the start'}`);
-    previous = position;
-  }
-  assert.match(recipe, /set -euo pipefail/, 'a failed unit-end cannot fall through to handover-ready');
-  assert.match(recipe, /case .* in\n\s+handover\)/);
-  assert.match(recipe, /continue\)[\s\S]*?;;\n\s+stop\)[\s\S]*?orbit chain run stop/);
-  assert.match(recipe, /\*\) exit 1/, 'unexpected boundary answers do not hand over');
+  assert.ok(prose.includes('orbit chain run unit-shell-close "$RUN" --unit "$n"'));
   assert.match(prose, /On `continue`[^.]*section 2/);
   assert.match(prose, /last unit[^.]*`plan-complete`/);
   const handingOver = agent.split('## 5. Handing over')[1].split('## 6. Never')[0];
   assert.match(handingOver, /draft[^.]*checks run/);
 });
 
-function oneShellStart() {
-  const loop = brief('chain/briefs/AGENT.md').split('## 2. The unit loop')[1].split('## 3. Ending a unit')[0];
-  const recipe = loop.match(/```bash\n([\s\S]*?)\n```/)?.[1];
-  assert.ok(recipe, 'a literal Bash start recipe');
-  return recipe;
-}
-
-test('one-shell start names no zsh read-only parameter', () => {
-  // Core read-only variable names (punctuation parameters cannot be assignment names):
-  // https://zsh.sourceforge.io/Doc/Release/Parameters.html#Parameters-Set-By-The-Shell
-  // Also reserve pipestatus and ERRNO as requested by T-MVLWPCI3M22F (ERRNO is writable).
-  const reserved = ['ARGC', 'HISTCMD', 'LINENO', 'PPID',
-    'status', 'TTYIDLE', 'zsh_eval_context', 'ZSH_EVAL_CONTEXT', 'ZSH_SUBSHELL', 'pipestatus', 'ERRNO'];
-  for (const name of reserved) {
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    assert.doesNotMatch(oneShellStart(), new RegExp(`(^|[^A-Za-z0-9_])${escaped}(?:\\[[^\\]\\n]*\\])?\\+?=`, 'm'),
-      `the start recipe must not assign ${name}`);
-  }
-});
-
-const NO_ZSH = spawnSync('sh', ['-c', 'command -v zsh']).status !== 0;
-
-test('one-shell start verdict gate runs under bash and zsh', async (t) => {
-  const verdictLines = oneShellStart().match(/^base_rc=0\nverdict=[\s\S]*?^esac$/m)?.[0];
-  assert.ok(verdictLines, 'verdict capture through its status case, including exit-code initialization');
-  const dir = mkdtempSync(join(tmpdir(), 'orbit-start-verdict-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  writeFileSync(join(dir, 'orbit'), `#!/bin/sh
-[ "$*" = 'chain base-verdict --base main --json' ] || exit 99
-printf '{"status":"%s"}\\n' "$STUB_STATUS"
-exit "$STUB_RC"
-`, { mode: 0o755 });
-  for (const shell of ['bash', 'zsh']) {
-    for (const [label, verdictStatus, verdictRc, exitCode, reached] of [
-      ['green reaches the next line', 'green', 0, 0, true],
-      ['green with nonzero exit refuses to continue', 'green', 7, 1, false],
-      ['red stops before the next line', 'red', 1, 0, false],
-      ['red with zero exit still stops', 'red', 0, 0, false],
-    ]) {
-      await t.test(`${shell}: ${label}`, { skip: shell === 'zsh' && NO_ZSH }, () => {
-        const flags = shell === 'bash' ? ['--noprofile', '--norc'] : ['-f'];
-        const result = spawnExited(shell, [...flags, '-c', `set -euo pipefail\n${verdictLines}\nprintf 'after-verdict\\n'`], {
-          cwd: dir, encoding: 'utf8', timeout: 10_000,
-          env: hermeticEnv({ PATH: `${dir}:${process.env.PATH}`, ZDOTDIR: dir, // path-allow: zsh runs the login-shell fixture with the stubbed orbit command
-            BASE: 'main', STUB_STATUS: verdictStatus, STUB_RC: String(verdictRc) }),
-        });
-        assert.equal(result.status, exitCode, result.stderr);
-        assert.equal(result.stderr, '');
-        assert.equal(result.stdout, `{"status":"${verdictStatus}"}\n${reached ? 'after-verdict\n' : ''}`);
-      });
-    }
-  }
-});
-
 test('CH-MVHE44FJD8NV (presence-only): start in one shell, interpreting gates before worktree and start events', () => {
-  // Wording/order pins only; recipe execution is reviewed separately and exercised by the next unit.
   const loop = brief('chain/briefs/AGENT.md').split('## 2. The unit loop')[1].split('## 3. Ending a unit')[0];
   const prose = loop.replace(/\s+/g, ' ');
   for (const rule of ['one shell after the ack', '45 to 79 s', 'first failure',
@@ -497,32 +425,7 @@ test('CH-MVHE44FJD8NV (presence-only): start in one shell, interpreting gates be
     'custom backlogs without a readiness command', 'still not DONE at refresh time is dropped too']) {
     assert.ok(prose.includes(rule), rule);
   }
-  const recipe = oneShellStart();
-  const commands = ['orbit chain run boundary', 'orbit chain base-verdict', 'gh pr list',
-    'git fetch', 'git worktree add', 'npm ci', '"${BACKLOG[@]}" list --json',
-    '"${BACKLOG[@]}" show "$task" --json', '"${BACKLOG[@]}" ready "$task" --json',
-    'orbit chain run log "$RUN" backlog-refreshed', 'orbit chain run log "$RUN" unit-start'];
-  let previous = -1;
-  for (const command of commands) {
-    const position = recipe.indexOf(command);
-    assert.ok(position > previous, `${command} follows ${commands[commands.indexOf(command) - 1] ?? 'the start'}`);
-    previous = position;
-  }
-  assert.match(recipe, /set -euo pipefail/);
-  assert.match(recipe, /action=\$\(jq -er '\.action'/);
-  assert.match(recipe, /case "\$action" in\n\s+go\) ;;\n\s+stop\|wait\) exit 0/);
-  assert.match(recipe, /base_status=\$\(jq -er '\.status'/);
-  assert.match(recipe, /case "\$base_status" in\n\s+green\)[^\n]+\n\s+pending\|red\|unknown\) exit 0/);
-  assert.ok(recipe.indexOf('case "$action"') < recipe.indexOf('git worktree add'));
-  assert.ok(recipe.indexOf('case "$base_status"') < recipe.indexOf('git worktree add'));
-  assert.match(recipe, /if \[ "\$directives" != '\[\]' \]; then exit 0; fi/);
-  assert.ok(recipe.indexOf('"$directives" != \'[]\'') < recipe.indexOf('git worktree add'));
-  assert.match(recipe, /git status --short --branch[\s\S]*?exit 0[\s\S]*?git worktree add/);
-  assert.match(recipe, /printf '%s\\n' "\$gate"/);
-  assert.match(recipe, /printf '%s\\n' "\$verdict"/);
-  for (const status of ['DONE', 'WONTFIX', 'BLOCKED']) {
-    assert.ok(recipe.includes(`.data.status != "${status}"`), `${status} cannot start as an open task`);
-  }
+  assert.ok(prose.includes('orbit chain run unit-shell-start "$RUN" --unit "$n"'));
 });
 
 test('T-MVMHTTQI4RG8: a unit the refresh empties is dropped with no pull request; one with a task left starts as today', () => {
@@ -537,7 +440,6 @@ test('T-MVMHTTQI4RG8: a unit the refresh empties is dropped with no pull request
     assert.ok(prose.includes(rule), rule);
   }
   assert.ok(prose.indexOf('orbit chain run log $RUN unit-start') < prose.indexOf('unit-dropped'), 'the drop path follows the ordinary start');
-  assert.ok(oneShellStart().includes('orbit chain run log "$RUN" unit-start'), 'a unit with a task left still logs unit-start');
 });
 
 

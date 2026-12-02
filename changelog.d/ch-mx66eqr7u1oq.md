@@ -1,0 +1,1 @@
+- The next `orbit update` gives BATCH unit agents `orbit chain run unit-shell-start` and `unit-shell-close` for ordinary starts and close-outs. Projects can keep their own procedure via `chain.briefs.agent`.

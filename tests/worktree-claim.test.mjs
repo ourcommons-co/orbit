@@ -249,7 +249,7 @@ test("AGENT.md one-shell start with environment-only path and branch claims its 
   w.on();
   const session_id = "S-one-shell";
   const made = join(w.main, ".claude", "worktrees", "one shell");
-  const bash = { tool_name: "Bash", tool_input: { command: ONE_SHELL } };
+  const bash = { tool_name: "Bash", tool_input: { command: 'orbit chain run unit-shell-start "$RUN" --unit "$n" T-FIXTURE00001' } };
   const run = hook(t, { session_id, cwd: w.main }, w.env);
   assert.equal(run({ hook_event_name: "PreToolUse", ...bash }).status, 0);
   const created = spawnExited("bash", ["-c", ONE_SHELL], { cwd: w.main, encoding: "utf8", env: hermeticEnv({ ...w.env, WORKTREE: made, BRANCH: "feat/one-shell" }) });
