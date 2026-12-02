@@ -69,13 +69,30 @@ async function settled(root) {
   }
 }
 
+// The task and its dependency are immutable during this launch. Prepare their real CLI replies
+// before dispatch so starting the fixture's backlog CLI twice does not consume the request budget.
+function prepareCachedRows(f) {
+  for (const id of [f.id, f.dep]) {
+    const result = f.cli(['show', id, '--json']);
+    assert.equal(result.status, 0, result.stderr);
+    writeFileSync(join(f.env.HOME, id + '.json'), result.stdout);
+  }
+  const shim = join(f.main, 'bin/backlog');
+  writeFileSync(shim, `#!/bin/sh
+case "$*" in
+  "show ${f.id} --json"|"show ${f.dep} --json") exec cat "$HOME/$2.json" ;;
+esac
+${readFileSync(shim, 'utf8')}`);
+}
+
 // `open` is the chooser's "Let Orbit decide" (--router-harness); without it --provider claude is pinned. `refused` returns
 // the refused launch instead of waiting for a run.
-async function headless(t, mode, { fail = null, provider = 'claude', harness = 'claude', gates = PASS, real = false, flags = [], cached = true, noLedgerCommand = false, open = false, refused = false, parentActivation } = {}) {
-  const f = fixture(t), home = f.env.HOME, config = join(f.main, '.orbit/config.json');
+async function headless(t, mode, { fail = null, provider = 'claude', harness = 'claude', gates = PASS, real = false, flags = [], cached = true, noLedgerCommand = false, open = false, refused = false, parentActivation, f = fixture(t) } = {}) {
+  const home = f.env.HOME, config = join(f.main, '.orbit/config.json');
   const practical = parentActivation === undefined ? null : headlessParentFixture(f, parentActivation);
   writeFileSync(config, JSON.stringify({ ...json(config), router: { mode, workerHome: join(home, 'worker'), ...(practical && { policy: practical.record.policy }) } }));
   if (noLedgerCommand) withoutLedgerCommand(f.main);
+  if (real && cached) prepareCachedRows(f);
   f.git('-C', f.main, 'add', '-A'); f.git('-C', f.main, 'commit', '-qm', 'routing fixture');
   const wt = join(f.base, 'task'); f.git('-C', f.main, 'worktree', 'add', '-q', '-b', 'feat/route', wt);
   const bin = real ? join(home, 'bin') : orbitStub(home, { fail, decision: practical?.decision ?? chosen(harness) }); mkdirSync(bin, { recursive: true });
@@ -176,12 +193,29 @@ test('headless --provider is pinned: a decision for another harness refuses with
   assert.deepEqual([f.row.outcome, f.row.reasons, f.row.fixed.harness], ['refused', ['site-harness'], 'claude']);
 });
 
-test('real cached request → plan route → headless launch records the incumbent and its mode source', async t => {
-  const f = await headless(t, 'shadow', { real: true });
+function assertShadowIncumbent(f) {
   assert.ok(f.row.chosen, JSON.stringify(f.row) + f.r.stderr);
   assert.equal(f.row.chosen.model, 'claude-opus-5-5[1m]');
   assert.equal(f.row.outcome, 'shadowed');
+  assert.equal(f.row.mode_source, 'worktree:feat/route');
   assert.ok(!f.call.args.includes('--model'));
+}
+
+test('real cached request → plan route → headless launch records the incumbent and its mode source', async t => {
+  assertShadowIncumbent(await headless(t, 'shadow', { real: true }));
+});
+
+test('cached dispatch fixture tolerates delayed setup', async t => {
+  const f = fixture(t), shim = join(f.main, 'bin/backlog');
+  writeFileSync(shim, `#!/bin/sh
+if [ "$1" = show ] && [ "$2" = "${f.id}" ]; then
+  # clock-allow: this fixture read deliberately consumes a full dispatch budget
+  sleep ${INPUT_WAIT_MS / 1000}
+  touch "$HOME/slow-show-complete"
+fi
+${readFileSync(shim, 'utf8')}`);
+  assertShadowIncumbent(await headless(t, 'shadow', { real: true, f }));
+  assert.ok(existsSync(join(f.env.HOME, 'slow-show-complete')));
 });
 
 test('harness selection respects gates and shadow', () => {
