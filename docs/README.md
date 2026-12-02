@@ -193,6 +193,7 @@ For contributors and implementation agents:
 - [A lean mint path](research/lean-mint-path.md) — minting from the session that already holds the context: 17 Ops MINT sessions measured against the lean landing of one task, what the guards, the hold scan and backlog-only CI do to it, the proposed `orbit mint --from` command and its preflight, and the build tasks minted.
 - [Mint quality policy](research/mint-quality-policy.md) — proposed task-nature gates, capture versus execution, offline policy cases and a bounded drafter/Jev comparison; no production gate or paid inference.
 - [Project memory delivery](research/project-memory-delivery.md) — how a curated lesson reaches a fresh agent through a drain or a manual dispatch in each harness, how each provider's own memory works, an offline probe and live turns that show which revision a session reads, and the proposed design: one approved memory copied into the task's worktree, lessons chosen for the task in three tiers, and a schema for a lesson.
+- [Skills, briefs and named roles](research/skills-and-roles.md) — every surface that carries procedure to a session and every role that opens one, measured against "build skills, not agents": which roles are justified, what a skill cannot carry here, a ranked list of two conversions and the one decision put to the operator.
 - [voyager/](voyager/) — the Voyager design, contracts and packaging research appendix.
 - [superpowers/](superpowers/) — the yolo design record and implementation plan, with shipped amendments noted in the spec.
 

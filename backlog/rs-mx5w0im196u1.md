@@ -2,7 +2,7 @@
 id: RS-MX5W0IM196U1
 title: "Audit Orbit's skills, briefs and named roles against 'build skills, not agents' and put a verdict to the operator"
 type: RS
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -13,30 +13,35 @@ created: 2026-12-02
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "A committed script, docs/research/skills-and-roles/inventory.mjs, and its record, inventory.json, hold the audit. The record has one `surfaces` entry for every file the globs under 'The inventory' match, each with its path, line count, how it reaches a session (`pushed`, `pulled` or `inlined`), the harnesses that receive it, a verdict from the registered set and a reason; one `roles` entry for each role named under 'The roles', with what makes it a separate session and a verdict from the registered set; and a `verdict` block. `inventory.mjs --verify <record>` re-derives the file list and line counts from the tree and refuses a record that misses a matched file, carries a stale line count, names a role or verdict outside the registered sets, or has an empty reason. The note docs/research/skills-and-roles.md reports the audit, and docs/README.md links the note."
     check:
       command: "d=docs/research/skills-and-roles && test -s $d/inventory.mjs && node --check $d/inventory.mjs && node $d/inventory.mjs --verify $d/inventory.json && grep -Fq 'inventory.json' docs/research/skills-and-roles.md && grep -Fq 'research/skills-and-roles.md' docs/README.md"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-accurate
     text: "Review item: the note's '## Sources' section lists each source under 'What to read outside the repository' with its URL, the date it was read, whether it was read first-hand or through a transcript or summary, and the claim the note relies on from it, the counter-case included. The check proves only that the section exists and names the sources; that each claim is what the source says is reviewed in the pull request."
     check:
       command: "n=docs/research/skills-and-roles.md && grep -q '^## Sources' $n && grep -Fq 'equipping-agents-for-the-real-world-with-agent-skills' $n && grep -Fq 'building-agents-with-skills' $n && grep -Eq 'ai\\.engineer/talks|CEvIs9y1uog' $n && grep -Fq 'building-effective-agents' $n && grep -Eqi 'multi-agent-research' $n && grep -Eqi 'sub-?agents' $n"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: docs-accurate
     text: "The note's '## What a skill cannot carry in Orbit today' section states, from the code, each limit listed under 'Limits to check', and names the file that shows it. The check pairs each named file with its presence in the tree; that the limit is stated correctly is reviewed in the pull request."
     check:
       command: "n=docs/research/skills-and-roles.md && grep -q '^## What a skill cannot carry in Orbit today' $n && for f in lib/router/skill-resolution.mjs lib/router/skill-refusals.mjs lib/personal-sync.mjs ops/backlog_mint_brief.mjs ops/pm_brief.mjs plugin/hooks/pack-delivery.mjs docs/research/operations-routing.md tests/orbit-skills.test.mjs; do test -f $f && grep -Fq $f $n || exit 1; done"
       expected_exit: 0
   - id: AC4
+    done: true
     covers: docs-accurate
     text: "The note's '## Verdict' section answers the operator's three questions in the registered words, the same as the record's `verdict` block: did Orbit build personas where skills belonged (`yes`, `partly` or `no`), is Orbit already skill-heavy (`yes` or `no`), and the recommendation (`transform`, `pilot` or `stay`). Unless the recommendation is `stay`, the record's `candidates` ranks the surfaces to convert, each with what becomes the skill, what stays pushed, the harness limits and how a before-and-after would be measured; `--verify` refuses a `transform` or `pilot` with no candidate and a candidate naming a surface outside the record. The note ends with '## Decision for the operator': one question, its options, the recommendation first with why. The task converts nothing and mints no conversion task: no file under plugin, chain, ops, lib, packs, templates or bin changes."
     check:
       command: "n=docs/research/skills-and-roles.md && grep -q '^## Verdict' $n && grep -q '^## Decision for the operator' $n && node docs/research/skills-and-roles/inventory.mjs --verify docs/research/skills-and-roles/inventory.json && test -z \"$(git diff --name-only origin/main...HEAD -- plugin chain ops lib packs templates bin install.sh)\""
       expected_exit: 0
   - id: AC5
+    done: true
     covers: docs-accurate
     text: "Review item: the note's '## Review' section reports one Socrates turn each from Claude Code and Codex on the note before the verdict was final (`node ops/socrates.mjs --reviewer claude|codex --file docs/research/skills-and-roles.md --context .`), and what changed because of them. The check proves only that the section exists and names the protocol; the substance is reviewed in the pull request."
     check:
@@ -73,6 +78,7 @@ spec:
   capabilities: { required: [node-tests], tier_hint: frontier }
   consequence: low
   complexity: complex
+actuals: { model: claude-fable-5-2, harness: claude, cost_usd: 39.9417, session: d32aa9ca-cde5-4636-bf42-831a8317d0e6, usage: { input: 163, cache_creation: 400070, cache_read: 24138520, output: 156003 }, context_pct: 42.7 }
 ---
 
 ## Why
@@ -246,3 +252,15 @@ Keep the note general: it names no project, person outside the cited authors, ho
 - Each path the note names exists: AC3's check pairs the name in the note with `test -f`.
 - `node --test tests/operator-docs.test.mjs tests/scan.test.mjs` passes with the note and the docs/README.md line
   added.
+
+## Decisions made during the audit
+
+Agent decision (2026-12-02, yolo): the inventory gains fifteen files beyond the registered globs (the operations list, the yolo rules, Codex's managed block, the drain note, two files a session is sent to read, and nine prompt builders not named `*_brief.mjs`) and three roles beyond the named ones (the PM mint worker, the /unblock session, the REFRESH drafter). Why: each carries procedure to a session, or opens a session of its own, and the task says to add a glob and a role where the audit finds one. Alternatives: keep to the registered globs (rejected: the operations list and the found-work text, where the top candidate sits, would go unclassified); add every file holding a prompt string (rejected: probes, benchmarks and eval fixtures are not sessions that do Orbit's work).
+
+Agent decision (2026-12-02, yolo): one amendment to the registered rules, recorded in the note and the record before the verdict: a file read on the prompt's command is entered as `pulled` but is not a chosen load, condition 4 applies to a chosen load only, and a `skill-inlined` surface may hold text that must hold. Why: the three BATCH briefs reach a session by a commanded read, which the registered rules did not separate from a model's choice. Alternatives: enter the BATCH briefs as `pushed` (rejected: they are not in the prompt, and the note would misstate how 829 lines reach a session); read condition 4 literally (rejected: it would bar the existing orbit-mint skill, which the MINT brief inlines, from holding its own authority paragraph).
+
+Agent decision (2026-12-02, yolo): MINT and the /unblock session are `justified` by permissions, not `persona`, reversing the first draft after the Codex Socrates turn. Why: both launch with `ORBIT_SESSION_ROLE=scoping`, and under yolo the ask guard grants that role questions it refuses an execution session (`judgeAsk`, plugin/lib/yolo-asks.mjs), which is a permission difference by the registered test. Alternatives: keep `persona` because the flag adds no tool or path (rejected: the registered rule names the permission set, and bending it after reading the inventory is what registering it was meant to prevent); amend the rule to exclude the ask permission (rejected: the amendment would exist only to keep a conclusion).
+
+Agent decision (2026-12-02, yolo): the recommendation is `pilot`, on candidate 1 alone, in the smallest version the two Socrates turns proposed (start with `FOUND_WORK_STEP` alone; authority and the `kind` command stay pushed and are held equal to the skill by a lint-time check; only the how moves behind the skill). Why: one conversion would repay itself and its behavioural gain is unmeasured, which is the registered meaning of `pilot`. Alternatives: `stay` (rejected: five tellings of one procedure that have already begun to differ); `transform` (rejected: no measurement shows a gain, and a chosen load is unmeasured or failed in three harnesses).
+
+Agent decision (2026-12-02, yolo): two found-work tasks minted in this pull request, T-MX5XXSIU01SW and T-MX5XXSN75LTP; the two shell recipes in chain/briefs/AGENT.md and the conversion itself are not minted. Why: the first two are unrelated to the conversion (a stale docs row with a missing test, and a prompt-held boundary), and the task leaves conversion follow-ups to the operator. Alternatives: mint nothing (rejected: found work is minted under yolo); mint the pilot (rejected: the task says it mints no conversion task).
