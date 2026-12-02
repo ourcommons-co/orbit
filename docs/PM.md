@@ -59,6 +59,11 @@ The rules around it:
   not load grants nothing.
 - **Only the PM session.** Any other agent session is still refused headless dispatch, and every worker a PM session
   launches starts without `ORBIT_SESSION_ROLE` or `ORBIT_ADMISSION_BY`, so no worker or subagent inherits the authority.
+  Nor can one claim it: the rule-bypass guard (`plugin/lib/rule-guard.mjs`) refuses a Bash command that assigns
+  `ORBIT_SESSION_ROLE=pm` (inline, `export`, `env`) from a session that is not itself a PM session, and any assignment
+  of `ORBIT_ADMISSION_BY`, which only Orbit's own launchers (drain, Morse, BACKLOG, a PM dispatch) set, in code. Claude
+  runs it in every session; Codex and Antigravity run the same judgement from their pre-tool hooks in an adopted
+  repository; a Mirror session keeps the rule from AGENTS.md.
 - **Still an orchestrator.** Edits outside `<ideas>/*.md`, secret reads, `git commit`, `git push`, `git worktree add`,
   branch creation, `gh pr create` and merges through `gh api` stay blocked whatever the flags say. The repository's
   own rules still apply on top: under `landing.authority: lander` the rule-bypass guard refuses every `gh pr merge`.
