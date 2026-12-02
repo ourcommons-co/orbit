@@ -1,0 +1,1010 @@
+{
+  "task": "RS-MX5W0IM196U1",
+  "as_of": {
+    "date": "2026-12-02",
+    "commit": "a11efbe"
+  },
+  "amendments": [
+    {
+      "rule": "Delivery, and condition 4 of a skill candidate",
+      "change": "`pulled` is recorded for a file a session reads because its prompt commands the read (a path in a handover or a brief, a launch on a slash command) as well as for a skill the model chooses to load. Condition 4, and the sentence that a skill is loaded when the model chooses, apply to a chosen load only. `keep-pushed` is read as: keep its delivery out of the model's choice, whether the text is in the prompt or the prompt commands the read. A `skill-inlined` surface may hold text that must hold every time, since the brief still carries it.",
+      "reason": "The inventory found that the three BATCH briefs, Einstein's method and the /unblock session reach a session by a commanded read, which the registered rules did not distinguish from a chosen one. Read literally, the rules would have called the largest block of procedure in the tree both pulled and unable to carry a rule. Recorded before the verdict was written.",
+      "effect": "Without it, three `skill-inlined` verdicts fall back to `keep-pushed`, because each holds text that must hold: plugin/skills/orbit-mint/SKILL.md, chain/briefs/BACKLOG-UNIT.md (candidate 2) and ops/pm_mint.mjs. Four `keep-pushed` entries reached by a commanded read (two of chain/briefs/AGENT.md, chain/briefs/SUPERVISOR.md and docs/research/einstein-method.md) would read as wrongly delivered. The count of `keep-pushed` entries does not fall and candidate 1's `skill` verdicts do not depend on it."
+    }
+  ],
+  "surfaces": [
+    {
+      "path": "batches/DRAIN-NOTE.md",
+      "lines": 12,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The landing terms `orbit drain` appends to each dispatched worker's brief, by the project's landing authority (ops/drain.mjs). Authority for this run, needed from the first turn; packs/land.md pins the same lines."
+    },
+    {
+      "path": "chain/briefs/AGENT.md",
+      "lines": 581,
+      "section": "## 2. The unit loop",
+      "delivery": "pulled",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "Sections 0 and 2 to 6 and Smoke mode are the run's protocol: the ack, the gate, the worktree, close, land, record, stop and hand over, each a state change through `orbit chain run` that must happen in every unit. The handover names this file and tells the agent to read it before its first command (chain/run.mjs, readingList): a commanded read, kept out of the model's choice. Nothing verifies the read: `ack` records the expected list whether or not the files were opened."
+    },
+    {
+      "path": "chain/briefs/AGENT.md",
+      "lines": 581,
+      "section": "**One-shell start.**",
+      "delivery": "pulled",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "code",
+      "reason": "An 80-line bash recipe (lines 140 to 219) that every agent copies into its shell to run steps 1 to 3 in one turn. It is a program kept as prose. A command, or a script the agent runs without reading, does the same work without the model retyping it, and the rules around it stay in the brief."
+    },
+    {
+      "path": "chain/briefs/AGENT.md",
+      "lines": 581,
+      "section": "**One-shell close-out.**",
+      "delivery": "pulled",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "code",
+      "reason": "A 68-line bash recipe (lines 481 to 548) for the end of a unit, copied the same way. As for the start recipe: it belongs in a command or a shipped script."
+    },
+    {
+      "path": "chain/briefs/AGENT.md",
+      "lines": 581,
+      "section": "### Subagents and model headroom",
+      "delivery": "pulled",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "Headroom advice read before any subagent or dispatch. Its Router paragraph repeats `delegationBrief` (lib/router/children.mjs), which code already adds only to a routed parent. The launcher knows whether a session is a Router parent, so that selected push is a surer home than a skill the model would have to choose."
+    },
+    {
+      "path": "chain/briefs/AGENT.md",
+      "lines": 581,
+      "section": "5. **Found work.**",
+      "delivery": "pulled",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "skill",
+      "reason": "How to write a found task, which the orbit-mint skill already covers for found work during execution. Needed only in a unit that finds work. What must hold stays in the brief: the run's `authorisation.mint`, the program mint-slot, and the same branch and pull request."
+    },
+    {
+      "path": "chain/briefs/BACKLOG-UNIT.md",
+      "lines": 83,
+      "delivery": "pulled",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "skill-inlined",
+      "reason": "How to do an ordinary backlog task: investigate, decide the approach, tests first, the traps. It is procedure for a kind of work that three roles do (the BATCH unit, the dispatched worker and the drain worker), and only the BATCH unit is given it. One file as the source, read on the handover's command as now and offered to the other two, meets all four conditions. Whether the other two do better with it is unmeasured."
+    },
+    {
+      "path": "chain/briefs/SUPERVISOR.md",
+      "lines": 165,
+      "delivery": "pulled",
+      "harnesses": [
+        "claude"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The supervisor's whole job, read on its one-line prompt's command (chain/start.mjs): launch, wait, recover once, end. Authority and the run's state machine, needed from the first turn by one role. The work is close to a fixed code path, which `orbit drain` already runs as code for an initiative; that is a question of code against agent, not of skills."
+    },
+    {
+      "path": "docs/AGENT-REFERENCE.md",
+      "lines": 108,
+      "delivery": "pulled",
+      "harnesses": [
+        "claude",
+        "codex",
+        "antigravity"
+      ],
+      "verdict": "skill",
+      "already": true,
+      "reason": "Reference, opened when a question needs it: the operations list and AGENTS.md name its path. It already behaves as the last level of disclosure behind a pushed index. Nothing to convert."
+    },
+    {
+      "path": "docs/research/einstein-method.md",
+      "lines": 288,
+      "delivery": "pulled",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "Einstein's method, read first on the brief's command (ops/einstein_brief.mjs). One role needs all of it from its first turn, so condition 2 fails; the commanded read already keeps it out of the prompt."
+    },
+    {
+      "path": "lib/codex-agents.mjs",
+      "lines": 70,
+      "delivery": "pushed",
+      "harnesses": [
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The block Orbit keeps in Codex's global AGENTS.md: the operations list, the pack re-read line and the decision-block rule. It is the index that took Codex from the right first command in 1 of 15 sessions to 13 of 15; Codex found no skill without it."
+    },
+    {
+      "path": "lib/inbox.mjs",
+      "lines": 222,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "inboxBrief: how a headless run reads the operator's messages. Code adds it only to a headless dispatch. Protocol of this run."
+    },
+    {
+      "path": "lib/router/children.mjs",
+      "lines": 646,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "delegationBrief and childBrief: how a Router parent hands out read-only work, and what a child is told. Code adds the section only to a routed parent, and the delegation guard enforces the contract."
+    },
+    {
+      "path": "lib/seedling-intake.mjs",
+      "lines": 153,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "intakeBrief: the intake stages every seedling follows from its first message, with a checker command. One role, the whole session."
+    },
+    {
+      "path": "lib/state-record.mjs",
+      "lines": 68,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "STATE_RECORD_BRIEF: the final state record a headless run writes and the drain reads. A contract, so it must hold every time."
+    },
+    {
+      "path": "lib/ui-design.mjs",
+      "lines": 457,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "uiDesignBrief: the UI tools, the handoff and the evidence record, added by code only when the task or topic is UI-scoped (a tag or a flag). The launcher knows from the task which sessions need it, and those sessions need it from their first turn."
+    },
+    {
+      "path": "ops/aristotle_brief.mjs",
+      "lines": 193,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "This session's state (mode, stale areas, sources, where writes go) with the method embedded whole, because the restricted host gives the session three MCP tools and no file or Skill tool to pull with (ops/aristotle_session.mjs)."
+    },
+    {
+      "path": "ops/backlog_mint_brief.mjs",
+      "lines": 80,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The mint's state (id, worktree, branch), the interview and landing consent: authority and this run's facts. It inlines the orbit-mint skill's body, the first of the two bridges."
+    },
+    {
+      "path": "ops/brainstorm_brief.mjs",
+      "lines": 235,
+      "section": "## Sandbox",
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "What the sandbox allows, the note's sections and how to work: boundaries the sandbox also enforces, and procedure the whole session follows. One role, from the first turn."
+    },
+    {
+      "path": "ops/brainstorm_brief.mjs",
+      "lines": 235,
+      "section": "mint a task",
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "skill",
+      "reason": "Its task-writing lines (the CLI verbs and TEMPLATE_POINTER) tell again what the orbit-mint skill holds, and the seedling may call Skill (ops/brainstorm.mjs, CLAUDE_ALLOW). EN-MW1GTTDN5FST already plans for Seedling to keep the shared skill."
+    },
+    {
+      "path": "ops/einstein_brief.mjs",
+      "lines": 31,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "Authority (read widely, write only the run folder), the run's paths and the PROPOSALS.md contract that code parses. The method is not in it: the brief commands a read of docs/research/einstein-method.md."
+    },
+    {
+      "path": "ops/pm_brief.mjs",
+      "lines": 75,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "Who the session is, what the guard confines, the granted authority and the live pulse, with six one-line workflows that index the orbit-pm skill: the second of the two bridges."
+    },
+    {
+      "path": "ops/pm_mint.mjs",
+      "lines": 645,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "antigravity"
+      ],
+      "verdict": "skill-inlined",
+      "reason": "The background mint worker's prompt says to follow skill `orbit-mint` and then restates four of its requirements. It is one headless turn in which a chosen load is unmeasured, and Codex found the skill unaided in 0 of 5 sessions. Inlining the skill's body, as the MINT brief does, gives the worker the whole procedure from the one source."
+    },
+    {
+      "path": "ops/refresh_propose.mjs",
+      "lines": 611,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The REFRESH drafter's instructions travel in its one JSON request. It runs with no tools, so it can pull nothing."
+    },
+    {
+      "path": "ops/socrates.mjs",
+      "lines": 251,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "reviewPrompt wraps the note for one critique turn. The reviewer has one turn and read-only tools, with its practices appended. A profile may add skills, for a Claude reviewer only (`--plugin-dir`)."
+    },
+    {
+      "path": "ops/stranded_resume.mjs",
+      "lines": 264,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "resumeBrief: which worktree and branch to continue, and the pending handoff. This run's state."
+    },
+    {
+      "path": "ops/task_brief.mjs",
+      "lines": 134,
+      "section": "## Objective",
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The task, its criteria, where to work and who is watching: this run's state, which no skill can hold. The kind's tests section and the UI section are chosen by code from the task's kind and tags. Its found-work lines are FOUND_WORK_STEP, entered under plugin/lib/autonomy.mjs."
+    },
+    {
+      "path": "ops/task_brief.mjs",
+      "lines": 134,
+      "section": "## How to finish",
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The landing rules: ask before pushing, the CI evidence, the recovery allowance, marks and closure. Needed only at the end, but by every dispatched session, and several lines are rules the repository holds every time. packs/land.md already pins them by id for the day T-MW63KVBA41KD moves them; a pack is re-injected after compaction in every harness with a hook, where a skill would leave the load to the model."
+    },
+    {
+      "path": "packs/implement-bugfix.md",
+      "lines": 24,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The pinned rules for a bugfix task, injected word for word at session start and after compaction by a hook (Mirror: prepended), with the Guidance half left in `.orbit/pack.md` behind a pointer. Code picks the pack from the task's kind, and each rule has an id `orbit chain briefs-report` can count. A skill guarantees none of that."
+    },
+    {
+      "path": "packs/implement-docs.md",
+      "lines": 21,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The pinned rules for a docs task, injected word for word at session start and after compaction by a hook (Mirror: prepended), with the Guidance half left in `.orbit/pack.md` behind a pointer. Code picks the pack from the task's kind, and each rule has an id `orbit chain briefs-report` can count. A skill guarantees none of that."
+    },
+    {
+      "path": "packs/implement-feature.md",
+      "lines": 23,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The pinned rules for a feature task, injected word for word at session start and after compaction by a hook (Mirror: prepended), with the Guidance half left in `.orbit/pack.md` behind a pointer. Code picks the pack from the task's kind, and each rule has an id `orbit chain briefs-report` can count. A skill guarantees none of that."
+    },
+    {
+      "path": "packs/implement-hook.md",
+      "lines": 18,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The pinned rules for a hook task, injected word for word at session start and after compaction by a hook (Mirror: prepended), with the Guidance half left in `.orbit/pack.md` behind a pointer. Code picks the pack from the task's kind, and each rule has an id `orbit chain briefs-report` can count. A skill guarantees none of that."
+    },
+    {
+      "path": "packs/implement-ops-view.md",
+      "lines": 21,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The pinned rules for a ops-view task, injected word for word at session start and after compaction by a hook (Mirror: prepended), with the Guidance half left in `.orbit/pack.md` behind a pointer. Code picks the pack from the task's kind, and each rule has an id `orbit chain briefs-report` can count. A skill guarantees none of that."
+    },
+    {
+      "path": "packs/implement-refactor.md",
+      "lines": 18,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The pinned rules for a refactor task, injected word for word at session start and after compaction by a hook (Mirror: prepended), with the Guidance half left in `.orbit/pack.md` behind a pointer. Code picks the pack from the task's kind, and each rule has an id `orbit chain briefs-report` can count. A skill guarantees none of that."
+    },
+    {
+      "path": "packs/land.md",
+      "lines": 24,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "Delivered to no session today: dispatch writes only the kind's pack (lib/pack-delivery.mjs), and the lint keeps this file equal to the brief lines it pins, which are what sessions receive. It is the planned home of the landing rules."
+    },
+    {
+      "path": "plugin/agents/read-only-child.md",
+      "lines": 9,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "Three lines of identity under `tools: Read, Grep, Glob`. The tool set is the point, and the delegation guard assigns the type. A native subagent defined by its tools, not a persona."
+    },
+    {
+      "path": "plugin/commands/handoff.md",
+      "lines": 65,
+      "delivery": "pulled",
+      "harnesses": [
+        "claude"
+      ],
+      "verdict": "skill",
+      "already": true,
+      "reason": "Already loaded on demand: the operator types `/handoff`. Claude Code treats a command file as a skill, and the Router's guard resolves it the same way (lib/router/skill-resolution.mjs). Nothing to convert."
+    },
+    {
+      "path": "plugin/commands/unblock.md",
+      "lines": 36,
+      "delivery": "pulled",
+      "harnesses": [
+        "claude"
+      ],
+      "verdict": "skill",
+      "already": true,
+      "reason": "Already loaded on demand, and by the launcher, not the model: UNBLOCK opens `claude /unblock` (ops/backlog.zsh), so the load is certain. The whole role is a general session started on a procedure file."
+    },
+    {
+      "path": "plugin/lib/autonomy.mjs",
+      "lines": 109,
+      "section": "yoloRules",
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The operator's standing approval and its limits: authority, injected at session start under yolo and printed by `orbit yolo rules`."
+    },
+    {
+      "path": "plugin/lib/autonomy.mjs",
+      "lines": 109,
+      "section": "FOUND_WORK_STEP",
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "skill",
+      "reason": "1,150 bytes on how to write a found task, pushed into every dispatched brief and again as yolo rule 5, while the orbit-mint skill holds the same procedure under tests. The authority and the CLI's `kind` command stay pushed in their present words; how to fill the file is pulled in the sessions that find work."
+    },
+    {
+      "path": "plugin/lib/operations.mjs",
+      "lines": 87,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "The routing table: five requests, each with its command or skill, under 2,000 bytes, in every session. It is the measured reason sessions reach the right command (docs/research/operations-routing.md), and it does for Orbit's commands what a skill's description does for a skill."
+    },
+    {
+      "path": "plugin/skills/orbit-mint/SKILL.md",
+      "lines": 41,
+      "delivery": [
+        "pulled",
+        "inlined"
+      ],
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "skill-inlined",
+      "already": true,
+      "reason": "Already the pattern: one source, loaded as a skill where a session mints in place and inlined into the MINT brief, its frontmatter held to `name` and `description` and every command it names run by tests/orbit-skills.test.mjs."
+    },
+    {
+      "path": "plugin/skills/orbit-pm/SKILL.md",
+      "lines": 56,
+      "section": "## Operating principles",
+      "delivery": "pulled",
+      "harnesses": [
+        "claude",
+        "codex",
+        "antigravity"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "Who the PM is and what it must never touch: identity and boundaries, which the brief already pushes and plugin/lib/pm-guard.mjs enforces. A boundary cannot live in a file the session may not load."
+    },
+    {
+      "path": "plugin/skills/orbit-pm/SKILL.md",
+      "lines": 56,
+      "section": "## The six core PM workflows",
+      "delivery": "pulled",
+      "harnesses": [
+        "claude",
+        "codex",
+        "antigravity"
+      ],
+      "verdict": "skill",
+      "already": true,
+      "reason": "Six procedures, each needed in part of a PM session, loaded when the brief's index points at them."
+    },
+    {
+      "path": "templates/aristotle/practices.md",
+      "lines": 111,
+      "delivery": "inlined",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "Embedded whole in every Aristotle brief, because the session cannot open a file. One role, the whole session."
+    },
+    {
+      "path": "templates/kinds/bugfix.md",
+      "lines": 46,
+      "delivery": [
+        "pulled",
+        "inlined"
+      ],
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "skill-inlined",
+      "already": true,
+      "reason": "One source for the bugfix kind, used three ways: code reads its required tags for the lint, the task brief inlines its tests section, and the orbit-mint skill sends a minting session to read it. It already works as a skill's reference file."
+    },
+    {
+      "path": "templates/kinds/docs.md",
+      "lines": 41,
+      "delivery": [
+        "pulled",
+        "inlined"
+      ],
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "skill-inlined",
+      "already": true,
+      "reason": "One source for the docs kind, used three ways: code reads its required tags for the lint, the task brief inlines its tests section, and the orbit-mint skill sends a minting session to read it. It already works as a skill's reference file."
+    },
+    {
+      "path": "templates/kinds/feature.md",
+      "lines": 42,
+      "delivery": [
+        "pulled",
+        "inlined"
+      ],
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "skill-inlined",
+      "already": true,
+      "reason": "One source for the feature kind, used three ways: code reads its required tags for the lint, the task brief inlines its tests section, and the orbit-mint skill sends a minting session to read it. It already works as a skill's reference file."
+    },
+    {
+      "path": "templates/kinds/hook.md",
+      "lines": 32,
+      "delivery": [
+        "pulled",
+        "inlined"
+      ],
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "skill-inlined",
+      "already": true,
+      "reason": "One source for the hook kind, used three ways: code reads its required tags for the lint, the task brief inlines its tests section, and the orbit-mint skill sends a minting session to read it. It already works as a skill's reference file."
+    },
+    {
+      "path": "templates/kinds/ops-view.md",
+      "lines": 39,
+      "delivery": [
+        "pulled",
+        "inlined"
+      ],
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "skill-inlined",
+      "already": true,
+      "reason": "One source for the ops-view kind, used three ways: code reads its required tags for the lint, the task brief inlines its tests section, and the orbit-mint skill sends a minting session to read it. It already works as a skill's reference file."
+    },
+    {
+      "path": "templates/kinds/refactor.md",
+      "lines": 33,
+      "delivery": [
+        "pulled",
+        "inlined"
+      ],
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "verdict": "skill-inlined",
+      "already": true,
+      "reason": "One source for the refactor kind, used three ways: code reads its required tags for the lint, the task brief inlines its tests section, and the orbit-mint skill sends a minting session to read it. It already works as a skill's reference file."
+    },
+    {
+      "path": "templates/socrates/default/practices.md",
+      "lines": 8,
+      "delivery": "pushed",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "verdict": "keep-pushed",
+      "reason": "Eight lines that are the whole instruction of a one-turn reviewer: inlined for Codex, appended to the system prompt for Claude."
+    }
+  ],
+  "hooks": [
+    {
+      "group": "plugin/hooks",
+      "files": 17,
+      "verdict": "code",
+      "reason": "Claude Code hooks and their manifest: guards, and the hooks that deliver the pack, the operations list, the yolo rules and a handoff. What must hold every time already lives here."
+    },
+    {
+      "group": "codex/hooks",
+      "files": 6,
+      "verdict": "code",
+      "reason": "Codex's user hooks: the session-start, pre-tool, compaction and inbox counterparts, installed by install.sh."
+    }
+  ],
+  "roles": [
+    {
+      "id": "pm",
+      "name": "PM",
+      "harnesses": [
+        "claude",
+        "codex",
+        "antigravity"
+      ],
+      "files": [
+        "ops/pm.mjs",
+        "ops/pm_brief.mjs",
+        "plugin/lib/pm-guard.mjs",
+        "plugin/skills/orbit-pm/SKILL.md"
+      ],
+      "launch": "`orbit pm`: an interactive session with `ORBIT_SESSION_ROLE=pm`, yolo off (`ORBIT_INTERACTIVE_NO_YOLO=1`) and, for Claude, `--settings` holding an allow list of read-only commands.",
+      "separate_because": [
+        "permissions"
+      ],
+      "verdict": "justified",
+      "reason": "A PreToolUse guard active only for this role confines edits to Markdown in the ideas folder and refuses secret reads, git mutations and `gh pr create` (plugin/lib/pm-guard.mjs), on Claude, Codex and Antigravity. A skill cannot remove a permission; a launch can."
+    },
+    {
+      "id": "seedling",
+      "name": "SEEDLING",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "files": [
+        "ops/brainstorm.mjs",
+        "ops/brainstorm_brief.mjs",
+        "lib/seedling-intake.mjs"
+      ],
+      "launch": "Ops SEEDLING: Claude under its OS sandbox with one writable folder, Edit and Write behind a guard, credentials unreadable and a host-side `github_read` server; Codex under a `:read-only` permission profile with the same write roots (ops/brainstorm.mjs).",
+      "separate_because": [
+        "sandbox",
+        "permissions",
+        "tools"
+      ],
+      "verdict": "justified",
+      "reason": "The session exists for its walls: it may read and browse widely because it can write only a note. That is a sandbox and a tool set, set at launch."
+    },
+    {
+      "id": "einstein",
+      "name": "EINSTEIN",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "files": [
+        "ops/einstein.mjs",
+        "ops/einstein_brief.mjs",
+        "ops/einstein_schedule.mjs",
+        "docs/research/einstein-method.md"
+      ],
+      "launch": "`orbit einstein run`: one headless turn under the seedling sandbox with the run folder as its only writable path, a budget and a time cap; `orbit einstein schedule` installs a launchd or cron job that starts it.",
+      "separate_because": [
+        "sandbox",
+        "permissions",
+        "schedule"
+      ],
+      "verdict": "justified",
+      "reason": "Unattended, on a schedule, with no authority to change anything but its run folder. Its method is a file it is commanded to read, not prompt text."
+    },
+    {
+      "id": "aristotle",
+      "name": "ARISTOTLE",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "files": [
+        "ops/aristotle.mjs",
+        "ops/aristotle_session.mjs",
+        "ops/aristotle_brief.mjs",
+        "templates/aristotle/practices.md"
+      ],
+      "launch": "`orbit aristotle`: each reply is a fresh headless run with no built-in tools (`--tools ''`, hooks and plugins off), three MCP tools (read, query, propose) and a neutral working folder; the host alone writes.",
+      "separate_because": [
+        "tools",
+        "permissions",
+        "context"
+      ],
+      "verdict": "justified",
+      "reason": "A read-only teacher that must not act on the repository it explains: its tool set is three bounded tools, and its context is rebuilt from the record each turn."
+    },
+    {
+      "id": "socrates",
+      "name": "SOCRATES",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "files": [
+        "ops/socrates.mjs",
+        "ops/socrates_profile.mjs",
+        "templates/socrates/default/practices.md"
+      ],
+      "launch": "`node ops/socrates.mjs --reviewer claude|codex`: one turn, `claude -p` with `--tools Read,Grep,Glob` and no setting sources, or `codex exec` in a read-only sandbox; callers pick the other provider.",
+      "separate_because": [
+        "provider",
+        "context",
+        "tools"
+      ],
+      "verdict": "justified",
+      "reason": "A reviewer from the other model family, in a context that never saw the work it judges, with read-only tools. It is the evaluator the counter-case describes, and the strongest case for a separate session in the list."
+    },
+    {
+      "id": "mint",
+      "name": "MINT",
+      "harnesses": [
+        "claude"
+      ],
+      "files": [
+        "ops/backlog_mint.mjs",
+        "ops/backlog_mint_brief.mjs",
+        "plugin/skills/orbit-mint/SKILL.md"
+      ],
+      "launch": "Ops MINT: `ORBIT_SESSION_ROLE=scoping claude <brief>` in a new tab, in a worktree the mint command cut (ops/agents.zsh).",
+      "separate_because": [
+        "permissions"
+      ],
+      "verdict": "justified",
+      "reason": "An ordinary interactive session with a brief and one permission: under yolo the ask guard lets a scoping session put questions that it refuses an execution session (plugin/lib/yolo-asks.mjs, judgeAsk). That is the interview, and it is why the session is separate: a skill cannot grant the right to ask. It is the thinnest justification on the list, since with yolo off only the prompt differs. Orbit has measured the session (a median 14.2 minutes and 33 tool calls from its start to its pull request across 17 sessions, interview and waiting included; the lean path's authoring time was not measured, docs/research/lean-mint-path.md) and has split the work: where no question is open, the orbit-mint skill and `orbit mint --from` let the session that holds the context land the task, and EN-MW1GTTDN5FST plans to move the interview to Seedling."
+    },
+    {
+      "id": "worker",
+      "name": "Dispatched worker",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "files": [
+        "ops/task_brief.mjs",
+        "ops/dispatch_headless.mjs",
+        "lib/pack-delivery.mjs",
+        "packs/land.md"
+      ],
+      "launch": "`task`, `orbit dispatch` or `orbit drain`: a session in the task's own worktree, interactive or one headless turn, on the harness and model the Router chooses, with the role variable removed.",
+      "separate_because": [
+        "context",
+        "model"
+      ],
+      "verdict": "justified",
+      "reason": "This is the general agent, not a specialist: one fresh context per task, so tasks neither share nor overflow a window, on a model chosen for the task. Its brief is the task's state plus rules. A drain worker is the same launch with a landing note appended."
+    },
+    {
+      "id": "batch-unit-agent",
+      "name": "BATCH unit agent",
+      "harnesses": [
+        "claude",
+        "codex",
+        "mirror",
+        "antigravity"
+      ],
+      "files": [
+        "chain/launch-agent.sh",
+        "chain/run.mjs",
+        "chain/briefs/AGENT.md",
+        "chain/briefs/BACKLOG-UNIT.md"
+      ],
+      "launch": "chain/launch-agent.sh: a fresh headless session per unit on the plan's provider and model, whose prompt is the handover, which lists the files to read.",
+      "separate_because": [
+        "context",
+        "provider"
+      ],
+      "verdict": "justified",
+      "reason": "The run hands over to a fresh agent when the context passes the plan's threshold: a context too large to share is the registered reason. The provider comes from the plan."
+    },
+    {
+      "id": "batch-supervisor",
+      "name": "BATCH supervisor",
+      "harnesses": [
+        "claude"
+      ],
+      "files": [
+        "chain/start.mjs",
+        "chain/briefs/SUPERVISOR.md"
+      ],
+      "launch": "`orbit chain start`: an interactive Claude session whose prompt is one line, read the supervisor brief and follow it.",
+      "separate_because": [
+        "context"
+      ],
+      "verdict": "justified",
+      "reason": "It outlives the unit agents and keeps their work out of its window, which is the orchestrator's reason for a context of its own. It is the weakest justified role: nothing but its brief stops it doing unit work, and its loop is one `orbit drain` runs as code."
+    },
+    {
+      "id": "router-read-only-child",
+      "name": "Router read-only child",
+      "harnesses": [
+        "claude",
+        "codex"
+      ],
+      "files": [
+        "plugin/agents/read-only-child.md",
+        "lib/router/children.mjs",
+        "lib/router/delegation-guard.mjs"
+      ],
+      "launch": "A routed parent's Agent call, which the delegation guard rewrites to the `orbit:read-only-child` type, the Router's model and the recorded prompt; or `orbit router child run` with read-only tools.",
+      "separate_because": [
+        "tools",
+        "model",
+        "context"
+      ],
+      "verdict": "justified",
+      "reason": "Read, Grep and Glob only, on a cheaper model, returning a summary: the three things the subagent documentation says a subagent is for."
+    },
+    {
+      "id": "mint-worker",
+      "name": "PM mint worker",
+      "harnesses": [
+        "claude",
+        "codex",
+        "antigravity"
+      ],
+      "files": [
+        "ops/pm_mint.mjs",
+        "ops/mint_land.mjs"
+      ],
+      "launch": "`orbit pm mint`: a detached headless turn (`claude -p --permission-mode acceptEdits --max-budget-usd 2`, ten minutes) that writes one draft, which code then lands.",
+      "separate_because": [
+        "context",
+        "permissions"
+      ],
+      "verdict": "justified",
+      "reason": "It runs beside the PM's conversation so the chat goes on, under a spend and time cap. Its one boundary (write only the draft) is held by its prompt, not by a guard."
+    },
+    {
+      "id": "unblock",
+      "name": "/unblock session",
+      "harnesses": [
+        "claude"
+      ],
+      "files": [
+        "ops/unblock.mjs",
+        "plugin/commands/unblock.md"
+      ],
+      "launch": "Ops UNBLOCK: `ORBIT_SESSION_ROLE=scoping claude /unblock` in the day's refresh worktree (ops/backlog.zsh).",
+      "separate_because": [
+        "permissions"
+      ],
+      "verdict": "justified",
+      "reason": "A general interactive session started on a command file, with the same one permission as MINT: it exists to put questions to the operator, which under yolo only a scoping session may. Its procedure is a file any session can load, and the launcher starts a session on it: the shape the sources recommend."
+    },
+    {
+      "id": "refresh-drafter",
+      "name": "REFRESH drafter",
+      "harnesses": [
+        "claude"
+      ],
+      "files": [
+        "ops/refresh_propose.mjs",
+        "ops/backlog_refresh.mjs"
+      ],
+      "launch": "`backlog_refresh.mjs --propose`: one `claude -p` turn with no tools, a JSON schema, a fixed small model and an empty working folder.",
+      "separate_because": [
+        "tools",
+        "model",
+        "context"
+      ],
+      "verdict": "justified",
+      "reason": "A single structured call with no tools: a step in a code path, not an agent."
+    }
+  ],
+  "verdict": {
+    "personas_instead_of_skills": "partly",
+    "skill_heavy_today": "no",
+    "recommendation": "pilot",
+    "why": {
+      "personas_instead_of_skills": "No role is a persona by the registered test: all thirteen differ from a general session in something a prompt cannot carry, a sandbox, a permission set, a tool set, another provider, a context of their own or a schedule. Two are thin: MINT and the /unblock session differ only in the right to ask the operator questions under yolo, and both already keep their procedure in a file any session can load. The registered rule gives `partly`, because the justified roles' briefs hold skill candidates the role does not need pushed.",
+      "skill_heavy_today": "Two skills and two commands, 198 lines, against 44 surface files of 6,276 lines. What Orbit has instead is its own delivery: an index pushed to every session, packs and brief sections chosen by code from the task, and briefs read on command.",
+      "recommendation": "One conversion would repay itself, and its gain is unmeasured: making the existing orbit-mint skill the one telling of how to write a task. What Orbit has measured cuts both ways: a session that holds the context mints without a second session, which is the case for the skill; Codex did not find a skill unaided, and a pushed index is what fixed routing, which is the case for the push. No measurement shows that moving more procedure behind a model's choice improves outcomes, so `transform` is not supported; `stay` would leave five tellings of one procedure to drift."
+    }
+  },
+  "candidates": [
+    {
+      "rank": 1,
+      "surface": "plugin/lib/autonomy.mjs",
+      "section": "FOUND_WORK_STEP",
+      "also": [
+        {
+          "surface": "chain/briefs/AGENT.md",
+          "section": "5. **Found work.**"
+        },
+        {
+          "surface": "ops/brainstorm_brief.mjs",
+          "section": "mint a task"
+        },
+        {
+          "surface": "ops/pm_mint.mjs"
+        }
+      ],
+      "becomes_skill": "Nothing new is written: the existing orbit-mint skill becomes the one telling of how to fill in a task. The first step is FOUND_WORK_STEP alone: its task-filling sentences (choose a kind and fill the file from its template) are replaced by the skill's name and its path. The backlog CLI's `kind` command, which a test holds in the pushed text, stays there, and the skill gains it, which closes the one place the tellings have parted. Step 5 of the BATCH agent brief, the seedling's task-writing lines (with EN-MW1GTTDN5FST) and the PM mint worker's prompt, which would inline the skill's body as the MINT brief does, follow only if the first step is kept.",
+      "stays_pushed": "The authority, in its present words: mint found work in your own task branch and worktree, run ready before committing, list it under Found work and commit it in the same pull request, keep the execution role and its ask rules, open no separate MINT session, and in a BATCH unit obey `authorisation.mint`, reserve the program mint-slot and log `task-minted`. A lint-time check holds the pushed sentences equal to the skill's paragraph \"Keep the session's authority\", as the pack lint holds a pinned rule to its source. tests/yolo-briefs.test.mjs and tests/autonomy.test.mjs pin the wording today and change with it.",
+      "harness_limits": "Claude loads the plugin skill and found it unaided for 5 of 5 mint requests. Codex, Mirror and Antigravity read the linked `~/.agents/skills/orbit-mint`; Codex found it unaided in 0 of 5 and with the operations list in 5 of 5, so the line names the file's path. A routed launch lets the skill through (its frontmatter is `name` and `description` only); a daemon-hosted routed session refuses every skill call. For Codex and for those sessions the line is a read the prompt suggests: neither a chosen load nor a commanded read, so the pilot's result is not evidence for or against skills in general. Mirror and Antigravity have never been run against the skill.",
+      "measure": "The risk is a false success: a worker can skip a discovery altogether and every committed task still passes lint, and lint cannot see a BATCH unit's `task-minted` event. So the comparison runs on identical found-work cases, the same tasks with the same planted discovery, with the pushed text and with the line, and counts an omitted task as a failure. The keep rule is set before any run: fewer delivered bytes, every expected task captured, and every captured task passing `orbit backlog lint --run-checks` at its first validation. Bytes are measured by `inventory.mjs --sizes` (1,150 fewer pushed in the brief and again in the yolo rules; about 9,000 more in a session that loads the skill). Loads must be recorded explicitly, successful Skill calls and reads of the file alike, which needs new code: lib/router/skill-refusals.mjs reads only refused Skill calls, in headless Claude runs. The runs are paid, so the comparison is specified and not run."
+    },
+    {
+      "rank": 2,
+      "surface": "chain/briefs/BACKLOG-UNIT.md",
+      "becomes_skill": "The \"How to do one\" steps and the Traps become a skill for doing an ordinary backlog task. The BATCH handover keeps commanding a read of the same file; the dispatched worker's and the drain worker's briefs gain one line naming it.",
+      "stays_pushed": "What a unit is, and everything in the agent brief: the run protocol does not move. The acceptance criteria and their checks stay in the task and the brief, so a session that skips the skill is still held to them by CI.",
+      "harness_limits": "Every harness that runs a unit can read a file by path, which is how the brief reaches them today. For a dispatched worker the load would be the model's choice in every harness, and in a headless turn that is unmeasured. The skill must not fork, change the model or run shell on load, or a routed launch refuses it.",
+      "measure": "Parked until a drained task records which brief it was given. `orbit chain briefs-report` groups BATCH units by the brief's bytes, but groups a drain's first-attempt outcomes by pack revision, so both arms of a brief-only comparison would fall in one row. Once the treatment is recorded per attempt: drained tasks of one kind, with and without one brief line naming the file, scored on landing at the first attempt and on fix rounds. Specified, not run."
+    }
+  ]
+}
