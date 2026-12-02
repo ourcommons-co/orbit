@@ -333,7 +333,7 @@ export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, 
  * argv for claude (after the word claude). yolo adds the flag that removes prompts and drops no wall. review
  * ({ note, reviewer }): the session's socrates server.
  */
-export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, servers = {}, model = DEFAULT_MODEL, backlog = null, yolo = false, session = null, resume = null, review = null, ui = false, uiDesign = undefined, env = process.env }) {
+export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, servers = {}, model = DEFAULT_MODEL, backlog = null, yolo = false, session = null, resume = null, review = null, ui = false, uiDesign = undefined, env = process.env, deny = [] }) {
   const mcp = Object.fromEntries(Object.entries(mcpServers({ main, ops, servers })).map(([k, v]) => [k, { type: 'stdio', ...v }]));
   mcp[GITHUB_READ] = { type: 'stdio', ...githubReadServer({ main, ops }) };
   if (review) mcp[SOCRATES] = { type: 'stdio', ...socratesServer({ main, ideas, ops, review }) };
@@ -345,7 +345,7 @@ export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, serv
     ...(yolo ? ['--dangerously-skip-permissions'] : []),
     '--settings', JSON.stringify(settings),
     '--strict-mcp-config', '--mcp-config', JSON.stringify({ mcpServers: { ...mcp, context7: CONTEXT7, ...research } }),
-    '--disallowedTools', claudeDeny(servers, { edits: true }).join(','),
+    '--disallowedTools', [...claudeDeny(servers, { edits: true }), ...deny].join(','),
     '--', brief,   // the option lists above take several values: -- ends them
   ];
 }
@@ -669,7 +669,7 @@ export function reviewerServers({ main, ops = OPS, servers = {}, allow = [] } = 
  * Orbit config pieces this needs ({ name, description, base, backlog, servers, model, memoryDir });
  * briefFor: the adapter's brainstormBrief, when it has one (it gets the default brief to build on).
  */
-export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, env = process.env, ops = OPS, date, project = {}, briefFor = null, backlog = null, serverList = null, yolo = autonomy(main).yolo, session = randomUUID(), note: savedNote = null, context = { source: 'fresh' }, einstein = null, domains = [], ui = null, tmp = null, socrates = true, marker = null }) {
+export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, env = process.env, ops = OPS, date, project = {}, briefFor = null, backlog = null, serverList = null, yolo = autonomy(main).yolo, session = randomUUID(), note: savedNote = null, context = { source: 'fresh' }, einstein = null, domains = [], ui = null, tmp = null, socrates = true, marker = null, deny = [] }) {
   const note = savedNote || continueNotePath(topic, { ideas, ...(date ? { date } : {}) });
   const resume = context.source === 'conversation' ? context.session : null;
   const thread = resume || (agent === 'claude' ? session : null);
@@ -694,7 +694,7 @@ export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, en
   let argv;
   if (agent === 'claude') {
     prefix.push('ORBIT_WORKTREE_GUARD_SKIP=1');   // the space is shared on purpose, not another lane's worktree
-    argv = ['claude', ...claudeArgs({ topic, dir, main, wt, ideas, brief, ops, servers, model: project.model ?? DEFAULT_MODEL, backlog, yolo, session: thread, resume, review, ui: scope.ui, uiDesign, env })];
+    argv = ['claude', ...claudeArgs({ topic, dir, main, wt, ideas, brief, ops, servers, model: project.model ?? DEFAULT_MODEL, backlog, yolo, session: thread, resume, review, ui: scope.ui, uiDesign, env, deny })];
   } else if (agent === 'codex') {
     prefix.push(`ORBIT_SEEDLING_NOTE=${sq(note)}`, `ORBIT_SEEDLING_IDEAS=${sq(ideas)}`,
       `ORBIT_SEEDLING_LAUNCH=${sq(session)}`, `ORBIT_SEEDLING_RECORDER=${sq(join(ops, 'brainstorm.mjs'))}`,

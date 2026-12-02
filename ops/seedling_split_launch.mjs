@@ -340,7 +340,8 @@ function childCommand({ ctx, project, split, wave, row, env, ops }) {
   const built = launch({
     agent: row.provider, topic, dir: wave.snapshot, main: ctx.project, wt: project.worktrees, sha: wave.checkout, ideas: result, env,
     project: bs, briefFor: () => brief, backlog: null, serverList, yolo, session: launchId, note, context: { source: 'fresh' },
-    socrates: false, marker: childMarker(launchId), tmp,
+    // No direct operator prompt: a child records its questions in its result for the parent.
+    socrates: false, marker: childMarker(launchId), tmp, deny: ['AskUserQuestion'],
   });
   if (built.config) checkCodexSeedling({ config: built.config, dir: wave.snapshot, main: ctx.project, servers, ui: built.ui, uiDesign: bs.uiDesign, env });
   const host = ['node', join(ops, 'seedling_split_launch.mjs'), 'exited', ctx.project, ctx.note, row.id, launchId];

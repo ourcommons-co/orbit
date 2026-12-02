@@ -244,7 +244,8 @@ test('both child launches isolate writes and recover by identity', { skip: noZsh
   const hooks = settings.hooks.PreToolUse.flatMap((h) => h.hooks.map((x) => x.command));
   assert.ok(hooks.some((c) => c.endsWith('agent-guard')));
   assert.deepEqual(hooks.find((c) => c.includes('edit-guard')).match(/--allow \S+/g), [`--allow ${claudeResult}`]);
-  assert.ok(settings.permissions.allow.includes('Agent') && claude.argv[claude.argv.indexOf('--disallowedTools') + 1].includes('EnterWorktree'));
+  const disallowed = claude.argv[claude.argv.indexOf('--disallowedTools') + 1].split(',');
+  assert.ok(settings.permissions.allow.includes('Agent') && disallowed.includes('EnterWorktree') && disallowed.includes('AskUserQuestion'));
   assert.ok(!JSON.parse(claude.argv[claude.argv.indexOf('--mcp-config') + 1]).mcpServers.socrates);
   const pickerLaunch = claude.argv[claude.argv.indexOf('--session-id') + 1];
   assert.match(claude.argv.at(-1), new RegExp(`^\\[orbit-seedling-child:${pickerLaunch}\\]\\nYou are child picker`));
