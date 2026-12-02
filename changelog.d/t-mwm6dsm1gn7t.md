@@ -1,0 +1,1 @@
+- After `orbit update`, Cmd+click task ids and worktrees in the HOME, FOR YOU and BACKLOG previews in Ghostty. Run `NO_COLOR=1 ops` for plain text.

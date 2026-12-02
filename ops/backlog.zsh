@@ -123,6 +123,7 @@ _backlog_subscribe() {
 # was on, and while fzf hunts for a tracked row it never shows a header change.
 _task_select() {
   local -x FORCE_COLOR=${FORCE_COLOR-1}   # rows and previews feed fzf through pipes/cache files
+  local -x ORBIT_LINKS=${_ops_pane_links:-0}
   local c=$1 lens=${2:-${OPS_BACKLOG_LENS:-ready}} main=$ORBIT_MAIN own='' rows src="source ${(q)OPS_DIR}/agents.zsh" view="sh ${(q)OPS_DIR}/ops_view.sh"
   [[ -n $c ]] || { c=$(mktemp -d "${TMPDIR:-/tmp}/ops-backlog.XXXXXX") || return 1; own=1; }
   print -r -- "$lens" > "$c/lens"

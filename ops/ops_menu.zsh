@@ -1211,7 +1211,10 @@ _ops_menu_bindings() {
 _ops_menu_step() {
   local sel binds='' missing help=0 attention_target=''
   _orbit_here || return 1
-  _ops_cache_start || return 1
+  # Inspect the menu terminal before the publisher and picker redirect their output.
+  local _ops_pane_links=0
+  [[ -t 1 && -z $NO_COLOR && $FORCE_COLOR != 0 ]] && _in_ghostty && _ops_pane_links=1
+  ORBIT_LINKS=$_ops_pane_links _ops_cache_start || return 1
   binds=$(_ops_menu_bindings "$_OPS_CACHE")
   help=0; (( $+functions[_ops_help] )) && help=1
   # p pretypes a row's hand-run command (ops/pretype.mjs): the rows that have one, for the footer's p hint
