@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import TOML from '@iarna/toml';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -16,6 +17,7 @@ import {
   pruneMintReceipts,
   startMintJob,
   validateMintPlan,
+  workerInvocation,
 } from '../ops/pm_mint.mjs';
 import { readMintJobs } from '../lib/pm-snapshot.mjs';
 import { pmMintsStateSummary } from '../ops/systems_state.mjs';
@@ -285,6 +287,68 @@ if (${writeDraft}) writeFileSync(target, ${JSON.stringify(draft)});
 `, { mode: 0o755 });
   return { main, env, job, evidence };
 }
+
+test('single-task pm mint confines the mint worker at launch', async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-mint-policy-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const main = join(root, 'repo');
+  const jobDir = join(root, "job's [draft]");
+  mkdirSync(main);
+  mkdirSync(jobDir);
+  const launch = provider => workerInvocation({ provider, main, jobDir, prompt: 'draft a task' });
+  const option = (args, name) => {
+    assert.ok(args.includes(name), `missing ${name}`);
+    return args[args.indexOf(name) + 1];
+  };
+
+  await t.test('Claude permits the draft and its Write hook refuses repository writes', () => {
+    const { command, args, cwd } = launch('claude');
+    assert.equal(command, 'claude');
+    assert.equal(cwd, jobDir);
+    assert.equal(option(args, '--permission-mode'), 'dontAsk');
+    assert.deepEqual(option(args, '--tools').split(',').sort(), ['Glob', 'Grep', 'Read', 'Write']);
+    assert.ok(args.includes('--strict-mcp-config'));
+    const settings = JSON.parse(option(args, '--settings'));
+    assert.deepEqual(settings.permissions.allow, ['Read(//**)', 'Edit(./draft.md)']);
+    assert.equal(settings.permissions.blockWritesOutsideWorkingDirectories, true);
+    const [rule] = settings.hooks.PreToolUse;
+    assert.equal(rule.matcher, 'Write');
+    for (const [target, status] of [[join(jobDir, 'draft.md'), 0], [join(main, 'README.md'), 2]]) {
+      const result = spawnExited('sh', ['-c', rule.hooks[0].command], { cwd, env: hermeticEnv(),
+        input: JSON.stringify({ cwd, tool_name: 'Write', tool_input: { file_path: target } }), encoding: 'utf8' });
+      assert.equal(result.status, status, result.stderr);
+    }
+  });
+
+  await t.test('Codex can read the repository and its only write grant is the job directory', () => {
+    const { command, args, cwd } = launch('codex');
+    assert.equal(command, 'codex');
+    assert.equal(cwd, jobDir);
+    assert.equal(option(args, '-C'), jobDir);
+    assert.ok(args.includes('--skip-git-repo-check'));
+    const config = TOML.parse(args.filter((_, i) => args[i - 1] === '-c').join('\n'));
+    assert.equal(config.approval_policy, 'never');
+    const profile = config.permissions[config.default_permissions];
+    assert.equal(profile.extends, ':read-only');
+    assert.deepEqual(profile.filesystem, { ':project_roots': 'write' });
+    assert.deepEqual(config.mcp_servers, {});
+    assert.equal(config.agents.enabled, false);
+    assert.ok(args.includes('--ignore-rules') && args.includes('--ignore-user-config'));
+    assert.ok(!args.includes('--add-dir') && !args.includes('--dangerously-bypass-approvals-and-sandbox'));
+  });
+
+  await t.test('confined providers refuse to start without a job directory', () => {
+    for (const provider of ['claude', 'codex']) {
+      assert.throws(() => workerInvocation({ provider, main, prompt: 'draft a task' }), /absolute job directory/);
+    }
+  });
+
+  await t.test('Antigravity is unconfined', () => {
+    const { command, args } = launch('antigravity');
+    assert.equal(command, 'agy');
+    assert.ok(args.includes('--dangerously-skip-permissions'));
+  });
+});
 
 test('single-task pm mint worker strips ORBIT_SESSION_ROLE', (t) => {
   const { main, env, job, evidence } = singleMintWorkerFixture(t);

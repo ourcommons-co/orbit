@@ -1,0 +1,1 @@
+- After `orbit update`, single-task `orbit pm mint` workers using Claude or Codex can read the repository and write their draft only within the job directory. Use `--plan` to supply task definitions directly. Antigravity workers remain unconfined.
