@@ -2,7 +2,7 @@
 id: EN-MW1GTUIR0VHO
 title: "Keep Seedling landing visible through verified merge without keeping the model alive"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: ops-view
@@ -13,6 +13,7 @@ created: 2026-11-04
 origin: {"by":"operator","via":"seedling","note":"~/orbit-dev-ideas/2026-11-04-a-bunch-of-different-ideas-for-seedlings-and-min.md"}
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: view-test
     text: "After a Seedling finishes authoring/validation, a lightweight host view remains visible by default and renders distinct handoff accepted, landing/checks, merge queued, verified merged into the intended base branch, awaiting consent/review, failed and unchanged outcomes. Pure fixture rendering tests assert labels, task IDs and recovery/PR information. Only verified merge evidence for the expected repository/base/PR/task revision produces officially-in-backlog completion; a worktree row, successful push or accepted auto-merge alone never does."
     check:
@@ -20,18 +21,21 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     text: "The agent/model exits before waiting on CI. Closing the progress view after acknowledged durable handoff does not terminate landing or erase its recoverable status. Fixture process-group hangup tests exercise the real generated host tail and detached worker boundary, including upstream qualification import after its prerequisite fix. Pre-handoff cancellation/failure reports an accurate retained-work outcome; it never emits an unwarranted safe-to-close receipt. Reopening progress recovers the latest attempt without duplicate commit, PR or merge side effects."
     check:
       command: "grep -q 'closing the view after hand-off ends nothing, and reopening repeats no commit, pull request or merge' tests/seedling-landing-progress.test.mjs && node --test tests/seedling-landing-progress.test.mjs tests/seedling-land.test.mjs"
       expected_exit: 0
       timeout_s: 300
   - id: AC3
+    done: true
     text: "A host observer continues from merge-queued to verified merged without model calls; use shared observation where available and no per-view rapid GitHub polling (at most once per minute per PR while active). Provider/network errors remain unknown/retryable, while failed checks, closed-unmerged PRs and merge-queue removal stay recoverable and never report success. Non-yolo consent/merge policy and NOT LANDED semantics remain unchanged. Fake-clock/gh fixtures prove deduplicated observation, terminal stop/cleanup, no busy waiting or agent relaunch, and multiple views sharing one PR observation where supported."
     check:
       command: "grep -q 'one observation per pull request per minute, shared between views, with no model call' tests/seedling-landing-progress.test.mjs && node --test tests/seedling-landing-progress.test.mjs"
       expected_exit: 0
       timeout_s: 300
   - id: AC4
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md and help explain safe-to-close versus officially-landed, progress reopening, failure recovery and non-yolo pending review. The pinned behavior list names the tests. CHANGELOG.md under Unreleased explains the visible host progress default and the opt-out of closing the view while work continues. Any new command/config is tested as documented."
     check:
@@ -56,13 +60,14 @@ spec:
     - { kind: path, ref: ops/seedling_land.mjs, ac: [AC1, AC2, AC3] }
     - { kind: doc, ref: docs/OPS-MENU.md, ac: [AC4] }
   effects:
-    writes: [ops/seedling_land.mjs, ops/brainstorm.mjs, ops/tab_status.mjs, tests/seedling-landing-progress.test.mjs, tests/seedling-landing-progress-docs.test.mjs, tests/seedling-land.test.mjs, "tests/fixtures/review-coverage-extra/*.json", lib/operator-help.mjs, docs/OPS-MENU.md, changelog.d/en-mw1gtuir0vho.md]
+    writes: [ops/seedling_land.mjs, ops/brainstorm.mjs, ops/tab_status.mjs, tests/seedling-landing-progress.test.mjs, tests/seedling-landing-progress-docs.test.mjs, tests/seedling-land.test.mjs, ops/seedling_landing_progress.mjs, lib/backlog-land.mjs, tests/helpers/seedling-land.mjs, tests/ops-ui.test.mjs, tests/ops-brainstorm.test.mjs, lib/operator-help.mjs, docs/OPS-MENU.md, changelog.d/en-mw1gtuir0vho.md]
     changes: [ops-view, run-log]
   capabilities:
     required: [node-tests, shell-zsh]
     tier_hint: frontier
   consequence: low
   complexity: complex
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a23670-8aa6-7c73-8644-0f88b0142cb6, usage: { input: 104857, cache_read: 4687744, output: 27478 }, context_pct: 57.9 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -126,3 +131,7 @@ Agent decision (2026-11-04, yolo): Split delivery into seven tasks: stratified q
 The proposed test/report paths are intentionally new. The non-suite commands guard those paths before running tests, so absent implementation fails instead of a zero-test run appearing green. No implementation or test success is claimed by this task draft. Canonical template: templates/kinds/ops-view.md.
 
 Mint validation (2026-11-04): backlog lint passed across 791 task files. The main checkout's backlog CLI ran lint --run-checks EN-MW1GTUIR0VHO in the assigned backlog worktree and returned 0 with no already-passing warnings; suite-green checks were intentionally skipped by that command. ready EN-MW1GTUIR0VHO --json returned ready:true, unknown:false, reasons:[] (structural readiness only, not dependency clearance or proof of implementation). No done marks were set and no local whole-suite run was made.
+
+Agent decision (2026-12-02, yolo): Follow landing from active host views and reopen the saved journal with seedling_land.mjs --progress. Why: the detached worker owns publication and one shared read per minute verifies the exact task blobs without a model. Alternatives: add a bin/orbit command (rejected: expands the public command surface); run an always-on observer (rejected: spends GitHub requests after all views close).
+
+Agent decision (2026-12-02, yolo): Use static ESM imports for review coverage. Why: the current affected-test selector traces those imports and tests/test-affected.test.mjs requires Orbit to have no hand-maintained extra map. Alternatives: add the old review-coverage-extra fragment (rejected: violates the current inventory test); omit coverage routing (rejected: would miss regressions on future module changes).

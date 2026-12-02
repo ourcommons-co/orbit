@@ -2764,7 +2764,7 @@ const MINT_ID = 'T-7K3M9P2Q4R5W';
 
 for (const [state, pr, expected] of [
   ['landing', null, '📤 landing…'], ['merge-queued', 42, '📤 merge queued · PR #42'],
-  ['failed', 42, '📤 not landed'], ['merged', 42, '✅'], ['unchanged', null, '○ exited'],
+  ['failed', 42, '📤 not landed'], ['merged', 42, '📤 merge unverified · PR #42'], ['unchanged', null, '○ exited'],
   ['declined', null, '📤 not landed'], ['proposed', 42, '📤 not landed · PR #42'],
 ]) test(`seedling landing title: record state ${state}`, () => {
   const record = { version: 1, state, step: 'fixture', pr, log: '/state/seedling.log', pid: null,
@@ -2772,11 +2772,9 @@ for (const [state, pr, expected] of [
   assert.equal(titleFor(seedlingLandingTitle(record)), expected);
 });
 
-test('seedling landing title: queued PR must match the record before showing done', () => {
+test('seedling landing title: a legacy PR number alone cannot verify a revision', () => {
   const record = { version: 1, state: 'merge-queued', pr: 42 };
-  assert.equal(titleFor(seedlingLandingTitle(record, { number: 42, state: 'MERGED' })), '✅');
-  assert.equal(titleFor(seedlingLandingTitle(record, { number: 41, state: 'MERGED' })), '📤 merge queued · PR #42');
-  assert.equal(titleFor(seedlingLandingTitle(record, { number: 42, state: 'CLOSED' })), '📤 not landed');
+  assert.equal(titleFor(seedlingLandingTitle(record, { number: 42, state: 'MERGED' })), '📤 merge queued · PR #42');
 });
 
 test('seedling landing title: bad record shapes cannot produce a landing title', () => {
@@ -2803,7 +2801,7 @@ async function seedlingWatcher(t, { tool = 'claude', changes = true, landingMs =
   writeFileSync(speaker, '#!/bin/sh\nprintf "%s\\n" "$@" >> "$OPS_SEEDLING_SPEECH"\n'); chmodSync(speaker, 0o755);
   const w = watcher(t, { tool, cwd: sandbox, args: ['--term=TERM-1', '--agent-label=Seedling fixture',
     `--landing-file=${paths.status}`, `--landing-worktree=${worktree}`],
-    env: { ...fx.env, OPS_CLAUDE_SESSIONS: sessions, OPS_CODEX_SESSIONS: sessions, OPS_TAB_LANDING_MS: String(landingMs),
+    env: { ...fx.env, XDG_CACHE_HOME: join(fx.base, 'cache'), OPS_CLAUDE_SESSIONS: sessions, OPS_CODEX_SESSIONS: sessions, OPS_TAB_LANDING_MS: String(landingMs),
       OPS_TAB_SPEAK: 'on', OPS_TAB_SPEAKER: speaker, OPS_SEEDLING_SPEECH: speech } });
   if (tool === 'claude') publish(join(sessions, `${w.agent.pid}.json`), JSON.stringify({ status: 'busy' }));
   await w.waitForReady();
@@ -2812,8 +2810,19 @@ async function seedlingWatcher(t, { tool = 'claude', changes = true, landingMs =
     mkdirSync(day, { recursive: true }); publish(join(day, 'rollout-seedling.jsonl'), `${META(sandbox)}\n${started}\n`);
   }
   assert.equal((await w.waitFor(1)).title, `🟠 ⏳ ${LABEL}`);
-  const update = (state, pr = null, extra = {}) => publish(paths.status, JSON.stringify({ version: 1, state, step: 'fixture', pr,
-    log: `${paths.logPrefix}.log`, main: fx.main, worktree, pid: null, updatedAt: new Date().toISOString(), ...extra }));
+  const head = 'a'.repeat(40), url = 'https://example.invalid/project/pull/42';
+  const update = (state, pr = null, extra = {}) => {
+    const verified = state === 'merged' && pr === 42;
+    if (verified) {
+      const reply = { data: { repository: { nameWithOwner: 'fixture/project', file0: { oid: head },
+        pullRequest: { url, state: 'MERGED', mergedAt: '2026-11-01T00:00:00Z', mergeCommit: { oid: head },
+          number: pr, baseRefName: 'staging', headRefOid: head } } } };
+      publish(fx.env.OPS_GH_PRS, `printf '%s' '${JSON.stringify(reply)}'\n`);
+    }
+    publish(paths.status, JSON.stringify({ version: 1, state, step: 'fixture', pr,
+      log: `${paths.logPrefix}.log`, main: fx.main, worktree, pid: null, updatedAt: new Date().toISOString(),
+      ...(verified ? { version: 2, attempt: 'fixture', base: 'staging', repo: 'fixture/project', url, head, files: [{ path: 'task', blob: head }] } : {}), ...extra }));
+  };
   const exit = () => { publish(w.exitFile, '0\n'); w.agent.kill(); };
   const spoken = () => existsSync(speech) ? read(speech).trim().split('\n') : [];
   return { ...fx, ...w, worktree, branch, paths, update, exit, spoken };
@@ -2825,12 +2834,10 @@ for (const tool of ['claude', 'codex']) test(`seedling landing title: ${tool} fo
   assert.equal((await fx.waitFor(2)).title, `🟠 📤 landing… ${LABEL}`);
   assert.deepEqual(fx.ghCalls(), [], 'local landing needs no GitHub lookup');
   fx.setPrs([{ number: 42, state: 'OPEN', headRefName: fx.branch }]);
-  const queuedAt = Date.now();
   fx.update('merge-queued', 42);
   assert.equal((await fx.waitFor(3)).title, `🟠 📤 merge queued · PR #42 ${LABEL}`);
-  fx.setPrs([{ number: 42, state: 'MERGED', headRefName: fx.branch }]);
+  fx.update('merged', 42);
   assert.equal((await fx.waitFor(4)).title, `🟠 ✅ ${LABEL}`);
-  assert.ok(Date.now() - queuedAt >= 800, 'the merged title waits for the GitHub cadence, not the faster local polls');
   assert.equal(await fx.exited, 0);
   assert.deepEqual(fx.spoken(), ['Seedling fixture has been merged'], 'exactly one merged cue, no premature finished cue');
   assert.ok(fx.titles().every(({ title }) => !title.includes('○ exited')));
@@ -2857,14 +2864,15 @@ test('seedling landing title: no backlog changes shows exited', async t => {
   assert.deepEqual(fx.ghCalls(), []);
 });
 
-test('seedling landing title: bad record fallback still detects a merged PR', async t => {
+test('seedling landing title: a branch merge without a handoff cannot announce success', async t => {
   const fx = await seedlingWatcher(t);
+  fx.setPrs([{ number: 42, state: 'MERGED', headRefName: fx.branch }]);
   fx.exit();
   assert.equal((await fx.waitFor(2)).title, `🟠 📤 not landed ${LABEL}`);
-  fx.setPrs([{ number: 42, state: 'MERGED', headRefName: fx.branch }]);
-  assert.equal((await fx.waitFor(3)).title, `🟠 ✅ ${LABEL}`);
-  assert.equal(await fx.exited, 0);
-  assert.deepEqual(fx.spoken(), ['Seedling fixture has been merged']);
+  assert.deepEqual(fx.ghCalls(), []);
+  fx.update('unchanged');
+  await fx.exited;
+  assert.ok(!fx.spoken().includes('Seedling fixture has been merged'));
 });
 
 for (const kind of ['missing', 'unreadable', 'malformed', 'invalid PR', 'wrong worktree', 'stale']) {

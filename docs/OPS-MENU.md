@@ -3240,27 +3240,34 @@ whose content still differs from `origin/<base>` count as landing work. Changes 
 authored content already held by the base, mean no action. An unreadable base or missing merge base fails validation. The tab keeps the
 agent's exit status even if landing fails, and the sandbox gains no permission.
 
-Landing survives the tab closing. The non-yolo `[y/N]` prompt stays in the foreground: closing the tab there
-declines and leaves the task files untouched. After consent (automatically under yolo), a detached host worker
-runs lint, commit, push, PR creation/update and merge handling with stdin closed and both output streams sent
-to a file. The tab only follows that log. It prints `Seedling: landing <n> tasks`, then a `✓` line for each step.
-`✓ commit` means this run made a commit; `✓ already committed` means its work was committed before the run.
-`✓ Safe to close this tab. PR #<n> lands on its own.` appears only after GitHub accepts auto-merge or after the
-no-required-checks watch and merge complete: **Safe to close this tab** marks the point after which nothing
-local is left to do. An open PR may still be waiting on GitHub. Non-yolo completion instead says the PR awaits
-review and no merge was requested; no backlog changes says there is nothing to land and is safe immediately.
-A failure names its step, says `Not landed: Ops → NOT LANDED lists it`, and prints the log path, with no safe line.
+After the agent exits, its tab follows landing by default. Outside yolo, closing the tab at the
+consent prompt declines publication and keeps the worktree. After consent, **Handoff accepted**
+means a detached host worker owns lint, commit, push, PR publication and the project's merge policy.
+It is safe to close the view at that point. Closing it leaves the worker running. The Einstein
+qualification import also survives a hangup and hands off to landing with the same consent rule.
 
-Logs live in `$ORBIT_STATE_DIR/seedling-land/` (default `<main>/.orbit/seedling-land/`), named
-`<key>-<timestamp>-<uuid>.log`. The key is the SHA-256 hex digest of the canonical absolute backlog worktree
-path; `landingPaths()` in `ops/seedling_land.mjs` exposes the same lookup for title readers. Beside the logs,
-`<key>.json` is an atomically replaced status record for the latest attempt. Its version-1 fields include
-`state`, `step`, `pr` (number or null), `log` (absolute path), `pid` (worker PID or null), `main`, `worktree`,
-and `updatedAt`. States are `landing`, `merge-queued`, `merged`, `failed`, plus `proposed` (non-yolo PR),
-`unchanged` (nothing to land) and `declined` (consent declined). Records and logs are private to the host user.
-Retries keep previous logs and update the same status address; failed pushes or PR creation can be resumed
-from NOT LANDED without another commit. The separate Einstein qualification import before landing still
-runs in the foreground; its lifetime is tracked separately.
+The view prints the task IDs and each landing step. `✓ commit` means this run made a commit.
+`✓ already committed` identifies a retry with committed work. **Merge queued** means GitHub accepted
+auto-merge or the host pinned the revision for the project lander. Outside yolo the PR **awaits review**
+until someone merges it. **Officially in the backlog** requires a merged PR in the recorded repository,
+with the expected base, PR number, head commit and task file revisions on that base. No changes produces
+`Nothing to land`. Failed checks, queue removal and a closed PR leave the log, PR number and task IDs
+available for recovery through Ops → NOT LANDED. A GitHub read error shows unknown and retries.
+
+To reopen the latest attempt, run the **Reopen progress** command printed in the tab. From another shell
+with the same Orbit state directory, you can also use the main checkout and the Seedling's backlog worktree:
+
+```sh
+node "$ORBIT_HOME/ops/seedling_land.mjs" --main "$ORBIT_MAIN" --progress "/path/to/seedling-worktree"
+```
+
+Both forms open a host view. Reopening reads the journal without starting an agent, committing, opening
+a PR or requesting a merge. The terminal and tab title share one GitHub observation per minute per PR
+while active. Closing every view stops polling. Reopening checks again, or displays the saved verified
+merge for that attempt. Logs live in `$ORBIT_STATE_DIR/seedling-land/` (default `<main>/.orbit/seedling-land/`).
+The per-worktree `<key>.json` journal names the attempt, its log, worker, task IDs and publication identity.
+Each attempt keeps its own log. If the worker disappears before publication completes, reopen progress
+to see the interrupted step and inspect the retained work in NOT LANDED.
 
 **NOT LANDED** is the warning for a land that failed, was declined or was refused. It lists such a worktree for every task file its backlog dir adds or changes against
 `origin/<base>`, committed or not, edits to tasks already on `<base>` included, until it lands; it lists and resumes,
@@ -4288,6 +4295,10 @@ viewer (`ops/open_file.mjs`).
   `tests/worktree-owner.test.mjs`); `wt clean` keeps an untouched locked tree while its named seedling is live in
   the space (working, waiting or between turns), removes it after the seedling exits, and keeps one with task
   files as dirty, never as locked (`brainstorm clean-up`). The view and dry run name the live seedling blocker.
+- **Seedling landing progress** (`tests/seedling-landing-progress.test.mjs`,
+  `tests/seedling-landing-progress-docs.test.mjs`). The view checks merge identity and base contents,
+  shares GitHub reads across views, and reopens after a process-group hangup without repeating publication.
+  The qualification import hangup cases in `tests/ops-einstein.test.mjs` cover the preceding host step.
 - **The host lands seedling tasks on exit** (`tests/seedling-land.test.mjs`, `seedling host landing` in
   `tests/ops-brainstorm.test.mjs`). Scratch repositories exercise backlog-only validation, real lint and commit
   hooks, default-no consent, PR reuse/refusal and both yolo merge paths. Host commands follow the sandboxed agent
@@ -4360,17 +4371,11 @@ viewer (`ops/open_file.mjs`).
   shows failed. Codex in Default mode has no `request_user_input` (Codex 0.159 offers it only in Plan
   mode), so a turn that ends on a question is how it asks, and the tab shows that as waiting.
 
-  **Seedling landing**. A seedling runs in a read-only sandbox, so its launcher passes the landing status
-  path and backlog worktree to the watcher explicitly (`AGENT_LANDING_FILE` / `AGENT_LANDING_WORKTREE`, then
-  `--landing-file` / `--landing-worktree`). After the agent exits, the version-1 status record described under
-  SEEDLING drives `📤 landing…` → `📤 merge queued · PR #N`. A failed land shows `📤 not landed`; a non-yolo
-  proposal shows `📤 not landed · PR #N`, and declined consent shows `📤 not landed`. No backlog changes keeps
-  `○ exited`. Local records refresh every `OPS_TAB_POLL_MS`; once queued, GitHub is checked at most every
-  `OPS_TAB_LANDING_MS`. A merged PR shows ✅ done and says “has been merged” once. The watcher stays through
-  landing until completion, the tab's shell exits or a new agent starts. Missing, unreadable, malformed,
-  stale or mismatched records fall back to the usual exit/not-landed detection on the supplied backlog
-  worktree. The terminal's **Safe to close this tab** confirmation still marks the completed GitHub handoff;
-  closing the tab stops this watcher without stopping the detached landing worker.
+  **Seedling landing**. The launcher passes the journal and backlog worktree to the watcher
+  (`AGENT_LANDING_FILE` and `AGENT_LANDING_WORKTREE`). After agent exit the title follows the same
+  attempt as the host view. A verified merge shows ✅ done and says “has been merged” once.
+  Unchanged work shows exited. A missing journal can show unlanded work from the backlog worktree.
+  Older journals retain their local step but lack the task revision needed for a verified merge.
 
   **Spoken cues** (`tests/tab-speech.test.mjs`). The watcher also says a tab's change aloud and rings
   that tab's bell, so you hear which tab needs you while you look elsewhere. It works the same for
