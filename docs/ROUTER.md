@@ -658,13 +658,20 @@ the durable plan before its decision is returned. Output includes `child.key`, `
 `child.requirements_ref` and `child.tuple_hash`. Repeating a key returns the original decision after restart;
 changing that key's contract refuses. Dispatch registration grants no launch and creates no receipt.
 
-An unavailable durable assignment may use a recorded fallback only after both qualification and full eligibility
-are revalidated; the replacement assignment says `source: fallback` and `fallback-used`. Without one the command
-writes a failure packet under `holds.<key>` in the parent file, naming the missing input, exclusions and next
-action, with `launch_grant: false`. Revoked parents, cycles, stale accepted predecessors and exhausted grants also
-hold. A launch guard validates the recorded tuple and qualification, including fallback authority, again before
-launch. Exit 0 means a decision was recorded; exit 3 reports a hold or unsupported coverage; malformed input exits
-1. Unsupported boundaries record no assignment, reservation or hold. In `fixed` mode it exits 0 with
+If a request stops after writing the durable assignment but before reserving the child, repeat the same request.
+When the original profile is no longer eligible, the router revalidates the recorded fallback's qualification and
+eligibility before reserving it. The reply identifies the replacement with `source: fallback` and `fallback-used`.
+Without an eligible fallback the command writes a failure packet under `holds.<key>` in the parent file, naming the
+missing input, exclusions and next action, with `launch_grant: false`. Revoked parents, cycles, stale accepted
+predecessors and exhausted grants also hold.
+
+A launch guard validates the recorded tuple, qualification and fallback authority again before launch. In
+[the child request tests](../tests/router-child-request.test.mjs), a Codex profile's qualification expires while its
+fallback remains qualified. Withdrawing that fallback grant after reservation makes the guard refuse the launch
+and leaves the launch record empty.
+
+Exit 0 means a decision was recorded. Exit 3 reports a hold or unsupported coverage. Malformed input exits 1.
+Unsupported boundaries record no assignment, reservation or hold. In `fixed` mode it exits 0 with
 `outcome: fixed`, says selection is unchanged, and writes no parent or plan state.
 For both `orbit router child request` and `orbit router child run`, an absent `--input` contract exits 1 with
 `--input: missing file` and the resolved path. It prints no stdout, changes no parent or plan state and launches
