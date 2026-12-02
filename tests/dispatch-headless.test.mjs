@@ -1343,8 +1343,10 @@ test('R4: under --provider auto a drifted agy runs the Codex fixed configuration
 
 for (const [name, change, expected] of [
   ['yolo off', null, /Gemini runs only unattended.*yolo/],
-  ['manual routing', (f, a, config) => { config.router.mode = 'shadow'; }, /Gemini requires automatic routing with orbit-best-guess-v1.*orbit config set router.mode automatic/],
-  ['missing activation', (f, a) => { a.expires_at = '2000-01-01'; }, /Gemini activation missing or expired.*orbit router activate/],
+  ['manual routing', (f, a, config) => { config.router.mode = 'shadow'; }, /Gemini requires automatic routing with orbit-best-guess-v2.*orbit config set router.mode automatic/],
+  ['missing activation', (f, a) => { a.expires_at = '2000-01-01'; }, /Gemini activation missing or expired.*orbit router activate --policy orbit-best-guess-v2/],
+  // EN-MX5EMS5HMMFF: a current grant written under orbit-best-guess-v1 is superseded, and the refusal names the step.
+  ['activation recorded under orbit-best-guess-v1', (f, a) => { a.policy = 'orbit-best-guess-v1'; }, /Gemini activation recorded under orbit-best-guess-v1, which orbit-best-guess-v2 supersedes.*set its policy to orbit-best-guess-v2.*orbit router activate --check --policy orbit-best-guess-v2/],
   ['profile not activated', (f, a) => { a.profiles = a.profiles.filter(p => p !== 'carbon-medium'); }, /Gemini profile carbon-medium is not activated.*orbit router activate/],
   ['missing key', f => { delete f.env.GEMINI_API_KEY; }, /GEMINI_API_KEY missing.*router-keychains\.json/],
   ['missing worker home', (f, a) => { rmSync(a.homes.google, { recursive: true }); }, /google worker home missing.*orbit router provider-home --provider google/],

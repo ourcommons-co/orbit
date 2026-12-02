@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'n
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { LONG_BLOCK_MS, longBlocks, readFreezes } from '../lib/freeze.mjs';
-import { POLICY_VERSION } from '../lib/router/profiles.mjs';
+import { POLICY_VERSION, SUPERSEDED_POLICIES } from '../lib/router/profiles.mjs';
 import { routerStatus } from '../lib/status.mjs';
 import { landerState } from '../plugin/lib/lander-state.mjs';
 
@@ -212,7 +212,7 @@ export function routerStateSummary(main, { env = process.env, now = Date.now(), 
     const valid = r && r.policy === POLICY_VERSION && r.project === main && r.seat === 'operator'
       && Array.isArray(r.profiles) && r.grants && r.gates && r.reference
       && typeof r.expires_at === 'string' && Number.isFinite(Date.parse(r.expires_at));
-    rec = valid ? r : { unavailable: 'invalid activation record' };
+    rec = valid ? r : SUPERSEDED_POLICIES.includes(r?.policy) ? { superseded: r.policy } : { unavailable: 'invalid activation record' };
   }
   const st = routerStatus('automatic', rec, { now });
   const expiresMs = st?.expires_at ? Date.parse(st.expires_at) : NaN;

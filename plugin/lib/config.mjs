@@ -253,7 +253,8 @@ function configProblems(config, { root } = {}) {
     if (!isObject(config.router)) err("router", "an object: { mode, workerHome, rules }");
     else {
       for (const k of Object.keys(config.router)) if (!["mode", "workerHome", "rules", "policy", "severity"].includes(k)) unknown(`router.${k}`, "unknown (mode, workerHome, rules, policy, severity)", config.router, k);
-      if (config.router.policy !== undefined && config.router.policy !== 'orbit-best-guess-v1') err('router.policy', 'orbit-best-guess-v1');
+      // orbit-best-guess-v1 still opts in: it is superseded by v2 (EN-MX5EMS5HMMFF), and practical routing runs the current policy.
+      if (config.router.policy !== undefined && !['orbit-best-guess-v2', 'orbit-best-guess-v1'].includes(config.router.policy)) err('router.policy', 'orbit-best-guess-v2 (orbit-best-guess-v1 also opts in)');
       if (config.router.mode !== undefined && !["fixed", "shadow", "automatic"].includes(config.router.mode)) err("router.mode", "fixed, shadow or automatic");
       if (config.router.workerHome !== undefined && !isString(config.router.workerHome)) err("router.workerHome", "a path to a dedicated, logged-in CODEX_HOME");
       if (config.router.rules !== undefined) validateRouterRules(config.router.rules, err);

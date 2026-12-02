@@ -5,8 +5,10 @@
 Use this runbook in a project that already adopts Orbit. Run commands from that
 project's main checkout, using the installed Orbit release. Orbit's own activation
 is not inherited: a different project starts with no gate records, qualifications
-or activation. These steps enable `orbit-best-guess-v1` for future unattended
+or activation. These steps enable `orbit-best-guess-v2` for future unattended
 selection. Interactive model choices and existing BATCH snapshots stay binding.
+A project already activated under `orbit-best-guess-v1` re-activates as
+[Moving from orbit-best-guess-v1](#moving-from-orbit-best-guess-v1) says.
 
 Activation, gate recording and live requalification are operator acts. Run their
 write commands from your own terminal; they refuse inside agent sessions. An agent
@@ -21,7 +23,7 @@ its existing `.orbit/config.json`, preserving the other project settings:
 {
   "router": {
     "mode": "automatic",
-    "policy": "orbit-best-guess-v1"
+    "policy": "orbit-best-guess-v2"
   }
 }
 ```
@@ -40,7 +42,9 @@ orbit config get router.policy
 orbit status
 ```
 
-Expect `automatic`, `orbit-best-guess-v1`, and initially no activation in status.
+Expect `automatic`, `orbit-best-guess-v2`, and initially no activation in status. A config
+that already names `orbit-best-guess-v1` needs no new pull request: it still opts in, and
+routing runs v2.
 Keep worker home paths, account evidence and credentials out of this pull request.
 
 ## 2. Prepare this machine's workers and provider bounds
@@ -125,12 +129,12 @@ not authorizations this document grants.
   },
   "boundaries": [],
   "verification": {
-    "unattended-launches": { "policy": "orbit-best-guess-v1", "result": "pass", "reference": "<native launch evidence>" },
-    "native-children": { "policy": "orbit-best-guess-v1", "result": "pass", "reference": "<Claude native child evidence>" },
-    "managed-children": { "policy": "orbit-best-guess-v1", "result": "pass", "reference": "<Codex managed child evidence>" },
-    "runtime-recovery": { "policy": "orbit-best-guess-v1", "result": "pass", "reference": "<verified recovery evidence>" },
-    "paid-budget": { "policy": "orbit-best-guess-v1", "result": "pass", "reference": "<reservation and budget evidence>" },
-    "mirror-profile": { "policy": "orbit-best-guess-v1", "result": "pass", "reference": "<native Mirror profile evidence>" }
+    "unattended-launches": { "policy": "orbit-best-guess-v2", "result": "pass", "reference": "<native launch evidence>" },
+    "native-children": { "policy": "orbit-best-guess-v2", "result": "pass", "reference": "<Claude native child evidence>" },
+    "managed-children": { "policy": "orbit-best-guess-v2", "result": "pass", "reference": "<Codex managed child evidence>" },
+    "runtime-recovery": { "policy": "orbit-best-guess-v2", "result": "pass", "reference": "<verified recovery evidence>" },
+    "paid-budget": { "policy": "orbit-best-guess-v2", "result": "pass", "reference": "<reservation and budget evidence>" },
+    "mirror-profile": { "policy": "orbit-best-guess-v2", "result": "pass", "reference": "<native Mirror profile evidence>" }
   }
 }
 ```
@@ -235,8 +239,8 @@ replace the complete practical activation.
 ## 5. Preview, resolve every blocker, then activate
 
 ```sh
-orbit router activate --check --policy orbit-best-guess-v1 --settings "$HOME/.orbit/router/adopter-activation.json" --days 7
-orbit router activate --policy orbit-best-guess-v1 --settings "$HOME/.orbit/router/adopter-activation.json" --days 7
+orbit router activate --check --policy orbit-best-guess-v2 --settings "$HOME/.orbit/router/adopter-activation.json" --days 7
+orbit router activate --policy orbit-best-guess-v2 --settings "$HOME/.orbit/router/adopter-activation.json" --days 7
 orbit status
 orbit router report --json
 ```
@@ -368,7 +372,7 @@ activation it has, without the Gemini profiles. To add it, on each machine that 
    verification record: one live pinned turn of the installed build under the worker home, showing it used the key
    (and fails with the key unset rather than falling back to a sign-in) and that its stream, usage and soft-denial
    notice match docs/PROVIDERS.md, "Antigravity adapter".
-6. **Activate** with section 5's preview and command (`orbit router activate --check --policy orbit-best-guess-v1 --settings <file>`, then without `--check`). Re-run activation after adding new Gemini profiles (such as `neon-xhigh` or `hydrogen-xhigh`) or upgrading `agy`. The Google bound joins the expiry check: an activation that would
+6. **Activate** with section 5's preview and command (`orbit router activate --check --policy orbit-best-guess-v2 --settings <file>`, then without `--check`). Re-run activation after adding new Gemini profiles (such as `neon-xhigh` or `hydrogen-xhigh`) or upgrading `agy`. The Google bound joins the expiry check: an activation that would
    outlive it is refused with the `--days` that fit.
 7. **Grant access to the project's GitHub repository.** Create an expiring fine-grained personal access token.
    Under **Only select repositories**, select this repository and grant **Contents** and **Pull requests** read and
@@ -389,3 +393,21 @@ activation it has, without the Gemini profiles. To add it, on each machine that 
    repository access, revoke the token on GitHub.
 
 To opt out, remove `homes.google`, `bounds.google` and `homes["google-sub"]` from the settings and activate again.
+
+## Moving from orbit-best-guess-v1
+
+`orbit-best-guess-v2` ([Preference order and trust](ROUTER.md#preference-order-and-trust)) supersedes
+`orbit-best-guess-v1`. After the `orbit update` that brings it, an activation recorded under v1 no longer routes:
+unattended launches run their fixed configuration, as with no activation, and `orbit status` shows
+`router: superseded (...)` with the step below. Nothing fails or is deleted, and the project's `.orbit/config.json`
+can keep naming `orbit-best-guess-v1`, which still opts in.
+
+1. In the activation settings file, confirm each `verification` entry still holds and set its `policy` to
+   `orbit-best-guess-v2`. v2 changes the preference ladders only; the launch, child, recovery and budget evidence
+   they cite is unchanged by it. An entry left on v1 blocks the preview and names itself.
+2. From your own terminal, preview and activate as section 5 does, with `--policy orbit-best-guess-v2`.
+   `--policy orbit-best-guess-v1` refuses and names v2.
+3. Check `orbit status` shows the new expiry, and `orbit router report --json` the next routed launch's policy as
+   `orbit-best-guess-v2`.
+
+To stay on the fixed configuration instead, do nothing: the superseded record grants nothing and expires on its own.

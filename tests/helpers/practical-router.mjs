@@ -34,7 +34,7 @@ export function practicalFixture(t, { readOnly = true, harness = 'claude', maxCh
 }
 
 /**
- * A current orbit-best-guess-v1 activation for project `root`, kept under `home` (the fixture's HOME), with stub
+ * A current activation under the current policy (POLICY_VERSION) for project `root`, kept under `home` (the fixture's HOME), with stub
  * claude, codex and mirror CLIs on its PATH: { env, homes, record }. Set publish to false to prepare the same
  * qualified environment without writing the activation record. With google, the activation also opts in to Gemini:
  * a prepared google worker home, a google bound, the antigravity-profile record, G1 for antigravity, the checked agy

@@ -175,6 +175,13 @@ test('routerStateSummary returns null unless router.mode is automatic, and class
   writeAct('2026-11-29T00:00:00Z');
   r = routerStateSummary(f.main, { env: f.env, now: NOW });
   assert.equal(r.state, 'expired');
+
+  // EN-MX5EMS5HMMFF: a current grant recorded under orbit-best-guess-v1 is superseded, never current.
+  writeFileSync(actFile, JSON.stringify({ policy: 'orbit-best-guess-v1', project: f.main, seat: 'operator', profiles: [], grants: {}, gates: {}, reference: 'ref', expires_at: '2026-12-10T00:00:00Z' }));
+  r = routerStateSummary(f.main, { env: f.env, now: NOW });
+  assert.equal(r.state, 'superseded');
+  assert.match(r.detail, /recorded under orbit-best-guess-v1, which orbit-best-guess-v2 supersedes/);
+  assert.equal(r.daysLeft, null);
 });
 
 test('freezeStateSummary reports project-relevant active freezes, >24h long-blocks, and unreadable store', (t) => {

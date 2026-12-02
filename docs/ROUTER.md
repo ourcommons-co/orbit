@@ -4,9 +4,10 @@
 
 ## Practical unattended routing
 
-`router.policy: "orbit-best-guess-v1"` opts future unattended decisions into the versioned preference table in
+`router.policy: "orbit-best-guess-v2"` opts future unattended decisions into the versioned preference table in
 the [2026-11-09 amendment](superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing).
-The policy is an operational hypothesis. Interactive launches preserve their existing model choices. The dispatch chooser's “Let Orbit decide” option instead starts a routed headless task and previews its recommendation without paid advice. `fixed`
+`"orbit-best-guess-v1"` still opts in and routes under v2 ("Moving to orbit-best-guess-v2" below), so a project's
+config need not change. The policy is an operational hypothesis. Interactive launches preserve their existing model choices. The dispatch chooser's “Let Orbit decide” option instead starts a routed headless task and previews its recommendation without paid advice. `fixed`
 restores existing future selection; it does not cancel an active attempt, erase evidence or release an unresolved
 paid reservation. Existing BATCH snapshots remain binding across restarts and continuation. Authorized recovery records a separate attempt; it never rewrites the engine snapshot.
 
@@ -42,7 +43,7 @@ in six paid profiles on provider `google` (`hydrogen-low`, `hydrogen-xhigh`, `ca
 `carbon-sub-medium`, `carbon-sub-high`, `neon-sub-high`, `neon-sub-xhigh`), backed by `gemini-4-hydrogen-low`,
 `gemini-4-hydrogen-xhigh`, `gemini-4-carbon-medium`, `gemini-4-carbon-high`, `gemini-4-neon-high` and `gemini-4-neon-xhigh`.
 The slug names its effort and the profile passes the same `--effort`; no cross-provider equivalence is implied. Activated
-Gemini profiles other than `carbon-high` and `carbon-sub-high` participate in `PREFERENCES`
+Gemini profiles participate in `PREFERENCES`
 across `small`, `ordinary`, `complex` and `consequential` (with `google-sub` subscription profiles preferred ahead of
 paid `google` profiles); `extraction` has none. A decision for one launches through the chooser's "Let Orbit decide",
 `orbit dispatch --headless --provider auto` or `orbit drain --provider auto` (the headless dispatch with
@@ -68,7 +69,7 @@ reservation at that estimate, or keeps it when usage is unknown. `orbit router r
 
 ### Historical profile benchmark
 
-Run `ops/router_benchmark.mjs` to compare explicit frontier profiles before proposing an `orbit-best-guess-v2` ladder. Use the same manifest for validation and execution. A completed invocation writes one row per task and profile and a table grouped by tier.
+Run `ops/router_benchmark.mjs` to compare explicit frontier profiles before moving a profile within an `orbit-best-guess-v2` ladder. Use the same manifest for validation and execution. A completed invocation writes one row per task and profile and a table grouped by tier.
 
 ```sh
 node ops/router_benchmark.mjs --manifest frontier.yaml --check --json
@@ -130,14 +131,30 @@ of the work's class that is eligible; a profile the activation leaves out, or on
 | Class | Order |
 |---|---|
 | `extraction` | `fable-low`, `sol-low` |
-| `small` | `hydrogen-sub-low`, `hydrogen-low`, `beam-low`, `sol-low` |
-| `ordinary` | `hydrogen-sub-xhigh`, `carbon-sub-medium`, `hydrogen-xhigh`, `carbon-medium`, `sol-medium`, `opus-high`, `fable-medium` |
-| `complex` | `neon-sub-xhigh`, `opus-high`, `neon-xhigh`, `neon-sub-high`, `neon-high`, `sol-high`, `astra-high` |
-| `consequential` | `opus-high`, `neon-sub-xhigh`, `astra-high`, `neon-xhigh` |
+| `small` | `hydrogen-sub-low`, `hydrogen-low`, `beam-low`, `sol-low`, `sonnet-medium` |
+| `ordinary` | `hydrogen-sub-xhigh`, `carbon-sub-medium`, `hydrogen-xhigh`, `carbon-medium`, `sol-medium`, `opus-high`, `fable-medium`, `sonnet-medium` |
+| `complex` | `neon-sub-xhigh`, `opus-high`, `neon-xhigh`, `neon-sub-high`, `carbon-sub-high`, `neon-high`, `carbon-high`, `sol-high`, `astra-high`, `astra-62-high`, `sonnet-high` |
+| `consequential` | `opus-high`, `neon-sub-xhigh`, `astra-high`, `neon-xhigh`, `astra-62-high`, `sonnet-high` |
+
+This is `orbit-best-guess-v2` ([EN-MX5EMS5HMMFF](../backlog/en-mx5ems5hmmff.md)). It keeps every v1 leader and
+every v1 order: no paired trial has yet ranked one profile above another in any class, and a profile moves only on
+paired wins ([frontier benchmark](research/router-frontier-benchmark.md#orbit-best-guess-v2)). It adds two things:
+
+- **A Claude profile in every class.** A launch pinned to Claude (`--provider claude`) narrows the candidates to
+  Claude's profiles, and v1's `small` class held none, so under `router.mode: automatic` a pinned Claude launch held
+  small work with `capable-profile-unavailable`. `sonnet-medium` now ends the `small` ladder; extraction keeps
+  `fable-low`, and the other classes keep `opus-high`.
+- **The five profiles of [EN-MX4KRPJM16HU](../backlog/en-mx4krpjm16hu.md)**, each behind the v1 entries of its class:
+  `carbon-sub-high` and `carbon-high` after the Neon high profile on the same provider (public Terminal-Bench 4.1
+  scores put Carbon high and Neon xhigh within each other's intervals), `astra-62-high` after `astra-high`, and
+  `sonnet-high` as the last, Claude, fallback of complex and consequential work; `sonnet-medium` also follows
+  `fable-medium` on ordinary work. They are reached when every profile ahead of them is ineligible, not ready or
+  left out of the activation.
 
 Claude Opus leads consequential work and outranks `astra-high` and `sol-high` on complex work and `fable-medium` on
 ordinary work (operator decision, 2026-12-01; [BF-MX4KRPE43MX2](../backlog/bf-mx4krpe43mx2.md)). Recovery after a
-verified failure escalates to another provider first:
+verified failure escalates to another provider first; v2 keeps the v1 ladders, since the launch ledger holds no
+recovery launch to compare one successor with another:
 
 | Failed profile | Successors, in order |
 |---|---|
@@ -159,13 +176,28 @@ for `low` only (`consequence-not-covered` on anything else). `neon-sub-xhigh` an
 model on two providers, so one incumbent row and one fallback row cover both, and an activation that leaves a Google
 provider out trusts nothing of it.
 
-Five profiles are in the policy without a place in `PREFERENCES` yet ([EN-MX4KRPJM16HU](../backlog/en-mx4krpjm16hu.md)):
-`sonnet-medium` and `sonnet-high` (Claude Sonnet 5.5, `claude-sonnet-5-5[1m]`, on `claude`/`anthropic`),
-`astra-62-high` (Codex's `gpt-6.2-astra` at `high`, on `codex`/`openai`), and `carbon-sub-high` and `carbon-high`
-(`gemini-4-carbon-high` on `google-sub` and `google`). An activation holds the first three always and each Carbon high
-profile with its Google provider; they run when pinned (`--profile carbon-high` or `carbon-sub-high`), as a recovery
-successor where a ladder names one, or when a benchmark selects them by id. Their rank in each class waits for the
-paired benchmark ([EN-MX4KRPQ1Q1OJ](../backlog/en-mx4krpq1q1oj.md)), so automatic selection is unchanged.
+The five profiles of EN-MX4KRPJM16HU are `sonnet-medium` and `sonnet-high` (Claude Sonnet 5.5,
+`claude-sonnet-5-5[1m]`, on `claude`/`anthropic`), `astra-62-high` (Codex's `gpt-6.2-astra` at `high`, on
+`codex`/`openai`), and `carbon-sub-high` and `carbon-high` (`gemini-4-carbon-high` on `google-sub` and `google`). An
+activation holds the first three always and each Carbon high profile with its Google provider; besides their v2 places
+they run when pinned (`--profile carbon-high` or `carbon-sub-high`), as a recovery successor where a ladder names one,
+or when a benchmark selects them by id.
+
+#### Moving to orbit-best-guess-v2
+
+The activation's compatibility evidence names the policy it covers, so an activation recorded under
+`orbit-best-guess-v1` is **superseded**: it never routes, and no reader of it fails. Until the operator activates
+again, automatic launches run their fixed configuration as with no activation; `orbit status` shows
+`router: superseded (recorded under orbit-best-guess-v1, ...)`, and a pinned Gemini dispatch refuses with the same
+step. A project config that names `orbit-best-guess-v1` needs no change: it still opts into practical routing, which
+runs v2. To re-activate, the operator:
+
+1. Confirms that each `verification` entry in the activation settings file still holds (v2 changes the ladders, not
+   the launch, child, recovery or budget mechanics) and sets its `policy` to `orbit-best-guess-v2`. An entry left on
+   v1 blocks with `<surface>: evidence names orbit-best-guess-v1; once it still holds, set its policy to
+   orbit-best-guess-v2`.
+2. Runs `orbit router activate --check --policy orbit-best-guess-v2 --settings <file>` and, once ready, the same without
+   `--check` from their own terminal. `--policy orbit-best-guess-v1` refuses, naming v2.
 
 Both the trusted grants and the recovery ladders are **frozen into the activation record** when it is written. A
 recovery uses the successors the record and the current table both name, in the record's order, and the record lists
@@ -182,7 +214,7 @@ other permission keeps reversibility unknown.
 The activation preview is read-only:
 
 ```sh
-orbit router activate --policy orbit-best-guess-v1 --settings /path/to/activation.json --check
+orbit router activate --policy orbit-best-guess-v2 --settings /path/to/activation.json --check
 ```
 
 Native rollout observations and remaining holds are recorded in the [checkpoint handoff](plans/model-routing-checkpoint-handoff.md#landed-implementation-and-rollout-reconciliation--2026-11-09).
@@ -274,16 +306,17 @@ Already expired bounds or G1 remain blockers. `--check` includes a `warnings` li
 each warning on stderr before recording the grant.
 
 With `router.mode: automatic`, `orbit status` shows this machine's activation expiry for the project and warns
-within three days. It reports `expired`, `none`, or `unavailable` for a lapsed, missing, or unreadable grant;
+within three days. It reports `expired`, `none`, `unavailable` or `superseded` for a lapsed, missing, unreadable or
+superseded-policy grant;
 `orbit status --json` carries the same information under `router`. Fixed or absent mode adds no router line.
 Status is read-only. To renew, the operator runs
-`orbit router activate --policy orbit-best-guess-v1 --settings /path/to/activation.json --days <n>`
+`orbit router activate --policy orbit-best-guess-v2 --settings /path/to/activation.json --days <n>`
 from their own terminal in the project, replacing the settings path and `<n>` with their chosen duration.
 An expired grant no longer enables automatic selection; renewal still requires current readiness evidence.
 
 Recording the activation grant is separate from enabling selection in the project. The command's
 `activated` message confirms the machine-local grant only. The main checkout must also contain
-`"router": { "mode": "automatic", "policy": "orbit-best-guess-v1" }` in `.orbit/config.json`, landed through
+`"router": { "mode": "automatic", "policy": "orbit-best-guess-v2" }` (or the superseded `orbit-best-guess-v1`) in `.orbit/config.json`, landed through
 the project's normal configuration review and pulled into that checkout. A worktree cannot raise main's
 mode ceiling. Until both settings and the current grant are present, practical automatic routing is not
 enabled. Dedicated worker homes come from the activation settings; do not commit account paths or keys.
@@ -425,7 +458,7 @@ documents what is built: slice [S1](plans/model-routing.md#s1), the checks that 
 slice [S5](plans/model-routing.md#s5), the independent acceptance contract, slice [S8](plans/model-routing.md#s8), the data
 boundary and drift, slice [S10](plans/model-routing.md#s10), the operator's grants, and slice [S11](plans/model-routing.md#s11), operator gate exceptions.
 
-**Orbit's own repository selects `automatic` with `orbit-best-guess-v1`.** This repository runs automatic by operator exception:
+**Orbit's own repository selects `automatic` with `orbit-best-guess-v1`, which routes under v2.** This repository runs automatic by operator exception:
 unattended work routes only while this machine's activation is current, G1 passes for the surface, and G2–G4 each
 have a current pass or operator exception; otherwise a launch runs fixed and prints why (`no-decision` or `automatic-unavailable`).
 Interactive launches keep the operator's model. Other projects default to `fixed` when `router.mode` is unset. To
@@ -609,7 +642,7 @@ writes each record with [`orbit router grant boundary`](#operator-grants), citin
 `ORBIT_ROUTER_PARENT` grant; it launches nothing. The JSON contract names `key`, `harness`, `mechanism`
 (`native` or `managed`), `role`, `summary`, `readOnly`, relative `scope`, `acceptance` and optional `declared`,
 `complexity`, `requirements_ref` and `depends_on` keys. It cannot select a model, effort, provider or grant.
-Every permitted child uses `orbit-best-guess-v1` with its own characterization and durable plan stage, so it
+Every permitted child uses `orbit-best-guess-v2` with its own characterization and durable plan stage, so it
 inherits no parent assignment merely because it shares a run. Native children require a Claude parent and must be
 read-only: the delegation guard runs every read-only native child as `orbit:read-only-child`, the plugin agent
 (plugin/agents/read-only-child.md) whose own tools are only Read, Grep and Glob, whatever type the parent asked for.
@@ -1083,7 +1116,7 @@ harness as its surface. `fixed` and `shadow` never read the store.
 
 A project with a `router` key logs every launch in every mode to the **main checkout's**
 `.orbit/router/launches.jsonl`, shared by its worktrees. Removing the key opts out; Orbit itself selects
-`"router": { "mode": "automatic", "policy": "orbit-best-guess-v1" }`. Interactive launches with an explicit model log `kept-default` and `operator-model`;
+`"router": { "mode": "automatic", "policy": "orbit-best-guess-v1" }` (routing under v2). Interactive launches with an explicit model log `kept-default` and `operator-model`;
 under a policy, other interactive launches log `kept-default` and `manual-unrouted`, and the report counts kept-default
 launches by reason (`kept_default_by_reason`, unexplained when none was given). Commands such as `claude --version` and dry runs write nothing. A BATCH record names its run and the unit's first
 scoped task, or null for a pool unit. A study's frozen model is logged as an explicit model choice.

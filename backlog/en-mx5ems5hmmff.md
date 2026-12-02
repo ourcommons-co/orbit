@@ -15,6 +15,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`lib/router/profiles.mjs` promotes `POLICY_VERSION` to `orbit-best-guess-v2` with evidence-backed `PREFERENCES` and `RECOVERY` ladders over the post-DeepSeek frontier roster (including `carbon-sub-high`/`carbon-high`, `sonnet-medium`/`sonnet-high`, and `astra-62-high`), ensures every preference tier including `small` carries an eligible Claude fallback so pinned `--provider claude` never refuses `small` tasks with `capable-profile-unavailable`, applies any benchmark-justified tier boundary fixes in `lib/router/characterization.mjs` / `lib/router/eligibility.mjs`, and handles `orbit-best-guess-v1` -> `orbit-best-guess-v2` activation transition cleanly in `lib/router/activation.mjs`."
     check:
@@ -87,6 +88,25 @@ spec:
       - docs/ROUTER-ADOPTING.md
       - docs/research/router-frontier-benchmark.md
       - changelog.d/*.md
+      - lib/router/modes.mjs
+      - lib/router/unattended.mjs
+      - lib/router/check-upgrades.mjs
+      - lib/durable-plan-dispatch.mjs
+      - lib/status.mjs
+      - ops/router.mjs
+      - ops/status.mjs
+      - ops/systems_state.mjs
+      - ops/dispatch_headless.mjs
+      - ops/drain.mjs
+      - plugin/lib/config.mjs
+      - docs/CONFIG.md
+      - tests/helpers/practical-router.mjs
+      - tests/operator-help.test.mjs
+      - tests/orbit-status.test.mjs
+      - tests/ops-systems-state.test.mjs
+      - tests/config.test.mjs
+      - backlog/en-mx5u4ax98us5.md
+      - backlog/bf-mx5u4b3imou9.md
     changes:
       - cli-surface
   capabilities:
@@ -107,3 +127,11 @@ Scope:
    - Audit `lib/router/characterization.mjs` and `lib/router/eligibility.mjs` for misclassified task complexity/consequence/reversibility tiers and tighten any documented mismatches.
    - Keep `lib/router/activation.mjs` backward-compatible when reading older `orbit-best-guess-v1` activations (clear re-activation guidance, no crashes).
 3. **Tests & docs:** Update unit/integration tests covering `orbit-best-guess-v2` selection, recovery, `small`-tier Claude eligibility, and activation transition; update `docs/ROUTER.md`, `docs/ROUTER-ADOPTING.md`, and add a `changelog.d/` fragment. Coordinate with deferred phase-routing task `T-MW4MLM2IOHZU` where relevant without pulling phase-routing implementation into this PR.
+
+## Agent decisions
+
+- Agent decision (2026-12-02, yolo): run no paired `ops/router_benchmark.mjs` trial from this headless dispatch; record 0 paired rows, the launch ledger as observational evidence, and the paired run's plan, and route the paired run to the operator. Why: Claude arms need `CLAUDE_CODE_OAUTH_TOKEN` (absent), the protocol needs a disposable runner with provider-only logins, hour-long trials on the dispatch machine would draw on the subscriptions live drains use, and the runner cannot score `small` or `extraction`. Alternatives: run a Codex-and-Gemini-only matrix on this machine (rejected: breaks the protocol's runner rule, contends with live quota, and still ranks no Claude arm); reorder leaders from public leaderboards and the ledger (rejected: the rubric moves a profile only on paired wins, and the ledger's rows are unpaired).
+- Agent decision (2026-12-02, yolo): v2 keeps every v1 leader and order, adds `sonnet-medium` to `small` (and `ordinary`), and places the five EN-MX4KRPJM16HU profiles behind each tier's v1 entries; `RECOVERY` is unchanged. Why: the only evidence-backed change is the pinned-Claude `small` hold in the ledger; nothing local ranks one profile above another. Alternatives: put `sonnet-medium` ahead of `sol-low` on `small` (rejected: no outcome supports it, and it would move unpinned launches); use `fable-low` as the `small` Claude fallback (rejected: the task names `sonnet-medium` first, and `fable-low` pins Fable 5.1 at low effort, which no small-implementation outcome supports).
+- Agent decision (2026-12-02, yolo): an activation recorded under `orbit-best-guess-v1` is superseded: every reader treats it as no activation and the diagnostics name the re-activation step; a project config naming v1 still opts in and routes under v2. Why: activation evidence is policy-specific by design, and a config that kept working avoids a pull request in every adopter project. Alternatives: keep routing v1 records until they expire (rejected: their compatibility evidence never covered v2's ladders); keep throwing `invalid activation record` (rejected: crashes launches with no guidance).
+- Agent decision (2026-12-02, yolo): widen `effects.writes` to every file that reads the policy name or its activation (config validation, status, dispatch, drain and router messages, G5 gate check) and the two found-work tasks. Why: promoting `POLICY_VERSION` without them would switch practical routing off for every project whose config names v1. Alternatives: keep `POLICY_VERSION` at v1 and version only the ladders (rejected: AC1 requires the promotion); bump the version and leave those readers comparing against v1 strings (rejected: silent routing loss and stale guidance).
+- Agent decision (2026-12-02, yolo): no change to `lib/router/characterization.mjs`; `eligibility.mjs` changes only where it reads the policy name. Why: the ledger's one systematic mismatch (reversibility unknown on 122 of 127 low-consequence yolo launches) was fixed by BF-MX4KRPE43MX2 and is 0 of 18 since. Alternatives: lower the consequence floor for declared-small high-consequence work (rejected: the floor is intended); demote unknown reversibility to small-eligible (rejected: weakens the coverage rule decision 1A set).

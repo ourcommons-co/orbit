@@ -39,7 +39,7 @@ import { agentSession } from './dispatch_review.mjs';
 import { planCacheFile } from './plan-limits.mjs';
 import { claudePlan, codexLimits, paths } from './tokens.mjs';
 import { practicalInput } from '../lib/router/practical.mjs';
-import { DEEPSEEK_RETIRED, POLICY_VERSION } from '../lib/router/profiles.mjs';
+import { DEEPSEEK_RETIRED, POLICY_VERSION, practicalPolicy } from '../lib/router/profiles.mjs';
 import { activationPreview, writeActivation, readActivation } from '../lib/router/activation.mjs';
 import { requireProjectGuards } from '../lib/router/project-guards.mjs';
 import { prepareGoogleHome, prepareGoogleSubHome, prepareOpenaiHome } from '../lib/router/provider-home.mjs';
@@ -58,7 +58,7 @@ import { severityText } from '../lib/router/severity.mjs';
 import { severity } from './router_severity.mjs';
 
 const USAGE = `usage: orbit router request <task-id> --role <role> --out <file> [--ledger-cached] [--harness <h>] [--boundary manual|headless|batch-plan|child] [--input <child-contract.json>] [--session <id>] [--declare <field>=<value>]... [--tool <name>]... [--permission <name>]... [--dispatch <file.json>]
-       orbit router activate --policy orbit-best-guess-v1 [--settings <file.json>] [--days <n>] [--check] [--json]
+       orbit router activate --policy orbit-best-guess-v2 [--settings <file.json>] [--days <n>] [--check] [--json]
        orbit router provider-home --provider openai|google|google-sub [--home <dedicated-dir>] [--check]
        orbit router child request --input <child-contract.json> [--json]
        orbit router child run --input <child-contract.json> [--json] [--reconcile <codex-thread-id>]
@@ -206,7 +206,7 @@ function request(argv, { env, cwd, out, err, now, preview = false }) {
   // Never walk the ledger on a launch's critical path. The shared cache schedules its own bounded refresh.
   const cached = o.ledgerCached ? ledgerForReport(main, { env, now, schedule: !preview }) : null;
   let ledgerRead = cached;
-  const practicalActive = mode.config.router?.policy === POLICY_VERSION && mode.mode === 'automatic' && readActivation(main, { env, now });
+  const practicalActive = practicalPolicy(mode.config.router?.policy) && mode.mode === 'automatic' && readActivation(main, { env, now });
   if (o.ledgerCached && !Array.isArray(cached.rows) && !practicalActive) throw new Error(`input pending: ${cached.why ?? 'ledger refresh pending'}`);
   let taskRow;
   const input = routeInput({
@@ -231,7 +231,7 @@ function request(argv, { env, cwd, out, err, now, preview = false }) {
     input.request.plan = { running: true, revision: o.session, snapshot: dispatch.snapshot };
     delete dispatch.snapshot;
   }
-  if (mode.config.router?.policy === POLICY_VERSION && o.boundary !== 'manual') {
+  if (practicalPolicy(mode.config.router?.policy) && o.boundary !== 'manual') {
     const bounded = practicalActive && o.offlineWorkspace && o.boundary === 'headless'
       && o.role === 'implement' && (!o.harness || o.harness === 'codex') && (preview || root !== main) && offlineSmallTask(taskRow);
     if (bounded) input.request.requires.permissions = ['workspace-write'];

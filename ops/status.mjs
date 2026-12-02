@@ -8,7 +8,7 @@ import { parseArgs, promisify } from 'node:util';
 import { loadProject, mainCheckout, topLevel, readConfig } from '../plugin/lib/config.mjs';
 import { landerState } from '../plugin/lib/lander-state.mjs';
 import { pullRequests, liveRuns, strandedTasks, renderStatus, routerStatus } from '../lib/status.mjs';
-import { readActivationRecord } from '../lib/router/activation.mjs';
+import { readActivationRecord, supersededActivation } from '../lib/router/activation.mjs';
 import { readHealthScorecard, stateDirOf } from './health_scorecard.mjs';
 import { readLanes, failedLanes } from './lane_status.mjs';
 import { toolsState } from './systems_state.mjs';
@@ -134,7 +134,7 @@ export async function status(root = topLevel()) {
   const router = (() => {
     try {
       const mode = readConfig(main)?.router?.mode;
-      return routerStatus(mode, mode === 'automatic' ? attempt(() => readActivationRecord(main)) : null);
+      return routerStatus(mode, mode === 'automatic' ? attempt(() => { const superseded = supersededActivation(main); return superseded ? { superseded } : readActivationRecord(main); }) : null);
     } catch (error) { return routerStatus('automatic', unavailable(error)); }
   })();
   const health = readHealthScorecard(stateDirOf(main, process.env));
