@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -180,7 +181,7 @@ test('pm-notebook returns null for malformed or unreadable fixture checkpoints',
 
 // BF-MX5UB2ZXDR6G: orbit pm status judged ended drains from report.json alone, so it listed drains HOME's DRAIN row
 // (drainState over the backlog) already read complete: a closed initiative, or leftovers that landed since.
-test('R5: pm status judges ended drains as HOME does: a closed initiative or landed leftovers are complete', async (t) => {
+test('BF-MX5X08Z9PSOO: R5: pm status judges ended drains as HOME does: a closed initiative or landed leftovers are complete', async (t) => {
   const { main, env } = makeRepoFixture(t);
   writeFileSync(join(main, 'backlog', 'en-ddd111222333.md'), `---
 id: EN-DDD111222333
@@ -210,14 +211,27 @@ Closed by the operator.
   // The open initiative's one failed leftover has landed since the drain ended.
   drain('en-aaa111222333', 'EN-AAA111222333', { ...empty, counts: { landed: 0, failed: 1, blocked: 0, pending: 0 },
     failed: [{ id: 'NF-BBB111222333', attempts: 2 }] });
-  // A third drain still needs the operator: its failed leftover is open.
+  // A third drain ended with a failed task still open.
   drain('en-eee111222333', 'EN-EEE111222333', { ...empty, counts: { landed: 0, failed: 1, blocked: 0, pending: 0 },
     failed: [{ id: 'NF-CCC111222333', attempts: 2 }] });
+  const question = { event: 'inbox', direction: 'from-worker', kind: 'help', task: 'T-Q', text: 'Review?' };
+  writeFileSync(join(env.ORBIT_STATE_DIR, 'drain/en-eee111222333/log.jsonl'), JSON.stringify(question));
+  const liveId = 'EN-LIVE';
+  const child = spawn(process.execPath, ['-e', 'process.stdin.resume()', 'drain', liveId], { env, stdio: ['pipe', 'ignore', 'ignore'] });
+  t.after(() => child.stdin.end());
+  for (const [initiative, pid] of [[liveId, child.pid], ['EN-STALLED', null]]) {
+    const dir = join(env.ORBIT_STATE_DIR, 'drain', initiative.toLowerCase());
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'drain.json'), JSON.stringify({ initiative, pid }));
+    if (pid) writeFileSync(join(dir, 'log.jsonl'), JSON.stringify(question));
+  }
   const snap = await collectPmSnapshot(main, { env, offline: true, skipStatus: true, skipWorktrees: true });
-  const pmIncomplete = snap.drains.filter((d) => d.state === 'ended-incomplete').map((d) => d.initiative);
-  assert.deepEqual(pmIncomplete, ['EN-EEE111222333']);
-  assert.deepEqual(snap.needsYou.filter((n) => n.kind === 'drain').map((n) => n.text), ['drain EN-EEE111222333 ended-incomplete']);
-  const home = await judgeAll(readDrains(env.ORBIT_STATE_DIR), () => readAllBuiltinTasks(main, 'backlog'), () => false);
-  assert.deepEqual(home.filter(({ state }) => state.word === 'needs you').map(({ d }) => d.meta.initiative), pmIncomplete,
-    'pm status and HOME count the same incomplete drains');
+  const pmEnded = snap.drains.filter(d => d.state === 'ended');
+  assert.deepEqual(pmEnded.map(d => [d.initiative, d.leftovers]),
+    [['EN-EEE111222333', { failed: 1, blocked: 0, pending: 0 }]]);
+  assert.deepEqual(snap.needsYou.filter(n => n.kind.startsWith('drain')).map(n => n.text).sort(),
+    ['drain EN-LIVE T-Q asks (help): Review?', 'drain EN-STALLED stalled']);
+  const home = await judgeAll(readDrains(env.ORBIT_STATE_DIR), () => readAllBuiltinTasks(main, 'backlog'), meta => meta?.pid === child.pid);
+  assert.deepEqual(home.filter(({ state }) => state.word === 'ended').map(({ d }) => d.meta.initiative), pmEnded.map(d => d.initiative));
+  assert.deepEqual(snap.drains.map(d => d.initiative).sort(), ['EN-EEE111222333', 'EN-LIVE', 'EN-STALLED']);
 });

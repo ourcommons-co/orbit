@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync, chmodSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { collect, format } from '../ops/agent_holds.mjs';
 import { parseLive } from '../ops/backlog_view.mjs';
@@ -444,14 +444,14 @@ const publishWith = (t, drainRow, { queue = 'ready' } = {}) => {
 };
 
 test("FOR YOU: a drain that needs you gets a row, as HOME's NEEDS YOU does", t => {
-  for (const label of ['DRAIN · 4 needs you', 'DRAIN · stalled · en-1 · the loop is gone', 'DRAIN · unreadable · en-1 · drain.json could not be read']) {
+  for (const label of ['DRAIN · 4 need you', 'DRAIN · stalled · en-1 · the loop is gone', 'DRAIN · unreadable · en-1 · drain.json could not be read']) {
     const { rows, homeDrain } = publishWith(t, `needs\t${label}\n`, { queue: 'fix check' });
     assert.deepEqual(rows.map(row => row.split('\t')[0]), ['__for_you_mq__', '__for_you_drain__'], label);
     assert.equal(plain(rows[1]).split('\t')[1].trim(), `✋  ${label}`);
     assert.ok(homeDrain?.includes(label), `HOME lists ${label}`);
   }
   const cache = temp(t);
-  writeFileSync(join(cache, 'drain.row'), 'needs\tDRAIN · 4 needs you\n');
+  writeFileSync(join(cache, 'drain.row'), 'needs\tDRAIN · 4 need you\n');
   const f = { ...fixture(), agents: source({ agents: [], worktrees: [], holds: [], processes: [] }) };
   const snapshot = aggregate(f);
   assert.deepEqual(snapshot.items.map(i => i.kind), ['merge-queue']);
@@ -465,27 +465,28 @@ test("FOR YOU: a drain that needs you gets a row, as HOME's NEEDS YOU does", t =
   const r = spawnExited(process.execPath, [join(ROOT, 'ops/for_you.mjs'), 'publish', cache, String(NOW)], {
     encoding: 'utf8', env: hermeticEnv({ FORCE_COLOR: '1', NO_COLOR: '' }) });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(readFileSync(join(cache, 'for_you.rows'), 'utf8'), /^__for_you_drain__\t {2}\x1b\[1;38;2;247;118;142m✋ {2}DRAIN · 4 needs you/m);
+  assert.match(readFileSync(join(cache, 'for_you.rows'), 'utf8'), /^__for_you_drain__\t {2}\x1b\[1;38;2;247;118;142m✋ {2}DRAIN · 4 need you/m);
 });
 
-test('FOR YOU: no DRAIN row unless drain.row says needs, and HOME agrees', t => {
+test('BF-MX5X08Z9PSOO: no DRAIN row unless drain.row says needs, and HOME agrees', t => {
   const none = { live: 'live\tDRAIN · working · en-1 · 3/7 landed\n', holding: 'holding\tDRAIN · holding · en-1 · usage\n',
     stopping: 'stopping\tDRAIN · stopping · en-1\n', idle: 'idle\tDRAIN: an initiative, unattended\n',
-    missing: null, empty: '', 'no tab': 'needs DRAIN · 4 needs you\n', 'no label': 'needs\t\n' };
+    ended: 'idle\tDRAIN · ended · en-1 · 2 blocked, 1 pending\n',
+    missing: null, empty: '', 'no tab': 'needs DRAIN · 4 need you\n', 'no label': 'needs\t\n' };
   for (const [name, text] of Object.entries(none)) {
     const { rows, homeDrain } = publishWith(t, text);
     assert.deepEqual(rows, [], name);
     assert.equal(homeDrain, undefined, `HOME: ${name}`);
   }
-  const shown = publishWith(t, 'needs\tDRAIN · 4 needs you\n');
+  const shown = publishWith(t, 'needs\tDRAIN · 4 need you\n');
   assert.equal(shown.rows.length, 1);
-  assert.match(shown.homeDrain, /DRAIN · 4 needs you/);
+  assert.match(shown.homeDrain, /DRAIN · 4 need you/);
 });
 
 test('FOR YOU: the DRAIN row opens the drain list and HOME points at it', { skip: NO_ZSH }, t => {
-  const { cache, rows, homeDrain } = publishWith(t, 'needs\tDRAIN · 4 needs you\n');
+  const { cache, rows, homeDrain } = publishWith(t, 'needs\tDRAIN · 4 need you\n');
   assert.equal(rows[0].split('\t')[0], '__for_you_drain__');
-  assert.match(homeDrain, /DRAIN · 4 needs you +↓ FOR YOU/);
+  assert.match(homeDrain, /DRAIN · 4 need you +↓ FOR YOU/);
   assert.equal(termForAction('__for_you_drain__'), 'DRAIN');
   // Enter: the menu's own dispatch, with the view stubbed, for FOR YOU's row and WORK's.
   const menu = readFileSync(join(ROOT, 'ops/ops_menu.zsh'), 'utf8');
@@ -569,6 +570,29 @@ test('unreadable lanes are named up to a bound, then counted (orbit#172)', async
   assert.equal(lanesRow(unknown(230)), `needs\tlanes: unavailable · ${many}`);
   assert.equal(lanesText(unknown(230)), `lanes: unavailable · ${many}`);
   assert.equal(lanesUnavailable({ unavailable: many, rows: unknown(230) }), many, 'a collected summary is not bounded twice');
+});
+
+test('BF-MX5X08Z9PSOO: the failed-lanes preview names the reason', async () => {
+  const { lanesText } = await import('../ops/lane_status.mjs');
+  const rows = [
+    { task: 'BF-A', verdict: 'failed', needs_operator: true, pr: 158, reason: 'dispatch: recovery-held',
+      run: 'launched-run', worktree: join(homedir(), 'worktrees', 'a') },
+    { task: 'BF-LONG', verdict: 'crashed', needs_operator: true },
+  ];
+  const [title, header, first, second] = plain(lanesText(rows)).split('\n');
+  assert.equal(title, 'lanes: failed lanes');
+  const labels = ['Task', 'Verdict', 'PR', 'Reason', 'Run', 'Worktree'];
+  const offsets = labels.map(label => header.indexOf(label));
+  assert.deepEqual(header.split(/ {2,}/), labels);
+  const cells = line => offsets.map((at, i) => line.slice(at, offsets[i + 1]).trimEnd());
+  assert.deepEqual(cells(first), ['BF-A', 'failed', '#158', 'dispatch: recovery-held', 'launched-run', '~/worktrees/a']);
+  assert.deepEqual(cells(second), ['BF-LONG', 'crashed', 'none', 'none', 'none', 'none']);
+  const snapshot = aggregate({ agents: source({ agents: [] }), ledger: source({ rows: [] }) });
+  const pane = plain(attention.renderPreview(snapshot, '__for_you_lanes__',
+    { lanes: 'needs\t2 tasks with failed lanes', live: { lanes: rows } }, { width: 74, height: 30 }));
+  for (const text of ['#158', 'dispatch: recovery-held', 'launched-run', '~/worktrees/a', 'lane: filter', 'ctrl-o resumes']) {
+    assert.ok(pane.includes(text), pane);
+  }
 });
 
 test('FOR YOU counts failed lanes', async t => {

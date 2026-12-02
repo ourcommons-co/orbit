@@ -1,0 +1,1 @@
+- After `orbit update`, a drain that finishes with open leftovers reads `ended` and leaves FOR YOU. Its DRAIN bar counts the remaining work, which stays visible in BACKLOG, UNBLOCK and failed lanes. A refused relaunch shows its reason and the last launch's location. This display change applies automatically.

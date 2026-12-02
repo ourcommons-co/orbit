@@ -663,10 +663,12 @@ Ops → **🌪️ DRAIN** (in WORK) starts, watches and stops drains from the me
 ([OPS-MENU.md](OPS-MENU.md#drain-an-initiative-unattended)). Its New drain picker runs `orbit drain <id> --check`
 as its preview and starts the loop in its own tab; its `s` key writes `STOP`.
 
-When an ended drain's report is incomplete, the view also reads task statuses from the main checkout's backlog
-and archive. It shows DONE leftovers as **landed since the drain ended**. WONTFIX clears a leftover from attention
-without increasing the landed count. Once every leftover is closed, the row reads **complete**. Use PULL to bring
-task closures into the checkout. The detail shows the report time and age, and the view never rewrites `report.json`.
+A drain that finished with open leftovers reads **ended**. Its DRAIN pane shows the failed, blocked and pending
+counts in yellow. The landed fraction includes all three kinds of open work in its denominator, including mints
+still pending on a branch. The view checks the main checkout's backlog and archive. DONE leftovers move into the
+landed count. WONTFIX leftovers and blockers whose only reason is `closed` leave the total. Once every leftover
+closes, or the initiative itself is DONE or WONTFIX, the drain reads **complete**. Use PULL to bring task closures
+into the checkout. Enter opens the report. Its timestamp and contents stay as recorded.
 
 **Open after the first drain trial.** The Ops view leaves these to the first real drain (T-MW31AHWT1E2Y); each sits
 in the code under the tag `DRAIN-TRIAL:` (`grep -rn DRAIN-TRIAL ops docs`):

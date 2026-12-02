@@ -985,7 +985,9 @@ HOME is always first, with the existing project overview even when no alert exis
 FOR YOU appears below HOME and above WORK only when something currently needs the operator:
 
 - `✋  N tasks with failed lanes · BACKLOG` counts tasks whose newest lane crashed, failed or ended unlanded.
-  Enter opens BACKLOG's In flight lens filtered to `lane:`; return to the list and press ctrl-o to resume through
+  The preview shows task, verdict, PR, reason, run and worktree. A refused relaunch keeps its refusal reason
+  alongside the previous launch's run and worktree. Long rows put the details below the task.
+  Enter opens BACKLOG's In flight lens with the `lane:` filter. Press ctrl-o in the list to resume through
   the existing chooser (`stranded_resume.mjs worktree-launch`). One `lanes.row` from the local collection feeds
   both FOR YOU and HOME's NEEDS YOU; a running drain's failed attempts appear without changing DRAIN's rules.
   Orphaned tasks stay in `orbit status`, outside this count. Unreadable records show `lanes: unavailable` with
@@ -998,9 +1000,9 @@ FOR YOU appears below HOME and above WORK only when something currently needs th
 - The MORSE attention preview shows the ID of each failed, uncertain or escalated action. After checking
   what happened, run `orbit morse settle <action-id> applied|failed [--reason "<why>"]` in an operator terminal.
   The row clears when the last action is settled and the journal and stores need no attention.
-- `✋  DRAIN · <state>` appears in input red while `<cache>/drain.row`'s level is `needs`: a drain that needs you, is
-  stalled or is unreadable ("DRAIN: an initiative, unattended"). Enter opens DRAIN's drain list, and the preview is
-  DRAIN's pane. HOME's NEEDS YOU reads the same parse (`drainItem`), so both show it or neither does. The row sits
+- `✋  DRAIN · <state>` appears in input red while `<cache>/drain.row`'s level is `needs`: a live worker question, a stalled loop,
+  an unreadable record or an ended drain missing its report ("DRAIN: an initiative, unattended"). Enter opens DRAIN's drain list, and the preview is
+  DRAIN's pane. An ended drain's open leftovers stay in BACKLOG, UNBLOCK and failed lanes. HOME's NEEDS YOU reads the same parse (`drainItem`), so both show it or neither does. The row sits
   after agents, MERGE QUEUE and MORSE and before MEMORY.
 - MEMORY appears when a valid pending count reaches a positive consolidation
   trigger. Proposal presence is supplied separately; it does not lower the threshold.
@@ -2023,15 +2025,16 @@ one thing it writes is a drain's `STOP` file, after asking.
 | State | From | Row |
 |---|---|---|
 | `unreadable` | `drain.json` could not be read | amber failure in the view; input-red menu alert and under FOR YOU |
-| `complete` | the report says complete, or every leftover is now closed in the main backlog. DONE counts as landed since the drain ended and WONTFIX clears attention | plain: `· last <id> complete` |
-| `needs you` | an ended report still has failed, blocked or pending work after checking backlog statuses, or the report is missing | input red, and under FOR YOU |
+| `complete` | the report says complete, the initiative is closed, or every leftover is now closed in the main backlog. DONE counts as landed since the drain ended and WONTFIX clears attention | plain: `· last <id> complete` |
+| `ended` | the initiative is open and its report has failed, blocked or pending leftovers | plain row, with leftover counts in yellow in the pane |
+| `needs you` | a live worker asked for input, or the ended drain has no readable report | input red, and under FOR YOU |
 | `stalled` | not ended, and the loop's pid is gone (killed, a reboot); Enter resumes it | amber failure in the view; input-red menu alert and under FOR YOU |
 | `stopping` | `STOP` is present; live runs finish | bold yellow |
 | `holding` | the log's last `hold` has no `hold-cleared` after it | bold yellow |
 | `working` | an attempt is `live` or `launching` | spinner colour, with landed of total |
 | `waiting` | the loop is alive with nothing live | spinner colour |
 
-One drain shows its own state (`DRAIN · working · <id> · 3/7 landed`); several show counts by state. The menu
+One drain shows its own state (`DRAIN · working · <id> · 3/7 landed`); several show counts by state, such as `2 need you · 3 ended`. The menu
 builds the row and pane once as it opens, as UNBLOCK's are; `<cache>/drain.row` holds `<level><TAB><label>`.
 With no drain state folder the pane is static text and no Node starts, so a project that never drains pays
 nothing at menu open.
@@ -2059,7 +2062,9 @@ default and the most it accepts), provider, a budget and wall-clock hours (both 
 limits `drain.json` recorded. Without a grant, New drain says so and starts nothing.
 
 Placeholders left for the first real drain carry the tag `DRAIN-TRIAL:`; [DRAIN.md](DRAIN.md#in-ops) lists them.
-Tests: `tests/drain-view.test.mjs`.
+Tests in `tests/drain-view.test.mjs` cover the ended state, leftover fractions, Enter opening the report,
+and config notices in cached panes. `tests/for-you.test.mjs` and `tests/pm-snapshot.test.mjs` check which
+drains appear under NEEDS YOU.
 
 ## MERGE QUEUE: the merge queue at a glance
 
@@ -3670,6 +3675,13 @@ viewer (`ops/open_file.mjs`).
 - **BACKLOG shows a failed lane on its task** (`tests/ops-backlog.test.mjs`): pure reader fixtures cover crashed,
   failed and unlanded tags, details, continuation and clearing; **view writes nothing** also exercises live lane
   collection while digesting the fixture tree.
+- **An ended drain with leftovers reads ended**, **an ended drain counts open leftovers in its total** and
+  **a pane holds no unknown-key config notice** exercise the DRAIN row, bar, cached preview and report key
+  (`tests/drain-view.test.mjs`). HOME, FOR YOU and PM keep these drains out of their attention lists
+  (`tests/for-you.test.mjs`, `tests/pm-snapshot.test.mjs`).
+- **A refused relaunch keeps the launched run** and **the failed-lanes preview names the reason** cover
+  resuming the launch's worktree, its PR, aligned columns and the filter hint
+  (`tests/lane-outcomes.test.mjs`, `tests/for-you.test.mjs`).
 - **FOR YOU counts failed lanes** (`tests/for-you.test.mjs`): one counted cache row agrees with HOME, excludes
   cleared and orphaned tasks, and reports read failures and expiry; source pins and a real zsh fixture prove
   Enter opens the existing BACKLOG chooser with the In flight lens and `lane:` filter.

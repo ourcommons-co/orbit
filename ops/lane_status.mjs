@@ -1,5 +1,6 @@
 // Read-only local collection and pure presentation of laneOutcomes. No view classifies a lane itself.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -7,10 +8,11 @@ import { boundedMap, git, repositoryIdentity, worktreeRecords } from '../lib/bac
 import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { parseTask, TASK_FILE } from '../lib/backlog-source.mjs';
+import { textCols, wrap } from './markdown_view.mjs';
 import { commandOf } from '../lib/dispatch-state.mjs';
 
 const execFileAsync = promisify(execFile);
-const flat = value => String(value ?? '?').replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
+const flat = value => String(value ?? 'none').replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
 export const failedLanes = lanes => (Array.isArray(lanes) ? lanes : lanes?.rows ?? []).filter(v => v.needs_operator && v.verdict !== 'unknown');
 /** A summary names this many unreadable lanes and counts the rest: it is one header line and the top of a pane. */
 const UNAVAILABLE_NAMED = 5;
@@ -24,11 +26,31 @@ export function lanesRow(lanes) {
   const why = lanesUnavailable(lanes), count = new Set(failedLanes(lanes).filter(v => v.task && !v.orphaned).map(v => v.task)).size;
   return why ? `needs\tlanes: unavailable · ${why}` : count ? `needs\t${count} task${count === 1 ? '' : 's'} with failed lanes · BACKLOG` : '';
 }
-export function lanesText(lanes) {
+export function lanesText(lanes, { width = Infinity, home = homedir() } = {}) {
   const why = lanesUnavailable(lanes), rows = failedLanes(lanes);
-  return [why ? `lanes: unavailable · ${why}` : 'lanes: failed lanes',
-    ...(rows.length ? ['Task  Verdict  Run  Worktree', ...rows.map(v =>
-      `${flat(v.task)}${v.orphaned ? ' (orphaned)' : ''}  ${v.verdict}  ${flat(v.run)}  ${flat(v.worktree)}`)] : why ? [] : ['None.'])].join('\n');
+  const title = why ? `lanes: unavailable · ${why}` : 'lanes: failed lanes';
+  if (!rows.length) return why ? title : `${title}\nNone.`;
+
+  const header = ['Task', 'Verdict', 'PR', 'Reason', 'Run', 'Worktree'];
+  const table = [header, ...rows.map(v => {
+    const path = flat(v.worktree);
+    const pr = v.pr == null ? 'none' : flat(v.pr).replace(/^(?:.*\/pull\/|#)?(\d+)\/?$/, '#$1');
+    return [flat(v.task) + (v.orphaned ? ' (orphaned)' : ''), flat(v.verdict), pr, flat(v.reason), flat(v.run),
+      path === home ? '~' : path.startsWith(home + '/') ? '~' + path.slice(home.length) : path];
+  })];
+  const widths = header.map((_, i) => table.reduce((max, row) => Math.max(max, textCols(row[i])), 0));
+  // A real run id and worktree rarely fit side by side in the Ops pane. Keep their full text below the task.
+  const stacked = widths.reduce((sum, w) => sum + w, 2 * (header.length - 1)) > width;
+  const fields = stacked ? 3 : header.length;
+  const lines = [title];
+  for (const row of table) {
+    lines.push(row.slice(0, fields).map((value, i) => i === fields - 1 ? value
+      : value + ' '.repeat(widths[i] - textCols(value))).join('  '));
+    if (stacked && row !== header) {
+      for (let i = fields; i < header.length; i++) lines.push(...wrap(`${header[i]}: ${row[i]}`, width, '  ', '  '));
+    }
+  }
+  return lines.join('\n');
 }
 
 /**

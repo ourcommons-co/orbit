@@ -2,7 +2,7 @@
 id: BF-MX5X08Z9PSOO
 title: Read an ended drain with leftovers as ended, out of FOR YOU, and fix the DRAIN bar and failed-lanes preview
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: ops-view
@@ -13,48 +13,56 @@ created: 2026-12-02
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: view-test
     text: 'An ended drain whose report still has failed, blocked or pending leftovers, with its initiative open, reads `ended`, not `needs you`. `drainState` returns the word `ended` with a `why` that names the open leftover counts (`2 blocked, 1 pending`); `STATES.ended` has the warn role and the level `idle`. `drainRow` writes `idle<TAB>DRAIN · ended · <id> · <why>` for one such drain and counts by state for several, with the verb agreeing with the count (`1 needs you`, `2 need you`, `3 ended`), so `drainItem` returns null: no FOR YOU row and no HOME NEEDS YOU item. `drainPane` still prints the leftover line in warn yellow under an `ended` drain, `drainRows` does not print the word twice (`ended · ended`), and Enter on an `ended` drain in the drain list opens its report as it does for `complete` (`ops/ops_menu.zsh`, `_ops_drain_view`). An ended drain with no readable report, a stalled drain, an unreadable drain and a live drain with an open worker question keep their current word and the `needs` level.'
     check:
       command: "grep -q 'BF-MX5X08Z9PSOO: an ended drain with leftovers reads ended' tests/drain-view.test.mjs && grep -q 'BF-MX5X08Z9PSOO' tests/for-you.test.mjs && node --test tests/drain-view.test.mjs tests/for-you.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: view-test
     text: 'The landed fraction and bar of an ended drain never contradict its state. The total is the landed count plus every leftover still open (failed, blocked and pending); a leftover that is DONE on the main backlog counts as landed; a leftover that is WONTFIX there, or that the report lists as blocked with only `closed` reasons, leaves the total. So a report of 27 landed, 3 blocked, 2 failed and 3 pending whose leftovers are all DONE but one pending reads `34/35 landed`, 97%, `1 pending` (it read `34/34 landed`, 100%); a report of 21 landed and 6 blocked, four of them `closed` and WONTFIX, reads `21/23 landed`, 91%, `2 blocked` (it read `21/27`, 78%); and an ended drain shows 100% only when its word is `complete`. With no backlog rows to read, the total still includes the report''s pending count.'
     check:
       command: "grep -q 'BF-MX5X08Z9PSOO: an ended drain counts open leftovers in its total' tests/drain-view.test.mjs && node --test tests/drain-view.test.mjs"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: view-test
     text: 'A failed lane whose newest record is a drain attempt that never launched (`refused` or `not-launched`, so no run and no worktree of its own) keeps the verdict `failed` and the refusal as its `reason`, and names the worktree, branch and run of that task''s newest launched record when there is one, and through that branch the open pull request the caller supplied (`pr`). `laneResumeTarget` then returns that worktree, so ctrl-o in BACKLOG resumes it, and `laneDetail` names it. A task that was refused before any launch still has none.'
     check:
       command: "grep -q 'BF-MX5X08Z9PSOO: a refused relaunch keeps the launched run' tests/lane-outcomes.test.mjs && node --test tests/lane-outcomes.test.mjs tests/ops-backlog.test.mjs"
       expected_exit: 0
   - id: AC4
+    done: true
     covers: view-test
     text: 'The failed-lanes preview (`lanesText`, shown by FOR YOU''s `N tasks with failed lanes` row) prints its header and rows in padded columns that line up, prints each lane''s reason and its open pull request (`#158`) when it has one, shortens a path under the home folder to `~`, and prints `none` for an absent run or worktree, never `?`. Its hint line no longer reads as cut off (`filtered to lane: ·`): it names the `lane:` filter as a filter, and what ctrl-o does.'
     check:
       command: "grep -q 'BF-MX5X08Z9PSOO: the failed-lanes preview names the reason' tests/for-you.test.mjs && ! grep -q 'filtered to lane: ·' ops/for_you.mjs && node --test tests/for-you.test.mjs tests/for-you-preview.test.mjs"
       expected_exit: 0
   - id: AC5
+    done: true
     covers: view-test
     text: 'No Ops preview pane holds `loadProject`''s unknown-key notice. With a project config that carries a key this Orbit does not know, the text the menu caches for a pane (`pane.__drain__`, and every pane `_ops_cache_put` and `_ops_cache_build` capture with `2>&1` in `ops/ops_menu.zsh`) has no line matching `unknown to this Orbit`, while a real failure on stderr (`drain_view: no drain ...`) still reaches the pane. Outside a pane build the notice is unchanged: `orbit config env` and the cases in tests/config.test.mjs and tests/yolo.test.mjs still see it.'
     check:
       command: "grep -q 'BF-MX5X08Z9PSOO: a pane holds no unknown-key config notice' tests/drain-view.test.mjs && node --test tests/drain-view.test.mjs tests/config.test.mjs tests/yolo.test.mjs"
       expected_exit: 0
   - id: AC6
+    done: true
     covers: view-test
     text: '`orbit pm status` agrees with the DRAIN row: an ended drain with leftovers stays in the snapshot''s `drains` list with its state and leftover counts, and is no longer pushed to `needsYou`. A stalled drain and a drain with an open worker question still are.'
     check:
       command: "grep -q 'BF-MX5X08Z9PSOO' tests/pm-snapshot.test.mjs && node --test tests/pm-snapshot.test.mjs"
       expected_exit: 0
   - id: AC7
+    done: true
     covers: docs-updated
     text: 'docs/OPS-MENU.md''s DRAIN state table has an `ended` row and its `needs you` row no longer claims ended drains with leftovers; the FOR YOU bullet for DRAIN, the failed-lanes bullet (the preview columns and the hint) and the section''s tests line name the changed behaviour and the new tests. docs/DRAIN.md, "In Ops", says an ended drain with leftovers reads `ended` with its leftovers counted, and how the fraction treats DONE, WONTFIX and pending leftovers. The comments that still say an ended drain that is not complete needs you (`ops/ops_view.sh` at the DRAIN row, `ops/for_you.mjs` at `drainItem`) say what is true.'
     check:
       command: "grep -q '^| `ended` |' docs/OPS-MENU.md && grep -q 'reads \\*\\*ended\\*\\*' docs/DRAIN.md && ! grep -q 'ended not complete' ops/ops_view.sh ops/for_you.mjs && node --test tests/operator-docs.test.mjs"
       expected_exit: 0
   - id: AC8
+    done: true
     text: 'A changelog fragment says what the next `orbit update` changes for an adopter: an ended drain with leftovers reads `ended` and leaves FOR YOU; its leftovers stay under BACKLOG, UNBLOCK and failed lanes.'
     check:
       command: "test -s changelog.d/bf-mx5x08z9psoo.md && grep -qi 'drain' changelog.d/bf-mx5x08z9psoo.md"
@@ -113,6 +121,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a237ef-7d24-7a70-abe1-f1fba40f7f8c, usage: { input: 132155, cache_read: 4400896, output: 17979 }, context_pct: 62.1 }
 ---
 
 The operator sent two Ops screenshots on 2026-12-02 and said every drain showed as unfinished although the drains
@@ -133,6 +142,8 @@ Agent decision (2026-12-02, yolo): the new state's word is `ended` and its level
 Agent decision (2026-12-02, yolo): an ended drain with no readable report keeps `needs you`. Why: that is a broken record, not leftovers, and no other Ops row surfaces it. Alternatives: read it as `ended` too (rejected: a drain that ended without a report would then look settled and nobody would be told); read it as `unreadable` (rejected: that word means `drain.json` could not be read, and its detail and recovery differ).
 
 Agent decision (2026-12-02, yolo): `orbit pm status` follows the same rule (AC6). Why: its `needsYou` list is the PM session's FOR YOU, and `lib/pm-snapshot.mjs` already judges an ended drain through `drainState` so that both agree. Alternatives: leave pm status as it is (rejected: the PM session would keep reporting as urgent the drains the operator just took out of FOR YOU); drop ended drains from the snapshot's `drains` list as well (rejected: the PM session still needs to see which initiatives have leftovers and how many).
+
+Agent decision (2026-12-03, yolo): scope the unknown-key notice switch to Ops pane builders and put long lane details below their task when the columns exceed the pane width. Why: stderr failures stay visible and long run IDs leave room for the refusal. Alternatives: filter the combined output by message text (rejected: that can hide a view's own diagnostic); clip every lane to one line (rejected: the refusal or resume location disappears on ordinary terminals).
 
 ## What the screenshots show, and why
 
