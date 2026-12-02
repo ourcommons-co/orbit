@@ -127,7 +127,6 @@ export function renderBrief({ agent, topic, sha, note, ops, main, name = 'projec
 
     intakeBrief({ checker: `node ${shellWord(join(ops, '../lib/seedling-intake.mjs'))} --note ${shellWord(note)}`, research, qualification: Boolean(einstein) }),
 
-    ...(!einstein ? ['When a split is approved, use the parent result review in Ops. Keep findings in that review through disposition. For a ready finding use its reserved allocation command and finish that task with the ordinary kind, criteria and dependency checks below.'] : []),
     `## How to work
 - One question at a time. Challenge the idea: say when it is weak, already exists, or conflicts with a past decision, and name the decision.
 - Separate what you verified (cite the file, task id or source) from what you assume.
