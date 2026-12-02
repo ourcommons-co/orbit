@@ -3,7 +3,7 @@
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ansiPattern, linkClose, linkPattern, notifySequence, palette, paint, pathLink, reset, taskLink } from './style.mjs';
+import { ansiPattern, ansiPrefix, linkClose, linkPattern, notifySequence, palette, paint, pathLink, reset, taskLink } from './style.mjs';
 import { cpCols } from './markdown_view.mjs';
 import { fitRow } from './menu_sections.mjs';
 import { status as keepAwakeStatus } from './keep_awake.mjs';
@@ -272,7 +272,7 @@ function fitPreviewLine(line, width) {
     if (token.link !== undefined) linkOpen = token.link;
   }
   if (linkOpen) out += linkClose;
-  return out + (clipped ? '…' : '') + (out.includes('\x1b[') ? reset : '');
+  return out + (clipped ? '…' : '') + (out.includes(ansiPrefix) ? reset : '');
 }
 
 function agentDetail(snapshot, item, data, now) {
