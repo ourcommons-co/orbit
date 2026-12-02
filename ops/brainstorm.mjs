@@ -625,7 +625,7 @@ export function brainstormServers({ main, ops = OPS, servers = {}, ui = false, u
 }
 
 /** Shared preflight and final-boundary check. An inventory or policy we cannot read never permits a launch. */
-function checkCodexSeedling({ config, dir, main, servers, ui, uiDesign, env = process.env, resume = null }) {
+export function checkCodexSeedling({ config, dir, main, servers, ui, uiDesign, env = process.env, resume = null }) {
   const policy = codexEffectivePolicy({ config, dir, env, resume });
   const replaced = codexPolicyProblem(policy, config);
   if (replaced) throw new Error(`Codex would run this session under ${replaced}, not the ${PROFILE} permission profile; refusing to open the session.`);
@@ -669,19 +669,22 @@ export function reviewerServers({ main, ops = OPS, servers = {}, allow = [] } = 
  * Orbit config pieces this needs ({ name, description, base, backlog, servers, model, memoryDir });
  * briefFor: the adapter's brainstormBrief, when it has one (it gets the default brief to build on).
  */
-export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, env = process.env, ops = OPS, date, project = {}, briefFor = null, backlog = null, serverList = null, yolo = autonomy(main).yolo, session = randomUUID(), note: savedNote = null, context = { source: 'fresh' }, einstein = null, domains = [], ui = null, tmp = null }) {
+export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, env = process.env, ops = OPS, date, project = {}, briefFor = null, backlog = null, serverList = null, yolo = autonomy(main).yolo, session = randomUUID(), note: savedNote = null, context = { source: 'fresh' }, einstein = null, domains = [], ui = null, tmp = null, socrates = true, marker = null }) {
   const note = savedNote || continueNotePath(topic, { ideas, ...(date ? { date } : {}) });
   const resume = context.source === 'conversation' ? context.session : null;
   const thread = resume || (agent === 'claude' ? session : null);
   const servers = seedlingServers(project, { env });
-  const review = { note, reviewer: otherProvider(agent) };
+  // socrates false: a split child (ops/seedling_split_launch.mjs) gets no review server, so no second provider process.
+  const review = socrates ? { note, reviewer: otherProvider(agent) } : null;
   // UI scope: the topic's tag or the --ui flag (never a keyword); it adds the research server and the brief's UI section.
   const uiDesign = project.uiDesign ?? uiDesignConfig(undefined);
   const scope = uiScope({ topic, flag: ui === true, config: uiDesign });
   const ctx = { agent, topic, sha, note, ops, main, ...project, servers: Object.keys(project.servers ?? {}), backlogWt: backlog, session: thread, sessionMetadata: true, einstein, domains, ui: scope.ui, uiBy: scope.by, uiDesign };
   const base = renderBrief(ctx);
   const rendered = briefFor ? briefFor({ ...ctx, defaultBrief: base }) : base;
-  const brief = context.source === 'note' ? `SAVED IDEA NOTE from the previous session:\n\n${context.handoff}\n\n${rendered}` : rendered;
+  const noted = context.source === 'note' ? `SAVED IDEA NOTE from the previous session:\n\n${context.handoff}\n\n${rendered}` : rendered;
+  // marker: an argv-visible identity for the live-process probe (a split child's launch binding).
+  const brief = marker ? `${marker}\n${noted}` : noted;
   const label = `💡 ${topic.length > 40 ? `${topic.slice(0, 39)}…` : topic}`;
   // AGENT_SHARE: several brainstorm tabs share the space (the one-agent guard holds everywhere else).
   // AGENT_LABEL: the tab keeps the lightbulb and topic through its live status titles.
@@ -751,6 +754,7 @@ export function brainstormProject(r) {
   return {
     gates: r.gates, name: r.name, description: r.description ?? '', base: r.base, backlog: r.backlog,
     servers: bs.mcpServers ?? {}, model: bs.model ?? DEFAULT_MODEL, reviewerServers: bs.reviewerServers ?? [],
+    splitMaxChildren: bs.splitMaxChildren ?? 0,
     uiDesign: uiDesignConfig(r.uiDesign),
   };
 }
