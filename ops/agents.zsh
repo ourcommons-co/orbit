@@ -731,10 +731,20 @@ _wt_brainstorm() {
       # topic no row matches and pressing enter prints the query (no tab, --exact so an old topic is only a
       # substring match): that names the new seedling and skips the topic box.
       selected=$(print -r -- "$rows" | ops_fzf --title 'recent seedlings' --prompt seedling \
-        --header='SEEDLING (brainstorm): resume a recent idea, or type a new topic and press enter' --keys='enter continue,ctrl-o open file,esc cancel' -- \
+        --header='SEEDLING (brainstorm): resume a recent idea, or type a new topic and press enter' --keys='enter continue,ctrl-o open file,esc cancel,ctrl-r review split' -- \
         --bind="ctrl-o:transform-header:node ${(q)OPS_DIR}/open_file.mjs --bar {1}" --bind=enter:accept-or-print-query --exact \
+        --bind='ctrl-r:print(review-split)+accept' \
         --delimiter=$'\t' --with-nth=2 --no-sort)
       [[ -n $selected ]] || { ops_result cancelled; return 0; }
+      if [[ $selected == review-split$'\n'* ]]; then
+        selected=${selected#*$'\n'}; selected=${selected%%$'\t'*}
+        [[ $selected != __new__ ]] || { ops_result 'select a saved parent to review'; return 0; }
+        local result
+        result=$(node "$OPS_DIR/seedling_split_review.mjs" "$ORBIT_MAIN" "$selected") || return 1
+        print -r -- "$result"
+        ops_result "$result"
+        return 0
+      fi
       if [[ $selected != *$'\t'* ]]; then
         topic=$selected
       elif [[ ${selected%%$'\t'*} != __new__ ]]; then

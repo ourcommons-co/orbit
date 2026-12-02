@@ -3298,7 +3298,37 @@ The agent reuses known answers and asks one consequential missing question at a 
 can inform clarification. Before substantive research it displays the corpus, domains and question that guide
 the lookups; brief progress does not ask permission for every read. Deep research becomes a bounded RS task,
 with sources and a stopping condition. Split proposals name the matters assigned to each session and require
-explicit approval, renewed for further subdivision. This change launches no children.
+explicit approval, renewed for further subdivision.
+
+**Review a Seedling split.** In Ops → Seedling, highlight the saved root parent and press **Ctrl-R**.
+You can do this while the parent tab is open. Scroll through the host's review to see the project,
+parent ID and note, proposal ID and revision, full checkout SHA, shared decisions and exact concurrent
+count. Each child has a stable ID, display name, provider, scope, exclusions and expected output.
+Two children can share a display name. **Ctrl-Y** approves every listed assignment together. The host
+returns a **split proposal receipt** for the displayed snapshot. Capacity and tab opening belong to
+admission. Review alone reserves zero slots and opens zero tabs.
+
+**Esc** cancels a pending review. **Ctrl-D** declines the roster, including when you want to decline
+only one member. EOF leaves the pending version without approval. Have the parent stage a higher
+revision and review it to try again. On an approved version, reopening shows the original receipt.
+Esc returns and Ctrl-D revokes unused approval. Enter in the recent Seedlings picker continues the
+ordinary unsplit session. To keep working in one session, use Enter and skip split review.
+
+The parent stages one fenced `seedling-split` JSON object in its ordinary idea note. It supplies
+`project` (absolute main checkout), `proposal` (stable ID), positive integer `revision`, `checkout`
+(full commit SHA), `decisions` (verbatim single-line strings), `concurrency` (the roster size), and
+`children`. Each child supplies `id`, `name`, `provider` (`claude` or `codex`), `scope`, `exclude`
+and `output`. Use single-line text, unique child IDs and at most 64 KiB of proposal JSON. Parent and
+child IDs in the review identify the participants independently of their names or provider sessions.
+Ops assigns a root ID on the first review, including for an older note without launch metadata.
+It stores the version history in the main checkout's `.orbit/seedling-splits/` outside the session
+write roots. An approval written in a note or transcript carries no authority.
+
+An edit made while review is open leaves the displayed snapshot intact. For changed decisions,
+scope, provider, checkout or roster, keep the proposal ID and raise the revision. Presenting the
+higher revision in Ops supersedes unused prior approval immediately, even if you cancel the new
+review. A concurrent confirmation of the old review then fails. Send a child's proposed subdivision
+back to the root parent, who can stage additional siblings for fresh review.
 
 **Intent coverage.** The agent maintains a fenced `seedling-intake` JSON record under Idea, alongside the
 existing prose. There is no second spec document. The eight sections and Project, Provider, Session, Launch
