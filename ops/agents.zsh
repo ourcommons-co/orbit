@@ -369,7 +369,7 @@ PY
   return $rc
 }
 
-# _bg_sessions: "pid<TAB>id<TAB>state<TAB>cwd" per Agent View background row, completed ones too.
+# _bg_sessions: "pid<TAB>id<TAB>state<TAB>cwd<TAB>sessionId" per Agent View background row, completed ones too.
 # The pid is empty after exit, otherwise the worker _agent_roots reports as "claude bg (pid N)".
 _bg_sessions() {
   setopt localoptions pipefail
@@ -377,7 +377,7 @@ _bg_sessions() {
   { err=$({ command claude agents --json --all | python3 -c '
 import json, sys
 for s in json.load(sys.stdin):
-    if s.get("kind") == "background": print(*(s.get(k) or "" for k in ("pid", "id", "state", "cwd")), sep="\t")
+    if s.get("kind") == "background": print(*(s.get(k) or "" for k in ("pid", "id", "state", "cwd", "sessionId")), sep="\t")
 '; } 2>&1 >&3) } 3>&1
   rc=$?
   (( rc == 0 )) && return 0
@@ -2317,6 +2317,41 @@ _task_backlog_read() {
   return $rc
 }
 
+# _task_claude_bg <action> <reserved worktree> <launch directory> <name> <brief> [flags...]
+# Fixed and routed dispatch both hold the worktree reservation while resolving its conversation.
+_task_claude_bg() {
+  local action=$1 dir=$2 launch=$3 name=$4 brief=$5 sessions line session='' ended=''
+  shift 5
+  if [[ $action == continue ]]; then
+    sessions=$(_bg_sessions) || { print -u2 -r -- "not dispatched: cannot verify background sessions for $dir"; return 1; }
+    local -a row
+    for line in "${(@f)sessions}"; do
+      row=("${(@ps:\t:)line}")
+      [[ $row[4] == "$dir" ]] || continue
+      case $row[3] in
+        done|completed|stopped|failed|cancelled|canceled|error)
+          ended=${row[2]:-unknown}
+          [[ -n $session ]] || session=$row[5] ;;
+        *) print -u2 -r -- "not dispatched: $dir has background row $row[2] ($row[3]). Use claude agents."; return 1 ;;
+      esac
+    done
+    if [[ -n $ended && -z $session ]]; then
+      print -u2 -r -- "not dispatched: background row $ended in $dir has no sessionId. Use claude agents."
+      return 1
+    fi
+  fi
+  if [[ -n $session ]]; then
+    launch=$dir
+    set -- --resume "$session" "$@"
+  else
+    set -- "$@" -n "$name"
+  fi
+  (local _agent_reserved_dir=$dir; cd "$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "$dir" --bg "$@" "$brief") || {
+    print -u2 -r -- "not dispatched: $id (claude --bg failed; ${dir/#$HOME/~} released, so you can retry at once)"
+    return 1
+  }
+}
+
 # _task_pick [engine]: pick a task in the BACKLOG view, then Claude (background), Codex (worktree here or a new tab)
 # or Beam (Mirror) (a new tab, or prepared in this shell).
 # The guard comes first (_backlog_guard): a task a live agent holds is pointed at (the ⌘3 picker goes to its
@@ -2428,7 +2463,7 @@ _task_pick() {
       # otherwise hold the reservation for LAUNCH_WINDOW_MS, and the retry be refused as "being launched into".
       _wt_take "$dir" || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
       _wt_auto_trigger
-      (local _agent_reserved_dir=$dir; cd "$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "$dir" --bg "${yolo[@]}" -n "$name" "$brief") || { _wt_untake "$dir"; print -u2 -r -- "not dispatched: $id (claude --bg failed; ${dir/#$HOME/~} released, so you can retry at once)"; return 1; }
+      _task_claude_bg "$act" "$dir" "$launch" "$name" "$brief" "${yolo[@]}" || { _wt_untake "$dir"; return 1; }
       print -P "${OPS_WARN}🟠 dispatched $name${OPS_RESET} in ${dir/#$HOME/~}: open it from claude agents (⌘2)"
       ops_result "dispatched $id to Claude"
       ;;
@@ -2537,7 +2572,7 @@ _task_route_dispatch() {
     _mirror_tab "$dir" "$id" "_mirror_run ${(q)dir}" || return 2
   elif [[ $provider == claude ]]; then
     # The dispatcher owns this reservation and its failure cleanup. Hand it to the wrapper only in this subshell.
-    (local _agent_reserved_dir=$dir; cd "$route_launch" && unset ORBIT_SESSION_ROLE && ORBIT_ROUTER_DECISION="$decision" _agent_launch claude "$dir" --bg -n "$route_name" "$brief"); rc=$?
+    ORBIT_ROUTER_DECISION="$decision" _task_claude_bg "$act" "$dir" "$route_launch" "$route_name" "$brief"; rc=$?
     (( rc == 0 )) || { _wt_untake "$dir"; return 2; }
   else
     command="ORBIT_ROUTER_DECISION=${(q)decision} codex ${(q)brief}"

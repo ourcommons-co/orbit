@@ -155,6 +155,10 @@ test('no Ops file still points at the retired ~/.config copies', () => {
 });
 
 test('Claude dispatch starts the session inside a worktree under <main>/.claude/worktrees/ (source)', () => {
+  const bg = fn('_task_claude_bg');
+  assert.match(bg, /if \[\[ \$action == continue \]\]; then\s+sessions=\$\(_bg_sessions\)/);
+  assert.match(bg, /set -- --resume "\$session" "\$@"/);
+  assert.match(bg, /_agent_launch claude "\$dir" --bg "\$@" "\$brief"/);
   assert.ok(fn('_bg_wt').includes('dir="$ORBIT_MAIN/.claude/worktrees/${1//\\//-}"'));
   const pick = fn('_task_pick');
   const claude = pick.slice(pick.indexOf('    claude)'), pick.indexOf('    codex|codex-tab)'));
@@ -162,7 +166,7 @@ test('Claude dispatch starts the session inside a worktree under <main>/.claude/
     'dir=$(_bg_wt "$ebr")',
     '[[ $dir == "$ORBIT_MAIN"/.claude/worktrees/* ]] && { launch=$dir; inside=1; }',
     'brief=$(_brief claude "$ORBIT_MAIN" "$ebr" "$dir" "$fresh" "$inside")',
-    '(local _agent_reserved_dir=$dir; cd "$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "$dir" --bg "${yolo[@]}" -n "$name" "$brief")',
+    '_task_claude_bg "$act" "$dir" "$launch" "$name" "$brief" "${yolo[@]}"',
   ]) assert.ok(claude.includes(line), `the claude branch of _task_pick keeps: ${line}`);
 });
 
@@ -206,7 +210,7 @@ test('task_brief.mjs parses', () => {
 // A main checkout on staging with an origin, stub scripts/new-worktree.sh and scripts/backlog.sh,
 // fake claude, fzf and osascript binaries that log their invocations as JSON lines, and a fake gh whose
 // merged PRs are fx.merged([[branch, number, head commit]]) (OPS_GH_FAIL=1: gh fails).
-function fixture() {
+function fixture(task = TASK) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-tooling-')));
   const home = join(base, 'home'), main = join(base, 'main'), origin = join(base, 'origin.git'), bin = join(base, 'bin');
   for (const d of [home, bin, join(base, 'tmp'), join(main, 'scripts')]) mkdirSync(d, { recursive: true });
@@ -225,7 +229,7 @@ function fixture() {
   const merged = (prs) => writeFileSync(env.OPS_MERGED_FIXTURE, JSON.stringify(prs.map(([headRefName, number, headRefOid]) => ({ number, headRefName, headRefOid }))));
   const script = (path, body) => { writeFileSync(path, body); chmodSync(path, 0o755); };
   script(join(main, 'scripts', 'new-worktree.sh'), '#!/bin/sh\nexec git worktree add -q "$@"\n');
-  script(join(main, 'scripts', 'backlog.sh'), `#!/bin/sh\ncat <<'JSON'\n${LIST_JSON}\nJSON\n`);
+  script(join(main, 'scripts', 'backlog.sh'), `#!/bin/sh\ncat <<'JSON'\n${JSON.stringify({ ok: true, data: [task] })}\nJSON\n`);
   // the project's brief commands: the mint brief echoes what it was given, and the batch-plan brief names the next
   // chore/batch-plan-<date>-<n> branch (--workspace) or prints a brief for it
   script(join(main, 'scripts', 'mint-task-brief.mjs'), "const [id, branch, dir, title, desc] = process.argv.slice(2);\nconsole.log(`Mint ${id} on ${branch} in ${dir}: ${title}${desc ? `\\n> ${desc}` : ''}`);\n");
@@ -421,7 +425,7 @@ test('wt clean stops only finished background sessions and keeps worktrees whose
 const realBgSessions = `_bg_sessions() {\n${fn('_bg_sessions')}\n}`;
 test('_bg_sessions requests all rows and emits cwd (source)', () => {
   assert.match(fn('_bg_sessions'), /claude agents --json --all/);
-  assert.match(fn('_bg_sessions'), /"pid", "id", "state", "cwd"/);
+  assert.match(fn('_bg_sessions'), /"pid", "id", "state", "cwd", "sessionId"/);
 });
 function agentRows(fx, rows) {
   writeFileSync(join(fx.base, 'rows.json'), JSON.stringify(rows));
@@ -430,6 +434,15 @@ const fs = require('fs'), cp = require('child_process'), path = require('path');
 const argv = process.argv.slice(2), rows = JSON.parse(fs.readFileSync(path.join(process.env.STUB_BASE, 'rows.json')));
 if (argv[0] === 'agents') {
   console.log(JSON.stringify(argv.includes('--all') ? rows : rows.filter(r => r.pid || ['working', 'blocked'].includes(r.state))));
+} else if (argv.includes('--bg')) {
+  fs.appendFileSync(process.env.OPS_LOG, JSON.stringify({tool: 'claude', argv, cwd: process.cwd()}) + '\\n');
+  if (argv.includes('--resume')) {
+    const session = argv[argv.indexOf('--resume') + 1];
+    if (process.env.STUB_RESUME_FAIL || !rows.some(r => r.sessionId === session)) process.exit(1);
+  } else {
+    rows.push({kind: 'background', state: 'done', cwd: process.cwd(), id: 'new-' + rows.length, sessionId: 'session-' + rows.length});
+    fs.writeFileSync(path.join(process.env.STUB_BASE, 'rows.json'), JSON.stringify(rows));
+  }
 } else {
   const row = rows.find(r => r.id === argv[1]);
   const listing = cp.execFileSync('git', ['-C', process.env.ORBIT_MAIN, 'worktree', 'list', '--porcelain'], {encoding: 'utf8'});
@@ -443,6 +456,75 @@ if (argv[0] === 'agents') {
 }
 `);
 }
+function continueFixture(t, states) {
+  const fx = fixture({ ...TASK, status: 'IN_PROGRESS' }); t.after(fx.cleanup);
+  writeFileSync(join(fx.main, '.git', 'info', 'exclude'), '.orbit/dispatch-bg/\n');
+  const dir = join(fx.main, '.claude', 'worktrees', 'existing task');
+  fx.git('-C', fx.main, 'worktree', 'add', '-q', '-b', BRANCH, dir, 'origin/staging');
+  agentRows(fx, states.map((state, i) => ({ id: 'job-' + i, sessionId: 'session-' + i, kind: 'background', state, cwd: dir })));
+  const pick = (env = {}) => zsh(fx, `${realBgSessions}
+_task_select() { printf '%s\\t%s\\n' '${TASK.id}' 'Fixture'; }
+_task_pick claude`, { env });
+  return { fx, dir, pick };
+}
+
+test('continue reuses the background session', { skip: NO_ZSH }, t => {
+  const { fx, dir, pick } = continueFixture(t, ['stopped']);
+  for (let n = 0; n < 2; n++) {
+    const r = pick();
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.match(r.stdout, /continuing it/);
+    assert.equal(fx.calls('claude').length, n + 1, r.stderr + r.stdout);
+    // The stub has finished processing the brief. Release its launch lock as the session would.
+    if (n === 0) fx.git('-C', fx.main, 'worktree', 'unlock', dir);
+  }
+  const calls = fx.calls('claude');
+  assert.deepEqual(calls.map(c => c.argv.slice(0, 3)), Array(2).fill(['--bg', '--resume', 'session-0']));
+  for (const call of calls) {
+    assert.equal(call.cwd, dir);
+    assert.match(call.argv.at(-1), /Continue it:/);
+  }
+  assert.equal(JSON.parse(readFileSync(join(fx.base, 'rows.json'))).length, 1);
+});
+
+test('continue refuses a live row', { skip: NO_ZSH }, t => {
+  for (const state of ['working', 'blocked']) {
+    const { fx, pick } = continueFixture(t, ['done', state]);
+    const r = pick();
+    assert.match(r.stderr, new RegExp('job-1.*' + state + '.*claude agents'));
+    assert.deepEqual(fx.calls('claude'), []);
+  }
+});
+
+test('a failed continue releases the reservation', { skip: NO_ZSH }, t => {
+  const { fx, pick } = continueFixture(t, ['done']);
+  const r = pick({ STUB_RESUME_FAIL: '1' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /not dispatched/);
+  assert.deepEqual(fx.calls('claude').map(c => c.argv.slice(0, 3)), [['--bg', '--resume', 'session-0']]);
+  assert.doesNotMatch(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), /^locked/m);
+});
+
+test('dispatch without a row still uses --bg on continue', { skip: NO_ZSH }, t => {
+  const { fx, dir, pick } = continueFixture(t, []);
+  agentRows(fx, [fx.main, dir + '-other'].map(cwd => ({ id: 'other', sessionId: 'elsewhere', kind: 'background', state: 'done', cwd })));
+  const r = pick();
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.deepEqual(fx.calls('claude').map(c => c.argv.slice(0, 2)), [['--bg', '-n']]);
+});
+
+test('continue refuses an unreadable session list or an ended row without a conversation ID', { skip: NO_ZSH }, t => {
+  const { fx, dir, pick } = continueFixture(t, []);
+  agentRows(fx, [{ id: 'older-row', kind: 'background', state: 'done', cwd: dir }]);
+  const missing = pick();
+  assert.match(missing.stderr, /not dispatched: background row older-row .* has no sessionId/);
+  writeFileSync(join(fx.base, 'rows.json'), 'invalid');
+  const failed = pick();
+  assert.match(failed.stderr, /not dispatched: cannot verify background sessions/);
+  assert.deepEqual(fx.calls('claude'), []);
+  assert.doesNotMatch(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), /^locked/m);
+});
+
 // The row's session lock names a live process (this test's), so the probe's sweep of ended sessions' locks
 // (BF-MWTFMEIHMRWH) leaves it for wt clean to judge and release.
 const ROW_LOCK = `orbit:session=finished@${process.pid}`;
@@ -456,10 +538,10 @@ function rowWorktree(fx, name = 'row') {
 
 test('_bg_sessions lists completed rows with their folder', { skip: NO_ZSH }, t => {
   const fx = fixture(); t.after(fx.cleanup);
-  agentRows(fx, ['done', 'failed', 'stopped'].map(state => ({id: state, kind: 'background', state, cwd: fx.main})));
+  agentRows(fx, ['done', 'failed', 'stopped'].map(state => ({id: state, kind: 'background', state, cwd: fx.main, sessionId: state + '-session'})));
   const r = zsh(fx, `${realBgSessions}\n_bg_sessions`);
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout, ['done', 'failed', 'stopped'].map(state => `\t${state}\t${state}\t${fx.main}\n`).join(''));
+  assert.equal(r.stdout, ['done', 'failed', 'stopped'].map(state => `\t${state}\t${state}\t${fx.main}\t${state}-session\n`).join(''));
 });
 
 test('wt clean removes the Agent View row', { skip: NO_ZSH }, t => {
