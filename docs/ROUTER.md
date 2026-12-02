@@ -17,28 +17,24 @@ Confidence 0.8 and margin 0.2 are configurable heuristics, not measured guarante
 timeouts and insufficient information retain the capable default. Profile exclusions explain unavailable native
 efforts, providers, permissions, credentials or homes.
 
-DeepSeek uses the Codex Responses adapter with a separate worker home and model catalogue. Its native efforts are
-`none`, `low`, `high`, `max`; no cross-provider equivalence is implied. See the official
-[Codex integration](https://api-docs.deepseek.com/quick_start/agent_integrations/codex/) and
-[thinking controls](https://api-docs.deepseek.com/guides/thinking_mode/). The Reflection `beam-low` profile requires `unrestricted-write` and
-Mirror 0.1.1. Workspace-only, read-only and child assignments remain held. [Mirror qualification](research/model-routing-probes.md#mirror-qualification)
-`orbit router provider-home --provider deepseek --check` previews the dedicated catalogue; omit `--check` to prepare
-it for compatibility testing. This copies no credentials, refuses the operator's Codex home and never overwrites a
-conflicting catalogue. It grants no routing authority. OpenAI workers require a separate login in their own home.
+**DeepSeek is retired** (operator decision 2026-12-01, [BF-MX3WI4TYVTEF](../backlog/bf-mx3wi4tyvtef.md)): it is no
+Router provider, profile, chooser row or setup step, and no ladder replaced its entries. What a machine already holds
+keeps working without it, and nothing is deleted: activation settings that still name `homes.deepseek` or
+`bounds.deepseek` activate the other providers and warn `deepseek: retired; remove homes.deepseek and
+bounds.deepseek`; an activation record written before the retirement still reads, and its `flash-none`, `flash-low`
+and `pro-high` ids are never eligible, selected or launched; `orbit dispatch <id> --headless --provider codex
+--profile pro-high` (or `flash-low`), `orbit router provider-home --provider deepseek` and `orbit router guard-check
+--provider deepseek` exit 1 before anything is cut or written, saying so; and a legacy `deepseek` reservation in the
+paid ledger is still counted, shown by `orbit router usage show` and settled by `orbit router usage settle`. To clean
+up, remove `homes.deepseek` and `bounds.deepseek` (and the `deepseek-tools` record) from the activation settings and
+activate again, unset `DEEPSEEK_API_KEY`, and delete `~/.orbit/router/workers/deepseek` by hand; Orbit neither reads
+nor writes that home.
 
-The dispatch picker's **DeepSeek (via Codex), headless** row explicitly pins `pro-high`
-(`deepseek-v4-pro`, native `high`) in Codex's dedicated DeepSeek worker home, never the operator's `~/.codex`.
-Use `orbit dispatch <id> --headless --provider codex --profile pro-high`, or `--profile flash-low`
-(`deepseek-flash`, native `low`). This bypasses Router selection and recovery model selection, but keeps its
-adapter, activation, build, gate, budget and paid-ledger checks. Automatic mode and a current activation are
-required. Missing activation, qualified Codex build, home/catalogue, `DEEPSEEK_API_KEY` or provider-enforced
-allowance refuses before cutting a worktree and names the setup command; there is no OpenAI or Claude fallback.
-An activation whose settings leave DeepSeek out refuses the same way, naming `homes.deepseek` and `bounds.deepseek`.
-Launch rechecks readiness and uses `admitPaidLaunch`; the existing monitor settles observed usage and retains
-unknown reservations. `orbit router report` includes this routed headless launch with provider `deepseek`, model,
-native effort and reason `profile-pinned`. TOKENS shows DeepSeek account credit and the Router paid budget,
-including unresolved exposure; `orbit router usage show` reads its ledger. Select another row or omit `--profile`
-to retain the existing provider behavior. See [the dispatch chooser](OPS-MENU.md#deepseek-in-the-dispatch-chooser).
+The Reflection `beam-low` profile requires `unrestricted-write` and
+Mirror 0.1.1. Workspace-only, read-only and child assignments remain held. [Mirror qualification](research/model-routing-probes.md#mirror-qualification)
+`orbit router provider-home --provider openai` prepares the dedicated OpenAI Codex worker home. This copies no
+credentials and refuses the operator's Codex home. It grants no routing authority. OpenAI workers require a separate
+login in their own home.
 
 Gemini 4 runs through Google's Antigravity CLI (`agy`), a fourth harness ([PROVIDERS.md](PROVIDERS.md#antigravity-adapter)),
 in six paid profiles on provider `google` (`hydrogen-low`, `hydrogen-xhigh`, `carbon-medium`, `carbon-high`, `neon-high`,
@@ -62,7 +58,7 @@ Antigravity plugin (`plugin/antigravity/orbit/`); it copies no credential and re
 existing different settings file. In API-key mode, `GEMINI_API_KEY` comes from
 the environment or the project's Keychain account (`~/.config/orbit/router-keychains.json`) and reaches only the
 `agy` process. `orbit dispatch <id> --headless --provider antigravity --profile neon-xhigh` (or `hydrogen-low`,
-`hydrogen-xhigh`, `carbon-medium`, `carbon-high`, `neon-high`, or their `-sub-` counterparts) pins one, as DeepSeek's pinned dispatch does: yolo, automatic mode, a current activation that lists
+`hydrogen-xhigh`, `carbon-medium`, `carbon-high`, `neon-high`, or their `-sub-` counterparts) pins one: yolo, automatic mode, a current activation that lists
 the profile, the worker home and its settings, the key and a current `bounds.google` within the remaining paid budget
 (in API-key mode), the activated `agy` build, `.codex` project control enforceability and current gates are all checked
 before a worktree is cut, each refusal names its setup command, and there is no Claude, Codex or Mirror fallback. agy
@@ -133,9 +129,9 @@ of the work's class that is eligible; a profile the activation leaves out, or on
 
 | Class | Order |
 |---|---|
-| `extraction` | `flash-none`, `fable-low`, `sol-low` |
-| `small` | `hydrogen-sub-low`, `hydrogen-low`, `beam-low`, `flash-low`, `sol-low` |
-| `ordinary` | `hydrogen-sub-xhigh`, `carbon-sub-medium`, `hydrogen-xhigh`, `carbon-medium`, `sol-medium`, `opus-high`, `fable-medium`, `pro-high` |
+| `extraction` | `fable-low`, `sol-low` |
+| `small` | `hydrogen-sub-low`, `hydrogen-low`, `beam-low`, `sol-low` |
+| `ordinary` | `hydrogen-sub-xhigh`, `carbon-sub-medium`, `hydrogen-xhigh`, `carbon-medium`, `sol-medium`, `opus-high`, `fable-medium` |
 | `complex` | `neon-sub-xhigh`, `opus-high`, `neon-xhigh`, `neon-sub-high`, `neon-high`, `sol-high`, `astra-high` |
 | `consequential` | `opus-high`, `neon-sub-xhigh`, `astra-high`, `neon-xhigh` |
 
@@ -151,10 +147,9 @@ verified failure escalates to another provider first:
 | `sonnet-high` | `neon-sub-xhigh`, `astra-high`, `opus-high` |
 | every Gemini profile (`hydrogen-*`, `carbon-*`, `neon-*`) | `opus-high`, `astra-high` |
 | `fable-medium`, `sonnet-medium` | `opus-high`, `astra-high` |
-| `pro-high` | `astra-high`, `opus-high` |
 | `sol-low` | `sol-high`, `opus-high` |
 | `fable-low` | `sol-medium`, `opus-high` |
-| `flash-none`, `flash-low`, `beam-low` | `sol-medium`, `fable-medium` |
+| `beam-low` | `sol-medium`, `fable-medium` |
 
 An activation **trusts** ten profiles with high-consequence work: `sol-medium`, `sol-high`, `astra-high`,
 `astra-62-high`, `fable-medium`, `opus-high`, `sonnet-medium`, `sonnet-high` and, where the activation holds them,
@@ -191,8 +186,7 @@ orbit router activate --policy orbit-best-guess-v1 --settings /path/to/activatio
 ```
 
 Native rollout observations and remaining holds are recorded in the [checkpoint handoff](plans/model-routing-checkpoint-handoff.md#landed-implementation-and-rollout-reconciliation--2026-11-09).
-DeepSeek provider-home preparation upgrades the exact earlier generated catalogue for Codex compatibility;
-custom catalogues still require explicit review. TypeSafe uses the existing `TYPESAFE_API_KEY` in the launch
+TypeSafe uses the existing `TYPESAFE_API_KEY` in the launch
 environment; the activation file never stores keys or creates replacement credentials.
 
 The settings object supplies `homes` by provider, `bounds` by provider, optional `advice` threshold/margin, and
@@ -205,7 +199,7 @@ Orbit reserves USD0.003 before its one request, enables no long-context header, 
 when actual usage is unknown. This default expires on 2026-12-09 and must be requalified against the
 [provider limits](https://docs.typesafe.ai/models) and [pricing](https://help.typesafe.ai/articles/5187202169-how-much-does-jev-cost).
 It applies only to the pinned direct endpoint/model; custom backends still need their own enforced bound.
-Advice inputs above 32 KiB fall back without making a request. DeepSeek and Reflection, where an activation
+Advice inputs above 32 KiB fall back without making a request. Reflection and Google, where an activation
 includes them, still require provider allowances; an observed prepaid balance alone does not establish recharge behavior.
 
 To renew the TypeSafe bound, re-read the provider limits and pricing pages on each renewal. In
@@ -232,7 +226,7 @@ Reflection's beta daily allowance is one such plan when confirmed in the operato
 [its API refuses exhausted allowances](https://developers.reflection.ai/rate-limits).
 
 Each compatibility record names `policy`, `result: "pass"` and an evidence `reference`. Every activation requires
-`unattended-launches`, `native-children`, `managed-children`, `runtime-recovery` and `paid-budget`; `deepseek-tools`,
+`unattended-launches`, `native-children`, `managed-children`, `runtime-recovery` and `paid-budget`;
 `mirror-profile` and `antigravity-profile` follow their providers, below. Existing G1 control records must also be
 current. A fixture cannot substitute for native evidence.
 
@@ -242,7 +236,6 @@ revising the all-or-nothing rule of the 2026-11-09 amendment; Google has worked 
 | Provider | Opted in by naming | Then all required |
 |---|---|---|
 | Reflection | `bounds.reflection` | `beam-low`, the `mirror` build, a current G1 for surface `mirror`, the `mirror-profile` record, `REFLECTION_API_KEY` and a current provider-enforced `bounds.reflection` |
-| DeepSeek | `homes.deepseek` or `bounds.deepseek` | `flash-none`, `flash-low` and `pro-high`, the dedicated worker home and its model catalogue, `DEEPSEEK_API_KEY`, the `deepseek-tools` record and a current provider-enforced `bounds.deepseek` |
 | Google | `homes.google` or `bounds.google` | the paid Gemini profiles, the `agy` build, a current G1 for surface `antigravity`, the `antigravity-profile` record (a live pinned turn of the activated build under the worker home, showing it used the key and not a cached Google sign-in), `GEMINI_API_KEY` and a current provider-enforced `bounds.google` |
 | Google (subscription) | `homes["google-sub"]` | the subscription Gemini profiles (`*-sub-*`), the dedicated `google-sub` worker home with Orbit's Antigravity plugin, the `agy` build, a current G1 for surface `antigravity` and the `antigravity-profile` record |
 
@@ -250,15 +243,15 @@ Opting in is whole: a provider whose key is named and whose build, G1, record, k
 bound lapses before the activation would, still refuses the activation, with the `--days` that fit. A provider with
 none of its keys named is left out: the record and its grants hold none of its profiles, none of its parts is asked
 for, and the preview says so (`record.left_out` lists the providers left out, and a warning names a left-out
-Reflection or DeepSeek; a record that leaves out only Google has no `left_out`, as before). The settings file is the
+Reflection; a record that leaves out only Google has no `left_out`, as before). The settings file is the
 only signal: a default worker home on disk or a key in the environment opts nothing in. Settings that name Reflection
-and DeepSeek activate exactly as they did. Claude and Codex on OpenAI, their builds, both child boundaries and G1, the
+activate exactly as they did, less the retired DeepSeek. Claude and Codex on OpenAI, their builds, both child boundaries and G1, the
 five shared records and the TypeSafe bound are part of every activation.
 
 With a provider out, selection falls through the tier's order: each of its profiles is excluded as "not in the current
-activation" and the next eligible profile runs. Small work goes from `beam-low` to `flash-low`, and to `sol-low` when
-DeepSeek is out too; extraction goes from `flash-none` to `fable-low`. A pinned dispatch of a provider that is out
-(`--provider codex --profile pro-high`) refuses before a worktree is cut and names the keys that opt it in. Mirror's
+activation" and the next eligible profile runs: small work goes from `beam-low` to `sol-low`. A pinned dispatch of a
+provider that is out (`--provider antigravity --profile neon-xhigh` without `homes.google`) refuses before a worktree
+is cut and names the keys that opt it in. Mirror's
 one profile is Reflection's, so with Reflection out Mirror is an unactivated harness: `orbit dispatch --headless
 --provider mirror` and a Mirror BATCH unit run the fixed configuration and reserve nothing, as under no activation.
 To opt a provider out, remove its keys from the settings file and activate again; to bring it back, restore them
@@ -270,7 +263,7 @@ It writes no repository configuration and invents no passing evidence. The recor
 the operator chooses the grant length with `--days <n>`, greater than zero and up to thirty days. Later
 gate withdrawals take precedence. There is no shadow-report waiting quota or comparative research gate.
 
-An activation may not outlive its copied DeepSeek, Reflection or, when opted in, Google bound, including a `provider-free-allowance`.
+An activation may not outlive its copied Reflection or, when opted in, Google bound, including a `provider-free-allowance`.
 The refusal names each provider, its bound's expiry and the activation's expiry. Renew that bound in the settings
 file or use the suggested fractional `--days`: the longest duration fitting both paid bounds, rounded down to six
 decimal places. With less than five minutes left on the earliest bound, renew it instead; no short duration is suggested.
@@ -415,12 +408,11 @@ provider billing with `orbit router usage settle --id <reservation> --usd <amoun
 Settlement is idempotent; contradictory amounts are refused. Subscription token-dollar estimates are separate
 from paid spend, and unavailable provider metering remains unknown with its reservation retained. Jev routing
 advice settles its response's billed `usage.input_tokens` at the renewed input price when supplied, or USD0.042/M
-by default. Every TypeSafe System One response also counts on the machine's monthly Jev meter
-(`~/.orbit/router/jev-usage.json`), which estimates cost at USD0.042/M for the TOKENS display
-against `accounts.typesafe` (docs/OPS-MENU.md, "TOKENS").
+by default. TOKENS shows the ledger as the Router paid budget, whatever each reservation's provider (docs/OPS-MENU.md,
+"TOKENS"); no Jev or Beam meter of its own remains.
 
 Activation requires current native child qualifications and policy-specific end-to-end evidence, and for each paid
-provider its settings opt in, that provider's own evidence and allowance: the DeepSeek tool cycle, the Mirror profile
+provider its settings opt in, that provider's own evidence and allowance: the Mirror profile
 receipt, the Antigravity profile record. The preview names missing prerequisites. A provider is left out only by its
 settings keys; no technical or spending gate may be bypassed for a provider that is in, or for what every activation
 shares.

@@ -2234,7 +2234,6 @@ _main_sync() {
 _engine_preview() {
   case $1 in
     orbit-auto) print "${OPS_ACCENT}Let Orbit decide${OPS_RESET}\nRuns this task headless: no new tab and no questions to answer.\nOrbit rechecks the recommendation at launch; the model can change.\nUses the same routing, permissions and budget checks as orbit dispatch --headless.\nInspect progress with orbit dispatch status and orbit router report." ;;
-    deepseek) node "$OPS_DIR/router_dispatch_choice.mjs" "$ORBIT_MAIN" "$2" --deepseek-preview ;;
     gemini) node "$OPS_DIR/router_dispatch_choice.mjs" "$ORBIT_MAIN" "$2" --gemini-preview ;;
     claude) print "${OPS_WARN}🟠 Claude, background${OPS_RESET}\nPulls $ORBIT_BASE, cuts the task worktree under .claude/worktrees and starts a named\nbackground session inside it. It shows in claude agents (⌘2)." ;;
     codex-tab) print "${OPS_SPINNER_COLOR}🟣 Codex, new tab${OPS_RESET}\nCuts the task worktree from fresh origin/$ORBIT_BASE and starts codex there in its own\ntab, whose title then shows Codex's live state." ;;
@@ -2304,7 +2303,6 @@ _task_pick() {
     local recommendation
     recommendation=$(node "$OPS_DIR/router_dispatch_choice.mjs" "$ORBIT_MAIN" "$id")
     engine=$(printf '%s\t%s\n' orbit-auto "${OPS_ACCENT}Let Orbit decide (${recommendation:-recommendation unavailable})${OPS_RESET}" \
-      deepseek "${OPS_ACCENT}DeepSeek (via Codex), headless${OPS_RESET}" \
       gemini "${OPS_ACCENT}Gemini (via Antigravity), headless${OPS_RESET}" \
       claude "${OPS_WARN}🟠 Claude, background${OPS_RESET}" codex-tab "${OPS_SPINNER_COLOR}🟣 Codex, new tab${OPS_RESET}" mirror-tab "${OPS_ACCENT}🪞 Beam (Mirror), new tab${OPS_RESET}" |
       ops_fzf --title 'who works on it' --prompt agent --header="$id  $title" --keys='enter dispatch,esc cancel' \
@@ -2312,12 +2310,6 @@ _task_pick() {
           --delimiter=$'\t' --with-nth=2 --no-sort | cut -f1)
   fi
   [[ -n $engine ]] || { ops_result cancelled; return 0; }
-
-  if [[ $engine == deepseek ]]; then
-    _task_headless "$id" codex '' "$outside_program" '' pro-high || return 1
-    ops_result "dispatched $id with DeepSeek (via Codex), headless"
-    return 0
-  fi
 
   if [[ $engine == gemini ]]; then
     local gprofile

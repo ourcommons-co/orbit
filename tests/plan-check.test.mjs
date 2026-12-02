@@ -241,7 +241,6 @@ for (const [engine, expected] of [
   [undefined, { provider: 'claude', model: 'claude-opus-5-5[1m]' }],
   [{ provider: 'codex' }, { provider: 'codex', model: 'gpt-6.1-sol' }],
   [{ provider: 'codex', model: 'gpt-fixture', reasoning_effort: 'high' }, { provider: 'codex', model: 'gpt-fixture', reasoning_effort: 'high' }],
-  [{ provider: 'codex', model: 'deepseek-flash', model_provider: 'deepseek', reasoning_effort: 'none' }, { provider: 'codex', model: 'deepseek-flash', model_provider: 'deepseek', reasoning_effort: 'none' }],
 ]) test(`engine normalises provider/model: ${JSON.stringify(engine)}`, () => {
   const { frontMatter, body } = fixture();
   const r = checkPlanObject({ ...frontMatter, engine }, body);
@@ -254,7 +253,8 @@ for (const engine of [
   { provider: 'codex', model: 'claude-opus-5-5' }, { provider: 'codex', model: 'opus' },
   { provider: 'claude', model: 'unrecognised' }, { provider: 'claude', reasoning_effort: 'high' },
   { provider: 'codex', reasoning_effort: 'typo' },
-  { provider: 'codex', model: 'deepseek-flash', model_provider: 'deepseek', reasoning_effort: 'medium' },
+  // DeepSeek is retired (BF-MX3WI4TYVTEF): no registry row names it, so its provider and model are refused.
+  { provider: 'codex', model: 'deepseek-flash', model_provider: 'deepseek', reasoning_effort: 'none' },
 ]) test(`engine refuses mismatched or invalid provider/model: ${JSON.stringify(engine)}`, () => {
   const { frontMatter, body } = fixture();
   const r = checkPlanObject({ ...frontMatter, engine }, body);

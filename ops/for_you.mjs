@@ -693,7 +693,7 @@ function resetText(at, now) {
   if (at - now < 6 * 86400000) return `resets ${d.toLocaleDateString('en-AU', { weekday: 'short' })}`;
   return `resets ${d.getDate()} ${d.toLocaleDateString('en-AU', { month: 'short' })}`;
 }
-const providerName = p => ({ 'claude-plan': 'claude', claude: 'claude use', github: 'github' })[p.name] ?? flat(p.name).slice(0, 10);
+const providerName = p => ({ 'claude-plan': 'claude', claude: 'claude use', github: 'github' })[p.name] ?? flat(p.name).slice(0, 12);
 const levelOf = (pct, snap) => !Number.isFinite(pct) ? 'none' : pct >= (snap.stop ?? 95) ? 'stop' : pct >= (snap.warn ?? 80) ? 'warn' : 'ok';
 const levelRole = { stop: 'fail', warn: 'warn', ok: 'ok', none: 'dim' };
 // As TOKENS judges: credits keep work running past a full window, and nothing stops when the Actions allowance fills,
@@ -715,7 +715,9 @@ function headroomNeeds(data, now) {
       const level = windowLevel(w, p, tokens);
       if (level === 'ok' || level === 'none' || w.owner) continue;   // Actions minutes are handled below, once
       const outcome = p.at_limit?.outcome;
-      const then = outcome === 'credits' ? ', then credits' : outcome === 'stops' ? ', then stops' : outcome === 'falls-back' ? ', then subscriptions' : '';
+      // What falls back names where to: the Router's subscriptions, or Antigravity's other models.
+      const then = outcome === 'credits' ? ', then credits' : outcome === 'stops' ? ', then stops'
+        : outcome === 'falls-back' ? `, ${flat(p.at_limit?.text) || 'then subscriptions'}` : '';
       const reset = resetText(w.resets_at, now);
       items.push({ urgent: level === 'stop' && outcome === 'stops', glyph: '⚠', role: levelRole[level],
         text: `${providerName(p)} ${flat(w.label)} at ${w.pct}%${reset ? ` · ${reset}` : ''}${then}`, view: 'TOKENS' });
@@ -731,6 +733,72 @@ function headroomNeeds(data, now) {
     urgent: load.verdict.level === 'critical', glyph: '⚠', role: load.verdict.level === 'critical' ? 'fail' : 'warn',
     text: `${flat(load.verdict.resource)} ${load.verdict.level === 'critical' ? 'critical' : 'high'} · hold heavy dispatches`, view: 'LOAD' });
   return items;
+}
+
+// LIMITS in fixed groups (BF-MX3WI4TYVTEF): the agent plans, what costs money, CI, then the machine file's own commands
+// in file order. NEEDS YOU raises a limit at its threshold, so the block need not reorder itself to.
+const LIMIT_GROUPS = [['agent plans', ['claude-plan', 'claude', 'codex', 'antigravity']], ['paid', ['router']], ['ci', ['github']]];
+function limitGroups(providers) {
+  const known = new Set(LIMIT_GROUPS.flatMap(([, names]) => names));
+  return [...LIMIT_GROUPS.map(([title, names]) => [title, names.flatMap(n => providers.filter(p => p?.name === n))]),
+    ['other', providers.filter(p => p && !known.has(p.name))]];
+}
+// The shared columns: glyph, name 12 wide, window label, a ten-cell bar, the percentage, then the detail. A line wider
+// than the pane is cut from the right by the preview's fitter, so the bar and the percentage are never what goes.
+const LIMIT_NAME = 12, LIMIT_LABEL = 5;
+const limitHead = (role, name) => role ? `  ${tint(role, '●')} ${tint('info', flat(name).padEnd(LIMIT_NAME))} ` : ' '.repeat(5 + LIMIT_NAME);
+const limitBar = (label, pct, role) => `${flat(label).padEnd(LIMIT_LABEL)} ${bar(pct, role)} ${tint(role, `${pct}%`.padStart(4))}`;
+const limitWords = (state, name, text) => `  ${mark(state)} ${tint('info', flat(name).padEnd(LIMIT_NAME))} ${tint('dim', text)}`;
+const joinDetail = parts => parts.map(flat).filter(Boolean).join(' · ');
+/** A failing account read, in the words a row can carry; TOKENS says what failed and when. */
+const readCause = (r, p) => !r?.error ? '' : p.name === 'antigravity' ? 'quota read failing' : r.error === 'login refused' ? 'account read refused'
+  : r.error === 'login expired' ? 'account login expired' : 'account read failing';
+const waitingFor = p => p.name === 'codex' ? 'waiting for a Codex session' : p.name === 'claude-plan' ? 'waiting for the status line' : 'waiting for fresh limits';
+
+/** One provider's LIMITS lines, in its group: a line per window with a percentage, its further windows continuing it. */
+function limitRows(p, tokens, now) {
+  const name = providerName(p);
+  if (p.name === 'github') return githubLimitRows(p, tokens, now);
+  const windows = array(p.windows).filter(w => Number.isFinite(w.pct));
+  // The transcripts' token count is a limit only where a budget gives it a percentage.
+  if (p.name === 'claude' && !windows.length) return [];
+  if (!windows.length) {
+    if (p.account_read) return [limitWords('off', name, `usage unavailable · ${readCause(p.account_read, p)} · ${waitingFor(p)}`)];
+    if (p.status !== 'ok') return [limitWords(p.status === 'nodata' ? 'off' : 'failed', name, `${p.status === 'nodata' ? 'no data' : 'unavailable'}${p.note ? ` · ${flat(p.note)}` : ''}`)];
+    if (p.summary) return [limitWords('off', name, flat(p.summary))];
+    return [limitWords('off', name, array(p.windows).some(w => Number.isFinite(w.used))
+      ? 'usage recorded · no limit reported · TOKENS' : `usage unavailable · ${waitingFor(p)}`)];
+  }
+  const top = windows.reduce((a, b) => (b.pct > a.pct ? b : a));
+  return windows.map((w, i) => {
+    const role = levelRole[windowLevel(w, p, tokens)];
+    const detail = joinDetail([w.spend, resetText(w.resets_at, now), i ? '' : p.at_limit?.text]);
+    return `${limitHead(i ? null : levelRole[windowLevel(top, p, tokens)], name)}${limitBar(w.label, w.pct, role)}${detail ? `  ${tint('dim', detail)}` : ''}`;
+  });
+}
+
+/** GitHub's three CI limits: Actions spend against its budget, an allowance with a percentage, the hourly API pools. */
+function githubLimitRows(p, tokens, now) {
+  if (p.status !== 'ok') return [limitWords(p.status === 'nodata' ? 'off' : 'failed', 'github', `unavailable${p.note ? ` · ${flat(p.note)}` : ''}`)];
+  const rows = [], windows = array(p.windows);
+  // The Actions budget leads; a repository budget continues it, named in its spend. Owner and runner split stay in TOKENS.
+  windows.filter(w => w.owner).forEach((w, i) => {
+    const repo = w.label === 'repo budget', role = levelRole[w.blocked ? 'stop' : levelOf(w.pct, tokens)];
+    const detail = joinDetail([w.spend, repo ? '' : resetText(w.resets_at, now), w.blocked ? 'usage blocked' : '']);
+    const words = detail ? `  ${tint(w.blocked ? 'fail' : 'dim', detail)}` : '';
+    if (!Number.isFinite(w.pct)) rows.push(i ? `${limitHead(null)}${tint('dim', detail)}` : limitWords(w.blocked ? 'failed' : 'off', 'actions', detail));
+    else rows.push(`${limitHead(i ? null : role, 'actions')}${limitBar(repo ? 'repo' : 'mo', w.pct, role)}${words}`);
+  });
+  for (const w of windows.filter(w => w.label === 'allowance' && Number.isFinite(w.pct))) {
+    const role = levelRole[windowLevel(w, p, tokens)], detail = joinDetail([w.spend, resetText(w.resets_at, now)]);
+    rows.push(`${limitHead(role, 'allowance')}${limitBar('mo', w.pct, role)}${detail ? `  ${tint('dim', detail)}` : ''}`);
+  }
+  const rate = windows.filter(w => RATE_WINDOWS.has(w.label) && Number.isFinite(w.pct));
+  if (rate.length) {
+    const worst = Math.max(...rate.map(w => w.pct)), role = levelRole[levelOf(worst, tokens)];
+    rows.push(`${limitHead(role, 'gh api')}${limitBar('hr', worst, role)}  ${tint('dim', 'resets hourly')}`);
+  }
+  return rows;
 }
 
 function headroomBlock(data, now, width) {
@@ -751,47 +819,15 @@ function headroomBlock(data, now, width) {
     if (load.owners) lines.push(row('off', 'by owner', tint('secondary', `programs ${load.owners.programs_cores} cores · everything else ${load.owners.other_cores}`), 'LOAD'));
   } else lines.push(row(loadState, 'machine', tint(loadState === 'stale' ? 'dim' : 'secondary', loadState === 'stale' ? 'stale · LOAD has not rebuilt for a minute' : 'reading')));
 
-  const limits = [heading('LIMITS', 'tightest first · at 100%', width)];
+  const limits = [heading('LIMITS', '', width)];
   if (tokensState !== 'ok') limits.push(`  ${mark(tokensState)} ${tint('secondary', tokensState === 'stale' ? 'stale · TOKENS has not rebuilt for a minute' : 'reading')}`);
   else {
-    const rows = [];
-    for (const p of array(tokens.providers)) {
-      const name = providerName(p);
-      if (p.status !== 'ok') { rows.push({ pct: -1, lines: [`  ${mark(p.status === 'nodata' ? 'off' : 'failed')} ${tint('info', name.padEnd(10))} ${tint('dim', `${p.status === 'nodata' ? 'no data' : 'unavailable'}${p.note ? ` · ${flat(p.note)}` : ''}`)}`] }); continue; }
-      const windows = array(p.windows).filter(w => !RATE_WINDOWS.has(w.label) && !w.owner && Number.isFinite(w.pct)).sort((a, b) => b.pct - a.pct);
-      // A summary beside bars continues the provider's row; alone it is the row.
-      if (p.summary && !windows.length) rows.push({ pct: -1, lines: [`  ${mark('off')} ${tint('info', name.padEnd(10))} ${tint('secondary', flat(p.summary))}`] });
-      else if (!p.summary && !array(p.windows).some(w => Number.isFinite(w.pct) || w.owner)) {
-        const detail = array(p.windows).some(w => Number.isFinite(w.used))
-          ? 'usage recorded · no limit reported · TOKENS' : 'usage unavailable · waiting for fresh limits';
-        rows.push({ pct: -1, lines: [`  ${mark('off')} ${tint('info', name.padEnd(10))} ${tint('dim', detail)}`] });
-      }
-      windows.forEach((w, i) => {
-        const level = windowLevel(w, p, tokens), reset = resetText(w.resets_at, now);
-        const text = `${flat(w.label).padEnd(3)} ${bar(w.pct, levelRole[level])} ${String(w.pct).padStart(3)}%${w.spend ? tint('dim', ` · ${flat(w.spend)}`) : ''}${reset ? tint('dim', ` · ${reset}`) : ''}`;
-        const line = i ? `${' '.repeat(15)}${text}` : spread(`  ${tint(levelRole[level], '●')} ${tint('info', name.padEnd(10))} ${text}`, tint('dim', flat(p.at_limit?.text ?? '')), width);
-        if (!i) rows.push({ pct: w.pct, lines: [line] }); else rows.at(-1).lines.push(line);
-      });
-      if (p.summary && windows.length) rows.at(-1).lines.push(`${' '.repeat(15)}${tint('dim', flat(p.summary))}`);
-      for (const w of array(p.windows).filter(w => w.owner)) {
-        const level = w.blocked ? 'stop' : levelOf(w.pct, tokens), reset = resetText(w.resets_at, now);
-        const used = flat(w.spend);
-        const left = Number.isFinite(w.pct) ? `mo  ${bar(w.pct, levelRole[level])} ${String(w.pct).padStart(3)}%${tint('dim', ` · ${used}`)}` : used;
-        const right = w.blocked ? tint('fail', 'usage blocked') : '';
-        const skus = Object.entries(w.skus ?? {}).filter(([, v]) => Number.isFinite(v) && v > 0).sort((a, b) => b[1] - a[1]);
-        rows.push({ pct: Number.isFinite(w.pct) ? w.pct : 0, lines: [
-          spread(`  ${tint(levelRole[level], '●')} ${tint('info', 'actions'.padEnd(10))} ${left}`, right, width),
-          `${' '.repeat(15)}${tint('dim', [flat(w.owner), ...skus.map(([k, v]) => `${flat(k)} $${Number.isInteger(v) ? v : v.toFixed(2)}`), reset].filter(Boolean).join(' · '))}`] });
-      }
-      const rate = array(p.windows).filter(w => RATE_WINDOWS.has(w.label) && Number.isFinite(w.pct));
-      if (rate.length) {
-        const worst = Math.max(...rate.map(w => w.pct)), level = levelOf(worst, tokens);
-        rows.push({ pct: worst, lines: [spread(`  ${tint(levelRole[level], '●')} ${tint('info', 'gh api'.padEnd(10))} ${tint('secondary', rate.map(w => `${flat(w.label)} ${w.pct}%`).join(' · '))}`, tint('dim', 'resets hourly'), width)] });
-      }
+    const groups = limitGroups(array(tokens.providers));
+    for (const [title, providers] of groups) {
+      const rows = providers.flatMap(p => limitRows(p, tokens, now));
+      if (rows.length) limits.push(`  ${tint('dim', title)}`, ...rows);
     }
-    rows.sort((a, b) => b.pct - a.pct);
-    limits.push(...rows.flatMap(r => r.lines));
-    if (!rows.length) limits.push(`  ${mark('off')} ${tint('dim', 'no provider reported a limit · TOKENS')}`);
+    if (limits.length === 1) limits.push(`  ${mark('off')} ${tint('dim', 'no provider reported a limit · TOKENS')}`);
   }
   // Compact: one line each.
   const loadLine = loadState === 'ok' ? [Number.isFinite(load.cpu?.busy_pct) ? tint('accent', `cpu ${load.cpu.busy_pct}%`) : '',

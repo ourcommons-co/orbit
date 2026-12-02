@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -222,7 +222,7 @@ test('codex session-start and pre-compact hooks inject yolo rules, pack Pinned r
   assert.equal(inbox.stdout, '');
 });
 
-test('codexWorkerHooksSteps skips absent worker homes and installs Orbit hooks into existing openai and deepseek homes', (t) => {
+test('codexWorkerHooksSteps skips absent worker homes, installs Orbit hooks into an existing openai home and leaves a retired deepseek home alone', (t) => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-codex-workers-')));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const home = join(base, 'home');
@@ -233,22 +233,25 @@ test('codexWorkerHooksSteps skips absent worker homes and installs Orbit hooks i
   assert.deepEqual(codexWorkerHooksSteps({ home, orbit: ORBIT, env }), []);
   assert.equal(existsSync(join(home, '.orbit')), false);
 
-  // Create openai and deepseek worker homes
+  // An openai worker home, and the DeepSeek one a machine still holds from before DeepSeek's retirement (BF-MX3WI4TYVTEF)
   const openai = join(home, '.orbit/router/workers/openai');
   const deepseek = join(home, '.orbit/router/workers/deepseek');
   mkdirSync(openai, { recursive: true });
   mkdirSync(deepseek, { recursive: true });
+  writeFileSync(join(deepseek, 'models.json'), '{"models":[]}');
 
   const preview = codexWorkerHooksSteps({ check: true, home, orbit: ORBIT, env });
-  assert.equal(preview.length, 2);
+  assert.equal(preview.length, 1);
   assert.ok(preview.every((s) => s.status === 'would'));
   assert.equal(existsSync(join(openai, 'hooks.json')), false);
 
   const applied = codexWorkerHooksSteps({ home, orbit: ORBIT, env });
-  assert.equal(applied.length, 2);
+  assert.equal(applied.length, 1);
   assert.ok(applied.every((s) => s.status === 'set'));
   assert.ok(existsSync(join(openai, 'hooks.json')));
-  assert.ok(existsSync(join(deepseek, 'hooks.json')));
+  // Never written and never deleted: the operator removes it by hand.
+  assert.deepEqual(readdirSync(deepseek), ['models.json']);
+  assert.equal(readFileSync(join(deepseek, 'models.json'), 'utf8'), '{"models":[]}');
 
   const again = codexWorkerHooksSteps({ home, orbit: ORBIT, env });
   assert.ok(again.every((s) => s.status === 'ok'));
@@ -261,7 +264,7 @@ test('codexWorkerHooksSteps skips absent worker homes and installs Orbit hooks i
   writeFileSync(join(proj, '.orbit/config.json'), JSON.stringify({ orbit: 1, name: 'proj', router: { workerHome: customWorker } }));
   register(proj, { env, home });
   const withCustom = codexWorkerHooksSteps({ home, orbit: ORBIT, env });
-  assert.equal(withCustom.length, 3);
+  assert.equal(withCustom.length, 2);
   assert.ok(existsSync(join(customWorker, 'hooks.json')));
 });
 

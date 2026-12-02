@@ -1130,9 +1130,20 @@ SYSTEMS
   Unknown never reads as zero, and a view this project has not configured never waits for a refresh.
 - **HEADROOM** (machine): CPU busy and memory pressure over the last hour in 15 buckets (a bucket with no sample
   stays blank), the load average, the heavy slot's holder while its process lives, and CPU split between programs
-  and everything else. **LIMITS**: each provider tightest first, its windows with reset times and what happens at
-  100% (`then credits · N left`, `then stops`); the Actions allowance as a window of GitHub, yellow at most; Actions
-  spend against its budget, and each repository budget, with the billing scope and the macOS/Linux split; the API rate limits on one line. Windows at TOKENS' warn/stop thresholds, an Actions budget
+  and everything else. **LIMITS**: the limits in fixed groups, in a fixed order, each under a dim sub-heading:
+  `agent plans` (claude, codex, antigravity), `paid` (the Router paid budget), `ci` (actions, a GitHub allowance
+  that has a percentage, gh api), then `other` (the machine file's command providers, in file order). A group with
+  no row prints no sub-heading. Each limit is one line in shared columns: a glyph in its level's colour, the name
+  (12 wide), the window label, a ten-cell bar, the percentage, then the detail joined by ` · `: spend, reset and
+  what happens at 100% (`then stops`, `then credits · N left`, `then other models`, `then subscriptions`). A
+  provider's further windows follow as continuation lines in the same columns, in its own order. `actions` shows
+  `mo`, its spend and reset, and `usage blocked` when blocked (its owner and runner split stay in TOKENS); a
+  repository budget continues it as `repo`; `gh api` is one `hr` bar, the fuller of core and graphql, `resets
+  hourly`. The transcript token count (`claude use`) has a row only when a budget gives it a percentage. A provider
+  that is not ok, or has no percentage, keeps its place in words with no bar (`unavailable · <note>`, or
+  `usage unavailable · <cause>`, where a failing account read names itself: `account read refused · waiting for
+  the status line`). In a narrow pane the detail is cut from the right with `…`; the bar and the percentage never
+  are. Windows at TOKENS' warn/stop thresholds, an Actions budget
   nearing or spent, and a LOAD verdict of warn or critical move up into NEEDS YOU, naming TOKENS or LOAD; only a
   limit where work stops (a spent budget that blocks usage stops CI), or a critical machine, is urgent. A full Codex window with credits stays
   yellow, as TOKENS judges it. While both snapshots are fresh, SYSTEMS leaves machine and budgets to them.
@@ -1596,28 +1607,6 @@ decision choose the harness. The Claude, Codex and Beam (Mirror) rows keep their
 harness they name: under automatic routing the Router is asked within that harness (`--harness`) and chooses the
 model, and a decision for another harness refuses the launch (`site-harness`) instead of starting it. Escape cancels
 without starting work.
-
-## DeepSeek in the dispatch chooser
-
-**DeepSeek (via Codex), headless** launches `pro-high` (`deepseek-v4-pro`, native `high` effort) from the same
-profile record the Router uses. It runs inside Codex's dedicated DeepSeek worker home from the activation,
-never the operator's `~/.codex`. It opens no tab and cannot ask questions. The scripted form is
-`orbit dispatch <id> --headless --provider codex --profile pro-high`; choose `--profile flash-low` for
-`deepseek-flash` with native `low` effort. There is one picker row, with no second model prompt.
-
-This bypasses Router selection, including recovery model selection, but keeps the adapter, activation, build,
-gate, budget and paid-ledger checks. Automatic mode and the current `orbit-best-guess-v1` activation are required.
-Before cutting a worktree, dispatch checks the qualified Codex build, dedicated home/catalogue,
-`DEEPSEEK_API_KEY` and current provider-enforced DeepSeek allowance; launch checks them again and reserves paid
-exposure. A missing requirement refuses with a setup command, never an OpenAI or Claude fallback.
-Prepare the home with `orbit router provider-home --provider deepseek`, export `DEEPSEEK_API_KEY`, and use
-`orbit router activate --policy orbit-best-guess-v1 --settings <file>` (or `orbit router requalify --settings <file>`
-for changed builds/allowances). Activation remains an operator act; a prepaid balance alone is not an allowance.
-
-`orbit router report` includes the routed headless launch with provider `deepseek`, its model and native effort,
-and reason `profile-pinned`. TOKENS shows DeepSeek account credit and the Router paid budget, including unresolved
-reservations; `orbit router usage show` exposes the ledger. Unobserved billing stays unknown until reconciled.
-To opt out, select another picker row or omit `--profile` for the existing provider behavior.
 
 ## Gemini in the dispatch chooser
 
@@ -2470,21 +2459,12 @@ every provider into one pane:
 | Claude Code | Token use (input, cache creation, cache read and output) summed from the transcripts under `~/.claude/projects` (`CLAUDE_CONFIG_DIR` honoured) over the last 5 hours and 7 days. A message spans several transcript entries and a resumed session repeats earlier ones, so each message id counts once; synthetic messages are skipped, and a file not written this week is not read. Each transcript's counts are kept in `~/.cache/orbit/tokens-usage.json` by the file's size and modification time, so a poll reads only the transcripts written since the last one; the totals are the same as a full read's. The transcripts hold no plan limits, so this shows a percentage of the budget the machine file sets, or a raw count. |
 | Codex | The newer of the ChatGPT account usage cache (`codex-plan-limits.json`) and the `rate_limits` of the newest `token_count` event in the rollouts under `~/.codex/sessions` (`$CODEX_HOME/sessions`, or `OPS_CODEX_SESSIONS`): the primary and secondary windows' used percent, span and reset, plus `credits` (`has_credits`, `unlimited`, numeric balance), `rate_limit_reached_type` and `spend_control_reached` from that same event. `rate_limits` null (an API-key session) or no rollout this week is "no data", never 0%; a window whose reset has passed shows no percentage. |
 | GitHub | `gh api rate_limit` (core and graphql: remaining, limit, reset) at most once every 60 seconds, through `~/.cache/orbit/tokens-gh.json`. These are GitHub's hourly REST and GraphQL request ceilings for the token (5,000 calls and 5,000 points): free, with nothing to use up, so they collapse to one dim `API/hr` line, the higher percentage and the earlier reset, until either reaches the warn threshold, when both show in full as `REST/hr` and `GraphQL/hr`. The data keeps `core` and `graphql`, which BATCH's pre-flight reads. Then this UTC month's Actions spend, for the billing scope the machine file names (`github.enterprise`, or `github.org`; the older `github.billing` reads as `github.org`): `…/settings/billing/usage/summary?year=Y&month=M`, `…/settings/billing/budgets` and `…/settings/billing/usage?year=Y&month=M`, at most once every 15 minutes through their own cache, `~/.cache/orbit/tokens-gh-billing.json`. The budgets answer is read to its last page, at most 20, before usage; a failed page or a further page beyond that bound fails the whole read. The `allowance` window is what the month's included usage has covered (the discount), against `github.includedUsd` when the machine file sets it: at the warn threshold it warns, and it never stops anything, since paid usage starts where it ends and the budget is what stops work. GitHub's billing answers do not say the allowance's size. Unset, it states the dollars covered with no percentage. The `actions $` window is the month's net Actions amount against the `actions` budget at that scope; a budget with `prevent_further_usage` whose net has reached it reads `usage blocked` in amber and is a stop whatever the percentage (and blocks BATCH, `headroom-actions-budget`). Net $0 against a $0 budget is included minutes, not spent. Each `repository`-scoped `actions` budget (GitHub names it by the repository's name or `owner/repo`) has its own `repo budget` window, that repository's net against its amount, read the same way; spent with usage stopped it reads `usage blocked` here and blocks only that repository's checkouts (BATCH, programs and the drain). A failed or refused call keeps the last good reading of the month with its age and why; without one the pane says `Actions spend unavailable: <reason>`, never $0. With no billing scope it shows one dim hint naming the keys and runs no billing call. The gh token needs billing read access to the scope. |
-| DeepSeek | Current prepaid credit from the [balance endpoint](https://api-docs.deepseek.com/api/get-user-balance/), using `DEEPSEEK_API_KEY` from the Ops process environment. USD and CNY stay separate. Credit has no invented percentage denominator: with `accounts.deepseek.budget_usd` in the machine file a fresh USD balance draws a `cr` bar, the budget less the balance, with `$<left> left of $<budget>`; without it, or when the reading is stale, the balance stays words. Missing credentials or failed reads say unknown, and older readings say stale. |
-| Beam | Tokens on this machine's router receipts (`~/.orbit/router/paid-usage.json`) settled since 00:00 UTC, when Reflection's daily allowance resets. With `accounts.reflection.tokens` they draw a `day` bar against it; without, they are words with settled dollars and unresolved reservations. Mirror's own dispatches and Reflection's remaining count (only in its response headers) are not read, so the bar is a floor. No receipts means no local router usage recorded, not zero account usage. |
-| Jev | TypeSafe has no usage or balance endpoint, so every System One response's billed `usage.input_tokens` (routing advice, `orbit gates check`, the design-map reranker) goes to this machine's meter, `~/.orbit/router/jev-usage.json`, priced at USD0.042/M input (output is free). With `accounts.typesafe.usd` this local month's spend draws a `mo` bar against it, resetting on `resets_day` (1 when unset); at 100% TypeSafe's prepaid credits take over (`then credits`). Without it, the month's dollars are words. Routing advice settles its reservation at the measured cost; one whose response reported no usage stays reserved (`usage unknown`) until `orbit router usage settle`. |
-| Router paid budget | When the ledger contains launches, day and total bars include unresolved reservations across midnight: the $25 local-day target prefers subscriptions and the $75 total is the ceiling, and the total names any `usage unknown`. Subscription price estimates are excluded. These are local routing budgets, not vendor spending caps. A spent DeepSeek, Beam or router limit reads `then subscriptions`: the router routes around it. |
+| Antigravity | The Google subscription's model quota, as Antigravity itself reports it: `agy -p /usage` (its `/usage` slash command, alias `/quota`, the figures `agy`'s Settings page shows) run under the Router's subscription worker home, `~/.orbit/router/workers/google-sub` (`orbit router provider-home --provider google-sub`), in the environment that home's launches get: its own HOME, the update check off and no Gemini API key, so neither the operator's HOME nor an API key is ever used. At most once per `planFetchMinutes` (the interval is claimed under a lock before `agy` starts, so concurrent panes and failures are throttled too), with a 20-second deadline after which its process group is killed. The report is one tab-separated line per model group and window, `<group>`, `Five Hour` or `Weekly Limit Remaining`, `<n>%`, `<ISO reset>`: the row is the `Gemini Models` group's `5h` then `7d`, used being 100 less what remains; an untouched window's epoch reset is no reset. The pane also lists every other group the report prints (`Claude and GPT models`), dim and not judged. Only the validated figures go to `~/.cache/orbit/antigravity-quota.json`, never the output. No worker home: no row, and nothing runs. A missing `agy`, a non-zero exit, a timeout or a report with any line Orbit does not recognise keeps the last good reading while its reset is ahead and says `quota read failing <age>: <why>`; with no good reading the row is `unavailable · <why>`, never 0%. At 100% Antigravity's other models, and the Router's other providers, carry the work (`then other models`). The quota is the subscription's alone: not Google AI credits, not a Gemini API key's prepaid credit, not Orbit's own token counts. |
+| Router paid budget | When the ledger (`~/.orbit/router/paid-usage.json`) contains launches, day and total bars include unresolved reservations across midnight, whatever their provider (Beam's dollars, and a reservation a retired DeepSeek profile left, count here): the $25 local-day target prefers subscriptions and the $75 total is the ceiling, and the total names any `usage unknown`. Subscription price estimates are excluded. These are local routing budgets, not vendor spending caps. A spent router limit reads `then subscriptions`: the router routes around it. Beam has no row of its own; DeepSeek is retired, and TOKENS reads no DeepSeek balance. |
 | Command providers | Any the machine file adds, below. |
 
-HOME's LIMITS uses these same readings, including credit and unknown-usage rows without percentage bars.
-DeepSeek balance reads use a four-second deadline and the same `planFetchMinutes` setting (default 15; `0`
-disables network reads). Concurrent panes share a refresh claim; failures are throttled too. The private cache
-holds validated balances and a credential fingerprint, never the key or raw response. A credential change
-cannot reuse another account's balance. Opening TOKENS never settles usage or activates routing.
-
-Under the providers, a `jev:` line shows the last state each System One backend reached and why, from `orbit gates check`
-or a design-map search ([GATES.md](GATES.md)). There is no line until there is a record. It is not a limit, so it plays
-no part in the row's colour or the headroom snapshot.
+HOME's LIMITS uses these same readings, grouped (HOME, above). Opening TOKENS never settles usage or activates
+routing.
 
 **Account fetch.** Opening Ops starts the first TOKENS build in the background. `ops/plan-limits.mjs` reads
 Claude Code's existing OAuth login (macOS keychain, falling back to its credentials file) and Codex's
@@ -2493,6 +2473,12 @@ Each provider is fetched at most every 15 minutes, including failed attempts; th
 that interval. Set `planFetchMinutes` in the machine file to change it, or `0` to turn account fetching off.
 No model inference is used. Tokens never enter the caches, logs or output. Missing login, refused credentials,
 timeouts and unexpected responses retain the last good reading and a generic error in the provider cache.
+A Claude login whose access token is past its `expiresAt` is not sent: the attempt records `login expired`, and
+Claude Code rewrites the token when it next refreshes it (Orbit never refreshes a token or runs a CLI). When the
+newest attempt failed (a machine with no CLI login has nothing to read, which is not a failure), the pane says
+`account read failing <age>: <error>` under that plan (Claude Code plan and
+Codex alike), beside whatever status-line or rollout reading it shows; with no reading left, HOME's row names the
+cause (`usage unavailable · account read refused · waiting for the status line`).
 The requests honour `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` (`lib/proxy-fetch.mjs`), so the fetch also works
 where the only egress is a proxy.
 TOKENS and headroom choose the newest account or local reading; the pane labels its age with `account`,
@@ -2508,7 +2494,6 @@ TOKENS and headroom choose the newest account or local reading; the pane labels 
   "planFetchMinutes": 15,
   "github": { "enterprise": "your-enterprise" },
   "budgets": { "claude": { "5h": 40000000, "7d": 600000000 }, "openrouter": { "month": 50 } },
-  "accounts": { "deepseek": { "budget_usd": 20 }, "typesafe": { "usd": 10, "resets_day": 1 }, "reflection": { "tokens": 2000000 } },
   "providers": [{ "name": "openrouter", "command": "~/bin/openrouter-usage", "timeout_ms": 5000 }]
 }
 ```
@@ -2520,10 +2505,9 @@ longer read, as spend is dollars against a budget. `github.includedUsd` is the s
 Actions allowance (50,000 minutes at $0.006 is 300; a plan differs per account, so there is no default): TOKENS and
 BATCH's pre-flight warn on it, and removing it drops the percentage, leaving the dollars covered. `budgets` maps a provider's name to a limit per window
 label: Claude Code's `5h` and `7d` in tokens, and any command provider's windows that print no limit of their own.
-`accounts` states the router providers' limits that no provider API reports, as the operator's account shows them:
-DeepSeek's prepaid `budget_usd`, TypeSafe's monthly allowance `usd` with its `resets_day` (1 to 28), Reflection's
-daily allowance in `tokens`. Each draws that provider's bar (the table above); an invalid entry is named in the pane
-and draws none.
+`accounts` is retired and ignored: it stated DeepSeek's, TypeSafe's and Reflection's allowances for rows that no
+longer exist, and a file that still has it loads with no error, so it can be removed at leisure.
+`planFetchMinutes` also paces Antigravity's quota read.
 A provider is a command (run by `sh -c`, 5 seconds unless `timeout_ms`) that prints
 `{ "name": "...", "windows": [{ "label": "...", "used": 30, "limit": 40, "pct": 75, "resets_at": "..." }] }`, where
 `limit`, `pct` and `resets_at` (ISO or epoch) are optional: the percentage is its own `pct`, else `used` against its
@@ -3590,10 +3574,22 @@ viewer (`ops/open_file.mjs`).
   `osascript` (Agent Deck's Ops tab, `morse.enabled`, Ghostty, 100 columns), its move to about 40%, the recorded
   console for `m`, and the full-height fallback.
 
-- **Routing provider usage** (`tests/router-usage.test.mjs`, `tests/ops-home.test.mjs`): DeepSeek balance freshness,
-  bounded concurrent refresh, credential isolation and disabled reads; Beam/Jev unknown account usage; settled
-  versus unresolved local spend; reservations across midnight; day preference versus total ceiling; HOME keeps
-  non-percentage rows visible. Reading the view leaves the ledger unchanged.
+- **Routing provider usage** (`tests/router-usage.test.mjs`): no DeepSeek or Beam row and no balance request, with a
+  DeepSeek key still in the environment; settled versus unresolved local spend; reservations across midnight; day
+  preference versus total ceiling; no row for a missing or corrupt ledger; a legacy DeepSeek reservation still
+  counted and read and settled by `orbit router usage show` and `settle`; HOME's paid group. Reading the view leaves
+  the ledger unchanged.
+- **Antigravity's quota, failing account reads and the grouped LIMITS** (BF-MX3WI4TYVTEF): `antigravity:` cases in
+  `tests/ops-tokens.test.mjs` drive `build` over a temporary HOME with a google-sub worker home and a fixture `agy`
+  on PATH: the captured report (Gemini 5h and 7d, the other group kept, the epoch as no reset, the call's HOME, argv
+  and missing Gemini key, a cache with no output in it), an unknown line, exit 1 and no `agy` (unavailable, then
+  the kept reading and `quota read failing`), a hang killed at the deadline, no worker home (no row, no process), and
+  two builds in one interval starting one process; `account read:` cases pin the failing read beside a newer
+  status-line reading, the failing read with no reading and the 0% reading; the retired `accounts` key loads clean.
+  `tests/plan-limits.test.mjs` pins the cache reader's `error` and `attempted_at`, the expired login never sent and
+  the `/usage` parser. `tests/ops-home.test.mjs` pins the groups and their order, the columns, the empty group, the
+  unavailable provider, 60 columns, the refused read's cause, the 0% bar, `claude use` only with a budget, and NEEDS
+  YOU's `then other models`.
 
 - **DIAGRAMS reads the last model-free check and opens a rendered diagram** (`tests/diagrams.test.mjs`): a fake
   project command's exit 0, 1 and anything else become fresh, stale and could not be checked; a check writes status,
@@ -4398,7 +4394,7 @@ a pseudo-terminal (python3's `pty`) to type keys and time the countdown.
 | `ops/unblock_view.mjs` | The pure UNBLOCK row, queue pane and dry-run protocol, with read-only local worktree planning shared with `ops/unblock.mjs`. |
 | `ops/load.mjs` | The LOAD machine pane and row, history polling, `orbit load check` and `orbit load forecast`. Uses only local readers. |
 | `ops/load_forecast.mjs`, `ops/load_state.mjs` | Local history, process-tree attribution, per-kind medians and slot forecasts; read-only program/run projection. |
-| `ops/tokens.mjs` | The TOKENS pane and row: Claude Code's and Codex's account plan limits (or their newer status-line/rollout readings), and Claude transcript token use, GitHub's API pools through a one-a-minute `gh` cache and Actions spend through a 15-minute billing cache, and the machine file's command providers. Read-only but for its own cache under `~/.cache/orbit/`. |
+| `ops/tokens.mjs` | The TOKENS pane and row: Claude Code's and Codex's account plan limits (or their newer status-line/rollout readings), and Claude transcript token use, Antigravity's subscription quota (`agy -p /usage`, read by `ops/plan-limits.mjs`), the Router paid budget, GitHub's API pools through a one-a-minute `gh` cache and Actions spend through a 15-minute billing cache, and the machine file's command providers. Read-only but for its own cache under `~/.cache/orbit/`. |
 | `ops/stranded_tasks.mjs` | Stranded tasks: every task Markdown file in the configured backlog directory, live or archived, on a local branch, in a worktree or on an origin branch but not on `origin/<base>`, with its status, branch, pushed or not and open PR. Read-only. Feeds the NOT LANDED row, `wt stranded` and the mint tab's not-landed check. |
 | `ops/backlog_cli.mjs`, `ops/backlog_mint.mjs`, `ops/backlog_mint_brief.mjs`, `ops/backlog_refresh.mjs` | Orbit's built-in backlog (docs/CONFIG.md, "The built-in backlog"): a backlog CLI over one Markdown file per task, and the mint, mintBrief and refresh commands for it. Orbit's own config uses them; a project with no backlog system can too. |
 | `ops/unblock_queue.mjs`, `ops/unblock.mjs` | `/unblock`: the ranked queue of what holds the backlog back (blocked rows, operator decisions and their prerequisites, clustered and ranked by the rows each answer frees), and the day's `chore/refresh-unblock-<date>` worktree BACKLOG's ctrl-u cuts for it. |

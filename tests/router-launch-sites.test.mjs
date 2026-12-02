@@ -526,7 +526,7 @@ test('launch and child build comparisons preserve validated identity', async t =
 });
 
 test('build drift or a missing executable restores the original fixed launch before paid or cross-harness admission', () => {
-  for (const choice of [FABLE, { harness: 'codex', provider: 'deepseek', model: 'deepseek-flash', effort: 'low' }]) {
+  for (const choice of [FABLE, { harness: 'codex', provider: 'openai', model: 'gpt-6.1-sol', effort: 'low' }]) {
     for (const observed of [{ status: 0, stdout: 'changed' }, { status: null, stdout: null }]) {
       const r = siteRoute({ config: { router: { mode: 'automatic' } }, fixed: FIXED, launchHarness: choice.harness,
         decision: decided(choice), gates: PASS, activation: { builds: { [choice.harness]: 'qualified' } }, probe: () => observed });
