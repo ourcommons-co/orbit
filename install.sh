@@ -343,7 +343,7 @@ step_codex_skills() {
       pending=$((pending + 1))
     fi
   done
-  if [ -z "$links" ]; then
+  if [ "${#sources[@]}" -eq 0 ]; then
     report FAIL codex-skills "no SKILL.md files under $ORBIT/plugin/skills"
   elif [ "$pending" = 0 ]; then
     report ok codex-skills "linked $links"
