@@ -29,7 +29,7 @@ import { routerReport, reportText } from '../lib/router/report.mjs';
 import { routeInput } from '../lib/router/request.mjs';
 import { launchContext } from '../lib/router/launch-log.mjs';
 import { ledgerForReport, readLedger } from '../lib/router/report-cache.mjs';
-import { loadProject, mainCheckout, readConfig } from '../plugin/lib/config.mjs';
+import { loadProject, mainCheckout, pmAuthority, readConfig } from '../plugin/lib/config.mjs';
 import { writeAtomic } from '../plugin/lib/state.mjs';
 import { operatorSession } from '../plugin/lib/worktree-owner.mjs';
 import { agentAncestors, collect } from './agent_holds.mjs';
@@ -153,7 +153,21 @@ function mainRow(id, { cli, root, mainCli, main, env }) {
   }
 }
 
-/** Live work on the task: agents the hold scan finds on a worktree carrying its token, and live batch claims. */
+/**
+ * Whether this request is a PM session's own dispatch (docs/PM.md, "Orchestration authority"): the launch is admitted as
+ * the launcher `pm` (ORBIT_ADMISSION_BY, which only ops/agents.zsh _task_headless sets, and the rule-bypass guard
+ * refuses from any command), from a PM session, where the main checkout's config grants pm.allowDispatch. The grant is
+ * read from the main checkout whatever checkout asks (pmAuthority), so a worktree's config raises nothing, and a config
+ * that does not load grants nothing.
+ */
+const pmDispatch = (env, main) => env.ORBIT_ADMISSION_BY === 'pm' && env.ORBIT_SESSION_ROLE === 'pm'
+  && pmAuthority(main, { home: env.HOME }).allowDispatch === true;
+
+/**
+ * Live work on the task: agents the hold scan finds on a worktree carrying its token, and live batch claims. A hold of
+ * an agent above this process is the launcher's own (`launcher: true`), and `admitted: 'pm'` where that launch is a PM
+ * session's admitted dispatch (T-MX7N8ATRB01X); the handout refuses every other launcher (lib/router/eligibility.mjs).
+ */
 function readHolds(taskId, { root, main, env }) {
   const listed = spawnSync('git', ['-C', root, 'worktree', 'list', '--porcelain'], { encoding: 'utf8', env });
   if (listed.status !== 0) throw new Error(`git worktree list: ${lastLine(listed.stderr)}`);
@@ -163,12 +177,13 @@ function readHolds(taskId, { root, main, env }) {
   }));
   const { agents, holds, processes } = collect({ worktrees: worktrees.map((w) => w.path), main, env });
   const launchers = agentAncestors(processes);
+  const launcher = { launcher: true, ...(launchers.size && pmDispatch(env, main) && { admitted: 'pm' }) };
   const token = taskToken(taskId), own = new Set(worktrees.filter((w) => carriesToken(w.branch, token) || carriesToken(basename(w.path), token)).map((w) => w.path));
   const out = [];
   for (const h of holds.values()) {
     const a = agents.get(h.key);
     if (a && own.has(h.wt) && holdBinds(h.how, a.status)) {
-      out.push({ task: taskId, holder: a.session || h.key, ...(launchers.has(a.pid) && { launcher: true }) });
+      out.push({ task: taskId, holder: a.session || h.key, ...(launchers.has(a.pid) && launcher) });
     }
   }
   const { claims, errors } = scanBatchClaims(batchRunsDir(main, env));
