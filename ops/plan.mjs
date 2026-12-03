@@ -71,10 +71,11 @@ function validate(flags) {
   const options = {};
   for (let i = 0; i < flags.length; i++) {
     if (flags[i] === '--json' && !options.json) options.json = true;
+    else if (flags[i] === '--check' && !options.check) options.check = true;
     else if (flags[i] === '--plan' && !options.plan && flags[i + 1] && !flags[i + 1].startsWith('--')) options.plan = flags[++i];
-    else throw new PlanError('invalid', 'validate accepts only --plan <id> and --json');
+    else throw new PlanError('invalid', 'validate accepts only --plan <id>, --check and --json');
   }
-  const r = validateCitations({ planId: options.plan });
+  const r = validateCitations({ planId: options.plan, check: options.check });
   if (options.json) console.log(JSON.stringify(r));
   else {
     console.log(`plan ${r.plan_id} revision ${r.revision}: ${r.state}`);
