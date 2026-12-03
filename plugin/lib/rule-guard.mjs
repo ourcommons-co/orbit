@@ -231,6 +231,21 @@ function place(s) {
   return null;
 }
 
+// Flags that only read or scope a `git config` lookup. Anything else (a write, --file, --blob, --edit, an unknown
+// flag) fails closed. A bare `git config -l`/`--list` names no key, so the hooksPath rule never judges it.
+const CONFIG_READ_FLAGS = new Set([
+  "--get", "--get-all", "--get-regexp", "--local", "--worktree", "--global", "--system",
+  "--includes", "--no-includes", "--show-origin", "--show-scope", "-z", "--null",
+]);
+
+/** True only for a single-key read of core.hooksPath: `git config [read flags] core.hooksPath`, or `git config get` the same. */
+function hooksPathRead(rest) {
+  if (!rest.every((w) => !w.startsWith("-") || CONFIG_READ_FLAGS.has(w))) return false;
+  const pos = rest.filter((w) => !w.startsWith("-"));
+  const keys = pos[0] === "get" ? pos.slice(1) : pos;
+  return keys.length === 1 && /^core\.hookspath$/i.test(keys[0]);
+}
+
 function judgeGit(args, cwd, ctx) {
   let i = 0, hooksOff = false;
   for (; i < args.length; i++) {
@@ -250,7 +265,7 @@ function judgeGit(args, cwd, ctx) {
   if (!s) return null;   // not an adopted repository
   if (hooksOff) return "git -c core.hooksPath switches off the repository's git hooks";
   if (!sub) return null;
-  if (sub === "config" && rest.some((w) => /^core\.hookspath$/i.test(w)) && !rest.some((w) => ["--get", "--get-all", "--get-regexp", "-l", "--list", "--show-origin"].includes(w))) {
+  if (sub === "config" && rest.some((w) => /core\.hookspath/i.test(w)) && !hooksPathRead(rest)) {
     return "changing core.hooksPath switches off the repository's git hooks";
   }
   if (["commit", "push", "merge", "am", "rebase"].includes(sub) && rest.includes("--no-verify")) return `git ${sub} --no-verify skips the repository's git hooks`;

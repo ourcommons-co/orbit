@@ -158,6 +158,27 @@ test("always: text that only mentions a forbidden flag passes", (t) => {
   ]) assert.equal(g.bash(c), null, `allowed: ${c}`);
 });
 
+test("always: git config reads core.hooksPath by one key or a list, and every other core.hooksPath config call fails closed", (t) => {
+  const g = guard(t, { yolo: false });
+  for (const c of [
+    "git config core.hooksPath", "git config --local --show-origin core.hooksPath", "git config --get core.hooksPath",
+    "git config --get-all --show-scope -z core.hooksPath", "git config get core.hooksPath", "git config CORE.HOOKSPATH",
+    "git config -l", "git config --list --show-origin", "git config --list | grep -i core.hookspath",
+  ]) assert.equal(g.bash(c), null, `allowed: ${c}`);
+  for (const c of [
+    "git config core.hooksPath /tmp/evil", "git config --show-origin core.hooksPath /tmp/evil",
+    "git config --get core.hooksPath /tmp/evil", "git config --local core.hooksPath /tmp/evil",
+    "git config --unset core.hooksPath", "git config --unset-all core.hooksPath",
+    "git config --replace-all core.hooksPath /tmp/evil", "git config --add core.hooksPath /tmp/evil",
+    "git config --remove-section core.hooksPath", "git config --rename-section core.hooksPath x",
+    "git config -e core.hooksPath", "git config --edit core.hooksPath",
+    "git config -f .git/config core.hooksPath", "git config --file .git/config core.hooksPath",
+    "git config --file=.git/config core.hooksPath", "git config --blob HEAD:.gitconfig core.hooksPath",
+    "git config --type=path core.hooksPath", "git config core.hooksPath=", "git config set core.hooksPath /tmp/evil",
+    "git config -l core.hooksPath", "git -c core.hooksPath=/tmp/x status", "git -ccore.hooksPath=/tmp/x status",
+  ]) assert.match(g.bash(c) ?? "", /core\.hooksPath switches off/, `refused: ${c}`);
+});
+
 test("always: another session's worktree is refused wherever the command acts", (t) => {
   const g = guard(t, { yolo: false });
   assert.match(g.bash("git reset --hard", g.other), /another session's worktree/);

@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
@@ -234,4 +235,61 @@ Closed by the operator.
   const home = await judgeAll(readDrains(env.ORBIT_STATE_DIR), () => readAllBuiltinTasks(main, 'backlog'), meta => meta?.pid === child.pid);
   assert.deepEqual(home.filter(({ state }) => state.word === 'ended').map(({ d }) => d.meta.initiative), pmEnded.map(d => d.initiative));
   assert.deepEqual(snap.drains.map(d => d.initiative).sort(), ['EN-EEE111222333', 'EN-LIVE', 'EN-STALLED']);
+});
+
+// An installed copy registered in a scratch HOME, with the shared advisory cache (plugin/lib/installed-behind.mjs)
+// written as a refresh leaves it. The copy is a plain folder, not a git checkout: a reader that ran git would get no lag.
+function installedLagFixture(base, stamp) {
+  const home = join(base, 'home');
+  const copy = join(base, 'installed-orbit');
+  mkdirSync(home, { recursive: true });
+  mkdirSync(copy, { recursive: true });
+  writeFileSync(join(home, '.zshrc'), `# >>> orbit (install.sh manages this block) >>>\nexport ORBIT_HOME="${copy}"\n# <<< orbit <<<\n`);
+  const real = realpathSync(copy);
+  const file = join(home, '.cache', 'orbit', `installed-${createHash('sha256').update(real).digest('hex').slice(0, 24)}.json`);
+  mkdirSync(join(file, '..'), { recursive: true });
+  if (stamp !== undefined) writeFileSync(file, typeof stamp === 'string' ? stamp : JSON.stringify({ copy: real, remote: 'origin-url', ...stamp }));
+  return home;
+}
+
+test('pm status reads the installed Orbit lag from the advisory cache into orbitUpdate and raises a medium needsYou', async (t) => {
+  const { base, main, env } = makeRepoFixture(t);
+  const now = Date.now();
+  const home = installedLagFixture(base, { checkedAt: now - 60_000, behind: 2, blocked: false, branch: 'main', target: '2026.12.02-6', targetRef: 'refs/tags/2026.12.02-6' });
+  const snap = await collectPmSnapshot(main, { env, home, now, offline: true, skipStatus: true });
+  assert.deepEqual({ behind: snap.orbitUpdate.behind, target: snap.orbitUpdate.target, blocked: snap.orbitUpdate.blocked }, { behind: 2, target: '2026.12.02-6', blocked: false });
+  const advisory = snap.needsYou.find((n) => n.kind === 'orbit-update');
+  assert.equal(advisory.urgency, 'medium');
+  assert.match(renderPmStatus(snap), /\[medium\] installed Orbit is 2 commit\(s\) behind version 2026\.12\.02-6: the operator runs orbit update/);
+  assert.match(renderProjectPulse(snap), /Needs you: .*installed Orbit is 2 commit\(s\) behind version 2026\.12\.02-6/);
+
+  // The pulse keeps the advisory even when four other items fill its Needs you line.
+  const crowded = { ...snap, needsYou: [...Array.from({ length: 4 }, (_, i) => ({ urgency: 'high', kind: 'agent', text: `agent ${i} waiting` })), advisory] };
+  assert.match(renderProjectPulse(crowded), /agent 3 waiting; installed Orbit is 2 commit\(s\) behind/);
+
+  const blocked = installedLagFixture(join(base, 'b'), { checkedAt: now - 60_000, behind: 3, blocked: true, branch: 'main', target: null });
+  const refused = await collectPmSnapshot(main, { env, home: blocked, now, offline: true, skipStatus: true });
+  assert.match(renderPmStatus(refused), /installed Orbit is 3 commit\(s\) behind origin\/main: orbit update would refuse over local changes/);
+});
+
+test('pm status raises no update advisory when the installed copy is current or its cache is cold, stale or corrupt', async (t) => {
+  const { base, main, env } = makeRepoFixture(t);
+  const now = Date.now();
+  const current = await collectPmSnapshot(main, { env, now, offline: true, skipStatus: true,
+    home: installedLagFixture(join(base, 'current'), { checkedAt: now - 60_000, behind: 0, blocked: false, branch: 'main', target: '2026.12.02-6' }) });
+  assert.equal(current.orbitUpdate.behind, 0);
+  assert.equal(current.needsYou.some((n) => n.kind === 'orbit-update'), false);
+  for (const [name, stamp] of [
+    ['cold', undefined],
+    ['stale', { checkedAt: now - 16 * 60_000, behind: 5, blocked: false, branch: 'main', target: '2026.12.02-6' }],
+    ['corrupt', '{ not json'],
+    ['nonsense', { checkedAt: now - 60_000, behind: -4, blocked: 'no' }],
+  ]) {
+    const snap = await collectPmSnapshot(main, { env, now, offline: true, skipStatus: true, home: installedLagFixture(join(base, name), stamp) });
+    assert.equal(snap.orbitUpdate, null, name);
+    assert.doesNotMatch(renderPmStatus(snap), /installed Orbit/, name);
+  }
+  const uninstalled = join(base, 'bare-home');
+  mkdirSync(uninstalled, { recursive: true });
+  assert.equal((await collectPmSnapshot(main, { env, now, home: uninstalled, offline: true, skipStatus: true })).orbitUpdate, null, 'no installed copy');
 });

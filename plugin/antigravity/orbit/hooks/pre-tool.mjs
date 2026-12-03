@@ -40,6 +40,8 @@ if (process.env.ORBIT_SESSION_ROLE === 'pm') {
       readPath: PM_READ_TOOLS.has(tool) ? String(t) : '',
       command: tool === 'run_command' ? String(args.CommandLine ?? '') : '',
       cwd,
+      // Scopes plan-artifact writes to this conversation's own brain/<conversationId>/ folder (pm-guard.mjs).
+      conversationId: typeof input.conversationId === 'string' ? input.conversationId : null,
     });
     if (pmReason) deny(`BLOCKED: ${pmReason}`);
   } catch (e) { deny(`BLOCKED: Orbit PM guard failed (${e?.message ?? e}).`); }
