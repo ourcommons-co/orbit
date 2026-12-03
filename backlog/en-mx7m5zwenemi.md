@@ -2,7 +2,7 @@
 id: EN-MX7M5ZWENEMI
 title: Codify the PM session playbook, installed-Orbit status lag, conversation-scoped Antigravity plan artifacts, and bare core.hooksPath reads
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 5
@@ -116,6 +116,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 4.202636, session: adec8eb1-8d87-4cb7-8868-a1f0995695f4, usage: { input: 138, cache_creation: 177756, cache_read: 9518381, output: 43818 }, context_pct: 19 }
 ---
 
 Codify the operating practices from the 2026-12-02 multi-wave PM session alongside two guard fixes and cached installed-Orbit lag visibility, incorporating all 8 accepted findings (`F1`-`F8`) from the cross-family Codex Socrates review.
