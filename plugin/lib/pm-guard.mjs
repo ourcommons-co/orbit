@@ -3,13 +3,15 @@
 //
 // Preserves full view access (skills, web, browser, read-only DB/MCPs, gh, ps, orbit pm CLI)
 // while hard-blocking:
-//   1. File writes/edits outside <ideas>/ or to non-.md files
+//   1. File writes/edits outside <ideas>/ or to non-.md files. The one other place: an Antigravity session's own
+//      plan artifacts, top-level .md files in <home>/.gemini/antigravity-cli/brain/<conversationId>/, when the hook
+//      passes a valid UUID conversationId (antigravityArtifactAllowed).
 //   2. Direct file reads of secret/credential paths (~/.ssh, ~/.aws, .env*, auth files, keychains)
 //   3. Direct git/PR mutations (git commit/push/worktree add/branch create, gh pr create)
 //   4. PR merges, unless the main checkout's .orbit/config.json sets pm.allowMerge: true; a merge with --admin or
 //      --bypass (which skips the base branch's required checks) is refused even then.
 import { homedir } from 'node:os';
-import { basename, isAbsolute, join, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { resolvePath } from './installed.mjs';
 import { loadProject, mainCheckout, pmAuthority, pmAuthorityOf } from './config.mjs';
 
@@ -84,11 +86,36 @@ export function pmIdeasRoot({ ideas = null, cwd = process.cwd(), env = process.e
   try { return resolvePath(candidate); } catch { return null; }
 }
 
-/** Check whether one file edit target is a .md file inside the PM's allowed ideas folder. */
-export function pmEditAllowed(target, { cwd = process.cwd(), ideas = null, env = process.env } = {}) {
+const CONVERSATION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * True when `target` is a top-level .md file in this Antigravity conversation's own artifact folder,
+ * <home>/.gemini/antigravity-cli/brain/<conversationId>/<file>.md, where Antigravity's /plan writes
+ * implementation_plan.md and walkthrough.md. Nothing else: no other conversation's folder, no subfolder
+ * (.system_generated/, scratch/), no other extension, no symlink resolving out, and no conversation folder
+ * that is itself a symlink. An absent or non-UUID conversationId (Claude and Codex pass none) allows nothing.
+ */
+export function antigravityArtifactAllowed(target, { cwd = process.cwd(), home = homedir(), conversationId = null } = {}) {
+  if (typeof conversationId !== 'string' || !CONVERSATION_ID_RE.test(conversationId)) return false;
+  if (typeof target !== 'string' || !target.trim()) return false;
+  try {
+    const brain = resolvePath(join(home, '.gemini', 'antigravity-cli', 'brain'));
+    const dir = resolvePath(join(home, '.gemini', 'antigravity-cli', 'brain', conversationId));
+    if (dir !== join(brain, conversationId)) return false;
+    const real = resolvePath(target, cwd);
+    return dirname(real) === dir && /\.md$/i.test(basename(target)) && /\.md$/i.test(basename(real));
+  } catch { return false; }
+}
+
+/**
+ * Check whether one file edit target is a .md file inside the PM's allowed ideas folder, or (Antigravity only,
+ * given its conversationId) a plan artifact of the session's own conversation.
+ */
+export function pmEditAllowed(target, { cwd = process.cwd(), ideas = null, env = process.env, home = homedir(), conversationId = null } = {}) {
   if (typeof target !== 'string' || !target.trim()) {
     return { ok: false, why: 'PM guard: file edit names no path' };
   }
+  if (antigravityArtifactAllowed(target, { cwd, home, conversationId })) return { ok: true };
   const root = pmIdeasRoot({ ideas, cwd, env });
   if (!root) {
     return { ok: false, why: 'PM guard: cannot resolve the ideas folder; refusing file write' };
@@ -111,13 +138,13 @@ export function pmEditAllowed(target, { cwd = process.cwd(), ideas = null, env =
  * Returns a string denial reason to block, or null to allow.
  * Outside `ORBIT_SESSION_ROLE === 'pm'`, always returns null immediately.
  */
-export function judgePm({ tool, targets = [], readPath = '', command = '', cwd = process.cwd() }, { ideas = null, home = homedir(), env = process.env, pm = null } = {}) {
+export function judgePm({ tool, targets = [], readPath = '', command = '', cwd = process.cwd(), conversationId = null }, { ideas = null, home = homedir(), env = process.env, pm = null } = {}) {
   if (env?.ORBIT_SESSION_ROLE !== 'pm') return null;
 
   if (PM_EDIT_TOOLS.has(tool)) {
     if (!targets.length) return 'PM guard: edit tool provided no target path';
     for (const target of targets) {
-      const verdict = pmEditAllowed(target, { cwd, ideas, env });
+      const verdict = pmEditAllowed(target, { cwd, ideas, env, home, conversationId });
       if (!verdict.ok) return verdict.why;
     }
     return null;

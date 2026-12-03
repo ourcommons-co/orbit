@@ -177,3 +177,64 @@ test('pmClaudeAllow emits the dispatch, drain and merge rules only for the flags
   assert.ok(!has(merge, /orbit dispatch/) && merge.every((r) => !r.includes('orbit drain') || r.includes('--check')));
   assert.ok(!has(pmClaudeAllow('/tmp/ideas', { allowDispatch: true, allowDrain: true, allowMerge: true }), /gh pr create|git (commit|push)/));
 });
+
+const CONV = '8f83ef0e-f7bc-4f65-9964-d3d4be40ab55';
+const OTHER_CONV = '1b2c3d4e-0000-4aaa-8bbb-123456789abc';
+
+function brain(t) {
+  const s = makeScratch(t);
+  const root = join(s.home, '.gemini', 'antigravity-cli', 'brain');
+  const own = join(root, CONV);
+  mkdirSync(join(own, '.system_generated', 'logs'), { recursive: true });
+  mkdirSync(join(own, 'scratch'), { recursive: true });
+  mkdirSync(join(root, OTHER_CONV), { recursive: true });
+  symlinkSync(join(s.repo, 'src', 'app.mjs'), join(own, 'escape.md'));
+  return { ...s, own, other: join(root, OTHER_CONV) };
+}
+
+test('pm-guard allows Antigravity plan artifacts only as top-level .md files in the session\'s own brain/<conversationId>/', (t) => {
+  const { home, repo, ideas, own, other } = brain(t);
+  const env = { HOME: home, ORBIT_SESSION_ROLE: 'pm', ORBIT_PM_IDEAS: ideas };
+  const write = (target, conversationId = CONV) => judgePm({ tool: 'write_file', targets: [target], cwd: repo, conversationId }, { ideas, home, env });
+  assert.equal(write(join(own, 'implementation_plan.md')), null, 'own conversation plan artifact');
+  assert.equal(write(join(ideas, 'note.md')), null, 'the ideas folder still works alongside it');
+  for (const [target, conversationId, why] of [
+    [join(own, 'implementation_plan.md'), null, 'absent conversationId (Claude, Codex)'],
+    [join(own, 'implementation_plan.md'), 'antigravity', 'non-UUID conversationId'],
+    [join(own, 'implementation_plan.md'), `${CONV}/../${CONV}`, 'conversationId with a path in it'],
+    [join(other, 'plan.md'), CONV, "another conversation's folder"],
+    [join(own, 'evil.mjs'), CONV, 'a non-.md file'],
+    [join(own, '.system_generated', 'logs', 'transcript.md'), CONV, '.system_generated/'],
+    [join(own, 'scratch', 'x.md'), CONV, 'scratch/'],
+    [join(own, 'escape.md'), CONV, 'a symlink resolving outside the folder'],
+    [join(own, '..', 'plan.md'), CONV, 'the brain folder itself'],
+  ]) assert.match(write(target, conversationId) ?? '', /PM guard: .*(outside the ideas folder|not a \.md file)/, why);
+});
+
+test('pm-guard refuses a conversation folder that is itself a symlink out of brain/', (t) => {
+  const { home, repo, ideas } = makeScratch(t);
+  const root = join(home, '.gemini', 'antigravity-cli', 'brain');
+  mkdirSync(root, { recursive: true });
+  symlinkSync(join(repo, 'src'), join(root, CONV));
+  const env = { HOME: home, ORBIT_SESSION_ROLE: 'pm', ORBIT_PM_IDEAS: ideas };
+  const why = judgePm({ tool: 'write_file', targets: [join(root, CONV, 'plan.md')], cwd: repo, conversationId: CONV }, { ideas, home, env });
+  assert.match(why ?? '', /outside the ideas folder/);
+});
+
+test('Antigravity pre-tool hook passes its conversationId to the PM guard', (t) => {
+  const { home, repo, ideas, own, other } = brain(t);
+  const env = hermeticEnv({ HOME: home, ORBIT_SESSION_ROLE: 'pm', ORBIT_PM_IDEAS: ideas });
+  const hook = (Path, conversationId) => {
+    const r = spawnExited(process.execPath, [new URL('../plugin/antigravity/orbit/hooks/pre-tool.mjs', import.meta.url).pathname], {
+      input: JSON.stringify({ cwd: repo, conversationId, toolCall: { name: 'write_file', args: { Path, Content: '# plan\n' } } }), encoding: 'utf8', env,
+    });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  assert.equal(hook(join(own, 'implementation_plan.md'), CONV).decision, 'allow');
+  for (const [Path, conversationId] of [[join(own, 'implementation_plan.md'), undefined], [join(other, 'plan.md'), CONV], [join(own, 'scratch', 'x.md'), CONV]]) {
+    const out = hook(Path, conversationId);
+    assert.equal(out.decision, 'deny', `${Path} (${conversationId})`);
+    assert.match(out.reason, /PM guard/);
+  }
+});
