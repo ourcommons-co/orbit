@@ -39,3 +39,11 @@ test('Router baseline and store guide agree on optional versioned intent, immuta
   assert.match(doc, /Do not store credentials, whole prompts/);
   assert.match(doc, /Dispatch, restore and checklist progress must not rerun suitability prediction/);
 });
+
+
+test('PlanFence documents fork-point task progress and non-advancing dispatch checks', () => {
+  for (const contract of ['fork-point content', 'spec.effects.writes', 'Uncommitted edits', 'untracked task files',
+    'missing disk', 'Task changes merged', 'validate --check', 'without writing or clearing', 'refused dispatch spends no strike']) {
+    assert.ok(doc.includes(contract), contract);
+  }
+});

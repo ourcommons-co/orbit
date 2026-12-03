@@ -146,6 +146,13 @@ Create and replace record the plan's inputs, read from its worktree and the runn
 | `kind_template_sha` | sha256 of `templates/kinds/<kind>.md` in the running Orbit | the task has no kind |
 | `pack_revision` | sha256 of `packs/implement-<kind>.md` in the running Orbit | no pack for that kind yet |
 
+For `task_file_sha`, when the task exists on disk, has a clean `git status --porcelain` relative to HEAD, and
+exists at the fork point (`base_sha`), hash the fork-point content. Committed branch investigation notes, Agent
+decision sections and `spec.effects.writes` progress therefore do not invalidate the plan. Uncommitted edits
+(staged or unstaged), untracked task files and files absent at the fork point use disk content. A missing disk
+file stays missing; Git never resurrects it. Task changes merged from `origin/<base>` advance the fork point and
+still invalidate the citation. Dependency status and kind inputs continue to read the worktree.
+
 Every later revision carries the citation unchanged, including those native capture writes, so progress never clears
 a mismatch. The plan cites new inputs only on `update` with `"replan": true` or on `replace`: that is the agent saying
 it reread them. A null cites nothing and is not compared. A record from before this field keeps none until it is
@@ -154,7 +161,7 @@ replaced, and validates as `no-citations`.
 ### orbit plan validate
 
 ```sh
-orbit plan validate [--plan <id>] [--json]
+orbit plan validate [--plan <id>] [--check] [--json]
 ```
 
 Run it before a protected action. It writes no revision and takes no writer, so it moves nobody's compare-and-swap.
@@ -170,8 +177,10 @@ Run it before a protected action. It writes no revision and takes no writer, so 
 `--json` prints `{plan_id, revision, state, changed, consecutive}`; each `changed` row is `{input, cited, current}`,
 with one row per dependency as `deps.<id>`. A cited input that can no longer be read is a change with `current: null`.
 The count lives in `fence-state.json` beside the record. It is disposable: losing it costs one more
-`replan-required`. The drain calls `validate` before a launch ([its pre-launch protocol](DRAIN.md#the-pre-launch-protocol)),
-and creates the task's plan at dispatch; land adopts it later.
+`replan-required`. `--check` previews the same next state and exit code without writing or clearing the count.
+The drain calls `validate --check` before a launch ([its pre-launch protocol](DRAIN.md#the-pre-launch-protocol)),
+then calls advancing `validate` only after dispatch finds a worker run. A refused dispatch spends no strike; the
+next tick can still launch the first replan continuation. The drain creates the task's plan at dispatch; land adopts it later.
 
 ### The append rule
 

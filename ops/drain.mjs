@@ -1511,13 +1511,16 @@ export async function main(argv, env = process.env, deps = {}) {
       }
       if (holding) { holding = false; log('hold-cleared', { load: load.verdict, ci: ci.verdict }); say('hold cleared'); }
       if (interrupted || existsSync(join(dir, 'STOP'))) break;   // STOP may have come during the check
-      // Last of the protocol, and once per launch: each mismatch validate sees moves its count towards blocked.
+      // Preview last: a dispatch refusal must spend no mismatch strike.
       const plan = await planCurrency(ctx, task, facts, attempts);
       if (plan.hold) { ctx.planHolds.set(task, plan.hold); continue; }   // the next tick's judgement logs and reports it
       ctx.atPhase('prelaunch', task);
       const ok = await launch(ctx, { task, facts, attempts, refusals, grant, log, say, prOfDone, replan: plan.replan, capacity: { load: load.verdict, ci: ci.verdict } });
       lastLaunch = Date.now();
-      if (ok) launched++;
+      if (ok) {
+        await plan.advance?.();
+        launched++;
+      }
     }
     if (paidStop) {
       if (!live()) { endedBy = 'paid-bound'; break; }
@@ -1561,7 +1564,12 @@ export async function main(argv, env = process.env, deps = {}) {
 async function planCurrency(ctx, task, facts, attempts) {
   const worktree = attempts.rows().filter((a) => a.task === task && a.worktree).at(-1)?.worktree ?? facts.trees.find((w) => w.ids.includes(task))?.path;
   if (!worktree || !existsSync(worktree)) return {};
-  return planVerdict(await run(ctx.orbit, ['plan', 'validate', '--json'], { cwd: worktree, env: ctx.childEnv }));
+  const validate = flags => run(ctx.orbit, ['plan', 'validate', '--json', ...flags], { cwd: worktree, env: ctx.childEnv });
+  const verdict = planVerdict(await validate(['--check']));
+  return { ...verdict, advance: async () => {
+    const committed = planVerdict(await validate([]));
+    if (committed.hold) ctx.planHolds.set(task, committed.hold);
+  } };
 }
 
 /** Launch one task: the attempt row first, then the dispatch, then what it left. True when a run started. */
