@@ -111,18 +111,12 @@ rules above still apply. It prints and checks JSON answers, rather than treating
 `boundary` can return `stop` or `wait` with exit 0. `base-verdict --json` supplies `.status` (and currently exits
 1 for red, 3 for pending, 4 for unknown); capture its answer even on those exits and inspect it before proceeding.
 
-Set `RUN`, `n`, `BASE`, `PLAN_UNIT`, absolute `MAIN_CHECKOUT` / `WORKTREE`, and `BRANCH` from the plan. Set
-`RUN_BRANCH_GLOB` to the plan's branch pattern with `{unit}` replaced by `*`, `TASK_IDS` to an array of the
-scope tasks retained by the handover (or selected from the pool), and `BACKLOG` to the configured CLI as an
-array, for example `BACKLOG=(ops/backlog_cli.mjs)`. This recipe uses the built-in backlog's JSON; for a custom
-adapter, adapt only the refresh parsing to its rows, keeping readiness unknown when it has no readiness command.
-Run it in your tool shell, Bash or zsh, from the main checkout with jq: a Claude tool shell is the login shell,
-often zsh on macOS, so the recipe assigns no zsh read-only parameter such as `status`, sets zsh's GLOB_SUBST so
-`RUN_BRANCH_GLOB` matches as a pattern, and expands `TASK_IDS` so macOS's Bash 3.2 accepts it empty. Refresh
-Codex's session file as the introduction says.
+From the main checkout, set `RUN` and the current unit number `n`. Put the task IDs retained by the handover
+(or selected from the pool) in the shell array `TASK_IDS`. The command runs Bash with jq and reads the workspace
+from the run snapshot. For a custom backlog it pauses before refresh so you can apply step 3 to the adapter's rows.
 The creation receipt printed immediately after a successful `git worktree add` lets worktree-claim identify
 the path even when the command uses shell variables or a later step fails. The hook reads the receipt from
-successful stdout or the failed call's error output; keep it before commands that might fail or emit much output.
+successful stdout or the failed call's error output.
 Until the operator's `orbit update` refreshes the plugin, Claude agents still enter the created worktree with
 EnterWorktree (path); the receipt is additive and does not replace that entry step on an older plugin.
 
@@ -138,84 +132,7 @@ refused `unit-start` leads to its `unit-dropped` line. Resume only the unfinishe
 tail after any pause; never repeat an already logged `unit-start`.
 
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-: "${n:?set n to the current unit}"
-cd "$MAIN_CHECKOUT"
-gate=$(orbit chain run boundary "$RUN" --unit "$n")
-printf '%s\n' "$gate"
-action=$(jq -er '.action' <<<"$gate")
-case "$action" in
-  go) ;;
-  stop|wait) exit 0 ;;
-  *) exit 1 ;;
-esac
-directives=$(jq -c '.directives // []' <<<"$gate")
-if [ "$directives" != '[]' ]; then exit 0; fi # read before resuming below
-base_rc=0
-verdict=$(orbit chain base-verdict --base "$BASE" --json) || base_rc=$?
-printf '%s\n' "$verdict"
-base_status=$(jq -er '.status' <<<"$verdict")
-case "$base_status" in
-  green) test "$base_rc" -eq 0 ;;
-  pending|red|unknown) exit 0 ;;
-  *) exit 1 ;;
-esac
-open_prs=$(gh pr list --state open --json number,headRefName)
-printf '%s\n' "$open_prs"
-open_branches=$(jq -r '.[].headRefName' <<<"$open_prs")
-if [ -n "${ZSH_VERSION:-}" ]; then setopt glob_subst; fi # zsh reads the glob as text without it
-while IFS= read -r pr_branch; do
-  # shellcheck disable=SC2254 # The plan intentionally supplies a glob.
-  case "$pr_branch" in
-    $RUN_BRANCH_GLOB) exit 0 ;; # inspect the PR before resuming below
-  esac
-done <<<"$open_branches"
-if [ -e "$WORKTREE" ]; then
-  cd "$WORKTREE"
-  git status --short --branch
-  exit 0 # inspect and reuse this worktree; continue its recorded progress
-fi
-git fetch origin "$BASE"
-git worktree add "$WORKTREE" -b "$BRANCH" "origin/$BASE"
-printf 'orbit-worktree-created: %s\n' "$WORKTREE"
-cd "$WORKTREE"
-if [ -f package-lock.json ]; then npm ci; fi
-"${BACKLOG[@]}" list --json
-operator=$(orbit config get backlog.operator)
-tasks='[]'
-for task in ${TASK_IDS[@]+"${TASK_IDS[@]}"}; do # Bash 3.2 calls a bare empty array unbound
-  row=$("${BACKLOG[@]}" show "$task" --json)
-  printf '%s\n' "$row"
-  if ! jq -e --arg operator "$operator" '.ok == true and
-    (.data.status != "DONE" and .data.status != "WONTFIX" and
-     .data.status != "BLOCKED" and .data.owner != $operator)' \
-    <<<"$row" >/dev/null; then
-    printf 'Review drop %s; name it in the cursor before finishing step 3.\n' "$task"
-    exit 0
-  fi
-  dependencies=$(jq -r '.data.depends_on[]' <<<"$row")
-  while IFS= read -r dependency; do
-    [ -n "$dependency" ] || continue
-    dep=$("${BACKLOG[@]}" show "$dependency" --json)
-    printf '%s\n' "$dep"
-    if ! jq -e '.ok == true and .data.status == "DONE"' <<<"$dep" >/dev/null; then
-      printf 'Review drop %s; dependency %s is not DONE.\n' "$task" "$dependency"
-      exit 0
-    fi
-  done <<<"$dependencies"
-  ready_rc=0
-  ready=$("${BACKLOG[@]}" ready "$task" --json) || ready_rc=$?
-  printf '%s\n' "$ready"
-  test "$ready_rc" -eq 0
-  jq -e '.ok == true and .data.ready == true' <<<"$ready" >/dev/null
-  tasks=$(jq -c --arg task "$task" '. + [$task]' <<<"$tasks")
-done
-orbit chain run log "$RUN" backlog-refreshed --json \
-  "$(jq -nc --argjson unit "$n" '{unit:$unit,closable:0,unblockable:0,needs_human:0}')"
-orbit chain run log "$RUN" unit-start --json \
-  "$(jq -nc --argjson unit "$n" --arg plan_unit "$PLAN_UNIT" --argjson tasks "$tasks" \
-    '{unit:$unit,plan_unit:$plan_unit,tasks:$tasks}')"
+orbit chain run unit-shell-start "$RUN" --unit "$n" ${TASK_IDS[@]+"${TASK_IDS[@]}"}
 ```
 
 4. **Do the unit** as the unit brief (the plan names it) says, within the run's authorisation.
@@ -467,9 +384,8 @@ Prepare these inputs while checks run, in an ignored scratch directory inside yo
 of the four paths with `git check-ignore <path>` before creating it; untracked drafts otherwise prevent
 `git worktree remove`. Use `PR_BODY_DRAFT` (the complete body with the
 marked pending paragraph), `PR_BODY` (a distinct rendered output path), `HANDOVER_BODY` (the section 5 draft), and
-`UNIT_END_FILE` (JSON containing `closed`, `routed`, `found`, `minted`, `lesson`). Set `RUN`, `n`, `PR`, `BRANCH`,
-`MERGE_MODE` from the authorisation, and absolute `WORKTREE` / `MAIN_CHECKOUT` paths. Run this Bash recipe
-with jq from the worktree after your children have finished. It stops on failure, so a failed `unit-end` cannot
+`UNIT_END_FILE` (JSON containing `closed`, `routed`, `found`, `minted`, `lesson`). Supply the run, current unit number and PR,
+and set `MERGE_MODE` from the run’s authorisation. Run the command from the unit worktree after your children finish. It stops on failure, so a failed `unit-end` cannot
 leave a `handover-ready`. On recovery inspect the log and resume after the last successful command; never repeat
 `unit-end`. The boundary remains the one judge from section 2 step 7, between `unit-end` and the handover.
 On `continue` the shell ends and the agent goes on with unit n+1 from section 2; on `handover` it ends its
@@ -479,72 +395,8 @@ The recipe reads a workflow's declared `ci-ok`; for other projects use their dec
 run as step 6 requires. Refresh Codex's session file before the shell as the introduction says.
 
 ```bash
-set -euo pipefail
-: "${n:?set n to the current unit}"
-snapshot=$(gh pr view "$PR" --json state,mergeCommit,headRefOid,statusCheckRollup)
-head=$(jq -er '.headRefOid' <<<"$snapshot")
-merge_sha=$(jq -r '.mergeCommit.oid // empty' <<<"$snapshot")
-if [ "$MERGE_MODE" != none ]; then
-  test "$(jq -r '.state' <<<"$snapshot")" = MERGED
-  test -n "$merge_sha"
-fi
-ci_run=$(jq -er '[.statusCheckRollup[] | select(.name == "ci-ok" and .conclusion == "SUCCESS")]
-  | if length == 1 then .[0].detailsUrl | capture("/runs/(?<id>[0-9]+)").id
-    else error("need one successful ci-ok on the final PR head") end' <<<"$snapshot")
-jq -nr --rawfile body "$PR_BODY_DRAFT" \
-  --arg evidence "<!-- final-ci -->ci-ok run $ci_run; final PR head $head; result success.<!-- /final-ci -->" \
-  '$body | if test("(?s)<!-- final-ci -->.*?<!-- /final-ci -->")
-    then sub("(?s)<!-- final-ci -->.*?<!-- /final-ci -->"; $evidence)
-    else error("missing final-ci paragraph") end' > "$PR_BODY"
-gh pr edit "$PR" --body-file "$PR_BODY"
-payload=$(jq -c --argjson unit "$n" --argjson pr "$PR" --arg sha "$merge_sha" \
-  '. + {unit:$unit, pr:$pr, merge_sha:(if $sha == "" then null else $sha end)}' "$UNIT_END_FILE")
-if rounds=$(orbit chain ci-rounds --pr "$PR" --json); then
-  payload=$(jq -c --argjson r "$rounds" '. + {ci_attempts:$r.ci_attempts}' <<<"$payload")
-fi
-if usage=$(orbit chain usage --session $CHAIN_SESSION_ID --log "$CHAIN_RUNS_DIR/$RUN/agent-$CHAIN_UNIT-$CHAIN_SESSION_ID.log" --json); then
-  payload=$(jq -c --argjson u "$usage" '. + {usage:$u.tokens, cost_usd:$u.cost_usd}
-    + (if $u.throttled == null then {} else {throttled:$u.throttled} end)' <<<"$payload")
-fi
-if [ "${CHAIN_PROVIDER:-claude}" = codex ]; then
-  payload=$(jq -c '. + {cost_usd:null}' <<<"$payload")
-fi
-orbit chain run log "$RUN" unit-end --json "$payload"
-cleanup() {
-  cd "$MAIN_CHECKOUT"
-  git worktree unlock "$WORKTREE" 2>/dev/null || true
-  git worktree remove "$WORKTREE"
-}
-if [ "$MERGE_MODE" = none ]; then
-  cleanup
-  orbit chain run stop "$RUN" --unit "$n" --reason "operator: PR #$PR waits for the operator's merge"
-  exit 0
-fi
-if context=$(orbit chain context-pct --session $CHAIN_SESSION_ID --json); then
-  p=$(jq -er '.pct' <<<"$context")
-  orbit chain run log "$RUN" context --json "$(jq -nc --argjson unit "$n" --argjson pct "$p" '{unit:$unit,pct:$pct}')"
-elif [ "${CHAIN_PROVIDER:-claude}" = codex ]; then
-  p=100 # boundary signal only; no measured context event
-else
-  exit 1
-fi
-decision=$(orbit chain run boundary "$RUN" --unit "$n" --pct "$p")
-printf '%s\n' "$decision"
-case "$(jq -er '.action' <<<"$decision")" in
-  handover)
-    next_unit=$(jq -er '.next_unit' <<<"$decision")
-    orbit chain run handover "$RUN" "$next_unit" --body-file "$HANDOVER_BODY"
-    cleanup
-    orbit chain run log "$RUN" handover-ready --json "$(jq -nc --argjson unit "$n" --argjson next "$next_unit" '{unit:$unit,next_unit:$next}')"
-    ;;
-  continue) cleanup ;;
-  stop)
-    reason=$(jq -er '.reason' <<<"$decision")
-    cleanup
-    orbit chain run stop "$RUN" --unit "$n" --reason "$reason"
-    ;;
-  *) exit 1 ;;
-esac
+orbit chain run unit-shell-close "$RUN" --unit "$n" --pr "$PR" --merge-mode "$MERGE_MODE" \
+  --body-draft "$PR_BODY_DRAFT" --body "$PR_BODY" --handover-body "$HANDOVER_BODY" --unit-end-file "$UNIT_END_FILE"
 ```
 
 ## 4. Stopping

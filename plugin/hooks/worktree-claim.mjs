@@ -11,7 +11,7 @@
 // Spec: tests/worktree-claim.test.mjs; docs/superpowers/specs/2026-10-06-yolo-mode-design.md §2.
 import { readFileSync } from "node:fs";
 
-const CREATES = /\bgit\b[^;&|\n]*\bworktree\s+add\b|\bwt\s+\S|newWorktree|new_worktree/;
+const CREATES = /\borbit\s+chain\s+run\s+unit-shell-start\b|\bgit\b[^;&|\n]*\bworktree\s+add\b|\bwt\s+\S|newWorktree|new_worktree/;
 const CREATED = "orbit-worktree-created: ";
 let input;
 try { input = JSON.parse(readFileSync(0, "utf8") || "{}"); } catch { process.exit(0); }

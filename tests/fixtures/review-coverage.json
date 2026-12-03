@@ -60,6 +60,7 @@
   "chain/prices.json": "tests/chain-usage.test.mjs",
   "chain/ready.mjs": "tests/ready.test.mjs",
   "chain/run.mjs": "tests/run.test.mjs",
+  "chain/unit-shell.sh": "tests/chain-unit-shell.test.mjs",
   "chain/run-state.mjs": "tests/run.test.mjs",
   "chain/start.mjs": "tests/start.test.mjs",
   "chain/transports/run-dir.mjs": "tests/harnesses.test.mjs",

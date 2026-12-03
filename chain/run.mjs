@@ -845,6 +845,47 @@ function applyOverrides(fm, flags) {
   return overrides;
 }
 
+// Use the snapshotted workspace for both transitions, including when a session continues past CHAIN_UNIT.
+function unitShell(mode, runId, flags, tasks = []) {
+  const n = flags.unit;
+  if (process.env.ORBIT_SESSION_ROLE === "pm") throw refuse("unit shells are for BATCH workers");
+  if (!runId || !Number.isSafeInteger(n) || n < 1) throw usageError("expected <run-id> --unit N");
+  const ctx = loadRun(runId), project = optionalProject(repoRoot());
+  const root = project?.main ?? repoRoot();
+  if (ctx.run.smoke) throw refuse("smoke runs do no unit work");
+  const recorded = ctx.entries.find(e => e.unit === n && (e.event === "unit-end" || e.event === "unit-dropped"));
+  if (mode === "close" && recorded) throw refuse(`unit ${n} already logged ${recorded.event}; resume from the run log`);
+  const workspace = ctx.plan.workspace;
+  const env = {
+    ...process.env, RUN: runId, n: String(n), MAIN_CHECKOUT: root,
+    CHAIN_REPO_ROOT: root, CHAIN_RUNS_DIR: runsDir(),
+    BRANCH: workspace.branch.replaceAll("{unit}", String(n)),
+    WORKTREE: containedPath(root, workspace.worktree.replaceAll("{unit}", String(n))),
+  };
+  if (mode === "start") {
+    env.BASE = project?.base ?? "main";
+    env.RUN_BRANCH_GLOB = workspace.branch.replaceAll("{unit}", "*");
+    env.BUILTIN_BACKLOG = String(builtinBacklog(root, project?.backlog));
+    env.UNIT_RECORDED = String(Boolean(recorded) || ctx.entries.some(e => e.unit === n && e.event === "unit-start"));
+  } else {
+    if (tasks.length || !(flags.pr > 0) || !["coordinator", "none"].includes(flags["merge-mode"]) ||
+        !["body-draft", "body", "handover-body", "unit-end-file"].every(key => flags[key])) {
+      throw usageError("unit-shell-close <run-id> --unit N --pr P --merge-mode coordinator|none --body-draft F --body F --handover-body F --unit-end-file F");
+    }
+    const session = chainSession();
+    if (!session) throw refuse("no agent session for close-out");
+    Object.assign(env, {
+      PR: String(flags.pr), MERGE_MODE: flags["merge-mode"], PR_BODY_DRAFT: flags["body-draft"],
+      PR_BODY: flags.body, HANDOVER_BODY: flags["handover-body"], UNIT_END_FILE: flags["unit-end-file"],
+      CHAIN_PROVIDER: ctx.plan.engine.provider ?? "claude", CHAIN_SESSION_ID: session,
+      CHAIN_UNIT: process.env.CHAIN_UNIT ?? String(n),
+    });
+  }
+  const child = spawnSync("bash", [path.join(HERE, "unit-shell.sh"), mode, ...tasks], { env, stdio: "inherit" });
+  if (child.error) throw child.error;
+  if (child.status !== 0) throw refuse(`unit shell ${mode}: ${reason(child)}`, child.status ?? 1);
+}
+
 const COMMANDS = {
   init: {
     flags: { "first-unit": "int", smoke: "bool", "unit-cap": "int", "wall-clock-hours": "number", "budget-usd": "number", "handover-pct": "int", "body-file": "string", adopt: "bool", session: "string", program: "string" },
@@ -1144,6 +1185,14 @@ const COMMANDS = {
     },
   },
 
+  "unit-shell-start": {
+    flags: { unit: "int" },
+    run({ positional: [runId, ...tasks], flags }) { unitShell("start", runId, flags, tasks); },
+  },
+  "unit-shell-close": {
+    flags: { unit: "int", pr: "int", "merge-mode": "string", "body-draft": "string", body: "string", "handover-body": "string", "unit-end-file": "string" },
+    run({ positional: [runId, ...extra], flags }) { unitShell("close", runId, flags, extra); },
+  },
   "queue-check": {
     flags: {},
     run({ positional: [runId] }) {
