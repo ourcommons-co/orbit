@@ -93,6 +93,7 @@ and auto-mode rules.
 | `uiDesign.handoffs` | no | The repository-relative folder for design handoff records, `<handoffs>/<task id>/HANDOFF.md`; default `design/handoffs`; never absolute or with `..`. |
 | `socrates.profilesDir` | no | Profiles root: an absolute directory or under `~/`, default `<main checkout>/.orbit/socrates`. Set a private directory to keep confidential material outside Git. See [SOCRATES.md](SOCRATES.md). |
 | `socrates.defaultProfile` | no | Named Socrates context profile, default `default` (falls back to Orbit's shipped profile). `--profile` overrides it. |
+| `socrates.researchPanel` | no | Boolean, default `true`. Add the Socrates panel and synthesis step to research (`type: RS`) briefs and an adversarial-review criterion when setting their docs kind. Set `false` to opt out. |
 | `einstein.provider` | no | Investigator provider, `claude` (default) or `codex`; `orbit einstein run --provider` overrides it. See [EINSTEIN.md](EINSTEIN.md). |
 | `einstein.budgetUsd` | no | Positive dollar cap for Claude Einstein runs, default `5`. Codex has no monetary cap and records `cost_usd: null`. |
 | `einstein.agentMinutes` | no | Codex Einstein process-group time cap, default `60`; positive, at most `1440`. The launcher terminates the agent and descendant critics at the cap. |

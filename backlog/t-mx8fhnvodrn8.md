@@ -2,7 +2,7 @@
 id: T-MX8FHNVODRN8
 title: Run a Socrates panel of every frontier reviewer and record a synthesis, by default on research findings
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,42 +13,49 @@ created: 2026-12-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-04-yolo-mode-and-migration-revisit.md", session: 3e4c0768-d48b-491b-8432-18fb9c182e3e }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`node ops/socrates.mjs panel --file <doc.md> --context <checkout>` runs each requested reviewer (default `codex,claude,antigravity`; `--reviewers` narrows it) once, serially, through the same `reviewTurn` path as a single review, writes each critique at `critiquePath(file, <reviewer>)`, and writes one record at `critiquePath(file, 'panel')`. The record names the document's SHA-256, the profile and its hash, and has a reviewer table whose first column is the reviewer, with status `ran`, `unavailable` or `failed`, the reason when not `ran`, the model, how it was run and the critique path. A reviewer whose harness cannot run (missing executable, no login or worker home, a preflight refusal) is `unavailable` with the reason and does not fail the panel; the panel exits 0 when at least one reviewer ran and 1 when none did. When `antigravity` was requested and did not run, the record's first line after its title is `**Carbon did not run:** <reason>`. Tests in a new tests/socrates-panel.test.mjs, with stub `codex`, `claude` and `agy` on a scratch PATH: 'the Socrates panel runs codex, claude and antigravity once each and writes one record', 'a reviewer whose harness is missing is recorded unavailable and the panel still exits 0', 'the panel record says at the top when Carbon was asked for and did not run'."
     check:
       command: "f=tests/socrates-panel.test.mjs; grep -q 'the Socrates panel runs codex, claude and antigravity once each and writes one record' $f && grep -q 'a reviewer whose harness is missing is recorded unavailable and the panel still exits 0' $f && grep -q 'the panel record says at the top when Carbon was asked for and did not run' $f && node --test $f"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "Passes are bounded: one pass per reviewer per panel run, and a second panel run on a file that already has a panel record refuses (exit 64, no model turn) unless `--again <reason>` is given; the new record then names the pass number, the reason and the previous record's document SHA-256. Test: 'a second panel pass on the same file needs --again with a reason' in tests/socrates-panel.test.mjs."
     check:
       command: "grep -q 'a second panel pass on the same file needs --again with a reason' tests/socrates-panel.test.mjs && node --test tests/socrates-panel.test.mjs"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: behaviour-test
     text: "`node ops/socrates.mjs panel check --file <write-up> [--require antigravity]` reads the write-up's `## Adversarial review` section beside the panel record and exits 0 only when: the section's reviewer table has one row per reviewer the record lists, each with the record's status (a reviewer the record has as `unavailable` or `failed` cannot be shown as run, nor the reverse); every challenge row reads with `parseDispositions` (lib/socrates-incorporation.mjs:50) as Accepted, Rejected or Deferred, with a non-empty reason and a Raised by column naming only reviewers that ran, or the section says `No challenges.`; a line starts `**Synthesis:**` with text after it; and with `--require antigravity`, the antigravity row ran on `gemini-4-carbon-high`. Otherwise it exits 1 naming each gap. A fixture write-up that passes `panel check --require antigravity` also passes the adversarial-review check shape of the worked example (RS-MX8EF4396HNB AC10). Tests: 'panel check refuses a challenge without a disposition and a reason', 'panel check --require antigravity refuses a write-up whose Carbon row did not run', 'a write-up panel check accepts has the worked example adversarial-review shape'."
     check:
       command: "f=tests/socrates-panel.test.mjs; grep -q 'panel check refuses a challenge without a disposition and a reason' $f && grep -q 'panel check --require antigravity refuses a write-up whose Carbon row did not run' $f && grep -q 'a write-up panel check accepts has the worked example adversarial-review shape' $f && node --test $f"
       expected_exit: 0
   - id: AC4
+    done: true
     covers: behaviour-test
     text: "A dispatched research task (`type: RS`) gets a brief section `## Adversarial review (a research task)` from ops/task_brief.mjs, telling the agent to run the panel on its write-up before opening the pull request, write the write-up's `## Adversarial review` section from the record (accept or reject each challenge with its reason, re-test a challenge that would change the verdict), and run `panel check --require antigravity`; a task of another type gets no such section, and `socrates.researchPanel: false` in the project config removes it. Tests in tests/backlog-cli.test.mjs beside the existing task_brief cases (around line 1584): 'a research task brief asks for the Socrates panel and its synthesis before the pull request' and 'socrates.researchPanel false leaves the research brief without the panel section'."
     check:
       command: "grep -q 'a research task brief asks for the Socrates panel and its synthesis before the pull request' tests/backlog-cli.test.mjs && grep -q 'socrates.researchPanel false leaves the research brief without the panel section' tests/backlog-cli.test.mjs && node --test tests/backlog-cli.test.mjs"
       expected_exit: 0
   - id: AC5
+    done: true
     covers: behaviour-test
     text: "`<backlog cli> kind <id> docs` on an open `type: RS` task also appends an adversarial-review criterion (`covers: docs-accurate`, text in the shape of RS-MX8EF4396HNB AC10, check `node \"$ORBIT_HOME/ops/socrates.mjs\" panel check --file <write-up> --require antigravity` for the minter to sharpen), unless one is present; on a task of another type, or with `socrates.researchPanel: false`, it appends none. The task still lints clean. Test: 'kind on a research task appends the adversarial-review criterion unless the project opts out' in tests/backlog-cli.test.mjs."
     check:
       command: "grep -q 'kind on a research task appends the adversarial-review criterion unless the project opts out' tests/backlog-cli.test.mjs && node --test tests/backlog-cli.test.mjs"
       expected_exit: 0
   - id: AC6
+    done: true
     covers: docs-updated
     text: "docs/SOCRATES.md has a section `## Panel` covering the command, the default reviewers, unavailable and failed reviewers, the Carbon line, the record, who writes the synthesis, `panel check`, `--again`, and the research default with its opt-out. docs/CONFIG.md has a row for `socrates.researchPanel` (default true) and plugin/lib/config.mjs accepts the key. plugin/skills/orbit-mint/SKILL.md says a research task carries the adversarial-review criterion."
     check:
       command: "grep -q '^## Panel' docs/SOCRATES.md && grep -q 'panel check' docs/SOCRATES.md && grep -q -- '--again' docs/SOCRATES.md && grep -q 'socrates.researchPanel' docs/CONFIG.md && grep -q 'researchPanel' plugin/lib/config.mjs && grep -q 'adversarial-review' plugin/skills/orbit-mint/SKILL.md"
       expected_exit: 0
   - id: AC7
+    done: true
     covers: docs-updated
     text: "changelog.d/t-mx8fhnvodrn8.md has one bullet: the next `orbit update` adds `socrates.mjs panel` and makes research tasks' briefs ask for it and `kind` add its criterion; to opt out, set `socrates.researchPanel: false` in .orbit/config.json."
     check:
@@ -85,6 +92,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a24224-a059-73f1-ba1e-73265d53bfff, usage: { input: 110243, cache_read: 2301312, output: 21022 }, context_pct: 26.6 }
 ---
 
 The operator wants research findings attacked by every frontier model, with the findings synthesised, as the norm.
@@ -178,3 +186,7 @@ reviewer's quality.
 Related: T-MX8FD4XGYYB6 (the Antigravity reviewer, a prerequisite), RS-MX8EF4396HNB, RS-MX8EGG5FYP8C and
 RS-MX8EDUS1MXK3 (research tasks carrying the review by hand), EN-MX8EHPJ8QG94 (their initiative; this task is not a
 member), T-MW30UALEB0FT (an independent one-pass review seat, separate).
+
+Agent decision (2026-12-05, yolo): keep the shared research wording in ops/socrates_research.mjs, imported by the brief and kind command. Why: importing the panel orchestrator from the backlog CLI introduces a runtime import cycle through Socrates' existing dependencies. Alternatives: duplicate the wording (rejected: the criterion and brief could drift); put it in the docs kind template (rejected: that template also applies to non-research tasks).
+
+Agent decision (2026-12-05, yolo): require changed document bytes as well as a nonempty --again reason for a repeat panel. Why: it mechanically prevents an unchanged finding from consuming another pass while leaving the author responsible for judging materiality. Alternatives: trust the reason alone (rejected: it permits repeated turns on identical input); infer semantic materiality with another model (rejected: it adds spend and another judgment loop).

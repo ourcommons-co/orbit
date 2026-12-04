@@ -2529,3 +2529,47 @@ test('a task archived one folder down archive/ is in the ledger as archived, and
   assert.equal(l.all.find((r) => r.id === open.id).archived, true);
   assert.ok(lint(p.b).some((e) => e.includes(`${open.id.toLowerCase()}.md`) && e.includes('archive/ is frozen history')), 'an open task inside an archive subfolder is still an error');
 });
+
+test('a research task brief asks for the Socrates panel and its synthesis before the pull request', t => {
+  const p = project(t);
+  const brief = type => spawnExited(process.execPath, [join(OPS, 'task_brief.mjs'), 'RS-ABCDEFGHIJKL', 'codex', p.main], {
+    env: p.env, input: JSON.stringify({ data: [{ id: 'RS-ABCDEFGHIJKL', type, title: 'Investigate' }] }), encoding: 'utf8',
+  });
+  const result = brief('RS');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /## Adversarial review \(a research task\)/);
+  assert.match(result.stdout, /Before opening the pull request/);
+  assert.match(result.stdout, /panel check --file <write-up> --require antigravity/);
+  assert.match(result.stdout, /Re-test a challenge that would change the verdict/);
+  assert.doesNotMatch(brief('EN').stdout, /## Adversarial review \(a research task\)/);
+});
+
+test('socrates.researchPanel false leaves the research brief without the panel section', t => {
+  const p = project(t);
+  writeFileSync(join(p.main, '.orbit/config.json'), JSON.stringify({ ...p.config, socrates: { researchPanel: false } }));
+  const result = spawnExited(process.execPath, [join(OPS, 'task_brief.mjs'), 'RS-ABCDEFGHIJKL', 'codex', p.main], {
+    env: p.env, input: JSON.stringify({ data: [{ id: 'RS-ABCDEFGHIJKL', type: 'RS', title: 'Investigate' }] }), encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /## Adversarial review \(a research task\)/);
+});
+
+test('kind on a research task appends the adversarial-review criterion unless the project opts out', t => {
+  const p = project(t);
+  for (const { type, enabled } of [{ type: 'RS', enabled: true }, { type: 'RS', enabled: false }, { type: 'EN', enabled: true }]) {
+    writeFileSync(join(p.main, '.orbit/config.json'), JSON.stringify({ ...p.config, socrates: { researchPanel: enabled } }));
+    const task = create(p.b, { title: 'Research criterion fixture', type });
+    assert.equal(p.cli(['kind', task.id, 'docs']).status, 0);
+    assert.equal(p.cli(['kind', task.id, 'docs']).status, 0, 'repeating kind does not duplicate the criterion');
+    const shown = JSON.parse(p.cli(['show', task.id, '--json']).stdout).data;
+    const acs = shown.acceptance_criteria.filter(a => a.check?.command.includes('panel check'));
+    assert.equal(acs.length, type === 'RS' && enabled ? 1 : 0);
+    if (acs.length) {
+      assert.equal(acs[0].covers, 'docs-accurate');
+      assert.equal(acs[0].check.command, 'node "$ORBIT_HOME/ops/socrates.mjs" panel check --file <write-up> --require antigravity');
+      assert.match(acs[0].text, /Synthesis/);
+    }
+    const result = p.cli(['lint']);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  }
+});

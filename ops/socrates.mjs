@@ -13,7 +13,7 @@
 // (CREDENTIAL_FILES): the seedling's authenticated review (socrates_mcp.mjs) hands the critique back to it.
 // A fresh Markdown temp file is renamed into place, replacing a planted output link without following it.
 import { isMain } from '../lib/is-main.mjs';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { prepareUnattended } from '../lib/router/unattended.mjs';
 import { CODEX_CONTRACT } from '../lib/router/launch.mjs';
 import { readActivation } from '../lib/router/activation.mjs';
@@ -30,6 +30,7 @@ import { IDEAS_DIR } from './brainstorm_brief.mjs';
 import { CODEX_DISABLE, DEFAULT_MODEL, brainstormProject, claudeDenyRules, codexDenyProfile, codexDisableServers, codexEffectiveServers, codexLoginFiles, codexServerDefinitions, codexServers, claudeDeny, credentialFiles, mcpServers, reviewerServers, unexpectedServers } from './brainstorm.mjs';
 
 import { loadProfile, listProfiles, validProfileName } from './socrates_profile.mjs';
+import { panelMain } from './socrates_panel.mjs';
 import { evalMain } from './socrates_eval.mjs';
 
 const DEFAULT_PRACTICES = readFileSync(new URL('../templates/socrates/default/practices.md', import.meta.url), 'utf8');
@@ -208,7 +209,7 @@ async function antigravityTurn({ context, prompt, promptFor, file, denyRead }) {
 }
 
 /** One read-only turn, without publishing a critique; eval and single-file review share this path. */
-export async function reviewTurn(reviewer, { context, project, profile, keep, servers, prompt, promptFor = null, file, outputSchema = null, denyRead = [], denyCredentials = false }) {
+export async function reviewTurn(reviewer, { context, project, profile, keep, servers, prompt, promptFor = null, file, outputSchema = null, denyRead = [], denyCredentials = false, preflightLogin = false }) {
   if (reviewer === 'antigravity') return antigravityTurn({ context, prompt, promptFor, file, denyRead });
   if (denyCredentials) {
     // Keep the operator's default and relocated logins denied even when routing changes homes.
@@ -232,6 +233,15 @@ export async function reviewTurn(reviewer, { context, project, profile, keep, se
       // Keep the router's model/effort arguments last, as in the other unattended launches.
       routed.args.unshift(...reviewerArgs(reviewer, { context, config, profile, outputSchema, denyRead }));
     }
+    if (preflightLogin) {
+      const auth = spawnSync(reviewer, reviewer === 'codex' ? ['login', 'status'] : ['auth', 'status', '--json'],
+        { cwd: context, env: routed.env, encoding: 'utf8', timeout: 10000 });
+      if (auth.status !== 0) {
+        const error = new Error(`${reviewer} login unavailable: ${(auth.stderr || auth.error?.message || 'not logged in').slice(-500)}`);
+        error.unavailable = true;
+        throw error;
+      }
+    }
     console.error(`asking ${LABEL[reviewer]} for one critique turn on ${basename(file)}…`);
     r = await run(reviewer, routed.args,
       { input: prompt, cwd: context, env: routed.env, timeoutMs: Number(process.env.OPS_REVIEW_TIMEOUT_MS) || 1_200_000 });
@@ -241,7 +251,7 @@ export async function reviewTurn(reviewer, { context, project, profile, keep, se
   }
   routed.finish({ outcome: r.code === 0 ? 'exited-successfully' : 'failed' });
   if (r.code !== 0) throw new Error(`${reviewer} exited ${r.code}: ${r.err.slice(-1500)}`);
-  return { critique: critiqueFrom(reviewer, r.out, {structured:!!outputSchema}), raw: r.out, mcp };
+  return { critique: critiqueFrom(reviewer, r.out, {structured:!!outputSchema}), raw: r.out, mcp, model: routed.decision?.choice?.model ?? profile.model ?? (reviewer === 'codex' ? 'CLI default' : project.model) };
 }
 
 /** The profile parts a reviewer's launch does not carry, named in the critique header. */
@@ -250,6 +260,40 @@ export function skippedParts(reviewer, profile, keep = []) {
   if (reviewer !== 'antigravity') return [];
   return [...(profile.skillsDir ? ['skills (the review launch loads none)'] : []),
     ...(keep.length ? [`MCP servers ${keep.join(', ')} (the review launch starts none)`] : [])];
+}
+
+/** Validate the source and output containment for both single and panel reviews. */
+export function reviewPaths(given, context, reviewer) {
+  if (!given) throw new Error('--file is required');
+  if (!existsSync(given)) { throw new Error(`no such file: ${given}`); }
+  const file = realpathSync(given);
+  const ideas = existsSync(IDEAS_DIR) ? realpathSync(IDEAS_DIR) : IDEAS_DIR;
+  const mainRoot = mainCheckout(context);
+  const main = mainRoot ? realpathSync(mainRoot) : null;
+  const idea = file.startsWith(ideas + sep);
+  if ((!idea && !(main && file.startsWith(main + sep))) || !file.endsWith('.md') || !given.endsWith('.md') || !statSync(file).isFile()) {
+    throw new Error(`the file must be Markdown under the main checkout or ideas folder (${IDEAS_DIR})`);
+  }
+  const out = critiquePath(file, reviewer, { ideas, main });
+  // Check existing parents before creating anything: .orbit or reviews may be a link outside the checkout.
+  if (!idea) {
+    for (const dir of [join(main, '.orbit'), dirname(out)]) {
+      if (existsSync(dir) && !realpathSync(dir).startsWith(main + sep)) {
+        throw new Error(`review directory resolves outside the main checkout: ${dir}`);
+      }
+    }
+  }
+  return { file, ideas, main, idea, out };
+}
+
+/** Atomic publication replaces an output link rather than following it. */
+export function publishReview(out, text) {
+  const tmp = `${out}.${process.pid}.tmp.md`;
+  try {
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(tmp, text, { flag: 'wx' });
+    renameSync(tmp, out);
+  } finally { rmSync(tmp, { force: true }); }
 }
 
 export async function main(argv) {
@@ -272,6 +316,7 @@ export async function main(argv) {
     if (root && existsSync(join(root, '.orbit', 'config.json'))) { console.error(`socrates: ${e.message}`); return 64; }
   }
   if (argv[0] === 'eval') return evalMain(argv.slice(1), {context,project,socrates,reviewPrompt,reviewSetup,reviewTurn});
+  if (argv[0] === 'panel' && argv[1] === 'check') return panelMain(argv.slice(1), { context, project, socrates });
   try {
     const options = {main:mainCheckout(context) ?? context,config:socrates};
     if (argv[0] === 'profiles') {
@@ -281,6 +326,7 @@ export async function main(argv) {
     }
     profile = loadProfile({...options,...(opt('--profile') ? {name:opt('--profile')} : {})});
   } catch (e) { console.error(`socrates: ${e.message}`); return 64; }
+  if (argv[0] === 'panel') return panelMain(argv.slice(1), { context, project, socrates, profile });
   reviewer ??= profile.provider;
   let setup;
   try { setup = reviewSetup(reviewer, {profile,project}); }
@@ -289,51 +335,36 @@ export async function main(argv) {
     console.error('usage: socrates.mjs --reviewer codex|claude|antigravity --file <document.md> [--context <dir>] [--profile <name>] [--deny-credentials] (or: profiles [--json])');
     return 64;
   }
-  if (!existsSync(given)) { console.error(`socrates: no such file: ${given}`); return 64; }
-  const file = realpathSync(given);
-  const ideas = existsSync(IDEAS_DIR) ? realpathSync(IDEAS_DIR) : IDEAS_DIR;
-  const mainRoot = mainCheckout(context);
-  const main = mainRoot ? realpathSync(mainRoot) : null;
-  const idea = file.startsWith(ideas + sep);
-  if ((!idea && !(main && file.startsWith(main + sep))) || !file.endsWith('.md') || !given.endsWith('.md') || !statSync(file).isFile()) {
-    console.error(`socrates: the file must be Markdown under the main checkout or ideas folder (${IDEAS_DIR})`);
-    return 64;
-  }
-  const out = critiquePath(file, reviewer, { ideas, main });
-  // Check existing parents before creating anything: .orbit or reviews may be a link outside the checkout.
-  if (!idea) {
-    for (const dir of [join(main, '.orbit'), dirname(out)]) {
-      if (existsSync(dir) && !realpathSync(dir).startsWith(main + sep)) {
-        console.error(`socrates: review directory resolves outside the main checkout: ${dir}`);
-        return 64;
-      }
-    }
-  }
+  let paths;
+  try { paths = reviewPaths(given, context, reviewer); }
+  catch (e) { console.error(`socrates: ${e.message}`); return 64; }
+  try {
+    const result = await reviewDocument(reviewer, { context, project, profile, socrates, setup, paths, denyCredentials: argv.includes('--deny-credentials') });
+    console.log(result.out);
+    return 0;
+  } catch (e) { console.error(`socrates: ${e.message}`); return 1; }
+}
+
+export async function reviewDocument(reviewer, { context, project, profile, socrates, setup, paths, denyCredentials = false, preflightLogin = false }) {
+  const { file, idea, out } = paths;
   const t0 = Date.now();
   const promptFor = at => reviewPrompt({ note: readFileSync(file, 'utf8'), file, context: at, name: project.name, description: project.description, backlogDir: project.backlog?.dir ?? '', idea: idea && basename(file) !== 'PROGRAM.md', profile, reviewer });
-  let critique, seat = null;
-  try {
-    // An antigravity review names its scratch copy as the repository, so its prompt is built once that copy exists.
-    ({ critique, seat = null } = await reviewTurn(reviewer, { context, project, profile, ...setup, prompt: promptFor(context), promptFor: reviewer === 'antigravity' ? promptFor : null, file, denyCredentials: argv.includes('--deny-credentials') }));
-    if (loadProfile({main:mainCheckout(context) ?? context,config:socrates,name:profile.name}).hash !== profile.hash) throw new Error('profile changed during review; retry with a fixed profile');
-  } catch (e) { console.error(`socrates: ${e.message}`); return 1; }
+  let critique, seat = null, model;
+  // An antigravity review names its scratch copy as the repository, so its prompt is built once that copy exists.
+  ({ critique, seat = null, model } = await reviewTurn(reviewer, { context, project, profile, ...setup, prompt: promptFor(context), promptFor: reviewer === 'antigravity' ? promptFor : null, file, denyCredentials, preflightLogin }));
+  if (loadProfile({main:mainCheckout(context) ?? context,config:socrates,name:profile.name}).hash !== profile.hash) throw new Error('profile changed during review; retry with a fixed profile');
   const min = ((Date.now() - t0) / 60000).toFixed(1);
-  const tmp = `${out}.${process.pid}.tmp.md`;
   try {
-    mkdirSync(dirname(out), { recursive: true });
-    writeFileSync(tmp, `# Socrates (${reviewer}) on ${basename(file)}\n\n` +
+    publishReview(out, `# Socrates (${reviewer}) on ${basename(file)}\n\n` +
       `Profile: ${profile.name}. SHA-256: ${profile.hash}. Skipped parts: ${skippedParts(reviewer, profile, setup.keep).join('; ') || 'none'}.\n\n` +
       (seat ? `Antigravity: ${seat.model}, profile ${seat.profile}, agy ${seat.version}, permission mode ${seat.permission_mode}, inside ${REVIEW_MODE.wall} over a scratch copy of the checkout, since removed.\n\n` +
         `Denied actions: ${seat.denied.length ? seat.denied.join('; ') : 'none'}.\n\n` : '') +
-      `One critique turn, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, ${min} min, read-only in ${context}.\n\n${critique}\n`, { flag: 'wx' });
-    renameSync(tmp, out);   // replaces whatever sits at out, a link included, without following it
+      `One critique turn, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, ${min} min, read-only in ${context}.\n\n${critique}\n`);
   } catch (e) {
-    rmSync(tmp, { force: true });
     console.error(`socrates: could not write ${out}: ${e.message}`);
-    return 1;
+    throw e;
   }
-  console.log(out);
-  return 0;
+  return { out, model: seat?.model ?? model, how: seat ? `${REVIEW_MODE.wall}, scratch checkout, high effort` : `${reviewer} ${reviewer === 'codex' ? 'exec' : '-p'}, read-only, one turn${denyCredentials ? ', --deny-credentials' : ''}` };
 }
 
 if (isMain(import.meta.url)) {
