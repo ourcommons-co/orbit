@@ -1,0 +1,1 @@
+- `orbit pm status` now lists open GitHub issues, Project Pulse shows their count, and PM guidance covers intake into scoped backlog tasks with `Closes #<n>`. Use `orbit pm status --offline` for a local-only snapshot without GitHub queries.

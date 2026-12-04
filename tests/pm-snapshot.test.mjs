@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -381,4 +381,69 @@ test('pm status raises no update advisory when the installed copy is current or 
   const uninstalled = join(base, 'bare-home');
   mkdirSync(uninstalled, { recursive: true });
   assert.equal((await collectPmSnapshot(main, { env, now, home: uninstalled, offline: true, skipStatus: true })).orbitUpdate, null, 'no installed copy');
+});
+
+test('GitHub issue intake reports untracked issues, excludes open task and PR links, and retains closed-task issues', async (t) => {
+  const { adoptFixture, withoutOrbitEnv } = await import('./helpers/ops-fixture.mjs');
+  const { base, main } = makeRepoFixture(t);
+  adoptFixture(main, { adapter: false, chain: false, extra: { backlog: { dir: 'backlog', cli: 'scripts/backlog.sh' } } });
+  const issues = [12, 13, 14, 15, 16, 17].map(number => ({ number, title: `Issue ${number}`, labels: [], createdAt: '2026-12-01T00:00:00Z', url: `https://github.com/example/app/issues/${number}` }));
+  const task = join(main, 'backlog', 'nf-ccc111222333.md');
+  writeFileSync(task, readFileSync(task, 'utf8') + '\nCloses #12\nReferences #160\nhttps://github.com/other/app/issues/16\nhttps://github.com/example/app/issues/160\n');
+  const closed = join(main, 'backlog', 'nf-bbb111222333.md');
+  writeFileSync(closed, readFileSync(closed, 'utf8') + '\nCloses #14\n');
+  const bin = join(base, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'gh'), `#!${process.execPath}
+const args = process.argv.slice(2);
+if (args[0] === 'issue') console.log(${JSON.stringify(JSON.stringify(issues))});
+else if (args.includes('title,body,closingIssuesReferences')) console.log(${JSON.stringify(JSON.stringify([{ body: 'Tracks [#17]', closingIssuesReferences: [{ url: issues[1].url }] }]))});
+else console.log('[]');
+`, { mode: 0o755 });
+  const env = { ...withoutOrbitEnv(), HOME: base, PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`, ORBIT_STATE_DIR: join(base, 'state'), OPS_PROCS: '' };
+  const snap = await collectPmSnapshot(main, { main, env, home: base, skipWorktrees: true });
+  assert.deepEqual(snap.issues, issues);
+  assert.deepEqual(snap.needsYou.filter(n => n.kind === 'github-issues'), [{ urgency: 'low', kind: 'github-issues', text: '3 open GitHub issue(s) need intake: #14, #15, #16' }]);
+  assert.match(renderProjectPulse(snap), /GitHub issues: 6 open/);
+  assert.match(renderPmStatus(snap), /#15 Issue 15/);
+  const cli = spawnExited(process.execPath, [join(import.meta.dirname, '../ops/pm.mjs'), 'status', '--json'], { cwd: main, env, encoding: 'utf8', timeout: 30000 });
+  assert.equal(cli.status, 0, cli.stderr);
+  const printed = JSON.parse(cli.stdout);
+  assert.deepEqual(printed.issues, issues);
+  assert.match(printed.needsYou.find(n => n.kind === 'github-issues').text, /#14, #15, #16/);
+});
+
+test('GitHub issues skip offline and local-only reads, and report failed or malformed gh responses', async (t) => {
+  const { base, main, env } = makeRepoFixture(t);
+  const options = { main, env: { ...env, HOME: base }, home: base, skipWorktrees: true };
+  for (const mode of [{ offline: true }, { skipStatus: true }]) {
+    const snap = await collectPmSnapshot(main, { ...options, ...mode, gh: () => { throw new Error('unexpected network'); } });
+    assert.match(snap.issues.unavailable, /offline/);
+    assert.equal(snap.needsYou.some(n => n.kind === 'github-issues'), false);
+    assert.doesNotMatch(renderProjectPulse(snap), /GitHub issues:/);
+  }
+  // Stub only the GitHub process boundary; the collector and renderers remain real.
+  for (const response of [
+    { status: 1, stderr: 'issues are disabled' },
+    { status: null, error: new Error('spawnSync gh ETIMEDOUT') },
+    { status: 0, stdout: 'not json' },
+    { status: 0, stdout: '{}' },
+    { status: 0, stdout: '[{"title":"missing number"}]' },
+  ]) {
+    const snap = await collectPmSnapshot(main, { ...options, gh: (_cmd, _args, opts) => {
+      assert.equal(opts.timeout, 8000);
+      return response;
+    } });
+    assert.equal(typeof snap.issues.unavailable, 'string');
+    assert.match(renderPmStatus(snap), /Open GitHub issues:\n  unavailable/);
+    assert.equal(snap.needsYou.some(n => n.kind === 'github-issues'), false);
+  }
+  const empty = await collectPmSnapshot(main, { ...options, gh: () => ({ status: 0, stdout: '[]' }) });
+  assert.deepEqual(empty.issues, []);
+  assert.doesNotMatch(renderProjectPulse(empty), /GitHub issues:/);
+  const issue = { number: 9, title: 'Needs review', url: 'https://github.com/example/app/issues/9' };
+  const partial = await collectPmSnapshot(main, { ...options, gh: (_cmd, args) => args[0] === 'issue'
+    ? { status: 0, stdout: JSON.stringify([issue]) } : { status: 1, stderr: 'PR query failed' } });
+  assert.deepEqual(partial.issues, [issue]);
+  assert.match(partial.needsYou.find(n => n.kind === 'github-issues').text, /PR issue links unavailable; verify before minting/);
 });
