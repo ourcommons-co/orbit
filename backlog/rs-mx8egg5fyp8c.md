@@ -2,7 +2,7 @@
 id: RS-MX8EGG5FYP8C
 title: "Qualify a bounded Codex worker with the network on: can it commit, push and open a pull request under workspace-write"
 type: RS
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -62,6 +62,7 @@ acceptance_criteria:
       command: "f=docs/research/bounded-codex-worker.md; sed -n '/^## Workspace limit/,/^## /p' $f | grep -q 'proposed' && test -n \"$(sed -n '/^## Follow-on tasks/,/^## /p' $f | sed 1d | grep -v '^## ' | tr -d '[:space:]')\""
       expected_exit: 0
   - id: AC8
+    done: true
     covers: docs-accurate
     text: "The branch adds docs/research/bounded-codex-worker.md and changes only research docs and backlog files: no launch code, hook, test or setting. Nothing in the branch has the shape of an OpenAI API key (`sk-` followed by 20 or more letters, digits, `-` or `_`)."
     check:
@@ -99,6 +100,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 8.257207, session: b5defb9e-e1a2-47a1-ba57-baaecb8c758f, usage: { input: 242, cache_creation: 258715, cache_read: 18308996, output: 126236 }, context_pct: 27.3 }
 ---
 
 The sibling of RS-MX8EF4396HNB (the bounded Claude worker), for Codex: can a Codex worker held to its worktree, with the
