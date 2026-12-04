@@ -1,0 +1,1 @@
+- On the next `orbit update`, PM status accepts custom backlog JSON array envelopes and reconciles ended drains with closed or archived initiatives using optional `list --all` and `show` reads. Existing bare-array CLIs remain supported; no configuration change or opt-out is needed.

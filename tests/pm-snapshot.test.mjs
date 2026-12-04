@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
@@ -127,6 +127,95 @@ test('pm-snapshot rolls up initiatives, ranked dispatch candidates, tip drift, a
   assert.match(pulse, /Since last PM/);
   assert.match(pulse, /Keep checkout v2 behind a feature flag/);
   assert.match(pulse, /Pricing rethink \[exploring\]/);
+});
+
+function customBacklogFixture(t, responses) {
+  const fixture = makeRepoFixture(t);
+  const configFile = join(fixture.main, '.orbit', 'config.json');
+  const config = JSON.parse(readFileSync(configFile, 'utf8'));
+  config.backlog.cli = 'scripts/custom.mjs';
+  writeFileSync(configFile, JSON.stringify(config));
+  writeFileSync(join(fixture.main, 'scripts/custom.mjs'), `
+    const responses = ${JSON.stringify(responses)};
+    const key = process.argv.slice(2).join(' ');
+    if (!(key in responses)) { console.error('unsupported: ' + key); process.exit(1); }
+    console.log(JSON.stringify(responses[key]));
+  `);
+  return fixture;
+}
+
+function endedCustomDrain(env, initiative) {
+  const dir = join(env.ORBIT_STATE_DIR, 'drain', initiative.toLowerCase());
+  mkdirSync(dir, { recursive: true });
+  const ended = '2026-11-29T01:00:00Z';
+  writeFileSync(join(dir, 'drain.json'), JSON.stringify({ initiative, ended }));
+  writeFileSync(join(dir, 'report.json'), JSON.stringify({ ended, complete: false,
+    counts: { landed: 0, failed: 0, blocked: 0, pending: 1 },
+    landed: [], failed: [], blocked: [], pending: [{ id: 'NF-MISSING' }] }));
+}
+
+test('#108: unwraps { ok, data } across list, blockers, and unblockers', async (t) => {
+  const rows = [
+    { id: 'EN-CUSTOM', title: 'Custom initiative', status: 'IN_PROGRESS', depends_on: ['NF-CUSTOM'] },
+    { id: 'NF-CUSTOM', title: 'Ready work', status: 'TODO', owner: 'agent' },
+  ];
+  const { main, env } = customBacklogFixture(t, {
+    'list --json': { ok: true, data: rows },
+    'blockers --json': { ok: true, data: [{ id: 'NF-BLOCKED' }] },
+    'unblockers --json': { ok: true, data: [{ id: 'NF-CUSTOM', direct: ['NF-BLOCKED'] }] },
+  });
+  const snap = await collectPmSnapshot(main, { env, offline: true, skipStatus: true, skipWorktrees: true });
+  assert.equal(snap.backlog.unavailable, undefined);
+  assert.equal(snap.backlog.open, 2);
+  assert.equal(snap.initiatives[0].id, 'EN-CUSTOM');
+  assert.equal(snap.nextDispatch[0].id, 'NF-CUSTOM');
+  assert.equal(snap.backlog.topUnblockers[0].count, 1);
+});
+
+test('#108: malformed array payloads are safe and explicit CLI failures are reported', async (t) => {
+  for (const payload of [{ ok: true, data: {} }, null, { ok: false, error: 'backlog denied' }]) {
+    const { main, env } = customBacklogFixture(t, {
+      'list --json': payload, 'blockers --json': payload, 'unblockers --json': payload,
+    });
+    const snap = await collectPmSnapshot(main, { env, offline: true, skipStatus: true, skipWorktrees: true });
+    if (payload?.ok === false) assert.match(snap.backlog.unavailable, /backlog denied/);
+    else assert.equal(snap.backlog.open, 0);
+  }
+});
+
+test('#109: custom closed and archived initiatives settle ended drains via list --all or show fallback', async (t) => {
+  for (const mode of ['all', 'show', 'ignored-all']) {
+    for (const closed of [{ status: 'DONE' }, { status: 'WONTFIX' }, { status: 'TODO', archived: true }]) {
+      const open = [{ id: 'EN-OPEN', status: 'IN_PROGRESS' }];
+      const row = { id: 'EN-CLOSED', ...closed };
+      const responses = { 'list --json': open };
+      if (mode === 'all') responses['list --all --json'] = { ok: true, data: [...open, row] };
+      else {
+        if (mode === 'ignored-all') responses['list --all --json'] = open;
+        responses['show EN-CLOSED --json'] = { ok: true, data: row };
+      }
+      const { main, env } = customBacklogFixture(t, responses);
+      endedCustomDrain(env, 'EN-CLOSED');
+      endedCustomDrain(env, 'EN-OPEN');
+      endedCustomDrain(env, 'EN-UNKNOWN');
+      const snap = await collectPmSnapshot(main, { env, offline: true, skipStatus: true, skipWorktrees: true });
+      assert.equal(snap.backlog.open, 1);
+      assert.deepEqual(snap.drains.map(d => d.initiative).sort(), ['EN-OPEN', 'EN-UNKNOWN'], `${mode}: ${JSON.stringify(closed)}`);
+    }
+  }
+});
+
+test('#109: built-in DONE, WONTFIX, and archived initiatives settle ended drains', async (t) => {
+  const { main, env } = makeRepoFixture(t);
+  mkdirSync(join(main, 'backlog', 'archive'), { recursive: true });
+  for (const [id, status, archived] of [['EN-DONE', 'DONE', false], ['EN-WONTFIX', 'WONTFIX', false], ['EN-ARCHIVED', 'TODO', true]]) {
+    writeFileSync(join(main, 'backlog', ...(archived ? ['archive'] : []), `${id.toLowerCase()}.md`),
+      `---\nid: ${id}\ntitle: Closed initiative\ntype: EN\nstatus: ${status}\n---\n`);
+    endedCustomDrain(env, id);
+  }
+  endedCustomDrain(env, 'EN-AAA111222333');
+  const snap = await collectPmSnapshot(main, { env, offline: true, skipStatus: true, skipWorktrees: true });
+  assert.deepEqual(snap.drains.map(d => d.initiative), ['EN-AAA111222333']);
 });
 
 test('pm-notebook caps DECISIONS.md and archives overflow cleanly without writing on read', (t) => {
