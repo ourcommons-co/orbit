@@ -131,7 +131,7 @@ function childStep(f, op, key, input = {}) {
 }
 // A shell prologue that, the first time `condition` holds, marks the gate reached and waits for its release file.
 const holdOnce = (gate, condition) => `if ${condition} && mkdir "${gate}/reached" 2>/dev/null; then
-  ticks=0; while [ ! -e "${gate}/release" ] && [ "$ticks" -lt 600 ]; do sleep 0.05; ticks=$((ticks+1)); done
+  ticks=0; deadline=600; while [ ! -e "${gate}/release" ] && [ "$ticks" -lt "$deadline" ]; do sleep 0.05; ticks=$((ticks+1)); done
 fi
 `;
 function holdChildStep(f, stage, gate) {

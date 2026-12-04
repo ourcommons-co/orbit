@@ -1,7 +1,7 @@
 ---
 id: T-MX8GCW9VAANI
 title: Keep slow child launch and completion work outside the parent lock
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -38,6 +38,7 @@ spec:
   capabilities: { required: [node-tests], tier_hint: frontier }
   consequence: high
   complexity: ordinary
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 3.078111, session: 25ddd9e8-ce8c-41a1-94bd-5bb717131760, usage: { input: 108, cache_creation: 137575, cache_read: 5942294, output: 39431 }, context_pct: 15.2 }
 ---
 
 Found while fixing BF-MX4E94DI6T9O. Every parent-record transaction in lib/router/children.mjs goes through
@@ -88,17 +89,9 @@ The launch's `git branch` and `launchContext` git calls moved out too; `beginAtt
 `completeAttempt` and `settlePaid` stay in the commit step, as before, so the parent record and the attempt store
 move together.
 
-Agent decision (2026-12-04, yolo): the in-progress mark is a `step_claim` on the child record. Why: the child already
-owns the parent slot while `reserved`/`launching`/`running`, so only duplicate steps on the same child need excluding.
-Alternatives: a parent-slot claim in `p.claims` as BF-MX4E94DI6T9O uses (rejected: it counts against the slot and
-would double-count the child that already owns it); moving the child to `launching` before the slow checks (rejected:
-a failed check would leave a launch-uncertain child that no native call ever started).
+Agent decision (2026-12-04, yolo): the in-progress mark is a `step_claim` on the child record. Why: the child already owns the parent slot while `reserved`/`launching`/`running`, so only duplicate steps on the same child need excluding. Alternatives: a parent-slot claim in `p.claims` as BF-MX4E94DI6T9O uses (rejected: it counts against the slot and would double-count the child that already owns it); moving the child to `launching` before the slow checks (rejected: a failed check would leave a launch-uncertain child that no native call ever started).
 
-Agent decision (2026-12-04, yolo): `completeAttempt` stays in the completion's commit step. Why: it is a short
-attempts-store write with no git, and keeping it there means a completion refused at commit leaves the attempt and the
-child record consistent for a retry. Alternatives: run it outside with `stageReceipt` (rejected: a refused commit
-would leave a stopped attempt under a still-running child); after the commit (rejected: a crash between would leave an
-accepted child with a live attempt that blocks recovery).
+Agent decision (2026-12-04, yolo): `completeAttempt` stays in the completion's commit step. Why: it is a short attempts-store write with no git, and keeping it there means a completion refused at commit leaves the attempt and the child record consistent for a retry. Alternatives: run it outside with `stageReceipt` (rejected: a refused commit would leave a stopped attempt under a still-running child); after the commit (rejected: a crash between would leave an accepted child with a live attempt that blocks recovery).
 
 Siblings checked: lib/router/managed-child.mjs holds its per-launch `events.lock` across `finishChild`, which the
 supervisor tolerates (`retries: 0`, retried next poll); it is per-launch serialization, not the parent lock. No other
