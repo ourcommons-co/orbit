@@ -1,0 +1,1 @@
+- The next `orbit update` adds `socrates.mjs panel` for serial frontier reviews and synthesis checks, makes research tasks’ briefs ask for it, and makes `kind docs` add their adversarial-review criterion. To opt out of the research defaults, set `socrates.researchPanel: false` in `.orbit/config.json`.

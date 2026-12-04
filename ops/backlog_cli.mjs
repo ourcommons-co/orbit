@@ -106,6 +106,7 @@
 //                                                    verdict insufficient, pass or fail (docs/research/routing-evidence.md)
 //   backlog_cli.mjs lint [--json] [--run-checks [<id>]] [--strict]
 //                                                    well formed; opt-in check strength warnings (strict: exit 1)
+import { RESEARCH_PANEL_TEXT, RESEARCH_PANEL_CHECK } from './socrates_research.mjs';
 import { reason } from '../lib/child-reason.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -893,6 +894,12 @@ export function setKind(b, id, kind, { specBlock = specBlockOf(b) } = {}) {
     const added = TEMPLATES[kind].required
       .filter(({ tag }) => !acs.some((a) => coversOf(a).includes(tag) && checked(a)))
       .map(({ tag, text, check_hint }) => ({ id: `AC${++n}`, covers: tag, text, check: { command: check_hint, expected_exit: 0 } }));
+
+    let researchPanel = true;
+    try { researchPanel = loadProject(b.root, { fromMain: false, warn: () => {} }).socrates.researchPanel; } catch { /* unadopted: default */ }
+    if (kind === 'docs' && t.fm.type === 'RS' && researchPanel !== false && !acs.some(a => /panel check|adversarial.review/i.test(`${a.text} ${a.check?.command}`))) {
+      added.push({ id: `AC${++n}`, covers: 'docs-accurate', text: RESEARCH_PANEL_TEXT, check: { command: RESEARCH_PANEL_CHECK, expected_exit: 0 } });
+    }
 
     const text = readFileSync(t.path, 'utf8');
     const m = FRONT.exec(text); // safety-allow: regular-expression match, no child process

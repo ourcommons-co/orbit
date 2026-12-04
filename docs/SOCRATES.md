@@ -399,3 +399,70 @@ The flag verifies a registration; it never regenerates a digest to accept change
 external corpus snapshots fixed separately, as the aggregate identifies eval inputs only. Without `--freeze`,
 no registered aggregate is checked. As with any boundary check, a change restored between checks is not detected;
 use immutable files and reviewer read isolation for a registered study.
+
+## Panel
+
+Run all frontier reviewers serially, one critique turn each:
+
+```sh
+node "$ORBIT_HOME/ops/socrates.mjs" panel --file findings.md --context "$PWD"
+```
+
+The default reviewers are `codex,claude,antigravity`. Narrow them with
+`--reviewers codex,claude`; `--profile <name>` and `--deny-credentials` work as in a
+single review. Each reviewer uses the single-review setup, turn and critique writer.
+Antigravity selects a ready Carbon worker home from the Router activation and runs
+`gemini-4-carbon-high` inside its macOS review wall.
+
+Before a turn, Orbit checks the executable and login (Codex and Claude), or the
+adapter preflight and dedicated Carbon worker home (Antigravity). A missing harness,
+login or preflight prerequisite is `unavailable`, with its reason; a failed turn is
+`failed`. Other reviewers continue. The command exits 0 if any reviewer ran, 1 if none
+did, and 64 for invalid input or an unauthorised repeat pass. If Carbon was requested
+and did not run, the first line after the record title is
+`**Carbon did not run:** <reason>`.
+
+Each critique goes to `critiquePath(file, reviewer)` as for a single review. One
+Markdown record at `critiquePath(file, 'panel')` names the document SHA-256, profile
+and profile hash, pass number, and each reviewer's status, model, launch method and
+critique path. For checkout files these live under `.orbit/reviews/`; idea records
+stay beside the note. The record includes a ready-to-paste `## Adversarial review`
+skeleton, with reviewer rows filled in.
+
+The calling author writes the synthesis. Paste the skeleton into the write-up and
+fill the challenge table, one challenge per row:
+
+```markdown
+| ID | Disposition | Targets | Reason | Raised by | Disagreement | Challenge |
+| --- | --- | --- | --- | --- | --- | --- |
+| F1 | Accepted | findings.md | Re-tested and corrected | codex, antigravity | Claude accepted the original claim | Missing boundary evidence |
+
+**Synthesis:** The boundary test changed the finding and narrowed the verdict.
+```
+
+Use `Accepted`, `Rejected` or `Deferred`, a reason, and reviewer names separated by
+commas or spaces in Raised by. Record where reviewers disagree. If there were no
+challenges, write `No challenges.` instead of challenge rows. Re-test any challenge
+that would change the verdict. The first three columns use the existing
+`parseDispositions` format, so incorporation readers can read them too.
+
+```sh
+node "$ORBIT_HOME/ops/socrates.mjs" panel check --file findings.md --context "$PWD" --require antigravity
+```
+
+The check reads the panel record and the write-up's section. It requires matching
+reviewer statuses and models, valid challenge dispositions and reasons, only reviewers
+that ran as raisers, and text after `**Synthesis:**`. `--require antigravity` requires
+Carbon to have run on `gemini-4-carbon-high`. This checks completeness mechanically;
+the pull request reviews the substance of the synthesis.
+
+A repeat panel refuses before any model turn unless given `--again "what changed"`.
+Use it only after a material rewrite. Unchanged document bytes refuse even with a
+reason. A new record replaces the previous one and records the incremented pass
+number, reason and previous document hash; each reviewer still gets only one turn.
+
+Research tasks (`type: RS`) get the panel step in their dispatch brief, and setting
+`kind docs` appends an adversarial-review criterion with `panel check --require
+antigravity` for the minter to sharpen to the write-up's path. Existing tasks are not
+retrofitted. Set `socrates.researchPanel: false` in `.orbit/config.json` to disable
+both defaults. Other task types keep their existing briefs and kind criteria.

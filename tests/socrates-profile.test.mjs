@@ -138,8 +138,10 @@ test('project config validates and resolves Socrates settings', () => {
   const base = {orbit:1,name:'fixture',branches:{base:'main',protected:['main']}};
   assert.deepEqual(validate({...base,socrates:{profilesDir:'~/private',defaultProfile:'careful'}}),[]);
   assert.deepEqual(resolveConfig({...base,socrates:{profilesDir:'~/private',defaultProfile:'careful'}},'/repo','/h').socrates,
-    {profilesDir:'/h/private',defaultProfile:'careful'});
-  for (const socrates of [null, [], {profilesDir:5}, {defaultProfile:'../x'}, {unknown:true}]) assert.ok(validate({...base,socrates}).some(e=>e.startsWith('socrates')));
+    {profilesDir:'/h/private',defaultProfile:'careful',researchPanel:true});
+  assert.deepEqual(validate({...base,socrates:{researchPanel:false}}), []);
+  assert.equal(resolveConfig({...base,socrates:{researchPanel:false}},'/repo','/h').socrates.researchPanel, false);
+  for (const socrates of [null, [], {profilesDir:5}, {defaultProfile:'../x'}, {unknown:true}, {researchPanel:'false'}]) assert.ok(validate({...base,socrates}).some(e=>e.startsWith('socrates')));
 });
 
 test('unknown servers and incomplete profile flags refuse without a model turn', t => {

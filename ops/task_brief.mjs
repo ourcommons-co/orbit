@@ -9,6 +9,7 @@
 //       `orbit dispatch --headless` started it, with no operator at a terminal to answer
 //
 // ORBIT_BASE and ORBIT_PROJECT (the shell layer exports them) name the base branch and the project.
+import { RESEARCH_PANEL_TEXT } from './socrates_research.mjs';
 import { readFileSync } from 'node:fs';
 import { stringify as stringifyYaml } from 'yaml';
 import { TASK_ID } from './backlog_cli.mjs';
@@ -68,8 +69,8 @@ if (mode === 'codex' && Object.hasOwn(TEMPLATES, task.kind ?? '')) where += ' Re
 
 // A UI-scoped task (an explicit `ui` tag, or one of the project's uiDesign.tags): the UI tools, the handoff record
 // and the evidence record for this provider (docs/UI-DESIGN.md). Rendering a brief probes no tool and asks no login.
-let uiDesign;
-try { uiDesign = optionalProject(repo || process.cwd())?.uiDesign; } catch { /* not adopted, or unreadable: the defaults */ }
+let uiDesign, researchPanel = true;
+try { const config = optionalProject(repo || process.cwd()); uiDesign = config?.uiDesign; researchPanel = config?.socrates?.researchPanel !== false; } catch { /* not adopted, or unreadable: the defaults */ }
 const scope = uiScope({ task, config: uiDesign });
 const uiSection = scope.ui ? uiDesignBrief({ flow: 'task', provider: claude ? 'claude' : 'codex', task, handoffs: uiDesign?.handoffs, by: scope.by }) : '';
 // A headless session (orbit dispatch --headless) has nobody to ask, and a session told to wait for a person waits for
@@ -110,6 +111,7 @@ console.log([
   // A row whose kind has a template (templates.mjs) gets the tests that prove that kind; a row with none, as before.
   ...(Object.hasOwn(TEMPLATES, task.kind ?? '') ? [`## Tests that prove it (a ${task.kind})\nWrite the tests this kind needs, from its template (${templatePath(task.kind)}):\n\n${section(task.kind, 'Tests that prove it')}\n\n` +
     'Do not edit the kind templates (templates/kinds/) unless this task is about them.'] : []),
+  ...(task.type === 'RS' && researchPanel ? [`## Adversarial review (a research task)\n${RESEARCH_PANEL_TEXT}`] : []),
   ...(uiSection ? [uiSection] : []),
   `## Where to work\n${where}`,
   'When the agent finishes, leave its worktree in place: Orbit removes it once landed and no session holds it.',
