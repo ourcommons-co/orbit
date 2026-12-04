@@ -3,8 +3,8 @@ id: BF-MX4OLBGRV02K
 title: Choose a Mirror plan default model from its explicit hosted provider
 type: BF
 status: TODO
-owner: operator
-stream: needs_operator
+owner: agent
+stream: implement
 kind: bugfix
 points: 2
 depends_on: []
@@ -49,7 +49,7 @@ spec:
       - chain/harnesses.mjs
       - tests/mirror-workers.test.mjs
       - tests/harnesses.test.mjs
-      - changelog.d/BF-MX4OLBGRV02K.md
+      - changelog.d/bf-mx4olbgrv02k.md
   capabilities:
     required:
       - node-tests
@@ -57,7 +57,6 @@ spec:
   consequence: low
   complexity: ordinary
 actuals: { model: gpt-6.1-sol, harness: codex, session: 01a231a5-7b4b-7800-9de8-96acdc900997, usage: { input: 68240, cache_read: 2717184, output: 7368 }, context_pct: 18.7 }
-route: { class: ops, detail: "Local verification blocked: host load average exceeded 330; backlog observer fixture-read deadlines failed in affected run and focused rerun, mint symlink fixtures also failed. Affected run stopped to release load. AC1 passes (27 Mirror tests), registry passes (16). Reverify affected tests on a usable host and final-head ci-ok before merging." }
 ---
 
 Found during T-MW2B00DOWRNF by reading the frozen D5 packet 98672241, its review and verifier, against the merged contract for EN-MVUIVYPUX0R3. See docs/research/router-d5-results.md for the merge SHA and verdict.
