@@ -21,6 +21,7 @@ import {
   upgradeTools,
   validateToolsManifest,
 } from '../lib/tools.mjs';
+import { AGY_CHECKED } from '../lib/antigravity-adapter.mjs';
 import { toolsState } from '../ops/systems_state.mjs';
 import { toolsLine } from '../lib/status.mjs';
 
@@ -271,7 +272,7 @@ test('provenance-matched upgrade: brew-cask never triggers npm, blocked versions
 
   const agyVerFile = join(tmpdir(), `agy-ver-${process.pid}-${Date.now()}`);
   t.after(() => rmSync(agyVerFile, { force: true }));
-  writeFileSync(agyVerFile, '1.5.24\n');
+  writeFileSync(agyVerFile, '1.0.0\n'); // not AGY_CHECKED.version: an unchecked agy still updates
 
   const sb = makeSandbox(t, {
     manifest,
@@ -334,6 +335,84 @@ console.log('agy --output-format stream-json');
   // Verify non-Orbit postgresql was NOT upgraded, but reported as a note.
   assert.ok(!calls.some((c) => c.cmd === 'brew' && c.args.includes('postgresql')));
   assert.ok(res.steps.some((s) => s.status === 'note' && s.detail.includes('1 non-Orbit Homebrew formula(e) outdated (postgresql)')));
+});
+
+function agySandbox(t, version) {
+  const verFile = join(tmpdir(), `agy-held-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const callFile = `${verFile}.calls`;
+  t.after(() => { rmSync(verFile, { force: true }); rmSync(callFile, { force: true }); });
+  writeFileSync(verFile, `${version}\n`);
+  writeFileSync(callFile, '');
+  const sb = makeSandbox(t, {
+    manifest: {
+      version: 1,
+      updatedAt: '2026-12-05',
+      tools: [{
+        id: 'agy',
+        tier: 'harness',
+        command: 'agy',
+        optional: true,
+        sources: [{ kind: 'self-update', command: 'agy', args: ['update'] }],
+        upstream: { kind: 'local-only' },
+        latest: null,
+        blocked: [],
+        versionArgs: ['--version'],
+        smokeFlags: ['--output-format'],
+      }],
+    },
+    bins: {
+      agy: `#!${process.execPath}
+const fs = require('fs');
+const a = process.argv[2];
+fs.appendFileSync(${JSON.stringify(callFile)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+if (a === 'update') { fs.writeFileSync(${JSON.stringify(verFile)}, '9.9.9\\n'); process.exit(0); }
+if (a === '--version') { console.log(fs.readFileSync(${JSON.stringify(verFile)}, 'utf8').trim()); process.exit(0); }
+console.log('agy --output-format stream-json');
+`,
+    },
+  });
+  const updates = () => readFileSync(callFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
+    .filter((args) => args[0] === 'update').length;
+  return { ...sb, updates, version: () => readFileSync(verFile, 'utf8').trim() };
+}
+
+test('R1: orbit update holds agy on the checked release', (t) => {
+  const sb = agySandbox(t, AGY_CHECKED.version);
+  const held = (steps) => steps.find((s) => s.step === 'tool:agy');
+
+  // orbit update's tools step, automatic (the maintenance tick) and by hand: no `agy update`, one note.
+  for (const automatic of [true, false]) {
+    const res = toolsStep({ orbit: sb.orbit, env: sb.env, home: sb.home, automatic });
+    assert.equal(sb.updates(), 0, `toolsStep (automatic: ${automatic}) must not run agy update`);
+    const note = held(res.steps);
+    assert.equal(note?.status, 'note');
+    assert.ok(note.detail.includes(`agy ${AGY_CHECKED.version}`), note.detail);
+    assert.match(note.detail, /held at the checked release/);
+    assert.match(note.detail, /run agy update and requalify/);
+    assert.match(note.detail, /Holding the release/);
+  }
+
+  // `orbit tools upgrade` with no names, and its --check preview: held as well.
+  const plain = upgradeTools({ orbit: sb.orbit, env: sb.env, home: sb.home });
+  assert.equal(sb.updates(), 0);
+  assert.deepEqual(plain.upgraded, []);
+  assert.equal(held(plain.steps)?.status, 'note');
+  const preview = upgradeTools({ orbit: sb.orbit, env: sb.env, home: sb.home, check: true });
+  assert.equal(held(preview.steps)?.status, 'note');
+  assert.ok(!preview.steps.some((s) => s.status === 'would'), JSON.stringify(preview.steps));
+  assert.equal(sb.version(), AGY_CHECKED.version);
+
+  // `orbit tools upgrade agy`, named on purpose, still updates it.
+  const named = upgradeTools({ orbit: sb.orbit, env: sb.env, home: sb.home, filterIds: ['agy'] });
+  assert.equal(sb.updates(), 1);
+  assert.deepEqual(named.upgraded.map((u) => [u.id, u.from, u.to]), [['agy', AGY_CHECKED.version, '9.9.9']]);
+});
+
+test('R1: an agy off the checked release still updates through orbit update', (t) => {
+  const sb = agySandbox(t, '1.0.0');
+  const res = toolsStep({ orbit: sb.orbit, env: sb.env, home: sb.home, automatic: true });
+  assert.equal(sb.updates(), 1);
+  assert.ok(res.steps.some((s) => s.step === 'tool:agy' && s.status === 'set' && s.detail.includes('1.0.0 -> 9.9.9')), JSON.stringify(res.steps));
 });
 
 test('Ghostty guard skips running Ghostty and manual app, upgrades brew cask when not running', (t) => {

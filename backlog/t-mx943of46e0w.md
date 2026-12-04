@@ -1,7 +1,7 @@
 ---
 id: T-MX943OF46E0W
 title: Keep orbit update from running agy update past the checked release
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ points: 2
 depends_on: []
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: 'orbit update''s tools step (toolsStep and upgradeTools in lib/tools.mjs) no longer runs `agy update` when the installed agy is AGY_CHECKED.version; it reports a note naming the held release and how to move on purpose (agy update, then requalify), and `orbit tools upgrade agy` named explicitly still updates. The named test "R1: orbit update holds agy on the checked release" in tests/tools.test.mjs fails before the fix and passes after it.'
     check:
@@ -51,6 +52,7 @@ spec:
     tier_hint: standard
   consequence: high
   complexity: ordinary
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 1.191044, session: eecea8bb-72b1-4f3f-9ecd-986298410217, usage: { input: 48, cache_creation: 71770, cache_read: 1741758, output: 13417 }, context_pct: 8.8 }
 ---
 
 Found during BF-MX92AU0LNC8I. The Antigravity adapter refuses every agy release but `AGY_CHECKED.version`
@@ -70,3 +72,26 @@ and reports a note (held at the checked release; to move on purpose run `agy upd
 checked release may still update, since Gemini profiles are already out until requalified. Add a changelog fragment
 naming the change and the opt-out. Test: the tools.test.mjs sandbox with a stub agy at AGY_CHECKED.version; the
 default upgrade records no `update` call and a note; naming agy explicitly records the call.
+
+## Root cause
+
+Hypothesis (stated before the fix): `upgradeTools` in lib/tools.mjs sets `localOnlySelfUpdate` for every installed
+self-update tool whose upstream is `local-only`, so `needsUpgrade` is true for agy on every run and the loop calls
+`agy update` with no regard for `AGY_CHECKED.version`. Confirmed if a stub agy at `AGY_CHECKED.version` records an
+`update` call from `toolsStep`; refuted if it records none (then the mover is elsewhere).
+
+Reproduction: `node --test --test-name-pattern="R1" tests/tools.test.mjs` on the parent commit (25bb6e6) failed
+"R1: orbit update holds agy on the checked release" with `toolsStep (automatic: true) must not run agy update`,
+actual 1, expected 0. The stub logged one `update` call, from lib/tools.mjs `localOnlySelfUpdate` (line 746) through
+the self-update branch (`args = det.updateArgs || ['update']`). The `--check` preview likewise said "would check/update
+agy". Hypothesis confirmed.
+
+Fix: `heldRelease` in lib/tools.mjs. When the installed agy is `AGY_CHECKED.version` and agy was not named
+(`orbit tools upgrade agy`), the upgrade and its `--check` preview report a note instead of running `agy update`. An
+agy off the checked release still updates, as the Gemini profiles are already out until requalified.
+
+## Agent decisions
+
+Agent decision (2026-12-05, yolo): the hold is keyed on agy being named (`filterIds` includes `agy`) and lives in lib/tools.mjs as `heldRelease`, reading `AGY_CHECKED` from lib/antigravity-adapter.mjs; the `--check` preview reports the same note. Why: it keeps the single source of the checked release, needs no new flag or tools.json schema, and the task names `orbit tools upgrade agy` as the way to move on purpose. Alternatives: a `hold` field in tools.json (rejected: a second copy of the version that drifts from AGY_CHECKED on each requalification, and a schema change to the validator); a new `--move-held` flag on `orbit tools upgrade` (rejected: a new CLI surface when naming the tool already says the operator means it).
+
+Siblings: no other path runs `agy update` (searched lib/, ops/, bin/, chain/, plugin/, install.sh); install.sh only registers the agy plugin. None to mint.
