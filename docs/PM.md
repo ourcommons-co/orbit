@@ -69,7 +69,7 @@ A project opts its PM sessions in to orchestrating end to end with the `pm` bloc
 | Key | Default | What a PM session (`ORBIT_SESSION_ROLE=pm`) may then do |
 |---|---|---|
 | `pm.allowDispatch` | `false` | `orbit dispatch <id> --headless`. The launch is admitted as the launcher `pm` (`ORBIT_ADMISSION_BY=pm`), under the shared admission lock that refuses a second live run of one task, and `run.json` records `admission_by: "pm"`. Under automatic routing the Router admits the same launch: the PM session's own hold on the task's worktree is marked `admitted: "pm"` in the route input instead of refusing as `agent-launcher` ([ROUTER.md](ROUTER.md#the-decision-in-order)). |
-| `pm.allowDrain` | `false` | `orbit drain <EN-id>` under the project's recorded drain grant and its worker ceiling ([DRAIN.md](DRAIN.md#started-by-a-pm-session)); `drain.json` records `started_by: "pm"`. Without it the drain refuses before anything launches. |
+| `pm.allowDrain` | `false` | `orbit drain <EN-id>` under the project's recorded drain grant and its worker ceiling ([DRAIN.md](DRAIN.md#started-by-a-pm-session)); `drain.json` records `started_by: "pm"`. Without it the drain refuses before anything launches. Under automatic routing the Router admits each of that drain's dispatches: the PM session's hold on the task's worktree is marked `admitted: "drain"` in the route input instead of refusing as `agent-launcher` ([ROUTER.md](ROUTER.md#the-decision-in-order)). |
 | `pm.allowMerge` | `false` | `gh pr merge <n>` on a pull request of any consequence, once GitHub's required checks (`ci-ok`) let it merge. `--admin` and `--bypass` are always refused, so no required check is ever skipped. |
 
 The rules around it:
