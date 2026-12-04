@@ -62,7 +62,7 @@ spec:
 
 A long idea needs an editable document before Orbit starts the interview. RS-MW1GTTRI4WX2 records the operator's visibility report, the exact paste that loses a separator in fzf, and the current local editor round-trip. Implement the proposed handoff in docs/research/seedling-composer.md. Keep provider feedback after Send and the existing project mint/mintBrief adapter contract. An editor cannot recover unsaved keystrokes after it crashes. Recovery here covers the original prefill and content actually saved.
 
-The only prerequisite is the research and contract in RS-MW1GTTRI4WX2. EN-MW1GTT08VOEV supplies the existing adaptive brief. EN-MW1GTTDN5FST changes menu membership independently. The retired Morse proposal UI, preview opener and historical paste fixes need no changes. Five points cover reuse of one editor handoff plus two callers, draft recovery and viewport testing.
+The only prerequisite is the research and contract in RS-MW1GTTRI4WX2. EN-MW1GTT08VOEV supplies the existing adaptive brief. EN-MW1GTTDN5FST changes menu membership independently. The retired Morse proposal UI, preview opener and historical paste fixes need no changes. BF-MX88WSZ3IS4W repairs the line editor's display in the same callers (text erased at the first wrap, the hint drawn after the prompt); neither task waits on the other, and whichever lands second rebases over the first. Five points cover reuse of one editor handoff plus two callers, draft recovery and viewport testing.
 
 ## Tests that prove it
 

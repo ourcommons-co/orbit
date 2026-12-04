@@ -1,0 +1,26 @@
+[
+  {
+    "term": "xterm-256color",
+    "prompt": "raw",
+    "wrapAfter": 59,
+    "bytes": 70
+  },
+  {
+    "term": "xterm-256color",
+    "prompt": "marked",
+    "wrapAfter": 67,
+    "bytes": 70
+  },
+  {
+    "term": "xterm-ghostty",
+    "prompt": "raw",
+    "wrapAfter": 59,
+    "bytes": 70
+  },
+  {
+    "term": "xterm-ghostty",
+    "prompt": "marked",
+    "wrapAfter": 67,
+    "bytes": 70
+  }
+]
