@@ -68,8 +68,11 @@ An interactive PM session (`orbit pm`, `ORBIT_SESSION_ROLE=pm`) starts a drain o
 `.orbit/config.json` sets `pm.allowDrain: true` ([PM.md](PM.md#orchestration-authority)); it is `false` when absent, and
 a feature worktree's config cannot set it. Without it the drain refuses, naming `pm.allowDrain`, before it writes any
 state or launches anything; `orbit drain <EN-id> --check` still reads. With it the drain runs exactly as the operator's
-would, under the same grant and worker ceiling. `drain.json` records who started it as `started_by`: `pm` or
-`operator`. The workers it launches never inherit the PM role.
+would, under the same grant and worker ceiling. The drain runs in the PM session's shell, so the PM session is an
+agent ancestor of each dispatch's Router request; under `router.mode: automatic` the Router admits that launch as the
+drain's (the hold is marked `admitted: "drain"`, [ROUTER.md](ROUTER.md)) only while the main checkout grants
+`pm.allowDrain`, and refuses it as `agent-launcher` otherwise. `drain.json` records who started it as `started_by`: `pm`
+or `operator`. The workers it launches never inherit the PM role.
 
 A drain's start and resume also run `orbit gates check` ([GATES.md](GATES.md)), at most 15 seconds. A backend that is
 not ok is a warning on stderr and a `gates-check` row in `log.jsonl`; it never refuses or holds the drain. `--check`

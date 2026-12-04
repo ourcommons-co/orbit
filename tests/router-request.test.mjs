@@ -445,7 +445,9 @@ test('T-MX7N8ATRB01X: a PM session\'s admitted dispatch is not refused as agent-
     ['an ordinary agent session', {}],
     ['a session that names the launcher pm without being a PM session', { env: { ORBIT_ADMISSION_BY: 'pm' } }],
     ['a PM session whose launch is not admitted as pm', { env: { ORBIT_SESSION_ROLE: 'pm' } }],
-    ['a PM session above another launcher\'s dispatch', { env: { ORBIT_SESSION_ROLE: 'pm', ORBIT_ADMISSION_BY: 'drain' } }],
+    ['a PM session above a drain\'s dispatch where the main checkout grants only pm.allowDispatch', { env: { ORBIT_SESSION_ROLE: 'pm', ORBIT_ADMISSION_BY: 'drain' } }],
+    ['a PM session above another launcher\'s dispatch', { env: { ORBIT_SESSION_ROLE: 'pm', ORBIT_ADMISSION_BY: 'morse' }, main: { allowDispatch: true, allowDrain: true } }],
+    ['a PM session\'s own dispatch where the main checkout grants only pm.allowDrain', { env: PM, main: { allowDrain: true } }],
     ['a PM session where the main checkout grants nothing', { env: PM, main: null }],
     ['a PM session where the main checkout says no', { env: PM, main: { allowDispatch: false } }],
     ['a PM session where only the worktree\'s config grants it', { env: PM, main: null, worktree: { allowDispatch: true } }],
@@ -472,8 +474,83 @@ test('T-MX7N8ATRB01X: the handout waives a launcher hold only when it is marked 
   const reasons = (hold) => codes(handoutReasons(request, { holds: [{ task: 'T-A', holder: 'claude:42', ...hold }] }));
   assert.deepEqual(reasons({ launcher: true, admitted: 'pm' }), []);
   assert.deepEqual(reasons({ launcher: true }), ['agent-launcher']);
-  for (const admitted of ['drain', 'backlog', 'morse', true, '', null]) assert.deepEqual(reasons({ launcher: true, admitted }), ['agent-launcher'], JSON.stringify(admitted));
+  for (const admitted of ['backlog', 'morse', 'operator', true, '', null]) assert.deepEqual(reasons({ launcher: true, admitted }), ['agent-launcher'], JSON.stringify(admitted));
   assert.deepEqual(reasons({ admitted: 'pm' }), ['competing-work'], 'an admission mark on a hold that is not the launcher\'s waives nothing');
+});
+
+// T-MX86M83MBNRA: a drain a PM session started (docs/DRAIN.md, "Started by a PM session") runs in the PM session's
+// shell and launches each unit with `orbit dispatch <id> --headless` and ORBIT_ADMISSION_BY=drain on top of its own
+// environment, so ORBIT_SESSION_ROLE=pm is still set and the PM session is an agent ancestor of the Router request that
+// runs in the task's worktree. The reported inputs: automatic routing, pm.allowDrain in the main checkout,
+// ORBIT_ADMISSION_BY=drain from ORBIT_SESSION_ROLE=pm, cwd the task's worktree.
+test('T-MX86M83MBNRA: a PM-started drain\'s dispatch is admitted under pm.allowDrain; every other agent launcher still is refused', async (t) => {
+  const f = fixture(t), wt = join(f.base, 'wt'), agent = process.pid + 1, other = process.pid + 2;
+  f.git('-C', f.main, 'worktree', 'add', '-q', '-b', `feat/${f.id.toLowerCase()}-route-me`, wt);
+  const configure = (dir, pm) => {
+    const { pm: _dropped, ...rest } = f.config;
+    writeFileSync(join(dir, '.orbit', 'config.json'), `${JSON.stringify({ ...rest, router: { mode: 'automatic' }, ...(pm === null ? {} : { pm }) }, null, 2)}\n`);
+  };
+  // bin/orbit execs the Router, so the test process is its parent: the PM session is the agent above it.
+  const asking = [{ pid: agent, ppid: 1, args: 'claude', cwd: f.main }, { pid: process.pid, ppid: agent, args: 'sh', cwd: wt }];
+  const DRAIN = { ORBIT_SESSION_ROLE: 'pm', ORBIT_ADMISSION_BY: 'drain', ORBIT_DRAIN_ID: 'en-test' };
+  const ask = ({ env = {}, main = { allowDrain: true }, worktree = main, procs = asking } = {}) => {
+    configure(f.main, main); configure(wt, worktree);
+    writeFileSync(f.env.OPS_PROCS, JSON.stringify(procs));
+    rmSync(f.out, { force: true });
+    const r = f.orbit(['router', 'request', f.id, '--role', 'implement', '--out', f.out, '--boundary', 'headless'], { cwd: wt, env });
+    assert.equal(r.status, 0, r.stderr);
+    return { holds: f.read().ctx.holds, mode: f.read().sources.mode.mode, decision: f.decide() };
+  };
+  const hold = { task: f.id, holder: `claude:${agent}`, launcher: true };
+  const refusal = { code: 'agent-launcher', detail: `an agent session cannot launch this: claude:${agent} is the session asking, not competing work; hand the operator the list` };
+
+  await t.test('the drain\'s launch is admitted, as an operator-started drain\'s is', () => {
+    const operator = ask({ procs: [] }).decision;
+    assert.deepEqual(operator.reasons.filter(r => ['agent-launcher', 'competing-work'].includes(r.code)), []);
+    const drain = ask({ env: DRAIN });
+    assert.equal(drain.mode, 'automatic');
+    assert.deepEqual(drain.holds, [{ ...hold, admitted: 'drain' }], 'the hold stays on the record, named as admitted');
+    assert.deepEqual(drain.decision.reasons, operator.reasons);
+    assert.deepEqual([drain.decision.outcome, drain.decision.stage], [operator.outcome, operator.stage]);
+    assert.notEqual(drain.decision.stage, 'handout');
+  });
+
+  await t.test('the admission waives only the asking session\'s hold: another agent on the worktree is still competing work', () => {
+    const { holds, decision } = ask({ env: DRAIN, procs: [...asking, { pid: other, ppid: 1, args: 'claude', cwd: wt }] });
+    assert.deepEqual(holds, [{ ...hold, admitted: 'drain' }, { task: f.id, holder: `claude:${other}` }]);
+    assert.deepEqual(decision.reasons, [{ code: 'competing-work', detail: `${f.id} is held by claude:${other}` }]);
+  });
+
+  for (const [name, options] of [
+    ['a drain where the main checkout grants nothing', { env: DRAIN, main: null }],
+    ['a drain where the main checkout says no', { env: DRAIN, main: { allowDrain: false } }],
+    ['a drain where the main checkout grants only pm.allowDispatch', { env: DRAIN, main: { allowDispatch: true } }],
+    ['a drain where only the worktree\'s config grants it', { env: DRAIN, main: null, worktree: { allowDrain: true } }],
+    ['a drain started from an agent session that is not a PM session', { env: { ORBIT_ADMISSION_BY: 'drain' } }],
+    ['a drain started from a session of another role', { env: { ...DRAIN, ORBIT_SESSION_ROLE: 'scoping' } }],
+  ]) await t.test(`still refused as agent-launcher: ${name}`, () => {
+    const { holds, decision } = ask(options);
+    assert.deepEqual(holds, [hold]);
+    assert.deepEqual(decision.reasons, [refusal]);
+    assert.deepEqual([decision.outcome, decision.stage], ['refused', 'handout']);
+  });
+
+  await t.test('a malformed pm.allowDrain in the main checkout refuses the request and writes no route input', () => {
+    configure(f.main, { allowDrain: 'true' }); configure(wt, { allowDrain: true });
+    writeFileSync(f.env.OPS_PROCS, JSON.stringify(asking));
+    rmSync(f.out, { force: true });
+    const r = f.orbit(['router', 'request', f.id, '--role', 'implement', '--out', f.out, '--boundary', 'headless'], { cwd: wt, env: DRAIN });
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /pm\.allowDrain: true or false/);
+    assert.ok(!existsSync(f.out), 'nothing for a launch to read as admitted');
+  });
+});
+
+test('T-MX86M83MBNRA: the handout waives a launcher hold marked admitted by drain, as by pm', () => {
+  const request = { task: { id: 'T-A', status: 'TODO', owner: 'agent', depends_on: [] }, caller: { authorized: true, session: null } };
+  const reasons = (hold) => codes(handoutReasons(request, { holds: [{ task: 'T-A', holder: 'claude:42', ...hold }] }));
+  assert.deepEqual(reasons({ launcher: true, admitted: 'drain' }), []);
+  assert.deepEqual(reasons({ admitted: 'drain' }), ['competing-work'], 'an admission mark on a hold that is not the launcher\'s waives nothing');
 });
 
 test('AC1: a live agent on the task\'s worktree is competing work unless it is the caller; an unreadable scan refuses', (t) => {

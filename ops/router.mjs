@@ -154,19 +154,26 @@ function mainRow(id, { cli, root, mainCli, main, env }) {
 }
 
 /**
- * Whether this request is a PM session's own dispatch (docs/PM.md, "Orchestration authority"): the launch is admitted as
- * the launcher `pm` (ORBIT_ADMISSION_BY, which only ops/agents.zsh _task_headless sets, and the rule-bypass guard
- * refuses from any command), from a PM session, where the main checkout's config grants pm.allowDispatch. The grant is
- * read from the main checkout whatever checkout asks (pmAuthority), so a worktree's config raises nothing, and a config
- * that does not load grants nothing.
+ * The launcher this request is admitted as, or null (docs/PM.md, "Orchestration authority"): `pm` for a PM session's own
+ * dispatch where the main checkout's config grants pm.allowDispatch (T-MX7N8ATRB01X), `drain` for the dispatch of a
+ * drain a PM session started where it grants pm.allowDrain (T-MX86M83MBNRA): that drain runs in the PM session's shell,
+ * so the PM session is its launches' agent ancestor. The launcher is ORBIT_ADMISSION_BY, which only Orbit's own
+ * launchers set (ops/agents.zsh _task_headless, ops/drain.mjs), and the rule-bypass guard refuses from any command; the
+ * session is ORBIT_SESSION_ROLE=pm. The grant is read from the main checkout whatever checkout asks (pmAuthority), so a
+ * worktree's config raises nothing, and a config that does not load grants nothing.
  */
-const pmDispatch = (env, main) => env.ORBIT_ADMISSION_BY === 'pm' && env.ORBIT_SESSION_ROLE === 'pm'
-  && pmAuthority(main, { home: env.HOME }).allowDispatch === true;
+const PM_ADMISSIONS = Object.freeze({ pm: 'allowDispatch', drain: 'allowDrain' });
+function pmAdmission(env, main) {
+  const by = env.ORBIT_ADMISSION_BY;
+  if (env.ORBIT_SESSION_ROLE !== 'pm' || !Object.hasOwn(PM_ADMISSIONS, by)) return null;
+  return pmAuthority(main, { home: env.HOME })[PM_ADMISSIONS[by]] === true ? by : null;
+}
 
 /**
  * Live work on the task: agents the hold scan finds on a worktree carrying its token, and live batch claims. A hold of
- * an agent above this process is the launcher's own (`launcher: true`), and `admitted: 'pm'` where that launch is a PM
- * session's admitted dispatch (T-MX7N8ATRB01X); the handout refuses every other launcher (lib/router/eligibility.mjs).
+ * an agent above this process is the launcher's own (`launcher: true`), and `admitted: 'pm'` or `admitted: 'drain'` where
+ * that launch is a PM session's admitted dispatch or its drain's (pmAdmission); the handout refuses every other launcher
+ * (lib/router/eligibility.mjs).
  */
 function readHolds(taskId, { root, main, env }) {
   const listed = spawnSync('git', ['-C', root, 'worktree', 'list', '--porcelain'], { encoding: 'utf8', env });
@@ -177,7 +184,8 @@ function readHolds(taskId, { root, main, env }) {
   }));
   const { agents, holds, processes } = collect({ worktrees: worktrees.map((w) => w.path), main, env });
   const launchers = agentAncestors(processes);
-  const launcher = { launcher: true, ...(launchers.size && pmDispatch(env, main) && { admitted: 'pm' }) };
+  const admitted = launchers.size ? pmAdmission(env, main) : null;
+  const launcher = { launcher: true, ...(admitted && { admitted }) };
   const token = taskToken(taskId), own = new Set(worktrees.filter((w) => carriesToken(w.branch, token) || carriesToken(basename(w.path), token)).map((w) => w.path));
   const out = [];
   for (const h of holds.values()) {
