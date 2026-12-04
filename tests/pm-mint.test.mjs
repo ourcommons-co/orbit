@@ -242,7 +242,7 @@ test('pm-mint batch --plan supports spec + acceptance_criteria (under requireSpe
   assert.match(fin2.taskIds[0], /^EN-/);
 });
 
-function singleMintWorkerFixture(t, { writeDraft = true } = {}) {
+function singleMintWorkerFixture(t, { writeDraft = true, provider = 'codex', holdRelease } = {}) {
   const { base, main, ideas } = makeMintRepo(t);
   const bin = join(base, 'bin');
   mkdirSync(bin);
@@ -250,9 +250,10 @@ function singleMintWorkerFixture(t, { writeDraft = true } = {}) {
     ORBIT_STATE_DIR: join(main, '.orbit'),
     ORBIT_SESSION_ROLE: 'pm',
     ORBIT_PM_IDEAS: ideas,
+    AGY_CLI_DISABLE_AUTO_UPDATE: holdRelease,
   });
   env.PATH = `${bin}:${env.PATH}`;
-  const job = startMintJob({ cwd: main, title: 'Guarded mint', provider: 'codex', dryRun: true, env, spawnMonitor: false });
+  const job = startMintJob({ cwd: main, title: 'Guarded mint', provider, dryRun: true, env, spawnMonitor: false });
   const guardUrl = new URL('../plugin/lib/pm-guard.mjs', import.meta.url).href;
   const evidence = join(job.dir, 'worker-env.json');
   const draft = `---
@@ -277,12 +278,12 @@ acceptance_criteria:
 ---
 Regression fixture.
 `;
-  writeFileSync(join(bin, 'codex'), `#!${process.execPath}
+  writeFileSync(join(bin, provider === 'antigravity' ? 'agy' : provider), `#!${process.execPath}
 const { writeFileSync } = await import('node:fs');
 const { judgePm } = await import(${JSON.stringify(guardUrl)});
 const target = ${JSON.stringify(job.draftFile)};
 const denial = judgePm({ tool: 'Write', targets: [target] });
-writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({ hasRole: Object.hasOwn(process.env, 'ORBIT_SESSION_ROLE'), denial, stateDir: process.env.ORBIT_STATE_DIR }));
+writeFileSync(${JSON.stringify(evidence)}, JSON.stringify({ hasRole: Object.hasOwn(process.env, 'ORBIT_SESSION_ROLE'), denial, stateDir: process.env.ORBIT_STATE_DIR, holdRelease: process.env.AGY_CLI_DISABLE_AUTO_UPDATE ?? null }));
 if (denial) { console.error(denial); process.exit(1); }
 if (${writeDraft}) writeFileSync(target, ${JSON.stringify(draft)});
 `, { mode: 0o755 });
@@ -459,4 +460,22 @@ test('R4: a one-task --plan with no initiative takes its task\'s title, not batc
   const two = startMintJob({ cwd: main, dryRun: true, env, spawnMonitor: false,
     plan: { tasks: [{ key: 'a', title: 'One', points: 1, summary: 'x' }, { key: 'b', title: 'Two', points: 1, summary: 'y' }] } });
   assert.equal(two.title, 'batch-2-tasks', 'several tasks without an initiative keep the batch title');
+});
+
+test('R1: the Antigravity mint worker holds the checked agy release', async (t) => {
+  for (const [provider, holdRelease, expected] of [
+    ['antigravity', undefined, 'true'],
+    ['antigravity', '', 'true'],
+    ['antigravity', 'false', 'false'],
+    ['claude', undefined, null],
+    ['codex', undefined, null],
+  ]) {
+    await t.test(provider + ': ' + JSON.stringify(holdRelease), (t) => {
+      const { env, job, evidence } = singleMintWorkerFixture(t, { provider, holdRelease });
+      const finished = runFixtureMonitor(job, env);
+      assert.equal(finished.status, 'dry-run', finished.error || '');
+      assert.equal(JSON.parse(readFileSync(evidence, 'utf8')).holdRelease, expected);
+      assert.equal(env.AGY_CLI_DISABLE_AUTO_UPDATE, holdRelease, 'parent environment stays intact');
+    });
+  }
 });

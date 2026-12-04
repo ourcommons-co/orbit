@@ -1,0 +1,1 @@
+- The next `orbit update` holds Antigravity PM mint workers on the checked agy release by disabling automatic updates; set `AGY_CLI_DISABLE_AUTO_UPDATE=false` to opt out.
