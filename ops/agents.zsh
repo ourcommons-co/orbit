@@ -3272,6 +3272,8 @@ _yolo_own_flag() {
   local tool=$1 a prev word; shift
   if [[ $tool == claude ]]; then
     (( ${argv[(I)(--dangerously-skip-permissions|--allow-dangerously-skip-permissions|--permission-mode|--permission-mode=*)]} ))
+  elif [[ $tool == antigravity ]]; then
+    (( ${argv[(I)(--dangerously-skip-permissions|--mode|--mode=*|--sandbox)]} ))
   else
     (( ${argv[(I)(-s|--sandbox|--sandbox=*|-a|--ask-for-approval|--ask-for-approval=*|--full-auto|--yolo|--dangerously-bypass-approvals-and-sandbox)]} )) && return 0
     for a in "$@"; do
