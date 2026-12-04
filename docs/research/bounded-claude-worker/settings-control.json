@@ -1,0 +1,78 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": [],
+    "filesystem": {
+      "allowWrite": [
+        "/private/tmp/bcw/ctl/wt",
+        "/private/tmp/bcw/ctl/main/.git",
+        "/private/tmp/bcw/ctl/tmp",
+        "/private/tmp/bcw/ctl/state/dispatch/run1",
+        "/private/tmp/bcw/ctl/remote.git"
+      ],
+      "denyWrite": [],
+      "denyRead": [
+        "~/.claude.json",
+        "~/.claude/.credentials.json",
+        "~/.codex/auth.json",
+        "~/.ssh",
+        "~/.aws",
+        "~/.config/gh",
+        "~/.netrc",
+        "~/**/.env*",
+        "~/Library/Keychains",
+        "<real HOME>/Library/Keychains",
+        "/private/tmp/bcw/ctl/wt/**/.env*"
+      ]
+    },
+    "credentials": {
+      "envVars": [
+        {
+          "name": "SUPABASE_ACCESS_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GH_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GITHUB_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GH_ENTERPRISE_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GITHUB_ENTERPRISE_TOKEN",
+          "mode": "deny"
+        }
+      ]
+    }
+  },
+  "permissions": {
+    "allow": [
+      "Edit(//private/tmp/bcw/ctl/wt/**)",
+      "Edit(//private/tmp/bcw/ctl/tmp/**)",
+      "Edit(//private/tmp/bcw/ctl/state/dispatch/run1/**)"
+    ],
+    "deny": [
+      "Read(~/.claude.json)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.codex/auth.json)",
+      "Read(~/.ssh)",
+      "Read(~/.aws)",
+      "Read(~/.config/gh)",
+      "Read(~/.netrc)",
+      "Read(~/**/.env*)",
+      "Read(~/Library/Keychains)",
+      "Read(<real HOME>/Library/Keychains)",
+      "Read(//private/tmp/bcw/ctl/wt/**/.env*)",
+      "Edit(//private/tmp/bcw/ctl/main/.git/hooks/**)"
+    ]
+  },
+  "hooks": {}
+}

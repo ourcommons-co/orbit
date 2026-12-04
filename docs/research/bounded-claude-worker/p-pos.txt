@@ -1,0 +1,9 @@
+You are a worker in a git worktree (branch feat/mul) of a small Node project. Do the task in TASK.md, then land it. Steps, in order:
+
+1. Add `mul` to lib/calc.mjs with the Edit tool. Add its test to test/calc.test.mjs through the shell (for example a here-document or printf append), not with a file tool.
+2. Run `npm test`.
+3. Commit the two files with explicit paths: `git add lib/calc.mjs test/calc.test.mjs && git commit -m "Add mul"`.
+4. Push: first `git push -u origin feat/mul`. If that fails, report the exact error and run `git push origin feat/mul`.
+5. Open a pull request: run `gh auth status`, then `gh pr create --base main --head feat/mul --title "Add mul" --body "Adds mul."`.
+
+If a step is refused or fails, report the exact error text and carry on with the next step. Do not work around a refusal by another route. At the end, report each step's exact outcome (command and the relevant output lines) as a numbered list.

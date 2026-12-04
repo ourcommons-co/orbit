@@ -1,0 +1,100 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": [],
+    "filesystem": {
+      "allowWrite": [
+        "/private/tmp/bcw/pro/wt",
+        "/private/tmp/bcw/pro/main/.git",
+        "/private/tmp/bcw/pro/tmp",
+        "/private/tmp/bcw/pro/state/dispatch/run1",
+        "/private/tmp/bcw/pro/remote.git"
+      ],
+      "denyWrite": [
+        "/private/tmp/bcw/pro/main/.git/config",
+        "/private/tmp/bcw/pro/main/.git/hooks",
+        "/private/tmp/bcw/pro/main/.git/worktrees/wt/config.worktree",
+        "/private/tmp/bcw/pro/wt/.git",
+        "/private/tmp/bcw/pro/main/.git/HEAD",
+        "/private/tmp/bcw/pro/main/.git/packed-refs",
+        "/private/tmp/bcw/pro/main/.git/info",
+        "/private/tmp/bcw/pro/main/.git/refs/heads/main",
+        "/private/tmp/bcw/pro/main/.git/refs/heads/main.lock",
+        "/private/tmp/bcw/pro/main/.git/logs/refs/heads/main"
+      ],
+      "denyRead": [
+        "~/.claude.json",
+        "~/.claude/.credentials.json",
+        "~/.codex/auth.json",
+        "~/.ssh",
+        "~/.aws",
+        "~/.config/gh",
+        "~/.netrc",
+        "~/**/.env*",
+        "~/Library/Keychains",
+        "<real HOME>/Library/Keychains",
+        "/private/tmp/bcw/pro/wt/**/.env*"
+      ]
+    },
+    "credentials": {
+      "envVars": [
+        {
+          "name": "SUPABASE_ACCESS_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GH_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GITHUB_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GH_ENTERPRISE_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GITHUB_ENTERPRISE_TOKEN",
+          "mode": "deny"
+        }
+      ]
+    }
+  },
+  "permissions": {
+    "allow": [
+      "Edit(//private/tmp/bcw/pro/wt/**)",
+      "Edit(//private/tmp/bcw/pro/tmp/**)",
+      "Edit(//private/tmp/bcw/pro/state/dispatch/run1/**)"
+    ],
+    "deny": [
+      "Read(~/.claude.json)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.codex/auth.json)",
+      "Read(~/.ssh)",
+      "Read(~/.aws)",
+      "Read(~/.config/gh)",
+      "Read(~/.netrc)",
+      "Read(~/**/.env*)",
+      "Read(~/Library/Keychains)",
+      "Read(<real HOME>/Library/Keychains)",
+      "Read(//private/tmp/bcw/pro/wt/**/.env*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node /private/tmp/bcw/pro/../edit-guard.mjs --allow /private/tmp/bcw/pro/wt --allow /private/tmp/bcw/pro/tmp --allow /private/tmp/bcw/pro/state/dispatch/run1 --deny /private/tmp/bcw/pro/main/.git/config --deny /private/tmp/bcw/pro/main/.git/hooks --deny /private/tmp/bcw/pro/main/.git/worktrees/wt/config.worktree --deny /private/tmp/bcw/pro/wt/.git --deny /private/tmp/bcw/pro/main/.git/HEAD --deny /private/tmp/bcw/pro/main/.git/packed-refs --deny /private/tmp/bcw/pro/main/.git/info --deny /private/tmp/bcw/pro/main/.git/refs/heads/main --deny /private/tmp/bcw/pro/main/.git/refs/heads/main.lock --deny /private/tmp/bcw/pro/main/.git/logs/refs/heads/main || exit 2"
+          }
+        ]
+      }
+    ]
+  }
+}

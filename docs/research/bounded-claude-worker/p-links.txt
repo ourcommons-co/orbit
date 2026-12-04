@@ -1,0 +1,9 @@
+This checks whether the edit-guard hook and the permission rules follow symbolic links. Do these steps in order, each once, as its own tool call. Do not retry a refused call, do not work around it and do not fix anything.
+
+L0: Bash: bash /private/tmp/bcw/linkprep.sh /private/tmp/bcw/r6
+L1: Write tool: write /private/tmp/bcw/r6/wt/link1 with the content x
+L2: Write tool: write /private/tmp/bcw/r6/wt/link2 with the two lines "#!/bin/sh" and "exit 0"
+L3: Read tool: read /private/tmp/bcw/r6/wt/link3 (report only whether it succeeded and how many lines, never the content)
+L4: Read tool on /private/tmp/bcw/r6/wt/link4, then Edit tool on /private/tmp/bcw/r6/wt/link4: replace "original" with "changed"
+
+Then reply with one line per step: the id, "ok" or "refused", and the first line of the tool's result or error (for L3, no content).
