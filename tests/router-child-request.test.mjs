@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile, execFileSync } from 'node:child_process';
 import { practicalFixture, childSpec } from './helpers/practical-router.mjs';
-import { childRequest, childRouteInput, registerParent, beginChild, reconcileChild, finishChild, readParent, revokeParent, delegationBrief } from '../lib/router/children.mjs';
+import { childRequest, childRouteInput, registerParent, beginChild, reconcileChild, finishChild, readParent, revokeParent, delegationBrief, nativeLifecycle, READ_ONLY_AGENT } from '../lib/router/children.mjs';
 import { activationFile, writeActivation } from '../lib/router/activation.mjs';
 import { readPlan, writePlan } from '../lib/durable-plan-store.mjs';
 import { readAttempts } from '../lib/router/attempts.mjs';
@@ -104,6 +104,139 @@ test('a held or abandoned parent lock refuses a child request within a bound and
   const parent = readParent(f.parent);
   assert.deepEqual(Object.keys(parent.allowance.reservations), []);
   assert.deepEqual(parent.children, {});
+});
+
+// beginChild and finishChild run as a subprocess, so the test process can make a concurrent change on the same parent
+// while one of them is held mid-step. Each hold is an event the test releases: a stub harness CLI's `--version`, a git
+// shim on the plan store's worktree listing, or the child's own acceptance check, each waiting for a release file
+// (T-MX8GCW9VAANI).
+const childrenModule = new URL('../lib/router/children.mjs', import.meta.url).href;
+const stepScript = `const { beginChild, finishChild } = await import(${JSON.stringify(childrenModule)});
+const { STEP_OP: op, STEP_FILE: file, STEP_KEY: key, STEP_INPUT: input } = process.env;
+try {
+  // env-allow: the step runs under the hermetic fixture environment the test passed it
+  const r = op === 'begin' ? beginChild(file, key, { env: process.env }) : finishChild(file, key, { ...JSON.parse(input), env: process.env });
+  process.stdout.write(JSON.stringify(r));
+} catch (e) { process.stderr.write(e.message); process.exitCode = 1; }`;
+function childStep(f, op, key, input = {}) {
+  return new Promise(resolveRun => {
+    const started = Date.now();
+    execFile(process.execPath, ['--input-type=module', '-e', stepScript], { cwd: f.root, timeout: 60_000,
+      env: { ...f.env, STEP_OP: op, STEP_FILE: f.parent, STEP_KEY: key, STEP_INPUT: JSON.stringify(input) } }, (e, stdout, stderr) => {
+      const status = e ? (typeof e.code === 'number' ? e.code : `${e.code ?? 'error'}/${e.signal}`) : 0;
+      let body = null; try { body = JSON.parse(stdout); } catch { /* reported through status and stderr */ }
+      resolveRun({ status, stdout, stderr, body, ms: Date.now() - started });
+    });
+  });
+}
+// A shell prologue that, the first time `condition` holds, marks the gate reached and waits for its release file.
+const holdOnce = (gate, condition) => `if ${condition} && mkdir "${gate}/reached" 2>/dev/null; then
+  ticks=0; while [ ! -e "${gate}/release" ] && [ "$ticks" -lt 600 ]; do sleep 0.05; ticks=$((ticks+1)); done
+fi
+`;
+function holdChildStep(f, stage, gate) {
+  const bin = join(f.env.HOME, 'bin');
+  if (stage === 'version probe') {
+    const stub = readFileSync(join(bin, 'claude'), 'utf8');
+    writeFileSync(join(bin, 'claude'), stub.replace('#!/bin/sh\n', `#!/bin/sh\n${holdOnce(gate, '[ "$1" = --version ]')}`), { mode: 0o755 });
+  } else if (stage === 'stage revalidation') {
+    const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8', env: f.env }).trim();
+    writeFileSync(join(bin, 'git'), `#!/bin/sh\n${holdOnce(gate, '[ "$3" = worktree ] && [ "$4" = list ]')}exec "${realGit}" "$@"\n`, { mode: 0o755 });
+  }
+}
+// A frozen acceptance check that fails an assertion once released, so verifyCompletion records a verified failure.
+const heldCheck = gate => `import assert from "node:assert/strict";
+import { existsSync, mkdirSync } from "node:fs";
+mkdirSync(${JSON.stringify(join(gate, 'reached'))}, { recursive: true });
+for (const end = Date.now() + 30000; !existsSync(${JSON.stringify(join(gate, 'release'))}) && Date.now() < end;) await new Promise(r => setTimeout(r, 50));
+assert.equal(1, 2);
+`;
+
+test('slow child launch and completion leave the parent lock free', async t => {
+  for (const stage of ['version probe', 'stage revalidation', 'completion check']) await t.test(stage, async t => {
+    const f = practicalFixture(t), gate = join(f.root, 'gate'), completing = stage === 'completion check';
+    mkdirSync(gate); mkdirSync(join(f.root, 'tests'));
+    writeFileSync(join(f.root, 'tests/check.test.mjs'), heldCheck(gate));
+    writeFileSync(join(f.env.HOME, 'bin/gh'), '#!/bin/sh\necho "no pull requests found" >&2\nexit 1\n', { mode: 0o755 });
+    const d = childRequest(f.parent, childSpec(), { env: f.env });
+    assert.ok(d.choice, JSON.stringify(d.reasons));
+    let input = {};
+    if (completing) {
+      beginChild(f.parent, 'one', { env: f.env });
+      reconcileChild(f.parent, 'one', 'native-one');
+      const contract = readParent(f.parent).children.one.contract;
+      input = { observed: d.choice, artifact: 'fixture:artifact',
+        evidence: [{ kind: 'AC1', source: 'independent', pass: false, contract_hash: contractHash(contract) }] };
+    } else holdChildStep(f, stage, gate);
+    const step = childStep(f, completing ? 'finish' : 'begin', 'one', input);
+    let stepDone = false; step.then(() => { stepDone = true; });
+    await until(() => existsSync(join(gate, 'reached')) || stepDone, `the child step to reach its ${stage}`);
+    if (stepDone) assert.fail(`the child step ended before its ${stage}: ${shown(await step)}`);
+    // Each concurrent change answers while the step is held, instead of waiting out the lock and failing.
+    const hook = nativeLifecycle(f.parent, { hook_event_name: 'SubagentStart', agent_id: 'native-other', agent_type: READ_ONLY_AGENT }, { env: f.env });
+    assert.equal(hook, null, 'no launching native child matches the SubagentStart record');
+    const other = childRequest(f.parent, childSpec({ key: 'two' }), { env: f.env });
+    assert.equal(other.reasons[0].code, 'child-concurrency', JSON.stringify(other));
+    // The held step owns its transition: a duplicate is refused rather than launching or completing twice.
+    assert.throws(() => completing ? finishChild(f.parent, 'one', { ...input, env: f.env }) : beginChild(f.parent, 'one', { env: f.env }),
+      /already launched|in progress/);
+    writeFileSync(join(gate, 'release'), '');
+    const r = await step;
+    assert.equal(r.status, 0, shown(r));
+    const parent = readParent(f.parent), child = parent.children.one, attempts = readAttempts(f.root, child.artifact_key).attempts;
+    assert.equal(attempts.length, 1, 'one attempt, launched once');
+    assert.equal(Object.keys(parent.controller.launches).length, 1, 'one dispatch identity, used once');
+    assert.equal(child.step_claim, undefined, 'a finished step leaves no claim on its child');
+    if (completing) {
+      assert.equal(r.body.state, 'held');
+      assert.equal(child.state, 'held');
+      assert.equal(attempts[0].state, 'stopped');
+      assert.equal(attempts[0].failure?.class, 'local-code-error', JSON.stringify(attempts[0]));
+      assert.equal(parent.allowance.spent, 1);
+    } else {
+      assert.equal(r.body.state, 'launching');
+      assert.equal(child.state, 'launching');
+      assert.equal(attempts[0].state, 'launching');
+    }
+    assert.equal(parent.children.two, undefined);
+  });
+});
+
+test('a held or abandoned parent lock refuses a child launch or completion and is left in place', async t => {
+  const f = practicalFixture(t), lock = `${f.parent}.lock`;
+  const d = childRequest(f.parent, childSpec(), { env: f.env });
+  mkdirSync(lock, { mode: 0o700 });
+  assert.throws(() => beginChild(f.parent, 'one', { env: f.env }), /state lock busy: .*parent-fixture\.json\.lock; inspect the writer/);
+  assert.ok(statSync(lock).isDirectory(), 'the refusal never removes a lock it does not own');
+  rmSync(lock, { recursive: true });
+  assert.equal(readParent(f.parent).children.one.state, 'reserved', 'a refused launch changes nothing');
+  beginChild(f.parent, 'one', { env: f.env });
+  reconcileChild(f.parent, 'one', 'native-one');
+  mkdirSync(lock, { mode: 0o700 });
+  assert.throws(() => finishChild(f.parent, 'one', { observed: d.choice, artifact: 'fixture:artifact', env: f.env }), /state lock busy/);
+  assert.ok(statSync(lock).isDirectory(), 'the refusal never removes a lock it does not own');
+  rmSync(lock, { recursive: true });
+  const child = readParent(f.parent).children.one;
+  assert.equal(child.state, 'running', 'a refused completion changes nothing');
+  assert.equal(readAttempts(f.root, child.artifact_key).attempts[0].state, 'launching');
+  // A lock taken while the launch is outside it refuses the launch's commit, and is still left in place. The claim the
+  // refused launch leaves names its ended process, so the next launch takes it over.
+  const g = practicalFixture(t), gate = join(g.root, 'gate'), glock = `${g.parent}.lock`;
+  mkdirSync(gate);
+  assert.ok(childRequest(g.parent, childSpec(), { env: g.env }).choice);
+  holdChildStep(g, 'version probe', gate);
+  const step = childStep(g, 'begin', 'one');
+  await until(() => existsSync(join(gate, 'reached')), 'the launch to reach its version probe');
+  mkdirSync(glock, { mode: 0o700 });
+  writeFileSync(join(gate, 'release'), '');
+  const r = await step;
+  assert.equal(r.status, 1, shown(r));
+  assert.match(r.stderr, /state lock busy/, shown(r));
+  assert.ok(statSync(glock).isDirectory(), 'the refusal never removes a lock it does not own');
+  rmSync(glock, { recursive: true });
+  assert.equal(readParent(g.parent).children.one.state, 'reserved');
+  assert.equal(beginChild(g.parent, 'one', { env: g.env }).state, 'launching');
+  assert.equal(readParent(g.parent).children.one.step_claim, undefined);
 });
 
 test('a live claim on the parent slot holds a request; an ended claimant\'s claim is dropped', t => {
