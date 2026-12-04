@@ -52,6 +52,8 @@ test('headless documentation uses the published provider and status syntax', () 
   assert.ok(help.includes(usage));
   assert.ok(section.includes(`\`${usage}\``));
   assert.ok(help.includes('orbit dispatch status [--silent-minutes <n>] [--json]'));
+  assert.match(help, /orbit dispatch record.*standard input/);
+  assert.match(help, /record.*refuses outside a headless run/);
   assert.ok(section.includes('orbit dispatch status [--silent-minutes <n>] [--json]'));
 });
 

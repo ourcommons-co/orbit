@@ -11,7 +11,7 @@ import { decodeActivity } from '../lib/mirror-adapter.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +32,7 @@ import { main as routerCommand } from '../ops/router.mjs';
 import { agentTool, processLayer } from '../ops/agent_holds.mjs';
 import { claim, listTrees, treeAt } from '../plugin/lib/worktree-owner.mjs';
 import { cliVersion, listRuns, providerArgs } from '../ops/dispatch_headless.mjs';
+import { readStateRecord, validateStateRecord } from '../lib/state-record.mjs';
 import { VERSION_TIMEOUT_MS } from '../lib/harness-version.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
@@ -1575,4 +1576,73 @@ test('dispatch status shows a verdict', t => {
   assert.equal(unavailable.status, 0, unavailable.stderr);
   assert.match(unavailable.stdout, /lanes: unavailable.*exit.json/);
   assert.match(f.status()[0].lanes_unavailable, /exit.json/);
+});
+
+// No provider launch: the public command consumes stdin in the session's existing run folder.
+function recordFixture(t) {
+  const state = mkdtempSync(join(tmpdir(), 'orbit-record-'));
+  t.after(() => rmSync(state, { recursive: true, force: true }));
+  const run = 'fixture-run', dir = join(state, 'dispatch', run);
+  mkdirSync(dir, { recursive: true });
+  const value = { facts: ['recorded'], numbers: {}, uncertainty: [], conclusion: 'Complete', next_action: null,
+    changed_paths: [], ac_results: { AC1: 'pass' }, pr: null, decisions: [], left_undone: [],
+    confidence: { value: 90, reason: 'checked' } };
+  const command = (input = JSON.stringify(value), extra = {}, args = []) => spawnExited(ORBIT, ['dispatch', 'record', ...args], {
+    cwd: state, env: { ...withoutOrbitEnv(), ORBIT_STATE_DIR: state, ORBIT_DISPATCH_RUN: run, ...extra }, input, encoding: 'utf8',
+  });
+  return { state, run, dir, value, command };
+}
+
+test('BF-MX8E6V02BRUD: orbit dispatch record writes a valid state record into the run folder', t => {
+  const f = recordFixture(t);
+  const r = f.command(JSON.stringify({ ...f.value, extra_note: 'ignored' }));
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /ignored.*extra_note/);
+  assert.deepEqual(readStateRecord(f.dir), { state: 'valid', record: f.value, ignored: [] });
+  assert.deepEqual(readdirSync(f.dir), ['final.json'], 'no temporary file survives');
+  const replaced = { ...f.value, conclusion: 'Updated' };
+  assert.equal(f.command(JSON.stringify(replaced)).status, 0);
+  assert.deepEqual(readStateRecord(f.dir).record, replaced);
+  assert.deepEqual(readdirSync(f.dir), ['final.json']);
+  // Replacement must leave an existing symlink target outside the run alone.
+  const outside = join(f.state, 'outside.json');
+  writeFileSync(outside, 'unchanged');
+  rmSync(join(f.dir, 'final.json'));
+  symlinkSync(outside, join(f.dir, 'final.json'));
+  assert.equal(f.command().status, 0);
+  assert.equal(readFileSync(outside, 'utf8'), 'unchanged');
+  assert.deepEqual(readStateRecord(f.dir).record, f.value);
+  const large = { ...f.value, facts: [...Array(16).fill('x'.repeat(4000)), ''] };
+  large.facts[16] = 'x'.repeat(65536 - Buffer.byteLength(JSON.stringify(large)));
+  assert.equal(Buffer.byteLength(JSON.stringify(large)), 65536);
+  assert.equal(validateStateRecord(large).ok, true);
+  const boundary = f.command(JSON.stringify(large));
+  assert.equal(boundary.status, 0, boundary.stderr);
+  assert.equal(readStateRecord(f.dir).state, 'valid', 'a record at the byte limit still fits on disk');
+});
+
+test('BF-MX8E6V02BRUD: orbit dispatch record refuses outside a headless run and refuses an invalid record', t => {
+  const f = recordFixture(t);
+  const before = readdirSync(f.state, { recursive: true });
+  for (const extra of [{ ORBIT_DISPATCH_RUN: undefined }, { ORBIT_STATE_DIR: undefined },
+    { ORBIT_DISPATCH_RUN: '' }, { ORBIT_STATE_DIR: '' }, { ORBIT_DISPATCH_RUN: 'missing' },
+    { ORBIT_DISPATCH_RUN: 'a/b' }, { ORBIT_DISPATCH_RUN: '..' }, { ORBIT_DISPATCH_RUN: '../escape' },
+    { ORBIT_DISPATCH_RUN: '.' }, { ORBIT_DISPATCH_RUN: '/absolute' }, { ORBIT_DISPATCH_RUN: 'a\\b' }]) {
+    const r = f.command(undefined, extra);
+    assert.notEqual(r.status, 0, JSON.stringify(extra));
+    assert.match(r.stderr, /writes only into the current headless run's folder/);
+    assert.deepEqual(readdirSync(f.state, { recursive: true }), before, 'refusal writes nothing');
+  }
+  symlinkSync(f.dir, join(f.state, 'dispatch', 'linked'));
+  assert.notEqual(f.command(undefined, { ORBIT_DISPATCH_RUN: 'linked' }).status, 0);
+  writeFileSync(join(f.dir, 'final.json'), 'previous bytes\n');
+  const invalid = { ...f.value, facts: 'wrong', confidence: { value: 101 } };
+  for (const input of [JSON.stringify(invalid), '{bad JSON']) {
+    const r = f.command(input);
+    assert.notEqual(r.status, 0);
+    if (input === JSON.stringify(invalid)) for (const fault of validateStateRecord(invalid).errors) assert.ok(r.stderr.includes(fault), fault);
+    assert.equal(readFileSync(join(f.dir, 'final.json'), 'utf8'), 'previous bytes\n');
+    assert.deepEqual(readdirSync(f.dir), ['final.json']);
+  }
+  assert.notEqual(f.command(undefined, {}, ['--state', f.state]).status, 0, 'cannot redirect the destination with arguments');
 });

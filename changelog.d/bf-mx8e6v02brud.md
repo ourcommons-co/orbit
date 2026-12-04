@@ -1,0 +1,1 @@
+- After the next `orbit update`, a headless dispatch's brief tells the agent to record its state with `orbit dispatch record`, so a run no longer loses its record when the agent would have used a file tool. There is nothing to opt out of; a record written to the path by hand is still read.

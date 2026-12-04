@@ -45,6 +45,8 @@
 //       completed turn exits 0. The session's worktree lock moves to its enrolled id, Morse messages sent to it during a
 //       turn go in a new turn at that turn's end, and a transfer of its worktree is paused and released by this monitor
 //       (state released, exit 1). The words it cannot carry (any flag but -m, -c and yolo's bypass) refuse the launch.
+//   node dispatch_headless.mjs record
+//       validate JSON from stdin and atomically record final.json in the current headless run folder.
 //   node dispatch_headless.mjs status [--state <dir>] [--silent-minutes <n>] [--json]
 //       every headless run, newest first: running, silent (running, nothing logged for <n> minutes, default 20),
 //       exited, crashed (its monitor is gone and it left no exit record or final message), or unknown (its pid
@@ -63,7 +65,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { childCaps } from '../lib/launch-caps.mjs';
 import { spawnFrozen } from '../lib/run-update-freeze.mjs';
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeAtomic } from '../plugin/lib/state.mjs';
@@ -93,7 +95,7 @@ import { registerParent, revokeParent, attachParent, delegationBrief, readParent
 import { siteRoute } from '../lib/router/launch-site.mjs';
 import { storeGates } from '../lib/router/gates.mjs';
 import { authMode, launchContext, logLaunch, logLaunchEnd } from '../lib/router/launch-log.mjs';
-import { readStateRecord } from '../lib/state-record.mjs';
+import { readStateRecord, STATE_RECORD_FILE, validateStateRecord } from '../lib/state-record.mjs';
 import { buildDecision, dispatchHarness, unavailableDecision } from '../lib/router/dispatch.mjs';
 import { ensureTaskPlan, stageReceipt } from '../lib/durable-plan-dispatch.mjs';
 import { dispatchedActuals } from './task_actuals.mjs';
@@ -114,6 +116,28 @@ export function dispatchDir({ state, env = process.env, cwd = process.cwd() } = 
   const r = spawnSync('git', ['-C', cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error('not in a git repository: pass --state or set ORBIT_STATE_DIR');
   return join(dirname(r.stdout.trim()), '.orbit', 'dispatch');
+}
+
+/** Record only in the run explicitly named by the headless session; never fall back to the cwd. */
+function recordState() {
+  const state = process.env.ORBIT_STATE_DIR, run = process.env.ORBIT_DISPATCH_RUN;
+  const refusal = "record writes only into the current headless run's folder";
+  if (!state || !run || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(run) || run.includes('..')) {
+    throw new Error(`${refusal}: ORBIT_STATE_DIR and a plain ORBIT_DISPATCH_RUN folder name are required`);
+  }
+  const dir = join(resolve(state), 'dispatch', run);
+  try {
+    if (!lstatSync(dir).isDirectory()) throw new Error('not a directory');
+  } catch (e) { throw new Error(`${refusal}: the run folder must already exist (${e.message})`); }
+  const checked = validateStateRecord(JSON.parse(readFileSync(0, 'utf8')));
+  if (!checked.ok) throw new Error(`invalid state record: ${checked.errors.join('; ')}`);
+  // Do not follow an existing final.json symlink: the rename replaces that entry in this run folder.
+  const temp = join(dir, `.state-record-${randomUUID()}.tmp`);
+  try {
+    writeFileSync(temp, JSON.stringify(checked.record), { flag: 'wx', mode: 0o600 });
+    renameSync(temp, join(dir, STATE_RECORD_FILE));
+  } finally { rmSync(temp, { force: true }); }
+  console.log(`recorded ${STATE_RECORD_FILE}${checked.ignored.length ? `; ignored unknown keys: ${checked.ignored.join(', ')}` : ''}`);
 }
 
 /** A routed launch's adapter (lib/router/launch.mjs), or null; a refused route throws with its reason codes. */
@@ -826,6 +850,10 @@ async function main(argv) {
   const dash = rest.indexOf('--');
   const args = dash === -1 ? rest : rest.slice(0, dash), flags = dash === -1 ? [] : rest.slice(dash + 1);
   const opt = (name) => { const i = args.indexOf(name); return i === -1 ? undefined : args[i + 1]; };
+  if (cmd === 'record') {
+    if (rest.length) throw new Error('usage: orbit dispatch record (JSON on standard input; no arguments)');
+    return recordState();
+  }
   if (cmd === 'monitor') return monitor(args[0]);
   if (cmd === 'profile-ready') {
     try {
@@ -873,7 +901,7 @@ async function main(argv) {
     console.log(args.includes('--json') ? JSON.stringify(!rows.length && why ? { unavailable: why, runs: [] } : rows, null, 2) : statusText(runs, Date.now(), lanes));
     return;
   }
-  process.stderr.write('usage: dispatch_headless.mjs launch --task <id> --provider claude|codex|mirror|antigravity --dir <worktree> [--router-harness] [--brief-for <harness>=<file>]... [--profile <id>] [--host reflection|openrouter] [-- flags] | status [--silent-minutes <n>] [--json]\n');
+  process.stderr.write('usage: dispatch_headless.mjs launch --task <id> --provider claude|codex|mirror|antigravity --dir <worktree> [--router-harness] [--brief-for <harness>=<file>]... [--profile <id>] [--host reflection|openrouter] [-- flags] | status [--silent-minutes <n>] [--json] | record (JSON on standard input)\n');
   process.exitCode = 2;
 }
 

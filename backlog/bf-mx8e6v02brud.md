@@ -2,7 +2,7 @@
 id: BF-MX8E6V02BRUD
 title: Record a headless run's state record through an orbit command, so a file-tool write is no longer refused and lost
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-12-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-04-yolo-mode-and-migration-revisit.md", session: 3e4c0768-d48b-491b-8432-18fb9c182e3e }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "The bug as reported: the state-record brief sends a headless agent to write a path in the main checkout, which YOLO refuses to a file tool. Now `STATE_RECORD_BRIEF` (lib/state-record.mjs) tells the agent to pipe the record to `orbit dispatch record`, and no longer tells it to write `$ORBIT_STATE_DIR/dispatch/$ORBIT_DISPATCH_RUN/final.json` or to expand the variables in its shell. The test 'BF-MX8E6V02BRUD: the state-record brief names orbit dispatch record, not a path to write' in tests/drain-report-back.test.mjs asserts both and fails on the code before the fix."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC2
+    done: true
     covers: regression-test
     text: "`orbit dispatch record`, run as a child process with `ORBIT_STATE_DIR` and `ORBIT_DISPATCH_RUN` naming an existing run folder under a temporary directory and a valid record on standard input, exits 0 and leaves `final.json` in that run folder, which `readStateRecord` reads as `valid`. It writes through a temporary file in the same folder and a rename, so no partial `final.json` and no temporary file is left behind. Unknown keys are dropped and named on its output, as `validateStateRecord` reports them. The test 'BF-MX8E6V02BRUD: orbit dispatch record writes a valid state record into the run folder' in tests/dispatch-headless.test.mjs proves it."
     check:
@@ -27,6 +29,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC3
+    done: true
     covers: regression-test
     text: "Failure modes: with `ORBIT_DISPATCH_RUN` unset, with a run folder that does not exist, and with a run id holding `/` or `..`, the command exits non-zero, says it writes only into the current headless run's folder, and writes nothing. An invalid record exits non-zero, names every fault `validateStateRecord` finds, and leaves an existing `final.json` byte for byte as it was. The test 'BF-MX8E6V02BRUD: orbit dispatch record refuses outside a headless run and refuses an invalid record' in tests/dispatch-headless.test.mjs proves each case."
     check:
@@ -34,6 +37,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC4
+    done: true
     covers: regression-test
     text: "The rule guard is unchanged: the branch does not touch plugin/lib/rule-guard.mjs or the guards that call it, and the test 'BF-MX8E6V02BRUD: under yolo a file-tool write to the run folder in the main checkout is still refused' in tests/rule-guard.test.mjs asserts that `judge` refuses a `Write` whose path is `<main>/.orbit/dispatch/<run>/final.json` in a yolo repository, with the main-checkout reason."
     check:
@@ -41,12 +45,14 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC5
+    done: true
     text: "docs/DRAIN.md, \"The state record\", says the agent records it with `orbit dispatch record` (the record on standard input), that the command refuses outside a headless run, and why the brief does not name a path: under yolo a file-tool edit in the main checkout is refused. The `orbit dispatch` usage in bin/orbit and lib/operator-help.mjs lists `record`."
     check:
       command: "sed -n '/^### The state record/,/^### /p' docs/DRAIN.md | grep -q 'orbit dispatch record' && grep -q 'dispatch record' lib/operator-help.mjs && grep -qE 'dispatch record|= record' bin/orbit && node --test tests/operator-help.test.mjs tests/operator-docs.test.mjs"
       expected_exit: 0
       timeout_s: 600
   - id: AC6
+    done: true
     text: "changelog.d/bf-mx8e6v02brud.md has one bullet: after the next `orbit update`, a headless dispatch's brief tells the agent to record its state with `orbit dispatch record`, and a run no longer loses its record when the agent would have used a file tool; there is nothing to opt out of, and a record written to the path by hand is still read."
     check:
       command: "test -f changelog.d/bf-mx8e6v02brud.md && grep -q 'orbit dispatch record' changelog.d/bf-mx8e6v02brud.md"
@@ -78,6 +84,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a2402a-53fd-7271-a54d-9c74ea9b69e5, usage: { input: 188808, cache_read: 4820736, output: 19264 }, context_pct: 23.5 }
 ---
 
 A headless dispatch's brief asks the agent for a state record, and tells it where to write one:
@@ -137,3 +144,27 @@ redirects; extending the guard to file writes outside a session's roots is the p
 idea note. It does not move the dispatch folder out of the main checkout or change how the drain reads a record.
 
 Related: BF-MV99IN272TUE (the precedent), EN-MX8EHPJ8QG94, the initiative that lists this task with the rest of the YOLO plan.
+
+## Investigation and reproduction
+
+Root-cause hypothesis (before runtime changes): the brief directs file-tool writes into the main checkout, where YOLO refuses them. Confirmation requires AC1 failing on the parent and all three historical refusals naming the main-checkout rule; a different reason would refute this explanation for that run.
+
+Confirmed on parent cc702d93327eb0fc070b2aef491721964583f6e1: `node --test --test-name-pattern=BF-MX8E6V02BRUD tests/drain-report-back.test.mjs` exited 1, because STATE_RECORD_BRIEF did not match /orbit dispatch record/. lib/state-record.mjs:32 names the path; ops/dispatch_headless.mjs dispatchDir defaults to the main checkout; plugin/lib/rule-guard.mjs:221 refuses it. Read the yolo log through readLog: the refusals at 2026-11-27T14:18:29.738Z (Write), 2026-11-30T13:14:04.387Z and 2026-12-01T21:20:32.279Z (apply_patch) all say “is the main checkout: in yolo, work only in a worktree you created (EnterWorktree)”. This confirms the refusal mechanism, without claiming it was the only obstacle: the latter two reports also describe sandbox write restrictions.
+
+The fix validates stdin and atomically replaces the current run's final.json through dispatch record, leaving readStateRecord and the guard unchanged.
+
+## Implementation decisions
+
+Agent decision (2026-12-04, yolo): write a compact JSON temporary file directly in the run folder, then rename it over final.json, and refuse symlinked run folders. Why: the shared writeAtomic helper follows an existing final.json symlink and pretty printing or an appended newline can push a valid record beyond the reader's 64 KiB limit. Alternatives: reuse writeAtomic unchanged (rejected: follows the destination outside the run folder); pretty print the record (rejected: increases bytes beyond what validateStateRecord checked).
+
+Regression cases cover replacement of a destination symlink and an exactly 64 KiB record.
+
+## Found work
+
+Sibling search covered lib/, ops/, chain/, plugin/, docs/ and tests/. The production brief has a single shared source; nearby test stubs deliberately write final.json by hand and retain reader compatibility coverage. docs/plans/backlog-spec-review.md:49 also instructs copying a review evidence store into a dispatch folder. That specialised review workflow is outside this initiative's state-record fix, so it is noted here without minting under the drain's scope restriction.
+
+## Verification and proposed closure
+
+AC1–AC6 check commands pass: drain report-back 19/19; headless dispatch 95/95 for each of AC2 and AC3; rule guard 43/43 and unchanged-guard diff; operator help/docs 24/24; changelog check exit 0. ShellCheck at warning level and git diff --check pass. The first affected run caught trailing prose on the new decision line; moving it to a separate paragraph fixed the format and backlog-lint passed 67/67. The affected selection completed 167 files: 4470 passed and the one decision-format failure above was corrected, with the final backlog-lint rerun passing 67/67. No new runtime file was added, so no coverage-map entry is needed.
+
+AC7's local mark stays unset. Proposed DONE is conditional on the final head's ci-ok and PR merge; CI evidence belongs in the PR body without another commit.
