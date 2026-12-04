@@ -1,0 +1,156 @@
+[
+  {
+    "id": "wrap-menu",
+    "rows": [
+      "description: HH:MM:SS Describe it (optional): what is wrong or wanted, and what",
+      "done looks like. A paste keeps its line breaks;",
+      "         alt-enter or ctrl-v, then ctrl-j starts a new line, enter mints, enter",
+      "on an empty line skips it. (Set $EDITOR to write it in your editor.)",
+      " 24 25 26 2"
+    ],
+    "rc": 0,
+    "bytes": 70,
+    "hex": "31203220332034203520362037203820392031302031312031322031332031342031352031362031372031382031392032302032312032322032332032342032352032362032"
+  },
+  {
+    "id": "wrap-direct",
+    "rows": [
+      "Describe it (optional): what is wrong or wanted, and what done looks like. A pas",
+      "te keeps its line breaks;",
+      "alt-enter or ctrl-v, then ctrl-j starts a new line, enter mints, enter on an emp",
+      "ty line skips it. (Set $EDITOR to write it in your editor.)",
+      " 24 25 26 2"
+    ],
+    "rc": 0,
+    "bytes": 70,
+    "hex": "31203220332034203520362037203820392031302031312031322031332031342031352031362031372031382031392032302032312032322032332032342032352032362032"
+  },
+  {
+    "id": "wrap-marked",
+    "rows": [
+      "Describe it (optional): what is wrong or wanted, and what done looks like. A pas",
+      "te keeps its line breaks;",
+      "alt-enter or ctrl-v, then ctrl-j starts a new line, enter mints, enter on an emp",
+      "ty line skips it. (Set $EDITOR to write it in your editor.)",
+      "description: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 2",
+      "6 2"
+    ],
+    "rc": 0,
+    "bytes": 70,
+    "hex": "31203220332034203520362037203820392031302031312031322031332031342031352031362031372031382031392032302032312032322032332032342032352032362032"
+  },
+  {
+    "id": "edit-earlier-line-menu",
+    "rows": [
+      "description: HH:MM:SS Describe it (optional): what is wrong or wanted, and what",
+      "done looks like. A paste keeps its line breaks;",
+      "         alt-enter or ctrl-v, then ctrl-j starts a new line, enter mints, enter",
+      "on an empty line skips it. (Set $EDITOR to write it in your editor.)",
+      "north                     X",
+      "south"
+    ],
+    "rc": 0,
+    "bytes": 12,
+    "hex": "6e6f727468580a736f757468"
+  },
+  {
+    "id": "edit-earlier-line-menu-marked",
+    "rows": [
+      "description: HH:MM:SS Describe it (optional): what is wrong or wanted, and what",
+      "done looks like. A paste keeps its line breaks;",
+      "         alt-enter or ctrl-v, then ctrl-j starts a new line, enter mints, enter",
+      "on an empty line skips it. (Set $EDITOR to write it in your editor.)",
+      "north             X",
+      "south"
+    ],
+    "rc": 0,
+    "bytes": 12,
+    "hex": "6e6f727468580a736f757468"
+  },
+  {
+    "id": "prefill-menu",
+    "rows": [
+      "description: first line",
+      "second lineHH:MM:SS Describe it (optional): what is wrong or wanted, and what do",
+      "ne looks like. A paste keeps its line breaks;",
+      "         alt-enter or ctrl-v, then ctrl-j starts a new line, enter mints, enter",
+      "on an empty line skips it. (Set $EDITOR to write it in your editor.)",
+      "",
+      "third"
+    ],
+    "rc": 0,
+    "bytes": 28,
+    "hex": "6669727374206c696e650a7365636f6e64206c696e650a7468697264"
+  },
+  {
+    "id": "paste-menu",
+    "rows": [
+      "description: HH:MM:SS Describe it (optional): what is wrong or wanted, and what",
+      "done looks like. A paste keeps its line breaks;",
+      "         alt-enter or ctrl-v, then ctrl-j starts a new line, enter mints, enter",
+      "on an empty line skips it. (Set $EDITOR to write it in your editor.)",
+      "north",
+      "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30",
+      " 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 5",
+      "7 58 59 60 61 62 63 64 65 66 67 68 69 70",
+      "south"
+    ],
+    "rc": 0,
+    "bytes": 212,
+    "hex": "6e6f7274680a31203220332034203520362037203820392031302031312031322031332031342031352031362031372031382031392032302032312032322032332032342032352032362032372032382032392033302033312033322033332033342033352033362033372033382033392034302034312034322034332034342034352034362034372034382034392035302035312035322035332035342035352035362035372035382035392036302036312036322036332036342036352036362036372036382036392037300a736f757468"
+  },
+  {
+    "id": "resize-menu",
+    "rows": [
+      "description: north",
+      "southX"
+    ],
+    "rc": 0,
+    "bytes": 12,
+    "hex": "6e6f7274680a736f75746858"
+  },
+  {
+    "id": "one-line-editor",
+    "rows": [
+      "Describe it (optional): what is wrong or wanted, and what done looks like. A pas",
+      "te keeps its line breaks;",
+      "alt-enter or ctrl-v, then ctrl-j starts a new line, enter mints, enter on an emp",
+      "ty line skips it. (Set $EDITOR to write it in your editor.)",
+      "< 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18                                       1",
+      "9 20 21 22 23 24 25 26 2"
+    ],
+    "rc": 0,
+    "bytes": 82,
+    "hex": "6e6f7274680a736f7574680a31203220332034203520362037203820392031302031312031322031332031342031352031362031372031382031392032302032312032322032332032342032352032362032"
+  },
+  {
+    "id": "topic-fzf-long",
+    "rows": [
+      " topic : 1 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "rc": 0,
+    "bytes": 120,
+    "hex": "312032203320342035203620372038203920313020313120313220313320313420313520313620313720313820313920323020323120323220323320323420323520323620323720323820323920333020333120333220333320333420333520333620333720333820333920343020343120343220343320"
+  }
+]
