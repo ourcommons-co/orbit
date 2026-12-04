@@ -77,6 +77,7 @@ import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { BEAM, mirrorSelection, launchEnv as mirrorEnv, mirrorDir, permissionModeFrom, prepare as prepareMirror, readRecord, trustDirectory } from './mirror_dispatch.mjs';
 import { hostOf, mirrorSessionUsage } from '../chain/mirror.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
+import { briefGuidance, withGuidance } from '../plugin/lib/delegation-guidance.mjs';
 import { restoreTrust, trustSnapshot } from '../lib/codex-trust.mjs';
 import { antigravityLaunch, claudeLaunch, codexLaunch, mirrorLaunch, observedClaude, observedCodex, observedMirror } from '../lib/router/launch.mjs';
 import { readActivation, activationGap, activationGates, profileReadiness, activatesHarness, activatesProvider, OPTIONAL_PROVIDERS } from '../lib/router/activation.mjs';
@@ -501,6 +502,9 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
     // This is the launch's pack delivery. Mirror's one turn starts with the pack.
     const delivery = existsSync(join(dir, PACK_FILE)) ? PACK_DELIVERY[provider] : null;
     if (provider === 'mirror' || provider === 'antigravity') brief = prependPack(dir, brief);
+    // A harness whose row delivers the delegation guidance in its brief (Mirror, Antigravity) gets it before the
+    // Mirror record is prepared; their routed launches register no delegation section, so their route stays inline.
+    if (HARNESSES[provider].guidance === 'brief') brief = withGuidance(brief, HARNESSES[provider], { routed: Boolean(route) });
     let mirror = null;
     if (provider === 'mirror') {
       // Automatic Mirror routing is qualified on Reflection; an explicit host retains its fixed pair.
@@ -541,7 +545,12 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
     const parent = activation && result?.routed && provider !== 'antigravity' ? registerParent({ main: context.main, dir, id: launchId, choice: result.executed, activation, ownerPid: null }) : null;
     if (parent && route) route.childRouting = true;
     // Only a registered parent is told it may delegate; the monitor launches from brief.md (Mirror's turn is prepared).
-    if (parent && !['mirror', 'antigravity'].includes(provider)) appendFileSync(briefFile, delegationBrief({ harness: provider, limit: readParent(parent).grant.limit }));
+    const sectioned = Boolean(parent) && !['mirror', 'antigravity'].includes(provider);
+    // A routed launch whose route differs from its session's own guidance (a Codex worker, under its own CODEX_HOME)
+    // is told its route in the brief: no child route, or the delegation section that follows.
+    const told = HARNESSES[provider].guidance === 'agents-block' && briefGuidance(HARNESSES[provider], { routed: Boolean(route), parent: sectioned });
+    if (told) appendFileSync(briefFile, `\n${told}\n`);
+    if (sectioned) appendFileSync(briefFile, delegationBrief({ harness: provider, limit: readParent(parent).grant.limit }));
     if (parent && route?.assignmentFile) writeAtomic(route.assignmentFile,
       `${JSON.stringify({ status: 'active', ...route.assignment, children: { parent } })}\n`);
     // Claude's session id is chosen here, so `claude --resume <session>` can reopen the run; Codex names its own thread,

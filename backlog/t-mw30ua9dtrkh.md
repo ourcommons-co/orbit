@@ -2,7 +2,7 @@
 id: T-MW30UA9DTRKH
 title: "Delegation guidance: one text for every model, delivered per harness through a registry entry"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -14,14 +14,17 @@ created: 2026-11-05
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-11-05-when-should-a-parent-agent-hand-work-to-a-child.md", session: 1bad4e94-a63b-40ff-ac24-59cfbb7a4792 }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "A session in an adopted repository receives one harness-neutral guidance text: through the session-start hook on Claude, the managed block in the global AGENTS.md on Codex, and the dispatch brief on Mirror, each asserted through its real entry point, and the rendered session text stays within BYTE_BUDGET (plugin/lib/operations.mjs)."
     check: { command: "node --test tests/delegation-guidance.test.mjs", expected_exit: 0 }
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "Every harness row in chain/harnesses.mjs names its guidance delivery and child route, or 'none: stay inline'. A row without them fails a test, so a new harness cannot be added silently; a routed Codex launch and an unqualified Mirror are told no child route exists, never a tool they lack."
     check: { command: "node --test tests/delegation-guidance.test.mjs", expected_exit: 0 }
   - id: AC3
+    done: true
     covers: docs-updated
     text: "docs/PROVIDERS.md's 'Side by side' gets a guidance row covering Claude, Codex and Mirror, and a changelog fragment (changelog.d/t-mw30ua9dtrkh.md) says what the next orbit update changes and how to opt out."
     check: { command: "grep -qi 'delegation guidance' docs/PROVIDERS.md && grep -qi 'delegation guidance' changelog.d/t-mw30ua9dtrkh.md", expected_exit: 0 }
@@ -51,6 +54,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 6.008461, session: 007dc382-eafc-4771-870a-7d1a46cf6b0b, usage: { input: 208, cache_creation: 203714, cache_read: 15415084, output: 64745 }, context_pct: 21.8 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -89,3 +93,15 @@ hook input prints nothing and never blocks a session start.
 ## Reconciliation, 2026-11-17
 
 The changelog criterion now names the fragment under changelog.d/: CI refuses a direct edit to CHANGELOG.md's [Unreleased].
+
+## Agent decisions
+
+Agent decision (2026-12-04, yolo): keep BYTE_BUDGET at 2000 and fit the guidance by shortening the operations list's purposes, examples, reference line and Drain note (commands, phrasings, the Mint and Identify notes untouched). Why: the operator named context rot as the concern, and the AC asks the session text to stay within the budget; the list had grown to 1917 of 2000 bytes since the idea note measured 1,100. Alternatives: raise BYTE_BUDGET to about 2400 (rejected: grows every session's context, the cost the operator cares about); drop the "Requests like" phrasings from the render (rejected: docs/research/operations-routing.md measured the list with them).
+
+Agent decision (2026-12-04, yolo): the guidance text and route vocabulary live in plugin/lib/delegation-guidance.mjs, which imports nothing, and chain/harnesses.mjs imports its route constants. Why: the plugin's hooks run from a cached copy of plugin/ with no chain/ beside it (~/.claude/plugins/cache/orbit/orbit/<version>), so the hook cannot import the registry. Alternatives: the hook imports chain/harnesses.mjs (rejected: breaks under the plugin cache); duplicate literal strings in both (rejected: they would drift; the test ties the hook's text to the claude row instead).
+
+Agent decision (2026-12-04, yolo): Mirror's child route is 'none: stay inline'. Mirror 0.1.1 ships a built-in `subagent` tool (mirror/cli/agents.py builtins()), recorded as unqualified in lib/mirror-adapter.mjs CAPABILITIES.subagent. Why: Orbit has no route, observation or receipt for its children. Alternatives: name the subagent tool (rejected: unqualified, and the AC says an unqualified Mirror is told no route exists); leave the capability unrecorded (rejected: the task asks for the answer in the row).
+
+Agent decision (2026-12-04, yolo): an unrouted Codex session is told 'Codex sub-agents, where your tools offer them'; a routed one, whose launch removes the delegation namespace and whose worker home has no ~/.codex block, is told in its brief that no child route exists (or `orbit router child` as a registered parent). Why: the global block reaches every Codex session, and a model or build may not offer the tool. Alternatives: 'none: stay inline' for every Codex session (rejected: false where Codex offers sub-agents); name spawn_agent outright (rejected: a tool some sessions lack).
+
+Agent decision (2026-12-04, yolo): an opt-out, ORBIT_DELEGATION_GUIDANCE=off, checked at every delivery. Why: AC3's changelog fragment must say how to opt out, and none existed; it follows ORBIT_PERSONAL_SYNC=off. Alternatives: a .orbit/config.json key (rejected: the Codex block is global to the machine, not per project); no opt-out (rejected: the fragment must name one).

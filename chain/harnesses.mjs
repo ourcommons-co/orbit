@@ -34,6 +34,15 @@
 //   batch          whether a BATCH unit can run on the harness: its branch in the launcher (chain/launch-agent.sh)
 //                  and its monitor exist. Plan-check refuses a plan's engine or a project's default provider whose
 //                  row says false, so no plan names a harness the launcher would start as another one.
+//   guidance       how a session on the harness gets the delegation guidance (plugin/lib/delegation-guidance.mjs
+//                  DELIVERIES): 'session-hook', 'agents-block' or 'brief'.
+//   child_route    the child route an ordinary session is told it has: 'native: <tool>', 'managed: <steps>' or
+//                  'none: stay inline'; never a tool the session may lack.
+//   routed_child_route  the same under a Router launch without a child grant. A registered parent whose brief
+//                  carries the delegation section is told that section instead (`childRoute`). S14 and S15 update
+//                  these values as routes are qualified.
+
+import { AGENT_TOOL, CODEX_SUBAGENTS, STAY_INLINE } from '../plugin/lib/delegation-guidance.mjs';
 
 export const HARNESSES = Object.freeze({
   claude: Object.freeze({
@@ -50,6 +59,10 @@ export const HARNESSES = Object.freeze({
     time_limited: false,
     session_id: null,
     batch: true,
+    guidance: 'session-hook',
+    child_route: AGENT_TOOL,
+    // A routed launch without a child grant keeps the Agent tool: the delegation guard rewrites its model (docs/ROUTER.md).
+    routed_child_route: AGENT_TOOL,
   }),
   codex: Object.freeze({
     title: 'Codex',
@@ -65,6 +78,10 @@ export const HARNESSES = Object.freeze({
     time_limited: true,
     session_id: /^[0-9a-f-]{36}$/i,
     batch: true,
+    guidance: 'agents-block',
+    child_route: CODEX_SUBAGENTS,
+    // Every routed launch removes the delegation namespace (agents.enabled=false, both multi_agent flags off).
+    routed_child_route: STAY_INLINE,
   }),
   // Reflection's Mirror, the native harness for Beam through a hosted provider (lib/mirror-adapter.mjs; docs/PROVIDERS.md,
   // "Mirror native adapter"). Every model enters by a row naming its hosted provider: the pattern matches nothing, so a
@@ -89,6 +106,12 @@ export const HARNESSES = Object.freeze({
     time_limited: true,
     session_id: /^[0-9a-f]{32}$/,
     batch: true,
+    // No plugin parity, so the dispatch brief is the delivery. Mirror 0.1.1 has a built-in `subagent` tool
+    // (mirror/cli/agents.py builtins()), but Orbit has not qualified it (lib/mirror-adapter.mjs CAPABILITIES.subagent):
+    // no route, observation or receipt covers its children, so a Mirror session is told to stay inline.
+    guidance: 'brief',
+    child_route: STAY_INLINE,
+    routed_child_route: STAY_INLINE,
   }),
   // Google's Antigravity CLI (`agy`), the harness for the Gemini 4 models on a project's own Gemini API key
   // (lib/antigravity-adapter.mjs; docs/PROVIDERS.md, "Antigravity adapter"). Every model enters by a pinned row: the
@@ -107,6 +130,10 @@ export const HARNESSES = Object.freeze({
     time_limited: true,
     session_id: /^[0-9a-f-]{36}$/i,
     batch: true,
+    // Its dispatch brief carries the guidance as Mirror's does; no child route of Antigravity's is qualified.
+    guidance: 'brief',
+    child_route: STAY_INLINE,
+    routed_child_route: STAY_INLINE,
   }),
 });
 
