@@ -2,7 +2,7 @@
 id: EN-MWYBQFJRRI8X
 title: "Extend orbit mint --from to another repository, a branch it did not start and several drafts"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -67,6 +67,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 5.992635, session: c8741941-e84d-44a0-be2e-d1d1d45522e5, usage: { input: 186, cache_creation: 200963, cache_read: 13873834, output: 80471 }, context_pct: 21.5 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
