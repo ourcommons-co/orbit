@@ -9,6 +9,7 @@
   "tests/load-forecast.test.mjs": "BSD process tools: ps columns and the memory pressure rule differ by platform",
   "tests/open-view-processes.test.mjs": "BSD process tools: ps and process groups around an open view",
   "tests/ops-brainstorm.test.mjs": "Seatbelt confinement: the deny rules apply on macOS, driven from the zsh layer",
+  "tests/ops-line-editor-display.test.mjs": "the zsh line editor: physical wraps and tty hint ordering on a real PTY",
   "tests/ops-load.test.mjs": "BSD process tools: lsof and ps output, and the fseventsd warning",
   "tests/ops-ui.test.mjs": "PTY timing: the replay's most frequent macOS-only failure, 6 of 14",
   "tests/ops-worktrees.test.mjs": "the zsh layer: the worktree commands under real zsh",

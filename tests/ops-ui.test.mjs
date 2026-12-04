@@ -406,7 +406,7 @@ test('shared fzf style: every zsh picker (ops, wt, task, agent choice, mint, bra
 
 test('MINT description: the prompt and docs advertise ctrl-v, then ctrl-j beside alt-enter (BF-MV9K6KI91DJR)', { skip: NO_ZSH }, t => {
   const fx = zshFixture(t);
-  const r = fx.run('_ops_vared() { REPLY=""; }; _wt_mint_desc Fixture', { EDITOR: '', VISUAL: '' });
+  const r = fx.run('_ops_vared() { print -r -- "$3"; REPLY=""; }; _wt_mint_desc Fixture', { EDITOR: '', VISUAL: '' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(plain(r.stdout), /alt-enter or ctrl-v, then ctrl-j starts a new line/);
   const docs = read(join(ROOT, 'docs/OPS-MENU.md')).split('**The MINT description.**')[1].split('**The MINT design map.**')[0];

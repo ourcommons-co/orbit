@@ -2,7 +2,7 @@
 id: BF-MX88WSZ3IS4W
 title: Keep typed text visible in the Ops line editor when a line wraps
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -15,18 +15,21 @@ origin: { by: operator }
 tags: [ui]
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "In an 80-column terminal, 70 characters typed into MINT's description prompt (no editor set) and into the Seedling topic prompt (no fzf) all stay on screen: the line editor sends its wrap sequence (a space, a carriage return, erase to end of line) only when prompt and text have filled 80 columns, never 8 columns early on the prompt's own row. The test drives the real helpers on a PTY, reads the raw bytes, fails on the code before the fix and passes after it; the returned text is the 70 characters typed."
     check:
       command: "grep -q 'wraps at the terminal margin' tests/ops-line-editor-display.test.mjs && node --test tests/ops-line-editor-display.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: regression-test
     text: "Run the way the Ops menu runs an action (its output piped into ops/activity.mjs record), MINT's description hint reaches the terminal before the prompt, with an empty draft and with a two-line starting draft, and nothing but the editor's own output follows the prompt until a key is typed. The order holds by construction, not by a delay. Editing an earlier line then shows the edit where the cursor is: the typed character directly follows that line's text in the byte stream's final redraw. Fails before the fix."
     check:
       command: "grep -q 'hint precedes the prompt under the menu pipeline' tests/ops-line-editor-display.test.mjs && node --test tests/ops-line-editor-display.test.mjs"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: regression-test
     text: "Every _ops_vared caller in ops/agents.zsh and ops/ops_menu.zsh keeps its bold label, and none hands the line editor a prompt whose colour codes count as columns: a static test fails on a raw ${OPS_...} code that reaches vared unmarked. A label or a starting draft holding a literal percent sign shows and returns as written. No terminal to ask on still returns 2, a failed prompt 1, and the multi-line, long-paste and blank-answer cases named in tests/ops-ui.test.mjs and tests/ops-backlog.test.mjs still pass unchanged."
     check:
@@ -54,6 +57,7 @@ spec:
   capabilities: { required: [node-tests, shell-zsh], tier_hint: standard }
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a23f29-8dd3-7772-be5d-8f9bbf4ace73, usage: { input: 94179, cache_read: 2400000, output: 12006 }, context_pct: 23.7 }
 ---
 
 Text typed into an Ops line-editor prompt disappears from the screen once the first line reaches the edge, although
@@ -110,3 +114,68 @@ returned text and must keep passing. The fzf topic field and the one-line editor
 terminal description are recorded in the report and are outside this task.
 
 Operator decision (2026-11-04): Ordinary structured conversational feedback after a freestyle reply is sufficient; proactive suggestions while typing are not required. Explore whether Seedling should maintain mandatory fields/stages regardless of reply format, consulting the design map on early specification and idea development. The typing symptom is earlier text becoming invisible on a new line in a recalled Seedling or MINT description prompt, while the full input still submits.
+
+## Implementation hypotheses (before the fix)
+
+- Wrap: the raw SGR bytes passed by callers at ops/agents.zsh:581 and :868 count as eight columns in vared. A PTY trace wrapping at 59 description characters (54 topic characters), rather than 67 (62 topic), confirms this; a margin wrap on the parent refutes it.
+- Hint order: prints at ops/agents.zsh:579-580 go through the asynchronous recorder while vared draws directly on the tty (:560). Hint bytes after the prompt under that pipeline confirm it; reliably preceding the prompt even with the recorder held would refute it.
+
+Agent decision (2026-12-04, yolo): Let the shared helper escape plain labels and apply zero-width bold, and emit its optional hint on its own tty before vared. Why: one rendering owner establishes width and ordering for all callers. Alternatives: mark escapes at each caller (rejected: future callers can repeat the bug); delay until the recorder flushes (rejected: timing cannot establish cursor ownership).
+
+## Design target and observable examples (before implementation)
+
+Reference lock: reuse the existing Ops labels, terminal font, theme and keyboard bindings from docs/research/seedling-composer.md. Empty: hint then bold description label. Success: all 70 characters remain visible at 80 columns. Recalled: north/south remains editable with X immediately after north. Error/permission: no tty returns 2 with empty REPLY; failed editor returns 1. Recovery: callers retain cancellation/editor guidance. Responsive: zsh owns physical wrap and resize. Loading: no added loading state. Accessibility: preserve label wording, contrast and keyboard focus; count styling as zero columns; literal percent characters remain literal. New visual export pending: Claude Design has no Codex surface; this bugfix reuses the existing terminal target.
+
+## Parent reproduction
+
+At parent d786ca5baba1cf1fc727d35212f218bb8b5bbb18, before any runtime edit,
+`node --test tests/ops-line-editor-display.test.mjs` exited 1: six regression cases failed,
+two refusal cases passed. The description trace wrapped at 59 instead of 67 characters;
+topic at 54 instead of 62. Both menu-pipeline hint tests placed Describe it after description:,
+including an earlier-line redraw with the prompt-width displacement. The raw caller scan and
+literal percent label also failed. This confirms both hypotheses at the call sites above.
+
+## Confirmed cause and fix
+
+The final regression file was replayed against the exact parent runtime via `git show HEAD:ops/agents.zsh`
+and again exited 1 (six display failures, two refusal passes), then the fixed source was restored.
+Raw SGR bytes at the description/topic callers caused zsh to wrap eight columns early. `_ops_vared` now
+accepts plain labels, escapes literal percent signs and marks its own SGR sequences zero-width.
+The hint and vared previously had separate output owners: the asynchronous activity recorder and tty.
+The helper now writes the optional hint synchronously to /dev/tty before either vared path starts, so
+recorder scheduling cannot change editor coordinates. No delay, activity-recorder change or key-binding change.
+
+`node --test tests/ops-line-editor-display.test.mjs` passes all eight cases on the fix. GNU screen's
+`node tests/fixtures/seedling-composer/render.mjs` exited 0: wrap-menu and wrap-direct show the prompt and
+all 70 characters; the earlier-line case shows description: northX above south and returns northX\nsouth.
+This is terminal-emulator evidence, not confirmation in the operator's Ghostty window.
+
+## Sibling search and found work
+
+Searched `vared -p` and `_ops_vared .*OPS_` across ops/*.zsh: the only vared calls are inside the shared
+helper; all five styled callers now pass plain labels. The four ops_menu.zsh callers were already plain
+and inherit the safe shared renderer. No additional in-scope siblings found.
+Outside initiative: UI preflight reports Refero unavailable even when the connected tools work; recorded
+here without minting under the drain's scope restriction.
+
+## UI design evidence
+
+See design/handoffs/BF-MX88WSZ3IS4W/HANDOFF.md for the existing terminal reference lock, live Refero ids,
+state examples and rendered comparison. Claude Design export and interactive Ghostty validation remain
+pending/unavailable; no new visual design is needed to repair cursor accounting and tty output order.
+
+## Local validation and proposed closure
+
+All three criterion check commands (the named grep plus node --test tests/ops-line-editor-display.test.mjs)
+exited 0, eight tests per run. The existing MINT description compatibility selection passed six cases;
+`zsh -n ops/agents.zsh` passed. The affected selection plus seedling-composer-research.test.mjs is the final
+local run; its result is recorded in the PR. AC-SUITE remains unset locally: DONE is proposed closure,
+conditional on the final PR head's ci-ok and merge. The drain requires exit immediately after auto-merge is
+queued; CI evidence therefore stays pending in the initial PR body until the drain observes its outcome.
+
+
+The broad affected run completed with 727 passes and two static-safety failures, both identifying the new
+recorder gate's unbounded shell file wait (tests/ops-line-editor-display.test.mjs:44). The gate now has an
+explicit 20-second shell deadline with failure exit, in addition to the PTY deadline. Runtime code is unchanged;
+all Ops UI/backlog cases passed. The static-safety file verifies the explicit bound; the final affected selection is rerun after this test-only
+repair. PR records both runs; no CI rerun or repair allowance has been used before publication.
