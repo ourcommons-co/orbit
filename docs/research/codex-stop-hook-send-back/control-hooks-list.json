@@ -1,0 +1,34 @@
+{
+  "id": 2,
+  "result": {
+    "data": [
+      {
+        "cwd": "<BASE>/repo",
+        "hooks": [
+          {
+            "key": "<BASE>/untrusted-home/hooks.json:stop:0:0",
+            "eventName": "stop",
+            "handlerType": "command",
+            "command": "node <BASE>/stop.cjs",
+            "async": false,
+            "matcher": null,
+            "timeoutSec": 5,
+            "statusMessage": null,
+            "additionalContextLimit": null,
+            "sourcePath": "<BASE>/untrusted-home/hooks.json",
+            "source": "user",
+            "pluginId": null,
+            "environmentId": null,
+            "displayOrder": 0,
+            "enabled": true,
+            "isManaged": false,
+            "currentHash": "sha256:29428029ffa87279ae0f673d4494c08abd1ad90b0ebbf5cc2abbf0d9b597e7f2",
+            "trustStatus": "untrusted"
+          }
+        ],
+        "warnings": [],
+        "errors": []
+      }
+    ]
+  }
+}

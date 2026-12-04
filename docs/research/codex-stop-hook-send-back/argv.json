@@ -1,0 +1,1 @@
+["codex", "exec", "--json", "-s", "read-only", "-c", "approval_policy=\"never\"", "-c", "model_reasoning_effort=\"low\"", "-C", "<BASE>/repo", "Reply with exactly this question and do not use tools: Shall I continue?"]
