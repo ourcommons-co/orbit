@@ -18,7 +18,7 @@ runtimes (`node`, `python`), CLIs (`supabase`, `gh`, `fzf`, `ripgrep`, `shellche
 3. **Machine upgrade (`orbit update` and `orbit tools`).** Running `orbit update` runs the `tools` phase after
    checking out the new `tools.json` and before `npm ci`, plugin/hook refreshes, and fresh-process health checks.
    Instances that opt in via `orbit maintain auto-update on` also run `orbit update --automatic` unattended on
-   idle ticks.
+   due ticks when update freezes permit it.
 4. **Antigravity (`agy`).** Because `agy` has no public Homebrew or GitHub Releases feed, `tool-watch.yml` marks
    it `local-only` and `orbit update` / `orbit tools upgrade` invokes `agy update` directly on machines where `agy`
    is installed.
@@ -63,6 +63,6 @@ Pass `--all-brew` to expand Homebrew upgrades from Orbit's Brewfile formulae to 
 - **Failure isolation.** During `orbit update`, a transient 3rd-party registry failure emits a `warn` rather than
   rolling back a healthy Orbit checkout.
 - **Opt-in unattended auto-update.** `orbit maintain auto-update on [--cadence 6h|daily] [--all-brew]` runs
-  `orbit update --automatic` from the 15-minute maintenance tick only when due (or behind an Orbit tag), unfrozen
-  (`orbit freeze --scope update`), and idle (no live runs, drains, or dispatches). See
+  `orbit update --automatic` from the 15-minute maintenance tick only when due (or behind an eligible Orbit tag) and clear of
+  update-scope freezes, including freezes held by live runs, programs and drains. See
   [orbit maintain](OPS-MENU.md#orbit-maintain-automatic-pull).

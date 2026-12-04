@@ -164,6 +164,14 @@ checkout on its base branch.
 Change the Ops files in a clone of Orbit like any other code, through a pull request. Never edit
 `$ORBIT_HOME/ops/` in place.
 
+**Automatic UPDATE.** A machine opts in to automatic update with `orbit maintain auto-update on`.
+The tick uses the newest eligible tag, even on a checkout configured to follow main for manual updates.
+After activation it sends a desktop notification with the previous and installed versions and the new
+bullets from CHANGELOG.md. A failed health check reports the rollback outcome. A block lasting more
+than 24 hours sends a notice naming the reason and any freeze holder. Delivery uses macOS Notification
+Center or Linux `notify-send` when available. Delivery failure leaves the update result intact.
+Use `orbit maintain auto-update off` to opt out while keeping enrolled projects' automatic PULL.
+
 **Unattended update and recovery.** `orbit update` serialises activation with other updates and with run
 starts. The machine-wide gate is `~/.local/state/orbit/update/activation.lock`, independent of a project's
 `ORBIT_STATE_DIR`. The launch commands preload `lib/activation-entry.mjs` with Node’s `--import` before linking the runtime;
@@ -550,7 +558,7 @@ fast-forwards the installed copy to it, never past it and never back: a copy alr
 so. With none eligible, or none at all, the copy stays put, the step says why and the rest of the update runs; an origin
 it cannot read fails the step. `--check` prints the target from the cached reading, as the UPDATE row does, and neither
 fetches. The session notice and the row count commits to that version, not to `main`. `update.follow: main`
-(docs/CONFIG.md) goes back to following `main`'s head. `install.sh` and `bootstrap.sh` still start a machine on `main`'s head,
+(docs/CONFIG.md) makes a manual update follow `main`'s head. `install.sh` and `bootstrap.sh` still start a machine on `main`'s head,
 which update then leaves where it is until a version passes it.
 
 **Rolling back.** `orbit update --to <version>` moves the installed copy to exactly that version when it is eligible,
@@ -942,7 +950,7 @@ when it dispatches; the tick keeps it current between dispatches.
 ```sh
 orbit maintain on              # opt this project in; the first one installs the machine's tick
 orbit maintain on --check      # print the scheduled job; writes nothing
-orbit maintain auto-update on [--cadence 6h|daily] [--all-brew] [--check]  # opt this machine into idle auto-updates
+orbit maintain auto-update on [--cadence 6h|daily] [--all-brew] [--check]  # opt this machine into automatic updates
 orbit maintain auto-update off [--check]                                   # turn machine auto-updates off
 orbit maintain status [--json] # on or off, the opted-in projects, auto-update state and standing refusals
 orbit maintain off             # opt this project out; the last one removes the tick (unless auto-update is on)
@@ -956,8 +964,8 @@ refuse from a dev copy (AGENTS.md); `--check` and `status` still run. The opt-in
 
 **Opt-in automatic Orbit and 3rd-party tool updates.** When `orbit maintain auto-update on` is enabled, each tick checks
 whether the configured cadence (`6h` default, or `daily`) has elapsed or Orbit's cached version check shows a newer
-eligible version tag. Before running `orbit update --automatic` (with `--all-brew` if opted in), the tick enforces
-`orbit freeze --scope update` and defers cleanly whenever any registered project has live runs, drains, or dispatches.
+eligible version tag. Before running `orbit update --automatic` (with `--all-brew` if opted in), the tick checks for update-scope freezes across projects.
+The updater rechecks inside the activation gate. Live-work records alone are advisory.
 Changes and new refusals are recorded once in Ops activity as `UPDATE (automatic)`, with the same 24-hour long-block
 escalation as `PULL (automatic)`. See [TOOLS.md](TOOLS.md).
 

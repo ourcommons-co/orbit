@@ -31,6 +31,7 @@ cd ~/orbit-dev && npm ci        # npm ci also points git at .githooks/
 | A push to `main` on `origin` | `.githooks/pre-push` | yes: a git hook |
 | `install.sh`, `orbit adopt`, `orbit update`, `orbit deck` or `orbit einstein schedule` run from a dev copy, which would point the machine at unmerged code | each refuses; `--check` still runs, since it writes nothing | yes: the command refuses |
 | `bootstrap.sh` targets an existing dev copy instead of the installed copy | checks installed-copy registration before fetching the destination; `--check` writes nothing | yes: the command refuses |
+| A maintenance tick updates Orbit without machine consent or during a freeze | `orbit maintain auto-update on` opts this machine in. The tick uses eligible tags and the guarded update transaction, then notifies on activation, health-check rollback or a block over 24 hours. | Agents still never run `orbit update`. The opted-in machine runs it. |
 | `orbit update` over local changes in the installed copy | it refuses and says what they are | yes: the command refuses |
 
 Codex runs the installed-copy guard and the rule guard's `judge()` through `codex/hooks/pre-tool.mjs`,

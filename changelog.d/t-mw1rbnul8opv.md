@@ -1,0 +1,1 @@
+- After the next `orbit update`, a machine opted in with `orbit maintain auto-update on` follows eligible tags on automatic updates. Live work holds an update through its freeze. Desktop notices report version changes and their changelog bullets, health-check rollbacks and blocks over 24 hours. Run `orbit maintain auto-update off` to opt out.

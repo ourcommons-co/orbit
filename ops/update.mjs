@@ -29,6 +29,15 @@ try {
     const steps = refused ? [refused] : m.update({ check, to, automatic: args.includes('--automatic'), rollback: args.includes('--rollback'), hygiene: !args.includes('--no-hygiene'), tools: !args.includes('--no-tools'), allBrew: args.includes('--all-brew') });
     const result = m.report(steps);
     console.log(result.text); process.exitCode = result.code;
+    // The tick needs this activation's outcome even if another update starts as soon as we release the gate.
+    if (process.send && args.includes('--automatic')) {
+      const transaction = steps.some(s => s.step === 'health' || s.step === 'rollback');
+      let journal = null;
+      try {
+        if (transaction) journal = readUpdateState(join(updateState(), 'journal.json'));
+        process.send({ steps, journal }, () => {});
+      } catch { /* notification reporting is best effort */ }
+    }
   }
 } catch (e) { console.error(`orbit update: ${e.message}`); process.exitCode = 1; }
 finally { release?.(); }
