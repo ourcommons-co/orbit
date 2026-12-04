@@ -755,6 +755,7 @@ After the commit, nothing is rolled back: a failure names the branch, commit, an
 is left to do. With `landing.authority: lander`, that hint says the lander lands the pull request once its checks
 pass; otherwise it gives the merge command. The foreground check wait and landing behavior are unchanged.
 A registered day worktree whose folder was deleted is refused with its path and `git worktree prune` as the fix.
+If it is locked, the refusal names `git worktree unlock <path>` first, then prune; Orbit runs neither command.
 A squash or rebase landing leaves the original day commit outside `origin/<base>`'s ancestry and is still refused
 as unlanded. Untracked, non-ignored output from a criterion check also makes the next same-day run refuse,
 naming those files; move or remove them before retrying. fzf escape and no match mean nothing picked; other

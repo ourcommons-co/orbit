@@ -14,7 +14,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { loadProject } from '../plugin/lib/config.mjs';
+import { loadProject, shq } from '../plugin/lib/config.mjs';
 
 const git = (cwd, ...args) => {
   const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
@@ -28,10 +28,12 @@ export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth
 
 /** The worktree that has branch checked out, or null. */
 function worktreeOf(main, branch) {
-  let path = null;
-  for (const line of git(main, 'worktree', 'list', '--porcelain').split('\n')) {
-    if (line.startsWith('worktree ')) path = line.slice(9);
-    else if (line === `branch refs/heads/${branch}`) return path;
+  for (const record of git(main, 'worktree', 'list', '--porcelain').split('\n\n')) {
+    const lines = record.split('\n');
+    if (lines.includes(`branch refs/heads/${branch}`)) {
+      return { path: lines.find((line) => line.startsWith('worktree ')).slice(9),
+        locked: lines.some((line) => line === 'locked' || line.startsWith('locked ')) };
+    }
   }
   return null;
 }
@@ -48,8 +50,10 @@ export function planDayWorktree({ root, base, branch, heldWorktree = null, branc
 
 /** Gather local facts only; never fetch, create a directory or change refs. */
 export function dayWorktreePlan({ main, root, base, branch }) {
-  return planDayWorktree({ root, base, branch, heldWorktree: worktreeOf(main, branch),
-    branchExists: hasBranch(main, branch), pathExists: existsSync(join(root, branch.replace(/\//g, '-'))) });
+  const held = worktreeOf(main, branch);
+  return { ...planDayWorktree({ root, base, branch, heldWorktree: held?.path,
+    branchExists: hasBranch(main, branch), pathExists: existsSync(join(root, branch.replace(/\//g, '-'))) }),
+    locked: held?.locked ?? false };
 }
 
 /**
@@ -110,7 +114,9 @@ export function cutDayWorktree({ main, root, base, branch, freshen = false }) {
   const plan = dayWorktreePlan({ main, root, base, branch });
   const { worktree } = plan;
   if (plan.action === 'reuse-worktree' && !existsSync(worktree)) {
-    throw new Error(`${worktree} (${branch}) is registered but its folder is missing: run git worktree prune from ${main}, then retry`);
+    const arg = /^[A-Za-z0-9_./-]+$/.test(worktree) ? worktree : shq(worktree);
+    const unlock = plan.locked ? `git worktree unlock ${arg}, then ` : '';
+    throw new Error(`${worktree} (${branch}) is registered but its folder is missing: run ${unlock}git worktree prune from ${main}, then retry`);
   }
   if (freshen && plan.action !== 'cut') return freshenDayWorktree({ main, root, base, branch, plan });
   if (plan.action !== 'cut') reportDayBranchBehind({ main, base, branch });
