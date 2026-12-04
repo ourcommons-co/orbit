@@ -130,7 +130,7 @@ else
   # launched while its predecessor's merge was being fetched elsewhere). Transient, so up to three tries.
   attempt=1
   until out=$(git -C "$MAIN" fetch -q origin "$BASE" 2>&1); do
-    if [ "$attempt" -ge 3 ] || ! printf '%s' "$out" | grep -qE 'cannot lock ref|unable to update local ref|\.lock.: File exists'; then
+    if [ "$attempt" -ge 3 ] || ! printf '%s' "$out" | grep -E 'cannot lock ref|unable to update local ref|\.lock.: File exists' >/dev/null; then
       printf '%s\n' "$out" >&2; exit 1
     fi
     attempt=$((attempt + 1)); sleep 1
