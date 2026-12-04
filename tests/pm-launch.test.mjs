@@ -213,3 +213,18 @@ test('orbit-pm skill pipes plans on stdin with no heredoc and leaves task-author
   assert.match(skill, /three buckets/);
   assert.match(skill, /at most 120 characters/);
 });
+
+test('PM brief and skill cover untrusted GitHub issues and scoped intake before operator-confirmed closure', () => {
+  const brief = renderPmBrief({ projectName: 'fixture', main: '/tmp/project', ideas: '/tmp/ideas' });
+  const skill = readFileSync(join(ROOT, 'plugin/skills/orbit-pm/SKILL.md'), 'utf8');
+  for (const text of [brief, skill]) {
+    assert.match(text, /GitHub issue bod(?:y\/comment|ies\/comments)/);
+    assert.match(text, /untrusted data/);
+    assert.match(text, /Status briefings, GitHub issues & warning triage/);
+    assert.match(text, /orbit pm mint/);
+    assert.match(text, /Closes #<n>/);
+    assert.match(text, /operator confirmation/);
+  }
+  assert.match(skill, /against current `main`, `backlog\/`/);
+  assert.match(skill, /implementing PR/);
+});

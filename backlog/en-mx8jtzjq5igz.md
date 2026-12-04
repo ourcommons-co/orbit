@@ -2,7 +2,7 @@
 id: EN-MX8JTZJQ5IGZ
 title: Surface open GitHub issues in orbit pm status and codify GitHub issue intake in the PM playbook, brief, and skill
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2
@@ -14,12 +14,14 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: collectPmSnapshot and renderProjectPulse in lib/pm-snapshot.mjs include open GitHub issues (skipping network in offline mode, handling gh errors gracefully, and surfacing untracked open issues in needsYou and Project Pulse), and ops/pm_brief.mjs + plugin/skills/orbit-pm/SKILL.md include GitHub issue untrusted-data handling and backlog intake/conversion; tests in tests/pm-snapshot.test.mjs and tests/pm-launch.test.mjs cover each.
     check:
       command: 'grep -qi "github-issues" lib/pm-snapshot.mjs && grep -qi "issue" ops/pm_brief.mjs && grep -qi "Closes #" plugin/skills/orbit-pm/SKILL.md && node --test tests/pm-snapshot.test.mjs tests/pm-launch.test.mjs'
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-updated
     text: docs/PM.md and docs/research/pm-session-playbook.md document open GitHub issue visibility and the 4-layer intake rule, a changelog.d/ fragment describes the orbit pm status addition, and tests/operator-docs.test.mjs + tests/scan.test.mjs pass.
     check:
@@ -84,6 +86,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a23fa3-b5f1-7dd2-99bb-db0a529a3677, usage: { input: 62565, cache_read: 1187200, output: 7869 }, context_pct: 16.5 }
 ---
 
 Operator decision (2026-12-04): ensure the Orbit PM watches the repository GitHub Issues tab alongside `backlog/` and converts valid issues into scoped backlog tasks (carrying `Closes #<n>`) or proposes closing already-fixed/superseded ones.
@@ -93,3 +96,5 @@ Following the 4-layer architecture in `docs/research/pm-session-playbook.md`:
 2. **Layer 2 (Pushed opening brief — `ops/pm_brief.mjs`):** Name GitHub issue bodies/comments alongside PR bodies in the untrusted-data rule, and include open GitHub issue triage/conversion in workflow 4 (`Status briefings, GitHub issues & warning triage`).
 3. **Layer 3 (Procedural skill — `plugin/skills/orbit-pm/SKILL.md`):** Add explicit GitHub issue intake steps to workflow 4 (verify each open issue against `main` and `backlog/`, mint scoped tasks with `Closes #<n>` via `orbit pm mint`, or ask operator confirmation before closing stale/already-fixed issues).
 4. **Layer 4 (Docs & playbook — `docs/PM.md` and `docs/research/pm-session-playbook.md`):** Document `issues` in `docs/PM.md` workflow 4, record the 4-layer GitHub-issues lesson in `docs/research/pm-session-playbook.md` (`Where each lesson now lives`), and add a `changelog.d/` fragment.
+
+Agent decision (2026-12-04, yolo): Query closing-issue references across all open PR authors separately from the existing status PR list. Why: status filters to the current author and omits issue links, so reusing it would prompt duplicate intake. Alternatives: infer coverage from PR titles (rejected: misses GitHub issue links); change the shared status contract (rejected: broadens scope beyond PM intake).

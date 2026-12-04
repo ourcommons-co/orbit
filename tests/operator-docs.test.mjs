@@ -231,3 +231,10 @@ test('native TypeScript edit-diagnostic claim distinguishes client delivery from
   assert.ok(note.includes(control.afterEdit.items[0].message));
   assert.deepEqual(control.afterRepair.items, []);
 });
+
+test('PM issue visibility and the four-layer intake lesson are documented', () => {
+  const guide = readFileSync(join(ROOT, 'docs/PM.md'), 'utf8');
+  for (const pattern of [/`issues`/, /50 open GitHub issues/, /github-issues/, /Offline/, /Closes #<n>/, /operator confirmation/]) assert.match(guide, pattern);
+  const playbook = readFileSync(join(ROOT, 'docs/research/pm-session-playbook.md'), 'utf8');
+  assert.match(playbook, /Watch GitHub issues alongside the backlog \| 1, 2, 3, 4/);
+});

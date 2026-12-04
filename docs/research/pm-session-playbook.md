@@ -105,6 +105,7 @@ with no count of bounced commands behind it.
 | Audit `REPORT.md` for multipliers before the next wave | 2, 3 | brief workflow 2; skill workflow 2 |
 | Three-bucket warning triage | 2, 3 | brief workflow 4; skill workflow 4 |
 | Zero-bounce operator commands (one line, at most 120 characters, no heredoc, no `\`) | 2, 3 | brief workflow 7; skill operating principle 5 |
+| Watch GitHub issues alongside the backlog | 1, 2, 3, 4 | `pm-snapshot.mjs`: bounded open `issues`, Project Pulse count and low `github-issues` intake signal; brief workflow 4: intake and untrusted issue bodies/comments; skill workflow 4: verify against `main` and backlog, mint with `Closes #<n>`, seek operator confirmation before closure; [PM.md](../PM.md): visibility and intake contract |
 | The reasoning and receipts | 4 | this note |
 
 `orbitUpdate` reads only the cache that the session-start hooks and the Ops menu refresh
