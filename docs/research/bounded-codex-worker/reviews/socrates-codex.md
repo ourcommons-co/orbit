@@ -1,0 +1,20 @@
+# Socrates (codex) on bounded-codex-worker.md
+
+Profile: default. SHA-256: 4492a7900dfa6aa19ed3b22180a0254d52e6a7d45bc6fc9bca10ec735d492680. Skipped parts: none.
+
+One critique turn, 2026-12-04 08:50 UTC, 1.5 min, read-only in ..
+
+1. **The problem is real for operators running concurrent workers.** Restricting filesystem writes conflicts with committing from linked worktrees: Codex protects both `.git` pointers and their resolved directories. The note usefully separates editing from publication, but establishes behavior for one macOS configuration, not every supported platform. [Codex sandbox documentation](https://learn.chatgpt.com/docs/agent-approvals-security#protected-paths-in-writable-roots).
+
+2. **Much already exists.** The offline launcher, managed writer, and seedling publisher support the proposed direction: `ops/dispatch_headless.mjs`, `lib/router/managed-child.mjs`, and `ops/seedling_land.mjs`. Also assess `lib/router/child-writer.mjs`; the managed path already checks that the writer stopped before publishing its patch. EN-MX8EHPJ8QG94 correctly parks phase 3 pending this research and RS-MX8EF4396HNB, with launch-site dependencies BF-MX8ECB5CCF9J and BF-MWUB8O0GFVBJ. Preserve the newer decision in `backlog/t-mwbo8p55m6ap.md:117`: **WONTFIX; keep agent auto-merge**. Host publication need not change merge authority.
+
+3. **Several claims need correction or stronger evidence.**
+   - **The hook mitigation is incomplete.** Refusing changes only to `.githooks/` leaves executable dependencies writable: `.githooks/pre-commit:8` invokes `plugin/lib/installed.mjs`. Trust must cover everything the host executes, including push hooks and dependencies. Copying hook files alone is insufficient.
+   - **“Only with the host” is a design recommendation, not a demonstrated impossibility.** The note reports Route C committing and pushing. P5 failed because authentication was absent; the dry-run does not establish successful PR creation. State the narrower result: Route A requires host publication while preserving its tested write boundary.
+   - **Evidence is not independently reproducible yet.** `docs/research/bounded-codex-worker/runs.json` stores metadata and model final messages, not tool transcripts or the standalone probes. Preserve sanitized commands, effective policies, exit results, and filesystem assertions for the keychain, rewritten-hook, and metadata-redirection findings. Route C’s `{…}` configuration is not “exact launch words.”
+   - **“Every policy grants read on `/`” overgeneralizes.** Official documentation explicitly describes restricted-read configurations. Limit the claim to tested policies; neither their credential exposure nor universal keychain access follows for every profile. [OS-level sandbox documentation](https://learn.chatgpt.com/docs/agent-approvals-security#os-level-sandbox).
+   - **Acceptance remains incomplete.** RS-MX8EGG5FYP8C’s checks mostly establish document structure, as correctly labelled. AC10 still requires reviewer synthesis; AC9 requires CI evidence. Counting six executions as six turns does not demonstrate a cap on model round trips—the note itself reports 38 tool calls.
+
+4. **The biggest risk is mistaking local write confinement for confined authority.** The note’s own credential probe implies Route A can still exercise GitHub authority with networking enabled; moving publication to the host does not remove that access. The smallest useful implementation is a bounded edit/test worker handing an immutable, scope-checked result to a trusted publisher. Require stopped descendants, trusted host execution dependencies, and explicit credential-exposure semantics before qualification.
+
+5. **Keep the host-publication direction; keep phase 3 parked.** The evidence supports avoiding shared Git metadata writes. It does not yet qualify the proposed hand-off or credential boundary. Land this as scoped research after correcting overclaims, attaching probe evidence, and completing the required review synthesis—not as proof that a production `workspace` limit is ready.
