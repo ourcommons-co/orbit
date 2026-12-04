@@ -204,7 +204,7 @@ function reconcile(report, byId) {
  * For an incomplete report, DONE leftovers landed since the drain ended and WONTFIX closes a leftover.
  * The view judges these statuses without rewriting report.json.
  *   unreadable  drain.json could not be read
- *   complete    ended, the report is complete, every leftover has closed, or the initiative itself is DONE or WONTFIX
+ *   complete    ended, the report is complete, every leftover has closed, or the initiative itself is DONE, WONTFIX or archived
  *   ended       the report still has open failed, blocked or pending tasks
  *   needs you   a live worker asked for input, or an ended drain has no readable report
  *   stalled     not ended, and the loop's process is gone (killed, a reboot): rerunning the command resumes it
@@ -230,7 +230,7 @@ export function drainState(d, { alive = false, byId } = {}) {
     }
     // The operator closed the initiative itself: what its report left over is settled with it.
     const initiative = byId && meta.initiative ? byId.get(String(meta.initiative).toUpperCase()) : null;
-    if (initiative?.status === 'DONE' || initiative?.status === 'WONTFIX') return { word: 'complete', ...base, why: 'initiative closed' };
+    if (initiative?.status === 'DONE' || initiative?.status === 'WONTFIX' || initiative?.archived === true) return { word: 'complete', ...base, why: 'initiative closed' };
     const why = [c.failed && `${c.failed} failed`, c.blocked && `${c.blocked} blocked`, c.pending && `${c.pending} pending`].filter(Boolean).join(', ');
     return { word: 'ended', ...base, why };
   }
