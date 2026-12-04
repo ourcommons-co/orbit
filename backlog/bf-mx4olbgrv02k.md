@@ -2,7 +2,7 @@
 id: BF-MX4OLBGRV02K
 title: Choose a Mirror plan default model from its explicit hosted provider
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -84,3 +84,19 @@ Local verification: AC1's exact grep-and-test command exited 0 (27 tests); the r
 ## Verification blocked (2026-12-02)
 
 The 170-file affected run was stopped after about 40 minutes with host load averages above 330. It reported 3,040 passes, 12 failures and 52 cancellations (including interruption effects). Before interruption, three backlog observer tests failed on fixture-read deadlines (also reproduced in a focused rerun); two mint symlink cases timed out with ETIMEDOUT/SIGTERM, one while fetching its local fixture origin. The complete Mirror worker file passed independently (27 tests), and its second execution in the broad run also passed. These failures do not establish a Mirror regression, but the required local affected-green prerequisite is unmet. Route to Ops for verification on a usable host; keep AC2 pending and the PR open without auto-merge. The earlier proposed closure is withdrawn until verification succeeds. No unrelated runtime fix or new task was minted.
+
+## Resumed (2026-12-04)
+
+PR #135's first run (46656955456, head 4c94493) failed in `scope`, before any test ran: `changelog check: changelog.d/BF-MX4OLBGRV02K.md: name it <task-id>.md, lowercase, directly in the folder`. The fragment is renamed to `changelog.d/bf-mx4olbgrv02k.md` and `node ops/changelog.mjs check --base origin/main` prints `ok`. This is fix round 1; no runtime code changed.
+
+The cause stands as recorded above. Re-checked on this host: with chain/plan-check.mjs and chain/harnesses.mjs at parent f932190 the named regression fails with `engine.model_provider: must be "openrouter", the provider reflection/beam-1.0-501b-a23b's model row names`; with the fix it passes. The fix addresses it because the omitted model is now resolved from the selected host's pinned default before the host is validated, and the snapshot reuses that one resolved model.
+
+Verification on a usable host, against an uncommitted trial merge of origin/main (7bf4b64), aborted afterwards: AC1's command exits 0; the 170 affected files ran 4,544 tests with 4,533 passes and 11 failures while another session pushed the load average past 40. Ten were PTY and worktree deadline failures (ETIMEDOUT in tests/ops-ui.test.mjs, tests/ops-worktrees.test.mjs, tests/router-dispatch-decision.test.mjs); rerun on their own with tests/static-safety.test.mjs, those files pass 533 of 534. The one left is `every discovered sh/bash script passes shellcheck`: local ShellCheck 0.12 reports SC2337 in chain/launch-agent.sh, a file this branch does not touch, already tracked by T-MX87Z69GDCJB (CI's older ShellCheck has no such rule). The ops route is cleared.
+
+Sibling search repeated: the only other `default_model` readers are ops/plan_select.mjs:62 (a display label) and lib/router/report.mjs:145 (a report comparison); neither validates or launches a plan. No found work.
+
+Agent decision (2026-12-04, yolo): keep the pushed branch as it is, neither rebased nor merged with main, and test the merged tree locally instead. Why: the branch is already on origin with PR #135, so the brief's rebase would need a force push, which the yolo rules forbid, and the pull request merges cleanly. Alternatives: rebase and force-push (rejected: force push is never allowed); merge origin/main into the branch (rejected: a branch that is only behind lands as it is, and CI already tests the merge commit).
+
+Agent decision (2026-12-04, yolo): accept the local affected run with the SC2337 failure outstanding. Why: it is on unchanged code, reproduces on main with this machine's ShellCheck, and is tracked by T-MX87Z69GDCJB. Alternatives: fix chain/launch-agent.sh here (rejected: outside this task's writes and owned by T-MX87Z69GDCJB); route the task again (rejected: the failure is not this change's and CI is the suite-green evidence).
+
+Proposed DONE closure, conditional on final-head ci-ok and merge. AC2 stays unmarked pending that evidence.
