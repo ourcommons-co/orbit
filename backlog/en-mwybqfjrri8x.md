@@ -13,18 +13,21 @@ created: 2026-11-27
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`orbit mint --from <draft> --repo <main checkout>` lands in another adopted project from a session elsewhere, reading the target's config, backlog, hooks and yolo state and none of the session's own project's. It pushes and opens the pull request in the target on the session's grant, with no prompt, whatever the target's yolo state. Target in yolo: it then lands as NF-MWYB9589QOU9 does. Target not in yolo: it stops at the open pull request, applies no label, never merges, and its last line says no merge was requested. The yolo state of the session's own project changes neither case. It refuses a target that is the installed copy of Orbit, a path that is not a main checkout of an adopted project, and a target not on the built-in backlog."
     check:
       command: "test -f tests/mint-land.test.mjs && grep -q -e '--repo' tests/mint-land.test.mjs && grep -q 'no merge was requested' tests/mint-land.test.mjs && node --test tests/mint-land.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "`--pr <n>` repairs a branch this session's attempt record does not know: the branch is the pull request's head, the id is the task file's, the file is replaced from the draft, the checks run again and a second commit is pushed without force. It refuses a pull request that is merged or closed, whose head is not a `chore/mint-*` branch, or whose diff holds anything but task files under the backlog folder."
     check:
       command: "test -f tests/mint-land.test.mjs && grep -q -e '--pr' tests/mint-land.test.mjs && node --test tests/mint-land.test.mjs"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: behaviour-test
     text: "A repeated `--from` lands several drafts as one pull request, each with its own id, and a draft may name an earlier draft of the same run in its `depends_on` through a documented placeholder that the command replaces with the allocated id. One failing draft lands none of them."
     check:
