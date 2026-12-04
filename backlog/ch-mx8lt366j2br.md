@@ -2,7 +2,7 @@
 id: CH-MX8LT366J2BR
 title: Close completed initiatives EN-MX8EL6MI3P9N and EN-MX8JTZRYXYMD and settle T-MW3FTIYHY4LE and CH-MX8HHNZ0C047
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -13,6 +13,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: EN-MX8EL6MI3P9N, EN-MX8JTZRYXYMD, and CH-MX8HHNZ0C047 have status DONE, T-MW3FTIYHY4LE has status WONTFIX with dated 2026-12-04 operator decision and route cleared, CH-MX8HHNZ0C047 has route cleared and AC1 passing, and node ops/backlog_cli.mjs lint passes.
     check:
@@ -49,6 +50,7 @@ spec:
     tier_hint: cheap
   consequence: low
   complexity: small
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a23fdb-535f-7611-9303-bd7262ad2616, usage: { input: 31662, cache_read: 78848, output: 1151 }, context_pct: 9.2 }
 ---
 
 Final closeout chore for Wave 7, the GitHub Issues sweep, and the 1 retired-check holdout from CH-MX8HHNZ0C047:

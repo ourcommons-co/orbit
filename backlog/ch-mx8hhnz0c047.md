@@ -2,7 +2,7 @@
 id: CH-MX8HHNZ0C047
 title: Apply operator triage across 15 routed For-You tasks and close completed initiatives EN-MX4LOHG465OM and EN-MWBIJKL3KCMK
 type: CH
-status: TODO
+status: DONE
 owner: operator
 stream: needs_operator
 points: 2
@@ -13,10 +13,11 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
-    text: "All 4 already-fixed tasks (BF-MWEUHNVO3AVF, BF-MWIM25ZUHNBS, T-MW3FTIYHY4LE, T-MWB5SNJOIDUO) and 2 completed initiatives (EN-MX4LOHG465OM with tags: [initiative-closure], EN-MWBIJKL3KCMK) are DONE, all 11 retired/superseded/waived tasks are WONTFIX with dated 2026-12-04 operator decisions and cleared route fields, docs/plans/pr-pipeline.md records keeping landing.authority: agents, the 4 retained operator tasks plus EN-MWZ1J3Z06Q71 and EN-MWYU6DZ9IKXZ remain TODO, and backlog lint + operator-docs tests pass."
+    text: "All 3 already-fixed tasks (BF-MWEUHNVO3AVF, BF-MWIM25ZUHNBS, T-MWB5SNJOIDUO) and 2 completed initiatives (EN-MX4LOHG465OM with tags: [initiative-closure], EN-MWBIJKL3KCMK) are DONE, T-MW3FTIYHY4LE is closed WONTFIX as superseded with a dated 2026-12-04 operator decision and cleared route, all 11 retired/superseded/waived tasks are WONTFIX with dated 2026-12-04 operator decisions and cleared route fields, docs/plans/pr-pipeline.md records keeping landing.authority: agents, the 4 retained operator tasks plus EN-MWZ1J3Z06Q71 and EN-MWYU6DZ9IKXZ remain TODO, and backlog lint + operator-docs tests pass."
     check:
-      command: 'for f in bf-mweuhnvo3avf bf-mwim25zuhnbs t-mw3ftiyhy4le t-mwb5snjoiduo en-mx4lohg465om en-mwbijkl3kcmk; do grep -q "^status: DONE" backlog/$f.md || exit 1; done && for f in t-mw2bqae134ol t-mwd9gkitrz32 ch-mx32m3cpc4lc t-mvx0s2z3wx97 t-mwbo8p55m6ap t-mw01mnx6xx1b t-mw2al9nsko6t ch-mwr94v1l9gk4 rs-mwr94veehs5l t-mwwvv68mwyoz en-mx5ems5hmmff; do grep -q "^status: WONTFIX" backlog/$f.md && grep -q "Operator decision (2026-12-04)" backlog/$f.md && ! grep -q "^route:" backlog/$f.md || exit 1; done && for f in bf-mvrnpp1rhput rs-mwu26vslvdhs bf-mwyu6efokckr t-mvudzlmxlpop en-mwz1j3z06q71 en-mwyu6dz9ikxz; do grep -q "^status: TODO" backlog/$f.md || exit 1; done && grep -q "2026-12-04" docs/plans/pr-pipeline.md && node ops/backlog_cli.mjs lint && node --test tests/operator-docs.test.mjs tests/scan.test.mjs'
+      command: 'for f in bf-mweuhnvo3avf bf-mwim25zuhnbs t-mwb5snjoiduo en-mx4lohg465om en-mwbijkl3kcmk; do grep -q "^status: DONE" backlog/$f.md || exit 1; done && grep -q "^status: WONTFIX" backlog/t-mw3ftiyhy4le.md && grep -q "Operator decision (2026-12-04)" backlog/t-mw3ftiyhy4le.md && ! grep -q "^route:" backlog/t-mw3ftiyhy4le.md && for f in t-mw2bqae134ol t-mwd9gkitrz32 ch-mx32m3cpc4lc t-mvx0s2z3wx97 t-mwbo8p55m6ap t-mw01mnx6xx1b t-mw2al9nsko6t ch-mwr94v1l9gk4 rs-mwr94veehs5l t-mwwvv68mwyoz en-mx5ems5hmmff; do grep -q "^status: WONTFIX" backlog/$f.md && grep -q "Operator decision (2026-12-04)" backlog/$f.md && ! grep -q "^route:" backlog/$f.md || exit 1; done && for f in bf-mvrnpp1rhput rs-mwu26vslvdhs bf-mwyu6efokckr t-mvudzlmxlpop en-mwz1j3z06q71 en-mwyu6dz9ikxz; do grep -q "^status: TODO" backlog/$f.md || exit 1; done && grep -q "2026-12-04" docs/plans/pr-pipeline.md && node ops/backlog_cli.mjs lint && node --test tests/operator-docs.test.mjs tests/scan.test.mjs'
       expected_exit: 0
   - id: AC2
     covers: suite-green
@@ -59,7 +60,6 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
-route: { class: product, detail: "premise: T-MW3FTIYHY4LE cannot meet the requested check-before-DONE condition: ops/design_map_repair.mjs was retired in b4842f1. Other triage is completed; AC1 remains unmet pending revised closure instructions." }
 ---
 
 Operator decision (2026-12-04): triage 15 of the 20 owner:operator For-You items (with BF-MX35OZ2AC5XX already handled by CH-MX8EL6AMYHOE in Wave 7, leaving only BF-MVRNPP1RHPUT, RS-MWU26VSLVDHS, BF-MWYU6EFOKCKR, and T-MVUDZLMXLPOP open for interactive/upstream work) and close the two initiatives whose remaining holdouts are settled:
@@ -93,3 +93,5 @@ The requested check for T-MW3FTIYHY4LE exits 2 on HEAD: `ops/design_map_repair.m
 Agent decision (2026-12-04, yolo): pin the recorded landing decision against the repository configuration in tests/operator-docs.test.mjs. Why: the task requires a claim paired with evidence of the configured behavior. Alternatives: date-only grep (rejected: it cannot detect a different landing authority); new dedicated test file (rejected: the existing operator documentation suite already owns this contract).
 
 Completed triage: three already-fixed tasks and both initiatives are DONE; all eleven waived tasks are WONTFIX with dated reasons and no routes. Wave 4 has the initiative-closure tag. The four retained operator tasks, two retained initiatives, and Wave 7's BF-MX35OZ2AC5XX are unchanged. The freeze file passes 16 tests, reservation files pass 63 tests, and the surviving Socrates profile passes 12 tests. The affected selection plus operator-help and scan passes 185 tests; backlog lint passes. AC1's exact command still fails because T-MW3FTIYHY4LE remains TODO. Suite-green remains unset locally; the PR records final-head CI evidence.
+
+Closeout (2026-12-04): CH-MX8LT366J2BR supplies revised operator instructions: T-MW3FTIYHY4LE is WONTFIX as superseded, with its route cleared and dated decision recorded. This resolves the historical hold above; AC1 now checks WONTFIX for that task and DONE for the other completed tasks and initiatives.

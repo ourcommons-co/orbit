@@ -3,7 +3,7 @@ id: T-MW3FTIYHY4LE
 title: Socrates and design-map repair Codex launches rely on --disable multi_agent alone, which leaves sub-agents on
 type: BF
 kind: bugfix
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 points: 2
@@ -39,7 +39,6 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
-route: { class: product, detail: "premise: AC1 fails on HEAD because ops/design_map_repair.mjs was retired in b4842f170b8c31557fd51732a1d2a15db82791c7 (2026-11-29). The requested verified-DONE closure needs revised acceptance or an operator waiver." }
 ---
 
 ## Review note (2026-11-27): close candidate, the fix has landed
@@ -77,3 +76,5 @@ Found by BF-MW3EW1UU6KYR, searching for siblings. Related: BF-MW2WV1RCCLZQ, RS-M
 Apply the Codex delegation-removal contract to Socrates and design-map maintenance as well as workers. Verify the full launch configuration; the practical policy does not enable native Codex delegation.
 
 See docs/plans/model-routing.md. No comparative research or shadow waiting quota gates activation. Technical compatibility, launch authority and normal acceptance remain required. Existing completion marks describe earlier scope; this amendment needs its own evidence.
+
+Operator decision (2026-12-04): close WONTFIX as superseded (#1208 landed CODEX_CONTRACT; ops/design_map_repair.mjs was retired in b4842f1).
