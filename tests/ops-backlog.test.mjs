@@ -862,6 +862,46 @@ test('a dispatch verdict with an empty reason keeps its where', { skip: NO_ZSH }
   });
 });
 
+test('deleted crashed worktree paths never become branches on headless re-dispatch', { skip: NO_ZSH }, async (t) => {
+  for (const mode of ['deleted branch', 'retained branch', 'branch in where', 'malformed branch']) {
+    await t.test(mode, (t) => {
+      const fx = zshFixture(t);
+      adoptFixture(fx.main, { commands: { newWorktree: 'git worktree add' } });
+      const id = 'T-RDY0IMPL0001';
+      const branch = mode === 'retained branch' ? 'feat-t-rdy0impl0001-crashed' : 'feat/t-rdy0impl0001-crashed';
+      const wt = join(fx.main, '.claude', 'worktrees', branch.replaceAll('/', '-'));
+      const git = (...args) => {
+        const r = spawnExited('git', ['-C', fx.main, ...args], { env: fx.env, encoding: 'utf8' });
+        assert.equal(r.status, 0, r.stderr);
+        return r.stdout.trim();
+      };
+      git('worktree', 'add', '-q', '-b', branch, wt, 'origin/staging');
+      git('worktree', 'remove', wt);
+      if (mode === 'deleted branch' || mode === 'malformed branch') git('branch', '-D', branch);
+      assert.equal(existsSync(wt), false);
+      const where = mode === 'branch in where' ? branch : mode === 'malformed branch' ? 'invalid..branch' : wt;
+      const r = fx.run(`
+        _main_sync() { return 0; }
+        _backlog_guard() { printf 'continue\\tlane: crashed\\t%s\\n' ${shellQuote(where)}; }
+        # Stop after real branch/worktree creation, before any agent is launched.
+        _agent_guard() { printf 'recovered branch=%s dir=%s\\n' "$ebr" "$2"; exit 0; }
+        _task_headless ${id} codex
+      `, { ORBIT_ADMISSION_BY: 'test' });
+      assert.equal(r.status, 0, r.stderr + r.stdout);
+      assert.match(r.stderr, /lane: crashed/);
+      assert.doesNotMatch(r.stderr, /not a valid branch name/);
+      const recovered = (r.stdout + r.stderr).match(/recovered branch=(\S+) dir=(.+)/);
+      assert.ok(recovered, r.stdout + r.stderr);
+      const [, actualBranch, actualDir] = recovered;
+      git('check-ref-format', '--branch', actualBranch);
+      assert.equal(existsSync(actualDir), true);
+      assert.equal(spawnExited('git', ['-C', actualDir, 'branch', '--show-current'], { env: fx.env, encoding: 'utf8' }).stdout.trim(), actualBranch);
+      if (mode === 'retained branch' || mode === 'branch in where') assert.equal(actualBranch, branch);
+      else assert.notEqual(actualBranch, where);
+    });
+  }
+});
+
 test('a job record with an empty project keeps its task ids', { skip: NO_ZSH }, async (t) => {
   const fx = zshFixture(t);
   const wt = join(fx.main, '.claude', 'worktrees', 'landed-task');
