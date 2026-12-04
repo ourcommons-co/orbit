@@ -6,8 +6,8 @@ Built in `plugin/lib/autonomy.mjs` (resolver, launch flags and rules), `plugin/l
 `plugin/hooks/rule-bypass-guard.mjs` (rule enforcement), `plugin/hooks/stop-guard.mjs` (prose questions), and
 `orbit yolo` (`bin/orbit` → `lib/yolo.mjs`, with reporting in `lib/yolo-report.mjs`).
 
-As-built differences are recorded under **Amendments made while planning**; **Known limits** still applies,
-including Codex's lack of Claude hooks and worktree self-claim. Hook and launch-flag tests are Node tests
+As-built differences are recorded under **Amendments made while planning** and the dated amendment below.
+The historical Codex hook and worktree claims in **Known limits** and **Known gap** are superseded by that amendment. Hook and launch-flag tests are Node tests
 (`tests/yolo-hooks.test.mjs`, `tests/rule-guard.test.mjs`, `tests/autonomy-flags.test.mjs`), rather than the
 shell hook tests proposed below. Later landing rules cap fixes at two rounds, watch checks once a minute,
 use `merge origin/<base>` in the worktree for a behind or conflicted PR, and require BATCH units to wait for
@@ -332,6 +332,20 @@ All in the repository's existing form: `node --test` against a temporary HOME an
   `Agent decision (…, yolo)` line and agent-written criteria; the commit is on a branch in a worktree locked to that
   session; the branch is pushed to the bare remote; a prompted `git commit --no-verify` was refused and the log has the
   `refused` event. Merging needs GitHub and is covered by the stubbed unit test only.
+
+## Amendment (2026-12-04): provider hooks
+
+This amendment supersedes the Codex bullet in **Known limits**, the **Known gap** after the worktree
+claim discussion, and planning amendment 6 below; those historical statements are retained as the design record.
+`lib/codex-hooks.mjs` now installs `SessionStart`, `SessionEnd`, `PreCompact`, `PreToolUse`
+(`Bash|apply_patch|Edit|Write`), `PostToolUse` and `Stop`. `codex/hooks/pre-tool.mjs` runs the installed-copy
+guard and the rule guard's `judge()`. `codex/hooks/session-start.mjs` claims the session's worktree and
+delivers yolo rules and the pack; `codex/hooks/inbox.mjs` delivers notices on `PostToolUse` and `Stop`.
+Antigravity's `plugin/antigravity/orbit/hooks.json` registers `SessionStart`, `PreToolUse` and
+`PreInvocation`; `plugin/antigravity/orbit/hooks/pre-tool.mjs` runs the same two guards, and
+`plugin/antigravity/orbit/hooks/pre-invocation.mjs` delivers inbox notices. Antigravity has no stop event.
+The ask guard and stop guard remain Claude-only. Mirror runs no Orbit hooks and follows its brief's rules.
+This does not claim Claude's PostToolUse worktree-creation hooks for Codex: Codex claims on SessionStart.
 
 ## Known limits
 

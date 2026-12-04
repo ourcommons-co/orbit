@@ -407,7 +407,8 @@ could not do is tried again next tick.
 | Harness | `delivery` | How |
 |---|---|---|
 | Claude | `hook` | The plugin's hook (`plugin/hooks/inbox-delivery.mjs`) gives unread notices at the next turn boundary: `PostToolUse` and `PostToolUseFailure` as context, or `Stop`, sent back once with them. |
-| Codex | `prose` | No hooks: the brief asks for `orbit inbox read` at each phase boundary and before every push. |
+| Codex | `hook` | `codex/hooks/inbox.mjs`, installed by `lib/codex-hooks.mjs`, delivers unread notices on `PostToolUse` and `Stop`; `orbit inbox read` remains a manual fallback. |
+| Antigravity | `hook` | `plugin/antigravity/orbit/hooks/pre-invocation.mjs` delivers unread notices on `PreInvocation`; there is no stop event. |
 | Mirror | `none` | One turn, nothing delivered. The notices are still on record. |
 
 Whatever the harness, a delivered notice is stamped as from Orbit, not from the operator or another agent, and as

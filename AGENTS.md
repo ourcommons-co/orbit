@@ -23,9 +23,9 @@ cd ~/orbit-dev && npm ci        # npm ci also points git at .githooks/
 
 ## What stops a mistake
 
-| Mistake | What stops it | In a Codex or Mirror session |
+| Mistake | What stops it | In a Codex, Antigravity or Mirror session |
 |---|---|---|
-| Claude edits a file in the installed copy, from a session in any repository | the plugin's installed-copy guard blocks the edit, and tells a session opened in the installed copy where it is | no: a Claude plugin hook; only the commit guard below holds |
+| An agent edits a file in the installed copy, from a session in any repository | the installed-copy guard blocks the edit; Claude's plugin also tells a session opened in the installed copy where it is | Codex and Antigravity: yes, through their PreToolUse hooks; Mirror: no Orbit hooks, only the commit guard below |
 | A commit in the installed copy | `.githooks/pre-commit` | yes: a git hook |
 | A commit on `main`, in any copy | `.githooks/pre-commit` | yes: a git hook |
 | A push to `main` on `origin` | `.githooks/pre-push` | yes: a git hook |
@@ -33,9 +33,16 @@ cd ~/orbit-dev && npm ci        # npm ci also points git at .githooks/
 | `bootstrap.sh` targets an existing dev copy instead of the installed copy | checks installed-copy registration before fetching the destination; `--check` writes nothing | yes: the command refuses |
 | `orbit update` over local changes in the installed copy | it refuses and says what they are | yes: the command refuses |
 
-The plugin's other hooks (rule bypass, worktree claim and isolation, the ask guard) are Claude-only too, so a Codex
-or Mirror session keeps those rules from its brief and this file ([docs/PROVIDERS.md](docs/PROVIDERS.md)); Mirror
-gets no parity with the plugin by being dispatched.
+Codex runs the installed-copy guard and the rule guard's `judge()` through `codex/hooks/pre-tool.mjs`,
+installed by `lib/codex-hooks.mjs` for `PreToolUse` on `Bash|apply_patch|Edit|Write`. It also installs
+`SessionStart`, `SessionEnd`, `PreCompact`, `PostToolUse` and `Stop`: `codex/hooks/session-start.mjs` claims
+the session's worktree and delivers yolo rules and the pack; `codex/hooks/inbox.mjs` delivers inbox notices
+on `PostToolUse` and `Stop`. Antigravity runs the same two guards through
+`plugin/antigravity/orbit/hooks/pre-tool.mjs`; its `plugin/antigravity/orbit/hooks.json` registers
+`SessionStart`, `PreToolUse` and `PreInvocation` (inbox delivery), with no stop event.
+The ask guard and the stop guard are Claude-only; Codex's `Stop` hook delivers inbox notices, not the stop guard.
+Mirror runs no Orbit hooks and keeps its rules from its brief and this file
+([docs/PROVIDERS.md](docs/PROVIDERS.md)); it gets no parity with the plugin by being dispatched.
 
 GitHub enforces one line of this: a ruleset on `main` (since 2026-10-15) requires the `ci-ok` check, so nothing
 lands on `main` red; it asks for no review and no up-to-date branch, and nobody bypasses it. The guards and these

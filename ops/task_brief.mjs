@@ -62,7 +62,7 @@ if (branch && fresh) {
 // task's worktree would block that task's dispatch for as long as this session lives.
 where += ' Never cd into, or run git -C against, another task\'s worktree: Orbit reads that as working there and blocks that task\'s dispatch. To look at one, read its files by absolute path, or run git log or git show <branch>:<path> from your own worktree.';
 
-// Codex has no hooks to re-inject the task kind's pack (docs/PACKS.md#delivery), so this line is its delivery. It sits here,
+// Codex hooks deliver the task kind's pack (docs/PACKS.md#delivery); this pointer also requires re-reading it. It sits here,
 // not in "How to finish", which the land pack takes over when T-MW63KVBA41KD's trigger holds: this line outlives that prose.
 if (mode === 'codex' && Object.hasOwn(TEMPLATES, task.kind ?? '')) where += ' Re-read `.orbit/pack.md` before every push and after any context summary: dispatch wrote the rules for this task\'s kind there.';
 

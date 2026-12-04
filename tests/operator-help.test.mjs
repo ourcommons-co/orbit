@@ -179,3 +179,12 @@ test('yolo help documents the structured status contract', () => {
   assert.match(text, /state .*since, reason, limits \(unrestricted\)/);
   assert.match(text, /migrations: \{ policy, enforced \}/);
 });
+
+test('yolo help defines standing approval and the advisory migration ceiling', () => {
+  const text = operatorHelp('yolo');
+  assert.match(text, /operator's standing approval, for one repository on one machine/);
+  assert.match(text, /for agents to work and land without asking/);
+  assert.match(text, /removes each harness's permission prompts/);
+  assert.match(text, /adds no limits of its own beyond Orbit's guards/);
+  assert.match(text, /migration ceiling is a rule the agent is told, not a check/);
+});

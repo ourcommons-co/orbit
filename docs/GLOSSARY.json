@@ -120,7 +120,7 @@
       "term": "YOLO",
       "where": "Ops · CONFIG",
       "short": "Let agents land work without asking",
-      "text": "Use the repository’s recorded authorization for agent decisions, pushes, pull requests and merges when checks pass, within its migration ceiling. Repository guards still apply. When off, agents follow the ordinary approval rules."
+      "text": "YOLO is the operator's standing approval, for one repository on one machine, for agents to work and land without asking. It removes each harness's permission prompts and adds no limits of its own beyond Orbit's guards. Its migration ceiling is a rule the agent is told, not a check. When off, agents follow the ordinary approval rules."
     },
     {
       "term": "SOCRATES",
