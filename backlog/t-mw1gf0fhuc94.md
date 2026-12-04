@@ -3,7 +3,7 @@ id: T-MW1GF0FHUC94
 title: Open a yolo Beam (Mirror) tab in auto approval without changing the operator's saved default
 type: EN
 kind: feature
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 points: 5
@@ -111,3 +111,5 @@ Add the mode to `resumePlan`'s argv from `permissionModeFrom(flags)`. Around the
 - Writing Mirror's private `~/.mirror/cli.db` to set a per-workspace preference.
 - ACP as a launch surface.
 - Asking Mirror upstream for a non-persisting flag. Worth raising separately; if one ships, this restore step can go.
+
+Operator decision (2026-12-04): close WONTFIX; Beam/Mirror is unused in the active setup and runs no Orbit hooks, so auto-approval on a Mirror tab runs counter to the workspace-limits goal.

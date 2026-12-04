@@ -7,7 +7,7 @@ owner: agent
 stream: implement
 kind: feature
 points: 5
-depends_on: []
+depends_on: [BF-MX8E6V02BRUD]
 blocked_reason: null
 created: 2026-12-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-04-yolo-mode-and-migration-revisit.md", session: 3e4c0768-d48b-491b-8432-18fb9c182e3e }
