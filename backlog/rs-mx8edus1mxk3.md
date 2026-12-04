@@ -7,16 +7,16 @@ owner: agent
 stream: implement
 kind: docs
 points: 2
-depends_on: []
+depends_on: [DO-MX8EAF8ZG43Y, BF-MX8ECB5CCF9J, RS-MX8EF4396HNB, RS-MX8EGG5FYP8C]
 blocked_reason: null
 created: 2026-12-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-04-yolo-mode-and-migration-revisit.md", session: 3e4c0768-d48b-491b-8432-18fb9c182e3e }
 acceptance_criteria:
   - id: AC1
     covers: docs-accurate
-    text: "Review item: docs/research/codex-stop-hook-send-back.md exists with the sections Question, Setup, Hook and output, Transcript, Verdict and Follow-on; its substance is reviewed in the pull request, not proven by the check."
+    text: "Review item: docs/research/codex-stop-hook-send-back.md exists with the sections Question, Setup, Hook and output, Transcript, Verdict, Follow-on and Adversarial review; its substance is reviewed in the pull request, not proven by the check."
     check:
-      command: "f=docs/research/codex-stop-hook-send-back.md; test -f $f && for s in 'Question' 'Setup' 'Hook and output' 'Transcript' 'Verdict' 'Follow-on'; do grep -q \"^## $s\" $f || exit 1; done"
+      command: "f=docs/research/codex-stop-hook-send-back.md; test -f $f && for s in 'Question' 'Setup' 'Hook and output' 'Transcript' 'Verdict' 'Follow-on' 'Adversarial review'; do grep -q \"^## $s\" $f || exit 1; done"
       expected_exit: 0
   - id: AC2
     covers: docs-accurate

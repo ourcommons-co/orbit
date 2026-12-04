@@ -14,9 +14,9 @@ origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-04-yolo-
 acceptance_criteria:
   - id: AC1
     covers: docs-accurate
-    text: "Review item: docs/research/bounded-codex-worker.md exists with the sections Question, Starting point, Settings, Positive run, Negative tests, What holds apply_patch, False refusals, Verdict, Workspace limit, Follow-on tasks and Sources; its substance is reviewed in the pull request, not proven by the check."
+    text: "Review item: docs/research/bounded-codex-worker.md exists with the sections Question, Starting point, Settings, Positive run, Negative tests, What holds apply_patch, False refusals, Verdict, Workspace limit, Follow-on tasks, Sources and Adversarial review; its substance is reviewed in the pull request, not proven by the check."
     check:
-      command: "f=docs/research/bounded-codex-worker.md; test -f $f && for s in 'Question' 'Starting point' 'Settings' 'Positive run' 'Negative tests' 'What holds apply_patch' 'False refusals' 'Verdict' 'Workspace limit' 'Follow-on tasks' 'Sources'; do grep -q \"^## $s\" $f || exit 1; done"
+      command: "f=docs/research/bounded-codex-worker.md; test -f $f && for s in 'Question' 'Starting point' 'Settings' 'Positive run' 'Negative tests' 'What holds apply_patch' 'False refusals' 'Verdict' 'Workspace limit' 'Follow-on tasks' 'Sources' 'Adversarial review'; do grep -q \"^## $s\" $f || exit 1; done"
       expected_exit: 0
   - id: AC2
     covers: docs-accurate
@@ -84,7 +84,7 @@ spec:
   outputs:
     - { kind: doc, ref: docs/research/bounded-codex-worker.md, ac: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC10] }
   effects:
-    writes: ["docs/research/bounded-codex-worker.md", "docs/research/bounded-codex-worker/**", "backlog/*.md"]
+    writes: ["docs/research/bounded-codex-worker.md", "docs/research/bounded-codex-worker/**", "backlog/rs-mx8egg5fyp8c.md"]
     changes: []
   capabilities:
     required: []

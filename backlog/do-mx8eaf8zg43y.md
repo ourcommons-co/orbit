@@ -53,7 +53,7 @@ acceptance_criteria:
       expected_exit: 0
 spec:
   inputs:
-    - { kind: interface, ref: "orbit yolo status --json and the reworded YOLO row", from: EN-MX8E8MBFNQLP }
+    - { kind: interface, ref: "orbit yolo status --json: { state, since, reason, limits, migrations: { policy, enforced } }", from: EN-MX8E8MBFNQLP }
     - { kind: path, ref: lib/codex-hooks.mjs }
     - { kind: path, ref: codex/hooks/pre-tool.mjs }
     - { kind: path, ref: plugin/antigravity/orbit/hooks.json }
