@@ -259,7 +259,8 @@ caller. Declarative files are checked/rendered by their consumer's test. Origina
 two session loggers, statusline wrapper and memory-lint hook (R12/R16); remaining original Node modules
 already had execution through existing suites. New path/state/template/push helpers have dedicated tests.
 
-Static ESM discovery follows test imports to depth four and direct ops script spawns.
+Static ESM discovery follows test imports through their whole transitive closure and direct ops script spawns;
+the suite command's relative `--import`/`--require` preloads and their closure select every test.
 `tests/fixtures/review-coverage.json` supplies overrides for paths that discovery cannot cover. R16 requires each
 tracked runtime file to be discovered or mapped, and each map entry to name an existing tracked path and test.
 Optional adopter maps in `tests/fixtures/review-coverage-extra/` can add more tests per path; Orbit keeps none.

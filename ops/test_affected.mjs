@@ -1,6 +1,7 @@
 // Read-only local test selection. Runtime roots match tests/review-inventory.test.mjs;
-// static ESM import discovery maps test files to their transitive runtime and helper dependencies,
-// while tests/fixtures/review-coverage.json supplies overrides for shell scripts and non-ESM files.
+// static ESM import discovery maps test files to their whole transitive runtime and helper closure,
+// the suite command's preloads (package.json's test script) route their closure to every test,
+// and tests/fixtures/review-coverage.json supplies overrides for shell scripts and non-ESM files.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
@@ -62,14 +63,10 @@ function walkTestFiles(root, dir = 'tests', out = []) {
   return out;
 }
 
-/**
- * Discover static ESM import coverage: returns `{ [repoRelPath]: string[] }` mapping every imported
- * runtime/helper/script module (transitively up to `maxDepth`) to the tests that import it.
- */
-export function staticImportCoverage(root, { maxDepth = 4 } = {}) {
-  const tests = walkTestFiles(root).sort();
+/** A memoised reader of one file's existing relative static imports. */
+function importReader(root) {
   const importCache = new Map();
-  const importsOf = (rel) => {
+  return (rel) => {
     if (importCache.has(rel)) return importCache.get(rel);
     const full = join(root, rel);
     let list = [];
@@ -80,6 +77,16 @@ export function staticImportCoverage(root, { maxDepth = 4 } = {}) {
     importCache.set(rel, list);
     return list;
   };
+}
+
+/**
+ * Discover static ESM import coverage: returns `{ [repoRelPath]: string[] }` mapping every imported
+ * runtime/helper/script module (the whole transitive closure unless `maxDepth` caps it) to the tests that import it.
+ * A test that breaks when a module several edges away is broken still executes it (BF-MX4DKULVG5DN).
+ */
+export function staticImportCoverage(root, { maxDepth = Infinity } = {}) {
+  const tests = walkTestFiles(root).sort();
+  const importsOf = importReader(root);
   const coverage = new Map();
   const add = (target, t) => {
     let set = coverage.get(target);
@@ -114,11 +121,52 @@ export function staticImportCoverage(root, { maxDepth = 4 } = {}) {
   return Object.fromEntries([...coverage.entries()].map(([k, v]) => [k, [...v].sort()]));
 }
 
+const PRELOAD_FLAG = /^(?:--import|--require|-r)(?:=(.*))?$/;
+
+/** Repository files the suite command (package.json's `scripts.test`) preloads into every test process. */
+export function suitePreloads(root) {
+  let script;
+  try { script = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))?.scripts?.test; }
+  catch (e) { if (e.code === 'ENOENT') return []; throw new Error(`package.json: ${e.message}`); }
+  if (typeof script !== 'string') return [];
+  const unquote = word => word?.replace(/^(['"])(.*)\1$/, '$2');
+  const words = script.split(/\s+/).map(unquote);
+  const out = new Set();
+  words.forEach((word, i) => {
+    const flag = word.match(PRELOAD_FLAG);
+    if (!flag) return;
+    const spec = unquote(flag[1]) ?? words[i + 1];
+    if (!spec || !/^\.\.?\//.test(spec)) return;
+    const rel = posix.normalize(spec);
+    if (!rel.startsWith('..') && existsSync(join(root, rel))) out.add(rel);
+  });
+  return [...out].sort();
+}
+
+/**
+ * Suite bootstrap coverage, kept apart from test imports: under the suite command every test process loads each
+ * preload, so the preload and its static closure map to every test, including tests that import none of it.
+ */
+export function suitePreloadCoverage(root) {
+  const preloads = suitePreloads(root);
+  if (!preloads.length) return {};
+  const tests = walkTestFiles(root).sort(), importsOf = importReader(root);
+  const closure = new Set();
+  for (const queue = [...preloads]; queue.length;) {
+    const file = queue.pop();
+    if (closure.has(file)) continue;
+    closure.add(file);
+    queue.push(...importsOf(file));
+  }
+  return Object.fromEntries([...closure].sort().map(file => [file, tests]));
+}
+
 /** Select from repository-relative paths; filesystem/deletion handling belongs to the caller. */
-export function selectAffected(changed, coverage, previous = null, extra = [], { backlogDir = null, staticCoverage = null } = {}) {
+export function selectAffected(changed, coverage, previous = null, extra = [],
+  { backlogDir = null, staticCoverage = null, bootstrapCoverage = null } = {}) {
   const tests = new Set(), unmapped = new Set();
   const backlog = backlogDir ? `${posix.normalize(backlogDir).replace(/\/+$/, '')}/` : null;
-  const allMaps = [previous, coverage, staticCoverage, ...extra];
+  const allMaps = [previous, coverage, staticCoverage, bootstrapCoverage, ...extra];
   for (const file of changed) {
     if (testFile.test(file)) {
       tests.add(file);
@@ -138,8 +186,7 @@ export function selectAffected(changed, coverage, previous = null, extra = [], {
     for (const map of allMaps) {
       if (map && Object.hasOwn(map, file)) for (const covering of [map[file]].flat()) tests.add(covering);
     }
-    const mappedNow = (coverage && Object.hasOwn(coverage, file))
-      || (staticCoverage && Object.hasOwn(staticCoverage, file));
+    const mappedNow = [coverage, staticCoverage, bootstrapCoverage].some(map => map && Object.hasOwn(map, file));
     if (!mappedNow && (runtime.test(file) || (previous && Object.hasOwn(previous, file)))) unmapped.add(file);
   }
   return { tests: [...tests].sort(), unmapped: [...unmapped].sort() };
@@ -220,8 +267,8 @@ export function affectedTests({ cwd = process.cwd(), base } = {}) {
     if (e.code !== 'ENOENT') throw new Error(`${MAP}: ${e.message}`);
   }
   const backlogDir = typeof config?.backlog?.dir === 'string' ? config.backlog.dir : null;
-  const staticCoverage = staticImportCoverage(root);
-  const selected = selectAffected(changed, coverage, previous, readExtra(root, fork), { backlogDir, staticCoverage });
+  const staticCoverage = staticImportCoverage(root), bootstrapCoverage = suitePreloadCoverage(root);
+  const selected = selectAffected(changed, coverage, previous, readExtra(root, fork), { backlogDir, staticCoverage, bootstrapCoverage });
   return {
     ...selected,
     tests: selected.tests.filter(file => existsSync(join(root, file))),
@@ -283,11 +330,11 @@ export async function main(argv) {
     const coverage = existsSync(join(root, MAP)) ? parseMap(readFileSync(join(root, MAP), 'utf8')) : null;
     const previous = git(root, 'ls-tree', '--name-only', fork, '--', MAP).trim()
       ? parseMap(git(root, 'show', `${fork}:${MAP}`)) : null;
-    const extra = readExtra(root, fork), staticCoverage = staticImportCoverage(root);
+    const extra = readExtra(root, fork), staticCoverage = staticImportCoverage(root), bootstrapCoverage = suitePreloadCoverage(root);
     const { measureSelection } = await import('./test_affected_trace.mjs');
     const result = measureSelection({ root, expectedTests: walkTestFiles(root).sort(), runtime,
       select: file => selectAffected([file], coverage, previous, extra,
-        { backlogDir: config?.backlog?.dir, staticCoverage }).tests });
+        { backlogDir: config?.backlog?.dir, staticCoverage, bootstrapCoverage }).tests });
     if (json) console.log(JSON.stringify(result));
     else {
       console.log(`Measurement ${result.complete ? 'complete' : 'incomplete'}: ${result.unselected.length} unselected pairs`);
