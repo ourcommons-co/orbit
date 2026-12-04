@@ -34,6 +34,25 @@ their evidence and limits below. Signal codes refer to executable checks in Sign
 No lenses are merged away: failure, debt, verification and opportunity distinguish different observations.
 One candidate can carry several lens tags, but one problem record; overlap is resolved by the repeat check.
 
+## Cross-run skill candidates
+
+Under reuse or recurring failures, propose a portable `SKILL.md` skill candidate only when **3 or more
+distinct runs** show the same multi-step procedural discovery or repair loop that deterministic code,
+hooks, or launch-selected packs cannot automate. This is a proposal threshold, not an instruction for
+single-task workers to author skills: a stable repository fact belongs in docs, and a violated invariant
+in a test or guard.
+
+Cite each run id and trace evidence (R1/R2), show the shared ordered steps, and explain why each of code,
+hooks and launch-selected packs is insufficient. Similar task titles, repeated facts or several units
+within one run do not establish cross-run procedural repetition. Fewer than three runs or missing traces
+cannot justify a skill candidate; missing evidence means unknown coverage, not proof of recurrence.
+
+Rank the underlying problem before considering a skill as a solution, apply the normal repeat check,
+and describe its trigger, inputs, steps, verification and portability limits in `PROPOSALS.md` for
+operator qualification. Keep notes only in the Run folder; never author or install a skill or edit
+`plugin/skills/` during Einstein's investigation. Prefer deterministic automation when it can handle
+the sequence. A candidate grants no implementation authority.
+
 ## Signals
 
 Read from the repository root. Save any selected excerpts or derived tables **only inside the proposed run

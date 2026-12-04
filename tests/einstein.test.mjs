@@ -62,6 +62,8 @@ for (const provider of ['claude', 'codex']) for (const yolo of [false, true]) {
     assert.equal(r.status, 0, r.stderr);
     const launch = JSON.parse(r.stdout), args = launch.argv;
     assert.equal(launch.provider, provider); assert.equal(launch.cwd, f.main);
+    assert.match(args.at(-1), /portable SKILL\.md skill candidate only when 3 or more distinct runs/);
+    assert.match(args.at(-1), /never author or install a skill or edit plugin\/skills\//);
     assert.deepEqual(readdirSync(f.root, { recursive: true }), before); assert.deepEqual(f.calls(), []);
     assert.match(launch.runDir, /einstein\/\d{4}-\d{2}-\d{2}-verification-gaps-/);
     if (provider === 'claude') {
