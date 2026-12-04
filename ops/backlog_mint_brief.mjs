@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // backlog_mint_brief.mjs: the minting session's brief for Orbit's built-in backlog (commands.mintBrief;
-// docs/CONFIG.md). Ops → MINT opens Claude on it in the worktree backlog_mint.mjs cut.
+// docs/CONFIG.md). wt mint opens Claude on it in the worktree backlog_mint.mjs cut.
 //
 //   node backlog_mint_brief.mjs <id> <branch> <worktree> <title> [description]
 //
@@ -38,7 +38,7 @@ export function mintBrief({ id, branch, worktree, title, description = '', domai
   const desc = String(description).trim();
   const map = '';
   return [
-    `You are minting backlog task ${id} in the ${project} repository, opened from the Ops menu's MINT. ` +
+    `You are minting backlog task ${id} in the ${project} repository, opened by wt mint. ` +
       'Your job is to turn the operator\'s idea into a task an agent can pick up and finish without asking: ' +
       'you write the task, you do not do it.',
     `## The task so far\nTitle: ${title}\n\nThe mint command wrote \`${file}\` in this worktree with that title, status TODO and placeholders. ` +

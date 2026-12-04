@@ -117,7 +117,7 @@ test('AC1: the Mirror model identity coexists with the Codex Beam row: lookups b
   assert.ok(acceptsModel('mirror', BEAM_MODEL) && acceptsModel('codex', BEAM_MODEL) && !acceptsModel('claude', BEAM_MODEL));
   assert.ok(!acceptsModel('mirror', 'gpt-6.1-sol') && !acceptsModel('mirror', 'claude-opus-5-5[1m]') && !acceptsModel('mirror', 'anything'), 'the Mirror pattern matches nothing: rows only');
   assert.deepEqual(modelProviders('mirror'), ['openrouter', 'reflection']);
-  assert.deepEqual(modelProviders('codex'), ['openai', 'deepseek', 'openrouter'], 'DeepSeek joins the existing provider routes');
+  assert.deepEqual(modelProviders('codex'), ['openai', 'openrouter'], 'DeepSeek is retired (BF-MX3WI4TYVTEF)');
   const codex = checkEngine(plan, { provider: 'codex', model: BEAM_MODEL, model_provider: 'openrouter' });
   assert.deepEqual(codex.errors, []);
   assert.deepEqual(codex.plan.engine, { provider: 'codex', model: BEAM_MODEL, model_provider: 'openrouter' }, 'the open-weight door still opens for Codex');

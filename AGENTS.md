@@ -119,6 +119,13 @@ config, then change the project.
   its files by absolute path, or run `git log`/`git show <branch>:<path>` from your own worktree.
 - Dispatch is the operator's. `task` and BACKLOG's dispatch key pick interactively and sync the main checkout, with no
   scripted path, so a session that manages other agents hands the operator a ranked dispatch list instead.
+  The one exception is an interactive PM session (`orbit pm`) in a project whose main checkout's `.orbit/config.json`
+  opts in through `pm.allowDispatch`, `pm.allowDrain` and `pm.allowMerge` (each `false` unless set; a worktree's
+  config cannot raise them): it may run `orbit dispatch <id> --headless`, `orbit drain` and `gh pr merge` as they allow,
+  never `gh pr merge --admin`, and still never edits, commits, pushes or opens pull requests ([docs/PM.md](docs/PM.md)).
+  Orbit's own config opts in. No worker or subagent gains anything from it, and no agent claims it: a command never
+  sets `ORBIT_SESSION_ROLE=pm` (only `orbit pm` starts a PM session) or `ORBIT_ADMISSION_BY` (only Orbit's own
+  launchers set it, in code). The rule-bypass guard refuses both (docs/PM.md).
 
 ## When something goes wrong
 

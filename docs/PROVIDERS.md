@@ -82,15 +82,15 @@ identity, root/helper ownership, discovery and recovery for each family.
 
 | Callers | Provider/mode | Route and source |
 |---|---|---|
-| BACKLOG/task fresh or continue | Claude background; Codex interactive; Mirror exec then interactive | `ops/agents.zsh::_task_pick`: Claude starts in assigned worktree (legacy exception in study); Codex/Mirror choose current shell or `_agent_tab`. |
+| BACKLOG/task fresh or continue | Claude background; Codex interactive; Mirror exec then interactive | `ops/agents.zsh::_task_pick`: WORKTREES joins Claude Agent View rows by cwd and opens `claude attach <id>`. Codex and Mirror tab rows focus their recorded terminal. Codex daemon rows open `codex agents`. |
 | WORKTREES / NOT LANDED resume or fresh | Claude/Codex resume; Mirror adapter resume | `ops/agents.zsh::_wt_view_action/_wt_resume`, `ops/stranded_resume.mjs`, `ops/mirror_dispatch.mjs`; new native tab after holder checks. |
 | Operator shell wrappers | Claude/Codex interactive or explicit background | `ops/agents.zsh::_agent_launch`; existing shell and caller cwd, with reservation/permission rules. Direct provider invocation is not universal Orbit routing. |
 | MINT, UNBLOCK, program planning | Claude interactive | `_wt_mint`, `_backlog_unblock`, `_wt_program_plan` in `ops/agents.zsh`, `ops/backlog.zsh`; `_agent_tab`. |
 | SEEDLING new/reopen, Einstein qualification | Claude/Codex scoped interactive | `ops/brainstorm.mjs::launch`, shell `_wt_brainstorm` and `ops/einstein.zsh::_ops_einstein_qualify`; shared read-only snapshot, separate writable artifacts, `_agent_tab`. |
 | Einstein manual/scheduled and Socrates review/eval | Claude/Codex bounded print/exec | `ops/einstein.mjs::agentTurn`, `ops/socrates.mjs::reviewTurn`; caller/run outputs. Einstein's manual runner can itself have a tab (`ops/einstein.zsh`). |
 | Aristotle chat/quiz/brake and qualification | Claude/Codex fresh restricted turns | `ops/aristotle.mjs::planSession/runAristotle`, `ops/aristotle_session.mjs::launchSession/probeSession`, `ops/brainstorm.mjs::aristotleProfile`; host in current shell or Ops tab, provider turns in neutral cwd. |
-| Headless dispatch | Claude/Codex/Mirror unattended | `_task_headless` → `ops/dispatch_headless.mjs`; detached monitor and run folder, no terminal required. |
-| BATCH supervisor and units, including PROGRAM members | Claude supervisors; Claude/Codex/Mirror units | `chain/start.mjs` native supervisor tab; `chain/program-start.mjs` headless member supervisor; `chain/launch-agent.sh` units. Fixed units start at main and the brief assigns creation/reuse of their unit worktree. Router-enabled task units prepare the declared unit worktree before deciding and start there. |
+| Headless dispatch | Claude/Codex/Mirror unattended | `_task_headless` → `ops/dispatch_headless.mjs`; WORKTREES lists the detached run, its state and last activity. Enter shows its dispatch status. |
+| BATCH supervisor and units, including PROGRAM members | Claude supervisors; Claude/Codex/Mirror units | `chain/start.mjs` native supervisor tab; `chain/program-start.mjs` headless member supervisor; `chain/launch-agent.sh` units. Fixed units start at main and the brief assigns creation/reuse of their unit worktree. Router-enabled task units prepare the declared unit worktree before deciding and start there. WORKTREES groups units with their supervisor and opens the run status. |
 | PROGRAM boundary and question fork | Claude headless boundary; Claude-only question helper | `chain/program-runtime.mjs`, `chain/transports/run-dir.mjs`; program workspace/logs and bounded fork response respectively. A fork is not worker re-entry. |
 | Persistent deck roles | Ops, Claude Agent View and WORKTREES viewers | `ops/agent-deck.applescript::recoverDeck/createRole`; validated project role identities. The WORKTREES role is not itself a Codex task. |
 | Provider subagents, host daemons, timers, map/audio workers | Helpers/infrastructure | `ops/agent_holds.mjs` distinguishes roots/helpers/infrastructure. Provider children inherit provider scope; grouping is not worktree ownership. |
@@ -105,10 +105,10 @@ documentation change. Adopter-supplied commands and manual provider launches can
 | Fact | Claude Code | Codex | Checked against |
 |---|---|---|---|
 | Project instructions | Reads `CLAUDE.md`; Orbit's imports `AGENTS.md` with `@AGENTS.md`. An `AGENTS.md` alone is read only when no `CLAUDE.md` is in the working directory or above it | Reads `AGENTS.override.md` or else `AGENTS.md` in each directory from the git root down to the working directory, after the one in `CODEX_HOME`; the total is capped by `project_doc_max_bytes` (32 KiB by default) | Claude Code memory docs and Codex AGENTS.md docs, 2026-10-21 |
-| Skills | From plugins and `.claude/skills`. Orbit's skills come with its plugin (`orbit@orbit`), including the shared `plugin/skills/orbit-mint`. `install.sh` (`shared-skills`, `lib/personal-sync.mjs`) and `orbit update` symlink extra user skills from `~/.agents/skills/` into `~/.claude/skills/` (preserving existing local directories) | From `.agents/skills` in the working directory, its parent inside a repository and the repository root, and `~/.agents/skills`. `install.sh` links `~/.agents/skills/orbit-mint` to the same `plugin/skills/orbit-mint`; Antigravity registers `~/.agents/skills` in `~/.gemini/config/skills.json` when installed. Project-level skills override global ones in every provider | Codex build-skills docs, 2026-10-21; Antigravity customizations |
+| Skills | From plugins and `.claude/skills`. Orbit's plugin (`orbit@orbit`) exposes its shipped skills directly. `install.sh` (`shared-skills`, `lib/personal-sync.mjs`) and `orbit update` symlink extra user skills from `~/.agents/skills/` into `~/.claude/skills/` (preserving existing local directories) | From `.agents/skills` in the working directory, its parent inside a repository and the repository root, and `~/.agents/skills`. `install.sh` discovers every `plugin/skills/*/SKILL.md` and links its directory under `~/.agents/skills/`, including `orbit-mint` and `orbit-pm`. Run `install.sh --check` to preview links and see any local conflicts. Antigravity registers `~/.agents/skills` in `~/.gemini/config/skills.json` when installed. Project-level skills override global ones in every provider | Codex build-skills docs, 2026-10-21; Antigravity customizations |
 | Personal rules | Optional `~/.config/orbit/PERSONAL.md` synced into `~/.claude/CLAUDE.md` between `orbit-personal` markers (`lib/personal-sync.mjs`; `ORBIT_PERSONAL_SYNC=off` opts out). Project `CLAUDE.md`/`AGENTS.md` override global rules | Same `~/.config/orbit/PERSONAL.md` synced into `~/.codex/AGENTS.md` (separate from `codex-agents` markers; `AGENTS.override.md` is reported manual) and into `~/.gemini/config/rules/AGENTS.md` when Antigravity is installed | 2026-11-30 |
 | Plugin commands | `/handoff` and `/unblock` from `plugin/commands/` | None. Codex has plugins (`codex plugin`), but Orbit ships none | codex-cli 0.163.0 |
-| Hooks | `plugin/hooks/hooks.json` runs Orbit's guards in every session (see the next section) | `install.sh` (step `codex-hooks`) and `orbit update` install Orbit's user hooks (`codex/hooks/{session-start,session-end,pre-compact,pre-tool,inbox}.mjs`) into `~/.codex/hooks.json` and existing routed Codex worker homes (`~/.orbit/router/workers/{openai,deepseek}` plus any custom `router.workerHome`, also prepared by `orbit router provider-home --provider openai\|deepseek`) and persist their trust hashes in `config.toml` via `codex app-server`, preserving any non-Orbit hooks (`lib/codex-hooks.mjs`). `install.sh` also sets up `notify` (`~/.codex/orbit-notify.sh`), the skill link above and the operations block below | codex-cli 0.171.0 (observed live: `SessionStart`, `SessionEnd` 3s, `PreCompact`, `PreToolUse` on `Bash` & `apply_patch`, `PostToolUse`, `Stop`) |
+| Hooks | `plugin/hooks/hooks.json` runs Orbit's guards in every session (see the next section) | `install.sh` (step `codex-hooks`) and `orbit update` install Orbit's user hooks (`codex/hooks/{session-start,session-end,pre-compact,pre-tool,inbox}.mjs`) into `~/.codex/hooks.json` and existing routed Codex worker homes (`~/.orbit/router/workers/openai` plus any custom `router.workerHome`, also prepared by `orbit router provider-home --provider openai`; a `workers/deepseek` home left from before DeepSeek's retirement is neither written nor deleted, [ROUTER.md](ROUTER.md#practical-unattended-routing)) and persist their trust hashes in `config.toml` via `codex app-server`, preserving any non-Orbit hooks (`lib/codex-hooks.mjs`). `install.sh` also sets up `notify` (`~/.codex/orbit-notify.sh`), the skill link above and the operations block below | codex-cli 0.171.0 (observed live: `SessionStart`, `SessionEnd` 3s, `PreCompact`, `PreToolUse` on `Bash` & `apply_patch`, `PostToolUse`, `Stop`) |
 | Yolo rules | `plugin/hooks/yolo-session.mjs` adds the rules `orbit yolo rules` prints at session start | `codex/hooks/session-start.mjs` injects `orbit yolo rules` at `SessionStart`, alongside the brief's pointer | codex-cli 0.171.0 |
 | Operations list | `plugin/hooks/operations-list.mjs` adds the list from `plugin/lib/operations.mjs` at session start, in a repository with `.orbit/config.json` | `install.sh` (step `codex-agents`) and `orbit update` write the same list into `~/.codex/AGENTS.md` as an Orbit-managed block between Orbit's markers (`lib/codex-agents.mjs`), headed "in a repository with `.orbit/config.json`"; the operator's own text in that file is kept byte for byte, and an `AGENTS.override.md` is reported manual, since Codex would ignore `AGENTS.md` | Codex AGENTS.md docs, 2026-10-21; `tests/operations-list.test.mjs`, `tests/install.test.mjs` |
 | Asking the operator | AskUserQuestion; in yolo `plugin/hooks/ask-guard.mjs` holds it to the tags and cap | Asks in prose; `request_user_input` only in Plan mode. A headless run of either cannot ask | codex-cli 0.159 (recorded in [OPS-MENU.md](OPS-MENU.md)) |
@@ -128,6 +128,36 @@ documentation change. Adopter-supplied commands and manual provider launches can
 | Run inbox notices ([DRAIN.md](DRAIN.md#the-run-inbox)) | `delivery: hook`: PostToolUse, PostToolUseFailure and Stop give unread notices at the next turn boundary | `delivery: hook`: `codex/hooks/inbox.mjs` delivers unread notices on `PostToolUse` and `Stop` (`orbit inbox read` remains available as fallback). Antigravity: `delivery: hook` via `PreInvocation`. Mirror: `none` | Claude Code 2.1.309 under `-p`, codex-cli 0.171.0, agy 1.5.20 |
 | Claude-only roles | The BATCH and program supervisors, the program boundary session and `program ask` | Not available: asking an ended Codex unit returns `unavailable` | codex-cli 0.163.0 |
 | UI design tools ([UI-DESIGN.md](UI-DESIGN.md)) | Refero from the `refero@refero` plugin or the claude.ai synced plugin, signed in with `/mcp` or `claude mcp login refero`; Claude Design through the built-in `/design` and `/design-sync` skills in an attended session (2.1.265 or later), exports into the handoff folder | Refero from the `refero@refero` Codex plugin, signed in with `codex mcp login refero`; no Claude Design surface: it records and builds from an export placed in the handoff folder. `orbit ui-design preflight --provider codex` | Claude Code 2.1.310, codex-cli 0.163.0, 2026-10-26 |
+
+## Reading exact native session evidence
+
+Call `readNativeSessionEvidence` from `lib/session-native-evidence.mjs` with a provider, its native
+ID, the absolute path of the selected store, and the absolute `cwd` recorded for the workspace.
+A caller in the main checkout can pass a linked worktree's path. Supply the store used by the launch,
+including the worker home when a provider has multiple homes.
+
+```js
+const result = await readNativeSessionEvidence({ provider: 'codex', nativeId: threadId, store: workerHome, cwd: worktree });
+```
+
+| Provider | Store and additional inputs | Evidence and lineage |
+|---|---|---|
+| Claude | Claude configuration home. For a child, pass its agent ID as `nativeId` and its parent's UUID as `parentId`. | Searches the home's project folders for a unique UUID transcript or `<parentId>/subagents/agent-<nativeId>.jsonl`. User or assistant records must confirm the session and cwd. A child record must also name the agent. The parent transcript identifies a root. |
+| Codex | One Codex home, primary or worker. | A unique matching rollout under `sessions/` must start with `session_meta` naming the exact thread and cwd. A parent thread ID or subagent source identifies a child. Both parent fields must agree when present. A CLI, exec or VS Code source identifies a root. Other sources leave lineage unknown. |
+| Mirror | Path of the native CLI database, typically `~/.mirror/cli.db`. Supply `recordFile` (the Orbit launch record) and `hostedProvider` (`reflection` or `openrouter`). | Checks the launch's harness, host, conversation, worktree and model against the selected scope. The native conversation's message rows must agree on the launch cwd and model. The CLI store supplies no qualified parent link. |
+| Antigravity | Selected worker home. Supply `runDir`, the headless dispatch directory containing `run.json` and `events.jsonl`. | Verifies the launch provider, worktree and routed worker home, then reads the stream's conversation ID. A populated run session and the stream's reported IDs and init cwd must agree. The stream can verify identity while the run session is still pending. Lineage is unknown. |
+
+On success, `ok: true` comes with `provider`, `nativeId`, the canonical `store` path, `cwd`, the
+`sources` paths, `lineage` (`root`, `child` or `unknown`) and `parentId` (null when unavailable).
+Mirror also returns `hostedProvider`. Keep the provider and store with the native ID, and the parent
+UUID with a Claude agent ID. These records can identify a conversation after it exits.
+
+An unresolved result has the shape `{ ok: false, reason }`. An unsupported provider, invalid ID or
+incomplete scope yields `unsupported-provider`, `invalid-id` or `invalid-scope`. Missing records or
+identity fields that have yet to arrive can yield `missing-evidence`. Unreadable or malformed files
+yield `unreadable-evidence` or `malformed-evidence`. Conflicting metadata yields `record-mismatch`,
+a source outside the selected store yields `scope-mismatch`, and multiple candidate records yield
+`ambiguous-evidence`. For activity and newest-copy lookup, use `orbit chain transcript`.
 
 ## Which guards cover a session
 
@@ -414,6 +444,16 @@ scratch worker home, on `gemini-4-hydrogen-low` and `gemini-4-neon-xhigh`. `AGY_
   [hook denial](../tests/fixtures/antigravity/codex-controls-hook.jsonl)). `agy` still exited 0 with `status: SUCCESS`,
   emitting a `step_update` tool error with `"tool call denied by pre-tool hook:"`; `readOutcome()` marks those turns
   `failed` (`hook_denied`).
+- `agy -p /usage` (`usage_report`): the `/usage` slash command (alias `/quota`, "Display model quota usage"), which
+  has no subcommand and writes no quota to agy's logs, runs in print mode. On `agy 1.5.20` (2026-12-01), under the
+  signed-in subscription worker home with no Gemini key in the environment, it exited 0 and printed one
+  tab-separated line per model group and window: `Gemini Models`, `Weekly Limit Remaining`, `67%`,
+  `2026-12-06T05:17:10Z`; the same group's `Five Hour Limit Remaining`; and both windows of `Claude and GPT models`
+  at `100%` with the epoch (`1970-01-01T00:00:00Z`) as an untouched window's reset. The figures are what remains,
+  not what is used; Google's plans page calls the quota per model group, "refreshed every five hours until the weekly
+  limit is reached", with no unit. Google documents print mode only for `agy -p /model`, so this one is observed, not
+  documented: TOKENS reads it for its Antigravity row (OPS-MENU.md, "TOKENS") and takes any line it does not
+  recognise as an unreadable report, never as zero, so a release that changes the format reads as unavailable.
 
 Not checked: whether Google's bill matches Orbit's price estimate (chain/prices.json). The fixture streams in
 tests/fixtures/antigravity/ are the captured runs, trimmed of scratch paths. Activation still requires the operator's

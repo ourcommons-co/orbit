@@ -13,7 +13,7 @@ import { readActivation, activationGates } from '../lib/router/activation.mjs';
 import { providerKey } from '../lib/router/provider-key.mjs';
 import { gateGaps } from '../lib/router/modes.mjs';
 import { route } from '../lib/router/controller.mjs';
-import { profileById, PROFILES } from '../lib/router/profiles.mjs';
+import { profileById } from '../lib/router/profiles.mjs';
 import { GEMINI_PROFILES, pinnedProfileReady } from './dispatch_headless.mjs';
 import { dispatchPreviewInput } from './router.mjs';
 
@@ -57,17 +57,6 @@ export function recommendation(dir, task, { env = process.env, now = Date.now() 
     throw error;
   }
   return [model, effort].filter(Boolean).join(' · ');
-}
-
-export function deepseekPreview() {
-  const p = profileById('pro-high');
-  return `DeepSeek (via Codex), headless
-Launches profile ${p.id}: ${p.model} · ${p.effort} inside Codex's dedicated DeepSeek worker home.
-Never touches the operator's ~/.codex. Bypasses Router selection, keeps activation, build, gates and paid-budget checks.
-Needs current automatic activation, qualified Codex, a DeepSeek worker home/catalogue, DEEPSEEK_API_KEY and a provider-enforced allowance.
-Setup: orbit router provider-home --provider deepseek; orbit router activate --policy orbit-best-guess-v1 --settings <file>.
-Alternative: orbit dispatch <id> --headless --provider codex --profile flash-low.
-Inspect with orbit dispatch status, orbit router report and TOKENS.`;
 }
 
 const GEMINI_CHOOSER_ORDER = ['neon-sub-xhigh', 'neon-xhigh', 'neon-sub-high', 'neon-high', 'carbon-sub-medium', 'carbon-medium'];
@@ -169,8 +158,7 @@ export function geminiResumePreview(plan) {
 
 if (isMain(import.meta.url)) {
   const [dir, task, mode, arg] = process.argv.slice(2);
-  if (mode === '--deepseek-preview') console.log(deepseekPreview());
-  else if (mode === '--gemini-resume-preview') {
+  if (mode === '--gemini-resume-preview') {
     console.log(geminiResumePreview(geminiResumePlan(dir, arg || task)));
   } else if (mode === '--gemini-resume-plan') {
     const plan = geminiResumePlan(dir, arg || task);

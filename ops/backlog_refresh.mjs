@@ -34,7 +34,7 @@ import { reason } from '../lib/child-reason.mjs';
 export { reason } from '../lib/child-reason.mjs';
 import { paint, glyphs } from './style.mjs';
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
@@ -108,7 +108,7 @@ export function piles(ledger, live = ledger?.live) {
       if (!acs.length) reasons.push(REASON.criteria);
       if (acs.some((a) => typeof a?.check?.command !== 'string' || !a.check.command.trim())) reasons.push(REASON.check);
       out[reasons.length ? 'unjudged' : 'closable'].push(reasons.length ? { ...entry, reasons } : entry);
-    } else if (r.status === 'BLOCKED') {
+    } else if (r.status === 'BLOCKED' && !Object.hasOwn(r, 'waits_for')) {
       const deps = Array.isArray(r.depends_on) ? r.depends_on : [];
       const unmet = edges.get(r.id) ?? [];
       if (!deps.length || unmet.some((e) => e.state !== 'unknown')) continue;
@@ -587,6 +587,12 @@ async function main() {
   phase(1, 'scanning the backlog');
   const ledger = scan(p.main, p.backlog);
   const first = piles(ledger);
+  const auditDir = join(git(p.main, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'orbit');
+  mkdirSync(auditDir, { recursive: true });
+  const audit = join(auditDir, 'refresh-audit.jsonl');
+  const findings = Object.fromEntries(Object.entries(first).map(([name, rows]) => [name, { count: rows.length, ids: rows.map(r => r.id) }]));
+  appendFileSync(audit, JSON.stringify({ at: new Date().toISOString(), piles: findings }) + '\n', { mode: 0o600 });
+  say(`audit recorded in ${audit}`);
   process.stdout.write(`${summaryText(first)}\n`);
   const drafted = o.propose ? await draftProposals(p, ledger, first, o['propose-model']) : null;
   const items = pickerItems(ledger, first, drafted, { branch: `chore/refresh-${today()}` });

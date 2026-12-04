@@ -149,7 +149,7 @@ test('a Claude row selects no provider; the Codex default model names Codex\'s o
   assert.deepEqual(modelRow(DEFAULT_CODEX_MODEL), { id: DEFAULT_CODEX_MODEL, harness: 'codex', provider: 'openai' });
   assert.equal(modelRow('no-such-model'), null);
   assert.deepEqual(modelProviders('claude'), []);
-  assert.deepEqual(modelProviders('codex'), ['openai', 'deepseek', 'openrouter']);
+  assert.deepEqual(modelProviders('codex'), ['openai', 'openrouter']);
   // The open-weight trial's candidate (CH-MVHREO6SD9QN): OpenRouter's slug, with one "/", on a Codex row. A lookup
   // without a harness still finds that row first, with the Mirror row of the same slug beside it (EN-MVOJ0ATHSDVY).
   assert.deepEqual(modelRow('reflection/beam-1.0-501b-a23b'), { id: 'reflection/beam-1.0-501b-a23b', harness: 'codex', provider: 'openrouter' });

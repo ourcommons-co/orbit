@@ -54,10 +54,10 @@ test("a permission flag the operator typed wins", { skip: NO_ZSH }, (t) => {
 
 test("dispatch, resume and clean: the sources reserve, take over and unlock worktrees", () => {
   const src = readFileSync(AGENTS, "utf8");
-  assert.match(src, /_agent_launch claude "\$dir" --bg "\$\{yolo\[@\]\}" -n "\$name" "\$brief"/, "dispatch passes the yolo flags");
+  assert.match(src, /_task_claude_bg "\$act" "\$dir" "\$launch" "\$name" "\$brief" "\$\{yolo\[@\]\}"/, "dispatch passes the yolo flags");
   // A refusal there stops the dispatch and drops the worktree it cut, while untouched (BF-MVEWBSCR3A6B).
   const refuse = String.raw`\|\| \{ _task_uncut "\$dir" "\$ebr" "\$made"; return 1; \}`;
-  assert.match(src, new RegExp(String.raw`_wt_take "\$dir" ${refuse}\n\s+_wt_auto_trigger\n\s+\(local _agent_reserved_dir=\$dir; cd "\$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "\$dir" --bg`), "Claude reserves before launch; refusal stops it");
+  assert.match(src, new RegExp(String.raw`_wt_take "\$dir" ${refuse}\n\s+_wt_auto_trigger\n\s+_task_claude_bg "\$act" "\$dir"`), "Claude reserves before launch; refusal stops it");
   const codex = src.match(/^    codex\|codex-tab\)\n([\s\S]*?)^      ;;/m)[1];
   assert.match(codex, new RegExp(String.raw`_wt_take "\$dir" --codex ${refuse}\n\s+_wt_auto_trigger\n\s+if \[\[ \$engine == codex \]\]; then[^\n]*\n\s+AGENT_ROLE=\$\{AGENT_ROLE:-codex\}\n\s+cd "\$dir" \|\| return 1\n\s+_agent_retitle\n\s+unset ORBIT_SESSION_ROLE\n\s+print -rz`), "both Codex paths reserve before the same-shell branch changes folder and pre-types");
   assert.match(codex, /print -rz[^\n]*\n\s+_agent_ops_hint\n\s+return\n\s+fi\n\s+_codex_tab/, "new-tab Codex dispatch follows the shared reservation");
@@ -279,7 +279,7 @@ process.exit(r.status ?? 1);
 
 test("a Claude dispatch whose `claude --bg` fails releases its launch lock, so the retry is not refused (source)", () => {
   const src = readFileSync(AGENTS, "utf8");
-  assert.match(src, /\(local _agent_reserved_dir=\$dir; cd "\$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "\$dir" --bg "\$\{yolo\[@\]\}" -n "\$name" "\$brief"\) \|\| \{ _wt_untake "\$dir"; [^\n]*return 1; \}/, "a failed launch drops the reservation it just took");
+  assert.match(src, /_task_claude_bg "\$act" "\$dir" "\$launch" "\$name" "\$brief" "\$\{yolo\[@\]\}" \|\| \{ _wt_untake "\$dir"; return 1; \}/, "a failed launch drops the reservation it just took");
 });
 
 test("_wt_untake drops the reservation this shell made and nothing else", { skip: NO_ZSH }, (t) => {

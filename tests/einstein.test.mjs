@@ -126,7 +126,7 @@ test('Claude budget exhaustion and an unsafe Codex inventory are recorded', t =>
 // Use the real unattended Router boundary; only the native provider is a stand-in.
 function routedEinstein(t, config = '') {
   const f = fixture(t, { provider: 'codex' });
-  const { homes } = fixtureActivation(f.main, f.home, { stubs: false, deepseek: false, reflection: false });
+  const { homes } = fixtureActivation(f.main, f.home, { stubs: false, reflection: false });
   const file = join(f.main, '.orbit/config.json');
   writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), router: { mode: 'automatic', policy: POLICY_VERSION } }));
   mkdirSync(join(f.state, 'einstein'), { recursive: true });

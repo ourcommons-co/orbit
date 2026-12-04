@@ -25,12 +25,12 @@ backlog are marked `orphaned`. This source reads local records and Git only; it 
 
 ## Agent Deck recovery
 
-Agent Deck saves versioned Ops, Claude and Codex tab IDs, terminal UUIDs and launch tokens in
+Agent Deck saves versioned Ops, Claude and WORKTREES tab IDs, terminal UUIDs and launch tokens in
 `~/Library/Caches/orbit/decks/<project-key>`. The key derives from the configured project's main checkout.
 Writes replace the state atomically with owner-only permissions. A saved terminal UUID must still belong to
 its tab, so a reused tab ID cannot adopt unrelated work. Titles never establish identity. The launch token
 also lets each role shell read its own terminal identity from this state, without following later focus.
-Any surviving saved role locates the deck: launch recreates only missing roles, moves Ops/Claude/Codex to
+Any surviving saved role locates the deck: launch recreates only missing roles, moves Ops/Claude/WORKTREES to
 tabs **1/2/3**, preserves additional task tabs and their relative order, and selects Ops. No surviving tab is
 closed or retitled during repair. Other projects' windows are left alone.
 
@@ -41,7 +41,7 @@ If saved roles have been dragged into different windows, launch reports that amb
 one window and relaunch. Creation progress is saved after each new tab, so a later failure can be retried.
 
 **The command palette** (Cmd+Shift+P in Ghostty) has four Orbit entries from the shipped `ghostty/config.ghostty`:
-**Orbit: Ops (HOME)** (`goto_tab:1`), **Orbit: Claude** (`goto_tab:2`), **Orbit: Codex** (`goto_tab:3`) and **Orbit:
+**Orbit: Ops (HOME)** (`goto_tab:1`), **Orbit: Claude** (`goto_tab:2`), **Orbit: WORKTREES** (`goto_tab:3`) and **Orbit:
 focus the other split** (`goto_split:next`, between HOME and the Morse console). Each only navigates: none sends text
 (`text:`, `csi:` or `esc:`), which would type into whatever pane has focus, a Claude or Codex session included. Spec:
 "palette entries only navigate" in `tests/ops-ui.test.mjs`.
@@ -56,16 +56,16 @@ focus-follows-mouse = true
 The trade-off: hover moves focus, so a mouse drift while typing moves the keystrokes that follow into the other split,
 an agent's prompt included.
 
-The three deck launchers explicitly mark their persistent views: `ops`, `claude agents` and `wt`.
+The deck opens Ops at ⌘1, Claude Agent View (`claude agents`) at ⌘2 and WORKTREES (`wt map`) at ⌘3.
+An existing third tab keeps its current view until it is closed and Agent Deck recreates it.
 When a view returns, it prints `↩ <view> exited · enter reopens <view> · esc shell`.
 Enter reopens that view; Escape or Ctrl-D leaves the interactive shell. Ctrl-C reports an interrupted
 view and offers the same explicit choice. A failed view also reports its exit
-status and keeps a failure title. The Codex picker's pretyped command remains available on returning to the
-shell. Task and background dispatch commands using `AGENT_RUN` run once; they never enter this reopen loop.
+status and keeps a failure title. Task and background dispatch commands using `AGENT_RUN` run once; they never enter this reopen loop.
 The loop is iterative, owns no background watcher, and skips the prompt for nonterminal input/output.
 
 Role tabs print the dim hint **back to Ops: ⌘1 · ⌘esc** after launch/dispatch. ⌘1 and ⌘Escape return to Ops;
-⌘2 selects Claude and ⌘3 selects Codex. Ghostty's supported
+⌘2 selects Claude and ⌘3 selects WORKTREES. Ghostty's supported
 [`move_tab` action](https://ghostty.org/docs/config/keybind/reference#move_tab) restores those positions.
 Additional tabs still open at the end. Existing close-confirmation defaults and `local.ghostty` overrides
 remain in force; recovery adds no close prompts.
@@ -81,10 +81,9 @@ launching it; validation does not require installing a development checkout.
 | Bring Orbit's tools current | UPDATE Orbit | Appears while the installed copy is behind origin. Enter runs `orbit update`; local changes or commits point to AGENTS.md's recovery steps. |
 | Take Orbit's tools back a version | ROLL BACK Orbit | Appears beside UPDATE when an eligible version older than the installed copy's exists. Enter asks first, then runs `orbit update --to <that version>`. |
 | Inspect/open existing work | WORKTREES / `wt map`; `wt` to open | Enter locates a live agent; `r` resumes idle work, `R` starts fresh. `c` cleans; `n` previews cleanup. |
-| Think through an idea | SEEDLING (brainstorm) / `wt seedling` | A sandboxed idea session. Its current permissions are in the preview. |
-| Create a task | MINT / `wt mint` | Name, optional description, then an interview; the session asks for landing consent. |
+| Start an idea or create a task | WORK → SEEDLING / `wt seedling` | Qualify a clear fix quickly or investigate an uncertain idea. With the built-in backlog, Seedling mints ready tasks in its assigned worktree. |
 | Dispatch work | BACKLOG / `task` | Tab/shift-tab changes lens, typing filters, Enter opens the full task view; `d` there selects an agent. In-flight work is continued or its holder identified. |
-| Close stale backlog rows | REFRESH | Runs the project's refresh command, when configured. On the built-in backlog, `ops/backlog_refresh.mjs`: pick closable (IN_REVIEW, every AC done) and unblockable (BLOCKED, every dependency DONE and no blocked reason waiting on anything else) rows, confirm once, and it applies them on `chore/refresh-<YYYY-MM-DD>` and lands one backlog-only close-out PR. With `--propose`, an advisory proposal step offers drafted summaries, criteria and edges to accept one by one. |
+| Close stale backlog rows | REFRESH | Runs the project's refresh command, when configured. On the built-in backlog, the manual audit records its findings. Pick closable (IN_REVIEW, every AC done) and unblockable (untyped BLOCKED, every dependency DONE and no blocked reason waiting on anything else) rows, confirm once, and it applies them on `chore/refresh-<YYYY-MM-DD>` and lands one backlog-only close-out PR. With `--propose`, an advisory proposal step offers drafted summaries, criteria and edges to accept one by one. |
 | Inspect historical programs and batch runs | `wt chain --browse` | Programs are retired from Ops; historical **Program status** and **Run history** remain inspectable from the CLI. Use **DRAIN** / `orbit drain` for a set of tasks, with the project’s own `drain.grant`. |
 | Inspect PR flow | MERGE QUEUE | The project's advisory, queue and lock; Enter opens the live view. |
 | Inspect account limits | TOKENS | Read model and GitHub budgets; Enter opens the live provider view. |
@@ -94,7 +93,7 @@ launching it; validation does not require installing a development checkout.
 | Switch yolo mode | YOLO / `orbit yolo on\|off` | The row reads `🔥 YOLO · on` or `· off`. Enter switches it off at once, or on after a typed `y`. Reads `· not allowed here` until the repository allows yolo (`yolo` in `.orbit/config.json`). |
 | Use the shell / inspect past actions | TERMINAL or Esc / `a` | Exit the menu, or open activity by project and inspect the full retained output of an action. Type `ops` to return. |
 
-The Codex task picker in Deck and Ops BACKLOG both supply the complete dispatch brief, including the task's
+The Codex task picker (`wt`) and Ops BACKLOG both supply the complete dispatch brief, including the task's
 criteria and continuation instructions. The current-shell picker pretypes that command for you to submit.
 Opening an ordinary worktree still pretypes only the agent command. `wt --help`, `task --help` and
 `orbit help <family>` work without an adopted project and never start a lifecycle action.
@@ -266,7 +265,7 @@ cost no attention between actions.
 |---|---|---|
 | 1 | HOME | Permanent project home base (what needs you, backlog, agents, systems), selected on a fresh Ops open |
 | — | FOR YOU | Attention rows below HOME; omitted when empty |
-| 2 | WORK | BACKLOG, MINT, SEEDLING, EINSTEIN, ARISTOTLE, DRAIN, UNBLOCK |
+| 2 | WORK | PM, BACKLOG, SEEDLING, EINSTEIN, ARISTOTLE, DRAIN, UNBLOCK |
 | 3 | MAINTAIN | PULL, WORKTREES, MERGE QUEUE, REFRESH, DIAGRAMS, conditional NOT LANDED, UPDATE and ROLL BACK |
 | 4 | CONFIG | TOKENS, LOAD, KEEP AWAKE, TERMINAL, YOLO |
 
@@ -368,7 +367,7 @@ single click or key only selects or focuses, and anything that writes a record o
 |---|---|---|---|
 | `1`–`9`, Tab, click, double-click | Morse's answer picker (FOR YOU, the MORSE panel, the console) | a number picks that option, Tab moves, a click selects; a double-click opens the review, which still saves | EN-MWLIA1WUPNIL |
 | Cmd+click | an id, pull request or path a view draws on a terminal | opens its OSC 8 link (docs/STYLE.md, "Links") | EN-MWLIA2KXVLJT |
-| the command palette (Cmd+Shift+P) | Ghostty | `Orbit: Ops (HOME)`, `Orbit: Claude`, `Orbit: Codex`, `Orbit: focus the other split`: navigation only | EN-MWLIA2V7WNKH |
+| the command palette (Cmd+Shift+P) | Ghostty | `Orbit: Ops (HOME)`, `Orbit: Claude`, `Orbit: WORKTREES`, `Orbit: focus the other split`: navigation only | EN-MWLIA2V7WNKH |
 | a click on a desktop notification | a Morse question that waits for you | focuses the Ops pane, where FOR YOU and the console are | EN-MWLIA2G5GUJL |
 | Tab or a click, `ctrl-a`, `ctrl-d` | BACKLOG's Ready lens | mark a task, mark all; `ctrl-d` opens one review that dispatches the marked tasks | EN-MWLIA25VT8YS |
 | a click on a footer hint | every Ops picker | does what the hint's key does; a hint with no key does nothing | EN-MWLIA2Q0FPIM |
@@ -376,7 +375,7 @@ single click or key only selects or focuses, and anything that writes a record o
 | `y` (`ctrl-y` in BACKLOG) | the Ops menu, BACKLOG, the console's MESSAGES | copies the row's value through OSC 52 (below) | EN-MWLIA2ZWJSCA |
 | ctrl+` | any app | pulls the quick terminal down on the Morse console | EN-MWLIA2AQF8G2 |
 | `p` | an Ops row with a hand-run command | places it at the prompt; nothing runs (below) | EN-MWLIA34E7PDU |
-| Mint it, Edit first, Discard | a mint proposal in Morse's answer picker | opens MINT's interview prefilled, or discards it (docs/MORSE.md, "Mint proposals") | EN-MWLIA21BRM31 |
+| Mint it, Edit first, Discard | the retired Morse answer picker | historically opened a prefilled mint interview or discarded the proposal (docs/MORSE.md) | EN-MWLIA21BRM31 |
 
 **Clicking a hint or a lens name.** Every Ops picker's footer hints are clickable (`ops_fzf` binds fzf's
 `click-footer`). A click on a hint's word does what its key does: `ops/fzf_click.sh` finds the hint's key and fzf runs
@@ -625,7 +624,7 @@ The action entry points accept `--automatic` (`orbit update`, the built-in backl
 and REFRESH functions); explicit menu presses use press mode. This command introduces no scheduler.
 
 **The completion toast and auto-return.** Every action (PULL, CLEAN UP from the WORKTREES view,
-SEEDLING, MINT, BACKLOG, REFRESH) runs through `_ops_run` and ends in a completion toast naming the action, its result and the
+SEEDLING, BACKLOG, REFRESH) runs through `_ops_run` and ends in a completion toast naming the action, its result and the
 time it took, for example `✓ PULL <base>  pulled 3 commit(s) · 4s`. The time is measured once, on the
 real clock (`EPOCHREALTIME`), and cut to whole seconds, so a near-instant action reads `0s` even across a
 second boundary and the toast and the log line agree. On success, a cancelled pick (esc in a
@@ -708,7 +707,14 @@ phases are its command's own; `ops/backlog_refresh.mjs` prints 1 scanning the ba
 3 confirming, 4 applying, and its result names what it applied and dropped and the PR it merged, or that
 nothing changed.
 
-**REFRESH on the built-in backlog.** `ops/backlog_refresh.mjs` (a project's `commands.refresh`, and
+**REFRESH on the built-in backlog is a manual audit.** Each completed scan appends its UTC timestamp
+and the count and task IDs in each pile to `orbit/refresh-audit.jsonl` in the repository's common Git
+directory. REFRESH prints the path. Read the history from any worktree with
+`cat "$(git rev-parse --path-format=absolute --git-common-dir)/orbit/refresh-audit.jsonl"`.
+Even an empty scan or a run with no picks leaves a record. The menu's `--summary` preview only displays
+the piles. A row with `waits_for` resolves on read and is never offered for a manual unblock.
+
+`ops/backlog_refresh.mjs` (a project's `commands.refresh`, and
 `--summary` its `commands.refreshSummary`, the pane text) sorts the backlog CLI's open rows by plain rules
 into four piles: closable (IN_REVIEW with every acceptance criterion `done: true`), unblockable (BLOCKED
 with every `depends_on` task DONE, archived ones included, and a `blocked_reason` that is empty or names at
@@ -805,9 +811,8 @@ MINT's interview owns landing consent for the interview path.
 code the task touches and can cite its evidence, has no open operator decision, is not capturing found
 work inside an execution task, and has the operator's request or permission under its session rules.
 Copy decisions the operator gave in this session as `Operator decision` lines in the draft.
-Hand the idea to Ops MINT's interview when research is missing, what done looks like is unsettled,
-a decision belongs to the operator, or the session has not read the target code. Seedling is the
-**proposed** replacement once EN-MW1GTTDN5FST lands. A headless session cannot ask and routes instead.
+Use WORK → SEEDLING for operator intake when research is missing, what done looks like is unsettled,
+a decision belongs to the operator, or the session has not read the target code. A headless session cannot ask and routes instead.
 See [the mint-path research](research/lean-mint-path.md), decisions d and e.
 
 Write the ordinary task draft in the session's own worktree or a scratch folder, never in the command's
@@ -867,7 +872,7 @@ until it lands. Every question goes to you as a blocking question: AskUserQuesti
 whose message is the question alone, which the tab reads as waiting. A change to anything you
 confirmed (title, points, placement, dependencies) is asked again before the commit, naming the old and
 new values. The shared `orbit-mint` skill preserves these consent rules for Claude and Codex;
-MINT's launch line and preview say the session asks once, in its interview, whether to
+The `wt mint` launch line and name prompt say the session asks once, in its interview, whether to
 land the task.
 
 **One status summary.** Run `orbit status` for short tables of your open PRs and their `ci-ok` states,
@@ -980,11 +985,14 @@ HOME is always first, with the existing project overview even when no alert exis
 FOR YOU appears below HOME and above WORK only when something currently needs the operator:
 
 - `✋  N tasks with failed lanes · BACKLOG` counts tasks whose newest lane crashed, failed or ended unlanded.
-  Enter opens BACKLOG's In flight lens filtered to `lane:`; return to the list and press ctrl-o to resume through
+  The preview shows task, verdict, PR, reason, run and worktree. A refused relaunch keeps its refusal reason
+  alongside the previous launch's run and worktree. Long rows put the details below the task.
+  Enter opens BACKLOG's In flight lens with the `lane:` filter. Press ctrl-o in the list to resume through
   the existing chooser (`stranded_resume.mjs worktree-launch`). One `lanes.row` from the local collection feeds
   both FOR YOU and HOME's NEEDS YOU; a running drain's failed attempts appear without changing DRAIN's rules.
   Orphaned tasks stay in `orbit status`, outside this count. Unreadable records show `lanes: unavailable` with
-  the reason. An expired or failed local snapshot also shows unavailable, never a zero count.
+  the reason: the first five lanes are named and the rest counted (`+N more`). An expired or failed local snapshot
+  also shows unavailable, never a zero count.
 
 - `✋  Claude · <ID> waiting on you` uses warn `#ff9e64`; Codex uses spinner
   `#bb9af7`. Unknown tasks keep a session row with an honest task-unknown label.
@@ -992,9 +1000,9 @@ FOR YOU appears below HOME and above WORK only when something currently needs th
 - The MORSE attention preview shows the ID of each failed, uncertain or escalated action. After checking
   what happened, run `orbit morse settle <action-id> applied|failed [--reason "<why>"]` in an operator terminal.
   The row clears when the last action is settled and the journal and stores need no attention.
-- `✋  DRAIN · <state>` appears in input red while `<cache>/drain.row`'s level is `needs`: a drain that needs you, is
-  stalled or is unreadable ("DRAIN: an initiative, unattended"). Enter opens DRAIN's drain list, and the preview is
-  DRAIN's pane. HOME's NEEDS YOU reads the same parse (`drainItem`), so both show it or neither does. The row sits
+- `✋  DRAIN · <state>` appears in input red while `<cache>/drain.row`'s level is `needs`: a live worker question, a stalled loop,
+  an unreadable record or an ended drain missing its report ("DRAIN: an initiative, unattended"). Enter opens DRAIN's drain list, and the preview is
+  DRAIN's pane. An ended drain's open leftovers stay in BACKLOG, UNBLOCK and failed lanes. HOME's NEEDS YOU reads the same parse (`drainItem`), so both show it or neither does. The row sits
   after agents, MERGE QUEUE and MORSE and before MEMORY.
 - MEMORY appears when a valid pending count reaches a positive consolidation
   trigger. Proposal presence is supplied separately; it does not lower the threshold.
@@ -1130,9 +1138,20 @@ SYSTEMS
   Unknown never reads as zero, and a view this project has not configured never waits for a refresh.
 - **HEADROOM** (machine): CPU busy and memory pressure over the last hour in 15 buckets (a bucket with no sample
   stays blank), the load average, the heavy slot's holder while its process lives, and CPU split between programs
-  and everything else. **LIMITS**: each provider tightest first, its windows with reset times and what happens at
-  100% (`then credits · N left`, `then stops`); the Actions allowance as a window of GitHub, yellow at most; Actions
-  spend against its budget, and each repository budget, with the billing scope and the macOS/Linux split; the API rate limits on one line. Windows at TOKENS' warn/stop thresholds, an Actions budget
+  and everything else. **LIMITS**: the limits in fixed groups, in a fixed order, each under a dim sub-heading:
+  `agent plans` (claude, codex, antigravity), `paid` (the Router paid budget), `ci` (actions, a GitHub allowance
+  that has a percentage, gh api), then `other` (the machine file's command providers, in file order). A group with
+  no row prints no sub-heading. Each limit is one line in shared columns: a glyph in its level's colour, the name
+  (12 wide), the window label, a ten-cell bar, the percentage, then the detail joined by ` · `: spend, reset and
+  what happens at 100% (`then stops`, `then credits · N left`, `then other models`, `then subscriptions`). A
+  provider's further windows follow as continuation lines in the same columns, in its own order. `actions` shows
+  `mo`, its spend and reset, and `usage blocked` when blocked (its owner and runner split stay in TOKENS); a
+  repository budget continues it as `repo`; `gh api` is one `hr` bar, the fuller of core and graphql, `resets
+  hourly`. The transcript token count (`claude use`) has a row only when a budget gives it a percentage. A provider
+  that is not ok, or has no percentage, keeps its place in words with no bar (`unavailable · <note>`, or
+  `usage unavailable · <cause>`, where a failing account read names itself: `account read refused · waiting for
+  the status line`). In a narrow pane the detail is cut from the right with `…`; the bar and the percentage never
+  are. Windows at TOKENS' warn/stop thresholds, an Actions budget
   nearing or spent, and a LOAD verdict of warn or critical move up into NEEDS YOU, naming TOKENS or LOAD; only a
   limit where work stops (a spent budget that blocks usage stops CI), or a critical machine, is urgent. A full Codex window with credits stays
   yellow, as TOKENS judges it. While both snapshots are fresh, SYSTEMS leaves machine and budgets to them.
@@ -1241,13 +1260,15 @@ tasks a live agent was on. DISPATCH is gone. BACKLOG is one view with six lenses
 same task. A cleared verdict leaves no lane tag. Opening the task shows one detail entry with its run,
 exit code or signal, end time (unknown after a crash with no exit record), worktree, dirty files and unpushed
 commits, and the ctrl-o resume key in the list. Long entries wrap to the pane's width. A read failure is
-`lanes: unavailable` with its reason in the header and menu pane. Views consume the shared reader and
-write only their external cache; no task file is changed by displaying a failure.
+`lanes: unavailable` with its reason in the header and menu pane, naming at most five lanes and counting the
+rest. Views consume the shared reader and write only their external cache; no task file is changed by displaying a
+failure. The BACKLOG and WORKTREES panes say `Local snapshot unavailable` only when the local collection failed or
+its snapshot expired; while a fresh cache waits for its first collection they show the loading spinner.
 
 **Keys.** Enter on the row opens the view on Ready to dispatch. In it, tab and shift-tab step through the
 lenses, ctrl-r re-reads the ledger and rescans the agents, typing filters, and enter opens the row's full view;
 ctrl-o resumes a stranded row with its best saved context; ctrl-f starts it fresh from the task record; ctrl-u opens `/unblock` (below). In the full view, `d` dispatches the task and esc
-or ← goes back to the list, on the same lens and row. `task` and the ⌘3 picker's "new worktree from a backlog
+or ← goes back to the list, on the same lens and row. `task` and the `wt` picker's "new worktree from a backlog
 task" row open the same view: `_task_select` is the view, and `_task_pick` keeps the dispatch itself as it was
 (Claude in the background, Codex in a new tab or Beam (Mirror) in a new tab, below, continuing a worktree or branch
 that already carries the id).
@@ -1393,7 +1414,7 @@ dispatch and For me.
 
 **No double dispatch.** `d` on any task first asks the guard (`_backlog_guard`, judged by the hand-out rule):
 a task a live agent holds is pointed at (where the agent is, and for a background session that it is in
-`claude agents`; the ⌘3 picker goes to its worktree) and never dispatched a second time; an in-flight task with
+`claude agents`; the `wt` picker goes to its worktree) and never dispatched a second time; an in-flight task with
 no live agent is continued; a closed, BLOCKED or DEFERRED task, one with unmet prerequisites and a stranded one
 are refused with the reason. While the live agent scan cannot run, every dispatch is refused, naming the error the
 scan last wrote. A free task, or one of your own, goes on to the agent choice as before. A live agent
@@ -1411,6 +1432,9 @@ dispatch guard and a launch refuse until it reads again. An agent inspecting ano
 still follows the repository's isolation rules: read its files by path instead of running `cd` or `git -C` there.
 Dispatch itself is interactive and the
 operator's: the pick and the agent choice are fzf pickers, and a Claude dispatch first syncs the main checkout.
+A continued Claude task resumes its background session with the current task brief when Agent View lists a finished
+row for that worktree. If several rows finished there, Orbit uses the first one with a session ID. A live row
+blocks the launch. A new dispatch, or a continue with no background row for that worktree, starts a new session.
 
 **Tasks a batch run will take.** A task named in a batch plan's unit (`scope.tasks`, docs/BATCH.md) belongs to
 the run, but until that unit's agent starts it the task is TODO on <base> with no worktree or agent. The live
@@ -1597,28 +1621,6 @@ harness they name: under automatic routing the Router is asked within that harne
 model, and a decision for another harness refuses the launch (`site-harness`) instead of starting it. Escape cancels
 without starting work.
 
-## DeepSeek in the dispatch chooser
-
-**DeepSeek (via Codex), headless** launches `pro-high` (`deepseek-v4-pro`, native `high` effort) from the same
-profile record the Router uses. It runs inside Codex's dedicated DeepSeek worker home from the activation,
-never the operator's `~/.codex`. It opens no tab and cannot ask questions. The scripted form is
-`orbit dispatch <id> --headless --provider codex --profile pro-high`; choose `--profile flash-low` for
-`deepseek-flash` with native `low` effort. There is one picker row, with no second model prompt.
-
-This bypasses Router selection, including recovery model selection, but keeps the adapter, activation, build,
-gate, budget and paid-ledger checks. Automatic mode and the current `orbit-best-guess-v1` activation are required.
-Before cutting a worktree, dispatch checks the qualified Codex build, dedicated home/catalogue,
-`DEEPSEEK_API_KEY` and current provider-enforced DeepSeek allowance; launch checks them again and reserves paid
-exposure. A missing requirement refuses with a setup command, never an OpenAI or Claude fallback.
-Prepare the home with `orbit router provider-home --provider deepseek`, export `DEEPSEEK_API_KEY`, and use
-`orbit router activate --policy orbit-best-guess-v1 --settings <file>` (or `orbit router requalify --settings <file>`
-for changed builds/allowances). Activation remains an operator act; a prepaid balance alone is not an allowance.
-
-`orbit router report` includes the routed headless launch with provider `deepseek`, its model and native effort,
-and reason `profile-pinned`. TOKENS shows DeepSeek account credit and the Router paid budget, including unresolved
-reservations; `orbit router usage show` exposes the ledger. Unobserved billing stays unknown until reconciled.
-To opt out, select another picker row or omit `--profile` for the existing provider behavior.
-
 ## Gemini in the dispatch chooser
 
 **Gemini (via Antigravity), headless** opens a profile picker with `carbon-medium` first, followed by the other
@@ -1643,7 +1645,11 @@ automatic decision can be built) and refuses `--profile`. `orbit dispatch <task-
 ([ROUTER.md](ROUTER.md#practical-unattended-routing)); Antigravity has no unpinned form. The operator can run it from their terminal, script or cron job.
 Their unattended launchers include `orbit drain` and the Morse host. In every routing mode, the command refuses
 a direct launch from an agent session's shell before pulling or preparing a worktree. The session uses
-`orbit backlog ready` and hands the operator a ranked list, as described in [AGENTS.md](../AGENTS.md).
+`orbit backlog ready` and hands the operator a ranked list, as described in [AGENTS.md](../AGENTS.md). The one
+exception is an interactive PM session (`ORBIT_SESSION_ROLE=pm`) where the main checkout's `.orbit/config.json` sets
+`pm.allowDispatch: true` ([PM.md](PM.md#orchestration-authority)): its launch is admitted as the launcher `pm`
+(`ORBIT_ADMISSION_BY=pm`, through the shared admission lock, recorded as `admission_by` in `run.json`), and the worker
+it starts inherits neither the role nor the launcher. A PM session without the flag is refused like any other.
 For an admitted caller, the shell layer's `_task_headless` (`ops/agents.zsh`) performs the following steps.
 
 1. **Pull.** The main checkout is fast-forwarded to `origin/<base>` (`_main_sync`); a dirty or diverged one
@@ -2019,15 +2025,16 @@ one thing it writes is a drain's `STOP` file, after asking.
 | State | From | Row |
 |---|---|---|
 | `unreadable` | `drain.json` could not be read | amber failure in the view; input-red menu alert and under FOR YOU |
-| `complete` | the report says complete, or every leftover is now closed in the main backlog. DONE counts as landed since the drain ended and WONTFIX clears attention | plain: `· last <id> complete` |
-| `needs you` | an ended report still has failed, blocked or pending work after checking backlog statuses, or the report is missing | input red, and under FOR YOU |
+| `complete` | the report says complete, the initiative is closed, or every leftover is now closed in the main backlog. DONE counts as landed since the drain ended and WONTFIX clears attention | plain: `· last <id> complete` |
+| `ended` | the initiative is open and its report has failed, blocked or pending leftovers | plain row, with leftover counts in yellow in the pane |
+| `needs you` | a live worker asked for input, or the ended drain has no readable report | input red, and under FOR YOU |
 | `stalled` | not ended, and the loop's pid is gone (killed, a reboot); Enter resumes it | amber failure in the view; input-red menu alert and under FOR YOU |
 | `stopping` | `STOP` is present; live runs finish | bold yellow |
 | `holding` | the log's last `hold` has no `hold-cleared` after it | bold yellow |
 | `working` | an attempt is `live` or `launching` | spinner colour, with landed of total |
 | `waiting` | the loop is alive with nothing live | spinner colour |
 
-One drain shows its own state (`DRAIN · working · <id> · 3/7 landed`); several show counts by state. The menu
+One drain shows its own state (`DRAIN · working · <id> · 3/7 landed`); several show counts by state, such as `2 need you · 3 ended`. The menu
 builds the row and pane once as it opens, as UNBLOCK's are; `<cache>/drain.row` holds `<level><TAB><label>`.
 With no drain state folder the pane is static text and no Node starts, so a project that never drains pays
 nothing at menu open.
@@ -2055,7 +2062,9 @@ default and the most it accepts), provider, a budget and wall-clock hours (both 
 limits `drain.json` recorded. Without a grant, New drain says so and starts nothing.
 
 Placeholders left for the first real drain carry the tag `DRAIN-TRIAL:`; [DRAIN.md](DRAIN.md#in-ops) lists them.
-Tests: `tests/drain-view.test.mjs`.
+Tests in `tests/drain-view.test.mjs` cover the ended state, leftover fractions, Enter opening the report,
+and config notices in cached panes. `tests/for-you.test.mjs` and `tests/pm-snapshot.test.mjs` check which
+drains appear under NEEDS YOU.
 
 ## MERGE QUEUE: the merge queue at a glance
 
@@ -2470,21 +2479,12 @@ every provider into one pane:
 | Claude Code | Token use (input, cache creation, cache read and output) summed from the transcripts under `~/.claude/projects` (`CLAUDE_CONFIG_DIR` honoured) over the last 5 hours and 7 days. A message spans several transcript entries and a resumed session repeats earlier ones, so each message id counts once; synthetic messages are skipped, and a file not written this week is not read. Each transcript's counts are kept in `~/.cache/orbit/tokens-usage.json` by the file's size and modification time, so a poll reads only the transcripts written since the last one; the totals are the same as a full read's. The transcripts hold no plan limits, so this shows a percentage of the budget the machine file sets, or a raw count. |
 | Codex | The newer of the ChatGPT account usage cache (`codex-plan-limits.json`) and the `rate_limits` of the newest `token_count` event in the rollouts under `~/.codex/sessions` (`$CODEX_HOME/sessions`, or `OPS_CODEX_SESSIONS`): the primary and secondary windows' used percent, span and reset, plus `credits` (`has_credits`, `unlimited`, numeric balance), `rate_limit_reached_type` and `spend_control_reached` from that same event. `rate_limits` null (an API-key session) or no rollout this week is "no data", never 0%; a window whose reset has passed shows no percentage. |
 | GitHub | `gh api rate_limit` (core and graphql: remaining, limit, reset) at most once every 60 seconds, through `~/.cache/orbit/tokens-gh.json`. These are GitHub's hourly REST and GraphQL request ceilings for the token (5,000 calls and 5,000 points): free, with nothing to use up, so they collapse to one dim `API/hr` line, the higher percentage and the earlier reset, until either reaches the warn threshold, when both show in full as `REST/hr` and `GraphQL/hr`. The data keeps `core` and `graphql`, which BATCH's pre-flight reads. Then this UTC month's Actions spend, for the billing scope the machine file names (`github.enterprise`, or `github.org`; the older `github.billing` reads as `github.org`): `…/settings/billing/usage/summary?year=Y&month=M`, `…/settings/billing/budgets` and `…/settings/billing/usage?year=Y&month=M`, at most once every 15 minutes through their own cache, `~/.cache/orbit/tokens-gh-billing.json`. The budgets answer is read to its last page, at most 20, before usage; a failed page or a further page beyond that bound fails the whole read. The `allowance` window is what the month's included usage has covered (the discount), against `github.includedUsd` when the machine file sets it: at the warn threshold it warns, and it never stops anything, since paid usage starts where it ends and the budget is what stops work. GitHub's billing answers do not say the allowance's size. Unset, it states the dollars covered with no percentage. The `actions $` window is the month's net Actions amount against the `actions` budget at that scope; a budget with `prevent_further_usage` whose net has reached it reads `usage blocked` in amber and is a stop whatever the percentage (and blocks BATCH, `headroom-actions-budget`). Net $0 against a $0 budget is included minutes, not spent. Each `repository`-scoped `actions` budget (GitHub names it by the repository's name or `owner/repo`) has its own `repo budget` window, that repository's net against its amount, read the same way; spent with usage stopped it reads `usage blocked` here and blocks only that repository's checkouts (BATCH, programs and the drain). A failed or refused call keeps the last good reading of the month with its age and why; without one the pane says `Actions spend unavailable: <reason>`, never $0. With no billing scope it shows one dim hint naming the keys and runs no billing call. The gh token needs billing read access to the scope. |
-| DeepSeek | Current prepaid credit from the [balance endpoint](https://api-docs.deepseek.com/api/get-user-balance/), using `DEEPSEEK_API_KEY` from the Ops process environment. USD and CNY stay separate. Credit has no invented percentage denominator: with `accounts.deepseek.budget_usd` in the machine file a fresh USD balance draws a `cr` bar, the budget less the balance, with `$<left> left of $<budget>`; without it, or when the reading is stale, the balance stays words. Missing credentials or failed reads say unknown, and older readings say stale. |
-| Beam | Tokens on this machine's router receipts (`~/.orbit/router/paid-usage.json`) settled since 00:00 UTC, when Reflection's daily allowance resets. With `accounts.reflection.tokens` they draw a `day` bar against it; without, they are words with settled dollars and unresolved reservations. Mirror's own dispatches and Reflection's remaining count (only in its response headers) are not read, so the bar is a floor. No receipts means no local router usage recorded, not zero account usage. |
-| Jev | TypeSafe has no usage or balance endpoint, so every System One response's billed `usage.input_tokens` (routing advice, `orbit gates check`, the design-map reranker) goes to this machine's meter, `~/.orbit/router/jev-usage.json`, priced at USD0.042/M input (output is free). With `accounts.typesafe.usd` this local month's spend draws a `mo` bar against it, resetting on `resets_day` (1 when unset); at 100% TypeSafe's prepaid credits take over (`then credits`). Without it, the month's dollars are words. Routing advice settles its reservation at the measured cost; one whose response reported no usage stays reserved (`usage unknown`) until `orbit router usage settle`. |
-| Router paid budget | When the ledger contains launches, day and total bars include unresolved reservations across midnight: the $25 local-day target prefers subscriptions and the $75 total is the ceiling, and the total names any `usage unknown`. Subscription price estimates are excluded. These are local routing budgets, not vendor spending caps. A spent DeepSeek, Beam or router limit reads `then subscriptions`: the router routes around it. |
+| Antigravity | The Google subscription's model quota, as Antigravity itself reports it: `agy -p /usage` (its `/usage` slash command, alias `/quota`, the figures `agy`'s Settings page shows) run under the Router's subscription worker home, `~/.orbit/router/workers/google-sub` (`orbit router provider-home --provider google-sub`), in the environment that home's launches get: its own HOME, the update check off and no Gemini API key, so neither the operator's HOME nor an API key is ever used. At most once per `planFetchMinutes` (the interval is claimed under a lock before `agy` starts, so concurrent panes and failures are throttled too), with a 20-second deadline after which its process group is killed. The report is one tab-separated line per model group and window, `<group>`, `Five Hour` or `Weekly Limit Remaining`, `<n>%`, `<ISO reset>`: the row is the `Gemini Models` group's `5h` then `7d`, used being 100 less what remains; an untouched window's epoch reset is no reset. The pane also lists every other group the report prints (`Claude and GPT models`), dim and not judged. Only the validated figures go to `~/.cache/orbit/antigravity-quota.json`, never the output. No worker home: no row, and nothing runs. A missing `agy`, a non-zero exit, a timeout or a report with any line Orbit does not recognise keeps the last good reading while its reset is ahead and says `quota read failing <age>: <why>`; with no good reading the row is `unavailable · <why>`, never 0%. At 100% Antigravity's other models, and the Router's other providers, carry the work (`then other models`). The quota is the subscription's alone: not Google AI credits, not a Gemini API key's prepaid credit, not Orbit's own token counts. |
+| Router paid budget | When the ledger (`~/.orbit/router/paid-usage.json`) contains launches, day and total bars include unresolved reservations across midnight, whatever their provider (Beam's dollars, and a reservation a retired DeepSeek profile left, count here): the $25 local-day target prefers subscriptions and the $75 total is the ceiling, and the total names any `usage unknown`. Subscription price estimates are excluded. These are local routing budgets, not vendor spending caps. A spent router limit reads `then subscriptions`: the router routes around it. Beam has no row of its own; DeepSeek is retired, and TOKENS reads no DeepSeek balance. |
 | Command providers | Any the machine file adds, below. |
 
-HOME's LIMITS uses these same readings, including credit and unknown-usage rows without percentage bars.
-DeepSeek balance reads use a four-second deadline and the same `planFetchMinutes` setting (default 15; `0`
-disables network reads). Concurrent panes share a refresh claim; failures are throttled too. The private cache
-holds validated balances and a credential fingerprint, never the key or raw response. A credential change
-cannot reuse another account's balance. Opening TOKENS never settles usage or activates routing.
-
-Under the providers, a `jev:` line shows the last state each System One backend reached and why, from `orbit gates check`
-or a design-map search ([GATES.md](GATES.md)). There is no line until there is a record. It is not a limit, so it plays
-no part in the row's colour or the headroom snapshot.
+HOME's LIMITS uses these same readings, grouped (HOME, above). Opening TOKENS never settles usage or activates
+routing.
 
 **Account fetch.** Opening Ops starts the first TOKENS build in the background. `ops/plan-limits.mjs` reads
 Claude Code's existing OAuth login (macOS keychain, falling back to its credentials file) and Codex's
@@ -2493,6 +2493,12 @@ Each provider is fetched at most every 15 minutes, including failed attempts; th
 that interval. Set `planFetchMinutes` in the machine file to change it, or `0` to turn account fetching off.
 No model inference is used. Tokens never enter the caches, logs or output. Missing login, refused credentials,
 timeouts and unexpected responses retain the last good reading and a generic error in the provider cache.
+A Claude login whose access token is past its `expiresAt` is not sent: the attempt records `login expired`, and
+Claude Code rewrites the token when it next refreshes it (Orbit never refreshes a token or runs a CLI). When the
+newest attempt failed (a machine with no CLI login has nothing to read, which is not a failure), the pane says
+`account read failing <age>: <error>` under that plan (Claude Code plan and
+Codex alike), beside whatever status-line or rollout reading it shows; with no reading left, HOME's row names the
+cause (`usage unavailable · account read refused · waiting for the status line`).
 The requests honour `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` (`lib/proxy-fetch.mjs`), so the fetch also works
 where the only egress is a proxy.
 TOKENS and headroom choose the newest account or local reading; the pane labels its age with `account`,
@@ -2508,7 +2514,6 @@ TOKENS and headroom choose the newest account or local reading; the pane labels 
   "planFetchMinutes": 15,
   "github": { "enterprise": "your-enterprise" },
   "budgets": { "claude": { "5h": 40000000, "7d": 600000000 }, "openrouter": { "month": 50 } },
-  "accounts": { "deepseek": { "budget_usd": 20 }, "typesafe": { "usd": 10, "resets_day": 1 }, "reflection": { "tokens": 2000000 } },
   "providers": [{ "name": "openrouter", "command": "~/bin/openrouter-usage", "timeout_ms": 5000 }]
 }
 ```
@@ -2520,10 +2525,9 @@ longer read, as spend is dollars against a budget. `github.includedUsd` is the s
 Actions allowance (50,000 minutes at $0.006 is 300; a plan differs per account, so there is no default): TOKENS and
 BATCH's pre-flight warn on it, and removing it drops the percentage, leaving the dollars covered. `budgets` maps a provider's name to a limit per window
 label: Claude Code's `5h` and `7d` in tokens, and any command provider's windows that print no limit of their own.
-`accounts` states the router providers' limits that no provider API reports, as the operator's account shows them:
-DeepSeek's prepaid `budget_usd`, TypeSafe's monthly allowance `usd` with its `resets_day` (1 to 28), Reflection's
-daily allowance in `tokens`. Each draws that provider's bar (the table above); an invalid entry is named in the pane
-and draws none.
+`accounts` is retired and ignored: it stated DeepSeek's, TypeSafe's and Reflection's allowances for rows that no
+longer exist, and a file that still has it loads with no error, so it can be removed at leisure.
+`planFetchMinutes` also paces Antigravity's quota read.
 A provider is a command (run by `sh -c`, 5 seconds unless `timeout_ms`) that prints
 `{ "name": "...", "windows": [{ "label": "...", "used": 30, "limit": 40, "pct": 75, "resets_at": "..." }] }`, where
 `limit`, `pct` and `resets_at` (ISO or epoch) are optional: the percentage is its own `pct`, else `used` against its
@@ -2636,6 +2640,11 @@ enter on CLEAN UP removed worktrees with no look first.
 `_wt_clean --summary`), built in the background like every pane. Enter opens the full view (`_wt_view`),
 an `ops_fzf --mode view` list with a bar under it that explains the highlighted line. Top to bottom:
 
+- **WORKTREES AND AGENTS** lists each provider session with its worktree, known task IDs, state
+  and keys. Blocked and waiting sessions say **needs you**. Failed, crashed and silent runs also
+  rise to the top. An idle session, a stopped session and a completed turn have distinct states.
+  The preview gives the session or run ID, full folder and last reported activity when available.
+  A failed, timed-out or expired listing adds an `unavailable` band. Other sources still supply rows.
 - **TRUNK AND BRANCHES**: `origin/<base>` as a line through time (● is now, a ┳ marks where each branch
   split off), every branch with commits not in it (a ◆ per commit, up to eight) pointing at its folder,
   parked branches with no folder (shown only: nothing in the view deletes a branch), and how far the main
@@ -2683,13 +2692,22 @@ checkout. An agent's call targeting another session's worktree is refused by the
 **Keys.** `c` runs CLEAN UP: the unchanged `_wt_clean`, which fetches `origin/<base>` and judges every
 worktree afresh, never from the rows on screen, with its phase progress, its activity-log entry and the
 completion toast; then the view reloads. `n` runs the dry run (`_wt_clean -n`) and waits for a key before
-the view reloads. **Enter selects the live agent's tab**, following its process to the Ghostty terminal ID
-Orbit recorded when it launched the tab. If no tab is known, it says where the agent runs (its folder,
-or the provider-specific background destination: Claude’s Agent View via `claude agents` (⌘2),
-Codex background via `codex agents`). Worktree rows and their fact lines navigate to the
-  strongest live holder; agent headings navigate to that agent. A background Agent View job never opens a second agent.
+the view reloads. Each agent row offers the controls its mode supports.
 
-The ⌘3 worktree picker’s FROM column reads headless run records: `claude headless`, `codex headless`,
+| Selected row | Enter | Other controls |
+|---|---|---|
+| Claude background, including finished sessions from `claude agents --json --all` | `claude attach <id>`. Attaching to a stopped session can restart it. | `x` runs `claude stop <id>` on a live session. `d` runs `claude rm <id>` on a finished session. Claude may also remove its worktree and prints its reason if it refuses. |
+| Codex daemon task | Open the `codex agents` terminal UI. The CLI has no machine-readable listing, so the row shows unknown state. | Use the provider UI for controls. |
+| Claude, Codex, Mirror or Antigravity tab | Focus the recorded terminal. If the terminal is unknown, show the agent’s folder. | `x` can end a verified idle Codex tab or cancel the exec phase of a Mirror tab through its adapter. |
+| Headless run, including retained history | Show the selected run from `orbit dispatch status` with its log path. | The run records supply status and last activity. |
+| BATCH unit | Show its supervisor’s run status. | The supervisor owns unit control. |
+| Worktree with no live agent | Inspect its cleanup or resume details. | `r` resumes eligible work and `R` starts fresh. |
+
+WORKTREES rechecks the execution identity when a key is pressed. Stop and remove require a linked
+worktree. A live peer keeps the worktree from being removed. The cleanup tree below the agent rows
+retains its holder navigation.
+
+The `wt` picker’s FROM column reads headless run records: `claude headless`, `codex headless`,
 or `mirror headless`, even though all three use `.claude/worktrees`. It uses the newest matching run under
 `$ORBIT_STATE_DIR/dispatch` (default `<main>/.orbit/dispatch`). Without readable provider evidence, `bg` means
 a background worktree with unknown provider; it is not a pointer to Agent View. Unknown recorded providers
@@ -3015,10 +3033,9 @@ permission is expanded to permit host JSON writes. The row refreshes when the Op
 
 ## SEEDLING (brainstorm): a read-only sandbox for idea sessions
 
-Ops → **💡 SEEDLING (brainstorm)** (or `wt seedling`; `wt brainstorm` remains an alias) is where you talk an idea through with a frontier
-model before it is ready to be a task. A chat in the main checkout or a task worktree
-can leave stray edits, commits or backlog rows behind; a brainstorm cannot, by mechanism and not only
-by instruction.
+Choose **💡 SEEDLING · start an idea or task** in WORK, or run `wt seedling` (`wt brainstorm` is an alias).
+Seedling qualifies a clear fix quickly and investigates an uncertain idea in stages. The session keeps its idea
+note outside the repository. On the built-in backlog it can also write qualified tasks in its assigned worktree.
 
 **The flow.** When there are saved idea notes, the row first offers recent seedlings or **New seedling**.
 Typing filters them by substring; a topic no row matches becomes the new seedling's topic on Enter, so you can
@@ -3034,6 +3051,9 @@ status titles (`AGENT_LABEL`), for example `🟠 ⏳ 💡 Levy reminders by SMS`
 | type | Filter recent seedlings by substring. |
 | Enter | Resume the highlighted idea, start New seedling, or, when nothing matches the typed text, start a new seedling with that text as its topic. |
 | `ctrl-o` | Open the highlighted idea note in the system viewer, keeping the picker open. New seedling has no file and says so in the bar. A chord, not a bare letter: the picker filters on what you type. |
+| `ctrl-r` | Review the highlighted parent's split proposal ("Review a Seedling split" below). |
+| `ctrl-e` | Review child results and the next pending question for the highlighted parent. |
+| `ctrl-l` | Launch the highlighted parent's approved split, or show its children again ("Launch an approved split" below). |
 | Esc | Cancel. |
 
 **Resume a seedling.** Recent notes show whether Enter resumes a conversation or continues from the note.
@@ -3246,27 +3266,34 @@ whose content still differs from `origin/<base>` count as landing work. Changes 
 authored content already held by the base, mean no action. An unreadable base or missing merge base fails validation. The tab keeps the
 agent's exit status even if landing fails, and the sandbox gains no permission.
 
-Landing survives the tab closing. The non-yolo `[y/N]` prompt stays in the foreground: closing the tab there
-declines and leaves the task files untouched. After consent (automatically under yolo), a detached host worker
-runs lint, commit, push, PR creation/update and merge handling with stdin closed and both output streams sent
-to a file. The tab only follows that log. It prints `Seedling: landing <n> tasks`, then a `✓` line for each step.
-`✓ commit` means this run made a commit; `✓ already committed` means its work was committed before the run.
-`✓ Safe to close this tab. PR #<n> lands on its own.` appears only after GitHub accepts auto-merge or after the
-no-required-checks watch and merge complete: **Safe to close this tab** marks the point after which nothing
-local is left to do. An open PR may still be waiting on GitHub. Non-yolo completion instead says the PR awaits
-review and no merge was requested; no backlog changes says there is nothing to land and is safe immediately.
-A failure names its step, says `Not landed: Ops → NOT LANDED lists it`, and prints the log path, with no safe line.
+After the agent exits, its tab follows landing by default. Outside yolo, closing the tab at the
+consent prompt declines publication and keeps the worktree. After consent, **Handoff accepted**
+means a detached host worker owns lint, commit, push, PR publication and the project's merge policy.
+It is safe to close the view at that point. Closing it leaves the worker running. The Einstein
+qualification import also survives a hangup and hands off to landing with the same consent rule.
 
-Logs live in `$ORBIT_STATE_DIR/seedling-land/` (default `<main>/.orbit/seedling-land/`), named
-`<key>-<timestamp>-<uuid>.log`. The key is the SHA-256 hex digest of the canonical absolute backlog worktree
-path; `landingPaths()` in `ops/seedling_land.mjs` exposes the same lookup for title readers. Beside the logs,
-`<key>.json` is an atomically replaced status record for the latest attempt. Its version-1 fields include
-`state`, `step`, `pr` (number or null), `log` (absolute path), `pid` (worker PID or null), `main`, `worktree`,
-and `updatedAt`. States are `landing`, `merge-queued`, `merged`, `failed`, plus `proposed` (non-yolo PR),
-`unchanged` (nothing to land) and `declined` (consent declined). Records and logs are private to the host user.
-Retries keep previous logs and update the same status address; failed pushes or PR creation can be resumed
-from NOT LANDED without another commit. The separate Einstein qualification import before landing still
-runs in the foreground; its lifetime is tracked separately.
+The view prints the task IDs and each landing step. `✓ commit` means this run made a commit.
+`✓ already committed` identifies a retry with committed work. **Merge queued** means GitHub accepted
+auto-merge or the host pinned the revision for the project lander. Outside yolo the PR **awaits review**
+until someone merges it. **Officially in the backlog** requires a merged PR in the recorded repository,
+with the expected base, PR number, head commit and task file revisions on that base. No changes produces
+`Nothing to land`. Failed checks, queue removal and a closed PR leave the log, PR number and task IDs
+available for recovery through Ops → NOT LANDED. A GitHub read error shows unknown and retries.
+
+To reopen the latest attempt, run the **Reopen progress** command printed in the tab. From another shell
+with the same Orbit state directory, you can also use the main checkout and the Seedling's backlog worktree:
+
+```sh
+node "$ORBIT_HOME/ops/seedling_land.mjs" --main "$ORBIT_MAIN" --progress "/path/to/seedling-worktree"
+```
+
+Both forms open a host view. Reopening reads the journal without starting an agent, committing, opening
+a PR or requesting a merge. The terminal and tab title share one GitHub observation per minute per PR
+while active. Closing every view stops polling. Reopening checks again, or displays the saved verified
+merge for that attempt. Logs live in `$ORBIT_STATE_DIR/seedling-land/` (default `<main>/.orbit/seedling-land/`).
+The per-worktree `<key>.json` journal names the attempt, its log, worker, task IDs and publication identity.
+Each attempt keeps its own log. If the worker disappears before publication completes, reopen progress
+to see the interrupted step and inspect the retained work in NOT LANDED.
 
 **NOT LANDED** is the warning for a land that failed, was declined or was refused. It lists such a worktree for every task file its backlog dir adds or changes against
 `origin/<base>`, committed or not, edits to tasks already on `<base>` included, until it lands; it lists and resumes,
@@ -3280,7 +3307,7 @@ the same topic on the same day continues the same note. Its sections: Idea, Who 
 Decisions is a curated log, one line per `Operator decision (YYYY-MM-DD): ...` or
 `Agent decision (YYYY-MM-DD, yolo): ...`, kept current with the reasons and considered options. It is the
 source for criteria and specs alongside verified facts. When minting directly in the backlog worktree or through
-Ops → MINT from the note, the session copies the decision lines that bear on each new task verbatim into its body.
+`wt mint` from the note, the session copies the decision lines that bear on each new task verbatim into its body.
 On the built-in backlog it sets `origin: { by: operator, via: seedling, note: <path>, session: <id> }` (docs/CONFIG.md),
 writing the note path home-relative as `~/…` when under the home folder, and keeping its absolute path otherwise.
 It reads Session from the current note header at mint time. Missing, blank or `pending` Session means the session
@@ -3298,7 +3325,119 @@ The agent reuses known answers and asks one consequential missing question at a 
 can inform clarification. Before substantive research it displays the corpus, domains and question that guide
 the lookups; brief progress does not ask permission for every read. Deep research becomes a bounded RS task,
 with sources and a stopping condition. Split proposals name the matters assigned to each session and require
-explicit approval, renewed for further subdivision. This change launches no children.
+explicit approval, renewed for further subdivision.
+
+**Review a Seedling split.** In Ops → Seedling, highlight the saved root parent and press **Ctrl-R**.
+You can do this while the parent tab is open. Scroll through the host's review to see the project,
+parent ID and note, proposal ID and revision, full checkout SHA, shared decisions and exact concurrent
+count. Each child has a stable ID, display name, provider, scope, exclusions and expected output.
+Two children can share a display name. **Ctrl-Y** approves every listed assignment together. The host
+returns a **split proposal receipt** for the displayed snapshot. Capacity and tab opening belong to
+admission. Review alone reserves zero slots and opens zero tabs.
+
+**Esc** cancels a pending review. **Ctrl-D** declines the roster, including when you want to decline
+only one member. EOF leaves the pending version without approval. Have the parent stage a higher
+revision and review it to try again. On an approved version, reopening shows the original receipt.
+Esc returns and Ctrl-D revokes unused approval. Enter in the recent Seedlings picker continues the
+ordinary unsplit session. To keep working in one session, use Enter and skip split review.
+
+The parent stages one fenced `seedling-split` JSON object in its ordinary idea note. It supplies
+`project` (absolute main checkout), `proposal` (stable ID), positive integer `revision`, `checkout`
+(full commit SHA), `decisions` (verbatim single-line strings), `concurrency` (the roster size), and
+`children`. Each child supplies `id`, `name`, `provider` (`claude` or `codex`), `scope`, `exclude`
+and `output`. Use single-line text, unique child IDs and at most 64 KiB of proposal JSON. Parent and
+child IDs in the review identify the participants independently of their names or provider sessions.
+Ops assigns a root ID on the first review, including for an older note without launch metadata.
+It stores the version history in the main checkout's `.orbit/seedling-splits/` outside the session
+write roots. An approval written in a note or transcript carries no authority.
+
+An edit made while review is open leaves the displayed snapshot intact. For changed decisions,
+scope, provider, checkout or roster, keep the proposal ID and raise the revision. Presenting the
+higher revision in Ops supersedes unused prior approval immediately, even if you cancel the new
+review. A concurrent confirmation of the old review then fails. Send a child's proposed subdivision
+back to the root parent, who can stage additional siblings for fresh review.
+
+**Launch an approved split.** Highlight the approved root parent and press **Ctrl-L**. It is off until the
+project sets `brainstorm.splitMaxChildren` above zero ([CONFIG.md](CONFIG.md)); with `0`, the default, Ctrl-L
+says so and starts nothing. Admission (`ops/seedling_split_launch.mjs`) takes the project's launch lock, then
+the parent's review lock, and starts the roster only if every check passes for the whole of it: the current
+approved receipt (a revoked, superseded or forged one is stale), each child's provider on `PATH`, the pinned
+commit, a private result folder, free slots, and fresh machine and provider headroom. Slots count every
+parent's reserved, starting, opened and unknown children. When any check fails it prints the reason, reserves
+nothing and starts zero children; fix the cause and press Ctrl-L again for the same receipt. A smaller roster,
+another provider or a changed assignment needs a new revision and review.
+
+Each child then opens in its own Ghostty tab, through the same command builder as an ordinary seedling. It
+runs in a detached checkout pinned at the approved commit (`seedling-split-<parent>-<sha>` in the worktrees
+folder, locked `ops seedling split snapshot`, so a shared-space refresh or `wt clean` leaves it alone) and writes
+only `result.md` in its own private folder under `~/.local/state/orbit/seedling-children/`, never the ideas
+folder, a sibling's folder or the checkout. Every folder on that path is created by the host; a link there holds
+the split. A child gets no backlog worktree, landing step, Socrates server, adapter brief or way to reach the
+operator. Its frozen brief carries its assignment and the shared decisions, and asks it to start its result
+with `Status: complete`, `partial` or `declined`. Claude keeps its sandbox, subagents without worktrees and a
+host-assigned session ID. Codex keeps its permission profile, its policy check before the tab opens and no
+sub-agents. A Codex session ID is only what its notifier reports, so the report shows `unverified` without one.
+The checkout is removed once the last child exits or is released.
+
+The report after each launch shows the approved against the actual counts: `requested`, `approved`, `reserved`
+(slots held), `started` (tabs created), `waiting`, `unknown`, `returned`, `missing`, `declined`, `failed`,
+`withdrawn` and `released`. It also shows the project's held slots, and one line per child with its tab,
+session, launch ID and result file. Run `node ops/seedling_split_launch.mjs status <main> <note>` for the same
+report without launching.
+
+**Safe recovery.** Before it opens a tab, the host records the child as `starting` under a fresh launch ID.
+Pressing Ctrl-L again never starts a child that already has an attempt. If Ops dies before or after the tab
+is created, the report shows that child as `unknown`, saying whether a tab was created. The child keeps its
+slot. A process whose command line carries that exact launch ID reattaches it as `opened`; a topic, name or
+thread does not. A child whose tab closes without its exit step stays `opened`, with `no live session seen`.
+Once the tab is gone, free an unknown or abandoned slot with
+`node ops/seedling_split_launch.mjs release <main> <note> <child>`, which refuses while the session is live. A
+provider that disappears or a failed Codex policy check marks that child `failed` before any tab opens and frees
+its slot; its siblings carry on. Exit with no `Status:` line in the result reads `missing` (or `failed` on a
+nonzero exit). `rename <main> <note> <child> <alias>` changes the shown name only; the approved name, launch and
+result stay bound. `resume` always refuses: an ambiguous attempt is never reopened, a Codex resume's policy
+cannot be checked, and a new attempt needs a fresh parent review. To disable split launches, set
+`brainstorm.splitMaxChildren` back to `0`; running children are left to finish.
+
+**Child result reconciliation.** Highlight the saved root parent in Ops → Seedling and press **Ctrl-E**.
+Each approved child has a row with its ID, revision, launch attempt and result state. Reopening that parent
+with Enter restores the host report and its original registered backlog tree. This also works with fresh
+provider context. The parent can keep investigating independent issues while waiting for children.
+
+Children preserve their result header and maintain the fenced `seedling-result` record described in their
+brief. Questions can arrive while a child is running. The first accepted terminal result is frozen. Its
+observations retain their source children, checkout and supporting evidence. An absent output, a declined
+or failed attempt, an older revision, and a result naming the wrong attempt remain unknown. Older prose-only
+results remain available to inspect. A successful exit alone supplies no finding.
+
+From the host shell, run `node ops/seedling_split_results.mjs review <main> <note>` for the JSON report
+and the path the parent can read. The following actions take the same main checkout and saved note after
+the action name. Use the installed copy's `ops/seedling_split_results.mjs` when working on an adopter.
+
+- **Answer a pending question.** Read `nextQuestion`, including every source's blocking scope and reason.
+  Equivalent questions share one entry. Run `answer <main> <note> <question-key> clarify "<answer>"` to
+  confirm the answer clarifies every displayed scope. Each affected attempt receives the dated operator
+  answer in its own `answers.md`. Repeating an answer repairs an interrupted delivery. Unanswered questions
+  persist on restart. For a changed decision, new scope or further split, stage a higher revision at the
+  root and use Ctrl-R for fresh approval.
+- **Compare findings.** Read each finding's observations and reproductions side by side, including disagreement
+  and any matching open or archived tasks. Search the backlog for equivalent symptoms described in different
+  words. The parent records its judgment with `decide <main> <note> <key> <digest> ready|duplicate|parked|rejected "<comparison>" [task-ID ...]`.
+  A duplicate links existing IDs and preserves their origins. A ready finding needs qualified parent
+  `seedling-intake` coverage. Include the matching IDs and explain distinct evidence before minting.
+- **Allocate in the parent.** The host saves the comparison, provenance and mint intent first. In the
+  parent's registered backlog tree, run `node <orbit>/ops/seedling_split_results.mjs allocate <main> <note> <key>`.
+  It writes the reserved ID and finding marker together. Finish that task in the ordinary parent session
+  with its kind, criteria, checks, points and dependencies. Keep the finding marker and evidence in its body.
+  An interrupted allocation reuses the same ID. On a custom backlog the same allocation adds a Draft task
+  to the parent note. Finish its first-cut criteria there and use the project's configured task workflow.
+- **Resume or close.** Reopen the saved parent and refresh with Ctrl-E to see pending questions, missing outputs,
+  unfinished tasks and recorded dispositions. While review is open, the host defers landing and retains the
+  parent tree. Run `close <main> <note> full` after reconciliation, or `close <main> <note> partial "<prerequisite>"`
+  to acknowledge the listed unknowns and name the check or task they still need. The parent's next exit uses
+  its ordinary host lander and its consent setting. A repeated exit reuses the recorded handoff. The custom
+  backlog ends at the draft without a Git handoff. To opt out, continue an unsplit parent or leave
+  `brainstorm.splitMaxChildren` at zero.
 
 **Intent coverage.** The agent maintains a fenced `seedling-intake` JSON record under Idea, alongside the
 existing prose. There is no second spec document. The eight sections and Project, Provider, Session, Launch
@@ -3424,11 +3563,11 @@ without following it. Repository review directories that resolve outside the che
 Codex switches off every MCP server except those named by `brainstorm.reviewerServers`, including plugin
 servers. A plugin-only name receives a disabled inert transport entry; the second inventory confirms it is off.
 
-**Ending.** Every session leaves the note current with its verdict. A ready idea gets a draft task
-(title, brief, first-cut acceptance criteria) in the note, and the session offers Ops → MINT (`wt mint`).
-Start it from the main checkout and include the note path in the optional description. The
-brainstorm lists related task ids only; dependency mapping stays with the mint flow. With a backlog
-worktree, the session mints the tasks itself, dependencies included. On exit, the host lands that backlog worktree:
+**Ending.** Every session leaves the note current with its verdict. On a custom backlog or a project
+without a backlog, a ready idea stays in the note as a draft task with a title, brief and first-cut criteria.
+A custom backlog with both `commands.mint` and `commands.mintBrief` supports `wt mint` from the
+main checkout. Include the note path in the description. Otherwise take the draft to your own task workflow.
+With the built-in backlog, the session mints ready tasks in its assigned worktree, dependencies included. On exit, the host lands that backlog worktree:
 yolo merges under its landing rule; otherwise one question authorizes a pull request only. NOT LANDED warns if
 the land failed, was declined or was refused.
 
@@ -3489,18 +3628,16 @@ The companion tab opens only with `wt plan` or `ORBIT_PLAN_PANE=1`.
 
 ## Links in the views
 
-Where a view writes to a terminal with colour on, Orbit's own ids are OSC 8 links. Cmd+click opens one in Ghostty;
-docs/STYLE.md ("Links") says what they point to and when they are plain.
+Cmd+click a task id or worktree in Ghostty to open it. When Ops opens on a Ghostty terminal with colour
+enabled, it passes `ORBIT_LINKS=1` to the pane builders. The supported fzf versions (0.73 and later)
+carry the links through to the screen.
 
-- **The Morse console** (`orbit morse console`): each NEEDS YOU row's task id and each RECENT trail's task.
-- **BACKLOG's preview and full view** (`ops/backlog_view.mjs`): the task id in the head, and the worktree in the
-  progress line when it fits uncut.
-- **FOR YOU's detail**: the waiting agent's task id (through BACKLOG's formatter) and its worktree.
-- **HOME**: the task id in each AGENTS row.
+- **HOME** links the task id in each AGENTS row.
+- **FOR YOU** links the waiting agent’s task id and worktree in its detail pane.
+- **BACKLOG** links the task id in the preview and full view, and the worktree in the progress line when it fits.
 
-A task's title, a worker's question and any text an agent printed are never links. The fzf panes reach the screen
-through a pipe, so they stay plain until fzf previews carry links; the Morse console, which draws to its terminal,
-shows them now. Spec: "Orbit links ids, pull requests and paths without changing their width" in `tests/ops-ui.test.mjs`.
+Titles and questions are text. Ordinary pipes, files, `--json` and colour-disabled views show plain labels.
+See [Links in the style guide](STYLE.md#links).
 
 ## Markdown in the views
 
@@ -3528,9 +3665,23 @@ viewer (`ops/open_file.mjs`).
 
 ## Behaviour the tests pin
 
+- `tests/ops-ui.test.mjs` checks **the fzf panes link ids only when the menu says the terminal shows links** and
+  **the Ops menu signals links from a Ghostty terminal before redirecting preview output**.
+- `tests/ops-worktrees.test.mjs` covers **WORKTREES rows cover every launch route**,
+  **WORKTREES writes nothing to the repository or to a provider** and **WORKTREES shows an unavailable band for a provider it cannot read**.
+- `tests/ops-tooling.test.mjs` checks **WORKTREES row actions dispatch per provider and mode**
+  against provider stubs and pins the fzf keys. `tests/agent-deck.test.mjs` checks the persistent ⌘3 command.
+
 - **BACKLOG shows a failed lane on its task** (`tests/ops-backlog.test.mjs`): pure reader fixtures cover crashed,
   failed and unlanded tags, details, continuation and clearing; **view writes nothing** also exercises live lane
   collection while digesting the fixture tree.
+- **An ended drain with leftovers reads ended**, **an ended drain counts open leftovers in its total** and
+  **a pane holds no unknown-key config notice** exercise the DRAIN row, bar, cached preview and report key
+  (`tests/drain-view.test.mjs`). HOME, FOR YOU and PM keep these drains out of their attention lists
+  (`tests/for-you.test.mjs`, `tests/pm-snapshot.test.mjs`).
+- **A refused relaunch keeps the launched run** and **the failed-lanes preview names the reason** cover
+  resuming the launch's worktree, its PR, aligned columns and the filter hint
+  (`tests/lane-outcomes.test.mjs`, `tests/for-you.test.mjs`).
 - **FOR YOU counts failed lanes** (`tests/for-you.test.mjs`): one counted cache row agrees with HOME, excludes
   cleared and orphaned tasks, and reports read failures and expiry; source pins and a real zsh fixture prove
   Enter opens the existing BACKLOG chooser with the In flight lens and `lane:` filter.
@@ -3590,10 +3741,22 @@ viewer (`ops/open_file.mjs`).
   `osascript` (Agent Deck's Ops tab, `morse.enabled`, Ghostty, 100 columns), its move to about 40%, the recorded
   console for `m`, and the full-height fallback.
 
-- **Routing provider usage** (`tests/router-usage.test.mjs`, `tests/ops-home.test.mjs`): DeepSeek balance freshness,
-  bounded concurrent refresh, credential isolation and disabled reads; Beam/Jev unknown account usage; settled
-  versus unresolved local spend; reservations across midnight; day preference versus total ceiling; HOME keeps
-  non-percentage rows visible. Reading the view leaves the ledger unchanged.
+- **Routing provider usage** (`tests/router-usage.test.mjs`): no DeepSeek or Beam row and no balance request, with a
+  DeepSeek key still in the environment; settled versus unresolved local spend; reservations across midnight; day
+  preference versus total ceiling; no row for a missing or corrupt ledger; a legacy DeepSeek reservation still
+  counted and read and settled by `orbit router usage show` and `settle`; HOME's paid group. Reading the view leaves
+  the ledger unchanged.
+- **Antigravity's quota, failing account reads and the grouped LIMITS** (BF-MX3WI4TYVTEF): `antigravity:` cases in
+  `tests/ops-tokens.test.mjs` drive `build` over a temporary HOME with a google-sub worker home and a fixture `agy`
+  on PATH: the captured report (Gemini 5h and 7d, the other group kept, the epoch as no reset, the call's HOME, argv
+  and missing Gemini key, a cache with no output in it), an unknown line, exit 1 and no `agy` (unavailable, then
+  the kept reading and `quota read failing`), a hang killed at the deadline, no worker home (no row, no process), and
+  two builds in one interval starting one process; `account read:` cases pin the failing read beside a newer
+  status-line reading, the failing read with no reading and the 0% reading; the retired `accounts` key loads clean.
+  `tests/plan-limits.test.mjs` pins the cache reader's `error` and `attempted_at`, the expired login never sent and
+  the `/usage` parser. `tests/ops-home.test.mjs` pins the groups and their order, the columns, the empty group, the
+  unavailable provider, 60 columns, the refused read's cause, the 0% bar, `claude use` only with a budget, and NEEDS
+  YOU's `then other models`.
 
 - **DIAGRAMS reads the last model-free check and opens a rendered diagram** (`tests/diagrams.test.mjs`): a fake
   project command's exit 0, 1 and anything else become fresh, stale and could not be checked; a check writes status,
@@ -3800,7 +3963,7 @@ viewer (`ops/open_file.mjs`).
   tags from `agent_holds.mjs` against fake processes and Claude sessions, joined to fake worktree and branch
   records. `blocked shows why`. `one hand-out rule`: `hand-out.mjs` has no imports, the lens and the guard call
   it, and the chain pre-flight imports it. `backlog row replaces dispatch`: the row, the view through `ops_fzf`
-  on Ready with the `backlog_view.mjs preview` preview, tab to the next lens, the tick, and `task` and the ⌘3 picker
+  on Ready with the `backlog_view.mjs preview` preview, tab to the next lens, the tick, and `task` and the `wt` picker
   opening it. The preview and the full view: the order of the preview's sections, every line within 60, 80 and
   120 columns with no word broken, the `show <id>` fallback, the lens description wrapped to the list pane, and
   enter, `d` and esc driven through the fake fzf. `in-flight progress`: against a fixture main checkout and
@@ -3910,7 +4073,10 @@ viewer (`ops/open_file.mjs`).
   ineligible, a live holder appearing after the draw, live task jobs running in another folder, and unchanged
   task records associated through folder names or unpushed commits. `tests/autonomy-flags.test.mjs` additionally pins
   the wrapper refusing a live holder even on an unlocked worktree.
-- **Ops → MINT (`wt mint`) uses the configured mint flow.** It runs the project's `commands.mint`
+- **SEEDLING is the WORK entry for new ideas and tasks.** `tests/seedling-entry.test.mjs` covers WORK order,
+  help, the staged launch, cancellation, custom and absent backlogs, and recovery of a stranded mint.
+  `tests/seedling-entry-docs.test.mjs` checks operator intake and the compatibility commands in help and docs.
+- **`wt mint` uses the configured mint flow.** It runs the project's `commands.mint`
   with `--root <worktrees> <title>` (the built-in backlog uses branch `chore/mint-<slug>`), then starts
   the Claude tab on the output of `commands.mintBrief`. These keys live under `commands` in
   `.orbit/config.json` (docs/CONFIG.md). The optional description reaches that brief as its fifth
@@ -4170,6 +4336,10 @@ viewer (`ops/open_file.mjs`).
   `tests/worktree-owner.test.mjs`); `wt clean` keeps an untouched locked tree while its named seedling is live in
   the space (working, waiting or between turns), removes it after the seedling exits, and keeps one with task
   files as dirty, never as locked (`brainstorm clean-up`). The view and dry run name the live seedling blocker.
+- **Seedling landing progress** (`tests/seedling-landing-progress.test.mjs`,
+  `tests/seedling-landing-progress-docs.test.mjs`). The view checks merge identity and base contents,
+  shares GitHub reads across views, and reopens after a process-group hangup without repeating publication.
+  The qualification import hangup cases in `tests/ops-einstein.test.mjs` cover the preceding host step.
 - **The host lands seedling tasks on exit** (`tests/seedling-land.test.mjs`, `seedling host landing` in
   `tests/ops-brainstorm.test.mjs`). Scratch repositories exercise backlog-only validation, real lint and commit
   hooks, default-no consent, PR reuse/refusal and both yolo merge paths. Host commands follow the sandboxed agent
@@ -4189,9 +4359,8 @@ viewer (`ops/open_file.mjs`).
   `origin/<base>` with a clean tree; the main checkout, an unmarked worktree and a foreign folder at
   the path are refused and left as they were. `tests/brainstorm-brief.test.mjs` pins
   the brief: the note path and sections, the four checks, the memory and commercial rules, the second
-  opinion and the Ops → MINT ending, or with a backlog worktree the NOT LANDED one.
-- **The `wt` picker stays current.** The ⌘3 Codex tab opens the picker once, when the tab opens, and
-  it can sit there for hours. It rebuilds its list every 10 seconds while the keyboard has been
+  opinion and the draft task ending, or with a backlog worktree the NOT LANDED one.
+- **The `wt` picker stays current.** The picker rebuilds its list every 10 seconds while the keyboard has been
   idle for 3, and on ctrl-r, and keeps the cursor on the same worktree across reloads. Before this,
   the list was a snapshot and showed worktrees `wt clean` had already removed (2026-09-29).
 
@@ -4242,17 +4411,11 @@ viewer (`ops/open_file.mjs`).
   shows failed. Codex in Default mode has no `request_user_input` (Codex 0.159 offers it only in Plan
   mode), so a turn that ends on a question is how it asks, and the tab shows that as waiting.
 
-  **Seedling landing**. A seedling runs in a read-only sandbox, so its launcher passes the landing status
-  path and backlog worktree to the watcher explicitly (`AGENT_LANDING_FILE` / `AGENT_LANDING_WORKTREE`, then
-  `--landing-file` / `--landing-worktree`). After the agent exits, the version-1 status record described under
-  SEEDLING drives `📤 landing…` → `📤 merge queued · PR #N`. A failed land shows `📤 not landed`; a non-yolo
-  proposal shows `📤 not landed · PR #N`, and declined consent shows `📤 not landed`. No backlog changes keeps
-  `○ exited`. Local records refresh every `OPS_TAB_POLL_MS`; once queued, GitHub is checked at most every
-  `OPS_TAB_LANDING_MS`. A merged PR shows ✅ done and says “has been merged” once. The watcher stays through
-  landing until completion, the tab's shell exits or a new agent starts. Missing, unreadable, malformed,
-  stale or mismatched records fall back to the usual exit/not-landed detection on the supplied backlog
-  worktree. The terminal's **Safe to close this tab** confirmation still marks the completed GitHub handoff;
-  closing the tab stops this watcher without stopping the detached landing worker.
+  **Seedling landing**. The launcher passes the journal and backlog worktree to the watcher
+  (`AGENT_LANDING_FILE` and `AGENT_LANDING_WORKTREE`). After agent exit the title follows the same
+  attempt as the host view. A verified merge shows ✅ done and says “has been merged” once.
+  Unchanged work shows exited. A missing journal can show unlanded work from the backlog worktree.
+  Older journals retain their local step but lack the task revision needed for a verified merge.
 
   **Spoken cues** (`tests/tab-speech.test.mjs`). The watcher also says a tab's change aloud and rings
   that tab's bell, so you hear which tab needs you while you look elsewhere. It works the same for
@@ -4382,7 +4545,7 @@ a pseudo-terminal (python3's `pty`) to type keys and time the countdown.
 | File | What it does |
 |---|---|
 | `ops/agents.zsh` | Everything interactive: `wt`, `task`, `wt clean`, `wt mint`, `wt map` (the WORKTREES view), `wt chain`, the one-agent-per-worktree guard on `claude` / `codex`, Ghostty tab titles and tints. It sources the files below. |
-| `ops/backlog.zsh` | The BACKLOG view (`_task_select`, which `task`, the ⌘3 picker and the Ops BACKLOG row open), its live gather (`_backlog_live`), the double-dispatch guard (`_backlog_guard`) and the menu pane (`_backlog_pane`). |
+| `ops/backlog.zsh` | The BACKLOG view (`_task_select`, which `task`, the `wt` picker and the Ops BACKLOG row open), its live gather (`_backlog_live`), the double-dispatch guard (`_backlog_guard`) and the menu pane (`_backlog_pane`). |
 | `ops/open_file.mjs` | Validates file and resolved-target containment, chooses the system viewer or `ORBIT_OPENER`, and opens one literal file argument. Its pure plan executes nothing. |
 | `ops/backlog_view.mjs` | What BACKLOG shows: the six lenses as pure functions over `the backlog CLI list --json` rows, the in-flight tags, the guard, the counts and the rows. Read-only; it writes only to the cache folder it is given, outside the repo. |
 | `ops/durable_plan_view.mjs` | The PLAN view (`orbit plan view`, `wt plan`): pure compact and full frames over the shared plan projection (`lib/durable-plan-observations.mjs`), the Claude status line's segment and the companion tab. Read-only. |
@@ -4398,7 +4561,7 @@ a pseudo-terminal (python3's `pty`) to type keys and time the countdown.
 | `ops/unblock_view.mjs` | The pure UNBLOCK row, queue pane and dry-run protocol, with read-only local worktree planning shared with `ops/unblock.mjs`. |
 | `ops/load.mjs` | The LOAD machine pane and row, history polling, `orbit load check` and `orbit load forecast`. Uses only local readers. |
 | `ops/load_forecast.mjs`, `ops/load_state.mjs` | Local history, process-tree attribution, per-kind medians and slot forecasts; read-only program/run projection. |
-| `ops/tokens.mjs` | The TOKENS pane and row: Claude Code's and Codex's account plan limits (or their newer status-line/rollout readings), and Claude transcript token use, GitHub's API pools through a one-a-minute `gh` cache and Actions spend through a 15-minute billing cache, and the machine file's command providers. Read-only but for its own cache under `~/.cache/orbit/`. |
+| `ops/tokens.mjs` | The TOKENS pane and row: Claude Code's and Codex's account plan limits (or their newer status-line/rollout readings), and Claude transcript token use, Antigravity's subscription quota (`agy -p /usage`, read by `ops/plan-limits.mjs`), the Router paid budget, GitHub's API pools through a one-a-minute `gh` cache and Actions spend through a 15-minute billing cache, and the machine file's command providers. Read-only but for its own cache under `~/.cache/orbit/`. |
 | `ops/stranded_tasks.mjs` | Stranded tasks: every task Markdown file in the configured backlog directory, live or archived, on a local branch, in a worktree or on an origin branch but not on `origin/<base>`, with its status, branch, pushed or not and open PR. Read-only. Feeds the NOT LANDED row, `wt stranded` and the mint tab's not-landed check. |
 | `ops/backlog_cli.mjs`, `ops/backlog_mint.mjs`, `ops/backlog_mint_brief.mjs`, `ops/backlog_refresh.mjs` | Orbit's built-in backlog (docs/CONFIG.md, "The built-in backlog"): a backlog CLI over one Markdown file per task, and the mint, mintBrief and refresh commands for it. Orbit's own config uses them; a project with no backlog system can too. |
 | `ops/unblock_queue.mjs`, `ops/unblock.mjs` | `/unblock`: the ranked queue of what holds the backlog back (blocked rows, operator decisions and their prerequisites, clustered and ranked by the rows each answer frees), and the day's `chore/refresh-unblock-<date>` worktree BACKLOG's ctrl-u cuts for it. |
@@ -4409,7 +4572,7 @@ a pseudo-terminal (python3's `pty`) to type keys and time the countdown.
 | `ops/dispatch_tab.mjs` | An interactive dispatch's durable exit record: `record` writes `<state>/dispatch-tab/<launch id>.json` atomically, run by `_agent_launch` first in its exit path. |
 | `lib/lane-outcomes.mjs` | The lane verdicts: each task's newest run across headless runs, drain attempts and interactive exits, classified on read as running, crashed, failed, unlanded, ended or unknown ([DRAIN.md](DRAIN.md#lane-outcomes)). Reads the state folder only; writes nothing. |
 | `ops/drain.mjs` | The drain loop (`orbit drain`, [DRAIN.md](DRAIN.md)): reads the backlog fresh each tick, takes an initiative's delivery-map members plus the tasks its own agents minted, and starts `orbit dispatch --headless` for the free ones under the project's drain grant; its state, attempts and report are under `<state>/drain/<drain-id>/`. It makes no model call. |
-| `ops/task_brief.mjs` | The starting brief for a dispatched task (Claude or Codex; its headless form for `orbit dispatch --headless`) and the branch name (`--branch`, through `the project's taskBrief command`). Ops → MINT (`wt mint`) runs the project's `commands.mint` and opens Claude on the output of `commands.mintBrief`; both keys are under `commands` in `.orbit/config.json`. |
+| `ops/task_brief.mjs` | The starting brief for a dispatched task (Claude or Codex; its headless form for `orbit dispatch --headless`) and the branch name (`--branch`, through `the project's taskBrief command`). `wt mint` runs the project's `commands.mint` and opens Claude on the output of `commands.mintBrief`; both keys are under `commands` in `.orbit/config.json`. |
 | `ops/agent_holds.mjs` | Which live agent holds which worktree: its own folder, or one it works in by path (a Codex orchestrator's sub-agents, a Claude session's `cd` / writing or unrecognized `git -C` / edits and sub-agents, a chain supervisor's unit agents). `wt clean` keeps those; the WORKTREES view groups by them. |
 | `ops/clean_view.mjs` | Renders the WORKTREES view (`wt map`, `wt clean --preview`): the trunk band, then the grouped clean-up tree, from the records `_wt_clean --preview` prints and the plain facts `_wt_facts` adds. It lays out; `_wt_clean` alone decides what goes. |
 | `ops/seedling.mjs` | Recent idea-note rows, exact conversation lookup through the worktree resume chooser, and session metadata that preserves saved work. |
@@ -4417,7 +4580,7 @@ a pseudo-terminal (python3's `pty`) to type keys and time the countdown.
 | `ops/brainstorm_brief.mjs` | The grounding brief a brainstorm session starts on, and the path of its idea note. |
 | `ops/socrates.mjs` | One critique turn on Markdown in the ideas folder or main checkout; output beside the idea or in `.orbit/reviews/`. |
 | `ops/socrates_mcp.mjs` | The seedling's authenticated review: an MCP server, started host-side by the seedling's agent, whose one tool runs a `socrates.mjs` turn on the session's own note with the other provider's login. |
-| `ops/agent-deck.applescript` | Source of `~/Applications/Agent Deck.app`: one Ghostty window with ⌘1 Ops, ⌘2 Claude (`claude agents`), ⌘3 Codex (the `wt` picker). |
+| `ops/agent-deck.applescript` | Source of `~/Applications/Agent Deck.app`: one Ghostty window with ⌘1 Ops, ⌘2 Claude (`claude agents`), ⌘3 WORKTREES (`wt map`). |
 | `tests/ops-tooling.test.mjs`, `tests/ops-ui.test.mjs`, `tests/ops-tokens.test.mjs`, `tests/ops-worktrees.test.mjs`, `tests/ops-backlog.test.mjs`, `tests/ops-chain-watch.test.mjs`, `tests/ops-codex.test.mjs`, `tests/ops-brainstorm.test.mjs`, `tests/brainstorm-brief.test.mjs` | Pin the behaviour below. Auto-discovered by the CI `docs` job. |
 
 `agents.zsh` finds the other files through `OPS_DIR`, the folder it was sourced from, so nothing in

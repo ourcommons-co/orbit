@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, readdirSync, symlinkSync, writeFileSync, readFileSync, statSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
@@ -15,6 +15,7 @@ import { contractHash } from '../lib/router/acceptance.mjs';
 import { route } from '../lib/router/controller.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { tupleHash } from '../lib/router/fallback.mjs';
+import { recordGrant, withdrawGrant } from '../lib/router/grants.mjs';
 import { DispatchController } from '../lib/router/dispatch-keys.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
@@ -212,6 +213,11 @@ function contractFile(f, spec = childSpec()) {
   const file = join(f.root, `${spec.key}.json`);
   writeFileSync(file, JSON.stringify(spec)); return file;
 }
+/** The chosen profile's provider becomes unavailable: its worker home loses its own Codex login. */
+function withdraw(f) {
+  rmSync(join(f.homes.openai, 'auth.json'));
+}
+
 function ask(f, spec = childSpec(), extra = {}) {
   const result = command(f, ['child', 'request', '--input', contractFile(f, spec)], extra);
   return { ...result, decision: result.stdout ? JSON.parse(result.stdout) : null };
@@ -308,22 +314,59 @@ test('T40: subprocess handoff preserves child requirements and records its own s
   assert.equal(readPlan({ cwd: f.root, home: f.env.HOME }).plan.extensions.routing.assignments.length, 1);
 });
 
-test('T45: an interrupted child decision uses a recorded qualified fallback when its provider becomes unavailable', t => {
+test('T45: an interrupted Codex child reserves its recorded fallback after qualification expiry and refuses launch after withdrawal', t => {
+  // Both profiles share the worker login. Only sol-low's qualification expires between the two requests.
+  const firstAt = Date.now() - 60_000;
+  const f = practicalFixture(t, { harness: 'codex', fallbacks: [], now: firstAt,
+    qualificationExpiries: { 'activation-sol-low': new Date(firstAt + 30_000).toISOString() } });
+  const spec = childSpec({ harness: 'codex', mechanism: 'managed' });
+  const grant = recordGrant(f.root, 'fallback', { harness: 'codex', model: 'gpt-6.1-sol', effort: 'high',
+    role: [spec.role], consequence: 'high', reference: 'fixture', expires: f.activation.expires_at }, { now: firstAt });
+  const before = readFileSync(f.parent);
+  let output = '', error = '';
+  const status = routerCommand(['child', 'request', '--input', contractFile(f, spec)], {
+    env: f.env, cwd: f.root, now: firstAt, out(s) { output += s; }, err(s) { error += s; },
+  });
+  assert.equal(status, 0, error + output);
+  assert.equal(JSON.parse(output).choice.profile, 'sol-low');
+
+  // The durable assignment survived the interruption, but the parent reservation did not.
+  writeFileSync(f.parent, before);
+  const retry = ask(f, spec);
+  assert.equal(retry.status, 0, retry.stderr + retry.stdout);
+  assert.equal(retry.decision.source, 'fallback');
+  assert.equal(retry.decision.choice.profile, 'sol-high');
+  assert.equal(retry.decision.fallback.id, grant.id);
+  assert.ok(retry.decision.reasons.some(r => r.code === 'fallback-used'));
+  const original = retry.decision.excluded.find(e => e.config.profile === 'sol-low');
+  assert.ok(original?.reasons.some(r => r.code === 'qualification-expired'));
+  const { assignments } = readPlan({ cwd: f.root, home: f.env.HOME }).plan.extensions.routing;
+  assert.deepEqual(assignments.map(a => a.requested.profile_id), ['sol-low', 'sol-high']);
+  assert.equal(readParent(f.parent).allowance.reservations[spec.key].amount, 1);
+
+  withdrawGrant(f.root, 'fallback', grant.id, { reference: 'fixture:withdrawn' });
+  assert.throws(() => beginChild(f.parent, spec.key, { env: f.env }), /child launch guard: no fallback record/);
+  assert.deepEqual(readParent(f.parent).controller.launches, {});
+});
+
+// Until DeepSeek's retirement (BF-MX3WI4TYVTEF) a Codex child's first choice was a DeepSeek profile, so its recorded
+// OpenAI fallbacks stood on another provider. Codex now has OpenAI alone: when its worker home loses its login, every
+// recorded Codex fallback loses it too, and the interrupted decision holds rather than taking one.
+test('T45: an interrupted child decision holds when its provider becomes unavailable and every recorded fallback shares it', t => {
   const f = practicalFixture(t, { harness: 'codex' }), spec = childSpec({ harness: 'codex', mechanism: 'managed' });
   const before = readFileSync(f.parent, 'utf8'), first = ask(f, spec);
   assert.equal(first.status, 0, first.stderr);
-  assert.equal(first.decision.choice.profile, 'flash-none');
+  assert.equal(first.decision.choice.profile, 'sol-low');
   // Crash window: the durable stage was committed, but the parent transaction was not.
   writeFileSync(f.parent, before);
-  const fallback = ask(f, spec, { DEEPSEEK_API_KEY: '' });
-  assert.equal(fallback.status, 0, fallback.stderr + fallback.stdout);
-  assert.equal(fallback.decision.source, 'fallback');
-  assert.equal(fallback.decision.choice.profile, 'sol-medium');
-  assert.ok(fallback.decision.reasons.some(r => r.code === 'fallback-used'));
-  const plan = readPlan({ cwd: f.root, home: f.env.HOME }).plan;
-  assert.equal(plan.extensions.routing.assignments.length, 2);
-  assert.equal(plan.extensions.routing.receipts.length, 0);
-  assert.equal(readParent(f.parent).allowance.reservations.one.amount, 1);
+  withdraw(f);
+  const held = ask(f, spec);
+  assert.equal(held.status, 3, held.stderr + held.stdout);
+  assert.equal(held.decision.choice, null);
+  assert.deepEqual(held.decision.reasons.map(r => r.code).filter(c => c !== 'profile-unavailable').slice(0, 1), ['binding-invalid']);
+  assert.ok(held.decision.reasons.some(r => r.code === 'no-authorized-fallback'));
+  assert.match(readParent(f.parent).holds.one.packet.missing, /no recorded, available and still-qualified fallback/);
+  assert.deepEqual(readParent(f.parent).allowance.reservations, {});
 });
 
 test('T45: unavailable assignment without a recorded fallback writes a durable hold naming the missing input', t => {
@@ -331,7 +374,8 @@ test('T45: unavailable assignment without a recorded fallback writes a durable h
   const before = readFileSync(f.parent, 'utf8');
   assert.equal(ask(f, spec).status, 0);
   writeFileSync(f.parent, before);
-  const result = ask(f, spec, { DEEPSEEK_API_KEY: '' });
+  withdraw(f);
+  const result = ask(f, spec);
   assert.equal(result.status, 3, result.stderr);
   assert.equal(result.decision.choice, null);
   assert.ok(result.decision.reasons.some(r => r.code === 'no-authorized-fallback'));
@@ -340,22 +384,6 @@ test('T45: unavailable assignment without a recorded fallback writes a durable h
   assert.match(state.holds.one.packet.missing, /no recorded, available and still-qualified fallback/);
   assert.equal(state.holds.one.packet.launch_grant, false);
   assert.deepEqual(state.allowance.reservations, {});
-});
-
-test('T45: withdrawing a recorded fallback after reservation prevents launch', t => {
-  const f = practicalFixture(t, { harness: 'codex', fallbacks: [] }), spec = childSpec({ harness: 'codex', mechanism: 'managed' });
-  const file = join(f.root, '.orbit/router/fallbacks.json');
-  writeFileSync(file, JSON.stringify([{ id: 'fallback-fixture', harness: 'codex', model: 'gpt-6.1-sol', effort: 'high',
-    roles: ['extract'], consequence: 'high', valid_until: '2099-01-01T00:00:00Z', authority: 'operator:fixture' }]));
-  const before = readFileSync(f.parent, 'utf8');
-  assert.equal(ask(f, spec).status, 0);
-  writeFileSync(f.parent, before);
-  const fallback = ask(f, spec, { DEEPSEEK_API_KEY: '' });
-  assert.equal(fallback.status, 0, fallback.stderr + fallback.stdout);
-  assert.equal(fallback.decision.source, 'fallback');
-  writeFileSync(file, '[]');
-  assert.throws(() => beginChild(f.parent, spec.key, { env: f.env }), /child launch guard/);
-  assert.deepEqual(readParent(f.parent).controller.launches, {});
 });
 
 test('T38: a stale accepted predecessor stage refuses a successor and persists the hold', t => {

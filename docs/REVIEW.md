@@ -409,6 +409,7 @@ checks the browser wiring and the planning launch's single reservation through t
 | `chain/program.mjs` | `tests/program-state.test.mjs` |
 | `chain/ready.mjs` | `tests/ready.test.mjs` |
 | `chain/run.mjs` | `tests/run.test.mjs` |
+| `chain/unit-shell.sh` | `tests/chain-unit-shell.test.mjs` — the public start and close commands, including pauses, evidence, cleanup and handover |
 | `chain/run-state.mjs` | `tests/run.test.mjs`, `tests/update-safety.test.mjs`: shared log reader, supervisor identity and PID probe; update preserves live, restarted, uncertain and unreadable records while recognising real terminal events. Builtin-only dependencies preserve emergency rollback. |
 | `chain/start.mjs` | `tests/start.test.mjs` |
 | `chain/turnaround.mjs` | `tests/turnaround.test.mjs` |

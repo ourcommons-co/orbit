@@ -62,6 +62,15 @@ its Orbit config:
 missing. `--workers` above `terms.atMost.workers` (2 when the key is absent) refuses too. A resumed drain reads the
 grant again and logs the old hash when it changed. Orbit's own grant is [batches/DRAIN-GRANT.md](../batches/DRAIN-GRANT.md).
 
+### Started by a PM session
+
+An interactive PM session (`orbit pm`, `ORBIT_SESSION_ROLE=pm`) starts a drain only where the main checkout's
+`.orbit/config.json` sets `pm.allowDrain: true` ([PM.md](PM.md#orchestration-authority)); it is `false` when absent, and
+a feature worktree's config cannot set it. Without it the drain refuses, naming `pm.allowDrain`, before it writes any
+state or launches anything; `orbit drain <EN-id> --check` still reads. With it the drain runs exactly as the operator's
+would, under the same grant and worker ceiling. `drain.json` records who started it as `started_by`: `pm` or
+`operator`. The workers it launches never inherit the PM role.
+
 A drain's start and resume also run `orbit gates check` ([GATES.md](GATES.md)), at most 15 seconds. A backend that is
 not ok is a warning on stderr and a `gates-check` row in `log.jsonl`; it never refuses or holds the drain. `--check`
 sends nothing.
@@ -431,7 +440,7 @@ A drain's id is its initiative's id in lower case, so the same command always fi
 
 | File | What it holds |
 |---|---|
-| `drain.json` | `id`, `initiative`, `grant` and `grant_sha256`, `limits` (workers, provider, profile, budget_usd, wall_clock_hours, hard), `started`, `resumed` (each later start), `ticks` and `last_tick` (the heartbeat: a running loop moves them each minute), `ended`, `ended_by`, the loop's `pid` while it runs, `phases` (the [phase stash](#the-phase-stash)) and `projected_plans` ([in shadow](#the-projected-plans)); `inbox`: run to `{ tip, worker }`, the base each run was last told about and the worker messages already logged |
+| `drain.json` | `id`, `initiative`, `grant` and `grant_sha256`, `limits` (workers, provider, profile, budget_usd, wall_clock_hours, hard), `started`, `started_by` (`pm` for an interactive PM session, else `operator`; kept on resume), `resumed` (each later start), `ticks` and `last_tick` (the heartbeat: a running loop moves them each minute), `ended`, `ended_by`, the loop's `pid` while it runs, `phases` (the [phase stash](#the-phase-stash)) and `projected_plans` ([in shadow](#the-projected-plans)); `inbox`: run to `{ tip, worker }`, the base each run was last told about and the worker messages already logged |
 | `authorisation.md` | the grant as it stood when the drain started or last resumed |
 | `attempts.jsonl` | one row per launch: `task`, `attempt` (1 or 2), `at`, `provider`, `profile` (when pinned), `run`, `run_dir`, `worktree`, `branch`, `outcome`, and `ended`, `exit_code` and `report_back` ([the state record](#the-state-record)) once the run is over |
 | `log.jsonl` | append-only events: `start`, `resume`, `prelaunch`, `launched`, `refused`, `outcome`, `hold`, `hold-cleared`, `limit-warning`, `stop`, `sync-failed`, `unsure`, `inbox`, `inbox-failed`, `gates-check`, `pinned_no_lander`, `end`. A `launched` row carries `replan`, the changed inputs, when `orbit plan validate` said `replan-required` |
@@ -560,6 +569,10 @@ notice says the operator can run `orbit router requalify --settings <file>` from
 with these launches: they do not hold, stop or retry it. Routed, fixed and shadow launches are not listed. A missing
 launch log is silent; an unreadable record gets a diagnostic naming the fault, and the loop carries on.
 
+The `Skill loads` section lists successful skill calls and file reads observed in each attempt. The JSON report
+records these as `skill_loads` with the skill name and count. Each attempt’s `brief_digest` identifies the
+delivered brief. Use `orbit chain briefs-report --json` to compare the recorded loads and outcomes across drains.
+
 The report's `refused_skills` and `## Refused skill calls (n)` section list the skills the Router's delegation guard
 refused in each attempt's Claude run (or Claude blocked because the guard failed), with the reason and how often, read from the run's `events.jsonl`
 ([Skills in a routed launch](ROUTER.md#skills-in-a-routed-launch)); each also shows under its attempt. A refused skill
@@ -585,7 +598,17 @@ records the launchers already leave, the moment it is asked:
 | `failed` | a non-zero exit code or a signal; Mirror's `failed` or `interrupted` turn, with its failure passed through; a drain launch that was `refused` or `not-launched` | `exit.json`, `attempts.jsonl`, `<state>/dispatch-tab/<launch>.json` |
 | `unlanded` | exit 0, but the worktree holds uncommitted or unpushed work and no pull request is known | the exit record, and the worktree facts the caller supplies |
 | `ended` | exit 0 otherwise: a pushed, clean branch, or a pull request named by `final.json` or the caller's open-PR cache | the same |
-| `unknown` | a record cannot be read: a torn line in `attempts.jsonl`, an unreadable `run.json` or `exit.json`, a run folder that vanished during the read, a worktree whose state was not supplied. It carries the reason, and is never `ended` | whichever record failed |
+| `unknown` | a record cannot be read: a torn line in `attempts.jsonl`, an unreadable `run.json` or `exit.json`, a run folder that vanished during the read, a worktree whose state was not supplied, a worktree that is gone with nothing proving its branch landed. It carries the reason, and is never `ended` | whichever record failed |
+
+The shared reader (`readLanes`, `ops/lane_status.mjs`) supplies the facts outside the state folder. The backlog rows are
+every task as the base holds it, closed ones too: with the built-in backlog, the task files on `origin/<base>`; with a
+project's own backlog CLI, its `list --json` rows (which win for a task both name) joined with the `id` and `status`
+front matter of every Markdown file under `backlog.dir` on `origin/<base>`, archive folders included, since a project's
+`list` may answer open rows only. A worktree a record names that Git no longer lists and whose folder is gone (CLEAN UP
+removed it) is supplied as gone, and as landed only on proof: the task reads DONE on the base, or a branch is still
+held for the run, locally or on `origin`, and every such branch is merged into `origin/<base>` (the branch the record
+names, else the branches naming its task id). An exit 0 in a gone, landed worktree is `ended`; gone with no proof stays
+`unknown` and needs the operator. A summary of unreadable lanes names the first five and counts the rest (`+N more`).
 
 It reads five sources under `<state>`: headless runs (`dispatch/<run>/`: `run.json`, `exit.json`, `final.md`,
 `final.json`), every drain's `attempts.jsonl`, and the exit record an interactive dispatch leaves
@@ -644,10 +667,12 @@ Ops → **🌪️ DRAIN** (in WORK) starts, watches and stops drains from the me
 ([OPS-MENU.md](OPS-MENU.md#drain-an-initiative-unattended)). Its New drain picker runs `orbit drain <id> --check`
 as its preview and starts the loop in its own tab; its `s` key writes `STOP`.
 
-When an ended drain's report is incomplete, the view also reads task statuses from the main checkout's backlog
-and archive. It shows DONE leftovers as **landed since the drain ended**. WONTFIX clears a leftover from attention
-without increasing the landed count. Once every leftover is closed, the row reads **complete**. Use PULL to bring
-task closures into the checkout. The detail shows the report time and age, and the view never rewrites `report.json`.
+A drain that finished with open leftovers reads **ended**. Its DRAIN pane shows the failed, blocked and pending
+counts in yellow. The landed fraction includes all three kinds of open work in its denominator, including mints
+still pending on a branch. The view checks the main checkout's backlog and archive. DONE leftovers move into the
+landed count. WONTFIX leftovers and blockers whose only reason is `closed` leave the total. Once every leftover
+closes, or the initiative itself is DONE or WONTFIX, the drain reads **complete**. Use PULL to bring task closures
+into the checkout. Enter opens the report. Its timestamp and contents stay as recorded.
 
 **Open after the first drain trial.** The Ops view leaves these to the first real drain (T-MW31AHWT1E2Y); each sits
 in the code under the tag `DRAIN-TRIAL:` (`grep -rn DRAIN-TRIAL ops docs`):

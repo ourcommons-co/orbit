@@ -29,7 +29,7 @@ import { routerReport, reportText } from '../lib/router/report.mjs';
 import { routeInput } from '../lib/router/request.mjs';
 import { launchContext } from '../lib/router/launch-log.mjs';
 import { ledgerForReport, readLedger } from '../lib/router/report-cache.mjs';
-import { loadProject, mainCheckout, readConfig } from '../plugin/lib/config.mjs';
+import { loadProject, mainCheckout, pmAuthority, readConfig } from '../plugin/lib/config.mjs';
 import { writeAtomic } from '../plugin/lib/state.mjs';
 import { operatorSession } from '../plugin/lib/worktree-owner.mjs';
 import { agentAncestors, collect } from './agent_holds.mjs';
@@ -39,10 +39,10 @@ import { agentSession } from './dispatch_review.mjs';
 import { planCacheFile } from './plan-limits.mjs';
 import { claudePlan, codexLimits, paths } from './tokens.mjs';
 import { practicalInput } from '../lib/router/practical.mjs';
-import { POLICY_VERSION } from '../lib/router/profiles.mjs';
+import { DEEPSEEK_RETIRED, POLICY_VERSION, practicalPolicy } from '../lib/router/profiles.mjs';
 import { activationPreview, writeActivation, readActivation } from '../lib/router/activation.mjs';
 import { requireProjectGuards } from '../lib/router/project-guards.mjs';
-import { prepareDeepseekHome, prepareGoogleHome, prepareGoogleSubHome, prepareOpenaiHome } from '../lib/router/provider-home.mjs';
+import { prepareGoogleHome, prepareGoogleSubHome, prepareOpenaiHome } from '../lib/router/provider-home.mjs';
 import { readBudget, budgetSummary, reconcilePaid } from '../lib/router/budget.mjs';
 import { childRequest, childRouteInput, childTemplate, findSessionParent } from '../lib/router/children.mjs';
 
@@ -53,19 +53,19 @@ import { childRequest, childRouteInput, childTemplate, findSessionParent } from 
 const childParent = (env, cwd) => env.ORBIT_ROUTER_PARENT
   || findSessionParent(mainCheckout(cwd), env.CLAUDE_CODE_SESSION_ID, { env });
 import { runManagedChild, managedChildText } from '../lib/router/managed-child.mjs';
-import { readFileSync, lstatSync } from 'node:fs';
+import { existsSync, readFileSync, lstatSync } from 'node:fs';
 import { severityText } from '../lib/router/severity.mjs';
 import { severity } from './router_severity.mjs';
 
 const USAGE = `usage: orbit router request <task-id> --role <role> --out <file> [--ledger-cached] [--harness <h>] [--boundary manual|headless|batch-plan|child] [--input <child-contract.json>] [--session <id>] [--declare <field>=<value>]... [--tool <name>]... [--permission <name>]... [--dispatch <file.json>]
-       orbit router activate --policy orbit-best-guess-v1 [--settings <file.json>] [--days <n>] [--check] [--json]
-       orbit router provider-home --provider openai|deepseek|google|google-sub [--home <dedicated-dir>] [--check]
+       orbit router activate --policy orbit-best-guess-v2 [--settings <file.json>] [--days <n>] [--check] [--json]
+       orbit router provider-home --provider openai|google|google-sub [--home <dedicated-dir>] [--check]
        orbit router child request --input <child-contract.json> [--json]
        orbit router child run --input <child-contract.json> [--json] [--reconcile <codex-thread-id>]
        orbit router child template [--mechanism managed|native]
        orbit router usage show|settle [--id <reservation>] [--usd <amount>] [--reference <provider-evidence>]
        orbit router requalify --settings <file> [--check] [--harness claude|codex]
-       orbit router guard-check --provider openai|deepseek|mirror [--dir <worktree>]
+       orbit router guard-check --provider openai|mirror [--dir <worktree>]
        orbit router report [--since <days>] [--fresh] [--json]
        orbit router severity <base> <head> [--task <id>]... [--json]
        orbit router gate record <G1..G7> pass|fail|inconclusive --evidence <ref> --expires <date> [--surface <s>]
@@ -130,14 +130,44 @@ function backlogAnswer(cli, root, env, args) {
   const what = `${basename(cli)} ${args.join(' ')}`;
   const r = spawnSync(cli, args, { cwd: root, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: BACKLOG_TIMEOUT });
   if (r.error) throw new Error(`${what}: ${r.error.message}`);
-  if (r.status !== 0) throw new Error(`${what}: exit ${r.status}: ${lastLine(r.stderr)}`);
+  if (r.status !== 0) throw Object.assign(new Error(`${what}: exit ${r.status}: ${lastLine(r.stderr)}`), { answered: true });
   let answer;
   try { answer = JSON.parse(r.stdout); } catch { throw new Error(`${what}: the answer is not JSON`); }
   if (answer?.ok !== true || answer.data === undefined || answer.data === null) throw new Error(`${what}: no data in the answer`);
   return answer.data;
 }
 
-/** Live work on the task: agents the hold scan finds on a worktree carrying its token, and live batch claims. */
+/**
+ * A backlog row as main has it. A linked worktree may carry its own task's proposed closure (`status: DONE`, conditional
+ * on CI), so a CI retry there must not read the branch's status as the task's. Only a task main's CLI answers no for
+ * (it ran and exited non-zero: a branch-only draft), or a main with no backlog CLI file, is read from the worktree;
+ * a CLI that cannot run or times out throws, so the row is unknown rather than the branch's word.
+ */
+function mainRow(id, { cli, root, mainCli, main, env }) {
+  const args = ['show', id, '--json'];
+  if (root === main || !existsSync(mainCli)) return backlogAnswer(cli, root, env, args);
+  try { return backlogAnswer(mainCli, main, env, args); }
+  catch (e) {
+    if (!e.answered) throw e;
+    return backlogAnswer(cli, root, env, args);
+  }
+}
+
+/**
+ * Whether this request is a PM session's own dispatch (docs/PM.md, "Orchestration authority"): the launch is admitted as
+ * the launcher `pm` (ORBIT_ADMISSION_BY, which only ops/agents.zsh _task_headless sets, and the rule-bypass guard
+ * refuses from any command), from a PM session, where the main checkout's config grants pm.allowDispatch. The grant is
+ * read from the main checkout whatever checkout asks (pmAuthority), so a worktree's config raises nothing, and a config
+ * that does not load grants nothing.
+ */
+const pmDispatch = (env, main) => env.ORBIT_ADMISSION_BY === 'pm' && env.ORBIT_SESSION_ROLE === 'pm'
+  && pmAuthority(main, { home: env.HOME }).allowDispatch === true;
+
+/**
+ * Live work on the task: agents the hold scan finds on a worktree carrying its token, and live batch claims. A hold of
+ * an agent above this process is the launcher's own (`launcher: true`), and `admitted: 'pm'` where that launch is a PM
+ * session's admitted dispatch (T-MX7N8ATRB01X); the handout refuses every other launcher (lib/router/eligibility.mjs).
+ */
 function readHolds(taskId, { root, main, env }) {
   const listed = spawnSync('git', ['-C', root, 'worktree', 'list', '--porcelain'], { encoding: 'utf8', env });
   if (listed.status !== 0) throw new Error(`git worktree list: ${lastLine(listed.stderr)}`);
@@ -147,12 +177,13 @@ function readHolds(taskId, { root, main, env }) {
   }));
   const { agents, holds, processes } = collect({ worktrees: worktrees.map((w) => w.path), main, env });
   const launchers = agentAncestors(processes);
+  const launcher = { launcher: true, ...(launchers.size && pmDispatch(env, main) && { admitted: 'pm' }) };
   const token = taskToken(taskId), own = new Set(worktrees.filter((w) => carriesToken(w.branch, token) || carriesToken(basename(w.path), token)).map((w) => w.path));
   const out = [];
   for (const h of holds.values()) {
     const a = agents.get(h.key);
     if (a && own.has(h.wt) && holdBinds(h.how, a.status)) {
-      out.push({ task: taskId, holder: a.session || h.key, ...(launchers.has(a.pid) && { launcher: true }) });
+      out.push({ task: taskId, holder: a.session || h.key, ...(launchers.has(a.pid) && launcher) });
     }
   }
   const { claims, errors } = scanBatchClaims(batchRunsDir(main, env));
@@ -200,20 +231,23 @@ function request(argv, { env, cwd, out, err, now, preview = false }) {
   const root = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8', env }).stdout.trim();
   const config = loadProject(readConfig(root) ? root : main, { fromMain: false });
   const cli = resolve(root, config.backlog?.cli ?? join(import.meta.dirname, 'backlog_cli.mjs'));
+  const mainConfig = root !== main && readConfig(main) ? loadProject(main, { fromMain: false }) : config;
+  const mainCli = resolve(main, mainConfig.backlog?.cli ?? join(import.meta.dirname, 'backlog_cli.mjs'));
   const at = { root, main, env, now };
   const mode = launchContext(root);
   for (const r of mode.reasons) err(`router: ${r.code}: ${r.detail}\n`);
   // Never walk the ledger on a launch's critical path. The shared cache schedules its own bounded refresh.
   const cached = o.ledgerCached ? ledgerForReport(main, { env, now, schedule: !preview }) : null;
   let ledgerRead = cached;
-  const practicalActive = mode.config.router?.policy === POLICY_VERSION && mode.mode === 'automatic' && readActivation(main, { env, now });
+  const practicalActive = practicalPolicy(mode.config.router?.policy) && mode.mode === 'automatic' && readActivation(main, { env, now });
   if (o.ledgerCached && !Array.isArray(cached.rows) && !practicalActive) throw new Error(`input pending: ${cached.why ?? 'ledger refresh pending'}`);
   let taskRow;
   const input = routeInput({
     taskId: o.taskId, role: o.role, boundary: o.boundary, declared: o.declared, requires: { tools: o.tools, permissions: o.permissions }, now,
     session: o.session ?? operatorSession(env)?.session ?? env.CODEX_THREAD_ID ?? null,
     read: {
-      row: (id) => { const row = backlogAnswer(cli, root, env, ['show', id, '--json']); if (id === o.taskId) taskRow = row; return row; },
+      // Task and dependency rows are main's: a worktree's proposed closure is not the task's status (BF-MX5MS4ZKCZTA).
+      row: (id) => { const row = mainRow(id, { cli, root, mainCli, main, env }); if (id === o.taskId) taskRow = row; return row; },
       ledger: () => {
         if (cached) {
           if (!Array.isArray(cached.rows)) throw new Error(cached.why ?? 'ledger refresh pending');
@@ -231,7 +265,7 @@ function request(argv, { env, cwd, out, err, now, preview = false }) {
     input.request.plan = { running: true, revision: o.session, snapshot: dispatch.snapshot };
     delete dispatch.snapshot;
   }
-  if (mode.config.router?.policy === POLICY_VERSION && o.boundary !== 'manual') {
+  if (practicalPolicy(mode.config.router?.policy) && o.boundary !== 'manual') {
     const bounded = practicalActive && o.offlineWorkspace && o.boundary === 'headless'
       && o.role === 'implement' && (!o.harness || o.harness === 'codex') && (preview || root !== main) && offlineSmallTask(taskRow);
     if (bounded) input.request.requires.permissions = ['workspace-write'];
@@ -435,8 +469,9 @@ export function main(argv, { env = process.env, cwd = process.cwd(), out = (s) =
   if (family === 'provider-home') {
     try {
       const { values } = parseArgs({ args: rest, options: { provider: string, home: string, check: { type: 'boolean' } } });
-      const prepare = { openai: prepareOpenaiHome, deepseek: prepareDeepseekHome, google: prepareGoogleHome, 'google-sub': prepareGoogleSubHome }[values.provider];
-      if (!prepare) throw new Error('provider-home requires --provider openai, deepseek, google or google-sub');
+      if (values.provider === 'deepseek') throw new Error(DEEPSEEK_RETIRED);
+      const prepare = { openai: prepareOpenaiHome, google: prepareGoogleHome, 'google-sub': prepareGoogleSubHome }[values.provider];
+      if (!prepare) throw new Error('provider-home requires --provider openai, google or google-sub');
       out(`${JSON.stringify(prepare({ home: values.home, check: values.check, env }), null, 2)}\n`);
       return 0;
     } catch (e) { err(`orbit router provider-home: ${e.message}\n`); return 1; }
@@ -444,12 +479,11 @@ export function main(argv, { env = process.env, cwd = process.cwd(), out = (s) =
   if (family === 'guard-check') {
     try {
       const { values } = parseArgs({ args: rest, options: { provider: string, dir: string } });
-      if (!['openai', 'deepseek', 'mirror'].includes(values.provider)) throw new Error('--provider must be openai, deepseek or mirror');
+      if (values.provider === 'deepseek') throw new Error(DEEPSEEK_RETIRED);
+      if (!['openai', 'mirror'].includes(values.provider)) throw new Error('--provider must be openai or mirror');
       const dir = resolve(cwd, values.dir ?? '.'), main = project(dir);
       const active = readActivation(main, { env, now });
       if (!active) throw new Error('no current activation for this checkout');
-      // An activation that leaves DeepSeek out holds no DeepSeek home to inspect (docs/ROUTER.md, "in or out per activation").
-      if (values.provider === 'deepseek' && !active.homes.deepseek) throw new Error('DeepSeek is not in the current activation: there is no DeepSeek worker home to check');
       const guarded = requireProjectGuards({ harness: values.provider === 'mirror' ? 'mirror' : 'codex', cwd: dir,
         main, workerHome: active.homes[values.provider], env });
       out(JSON.stringify({ dir, provider: values.provider, projectControls: guarded ? 'verified' : 'none declared' }) + '\n');

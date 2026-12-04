@@ -8,7 +8,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { COMMANDS, YOLO_MIGRATIONS, currentProject, getKey, loadProject, projects, register, registryFile, resolveConfig, runtimeProblems, shellEnv, shq, validate } from "../plugin/lib/config.mjs";
+import { COMMANDS, PM_AUTHORITY_KEYS, YOLO_MIGRATIONS, currentProject, getKey, loadProject, pmAuthority, projects, register, registryFile, resolveConfig, runtimeProblems, shellEnv, shq, validate } from "../plugin/lib/config.mjs";
 import { FIXTURE_PROJECT, makeProject } from "./helpers/project.mjs";
 import { hermeticEnv } from "./helpers/hermetic-env.mjs";
 import { spawnExited } from './helpers/child-status.mjs';
@@ -96,7 +96,7 @@ test("a minimal config and the fixture project's full one are valid; the docs li
   for (const key of ["orbit", "name", "description", "branches.base", "branches.protected", "branches.prefixes", "paths.worktrees", "paths.ideas",
     "environments", "backlog.dir", "backlog.cli", "backlog.operator", "backlog.specBlock", "backlog.requireSpec", "backlog.generalityScan", "adapter", "chain.plans", "chain.briefs", "chain.standingGrant", "chain.programGrant", "chain.stopCodes",
     "chain.supervisorModel", "chain.launch", "chain.headroom", "brainstorm.model", "brainstorm.mcpServers", "brainstorm.reviewerServers", "autoMode", "yolo", "yolo.migrations",
-    "uiDesign", "uiDesign.enabled", "uiDesign.refero", "uiDesign.claudeDesign", "uiDesign.tags", "uiDesign.handoffs", ...Object.keys(COMMANDS).map((c) => `commands.${c}`)]) {
+    "pm.allowDispatch", "pm.allowDrain", "pm.allowMerge", "uiDesign", "uiDesign.enabled", "uiDesign.refero", "uiDesign.claudeDesign", "uiDesign.tags", "uiDesign.handoffs", ...Object.keys(COMMANDS).map((c) => `commands.${c}`)]) {
     assert.ok(docs.includes(`\`${key}\``), `docs/CONFIG.md describes ${key}`);
   }
 });
@@ -446,6 +446,12 @@ test("BF-MWRHO0TUW1MT: config get reads the Router mode and policy from the main
   }
 });
 
+test("EN-MX5EMS5HMMFF: router.policy accepts orbit-best-guess-v2 and the superseded v1, and refuses any other", () => {
+  for (const policy of ["orbit-best-guess-v2", "orbit-best-guess-v1"]) assert.deepEqual(validate({ ...minimal(), router: { mode: "automatic", policy } }), [], policy);
+  for (const policy of ["orbit-best-guess-v3", "best-guess", 2]) assert.ok(validate({ ...minimal(), router: { mode: "automatic", policy } })
+    .some(e => e.startsWith("router.policy: orbit-best-guess-v2 (orbit-best-guess-v1 also opts in)")), String(policy));
+});
+
 test("config get defaults to fixed and reports a missing Router policy", (t) => {
   const root = makeProject({ patch: minimal });
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -559,4 +565,48 @@ test('config accepts worktrees.autoClean and refuses a non-boolean', t => {
   }
   writeFileSync(join(root, '.orbit/config.json'), JSON.stringify({ ...minimal(), worktrees: { autoClean: 'no' } }));
   assert.throws(() => loadProject(root), /worktrees.autoClean: true or false/);
+});
+
+test('pm: each authority flag is a strict boolean, false unless set, and an unknown flag is named', () => {
+  assert.deepEqual(validate(minimal()), []);
+  assert.deepEqual(resolveConfig(minimal(), '/h/demo', '/h').pm, { allowDispatch: false, allowDrain: false, allowMerge: false });
+  const all = { allowDispatch: true, allowDrain: true, allowMerge: true };
+  assert.deepEqual(validate({ ...minimal(), pm: all }), []);
+  assert.deepEqual(resolveConfig({ ...minimal(), pm: all }, '/h/demo', '/h').pm, all);
+  assert.deepEqual(resolveConfig({ ...minimal(), pm: { allowMerge: true } }, '/h/demo', '/h').pm, { allowDispatch: false, allowDrain: false, allowMerge: true });
+  for (const key of PM_AUTHORITY_KEYS) {
+    for (const value of ['true', 1, null, [], {}]) {
+      assert.ok(validate({ ...minimal(), pm: { [key]: value } }).includes(`pm.${key}: true or false`), `pm.${key} refuses ${JSON.stringify(value)}`);
+    }
+  }
+  for (const pm of [true, 'all', ['allowMerge']]) assert.ok(validate({ ...minimal(), pm }).some((p) => p.startsWith('pm: an object')));
+  assert.deepEqual(validate({ ...minimal(), pm: { allowAdmin: true } }), ['pm.allowAdmin: unknown (allowDispatch, allowDrain, allowMerge)']);
+  // A malformed flag refuses the load, so no caller reads a string 'true' as a grant.
+  assert.deepEqual(runtimeProblems({ ...minimal(), pm: { allowMerge: 'yes' } }), ['pm.allowMerge: true or false']);
+  const own = JSON.parse(readFileSync(new URL('../.orbit/config.json', import.meta.url)));
+  assert.deepEqual(own.pm, all, "Orbit's own config opts its PM sessions in");
+});
+
+test('pm: the authority is read from the main checkout, so a linked worktree cannot raise it, and fails closed', (t) => {
+  const root = makeProject({ patch: minimal });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const linked = join(root, 'linked');
+  const add = spawnExited('git', ['worktree', 'add', '--detach', '-q', linked], { cwd: root, env: hermeticEnv(), encoding: 'utf8' });
+  assert.equal(add.status, 0, add.stderr);
+  const all = { allowDispatch: true, allowDrain: true, allowMerge: true };
+  writeFileSync(join(linked, '.orbit', 'config.json'), JSON.stringify({ ...minimal(), pm: all }));
+  const none = { allowDispatch: false, allowDrain: false, allowMerge: false };
+  assert.deepEqual(pmAuthority(linked), none, "the worktree's own grant is not read");
+  const get = (dir) => spawnExited(process.execPath, [CONFIG, 'get', 'pm.allowDispatch', dir], { env: hermeticEnv(), encoding: 'utf8' });
+  assert.equal(get(linked).stdout, 'false\n');
+  writeFileSync(join(root, '.orbit', 'config.json'), JSON.stringify({ ...minimal(), pm: { allowDrain: true } }));
+  assert.deepEqual(pmAuthority(linked), { ...none, allowDrain: true }, "the main checkout's grant holds in every worktree");
+  writeFileSync(join(root, '.orbit', 'config.json'), JSON.stringify({ ...minimal(), pm: { allowDispatch: 'true' } }));
+  assert.deepEqual(pmAuthority(linked), none, 'a malformed grant is no grant');
+  const r = get(linked);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /pm\.allowDispatch: true or false/);
+  const outside = mkdtempSync(join(tmpdir(), 'orbit-pm-outside-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  assert.deepEqual(pmAuthority(outside), none, 'outside git: no grant');
 });

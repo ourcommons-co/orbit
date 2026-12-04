@@ -1,0 +1,1 @@
+- After `orbit update`, Ctrl-E in Seedling shows an approved split's child evidence and pending questions. The parent resumes its review, reuses reserved task IDs and hands its completed work to the ordinary lander or custom-backlog draft. To opt out, keep the investigation in one parent or leave `brainstorm.splitMaxChildren` at zero.

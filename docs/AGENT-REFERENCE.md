@@ -37,7 +37,7 @@ Around that loop:
 | Flow | What it is | How it relates | Guide |
 |---|---|---|---|
 | PM (front door) | `orbit pm` / `wt pm` / Ops → PM: temporal interactive Project Manager across Claude, Codex and Antigravity with zero-LLM `status`/`health`/`orbit-info`, cross-family `critique`, and async detached `mint` | Single front door unifying ideation, status, drain design, Orbit Q&A, async minting, and maintenance | [PM.md](PM.md) |
-| BRAINSTORM | SEEDLING (`wt seedling`): a read-only sandbox where an idea is talked through into a note in `paths.ideas` | Upstream of MINT: a ready note becomes tasks | [SEEDLING](OPS-MENU.md#seedling-brainstorm-a-read-only-sandbox-for-idea-sessions) |
+| BRAINSTORM | SEEDLING (`wt seedling`): a read-only sandbox where an idea is talked through into a note in `paths.ideas` | Operator intake: ready ideas become built-in backlog tasks or drafts for the project | [SEEDLING](OPS-MENU.md#seedling-brainstorm-a-read-only-sandbox-for-idea-sessions) |
 | Socrates | One read-only critique turn (`ops/socrates.mjs`) on an idea note or document | Asked for from a brainstorm, and once inside each Einstein run | [SOCRATES.md](SOCRATES.md) |
 | MINT | `wt mint`: an interview that writes a task file through the backlog CLI | Feeds BACKLOG; an execution session mints found work with the backlog CLI's `new` instead | [Daily work](OPS-MENU.md#daily-work), [TEMPLATES.md](TEMPLATES.md) |
 | EINSTEIN | `orbit einstein run`: an unattended investigation that proposes problems, never fixes | The operator qualifies its proposals into the backlog | [EINSTEIN.md](EINSTEIN.md) |
@@ -57,7 +57,7 @@ For new initiative work use `orbit drain` ([DRAIN.md](DRAIN.md)); programs are r
 <!-- operations: rendered from plugin/lib/operations.mjs; tests/operations-list.test.mjs checks it -->
 | Request | Command |
 |---|---|
-| Mint a task | `orbit mint`, `orbit backlog new`, skill `orbit-mint`. Mint when authorized, target code read, evidence cited, done settled, no open operator decision. Otherwise Ops MINT interview (headless: route). Execution found work: backlog new in assigned PR. |
+| Mint a task | `orbit mint`, `orbit backlog new`, skill `orbit-mint`. Mint when authorized, target code read, evidence cited, done settled, no open operator decision. Otherwise WORK → SEEDLING (headless: route). Execution found work: backlog new in assigned PR. |
 | Identify work | `orbit backlog ready`, `orbit backlog blockers`, `orbit backlog unblockers`. Hand back a ranked list: dispatch stays the operator's. |
 | Status of my PRs and runs | `orbit status` |
 | Drain an initiative | `orbit drain`. It launches agents under the project's drain grant: run it only when the operator asks for that drain. |

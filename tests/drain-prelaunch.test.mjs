@@ -276,15 +276,16 @@ test('load and headroom come before orbit plan validate: a held launch moves no 
   p.put('load.json', JSON.stringify({ verdict: 'fit', refusals: [], unreadable: [] }));
   const r = await loop.done;
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(p.calls('plan').length, 1, 'once the load fits');
+  assert.equal(p.calls('plan').length, 2, 'preview and consume once the load fits');
   assert.equal(dispatches(p, 'a'), 2);
 });
 
 test('a first mismatch launches the continuation with the changed inputs named; the agent replans', async (t) => {
   const p = drainProject(t, { tasks: [{ key: 'a' }] });
-  p.plan({ a: [{ land: false, hold: 'release' }] });
+  p.plan({ a: [{ land: false, reportHold: 'release' }] });
   const loop = p.start(['--json']);
   await p.until(() => p.attempts().some((a) => a.outcome === 'live'), 'the first run live');
+  await p.until(() => p.attempts().some(a => a.run_dir && existsSync(join(a.run_dir, 'awaiting-report'))), 'the first worker committed its work');
   stale(p, 'a');
   p.put('release');
   const r = await loop.done;
@@ -298,11 +299,38 @@ test('a first mismatch launches the continuation with the changed inputs named; 
   assert.deepEqual(launched.map((e) => e.replan), [undefined, ['task_file_sha']], 'the log says which launch was replan-required (Einstein counts it)');
 });
 
+test('a refused continuation spends no strike before the next dispatch launches with replan inputs', async (t) => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.plan({ a: [{ land: false, reportHold: 'release' }, { refuse: 'transient admission refusal' }, { hold: 'finish' }] });
+  const loop = p.start(['--json']);
+  await p.until(() => p.attempts().some(a => a.outcome === 'live'), 'the first run live');
+  await p.until(() => p.attempts().some(a => a.run_dir && existsSync(join(a.run_dir, 'awaiting-report'))), 'the first worker committed its work');
+  stale(p, 'a');
+  p.put('release');
+  await p.until(() => p.log('refused').length, 'the refused continuation');
+  // On broken code the drain ends blocked instead of ever starting this worker.
+  await p.until(() => p.log('launched').length === 2 || p.log('prelaunch').some(e => e.step === 'plan'), 'the continuation or a plan hold');
+  const launched = p.log('launched');
+  assert.equal(launched.length, 2);
+  assert.deepEqual(launched[1].replan, ['task_file_sha']);
+  const shown = planCli(p, p.worktree('a'), 'show', '--json');
+  assert.equal(shown.status, 0, shown.stderr);
+  const count = join(dirname(JSON.parse(shown.stdout).record), 'fence-state.json');
+  await p.until(() => existsSync(count), 'the launched attempt to consume its strike');
+  assert.equal(JSON.parse(readFileSync(count, 'utf8')).consecutive, 1);
+  p.put('finish');
+  const r = await loop.done;
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(dispatches(p, 'a'), 3);
+  assert.equal(p.log('prelaunch').filter(e => e.step === 'plan').length, 0);
+});
+
 test('a plan past its first mismatch holds the task blocked with the step named, and it is never launched', async (t) => {
   const p = drainProject(t, { tasks: [{ key: 'a' }] });
-  p.plan({ a: [{ land: false, hold: 'release' }] });
+  p.plan({ a: [{ land: false, reportHold: 'release' }] });
   const loop = p.start(['--json']);
   await p.until(() => p.attempts().some((a) => a.outcome === 'live'), 'the first run live');
+  await p.until(() => p.attempts().some(a => a.run_dir && existsSync(join(a.run_dir, 'awaiting-report'))), 'the first worker committed its work');
   stale(p, 'a');
   assert.equal(planCli(p, p.worktree('a'), 'validate', '--json').status, 3, 'the first mismatch is spent before the loop asks');
   p.put('release');

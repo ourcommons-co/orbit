@@ -55,14 +55,14 @@ and auto-mode rules.
 | `paths.ideas` | no | The brainstorm sessions' one writable folder, outside the repository. Default `<main checkout>-ideas`. |
 | `environments` | no | Named deployment targets, `{ "<name>": { "supabaseRef": "...", "url": "...", "readOnly": true, "hosts": [...] } }`. The brainstorm's Supabase server takes `--environment <name>`; auto-mode rules usually name the same targets. |
 | `backlog.dir` | with a backlog | The folder holding the task files (`<dir>/**/<type>-<id>.md`, such as `t-<id>.md` or `bf-<id>.md`, with YAML front matter: `id`, `status`, `owner`, `depends_on`). NOT LANDED and the chain pre-flight read it. |
-| `backlog.cli` | with a backlog | The backlog CLI (below). Enables BACKLOG and task scanning. MINT also needs mint and mintBrief; REFRESH needs refresh. Unavailable actions are hidden by default (Ops u shows why). |
+| `backlog.cli` | with a backlog | The backlog CLI (below). Enables BACKLOG and task scanning. `wt mint` uses mint and mintBrief; REFRESH needs refresh. Unavailable actions are hidden by default (Ops u shows why). |
 | `backlog.liveIndex.enabled` | no | Default true for built-in backlogs on Node 22.13+. One shared local observer; false uses bounded on-demand reads. |
 | `backlog.specBlock` | no | `optional` (the default) or `starter`. With `starter`, `backlog kind <id> feature\|bugfix\|refactor\|hook` gives an open task with no `spec:` block a starter one (`effects.writes: []`, `consequence: unfilled`, `complexity: unfilled`) that lint refuses until it is filled (docs/TEMPLATES.md, "The typed spec block"). Orbit's own config sets `starter`. |
 | `backlog.requireSpec` | no | Boolean, default `false`; Orbit sets `true`. Holds open `feature`, `bugfix`, `refactor` and `hook` tasks without a spec block with `spec_missing`. Before opting in, backfill verified blocks or review the tasks it will hold. Set `false` to restore warning-only readiness. Independent of `backlog.specBlock`, which controls starter creation. |
 | `backlog.generalityScan` | no | Boolean, default `false`; Orbit sets `true`. `backlog lint` scans new, untracked and changed task files (including archive moves) against `origin/<branches.base>`, or every task file if that comparison cannot be read. Each hit adds `<file>:<line>: <kind>` to text and JSON errors, never the matched word. Checks denylisted names, personal home folders and secret shapes. The denylist is Orbit's; adopters normally leave this off because their tasks intentionally name their own project. Read from the checkout running lint; set `false` to opt out. |
 | `backlog.operator` | no | The `owner` value that means the human operator: the BACKLOG view's "For me" lens, and the default hand-out rule never hands such a row to an agent. |
 | `router.mode` | no | The main checkout is the ceiling: a worktree may lower the mode, but a raise is ignored with `mode-raise-refused` (both values are logged); no local config uses main. Raising takes a merged config pull request. `fixed` (default), `shadow` or `automatic` (docs/ROUTER.md, "Operator modes"). Fixed runs the authorized configuration and asks the Router nothing; shadow runs the same and records what the Router would have chosen; automatic applies a decision only with current G1–G4 records or, for G2–G4, operator exceptions (`orbit router gate`; docs/ROUTER.md, "Using the Router"). Headless dispatch, BATCH units and the interactive `claude`/`codex` wrappers read it (docs/ROUTER.md, "Launch sites"). |
-| `router.policy` | no | `orbit-best-guess-v1` enables the versioned practical policy on unattended launches. It keeps interactive model choices unchanged, respects explicit overrides and role boundaries, and requires machine-local activation before applying grants. Roll back future launches with `router.mode: fixed`; running assignments retain their snapshots. See [practical routing](ROUTER.md#practical-unattended-routing). |
+| `router.policy` | no | `orbit-best-guess-v2` enables the versioned practical policy on unattended launches; `orbit-best-guess-v1`, which it supersedes, still opts in and routes under v2 (an activation recorded under v1 must be renewed: [Moving to orbit-best-guess-v2](ROUTER.md#moving-to-orbit-best-guess-v2)). It keeps interactive model choices unchanged, respects explicit overrides and role boundaries, and requires machine-local activation before applying grants. Roll back future launches with `router.mode: fixed`; running assignments retain their snapshots. See [practical routing](ROUTER.md#practical-unattended-routing). |
 | `router.workerHome` | no | A dedicated, separately logged-in `CODEX_HOME` for routed writable Codex workers (`CODEX_HOME=<dir> codex login`), so their trust writes stay out of yours. Without it a routed writable Codex worker is refused. |
 | `router.rules` | no | A rules matrix for the Router predictor (docs/ROUTER.md, "The decision, in order"): `{ "version": "<label>", "rows": [ { "role": "...", "consequence": "low", "ambiguity": "low", "reversibility": "reversible", "verifiability": "independent", "prefer": [ { "harness": "...", "model": "...", "effort": "..." } ] } ] }`. Ordered rows; the first row whose role and declared fields all match the request is used, and its first preference that is eligible is chosen. An undeclared or high field matches no row and keeps the incumbent. Unset leaves routing unchanged (fixed behaviour). |
 | `router.severity` | no | The project's severity lists for `orbit router severity` (docs/ROUTER.md, "Severity tiers"): `{ "high": ["<pattern>", ...], "medium": ["<pattern>", ...] }`. A change that touches a `high` path is High (a project's guards, hooks, CI and gates, Router authority); one that touches a `medium` path is Medium (install and update paths, migrations kept elsewhere, the defaults and contracts adopters depend on). Patterns are relative to the repository, never absolute and with no `..`: `*` and `?` stay inside one folder, `**` crosses folders, and a trailing `/` means everything under that folder. Orbit ships no list: unset, a project gets only the built-in change types (a deleted test, a changed acceptance check, a migration folder, a new package, 3+ direct dependents) and the answer says so. Read from the commits being compared, the base's lists joined with the head's, never from the working tree. A review signal only: no route reads it. |
@@ -84,6 +84,7 @@ and auto-mode rules.
 | `brainstorm.model` | no | The Claude model a brainstorm and the Claude Socrates review run on (default `opus`). |
 | `brainstorm.mcpServers` | no | `{ "<name>": { "command": ..., "args": [...], "deny": [...] } }`: the read-only MCP servers a brainstorm gets. `{main}` and `{ops}` in the arguments are filled in; `deny` lists the server's tools that change something, which Claude never gets. Every server must refuse writes itself. A seedling also gets the `design-map` server when the project has a built map, unless this list defines that name (docs/OPS-MENU.md). |
 | `brainstorm.reviewerServers` | no | The names among `brainstorm.mcpServers` the Codex Socrates review may run. |
+| `brainstorm.splitMaxChildren` | no | How many children of approved Seedling splits may be outstanding at once in this project, across every parent: a whole number, default `0`, which disables split launches (docs/OPS-MENU.md, "Launch an approved split"). A reserved, starting, opened or unknown child holds a slot until it exits or is released; a whole roster that does not fit is held, never started in part. Admission also holds on fresh headroom (the `chain.headroom` thresholds): critical memory pressure, the processes block, a selected provider's window at its block percentage, or a memory, process or provider reading it cannot take. Review isolation before raising it above zero. |
 | `uiDesign` | no | The UI design tools ([UI-DESIGN.md](UI-DESIGN.md)): `{ "enabled": true, "refero": true, "claudeDesign": true, "tags": ["ui"], "handoffs": "design/handoffs" }` (the defaults; a config without the key gets them). No endpoint or token belongs here: Refero's endpoint is the official one, fixed in code, and the clients own sign-in. |
 | `uiDesign.enabled` | no | `false` switches the UI flows off for the project: no UI section, no research server, no tool call. |
 | `uiDesign.refero` | no | `false` leaves Refero out: a UI brainstorm gains no research server and the briefs do not ask for Refero research. A boolean, never an object. |
@@ -115,6 +116,10 @@ and auto-mode rules.
 | `landing.direct` | no | When the lander lands a lone pull request on the check it has passed: `never` (the default: every landing is a tested batch) or `when-idle` (an idle lander merges one ready pull request with `gh pr merge --match-head-commit`, batches two or more at once, and starts nothing else until the merge commit's push run is judged). Read only under `landing.authority: lander`; otherwise `orbit config check` notes it is ignored. [LAND.md](LAND.md#landing-at-once-when-idle). |
 | `landing.workflow`, `landing.rerun` | no | The workflow file whose runs judge a batch (`test.yml`), and the command that reruns one test file, named last (`node --test`). |
 | `landing.quarantine`, `landing.darwinQuarantine` | no | Test files whose failure says nothing about a change, on any platform and on macOS. Empty by default, so no failure counts as a flake. |
+| `pm` | no | `{ "allowDispatch", "allowDrain", "allowMerge" }`: what an interactive PM session (`orbit pm`, `ORBIT_SESSION_ROLE=pm`) may launch or merge itself ([PM.md](PM.md#orchestration-authority)). Each flag is `true` or `false` (`orbit config check` refuses anything else) and is `false` when absent, so a project without the block keeps PM a read-only planner. Read only from the main checkout's config: a feature worktree that sets it raises nothing. No other agent or worker gains anything from it, and a worker a PM session starts never inherits the role. |
+| `pm.allowDispatch` | no | `true` lets a PM session run `orbit dispatch <id> --headless`, admitted as the launcher `pm` (`ORBIT_ADMISSION_BY=pm`, recorded as `admission_by` in the run's `run.json`); any other agent session is still refused. Default `false`. |
+| `pm.allowDrain` | no | `true` lets a PM session start `orbit drain <EN-id>` under the project's `drain.grant`, recorded as `started_by: pm` in `drain.json`; without it a PM session's drain refuses before anything launches (`--check` always reads). Default `false`. |
+| `pm.allowMerge` | no | `true` lets a PM session merge a pull request of any consequence with `gh pr merge` once GitHub's required checks (`ci-ok`) allow it. A merge with `--admin` or `--bypass` is always refused, and `gh pr create`, commits, pushes, branches, worktrees and edits outside the ideas folder stay blocked. Default `false`. |
 | `diagrams` | no | `{ "command": ..., "items": [{ "id", "label", "rules" }] }`: the project's architecture diagrams, for `orbit diagrams` and the Ops DIAGRAMS row ([DIAGRAMS.md](DIAGRAMS.md)). Without it the row is unavailable. |
 | `diagrams.command` | no | A shell command run in the main checkout as `<command> check <rules>` (exit 0 fresh, 1 stale, anything else an error; last stdout line is the summary) and `<command> render <rules>` (exit 0; last stdout line is the HTML file's absolute path). Orbit runs no model for either. |
 | `diagrams.items` | no | One entry per diagram: `id` (lowercase letters, digits and hyphens, unique), `label` (shown in the row) and `rules` (the diagram's rules file, inside the checkout). |
@@ -296,7 +301,7 @@ otherwise; `session` is its launcher's recorded `Session` header, omitted when m
 blank or `pending` (never the `Launch` id). The minting session reads the current note, copies the decision lines
 that bear on each task verbatim from its Decisions section into the task body, and uses them with verified facts
 as the source for criteria and specs. The seedling can mint directly in its backlog worktree, or pass its note
-through Ops → MINT; both preserve this provenance. Editing an existing task preserves its original origin.
+through `wt mint`; both preserve this provenance. Editing an existing task preserves its original origin.
 Lint requires a nonempty note path for `via: seedling` and a nonempty, non-pending string when session is present;
 it does not require the external note to exist on the machine running lint. Note and session are seedling-only
 fields on an operator origin. Einstein qualification mints `origin: { by: agent, via: einstein, note: <PROPOSALS.md path, home-relative as ~/…>, run: <Einstein run id> }`;
@@ -451,6 +456,36 @@ elapsed days and reopen count then remain null rather than implying a zero estim
 can still be shown when a committed closed revision is visible, but close date is unknown in a shallow repository.
 The table uses `?` for unknown data. The command writes nothing and needs no run logs on this machine.
 
+**Waiting for an event.** Keep ordinary prerequisites in `depends_on`. To hold a built-in
+task for another event, add an optional `waits_for` list to its front matter. For example:
+
+```yaml
+status: TODO
+waits_for:
+  - { kind: pr, repo: example/project, ref: 42 }
+  - { kind: date, ref: '2027-01-15' }
+```
+
+| Kind | What resolves the wait |
+| --- | --- |
+| `pr` | GitHub reports the numbered pull request merged. |
+| `ci-run` | GitHub reports the numbered Actions run completed successfully. |
+| `task` | The task ID in `ref` has status DONE, including in the archive. A future task may be named before it exists. |
+| `date` | The UTC calendar date reaches the ISO date in `ref` (YYYY-MM-DD). |
+| `operator` | The operator removes this entry after completing the action described by `ref`. |
+
+PR and CI references take a positive number and an optional `repo: owner/name` (default: this
+checkout's GitHub repository). Reads use `gh` with the reader's credentials. A missing task, unreadable
+GitHub answer or malformed entry keeps the task waiting. Every entry must resolve. For a typed TODO or
+BLOCKED task, `list` and `show` report the effective status, the file's `stored_status`, and the
+unresolved labels in `pending_waits`. Once clear, the usual dependency, owner and in-flight checks
+still apply. Leave `waits_for: []` when clearing the last operator wait on a stored BLOCKED row,
+or change its stored status to TODO. Omitting the field preserves the existing status rules.
+
+Lint refuses a dependency-only BLOCKED row created on or after 2026-12-02 and warns for older rows.
+Use TODO with `depends_on` for that case. A free-text reason that also names another event can be
+converted to a typed wait when its resolution is known.
+
 A criterion may carry
 `done: true`, the mark BACKLOG shows as ✓: `ac <id> <AC-id>` sets it and `ac <id> <AC-id> --undo` clears it,
 changing nothing else in the file; an unknown task or criterion id is an error, and lint rejects a `done` that is
@@ -463,7 +498,7 @@ directly or transitively) and whether it can start, then a top-down flow of wher
 `blockers` the ranked rows (`id`, `title`, `status`, `owner`, `points`, `kind`, `effort`, `source`, `impact`,
 `major`, `quadrant` one of major-easy, major-hard, minor-easy, minor-hard or cycle, `state` ready (TODO, every
 dependency done), blocked (BLOCKED or DEFERRED, or an unmet dependency), flight (IN_PROGRESS or IN_REVIEW) or cycle,
-`waits_on`, the unmet dependencies, `blocked_reason` and `flight`, the started status in words); `edges` every `[blocker, waiter]` pair between open tasks; `cycles`
+`waits_on`, the unmet dependencies, optional `pending_waits` for typed waits, `blocked_reason` and `flight`, the started status in words); `edges` every `[blocker, waiter]` pair between open tasks; `cycles`
 each group of tasks that wait on each other in a ring, which none of them can start, so they rank in the cycle
 bucket and count toward no other blocker's impact. `map --mermaid` prints the same as a Mermaid flowchart. `delivery-map <id>` prints an initiative's delivery map on demand
 (ops/delivery_map.mjs): the member tasks its file names, every id in its `depends_on` and every task file its body

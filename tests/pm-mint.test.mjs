@@ -4,20 +4,24 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import TOML from '@iarna/toml';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import {
   MAX_CONCURRENT_MINTS,
   appendPmNotice,
+  buildSingleMintPrompt,
   consumePmNotices,
   formatPmNotices,
   mintsRoot,
   pruneMintReceipts,
   startMintJob,
   validateMintPlan,
+  workerInvocation,
 } from '../ops/pm_mint.mjs';
 import { readMintJobs } from '../lib/pm-snapshot.mjs';
+import { pmMintsStateSummary } from '../ops/systems_state.mjs';
 import { judgePm } from '../plugin/lib/pm-guard.mjs';
 
 // Production runs the monitor in a detached child with startMintJob's env.
@@ -110,14 +114,17 @@ test('pm-mint enforces duplicate-slug and max-concurrency caps and prunes old re
   assert.equal(readMintJobs(main, { env }).running.length, MAX_CONCURRENT_MINTS);
   assert.throws(() => startMintJob({ cwd: main, title: 'Delta Task', env, spawnMonitor: false }), /already running \(cap 3\)/);
 
-  // Old landed receipt prunes after 14d; failed receipt is kept
+  // Old landed and failed receipts prune after 14d (BF-MX5UB2ZXDR6G: a failure past the TTL is no longer news);
+  // a recent failure is kept.
   const oldIso = new Date(Date.now() - 20 * 86_400_000).toISOString();
   seed('job-old-landed', 'old-landed', 'landed', oldIso);
   seed('job-old-failed', 'old-failed', 'failed', oldIso);
+  seed('job-new-failed', 'new-failed', 'failed', new Date().toISOString());
   const { pruned } = pruneMintReceipts(main, { env });
-  assert.equal(pruned, 1);
+  assert.equal(pruned, 2);
   assert.equal(existsSync(join(root, 'job-old-landed')), false);
-  assert.equal(existsSync(join(root, 'job-old-failed')), true);
+  assert.equal(existsSync(join(root, 'job-old-failed')), false);
+  assert.equal(existsSync(join(root, 'job-new-failed')), true);
 });
 
 test('pm-mint batch --plan --dry-run wires initiative + child depends_on, lints, cleans up worktree, and writes notice', async (t) => {
@@ -282,6 +289,81 @@ if (${writeDraft}) writeFileSync(target, ${JSON.stringify(draft)});
   return { main, env, job, evidence };
 }
 
+test('single-task pm mint gives the draft worker the complete skill without discovery frontmatter', () => {
+  const prompt = buildSingleMintPrompt({
+    main: '/fixture/repo', draftFile: '/fixture/job/draft.md', title: 'Guarded mint',
+    type: 'EN', kind: 'feature', note: 'idea.md', brief: 'Use the existing command.',
+  });
+  const skill = readFileSync(new URL('../plugin/skills/orbit-mint/SKILL.md', import.meta.url), 'utf8');
+  const frontEnd = skill.indexOf('\n---\n') + '\n---\n'.length;
+  assert.ok(prompt.includes(skill.slice(frontEnd).trim()));
+  assert.ok(!prompt.includes(skill.slice(0, frontEnd).trim()));
+  assert.ok(prompt.includes('id: MINT-ID'));
+  assert.ok(prompt.includes('The host lands /fixture/job/draft.md'));
+});
+
+test('single-task pm mint confines the mint worker at launch', async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-mint-policy-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const main = join(root, 'repo');
+  const jobDir = join(root, "job's [draft]");
+  mkdirSync(main);
+  mkdirSync(jobDir);
+  const launch = provider => workerInvocation({ provider, main, jobDir, prompt: 'draft a task' });
+  const option = (args, name) => {
+    assert.ok(args.includes(name), `missing ${name}`);
+    return args[args.indexOf(name) + 1];
+  };
+
+  await t.test('Claude permits the draft and its Write hook refuses repository writes', () => {
+    const { command, args, cwd } = launch('claude');
+    assert.equal(command, 'claude');
+    assert.equal(cwd, jobDir);
+    assert.equal(option(args, '--permission-mode'), 'dontAsk');
+    assert.deepEqual(option(args, '--tools').split(',').sort(), ['Glob', 'Grep', 'Read', 'Write']);
+    assert.ok(args.includes('--strict-mcp-config'));
+    const settings = JSON.parse(option(args, '--settings'));
+    assert.deepEqual(settings.permissions.allow, ['Read(//**)', 'Edit(./draft.md)']);
+    assert.equal(settings.permissions.blockWritesOutsideWorkingDirectories, true);
+    const [rule] = settings.hooks.PreToolUse;
+    assert.equal(rule.matcher, 'Write');
+    for (const [target, status] of [[join(jobDir, 'draft.md'), 0], [join(main, 'README.md'), 2]]) {
+      const result = spawnExited('sh', ['-c', rule.hooks[0].command], { cwd, env: hermeticEnv(),
+        input: JSON.stringify({ cwd, tool_name: 'Write', tool_input: { file_path: target } }), encoding: 'utf8' });
+      assert.equal(result.status, status, result.stderr);
+    }
+  });
+
+  await t.test('Codex can read the repository and its only write grant is the job directory', () => {
+    const { command, args, cwd } = launch('codex');
+    assert.equal(command, 'codex');
+    assert.equal(cwd, jobDir);
+    assert.equal(option(args, '-C'), jobDir);
+    assert.ok(args.includes('--skip-git-repo-check'));
+    const config = TOML.parse(args.filter((_, i) => args[i - 1] === '-c').join('\n'));
+    assert.equal(config.approval_policy, 'never');
+    const profile = config.permissions[config.default_permissions];
+    assert.equal(profile.extends, ':read-only');
+    assert.deepEqual(profile.filesystem, { ':project_roots': 'write' });
+    assert.deepEqual(config.mcp_servers, {});
+    assert.equal(config.agents.enabled, false);
+    assert.ok(args.includes('--ignore-rules') && args.includes('--ignore-user-config'));
+    assert.ok(!args.includes('--add-dir') && !args.includes('--dangerously-bypass-approvals-and-sandbox'));
+  });
+
+  await t.test('confined providers refuse to start without a job directory', () => {
+    for (const provider of ['claude', 'codex']) {
+      assert.throws(() => workerInvocation({ provider, main, prompt: 'draft a task' }), /absolute job directory/);
+    }
+  });
+
+  await t.test('Antigravity is unconfined', () => {
+    const { command, args } = launch('antigravity');
+    assert.equal(command, 'agy');
+    assert.ok(args.includes('--dangerously-skip-permissions'));
+  });
+});
+
 test('single-task pm mint worker strips ORBIT_SESSION_ROLE', (t) => {
   const { main, env, job, evidence } = singleMintWorkerFixture(t);
   const event = { tool: 'Write', targets: [job.draftFile], cwd: main };
@@ -308,4 +390,73 @@ test('single-task pm mint reports a worker that omits draft.md', (t) => {
   assert.equal(finished.status, 'failed');
   assert.equal(finished.error, 'mint worker exited without writing draft.md');
   assert.equal(existsSync(job.draftFile), false);
+});
+
+// ── BF-MX5UB2ZXDR6G: stale and dry-run mint failures, --prune and --clear-failed, a one-task plan's title ──
+
+function seedMints(t) {
+  const main = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-pm-mints-')));
+  t.after(() => rmSync(main, { recursive: true, force: true }));
+  const env = hermeticEnv({ ORBIT_STATE_DIR: join(main, '.orbit') });
+  const root = mintsRoot(main, env);
+  const at = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const seed = (id, slug, status, startedMinutesAgo, extra = {}) => {
+    mkdirSync(join(root, id), { recursive: true });
+    writeFileSync(join(root, id, 'job.json'), JSON.stringify({ id, title: slug, slug, status, pid: process.pid,
+      startedAt: at(startedMinutesAgo), endedAt: at(startedMinutesAgo - 1), ...extra }));
+  };
+  seed('dry', 'probe', 'failed', 50, { dryRun: true });              // a validation probe
+  seed('old-fail', 'alpha', 'failed', 40);                           // retried and landed since
+  seed('alpha-ok', 'alpha', 'landed', 30);
+  seed('beta-ok', 'beta', 'pr-open', 30);                            // landed before it failed: still news
+  seed('beta-fail', 'beta', 'failed', 20);
+  seed('gamma', 'gamma', 'crashed', 10);
+  seed('live', 'delta', 'running', 5);
+  return { main, env, root };
+}
+
+test('R4: pm mint failures on HOME and pm status leave out dry-run probes and failures a later mint superseded', (t) => {
+  const { main, env } = seedMints(t);
+  const summary = pmMintsStateSummary(main, { env, probe: () => 'node pm_mint.mjs --monitor' });
+  assert.deepEqual(summary.failed.map((j) => j.id), ['gamma', 'beta-fail']);
+  assert.deepEqual(summary.running.map((j) => j.id), ['live']);
+  assert.deepEqual(readMintJobs(main, { env }).failed.map((j) => j.id), ['gamma', 'beta-fail'], 'orbit pm status agrees');
+});
+
+test('R4: orbit pm mints --prune removes dry-run and superseded failures; --clear-failed removes every failed receipt', (t) => {
+  const { main, env, root } = seedMints(t);
+  assert.equal(pruneMintReceipts(main, { env }).pruned, 2);
+  for (const id of ['dry', 'old-fail']) assert.equal(existsSync(join(root, id)), false, id);
+  for (const id of ['alpha-ok', 'beta-ok', 'beta-fail', 'gamma', 'live']) assert.equal(existsSync(join(root, id)), true, id);
+  assert.equal(pruneMintReceipts(main, { env, clearFailed: true }).pruned, 2);
+  for (const id of ['beta-fail', 'gamma']) assert.equal(existsSync(join(root, id)), false, id);
+  for (const id of ['alpha-ok', 'beta-ok', 'live']) assert.equal(existsSync(join(root, id)), true, `${id}: never a running or landed receipt`);
+  // A corrupt receipt is skipped, not fatal.
+  mkdirSync(join(root, 'corrupt'), { recursive: true });
+  writeFileSync(join(root, 'corrupt', 'job.json'), '{');
+  assert.equal(pruneMintReceipts(main, { env, clearFailed: true }).pruned, 0);
+  assert.equal(existsSync(join(root, 'corrupt')), true);
+});
+
+test('R4: orbit pm mints --clear-failed is a CLI flag', (t) => {
+  const { main, env, root } = seedMints(t);
+  assert.equal(spawnExited('git', ['init', '-q', '-b', 'main', main], { encoding: 'utf8' }).status, 0); hermeticGit(main);
+  const r = spawnExited(process.execPath, [fileURLToPath(new URL('../ops/pm_mint.mjs', import.meta.url)), '--clear-failed', '--json'],
+    { cwd: main, env, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).pruned, 4);
+  assert.deepEqual(JSON.parse(r.stdout).failed, []);
+  assert.equal(existsSync(join(root, 'live')), true);
+});
+
+test('R4: a one-task --plan with no initiative takes its task\'s title, not batch-1-tasks', (t) => {
+  const { main } = makeMintRepo(t);
+  const env = hermeticEnv({ ORBIT_STATE_DIR: join(main, '.orbit') });
+  const job = startMintJob({ cwd: main, dryRun: true, env, spawnMonitor: false,
+    plan: { tasks: [{ key: 'a', title: 'Clarify the quickstart', type: 'DO', kind: 'docs', points: 1, summary: 'Clarify.' }] } });
+  assert.equal(job.title, 'Clarify the quickstart');
+  assert.equal(job.slug, 'clarify-the-quickstart');
+  const two = startMintJob({ cwd: main, dryRun: true, env, spawnMonitor: false,
+    plan: { tasks: [{ key: 'a', title: 'One', points: 1, summary: 'x' }, { key: 'b', title: 'Two', points: 1, summary: 'y' }] } });
+  assert.equal(two.title, 'batch-2-tasks', 'several tasks without an initiative keep the batch title');
 });

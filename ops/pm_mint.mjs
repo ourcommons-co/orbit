@@ -4,7 +4,7 @@
 // Supports:
 //   - Single task: `orbit pm mint --title "<t>" [--type CODE] [--kind K] [--brief <file>|-] [--note <idea.md>] [--provider claude|codex|antigravity] [--profile <id>] [--dry-run] [--json]`
 //   - Initiative batch (one PR): `orbit pm mint --plan <plan.json> [--provider ...] [--dry-run] [--json]`
-//   - List/prune jobs: `orbit pm mints [--prune] [--json]`
+//   - List/prune jobs: `orbit pm mints [--prune] [--clear-failed] [--json]`
 //
 // Returns a job receipt immediately (<100ms) so the PM conversation continues uninterrupted.
 // The detached monitor bounds wall clock (10m) and Claude spend ($2), lands single tasks via
@@ -13,11 +13,12 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { isMain } from '../lib/is-main.mjs';
+import { CODEX_CONTRACT } from '../lib/router/launch.mjs';
 import { loadProject, mainCheckout, topLevel } from '../plugin/lib/config.mjs';
 import { where } from '../plugin/lib/installed.mjs';
 import { autonomy } from '../plugin/lib/autonomy.mjs';
@@ -25,8 +26,9 @@ import { writeAtomic } from '../plugin/lib/state.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { findPullRequest, github, landPullRequest, publishPullRequest, repository } from '../lib/backlog-land.mjs';
 import { parseTask, rowOf } from '../lib/backlog-source.mjs';
-import { appendPmNotice, consumePmNotices, formatPmNotices, mintsRoot } from '../lib/pm-notices.mjs';
+import { appendPmNotice, consumePmNotices, formatPmNotices, MINT_LANDED, mintsRoot, staleMintFailure } from '../lib/pm-notices.mjs';
 import { slugOf, cutMintWorktree } from './backlog_mint.mjs';
+import { CODEX_DISABLE, sq } from './brainstorm.mjs';
 import { TASK_ID, TYPES } from './backlog_cli.mjs';
 import { mintFrom } from './mint_land.mjs';
 import { readiness } from './readiness.mjs';
@@ -109,6 +111,8 @@ export function validateMintPlan(plan) {
 
 /** Build the single-task headless worker prompt instructing it to write one validated draft.md. */
 export function buildSingleMintPrompt({ title, type, kind, brief, note, draftFile, main }) {
+  const mintSkill = readFileSync(new URL('../plugin/skills/orbit-mint/SKILL.md', import.meta.url), 'utf8')
+    .replace(/^---\n[\s\S]*?\n---\n/, '').trim();
   return [
     `You are a scoped Orbit background minting worker for ${main}.`,
     `Your ONLY job is to research the codebase and backlog (read-only), then write ONE finished Orbit backlog task draft to: ${draftFile}`,
@@ -118,38 +122,58 @@ export function buildSingleMintPrompt({ title, type, kind, brief, note, draftFil
     `- Title: ${title}`,
     ...(type ? [`- Type: ${type}`] : []),
     ...(kind ? [`- Kind: ${kind}`] : []),
-    ...(note ? [`- Source idea note (read and carry relevant Operator/Agent decision lines verbatim): ${note}`] : []),
+    ...(note ? [`- Source idea note (read and carry relevant Operator/Agent decision lines verbatim): ${resolve(main, note)}`] : []),
     ...(brief ? ['', 'Context / decisions from PM session:', brief] : []),
     '',
-    'Requirements (follow skill `orbit-mint`):',
-    '1. Use `id: MINT-ID`, `status: TODO`, `owner: agent`, `stream: implement`, appropriate `type`, `kind`, `points` (1|2|3|5|8), and verified `depends_on`.',
-    '2. Read `$ORBIT_HOME/templates/kinds/<kind>.md` and include every required `covers:` tag with real check commands (`check: { command, expected_exit: 0 }`) that fail before the change and pass after.',
-    '3. Include a typed `spec:` block (`inputs`, `outputs`, `effects.writes`, `effects.changes`, `capabilities`, `consequence`, `complexity`) grounded in the files you actually read.',
-    '4. Write ONLY the final Markdown task file (YAML frontmatter + summary body) to the exact draft path above.',
+    'Follow the unallocated draft path below. Write Markdown with YAML frontmatter, using `id: MINT-ID`, `owner: agent` and `stream: implement`. The host handles allocation, validation and landing.',
+    `For the skill’s $ORBIT_HOME paths, use ${resolve(OPS, '..')}.`,
+    '',
+    '## Shared orbit-mint skill',
+    '',
+    mintSkill,
   ].join('\n');
 }
 
 /** Build the provider CLI command + argv for a scoped headless mint turn. */
-export function workerInvocation({ provider = 'claude', prompt, main, budgetUsd = DEFAULT_BUDGET_USD, profile = null }) {
+export function workerInvocation({ provider = 'claude', prompt, main, jobDir, budgetUsd = DEFAULT_BUDGET_USD, profile = null }) {
+  if ((provider === 'claude' || provider === 'codex') && !isAbsolute(jobDir ?? '')) {
+    throw new Error('pm mint: worker write confinement requires an absolute job directory');
+  }
   if (provider === 'claude') {
+    const guard = [process.execPath, join(OPS, 'brainstorm.mjs'), 'edit-guard', '--allow', jobDir].map(sq).join(' ');
+    const settings = {
+      permissions: { allow: ['Read(//**)', 'Edit(./draft.md)'], blockWritesOutsideWorkingDirectories: true },
+      hooks: { PreToolUse: [{ matcher: 'Write', hooks: [{ type: 'command', command: `${guard} || exit 2` }] }] },
+    };
     return {
       command: 'claude',
       args: [
         '-p', prompt,
         '--output-format', 'json',
-        '--permission-mode', 'acceptEdits',
+        '--permission-mode', 'dontAsk', '--tools', 'Read,Glob,Grep,Write',
+        '--setting-sources', '', '--settings', JSON.stringify(settings),
+        '--strict-mcp-config', '--disable-slash-commands',
         '--max-budget-usd', String(budgetUsd),
         '--no-session-persistence',
         '--no-chrome',
       ],
-      cwd: main,
+      cwd: jobDir,
     };
   }
   if (provider === 'codex') {
     return {
       command: 'codex',
-      args: ['exec', '--json', '--ephemeral', '-C', main, prompt],
-      cwd: main,
+      args: [
+        '--no-daemon', 'exec', '--json', '--ephemeral', '-C', jobDir, '--skip-git-repo-check',
+        '--ignore-user-config', '--ignore-rules',
+        '-c', 'default_permissions="orbit_mint"', '-c', 'permissions.orbit_mint.extends=":read-only"',
+        // The only project root is -C. A literal path here would parse brackets in directory names as a glob.
+        '-c', 'permissions.orbit_mint.filesystem={":project_roots"="write"}',
+        '-c', 'approval_policy="never"', '-c', 'mcp_servers={}',
+        ...[...CODEX_DISABLE, 'plugins', 'remote_plugin', 'hooks', 'image_generation'].flatMap(f => ['--disable', f]),
+        ...CODEX_CONTRACT, '--', prompt,
+      ],
+      cwd: jobDir,
     };
   }
   if (provider === 'antigravity') {
@@ -160,11 +184,15 @@ export function workerInvocation({ provider = 'claude', prompt, main, budgetUsd 
   throw new Error(`pm mint: unsupported provider "${provider}" (expected claude, codex or antigravity)`);
 }
 
-/** Prune completed mint receipts older than maxAgeDays; keeps running and failed/crashed receipts intact. */
-export function pruneMintReceipts(main, { env = process.env, now = Date.now(), maxAgeDays = RECEIPT_TTL_DAYS } = {}) {
+/**
+ * Prune mint receipts: landed and dry-run ones older than maxAgeDays; failed and crashed ones older than maxAgeDays,
+ * dry-run probes, and failures a later mint of the same slug landed past; with clearFailed, every failed or crashed
+ * receipt. A running receipt is never pruned, nor a corrupt one.
+ */
+export function pruneMintReceipts(main, { env = process.env, now = Date.now(), maxAgeDays = RECEIPT_TTL_DAYS, clearFailed = false } = {}) {
   const root = mintsRoot(main, env);
   if (!existsSync(root)) return { pruned: 0 };
-  let pruned = 0;
+  const receipts = [];
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const dir = join(root, entry.name);
@@ -172,13 +200,20 @@ export function pruneMintReceipts(main, { env = process.env, now = Date.now(), m
     if (!existsSync(file)) continue;
     try {
       const job = JSON.parse(readFileSync(file, 'utf8'));
-      if (!['landed', 'pr-open', 'merge-queued', 'lander-queued', 'dry-run'].includes(job.status)) continue;
-      const endedMs = Date.parse(job.endedAt ?? job.startedAt ?? '');
-      if (Number.isFinite(endedMs) && now - endedMs > maxAgeDays * DAY_MS) {
-        rmSync(dir, { recursive: true, force: true });
-        pruned++;
-      }
+      if (job && typeof job === 'object') receipts.push({ dir, job });
     } catch { /* skip corrupt */ }
+  }
+  const jobs = receipts.map((r) => r.job);
+  let pruned = 0;
+  for (const { dir, job } of receipts) {
+    const endedMs = Date.parse(job.endedAt ?? job.startedAt ?? '');
+    const expired = Number.isFinite(endedMs) && now - endedMs > maxAgeDays * DAY_MS;
+    const drop = MINT_LANDED.has(job.status) || job.status === 'dry-run' ? expired
+      : job.status === 'failed' || job.status === 'crashed' ? clearFailed || expired || staleMintFailure(job, jobs)
+        : false;
+    if (!drop) continue;
+    rmSync(dir, { recursive: true, force: true });
+    pruned++;
   }
   return { pruned };
 }
@@ -400,7 +435,7 @@ export async function runMonitor(jobFile, { runWorker = null } = {}) {
       writeFileSync(job.draftFile, readFileSync(process.env.ORBIT_PM_MINT_STUB_DRAFT, 'utf8'), 'utf8');
     } else {
       const inv = workerInvocation({
-        provider: job.provider, prompt, main: job.main,
+        provider: job.provider, prompt, main: job.main, jobDir: job.dir,
         budgetUsd: job.budgetUsd ?? DEFAULT_BUDGET_USD, profile: job.profile ?? null,
       });
       const res = await runBounded(inv.command, inv.args, {
@@ -460,7 +495,9 @@ export function startMintJob({
   let effectiveTitle = String(title ?? '').trim();
   if (plan) {
     validatedPlan = validateMintPlan(plan);
-    effectiveTitle ||= validatedPlan.initiative?.title || `batch-${validatedPlan.tasks.length}-tasks`;
+    // A lone task without an initiative names the job; several are a batch.
+    effectiveTitle ||= validatedPlan.initiative?.title
+      || (validatedPlan.tasks.length === 1 ? String(validatedPlan.tasks[0].title).trim() : `batch-${validatedPlan.tasks.length}-tasks`);
   }
   if (!effectiveTitle) throw new Error('orbit pm mint: --title or --plan is required');
   if (type && !Object.hasOwn(TYPES, type)) throw new Error(`orbit pm mint: invalid --type ${type}`);
@@ -573,6 +610,7 @@ export async function main(argv) {
       'budget-usd': { type: 'string' },
       list: { type: 'boolean', default: false },
       prune: { type: 'boolean', default: false },
+      'clear-failed': { type: 'boolean', default: false },
       json: { type: 'boolean', default: false },
     },
   });
@@ -585,9 +623,10 @@ export async function main(argv) {
   const root = topLevel();
   const mainDir = root ? mainCheckout(root) : null;
 
-  if (values.list || values.prune) {
+  if (values.list || values.prune || values['clear-failed']) {
     if (!mainDir) { console.error('orbit pm mints: run inside a git repository'); return 2; }
-    const pruned = values.prune ? pruneMintReceipts(mainDir) : { pruned: 0 };
+    const clearFailed = values['clear-failed'];
+    const pruned = values.prune || clearFailed ? pruneMintReceipts(mainDir, { clearFailed }) : { pruned: 0 };
     const jobs = readMintJobs(mainDir);
     console.log(values.json ? JSON.stringify({ ...jobs, ...pruned }, null, 2) : renderMintJobs(jobs));
     return 0;

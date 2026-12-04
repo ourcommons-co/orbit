@@ -3,7 +3,8 @@
 //
 // Aggregates four post-remediation checkpoints without network or LLM calls:
 //   - Day 15 hygiene: dead-PID freeze / stale-state counters and active/long-blocked freezes
-//   - Day 45 telemetry: >= 95% non-null usage/pr/ci_attempts/outcome and 0 shared-session duplicates over last 40 closes
+//   - Day 45 telemetry: >= 95% non-null usage/pr/ci_attempts/outcome and 0 shared-session duplicates over the last 40 agent-executed
+//     DONE closes (a session or run in actuals)
 //   - Day 75 drain: < 2 human escalations per 7 days, tripwire fires, and quarantined tasks under <state>/drain/
 //   - Socrates precision: mean diff-incorporation ratio across recorded Socrates reviews
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { LONG_BLOCK_MS, longBlocks, readFreezes } from '../lib/freeze.mjs';
 import { parseDispositions, verifyIncorporation } from '../lib/socrates-incorporation.mjs';
 import { writeAtomic } from '../plugin/lib/state.mjs';
-import { backlogOf, CLOSED, ledger } from './backlog_cli.mjs';
+import { backlogOf, ledger } from './backlog_cli.mjs';
 
 export const TELEMETRY_WINDOW = 40;
 export const TELEMETRY_TARGET_PCT = 95;
@@ -60,6 +61,17 @@ function readJsonLines(file) {
   return { rows, malformed };
 }
 
+/**
+ * The closes telemetry judges: the newest `window` DONE tasks an agent executed (a session or run in their actuals),
+ * by created, then id. A WONTFIX close or an umbrella closed by hand records no PR or CI, so it is not counted.
+ */
+export function telemetryCloses(all, window = TELEMETRY_WINDOW) {
+  return all
+    .filter((r) => r.status === 'DONE' && (r.actuals?.session || r.actuals?.run))
+    .sort((a, b) => String(a.created ?? '').localeCompare(String(b.created ?? '')) || String(a.id).localeCompare(String(b.id)))
+    .slice(-window);
+}
+
 function telemetryMetrics({ main, env, reconciled = null }) {
   let all;
   try {
@@ -84,10 +96,7 @@ function telemetryMetrics({ main, env, reconciled = null }) {
       reconciledById.set(item.id, item.actuals);
     }
   }
-  const closed = all
-    .filter((r) => CLOSED.includes(r.status))
-    .sort((a, b) => String(a.created ?? '').localeCompare(String(b.created ?? '')) || String(a.id).localeCompare(String(b.id)))
-    .slice(-TELEMETRY_WINDOW);
+  const closed = telemetryCloses(all);
   let complete = 0;
   let sharedSessionDuplicates = 0;
   const paidSessions = new Set();
@@ -346,6 +355,16 @@ export function readHealthScorecard(stateDir) {
   } catch (e) {
     return { unavailable: e.message || 'unreadable health scorecard' };
   }
+}
+
+/**
+ * Is a stored scorecard today's, so the daily tick can skip it? Not when its telemetry read 0% over scanned closes:
+ * that zero came from a window or reconcile the tick has since corrected, so it is recomputed rather than kept all day.
+ */
+export function scorecardCurrent(existing, today) {
+  if (!existing || existing.unavailable || existing.date !== today) return false;
+  const t = existing.telemetry;
+  return !(t?.scanned > 0 && t.completeness_pct === 0);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

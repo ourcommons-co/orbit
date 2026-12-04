@@ -199,7 +199,7 @@ export function psProcs(env) {
  * View spare reads as infra): this is a display and launch-guard reading, never a cleanup's. Refusing instead
  * would hide every agent, since _agent_layers prints nothing when this fails.
  */
-export function roots({ env = process.env } = {}) {
+export function roots({ env = process.env, project } = {}) {
   const procs = psProcs(env).filter((p) => processLayer(p.args));
   const missing = procs.filter((p) => !p.cwd);
   if (missing.length) {
@@ -214,7 +214,14 @@ export function roots({ env = process.env } = {}) {
   const sources = sourcesFromEnv(env);
   const recordOf = (p) => { try { return claudeRecord(sources.claude, p); } catch { return null; } };
   const top = new Map();
+  let registered;
+  if (project) {
+    const r = spawnSync('git', ['-C', project, 'worktree', 'list', '--porcelain', '-z'], { encoding: 'utf8', env });
+    if (r.status !== 0) throw new Error('cannot list project worktrees');
+    registered = r.stdout.split('\0').filter(s => s.startsWith('worktree ')).map(s => s.slice(9)).sort((a, b) => b.length - a.length);
+  }
   const rootOf = (cwd) => {
+    if (registered) return registered.find(p => cwd === p || cwd.startsWith(p + '/'));
     if (!top.has(cwd)) {
       const r = spawnSync('git', ['-C', cwd, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', env });
       top.set(cwd, r.status === 0 ? r.stdout.replace(/\n$/, '') : '');   // whitespace can belong to the folder
@@ -785,7 +792,7 @@ if (isMain(import.meta.url) && process.argv[2] === '--agent-ancestor') {
     process.exitCode = 1;
   }
 } else if (isMain(import.meta.url) && process.argv[2] === '--roots') {
-  for (const r of roots()) process.stdout.write(`${[r.layer, r.root, r.label, r.status].map(clean).join('\t')}\n`);
+  for (const r of roots({ project: process.argv[3] === '--project' ? process.argv[4] : null })) process.stdout.write(`${[r.layer, r.root, r.label, r.status].map(clean).join('\t')}\n`);
 } else if (isMain(import.meta.url)) {
   const main = process.argv[2] ?? '';
   const worktrees = readFileSync(0, 'utf8').split('\n').filter(Boolean);

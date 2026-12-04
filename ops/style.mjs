@@ -28,7 +28,7 @@ export const ansiTokens = /\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]*m|[\
 export const ansiPrefix = '\x1b[';
 
 // OSC 8 hyperlinks (docs/STYLE.md, "Links"): Ghostty opens one on Cmd+click and previews it on hover. They are made
-// only where colour is on and stdout is a terminal, only to https and file URLs, and only from Orbit's own ids, never
+// only for colour terminal output (including explicitly signalled fzf panes), only to https and file URLs, and never
 // from a URL in worker, agent or task text. The visible text and its cell width are unchanged (textCols and fitRow
 // read a link as zero-width), so every width rule holds.
 const osc8 = (url) => `\x1b]8;;${url}\x1b\\`;
@@ -58,8 +58,9 @@ export const clipboardText = (value) => {
 export const clipboardSequence = (text) => `\x1b]52;c;${Buffer.from(String(text)).toString('base64')}\x07`;
 /** Every OSC 8 sequence in a string, for width counting (zero cells). */
 export const linkPattern = /\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\)/g;
-/** Whether links are drawn on `stream`: colour on (NO_COLOR unset) and a terminal, never a pipe or a file. */
-export const linksOn = (stream = process.stdout) => colour && !process.env.NO_COLOR && Boolean(stream?.isTTY);
+/** A colour terminal or an Ops preview rendered for one. Machine output stays plain. */
+export const linksOn = (stream = process.stdout) => colour && !process.env.NO_COLOR && !process.argv.includes('--json')
+  && (Boolean(stream?.isTTY) || process.env.ORBIT_LINKS === '1');
 /** An Orbit task id: a type prefix and its base-36 stamp (backlog/README.md). */
 export const TASK_ID = /^[A-Z]{1,3}-[A-Z0-9]{8,16}$/;
 const SAFE_URL = /^(?:https:\/\/[A-Za-z0-9.-]+\/|file:\/\/\/)[^\s\x00-\x1f\x7f-\x9f"<>\\^`{|}]*$/;

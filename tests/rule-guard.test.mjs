@@ -84,6 +84,60 @@ test("always: an ORBIT_ALLOW_* override is refused in an adopted repository only
   assert.equal(g.bash("export ORBIT_ALLOW_DEV_COPY=1", "/tmp"), null);
 });
 
+test("always: ORBIT_SESSION_ROLE=pm from a session that is not a PM session, and any ORBIT_ADMISSION_BY, are refused", (t) => {
+  const g = guard(t, { yolo: false });
+  const as = (role, command, cwd = g.own) => judge({ tool_name: "Bash", tool_input: { command }, cwd, session_id: "S1" },
+    context({ cwd, session: "S1", env: { ...g.env, ORBIT_SESSION_ROLE: role }, home: g.home }));
+  const roleForms = ["ORBIT_SESSION_ROLE=pm orbit dispatch T-1 --headless", "export ORBIT_SESSION_ROLE=pm; orbit dispatch T-1 --headless",
+    "env ORBIT_SESSION_ROLE=pm orbit drain EN-1", "env -u X ORBIT_SESSION_ROLE='pm' orbit dispatch T-1 --headless",
+    "declare -x ORBIT_SESSION_ROLE=pm", "cd /tmp && ORBIT_SESSION_ROLE=\"pm\" orbit dispatch T-1 --headless",
+    "ORBIT_SESSION_ROLE=$R orbit dispatch T-1 --headless", "A=1 ORBIT_SESSION_ROLE=$(echo pm) orbit drain EN-1"];
+  const admissionForms = ["ORBIT_ADMISSION_BY=drain orbit dispatch T-1 --headless", "export ORBIT_ADMISSION_BY=pm",
+    "env ORBIT_ADMISSION_BY=backlog orbit dispatch T-1 --headless", "ORBIT_ADMISSION_BY= orbit dispatch T-1 --headless"];
+  for (const role of [undefined, "", "execute", "scoping"]) {
+    for (const c of roleForms) assert.match(as(role, c) ?? "", /setting ORBIT_SESSION_ROLE=pm claims a PM session's authority/, `${role}: ${c}`);
+    for (const c of admissionForms) assert.match(as(role, c) ?? "", /setting ORBIT_ADMISSION_BY names the launcher/, `${role}: ${c}`);
+  }
+  assert.match(as(undefined, "ORBIT_ADMISSION_BY=drain orbit dispatch T-1 --headless", "/tmp") ?? "", /ORBIT_ADMISSION_BY/, "outside an adopted repository too");
+  assert.match(as(undefined, "ORBIT_SESSION_ROLE=pm orbit dispatch T-1 --headless", "/tmp") ?? "", /ORBIT_SESSION_ROLE=pm/, "outside an adopted repository too");
+  for (const c of roleForms) assert.equal(as("pm", c), null, `a PM session names its own role: ${c}`);
+  for (const c of admissionForms) assert.match(as("pm", c) ?? "", /ORBIT_ADMISSION_BY/, `a PM session does not pick its launcher either: ${c}`);
+  for (const c of ["orbit dispatch T-1 --headless", "orbit drain EN-1", "ORBIT_SESSION_ROLE=scoping claude /unblock", "unset ORBIT_SESSION_ROLE",
+    "echo ORBIT_SESSION_ROLE=pm ORBIT_ADMISSION_BY=drain", "grep -n ORBIT_ADMISSION_BY=drain ops/agents.zsh", "echo $ORBIT_SESSION_ROLE"]) {
+    assert.equal(as(undefined, c), null, `allowed: ${c}`);
+  }
+});
+
+test("the hook: an agent-set ORBIT_SESSION_ROLE=pm or ORBIT_ADMISSION_BY exits 2 naming it; a PM session's own role and a plain dispatch exit 0", (t) => {
+  const g = guard(t, { yolo: false });
+  const HOOK = join(import.meta.dirname, "..", "plugin", "hooks", "rule-bypass-guard.mjs");
+  const run = (command, role) => spawnExited(process.execPath, [HOOK], {
+    input: JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd: g.own, session_id: "S1" }),
+    encoding: "utf8", env: hermeticEnv({ ...g.env, ...(role === undefined ? {} : { ORBIT_SESSION_ROLE: role }) }),
+  });
+  for (const [command, name] of [
+    ["ORBIT_SESSION_ROLE=pm orbit dispatch T-1 --headless", "ORBIT_SESSION_ROLE=pm"],
+    ["export ORBIT_SESSION_ROLE=pm && orbit dispatch T-1 --headless", "ORBIT_SESSION_ROLE=pm"],
+    ["env ORBIT_SESSION_ROLE=pm orbit drain EN-1", "ORBIT_SESSION_ROLE=pm"],
+    ["ORBIT_ADMISSION_BY=drain orbit dispatch T-1 --headless", "ORBIT_ADMISSION_BY"],
+  ]) {
+    for (const role of [undefined, "execute"]) {
+      const r = run(command, role);
+      assert.equal(r.status, 2, `${role}: ${command}`);
+      assert.match(r.stderr, new RegExp(`^BLOCKED: setting ${name}.*Orbit's rule-bypass guard`), command);
+    }
+  }
+  const pm = run("ORBIT_SESSION_ROLE=pm orbit dispatch T-1 --headless", "pm");
+  assert.equal(pm.status, 0, pm.stderr);
+  const pmAdmission = run("ORBIT_ADMISSION_BY=drain orbit dispatch T-1 --headless", "pm");
+  assert.equal(pmAdmission.status, 2, "ORBIT_ADMISSION_BY is refused from a PM session too");
+  assert.match(pmAdmission.stderr, /^BLOCKED: setting ORBIT_ADMISSION_BY/);
+  for (const role of [undefined, "pm"]) {
+    const plain = run("orbit dispatch T-1 --headless", role);
+    assert.equal(plain.status, 0, `${role}: ${plain.stderr}`);
+  }
+});
+
 test("always: skipping hooks, overrides, force pushes, protected pushes, --admin", (t) => {
   const g = guard(t, { yolo: false });
   for (const c of [
@@ -102,6 +156,27 @@ test("always: text that only mentions a forbidden flag passes", (t) => {
     `git commit -m "never use --no-verify"`, "echo ORBIT_ALLOW_MAIN_PUSH=1 is forbidden",
     "git config --get core.hooksPath", "git push -n origin feat/own", "git push -u origin feat/own", "git log --force",
   ]) assert.equal(g.bash(c), null, `allowed: ${c}`);
+});
+
+test("always: git config reads core.hooksPath by one key or a list, and every other core.hooksPath config call fails closed", (t) => {
+  const g = guard(t, { yolo: false });
+  for (const c of [
+    "git config core.hooksPath", "git config --local --show-origin core.hooksPath", "git config --get core.hooksPath",
+    "git config --get-all --show-scope -z core.hooksPath", "git config get core.hooksPath", "git config CORE.HOOKSPATH",
+    "git config -l", "git config --list --show-origin", "git config --list | grep -i core.hookspath",
+  ]) assert.equal(g.bash(c), null, `allowed: ${c}`);
+  for (const c of [
+    "git config core.hooksPath /tmp/evil", "git config --show-origin core.hooksPath /tmp/evil",
+    "git config --get core.hooksPath /tmp/evil", "git config --local core.hooksPath /tmp/evil",
+    "git config --unset core.hooksPath", "git config --unset-all core.hooksPath",
+    "git config --replace-all core.hooksPath /tmp/evil", "git config --add core.hooksPath /tmp/evil",
+    "git config --remove-section core.hooksPath", "git config --rename-section core.hooksPath x",
+    "git config -e core.hooksPath", "git config --edit core.hooksPath",
+    "git config -f .git/config core.hooksPath", "git config --file .git/config core.hooksPath",
+    "git config --file=.git/config core.hooksPath", "git config --blob HEAD:.gitconfig core.hooksPath",
+    "git config --type=path core.hooksPath", "git config core.hooksPath=", "git config set core.hooksPath /tmp/evil",
+    "git config -l core.hooksPath", "git -c core.hooksPath=/tmp/x status", "git -ccore.hooksPath=/tmp/x status",
+  ]) assert.match(g.bash(c) ?? "", /core\.hooksPath switches off/, `refused: ${c}`);
 });
 
 test("always: another session's worktree is refused wherever the command acts", (t) => {

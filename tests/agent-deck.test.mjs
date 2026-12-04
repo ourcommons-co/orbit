@@ -82,7 +82,8 @@ test('deck identity is project-specific, stable, and independent of mutable titl
 
 test('deck launcher explicitly marks the three persistent views and passes a terminal handoff', () => {
   const source = deckScript(project);
-  assert.match(source, /\{"ops", "claude agents", "wt"\}/);
+  assert.match(source, /\{"ops", "claude", "worktrees"\}/);
+  assert.match(source, /\{"ops", "claude agents", "wt map"\}/);
   assert.match(source, /"AGENT_DECK_ROLE=" & roleName/);
   assert.match(source, /"AGENT_DECK_STATE_FILE=" & stateFile/);
   assert.match(source, /"AGENT_DECK_TOKEN=" & launchToken/);

@@ -19,7 +19,7 @@ const OPS = join(ROOT, 'ops'), NOW = Date.parse('2026-10-30T12:04:00Z');
 const NO_ZSH = spawnSync('zsh', ['--version']).status !== 0;
 const NO_PTY = NO_ZSH || spawnSync('fzf', ['--version']).status !== 0
   || spawnSync('python3', ['-c', 'import pty, termios']).status !== 0;
-const regular = ['__home__\t  ⌂   HOME: project overview', '__backlog__\tBACKLOG', '__mint__\tMINT', '__pull__\tPULL', '__tokens__\tTOKENS'];
+const regular = ['__home__\t  ⌂   HOME: project overview', '__backlog__\tBACKLOG', '__refresh__\tREFRESH', '__pull__\tPULL', '__tokens__\tTOKENS'];
 const first = rows => rowId(rows.find(row => !isSeparator(rowId(row))));
 const q = s => `'${s.replaceAll("'", "'\\''")}'`;
 
@@ -88,7 +88,11 @@ for (const kind of ['empty', 'populated', 'stale', 'unavailable']) test(`HOME pu
         assert.match(out, /reading the local snapshot/);
         for (const label of ['main', 'merge q', 'budgets', 'machine']) assert.match(out, new RegExp(`${label} +reading`));
       }
-      if (kind === 'populated') { assert.match(out, /▶ ✋ MERGE QUEUE · stop · paused/); assert.match(out, /merge q +stop · paused/); }
+      // A narrow pane clips the item's text, never its view hint (BF-MX5UB2ZXDR6G).
+      if (kind === 'populated') {
+        assert.match(out, width >= 60 ? /▶ ✋ MERGE QUEUE · stop · paused/ : /▶ ✋ MERGE QUEUE · stop · … +↓ FOR YOU/);
+        assert.match(out, /merge q +stop · paused/);
+      }
     }
   }
   assert.equal(JSON.stringify(f), before);
@@ -138,13 +142,13 @@ test('HOME preview generation refreshes stale facts even when no menu rows chang
 
 test('HOME preserves capability gates, section jumps and identity-based recovery', t => {
   const { cache, run } = fixture(t);
-  writeFileSync(join(cache, 'unavailable'), '__backlog__\tbacklog\n__mint__\tcommands.mint\n');
+  writeFileSync(join(cache, 'unavailable'), '__backlog__\tbacklog\n__refresh__\tcommands.refresh\n');
   let rows = parseRows(run(['rows', '0', '0', 'on', '0', '', '', '', '', '', cache]));
   assert.equal(first(rows), '__home__');
-  assert.ok(!rows.some(row => ['__backlog__', '__mint__'].includes(rowId(row))));
+  assert.ok(!rows.some(row => ['__backlog__', '__refresh__'].includes(rowId(row))));
   writeFileSync(join(cache, 'show-unavailable'), '');
   rows = parseRows(run(['rows', '0', '0', 'on', '0', '', '', '', '', '', cache]));
-  assert.match(plain(rows.join('\n')), /MINT.*unavailable/);
+  assert.match(plain(rows.join('\n')), /REFRESH.*unavailable/);
   const base = groupRows(regular), a = '__for_you_mq__\tqueue', b = '__for_you_memory__\tmemory';
   const alerts = groupRows(regular, [a, b]);
   for (const [digit, id] of [[1, '__home__'], [2, '__backlog__'], [3, '__pull__'], [4, '__tokens__']]) {
@@ -417,30 +421,54 @@ test('HOME keeps Claude visible after its cached window resets without a fresh p
   const claude = tokens.providers.find(p => p.name === 'claude-plan');
   claude.windows = [{ label: '7d', pct: null, used: null, limit: null, resets_at: NOW - HOUR }];
   const out = home(withHeadroom(loadSnap(), tokens), { height: 80 });
-  assert.match(out, /claude +usage unavailable · waiting for fresh limits/);
+  assert.match(out, /claude +usage unavailable · waiting for the status line/);
   assert.doesNotMatch(out, /claude +7d.*(?:62|0)%/);
   const noWindows = { ...claude, windows: [] };
   tokens.providers = [noWindows];
   assert.match(home(withHeadroom(loadSnap(), tokens), { height: 80 }), /claude +usage unavailable/);
 });
 
-test('HOME distinguishes measured usage without a limit from missing usage', () => {
+// BF-MX3WI4TYVTEF, AC6: a failing account read names its cause where no usable reading is left, never the generic wait.
+test('HOME names a refused account read when no usable reading is left', () => {
   const tokens = tokensSnap();
-  tokens.providers = [{ name: 'claude', status: 'ok', windows: [{ label: '7d', used: 1234, pct: null, limit: null }] }];
-  assert.match(home(withHeadroom(loadSnap(), tokens), { height: 80 }), /claude use +usage recorded · no limit reported · TOKENS/);
+  const claude = tokens.providers.find(p => p.name === 'claude-plan');
+  Object.assign(claude, { windows: [], account_read: { error: 'login refused', attempted_at: NOW - 60_000 } });
+  const codex = tokens.providers.find(p => p.name === 'codex');
+  Object.assign(codex, { status: 'nodata', note: 'no Codex session this week', windows: [], account_read: { error: 'request timed out', attempted_at: NOW - 60_000 } });
+  const out = home(withHeadroom(loadSnap(), tokens), { height: 80 });
+  assert.match(out, /· claude +usage unavailable · account read refused · waiting for the status line/);
+  assert.match(out, /· codex +usage unavailable · account read failing · waiting for a Codex session/);
+  assert.doesNotMatch(out, /waiting for fresh limits/);
+  // A reading beside the failing read is still drawn: TOKENS says the failure, HOME the reading.
+  Object.assign(claude, { windows: [{ label: '7d', pct: 18, resets_at: NOW + 3 * 24 * HOUR }] });
+  assert.match(home(withHeadroom(loadSnap(), tokens), { height: 80 }), /● claude +7d +██░{8} +18%/);
 });
 
-test('HOME keeps provider credit and unknown usage visible without inventing percentage bars', () => {
+test('HOME draws a status-line reading of 0% as an empty bar with its reset, never as unavailable', () => {
   const tokens = tokensSnap();
-  tokens.providers.push(...[
-    ['deepseek', 'USD 9.98 credit remaining'], ['beam', 'no local router usage recorded'],
-    ['jev', '$0.003 settled · $0.003 reserved · 1 usage unknown'],
-  ].map(([name, summary]) => ({ name, status: 'ok', summary, windows: [] })));
+  tokens.providers.find(p => p.name === 'claude-plan').windows = [{ label: '7d', pct: 0, resets_at: NOW + 6 * 24 * HOUR }];
+  const out = home(withHeadroom(loadSnap(), tokens), { height: 80 });
+  assert.match(out, /● claude +7d +░{10} +0% +resets \d+ \w+ · then stops/);
+  assert.doesNotMatch(out, /claude +usage unavailable/);
+});
+
+test('HOME gives the transcript token count a row only when a budget gives it a percentage', () => {
+  const tokens = tokensSnap();
+  const use = { name: 'claude', title: 'Claude Code', status: 'ok', at_limit: { outcome: 'stops', text: 'then stops' }, windows: [{ label: '7d', used: 1234, pct: null, limit: null }] };
+  tokens.providers = [tokens.providers[0], use];
+  assert.doesNotMatch(home(withHeadroom(loadSnap(), tokens), { height: 80 }), /claude use/);
+  use.windows = [{ label: '7d', used: 1234, pct: 12, limit: 10000 }];
+  assert.match(home(withHeadroom(loadSnap(), tokens), { height: 80 }), /agent plans\n +● claude +5h[^\n]*\n[^\n]*7d[^\n]*\n +● claude use +7d +█░{9} +12%/);
+});
+
+test('HOME keeps a command provider with no percentage in its place, in words, without inventing a bar', () => {
+  const tokens = tokensSnap();
+  tokens.providers.push({ name: 'acme-llm', status: 'ok', summary: '$0.003 settled · 1 usage unknown', windows: [] },
+    { name: 'local-gpu', status: 'ok', windows: [{ label: 'day', used: 1234, pct: null, limit: null }] });
   const out = home(withHeadroom(loadSnap(), tokens), { height: 90 });
-  assert.match(out, /deepseek +USD 9.98 credit remaining/);
-  assert.match(out, /beam +no local router usage recorded/);
-  assert.match(out, /jev +\$0.003 settled.*usage unknown/);
-  assert.doesNotMatch(out, /(?:deepseek|beam|jev) +0%/);
+  const other = out.slice(out.indexOf('  other'));
+  assert.match(other, /^  other\n +✗ openrouter +unavailable · printed no JSON\n +· acme-llm +\$0.003 settled · 1 usage unknown\n +· local-gpu +usage recorded · no limit reported · TOKENS/, 'file order');
+  assert.doesNotMatch(out, /(?:acme-llm|local-gpu) +\S* *[█░]/);
 });
 
 test('HOME HEADROOM shows the last hour of CPU and memory, the heavy slot and CPU by owner', () => {
@@ -467,23 +495,73 @@ test('HOME reads the actions allowance as a warning, even when full, and a repos
   assert.match(plain(raw(repo)), /Actions budget spent · repo-a \$50 of \$50 · usage blocked/);
 });
 
-test('HOME LIMITS lists providers tightest first, each with what happens at 100%', () => {
-  const out = home(withHeadroom(), { height: 80 });
-  const limits = out.slice(out.indexOf('LIMITS'));
-  const order = ['codex', 'actions', 'claude', 'gh api', 'openrouter'].map(n => limits.indexOf(`● ${n}`) >= 0 ? limits.indexOf(`● ${n}`) : limits.indexOf(` ${n}`));
-  assert.deepEqual([...order].sort((a, b) => a - b), order, `tightest first: ${limits}`);
-  assert.match(limits, /● codex +5h +█{7}░{3} +73% · resets \d\d:\d\d +then credits · 412 left/);
-  assert.match(limits, /● claude +7d +█{6}░{4} +62% · resets \w+ +then stops\n +5h +█{3}░{7} +31%/);
-  assert.match(limits, /● actions +mo +█{7}░{3} +71% · \$71 of \$100\n +acme · macOS \$46\.50 · Linux \$24 · resets 1 Dec/);
-  const spent = home(withHeadroom(loadSnap(), tokensSnap({ actionsPct: 1003, blocked: true, spend: '$1003 of $100' })), { height: 80 });
-  assert.match(spent, /● actions +mo +█{10} +1003% · \$1003 of \$100 +usage blocked/);
-  assert.match(limits, /● gh api +core 4% · graphql 11% +resets hourly/);
-  assert.match(limits, /✗ openrouter +unavailable · printed no JSON/);
+// BF-MX3WI4TYVTEF, AC5: fixed groups in a fixed order, shared columns, the detail last and cut first.
+const grouped = () => {
+  const t = tokensSnap();
+  t.providers.splice(2, 0, { name: 'antigravity', title: 'Antigravity', status: 'ok', at_limit: { outcome: 'falls-back', text: 'then other models' },
+    windows: [{ label: '5h', pct: 5, resets_at: NOW + 2 * HOUR }, { label: '7d', pct: 33, resets_at: NOW + 4 * 24 * HOUR }] },
+  { name: 'router', title: 'Router paid budget', status: 'ok', at_limit: { outcome: 'falls-back', text: 'then subscriptions' },
+    windows: [{ label: 'day', pct: 80, spend: '$19.96 of $25', warn_only: true }, { label: 'total', pct: 27, spend: '$19.96 of $75' }] });
+  return t;
+};
+const limitsOf = out => out.slice(out.indexOf('LIMITS'));
+
+test('HOME LIMITS groups the limits in a fixed order, each a line in shared columns', () => {
+  const limits = limitsOf(home(withHeadroom(loadSnap(), grouped()), { height: 80 }));
+  assert.match(limits, /^LIMITS *\n/, 'no tightest-first text');
+  assert.doesNotMatch(limits, /tightest/);
+  const order = ['\n  agent plans\n', '● claude ', '● codex ', '● antigravity ', '\n  paid\n', '● router ', '\n  ci\n', '● actions ', '● gh api ', '\n  other\n', '✗ openrouter '].map(t => limits.indexOf(t));
+  assert.ok(order.every(i => i >= 0), limits);
+  assert.deepEqual([...order].sort((a, b) => a - b), order, `fixed order, not tightest first: ${limits}`);
+  // Glyph, name 12 wide, label, ten cells, percentage, then spend · reset · what happens at 100%; further windows continue.
+  assert.match(limits, /\n  ● claude {7}5h {4}█{3}░{7}  31%  resets \d\d:\d\d · then stops\n {17}7d {4}█{6}░{4}  62%  resets \w+\n/);
+  assert.match(limits, /\n  ● codex {8}5h {4}█{7}░{3}  73%  resets \d\d:\d\d · then credits · 412 left\n/);
+  assert.match(limits, /\n  ● antigravity  5h {4}█░{9}   5%  resets \d\d:\d\d · then other models\n {17}7d {4}█{3}░{7}  33%  resets \w+\n/);
+  assert.match(limits, /\n  ● router {7}day {3}█{8}░{2}  80%  \$19\.96 of \$25 · then subscriptions\n {17}total █{3}░{7}  27%  \$19\.96 of \$75\n/);
+  // Actions: mo, its spend and reset; its owner and runner split stay in TOKENS.
+  assert.match(limits, /\n  ● actions {6}mo {4}█{7}░{3}  71%  \$71 of \$100 · resets 1 Dec\n/);
+  assert.doesNotMatch(limits, /acme|macOS|Linux/);
+  // gh api: one hourly bar, the fuller of core and graphql.
+  assert.match(limits, /\n  ● gh api {7}hr {4}█░{9}  11%  resets hourly\n/);
+  assert.doesNotMatch(limits, /core \d+%|graphql \d+%/);
+  const spent = limitsOf(home(withHeadroom(loadSnap(), tokensSnap({ actionsPct: 1003, blocked: true, spend: '$1003 of $100' })), { height: 80 }));
+  assert.match(spent, /● actions {6}mo {4}█{10} 1003%  \$1003 of \$100 · resets 1 Dec · usage blocked/);
+  // An allowance with a percentage is its own CI line.
+  const allowance = tokensSnap();
+  allowance.providers.find(p => p.name === 'github').windows.push({ label: 'allowance', pct: 40, used: 120, limit: 300, warn_only: true, spend: '$120 of $300', resets_at: Date.UTC(2026, 11, 1) });
+  assert.match(limitsOf(home(withHeadroom(loadSnap(), allowance), { height: 80 })), /\n  ● allowance {4}mo {4}█{4}░{6}  40%  \$120 of \$300 · resets 1 Dec\n/);
+});
+
+test('HOME LIMITS prints no sub-heading for a group with no row, and an unavailable provider keeps its place in words', () => {
+  const t = grouped();
+  t.providers = t.providers.filter(p => p.name !== 'router' && p.name !== 'openrouter');
+  t.providers.find(p => p.name === 'antigravity').status = 'unavailable';
+  Object.assign(t.providers.find(p => p.name === 'antigravity'), { note: 'agy not found', windows: [] });
+  const limits = limitsOf(home(withHeadroom(loadSnap(), t), { height: 80 }));
+  assert.doesNotMatch(limits, /\n  paid\n|\n  other\n/);
+  assert.match(limits, /● codex[^\n]*\n  ✗ antigravity  unavailable · agy not found\n  ci\n/);
+});
+
+test('HOME LIMITS at 60 columns cuts the detail from the right and never the bar or the percentage', () => {
+  const out = home(withHeadroom(loadSnap(), grouped()), { width: 60, height: 80 });
+  const limits = limitsOf(out).split('\n');
+  for (const line of out.split('\n')) assert.ok(textCols(line) <= 60, line);
+  assert.ok(limits.some(l => /^  ● antigravity  5h {4}█░{9}   5%  resets \d\d:\d\d · then…$/.test(l)), limits.join('\n'));
+  assert.ok(limits.some(l => /^  ● router {7}day {3}█{8}░{2}  80%  \$19\.96 of \$25 · th.*…$/.test(l)), limits.join('\n'));
+  for (const l of limits.filter(l => /[█░]/.test(l))) assert.match(l, /[█░]{10} +\d+%/, l);
 });
 
 test('HOME moves limits and machine pressure into NEEDS YOU, Actions once, urgent only when work would stop', () => {
   let out = home(withHeadroom(loadSnap({ verdict: { level: 'warn', resource: 'memory' } }), tokensSnap({ codex: 96, blocked: true, actionsPct: 1003, spend: '$1003 of $100' })), { height: 80 });
   assert.match(out, /⚠ codex 5h at 96% · resets \d\d:\d\d, then credits +TOKENS/);
+  // An Antigravity window at the threshold falls back to the other models: a warning, never urgent.
+  const quota = tokensSnap();
+  quota.providers.push({ name: 'antigravity', title: 'Antigravity', status: 'ok', at_limit: { outcome: 'falls-back', text: 'then other models' },
+    windows: [{ label: '5h', pct: 12, resets_at: NOW + HOUR }, { label: '7d', pct: 97, resets_at: NOW + 2 * 24 * HOUR }] });
+  const needs = home(withHeadroom(loadSnap(), quota), { height: 80 });
+  assert.match(needs, /⚠ antigravity 7d at 97% · resets \w+, then other models +TOKENS/);
+  assert.doesNotMatch(needs, /▶ ⚠ antigravity/, 'not urgent');
+  assert.doesNotMatch(needs, /antigravity 5h at/);
   assert.equal((out.match(/Actions/g) ?? []).length, 1, 'a spent budget is one item, not a window and a bill');
   assert.match(out, /⚠ Actions budget spent · \$1003 of \$100 · usage blocked +TOKENS/);
   assert.match(out, /⚠ memory high · hold heavy dispatches +LOAD/);
@@ -519,6 +597,8 @@ test('HOME headroom shrinks to one line each, tightest first, and goes before SY
   const short = home(f, { width: 70, height: 20 });
   assert.match(short, /HEADROOM +cpu 61% · mem normal · ⠿ slot/);
   assert.match(short, /LIMITS +codex 96% · actions 71% · claude 62% · gh api 11%/);
+  const quota = withHeadroom(loadSnap(), grouped());
+  assert.match(home(quota, { width: 100, height: 20 }), /LIMITS +router 80% · codex 73% · actions 71% · claude 62% · antigravity 33% · gh api 11%/, 'tightest first, antigravity whole');
   for (const height of [14, 10]) {
     const out = home(f, { width: 70, height });
     assert.ok(out.trimEnd().split('\n').length <= height);
@@ -700,5 +780,51 @@ test('HOME surfaces maintain, health, conditional lander/router, freezes, and he
   for (const width of [40, 60, 100]) {
     const out = home(f, { width, height: 60 });
     for (const line of out.trimEnd().split('\n')) assert.ok(textCols(line) <= width, line);
+  }
+});
+
+// ── BF-MX5UB2ZXDR6G: HOME's shrink order, compact HEADROOM and LIMITS, NEEDS YOU's view hint ──
+
+const fullHeadroom = out => /HEADROOM +machine · last 60 min/.test(out);
+const fullSystems = out => /^ {2}[●○✗⠿·] (keep awake|merge q) /m.test(out);
+const groupedLimits = out => /\n  agent plans\n/.test(out);
+test('R2: HOME compacts SYSTEMS before HEADROOM, and keeps the grouped LIMITS bars while HEADROOM is one line', () => {
+  const f = withHeadroom(loadSnap(), grouped());
+  let intermediate = null;
+  for (let height = 12; height <= 70; height++) {
+    const out = home(f, { width: 100, height });
+    if (fullSystems(out)) assert.ok(fullHeadroom(out), `height ${height}: SYSTEMS full while HEADROOM shrank\n${out}`);
+    if (!fullHeadroom(out) && groupedLimits(out) && /^ {2}HEADROOM +cpu 61%/m.test(out)) intermediate ??= height;
+  }
+  assert.ok(intermediate, 'some height shows a one-line HEADROOM above the grouped LIMITS bars');
+  const out = home(f, { width: 100, height: intermediate });
+  assert.match(out, /^SYSTEMS +[●○✗⠿·] \d/m, 'SYSTEMS is already its one-line tally');
+  assert.match(out, /\n  paid\n  ● router +day/, 'the grouped bars stay whole');
+});
+
+test('R2: compact HEADROOM and LIMITS sit in a left label column, with no chasm on a wide pane', () => {
+  const f = withHeadroom(loadSnap(), tokensSnap({ codex: 96 }));
+  const out = home(f, { width: 160, height: 20 });
+  const headroom = out.split('\n').find(l => /HEADROOM +cpu/.test(l)), limits = out.split('\n').find(l => /LIMITS +codex/.test(l));
+  assert.equal(headroom, '  HEADROOM   cpu 61% · mem normal · ⠿ slot');
+  assert.equal(limits, '  LIMITS     codex 96% · actions 71% · claude 62% · gh api 11%');
+});
+
+test('R3: an overlong NEEDS YOU item clips its text with … and keeps its view hint', () => {
+  const f = base();
+  f.data.stranded = '0';
+  f.data.worktreeDecisions = '3';
+  const long = 'a'.repeat(200);
+  f.snapshot.items.push({ id: 'mq', kind: 'merge-queue', level: 'blocked', summary: long, title: long });
+  for (const width of [60, 100]) {
+    const out = home(f, { width, height: 40 });
+    const lines = out.split('\n').filter(l => /aaaa/.test(l));
+    assert.ok(lines.length, out);
+    for (const line of lines) {
+      assert.match(line, /a…\s+↓ FOR YOU\s*$/, `width ${width}: ${line}`);
+      assert.ok(textCols(line) <= width, line);
+    }
+    const decisions = out.split('\n').find(l => /worktrees need a decision/.test(l));
+    assert.match(decisions, /WORKTREES$/, 'a line that fits keeps its text whole');
   }
 });

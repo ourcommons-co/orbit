@@ -3,7 +3,7 @@
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ansiPattern, notifySequence, palette, paint, pathLink, reset, taskLink } from './style.mjs';
+import { ansiPattern, ansiPrefix, linkClose, linkPattern, notifySequence, palette, paint, pathLink, reset, taskLink } from './style.mjs';
 import { cpCols } from './markdown_view.mjs';
 import { fitRow } from './menu_sections.mjs';
 import { status as keepAwakeStatus } from './keep_awake.mjs';
@@ -33,7 +33,7 @@ export function freshness(source, now) {
   return { capturedAt: Number.isFinite(capturedAt) ? capturedAt : null, available: !reason, ...(reason ? { reason } : {}) };
 }
 
-/** DRAIN's row (drain_view.mjs, "<level><TAB><label>") as a FOR YOU item: a drain ended not complete, stalled or unreadable. */
+/** DRAIN's row (drain_view.mjs, "<level><TAB><label>") as a FOR YOU item: a worker question, missing report, stalled loop or unreadable record. */
 export function drainItem(row) {
   const [level, label] = String(row ?? '').split('\t').map(flat);
   return level === 'needs' && label ? { id: '__for_you_drain__', kind: 'drain', label } : null;
@@ -182,7 +182,10 @@ export function publish(cache, snapshot, options = {}) {
   for (const [key, source] of [['__backlog__', 'agents'], ['__worktrees__', 'agents']]) {
     const file = `unavailable.${key}`;
     files.push(file);
-    writeFileSync(join(dir, file), snapshot.freshness[source]?.available ? ''
+    // `missing` is a cold cache before the first local collection ends: nothing has failed, so the pane keeps its
+    // loading spinner (ops_view.sh). A failed or expired source is the error.
+    const fresh = snapshot.freshness[source];
+    writeFileSync(join(dir, file), fresh?.available || fresh?.reason === 'missing' ? ''
       : 'Local snapshot unavailable; waiting for a local refresh.\n');
   }
   const next = `${dir}.link`;
@@ -236,21 +239,40 @@ const cells = text => {
   if (/\p{Emoji_Presentation}|\uFE0F|\u20E3/u.test(text)) return 2;
   return [...visible].reduce((n, ch) => n + cpCols(ch.codePointAt(0)), 0);
 };
-function fitPreviewLine(line, width) {
-  // Retain only SGR styling; cache text must not move the cursor or emit OSC controls.
-  let safe = String(line).replace(/\x1b\][\s\S]*?(?:\x07|\x1b\\)/g, '')
+// Keep only the field the renderer itself linked. Text on either side still passes through
+// the control filter, even if a task title contains an entire OSC 8 sequence of its own.
+function previewLink(line, field) {
+  if (!field.endsWith(linkClose)) return line;
+  const start = line.indexOf(field);
+  if (start < 0) return line;
+  const [open] = field.match(linkPattern);
+  return { before: line.slice(0, start), open, label: field.slice(open.length, -linkClose.length), after: line.slice(start + field.length) };
+}
+
+function previewTokens(line) {
+  let safe = line.replace(/\x1b\][\s\S]*?(?:\x07|\x1b\\)/g, '')
     .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, code => /^\x1b\[[0-9;]*m$/.test(code) ? code : '')
     .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, ch => ch === '\x1b' ? ch : '').replace(/\t/g, ' ');
   if (!reset) safe = safe.replace(ansiPattern, '');
-  const tokens = (safe.match(/\x1b\[[0-9;]*m|[^\x1b]+/g) ?? []).flatMap(part => part.startsWith('\x1b')
+  return (safe.match(/\x1b\[[0-9;]*m|[^\x1b]+/g) ?? []).flatMap(part => part.startsWith('\x1b')
     ? [{ text: part, width: 0 }] : [...segments.segment(part)].map(s => ({ text: s.segment, width: cells(s.segment) })));
+}
+
+function fitPreviewLine(line, width) {
+  const tokens = typeof line === 'string' ? previewTokens(line) : [
+    ...previewTokens(line.before),
+    { text: line.open, width: 0, link: true }, ...previewTokens(line.label), { text: linkClose, width: 0, link: false },
+    ...previewTokens(line.after),
+  ];
   const clipped = tokens.reduce((n, t) => n + t.width, 0) > width;
-  let out = '', used = 0;
+  let out = '', used = 0, linkOpen = false;
   for (const token of tokens) {
     if (used + token.width > width - (clipped ? 1 : 0)) break;
     out += token.text; used += token.width;
+    if (token.link !== undefined) linkOpen = token.link;
   }
-  return out + (clipped ? '…' : '') + (out.includes('\x1b') ? reset : '');
+  if (linkOpen) out += linkClose;
+  return out + (clipped ? '…' : '') + (out.includes(ansiPrefix) ? reset : '');
 }
 
 function agentDetail(snapshot, item, data, now) {
@@ -272,8 +294,10 @@ function agentDetail(snapshot, item, data, now) {
     // Fit exactly once here: BACKLOG's code-point wrapping could otherwise split a ZWJ cluster.
     // Summary/relation sections aren't part of this compact detail, so don't lay out the summary.
     const task = previewText({ ...row, summary: '' }, ledger, Infinity, live).trimEnd().split('\n');
-    lines.push(...task.slice(0, task.indexOf('')));
-    lines.push(`worktree  ${item.worktree ? pathLink(item.worktree, { text: flat(item.worktree) }) : 'unavailable'}`, '');
+    const head = task.slice(0, task.indexOf(''));
+    head[0] = previewLink(head[0], taskLink(flat(row.id), { main: process.env.ORBIT_MAIN }));
+    const worktree = item.worktree ? pathLink(item.worktree, { text: flat(item.worktree) }) : 'unavailable';
+    lines.push(...head, previewLink(`worktree  ${worktree}`, worktree), '');
     if (hasDetail(row)) {
       const start = task.findIndex(line => line.replace(ansiPattern, '').startsWith('Acceptance '));
       const end = task.findIndex((line, index) => index > start && line === '');
@@ -327,6 +351,22 @@ const textWidth = text => [...segments.segment(String(text).replace(ansiPattern,
 const spread = (left, right, width) => {
   const gap = right && textWidth(right) ? width - textWidth(left) - textWidth(right) : -1;
   return gap >= 2 ? `${left}${' '.repeat(gap)}${right}` : left;
+};
+/** Plain text cut to at most `max` cells, its last cell `…` when anything was cut. */
+const clipText = (text, max) => {
+  if (textWidth(text) <= max) return text;
+  let out = '', used = 0;
+  for (const { segment } of segments.segment(text)) {
+    const w = cells(segment);
+    if (used + w > max - 1) break;
+    out += segment; used += w;
+  }
+  return `${out}…`;
+};
+/** An item's text, clipped so that `lead` + text + two cells + `right` fit `width`; whole when the hint cannot fit. */
+const fitBeside = (lead, text, right, width) => {
+  const room = width - textWidth(lead) - textWidth(right) - 2;
+  return room >= 1 ? clipText(text, room) : text;
 };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const heading = (title, right, width) => spread(paint(`1;${rgb('info')}`, title), right ? tint('dim', right) : '', width);
@@ -476,12 +516,15 @@ function needsBlock(snapshot, data, now, width) {
     return { full: lines };
   }
   const [top, ...rest] = items;
+  // An overlong item loses the end of its text, not its view hint: the hint says where to act on it.
   // Input keeps red foreground; other urgent conditions retain reverse video in their own role.
-  const topText = `▶ ${top.glyph} ${top.text}`;
+  const topWidth = top.urgent ? Math.max(0, width - 2) : width;
+  const topBody = `${top.glyph} ${fitBeside(`▶ ${top.glyph} `, top.text, top.view, topWidth)}`;
   const topLine = top.urgent
-    ? paint(`1;${top.role === 'input' ? '' : '7;'}${rgb(top.role)}`, ` ${spread(topText, top.view, Math.max(0, width - 2))} `)
-    : spread(`${tint('accent', '▶')} ${tint(top.role, `${top.glyph} ${top.text}`)}`, tint('dim', top.view), width);
-  const others = rest.map(i => spread(`  ${tint(i.role, i.glyph)} ${tint(i.role, i.text)}`, tint('dim', i.view), width));
+    ? paint(`1;${top.role === 'input' ? '' : '7;'}${rgb(top.role)}`, ` ${spread(`▶ ${topBody}`, top.view, topWidth)} `)
+    : spread(`${tint('accent', '▶')} ${tint(top.role, topBody)}`, tint('dim', top.view), width);
+  const others = rest.map(i => spread(`  ${tint(i.role, i.glyph)} ${tint(i.role, fitBeside(`  ${i.glyph} `, i.text, i.view, width))}`,
+    tint('dim', i.view), width));
   return { full: [head, topLine, ...others], compact: [head, topLine, ...(rest.length ? [tint('dim', `  +${rest.length} more`)] : [])] };
 }
 
@@ -583,17 +626,19 @@ function agentsBlock(snapshot, data, now, width) {
     const look = SESSION[g.state], who = Object.entries(g.tools).map(([tool, n]) => `${n} ${tool}`).join(' ');
     const name = textWidth(g.name) > nameW ? `${[...g.name].slice(0, nameW - 1).join('')}…` : g.name.padEnd(nameW);
     const word = `${who} · ${look.word}`;
-    const task = g.task.id ? `${tint(stale ? 'dim' : 'accent', taskLink(flat(g.task.id), { main: process.env.ORBIT_MAIN ?? null }))}${g.task.text ? tint('dim', ` · ${g.task.text}`) : ''}`
+    const id = taskLink(flat(g.task.id), { main: process.env.ORBIT_MAIN });
+    const task = g.task.id ? `${tint(stale ? 'dim' : 'accent', id)}${g.task.text ? tint('dim', ` · ${g.task.text}`) : ''}`
       : tint('dim', g.task.text);
-    return `  ${tint(look.role, look.glyph)} ${tint(stale ? 'dim' : 'info', name)}  ${tint(stale ? 'dim' : g.state === 'waiting' ? 'input' : 'secondary', word.padEnd(22))}  ${task}`;
+    return previewLink(`  ${tint(look.role, look.glyph)} ${tint(stale ? 'dim' : 'info', name)}  ${tint(stale ? 'dim' : g.state === 'waiting' ? 'input' : 'secondary', word.padEnd(22))}  ${task}`, id);
   });
   for (const r of headless) {
     const rawName = basename(flat(r.worktree || r.id || 'headless'));
     const name = textWidth(rawName) > nameW ? `${[...rawName].slice(0, nameW - 1).join('')}…` : rawName.padEnd(nameW);
     const word = `${flat(r.provider || 'headless')} · headless`;
     const row = r.task ? ledgerRows?.find(x => x?.id === r.task) : null;
-    const task = r.task ? `${tint(stale ? 'dim' : 'accent', taskLink(flat(r.task), { main: process.env.ORBIT_MAIN ?? null }))}${row?.title ? tint('dim', ` · ${flat(row.title)}`) : ''}` : tint('dim', 'no task linked');
-    lines.push(`  ${tint('spinner', '⠿')} ${tint(stale ? 'dim' : 'info', name)}  ${tint(stale ? 'dim' : 'secondary', word.padEnd(22))}  ${task}`);
+    const id = taskLink(flat(r.task), { main: process.env.ORBIT_MAIN });
+    const task = r.task ? `${tint(stale ? 'dim' : 'accent', id)}${row?.title ? tint('dim', ` · ${flat(row.title)}`) : ''}` : tint('dim', 'no task linked');
+    lines.push(previewLink(`  ${tint('spinner', '⠿')} ${tint(stale ? 'dim' : 'info', name)}  ${tint(stale ? 'dim' : 'secondary', word.padEnd(22))}  ${task}`, id));
   }
   return { full: [head, ...(lines.length ? lines : [`  ${tint('dim', '· no sessions running')}`])], compact: [head] };
 }
@@ -693,7 +738,7 @@ function resetText(at, now) {
   if (at - now < 6 * 86400000) return `resets ${d.toLocaleDateString('en-AU', { weekday: 'short' })}`;
   return `resets ${d.getDate()} ${d.toLocaleDateString('en-AU', { month: 'short' })}`;
 }
-const providerName = p => ({ 'claude-plan': 'claude', claude: 'claude use', github: 'github' })[p.name] ?? flat(p.name).slice(0, 10);
+const providerName = p => ({ 'claude-plan': 'claude', claude: 'claude use', github: 'github' })[p.name] ?? flat(p.name).slice(0, 12);
 const levelOf = (pct, snap) => !Number.isFinite(pct) ? 'none' : pct >= (snap.stop ?? 95) ? 'stop' : pct >= (snap.warn ?? 80) ? 'warn' : 'ok';
 const levelRole = { stop: 'fail', warn: 'warn', ok: 'ok', none: 'dim' };
 // As TOKENS judges: credits keep work running past a full window, and nothing stops when the Actions allowance fills,
@@ -715,7 +760,9 @@ function headroomNeeds(data, now) {
       const level = windowLevel(w, p, tokens);
       if (level === 'ok' || level === 'none' || w.owner) continue;   // Actions minutes are handled below, once
       const outcome = p.at_limit?.outcome;
-      const then = outcome === 'credits' ? ', then credits' : outcome === 'stops' ? ', then stops' : outcome === 'falls-back' ? ', then subscriptions' : '';
+      // What falls back names where to: the Router's subscriptions, or Antigravity's other models.
+      const then = outcome === 'credits' ? ', then credits' : outcome === 'stops' ? ', then stops'
+        : outcome === 'falls-back' ? `, ${flat(p.at_limit?.text) || 'then subscriptions'}` : '';
       const reset = resetText(w.resets_at, now);
       items.push({ urgent: level === 'stop' && outcome === 'stops', glyph: '⚠', role: levelRole[level],
         text: `${providerName(p)} ${flat(w.label)} at ${w.pct}%${reset ? ` · ${reset}` : ''}${then}`, view: 'TOKENS' });
@@ -731,6 +778,72 @@ function headroomNeeds(data, now) {
     urgent: load.verdict.level === 'critical', glyph: '⚠', role: load.verdict.level === 'critical' ? 'fail' : 'warn',
     text: `${flat(load.verdict.resource)} ${load.verdict.level === 'critical' ? 'critical' : 'high'} · hold heavy dispatches`, view: 'LOAD' });
   return items;
+}
+
+// LIMITS in fixed groups (BF-MX3WI4TYVTEF): the agent plans, what costs money, CI, then the machine file's own commands
+// in file order. NEEDS YOU raises a limit at its threshold, so the block need not reorder itself to.
+const LIMIT_GROUPS = [['agent plans', ['claude-plan', 'claude', 'codex', 'antigravity']], ['paid', ['router']], ['ci', ['github']]];
+function limitGroups(providers) {
+  const known = new Set(LIMIT_GROUPS.flatMap(([, names]) => names));
+  return [...LIMIT_GROUPS.map(([title, names]) => [title, names.flatMap(n => providers.filter(p => p?.name === n))]),
+    ['other', providers.filter(p => p && !known.has(p.name))]];
+}
+// The shared columns: glyph, name 12 wide, window label, a ten-cell bar, the percentage, then the detail. A line wider
+// than the pane is cut from the right by the preview's fitter, so the bar and the percentage are never what goes.
+const LIMIT_NAME = 12, LIMIT_LABEL = 5;
+const limitHead = (role, name) => role ? `  ${tint(role, '●')} ${tint('info', flat(name).padEnd(LIMIT_NAME))} ` : ' '.repeat(5 + LIMIT_NAME);
+const limitBar = (label, pct, role) => `${flat(label).padEnd(LIMIT_LABEL)} ${bar(pct, role)} ${tint(role, `${pct}%`.padStart(4))}`;
+const limitWords = (state, name, text) => `  ${mark(state)} ${tint('info', flat(name).padEnd(LIMIT_NAME))} ${tint('dim', text)}`;
+const joinDetail = parts => parts.map(flat).filter(Boolean).join(' · ');
+/** A failing account read, in the words a row can carry; TOKENS says what failed and when. */
+const readCause = (r, p) => !r?.error ? '' : p.name === 'antigravity' ? 'quota read failing' : r.error === 'login refused' ? 'account read refused'
+  : r.error === 'login expired' ? 'account login expired' : 'account read failing';
+const waitingFor = p => p.name === 'codex' ? 'waiting for a Codex session' : p.name === 'claude-plan' ? 'waiting for the status line' : 'waiting for fresh limits';
+
+/** One provider's LIMITS lines, in its group: a line per window with a percentage, its further windows continuing it. */
+function limitRows(p, tokens, now) {
+  const name = providerName(p);
+  if (p.name === 'github') return githubLimitRows(p, tokens, now);
+  const windows = array(p.windows).filter(w => Number.isFinite(w.pct));
+  // The transcripts' token count is a limit only where a budget gives it a percentage.
+  if (p.name === 'claude' && !windows.length) return [];
+  if (!windows.length) {
+    if (p.account_read) return [limitWords('off', name, `usage unavailable · ${readCause(p.account_read, p)} · ${waitingFor(p)}`)];
+    if (p.status !== 'ok') return [limitWords(p.status === 'nodata' ? 'off' : 'failed', name, `${p.status === 'nodata' ? 'no data' : 'unavailable'}${p.note ? ` · ${flat(p.note)}` : ''}`)];
+    if (p.summary) return [limitWords('off', name, flat(p.summary))];
+    return [limitWords('off', name, array(p.windows).some(w => Number.isFinite(w.used))
+      ? 'usage recorded · no limit reported · TOKENS' : `usage unavailable · ${waitingFor(p)}`)];
+  }
+  const top = windows.reduce((a, b) => (b.pct > a.pct ? b : a));
+  return windows.map((w, i) => {
+    const role = levelRole[windowLevel(w, p, tokens)];
+    const detail = joinDetail([w.spend, resetText(w.resets_at, now), i ? '' : p.at_limit?.text]);
+    return `${limitHead(i ? null : levelRole[windowLevel(top, p, tokens)], name)}${limitBar(w.label, w.pct, role)}${detail ? `  ${tint('dim', detail)}` : ''}`;
+  });
+}
+
+/** GitHub's three CI limits: Actions spend against its budget, an allowance with a percentage, the hourly API pools. */
+function githubLimitRows(p, tokens, now) {
+  if (p.status !== 'ok') return [limitWords(p.status === 'nodata' ? 'off' : 'failed', 'github', `unavailable${p.note ? ` · ${flat(p.note)}` : ''}`)];
+  const rows = [], windows = array(p.windows);
+  // The Actions budget leads; a repository budget continues it, named in its spend. Owner and runner split stay in TOKENS.
+  windows.filter(w => w.owner).forEach((w, i) => {
+    const repo = w.label === 'repo budget', role = levelRole[w.blocked ? 'stop' : levelOf(w.pct, tokens)];
+    const detail = joinDetail([w.spend, repo ? '' : resetText(w.resets_at, now), w.blocked ? 'usage blocked' : '']);
+    const words = detail ? `  ${tint(w.blocked ? 'fail' : 'dim', detail)}` : '';
+    if (!Number.isFinite(w.pct)) rows.push(i ? `${limitHead(null)}${tint('dim', detail)}` : limitWords(w.blocked ? 'failed' : 'off', 'actions', detail));
+    else rows.push(`${limitHead(i ? null : role, 'actions')}${limitBar(repo ? 'repo' : 'mo', w.pct, role)}${words}`);
+  });
+  for (const w of windows.filter(w => w.label === 'allowance' && Number.isFinite(w.pct))) {
+    const role = levelRole[windowLevel(w, p, tokens)], detail = joinDetail([w.spend, resetText(w.resets_at, now)]);
+    rows.push(`${limitHead(role, 'allowance')}${limitBar('mo', w.pct, role)}${detail ? `  ${tint('dim', detail)}` : ''}`);
+  }
+  const rate = windows.filter(w => RATE_WINDOWS.has(w.label) && Number.isFinite(w.pct));
+  if (rate.length) {
+    const worst = Math.max(...rate.map(w => w.pct)), role = levelRole[levelOf(worst, tokens)];
+    rows.push(`${limitHead(role, 'gh api')}${limitBar('hr', worst, role)}  ${tint('dim', 'resets hourly')}`);
+  }
+  return rows;
 }
 
 function headroomBlock(data, now, width) {
@@ -751,47 +864,15 @@ function headroomBlock(data, now, width) {
     if (load.owners) lines.push(row('off', 'by owner', tint('secondary', `programs ${load.owners.programs_cores} cores · everything else ${load.owners.other_cores}`), 'LOAD'));
   } else lines.push(row(loadState, 'machine', tint(loadState === 'stale' ? 'dim' : 'secondary', loadState === 'stale' ? 'stale · LOAD has not rebuilt for a minute' : 'reading')));
 
-  const limits = [heading('LIMITS', 'tightest first · at 100%', width)];
+  const limits = [heading('LIMITS', '', width)];
   if (tokensState !== 'ok') limits.push(`  ${mark(tokensState)} ${tint('secondary', tokensState === 'stale' ? 'stale · TOKENS has not rebuilt for a minute' : 'reading')}`);
   else {
-    const rows = [];
-    for (const p of array(tokens.providers)) {
-      const name = providerName(p);
-      if (p.status !== 'ok') { rows.push({ pct: -1, lines: [`  ${mark(p.status === 'nodata' ? 'off' : 'failed')} ${tint('info', name.padEnd(10))} ${tint('dim', `${p.status === 'nodata' ? 'no data' : 'unavailable'}${p.note ? ` · ${flat(p.note)}` : ''}`)}`] }); continue; }
-      const windows = array(p.windows).filter(w => !RATE_WINDOWS.has(w.label) && !w.owner && Number.isFinite(w.pct)).sort((a, b) => b.pct - a.pct);
-      // A summary beside bars continues the provider's row; alone it is the row.
-      if (p.summary && !windows.length) rows.push({ pct: -1, lines: [`  ${mark('off')} ${tint('info', name.padEnd(10))} ${tint('secondary', flat(p.summary))}`] });
-      else if (!p.summary && !array(p.windows).some(w => Number.isFinite(w.pct) || w.owner)) {
-        const detail = array(p.windows).some(w => Number.isFinite(w.used))
-          ? 'usage recorded · no limit reported · TOKENS' : 'usage unavailable · waiting for fresh limits';
-        rows.push({ pct: -1, lines: [`  ${mark('off')} ${tint('info', name.padEnd(10))} ${tint('dim', detail)}`] });
-      }
-      windows.forEach((w, i) => {
-        const level = windowLevel(w, p, tokens), reset = resetText(w.resets_at, now);
-        const text = `${flat(w.label).padEnd(3)} ${bar(w.pct, levelRole[level])} ${String(w.pct).padStart(3)}%${w.spend ? tint('dim', ` · ${flat(w.spend)}`) : ''}${reset ? tint('dim', ` · ${reset}`) : ''}`;
-        const line = i ? `${' '.repeat(15)}${text}` : spread(`  ${tint(levelRole[level], '●')} ${tint('info', name.padEnd(10))} ${text}`, tint('dim', flat(p.at_limit?.text ?? '')), width);
-        if (!i) rows.push({ pct: w.pct, lines: [line] }); else rows.at(-1).lines.push(line);
-      });
-      if (p.summary && windows.length) rows.at(-1).lines.push(`${' '.repeat(15)}${tint('dim', flat(p.summary))}`);
-      for (const w of array(p.windows).filter(w => w.owner)) {
-        const level = w.blocked ? 'stop' : levelOf(w.pct, tokens), reset = resetText(w.resets_at, now);
-        const used = flat(w.spend);
-        const left = Number.isFinite(w.pct) ? `mo  ${bar(w.pct, levelRole[level])} ${String(w.pct).padStart(3)}%${tint('dim', ` · ${used}`)}` : used;
-        const right = w.blocked ? tint('fail', 'usage blocked') : '';
-        const skus = Object.entries(w.skus ?? {}).filter(([, v]) => Number.isFinite(v) && v > 0).sort((a, b) => b[1] - a[1]);
-        rows.push({ pct: Number.isFinite(w.pct) ? w.pct : 0, lines: [
-          spread(`  ${tint(levelRole[level], '●')} ${tint('info', 'actions'.padEnd(10))} ${left}`, right, width),
-          `${' '.repeat(15)}${tint('dim', [flat(w.owner), ...skus.map(([k, v]) => `${flat(k)} $${Number.isInteger(v) ? v : v.toFixed(2)}`), reset].filter(Boolean).join(' · '))}`] });
-      }
-      const rate = array(p.windows).filter(w => RATE_WINDOWS.has(w.label) && Number.isFinite(w.pct));
-      if (rate.length) {
-        const worst = Math.max(...rate.map(w => w.pct)), level = levelOf(worst, tokens);
-        rows.push({ pct: worst, lines: [spread(`  ${tint(levelRole[level], '●')} ${tint('info', 'gh api'.padEnd(10))} ${tint('secondary', rate.map(w => `${flat(w.label)} ${w.pct}%`).join(' · '))}`, tint('dim', 'resets hourly'), width)] });
-      }
+    const groups = limitGroups(array(tokens.providers));
+    for (const [title, providers] of groups) {
+      const rows = providers.flatMap(p => limitRows(p, tokens, now));
+      if (rows.length) limits.push(`  ${tint('dim', title)}`, ...rows);
     }
-    rows.sort((a, b) => b.pct - a.pct);
-    limits.push(...rows.flatMap(r => r.lines));
-    if (!rows.length) limits.push(`  ${mark('off')} ${tint('dim', 'no provider reported a limit · TOKENS')}`);
+    if (limits.length === 1) limits.push(`  ${mark('off')} ${tint('dim', 'no provider reported a limit · TOKENS')}`);
   }
   // Compact: one line each.
   const loadLine = loadState === 'ok' ? [Number.isFinite(load.cpu?.busy_pct) ? tint('accent', `cpu ${load.cpu.busy_pct}%`) : '',
@@ -809,11 +890,16 @@ function headroomBlock(data, now, width) {
   }).sort((a, b) => b.pct - a.pct);
   const worst = tokensState === 'ok' ? tallies.map(t => tint(levelRole[t.level], `${t.name} ${t.pct}%`)).join(tint('dim', ' · '))
     : tint('dim', tokensState);
-  return { full: [...lines, '', ...limits],
-    compact: [spread(paint(`1;${rgb('info')}`, 'HEADROOM'), loadLine, width), spread(paint(`1;${rgb('info')}`, 'LIMITS'), worst, width)] };
+  // A compact line reads as a SYSTEMS row: its label in a left column, its figures beside it, never pushed to the far
+  // edge of a wide pane.
+  const compactLine = (label, value) => `  ${paint(`1;${rgb('info')}`, label.padEnd(10))} ${value}`;
+  const headroomLine = compactLine('HEADROOM', loadLine);
+  // limits: HEADROOM shrinks to its line first and the grouped LIMITS bars stay; compact: both one line.
+  return { full: [...lines, '', ...limits], limits: [headroomLine, '', ...limits], compact: [headroomLine, compactLine('LIMITS', worst)] };
 }
 
-/** HOME: header, then the blocks in order; when the pane is short they shrink, then go: agents, backlog, headroom, systems. */
+/** HOME: header, then the blocks in order; when the pane is short they shrink (agents, backlog, systems, headroom), then go:
+ * agents, backlog, headroom, systems. */
 export function renderHome(snapshot, data = {}, { now = snapshot?.capturedAt ?? 0, width = 80, height = 24 } = {}) {
   const date = new Date(now), clock = Number.isFinite(date.getTime())
     ? `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}` : '';
@@ -842,7 +928,9 @@ export function renderHome(snapshot, data = {}, { now = snapshot?.capturedAt ?? 
   const shown = Object.fromEntries(order.map(k => [k, blocks[k].full]));
   let gaps = true;
   const lines = () => order.filter(k => shown[k]?.length).flatMap((k, i) => [...(i && gaps ? [''] : []), ...shown[k]]);
-  const steps = [['agents', 'compact'], ['backlog', 'compact'], ['headroom', 'compact'], ['systems', 'compact'],
+  // SYSTEMS shrinks to its tally before HEADROOM does: its rows are mostly steady facts, while LIMITS' bars say how
+  // close each budget is. HEADROOM then keeps the LIMITS bars under a one-line HEADROOM before both go to a line.
+  const steps = [['agents', 'compact'], ['backlog', 'compact'], ['systems', 'compact'], ['headroom', 'limits'], ['headroom', 'compact'],
     ['agents', null], ['backlog', null], ['headroom', null], ['systems', null], ['needs', 'compact'], ['header', 'compact'], ['gaps', null]];
   for (const [key, form] of steps) {
     if (lines().length <= height) break;
@@ -861,7 +949,7 @@ export function renderPreview(snapshot, id, data = {}, { now = snapshot?.capture
   const item = id === '__for_you_lanes__' ? lanesItem(data.lanes, snapshot, now) : cachedItem(snapshot, id, now);
   let detail = { lines: ['Attention snapshot unavailable; waiting for a local refresh.'], action: '' };
   if (item?.kind === 'agent') detail = agentDetail(snapshot, item, data, now);
-  else if (item?.kind === 'lanes') detail = { lines: (item.unavailable ? item.label : lanesText(data.live?.lanes ?? { unavailable: 'local lane snapshot missing' })).split('\n'), action: 'Enter opens BACKLOG · in flight filtered to lane: · ctrl-o resumes a task' };
+  else if (item?.kind === 'lanes') detail = { lines: (item.unavailable ? item.label : lanesText(data.live?.lanes ?? { unavailable: 'local lane snapshot missing' }, { width })).split('\n'), action: 'Enter opens BACKLOG (In flight, lane: filter) · ctrl-o resumes a task' };
   else if (item?.kind === 'merge-queue') {
     const summary = flat(item.summary);
     const nextStep = item.level === 'stop' ? 'resolve the stop before merging'

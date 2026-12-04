@@ -932,6 +932,26 @@ so the snapshot holds them. These never change, whatever either file says:
 The project's agent brief (`chain.briefs.agent`) is normative; this is its shape. Every step
 that changes run state goes through `orbit chain run` (chain/run.mjs).
 
+After ack, run `orbit chain run unit-shell-start <run> --unit N [task-id ...]` from the main checkout.
+Pass each retained task ID as an argument, including the selection from a pool. The command uses the
+snapshot's workspace and the configured base. Read its output even on exit 0. A stop, wait, directive,
+non-green base, open run PR, existing worktree or task to drop pauses the sequence. Follow the agent brief
+from that point. With a custom backlog, complete the adapter-specific refresh in the new worktree.
+
+For ordinary close-out with a successful final-head `ci-ok`, run the following from the unit worktree.
+Use the effective merge mode from the run's authorisation and the four ignored scratch paths prepared during CI.
+
+```bash
+orbit chain run unit-shell-close "$RUN" --unit "$n" --pr "$PR" --merge-mode "$MERGE_MODE" \
+  --body-draft "$PR_BODY_DRAFT" --body "$PR_BODY" --handover-body "$HANDOVER_BODY" --unit-end-file "$UNIT_END_FILE"
+```
+
+The command fills the marked final-CI paragraph in a distinct output file, edits the PR and logs the supplied
+unit-end JSON with available usage and CI rounds. For a merged coordinator PR it follows the context boundary
+to continue, hand over or stop. For merge mode `none` it leaves the green PR open and records the operator stop.
+After a failure, inspect the log and resume the unfinished steps. Queued, lander and time-cap handovers use
+the separate paths in the brief. Both commands use Bash, jq, git, gh and orbit on PATH.
+
 1. **Acknowledge** (once per agent): read the handover's reading list, then
    `run.mjs ack <run> --goal "..."`, which writes `ack-<n>.json` and logs `agent-start`.
 2. **Gate:** `run.mjs boundary <run> --unit n` says `go` or `stop` (STOP file, wall clock,

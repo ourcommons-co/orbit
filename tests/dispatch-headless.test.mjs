@@ -4,13 +4,14 @@
 // session is launched. The provider stubs print a short event stream and a final message; STUB_WAIT names a file they
 // wait for, so a test can watch a run while it is still going.
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { assistantEntry } from './helpers/mirror-activity.mjs';
 import { decodeActivity } from '../lib/mirror-adapter.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,7 +54,7 @@ const argv = process.argv.slice(2);
 if (argv[0] === '--version') { console.log('fixture'); process.exit(0); }
 const pgid = spawnSync('ps', ['-o', 'pgid=', '-p', String(process.pid)], { encoding: 'utf8' }).stdout.trim(); // probe-allow: the stub logs its own group as a fact, not a probe of another process
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ tool: '${tool}', cwd: process.cwd(), argv, pid: process.pid, ppid: process.ppid, pgid,
-  env: { CODEX_HOME: process.env.CODEX_HOME, ORBIT_HEADLESS: process.env.ORBIT_HEADLESS, ORBIT_STATE_DIR: process.env.ORBIT_STATE_DIR, CI: process.env.CI, CHAIN_RUN_ID: process.env.CHAIN_RUN_ID ?? null, ORBIT_SESSION_ROLE: process.env.ORBIT_SESSION_ROLE ?? null, CLAUDECODE: process.env.CLAUDECODE ?? null } }) + '\\n');
+  env: { CODEX_HOME: process.env.CODEX_HOME, ORBIT_HEADLESS: process.env.ORBIT_HEADLESS, ORBIT_STATE_DIR: process.env.ORBIT_STATE_DIR, CI: process.env.CI, CHAIN_RUN_ID: process.env.CHAIN_RUN_ID ?? null, ORBIT_SESSION_ROLE: process.env.ORBIT_SESSION_ROLE ?? null, ORBIT_ADMISSION_BY: process.env.ORBIT_ADMISSION_BY ?? null, CLAUDECODE: process.env.CLAUDECODE ?? null } }) + '\\n');
 ${tool === 'claude'
     ? "console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's-1' }));"
     : "console.log(JSON.stringify({ type: 'thread.started', thread_id: 't-1' }));"}
@@ -64,6 +65,7 @@ const end = () => {
 ${tool === 'claude'
     ? "  console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'claude finished ' + process.env.STUB_TAG }));"
     : `  const out = argv[argv.indexOf('--output-last-message') + 1];
+  console.log(JSON.stringify({ type: 'item.completed', item: { type: 'command_execution', command: 'cat skills/observed/SKILL.md', exit_code: 0, status: 'completed' } }));
   console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'codex finished ' + process.env.STUB_TAG } }));
   fs.writeFileSync(out, 'codex finished ' + process.env.STUB_TAG + '\\n');`}
   process.exit(Number(process.env.STUB_EXIT || 0));
@@ -73,7 +75,7 @@ if (until) { const t = setInterval(() => { if (fs.existsSync(until)) { clearInte
 
 // newWorktree: the project names a newWorktree command (scripts/new-worktree.sh) that logs each run's arguments and
 // install hint to new-worktree.log, then cuts the worktree with git worktree add.
-function fixture(t, rows = [row(ID, 'TODO')], { newWorktree = false, router = null, morse = null, completionMs = 30_000, autoClean = false } = {}) {
+function fixture(t, rows = [row(ID, 'TODO')], { newWorktree = false, router = null, morse = null, pm = null, completionMs = 30_000, autoClean = false } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'dispatch-headless-')));
   const monitors = [];
   t.after(async () => {
@@ -124,7 +126,7 @@ function fixture(t, rows = [row(ID, 'TODO')], { newWorktree = false, router = nu
   }
   // Cleanup has its own enabled launch/drain tests; these fixtures own only dispatch monitors at teardown.
   const config = adoptFixture(main, { chain: false, extra: { worktrees: { autoClean } }, commands: { newWorktree: newWorktree ? 'scripts/new-worktree.sh' : undefined, mint: undefined, mintBrief: undefined, batchPlanBrief: undefined, refresh: undefined, mergeStatus: undefined } });
-  if (router || morse) writeFileSync(join(main, '.orbit', 'config.json'), `${JSON.stringify({ ...config, ...(router ? { router: { mode: router, workerHome: join(home, 'worker') } } : {}), ...(morse ? { morse } : {}) }, null, 2)}\n`);
+  if (router || morse || pm) writeFileSync(join(main, '.orbit', 'config.json'), `${JSON.stringify({ ...config, ...(router ? { router: { mode: router, workerHome: join(home, 'worker') } } : {}), ...(morse ? { morse } : {}), ...(pm ? { pm } : {}) }, null, 2)}\n`);
   const git = (...a) => {
     const r = spawnExited('git', a, { env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
@@ -277,10 +279,11 @@ test('claude: pulls the main checkout, cuts the task worktree, runs npm ci and s
   assert.equal(call.argv[call.argv.indexOf('--session-id') + 1], session, 'the session id run.json records, for claude --resume');
   assert.notEqual(call.pgid, String(process.pid), 'its own process group, away from the caller');
   assert.equal(call.pgid, String(call.ppid), 'the group the detached monitor leads');
-  assert.deepEqual(call.env, { ORBIT_HEADLESS: '1', ORBIT_STATE_DIR: join(fx.main, '.orbit'), CI: 'true', CHAIN_RUN_ID: null, ORBIT_SESSION_ROLE: null, CLAUDECODE: null }, 'headless, with its run state directory and no caller run, session or role');
+  assert.deepEqual(call.env, { ORBIT_HEADLESS: '1', ORBIT_STATE_DIR: join(fx.main, '.orbit'), CI: 'true', CHAIN_RUN_ID: null, ORBIT_SESSION_ROLE: null, ORBIT_ADMISSION_BY: null, CLAUDECODE: null }, 'headless, with its run state directory and no caller run, session or role');
 
   const brief = call.argv.at(-1);
   assert.equal(readFileSync(join(run, 'brief.md'), 'utf8').trim(), brief.trim(), 'the brief is logged as sent');
+  assert.equal(record.brief_digest, createHash('sha256').update(brief).digest('hex'));
   assert.match(brief, new RegExp(`backlog task ${ID}`));
   assert.match(brief, /launched inside that worktree, so it is already isolated: do not call EnterWorktree/, 'the Claude form says it was launched inside its worktree');
   assert.match(brief, /headless/i);
@@ -355,6 +358,44 @@ test('a named launcher can dispatch from the same process tree', { skip: NO_ZSH 
   assert.equal(fx.runs().length, 1);
 });
 
+// EN-MX4M70W9HFDW: an interactive PM session (ORBIT_SESSION_ROLE=pm) may dispatch where the main checkout's config grants
+// pm.allowDispatch; the launch is admitted as `pm`, and the worker it starts carries neither the role nor the launcher.
+test('a PM session dispatches headless under pm.allowDispatch, admitted as pm, and its worker inherits no PM authority', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t, undefined, { pm: { allowDispatch: true } });
+  const launch = agentShell(fx);
+  const r = launch({ ORBIT_SESSION_ROLE: 'pm' });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, new RegExp(`dispatched ${ID} headless`));
+  const [run] = fx.runs();
+  const record = JSON.parse(readFileSync(join(run, 'run.json'), 'utf8'));
+  assert.equal(record.admission_by, 'pm');
+  fx.waitFor(join(run, 'exit.json'));
+  const [call] = fx.calls('codex');
+  assert.equal(call.env.ORBIT_SESSION_ROLE, null, 'the worker is not a PM session');
+  assert.equal(call.env.ORBIT_ADMISSION_BY, null, 'the worker launches nothing as pm');
+});
+
+test('a PM session is refused like any agent where pm.allowDispatch is false or absent, and nothing is cut', { skip: NO_ZSH }, async (t) => {
+  for (const [name, pm] of [['absent', null], ['false', { allowDispatch: false, allowDrain: true, allowMerge: true }]]) await t.test(name, (t) => {
+    const fx = fixture(t, undefined, { pm });
+    const branches = fx.git('-C', fx.main, 'branch', '--list');
+    const r = agentShell(fx)({ ORBIT_SESSION_ROLE: 'pm' });
+    assert.equal(r.status, 1, r.stderr + r.stdout);
+    assert.equal(r.stderr, `${ID} not dispatched: an agent session cannot launch a headless dispatch: hand the operator the list (orbit backlog ready)\n` +
+      "a PM session may dispatch only where the main checkout's .orbit/config.json sets pm.allowDispatch: true\n");
+    assert.equal(fx.git('-C', fx.main, 'branch', '--list'), branches);
+    assert.deepEqual(fx.runs(), []);
+  });
+});
+
+test('pm.allowDispatch grants nothing to an agent session that is not a PM session', { skip: NO_ZSH }, (t) => {
+  const fx = fixture(t, undefined, { pm: { allowDispatch: true } });
+  const r = agentShell(fx)({ ORBIT_SESSION_ROLE: 'scoping' });
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.equal(r.stderr, `${ID} not dispatched: an agent session cannot launch a headless dispatch: hand the operator the list (orbit backlog ready)\n`);
+  assert.deepEqual(fx.runs(), []);
+});
+
 test('an unreadable launcher process table refuses before pulling', { skip: NO_ZSH }, (t) => {
   const fx = fixture(t);
   advanceOrigin(fx);
@@ -381,6 +422,7 @@ test('codex: starts codex exec --json in the task worktree; the final message co
   assert.doesNotMatch(brief, /EnterWorktree/, 'the launched-inside sentence is the Claude form');
   assert.doesNotMatch(brief, /The operator is at this terminal/);
   assert.match(readFileSync(join(run, 'events.jsonl'), 'utf8'), /thread\.started/);
+  assert.deepEqual(JSON.parse(readFileSync(join(run, 'evidence.json'), 'utf8')).skill_loads, [{ skill: 'observed', count: 1 }]);
   assert.equal(readFileSync(join(run, 'final.md'), 'utf8').trim(), 'codex finished codex-run');
   assert.deepEqual(fx.calls('claude'), []);
   const [s] = fx.status();
@@ -781,104 +823,69 @@ test('bounded Codex headless args enforce offline workspace writes, including ag
   assert.equal(readFileSync(outside, 'utf8'), 'intact');
 });
 
-// `left` names what the activation's settings leave out (fixtureActivation's deepseek and reflection options).
-function deepseekFixture(t, { failure = false, ...left } = {}) {
+// A project under automatic routing with a current activation. `left` names what the activation's settings leave out or
+// still name (fixtureActivation's reflection and legacyDeepseek options).
+function routedFixture(t, left = {}) {
   const f = fixture(t, undefined, { router: 'automatic' });
   const file = join(f.main, '.orbit/config.json'), config = JSON.parse(readFileSync(file));
   config.router.policy = POLICY_VERSION;
   writeFileSync(file, JSON.stringify(config));
   mkdirSync(join(f.main, 'docs/backlog'), { recursive: true });
   const acceptance = row(ID, 'TODO').acceptance_criteria;
-  if (failure) {
-    mkdirSync(join(f.main, 'tests'));
-    writeFileSync(join(f.main, 'tests/failure.test.mjs'), "import assert from 'node:assert/strict'; assert.fail('fixture failure');\n");
-    acceptance[0].check = { command: 'node --test tests/failure.test.mjs', expected_exit: 0 };
-    f.git('-C', f.main, 'add', 'tests/failure.test.mjs');
-    writeFileSync(join(f.base, 'bin/gh'), '#!/bin/sh\necho "no pull requests found" >&2\nexit 1\n');
-  }
   writeFileSync(join(f.main, `docs/backlog/${ID.toLowerCase()}.md`), `---\n${JSON.stringify({ acceptance_criteria: acceptance })}\n---\n`);
   f.git('-C', f.main, 'add', '.orbit/config.json', 'docs/backlog');
   f.git('-C', f.main, 'commit', '-qm', 'enable fixture policy');
   f.git('-C', f.main, 'push', '-q');
   const activation = fixtureActivation(f.main, f.env.HOME, { stubs: false, ...left });
-  f.env.DEEPSEEK_API_KEY = activation.env.DEEPSEEK_API_KEY;
   // An inherited decision for a different provider must never displace the explicit profile.
   Object.assign(f.env, decided(f, 'claude'));
   return { ...f, activation };
 }
 
-for (const profile of ['pro-high', 'flash-low']) test(`DeepSeek ${profile} pins Codex, provider home and model and reserves paid usage`, { skip: NO_ZSH }, t => {
-  const f = deepseekFixture(t), p = profileById(profile);
-  const operator = join(f.env.HOME, '.codex'); mkdirSync(operator);
-  writeFileSync(join(operator, 'config.toml'), '# operator sentinel');
-  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'codex', '--profile', profile]);
-  assert.equal(r.status, 0, r.stderr);
-  const [dir] = f.runs(); f.waitFor(join(dir, 'exit.json'));
-  const run = JSON.parse(readFileSync(join(dir, 'run.json')));
-  assert.deepEqual(run.launched, { harness: 'codex', model: p.model, effort: p.effort, model_provider: 'deepseek' });
-  assert.equal(run.requested.profile, profile);
-  const call = f.calls('codex')[0];
-  assert.equal(call.env.CODEX_HOME, f.activation.homes.deepseek);
-  assert.equal(call.argv[call.argv.indexOf('-m') + 1], p.model);
-  assert.ok(call.argv.includes('model_provider="deepseek"'));
-  assert.ok(call.argv.includes(`model_reasoning_effort="${p.effort}"`));
-  assert.equal(readFileSync(join(operator, 'config.toml'), 'utf8'), '# operator sentinel');
-  assert.equal(f.calls('claude').length, 0);
-  const ledger = JSON.parse(readFileSync(budgetFile(f.env)));
-  assert.equal(ledger.reservations[run.paid_reservation].provider, 'deepseek');
-  assert.equal(ledger.reservations[run.paid_reservation].profile, profile);
-  // No observed billing in this fake: settlement must retain the reservation as unknown, not invent zero.
-  assert.equal(ledger.reservations[run.paid_reservation].state, 'reserved');
-  const launches = readFileSync(join(f.main, '.orbit/router/launches.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-  const launch = launches.find(x => x.site === 'headless');
-  assert.equal(launch.executed.provider, 'deepseek');
-  assert.ok(launch.reasons.includes('profile-pinned'));
-});
-
-for (const [name, change, expected] of [
-  ['missing activation', (f, a) => { a.expires_at = '2000-01-01'; }, /activation missing or expired.*orbit router activate/],
-  ['unqualified build', (f, a) => { a.builds.codex = 'other-build'; }, /build-unqualified.*orbit router requalify/],
-  ['missing key', f => { delete f.env.DEEPSEEK_API_KEY; }, /DEEPSEEK_API_KEY missing.*export DEEPSEEK_API_KEY/],
-  ['missing worker home', (f, a) => { rmSync(a.homes.deepseek, { recursive: true }); }, /worker home missing.*orbit router provider-home/],
-  ['missing allowance', (f, a) => { delete a.bounds.deepseek; }, /paid allowance.*orbit router requalify/],
-  ['paid ceiling', (f, a) => { a.bounds.deepseek.usd = 76; }, /paid ceiling exhausted.*orbit router usage show/],
-  ['expired allowance', (f, a) => { a.bounds.deepseek.expires_at = '2000-01-01'; }, /current provider-enforced paid allowance.*orbit router requalify/],
-  ['withdrawn gate', (f, a) => { a.gates.codex.G2.expires_at = '2000-01-01'; }, /profile refused.*G2.*orbit router requalify/],
-  ['operator home alias', (f, a) => { symlinkSync(a.homes.deepseek, join(f.env.HOME, '.codex')); }, /separate from the operator.*orbit router provider-home/],
-]) test(`DeepSeek refuses ${name} before cutting a worktree, never falling back`, { skip: NO_ZSH }, t => {
-  const f = deepseekFixture(t), file = activationFile(f.main, f.env), activation = JSON.parse(readFileSync(file));
-  change(f, activation); writeFileSync(file, JSON.stringify(activation));
-  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'codex', '--profile', 'pro-high']);
-  assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stderr, expected);
-  assert.equal(existsSync(join(f.main, '.claude/worktrees')), false);
+// BF-MX3WI4TYVTEF: DeepSeek is retired. Its pinned profiles refuse at once, before the main checkout is synced, a
+// worktree is cut, a run is published or anything is reserved, even under an activation written before the retirement
+// that still names their ids, home and bound, and with the operator's DEEPSEEK_API_KEY still set. Nothing falls back.
+const RETIRED = /DeepSeek is retired from Orbit.*remove homes\.deepseek and bounds\.deepseek from the activation settings, unset DEEPSEEK_API_KEY and delete ~\/\.orbit\/router\/workers\/deepseek by hand/;
+function legacyDeepseekFixture(t) {
+  const f = routedFixture(t), file = activationFile(f.main, f.env), activation = JSON.parse(readFileSync(file));
+  activation.profiles.unshift('flash-none', 'flash-low', 'pro-high');
+  activation.homes.deepseek = join(f.env.HOME, 'deepseek');
+  activation.bounds.deepseek = { ...activation.bounds.reflection };
+  mkdirSync(activation.homes.deepseek);
+  writeFileSync(file, JSON.stringify(activation));
+  f.env.DEEPSEEK_API_KEY = 'fixture-only';
+  return f;
+}
+const nothingStarted = f => {
+  assert.equal(existsSync(join(f.main, '.claude/worktrees')), false, 'no worktree is cut');
   assert.equal(f.runs().length, 0);
-  assert.equal(f.calls('codex').length + f.calls('claude').length, 0);
+  assert.equal(f.calls('codex').length + f.calls('claude').length + f.calls('agy').length, 0);
+  assert.equal(existsSync(budgetFile(f.env)), false, 'nothing is reserved');
+};
+
+for (const profile of ['pro-high', 'flash-low', 'flash-none']) test(`a DeepSeek ${profile} dispatch refuses as retired before cutting a worktree`, { skip: NO_ZSH }, t => {
+  const f = legacyDeepseekFixture(t);
+  const head = f.git('-C', f.main, 'rev-parse', 'HEAD');
+  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'codex', '--profile', profile]);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, RETIRED);
+  assert.equal(f.git('-C', f.main, 'rev-parse', 'HEAD'), head);
+  nothingStarted(f);
 });
 
-
-// T-MWX86ROYAX6G: an activation whose settings name no DeepSeek key holds no DeepSeek profile. The pin refuses on that,
-// naming the keys that opt DeepSeek in, never the requalification that would change nothing.
-test('DeepSeek refuses when the activation leaves it out', { skip: NO_ZSH }, t => {
-  const f = deepseekFixture(t, { deepseek: false });
-  f.env.DEEPSEEK_API_KEY = 'fixture-only';   // the operator's key is still there: it opts nothing in
-  assert.deepEqual(JSON.parse(readFileSync(activationFile(f.main, f.env))).left_out, ['deepseek', 'google']);
-  const expected = /DeepSeek is not in the current activation: its settings name no homes\.deepseek or bounds\.deepseek; add them to the settings file, then run orbit router activate --policy orbit-best-guess-v1 --settings <file>/;
-  for (const profile of ['pro-high', 'flash-low']) {
-    const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'codex', '--profile', profile]);
-    assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stderr, expected);
-    assert.doesNotMatch(r.stderr, /requalify/);
-  }
-  assert.equal(existsSync(join(f.main, '.claude/worktrees')), false, 'refused before a worktree is cut');
-  // The launcher rechecks without the shell preflight, and starts nothing either.
+test('the launcher and its readiness check refuse a DeepSeek profile as retired without the shell preflight', t => {
+  const f = legacyDeepseekFixture(t);
   const direct = spawnExited(process.execPath, [join(ROOT, 'ops/dispatch_headless.mjs'), 'launch', '--task', ID,
     '--provider', 'codex', '--profile', 'pro-high', '--dir', f.main],
   { cwd: f.main, env: f.env, input: 'fixture brief', encoding: 'utf8' });
   assert.equal(direct.status, 1);
-  assert.match(direct.stderr, expected);
-  assert.equal(f.runs().length, 0);
-  assert.equal(f.calls('codex').length + f.calls('claude').length, 0);
+  assert.match(direct.stderr, RETIRED);
+  const ready = spawnExited(process.execPath, [join(ROOT, 'ops/dispatch_headless.mjs'), 'profile-ready', '--dir', f.main,
+    '--provider', 'codex', '--profile', 'flash-low', '--json'], { cwd: f.main, env: f.env, encoding: 'utf8' });
+  assert.equal(ready.status, 1);
+  assert.equal(JSON.parse(ready.stdout).ready, false);
+  assert.match(JSON.parse(ready.stdout).reason, RETIRED);
+  nothingStarted(f);
 });
 
 // The monitor must read native inference from its scratch HOME (or explicit store override).
@@ -945,7 +952,7 @@ test('Mirror completion missing records stay unknown', { skip: NO_ZSH }, async t
 // Mirror's one profile is Reflection's, so an activation without Reflection leaves Mirror an unactivated harness: its
 // dispatch runs the fixed configuration and reserves nothing, even when a decision chose beam-low.
 test('Mirror runs its fixed configuration when the activation leaves Reflection out', { skip: NO_ZSH }, async t => {
-  const f = deepseekFixture(t, { reflection: false });
+  const f = routedFixture(t, { reflection: false });
   const env = { ...f.env, REFLECTION_API_KEY: 'fixture-only' };   // Mirror's own setup still needs the operator's key
   delete env.ORBIT_ROUTER_DECISION; delete env.ORBIT_ROUTER_GATES;
   const call = join(f.base, 'mirror-call.json'), decision = join(f.base, 'mirror-decision.json');
@@ -982,7 +989,7 @@ console.log('fixture answer');
 // would lapse after ten minutes with Mirror still working. When the Router chooses Mirror the launch re-keys it to the
 // lasting lock a pinned Mirror dispatch writes.
 test('R1: --provider auto re-keys the launch reservation to a lasting Mirror lock only when the Router chooses Mirror', { skip: NO_ZSH }, async t => {
-  const f = deepseekFixture(t);
+  const f = routedFixture(t);
   const beam = profileConfig(profileById('beam-low')), decision = join(f.base, 'mirror-decision.json');
   writeFileSync(decision, JSON.stringify({ outcome: 'selected', choice: beam, reasons: [] }));
   const env = { ...f.env, REFLECTION_API_KEY: 'fixture-only', ORBIT_ROUTER_DECISION: decision };
@@ -1010,7 +1017,7 @@ console.log('fixture answer');
 
 // The launch that re-keyed the reservation gives the worktree back when it then fails, so the dispatch can be retried at once.
 test('a routed Mirror launch that fails after taking its lock leaves the worktree unlocked', { skip: NO_ZSH }, t => {
-  const f = deepseekFixture(t);
+  const f = routedFixture(t);
   const beam = profileConfig(profileById('beam-low')), decision = join(f.base, 'mirror-decision.json');
   writeFileSync(decision, JSON.stringify({ outcome: 'selected', choice: beam, reasons: [] }));
   writeFileSync(join(f.base, 'bin/mirror'), `#!${process.execPath}\nif (process.argv[2] === '--version') { console.log('mirror 0.1.1'); process.exit(0); }\nprocess.exit(1);\n`, { mode: 0o755 });
@@ -1026,46 +1033,12 @@ test('a routed Mirror launch that fails after taking its lock leaves the worktre
   assert.deepEqual([f.runs().length, f.calls('codex').length], [0, 0]);
 });
 
-test('DeepSeek launch rechecks readiness even without the shell preflight', t => {
-  const f = deepseekFixture(t);
-  const r = spawnExited(process.execPath, [join(ROOT, 'ops/dispatch_headless.mjs'), 'launch', '--task', ID,
-    '--provider', 'codex', '--profile', 'pro-high', '--dir', f.main],
-  { cwd: f.main, env: { ...f.env, DEEPSEEK_API_KEY: '' }, input: 'fixture brief', encoding: 'utf8' });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /DEEPSEEK_API_KEY missing/);
-  assert.equal(f.runs().length, 0);
-  assert.equal(f.calls('codex').length + f.calls('claude').length, 0);
-});
-
-test('a protected DeepSeek dispatch refuses before publishing a run when the worker lacks project trust', t => {
-  const f = deepseekFixture(t);
-  mkdirSync(join(f.main, '.codex'));
-  writeFileSync(join(f.main, '.codex/hooks.json'), '{"hooks":{"PreToolUse":[]}}');
-  // This client can report its version. Its config inspection fails before any turn.
-  const bin = join(f.base, 'bin/codex');
-  const version = f.activation.record.builds.codex;
-  writeFileSync(bin, `#!/bin/sh
-case "$1" in
-  --version) echo '${version}' ;;
-  app-server) exit 1 ;;
-  *) touch "${f.base}/unexpected-model-launch"; exit 1 ;;
-esac
-`);
-  const r = spawnExited(process.execPath, [join(ROOT, 'ops/dispatch_headless.mjs'), 'launch', '--task', ID,
-    '--provider', 'codex', '--profile', 'pro-high', '--dir', f.main],
-  { cwd: f.main, env: f.env, input: 'fixture brief', encoding: 'utf8' });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /project-guards-unavailable/);
-  assert.equal(f.runs().length, 0);
-  assert.equal(existsSync(join(f.base, 'unexpected-model-launch')), false);
-});
-
 for (const args of [
   ['--provider', 'codex', '--profile', 'sol-high'],
   ['--provider', 'claude', '--profile', 'pro-high'],
   ['--provider', 'codex', '--profile'],
   ['--provider', 'codex', '--profile='],
-]) test(`DeepSeek CLI rejects invalid profile arguments: ${args.join(' ')}`, { skip: NO_ZSH }, t => {
+]) test(`the dispatch CLI rejects invalid profile arguments: ${args.join(' ')}`, { skip: NO_ZSH }, t => {
   const f = fixture(t);
   const r = f.orbit(['dispatch', ID, '--headless', ...args]);
   assert.notEqual(r.status, 0);
@@ -1074,17 +1047,6 @@ for (const args of [
   assert.equal(f.runs().length, 0);
 });
 
-
-test('DeepSeek verified failure stops the pinned attempt without automatic provider recovery', { skip: NO_ZSH }, async t => {
-  const f = deepseekFixture(t, { failure: true });
-  const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'codex', '--profile', 'pro-high']);
-  assert.equal(r.status, 0, r.stderr);
-  const [dir] = f.runs(); f.waitFor(join(dir, 'exit.json'));
-  await waitExit(JSON.parse(readFileSync(join(dir, 'run.json'))).pid);
-  assert.equal(f.runs().length, 1, 'a pinned attempt must not start a recovery on OpenAI or Claude');
-  assert.equal(f.calls('codex').length, 1);
-  assert.equal(f.calls('claude').length, 0);
-});
 
 // ---- Gemini 4 through Antigravity (NF-MWWRKC0OCHUR) ---------------------------------------------------------------
 
@@ -1385,8 +1347,10 @@ test('R4: under --provider auto a drifted agy runs the Codex fixed configuration
 
 for (const [name, change, expected] of [
   ['yolo off', null, /Gemini runs only unattended.*yolo/],
-  ['manual routing', (f, a, config) => { config.router.mode = 'shadow'; }, /Gemini requires automatic routing with orbit-best-guess-v1.*orbit config set router.mode automatic/],
-  ['missing activation', (f, a) => { a.expires_at = '2000-01-01'; }, /Gemini activation missing or expired.*orbit router activate/],
+  ['manual routing', (f, a, config) => { config.router.mode = 'shadow'; }, /Gemini requires automatic routing with orbit-best-guess-v2.*orbit config set router.mode automatic/],
+  ['missing activation', (f, a) => { a.expires_at = '2000-01-01'; }, /Gemini activation missing or expired.*orbit router activate --policy orbit-best-guess-v2/],
+  // EN-MX5EMS5HMMFF: a current grant written under orbit-best-guess-v1 is superseded, and the refusal names the step.
+  ['activation recorded under orbit-best-guess-v1', (f, a) => { a.policy = 'orbit-best-guess-v1'; }, /Gemini activation recorded under orbit-best-guess-v1, which orbit-best-guess-v2 supersedes.*set its policy to orbit-best-guess-v2.*orbit router activate --check --policy orbit-best-guess-v2/],
   ['profile not activated', (f, a) => { a.profiles = a.profiles.filter(p => p !== 'carbon-medium'); }, /Gemini profile carbon-medium is not activated.*orbit router activate/],
   ['missing key', f => { delete f.env.GEMINI_API_KEY; }, /GEMINI_API_KEY missing.*router-keychains\.json/],
   ['missing worker home', (f, a) => { rmSync(a.homes.google, { recursive: true }); }, /google worker home missing.*orbit router provider-home --provider google/],
@@ -1394,7 +1358,8 @@ for (const [name, change, expected] of [
   ['missing google bound', (f, a) => { delete a.bounds.google; }, /Gemini not ready: google requires an enforced paid allowance.*orbit router activate/],
   ['expired google bound', (f, a) => { a.bounds.google.expires_at = '2000-01-01'; }, /Gemini needs a current provider-enforced paid allowance/],
   ['paid ceiling', (f, a) => { a.bounds.google.usd = 76; }, /Gemini paid ceiling exhausted.*orbit router usage show/],
-  ['unqualified agy build', (f, a) => { a.builds.antigravity = '1.5.16'; }, /Gemini profile refused.*build-unqualified/],
+  // BF-MX5U4B3IMOU9: readiness asks the adapter's release question, so the refusal names the build before any launch check.
+  ['unqualified agy build', (f, a) => { a.builds.antigravity = '1.5.16'; }, /Gemini not ready: agy 1\.5\.16 is not the release the Antigravity adapter was checked on \(1\.5\.20\)/],
 ]) test(`antigravity pinned dispatch refuses before the worktree: ${name}`, { skip: NO_ZSH }, t => {
   const f = geminiFixture(t, { yolo: name !== 'yolo off' });
   const file = activationFile(f.main, f.env), activation = JSON.parse(readFileSync(file));

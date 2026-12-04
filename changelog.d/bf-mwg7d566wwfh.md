@@ -1,0 +1,1 @@
+- After `orbit update`, a cold backlog observer reuses verified Git blobs for unchanged worktree tasks and answers requests between batches of base tasks. To opt out of shared monitoring, set `backlog.liveIndex.enabled` to `false` in the project config.

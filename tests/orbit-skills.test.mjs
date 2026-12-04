@@ -2,31 +2,38 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parse, stringify } from 'yaml';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { KINDS, TEMPLATES } from '../ops/templates.mjs';
+import { FOUND_WORK_STEP } from '../plugin/lib/autonomy.mjs';
 import { mintBrief } from '../ops/backlog_mint_brief.mjs';
+import { discoverSkills } from '../lib/personal-sync.mjs';
 import { TYPES } from '../ops/backlog_cli.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const SKILL = join(ROOT, 'plugin/skills/orbit-mint/SKILL.md');
-const readSkill = () => {
-  assert.ok(existsSync(SKILL), 'the shared orbit-mint skill exists');
-  const text = readFileSync(SKILL, 'utf8');
+const SKILLS = join(ROOT, 'plugin/skills');
+const readSkill = (name = 'orbit-mint') => {
+  const text = readFileSync(join(SKILLS, name, 'SKILL.md'), 'utf8');
   const front = /^---\n([\s\S]*?)\n---\n/.exec(text); // safety-allow: regular-expression match, no child process
   assert.ok(front, 'portable YAML frontmatter');
   return { front: parse(front[1]), body: text.slice(front[0].length).trim() };
 };
 
-test('orbit-mint has portable frontmatter and request-specific discovery text', () => {
+for (const name of discoverSkills(SKILLS)) {
+  test(`${name} has portable frontmatter`, () => {
+    const { front } = readSkill(name);
+    assert.deepEqual(Object.keys(front).sort(), ['description', 'name']);
+    assert.equal(front.name, name);
+    assert.equal(typeof front.description, 'string');
+    assert.ok(front.description.length > 0 && front.description.length <= 1024);
+  });
+}
+
+test('orbit-mint has request-specific discovery text', () => {
   const { front, body } = readSkill();
-  assert.deepEqual(Object.keys(front).sort(), ['description', 'name']);
-  assert.equal(front.name, 'orbit-mint');
-  assert.equal(front.name, basename(resolve(SKILL, '..')));
-  assert.ok(front.description.length > 0 && front.description.length <= 1024);
   for (const request of [/mint/i, /task/i, /found work/i, /seedling/i]) assert.match(front.description, request);
   assert.match(body, /orbit backlog new/);
   assert.match(body, /orbit backlog lint/);
@@ -48,14 +55,23 @@ test('every Orbit path and kind template named by the skill resolves', () => {
 
 test('skill kind and type guidance matches the canonical registries', () => {
   const { body } = readSkill();
-  assert.ok(body.includes(`one of ${KINDS.join(', ')}, and set \`kind:\``));
+  assert.ok(body.includes(`one of ${KINDS.join(', ')}.`));
+  assert.match(body, /3\. Pick [^\n]*run `<backlog cli> kind <id> <kind>`/);
   assert.ok(body.includes(Object.entries(TYPES).map(([code, label]) => `${code} ${label}`).join(', ')));
+});
+
+test('found-work briefs carry the execution and BATCH rules from the skill’s authority section', () => {
+  const { body } = readSkill();
+  const section = body.split("## Keep the session's authority\n")[1].split('\n## ')[0];
+  const foundWork = section.split('\n\n').find(paragraph => paragraph.startsWith('During execution,'));
+  assert.ok(foundWork, 'the authority section contains the found-work rules');
+  assert.ok(FOUND_WORK_STEP.includes(foundWork.trim()), 'the brief carries the complete paragraph verbatim');
 });
 
 test('Claude exposes the canonical skill and MINT renders that same authoring body', () => {
   const marketplace = JSON.parse(readFileSync(join(ROOT, '.claude-plugin/marketplace.json'), 'utf8'));
   const plugin = marketplace.plugins.find(p => p.name === 'orbit');
-  assert.equal(realpathSync(join(ROOT, plugin.source, 'skills/orbit-mint/SKILL.md')), realpathSync(SKILL));
+  assert.equal(realpathSync(join(ROOT, plugin.source, 'skills/orbit-mint/SKILL.md')), realpathSync(join(SKILLS, 'orbit-mint/SKILL.md')));
   const { body } = readSkill();
   const brief = mintBrief({ id: 'T-ABCDEFGHIJKL', branch: 'chore/mint-x', worktree: '/fixture', title: 'X' }, {});
   assert.ok(brief.includes(body), 'the brief uses the shared body, without a second authored copy');
@@ -87,11 +103,15 @@ test('skill commands run in an adopted scratch project and its criteria cover ev
   // Each command mentioned by the skill has an actual invocation here; adding one requires proof.
   const commands = new Set([...body.matchAll(/`(orbit [^`]+)`/g)].map(m => m[1]));
   assert.deepEqual([...commands].sort(), ['orbit backlog lint', 'orbit backlog lint --run-checks <id>', 'orbit backlog list', 'orbit backlog new "<title>"',
-    'orbit backlog ready <id>', 'orbit config get backlog.dir', 'orbit mint --from <draft>',
+    'orbit backlog ready <id>', 'orbit config get backlog.cli', 'orbit config get backlog.dir', 'orbit mint --from <draft>',
     'orbit mint --from <draft> --check', 'orbit yolo rules'].sort());
   assert.match(orbit('help', 'mint'), /orbit mint --from <draft> \[--check\]/);
   // tests/mint-land.test.mjs exercises draft publication, preview and resume in a built-in backlog.
   assert.equal(orbit('config', 'get', 'backlog.dir'), 'backlog');
+  const cli = orbit('config', 'get', 'backlog.cli');
+  const missing = spawnExited(join(cwd, cli), ['kind', 'T-ABCDEFGHIJKL', 'feature'], { cwd, env, encoding: 'utf8' });
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /no task T-ABCDEFGHIJKL/);
   orbit('yolo', 'rules');
   orbit('backlog', 'list');
   let strengthTask;
@@ -99,11 +119,13 @@ test('skill commands run in an adopted scratch project and its criteria cover ev
     const [id, file] = orbit('backlog', 'new', `Fixture ${kind}`).split('\t');
     strengthTask = id;
     assert.match(id, /^T-[A-Z0-9]{12}$/);
+    run(join(cwd, cli), ['kind', id, kind]);
     const path = join(cwd, file);
     const original = readFileSync(path, 'utf8');
     const front = /^---\n([\s\S]*?)\n---/.exec(original); // safety-allow: regular-expression match, no child process
     const fm = parse(front[1]);
-    fm.kind = kind; fm.points = 2;
+    assert.equal(fm.kind, kind);
+    fm.points = 2;
     fm.acceptance_criteria = TEMPLATES[kind].required.map(({ tag, text }, i) => ({
       id: `AC${i + 1}`, covers: tag, text,
       check: { command: 'node --test tests/fixture.test.mjs', expected_exit: 0 },

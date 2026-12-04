@@ -4,9 +4,10 @@
 
 ## Practical unattended routing
 
-`router.policy: "orbit-best-guess-v1"` opts future unattended decisions into the versioned preference table in
+`router.policy: "orbit-best-guess-v2"` opts future unattended decisions into the versioned preference table in
 the [2026-11-09 amendment](superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing).
-The policy is an operational hypothesis. Interactive launches preserve their existing model choices. The dispatch chooser's “Let Orbit decide” option instead starts a routed headless task and previews its recommendation without paid advice. `fixed`
+`"orbit-best-guess-v1"` still opts in and routes under v2 ("Moving to orbit-best-guess-v2" below), so a project's
+config need not change. The policy is an operational hypothesis. Interactive launches preserve their existing model choices. The dispatch chooser's “Let Orbit decide” option instead starts a routed headless task and previews its recommendation without paid advice. `fixed`
 restores existing future selection; it does not cancel an active attempt, erase evidence or release an unresolved
 paid reservation. Existing BATCH snapshots remain binding across restarts and continuation. Authorized recovery records a separate attempt; it never rewrites the engine snapshot.
 
@@ -17,28 +18,24 @@ Confidence 0.8 and margin 0.2 are configurable heuristics, not measured guarante
 timeouts and insufficient information retain the capable default. Profile exclusions explain unavailable native
 efforts, providers, permissions, credentials or homes.
 
-DeepSeek uses the Codex Responses adapter with a separate worker home and model catalogue. Its native efforts are
-`none`, `low`, `high`, `max`; no cross-provider equivalence is implied. See the official
-[Codex integration](https://api-docs.deepseek.com/quick_start/agent_integrations/codex/) and
-[thinking controls](https://api-docs.deepseek.com/guides/thinking_mode/). The Reflection `beam-low` profile requires `unrestricted-write` and
-Mirror 0.1.1. Workspace-only, read-only and child assignments remain held. [Mirror qualification](research/model-routing-probes.md#mirror-qualification)
-`orbit router provider-home --provider deepseek --check` previews the dedicated catalogue; omit `--check` to prepare
-it for compatibility testing. This copies no credentials, refuses the operator's Codex home and never overwrites a
-conflicting catalogue. It grants no routing authority. OpenAI workers require a separate login in their own home.
+**DeepSeek is retired** (operator decision 2026-12-01, [BF-MX3WI4TYVTEF](../backlog/bf-mx3wi4tyvtef.md)): it is no
+Router provider, profile, chooser row or setup step, and no ladder replaced its entries. What a machine already holds
+keeps working without it, and nothing is deleted: activation settings that still name `homes.deepseek` or
+`bounds.deepseek` activate the other providers and warn `deepseek: retired; remove homes.deepseek and
+bounds.deepseek`; an activation record written before the retirement still reads, and its `flash-none`, `flash-low`
+and `pro-high` ids are never eligible, selected or launched; `orbit dispatch <id> --headless --provider codex
+--profile pro-high` (or `flash-low`), `orbit router provider-home --provider deepseek` and `orbit router guard-check
+--provider deepseek` exit 1 before anything is cut or written, saying so; and a legacy `deepseek` reservation in the
+paid ledger is still counted, shown by `orbit router usage show` and settled by `orbit router usage settle`. To clean
+up, remove `homes.deepseek` and `bounds.deepseek` (and the `deepseek-tools` record) from the activation settings and
+activate again, unset `DEEPSEEK_API_KEY`, and delete `~/.orbit/router/workers/deepseek` by hand; Orbit neither reads
+nor writes that home.
 
-The dispatch picker's **DeepSeek (via Codex), headless** row explicitly pins `pro-high`
-(`deepseek-v4-pro`, native `high`) in Codex's dedicated DeepSeek worker home, never the operator's `~/.codex`.
-Use `orbit dispatch <id> --headless --provider codex --profile pro-high`, or `--profile flash-low`
-(`deepseek-flash`, native `low`). This bypasses Router selection and recovery model selection, but keeps its
-adapter, activation, build, gate, budget and paid-ledger checks. Automatic mode and a current activation are
-required. Missing activation, qualified Codex build, home/catalogue, `DEEPSEEK_API_KEY` or provider-enforced
-allowance refuses before cutting a worktree and names the setup command; there is no OpenAI or Claude fallback.
-An activation whose settings leave DeepSeek out refuses the same way, naming `homes.deepseek` and `bounds.deepseek`.
-Launch rechecks readiness and uses `admitPaidLaunch`; the existing monitor settles observed usage and retains
-unknown reservations. `orbit router report` includes this routed headless launch with provider `deepseek`, model,
-native effort and reason `profile-pinned`. TOKENS shows DeepSeek account credit and the Router paid budget,
-including unresolved exposure; `orbit router usage show` reads its ledger. Select another row or omit `--profile`
-to retain the existing provider behavior. See [the dispatch chooser](OPS-MENU.md#deepseek-in-the-dispatch-chooser).
+The Reflection `beam-low` profile requires `unrestricted-write` and
+Mirror 0.1.1. Workspace-only, read-only and child assignments remain held. [Mirror qualification](research/model-routing-probes.md#mirror-qualification)
+`orbit router provider-home --provider openai` prepares the dedicated OpenAI Codex worker home. This copies no
+credentials and refuses the operator's Codex home. It grants no routing authority. OpenAI workers require a separate
+login in their own home.
 
 Gemini 4 runs through Google's Antigravity CLI (`agy`), a fourth harness ([PROVIDERS.md](PROVIDERS.md#antigravity-adapter)),
 in six paid profiles on provider `google` (`hydrogen-low`, `hydrogen-xhigh`, `carbon-medium`, `carbon-high`, `neon-high`,
@@ -46,7 +43,7 @@ in six paid profiles on provider `google` (`hydrogen-low`, `hydrogen-xhigh`, `ca
 `carbon-sub-medium`, `carbon-sub-high`, `neon-sub-high`, `neon-sub-xhigh`), backed by `gemini-4-hydrogen-low`,
 `gemini-4-hydrogen-xhigh`, `gemini-4-carbon-medium`, `gemini-4-carbon-high`, `gemini-4-neon-high` and `gemini-4-neon-xhigh`.
 The slug names its effort and the profile passes the same `--effort`; no cross-provider equivalence is implied. Activated
-Gemini profiles other than `carbon-high` and `carbon-sub-high` participate in `PREFERENCES`
+Gemini profiles participate in `PREFERENCES`
 across `small`, `ordinary`, `complex` and `consequential` (with `google-sub` subscription profiles preferred ahead of
 paid `google` profiles); `extraction` has none. A decision for one launches through the chooser's "Let Orbit decide",
 `orbit dispatch --headless --provider auto` or `orbit drain --provider auto` (the headless dispatch with
@@ -62,7 +59,7 @@ Antigravity plugin (`plugin/antigravity/orbit/`); it copies no credential and re
 existing different settings file. In API-key mode, `GEMINI_API_KEY` comes from
 the environment or the project's Keychain account (`~/.config/orbit/router-keychains.json`) and reaches only the
 `agy` process. `orbit dispatch <id> --headless --provider antigravity --profile neon-xhigh` (or `hydrogen-low`,
-`hydrogen-xhigh`, `carbon-medium`, `carbon-high`, `neon-high`, or their `-sub-` counterparts) pins one, as DeepSeek's pinned dispatch does: yolo, automatic mode, a current activation that lists
+`hydrogen-xhigh`, `carbon-medium`, `carbon-high`, `neon-high`, or their `-sub-` counterparts) pins one: yolo, automatic mode, a current activation that lists
 the profile, the worker home and its settings, the key and a current `bounds.google` within the remaining paid budget
 (in API-key mode), the activated `agy` build, `.codex` project control enforceability and current gates are all checked
 before a worktree is cut, each refusal names its setup command, and there is no Claude, Codex or Mirror fallback. agy
@@ -72,7 +69,7 @@ reservation at that estimate, or keeps it when usage is unknown. `orbit router r
 
 ### Historical profile benchmark
 
-Run `ops/router_benchmark.mjs` to compare explicit frontier profiles before proposing an `orbit-best-guess-v2` ladder. Use the same manifest for validation and execution. A completed invocation writes one row per task and profile and a table grouped by tier.
+Run `ops/router_benchmark.mjs` to compare explicit frontier profiles before moving a profile within an `orbit-best-guess-v2` ladder. Use the same manifest for validation and execution. A completed invocation writes one row per task and profile and a table grouped by tier.
 
 ```sh
 node ops/router_benchmark.mjs --manifest frontier.yaml --check --json
@@ -130,18 +127,38 @@ Completed trials are appended before the next one begins. Setup or evaluator err
 
 `PREFERENCES` and `RECOVERY` in `lib/router/profiles.mjs` are the policy's order. Selection takes the first profile
 of the work's class that is eligible; a profile the activation leaves out, or one that is not ready, is passed over.
+An Antigravity profile is not ready while the activation's recorded agy is not the release the adapter was checked on
+(`AGY_CHECKED` in `lib/antigravity-adapter.mjs`): selection takes the next eligible profile instead of choosing one the
+launch would refuse. Activation still succeeds on such a build and warns, naming the release to install
+([BF-MX5U4B3IMOU9](../backlog/bf-mx5u4b3imou9.md)).
 
 | Class | Order |
 |---|---|
-| `extraction` | `flash-none`, `fable-low`, `sol-low` |
-| `small` | `hydrogen-sub-low`, `hydrogen-low`, `beam-low`, `flash-low`, `sol-low` |
-| `ordinary` | `hydrogen-sub-xhigh`, `carbon-sub-medium`, `hydrogen-xhigh`, `carbon-medium`, `sol-medium`, `opus-high`, `fable-medium`, `pro-high` |
-| `complex` | `neon-sub-xhigh`, `opus-high`, `neon-xhigh`, `neon-sub-high`, `neon-high`, `sol-high`, `astra-high` |
-| `consequential` | `opus-high`, `neon-sub-xhigh`, `astra-high`, `neon-xhigh` |
+| `extraction` | `fable-low`, `sol-low` |
+| `small` | `hydrogen-sub-low`, `hydrogen-low`, `beam-low`, `sol-low`, `sonnet-medium` |
+| `ordinary` | `hydrogen-sub-xhigh`, `carbon-sub-medium`, `hydrogen-xhigh`, `carbon-medium`, `sol-medium`, `opus-high`, `fable-medium`, `sonnet-medium` |
+| `complex` | `neon-sub-xhigh`, `opus-high`, `neon-xhigh`, `neon-sub-high`, `carbon-sub-high`, `neon-high`, `carbon-high`, `sol-high`, `astra-high`, `astra-62-high`, `sonnet-high` |
+| `consequential` | `opus-high`, `neon-sub-xhigh`, `astra-high`, `neon-xhigh`, `astra-62-high`, `sonnet-high` |
+
+This is `orbit-best-guess-v2` ([EN-MX5EMS5HMMFF](../backlog/en-mx5ems5hmmff.md)). It keeps every v1 leader and
+every v1 order: no paired trial has yet ranked one profile above another in any class, and a profile moves only on
+paired wins ([frontier benchmark](research/router-frontier-benchmark.md#orbit-best-guess-v2)). It adds two things:
+
+- **A Claude profile in every class.** A launch pinned to Claude (`--provider claude`) narrows the candidates to
+  Claude's profiles, and v1's `small` class held none, so under `router.mode: automatic` a pinned Claude launch held
+  small work with `capable-profile-unavailable`. `sonnet-medium` now ends the `small` ladder; extraction keeps
+  `fable-low`, and the other classes keep `opus-high`.
+- **The five profiles of [EN-MX4KRPJM16HU](../backlog/en-mx4krpjm16hu.md)**, each behind the v1 entries of its class:
+  `carbon-sub-high` and `carbon-high` after the Neon high profile on the same provider (public Terminal-Bench 4.1
+  scores put Carbon high and Neon xhigh within each other's intervals), `astra-62-high` after `astra-high`, and
+  `sonnet-high` as the last, Claude, fallback of complex and consequential work; `sonnet-medium` also follows
+  `fable-medium` on ordinary work. They are reached when every profile ahead of them is ineligible, not ready or
+  left out of the activation.
 
 Claude Opus leads consequential work and outranks `astra-high` and `sol-high` on complex work and `fable-medium` on
 ordinary work (operator decision, 2026-12-01; [BF-MX4KRPE43MX2](../backlog/bf-mx4krpe43mx2.md)). Recovery after a
-verified failure escalates to another provider first:
+verified failure escalates to another provider first; v2 keeps the v1 ladders, since the launch ledger holds no
+recovery launch to compare one successor with another:
 
 | Failed profile | Successors, in order |
 |---|---|
@@ -151,10 +168,9 @@ verified failure escalates to another provider first:
 | `sonnet-high` | `neon-sub-xhigh`, `astra-high`, `opus-high` |
 | every Gemini profile (`hydrogen-*`, `carbon-*`, `neon-*`) | `opus-high`, `astra-high` |
 | `fable-medium`, `sonnet-medium` | `opus-high`, `astra-high` |
-| `pro-high` | `astra-high`, `opus-high` |
 | `sol-low` | `sol-high`, `opus-high` |
 | `fable-low` | `sol-medium`, `opus-high` |
-| `flash-none`, `flash-low`, `beam-low` | `sol-medium`, `fable-medium` |
+| `beam-low` | `sol-medium`, `fable-medium` |
 
 An activation **trusts** ten profiles with high-consequence work: `sol-medium`, `sol-high`, `astra-high`,
 `astra-62-high`, `fable-medium`, `opus-high`, `sonnet-medium`, `sonnet-high` and, where the activation holds them,
@@ -164,13 +180,28 @@ for `low` only (`consequence-not-covered` on anything else). `neon-sub-xhigh` an
 model on two providers, so one incumbent row and one fallback row cover both, and an activation that leaves a Google
 provider out trusts nothing of it.
 
-Five profiles are in the policy without a place in `PREFERENCES` yet ([EN-MX4KRPJM16HU](../backlog/en-mx4krpjm16hu.md)):
-`sonnet-medium` and `sonnet-high` (Claude Sonnet 5.5, `claude-sonnet-5-5[1m]`, on `claude`/`anthropic`),
-`astra-62-high` (Codex's `gpt-6.2-astra` at `high`, on `codex`/`openai`), and `carbon-sub-high` and `carbon-high`
-(`gemini-4-carbon-high` on `google-sub` and `google`). An activation holds the first three always and each Carbon high
-profile with its Google provider; they run when pinned (`--profile carbon-high` or `carbon-sub-high`), as a recovery
-successor where a ladder names one, or when a benchmark selects them by id. Their rank in each class waits for the
-paired benchmark ([EN-MX4KRPQ1Q1OJ](../backlog/en-mx4krpq1q1oj.md)), so automatic selection is unchanged.
+The five profiles of EN-MX4KRPJM16HU are `sonnet-medium` and `sonnet-high` (Claude Sonnet 5.5,
+`claude-sonnet-5-5[1m]`, on `claude`/`anthropic`), `astra-62-high` (Codex's `gpt-6.2-astra` at `high`, on
+`codex`/`openai`), and `carbon-sub-high` and `carbon-high` (`gemini-4-carbon-high` on `google-sub` and `google`). An
+activation holds the first three always and each Carbon high profile with its Google provider; besides their v2 places
+they run when pinned (`--profile carbon-high` or `carbon-sub-high`), as a recovery successor where a ladder names one,
+or when a benchmark selects them by id.
+
+#### Moving to orbit-best-guess-v2
+
+The activation's compatibility evidence names the policy it covers, so an activation recorded under
+`orbit-best-guess-v1` is **superseded**: it never routes, and no reader of it fails. Until the operator activates
+again, automatic launches run their fixed configuration as with no activation; `orbit status` shows
+`router: superseded (recorded under orbit-best-guess-v1, ...)`, and a pinned Gemini dispatch refuses with the same
+step. A project config that names `orbit-best-guess-v1` needs no change: it still opts into practical routing, which
+runs v2. To re-activate, the operator:
+
+1. Confirms that each `verification` entry in the activation settings file still holds (v2 changes the ladders, not
+   the launch, child, recovery or budget mechanics) and sets its `policy` to `orbit-best-guess-v2`. An entry left on
+   v1 blocks with `<surface>: evidence names orbit-best-guess-v1; once it still holds, set its policy to
+   orbit-best-guess-v2`.
+2. Runs `orbit router activate --check --policy orbit-best-guess-v2 --settings <file>` and, once ready, the same without
+   `--check` from their own terminal. `--policy orbit-best-guess-v1` refuses, naming v2.
 
 Both the trusted grants and the recovery ladders are **frozen into the activation record** when it is written. A
 recovery uses the successors the record and the current table both name, in the record's order, and the record lists
@@ -187,12 +218,11 @@ other permission keeps reversibility unknown.
 The activation preview is read-only:
 
 ```sh
-orbit router activate --policy orbit-best-guess-v1 --settings /path/to/activation.json --check
+orbit router activate --policy orbit-best-guess-v2 --settings /path/to/activation.json --check
 ```
 
 Native rollout observations and remaining holds are recorded in the [checkpoint handoff](plans/model-routing-checkpoint-handoff.md#landed-implementation-and-rollout-reconciliation--2026-11-09).
-DeepSeek provider-home preparation upgrades the exact earlier generated catalogue for Codex compatibility;
-custom catalogues still require explicit review. TypeSafe uses the existing `TYPESAFE_API_KEY` in the launch
+TypeSafe uses the existing `TYPESAFE_API_KEY` in the launch
 environment; the activation file never stores keys or creates replacement credentials.
 
 The settings object supplies `homes` by provider, `bounds` by provider, optional `advice` threshold/margin, and
@@ -205,7 +235,7 @@ Orbit reserves USD0.003 before its one request, enables no long-context header, 
 when actual usage is unknown. This default expires on 2026-12-09 and must be requalified against the
 [provider limits](https://docs.typesafe.ai/models) and [pricing](https://help.typesafe.ai/articles/5187202169-how-much-does-jev-cost).
 It applies only to the pinned direct endpoint/model; custom backends still need their own enforced bound.
-Advice inputs above 32 KiB fall back without making a request. DeepSeek and Reflection, where an activation
+Advice inputs above 32 KiB fall back without making a request. Reflection and Google, where an activation
 includes them, still require provider allowances; an observed prepaid balance alone does not establish recharge behavior.
 
 To renew the TypeSafe bound, re-read the provider limits and pricing pages on each renewal. In
@@ -232,7 +262,7 @@ Reflection's beta daily allowance is one such plan when confirmed in the operato
 [its API refuses exhausted allowances](https://developers.reflection.ai/rate-limits).
 
 Each compatibility record names `policy`, `result: "pass"` and an evidence `reference`. Every activation requires
-`unattended-launches`, `native-children`, `managed-children`, `runtime-recovery` and `paid-budget`; `deepseek-tools`,
+`unattended-launches`, `native-children`, `managed-children`, `runtime-recovery` and `paid-budget`;
 `mirror-profile` and `antigravity-profile` follow their providers, below. Existing G1 control records must also be
 current. A fixture cannot substitute for native evidence.
 
@@ -242,7 +272,6 @@ revising the all-or-nothing rule of the 2026-11-09 amendment; Google has worked 
 | Provider | Opted in by naming | Then all required |
 |---|---|---|
 | Reflection | `bounds.reflection` | `beam-low`, the `mirror` build, a current G1 for surface `mirror`, the `mirror-profile` record, `REFLECTION_API_KEY` and a current provider-enforced `bounds.reflection` |
-| DeepSeek | `homes.deepseek` or `bounds.deepseek` | `flash-none`, `flash-low` and `pro-high`, the dedicated worker home and its model catalogue, `DEEPSEEK_API_KEY`, the `deepseek-tools` record and a current provider-enforced `bounds.deepseek` |
 | Google | `homes.google` or `bounds.google` | the paid Gemini profiles, the `agy` build, a current G1 for surface `antigravity`, the `antigravity-profile` record (a live pinned turn of the activated build under the worker home, showing it used the key and not a cached Google sign-in), `GEMINI_API_KEY` and a current provider-enforced `bounds.google` |
 | Google (subscription) | `homes["google-sub"]` | the subscription Gemini profiles (`*-sub-*`), the dedicated `google-sub` worker home with Orbit's Antigravity plugin, the `agy` build, a current G1 for surface `antigravity` and the `antigravity-profile` record |
 
@@ -250,15 +279,15 @@ Opting in is whole: a provider whose key is named and whose build, G1, record, k
 bound lapses before the activation would, still refuses the activation, with the `--days` that fit. A provider with
 none of its keys named is left out: the record and its grants hold none of its profiles, none of its parts is asked
 for, and the preview says so (`record.left_out` lists the providers left out, and a warning names a left-out
-Reflection or DeepSeek; a record that leaves out only Google has no `left_out`, as before). The settings file is the
+Reflection; a record that leaves out only Google has no `left_out`, as before). The settings file is the
 only signal: a default worker home on disk or a key in the environment opts nothing in. Settings that name Reflection
-and DeepSeek activate exactly as they did. Claude and Codex on OpenAI, their builds, both child boundaries and G1, the
+activate exactly as they did, less the retired DeepSeek. Claude and Codex on OpenAI, their builds, both child boundaries and G1, the
 five shared records and the TypeSafe bound are part of every activation.
 
 With a provider out, selection falls through the tier's order: each of its profiles is excluded as "not in the current
-activation" and the next eligible profile runs. Small work goes from `beam-low` to `flash-low`, and to `sol-low` when
-DeepSeek is out too; extraction goes from `flash-none` to `fable-low`. A pinned dispatch of a provider that is out
-(`--provider codex --profile pro-high`) refuses before a worktree is cut and names the keys that opt it in. Mirror's
+activation" and the next eligible profile runs: small work goes from `beam-low` to `sol-low`. A pinned dispatch of a
+provider that is out (`--provider antigravity --profile neon-xhigh` without `homes.google`) refuses before a worktree
+is cut and names the keys that opt it in. Mirror's
 one profile is Reflection's, so with Reflection out Mirror is an unactivated harness: `orbit dispatch --headless
 --provider mirror` and a Mirror BATCH unit run the fixed configuration and reserve nothing, as under no activation.
 To opt a provider out, remove its keys from the settings file and activate again; to bring it back, restore them
@@ -270,7 +299,7 @@ It writes no repository configuration and invents no passing evidence. The recor
 the operator chooses the grant length with `--days <n>`, greater than zero and up to thirty days. Later
 gate withdrawals take precedence. There is no shadow-report waiting quota or comparative research gate.
 
-An activation may not outlive its copied DeepSeek, Reflection or, when opted in, Google bound, including a `provider-free-allowance`.
+An activation may not outlive its copied Reflection or, when opted in, Google bound, including a `provider-free-allowance`.
 The refusal names each provider, its bound's expiry and the activation's expiry. Renew that bound in the settings
 file or use the suggested fractional `--days`: the longest duration fitting both paid bounds, rounded down to six
 decimal places. With less than five minutes left on the earliest bound, renew it instead; no short duration is suggested.
@@ -281,16 +310,17 @@ Already expired bounds or G1 remain blockers. `--check` includes a `warnings` li
 each warning on stderr before recording the grant.
 
 With `router.mode: automatic`, `orbit status` shows this machine's activation expiry for the project and warns
-within three days. It reports `expired`, `none`, or `unavailable` for a lapsed, missing, or unreadable grant;
+within three days. It reports `expired`, `none`, `unavailable` or `superseded` for a lapsed, missing, unreadable or
+superseded-policy grant;
 `orbit status --json` carries the same information under `router`. Fixed or absent mode adds no router line.
 Status is read-only. To renew, the operator runs
-`orbit router activate --policy orbit-best-guess-v1 --settings /path/to/activation.json --days <n>`
+`orbit router activate --policy orbit-best-guess-v2 --settings /path/to/activation.json --days <n>`
 from their own terminal in the project, replacing the settings path and `<n>` with their chosen duration.
 An expired grant no longer enables automatic selection; renewal still requires current readiness evidence.
 
 Recording the activation grant is separate from enabling selection in the project. The command's
 `activated` message confirms the machine-local grant only. The main checkout must also contain
-`"router": { "mode": "automatic", "policy": "orbit-best-guess-v1" }` in `.orbit/config.json`, landed through
+`"router": { "mode": "automatic", "policy": "orbit-best-guess-v2" }` (or the superseded `orbit-best-guess-v1`) in `.orbit/config.json`, landed through
 the project's normal configuration review and pulled into that checkout. A worktree cannot raise main's
 mode ceiling. Until both settings and the current grant are present, practical automatic routing is not
 enabled. Dedicated worker homes come from the activation settings; do not commit account paths or keys.
@@ -415,12 +445,11 @@ provider billing with `orbit router usage settle --id <reservation> --usd <amoun
 Settlement is idempotent; contradictory amounts are refused. Subscription token-dollar estimates are separate
 from paid spend, and unavailable provider metering remains unknown with its reservation retained. Jev routing
 advice settles its response's billed `usage.input_tokens` at the renewed input price when supplied, or USD0.042/M
-by default. Every TypeSafe System One response also counts on the machine's monthly Jev meter
-(`~/.orbit/router/jev-usage.json`), which estimates cost at USD0.042/M for the TOKENS display
-against `accounts.typesafe` (docs/OPS-MENU.md, "TOKENS").
+by default. TOKENS shows the ledger as the Router paid budget, whatever each reservation's provider (docs/OPS-MENU.md,
+"TOKENS"); no Jev or Beam meter of its own remains.
 
 Activation requires current native child qualifications and policy-specific end-to-end evidence, and for each paid
-provider its settings opt in, that provider's own evidence and allowance: the DeepSeek tool cycle, the Mirror profile
+provider its settings opt in, that provider's own evidence and allowance: the Mirror profile
 receipt, the Antigravity profile record. The preview names missing prerequisites. A provider is left out only by its
 settings keys; no technical or spending gate may be bypassed for a provider that is in, or for what every activation
 shares.
@@ -433,7 +462,7 @@ documents what is built: slice [S1](plans/model-routing.md#s1), the checks that 
 slice [S5](plans/model-routing.md#s5), the independent acceptance contract, slice [S8](plans/model-routing.md#s8), the data
 boundary and drift, slice [S10](plans/model-routing.md#s10), the operator's grants, and slice [S11](plans/model-routing.md#s11), operator gate exceptions.
 
-**Orbit's own repository selects `automatic` with `orbit-best-guess-v1`.** This repository runs automatic by operator exception:
+**Orbit's own repository selects `automatic` with `orbit-best-guess-v1`, which routes under v2.** This repository runs automatic by operator exception:
 unattended work routes only while this machine's activation is current, G1 passes for the surface, and G2–G4 each
 have a current pass or operator exception; otherwise a launch runs fixed and prints why (`no-decision` or `automatic-unavailable`).
 Interactive launches keep the operator's model. Other projects default to `fixed` when `router.mode` is unset. To
@@ -522,7 +551,7 @@ launches, writes or returns a receipt (`receipt` is always null).
 
 | Step | Stage | Refuses with |
 |---|---|---|
-| 1. Handout: the task is `TODO`, or `IN_PROGRESS` with an authorized caller whose nonempty session matches a live hold on that task; it is owned by `agent`, every `depends_on` row is `DONE`, and no other session holds it. A matching caller session is exempt. An ancestor agent holding the worktree is identified as the launcher. | `handout` | `task-not-open`, `task-in-progress`, `task-owner`, `dependency-unmet`, `dependency-unknown`, `competing-work`, `agent-launcher`, `holds-unknown` |
+| 1. Handout: the task is `TODO`, or `IN_PROGRESS` with an authorized caller whose nonempty session matches a live hold on that task; it is owned by `agent`, every `depends_on` row is `DONE`, and no other session holds it. A matching caller session is exempt. An ancestor agent holding the worktree is identified as the launcher and refused, except a PM session's dispatch admitted as `pm` under the main checkout's `pm.allowDispatch` ([PM.md](PM.md#orchestration-authority)): that hold stays in the route input, marked `admitted: "pm"`, and refuses nothing. | `handout` | `task-not-open`, `task-in-progress`, `task-owner`, `dependency-unmet`, `dependency-unknown`, `competing-work`, `agent-launcher`, `holds-unknown` |
 | 2. Authority and boundary: an authorized caller at a declared boundary (`manual`, `headless`, `batch-plan`, `batch-replan`, `child`) | `boundary` | `caller-unauthorized`, `boundary-undeclared`; `unsupported` for an unqualified child boundary |
 | 3. Characterization: role and declared consequence; an exact command contract takes the deterministic path | `characterization` | outcome `command`, no worker |
 | 4. Locks and plan snapshot | `lock` | `lock-unauthorized`, `lock-conflict`, `lock-snapshot-conflict`, `plan-snapshot-changed`, `effort-unsupported`, `lock-ineligible`, `replan-required` |
@@ -558,7 +587,7 @@ task fields the handout reads enter the file, and each ledger row keeps only wha
 
 | `ctx` or `request` field | Source | Reported as unknown when |
 |---|---|---|
-| `request.task`, `rows` | the project's backlog CLI, `show <id> --json`, for the task and each `depends_on` | the CLI fails (`task`, `dependency:<id>`); `task` holds only its id and the handout refuses; a missing dependency refuses `dependency-unknown` |
+| `request.task`, `rows` | the project's backlog CLI, `show <id> --json`, for the task and each `depends_on`, answered by the main checkout (its CLI, in it), so a linked worktree's proposed closure is not the task's status; the worktree answers only for a task main's CLI answers no for (a branch-only draft) or when main has no CLI file | the CLI fails (`task`, `dependency:<id>`); `task` holds only its id and the handout refuses; a missing dependency refuses `dependency-unknown` |
 | `holds` | `ops/agent_holds.mjs`'s hold scan over worktrees carrying the task's token in their branch or folder name, and `ops/batch_claims.mjs`'s live batch claims | the scan is incomplete or a run cannot be read; `holds` is null, which refuses the handout with `holds-unknown` |
 | `roster` | `MODELS` in `chain/harnesses.mjs` | never: it ships with Orbit |
 | `qualifications`, `exceptions`, `incumbents`, `approvedBounds`, `fallbacks`, `boundaryQualifications` | `qualifications.json`, `exceptions.json`, `incumbents.json`, `approved-bounds.json`, `fallbacks.json` and `boundary-qualifications.json` in `.orbit/router/` of the main checkout, written by [`orbit router grant`](#operator-grants) | the file is missing, unreadable or not a list, or any record in it is malformed (the detail names the record and field) |
@@ -617,7 +646,7 @@ writes each record with [`orbit router grant boundary`](#operator-grants), citin
 `ORBIT_ROUTER_PARENT` grant; it launches nothing. The JSON contract names `key`, `harness`, `mechanism`
 (`native` or `managed`), `role`, `summary`, `readOnly`, relative `scope`, `acceptance` and optional `declared`,
 `complexity`, `requirements_ref` and `depends_on` keys. It cannot select a model, effort, provider or grant.
-Every permitted child uses `orbit-best-guess-v1` with its own characterization and durable plan stage, so it
+Every permitted child uses `orbit-best-guess-v2` with its own characterization and durable plan stage, so it
 inherits no parent assignment merely because it shares a run. Native children require a Claude parent and must be
 read-only: the delegation guard runs every read-only native child as `orbit:read-only-child`, the plugin agent
 (plugin/agents/read-only-child.md) whose own tools are only Read, Grep and Glob, whatever type the parent asked for.
@@ -633,13 +662,20 @@ the durable plan before its decision is returned. Output includes `child.key`, `
 `child.requirements_ref` and `child.tuple_hash`. Repeating a key returns the original decision after restart;
 changing that key's contract refuses. Dispatch registration grants no launch and creates no receipt.
 
-An unavailable durable assignment may use a recorded fallback only after both qualification and full eligibility
-are revalidated; the replacement assignment says `source: fallback` and `fallback-used`. Without one the command
-writes a failure packet under `holds.<key>` in the parent file, naming the missing input, exclusions and next
-action, with `launch_grant: false`. Revoked parents, cycles, stale accepted predecessors and exhausted grants also
-hold. A launch guard validates the recorded tuple and qualification, including fallback authority, again before
-launch. Exit 0 means a decision was recorded; exit 3 reports a hold or unsupported coverage; malformed input exits
-1. Unsupported boundaries record no assignment, reservation or hold. In `fixed` mode it exits 0 with
+If a request stops after writing the durable assignment but before reserving the child, repeat the same request.
+When the original profile is no longer eligible, the router revalidates the recorded fallback's qualification and
+eligibility before reserving it. The reply identifies the replacement with `source: fallback` and `fallback-used`.
+Without an eligible fallback the command writes a failure packet under `holds.<key>` in the parent file, naming the
+missing input, exclusions and next action, with `launch_grant: false`. Revoked parents, cycles, stale accepted
+predecessors and exhausted grants also hold.
+
+A launch guard validates the recorded tuple, qualification and fallback authority again before launch. In
+[the child request tests](../tests/router-child-request.test.mjs), a Codex profile's qualification expires while its
+fallback remains qualified. Withdrawing that fallback grant after reservation makes the guard refuse the launch
+and leaves the launch record empty.
+
+Exit 0 means a decision was recorded. Exit 3 reports a hold or unsupported coverage. Malformed input exits 1.
+Unsupported boundaries record no assignment, reservation or hold. In `fixed` mode it exits 0 with
 `outcome: fixed`, says selection is unchanged, and writes no parent or plan state.
 For both `orbit router child request` and `orbit router child run`, an absent `--input` contract exits 1 with
 `--input: missing file` and the resolved path. It prints no stdout, changes no parent or plan state and launches
@@ -870,6 +906,16 @@ run folder and applies the adapter. The BATCH and interactive launch sites apply
 
 ## Skills in a routed launch
 
+Headless Claude, Codex and Antigravity runs record passive `skill_loads` in `evidence.json`. Each row names the
+skill and counts observed successful calls to `Skill` or reads of a named skill directory’s `SKILL.md`. The reader
+recognizes native file reads and simple shell reads with `cat`, `head`, `tail` or `sed -n`. Providers can load
+context without emitting a tool event. Claude guard denials still appear under `refused_skills`.
+
+Each launch records `brief_digest`, the SHA-256 of the exact UTF-8 bytes in its final `brief.md`, including
+provider-specific additions. Drain attempts retain that digest and the observed loads. Run
+`orbit chain briefs-report --json` and inspect `drains[].attempt_details[]` to compare each settled attempt’s
+digest, loads and outcome, including retries. Older attempts show `null` for evidence they did not record.
+
 A skill that does not fork adds text to the turn the assignment already covers; any agent that text asks for is an
 `Agent` call, which the guard decides as it does every other. So the strict guard lets a `Skill` call through when its
 name resolves to a project, user or plugin skill file, or a project or user legacy command (`.claude/commands/<name>.md`),
@@ -1014,7 +1060,9 @@ harness as its surface. `fixed` and `shadow` never read the store.
   harness (Codex), so a Gemini route whose agy drifted from the activated build, cannot be observed, did not answer
   `--version`, or is not the release the adapter was checked on (`build-unqualified`, `build-timeout`,
   `antigravity-build-unqualified`) runs that configuration, with the reason ending "Running fixed", and reserves no
-  Gemini spend. A pinned `--provider antigravity --profile <id>` has no other configuration and still refuses, as
+  Gemini spend. Selection already passes over Gemini on an activated agy that is not the checked release, so this check
+  is the last guard, for a decision made before it; a refusal with nothing else eligible names that build
+  (`antigravity-build-unqualified`). A pinned `--provider antigravity --profile <id>` has no other configuration and still refuses, as
   Mirror does on both paths. The automatic upgrade probe (`autoProbeUpdates`, `lib/router/check-upgrades.mjs`) does
   not cover agy: the adapter runs one checked release, so a newer build has no qualification to earn until the
   adapter itself moves.
@@ -1091,7 +1139,7 @@ harness as its surface. `fixed` and `shadow` never read the store.
 
 A project with a `router` key logs every launch in every mode to the **main checkout's**
 `.orbit/router/launches.jsonl`, shared by its worktrees. Removing the key opts out; Orbit itself selects
-`"router": { "mode": "automatic", "policy": "orbit-best-guess-v1" }`. Interactive launches with an explicit model log `kept-default` and `operator-model`;
+`"router": { "mode": "automatic", "policy": "orbit-best-guess-v1" }` (routing under v2). Interactive launches with an explicit model log `kept-default` and `operator-model`;
 under a policy, other interactive launches log `kept-default` and `manual-unrouted`, and the report counts kept-default
 launches by reason (`kept_default_by_reason`, unexplained when none was given). Commands such as `claude --version` and dry runs write nothing. A BATCH record names its run and the unit's first
 scoped task, or null for a pool unit. A study's frozen model is logged as an explicit model choice.

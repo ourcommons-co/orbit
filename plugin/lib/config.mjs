@@ -124,7 +124,7 @@ export function readConfig(root) {
   }
 }
 
-const KNOWN_KEYS = new Set(["$comment", "orbit", "name", "description", "branches", "paths", "environments", "backlog", "commands", "adapter", "chain", "brainstorm", "socrates", "designMap", "projectMap", "einstein", "autoMode", "yolo", "memory", "ci", "update", "speech", "uiDesign", "router", "drain", "diagrams", "gates", "landing", "morse", "worktrees"]);
+const KNOWN_KEYS = new Set(["$comment", "orbit", "name", "description", "branches", "paths", "environments", "backlog", "commands", "adapter", "chain", "brainstorm", "socrates", "designMap", "projectMap", "einstein", "autoMode", "yolo", "memory", "ci", "update", "speech", "uiDesign", "router", "drain", "diagrams", "gates", "landing", "morse", "worktrees", "pm"]);
 const UNKNOWN_KEY = "unknown key (docs/CONFIG.md lists them)";
 
 /** The top-level keys of a config that this Orbit does not read: a newer Orbit's, or a misspelling. */
@@ -253,7 +253,8 @@ function configProblems(config, { root } = {}) {
     if (!isObject(config.router)) err("router", "an object: { mode, workerHome, rules }");
     else {
       for (const k of Object.keys(config.router)) if (!["mode", "workerHome", "rules", "policy", "severity"].includes(k)) unknown(`router.${k}`, "unknown (mode, workerHome, rules, policy, severity)", config.router, k);
-      if (config.router.policy !== undefined && config.router.policy !== 'orbit-best-guess-v1') err('router.policy', 'orbit-best-guess-v1');
+      // orbit-best-guess-v1 still opts in: it is superseded by v2 (EN-MX5EMS5HMMFF), and practical routing runs the current policy.
+      if (config.router.policy !== undefined && !['orbit-best-guess-v2', 'orbit-best-guess-v1'].includes(config.router.policy)) err('router.policy', 'orbit-best-guess-v2 (orbit-best-guess-v1 also opts in)');
       if (config.router.mode !== undefined && !["fixed", "shadow", "automatic"].includes(config.router.mode)) err("router.mode", "fixed, shadow or automatic");
       if (config.router.workerHome !== undefined && !isString(config.router.workerHome)) err("router.workerHome", "a path to a dedicated, logged-in CODEX_HOME");
       if (config.router.rules !== undefined) validateRouterRules(config.router.rules, err);
@@ -496,8 +497,11 @@ function configProblems(config, { root } = {}) {
   if (bs !== undefined) {
     if (!isObject(bs)) err("brainstorm", "an object");
     else {
-      for (const k of Object.keys(bs)) if (!["model", "mcpServers", "reviewerServers"].includes(k)) unknown(`brainstorm.${k}`, "unknown (model, mcpServers, reviewerServers)", bs, k);
+      for (const k of Object.keys(bs)) if (!["model", "mcpServers", "reviewerServers", "splitMaxChildren"].includes(k)) unknown(`brainstorm.${k}`, "unknown (model, mcpServers, reviewerServers, splitMaxChildren)", bs, k);
       if (bs.model !== undefined && !isString(bs.model)) err("brainstorm.model", "a Claude model alias");
+      if (bs.splitMaxChildren !== undefined && !(Number.isSafeInteger(bs.splitMaxChildren) && bs.splitMaxChildren >= 0)) {
+        err("brainstorm.splitMaxChildren", "a whole number of approved Seedling split children that may be outstanding at once in this project (0, the default, disables split launches)");
+      }
       if (bs.reviewerServers !== undefined && !(Array.isArray(bs.reviewerServers) && bs.reviewerServers.every((n) => isString(n) && isObject(bs.mcpServers) && n in bs.mcpServers))) {
         err("brainstorm.reviewerServers", "a list of brainstorm.mcpServers names the Socrates reviewer may run");
       }
@@ -549,6 +553,16 @@ function configProblems(config, { root } = {}) {
     else for (const [k, v] of Object.entries(config.memory)) {
       if (k !== "staleMonths") unknown(`memory.${k}`, "unknown (staleMonths)", config.memory, k);
       else if (!Number.isSafeInteger(v) || v < 1) err("memory.staleMonths", "a whole number of months from 1");
+    }
+  }
+
+  // The PM session's opt-in authority (docs/PM.md, "Orchestration authority"): each flag a strict boolean, false unless set.
+  const pm = config.pm;
+  if (pm !== undefined) {
+    if (!isObject(pm)) err("pm", `an object: { ${PM_AUTHORITY_KEYS.join(", ")} }`);
+    else for (const [k, v] of Object.entries(pm)) {
+      if (!PM_AUTHORITY_KEYS.includes(k)) unknown(`pm.${k}`, `unknown (${PM_AUTHORITY_KEYS.join(", ")})`, pm, k);
+      else if (typeof v !== "boolean") err(`pm.${k}`, "true or false");
     }
   }
 
@@ -753,7 +767,32 @@ export function resolveConfig(config, main, home = homedir()) {
     diagrams: isObject(config.diagrams) ? { command: config.diagrams.command, items: config.diagrams.items ?? [] } : null,
     gates: isObject(config.gates) ? config.gates : null,
     morse: isObject(config.morse) ? config.morse : null,
+    pm: pmAuthorityOf(config.pm),
   };
+}
+
+/** The flags of a project's `pm` block (docs/PM.md): what an interactive PM session may launch or merge. */
+export const PM_AUTHORITY_KEYS = Object.freeze(["allowDispatch", "allowDrain", "allowMerge"]);
+
+/** A `pm` block's authority with the defaults filled in: a flag holds only when it is literally true. */
+export function pmAuthorityOf(value) {
+  const v = isObject(value) ? value : {};
+  return Object.fromEntries(PM_AUTHORITY_KEYS.map((k) => [k, v[k] === true]));
+}
+
+/**
+ * The PM authority of the project holding `from`, read from its main checkout's config whatever checkout `from` is in,
+ * so a feature worktree's config cannot raise it. Every flag is false when there is no main checkout, no config, or a
+ * config that does not load: the authority fails closed.
+ */
+export function pmAuthority(from = process.cwd(), { home = homedir() } = {}) {
+  try {
+    const main = mainCheckout(from);
+    if (!main || !existsSync(join(main, CONFIG_FILE))) return pmAuthorityOf(null);
+    return loadProject(main, { home, warn: () => {} }).pm;
+  } catch {
+    return pmAuthorityOf(null);
+  }
 }
 
 /** The UI design tools' defaults: both on for UI-scoped work, the `ui` tag, handoff records under design/handoffs. */
@@ -775,7 +814,7 @@ export function uiDesignConfig(value) {
 const warned = new Set();
 /** loadProject's default warning: stderr, once per message, since one command can load the config many times. */
 function warnOnce(message) {
-  if (warned.has(message)) return;
+  if (process.env.ORBIT_OPS_PANE === "1" || warned.has(message)) return;
   warned.add(message);
   process.stderr.write(`orbit: ${message}\n`);
 }

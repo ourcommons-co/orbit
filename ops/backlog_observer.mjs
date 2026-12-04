@@ -3,11 +3,11 @@
 import { createServer } from 'node:net';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, watch, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { BacklogIndex, repositoryIdentity, staleReason } from '../lib/backlog-index.mjs';
-import { statePaths, select, associationsOf, backlogOf } from '../lib/backlog-state.mjs';
+import { statePaths, prepareSocketDir, select, associationsOf, backlogOf } from '../lib/backlog-state.mjs';
 import { isMain } from '../lib/is-main.mjs';
 const REPLY_ONLY = new Set(['snapshot', 'status', 'watch', 'harness', 'harness-watch', 'plan', 'plan-watch']);
 const startIdentity = pid => {
@@ -41,7 +41,7 @@ function claim(paths) {
 }
 export async function serve() {
   process.chdir('/'); process.umask(0o077);
-  const paths = statePaths(), owner = claim(paths); if (!owner) return;
+  const paths = statePaths({ prepareSocket: false }), owner = claim(paths); if (!owner) return;
   let db, server; const entries = new Map(), harnessEntries = new Map(), planEntries = new Map(), nativeWatchers = new Map(), clients = new Set(); let lastRequest = Date.now(), serial = Promise.resolve();
   // FSEvents close can block for hundreds of milliseconds. Detach retired callbacks immediately, then
   // close at most one native handle per turn so pings and signals run between closes, even after a burst.
@@ -61,9 +61,16 @@ export async function serve() {
   const cleanup = () => {
     // This runs only at process exit: the OS releases watchers, without serial native closes delaying ownership.
     for (const client of clients) client.destroy();
-    server?.close();
     try { db?.close(); } catch { /* Closing a damaged/already closed index must still release ownership. */ }
-    if (readOwner(paths.lock)?.token === owner.token) { rmSync(paths.socket, { force: true }); rmSync(paths.lock, { recursive: true, force: true }); }
+    if (readOwner(paths.lock)?.token !== owner.token) return;
+    try {
+      if (server) {
+        server.close(); // Closing a Unix server also unlinks its socket pathname.
+        rmSync(paths.socket, { force: true });
+        try { rmdirSync(dirname(paths.socket)); }
+        catch (e) { if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes(e.code)) throw e; }
+      }
+    } finally { rmSync(paths.lock, { recursive: true, force: true }); }
   };
   process.once('exit', cleanup);
   process.once('SIGTERM', () => process.exit(0)); process.once('SIGINT', () => process.exit(0));
@@ -253,6 +260,7 @@ export async function serve() {
     for (const [socket] of entry.subscribers) { send(socket, { error: 'indexed monitoring disabled' }); socket.end(); }
     entries.delete(common);
   }
+  prepareSocketDir(dirname(paths.socket));
   rmSync(paths.socket, { force: true });
   server = createServer(socket => {
     clients.add(socket); socket.setEncoding('utf8'); let buffer = '', handled = false;

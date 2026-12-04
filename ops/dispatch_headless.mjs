@@ -62,8 +62,8 @@ import { acquireActivation } from '../lib/update-gate.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { childCaps } from '../lib/launch-caps.mjs';
 import { spawnFrozen } from '../lib/run-update-freeze.mjs';
-import { randomUUID } from 'node:crypto';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeAtomic } from '../plugin/lib/state.mjs';
@@ -79,10 +79,11 @@ import { hostOf, mirrorSessionUsage } from '../chain/mirror.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
 import { restoreTrust, trustSnapshot } from '../lib/codex-trust.mjs';
 import { antigravityLaunch, claudeLaunch, codexLaunch, mirrorLaunch, observedClaude, observedCodex, observedMirror } from '../lib/router/launch.mjs';
-import { readActivation, activationGates, profileReadiness, activatesHarness, activatesProvider, OPTIONAL_PROVIDERS } from '../lib/router/activation.mjs';
-import { POLICY_VERSION, profileById, profileConfig } from '../lib/router/profiles.mjs';
+import { readActivation, activationGap, activationGates, profileReadiness, activatesHarness, activatesProvider, OPTIONAL_PROVIDERS } from '../lib/router/activation.mjs';
+import { DEEPSEEK_RETIRED, POLICY_VERSION, RETIRED_PROFILES, practicalPolicy, profileById, profileConfig } from '../lib/router/profiles.mjs';
 import { admitPaidLaunch } from '../lib/router/unattended.mjs';
 import { budgetSummary, settlePaid } from '../lib/router/budget.mjs';
+import { skillEvidence } from '../lib/router/skill-refusals.mjs';
 import { sessionObservation } from '../lib/router/session-observation.mjs';
 import { jsonLines } from '../chain/codex.mjs';
 import { readAttempts, recoveryDecision, beginAttempt, completeAttempt } from '../lib/router/attempts.mjs';
@@ -275,58 +276,50 @@ export const GEMINI_PROFILES = Object.freeze([
   'hydrogen-sub-low', 'hydrogen-sub-xhigh', 'carbon-sub-medium', 'carbon-sub-high', 'neon-sub-high', 'neon-sub-xhigh',
 ]);
 
-// The pinned paid profiles, per harness: DeepSeek through Codex, Gemini through Antigravity. Each names what its
-// refusals say, so a missing piece names its own setup command and never falls back to another provider.
+// The pinned profiles, per harness: Gemini through Antigravity. Each names what its refusals say, so a missing piece
+// names its own setup command and never falls back to another provider. DeepSeek through Codex was the other until its
+// retirement (BF-MX3WI4TYVTEF): its profile ids now refuse with DEEPSEEK_RETIRED.
 const PINNED = Object.freeze({
-  codex: Object.freeze({ label: 'DeepSeek', provider: 'deepseek', profiles: Object.freeze(['flash-low', 'pro-high']),
-    renew: 'run orbit router requalify --settings <file>',
-    notReady: 'prepare the home with orbit router provider-home --provider deepseek, export DEEPSEEK_API_KEY when missing' }),
   antigravity: Object.freeze({ label: 'Gemini', provider: 'google', profiles: GEMINI_PROFILES,
-    renew: 'run orbit router activate --policy orbit-best-guess-v1 --settings <file>',
+    renew: `run orbit router activate --policy ${POLICY_VERSION} --settings <file>`,
     notReady: 'prepare the home with orbit router provider-home --provider google (or google-sub), export GEMINI_API_KEY (or store it in Keychain via ~/.config/orbit/router-keychains.json) or sign in to google-sub when missing' }),
 });
 
-/** Why the dedicated worker home is not one, or null: never the operator's own Codex or OpenAI home (DeepSeek), never HOME or its ~/.gemini (Gemini). */
-function pinnedHomeProblem(provider, activation, env, providerId = PINNED[provider]?.provider) {
-  if (provider === 'antigravity') {
-    const problem = workerHomeProblem(activation.homes?.[providerId], env.HOME);
-    return problem && `Gemini needs its dedicated worker home: ${problem}`;
-  }
-  const worker = realpathSync(activation.homes.deepseek);
-  const operatorHome = join(env.HOME, '.codex');
-  return worker === resolve(operatorHome) || existsSync(operatorHome) && worker === realpathSync(operatorHome)
-    || activation.homes.openai && existsSync(activation.homes.openai) && worker === realpathSync(activation.homes.openai)
-    ? 'DeepSeek needs its dedicated worker home, separate from the operator and OpenAI homes; run orbit router provider-home --provider deepseek then ' + PINNED.codex.renew : null;
+/** Why the dedicated worker home is not one, or null: never HOME or its ~/.gemini (Gemini). */
+function pinnedHomeProblem(activation, env, providerId) {
+  const problem = workerHomeProblem(activation.homes?.[providerId], env.HOME);
+  return problem && `Gemini needs its dedicated worker home: ${problem}`;
 }
 
 /** Explicit selection uses the routed adapter and live gates, but never selection or fallback. Also used before cutting a worktree. */
 export function pinnedProfileReady({ dir, provider, profile, env = process.env, now = Date.now() }) {
   const pin = PINNED[provider];
+  if (RETIRED_PROFILES.includes(profile)) throw new Error(DEEPSEEK_RETIRED);
   if (provider === 'antigravity' && !pin.profiles.includes(profile))
     throw new Error(`--profile with --provider antigravity requires ${GEMINI_PROFILES.join(', ')}`);
   if (!pin || !pin.profiles.includes(profile))
-    throw new Error('--profile requires --provider codex and flash-low or pro-high');
+    throw new Error(`--profile requires --provider antigravity and a Gemini profile (${GEMINI_PROFILES.join(', ')})`);
   const { label, renew } = pin;
   const p = profileById(profile), providerId = p?.provider ?? pin.provider;
   const context = launchContext(dir);
   // The adapter's one permission mode approves every tool call: it runs only where the operator has yolo on.
   if (provider === 'antigravity' && !autonomy(dir, { env }).yolo)
     throw new Error('Gemini runs only unattended, every tool call approved, which needs yolo for this repository; switch it on with orbit yolo on, or dispatch another provider');
-  if (context.mode !== 'automatic' || context.config.router?.policy !== POLICY_VERSION)
-    throw new Error(`${label} requires automatic routing with orbit-best-guess-v1; run orbit config set router.policy orbit-best-guess-v1 and orbit config set router.mode automatic`);
+  if (context.mode !== 'automatic' || !practicalPolicy(context.config.router?.policy))
+    throw new Error(`${label} requires automatic routing with ${POLICY_VERSION}; run orbit config set router.policy ${POLICY_VERSION} and orbit config set router.mode automatic`);
   const activation = readActivation(context.main, { env, now });
-  if (!activation) throw new Error(`${label} activation missing or expired; run orbit router activate --policy orbit-best-guess-v1 --settings <file>`);
+  if (!activation) throw new Error(`${label} ${activationGap(context.main, { env })}`);
   // The provider's settings keys were left out of the activation (docs/ROUTER.md, "in or out per activation"): nothing
   // to requalify, so the refusal names the keys that opt it in.
   if (!activatesProvider(activation, providerId)) {
     const keys = OPTIONAL_PROVIDERS[providerId].keys;
-    throw new Error(`${label} is not in the current activation: its settings name no ${keys.join(' or ')}; add ${keys.length > 1 ? 'them' : 'it'} to the settings file, then run orbit router activate --policy orbit-best-guess-v1 --settings <file>`);
+    throw new Error(`${label} is not in the current activation: its settings name no ${keys.join(' or ')}; add ${keys.length > 1 ? 'them' : 'it'} to the settings file, then run orbit router activate --policy ${POLICY_VERSION} --settings <file>`);
   }
   if (!activation.profiles.includes(profile)) throw new Error(`${label} profile ${profile} is not activated; ${renew}`);
   const choice = profileConfig(p);
   const missing = profileReadiness(p, { ...activation, project: context.main, env });
   if (missing.length) throw new Error(`${label} not ready: ${missing.join('; ')}; ${pin.notReady}, then ${renew}`);
-  const home = pinnedHomeProblem(provider, activation, env, providerId);
+  const home = pinnedHomeProblem(activation, env, providerId);
   if (home) throw new Error(home);
   if (p.paid) {
     const bound = activation.bounds?.[providerId];
@@ -422,7 +415,7 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
   for (const x of context.reasons) say(`router: ${x.code}: ${x.detail}`);
   const modelIndex = flags.findIndex(f => f === '-m' || f === '--model');
   const ownModel = modelIndex >= 0 || flags.some(f => f.startsWith('--model='));
-  if (!host && !ownModel && context.mode === 'automatic' && context.config.router?.policy === POLICY_VERSION) {
+  if (!host && !ownModel && context.mode === 'automatic' && practicalPolicy(context.config.router?.policy)) {
     checkUpgrades(context.main, { env });
   }
   now ??= new Date();
@@ -524,7 +517,8 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
     id = `${task.toLowerCase()}-${now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')}-${randomUUID().slice(0, 4)}`;
     const runDir = join(root, id);
     mkdirSync(runDir, { recursive: true });
-    writeFileSync(join(runDir, 'brief.md'), brief);
+    const briefFile = join(runDir, 'brief.md');
+    writeFileSync(briefFile, brief);
     if (forms) writeAtomic(join(runDir, 'briefs.json'), `${JSON.stringify(forms)}\n`);
     // A routed Claude launch's guard reads its assignment from the run folder; revoking it is rewriting this file.
     if (route?.harness === 'claude') {
@@ -547,15 +541,18 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
     const parent = activation && result?.routed && provider !== 'antigravity' ? registerParent({ main: context.main, dir, id: launchId, choice: result.executed, activation, ownerPid: null }) : null;
     if (parent && route) route.childRouting = true;
     // Only a registered parent is told it may delegate; the monitor launches from brief.md (Mirror's turn is prepared).
-    if (parent && !['mirror', 'antigravity'].includes(provider)) appendFileSync(join(runDir, 'brief.md'), delegationBrief({ harness: provider, limit: readParent(parent).grant.limit }));
+    if (parent && !['mirror', 'antigravity'].includes(provider)) appendFileSync(briefFile, delegationBrief({ harness: provider, limit: readParent(parent).grant.limit }));
     if (parent && route?.assignmentFile) writeAtomic(route.assignmentFile,
       `${JSON.stringify({ status: 'active', ...route.assignment, children: { parent } })}\n`);
     // Claude's session id is chosen here, so `claude --resume <session>` can reopen the run; Codex names its own thread,
     // Mirror its own conversation (recorded once printed; its hosted provider, model and endpoint are named now)
     const launched = { harness: provider, model: route?.assignment.model ?? fixed.model, effort: route?.assignment.effort ?? null, model_provider: route?.assignment.provider ?? (provider === 'mirror' ? mirrorChoice.provider : null) };
-    const run = { id, task, provider, requested, ...(routerHarness ? { requested_flags: requestedFlags } : {}), launched, worktree: resolve(dir), flags, child_caps: caps, session: provider === 'claude' ? randomUUID() : null, started: now.toISOString(), pid: null,
+    const brief_digest = createHash('sha256').update(readFileSync(briefFile)).digest('hex');
+    const run = { id, task, provider, requested, brief_digest, ...(routerHarness ? { requested_flags: requestedFlags } : {}), launched, worktree: resolve(dir), flags, child_caps: caps, session: provider === 'claude' ? randomUUID() : null, started: now.toISOString(), pid: null,
       ...(mirror ? { harness: 'mirror', model: route?.assignment.model ?? mirrorChoice.model, model_provider: route?.assignment.provider ?? mirrorChoice.provider, host: hostOf(route?.assignment.provider ?? mirrorChoice.provider), record: join(mirror.dir, 'record.json') } : {}), ...(route ? { route } : {}), ...(delivery ? { pack_delivery: delivery } : {}), inbox_delivery: INBOX_DELIVERY[provider],
       ...(route && decision?.plan ? { stage: decision.plan } : {}),
+      // Who admitted the launch (lib/admission.mjs): drain, morse, backlog, or pm for an interactive PM session.
+      ...(admission?.checked && env.ORBIT_ADMISSION_BY ? { admission_by: env.ORBIT_ADMISSION_BY } : {}),
       ...(paidReservation ? { paid_reservation: paidReservation } : {}),
       ...(recovery ? { recovery } : {}),
       ...(parent ? { router_parent: parent } : {}),
@@ -662,11 +659,11 @@ async function monitorAntigravity(runDir, run, brief, release) {
   const authMode = provider === 'google-sub' ? 'subscription' : 'api-key';
   // started: agy ran. A turn that never started spent nothing, so its reservation is released at 0, not held as unknown.
   const ended = (outcome, { started = true } = {}) => {
-    let events = '';
+    let events;
     try { events = readFileSync(join(runDir, 'events.jsonl'), 'utf8'); } catch { /* no stream: usage unknown */ }
-    const usage = antigravityRunUsage(events, model);
+    const usage = events === undefined ? null : antigravityRunUsage(events, model);
     const tokens = usage?.tokens ?? null, cost = started ? usage?.cost_usd ?? null : 0, at = new Date().toISOString();
-    writeAtomic(join(runDir, 'evidence.json'), `${JSON.stringify({ provider: 'antigravity', model, ...(tokens ? { tokens } : {}), cost_usd: cost, ended: at })}\n`);
+    writeAtomic(join(runDir, 'evidence.json'), `${JSON.stringify({ provider: 'antigravity', model, ...(events === undefined ? {} : skillEvidence(events)), ...(tokens ? { tokens } : {}), cost_usd: cost, ended: at })}\n`);
     const answered = outcome.state === 'answered';
     const paidUsd = authMode === 'subscription' ? null : cost;
     const subEstimate = authMode === 'subscription' ? cost : null;
@@ -783,7 +780,7 @@ function monitorActivated(runDir, release) {
     done = true;
     if (trust) { const r = restoreTrust(trust); if (r.error) writeFileSync(join(runDir, 'stderr.log'), `dispatch: codex trust entry kept: ${r.error}\n`, { flag: 'a' }); }
     closeSync(out); closeSync(err);
-    let events = '';
+    let events;
     try { events = readFileSync(join(runDir, 'events.jsonl'), 'utf8'); }
     catch (e) { writeFileSync(join(runDir, 'stderr.log'), `dispatch: cannot read events: ${e.message}\n`, { flag: 'a' }); }
     // Closure and the monitor use the same identity checks, transcript lookup and partial-measurement rules.
@@ -791,18 +788,18 @@ function monitorActivated(runDir, release) {
       env: { ...env, ORBIT_STATE_DIR: resolve(runDir, '../..'), ORBIT_DISPATCH_RUN: basename(runDir) },
       warn: message => writeFileSync(join(runDir, 'stderr.log'), `dispatch: ${message}\n`, { flag: 'a' }) });
     const ended = new Date().toISOString();
-    const evidence = { provider: run.provider, model: actuals?.model ?? run.model ?? run.route?.assignment?.model,
+    const evidence = { provider: run.provider, ...(events === undefined ? {} : skillEvidence(events)), model: actuals?.model ?? run.model ?? run.route?.assignment?.model,
       ...(actuals?.usage ? { [run.provider === 'codex' ? 'tokens' : 'usage']: actuals.usage } : {}),
       ...(actuals?.cost_usd !== undefined ? { cost_usd: actuals.cost_usd } : {}),
       ...(actuals?.context_pct !== undefined ? { context_pct: actuals.context_pct } : {}), ended };
     writeAtomic(join(runDir, 'evidence.json'), `${JSON.stringify(evidence)}\n`);
-    const rows = [...jsonLines(events)];
+    const rows = [...jsonLines(events ?? '')];
     const session = run.provider === 'codex' ? rows.find(r => r.type === 'thread.started')?.thread_id : run.session;
     const observed = sessionObservation(run.provider, session, { main: run.launch?.main, cwd: run.worktree, env })
       ?? (run.provider === 'codex' ? observedCodex(rows) : observedClaude(rows));
     endLaunch(runDir, run, actuals?.usage, { observed, outcome: code === 0 ? 'exited-successfully' : 'failed', paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, subscription_estimate_usd: !run.paid_reservation && authMode(run.provider, env) === 'login' ? actuals?.cost_usd ?? null : null });
     const last = join(runDir, 'last-message.txt');
-    const final = (existsSync(last) ? readFileSync(last, 'utf8') : '').trim() || finalFromEvents(run.provider, events);
+    const final = (existsSync(last) ? readFileSync(last, 'utf8') : '').trim() || finalFromEvents(run.provider, events ?? '');
     writeAtomic(join(runDir, 'final.md'), `${final}\n`);
     writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ code, signal, ended })}\n`);
     completeWorker(runDir, run, brief, { code, signal, usage: actuals?.usage, paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, env, session });

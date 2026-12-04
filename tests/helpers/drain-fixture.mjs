@@ -33,11 +33,11 @@ const lines = (file) => { try { return readFileSync(file, 'utf8').split('\n').fi
  * member ids that no task file has. Returns the project plus ids (key to task id), en (the initiative's id) and the
  * helpers the tests drive the loop with.
  */
-export function drainProject(t, { tasks = [], grant = true, missing = [], workers = 2, autoClean = false } = {}) {
+export function drainProject(t, { tasks = [], grant = true, missing = [], workers = 2, autoClean = false, pm = null } = {}) {
   const p = project(t);
   // Most fixtures own dispatch monitors only; cleanup integration fixtures explicitly enable its detached worker.
   const configFile = join(p.main, '.orbit', 'config.json');
-  writeFileSync(configFile, JSON.stringify({ ...JSON.parse(readFileSync(configFile, 'utf8')), worktrees: { autoClean } }));
+  writeFileSync(configFile, JSON.stringify({ ...JSON.parse(readFileSync(configFile, 'utf8')), worktrees: { autoClean }, ...(pm ? { pm } : {}) }));
   const bin = join(p.base, 'stub-bin');
   mkdirSync(bin);
   for (const [name, file] of [['orbit', 'orbit-stub.mjs'], ['gh', 'gh-stub.mjs']]) {

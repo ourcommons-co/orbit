@@ -45,10 +45,9 @@ test('dispatched briefs keep found-work minting on the assigned task branch for 
       assert.match(found, /orbit config get backlog\.cli/);
       assert.match(found, /<backlog cli> new/);
       assert.match(found, /own task branch/);
-      assert.match(found, /choose a kind/i);
-      assert.match(found, /kind template/);
-      assert.match(found, /required tags.*checks/);
-      assert.match(found, /summary.*criteria.*points/);
+      assert.ok(found.includes('<backlog cli> kind <id> <kind>'));
+      assert.ok(found.includes('$ORBIT_HOME/plugin/skills/orbit-mint/SKILL.md'));
+      assert.ok(found.includes('<backlog cli> ready <id>'));
       assert.match(found, /PR body.*Found work/);
       assert.match(found, /same pull request/);
       assert.match(found, /carry on with your own task/i);
@@ -62,7 +61,7 @@ test('yolo rule 5 directs found work into the current branch and PR without a sc
     const found = yoloRules({ migrations: 'none', since: '2026-10-13', role }).split('\n').find(line => line.startsWith('5. Found work.'));
     assert.match(found, /<backlog cli> new/);
     assert.match(found, /own task branch/);
-    assert.match(found, /kind template/);
+    assert.ok(found.includes('$ORBIT_HOME/plugin/skills/orbit-mint/SKILL.md'));
     assert.match(found, /PR body.*Found work/);
     assert.match(found, /same pull request/);
     assert.match(found, /carry on with your own task/i);
@@ -199,13 +198,13 @@ test("scoping briefs share the role-aware pointer and retain their operator inte
   assert.match(mint, /then ask nothing and land as on a yes/);
 });
 
-test('yolo and BATCH found-work steps require kind, spec block and ready before committing', () => {
+test('yolo and BATCH found-work steps require kind and ready before committing', () => {
   const rules = yoloRules({ migrations: 'none', since: '2026-10-13' });
   const yolo = rules.split('\n').find(line => line.startsWith('5. Found work.'));
   const batch = read('chain/briefs/AGENT.md').split('5. **Found work.**')[1].split('6. **End the unit**')[0].replace(/\s+/g, ' ');
+  assert.match(batch, /fill the spec block it writes/);
   for (const text of [yolo, batch]) {
     assert.ok(text.includes('<backlog cli> kind <id> <kind>'), text);
-    assert.match(text, /fill the spec block it writes/);
     assert.match(text, /<backlog cli> ready <id>.*before committing the new task/);
   }
 });

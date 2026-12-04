@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // backlog_mint.mjs: the mint command for Orbit's built-in backlog (commands.mint; docs/CONFIG.md).
 //
-// Ops → MINT (wt mint) runs it in the project's main checkout:
+// wt mint runs it in the project's main checkout:
 //
 //   node backlog_mint.mjs --root <worktrees> [--type <CODE>] <title>
 //   node backlog_mint.mjs --types        the work type codes, "<CODE><TAB><label>", untyped (T) first: MINT's picker

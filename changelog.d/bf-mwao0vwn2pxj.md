@@ -1,0 +1,1 @@
+- The backlog observer removes its empty socket folder from `/tmp` on normal and idle exits. Existing folders are cleaned up when their own observer next runs and exits.

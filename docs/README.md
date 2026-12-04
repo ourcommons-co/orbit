@@ -160,6 +160,7 @@ For contributors and implementation agents:
 - [Codex steer probe](research/morse-codex-steer.md) — a notice reaches a running Codex turn through `turn/steer`; whether the agent adjusts is not shown.
 - [Morse impact replay](research/morse-impact.md) — how often a landing mattered to an agent at work, and whether Jev can tell: rules registered first.
 - [Morse sentences check](research/morse-sentences.md) — whether Jev can judge a sentence saying what changed, on hard examples: a pass that is not stable, and permits `watch` only.
+- [Backlog lifecycle state and event logs](research/backlog-state-log.md) — PR timing, five drains and a second adopter’s REFRESH counts inform whether to move status, criterion marks or claims off-branch.
 - [Backlog lifecycle as a field](superpowers/specs/2026-11-lifecycle-as-a-field.md) — a closed task stays where it is; `archive/` becomes frozen history (operator decision 2026-11-03; build T-MW07I8PZ6KTR).
 - [Router architecture probes](research/model-routing-probes.md) — bounded native protocol, deterministic persistence/failure evidence, foundation coordination and later evaluation protocols.
 - [ROUTER.md](ROUTER.md) — the Router's eligibility, lock and admission contract before launch, the route input (`orbit router request`), its operator modes, gate records (`orbit router gate`) and grants (`orbit router grant`), a change's severity tier (`orbit router severity`), and how to use it today.
@@ -180,6 +181,7 @@ For contributors and implementation agents:
 - [Main push reuse decision](research/ci-push-skip-decision.md) — choose full-Ubuntu tree reuse, retain the full Linux push matrix after a pre-screen, and compare complementary runs and sampling against the observed failures and minutes; implementation is a separate task.
 - [Pull request pipeline plan](plans/pr-pipeline.md) — what the operator approved from that audit, the order of work, what is still being investigated and what each answer decides, and what it changes in the target architecture (EN-MWBIJKL3KCMK).
 - [Launch destinations and navigation](research/launch-destinations-and-navigation.md) — launch inventory, identity/lifecycle boundaries, placement options and proposed delivery packages; no launch behavior changes.
+- [Session identity across providers](research/session-identity.md) — current native identifiers, verified resume and child relationships, and a proposed name an operator can say.
 - [Whether Orbit forks Ghostty](research/ghostty-fork-decision.md) — tab groups, Ops first, colours, Dock icon and badge, and phone answers against six routes; the cost of a fork, the proposed answer contract, verdicts and operator decisions; no behavior changes.
 - [Dispatch brief latency](research/dispatch-brief-latency.md) — why a mapped dispatch waits on three validated map reads, stage timings in fresh processes and proposed remediation.
 - [Ops latency](research/ops-latency.md) — per-keystroke process starts in Ops and BACKLOG and the delayed PULL and UPDATE rows: baselines on the parent commit, the confirmed causes, the fixes and the numbers after them.
@@ -191,6 +193,7 @@ For contributors and implementation agents:
 - [A lean mint path](research/lean-mint-path.md) — minting from the session that already holds the context: 17 Ops MINT sessions measured against the lean landing of one task, what the guards, the hold scan and backlog-only CI do to it, the proposed `orbit mint --from` command and its preflight, and the build tasks minted.
 - [Mint quality policy](research/mint-quality-policy.md) — proposed task-nature gates, capture versus execution, offline policy cases and a bounded drafter/Jev comparison; no production gate or paid inference.
 - [Project memory delivery](research/project-memory-delivery.md) — how a curated lesson reaches a fresh agent through a drain or a manual dispatch in each harness, how each provider's own memory works, an offline probe and live turns that show which revision a session reads, and the proposed design: one approved memory copied into the task's worktree, lessons chosen for the task in three tiers, and a schema for a lesson.
+- [Skills, briefs and named roles](research/skills-and-roles.md) — every surface that carries procedure to a session and every role that opens one, measured against "build skills, not agents": which roles are justified, what a skill cannot carry here, a ranked list of two conversions and the one decision put to the operator.
 - [voyager/](voyager/) — the Voyager design, contracts and packaging research appendix.
 - [superpowers/](superpowers/) — the yolo design record and implementation plan, with shipped amendments noted in the spec.
 

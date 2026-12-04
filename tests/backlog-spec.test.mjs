@@ -162,7 +162,7 @@ test('the catalogue names the capabilities section 9 lists, and every route row 
     // `openai` is Codex's reserved default provider, the one a plan does not name.
     const named = row.provider === 'openai' ? null : row.provider;
     assert.equal(r.metering, engineMetering({ provider: r.harness, model_provider: named }), `${at} metering`);
-    assert.equal(r.max_context, r.model.startsWith('deepseek-') ? 1_048_576 : r.model.endsWith('[1m]') ? 1_000_000 : null, `${at} max_context`);
+    assert.equal(r.max_context, r.model.endsWith('[1m]') ? 1_000_000 : null, `${at} max_context`);
   }
 });
 

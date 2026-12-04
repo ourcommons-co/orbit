@@ -78,6 +78,24 @@ test('validate passes while the inputs match, exits 3 naming the change once, th
   state(f.validate(), 5, 'blocked');
 });
 
+test('validate --check previews without creating, advancing or clearing fence state', t => {
+  const f = project(t), { record } = f.create();
+  const count = join(dirname(record), 'fence-state.json');
+  f.task(taskFile({ body: 'Changed.' }));
+  for (let i = 0; i < 2; i++) state(f.validate(['--check']), 3, 'replan-required');
+  assert.equal(existsSync(count), false);
+  state(f.validate(), 3, 'replan-required');
+  const before = readFileSync(count);
+  state(f.validate(['--check']), 5, 'blocked');
+  assert.deepEqual(readFileSync(count), before);
+  f.task(taskFile());
+  state(f.validate(['--check']), 0, 'current');
+  assert.deepEqual(readFileSync(count), before);
+  state(f.validate(), 0, 'current');
+  assert.equal(existsSync(count), false);
+  assert.equal(f.validate(['--check', '--check']).status, 2);
+});
+
 test('every changed input is named: task file, dependency status, base, kind template and pack', t => {
   const f = project(t);
   f.git(['update-ref', 'refs/remotes/origin/staging', 'HEAD'], f.worktree);
@@ -93,6 +111,59 @@ test('every changed input is named: task file, dependency status, base, kind tem
   const human = f.cli(['validate']);
   assert.equal(human.status, 5);
   assert.match(human.stdout, /blocked/); assert.match(human.stdout, /deps\.T-DEP: TODO -> DONE/);
+});
+
+function committedProject(t) {
+  const f = project(t);
+  f.git(['add', 'docs/backlog'], f.worktree);
+  f.git(['commit', '-m', 'task inputs'], f.worktree);
+  f.git(['update-ref', 'refs/remotes/origin/staging', 'HEAD'], f.worktree);
+  return f;
+}
+
+test('committed branch investigation, decisions and write scope keep the fork-point citation and clear stale strikes', t => {
+  const f = committedProject(t), { record } = f.create();
+  const progress = taskFile({ body: 'The work.\n\n## Investigation\nReproduced.\n\nAgent decision: keep the existing pattern.' })
+    .replace('depends_on:', 'spec: { effects: { writes: [lib/fix.mjs] } }\ndepends_on:');
+  f.task(progress);
+  state(f.validate(), 3, 'replan-required');
+  const count = join(dirname(record), 'fence-state.json');
+  assert.ok(existsSync(count));
+  f.git(['add', 'docs/backlog/t-fixture.md'], f.worktree);
+  f.git(['commit', '-m', 'execution progress'], f.worktree);
+  assert.equal(f.git(['status', '--porcelain', '--', 'docs/backlog/t-fixture.md'], f.worktree), '');
+  assert.deepEqual(state(f.validate(), 0, 'current').changed, []);
+  assert.equal(existsSync(count), false);
+});
+
+test('tracked staged and unstaged task edits, and deletion, still spend two strikes', t => {
+  const f = committedProject(t);
+  f.create();
+  for (const edit of [
+    () => f.task(taskFile({ body: 'Uncommitted work.' })),
+    () => { f.task(taskFile({ body: 'Staged work.' })); f.git(['add', 'docs/backlog/t-fixture.md'], f.worktree); },
+    () => rmSync(join(f.worktree, 'docs/backlog/t-fixture.md')),
+  ]) {
+    edit();
+    assert.ok(state(f.validate(), 3, 'replan-required').changed.some(c => c.input === 'task_file_sha'));
+    state(f.validate(), 5, 'blocked');
+    f.git(['restore', '--source=HEAD', '--staged', '--worktree', 'docs/backlog/t-fixture.md'], f.worktree);
+    state(f.validate(), 0, 'current');
+  }
+});
+
+test('task changes merged from origin advance the fork point and still require a replan then block', t => {
+  const f = committedProject(t);
+  f.git(['merge', '--ff-only', 'first'], f.main);
+  f.create();
+  f.git(['commit', '--allow-empty', '-m', 'branch work'], f.worktree);
+  writeFileSync(join(f.main, 'docs/backlog/t-fixture.md'), taskFile({ body: 'New base requirements.' }));
+  f.git(['add', 'docs/backlog/t-fixture.md'], f.main);
+  f.git(['commit', '-m', 'changed requirements'], f.main);
+  f.git(['update-ref', 'refs/remotes/origin/staging', 'main'], f.worktree);
+  f.git(['merge', '--no-edit', 'origin/staging'], f.worktree);
+  assert.ok(state(f.validate(), 3, 'replan-required').changed.some(c => c.input === 'task_file_sha'));
+  state(f.validate(), 5, 'blocked');
 });
 
 test('a moved owner head alone is not a mismatch: only the worktree\'s own fork point counts', t => {

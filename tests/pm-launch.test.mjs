@@ -190,3 +190,26 @@ test('orbit pm CLI subcommands (status, health, orbit-info, pulse, notebook) and
   assert.match(brief, /orbit pm mint/);
   assert.match(brief, /orbit pm critique/);
 });
+
+test('PM brief pushes the session playbook rules and names the orbit-pm skill file for a harness without the skill', () => {
+  const brief = renderPmBrief({ projectName: 'launch-app', main: '/tmp/launch-app', ideas: '/tmp/ideas', orbitHome: '/opt/orbit', pulse: '' });
+  assert.match(brief, /load skill `orbit-pm`, or read `\/opt\/orbit\/plugin\/skills\/orbit-pm\/SKILL\.md`/);
+  assert.match(renderPmBrief({ projectName: 'a', main: '/tmp/a', ideas: '/tmp/i' }), /read `\$ORBIT_HOME\/plugin\/skills\/orbit-pm\/SKILL\.md`/, 'without orbitHome');
+  assert.match(brief, /already read the code[^\n]*pipe a JSON plan to `orbit pm mint --plan -`/, 'localize first, then --plan -');
+  assert.match(brief, /`\.orbit\/drain\/<id>\/REPORT\.md` \(`Unrouted launches`, `Failed`, `Blocked`\)/, 'post-drain multiplier audit');
+  assert.match(brief, /3 buckets: \(a\) a real operator decision, \(b\) stale local state a command clears, \(c\) an Orbit bug/);
+  assert.match(brief, /one self-contained line of at most 120 characters: no heredocs \(`<<EOF`\) and no `\\` line continuations/);
+  assert.match(brief, /installed-Orbit lag \(`orbitUpdate`\)/);
+});
+
+test('orbit-pm skill pipes plans on stdin with no heredoc and leaves task-authoring rules to orbit-mint', () => {
+  const skill = readFileSync(join(ROOT, 'plugin', 'skills', 'orbit-pm', 'SKILL.md'), 'utf8');
+  assert.doesNotMatch(skill, /<<'?EOF'?\s*\.\.\./, 'no heredoc example');
+  assert.match(skill, /\| orbit pm mint --plan - --json/);
+  assert.match(skill, /`\$ORBIT_HOME\/plugin\/skills\/orbit-mint\/SKILL\.md`/);
+  assert.ok(existsSync(join(ROOT, 'plugin', 'skills', 'orbit-mint', 'SKILL.md')));
+  assert.doesNotMatch(skill, /behaviour-test|suite-green|docs-updated/, 'covers: tags stay in orbit-mint, not restated here');
+  assert.match(skill, /REPORT\.md/);
+  assert.match(skill, /three buckets/);
+  assert.match(skill, /at most 120 characters/);
+});

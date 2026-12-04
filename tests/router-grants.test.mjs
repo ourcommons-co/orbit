@@ -596,7 +596,7 @@ test('R4: an activation that names Google trusts neon-sub-xhigh and neon-xhigh f
   assert.deepEqual(preview.record.recovery.mapping['sol-high'], ['opus-high', 'neon-sub-xhigh', 'astra-high']);
   // Left out of the activation, Google gets no trust: the grants name no Antigravity row, and no ladder a Gemini successor.
   const plain = activationPreview(main, { env, now, gates, builds: { claude: 'fixture', codex: 'fixture', mirror: 'mirror 0.1.1' },
-    settings: { ...settings, homes: { openai: homes.openai, deepseek: homes.deepseek }, bounds: { deepseek: settings.bounds.deepseek, reflection: settings.bounds.reflection },
+    settings: { ...settings, homes: { openai: homes.openai }, bounds: { reflection: settings.bounds.reflection },
       verification: Object.fromEntries(Object.entries(settings.verification).filter(([name]) => name !== 'antigravity-profile')) } });
   assert.equal(plain.ready, true, plain.blockers.join('; '));
   assert.deepEqual([plain.record.grants.incumbents, plain.record.grants.fallbacks].map(rows => rows.filter(r => r.harness === 'antigravity')), [[], []]);
@@ -646,7 +646,7 @@ test('activation preview holds sonnet-medium, sonnet-high and astra-62-high alwa
   assert.deepEqual(api.record.recovery.mapping['sonnet-high'], ['astra-high', 'opus-high']);
 
   // Google left out: the Claude and Codex profiles stay and neither Carbon high profile is activated.
-  const plain = preview({ homes: { openai: homes.openai, deepseek: homes.deepseek }, bounds: { deepseek: settings.bounds.deepseek, reflection: settings.bounds.reflection },
+  const plain = preview({ homes: { openai: homes.openai }, bounds: { reflection: settings.bounds.reflection },
     verification: Object.fromEntries(Object.entries(settings.verification).filter(([name]) => name !== 'antigravity-profile')) });
   assert.equal(plain.ready, true, plain.blockers.join('; '));
   assert.deepEqual(held(plain), ['sonnet-medium', 'sonnet-high', 'astra-62-high']);
@@ -660,8 +660,8 @@ test('activation preview holds sonnet-medium, sonnet-high and astra-62-high alwa
 
 // NF-MWWRKC0OCHUR: Google is the one optional part of an activation. Naming homes.google or bounds.google opts the
 // project in, and then the Gemini profiles, the agy build, G1 for antigravity, the antigravity-profile record and a
-// provider-enforced google bound are all required, and the bound caps the activation as DeepSeek's and Reflection's do.
-test('google bound caps the activation like deepseek', t => {
+// provider-enforced google bound are all required, and the bound caps the activation as Reflection's does.
+test('google bound caps the activation like reflection', t => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'router-optional-provider-')));
   const main = makeProject({ patch: c => ({ ...c, router: { mode: 'automatic', policy: POLICY_VERSION } }) });
   t.after(() => { rmSync(base, { recursive: true, force: true }); rmSync(main, { recursive: true, force: true }); });
@@ -669,7 +669,7 @@ test('google bound caps the activation like deepseek', t => {
   mkdirSync(home);
   const now = Date.parse('2026-11-26T00:00:00.000Z'), future = '2099-01-01T00:00:00.000Z';
   const { env, homes, record } = fixtureActivation(main, home, { google: true, publish: false });
-  const settings = { homes, bounds: record.bounds, verification: Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', 'deepseek-tools', 'mirror-profile', 'antigravity-profile']
+  const settings = { homes, bounds: record.bounds, verification: Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', 'mirror-profile', 'antigravity-profile']
     .map(s => [s, { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' }])), boundaries: record.grants.boundaryQualifications };
   const gemini = ['hydrogen-low', 'hydrogen-xhigh', 'carbon-medium', 'neon-high', 'neon-xhigh'];
   const preview = (over = {}) => activationPreview(main, { env, now, builds: record.builds, settings: { ...structuredClone(settings), ...over.settings }, days: over.days ?? 7, ...(over.builds ? { builds: over.builds } : {}) });
@@ -705,7 +705,7 @@ test('google bound caps the activation like deepseek', t => {
 
   // Without any google key the activation is the one it always was: no Gemini profile, build, gate, home or bound.
   const plain = activationPreview(main, { env, now, builds: { claude: 'fixture', codex: 'fixture', mirror: 'mirror 0.1.1' }, days: 7,
-    settings: { homes: { openai: homes.openai, deepseek: homes.deepseek }, bounds: { typesafe: settings.bounds.typesafe, deepseek: settings.bounds.deepseek, reflection: settings.bounds.reflection },
+    settings: { homes: { openai: homes.openai }, bounds: { typesafe: settings.bounds.typesafe, reflection: settings.bounds.reflection },
       verification: unverified, boundaries: settings.boundaries } });
   assert.equal(plain.ready, true, plain.blockers.join('; '));
   assert.deepEqual(plain.record.profiles, PROFILES.filter(p => !['google', 'google-sub'].includes(p.provider)).map(p => p.id));
@@ -719,18 +719,18 @@ test('google bound caps the activation like deepseek', t => {
   assert.equal(routerCommand(['activate', '--check', '--policy', POLICY_VERSION, '--settings', file, '--days', '7'], io), 0, err);
   const checked = JSON.parse(out);
   assert.equal(checked.ready, false);
-  assert.match(checked.blockers[0], /^google: bound expires at .*--days [0-9.]+ \(rounded down to fit every paid bound\)/);
+  assert.match(checked.blockers[0], /^google: bound expires at .*--days [0-9.]+ \(rounded down to fit both paid bounds\)/);
   assert.equal(readActivation(main, { env }), null, '--check writes nothing');
   assert.equal(routerCommand(['activate', '--policy', POLICY_VERSION, '--settings', file, '--days', '7'], io), 1);
   assert.match(err, /activation incomplete: google: bound expires/);
   assert.equal(readActivation(main, { env }), null);
 });
 
-// T-MWX86ROYAX6G: Reflection and DeepSeek are in or out per activation by their settings keys, as Google is. Naming
-// bounds.reflection brings in beam-low with the mirror build, G1 for mirror, the mirror-profile record and the bound;
-// naming homes.deepseek or bounds.deepseek brings in the three DeepSeek profiles with the home and its catalogue, the
-// key, the deepseek-tools record and the bound. Naming none of a provider's keys leaves all of that out.
-test('reflection and deepseek are optional like google', t => {
+// T-MWX86ROYAX6G: Reflection is in or out per activation by its settings key, as Google is. Naming bounds.reflection
+// brings in beam-low with the mirror build, G1 for mirror, the mirror-profile record and the bound; naming none leaves
+// all of that out. DeepSeek, optional the same way until BF-MX3WI4TYVTEF, is retired: settings that still name
+// homes.deepseek or bounds.deepseek activate everything else and warn, and the record holds no DeepSeek part.
+test('reflection is optional like google, and settings naming the retired deepseek activate the rest with a warning', t => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'router-optional-provider-')));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const now = Date.parse('2026-11-26T00:00:00.000Z');
@@ -745,14 +745,13 @@ test('reflection and deepseek are optional like google', t => {
       settings: { ...structuredClone(f.settings), ...over.settings } });
     return { ...f, main, home, preview };
   };
-  const ids = provider => PROFILES.filter(p => p.provider === provider).map(p => p.id);
   const without = (object, key) => Object.fromEntries(Object.entries(object).filter(([k]) => k !== key));
   const named = record => ({ profiles: record.profiles, harnesses: record.grants.approvedBounds, gates: Object.keys(record.gates), builds: Object.keys(record.builds),
     bounds: Object.keys(record.bounds), homes: Object.keys(record.homes), recovery: Object.keys(record.recovery.mapping).sort(),
     qualified: record.grants.qualifications.map(q => q.id.replace('activation-', '')), excepted: record.grants.exceptions.map(e => e.model) });
   const core = PROFILES.filter(p => ['anthropic', 'openai'].includes(p.provider));
 
-  // Both named: the activation it always was, with nothing left out to say.
+  // Reflection named: the activation it always was, less DeepSeek, with nothing left out to say.
   const all = variant('all'), full = all.preview();
   assert.equal(full.ready, true, full.blockers.join('; '));
   assert.deepEqual(full.record.profiles, PROFILES.filter(p => !['google', 'google-sub'].includes(p.provider)).map(p => p.id));
@@ -767,58 +766,34 @@ test('reflection and deepseek are optional like google', t => {
   for (const reflection of [{ ...all.settings.bounds.reflection, expires_at: '2020-01-01T00:00:00.000Z' }, { ...all.settings.bounds.reflection, kind: 'budget-alert' }])
     assert.deepEqual(all.preview({ settings: { bounds: { ...all.settings.bounds, reflection } } }).blockers, ['reflection: current provider-enforced allowance required'], JSON.stringify(reflection));
 
-  // Reflection out: no beam-low, mirror build, G1, record, bound or key, and none of them is asked for.
+  // Reflection out: Claude and Codex on OpenAI alone; no beam-low, mirror build, G1, record, bound or key, and none of
+  // them is asked for, while everything shared is still required.
   const noReflection = variant('no-reflection', { reflection: false }), mirrorless = noReflection.preview();
   assert.equal(noReflection.settings.bounds.reflection, undefined);
   assert.equal(mirrorless.ready, true, mirrorless.blockers.join('; '));
   assert.deepEqual(mirrorless.record.left_out, ['reflection', 'google']);
-  assert.deepEqual(named(mirrorless.record), { profiles: [...ids('deepseek'), ...core.map(p => p.id)], harnesses: ['claude', 'codex'], gates: ['claude', 'codex'], builds: ['claude', 'codex'],
-    bounds: ['deepseek'], homes: ['openai', 'deepseek'], recovery: [...ids('deepseek'), ...core.map(p => p.id)].sort(),
-    qualified: [...ids('deepseek'), ...core.map(p => p.id)], excepted: [...ids('deepseek'), ...core.map(p => p.id)].map(id => PROFILES.find(p => p.id === id).model) });
+  const ids = core.map(p => p.id);
+  assert.deepEqual(named(mirrorless.record), { profiles: ids, harnesses: ['claude', 'codex'], gates: ['claude', 'codex'], builds: ['claude', 'codex'],
+    bounds: [], homes: ['openai'], recovery: [...ids].sort(), qualified: ids, excepted: ids.map(id => PROFILES.find(p => p.id === id).model) });
   assert.equal(mirrorless.warnings.length, 1);
   for (const text of ['reflection: left out', 'bounds.reflection', 'beam-low']) assert.ok(mirrorless.warnings[0].includes(text), mirrorless.warnings[0]);
   // A mirror boundary row is no grant while Mirror is out.
   assert.deepEqual(noReflection.preview({ settings: { boundaries: [...noReflection.settings.boundaries, { harness: 'mirror', mechanism: 'native', status: 'qualified', reference: 'fixture-only' }] } })
     .record.grants.boundaryQualifications.map(b => b.harness), ['claude', 'codex']);
+  assert.deepEqual(noReflection.preview({ settings: { verification: without(noReflection.settings.verification, 'paid-budget') } }).blockers, ['paid-budget: policy-specific compatibility evidence required']);
+  assert.deepEqual(noReflection.preview({ gates: { ...noReflection.gates, codex: {} } }).blockers, ['codex: G1 control evidence missing or expired']);
 
-  // DeepSeek in: each of its parts is required. Either key opts it in, and the settings are the only signal.
-  const deepseekRows = reason => ids('deepseek').map(id => `${id}: ${reason}`);
-  assert.deepEqual(all.preview({ env: without(all.env, 'DEEPSEEK_API_KEY') }).blockers, deepseekRows('DEEPSEEK_API_KEY missing'));
-  assert.deepEqual(all.preview({ settings: { verification: without(all.settings.verification, 'deepseek-tools') } }).blockers, ['deepseek-tools: policy-specific compatibility evidence required']);
-  assert.deepEqual(all.preview({ settings: { homes: { ...all.homes, deepseek: join(all.home, 'absent') } } }).blockers,
-    ids('deepseek').flatMap(id => [`${id}: dedicated deepseek worker home missing`, `${id}: DeepSeek worker model catalogue missing or unreadable`]));
-  const stale = join(all.home, 'stale-catalogue');
-  mkdirSync(stale);
-  writeFileSync(join(stale, 'models.json'), '{"models":[]}');
-  assert.deepEqual(all.preview({ settings: { homes: { ...all.homes, deepseek: stale } } }).blockers, deepseekRows('DeepSeek worker model catalogue differs from the qualified adapter'));
-  const homeOnly = all.preview({ settings: { bounds: without(all.settings.bounds, 'deepseek') } });
-  assert.deepEqual(homeOnly.record.profiles, full.record.profiles, 'homes.deepseek alone opts DeepSeek in');
-  assert.deepEqual(homeOnly.blockers, [...deepseekRows('deepseek requires an enforced paid allowance'), 'deepseek: current provider-enforced allowance required']);
-  const boundOnly = all.preview({ settings: { homes: { openai: all.homes.openai } } });
-  assert.deepEqual(boundOnly.record.profiles, full.record.profiles, 'bounds.deepseek alone opts DeepSeek in');
-  assert.equal(boundOnly.record.homes.deepseek, join(all.home, '.orbit', 'router', 'workers', 'deepseek'), 'on the default dedicated home');
-  assert.deepEqual(boundOnly.blockers, ids('deepseek').flatMap(id => [`${id}: dedicated deepseek worker home missing`, `${id}: DeepSeek worker model catalogue missing or unreadable`]));
-
-  // DeepSeek out: its profiles, home, record, bound and key are gone, even with a ready default home on disk.
-  const noDeepseek = variant('no-deepseek', { deepseek: false });
-  const defaultHome = join(noDeepseek.home, '.orbit', 'router', 'workers', 'deepseek');
-  mkdirSync(defaultHome, { recursive: true });
-  writeFileSync(join(defaultHome, 'models.json'), readFileSync(join(all.homes.deepseek, 'models.json')));
-  const openaiOnly = noDeepseek.preview();
-  assert.equal(openaiOnly.ready, true, openaiOnly.blockers.join('; '));
-  assert.deepEqual(openaiOnly.record.left_out, ['deepseek', 'google']);
-  const kept = [...core.map(p => p.id), 'beam-low'];
-  assert.deepEqual(named(openaiOnly.record), { profiles: kept, harnesses: ['claude', 'codex', 'mirror'], gates: ['claude', 'codex', 'mirror'], builds: ['claude', 'codex', 'mirror'],
-    bounds: ['reflection'], homes: ['openai'], recovery: [...kept].sort(), qualified: kept, excepted: kept.map(id => PROFILES.find(p => p.id === id).model) });
-  for (const text of ['deepseek: left out', 'homes.deepseek or bounds.deepseek', ...ids('deepseek')]) assert.ok(openaiOnly.warnings[0].includes(text), openaiOnly.warnings[0]);
-
-  // Both out: Claude and Codex on OpenAI alone, and everything shared is still required.
-  const neither = variant('neither', { reflection: false, deepseek: false }), bare = neither.preview();
-  assert.equal(bare.ready, true, bare.blockers.join('; '));
-  assert.deepEqual(bare.record.profiles, core.map(p => p.id));
-  assert.deepEqual(bare.record.left_out, ['deepseek', 'reflection', 'google']);
-  assert.deepEqual(neither.preview({ settings: { verification: without(neither.settings.verification, 'paid-budget') } }).blockers, ['paid-budget: policy-specific compatibility evidence required']);
-  assert.deepEqual(neither.preview({ gates: { ...neither.gates, codex: {} } }).blockers, ['codex: G1 control evidence missing or expired']);
+  // Settings written before the retirement still name homes.deepseek, bounds.deepseek and deepseek-tools, with no
+  // DeepSeek key or home on the machine: the rest activates, the record holds no DeepSeek part, and the warning says
+  // what to remove. Either key alone warns the same way.
+  const legacy = variant('legacy', { legacyDeepseek: true }), kept = legacy.preview();
+  const retired = 'deepseek: retired; remove homes.deepseek and bounds.deepseek';
+  assert.equal(kept.ready, true, kept.blockers.join('; '));
+  assert.deepEqual(kept.warnings, [retired]);
+  assert.deepEqual(named(kept.record), named(full.record));
+  assert.doesNotMatch(JSON.stringify(kept.record), /deepseek|flash-none|flash-low|pro-high/);
+  assert.deepEqual(legacy.preview({ settings: { homes: without(legacy.settings.homes, 'deepseek') } }).warnings, [retired]);
+  assert.deepEqual(legacy.preview({ settings: { bounds: without(legacy.settings.bounds, 'deepseek') } }).warnings, [retired]);
 
   // Through the command, on what each HOME and gate store really hold: --check previews and writes nothing.
   const command = (f, settings, args = []) => {
@@ -828,14 +803,19 @@ test('reflection and deepseek are optional like google', t => {
     const code = routerCommand(['activate', ...args, '--policy', POLICY_VERSION, '--settings', file, '--days', '7'], { env: f.env, cwd: f.main, out: s => { out += s; }, err: s => { err += s; } });
     return { code, out, err };
   };
-  for (const [f, profiles, leftOut] of [[all, full.record.profiles, undefined], [noReflection, mirrorless.record.profiles, ['reflection', 'google']],
-    [noDeepseek, kept, ['deepseek', 'google']], [neither, core.map(p => p.id), ['deepseek', 'reflection', 'google']]]) {
+  for (const [f, profiles, leftOut] of [[all, full.record.profiles, undefined], [noReflection, ids, ['reflection', 'google']], [legacy, full.record.profiles, undefined]]) {
     const checked = command(f, f.settings, ['--check']);
     assert.equal(checked.code, 0, checked.err);
     const printed = JSON.parse(checked.out);
     assert.deepEqual([printed.ready, printed.blockers, printed.record.profiles, printed.record.left_out], [true, [], profiles, leftOut]);
     assert.equal(readActivation(f.main, { env: f.env }), null, '--check writes nothing');
   }
+  // The legacy settings activate for real, warning on stderr, and nothing of DeepSeek is written.
+  const legacyActivated = command(legacy, legacy.settings);
+  assert.equal(legacyActivated.code, 0, legacyActivated.err);
+  assert.match(legacyActivated.err, /warning: deepseek: retired; remove homes\.deepseek and bounds\.deepseek/);
+  assert.deepEqual(readActivation(legacy.main, { env: legacy.env }).profiles, full.record.profiles);
+  assert.equal(existsSync(join(legacy.home, '.orbit', 'router', 'workers', 'deepseek')), false);
   // An opted-in provider with a part missing still refuses the whole activation, by name.
   const unverified = { ...all.settings, verification: without(all.settings.verification, 'mirror-profile') };
   assert.deepEqual(JSON.parse(command(all, unverified, ['--check']).out).blockers, ['mirror-profile: policy-specific compatibility evidence required']);
@@ -848,9 +828,11 @@ test('reflection and deepseek are optional like google', t => {
   assert.equal(activated.code, 0, activated.err);
   assert.match(activated.err, /warning: reflection: left out of this activation \(the settings name no bounds\.reflection\); beam-low is not activated/);
   assert.deepEqual(readActivation(all.main, { env: all.env }).profiles, mirrorless.record.profiles);
-  // With DeepSeek out there is no DeepSeek worker home, so its guard check says that instead of inspecting another home.
-  writeActivation(noDeepseek.main, openaiOnly, { env: noDeepseek.env });
-  let said = '';
-  assert.equal(routerCommand(['guard-check', '--provider', 'deepseek', '--dir', noDeepseek.main], { env: noDeepseek.env, cwd: noDeepseek.main, out() {}, err: s => { said += s; } }), 1);
-  assert.match(said, /guard-check: DeepSeek is not in the current activation/);
+  // DeepSeek's guard check and worker home refuse as retired, with an activation current, and write nothing.
+  for (const args of [['guard-check', '--provider', 'deepseek', '--dir', all.main], ['provider-home', '--provider', 'deepseek'], ['provider-home', '--provider', 'deepseek', '--check']]) {
+    let said = '';
+    assert.equal(routerCommand(args, { env: all.env, cwd: all.main, out() {}, err: s => { said += s; } }), 1, args.join(' '));
+    assert.match(said, /DeepSeek is retired from Orbit/, args.join(' '));
+  }
+  assert.equal(existsSync(join(all.home, '.orbit', 'router', 'workers', 'deepseek')), false, 'no DeepSeek worker home is written');
 });

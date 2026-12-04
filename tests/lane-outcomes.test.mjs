@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { laneOutcomes } from '../lib/lane-outcomes.mjs';
+import { laneDetail, laneResumeTarget } from '../ops/backlog_view.mjs';
 import { adoptFixture } from './helpers/ops-fixture.mjs';
 import { recordExit } from '../ops/dispatch_tab.mjs';
 
@@ -120,6 +121,29 @@ test('a drain attempt and its headless run are one run, and an attempt with no r
   assert.deepEqual([b.verdict, b.source, b.attempt, b.provider, b.reason, b.exit_code], ['failed', 'drain', 1, 'codex', 'dispatch: the worktree is held', 1]);
 });
 
+test('BF-MX5X08Z9PSOO: a refused relaunch keeps the launched run', t => {
+  const fx = fixture(t);
+  const run = fx.run(A, 5, { exit: { code: 0 }, final: true, record: stateRecord(158) });
+  const older = { task: A, attempt: 1, outcome: 'ended', exit_code: 0, at: '2026-11-01T12:00:00Z',
+    run: 'old', worktree: fx.wt('old'), branch: 'feat/old' };
+  const launched = { ...older, attempt: 2, at: '2026-11-01T12:05:00Z', run: run.id, worktree: fx.wt(A), branch: 'feat/latest' };
+  for (const outcome of ['refused', 'not-launched']) {
+    const refusal = { task: A, attempt: 3, at: '2026-11-02T12:00:00Z', run: null, worktree: null, outcome, detail: 'dispatch: recovery-held' };
+    fx.attempts('en-drain', [older, launched, refusal, { ...refusal, task: B, attempt: 1 }]);
+    const lanes = laneOutcomes({ state: fx.state, probe: GONE, prs: [{ branch: launched.branch, number: 159 }] });
+    const lane = one(lanes, A);
+    assert.deepEqual([lane.verdict, lane.reason, lane.attempt, lane.run, lane.branch, lane.worktree, lane.pr],
+      ['failed', refusal.detail, 3, run.id, launched.branch, launched.worktree, 159]);
+    assert.deepEqual(JSON.parse(Buffer.from(laneResumeTarget(A, { lanes }), 'base64url')), { path: launched.worktree });
+    assert.ok(laneDetail(A, { lanes }).includes(launched.worktree.replace(process.env.HOME, '~')));
+    const first = one(lanes, B);
+    assert.deepEqual([first.verdict, first.reason, first.run, first.worktree, first.branch, first.pr],
+      ['failed', refusal.detail, null, null, null, null]);
+    assert.equal(laneResumeTarget(B, { lanes }), '');
+    assert.equal(one(laneOutcomes({ state: fx.state, probe: GONE }), A).pr, 158);
+  }
+});
+
 test('an interactive exit record is read like a run', (t) => {
   const fx = fixture(t);
   recordExit({ state: fx.state, task: A, worktree: fx.wt(A), provider: 'codex', session: 'thread-9', code: 1, started: Date.UTC(2026, 10, 1, 12) / 1000, shell: 501, now: new Date('2026-11-01T12:30:00Z') });
@@ -157,6 +181,23 @@ test('a verdict clears', (t) => {
   assert.deepEqual([one(out, C).verdict, one(out, C).needs_operator, one(out, C).cleared], ['crashed', false, 'the worktree is gone and its branch landed']);
   const kept = laneOutcomes({ state: fx.state, probe, tasks, worktrees: [clean(fx.wt(C), { gone: true, landed: false })] });
   assert.equal(one(kept, C).needs_operator, true, 'a worktree that is gone with its branch unlanded still needs the operator');
+});
+
+test('an exit 0 whose worktree was removed: ended once its branch landed, unknown with the cause until then', (t) => {
+  const fx = fixture(t);
+  fx.run(A, 0, { exit: { code: 0 }, final: true });
+  fx.run(B, 0, { exit: { code: 0 }, final: true });
+  const tasks = [{ id: A, status: 'WONTFIX' }, { id: B, status: 'IN_PROGRESS' }];
+  const removed = (id, landed) => ({ path: fx.wt(id), branch: `feat/${id.toLowerCase()}-x`, dirty: null, unpushed: null, gone: true, landed });
+  const out = laneOutcomes({ state: fx.state, probe: GONE, tasks, worktrees: [removed(A, true), removed(B, false)] });
+  assert.deepEqual([one(out, A).verdict, one(out, A).needs_operator, one(out, A).branch], ['ended', false, `feat/${A.toLowerCase()}-x`]);
+  assert.deepEqual([one(out, B).verdict, one(out, B).reason, one(out, B).needs_operator],
+    ['unknown', 'the worktree is gone and its branch is not known to have landed', true]);
+  // A job the registry still lists for a removed worktree is not a missing launch: there is no folder to launch in.
+  const jobs = join(fx.state, 'jobs'), job = join(jobs, 'job-1'); mkdirSync(job, { recursive: true });
+  writeFileSync(join(job, 'state.json'), JSON.stringify({ state: 'done', name: `${B} fixture`, cwd: fx.wt(B), started: '2026-11-02T00:00:00.000Z' }));
+  const withJobs = laneOutcomes({ state: fx.state, probe: GONE, tasks, jobs, worktrees: [removed(A, true), removed(B, false)] });
+  assert.deepEqual([one(withJobs, B).source, one(withJobs, B).reason], ['headless', 'the worktree is gone and its branch is not known to have landed']);
 });
 
 test('an unreadable record is unknown, never fine', (t) => {

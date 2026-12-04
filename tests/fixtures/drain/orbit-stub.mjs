@@ -81,7 +81,7 @@ const id = `${token}-${started.toISOString().replace(/[-:]/g, '').replace(/\.\d+
 const runDir = join(main, '.orbit', 'dispatch', id);
 mkdirSync(runDir, { recursive: true });
 const actualProvider = step.launched ?? (provider === 'auto' ? 'codex' : provider);
-const run = { id, task, provider: actualProvider, worktree: dir, branch, flags: [], session: null, started: started.toISOString(), pid: null,
+const run = { id, task, brief_digest: step.brief_digest, provider: actualProvider, worktree: dir, branch, flags: [], session: null, started: started.toISOString(), pid: null,
   ...(step.launched || provider === 'auto' ? { launched: { harness: actualProvider } } : {}) };
 writeFileSync(join(runDir, 'run.json'), `${JSON.stringify(run, null, 2)}\n`);
 // Optional router telemetry uses the owning module's schema, as the real dispatch does.

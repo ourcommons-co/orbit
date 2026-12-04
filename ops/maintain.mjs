@@ -19,7 +19,7 @@ import { withLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { appendActivity } from './activity.mjs';
 import { backlogOf } from './backlog_cli.mjs';
 import { installSchedule, ORBIT, readScheduleState } from './einstein_schedule.mjs';
-import { computeHealthScorecard, readHealthScorecard, stateDirOf, writeHealthScorecard } from './health_scorecard.mjs';
+import { computeHealthScorecard, readHealthScorecard, scorecardCurrent, stateDirOf, writeHealthScorecard } from './health_scorecard.mjs';
 import { reconcileBacklog } from './reconcile_actuals.mjs';
 
 export const LABEL = 'org.orbit.maintain';
@@ -266,7 +266,7 @@ export async function tick({ env = process.env, now = Date.now, limitMs = LONG_B
       if (!existsSync(join(main, '.orbit', 'config.json'))) continue;
       const stateDir = stateDirOf(main, env);
       const existing = readHealthScorecard(stateDir);
-      if (existing && !existing.unavailable && existing.date === today) {
+      if (scorecardCurrent(existing, today)) {
         scorecards.push({ main, date: today, skipped: true });
         continue;
       }

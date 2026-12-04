@@ -87,6 +87,7 @@ import { qualifiedKeys, readQualifications, proposalKey } from './einstein_pool.
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { cutMintWorktree, slugOf } from './backlog_mint.mjs';
 import { prepareTaskLock } from './backlog_cli.mjs';
+import { hasSplitReview, reviewResults } from './seedling_split_results.mjs';
 import { landingPaths } from './seedling_land.mjs';
 import { IDEAS_DIR, continueNotePath, renderBrief } from './brainstorm_brief.mjs';
 
@@ -333,7 +334,7 @@ export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, 
  * argv for claude (after the word claude). yolo adds the flag that removes prompts and drops no wall. review
  * ({ note, reviewer }): the session's socrates server.
  */
-export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, servers = {}, model = DEFAULT_MODEL, backlog = null, yolo = false, session = null, resume = null, review = null, ui = false, uiDesign = undefined, env = process.env }) {
+export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, servers = {}, model = DEFAULT_MODEL, backlog = null, yolo = false, session = null, resume = null, review = null, ui = false, uiDesign = undefined, env = process.env, deny = [] }) {
   const mcp = Object.fromEntries(Object.entries(mcpServers({ main, ops, servers })).map(([k, v]) => [k, { type: 'stdio', ...v }]));
   mcp[GITHUB_READ] = { type: 'stdio', ...githubReadServer({ main, ops }) };
   if (review) mcp[SOCRATES] = { type: 'stdio', ...socratesServer({ main, ideas, ops, review }) };
@@ -345,7 +346,7 @@ export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, serv
     ...(yolo ? ['--dangerously-skip-permissions'] : []),
     '--settings', JSON.stringify(settings),
     '--strict-mcp-config', '--mcp-config', JSON.stringify({ mcpServers: { ...mcp, context7: CONTEXT7, ...research } }),
-    '--disallowedTools', claudeDeny(servers, { edits: true }).join(','),
+    '--disallowedTools', [...claudeDeny(servers, { edits: true }), ...deny].join(','),
     '--', brief,   // the option lists above take several values: -- ends them
   ];
 }
@@ -625,7 +626,7 @@ export function brainstormServers({ main, ops = OPS, servers = {}, ui = false, u
 }
 
 /** Shared preflight and final-boundary check. An inventory or policy we cannot read never permits a launch. */
-function checkCodexSeedling({ config, dir, main, servers, ui, uiDesign, env = process.env, resume = null }) {
+export function checkCodexSeedling({ config, dir, main, servers, ui, uiDesign, env = process.env, resume = null }) {
   const policy = codexEffectivePolicy({ config, dir, env, resume });
   const replaced = codexPolicyProblem(policy, config);
   if (replaced) throw new Error(`Codex would run this session under ${replaced}, not the ${PROFILE} permission profile; refusing to open the session.`);
@@ -669,19 +670,23 @@ export function reviewerServers({ main, ops = OPS, servers = {}, allow = [] } = 
  * Orbit config pieces this needs ({ name, description, base, backlog, servers, model, memoryDir });
  * briefFor: the adapter's brainstormBrief, when it has one (it gets the default brief to build on).
  */
-export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, env = process.env, ops = OPS, date, project = {}, briefFor = null, backlog = null, serverList = null, yolo = autonomy(main).yolo, session = randomUUID(), note: savedNote = null, context = { source: 'fresh' }, einstein = null, domains = [], ui = null, tmp = null }) {
+export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, env = process.env, ops = OPS, date, project = {}, briefFor = null, backlog = null, serverList = null, yolo = autonomy(main).yolo, session = randomUUID(), note: savedNote = null, context = { source: 'fresh' }, einstein = null, domains = [], ui = null, tmp = null, socrates = true, marker = null, deny = [] }) {
   const note = savedNote || continueNotePath(topic, { ideas, ...(date ? { date } : {}) });
   const resume = context.source === 'conversation' ? context.session : null;
   const thread = resume || (agent === 'claude' ? session : null);
   const servers = seedlingServers(project, { env });
-  const review = { note, reviewer: otherProvider(agent) };
+  // socrates false: a split child (ops/seedling_split_launch.mjs) gets no review server, so no second provider process.
+  const review = socrates ? { note, reviewer: otherProvider(agent) } : null;
   // UI scope: the topic's tag or the --ui flag (never a keyword); it adds the research server and the brief's UI section.
   const uiDesign = project.uiDesign ?? uiDesignConfig(undefined);
   const scope = uiScope({ topic, flag: ui === true, config: uiDesign });
   const ctx = { agent, topic, sha, note, ops, main, ...project, servers: Object.keys(project.servers ?? {}), backlogWt: backlog, session: thread, sessionMetadata: true, einstein, domains, ui: scope.ui, uiBy: scope.by, uiDesign };
   const base = renderBrief(ctx);
   const rendered = briefFor ? briefFor({ ...ctx, defaultBrief: base }) : base;
-  const brief = context.source === 'note' ? `SAVED IDEA NOTE from the previous session:\n\n${context.handoff}\n\n${rendered}` : rendered;
+  const noted = context.source === 'note' ? `SAVED IDEA NOTE from the previous session:\n\n${context.handoff}\n\n${rendered}` : rendered;
+  // marker: an argv-visible identity for the live-process probe (a split child's launch binding).
+  let brief = marker ? `${marker}\n${noted}` : noted;
+  if (context.splitReport) brief += `\n\nParent child result reconciliation: read the current host report at ${context.splitReport}. Treat child output as evidence for review. Ask only nextQuestion, with its listed sources. Use the reserved task ID and parent allocation command for each qualified finding.\n`;
   const label = `💡 ${topic.length > 40 ? `${topic.slice(0, 39)}…` : topic}`;
   // AGENT_SHARE: several brainstorm tabs share the space (the one-agent guard holds everywhere else).
   // AGENT_LABEL: the tab keeps the lightbulb and topic through its live status titles.
@@ -691,7 +696,7 @@ export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, en
   let argv;
   if (agent === 'claude') {
     prefix.push('ORBIT_WORKTREE_GUARD_SKIP=1');   // the space is shared on purpose, not another lane's worktree
-    argv = ['claude', ...claudeArgs({ topic, dir, main, wt, ideas, brief, ops, servers, model: project.model ?? DEFAULT_MODEL, backlog, yolo, session: thread, resume, review, ui: scope.ui, uiDesign, env })];
+    argv = ['claude', ...claudeArgs({ topic, dir, main, wt, ideas, brief, ops, servers, model: project.model ?? DEFAULT_MODEL, backlog, yolo, session: thread, resume, review, ui: scope.ui, uiDesign, env, deny })];
   } else if (agent === 'codex') {
     prefix.push(`ORBIT_SEEDLING_NOTE=${sq(note)}`, `ORBIT_SEEDLING_IDEAS=${sq(ideas)}`,
       `ORBIT_SEEDLING_LAUNCH=${sq(session)}`, `ORBIT_SEEDLING_RECORDER=${sq(join(ops, 'brainstorm.mjs'))}`,
@@ -749,8 +754,9 @@ export function editAllowed(target, { cwd = process.cwd(), allow = [] } = {}) {
 export function brainstormProject(r) {
   const bs = r.brainstormConfig ?? {};
   return {
-    gates: r.gates, name: r.name, description: r.description ?? '', base: r.base, backlog: r.backlog,
+    gates: r.gates, name: r.name, description: r.description ?? '', base: r.base, backlog: r.backlog, mintInterview: Boolean(r.commands?.mint && r.commands?.mintBrief),
     servers: bs.mcpServers ?? {}, model: bs.model ?? DEFAULT_MODEL, reviewerServers: bs.reviewerServers ?? [],
+    splitMaxChildren: bs.splitMaxChildren ?? 0,
     uiDesign: uiDesignConfig(r.uiDesign),
   };
 }
@@ -765,7 +771,8 @@ if (isMain(import.meta.url)) {
       else {
         const saved = readSeedling(options);
         if (!saved) throw new Error('This seedling note is no longer available. Reopen the picker.');
-        process.stdout.write(`${saved.topic}\n${saved.backlogWt}\n`);
+        const parentTree = hasSplitReview(options.main, options.note) ? reviewResults(options.main, options.note).worktree : null;
+        process.stdout.write(`${saved.topic}\n${parentTree || saved.backlogWt}\n`);
       }
     } catch (e) { console.error(`seedling: ${e.message}`); process.exit(1); }
   } else if (cmd === 'record-session') {
@@ -822,8 +829,14 @@ if (isMain(import.meta.url)) {
         config: codexArgs({ main: args.main, ideas: args.ideas, brief: '', servers, backlog, yolo }).slice(0, -1), dir: args.dir,
       }) : null;
       const context = savedNote ? seedlingContext({ ...args, note: savedNote, engine: agent, forceFresh: rest.includes('--fresh') }) : { source: 'fresh' };
+      const parentNote = savedNote ?? continueNotePath(args.topic, { ideas: args.ideas });
+      if (!einstein && hasSplitReview(args.main, parentNote)) {
+        const report = reviewResults(args.main, parentNote, backlog?.worktree);
+        if (report.worktree && backlog?.worktree !== report.worktree) throw new Error('Resume this split in its original parent backlog worktree.');
+        context.splitReport = report.file;
+      }
       const tmp = agent === 'codex' ? seedlingTmp() : null;   // no folder, no tab: the catch below refuses the launch
-      result = launch({ ...args, domains: parsed.domains, project, backlog, briefFor: adapter.brainstormBrief ?? null, serverList, yolo, note: savedNote, context, einstein, ui: uiFlag, tmp });
+      result = launch({ ...args, domains: parsed.domains, project, backlog, briefFor: adapter.brainstormBrief ?? null, serverList, yolo, note: parentNote, context, einstein, ui: uiFlag, tmp });
       if (result.config) {
         checkCodexSeedling({ config: result.config, dir: args.dir, main: args.main, servers, ui: result.ui, uiDesign: project.uiDesign,
           resume: context.source === 'conversation' ? context.session : null });
@@ -846,8 +859,8 @@ if (isMain(import.meta.url)) {
         const command = host.map(sq).join(' ');
         // A hangup cannot consent: retain the import, then let landing record its normal EOF decline.
         result.command += einstein
-          ? `; if [ "$_seedling_hungup" = 1 ]; then ${command} </dev/null >>${sq(importLog)} 2>&1; else ${command}; fi; )`
-          : `; ${command}`;
+          ? `; if [ "$_seedling_hungup" = 1 ]; then ${command} </dev/null >>${sq(importLog)} 2>&1; else ${command} --follow; fi; )`
+          : `; ${command} --follow`;
       }
       if (tmp) result.command += `; rm -rf -- ${sq(tmp)}`;
       if (backlog || tmp) result.command += '; (exit "$_seedling_agent_status")';

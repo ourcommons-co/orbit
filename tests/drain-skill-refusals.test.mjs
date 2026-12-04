@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { refusedSkills, skillRefusals } from '../lib/router/skill-refusals.mjs';
+import { refusedSkills, skillEvidence, skillRefusals } from '../lib/router/skill-refusals.mjs';
 import { drainProject } from './helpers/drain-fixture.mjs';
 
 const use = (id, skill, name = 'Skill') => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input: { skill } }] } });
@@ -38,6 +38,34 @@ test('a call Claude blocked because the guard failed counts, and one skill spell
   assert.deepEqual(skillRefusals(stream(use('c', 'x'), result('c', { odd: 1 }), use('d', 'x'), result('d', null))), []);
 });
 
+const ok = (id) => result(id, 'read successfully', false);
+const read = (id, file_path) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Read', input: { file_path } }] } });
+const codex = (command, exit_code = 0) => ({ type: 'item.completed', item: { type: 'command_execution', status: exit_code ? 'failed' : 'completed', command, exit_code } });
+const agy = (state, name, parameters, output) => ({ event: 'step_update', step_update: { state, step_type: 'tool', tool_info: { name, parameters, output } } });
+
+test('Claude counts paired successful Skill and Read results, skipping unfinished, failed and unrelated calls', () => {
+  const events = stream(use('a', '/one'), read('b', '/skills/two/SKILL.md'), ok('b'), ok('a'), ok('a'),
+    read('c', '/skills/one/SKILL.md'), ok('c'), read('d', '/skills/x/README.md'), ok('d'), use('e', 'unfinished'),
+    read('f', '/skills/no/SKILL.md'), result('f', 'missing'), deny('unknown', 'router: denied'), '{"torn":');
+  assert.deepEqual(skillEvidence(events).skill_loads, [{ skill: 'two', count: 1 }, { skill: 'one', count: 2 }]);
+});
+
+test('Codex counts successful shell reads, including quoted paths, and skips mentions, failed commands and writes', () => {
+  const events = stream(codex("/bin/zsh -lc 'cat \"/a b/one/SKILL.md\"'"), codex("sed -n '1,80p' skills/two/SKILL.md"),
+    codex('echo cat skills/no/SKILL.md'), codex('cat skills/no/SKILL.md || true'), codex('cat skills/no/SKILL.md', 1),
+    codex('cat file > skills/no/SKILL.md'), { ...codex('cat skills/no/SKILL.md'), type: 'item.started' });
+  assert.deepEqual(skillEvidence(events).skill_loads, [{ skill: 'one', count: 1 }, { skill: 'two', count: 1 }]);
+});
+
+test('Antigravity counts completed read steps and successful shell reads once', () => {
+  const path = { Path: '/skills/one/SKILL.md' }, cmd = { CommandLine: 'head -n 60 skills/two/SKILL.md' };
+  const events = stream(agy('ACTIVE', 'read_file', path), agy('DONE', 'read_file', path),
+    agy('ERROR', 'view_file', { AbsolutePath: path.Path }), agy('DONE', 'write_file', path),
+    agy('DONE', 'run_command', cmd, 'Command exited with code 0.\n\nCommand output:\nhello'),
+    agy('DONE', 'run_command', cmd, 'Command exited with code 1.\n\nCommand output:\nCommand exited with code 0.'));
+  assert.deepEqual(skillEvidence(events).skill_loads, [{ skill: 'one', count: 1 }, { skill: 'two', count: 1 }]);
+});
+
 test('a run with no event log reports nothing; one that cannot be read says so', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'skill-refusals-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -49,10 +77,15 @@ test('a run with no event log reports nothing; one that cannot be read says so',
 
 test('report.json and REPORT.md show each attempt\'s refused skill calls, and a run without any adds no line', async (t) => {
   const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'b' }] });
-  p.plan({ a: [{ events: EVENTS }], b: [{}] });
+  const digest = 'a'.repeat(64);
+  p.plan({ a: [{ events: stream(EVENTS, use('ok', 'loaded'), ok('ok')), brief_digest: digest }], b: [{}] });
   const r = await p.drain(['--json']);
   assert.equal(r.status, 0, r.stderr);
   const report = JSON.parse(r.stdout), of = (k) => report.landed.find((x) => x.id === p.ids[k]).evidence[0];
+  assert.equal(p.attempts().find(a => a.task === p.ids.a).brief_digest, digest);
+  assert.equal(of('a').brief_digest, digest);
+  assert.deepEqual(of('a').skill_loads, [{ skill: 'loaded', count: 1 }]);
+  assert.deepEqual(report.skill_loads, [{ task: p.ids.a, attempt: 1, run: of('a').run, skill: 'loaded', count: 1 }]);
   assert.deepEqual(of('a').refused_skills, skillRefusals(EVENTS));
   assert.equal(of('b').refused_skills, undefined);
   assert.deepEqual(report.refused_skills.map((x) => [x.task, x.attempt, x.skill, x.count]), [[p.ids.a, 1, 'strata-law', 2], [p.ids.a, 1, 'old', 1]]);

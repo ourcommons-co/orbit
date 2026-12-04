@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { plainData } from '../lib/durable-plan.mjs';
 import { handoutReasons } from '../lib/router/eligibility.mjs';
 import { routeInput } from '../lib/router/request.mjs';
+import { create } from '../ops/backlog_cli.mjs';
 import { childRouteInput } from '../lib/router/children.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { actor } from './helpers/durable-plan-fixture.mjs';
@@ -396,6 +397,83 @@ test('a launcher that holds the worktree itself is named as the launcher, not as
   assert.deepEqual(reasons(), [launcher, { code: 'competing-work', detail: `${f.id} is held by claude:${other}` }]);
 });
 
+// T-MX7N8ATRB01X: a PM session's own dispatch (ops/agents.zsh _task_headless names the launcher `pm`) reaches the Router
+// with the PM session above it, holding the worktree through the request it runs there. The reported inputs: automatic
+// routing, pm.allowDispatch in the main checkout, ORBIT_ADMISSION_BY=pm from ORBIT_SESSION_ROLE=pm, cwd the task's worktree.
+test('T-MX7N8ATRB01X: a PM session\'s admitted dispatch is not refused as agent-launcher; every other agent launcher still is', async (t) => {
+  const f = fixture(t), wt = join(f.base, 'wt'), agent = process.pid + 1, other = process.pid + 2;
+  f.git('-C', f.main, 'worktree', 'add', '-q', '-b', `feat/${f.id.toLowerCase()}-route-me`, wt);
+  // pm null: the config has no pm block at all.
+  const configure = (dir, pm) => {
+    const { pm: _dropped, ...rest } = f.config;
+    writeFileSync(join(dir, '.orbit', 'config.json'), `${JSON.stringify({ ...rest, router: { mode: 'automatic' }, ...(pm === null ? {} : { pm }) }, null, 2)}\n`);
+  };
+  // bin/orbit execs the Router, so the test process is its parent: the agent above it is the session asking.
+  const asking = [{ pid: agent, ppid: 1, args: 'claude', cwd: f.main }, { pid: process.pid, ppid: agent, args: 'sh', cwd: wt }];
+  const PM = { ORBIT_SESSION_ROLE: 'pm', ORBIT_ADMISSION_BY: 'pm' };
+  const ask = ({ env = {}, main = { allowDispatch: true }, worktree = main, procs = asking } = {}) => {
+    configure(f.main, main); configure(wt, worktree);
+    writeFileSync(f.env.OPS_PROCS, JSON.stringify(procs));
+    rmSync(f.out, { force: true });
+    const r = f.orbit(['router', 'request', f.id, '--role', 'implement', '--out', f.out, '--boundary', 'headless'], { cwd: wt, env });
+    assert.equal(r.status, 0, r.stderr);
+    return { holds: f.read().ctx.holds, mode: f.read().sources.mode.mode, decision: f.decide() };
+  };
+  const hold = { task: f.id, holder: `claude:${agent}`, launcher: true };
+  const refusal = { code: 'agent-launcher', detail: `an agent session cannot launch this: claude:${agent} is the session asking, not competing work; hand the operator the list` };
+
+  await t.test('the PM session\'s launch is admitted, as an operator\'s is', () => {
+    const operator = ask({ procs: [] }).decision;
+    assert.deepEqual(operator.reasons.filter(r => ['agent-launcher', 'competing-work'].includes(r.code)), []);
+    const pm = ask({ env: PM });
+    assert.equal(pm.mode, 'automatic');
+    assert.deepEqual(pm.decision.reasons, operator.reasons);
+    assert.deepEqual(pm.holds, [{ ...hold, admitted: 'pm' }], 'the hold stays on the record, named as admitted');
+    assert.deepEqual([pm.decision.outcome, pm.decision.stage], [operator.outcome, operator.stage]);
+    assert.notEqual(pm.decision.stage, 'handout');
+  });
+
+  await t.test('the admission waives only the asking session\'s hold: another agent on the worktree is still competing work', () => {
+    const { holds, decision } = ask({ env: PM, procs: [...asking, { pid: other, ppid: 1, args: 'claude', cwd: wt }] });
+    assert.deepEqual(holds, [{ ...hold, admitted: 'pm' }, { task: f.id, holder: `claude:${other}` }]);
+    assert.deepEqual(decision.reasons, [{ code: 'competing-work', detail: `${f.id} is held by claude:${other}` }]);
+  });
+
+  for (const [name, options] of [
+    ['an ordinary agent session', {}],
+    ['a session that names the launcher pm without being a PM session', { env: { ORBIT_ADMISSION_BY: 'pm' } }],
+    ['a PM session whose launch is not admitted as pm', { env: { ORBIT_SESSION_ROLE: 'pm' } }],
+    ['a PM session above another launcher\'s dispatch', { env: { ORBIT_SESSION_ROLE: 'pm', ORBIT_ADMISSION_BY: 'drain' } }],
+    ['a PM session where the main checkout grants nothing', { env: PM, main: null }],
+    ['a PM session where the main checkout says no', { env: PM, main: { allowDispatch: false } }],
+    ['a PM session where only the worktree\'s config grants it', { env: PM, main: null, worktree: { allowDispatch: true } }],
+  ]) await t.test(`still refused as agent-launcher: ${name}`, () => {
+    const { holds, decision } = ask(options);
+    assert.deepEqual(holds, [hold]);
+    assert.deepEqual(decision.reasons, [refusal]);
+    assert.deepEqual([decision.outcome, decision.stage], ['refused', 'handout']);
+  });
+
+  await t.test('a malformed grant in the main checkout refuses the request and writes no route input', () => {
+    configure(f.main, { allowDispatch: 'true' }); configure(wt, { allowDispatch: true });
+    writeFileSync(f.env.OPS_PROCS, JSON.stringify(asking));
+    rmSync(f.out, { force: true });
+    const r = f.orbit(['router', 'request', f.id, '--role', 'implement', '--out', f.out, '--boundary', 'headless'], { cwd: wt, env: PM });
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /pm\.allowDispatch: true or false/);
+    assert.ok(!existsSync(f.out), 'nothing for a launch to read as admitted');
+  });
+});
+
+test('T-MX7N8ATRB01X: the handout waives a launcher hold only when it is marked admitted by pm', () => {
+  const request = { task: { id: 'T-A', status: 'TODO', owner: 'agent', depends_on: [] }, caller: { authorized: true, session: null } };
+  const reasons = (hold) => codes(handoutReasons(request, { holds: [{ task: 'T-A', holder: 'claude:42', ...hold }] }));
+  assert.deepEqual(reasons({ launcher: true, admitted: 'pm' }), []);
+  assert.deepEqual(reasons({ launcher: true }), ['agent-launcher']);
+  for (const admitted of ['drain', 'backlog', 'morse', true, '', null]) assert.deepEqual(reasons({ launcher: true, admitted }), ['agent-launcher'], JSON.stringify(admitted));
+  assert.deepEqual(reasons({ admitted: 'pm' }), ['competing-work'], 'an admission mark on a hold that is not the launcher\'s waives nothing');
+});
+
 test('AC1: a live agent on the task\'s worktree is competing work unless it is the caller; an unreadable scan refuses', (t) => {
   const f = fixture(t);
   const wt = join(f.base, 'wt');
@@ -629,4 +707,73 @@ test('WONTFIX closure parity: Router request retains tags and distinguishes term
       : status === 'DONE' || (tags.length && status === 'WONTFIX') ? [] : ['dependency-unmet']);
     if (status) assert.equal(input.ctx.rows['T-B'].status, status);
   }
+});
+
+// BF-MX5MS4ZKCZTA: a CI retry in the task's own worktree, after its first attempt proposed the closure there. The task
+// row and its dependency rows are main's; the worktree answers only for a task main does not have.
+function linkedWorktree(t, { mainStatus = 'TODO', branchStatus = 'DONE' } = {}) {
+  const f = fixture(t), file = (root, id) => join(root, 'backlog', `${id.toLowerCase()}.md`);
+  const setStatus = (root, id, status) => writeFileSync(file(root, id), readFileSync(file(root, id), 'utf8').replace(/^status: \S+$/m, `status: ${status}`));
+  f.git('-C', f.main, 'add', '-A');
+  f.git('-C', f.main, 'commit', '-q', '-m', 'tasks');
+  const wt = join(f.base, 'wt');
+  f.git('-C', f.main, 'worktree', 'add', '-q', '-b', `feat/${f.id.toLowerCase()}-route-me`, wt);
+  setStatus(wt, f.id, branchStatus);
+  writeFileSync(file(wt, f.id), `${readFileSync(file(wt, f.id), 'utf8')}\nEvidence: the first attempt's proposed closure.\n`);
+  f.git('-C', wt, 'commit', '-q', '-am', 'proposed closure');
+  setStatus(f.main, f.id, mainStatus);
+  const request = (id = f.id) => {
+    const r = f.orbit(['router', 'request', id, '--role', 'implement', '--out', f.out], { cwd: wt });
+    assert.equal(r.status, 0, r.stderr);
+    return f.read();
+  };
+  return { ...f, wt, file, setStatus, request };
+}
+
+test('BF-MX5MS4ZKCZTA (a): a worktree\'s proposed closure is not the task\'s status: main\'s TODO is, and the retry is not refused', t => {
+  const f = linkedWorktree(t);
+  const input = f.request();
+  assert.deepEqual(f.decide().reasons.filter(r => r.code === 'task-not-open'), []);
+  assert.equal(input.sources.task.status, 'read');
+  assert.equal(input.request.task.status, 'TODO');
+});
+
+test('BF-MX5MS4ZKCZTA (b): a task closed on main is refused task-not-open, even from a worktree that still reads TODO', t => {
+  for (const [mainStatus, branchStatus] of [['DONE', 'DONE'], ['DONE', 'TODO'], ['WONTFIX', 'TODO'], ['BLOCKED', 'TODO']]) {
+    const f = linkedWorktree(t, { mainStatus, branchStatus });
+    assert.equal(f.request().request.task.status, mainStatus);
+    assert.deepEqual(codes(f.decide().reasons).filter(c => c === 'task-not-open'), ['task-not-open'], `${mainStatus} on main, ${branchStatus} on the branch`);
+  }
+});
+
+test('BF-MX5MS4ZKCZTA (b): dependency rows are main\'s too', t => {
+  const f = linkedWorktree(t);
+  f.setStatus(f.wt, f.dep, 'TODO');   // a branch cut before the dependency closed on main
+  assert.equal(f.request().ctx.rows[f.dep].status, 'DONE');
+  assert.ok(!codes(f.decide().reasons).includes('dependency-unmet'), JSON.stringify(f.decide().reasons));
+  f.setStatus(f.wt, f.dep, 'DONE');
+  f.setStatus(f.main, f.dep, 'TODO');  // reopened on main
+  assert.equal(f.request().ctx.rows[f.dep].status, 'TODO');
+  assert.ok(codes(f.decide().reasons).includes('dependency-unmet'));
+});
+
+test('BF-MX5MS4ZKCZTA (c): a branch-only task main does not have is read from the worktree', t => {
+  const f = linkedWorktree(t);
+  const draft = create({ root: f.wt, dir: join(f.wt, 'backlog'), rel: 'backlog', cli: 'bin/backlog' }, { title: 'Branch-only draft', points: 1 }).id;
+  assert.ok(!existsSync(f.file(f.main, draft)));
+  const input = f.request(draft);
+  assert.equal(input.sources.task.status, 'read', input.sources.task.detail);
+  assert.equal(input.request.task.id, draft);
+  assert.equal(input.request.task.status, 'TODO');
+  assert.ok(!codes(f.decide().reasons).includes('task-not-open'));
+});
+
+test('BF-MX5MS4ZKCZTA: a main checkout whose backlog CLI cannot run is unknown, never answered by the worktree', t => {
+  const f = linkedWorktree(t, { mainStatus: 'DONE', branchStatus: 'TODO' });
+  chmodSync(join(f.main, 'bin', 'backlog'), 0o644);
+  const input = f.request();
+  assert.equal(input.sources.task.status, 'unknown');
+  assert.match(input.sources.task.detail, /EACCES/);
+  assert.deepEqual(input.request.task, { id: f.id });
+  assert.ok(codes(f.decide().reasons).includes('task-not-open'));
 });

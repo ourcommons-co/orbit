@@ -8,11 +8,14 @@
 //                       ~/.claude/projects over 5 hours and 7 days, each assistant message once; against the
 //                       machine file's budget, or a raw count when none is set (transcripts hold no plan limits).
 //   Codex               the newer account fetch or newest rollout token_count event (windows and credits).
+//   Antigravity         the Google subscription's model quota, `agy -p /usage` under the Router's google-sub worker
+//                       home at most once per planFetchMinutes (ops/plan-limits.mjs); no row without that home.
 //   GitHub              `gh api rate_limit` (core, graphql: hourly request ceilings, free) through a cache file read at
 //                       most once every 60 seconds, and this month's Actions spend against its budget through its own
 //                       cache at most every 15 minutes, for the machine file's github.enterprise or github.org: what
 //                       the allowance covered (against github.includedUsd when set), any repository budgets, the
 //                       split by repository and runner, and when the allowance and the budget run out at this pace.
+//   Router paid budget  the machine-wide paid ledger (ops/router-usage.mjs), when it holds launches.
 //   command providers   any the machine file adds: a command printing { name, windows: [...] } JSON.
 //
 // Budgets belong to accounts, not projects, so the config is a machine file: ~/.config/orbit/tokens.json, or
@@ -26,12 +29,13 @@
 //   --json prints what was gathered instead of the pane.
 import { paint as stylePaint } from './style.mjs';
 import { spawn } from 'node:child_process';
-import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DEFAULT_PLAN_FETCH_MINUTES, fetchPlanLimits, planCacheFile, readPlanCache } from './plan-limits.mjs';
+import { DEFAULT_PLAN_FETCH_MINUTES, antigravityQuotaFile, antigravityWorkerHome, fetchAntigravityQuota, fetchPlanLimits,
+  planCacheFile, readAntigravityQuota, readPlanCache } from './plan-limits.mjs';
 
 import { writeAtomic } from '../plugin/lib/state.mjs';
 import { routerUsage } from './router-usage.mjs';
@@ -64,9 +68,13 @@ const isPct = (v) => isNum(v) && v > 0 && v <= 100;
 /** Epoch seconds, epoch milliseconds or an ISO string -> epoch milliseconds, or null. */
 const toMs = (v) => (isNum(v) ? (v < 1e12 ? v * 1000 : v) : typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? Date.parse(v) : null);
 
-/** The machine file: thresholds (80 and 95 when unset), per-provider budgets and command providers. */
+/**
+ * The machine file: thresholds (80 and 95 when unset), per-provider budgets and command providers. Its `accounts` key
+ * is retired and ignored (BF-MX3WI4TYVTEF): DeepSeek's, Reflection's and TypeSafe's stated allowances fed rows that no
+ * longer exist, and a file written for an earlier release must still load clean.
+ */
 export function loadConfig(file) {
-  const out = { warn: 80, stop: 95, planFetchMinutes: DEFAULT_PLAN_FETCH_MINUTES, budgets: {}, accounts: {}, providers: [],
+  const out = { warn: 80, stop: 95, planFetchMinutes: DEFAULT_PLAN_FETCH_MINUTES, budgets: {}, providers: [],
     github: { enterprise: null, org: null }, errors: [] };
   let j;
   try {
@@ -102,46 +110,12 @@ export function loadConfig(file) {
       }
     }
   }
-  if (j.accounts !== undefined) out.accounts = accountsOf(j.accounts, file, out.errors);
   for (const p of Array.isArray(j.providers) ? j.providers : []) {
     if (p && typeof p.name === 'string' && p.name && typeof p.command === 'string' && p.command) {
       out.providers.push({ name: p.name, command: p.command, timeout_ms: isNum(p.timeout_ms) && p.timeout_ms > 0 ? p.timeout_ms : DEFAULT_TIMEOUT });
     } else {
       out.errors.push(`${file}: a provider needs a name and a command`);
     }
-  }
-  return out;
-}
-
-/**
- * The router providers' own limits, which no provider API reports: a DeepSeek prepaid budget in dollars, a TypeSafe
- * monthly allowance in dollars with its reset day, a Reflection daily token allowance. Each is what the operator's
- * account says; without one a provider shows its usage in words and draws no bar.
- */
-const ACCOUNTS = {
-  deepseek: { budget_usd: ['a positive number of dollars', v => isNum(v) && v > 0] },
-  typesafe: { usd: ['a positive number of dollars', v => isNum(v) && v > 0],
-    resets_day: ['a day of the month from 1 to 28', v => Number.isInteger(v) && v >= 1 && v <= 28] },
-  reflection: { tokens: ['a positive whole number of tokens', v => Number.isInteger(v) && v > 0] },
-};
-const REQUIRED = { deepseek: 'budget_usd', typesafe: 'usd', reflection: 'tokens' };
-function accountsOf(a, file, errors) {
-  const out = {};
-  if (!a || typeof a !== 'object' || Array.isArray(a)) { errors.push(`${file}: accounts must be an object`); return out; }
-  for (const [name, spec] of Object.entries(a)) {
-    const fields = ACCOUNTS[name];
-    if (!fields) { errors.push(`${file}: accounts.${name} is not a provider Orbit reads (${Object.keys(ACCOUNTS).join(', ')})`); continue; }
-    if (!spec || typeof spec !== 'object' || Array.isArray(spec)) { errors.push(`${file}: accounts.${name} must be an object`); continue; }
-    const kept = {};
-    let ok = true;
-    for (const [key, value] of Object.entries(spec)) {
-      const [what, valid] = fields[key] ?? [];
-      if (!valid) { errors.push(`${file}: accounts.${name}.${key} is not a setting (${Object.keys(fields).join(', ')})`); ok = false; }
-      else if (!valid(value)) { errors.push(`${file}: accounts.${name}.${key} must be ${what}`); ok = false; }
-      else kept[key] = value;
-    }
-    if (ok && kept[REQUIRED[name]] === undefined) { errors.push(`${file}: accounts.${name} needs ${REQUIRED[name]}`); ok = false; }
-    if (ok) out[name] = kept;
   }
   return out;
 }
@@ -334,15 +308,49 @@ export function claudePlan({ file, cacheFile, now = Date.now() }) {
   return newerPlan(claudeLocal({ file, now }), cacheFile, 'claude', now);
 }
 function newerPlan(local, cacheFile, provider, now) {
-  const fetched = readPlanCache(cacheFile);
+  const cached = readPlanCache(cacheFile), fetched = cached?.windows.length ? cached : null;
+  const name = provider === 'claude' ? 'claude-plan' : 'codex', title = provider === 'claude' ? 'Claude Code plan' : 'Codex';
   const chosen = !fetched || (isNum(local?.as_of) && local.as_of >= fetched.at) ? local
-    : { ...fetched, name: provider === 'claude' ? 'claude-plan' : 'codex',
-      title: provider === 'claude' ? 'Claude Code plan' : 'Codex', status: 'ok', source: 'account', as_of: fetched.at,
+    : { ...fetched, name, title, status: 'ok', source: 'account', as_of: fetched.at,
       windows: fetched.windows.map(w => pctWindow(w.label, w.pct, w.resets_at, now)) };
-  if (!chosen) return chosen;
+  // The newest account read failed: said beside whatever reading is shown, and alone when there is none.
+  const failing = accountFailing(cached, now);
+  if (!chosen) return failing ? { name, title, status: 'ok', windows: [], account_read: failing } : chosen;
   const disagree = resetsDisagree(fetched, local, now);
-  return { ...chosen, windows: chosen.windows.map(w => ({ ...w, source: chosen.source, as_of: chosen.as_of ?? null })),
-    ...(disagree.length ? { resets_disagree: disagree } : {}) };
+  const { attempted_at: _attempted, error: _error, ...shown } = chosen;
+  return { ...shown, windows: chosen.windows.map(w => ({ ...w, source: chosen.source, as_of: chosen.as_of ?? null })),
+    ...(disagree.length ? { resets_disagree: disagree } : {}), ...(failing ? { account_read: failing } : {}) };
+}
+/**
+ * The newest attempt's failure, or null. Another pane's fetch in flight writes "fetch interrupted" before it asks, and a
+ * machine with no CLI login has no account to read ("credential unavailable"): neither is a read that failed.
+ */
+function accountFailing(c, now) {
+  if (!c?.error || !isNum(c.attempted_at) || c.error === 'credential unavailable') return null;
+  if (/interrupted$/.test(c.error) && now - c.attempted_at < 60_000) return null;
+  return { error: c.error, attempted_at: c.attempted_at };
+}
+
+/**
+ * Antigravity: the Google subscription's quota as `agy -p /usage` last reported it (ops/plan-limits.mjs). The row's
+ * windows are the Gemini Models group's, 5h then 7d; every other group the report printed is kept in `groups` for the
+ * pane. A reading whose reset has passed says nothing; without a good reading the provider is unavailable with the
+ * reason, never 0%. No row at all without the Router's google-sub worker home.
+ */
+export function antigravityQuota({ cacheFile, home, now = Date.now(), minutes = DEFAULT_PLAN_FETCH_MINUTES }) {
+  if (!home || !existsSync(home)) return null;
+  const base = { name: 'antigravity', title: 'Antigravity', windows: [] };
+  const c = readAntigravityQuota(cacheFile);
+  const failing = c?.error && isNum(c.attempted_at) && !(/interrupted$/.test(c.error) && now - c.attempted_at < 60_000) ? c.error : null;
+  if (!c?.at) {
+    const why = failing ?? (!(minutes > 0) ? 'quota read off (planFetchMinutes is 0)' : 'quota not read yet');
+    return { ...base, status: 'unavailable', note: why };
+  }
+  const read = g => g.windows.map(w => ({ ...pctWindow(w.label, w.pct, w.resets_at, now), source: 'agy /usage', as_of: c.at }));
+  const gemini = c.groups.find(g => g.name === 'Gemini Models');
+  return { ...base, status: 'ok', source: 'agy /usage', as_of: c.at, windows: gemini ? read(gemini) : [],
+    groups: c.groups.filter(g => g !== gemini).map(g => ({ name: g.name, windows: read(g) })),
+    ...(failing ? { account_read: { error: failing, attempted_at: c.attempted_at } } : {}) };
 }
 /** The windows whose account and local resets differ. A reset already past is an earlier window, not a disagreement. */
 function resetsDisagree(account, local, now) {
@@ -630,7 +638,7 @@ export async function commandProvider(p, { budgets = {}, env = process.env, now 
   return { ...base, title: typeof j.name === 'string' && j.name ? j.name : p.name, status: 'ok', windows };
 }
 
-const ROUTER_PROVIDERS = new Set(['deepseek', 'beam', 'router']);
+const ROUTER_PROVIDERS = new Set(['router']);
 /** What happens when a provider's window reaches 100%: the outcome decides whether to dispatch. */
 export function atLimit(p) {
   if (p.name === 'codex') {
@@ -640,6 +648,8 @@ export function atLimit(p) {
   }
   if (p.name === 'claude-plan' || p.name === 'claude') return { outcome: 'stops', text: 'then stops' };
   if (ROUTER_PROVIDERS.has(p.name)) return { outcome: 'falls-back', text: 'then subscriptions' };
+  // A spent Gemini quota leaves Antigravity's other model groups, and the Router's other providers, to the work.
+  if (p.name === 'antigravity') return { outcome: 'falls-back', text: 'then other models' };
   return { outcome: 'unknown', text: '' };
 }
 
@@ -654,6 +664,7 @@ export function headroomSnapshot(data, now = Date.now()) {
   return { version: 1, at: now, warn: data.warn ?? 80, stop: data.stop ?? 95, providers: (data.providers ?? []).map(p => ({
     name: p.name, title: p.title, status: p.status, note: p.note ?? null, as_of: isNum(p.as_of) ? p.as_of : null,
     ...(p.summary ? { summary: p.summary } : {}),
+    ...(p.account_read ? { account_read: { error: p.account_read.error, attempted_at: p.account_read.attempted_at } } : {}),
     level: judge([p], data).level, at_limit: atLimit(p), windows: (p.windows ?? []).map(keep),
   })) };
 }
@@ -688,15 +699,17 @@ export async function build({ env = process.env, now = Date.now(), planFetch = {
   const config = loadConfig(at.config);
   // Ops already builds this pane in a background process on launch and every ten seconds.
   // The account fetches share that build, with their own much longer, cross-process interval.
-  await fetchPlanLimits({ ...planFetch, env, now, cache: at.cache, minutes: config.planFetchMinutes });
+  await Promise.all([fetchPlanLimits({ ...planFetch, env, now, cache: at.cache, minutes: config.planFetchMinutes }),
+    fetchAntigravityQuota({ ...planFetch.antigravity, env, now, cache: at.cache, minutes: config.planFetchMinutes })]);
   const local = [
     claudePlan({ file: join(at.cache, 'claude-rate-limits.json'), cacheFile: planCacheFile(at.cache, 'claude'), now }),
     claudeUsage({ projects: at.projects, now, budgets: config.budgets.claude, cacheFile: join(at.cache, 'tokens-usage.json') }),
     codexLimits({ root: at.codex, cacheFile: planCacheFile(at.cache, 'codex'), now }),
+    antigravityQuota({ cacheFile: antigravityQuotaFile(at.cache), home: antigravityWorkerHome(env), now, minutes: config.planFetchMinutes }),
   ].filter(Boolean);
   const remote = await Promise.all([
     githubLimits({ cacheFile: join(at.cache, 'tokens-gh.json'), env, now, github: config.github }),
-    routerUsage({ env, now, minutes: config.planFetchMinutes, accounts: config.accounts }),
+    routerUsage({ env, now }),
     ...config.providers.map((p) => commandProvider(p, { budgets: config.budgets, env, now })),
   ]);
   const providers = [...local, ...remote.flat()];
@@ -733,7 +746,8 @@ const STALE = 10 * 60_000;   // a reading older than this says how old it is
 const MAX_BAR = 60;
 /** The full-screen view's description (enter); the menu's preview has no room for it. */
 const ABOUT = 'How close you are to the limits that can stall agent work: Claude Code\'s plan and token use, Codex\'s rate '
-  + 'limits, GitHub\'s API and Actions headroom, and any provider the machine file adds (~/.config/orbit/tokens.json: '
+  + 'limits, Antigravity\'s Google subscription quota, the Router\'s paid budget, GitHub\'s API and Actions headroom, and any '
+  + 'provider the machine file adds (~/.config/orbit/tokens.json: '
   + 'budgets, thresholds, commands). Each bar fills to its window\'s used percentage. Read from local files while the '
   + 'menu is open, gh at most once a minute and billing every 15; a reading more than 10 minutes old says how old it is. '
   + 'API/hr is GitHub\'s hourly request ceilings for the token: free, with nothing to use up.';
@@ -800,12 +814,14 @@ export function renderPane(data, { width = 80, now = Date.now(), about = false }
     return [amount, w.blocked ? 'usage blocked' : '', reset, w.note].filter(Boolean).join('  ');
   };
   // the columns: "  <label>  <bar> <pct>  <amount  reset>", the label as wide as the widest, the bar what is left
-  const labelW = Math.min(12, Math.max(4, ...providers.flatMap((p) => [...paneWindows(p, warn).map((w) => cells(w.label)), p.credits ? 7 : 0])));
+  // Every window drawn: a provider's own, then those of the other model groups it reports (Antigravity).
+  const drawn = (p) => [...paneWindows(p, warn), ...(p.groups ?? []).flatMap(g => g.windows ?? [])];
+  const labelW = Math.min(12, Math.max(4, ...providers.flatMap((p) => [...drawn(p).map((w) => cells(w.label)), p.credits ? 7 : 0])));
   const lead = 2 + labelW + 2;
   // A spent budget's 1003% is wider than the usual column: every percentage takes the widest one's room.
-  const pctW = Math.max(4, ...providers.flatMap((p) => paneWindows(p, warn).filter((w) => isNum(w.pct)).map((w) => cells(`${w.pct}%`))));
+  const pctW = Math.max(4, ...providers.flatMap((p) => drawn(p).filter((w) => isNum(w.pct)).map((w) => cells(`${w.pct}%`))));
   const avail = Math.max(width - lead - 1 - pctW, 0);
-  const detailW = Math.max(0, ...providers.flatMap((p) => paneWindows(p, warn).filter((w) => isNum(w.pct)).map((w) => cells(detail(p, w)))));
+  const detailW = Math.max(0, ...providers.flatMap((p) => drawn(p).filter((w) => isNum(w.pct)).map((w) => cells(detail(p, w)))));
   const minBar = Math.min(avail, Math.max(8, Math.floor(avail / 3)));
   const barW = Math.max(minBar, Math.min(MAX_BAR, avail - 2 - detailW));
   const label = (text) => `  ${text.padEnd(labelW)}  `;
@@ -832,13 +848,18 @@ export function renderPane(data, { width = 80, now = Date.now(), about = false }
     line([`${mark} ${p.title}  ${state}`, color], [stale, 'dim']);
     if (p.summary) line([`  ${p.summary}`, '']);
     if (p.note) line([`  ${p.note}`, 'dim']);
+    // A failing account read is said under its plan, whatever reading is shown beside it (BF-MX3WI4TYVTEF).
+    if (p.account_read) {
+      const what = p.name === 'antigravity' ? 'quota read failing' : 'account read failing';
+      line([`  ${what} ${age(Math.max(0, now - p.account_read.attempted_at))}: ${p.account_read.error}`, '33']);
+    }
     for (const r of p.resets_disagree ?? []) line([`  resets disagree: account ${when(r.account, now)} · ${r.local_source} ${when(r.local, now)} (${r.label})`, '33']);
-    for (const w of paneWindows(p, warn)) {
+    const drawWindow = (w) => {
       const d = detail(p, w);
       if (!isNum(w.pct)) {
         line([d ? label(w.label) : `  ${w.label}`, ''], [d, isNum(w.used) ? '' : 'dim']);   // a note alone is dim
         if (w.label === 'actions $') actionsLines(p);
-        continue;
+        return;
       }
       const lvl = judge([{ ...p, windows: [w] }], data).level;
       const fill = w.pct <= 0 ? 0 : w.pct >= 100 ? barW : Math.min(barW - 1, Math.max(1, Math.round((w.pct / 100) * barW)));
@@ -848,6 +869,12 @@ export function renderPane(data, { width = 80, now = Date.now(), about = false }
       line([label(w.label), w.dim ? 'dim' : ''], ['█'.repeat(fill), ink], ['░'.repeat(barW - fill), 'dim'], [shown, ink], [beside ? `  ${d}` : '', words]);
       if (d && !beside) line([`${' '.repeat(lead)}${d}`, words]);
       if (w.label === 'actions $') actionsLines(p);
+    };
+    for (const w of paneWindows(p, warn)) drawWindow(w);
+    // The other model groups a provider reports, each under its name: shown, never judged (the row is the first group's).
+    for (const g of p.groups ?? []) {
+      line([`  ${g.name}`, 'dim']);
+      for (const w of g.windows ?? []) drawWindow({ ...w, dim: true });
     }
     if (p.credits) {
       const amount = p.credits.unlimited ? 'unlimited' : isNum(p.credits.balance) ? `${num(p.credits.balance)} left` : 'balance unavailable';

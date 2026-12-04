@@ -56,9 +56,9 @@ require('node:readline').createInterface({input:process.stdin}).on('line', line 
 `, { mode: 0o755 });
   const env = hermeticEnv({ HOME: root, PATH: bin, EXPECT_HOME: workerHome, EXPECT_CWD: cwd, MAIN_FOLDER:join(main,'.codex') });
   const gates = Object.fromEntries(['G1','G2','G3','G4'].map(g => [g, { verdict: 'pass', expires_at: '2099-01-01T00:00:00Z' }]));
-  for (const provider of ['openai', 'deepseek']) {
+  for (const provider of ['openai']) {
     const fixed = {harness:'codex', model:null, effort:null};
-    const choice = {harness:'codex', provider, model:provider==='openai'?'gpt-6-astra':'deepseek-flash', effort:'low'};
+    const choice = {harness:'codex', provider, model:'gpt-6-astra', effort:'low'};
     const route = mode => siteRoute({ dir:cwd, main, writable:true, gates, fixed, env:{...env, MODE:mode},
       config:{router:{mode:'automatic',workerHome}}, decision:{outcome:'selected',choice,reasons:[]} });
     const ok = route('ready');

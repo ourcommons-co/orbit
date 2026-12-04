@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { spawnExited } from './helpers/child-status.mjs';
 import { promisify } from 'node:util';
-import { PROFILES, POLICY_VERSION, PREFERENCES, RECOVERY, profileConfig, profileById, nativeEfforts } from '../lib/router/profiles.mjs';
+import { PROFILES, POLICY_VERSION, PREFERENCES, RECOVERY, profileConfig, profileById, profileFor, nativeEfforts } from '../lib/router/profiles.mjs';
 import { plainData } from '../lib/durable-plan.mjs';
 import { characterizeWork, offlineSmallTask } from '../lib/router/characterization.mjs';
 import { practicalPredictor } from '../lib/router/policy.mjs';
 import { route } from '../lib/router/controller.mjs';
 import { reservePaid, settlePaid, budgetSummary, readBudget, reconcilePaid } from '../lib/router/budget.mjs';
-import { activationPreview, writeActivation, readActivation, activationFile, activationGates, profileReadiness } from '../lib/router/activation.mjs';
+import { activationPreview, writeActivation, readActivation, readActivationRecord, supersededActivation, activationGap, activationFile, activationGates, profileReadiness, activatesProvider, activatesHarness } from '../lib/router/activation.mjs';
 import { readAttempts, recoveryDecision, beginAttempt, completeAttempt, completeBatchAttempt } from '../lib/router/attempts.mjs';
 import { verifyCompletion, freezeAcceptance } from '../lib/router/completion.mjs';
 import { CODEX_CONTRACT, antigravityLaunch, codexLaunch, mirrorLaunch, observedMirror, launchReceipt } from '../lib/router/launch.mjs';
@@ -33,7 +33,7 @@ import { appendGateRecord, gateRecord } from '../lib/router/gates.mjs';
 import { gateGaps } from '../lib/router/modes.mjs';
 import { appendLaunch, launchRecord, readLaunches } from '../lib/router/launch-log.mjs';
 import { writeAtomic } from '../plugin/lib/state.mjs';
-import { prepareDeepseekHome, deepseekCatalogue, prepareGoogleHome, prepareOpenaiHome } from '../lib/router/provider-home.mjs';
+import { prepareGoogleHome, prepareOpenaiHome } from '../lib/router/provider-home.mjs';
 
 const future = '2099-01-01T00:00:00.000Z';
 const bound = usd => ({ usd, kind: 'provider-allowance', reference: 'fixture:provider-limit', expires_at: future });
@@ -122,12 +122,12 @@ for (const [category, preferences] of Object.entries(PREFERENCES)) test(`practic
 });
 
 test('the paid daily target prefers an eligible subscription without inventing eligibility', () => {
-  const { request, ctx } = input('extraction');
+  const { request, ctx } = input('small');
   request.work.prefer_subscription = true;
   ctx.predictor = practicalPredictor(request.work);
-  assert.equal(route(request, ctx).choice.profile, 'fable-low');
-  ctx.candidates = ctx.candidates.filter(c => c.provider === 'deepseek');
-  assert.equal(route(request, ctx).choice.profile, 'flash-none', 'an eligible paid route can use the remaining envelope');
+  assert.equal(route(request, ctx).choice.profile, 'sol-low');
+  ctx.candidates = ctx.candidates.filter(c => c.provider === 'reflection');
+  assert.equal(route(request, ctx).choice.profile, 'beam-low', 'an eligible paid route can use the remaining envelope');
 });
 
 test('a consequential assignment holds when only a lower policy tier is available', () => {
@@ -137,25 +137,49 @@ test('a consequential assignment holds when only a lower policy tier is availabl
   assert.equal(route(request, ctx).reasons[0].code, 'capable-profile-unavailable');
 });
 
+// EN-MX5EMS5HMMFF: a launch pinned to Claude narrows the candidates to Claude's profiles. v1's small tier held none of
+// them, so a pinned Claude launch refused small work with capable-profile-unavailable (the launch ledger, 2026-12-01).
+// Every orbit-best-guess-v2 tier holds an eligible Claude profile.
+for (const tier of Object.keys(PREFERENCES)) test(`a launch pinned to Claude routes ${tier} work to its tier's Claude profile`, () => {
+  const { request, ctx } = input(tier);
+  if (tier !== 'extraction') request.requires.permissions = ['unrestricted-write'];
+  ctx.candidates = ctx.candidates.filter(c => c.harness === 'claude');
+  const decision = route(request, ctx);
+  assert.equal(decision.policy?.classification, tier);
+  assert.equal(decision.choice?.harness, 'claude', JSON.stringify(decision.reasons));
+  assert.equal(decision.choice.profile, PREFERENCES[tier].find(id => profileById(id).harness === 'claude'));
+});
+
+test('pinned to Claude, small work holds with capable-profile-unavailable when its Claude profile is not a candidate', () => {
+  const { request, ctx } = input('small');
+  assert.equal(route(request, { ...ctx, candidates: ctx.candidates.filter(c => c.harness === 'claude') }).choice?.profile, 'sonnet-medium');
+  ctx.candidates = ctx.candidates.filter(c => c.harness === 'claude' && c.profile !== 'sonnet-medium');
+  const decision = route(request, ctx);
+  assert.equal(decision.outcome, 'held');
+  assert.equal(decision.reasons[0].code, 'capable-profile-unavailable');
+});
+
+test('orbit-best-guess-v2 ranks every frontier profile once per tier, keeps the v1 leaders and gives each ranked profile a recovery', () => {
+  for (const [tier, ids] of Object.entries(PREFERENCES)) {
+    assert.equal(new Set(ids).size, ids.length, `${tier} names a profile twice`);
+    for (const id of ids) {
+      assert.ok(profileById(id), `${tier}: ${id} is not a profile`);
+      assert.ok(RECOVERY[id]?.length, `${tier}: ${id} has no recovery`);
+    }
+  }
+  for (const successors of Object.values(RECOVERY)) for (const id of successors) assert.ok(profileById(id), `recovery names ${id}`);
+  const ranked = new Set(Object.values(PREFERENCES).flat());
+  for (const id of ['carbon-sub-high', 'carbon-high', 'sonnet-medium', 'sonnet-high', 'astra-62-high']) assert.ok(ranked.has(id), `${id} is in no tier`);
+  assert.deepEqual(Object.fromEntries(Object.entries(PREFERENCES).map(([tier, ids]) => [tier, ids[0]])),
+    { extraction: 'fable-low', small: 'hydrogen-sub-low', ordinary: 'hydrogen-sub-xhigh', complex: 'neon-sub-xhigh', consequential: 'opus-high' });
+  // A verified failure of a frontier or Gemini profile leaves its vendor first (decision 2A).
+  for (const id of ['opus-high', 'sonnet-high', 'astra-high', 'astra-62-high', 'sol-high', 'neon-sub-xhigh', 'carbon-sub-high', 'carbon-high'])
+    assert.notEqual(profileById(RECOVERY[id][0]).provider.replace(/-sub$/, ''), profileById(id).provider.replace(/-sub$/, ''), id);
+});
+
 test('provider home preparation is read-only in check mode, idempotent and never overwrites operator configuration', t => {
   const env = fixture(t);
-  const preview = prepareDeepseekHome({ env, check: true });
-  assert.equal(existsSync(preview.home), false);
-  assert.equal(prepareDeepseekHome({ env }).status, 'prepared');
-  assert.equal(prepareDeepseekHome({ env }).status, 'present');
-  assert.deepEqual(deepseekCatalogue().models.map(m => m.slug), ['deepseek-flash', 'deepseek-v4-pro']);
-  const previous = deepseekCatalogue();
-  for (const model of previous.models) delete model.experimental_supported_tools;
-  writeFileSync(preview.file, JSON.stringify(previous));
-  assert.equal(prepareDeepseekHome({ env, check: true }).status, 'would-upgrade');
-  assert.deepEqual(JSON.parse(readFileSync(preview.file)), previous);
-  assert.equal(prepareDeepseekHome({ env }).status, 'upgraded');
-  assert.deepEqual(JSON.parse(readFileSync(preview.file)).models.map(m => m.experimental_supported_tools), [[], []]);
-  assert.throws(() => prepareDeepseekHome({ env, home: join(env.HOME, '.codex') }), /dedicated worker/);
-  writeFileSync(preview.file, '{"models":[]}');
-  assert.throws(() => prepareDeepseekHome({ env }), /differs/);
-  assert.equal(existsSync(join(preview.home, 'hooks.json')), true, 'deepseek worker home receives Orbit Codex hooks');
-
+  // DeepSeek is retired (BF-MX3WI4TYVTEF): the OpenAI home is the one Codex worker home Orbit prepares.
   const openaiPreview = prepareOpenaiHome({ env, check: true, trust: false });
   assert.equal(openaiPreview.status, 'would-prepare');
   assert.equal(existsSync(openaiPreview.home), false);
@@ -164,6 +188,7 @@ test('provider home preparation is read-only in check mode, idempotent and never
   assert.equal(existsSync(join(openai.home, 'hooks.json')), true);
   assert.equal(prepareOpenaiHome({ env, trust: false }).status, 'present');
   assert.throws(() => prepareOpenaiHome({ env, home: join(env.HOME, '.codex'), trust: false }), /dedicated worker/);
+  assert.equal(existsSync(join(env.HOME, '.orbit', 'router', 'workers', 'deepseek')), false, 'no DeepSeek worker home is prepared');
 });
 test('explicit model and effort override win; fixed policy does not alter the lock', () => {
   const { request, ctx } = input('ordinary');
@@ -202,10 +227,10 @@ test('a criterion whose covers lists suite-green is left out of characterization
 // opus-high on consequential work, sol-high ahead of it on complex work and fable-medium ahead of it on ordinary work,
 // and every ladder but opus-high's stayed on, or ended at, astra-high.
 test('R6: opus-high outranks astra-high and sol-high on consequential and complex work and fable-medium on ordinary work, and recovery escalates across providers', () => {
-  assert.deepEqual(PREFERENCES.consequential, ['opus-high', 'neon-sub-xhigh', 'astra-high', 'neon-xhigh']);
-  assert.deepEqual(PREFERENCES.complex, ['neon-sub-xhigh', 'opus-high', 'neon-xhigh', 'neon-sub-high', 'neon-high', 'sol-high', 'astra-high']);
-  assert.deepEqual(PREFERENCES.ordinary, ['hydrogen-sub-xhigh', 'carbon-sub-medium', 'hydrogen-xhigh', 'carbon-medium', 'sol-medium', 'opus-high', 'fable-medium', 'pro-high'],
-    'the DeepSeek entry stays until its retirement lands');
+  // orbit-best-guess-v2 keeps decision 2A's order and only appends behind it (EN-MX5EMS5HMMFF).
+  assert.deepEqual(PREFERENCES.consequential, ['opus-high', 'neon-sub-xhigh', 'astra-high', 'neon-xhigh', 'astra-62-high', 'sonnet-high']);
+  assert.deepEqual(PREFERENCES.complex, ['neon-sub-xhigh', 'opus-high', 'neon-xhigh', 'neon-sub-high', 'carbon-sub-high', 'neon-high', 'carbon-high', 'sol-high', 'astra-high', 'astra-62-high', 'sonnet-high']);
+  assert.deepEqual(PREFERENCES.ordinary, ['hydrogen-sub-xhigh', 'carbon-sub-medium', 'hydrogen-xhigh', 'carbon-medium', 'sol-medium', 'opus-high', 'fable-medium', 'sonnet-medium']);
   const ahead = (tier, first, second) => PREFERENCES[tier].includes(first) && PREFERENCES[tier].indexOf(first) < PREFERENCES[tier].indexOf(second);
   for (const [tier, later] of [['consequential', 'astra-high'], ['complex', 'astra-high'], ['complex', 'sol-high'], ['ordinary', 'fable-medium']]) assert.ok(ahead(tier, 'opus-high', later), `${tier}: opus-high before ${later}`);
   // With no Antigravity harness available, consequential and complex work go to Claude Opus, not to Codex.
@@ -240,10 +265,10 @@ test('R6: opus-high outranks astra-high and sol-high on consequential and comple
   assert.deepEqual([recoveryDecision(decision, failed, older).outcome, recoveryDecision(decision, failed, older).choice], ['held', null]);
 });
 
-// EN-MX4KRPJM16HU: five profiles join the policy on three models. None changes the preference order, which the paired
-// benchmark (EN-MX4KRPQ1Q1OJ) decides; each has a native effort, a recovery ladder off its failure, and is reached when
-// pinned or as a recovery successor.
-test('the sonnet, astra-62 and carbon-high profiles carry their models and native efforts, rank in no tier and recover upward', () => {
+// EN-MX4KRPJM16HU: five profiles join the policy on three models. orbit-best-guess-v2 (EN-MX5EMS5HMMFF) ranks each
+// behind every v1 entry of its tiers, so none moves a leader; each has a native effort and a recovery ladder off its
+// failure.
+test('the sonnet, astra-62 and carbon-high profiles carry their models and native efforts, rank behind every v1 entry and recover upward', () => {
   const facts = id => { const p = profileById(id); return [p.harness, p.provider, p.model, p.effort, p.paid ?? false]; };
   assert.deepEqual(Object.fromEntries(['sonnet-medium', 'sonnet-high', 'astra-62-high', 'carbon-sub-high', 'carbon-high'].map(id => [id, facts(id)])), {
     'sonnet-medium': ['claude', 'anthropic', 'claude-sonnet-5-5[1m]', 'medium', false],
@@ -256,8 +281,17 @@ test('the sonnet, astra-62 and carbon-high profiles carry their models and nativ
   assert.deepEqual(nativeEfforts('antigravity', 'gemini-4-carbon-high'), ['high'], 'the slug names its effort');
   assert.equal(nativeEfforts('codex', 'gpt-6.2-astra'), null, 'Codex keeps its harness effort values');
   for (const id of ['carbon-sub-high', 'carbon-high']) assert.deepEqual(profileById(id).permissions, ['unrestricted-write'], id);
-  for (const [tier, ids] of Object.entries(PREFERENCES)) for (const id of ['sonnet-medium', 'sonnet-high', 'astra-62-high', 'carbon-sub-high', 'carbon-high'])
-    assert.ok(!ids.includes(id), `${id} is in no ${tier} preference until the benchmark ranks it`);
+  const v1 = { extraction: ['fable-low', 'sol-low'], small: ['hydrogen-sub-low', 'hydrogen-low', 'beam-low', 'sol-low'],
+    ordinary: ['hydrogen-sub-xhigh', 'carbon-sub-medium', 'hydrogen-xhigh', 'carbon-medium', 'sol-medium', 'opus-high', 'fable-medium'],
+    complex: ['neon-sub-xhigh', 'opus-high', 'neon-xhigh', 'neon-sub-high', 'neon-high', 'sol-high', 'astra-high'],
+    consequential: ['opus-high', 'neon-sub-xhigh', 'astra-high', 'neon-xhigh'] };
+  for (const [tier, ids] of Object.entries(PREFERENCES)) {
+    assert.deepEqual(ids.filter(id => v1[tier].includes(id)), v1[tier], `${tier} keeps the v1 order`);
+    const last = Math.max(...v1[tier].map(id => ids.indexOf(id)));
+    for (const id of ['sonnet-medium', 'sonnet-high', 'astra-62-high']) if (ids.includes(id)) assert.ok(ids.indexOf(id) > last, `${id} ranks behind every v1 ${tier} entry`);
+    // Carbon high follows the Neon high profile of its own provider, the one v1 entry it may precede being that provider's other Neon.
+    for (const [carbon, neon] of [['carbon-sub-high', 'neon-sub-high'], ['carbon-high', 'neon-high']]) if (ids.includes(carbon)) assert.equal(ids.indexOf(carbon), ids.indexOf(neon) + 1, `${carbon} follows ${neon}`);
+  }
   assert.deepEqual(RECOVERY['sonnet-medium'], ['opus-high', 'astra-high']);
   // Routed work with every new profile eligible still goes where it went before.
   for (const [tier, lead] of [['ordinary', 'sol-medium'], ['complex', 'opus-high'], ['consequential', 'opus-high']]) {
@@ -323,7 +357,7 @@ test('gemini profiles lead implementation tiers and recover off-provider', t => 
     'neon-high': ['antigravity', 'google', 'gemini-4-neon-high', 'high', true],
     'neon-xhigh': ['antigravity', 'google', 'gemini-4-neon-xhigh', 'xhigh', true],
   });
-  assert.deepEqual(PREFERENCES.extraction, ['flash-none', 'fable-low', 'sol-low'], 'extraction has no Antigravity profile');
+  assert.deepEqual(PREFERENCES.extraction, ['fable-low', 'sol-low'], 'extraction has no Antigravity profile');
   // Decision 2A (BF-MX4KRPE43MX2): Claude Opus leads consequential work; Gemini still leads the other implementation tiers.
   for (const [tier, expectedLead] of [['small', 'hydrogen-sub-low'], ['ordinary', 'hydrogen-sub-xhigh'], ['complex', 'neon-sub-xhigh'], ['consequential', 'opus-high']]) {
     assert.equal(PREFERENCES[tier][0], expectedLead, `${expectedLead} leads ${tier}`);
@@ -360,8 +394,9 @@ test('gemini profiles lead implementation tiers and recover off-provider', t => 
     key: { ...ready, env: { HOME: env.HOME } },
     'worker home': { ...ready, homes: {} },
     'worker settings': { ...ready, homes: { google: env.HOME } },
-    'google bound': { ...ready, bounds: { deepseek: bound(1) } },
+    'google bound': { ...ready, bounds: { reflection: bound(1) } },
     build: { ...ready, builds: { codex: '1' } },
+    'agy release': { ...ready, builds: { antigravity: '1.5.19' } },
   };
   const expected = {
     activation: /carbon-medium is not in the current activation/,
@@ -370,6 +405,7 @@ test('gemini profiles lead implementation tiers and recover off-provider', t => 
     'worker settings': /Antigravity worker settings missing or without "modelProvider": "gemini"/,
     'google bound': /google requires an enforced paid allowance/,
     build: /antigravity executable\/build unavailable/,
+    'agy release': /agy 1\.5\.19 is not the release the Antigravity adapter was checked on \(1\.5\.20\)/,
   };
   const { request, ctx } = input('ordinary');
   request.requires.permissions = ['unrestricted-write'];
@@ -517,17 +553,23 @@ test('substantive review raises consequence; Mirror cannot satisfy read-only eli
   assert.equal(work.classification, 'consequential');
   const { request, ctx } = input('small'); request.requires.permissions = ['read-only'];
   const d = route(request, ctx);
-  assert.equal(d.choice.profile, 'flash-low');
+  assert.equal(d.choice.profile, 'sol-low');
   assert.ok(d.excluded.find(x => x.config.profile === 'beam-low').reasons.some(r => r.code === 'profile-permission'));
 });
-test('DeepSeek provider, none effort, dedicated home and delegation removal survive launch', () => {
-  const p = profileConfig(profileById('flash-none'));
-  const a = codexLaunch(p, { writable: true, workerHome: '/tmp/dedicated-deepseek' });
-  assert.deepEqual(a.refused, []); assert.equal(a.env.CODEX_HOME, '/tmp/dedicated-deepseek');
-  assert.ok(a.args.includes('model_provider="deepseek"')); assert.ok(a.args.includes('model_reasoning_effort="none"'));
+// BF-MX3WI4TYVTEF: DeepSeek is retired. An assignment an older record or decision still names never launches, and no
+// Codex launch builds a DeepSeek provider; the OpenAI profiles keep the dedicated home and the delegation removal.
+test('a DeepSeek assignment is refused at launch and the OpenAI profiles keep the removal contract', () => {
+  for (const legacy of [{ harness: 'codex', provider: 'deepseek', model: 'deepseek-flash', effort: 'none' }, { harness: 'codex', model: 'deepseek-v4-pro', effort: 'high' }]) {
+    assert.deepEqual(codexLaunch(legacy, { writable: true, workerHome: '/tmp/dedicated-deepseek' }).refused.map(r => r.code), ['provider-retired'], legacy.model);
+  }
+  assert.equal(nativeEfforts('codex', 'deepseek-v4-pro'), null);
+  assert.equal(profileFor({ harness: 'codex', model: 'deepseek-flash', effort: 'low' }), null);
+  for (const id of ['flash-none', 'flash-low', 'pro-high']) assert.equal(profileById(id), null, id);
+  const a = codexLaunch(profileConfig(profileById('sol-low')), { writable: true, workerHome: '/tmp/dedicated-openai' });
+  assert.deepEqual(a.refused, []); assert.equal(a.env.CODEX_HOME, '/tmp/dedicated-openai');
+  assert.ok(a.args.includes('model_provider="openai"')); assert.ok(a.args.includes('model_reasoning_effort="low"'));
   assert.ok(a.args.includes('features.multi_agent=false')); assert.ok(a.args.includes('agents.enabled=false'));
-  assert.ok(codexLaunch({ ...p, effort: 'medium' }, { workerHome: '/tmp/deepseek' }).refused.some(r => r.code === 'effort-unsupported'));
-  assert.deepEqual(nativeEfforts('codex', 'deepseek-v4-pro'), ['none', 'low', 'high', 'max']);
+  assert.doesNotMatch(a.args.join(' '), /deepseek/);
 });
 test('Mirror applies the requested profile only on a writable pinned boundary; receipts never infer effort', () => {
   const p = profileConfig(profileById('beam-low'));
@@ -554,16 +596,18 @@ test('an evidenced free provider allowance reserves zero without inventing measu
   assert.equal(reserve('paid', bound(75)).status, 'reserved');
   assert.equal(reserve('free', free).status, 'reserved', 'free work fits even with the paid ceiling reserved');
   assert.equal(reserve('free', free).reason, 'reservation-already-used');
-  assert.equal(settlePaid('free', null, { env }).status, 'pending-usage');
-  assert.equal(readBudget({ env }).reservations.free.state, 'reserved');
+  // BF-MX5UB2ZXDR6G: zero enforced exposure with no usage reported settles at zero, never stuck unresolved.
+  assert.equal(settlePaid('free', null, { env }).status, 'settled');
+  assert.equal(readBudget({ env }).reservations.free.state, 'settled');
+  assert.equal(readBudget({ env }).reservations.free.spent, 0);
   assert.equal(budgetSummary({ env }).reserved_usd, 75);
   for (const b of [bound(0), { ...free, usd: 1 }, { ...free, usd: -1 }, { ...free, reference: '' }, { ...free, expires_at: '2000-01-01' }]) {
     assert.equal(reserve('invalid', b).reason, 'paid-exposure-unbounded');
   }
-  // DeepSeek is opted in by its home and given no bound; Reflection's evidenced free allowance is one.
-  const preview = activationPreview(env.HOME, { env, builds: {}, gates: {}, settings: { homes: { deepseek: join(env.HOME, 'deepseek') }, bounds: { reflection: free } } });
+  // Google is opted in by its home and given no bound; Reflection's evidenced free allowance is one.
+  const preview = activationPreview(env.HOME, { env, builds: {}, gates: {}, settings: { homes: { google: join(env.HOME, 'google') }, bounds: { reflection: free } } });
   assert.ok(!preview.blockers.some(b => b.startsWith('reflection:')));
-  assert.ok(preview.blockers.some(b => b.startsWith('deepseek:')));
+  assert.ok(preview.blockers.includes('google: current provider-enforced allowance required'));
   assert.equal(settlePaid('free', 0.01, { env }).status, 'bound-exceeded', 'a later bill is reported, never silently treated as free');
   assert.equal(reserve('after-bill', free).reason, 'provider-free-allowance-violated');
 });
@@ -572,7 +616,9 @@ test('unknown usage and reservations survive restart and midnight; recovery shar
   assert.equal(reservePaid({ id: 'first', project: 'a', provider: 'deepseek', bound: bound(30), env, now }).status, 'reserved');
   assert.equal(settlePaid('first', null, { env, now }).status, 'pending-usage');
   assert.equal(budgetSummary({ env, now: later }).reserved_usd, 30);
-  assert.equal(budgetSummary({ env, now: later }).prefer_subscription, true);
+  // BF-MX5UB2ZXDR6G: yesterday's exposure holds the ceiling, not today's target.
+  assert.equal(budgetSummary({ env, now: later }).today_reserved_usd, 0);
+  assert.equal(budgetSummary({ env, now: later }).prefer_subscription, false);
   assert.equal(reservePaid({ id: 'retry', project: 'b', provider: 'reflection', bound: bound(45), env, now: later, recovery: true }).status, 'reserved');
   assert.equal(reservePaid({ id: 'over', project: 'a', provider: 'deepseek', bound: bound(1), env, now: later }).reason, 'paid-ceiling');
   assert.equal(settlePaid('first', 10, { env, now: later }).released, 20);
@@ -625,7 +671,7 @@ test('pending CI, infrastructure and permission failures never escalate; exit su
 test('activation build identity is preserved or refused', async t => {
   const root = makeProject();
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const f = fixtureActivation(root, join(root, 'home'), { deepseek: false, reflection: false });
+  const f = fixtureActivation(root, join(root, 'home'), { reflection: false });
   const file = activationFile(root, f.env), original = readFileSync(file, 'utf8');
   const binary = join(f.env.HOME, 'bin', 'claude');
   const preview = build => activationPreview(root, { env: f.env, gates: f.gates,
@@ -691,18 +737,17 @@ test('activation preview writes nothing and cannot invent G1 or provider caps', 
   assert.equal(readActivation(main, { env }), null);
 });
 function activationInputs(t) {
-  const env = { ...fixture(t), DEEPSEEK_API_KEY: 'fixture', TYPESAFE_API_KEY: 'fixture', REFLECTION_API_KEY: 'fixture' };
-  const homes = { openai: join(env.HOME, 'openai'), deepseek: join(env.HOME, 'deepseek') };
+  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture', REFLECTION_API_KEY: 'fixture' };
+  const homes = { openai: join(env.HOME, 'openai') };
   for (const home of Object.values(homes)) mkdirSync(home);
   writeFileSync(join(homes.openai, 'auth.json'), JSON.stringify({ tokens: { account_id: 'fixture' } }));
-  writeFileSync(join(homes.deepseek, 'models.json'), JSON.stringify(deepseekCatalogue()));
   const now = Date.parse('2026-11-30T20:46:31.000Z');
   const gates = Object.fromEntries(['claude', 'codex', 'mirror'].map(h => [h, {
     G1: gateRecord({ gate: 'G1', verdict: 'pass', evidence: 'fixture:controls', expires: future, surface: h, now }),
   }]));
   const builds = { codex: '1', claude: '1', mirror: 'mirror 0.1.1' };
-  const settings = { homes, bounds: { deepseek: bound(1), reflection: bound(1), typesafe: bound(0.01) },
-    verification: Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', 'deepseek-tools', 'mirror-profile']
+  const settings = { homes, bounds: { reflection: bound(1), typesafe: bound(0.01) },
+    verification: Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', 'mirror-profile']
       .map(s => [s, { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' }])),
     boundaries: [['claude', 'native'], ['codex', 'managed']].map(([harness, mechanism]) => ({ harness, mechanism, build: builds[harness], status: 'qualified', reference: 'fixture-only' })),
   };
@@ -714,7 +759,7 @@ test('an activation that outlives a paid bound is refused with the days that fit
   const preview = changes => activationPreview(env.HOME, { ...options, ...changes });
   const original = structuredClone(options);
   assert.equal(preview().ready, true);
-  for (const [provider, kind] of [['deepseek', 'provider-allowance'], ['reflection', 'provider-allowance'], ['reflection', 'provider-free-allowance']]) {
+  for (const [provider, kind] of [['reflection', 'provider-allowance'], ['reflection', 'provider-free-allowance']]) {
     for (const duration of [86400000, 8.412345678 * 86400000]) {
       const expires_at = new Date(now + duration).toISOString();
       const settings = structuredClone(options.settings);
@@ -739,23 +784,23 @@ test('an activation that outlives a paid bound is refused with the days that fit
     }
   }
   const settings = structuredClone(options.settings);
-  settings.bounds.deepseek.expires_at = new Date(now + 2 * 86400000).toISOString();
   settings.bounds.reflection = { ...bound(0), kind: 'provider-free-allowance', expires_at: new Date(now + 86400000).toISOString() };
-  const both = preview({ settings });
-  assert.equal(both.blockers.length, 2);
-  for (const message of both.blockers) {
+  const one = preview({ settings });
+  assert.equal(one.blockers.length, 1);
+  assert.match(one.blockers[0], /\(rounded down to fit the paid bound\)/);
+  for (const message of one.blockers) {
     const days = Number(message.match(/--days ([0-9.]+)/)?.[1]);
     assert.equal(days, 1);
     assert.equal(preview({ settings, days }).ready, true);
   }
-  settings.bounds.deepseek.expires_at = new Date(now + 120000).toISOString();
+  settings.bounds.reflection.expires_at = new Date(now + 120000).toISOString();
   for (const message of preview({ settings }).blockers) {
     assert.match(message, /renew/);
     assert.doesNotMatch(message, /--days/);
   }
   for (const expires_at of [new Date(now).toISOString(), 'invalid']) {
-    settings.bounds.deepseek.expires_at = expires_at;
-    assert.ok(preview({ settings }).blockers.includes('deepseek: current provider-enforced allowance required'));
+    settings.bounds.reflection.expires_at = expires_at;
+    assert.ok(preview({ settings }).blockers.includes('reflection: current provider-enforced allowance required'));
   }
   assert.deepEqual(options, original, 'preview does not mutate its inputs');
 });
@@ -763,40 +808,101 @@ test('an activation that outlives a paid bound is refused with the days that fit
 // T-MWX86ROYAX6G: making Reflection and DeepSeek optional changes nothing for settings that name them. The fixture is
 // the record the base commit (04ca2f4f) wrote for the fixture settings at this `now`, its paths relative to the project,
 // with the recovery ladders of decision 2A (BF-MX4KRPE43MX2): sol-medium, sol-high and astra-high escalate to opus-high,
-// and the sonnet-medium, sonnet-high and astra-62-high profiles, ladders and trust of EN-MX4KRPJM16HU added.
-test('every provider named keeps the activation record unchanged', async t => {
+// and the sonnet-medium, sonnet-high and astra-62-high profiles, ladders and trust of EN-MX4KRPJM16HU added. It still
+// names DeepSeek's profiles, home and bound: since DeepSeek's retirement (BF-MX3WI4TYVTEF) the record written is that
+// one less every DeepSeek part, and the fixture itself is a record written before the retirement, which must still route.
+// The fixture was written under orbit-best-guess-v1: orbit-best-guess-v2 (EN-MX5EMS5HMMFF) writes the same record under
+// its own policy name, and a record that names a retired profile under the current policy still routes.
+const V1_RECORD = readFileSync(new URL('./fixtures/router-activation-record-04ca2f4f.json', import.meta.url), 'utf8');
+const currentPolicy = text => text.replaceAll('"orbit-best-guess-v1"', JSON.stringify(POLICY_VERSION));
+test('every provider named keeps the activation record unchanged, less the retired DeepSeek', async t => {
   const now = Date.parse('2026-11-26T00:00:00.000Z');
   const root = makeProject({ patch: config => ({ ...config, router: { mode: 'automatic', policy: POLICY_VERSION } }) });
   t.after(() => removeFixture(root));
   const f = fixtureActivation(root, join(root, 'operator'), { publish: false, now });
-  const written = readFileSync(new URL('./fixtures/router-activation-record-04ca2f4f.json', import.meta.url), 'utf8');
+  const written = currentPolicy(V1_RECORD);
+  const retired = ['flash-none', 'flash-low', 'pro-high'];
   const expected = JSON.parse(written);
-  delete expected.bounds.typesafe;
+  delete expected.bounds.typesafe; delete expected.bounds.deepseek; delete expected.homes.deepseek;
+  expected.profiles = expected.profiles.filter(id => !retired.includes(id));
+  for (const id of retired) delete expected.recovery.mapping[id];
+  expected.grants.exceptions = expected.grants.exceptions.filter(e => !e.model.startsWith('deepseek-'));
+  expected.grants.qualifications = expected.grants.qualifications.filter(q => !retired.includes(q.id.replace('activation-', '')));
   assert.equal(`${JSON.stringify(f.record, null, 2).replaceAll(root, '<root>')}\n`, `${JSON.stringify(expected, null, 2)}\n`);
+  assert.doesNotMatch(JSON.stringify(f.record), /deepseek/);
 
-  // A record written before the change still reads, routes and renews.
+  // A record written before the change still reads and routes: its DeepSeek ids are never eligible or selected, and
+  // each tier a DeepSeek profile led or joined goes to the next profile the record holds, as before.
   const before = JSON.parse(written.replaceAll('<root>', root));
   writeActivation(root, { ready: true, record: before }, { env: f.env });
   assert.deepEqual(readActivation(root, { env: f.env, now: now + 1 }), before);
   assert.equal(readActivation(root, { env: f.env, now: Date.parse(before.expires_at) }), null, 'and still expires');
   assert.equal(selected({ root, env: f.env }, 'small', now + 1).choice.profile, 'beam-low');
+  for (const [tier, profile] of [['extraction', 'fable-low'], ['ordinary', 'sol-medium']]) {
+    const d = selected({ root, env: f.env }, tier, now + 1);
+    assert.equal(d.choice.profile, profile, tier);
+    assert.doesNotMatch(JSON.stringify([d.choice, d.excluded]), /deepseek|flash-none|flash-low|pro-high/, tier);
+  }
+  assert.equal(activatesProvider(before, 'deepseek'), false, 'a retired id counts for no provider');
+  assert.equal(activatesHarness(before, 'codex'), true);
   assert.equal(admitPaidLaunch({ context: { mode: 'automatic', main: root }, executed: profileConfig(profileById('beam-low')), activation: before, id: 'before-the-change', env: f.env, now: now + 1 }), 'before-the-change');
   const later = now + 6 * 86400000;
   const renewal = activationPreview(root, { env: f.env, now: later, gates: f.gates, builds: f.builds, settings: { ...f.settings, autoProbeUpdates: true } });
   assert.equal(renewal.ready, true, renewal.blockers.join('; '));
   assert.deepEqual([renewal.record.profiles, renewal.record.homes, renewal.record.builds, renewal.record.grants.approvedBounds, Object.hasOwn(renewal.record, 'left_out')],
-    [before.profiles, before.homes, before.builds, before.grants.approvedBounds, false]);
+    [before.profiles.filter(id => !retired.includes(id)), { openai: before.homes.openai }, before.builds, before.grants.approvedBounds, false]);
   writeActivation(root, renewal, { env: f.env });
   assert.equal(readActivation(root, { env: f.env, now: Date.parse(before.expires_at) }).expires_at, renewal.record.expires_at);
 
   // An opted-in provider's bound that lapses first still blocks the whole activation, with the days that fit.
   const preview = over => activationPreview(root, { env: f.env, now, gates: f.gates, builds: f.builds, settings: f.settings, ...over });
-  for (const provider of ['deepseek', 'reflection']) {
-    const expires_at = new Date(now + 2.5 * 86400000).toISOString();
-    const settings = { ...f.settings, bounds: { ...f.settings.bounds, [provider]: { ...f.settings.bounds[provider], expires_at } } };
-    assert.deepEqual(preview({ settings }).blockers, [`${provider}: bound expires at ${expires_at} before activation ${f.record.expires_at}; renew that bound in the settings file, or activate with --days 2.5 (rounded down to fit both paid bounds)`]);
-    assert.equal(preview({ settings, days: 2.5 }).ready, true);
-  }
+  const expires_at = new Date(now + 2.5 * 86400000).toISOString();
+  const settings = { ...f.settings, bounds: { ...f.settings.bounds, reflection: { ...f.settings.bounds.reflection, expires_at } } };
+  assert.deepEqual(preview({ settings }).blockers, [`reflection: bound expires at ${expires_at} before activation ${f.record.expires_at}; renew that bound in the settings file, or activate with --days 2.5 (rounded down to fit the paid bound)`]);
+  assert.equal(preview({ settings, days: 2.5 }).ready, true);
+});
+
+// EN-MX5EMS5HMMFF: the record above, byte for byte as orbit-best-guess-v1 wrote it, is superseded. Every reader treats it
+// as no activation (nothing routes on it and nothing throws), the diagnostics name the re-activation step, activating
+// under v1 refuses with the policy to use, v1 evidence blocks with what to change, and the renewal under v2 routes again.
+test('an orbit-best-guess-v1 activation is superseded: it never routes, never throws, and names its re-activation', async t => {
+  const now = Date.parse('2026-11-26T00:00:00.000Z');
+  const root = makeProject({ patch: config => ({ ...config, router: { mode: 'automatic', policy: 'orbit-best-guess-v1' } }) });
+  t.after(() => removeFixture(root));
+  const f = fixtureActivation(root, join(root, 'operator'), { publish: false, now });
+  const v1 = JSON.parse(V1_RECORD.replaceAll('<root>', root));
+  assert.equal(v1.policy, 'orbit-best-guess-v1');
+  writeAtomic(activationFile(root, f.env), `${JSON.stringify(v1, null, 2)}\n`);
+
+  assert.equal(readActivationRecord(root, { env: f.env }), null);
+  assert.equal(readActivation(root, { env: f.env, now: now + 1 }), null);
+  assert.equal(supersededActivation(root, { env: f.env }), 'orbit-best-guess-v1');
+  assert.match(activationGap(root, { env: f.env }), /recorded under orbit-best-guess-v1, which orbit-best-guess-v2 supersedes.*set its policy to orbit-best-guess-v2.*orbit router activate --check --policy orbit-best-guess-v2/);
+  // A project config still naming v1 opts into practical routing; with the record superseded it grants nothing.
+  const d = selected({ root, env: f.env }, 'ordinary', now + 1);
+  assert.equal(d.choice, null);
+  assert.equal(d.policy?.version, POLICY_VERSION);
+
+  assert.throws(() => activationPreview(root, { env: f.env, now, policy: 'orbit-best-guess-v1', gates: f.gates, builds: f.builds, settings: f.settings }),
+    /orbit-best-guess-v1 is superseded by orbit-best-guess-v2: activate with --policy orbit-best-guess-v2/);
+  // The operator's command says the same and exits 1, writing nothing.
+  const settingsFile = join(root, 'operator', 'activation-settings.json');
+  writeFileSync(settingsFile, JSON.stringify(f.settings));
+  let said = '';
+  assert.equal(routerCommand(['activate', '--check', '--policy', 'orbit-best-guess-v1', '--settings', settingsFile], { env: f.env, cwd: root, out: () => {}, err: text => { said += text; } }), 1);
+  assert.match(said, /orbit router activate: orbit-best-guess-v1 is superseded by orbit-best-guess-v2/);
+  assert.equal(supersededActivation(root, { env: f.env }), 'orbit-best-guess-v1', 'the superseded record is left as it was');
+  const stale = { ...f.settings, verification: Object.fromEntries(Object.entries(f.settings.verification).map(([k, v]) => [k, { ...v, policy: 'orbit-best-guess-v1' }])) };
+  const blocked = activationPreview(root, { env: f.env, now, gates: f.gates, builds: f.builds, settings: stale });
+  assert.equal(blocked.ready, false);
+  assert.ok(blocked.blockers.includes('unattended-launches: evidence names orbit-best-guess-v1; once it still holds, set its policy to orbit-best-guess-v2'), blocked.blockers.join('; '));
+
+  const renewal = activationPreview(root, { env: f.env, now, gates: f.gates, builds: f.builds, settings: f.settings });
+  assert.equal(renewal.ready, true, renewal.blockers.join('; '));
+  writeActivation(root, renewal, { env: f.env });
+  assert.equal(supersededActivation(root, { env: f.env }), null);
+  assert.equal(readActivation(root, { env: f.env, now: now + 1 }).policy, POLICY_VERSION);
+  assert.equal(selected({ root, env: f.env }, 'ordinary', now + 1).choice.profile, 'sol-medium');
 });
 
 // What automatic selection chooses for `tier` under the project's current activation: the request practicalInput
@@ -816,17 +922,12 @@ test('a provider left out of the activation hands its tier to the next profile',
     t.after(() => removeFixture(root));
     return { root, ...fixtureActivation(root, join(root, 'home'), options) };
   };
-  const all = project(), noReflection = project({ reflection: false }), neither = project({ reflection: false, deepseek: false });
-  assert.deepEqual(PREFERENCES.small.filter(id => !['google', 'google-sub'].includes(profileById(id).provider)), ['beam-low', 'flash-low', 'sol-low']);
+  const all = project(), noReflection = project({ reflection: false });
+  assert.deepEqual(PREFERENCES.small.filter(id => !['google', 'google-sub'].includes(profileById(id).provider)), ['beam-low', 'sol-low', 'sonnet-medium']);
   assert.equal(selected(all, 'small').choice.profile, 'beam-low');
   const next = selected(noReflection, 'small');
-  assert.equal(next.choice.profile, 'flash-low');
+  assert.equal(next.choice.profile, 'sol-low');
   assert.deepEqual(next.excluded.find(x => x.config.profile === 'beam-low').reasons.filter(r => r.code === 'profile-unavailable').map(r => r.detail), ['beam-low is not in the current activation']);
-  const last = selected(neither, 'small');
-  assert.equal(last.choice.profile, 'sol-low');
-  for (const id of ['beam-low', 'flash-low']) assert.ok(last.excluded.find(x => x.config.profile === id).reasons.some(r => r.detail === `${id} is not in the current activation`), id);
-  // The other tiers DeepSeek leads or joins fall through the same way.
-  assert.deepEqual(['extraction', 'ordinary'].map(tier => [selected(all, tier).choice.profile, selected(neither, tier).choice.profile]), [['flash-none', 'fable-low'], ['sol-medium', 'sol-medium']]);
 
   // A Mirror launch is the operator's fixed one where the activation leaves Reflection out: nothing is reserved, as
   // under no activation. Where Reflection is in, the same launch still reserves against its bound.
@@ -844,8 +945,8 @@ test('a provider left out of the activation hands its tier to the next profile',
   assert.equal(admit(all, readActivation(all.root, { env: all.env }), 'mirror-activated'), 'mirror-activated');
   assert.equal(readBudget({ env: all.env }).reservations['mirror-activated'].provider, 'reflection');
   // An activated harness with no bound for its paid launch is still refused: leaving a provider out bypasses no gate.
-  const keyed = { ...neither.env, CODEX_API_KEY: 'fixture-only' };
-  assert.throws(() => admitPaidLaunch({ context: { mode: 'automatic', main: neither.root }, executed: profileConfig(profileById('sol-low')), activation: readActivation(neither.root, { env: neither.env }), id: 'codex-api-key', env: keyed }),
+  const keyed = { ...noReflection.env, CODEX_API_KEY: 'fixture-only' };
+  assert.throws(() => admitPaidLaunch({ context: { mode: 'automatic', main: noReflection.root }, executed: profileConfig(profileById('sol-low')), activation: readActivation(noReflection.root, { env: noReflection.env }), id: 'codex-api-key', env: keyed }),
     /router budget: paid-exposure-unbounded/);
 });
 
@@ -912,14 +1013,14 @@ test('activation CLI exposes warnings in check JSON and emits them before record
   assert.match(output, /activated/);
   assert.equal(readActivation(main, { env, now }).expires_at, checked.record.expires_at);
   rmSync(activationFile(main, env));
-  settings.bounds.deepseek.expires_at = new Date(now + 86400000).toISOString();
+  settings.bounds.reflection.expires_at = new Date(now + 86400000).toISOString();
   writeFileSync(file, JSON.stringify(settings));
   output = ''; errors = '';
   assert.equal(invoke(['--check']), 0);
   assert.equal(JSON.parse(output).ready, false);
-  assert.match(JSON.parse(output).blockers[0], /deepseek.*--days 1 /);
+  assert.match(JSON.parse(output).blockers[0], /reflection.*--days 1 /);
   assert.equal(invoke([]), 1);
-  assert.match(errors, /activation incomplete: deepseek.*--days 1 /);
+  assert.match(errors, /activation incomplete: reflection.*--days 1 /);
   assert.equal(existsSync(activationFile(main, env)), false);
 });
 
@@ -954,21 +1055,20 @@ test('reports retain unknown historical costs and effort; recommendations begin 
 });
 
 test('real run boundary applies and persists a profile, preserves sandbox flags, and records an observed receipt', t => {
-  const env = { ...fixture(t), DEEPSEEK_API_KEY: 'fixture', TYPESAFE_API_KEY: 'fixture', REFLECTION_API_KEY: 'fixture' };
+  const env = { ...fixture(t), TYPESAFE_API_KEY: 'fixture', REFLECTION_API_KEY: 'fixture' };
   const bin = join(env.HOME, 'bin'); mkdirSync(bin);
   writeFileSync(join(bin, 'codex'), '#!/bin/sh\nprintf \"1\\n\"\n', { mode: 0o755 });
   env.PATH = bin;
   const main = makeProject({ patch: config => ({ ...config, router: { mode: 'automatic', policy: POLICY_VERSION } }) });
   t.after(() => rmSync(main, { recursive: true, force: true }));
-  const homes = { openai: join(env.HOME, 'openai'), deepseek: join(env.HOME, 'deepseek') };
+  const homes = { openai: join(env.HOME, 'openai') };
   for (const h of Object.values(homes)) mkdirSync(h);
   writeFileSync(join(homes.openai, 'auth.json'), JSON.stringify({ tokens: { account_id: 'fixture' } }));
-  writeFileSync(join(homes.deepseek, 'models.json'), JSON.stringify(deepseekCatalogue()));
   const gates = Object.fromEntries(['claude', 'codex', 'mirror'].map(h => [h, { G1: gateRecord({ gate: 'G1', verdict: 'pass', evidence: 'fixture:controls', expires: future, surface: h }) }]));
   for (const r of Object.values(gates)) appendGateRecord(main, r.G1);
-  const verification = Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', 'deepseek-tools', 'mirror-profile'].map(s => [s, { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' }]));
+  const verification = Object.fromEntries(['unattended-launches', 'native-children', 'managed-children', 'runtime-recovery', 'paid-budget', 'mirror-profile'].map(s => [s, { policy: POLICY_VERSION, result: 'pass', reference: 'fixture-only' }]));
   const preview = activationPreview(main, { env, gates, builds: { codex: '1', claude: '1', mirror: 'mirror 0.1.1' },
-    settings: { homes, verification, bounds: { deepseek: bound(1), reflection: bound(1), typesafe: bound(0.01) },
+    settings: { homes, verification, bounds: { reflection: bound(1), typesafe: bound(0.01) },
       boundaries: [['claude', 'native'], ['codex', 'managed']].map(([harness, mechanism]) => ({ harness, mechanism, build: '1', status: 'qualified', reference: 'fixture-only' })) } });
   assert.equal(preview.ready, true, preview.blockers.join('; '));
   writeActivation(main, preview, { env });

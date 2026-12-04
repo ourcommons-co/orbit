@@ -38,12 +38,15 @@ function gitOut(cwd, args) {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
-/** Build Claude interactive PM settings: no OS sandbox, full view + web/browser, read-only CLI allowlist, secret-read deny. */
-export function pmClaudeSettings({ ideas, home = homedir(), env = process.env }) {
+/**
+ * Build Claude interactive PM settings: no OS sandbox, full view + web/browser, read-only CLI allowlist (with the
+ * dispatch, drain and merge commands `pm`, the main checkout's pm authority, enables), secret-read deny.
+ */
+export function pmClaudeSettings({ ideas, pm = null, home = homedir(), env = process.env }) {
   return {
     permissions: {
       defaultMode: 'default',
-      allow: pmClaudeAllow(ideas),
+      allow: pmClaudeAllow(ideas, pm),
       deny: pmClaudeDeny({ home, env }),
     },
   };
@@ -61,6 +64,7 @@ export function buildPmLaunch({
   brief,
   projectName = 'project',
   resume = null,
+  pm = null,
   home = homedir(),
   env = process.env,
 }) {
@@ -83,7 +87,7 @@ export function buildPmLaunch({
   let command;
   let args;
   if (provider === 'claude') {
-    const settings = pmClaudeSettings({ ideas, home, env });
+    const settings = pmClaudeSettings({ ideas, pm, home, env });
     command = 'claude';
     args = [
       '-n', `pm: ${projectName}`,
@@ -292,6 +296,7 @@ async function launchInteractive(argv) {
     note: notePath,
     noteText,
     orbitHome: ORBIT_HOME,
+    pm: project.pm,
   });
 
   const resumeOpt = values['resume-id'] || (values.resume ? true : null);
@@ -306,6 +311,7 @@ async function launchInteractive(argv) {
     brief,
     projectName: project.name,
     resume: resumeOpt,
+    pm: project.pm,
   });
 
   if (values['print-cmd']) {

@@ -807,7 +807,7 @@ test('actions repository budget: read as well as the organization\'s, and the pa
 
 test('config: the machine file sets budgets and thresholds, defaulting to 80 and 95; ORBIT_TOKENS_CONFIG points elsewhere', (t) => {
   const w = world(t);
-  assert.deepEqual(loadConfig(join(w.base, 'missing.json')), { warn: 80, stop: 95, planFetchMinutes: 15, budgets: {}, accounts: {}, providers: [], github: { enterprise: null, org: null }, errors: [] });
+  assert.deepEqual(loadConfig(join(w.base, 'missing.json')), { warn: 80, stop: 95, planFetchMinutes: 15, budgets: {}, providers: [], github: { enterprise: null, org: null }, errors: [] });
   const f = write(join(w.base, 'tokens.json'), JSON.stringify({ warn: 70, stop: 90, budgets: { claude: { '5h': 1000 } }, providers: [{ name: 'x', command: 'true' }] }));
   const c = loadConfig(f);
   assert.equal(c.warn, 70); assert.equal(c.stop, 90);
@@ -818,26 +818,31 @@ test('config: the machine file sets budgets and thresholds, defaulting to 80 and
   assert.match(bad.errors[0], /bad\.json/);
 });
 
-test('config: accounts states the router providers\' own limits and rejects what Orbit cannot read', (t) => {
+// BF-MX3WI4TYVTEF: the machine file's accounts key fed the DeepSeek and Beam rows (and once TypeSafe's); it is retired.
+test('config: the retired accounts key is accepted and ignored, so a machine file written for an earlier release loads clean', async (t) => {
   const w = world(t);
-  const good = loadConfig(write(join(w.base, 'accounts.json'), JSON.stringify({ accounts: {
-    deepseek: { budget_usd: 20 }, typesafe: { usd: 10, resets_day: 15 }, reflection: { tokens: 2000000 } } })));
-  assert.deepEqual(good.accounts, { deepseek: { budget_usd: 20 }, typesafe: { usd: 10, resets_day: 15 }, reflection: { tokens: 2000000 } });
+  const legacy = { warn: 70, accounts: { deepseek: { budget_usd: 20 }, typesafe: { usd: 10, resets_day: 15 }, reflection: { tokens: 2000000 } } };
+  const good = loadConfig(write(join(w.base, 'accounts.json'), JSON.stringify(legacy)));
   assert.deepEqual(good.errors, []);
-  const bad = loadConfig(write(join(w.base, 'bad-accounts.json'), JSON.stringify({ accounts: {
-    deepseek: { budget_usd: 0 }, typesafe: { resets_day: 3 }, reflection: { tokens: 1.5 }, openai: { usd: 5 } } })));
-  assert.deepEqual(bad.accounts, {}, 'a bad entry draws no bar rather than a guessed one');
-  assert.equal(bad.errors.length, 4);
-  assert.match(bad.errors.join('\n'), /deepseek\.budget_usd must be a positive number/);
-  assert.match(bad.errors.join('\n'), /typesafe needs usd/);
-  assert.match(bad.errors.join('\n'), /reflection\.tokens must be a positive whole number/);
-  assert.match(bad.errors.join('\n'), /openai is not a provider/);
-  assert.match(loadConfig(write(join(w.base, 'array.json'), JSON.stringify({ accounts: [] }))).errors[0], /accounts must be an object/);
+  assert.equal(good.warn, 70);
+  assert.equal(Object.hasOwn(good, 'accounts'), false);
+  // Even entries the old validation refused load clean: nothing reads them.
+  for (const accounts of [{ deepseek: { budget_usd: 0 }, openai: { usd: 5 } }, [], 'x']) assert.deepEqual(loadConfig(write(join(w.base, 'old.json'), JSON.stringify({ accounts }))).errors, []);
+  // Through the pane: no error line, and no DeepSeek or Beam row, with a key still in the environment.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  fakeGh(w, { rateLimit: RATE() });
+  write(w.config, JSON.stringify({ ...legacy, planFetchMinutes: 0 }));
+  const data = await build({ env: { ...w.env, DEEPSEEK_API_KEY: 'fixture-private-key' }, now: Date.now() });
+  assert.deepEqual(data.errors, []);
+  assert.deepEqual(data.providers.filter(p => ['deepseek', 'beam'].includes(p.name)), []);
+  const pane = plain(renderPane(data, { width: 100 }));
+  assert.doesNotMatch(pane, /DeepSeek|Beam|accounts/);
 });
 
-test('at limit: router providers fall back to subscriptions', () => {
-  assert.deepEqual(atLimit({ name: 'deepseek' }), { outcome: 'falls-back', text: 'then subscriptions' });
+test('at limit: the Router falls back to subscriptions, Antigravity to its other models', () => {
   assert.deepEqual(atLimit({ name: 'router' }), { outcome: 'falls-back', text: 'then subscriptions' });
+  assert.deepEqual(atLimit({ name: 'antigravity' }), { outcome: 'falls-back', text: 'then other models' });
+  for (const name of ['deepseek', 'beam']) assert.deepEqual(atLimit({ name }), { outcome: 'unknown', text: '' }, `${name} is no router provider`);
 });
 
 test('BF-MV87G0PX1TNK: a delayed command still supplies its windows', async (t) => {
@@ -1427,3 +1432,176 @@ for (const provider of ['claude', 'codex']) {
     assert.equal(readings(t, { ...base, accountAt: now - 6 * HOUR, accountReset: now - HOUR, localReset: reset }).resets_disagree, undefined);
   });
 }
+
+// ── BF-MX3WI4TYVTEF AC1: Antigravity's Google subscription quota, from `agy -p /usage` ──
+
+// The four lines `agy` 1.5.20 printed for `/usage` under the subscription worker home (the task body, 2026-12-01).
+const AGY_REPORT = [
+  'Gemini Models\tWeekly Limit Remaining\t67%\t2026-12-06T05:17:10Z',
+  'Gemini Models\tFive Hour Limit Remaining\t95%\t2026-12-01T02:17:10Z',
+  'Claude and GPT models\tWeekly Limit Remaining\t100%\t1970-01-01T00:00:00Z',
+  'Claude and GPT models\tFive Hour Limit Remaining\t100%\t1970-01-01T00:00:00Z',
+].join('\n') + '\n';
+const AGY_NOW = Date.parse('2026-12-01T00:00:00Z');
+
+// A fixture agy on PATH: logs each call (HOME, any Gemini key, argv, cwd) and answers as AGY_MODE says.
+function agyWorld(t, { home = true, agy = true } = {}) {
+  const w = world(t);
+  const workerHome = join(w.home, '.orbit', 'router', 'workers', 'google-sub');
+  if (home) mkdirSync(workerHome, { recursive: true });
+  const log = join(w.base, 'agy.log'), report = write(join(w.base, 'report.txt'), AGY_REPORT);
+  if (agy) write(join(w.bin, 'agy'), `#!/bin/sh
+printf '%s|%s|%s|%s\\n' "$HOME" "\${GEMINI_API_KEY:-none}" "$*" "$(pwd)" >> '${log}'
+case "$AGY_MODE" in
+  fail) echo 'quota unavailable' >&2; exit 1 ;;
+  hang) echo $$ > '${join(w.base, 'agy.pid')}'; exec sleep 30 ;;
+  unknown) cat '${report}'; printf 'Gemini Models\\tMonthly Limit Remaining\\t50%%\\t2026-12-06T05:17:10Z\\n' ;;
+  *) cat '${report}' ;;
+esac
+`);
+  if (agy) chmodSync(join(w.bin, 'agy'), 0o755);
+  fakeGh(w, { rateLimit: RATE() });
+  write(w.config, JSON.stringify({}));
+  const calls = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(l => { const [HOME, key, argv, cwd] = l.split('|'); return { HOME, key, argv, cwd }; }) : [];
+  const env = { ...w.env, GEMINI_API_KEY: 'operator-gemini-key' };
+  const quota = async ({ now = AGY_NOW, mode = '', timeoutMs } = {}) => {
+    const data = await build({ env: { ...env, AGY_MODE: mode }, now, planFetch: { antigravity: timeoutMs ? { timeoutMs } : {} } });
+    return { data, p: data.providers.find(p => p.name === 'antigravity') };
+  };
+  return { ...w, workerHome, calls, quota, cacheFile: join(w.cache, 'antigravity-quota.json') };
+}
+
+test('antigravity: the captured report gives the Gemini 5h and 7d used, keeps every other group, and the epoch is no reset', async (t) => {
+  const w = agyWorld(t);
+  const { data, p } = await w.quota();
+  assert.equal(p.status, 'ok', p.note);
+  assert.equal(p.title, 'Antigravity');
+  assert.deepEqual(p.windows.map(x => [x.label, x.pct, x.resets_at]), [['5h', 5, Date.parse('2026-12-01T02:17:10Z')], ['7d', 33, Date.parse('2026-12-06T05:17:10Z')]]);
+  assert.deepEqual(p.groups.map(g => [g.name, g.windows.map(x => [x.label, x.pct, x.resets_at])]), [['Claude and GPT models', [['5h', 0, null], ['7d', 0, null]]]]);
+  // Run once, under the dedicated worker home, with no Gemini key and nothing of the operator's HOME.
+  assert.deepEqual(w.calls(), [{ HOME: w.workerHome, key: 'none', argv: '-p /usage', cwd: realpathSync(w.workerHome) }]);
+  // Only validated fields reach the cache, never agy's own text.
+  const cached = readFileSync(w.cacheFile, 'utf8');
+  assert.doesNotMatch(cached, /Limit Remaining|1970/);
+  assert.deepEqual(JSON.parse(cached).error, null);
+  const pane = plain(renderPane(data, { width: 100, now: AGY_NOW }));
+  assert.match(pane, /● Antigravity  33% · agy \/usage 0m ago\n +5h +█[█░]+ +5% +resets \d\d:\d\d \(2h 17m\)\n +7d +█+░+ +33% +resets \w+ \d\d:\d\d \(5d 5h\)\n +Claude and GPT models\n +5h +░+ +0%\n +7d +░+ +0%/);
+  const snap = headroomSnapshot(data, AGY_NOW).providers.find(x => x.name === 'antigravity');
+  assert.deepEqual([snap.at_limit, snap.windows.map(x => [x.label, x.pct])], [{ outcome: 'falls-back', text: 'then other models' }, [['5h', 5], ['7d', 33]]]);
+  assert.equal(JSON.stringify(snap).includes('Claude and GPT'), false, 'HOME is given the Gemini windows only');
+});
+
+for (const [name, mode, setup, error] of [
+  ['a report with an unknown line', 'unknown', null, 'unrecognised usage report'],
+  ['a non-zero exit', 'fail', null, 'agy exited with an error'],
+  ['no agy on PATH', '', w => rmSync(join(w.bin, 'agy')), 'agy not found'],
+]) test(`antigravity: ${name} is unavailable with its reason, then keeps the last good reading while its reset is ahead`, async (t) => {
+  const w = agyWorld(t);
+  if (setup) setup(w);
+  const first = await w.quota({ mode });
+  assert.deepEqual([first.p.status, first.p.note, first.p.windows], ['unavailable', error, []], 'no percentage is invented');
+  // A good read, then the same failure an interval later: the reading stays, the failure is named.
+  if (setup) write(join(w.bin, 'agy'), `#!/bin/sh\nif [ "$AGY_MODE" = fail ]; then exit 1; fi\nif [ "$AGY_MODE" = unknown ]; then echo 'Gemini Models\tSomething new'; exit 0; fi\ncat '${join(w.base, 'report.txt')}'\n`), chmodSync(join(w.bin, 'agy'), 0o755);
+  const later = AGY_NOW + 16 * 60_000;
+  assert.equal((await w.quota({ now: later })).p.status, 'ok');
+  if (setup) rmSync(join(w.bin, 'agy'));
+  const kept = await w.quota({ now: later + 16 * 60_000, mode });
+  assert.equal(kept.p.status, 'ok');
+  assert.deepEqual(kept.p.windows.map(x => x.pct), [5, 33]);
+  assert.deepEqual(kept.p.account_read, { error, attempted_at: later + 16 * 60_000 });
+  assert.match(plain(renderPane(kept.data, { width: 100, now: later + 16 * 60_000 })), new RegExp(`Antigravity[^\\n]*\\n  quota read failing 0m: ${error}\\n`));
+  // Past its reset the kept 5h window says nothing; the 7d one still does.
+  const past = await w.quota({ now: Date.parse('2026-12-01T03:00:00Z'), mode });
+  assert.deepEqual(past.p.windows.map(x => [x.label, x.pct]), [['5h', null], ['7d', 33]]);
+});
+
+test('antigravity: a read that hangs past the deadline is killed with its process group and named', async (t) => {
+  const w = agyWorld(t);
+  const { p } = await w.quota({ mode: 'hang', timeoutMs: 1500 });
+  assert.deepEqual([p.status, p.note], ['unavailable', 'agy timed out']);
+  const pid = readParsed(join(w.base, 'agy.pid'), Number);
+  assert.ok(Number.isSafeInteger(pid) && pid > 0, 'the fixture wrote its pid before it hung');
+  const alive = () => { if (Number.isSafeInteger(pid) && pid > 0) { try { process.kill(pid, 0); return true; } catch { return false; } } return false; };
+  for (let i = 0; i < 40 && alive(); i++) await sleep(50);
+  assert.equal(alive(), false, 'the hung agy is gone');
+});
+
+test('antigravity: with no worker home there is no row and no process starts', async (t) => {
+  const w = agyWorld(t, { home: false });
+  const { data, p } = await w.quota();
+  assert.equal(p, undefined);
+  assert.deepEqual(w.calls(), []);
+  assert.equal(existsSync(w.cacheFile), false);
+  assert.doesNotMatch(plain(renderPane(data, { width: 100 })), /Antigravity/);
+});
+
+test('antigravity: two builds inside one interval start one process; the next interval starts another; 0 turns it off', async (t) => {
+  const w = agyWorld(t);
+  await Promise.all([w.quota(), w.quota()]);
+  assert.equal(w.calls().length, 1);
+  await w.quota({ now: AGY_NOW + 10 * 60_000 });
+  assert.equal(w.calls().length, 1, 'the interval is claimed before the read');
+  await w.quota({ now: AGY_NOW + 15 * 60_000 });
+  assert.equal(w.calls().length, 2);
+  write(w.config, JSON.stringify({ planFetchMinutes: 0 }));
+  const off = await w.quota({ now: AGY_NOW + 60 * 60_000 });
+  assert.equal(w.calls().length, 2);
+  assert.equal(off.p.status, 'ok', 'the last good reading is still shown');
+  rmSync(w.cacheFile);
+  const none = await w.quota({ now: AGY_NOW + 60 * 60_000 });
+  assert.deepEqual([none.p.status, none.p.note], ['unavailable', 'quota read off (planFetchMinutes is 0)']);
+});
+
+// ── BF-MX3WI4TYVTEF AC6: a failing account read is no longer silent ──
+
+test('account read: a failing read is said under its plan beside a newer status-line reading, and reaches HOME', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const w = world(t), now = Date.now(), reset = now + 3 * 24 * HOUR;
+  fakeGh(w, { rateLimit: RATE() });
+  write(w.config, JSON.stringify({ planFetchMinutes: 0 }));
+  write(join(w.cache, 'claude-plan-limits.json'), JSON.stringify({ at: now - 7 * HOUR, windows: [{ label: '7d', pct: 92, resets_at: now - HOUR }], attempted_at: now - 11 * 60_000, error: 'login refused' }));
+  write(join(w.cache, 'claude-rate-limits.json'), JSON.stringify({ at: now - 60_000, rate_limits: { seven_day: { used_percentage: 12, resets_at: reset } } }));
+  write(join(w.cache, 'codex-plan-limits.json'), JSON.stringify({ at: null, windows: [], attempted_at: now - 2 * HOUR, error: 'request timed out' }));
+  const data = await build({ env: w.env, now });
+  const plan = data.providers.find(p => p.name === 'claude-plan'), codex = data.providers.find(p => p.name === 'codex');
+  assert.equal(plan.source, 'status line');
+  assert.deepEqual(plan.windows.map(x => [x.label, x.pct]), [['7d', 12]]);
+  assert.deepEqual(plan.account_read, { error: 'login refused', attempted_at: now - 11 * 60_000 });
+  const pane = plain(renderPane(data, { width: 100, now }));
+  assert.match(pane, /● Claude Code plan  12% · status line 1m ago\n  account read failing 11m: login refused\n +7d /);
+  assert.match(pane, /○ Codex  no data\n  no Codex session this week\n  account read failing 2h: request timed out/);
+  const snap = headroomSnapshot(data, now);
+  assert.deepEqual(snap.providers.find(p => p.name === 'claude-plan').account_read, { error: 'login refused', attempted_at: now - 11 * 60_000 });
+  // A fetch another pane has just begun is not a failure yet.
+  write(join(w.cache, 'claude-plan-limits.json'), JSON.stringify({ at: null, windows: [], attempted_at: now - 1000, error: 'fetch interrupted' }));
+  assert.equal((await build({ env: w.env, now })).providers.find(p => p.name === 'claude-plan').account_read, undefined);
+  // No CLI login is no account to read, not a failing read.
+  write(join(w.cache, 'claude-plan-limits.json'), JSON.stringify({ at: null, windows: [], attempted_at: now - 60_000, error: 'credential unavailable' }));
+  assert.equal((await build({ env: w.env, now })).providers.find(p => p.name === 'claude-plan').account_read, undefined);
+  rmSync(join(w.cache, 'claude-rate-limits.json'));
+  assert.equal((await build({ env: w.env, now })).providers.find(p => p.name === 'claude-plan'), undefined, 'no phantom plan row');
+});
+
+test('account read: a failing read with no reading left is the plan\'s row, with the cause and no percentage', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const w = world(t), now = Date.now();
+  fakeGh(w, { rateLimit: RATE() });
+  write(w.config, JSON.stringify({ planFetchMinutes: 0 }));
+  write(join(w.cache, 'claude-plan-limits.json'), JSON.stringify({ at: null, windows: [], attempted_at: now - 5 * 60_000, error: 'login refused' }));
+  const data = await build({ env: w.env, now });
+  const plan = data.providers.find(p => p.name === 'claude-plan');
+  assert.deepEqual([plan.status, plan.windows, plan.account_read.error], ['ok', [], 'login refused']);
+  assert.match(plain(renderPane(data, { width: 100, now })), /○ Claude Code plan  no data\n  account read failing 5m: login refused/);
+  assert.equal(judge([plan]).level, 'none', 'no percentage is invented');
+});
+
+test('account read: a status-line reading of 0% with its reset ahead is an empty bar, never unavailable', async (t) => {
+  const w = world(t), now = Date.now(), reset = now + 6 * 24 * HOUR;
+  const file = write(join(w.cache, 'claude-rate-limits.json'), JSON.stringify({ at: now - 60_000, rate_limits: { seven_day: { used_percentage: 0, resets_at: Math.floor(reset / 1000) } } }));
+  const plan = claudePlan({ file, cacheFile: join(w.cache, 'claude-plan-limits.json'), now });
+  assert.deepEqual(plan.windows.map(x => [x.label, x.pct]), [['7d', 0]]);
+  assert.equal(judge([plan]).level, 'ok');
+  const pane = plain(renderPane({ providers: [plan] }, { width: 100, now }));
+  assert.match(pane, /● Claude Code plan  0% · status line 1m ago\n +7d +░+ +0% +resets /);
+  assert.deepEqual(headroomSnapshot({ providers: [plan] }, now).providers[0].windows.map(x => [x.label, x.pct]), [['7d', 0]]);
+});

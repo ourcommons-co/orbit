@@ -980,7 +980,7 @@ const MENU = read(MENU_FILE);
 const NO_PTY = NO_ZSH || (onPath('python3') ? false : 'python3 is not installed here (it drives the pseudo-terminal)');
 const view = (args, env = {}) => spawnExited('sh', [VIEW, ...args], { encoding: 'utf8', env: childEnv({ ...env }) });
 const menuBody = (name) => MENU.match(new RegExp(`^${name}\\(\\) \\{[^\\n]*\\n([\\s\\S]*?)^\\}$`, 'm'))?.[1] ?? assert.fail(`ops_menu.zsh defines ${name}()`);
-const ROW_KEYS = ['__pm__', '__backlog__', '__mint__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
+const ROW_KEYS = ['__pm__', '__backlog__', '__brainstorm__', '__einstein__', '__aristotle__', '__drain__', '__unblock__', '__pull__', '__worktrees__', '__mq__', '__refresh__', '__diagrams__', '__tokens__', '__load__', '__keep_awake__', '__terminal__'];
 const actionRows = rows => rows.filter(row => !/^__(?:sep|spacer)_/.test(row));
 // rows with a live pane of their own (a watch job beside the builder), not built by _ops_cache_build
 const LIVE_KEYS = ['__mq__', '__tokens__', '__load__', '__einstein__'];
@@ -1273,18 +1273,18 @@ for (const unknown of [false, true]) test(`menu lifecycle stalled progress: shar
 const SECTION_PICKER = `
 stty cols 100 rows 30
 c=$TMPDIR/menu; mkdir -p "$c"
-printf '%s\\n' $'__sep_work__\\tWORK' $'__mint__\\tMINT' $'__sep_maintain__\\tMAINTAIN' $'__spacer_maintain__\\t ' $'__pull__\\tPULL' $'__sep_config__\\tCONFIG' $'__tokens__\\tTOKENS' $'__sep_end__\\tEND' > "$c/menu.on"
+printf '%s\\n' $'__sep_work__\\tWORK' $'__brainstorm__\\tSEEDLING' $'__sep_maintain__\\tMAINTAIN' $'__spacer_maintain__\\t ' $'__pull__\\tPULL' $'__sep_config__\\tCONFIG' $'__tokens__\\tTOKENS' $'__sep_end__\\tEND' > "$c/menu.on"
 binds=$(_ops_menu_bindings "$c")
 `;
 test('grouped menu PTY: section digits move, arrows skip dividers, Home/End normalize, Enter alone accepts', { skip: NO_PTY || NO_FZF }, t => {
   const { out } = onTty(t, SECTION_PICKER + `
 sel=$(ops_fzf --title Ops --mode menu --preview='printf "FOCUS:%s" {1}' -- --delimiter=$'\\t' --with-nth=2.. --no-sort --track --id-nth=1 --bind="$binds" < "$c/menu.on")
 print -r -- "RESULT=$sel"
-`, [[0.1, '3', 'FOCUS:__mint__'], [0.1, '4', 'FOCUS:__pull__'],
+`, [[0.1, '3', 'FOCUS:__brainstorm__'], [0.1, '4', 'FOCUS:__pull__'],
     [0.1, '\x1b[A', 'FOCUS:__tokens__'], [0.1, '\x1b[B', 'FOCUS:__pull__'],
-    [0.1, '\x1b[H', 'FOCUS:__tokens__'], [0.1, '\x1b[F', 'FOCUS:__mint__'],
-    [0.1, '2', 'FOCUS:__tokens__'], [0.1, '1\r', 'FOCUS:__mint__']]);
-  assert.match(out, /RESULT=__mint__\tMINT/);
+    [0.1, '\x1b[H', 'FOCUS:__tokens__'], [0.1, '\x1b[F', 'FOCUS:__brainstorm__'],
+    [0.1, '2', 'FOCUS:__tokens__'], [0.1, '1\r', 'FOCUS:__brainstorm__']]);
+  assert.match(out, /RESULT=__brainstorm__\tSEEDLING/);
 });
 
 test('grouped menu PTY: Enter and double-click on separators cannot accept, including after reload', { skip: NO_PTY || NO_FZF }, t => {
@@ -1294,7 +1294,7 @@ sel=$(ops_fzf --title Ops --mode menu --preview='printf "FOCUS:%s" {1}' -- --del
   --bind='alt-e:pos(1)+trigger(enter)+change-header(E-GUARDED),alt-d:pos(1)+trigger(double-click)+change-header(D-GUARDED),ctrl-x:change-header(MOUSE-GUARDED)' \\
   --bind="r:reload-sync(cat $c/next)" < "$c/menu.on")
 print -r -- "RESULT=$sel"
-`, [[0.1, '\x1be', 'FOCUS:__mint__'], [0.1, '\x1bd', 'E-GUARDED'],
+`, [[0.1, '\x1be', 'FOCUS:__brainstorm__'], [0.1, '\x1bd', 'E-GUARDED'],
     [0.1, '\x1b[<0;5;3M\x1b[<0;5;3m\x1b[<0;5;3M\x1b[<0;5;3m\x18', 'D-GUARDED'],
     [0.1, 'r', 'MOUSE-GUARDED'], [0.1, '\r', 'FOCUS:__tokens__']]);
   assert.match(out, /RESULT=__tokens__\tRELOADED/);
@@ -1302,18 +1302,18 @@ print -r -- "RESULT=$sel"
 
 test('grouped menu PTY: the tick recovers a removed attention row to the next surviving action', { skip: NO_PTY || NO_FZF }, t => {
   const { out } = onTty(t, SECTION_PICKER + `
-printf '%s\\n' $'__sep_for_you__\\tFOR YOU' $'__attention_a__\\tATTENTION A' $'__attention_b__\\tATTENTION B' $'__sep_work__\\tWORK' $'__mint__\\tMINT' $'__tokens__\\tTOKENS' > "$c/menu.on"
-printf '%s\\n' $'__sep_work__\\tWORK' $'__mint__\\tMINT' $'__tokens__\\tTOKENS' > "$c/next"
+printf '%s\\n' $'__sep_for_you__\\tFOR YOU' $'__attention_a__\\tATTENTION A' $'__attention_b__\\tATTENTION B' $'__sep_work__\\tWORK' $'__brainstorm__\\tSEEDLING' $'__tokens__\\tTOKENS' > "$c/menu.on"
+printf '%s\\n' $'__sep_work__\\tWORK' $'__brainstorm__\\tSEEDLING' $'__tokens__\\tTOKENS' > "$c/next"
 print 1 > "$c/menu.gen"; print 1 > "$c/menu.seen"
 sel=$(ops_fzf --title Ops --mode menu --preview='printf "FOCUS:%s" {1}' -- --delimiter=$'\\t' --with-nth=2.. --no-sort --track --id-nth=1 --bind="$binds" \\
   --bind="r:execute-silent(cp $c/next $c/menu.on; echo 2 > $c/menu.gen)+transform(sh $OPS_DIR/ops_view.sh tick $c {1} {*f})" < "$c/menu.on")
 print -r -- "RESULT=$sel"
-`, [[0.1, '\x1b[B', 'FOCUS:__attention_a__'], [0.1, 'r', 'FOCUS:__attention_b__'], [0.1, '\r', 'FOCUS:__mint__']]);
-  assert.match(out, /RESULT=__mint__\tMINT/);
+`, [[0.1, '\x1b[B', 'FOCUS:__attention_a__'], [0.1, 'r', 'FOCUS:__attention_b__'], [0.1, '\r', 'FOCUS:__brainstorm__']]);
+  assert.match(out, /RESULT=__brainstorm__\tSEEDLING/);
 });
 
 function firstLocalSnapshot(t, { moved = false, attention = false, missingFocus = false } = {}) {
-  const initial = attention ? '__for_you_agent_fixture__' : '__mint__';
+  const initial = attention ? '__for_you_agent_fixture__' : '__brainstorm__';
   const target = moved ? '__pull__' : initial;
   const { out, base } = onTty(t, SECTION_PICKER + `
 ${attention ? `printf '%s\\n' $'__sep_for_you__\\tFOR YOU' $'__for_you_agent_fixture__\\tWAITING' > "$c/first"; cat "$c/menu.on" >> "$c/first"; mv "$c/first" "$c/menu.on"` : ''}
@@ -1325,7 +1325,7 @@ print 1 > "$c/menu.gen"; print 1 > "$c/menu.seen"
   while [[ ! -e $c/focus.${target} ]] && (( EPOCHREALTIME < deadline )); do sleep 0.02; done
   [[ -e $c/focus.${target} ]] || { print -r -- "STALLED stage=focus-before-publication owner=$$ writer=$sysparams[pid] gen=$(<$c/menu.gen) seen=$(<$c/menu.seen) observed=\$(print -l -- $c/focus.*(N:t))" > /dev/tty; kill -TERM $$; exit 1; }
   mkdir -p "$c/local"; print '{}' > "$c/local/sources.json"
-  printf '%s\\n' $'__sep_for_you__\\tFOR YOU' $'__for_you_agent_fixture__\\tWAITING READY' $'__sep_work__\\tWORK' $'__mint__\\tMINT READY' $'__sep_maintain__\\tMAINTAIN' $'__pull__\\tPULL READY' > "$c/next"
+  printf '%s\\n' $'__sep_for_you__\\tFOR YOU' $'__for_you_agent_fixture__\\tWAITING READY' $'__sep_work__\\tWORK' $'__brainstorm__\\tSEEDLING READY' $'__sep_maintain__\\tMAINTAIN' $'__pull__\\tPULL READY' > "$c/next"
   mv "$c/next" "$c/menu.on"; print 2 > "$c/menu.gen"
 ) &
 writer=$!
@@ -1335,8 +1335,8 @@ sel=$(ops_fzf --title Ops --mode menu --preview='printf "FOCUS:%s %s" {1} {2}; $
 print -r -- "RESULT=$sel"
 wait $writer || exit 1
 `, moved ? [[0.1, '3', `FOCUS:${initial}`], [0.1, '\r', 'FOCUS:__pull__ PULL READY']]
-    : [[0.1, '\r', `FOCUS:${initial} ${attention ? 'WAITING' : 'MINT'} READY`]]);
-  assert.match(out, new RegExp(`RESULT=${target}\\t${moved ? 'PULL' : attention ? 'WAITING' : 'MINT'} READY`));
+    : [[0.1, '\r', `FOCUS:${initial} ${attention ? 'WAITING' : 'SEEDLING'} READY`]]);
+  assert.match(out, new RegExp(`RESULT=${target}\\t${moved ? 'PULL' : attention ? 'WAITING' : 'SEEDLING'} READY`));
   assert.equal(read(join(base, 'menu', 'menu.gen')).trim(), '2', 'the local snapshot was published');
   assert.equal(read(join(base, 'menu', 'menu.seen')).trim(), '2', 'the real tick observed the new generation');
   assert.ok(existsSync(join(base, 'menu', `focus.${target}`)), 'fzf shell-quotes the placeholder, outside the quoted filename prefix');
@@ -1788,7 +1788,7 @@ test('completion toast: the action, its result and elapsed time; success returns
   // through _ops_run, ops-worktrees.test.mjs) and TERMINAL leaves
   assert.match(MENU, /^ {4}__worktrees__\) _wt_view ;;/m);
   for (const [key, label, fn] of [['__pull__', '"PULL \\$ORBIT_BASE"', '_ops_pull'], ['__brainstorm__', "'SEEDLING \\(brainstorm\\)'", '_wt_brainstorm'],
-    ['__mint__', 'MINT', '_wt_mint'], ['__backlog__', 'BACKLOG', '_ops_backlog'], ['__refresh__', 'REFRESH', '_ops_refresh']]) {
+    ['__backlog__', 'BACKLOG', '_ops_backlog'], ['__refresh__', 'REFRESH', '_ops_refresh']]) {
     assert.match(MENU, new RegExp(`^ {4}${key}\\) _ops_run ${label} ${fn} ;;$`, 'm'), `${key} ends in the toast`);
   }
   const toastFn = menuBody('_ops_toast');
@@ -2764,7 +2764,7 @@ const MINT_ID = 'T-7K3M9P2Q4R5W';
 
 for (const [state, pr, expected] of [
   ['landing', null, '📤 landing…'], ['merge-queued', 42, '📤 merge queued · PR #42'],
-  ['failed', 42, '📤 not landed'], ['merged', 42, '✅'], ['unchanged', null, '○ exited'],
+  ['failed', 42, '📤 not landed'], ['merged', 42, '📤 merge unverified · PR #42'], ['unchanged', null, '○ exited'],
   ['declined', null, '📤 not landed'], ['proposed', 42, '📤 not landed · PR #42'],
 ]) test(`seedling landing title: record state ${state}`, () => {
   const record = { version: 1, state, step: 'fixture', pr, log: '/state/seedling.log', pid: null,
@@ -2772,11 +2772,9 @@ for (const [state, pr, expected] of [
   assert.equal(titleFor(seedlingLandingTitle(record)), expected);
 });
 
-test('seedling landing title: queued PR must match the record before showing done', () => {
+test('seedling landing title: a legacy PR number alone cannot verify a revision', () => {
   const record = { version: 1, state: 'merge-queued', pr: 42 };
-  assert.equal(titleFor(seedlingLandingTitle(record, { number: 42, state: 'MERGED' })), '✅');
-  assert.equal(titleFor(seedlingLandingTitle(record, { number: 41, state: 'MERGED' })), '📤 merge queued · PR #42');
-  assert.equal(titleFor(seedlingLandingTitle(record, { number: 42, state: 'CLOSED' })), '📤 not landed');
+  assert.equal(titleFor(seedlingLandingTitle(record, { number: 42, state: 'MERGED' })), '📤 merge queued · PR #42');
 });
 
 test('seedling landing title: bad record shapes cannot produce a landing title', () => {
@@ -2803,7 +2801,7 @@ async function seedlingWatcher(t, { tool = 'claude', changes = true, landingMs =
   writeFileSync(speaker, '#!/bin/sh\nprintf "%s\\n" "$@" >> "$OPS_SEEDLING_SPEECH"\n'); chmodSync(speaker, 0o755);
   const w = watcher(t, { tool, cwd: sandbox, args: ['--term=TERM-1', '--agent-label=Seedling fixture',
     `--landing-file=${paths.status}`, `--landing-worktree=${worktree}`],
-    env: { ...fx.env, OPS_CLAUDE_SESSIONS: sessions, OPS_CODEX_SESSIONS: sessions, OPS_TAB_LANDING_MS: String(landingMs),
+    env: { ...fx.env, XDG_CACHE_HOME: join(fx.base, 'cache'), OPS_CLAUDE_SESSIONS: sessions, OPS_CODEX_SESSIONS: sessions, OPS_TAB_LANDING_MS: String(landingMs),
       OPS_TAB_SPEAK: 'on', OPS_TAB_SPEAKER: speaker, OPS_SEEDLING_SPEECH: speech } });
   if (tool === 'claude') publish(join(sessions, `${w.agent.pid}.json`), JSON.stringify({ status: 'busy' }));
   await w.waitForReady();
@@ -2812,8 +2810,19 @@ async function seedlingWatcher(t, { tool = 'claude', changes = true, landingMs =
     mkdirSync(day, { recursive: true }); publish(join(day, 'rollout-seedling.jsonl'), `${META(sandbox)}\n${started}\n`);
   }
   assert.equal((await w.waitFor(1)).title, `🟠 ⏳ ${LABEL}`);
-  const update = (state, pr = null, extra = {}) => publish(paths.status, JSON.stringify({ version: 1, state, step: 'fixture', pr,
-    log: `${paths.logPrefix}.log`, main: fx.main, worktree, pid: null, updatedAt: new Date().toISOString(), ...extra }));
+  const head = 'a'.repeat(40), url = 'https://example.invalid/project/pull/42';
+  const update = (state, pr = null, extra = {}) => {
+    const verified = state === 'merged' && pr === 42;
+    if (verified) {
+      const reply = { data: { repository: { nameWithOwner: 'fixture/project', file0: { oid: head },
+        pullRequest: { url, state: 'MERGED', mergedAt: '2026-11-01T00:00:00Z', mergeCommit: { oid: head },
+          number: pr, baseRefName: 'staging', headRefOid: head } } } };
+      publish(fx.env.OPS_GH_PRS, `printf '%s' '${JSON.stringify(reply)}'\n`);
+    }
+    publish(paths.status, JSON.stringify({ version: 1, state, step: 'fixture', pr,
+      log: `${paths.logPrefix}.log`, main: fx.main, worktree, pid: null, updatedAt: new Date().toISOString(),
+      ...(verified ? { version: 2, attempt: 'fixture', base: 'staging', repo: 'fixture/project', url, head, files: [{ path: 'task', blob: head }] } : {}), ...extra }));
+  };
   const exit = () => { publish(w.exitFile, '0\n'); w.agent.kill(); };
   const spoken = () => existsSync(speech) ? read(speech).trim().split('\n') : [];
   return { ...fx, ...w, worktree, branch, paths, update, exit, spoken };
@@ -2825,12 +2834,10 @@ for (const tool of ['claude', 'codex']) test(`seedling landing title: ${tool} fo
   assert.equal((await fx.waitFor(2)).title, `🟠 📤 landing… ${LABEL}`);
   assert.deepEqual(fx.ghCalls(), [], 'local landing needs no GitHub lookup');
   fx.setPrs([{ number: 42, state: 'OPEN', headRefName: fx.branch }]);
-  const queuedAt = Date.now();
   fx.update('merge-queued', 42);
   assert.equal((await fx.waitFor(3)).title, `🟠 📤 merge queued · PR #42 ${LABEL}`);
-  fx.setPrs([{ number: 42, state: 'MERGED', headRefName: fx.branch }]);
+  fx.update('merged', 42);
   assert.equal((await fx.waitFor(4)).title, `🟠 ✅ ${LABEL}`);
-  assert.ok(Date.now() - queuedAt >= 800, 'the merged title waits for the GitHub cadence, not the faster local polls');
   assert.equal(await fx.exited, 0);
   assert.deepEqual(fx.spoken(), ['Seedling fixture has been merged'], 'exactly one merged cue, no premature finished cue');
   assert.ok(fx.titles().every(({ title }) => !title.includes('○ exited')));
@@ -2857,14 +2864,15 @@ test('seedling landing title: no backlog changes shows exited', async t => {
   assert.deepEqual(fx.ghCalls(), []);
 });
 
-test('seedling landing title: bad record fallback still detects a merged PR', async t => {
+test('seedling landing title: a branch merge without a handoff cannot announce success', async t => {
   const fx = await seedlingWatcher(t);
+  fx.setPrs([{ number: 42, state: 'MERGED', headRefName: fx.branch }]);
   fx.exit();
   assert.equal((await fx.waitFor(2)).title, `🟠 📤 not landed ${LABEL}`);
-  fx.setPrs([{ number: 42, state: 'MERGED', headRefName: fx.branch }]);
-  assert.equal((await fx.waitFor(3)).title, `🟠 ✅ ${LABEL}`);
-  assert.equal(await fx.exited, 0);
-  assert.deepEqual(fx.spoken(), ['Seedling fixture has been merged']);
+  assert.deepEqual(fx.ghCalls(), []);
+  fx.update('unchanged');
+  await fx.exited;
+  assert.ok(!fx.spoken().includes('Seedling fixture has been merged'));
 });
 
 for (const kind of ['missing', 'unreadable', 'malformed', 'invalid PR', 'wrong worktree', 'stale']) {
@@ -3271,11 +3279,12 @@ test('unavailable destinations are hidden without changing section shortcut mean
   assert.deepEqual(keys, ['__sep_home__', '__home__', '__sep_work__', '__pm__', '__brainstorm__', '__einstein__', '__aristotle__', '__sep_maintain__', '__pull__', '__worktrees__', '__sep_config__', '__tokens__', '__load__', '__keep_awake__', '__terminal__']);
   assert.match(out.stdout, /pos\(9\)/); // MAINTAIN starts at PULL in this displayed fixture
   assert.doesNotMatch(out.stdout, /accept/, 'section navigation never executes');
-  const toggled = fx.run('COLUMNS=400; _ops_toggle_unavailable "$CAP"; cat "$CAP/menu.on"; _ops_preview __mint__', { CAP: c });
-  assert.match(toggled.stdout, /unavailable: commands.mint, commands.mintBrief/);
-  assert.match(toggled.stdout, /Unavailable: configure commands.mint, commands.mintBrief/);
+  const toggled = fx.run('COLUMNS=400; _ops_toggle_unavailable "$CAP"; cat "$CAP/menu.on"; _ops_preview __refresh__', { CAP: c });
+  assert.match(toggled.stdout, /unavailable: commands.refresh/);
+  assert.match(toggled.stdout, /Unavailable: configure commands.refresh/);
   const back = fx.run('_ops_toggle_unavailable "$CAP"; cat "$CAP/menu.on"', { CAP: c });
-  assert.doesNotMatch(back.stdout, /__mint__/);
+  assert.doesNotMatch(back.stdout, /__refresh__/);
+  assert.doesNotMatch(toggled.stdout, /__mint__/);
 });
 
 test('presentation outcomes preserve raw cleanup states and distinguish non-actions', { skip: NO_ZSH }, t => {
@@ -4634,7 +4643,7 @@ test('file opener keys are advertised in both pickers and only change the result
   // The recent-seedlings picker filters on typed text, so its opener is a chord: a bare o opened the
   // highlighted note on every o typed into a new topic. The view-mode lists keep the letter.
   const seedlings = read(AGENTS).match(/^_wt_brainstorm\(\) \{[\s\S]*?^\}/m)[0];
-  assert.match(seedlings, /--keys='enter continue,ctrl-o open file,esc cancel'/);
+  assert.match(seedlings, /--keys='enter continue,ctrl-o open file,esc cancel,ctrl-r review split,ctrl-l launch split,ctrl-e child results'/);
   assert.match(seedlings, /--bind="ctrl-o:transform-header:[^\n]*open_file\.mjs/);
   assert.doesNotMatch(seedlings, /--bind="o:/);
 });
@@ -5672,13 +5681,97 @@ test('Orbit links ids, pull requests and paths without changing their width', as
   assert.match(plainOf(preview), /evil\.example\/steal/, 'the title is still shown, as text');
 
   // Under NO_COLOR, and to a pipe, nothing is linked: the default decides from the real stdout.
-  const probe = (env) => spawnExited(process.execPath, ['--input-type=module', '-e', `const s = await import(${JSON.stringify(join(OPS, 'style.mjs'))}); process.stdout.write(JSON.stringify([s.linksOn(), s.taskLink('${id}', { repo: '${repo}' })]));`],
+  const probe = (env, args = []) => spawnExited(process.execPath, ['--input-type=module', '-e', `const s = await import(${JSON.stringify(join(OPS, 'style.mjs'))}); process.stdout.write(JSON.stringify([s.linksOn(), s.taskLink('${id}', { repo: '${repo}' })]));`, '--', ...args],
     { encoding: 'utf8', env: childEnv(env) });
   for (const env of [{ NO_COLOR: '1', FORCE_COLOR: '1' }, { NO_COLOR: '', FORCE_COLOR: '1' }]) {
     const r = probe(env);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(JSON.parse(r.stdout), [false, id], `${JSON.stringify(env)}: plain to a pipe`);
   }
+  const json = probe({ ORBIT_LINKS: '1', FORCE_COLOR: '1' }, ['--json']);
+  assert.equal(json.status, 0, json.stderr);
+  assert.deepEqual(JSON.parse(json.stdout), [false, id], 'JSON keeps the raw id even inside the menu');
+});
+
+test('the fzf panes link ids only when the menu says the terminal shows links', async t => {
+  const { ansiPattern, linkClose, linkPattern } = await import('../ops/style.mjs');
+  const { textCols } = await import('../ops/markdown_view.mjs');
+  const cache = realpathSync(mkdtempSync(join(tmpdir(), 'ops-preview-links-')));
+  t.after(() => rmSync(cache, { recursive: true, force: true }));
+  const backlog = join(cache, 'backlog'), worktree = '/project/wt', id = 'T-MWM592452M7Z';
+  mkdirSync(backlog);
+  const row = { id, title: 'Review 界 👩‍💻 at https://example.invalid', type: 'T', status: 'IN_PROGRESS',
+    summary: 'Task summary', acceptance_criteria: [] };
+  const ledger = { rows: [row], blockers: [], unblockers: [] };
+  const live = { agents: [{ key: 'codex:17', tool: 'codex', cwd: worktree, status: 'waiting', started: 10 }],
+    worktrees: [{ path: worktree, tasks: [id] }], holds: [], branches: [], marks: { [id]: { worktree, criteria: [] } } };
+  const now = 1000, source = data => ({ capturedAt: now, available: true, data });
+  writeFileSync(join(cache, 'sources.json'), JSON.stringify({ agents: source(live), ledger: source(ledger) }));
+  writeFileSync(join(backlog, 'ledger.json'), JSON.stringify(ledger));
+  writeFileSync(join(backlog, 'live.json'), JSON.stringify(live));
+  const taskUrl = 'file:///project/backlog/t-mwm592452m7z.md', treeUrl = 'file:///project/wt';
+  function panes(width, env) {
+    const run = (...args) => {
+      const r = spawnExited(process.execPath, args, { cwd: cache, encoding: 'utf8',
+        env: childEnv({ ORBIT_MAIN: '/project', FORCE_COLOR: '1', FZF_PREVIEW_COLUMNS: String(width), FZF_PREVIEW_LINES: '60', ...env }) });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout;
+    };
+    run(join(OPS, 'for_you.mjs'), 'publish', cache, String(now));
+    const snapshot = read(join(cache, 'for_you.json'));
+    const [agent] = JSON.parse(snapshot).items;
+    assert.doesNotMatch(snapshot, /\\u001b/i, 'the machine-readable attention snapshot contains raw data');
+    return [read(join(cache, 'pane.__home__')), read(join(cache, `pane.${agent.id}`)),
+      run(join(OPS, 'backlog_view.mjs'), 'preview', id, '--repo', '/project', '--cache', backlog, '--width', String(width))];
+  }
+  for (const width of [100, 48, 12]) {
+    const plain = panes(width, {}), linked = panes(width, { ORBIT_LINKS: '1' });
+    for (const [i, pane] of linked.entries()) {
+      assert.doesNotMatch(plain[i], /\x1b\]8;/, 'FORCE_COLOR alone keeps links off');
+      assert.equal(pane.replace(linkPattern, ''), plain[i]);
+      assert.deepEqual(pane.split('\n').map(textCols), plain[i].split('\n').map(textCols));
+      const frames = pane.match(linkPattern) ?? [];
+      for (let n = 0; n < frames.length; n += 2) assert.equal(frames[n + 1], linkClose, 'clipping closes each link');
+      if (width === 100) assert.deepEqual(frames.filter(f => f !== linkClose),
+        (i === 0 ? [taskUrl] : [taskUrl, treeUrl]).map(url => `\x1b]8;;${url}\x1b\\`));
+    }
+    if (width === 100) for (const env of [{ NO_COLOR: '1' }, { FORCE_COLOR: '0' }]) {
+      assert.deepEqual(panes(width, { ORBIT_LINKS: '1', ...env }), plain.map(p => p.replace(ansiPattern, '')));
+    }
+  }
+  // A control sequence embedded in source text must still be removed by the attention pane fitter.
+  row.title = `A \x1b]8;;https://example.invalid\x1b\\worker title\x1b]8;;\x1b\\`;
+  writeFileSync(join(backlog, 'ledger.json'), JSON.stringify(ledger));
+  const [home, detail] = panes(100, { ORBIT_LINKS: '1' });
+  for (const view of [home, detail]) {
+    assert.match(view.replace(ansiPattern, ''), /A worker title/);
+    assert.doesNotMatch(view, /\x1b\]8;;https:\/\/example\.invalid/);
+  }
+
+  const step = menuBody('_ops_menu_step');
+  assert.match(step, /-t 1.*_in_ghostty.*_ops_pane_links=1/);
+  assert.match(step, /ORBIT_LINKS=\$_ops_pane_links _ops_cache_start/);
+  const picker = read(join(OPS, 'backlog.zsh')).split('_task_select() {')[1].split('\n}')[0];
+  assert.match(picker, /local -x ORBIT_LINKS=\$\{_ops_pane_links:-0\}/);
+});
+
+test('the Ops menu signals links from a Ghostty terminal before redirecting preview output', { skip: NO_ZSH }, t => {
+  const fx = zshFixture(t);
+  const { out } = onTty(t, `
+    _orbit_here() { return 0; }
+    _ops_cache_start() {
+      print -r -- "publisher=$ORBIT_LINKS"
+      ( unset ORBIT_LINKS
+        _main_sync() { print -r -- "picker=$ORBIT_LINKS"; exit 0; }
+        _task_select "$TMPDIR" )
+      return 1
+    }
+    TERM_PROGRAM=ghostty _ops_menu_step
+    TERM_PROGRAM=unknown _ops_menu_step
+    NO_COLOR=1 TERM_PROGRAM=ghostty _ops_menu_step
+    TERM_PROGRAM=ghostty _ops_menu_step 2>&1 | cat
+  `, [], fx.env);
+  assert.deepEqual(out.match(/(?:publisher|picker)=[01]/g), [1, 0, 0, 0].flatMap(n => [`publisher=${n}`, `picker=${n}`]));
 });
 
 // EN-MWLIA2V7WNKH: the shipped Ghostty config's command-palette entries only navigate. An entry that sends input would
@@ -5689,7 +5782,7 @@ test('palette entries only navigate', () => {
   /** The fields of one entry: title, description and action, each possibly quoted. */
   const fields = (line) => Object.fromEntries([...line.replace(/^command-palette-entry\s*=\s*/, '').matchAll(/(title|description|action):("(?:[^"\\]|\\.)*"|[^,]*)/g)].map(([, k, v]) => [k, v.replace(/^"|"$/g, '')]));
   const byTitle = Object.fromEntries(entries.map((l) => { const f = fields(l); return [f.title, f.action]; }));
-  assert.deepEqual(byTitle, { 'Orbit: Ops (HOME)': 'goto_tab:1', 'Orbit: Claude': 'goto_tab:2', 'Orbit: Codex': 'goto_tab:3', 'Orbit: focus the other split': 'goto_split:next' });
+  assert.deepEqual(byTitle, { 'Orbit: Ops (HOME)': 'goto_tab:1', 'Orbit: Claude': 'goto_tab:2', 'Orbit: WORKTREES': 'goto_tab:3', 'Orbit: focus the other split': 'goto_split:next' });
   for (const line of entries) {
     const { action } = fields(line);
     assert.match(action, /^(?:goto_tab|goto_split):[\w]+$/, `${line}: a navigation action`);

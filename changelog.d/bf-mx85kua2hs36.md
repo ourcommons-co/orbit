@@ -1,0 +1,1 @@
+- `orbit update` fixes PlanFence retries: committed task-file progress on a branch no longer changes its fork-point citation, and refused drain dispatches spend no mismatch strike. `orbit plan validate --check` previews validation without changing the count; omit `--check` for the existing advancing check. No configuration change is required.

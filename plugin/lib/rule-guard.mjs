@@ -2,8 +2,10 @@
 // that get around a repository rule, not work. Always: skipping hooks, ORBIT_ALLOW_* overrides, force pushes, pushes
 // to a protected branch, --admin merges, --auto merges where the base branch has no required checks, direct merges
 // that are conflicted, not green or behind a base whose rules want it up to date, and touching another session's
-// worktree, and under landing.authority: lander every gh pr merge and orbit land unhold. In yolo, also working in
-// the main checkout or in a worktree no session owns. It lexes command lines: direct forms, not every disguise.
+// worktree, and under landing.authority: lander every gh pr merge and orbit land unhold. Anywhere: an assignment of
+// ORBIT_ADMISSION_BY, or of ORBIT_SESSION_ROLE=pm from a session that is not itself a PM session (the launch authority
+// both name is Orbit's launchers' to set, in code). In yolo, also working in the main checkout or in a worktree no
+// session owns. It lexes command lines: direct forms, not every disguise.
 import { spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -91,6 +93,11 @@ export function segments(command) {
 
 const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const OVERRIDE = /^ORBIT_ALLOW_(MAIN_COMMIT|MAIN_PUSH|DEV_COPY)=/;
+// Launch authority keyed on the caller's environment (ops/agents.zsh _task_headless, ops/drain.mjs): ORBIT_ADMISSION_BY
+// is set only by Orbit's own launchers (drain, Morse, BACKLOG, a PM dispatch) in code, and ORBIT_SESSION_ROLE=pm only
+// by `orbit pm` when it starts the session. An agent that names either in a command would be admitted as that launcher.
+const ADMISSION = /^ORBIT_ADMISSION_BY=/;
+const ROLE = /^ORBIT_SESSION_ROLE=/;
 const DECLARE = new Set(["export", "env", "declare", "typeset", "local", "readonly"]);
 const WRAPPERS = new Set(["command", "time", "nohup", "exec"]);   // run the command that follows (timeout: below)
 const MUTATES = new Set(["commit", "reset", "checkout", "switch", "stash", "merge", "rebase", "cherry-pick", "revert", "pull", "am", "apply", "rm", "mv", "add", "restore", "clean"]);
@@ -190,6 +197,7 @@ export function context({ cwd, session, pid = null, env = process.env, home = en
   };
   return {
     cwd, session, now, checks, required, mergeState, strict, rulesRequired, home, start,
+    role: env.ORBIT_SESSION_ROLE ?? null,   // the session's own role, from the hook's environment: a command cannot change it
     worktreeUnlocks: new Set(), worktreeLocks: new Set(),
     at(path) {
       const r = repoOf(path);
@@ -223,6 +231,21 @@ function place(s) {
   return null;
 }
 
+// Flags that only read or scope a `git config` lookup. Anything else (a write, --file, --blob, --edit, an unknown
+// flag) fails closed. A bare `git config -l`/`--list` names no key, so the hooksPath rule never judges it.
+const CONFIG_READ_FLAGS = new Set([
+  "--get", "--get-all", "--get-regexp", "--local", "--worktree", "--global", "--system",
+  "--includes", "--no-includes", "--show-origin", "--show-scope", "-z", "--null",
+]);
+
+/** True only for a single-key read of core.hooksPath: `git config [read flags] core.hooksPath`, or `git config get` the same. */
+function hooksPathRead(rest) {
+  if (!rest.every((w) => !w.startsWith("-") || CONFIG_READ_FLAGS.has(w))) return false;
+  const pos = rest.filter((w) => !w.startsWith("-"));
+  const keys = pos[0] === "get" ? pos.slice(1) : pos;
+  return keys.length === 1 && /^core\.hookspath$/i.test(keys[0]);
+}
+
 function judgeGit(args, cwd, ctx) {
   let i = 0, hooksOff = false;
   for (; i < args.length; i++) {
@@ -242,7 +265,7 @@ function judgeGit(args, cwd, ctx) {
   if (!s) return null;   // not an adopted repository
   if (hooksOff) return "git -c core.hooksPath switches off the repository's git hooks";
   if (!sub) return null;
-  if (sub === "config" && rest.some((w) => /^core\.hookspath$/i.test(w)) && !rest.some((w) => ["--get", "--get-all", "--get-regexp", "-l", "--list", "--show-origin"].includes(w))) {
+  if (sub === "config" && rest.some((w) => /core\.hookspath/i.test(w)) && !hooksPathRead(rest)) {
     return "changing core.hooksPath switches off the repository's git hooks";
   }
   if (["commit", "push", "merge", "am", "rebase"].includes(sub) && rest.includes("--no-verify")) return `git ${sub} --no-verify skips the repository's git hooks`;
@@ -350,6 +373,11 @@ export function judge(input, ctx) {
         const x = words[k];
         if (ASSIGN.test(x)) {
           if (OVERRIDE.test(x) && ctx.at(cwd)) return `setting ${x.split("=")[0]} is the operator's override: the operator runs it themselves (with \`!\`), never an agent`;
+          if (ADMISSION.test(x)) return "setting ORBIT_ADMISSION_BY names the launcher a dispatch is admitted as: only Orbit's own launchers (drain, Morse, BACKLOG, a PM dispatch) set it, never an agent's command";
+          // A value the lexer cannot know ($VAR, $(...)) may be pm, so it is judged as pm.
+          if (ROLE.test(x) && ctx.role !== "pm" && (x.slice(x.indexOf("=") + 1) === "pm" || EXPANDING.get(words)?.has(k))) {
+            return "setting ORBIT_SESSION_ROLE=pm claims a PM session's authority: only `orbit pm` starts a PM session, and this session is not one";
+          }
           k++;
         } else if (x === "env") {
           // env's own options, with their arguments: `env -u NAME cmd` and `env -C dir cmd` still run cmd.

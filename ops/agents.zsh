@@ -191,7 +191,7 @@ _agent_deck_term() {
   [[ -n $_AGENT_DECK_STATE_FILE && -n $_AGENT_DECK_TOKEN ]] || return 1
   local slot i limit=30 tab_id terminal_id token
   local -a lines
-  case $_AGENT_DECK_ROLE in ops) slot=2 ;; claude) slot=3 ;; codex) slot=4 ;; *) return 1 ;; esac
+  case $_AGENT_DECK_ROLE in ops) slot=2 ;; claude) slot=3 ;; codex|worktrees) slot=4 ;; *) return 1 ;; esac
   [[ -n $_AGENT_DECK_WAITED ]] && limit=1
   for (( i=1; i<=limit; i++ )); do
     if [[ -f $_AGENT_DECK_STATE_FILE && ! -L $_AGENT_DECK_STATE_FILE ]]; then
@@ -307,7 +307,7 @@ if [[ -o interactive ]]; then
   [[ -n $AGENT_INPUT ]] && print -z -- "$AGENT_INPUT"
   if [[ -n $AGENT_RUN ]]; then
     case "$AGENT_DECK_ROLE:$AGENT_ROLE:$AGENT_RUN" in
-      ops:ops:ops|claude:claude:'claude agents'|codex:codex:wt)
+      ops:ops:ops|claude:claude:'claude agents'|worktrees:worktrees:'wt map'|codex:codex:wt)
         typeset -g _AGENT_DECK_ROLE=$AGENT_DECK_ROLE
         typeset -g _AGENT_DECK_STATE_FILE=$AGENT_DECK_STATE_FILE
         typeset -g _AGENT_DECK_TOKEN=$AGENT_DECK_TOKEN
@@ -330,7 +330,9 @@ _agent_root() { git -C "$1" rev-parse --show-toplevel 2>/dev/null; }
 # none). A warm spare can sit in the folder Agent View was opened from before any session claims it.
 _agent_layers() {
   local err rc
-  { err=$(node "$OPS_DIR/agent_holds.mjs" --roots 2>&1 >&3) } 3>&1
+  local -a scope
+  (( preview )) && scope=(--project "$ORBIT_MAIN")
+  { err=$(node "$OPS_DIR/agent_holds.mjs" --roots "${scope[@]}" 2>&1 >&3) } 3>&1
   rc=$?
   (( rc == 0 )) && return 0
   print -u2 -r -- "agent roots: exited $rc: ${err:-it printed no reason}"
@@ -369,16 +371,35 @@ PY
   return $rc
 }
 
-# _bg_sessions: "pid<TAB>id<TAB>state<TAB>cwd" per Agent View background row, completed ones too.
+# _bg_sessions: "pid<TAB>id<TAB>state<TAB>cwd<TAB>sessionId" per Agent View background row, completed ones too.
 # The pid is empty after exit, otherwise the worker _agent_roots reports as "claude bg (pid N)".
 _bg_sessions() {
-  setopt localoptions pipefail
   local err rc
-  { err=$({ command claude agents --json --all | python3 -c '
-import json, sys
-for s in json.load(sys.stdin):
-    if s.get("kind") == "background": print(*(s.get(k) or "" for k in ("pid", "id", "state", "cwd")), sep="\t")
-'; } 2>&1 >&3) } 3>&1
+  # A bounded claude agents --json --all read. Keep the five fields used by cleanup and task continue.
+  { err=$(python3 - "$1" 2>&1 >&3 <<'PYTHON'
+import json, re, subprocess, sys
+view = sys.argv[1] == "--view"
+try:
+    result = subprocess.run(["claude", "agents", "--json", "--all"], capture_output=True, timeout=5)
+    if result.returncode:
+        sys.stderr.buffer.write(result.stderr)
+        sys.exit(result.returncode)
+    rows = json.loads(result.stdout)
+    if not isinstance(rows, list): raise ValueError("expected a session array")
+    for s in rows:
+        if s.get("kind") != "background": continue
+        fields = [str(s.get(k) or "") for k in ("pid", "id", "state", "cwd", "sessionId")]
+        if any(re.search(r"[\x00-\x1f]", f) for f in fields): raise ValueError("invalid session field")
+        if not re.fullmatch(r"[A-Za-z0-9][\w.-]*", fields[1]): raise ValueError("invalid session id")
+        if view:
+            if not fields[3]: raise ValueError("missing session folder")
+            fields[4] = json.dumps(dict(session=s.get("sessionId"), name=s.get("name"),
+                waiting=s.get("waitingFor"), reported=s.get("updatedAt") or s.get("lastActivityAt")))
+        print(*fields, sep="\t")
+except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+    sys.exit(str(error))
+PYTHON
+  ) } 3>&1
   rc=$?
   (( rc == 0 )) && return 0
   print -u2 -r -- "background sessions: exited $rc: ${err:-it printed no reason}"
@@ -593,7 +614,7 @@ _wt_mint() {
   local d_title='' d_desc='' d_type='' d_unreviewed='' d_origin=''
   local -a flags
   _orbit_has mint && _orbit_has mint_brief || { print -u2 "wt mint: the project's config names no mint and mintBrief commands (docs/CONFIG.md)"; return 1; }
-  header="$(_ops_preview __mint__)"
+  header="Name the task, then add an optional description. The project's mint interview opens in a new worktree and asks whether to land the task."
   if command -v fzf >/dev/null; then
     title=$(ops_fzf --title 'mint a backlog task' --prompt 'task name' --mode input \
       --header="$header" --keys='enter next,esc cancel' -- \
@@ -676,9 +697,13 @@ _bs_model() { node "$OPS_DIR/brainstorm.mjs" model --main "$ORBIT_MAIN" 2>/dev/n
 # _bs_engine_preview <claude|codex>: the model-choice pane of BRAINSTORM.
 _bs_engine_preview() {
   case $1 in
-    claude) print "${OPS_WARN}🟠 Claude on $(_bs_model)${OPS_RESET}\nEdit and Write are off. Every shell command runs in Claude Code's sandbox: writable\nonly in the ideas folder, .md files only, no way to run unsandboxed." ;;
-    codex) print "${OPS_SPINNER_COLOR}🟣 Codex at high reasoning${OPS_RESET}\nCodex's read-only permission profile plus the ideas folder (.md files only), and no\napprovals, so nothing can escalate. Apps, sub-agents, browser and computer control are off." ;;
+    claude) print "${OPS_WARN}🟠 Claude on $(_bs_model)${OPS_RESET}" ;;
+    codex) print "${OPS_SPINNER_COLOR}🟣 Codex at high reasoning${OPS_RESET}" ;;
   esac
+  print "The session can write Markdown in the ideas folder."
+  if [[ $ORBIT_BACKLOG_BUILTIN == 1 ]]; then
+    print "It can also write tasks in its assigned backlog worktree."
+  fi
   print "\nBoth have the open web and context7, read everything but credential files, get the"
   print "project's MCP servers read-only (brainstorm.mcpServers in its Orbit config), and the"
   print "other model gives Socrates on request."
@@ -731,10 +756,32 @@ _wt_brainstorm() {
       # topic no row matches and pressing enter prints the query (no tab, --exact so an old topic is only a
       # substring match): that names the new seedling and skips the topic box.
       selected=$(print -r -- "$rows" | ops_fzf --title 'recent seedlings' --prompt seedling \
-        --header='SEEDLING (brainstorm): resume a recent idea, or type a new topic and press enter' --keys='enter continue,ctrl-o open file,esc cancel' -- \
+        --header='SEEDLING (brainstorm): resume a recent idea, or type a new topic and press enter' --keys='enter continue,ctrl-o open file,esc cancel,ctrl-r review split,ctrl-l launch split,ctrl-e child results' -- \
         --bind="ctrl-o:transform-header:node ${(q)OPS_DIR}/open_file.mjs --bar {1}" --bind=enter:accept-or-print-query --exact \
+        --bind='ctrl-r:print(review-split)+accept' --bind='ctrl-l:print(launch-split)+accept' --bind='ctrl-e:print(review-results)+accept' \
         --delimiter=$'\t' --with-nth=2 --no-sort)
       [[ -n $selected ]] || { ops_result cancelled; return 0; }
+      if [[ $selected == review-results$'\n'* ]]; then
+        selected=${selected#*$'\n'}; selected=${selected%%$'\t'*}
+        [[ $selected != __new__ ]] || { ops_result 'select a saved parent to review its children'; return 0; }
+        node "$OPS_DIR/seedling_split_results.mjs" show "$ORBIT_MAIN" "$selected"
+        return
+      fi
+      if [[ $selected == launch-split$'\n'* ]]; then
+        selected=${selected#*$'\n'}; selected=${selected%%$'\t'*}
+        [[ $selected != __new__ ]] || { ops_result 'select a saved parent to launch its approved split'; return 0; }
+        _wt_seedling_split_launch "$selected"
+        return
+      fi
+      if [[ $selected == review-split$'\n'* ]]; then
+        selected=${selected#*$'\n'}; selected=${selected%%$'\t'*}
+        [[ $selected != __new__ ]] || { ops_result 'select a saved parent to review'; return 0; }
+        local result
+        result=$(node "$OPS_DIR/seedling_split_review.mjs" "$ORBIT_MAIN" "$selected") || return 1
+        print -r -- "$result"
+        ops_result "$result"
+        return 0
+      fi
       if [[ $selected != *$'\t'* ]]; then
         topic=$selected
       elif [[ ${selected%%$'\t'*} != __new__ ]]; then
@@ -785,6 +832,36 @@ _wt_brainstorm() {
     print -P "${OPS_WARN}💡 a seedling opened in a new tab${OPS_RESET} on $sha; its idea note: ${note/#$HOME/~}" &&
     { [[ -z $bwt ]] || print -P "${OPS_MUTED}its backlog changes go to ${bwt/#$HOME/~}; on exit the host lints, commits and pushes them (yolo: merge when checks pass; otherwise one question, then a pull request to $ORBIT_BASE); NOT LANDED warns if landing fails, is declined or is refused${OPS_RESET}"; } &&
     ops_result "opened with $agent in a new tab"
+}
+
+# _wt_seedling_split_launch <note>: Ops → SEEDLING ctrl-l. Admit the saved root parent's approved split
+# (seedling_split_launch.mjs: the project's brainstorm.splitMaxChildren, capacity and headroom), then for each
+# reserved child: claim it (saved as starting before any tab), open its tab and record the result. A child runs in
+# a checkout pinned at the approved SHA and writes only its private result folder: no backlog worktree or landing.
+# A held split prints its reason and starts nothing; pressing ctrl-l again replays the admission and recovers by
+# launch identity, never opening a claimed child twice.
+_wt_seedling_split_launch() {
+  local note=$1 split=$OPS_DIR/seedling_split_launch.mjs out child provider dir title term launch
+  if ! _in_ghostty; then
+    print -u2 'seedling split: children open as Ghostty tabs; run Ops in Ghostty to launch them'
+    ops_result 'split not launched: not in Ghostty'; return 1
+  fi
+  out=$(node "$split" admit "$ORBIT_MAIN" "$note") || { ops_result 'split held: zero children started'; return 1; }
+  [[ $out == *'already admitted'* ]] && print -r -- "${out%%$'\n'*}"
+  for child in ${(f)"$(node "$split" waiting "$ORBIT_MAIN" "$note")"}; do
+    out=$(node "$split" claim "$ORBIT_MAIN" "$note" "$child") || continue
+    provider=${out%%$'\n'*}; out=${out#*$'\n'}; dir=${out%%$'\n'*}; out=${out#*$'\n'}
+    title=${out%%$'\n'*}; out=${out#*$'\n'}; term=${out%%$'\n'*}; out=${out#*$'\n'}
+    launch=${out%%$'\n'*}; out=${out#*$'\n'}
+    if _agent_tab "$provider" "$dir" "$title" "$out" "$term"; then
+      node "$split" opened "$ORBIT_MAIN" "$note" "$child" "$launch" >/dev/null
+    else
+      node "$split" open-failed "$ORBIT_MAIN" "$note" "$child" "$launch" >/dev/null
+    fi
+  done
+  out=$(node "$split" status "$ORBIT_MAIN" "$note") || return 1
+  print -r -- "$out"
+  ops_result "${${(f)out}[2]}"
 }
 
 # Scroll bindings for views that manage their own fzf preview viewport.
@@ -842,8 +919,8 @@ import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 const [dir, ref] = process.argv.slice(2);
 const run = (...args) => {
-  const r = spawnSync('git', ['--no-optional-locks', '--literal-pathspecs', '-c', 'core.fileMode=true', ...args],
-    { cwd: dir, encoding: 'utf8', timeout: 10000, maxBuffer: 8 * 1024 * 1024 });
+  const r = spawnSync('git', ['--no-optional-locks', '--literal-pathspecs', '-c', 'core.fileMode=true', '--git-dir', join(dir, '.git'), '--work-tree', dir, ...args],
+    { encoding: 'utf8', timeout: 10000, maxBuffer: 8 * 1024 * 1024 });
   if (r.error || r.status === null) throw Error('git failed');
   return r;
 };
@@ -892,7 +969,7 @@ try {
           if (!p.stat?.isFile() || p.entry?.[2] !== 'blob') continue;
           const mode = p.stat.mode & 0o100 ? '100755' : '100644';
           if (p.entry[1] !== mode) continue;
-          if (git('hash-object', '--path', p.path, '--', p.path).trim() === p.entry[3]) matching++;
+          if (git('hash-object', '--path', p.path, '--', join(dir, p.path)).trim() === p.entry[3]) matching++;
         } else {
           const work = run('diff', '--no-ext-diff', '--no-textconv', '--quiet', base, '--', p.path);
           const index = run('diff', '--cached', '--no-ext-diff', '--no-textconv', '--quiet', base, '--', p.path);
@@ -907,25 +984,33 @@ try {
 NODE
 }
 
+# Read a registered tree from the viewer's own directory. Its .git file identifies
+# the linked index and HEAD; Git must never take the viewer into the agent's cwd.
+_wt_read_git() {
+  local dir=$1; shift
+  if (( preview )); then git --no-optional-locks --git-dir="$dir/.git" --work-tree="$dir" "$@"
+  else GIT_OPTIONAL_LOCKS=0 git -C "$dir" "$@"; fi
+}
+
 # _wt_landed <dir> <branch> <merged PR records>: ancestry, exact merged PR head, or
 # identical changed paths since one merge-base. The caller supplies no PR records unattended.
 # Compare trees (including modes), with literal NUL-delimited paths and no external diff.
 _wt_landed() {
   local dir=$1 branch=$2 prs=$3 head base bases paths p k seen=0
-  head=$(git -C "$dir" rev-parse --verify HEAD^{commit} 2>/dev/null) || return 1
-  base=$(git -C "$dir" rev-parse --verify "origin/$ORBIT_BASE^{commit}" 2>/dev/null) || return 1
-  git -C "$dir" merge-base --is-ancestor "$head" "$base" 2>/dev/null && return 0
+  head=$(_wt_read_git "$dir" rev-parse --verify HEAD^{commit} 2>/dev/null) || return 1
+  base=$(_wt_read_git "$dir" rev-parse --verify "origin/$ORBIT_BASE^{commit}" 2>/dev/null) || return 1
+  _wt_read_git "$dir" merge-base --is-ancestor "$head" "$base" 2>/dev/null && return 0
   [[ -n $branch ]] || return 1
   for k in ${=prs}; do [[ ${k#*:} == "$head" ]] && return 0; done
-  [[ $(git -C "$dir" rev-parse --is-shallow-repository 2>/dev/null) == false ]] || return 1
-  bases=$(git -C "$dir" merge-base --all "$head" "$base" 2>/dev/null) || return 1
+  [[ $(_wt_read_git "$dir" rev-parse --is-shallow-repository 2>/dev/null) == false ]] || return 1
+  bases=$(_wt_read_git "$dir" merge-base --all "$head" "$base" 2>/dev/null) || return 1
   [[ -n $bases && $bases != *$'\n'* ]] || return 1
   paths=$(mktemp "${TMPDIR:-/tmp}/wt-landed.XXXXXX") || return 1
   {
-    git -C "$dir" diff --no-ext-diff --no-textconv --ignore-submodules=none --no-renames --name-only -z "$bases" "$head" -- > "$paths" 2>/dev/null || return 1
+    _wt_read_git "$dir" diff --no-ext-diff --no-textconv --ignore-submodules=none --no-renames --name-only -z "$bases" "$head" -- > "$paths" 2>/dev/null || return 1
     while IFS= read -r -d '' p; do
       seen=1
-      git --literal-pathspecs -C "$dir" diff --no-ext-diff --no-textconv --ignore-submodules=none --quiet "$head" "$base" -- "$p" 2>/dev/null || return 1
+      _wt_read_git "$dir" --literal-pathspecs diff --no-ext-diff --no-textconv --ignore-submodules=none --quiet "$head" "$base" -- "$p" 2>/dev/null || return 1
     done < "$paths"
     (( seen ))
   } always { rm -f "$paths"; }
@@ -956,13 +1041,13 @@ _wt_detached() {
   local dir=$1 admin marker log orig unique st; local -a commits
   [[ ${dir:A} == ${ORBIT_WT:A}/* || ${dir:A} == ${ORBIT_MAIN:A}/.claude/worktrees/* ]] ||
     { print 'outside Orbit worktree roots'; return; }
-  admin=$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null) || { print 'cannot read git directory'; return; }
+  admin=$(_wt_read_git "$dir" rev-parse --absolute-git-dir 2>/dev/null) || { print 'cannot read git directory'; return; }
   for marker in rebase-merge rebase-apply sequencer MERGE_HEAD BISECT_LOG modules; do
     [[ -e $admin/$marker || -L $admin/$marker ]] && { print -r -- "in-progress or preserved state: $marker"; return; }
   done
-  git -C "$dir" merge-base --is-ancestor HEAD "origin/$ORBIT_BASE" 2>/dev/null ||
+  _wt_read_git "$dir" merge-base --is-ancestor HEAD "origin/$ORBIT_BASE" 2>/dev/null ||
     { print 'HEAD is not on the base'; return; }
-  st=$(git --no-optional-locks -C "$dir" status --porcelain=v2 -z --untracked-files=all --no-renames 2>/dev/null) ||
+  st=$(_wt_read_git "$dir" status --porcelain=v2 -z --untracked-files=all --no-renames 2>/dev/null) ||
     { print 'cannot read git status'; return; }
   [[ -z $st ]] || { print 'tree is not clean'; return; }
   [[ -s $admin/logs/HEAD ]] || { print 'HEAD reflog is missing or empty'; return; }
@@ -972,10 +1057,10 @@ _wt_detached() {
   commits=("${(@f)log}")
   [[ -n $log ]] || { print 'HEAD reflog is missing or empty'; return; }
   if [[ -e $admin/ORIG_HEAD || -L $admin/ORIG_HEAD ]]; then
-    orig=$(git -C "$dir" rev-parse --verify ORIG_HEAD^{commit} 2>/dev/null) || { print 'cannot read ORIG_HEAD'; return; }
+    orig=$(_wt_read_git "$dir" rev-parse --verify ORIG_HEAD^{commit} 2>/dev/null) || { print 'cannot read ORIG_HEAD'; return; }
     commits+=("$orig")
   fi
-  unique=$(git -C "$dir" rev-list ${(u)commits} --not --remotes --tags 2>/dev/null) ||
+  unique=$(_wt_read_git "$dir" rev-list ${(u)commits} --not --remotes --tags 2>/dev/null) ||
     { print 'cannot verify reflog reachability'; return; }
   [[ -z $unique ]] || { print 'HEAD reflog or ORIG_HEAD holds commits on no remote or tag'; return; }
   return 0
@@ -990,22 +1075,22 @@ _wt_times() {
   local w=$1 head ct f t newest mc sub edited merged rc
   local -a mtimes
   zmodload -F zsh/stat b:zstat 2>/dev/null
-  head=$(git -C "$w" rev-parse HEAD 2>/dev/null) || { print -r -- "-"$'\t'"-"$'\t'"-"; return; }
-  ct=$(git -C "$w" log -1 --format=%ct 2>/dev/null)
-  zstat -A mtimes +mtime -- "$(git -C "$w" rev-parse --absolute-git-dir 2>/dev/null)/index" 2>/dev/null
+  head=$(_wt_read_git "$w" rev-parse HEAD 2>/dev/null) || { print -r -- "-"$'\t'"-"$'\t'"-"; return; }
+  ct=$(_wt_read_git "$w" log -1 --format=%ct 2>/dev/null)
+  zstat -A mtimes +mtime -- "$(_wt_read_git "$w" rev-parse --absolute-git-dir 2>/dev/null)/index" 2>/dev/null
   newest=$mtimes[1]
-  for f in ${(f)"$(git --no-optional-locks -C "$w" status --porcelain 2>/dev/null | cut -c4- | grep -v '^\.husky/_')"}; do
+  for f in ${(f)"$(_wt_read_git "$w" status --porcelain 2>/dev/null | cut -c4- | grep -v '^\.husky/_')"}; do
     if zstat -A mtimes +mtime -- "$w/${f%/}" 2>/dev/null; then
       t=$mtimes[1]; (( t > newest )) && newest=$t
     fi
   done
   edited=$(_age "$newest")
-  git -C "$w" merge-base --is-ancestor HEAD origin/$ORBIT_BASE 2>/dev/null; rc=$?
+  _wt_read_git "$w" merge-base --is-ancestor HEAD origin/$ORBIT_BASE 2>/dev/null; rc=$?
   if (( rc == 1 )); then merged='not yet'
   elif (( rc )); then merged='-'   # the worktree is gone (or unreadable): neither answer
-  elif git -C "$w" rev-list --first-parent -n 4000 origin/$ORBIT_BASE 2>/dev/null | grep -qx "$head"; then merged='no own work'
+  elif _wt_read_git "$w" rev-list --first-parent -n 4000 origin/$ORBIT_BASE 2>/dev/null | grep -qx "$head"; then merged='no own work'
   else
-    mc=$(git -C "$w" log origin/$ORBIT_BASE --merges --ancestry-path --reverse --format='%ct%x1f%s' "$head"..origin/$ORBIT_BASE 2>/dev/null | head -1)
+    mc=$(_wt_read_git "$w" log origin/$ORBIT_BASE --merges --ancestry-path --reverse --format='%ct%x1f%s' "$head"..origin/$ORBIT_BASE 2>/dev/null | head -1)
     sub=${mc#*$'\x1f'}
     merged="$(_age "${mc%%$'\x1f'*}")"   # - when the lookup found nothing
     [[ $sub =~ 'pull request #([0-9]+)' ]] && merged+=" #$match[1]"
@@ -1021,7 +1106,7 @@ _wt_tasks() {
   local -a ids f tips=(HEAD)
   [[ $b =~ "(^|/)(${(L)_task_codes})-([0-9a-z]{12})(-|$)" ]] && ids+=("${(U)match[2]}-${(U)match[3]}")
   [[ ${w:t} =~ "^(${(L)_task_codes})-([0-9a-z]{12})(-|$)" ]] && ids+=("${(U)match[1]}-${(U)match[2]}")
-  gitdir=$(git -C "$w" rev-parse --absolute-git-dir) || return $?
+  gitdir=$(_wt_read_git "$w" rev-parse --absolute-git-dir) || return $?
   for backend in rebase-merge rebase-apply; do
     [[ -e $gitdir/$backend/head-name ]] || continue   # git am is not a rebase
     rebased=$(cat "$gitdir/$backend/head-name") || return $?
@@ -1038,7 +1123,7 @@ _wt_tasks() {
   commits=$(
     local err rc
     for tip in "${tips[@]}"; do
-      { err=$(git -C "$w" log --format='%s%n%b' "origin/$ORBIT_BASE..$tip" 2>&1 >&3) } 3>&1
+      { err=$(_wt_read_git "$w" log --format='%s%n%b' "origin/$ORBIT_BASE..$tip" 2>&1 >&3) } 3>&1
       rc=$?
       if (( rc != 0 )); then
         [[ -d $w ]] && print -u2 -r -- "cannot read commits in $w: ${err:-git exited $rc without a reason}"
@@ -1208,10 +1293,19 @@ _wt_probe() {
   setopt localoptions nomonitor nonotify
   local -a pids
   if (( ! unattended && ! preview && ! summary && ! decision_count && ! _wt_archive )); then _wt_sweep "$1" & pids+=($!); fi
-  _bg_sessions > "$1/sessions" & pids+=($!)
-  _agent_roots > "$1/roots" & pids+=($!)
-  _agent_holds > "$1/holds" & pids+=($!)
-  _agent_jobs > "$1/jobs" & pids+=($!)
+  local dir=$1
+  if (( preview )); then
+    # Keep independent evidence when a source fails. Every affected cleanup verdict stays kept.
+    { _bg_sessions --view > "$dir/sessions" || print claude >> "$dir/unavailable"; print -r -- "$EPOCHSECONDS" > "$dir/captured"; } & pids+=($!)
+    { _agent_roots > "$dir/roots" || print 'agent roots' >> "$dir/unavailable"; } & pids+=($!)
+    { _agent_holds > "$dir/holds" || print 'agent holds' >> "$dir/unavailable"; } & pids+=($!)
+    { _agent_jobs > "$dir/jobs" || print 'claude jobs' >> "$dir/unavailable"; } & pids+=($!)
+  else
+    _bg_sessions > "$1/sessions" & pids+=($!)
+    _agent_roots > "$1/roots" & pids+=($!)
+    _agent_holds > "$1/holds" & pids+=($!)
+    _agent_jobs > "$1/jobs" & pids+=($!)
+  fi
   if (( ! unattended && ! decision_count )); then _ops_merged_refresh & pids+=($!); fi
   local pid failed=0
   for pid in $pids; do wait "$pid" || failed=1; done
@@ -1514,7 +1608,14 @@ _wt_clean() {
   (( dry )) || git -C "$main" worktree prune
   # gh, and the view's plain facts (_wt_facts: trunk band, tabs, processes), run while the checks do
   local prpid='' factfile='' factpid=''
-  (( preview )) && { _ops_prs_refresh & prpid=$!; factfile=$(mktemp "${TMPDIR:-/tmp}/wt-facts.XXXXXX") && { _wt_facts > "$factfile" & factpid=$!; }; }
+  if (( preview )); then
+    # Defer background job notifications while judging worktrees, including after _wt_probe returns.
+    setopt localoptions nonotify
+    _ops_prs_refresh & prpid=$!
+    if factfile=$(mktemp "${TMPDIR:-/tmp}/wt-facts.XXXXXX"); then
+      _wt_facts > "$factfile" & factpid=$!
+    fi
+  fi
 
   local probe; probe=$(mktemp -d "${TMPDIR:-/tmp}/wt-probe.XXXXXX") || return 1
   local probe_ok=0
@@ -1575,6 +1676,9 @@ _wt_clean() {
   while IFS=$'\t' read -r sslug skey; do
     [[ -n $sslug && -n $skey ]] && seedlings[$sslug]+="$skey "
   done <<< "$seedling_facts"
+  local unavailable='' captured=''
+  [[ -s $probe/unavailable ]] && unavailable=$(<"$probe/unavailable")
+  [[ -s $probe/captured ]] && captured=$(<"$probe/captured")
   local jobs; jobs=$(<"$probe/jobs"); rm -rf "$probe"
   local -A merged; local mb mn mo   # branch -> "<number>:<head commit> ..." of its merged PRs (_ops_merged_refresh)
   if (( ! unattended )); then
@@ -1607,7 +1711,7 @@ _wt_clean() {
     [[ -n $_wt_target && $wpath != $_wt_target ]] && continue
     [[ $wpath == "$main" ]] && continue
     if [[ $wpath == "$ORBIT_BRAINSTORM" ]]; then   # SPACE <path> <name> <short sha>: shown, never judged
-      (( preview )) && records+=("SPACE"$'\t'"$wpath"$'\t'"brainstorm"$'\t'"$(git -C "$wpath" rev-parse --short HEAD 2>/dev/null)")
+      (( preview )) && records+=("SPACE"$'\t'"$wpath"$'\t'"brainstorm"$'\t'"$(_wt_read_git "$wpath" rev-parse --short HEAD 2>/dev/null)")
       continue
     fi
     # progress: "[ 3/31  9%] branch …" is printed before the slow checks, the verdict finishes the line
@@ -1619,6 +1723,7 @@ _wt_clean() {
       continue
     fi
     why=()
+    [[ -n $unavailable ]] && why+=("unavailable"$'\x1f'"live-agent checks incomplete")
     if (( unattended )); then
       created=$(_wt_created "$wpath")
       if [[ -z $created ]]; then why+=("new"$'\x1f'"cannot read creation time")
@@ -1655,20 +1760,27 @@ _wt_clean() {
     # An Orbit session lock (or an expired launch's) is released below; a launch still starting keeps its folder.
     if (( wlocked )) && [[ $wlockwhy != orbit:* ]]; then why+=("locked"$'\x1f'"$wlockwhy")
     elif (( unattended )) && [[ $wlockwhy == orbit:launch=* ]]; then why+=("locked"$'\x1f'"launch reservation (any age)")
-    elif [[ $wlockwhy == orbit:launch=* && $(_wt_owner "$wpath") == (launch|) ]]; then why+=("locked"$'\x1f'"launching")   # empty: the owner query failed, so keep it
+    elif (( preview )) && [[ $wlockwhy == orbit:launch=* ]]; then
+      [[ $(node "$OPS_DIR/wt_snapshot.mjs" lock-kind "$wlockwhy") == unlocked ]] || why+=("locked"$'\x1f'"launching")
+    elif [[ $wlockwhy == orbit:launch=* && $(_wt_owner "$wpath") == (launch|) ]]; then why+=("locked"$'\x1f'"launching")   # a failed owner query keeps it
     fi
     [[ -n ${busy[$wpath]} ]] && why+=("agent"$'\x1f'"${busy[$wpath]}")
     [[ -n $jhit ]] && why+=("job"$'\x1f'"${jobtask[$jhit]}")
     for k in ${(u)=held[$wpath]}; do why+=("held"$'\x1f'"$k"); done
     if [[ $wlockwhy == orbit:brainstorm=?* ]]; then
+      if [[ -d $ORBIT_MAIN/.orbit/seedling-splits ]]; then
+        local split_hold
+        split_hold=$(node "$OPS_DIR/seedling_split_results.mjs" holds-tree "$ORBIT_MAIN" "$wpath") || split_hold='cannot verify split review'
+        [[ -z $split_hold ]] || why+=("held"$'\x1f'"$split_hold")
+      fi
       for k in ${(u)=seedlings[${wlockwhy#orbit:brainstorm=}]}; do
         why+=("held"$'\x1f'"$k")
         holds+=$'\n'"HOLD"$'\t'"$wpath"$'\t'"$k"$'\t'"seedling"$'\t'"$EPOCHSECONDS"$'\t'
       done
     fi
-    judged_head=$(git -C "$wpath" rev-parse --verify HEAD^{commit} 2>/dev/null)
+    judged_head=$(_wt_read_git "$wpath" rev-parse --verify HEAD^{commit} 2>/dev/null)
     _wt_landed "$wpath" "$wbranch" "${merged[${wbranch:-/}]}" ||
-      why+=("unmerged"$'\x1f'"$(git -C "$wpath" rev-list --count origin/$ORBIT_BASE..HEAD 2>/dev/null)")
+      why+=("unmerged"$'\x1f'"$(_wt_read_git "$wpath" rev-list --count origin/$ORBIT_BASE..HEAD 2>/dev/null)")
     nested=''
     for p in $remaining; do [[ $p == "$wpath"/* ]] && { nested=$p; break; }; done
     [[ -n $nested ]] && why+=("nested"$'\x1f'"$nested")
@@ -1680,7 +1792,7 @@ _wt_clean() {
     if (( ! unattended )); then
       if [[ -n ${istop[$wpath]}${bgstop[$wpath]}${bgremove[$wpath]} ]]; then
         pr=''
-        for k in ${=merged[${wbranch:-/}]}; do git -C "$wpath" merge-base --is-ancestor HEAD "${k#*:}" 2>/dev/null && { pr=${k%%:*}; break; }; done
+        for k in ${=merged[${wbranch:-/}]}; do _wt_read_git "$wpath" merge-base --is-ancestor HEAD "${k#*:}" 2>/dev/null && { pr=${k%%:*}; break; }; done
         if [[ -n $pr ]]; then for k in ${=istop[$wpath]}; do rest[$wpath]+="$k "; done   # groups, never blocks
         else
           for k in ${=istop[$wpath]}; do why+=("nopr"$'\x1f'"${k%%:*} (pid ${k#*:})"); done
@@ -1799,7 +1911,14 @@ _wt_clean() {
   if (( preview )); then
     [[ -n $prpid ]] && wait $prpid 2>/dev/null
     [[ -n $factpid ]] && wait $factpid 2>/dev/null
-    { [[ -s $factfile ]] && cat "$factfile"; [[ -n $holds ]] && print -r -- "$holds"; print -rl -- $records; } |
+    { [[ -s $factfile ]] && cat "$factfile"
+      print -r -- "$holds"
+      print -rl -- $records
+      [[ -n $captured ]] && printf 'CAPTURED\t%s\n' "$captured"
+      for line in ${(f)unavailable}; do printf 'UNAVAILABLE\t%s\n' "$line"; done
+      for line in ${(f)sessions}; do printf 'SESSION\t%s\n' "$line"; done
+      node "$OPS_DIR/agent_rows.mjs" runs "$main" "${ORBIT_STATE_DIR:-$main/.orbit}"
+    } |
       OPS_VIEW_SELF=${OPS_VIEW_SELF:-$$} OPS_PRS_FILE=$_OPS_PRS node "$OPS_DIR/clean_view.mjs"
     rm -f "$factfile"
     return
@@ -1968,9 +2087,9 @@ _wt_facts() {
   while IFS=$'\t' read -r wpath b; do
     [[ -n $b ]] && out[$b]=1
     [[ $wpath == "$main" || $wpath == "$ORBIT_BRAINSTORM" || ! -d $wpath ]] && continue
-    ahead=$(git -C "$wpath" rev-list --count origin/$ORBIT_BASE..HEAD 2>/dev/null)
+    ahead=$(_wt_read_git "$wpath" rev-list --count origin/$ORBIT_BASE..HEAD 2>/dev/null)
     (( ${ahead:-0} )) || continue
-    behind=$(git -C "$wpath" rev-list --count HEAD..origin/$ORBIT_BASE 2>/dev/null)
+    behind=$(_wt_read_git "$wpath" rev-list --count HEAD..origin/$ORBIT_BASE 2>/dev/null)
     print -r -- "BRANCH"$'\t'"$b"$'\t'"$ahead"$'\t'"${behind:-0}"$'\t'"$wpath"
   done < <(git -C "$main" worktree list --porcelain | awk '
       /^worktree /{ if (w) print w "\t" b; w=substr($0,10); b="" }
@@ -2042,11 +2161,64 @@ _wt_agent_go() {
   else print -r -- "$key runs in $dir; its Ghostty tab is unknown. Use its existing terminal."; fi
 }
 
+# Read only the identities and capabilities required by the selected action. Reusing the
+# row builder prevents a stale stop/remove key from acquiring a different meaning.
+_wt_pair_action() {
+  setopt localoptions pipefail
+  local action=$1 token=$2 result verb provider id dir key pid run line folder branch
+  result=$({
+    printf 'MAIN\t%s\n' "$ORBIT_MAIN"
+    while IFS=$'\x1f' read -r folder branch _; do
+      [[ $folder == "$ORBIT_MAIN" ]] && continue
+      if [[ $folder == "$ORBIT_BRAINSTORM" ]]; then printf 'SPACE\t%s\n' "$folder"
+      else printf 'WT\t%s\t%s\n' "$folder" "$branch"; fi
+    done < <(_wt_candidates "$ORBIT_MAIN")
+    _agent_holds || printf 'UNAVAILABLE\tagent holds\n'
+    _wt_procs
+    local listed
+    if listed=$(_bg_sessions --view); then
+      for line in ${(f)listed}; do printf 'SESSION\t%s\n' "$line"; done
+    else printf 'UNAVAILABLE\tclaude\n'; fi
+    node "$OPS_DIR/agent_rows.mjs" runs "$ORBIT_MAIN" "${ORBIT_STATE_DIR:-$ORBIT_MAIN/.orbit}"
+  } | node "$OPS_DIR/clean_view.mjs" --pair-action "$action" "$token") || return 1
+  IFS=$'\x1f' read -r verb provider id dir key pid run <<< "$result"
+  case $verb in
+    attach) command claude attach "$id" ;;
+    'codex agents') command codex agents ;;
+    'focus tab') _wt_agent_go "$key" ;;
+    'dispatch status') orbit dispatch status --json | node "$OPS_DIR/agent_rows.mjs" status "$id" ;;
+    'run status') orbit chain run status "$run" ;;
+    stop)
+      [[ -n $dir && $dir != "$ORBIT_MAIN" ]] || return 1
+      case $provider in
+        claude) command claude stop "$id" ;;
+        codex) _wt_end "$dir" "$key" ;;
+        mirror) [[ $pid == <-> && $pid -gt 1 ]] && _wt_signal INT "$pid" ;;
+      esac ;;
+    remove)
+      [[ -n $dir && $dir != "$ORBIT_MAIN" ]] || return 1
+      command claude rm "$id" || return $?
+      # Some CLI versions report a refusal on stdout with a successful exit.
+      local remaining
+      remaining=$(_bg_sessions --view) || return 1
+      if print -r -- "$remaining" | awk -F'\t' -v id="$id" '$2==id { found=1 } END {exit !found}'; then
+        print -u2 'Claude still lists the selected row.'; return 1
+      fi ;;
+  esac
+}
+
 # fzf's hidden base64 target is data, never shell source. Recheck work and holders after the provider choice.
 _wt_view_action() {
   local action=$1 token=$2 dir key facts engine launch session brief command
   [[ $token != _ && -n $token ]] || { print 'Cannot resume: select a worktree with uncommitted or unpushed work.'; return 0; }
-  IFS=$'\x1f' read -r dir key < <(node -e 'const t=JSON.parse(Buffer.from(process.argv[1],"base64url")); console.log([t.path||"",t.agent||""].join("\x1f"))' "$token")
+  IFS=$'\x1f' read -r dir key < <(node -e 'const t=JSON.parse(Buffer.from(process.argv[1],"base64url")); console.log([t.path||"",t.pair?"@pair":t.agent||""].join("\x1f"))' "$token")
+  if [[ $key == @pair ]]; then
+    local rc
+    _wt_pair_action "$action" "$token"; rc=$?
+    if [[ -t 0 ]]; then print -n 'Press a key for WORKTREES'; read -sk 1; print; fi
+    return $rc
+  fi
+  [[ $action == (stop|remove) ]] && { print 'Select an agent row offering this action.'; return 1; }
   if [[ $action == archive ]]; then
     node -e 'const t=JSON.parse(Buffer.from(process.argv[1],"base64url")); process.exit(t.archive && t.path ? 0 : 1)' "$token" ||
       { print 'Select a NEEDS A DECISION worktree to archive.'; return 1; }
@@ -2112,11 +2284,13 @@ _wt_view() {
   { _wt_view_rows $$ |
     ops_fzf --title 'worktrees: map and clean up' --mode view --size tip \
         --header='✓ eligible · ✗ keeps it · ! warns only (tabs and shells never block) · c cleans · a archives selected decision' \
-        --keys='enter agent tab,r resume,R fresh,a archive,c clean now,n dry run,ctrl-r reload,esc q back' --preview='printf "%b\n" {1}' -- \
+        --keys='enter open,x stop,d remove,r resume,R fresh,a archive,c clean now,n dry run,ctrl-r reload,esc q back' --preview='printf "%b\n" {1}' -- \
         --delimiter=$'\t' --with-nth=2 --no-sort \
         --bind="c:execute($src; _wt_view_key clean)+$reload" \
         --bind="n:execute($src; _wt_view_key dry)+$reload" \
         --bind="enter:execute($src; _wt_view_action goto {3})" \
+        --bind="x:execute($src; _wt_view_action stop {3})+$reload" \
+        --bind="d:execute($src; _wt_view_action remove {3})+$reload" \
         --bind="r:execute($src; _wt_view_action resume {3})+$reload" \
         --bind="R:execute($src; _wt_view_action fresh {3})+$reload" \
         --bind="a:execute($src; _wt_view_action archive {3})+$reload" \
@@ -2234,7 +2408,6 @@ _main_sync() {
 _engine_preview() {
   case $1 in
     orbit-auto) print "${OPS_ACCENT}Let Orbit decide${OPS_RESET}\nRuns this task headless: no new tab and no questions to answer.\nOrbit rechecks the recommendation at launch; the model can change.\nUses the same routing, permissions and budget checks as orbit dispatch --headless.\nInspect progress with orbit dispatch status and orbit router report." ;;
-    deepseek) node "$OPS_DIR/router_dispatch_choice.mjs" "$ORBIT_MAIN" "$2" --deepseek-preview ;;
     gemini) node "$OPS_DIR/router_dispatch_choice.mjs" "$ORBIT_MAIN" "$2" --gemini-preview ;;
     claude) print "${OPS_WARN}🟠 Claude, background${OPS_RESET}\nPulls $ORBIT_BASE, cuts the task worktree under .claude/worktrees and starts a named\nbackground session inside it. It shows in claude agents (⌘2)." ;;
     codex-tab) print "${OPS_SPINNER_COLOR}🟣 Codex, new tab${OPS_RESET}\nCuts the task worktree from fresh origin/$ORBIT_BASE and starts codex there in its own\ntab, whose title then shows Codex's live state." ;;
@@ -2252,6 +2425,41 @@ _task_backlog_read() {
   err=${err##*$'\n'}
   print -u2 -r -- "$failure${err:+: $err}"
   return $rc
+}
+
+# _task_claude_bg <action> <reserved worktree> <launch directory> <name> <brief> [flags...]
+# Fixed and routed dispatch both hold the worktree reservation while resolving its conversation.
+_task_claude_bg() {
+  local action=$1 dir=$2 launch=$3 name=$4 brief=$5 sessions line session='' ended=''
+  shift 5
+  if [[ $action == continue ]]; then
+    sessions=$(_bg_sessions) || { print -u2 -r -- "not dispatched: cannot verify background sessions for $dir"; return 1; }
+    local -a row
+    for line in "${(@f)sessions}"; do
+      row=("${(@ps:\t:)line}")
+      [[ $row[4] == "$dir" ]] || continue
+      case $row[3] in
+        done|completed|stopped|failed|cancelled|canceled|error)
+          ended=${row[2]:-unknown}
+          [[ -n $session ]] || session=$row[5] ;;
+        *) print -u2 -r -- "not dispatched: $dir has background row $row[2] ($row[3]). Use claude agents."; return 1 ;;
+      esac
+    done
+    if [[ -n $ended && -z $session ]]; then
+      print -u2 -r -- "not dispatched: background row $ended in $dir has no sessionId. Use claude agents."
+      return 1
+    fi
+  fi
+  if [[ -n $session ]]; then
+    launch=$dir
+    set -- --resume "$session" "$@"
+  else
+    set -- "$@" -n "$name"
+  fi
+  (local _agent_reserved_dir=$dir; cd "$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "$dir" --bg "$@" "$brief") || {
+    print -u2 -r -- "not dispatched: $id (claude --bg failed; ${dir/#$HOME/~} released, so you can retry at once)"
+    return 1
+  }
 }
 
 # _task_pick [engine]: pick a task in the BACKLOG view, then Claude (background), Codex (worktree here or a new tab)
@@ -2304,7 +2512,6 @@ _task_pick() {
     local recommendation
     recommendation=$(node "$OPS_DIR/router_dispatch_choice.mjs" "$ORBIT_MAIN" "$id")
     engine=$(printf '%s\t%s\n' orbit-auto "${OPS_ACCENT}Let Orbit decide (${recommendation:-recommendation unavailable})${OPS_RESET}" \
-      deepseek "${OPS_ACCENT}DeepSeek (via Codex), headless${OPS_RESET}" \
       gemini "${OPS_ACCENT}Gemini (via Antigravity), headless${OPS_RESET}" \
       claude "${OPS_WARN}🟠 Claude, background${OPS_RESET}" codex-tab "${OPS_SPINNER_COLOR}🟣 Codex, new tab${OPS_RESET}" mirror-tab "${OPS_ACCENT}🪞 Beam (Mirror), new tab${OPS_RESET}" |
       ops_fzf --title 'who works on it' --prompt agent --header="$id  $title" --keys='enter dispatch,esc cancel' \
@@ -2312,12 +2519,6 @@ _task_pick() {
           --delimiter=$'\t' --with-nth=2 --no-sort | cut -f1)
   fi
   [[ -n $engine ]] || { ops_result cancelled; return 0; }
-
-  if [[ $engine == deepseek ]]; then
-    _task_headless "$id" codex '' "$outside_program" '' pro-high || return 1
-    ops_result "dispatched $id with DeepSeek (via Codex), headless"
-    return 0
-  fi
 
   if [[ $engine == gemini ]]; then
     local gprofile
@@ -2372,7 +2573,7 @@ _task_pick() {
       # otherwise hold the reservation for LAUNCH_WINDOW_MS, and the retry be refused as "being launched into".
       _wt_take "$dir" || { _task_uncut "$dir" "$ebr" "$made"; return 1; }
       _wt_auto_trigger
-      (local _agent_reserved_dir=$dir; cd "$launch" && unset ORBIT_SESSION_ROLE && _agent_launch claude "$dir" --bg "${yolo[@]}" -n "$name" "$brief") || { _wt_untake "$dir"; print -u2 -r -- "not dispatched: $id (claude --bg failed; ${dir/#$HOME/~} released, so you can retry at once)"; return 1; }
+      _task_claude_bg "$act" "$dir" "$launch" "$name" "$brief" "${yolo[@]}" || { _wt_untake "$dir"; return 1; }
       print -P "${OPS_WARN}🟠 dispatched $name${OPS_RESET} in ${dir/#$HOME/~}: open it from claude agents (⌘2)"
       ops_result "dispatched $id to Claude"
       ;;
@@ -2481,7 +2682,7 @@ _task_route_dispatch() {
     _mirror_tab "$dir" "$id" "_mirror_run ${(q)dir}" || return 2
   elif [[ $provider == claude ]]; then
     # The dispatcher owns this reservation and its failure cleanup. Hand it to the wrapper only in this subshell.
-    (local _agent_reserved_dir=$dir; cd "$route_launch" && unset ORBIT_SESSION_ROLE && ORBIT_ROUTER_DECISION="$decision" _agent_launch claude "$dir" --bg -n "$route_name" "$brief"); rc=$?
+    ORBIT_ROUTER_DECISION="$decision" _task_claude_bg "$act" "$dir" "$route_launch" "$route_name" "$brief"; rc=$?
     (( rc == 0 )) || { _wt_untake "$dir"; return 2; }
   else
     command="ORBIT_ROUTER_DECISION=${(q)decision} codex ${(q)brief}"
@@ -2595,12 +2796,21 @@ _task_headless() {
   [[ $engine == (claude|codex|mirror|antigravity) ]] || { print -u2 'orbit dispatch: --provider must be claude, codex, mirror or antigravity'; return 2; }
   [[ $engine == antigravity && -z $profile ]] && { print -u2 'orbit dispatch: --provider antigravity needs --profile (e.g. neon-xhigh, neon-sub-xhigh, carbon-medium, hydrogen-low)'; return 2; }
   [[ -z $note || -r $note ]] || { print -u2 -r -- "orbit dispatch: cannot read the note $note"; return 2; }
+  # An interactive PM session (ORBIT_SESSION_ROLE=pm) dispatches as the launcher `pm` where the main checkout's config
+  # grants pm.allowDispatch (read there whatever checkout this is, so a worktree cannot grant it; any doubt is a no).
+  # The launch then goes through the shared admission, and the worker it starts never inherits the role or the launcher
+  # (dispatch_headless.mjs NOT_INHERITED). Any other agent session above this shell is refused, as before.
   if [[ -z ${ORBIT_ADMISSION_BY:-} ]]; then
-    local launcher
-    launcher=$(node "$OPS_DIR/agent_holds.mjs" --agent-ancestor) || return 1
-    if [[ -n $launcher ]]; then
-      print -u2 -r -- "$id not dispatched: an agent session cannot launch a headless dispatch: hand the operator the list (orbit backlog ready)"
-      return 1
+    if [[ ${ORBIT_SESSION_ROLE:-} == pm ]] && [[ $(node "$ORBIT_HOME/plugin/lib/config.mjs" get pm.allowDispatch "$ORBIT_MAIN" 2>/dev/null) == true ]]; then
+      local -x ORBIT_ADMISSION_BY=pm
+    else
+      local launcher
+      launcher=$(node "$OPS_DIR/agent_holds.mjs" --agent-ancestor) || return 1
+      if [[ -n $launcher ]]; then
+        print -u2 -r -- "$id not dispatched: an agent session cannot launch a headless dispatch: hand the operator the list (orbit backlog ready)"
+        [[ ${ORBIT_SESSION_ROLE:-} == pm ]] && print -u2 -r -- "a PM session may dispatch only where the main checkout's .orbit/config.json sets pm.allowDispatch: true"
+        return 1
+      fi
     fi
   fi
   if [[ $engine == mirror ]] && ! why_not=$(node "$OPS_DIR/mirror_dispatch.mjs" ready "${mirror_args[@]}" 2>&1); then
@@ -2681,14 +2891,15 @@ _task_headless_brief() {
   print -r -- "$brief"
 }
 
-# _agent_tab <claude|codex> <dir> <title> <command>: open a Ghostty tab in dir that runs <command>
+# _agent_tab <claude|codex> <dir> <title> <command> [term file]: open a Ghostty tab in dir that runs <command>
 # at its first prompt (through the claude/codex wrapper, so the worktree guard, tint and title
-# apply), and switch to it. The new tab's terminal id goes to the file named in its AGENT_TERM_FILE.
+# apply), and switch to it. The new tab's terminal id goes to the term file (a fresh temporary one by default),
+# also named in its AGENT_TERM_FILE: a Seedling split child names a host file, so recovery sees a created tab.
 _agent_tab() {
   if ! _in_ghostty; then print -u2 "not in Ghostty: run this yourself in $2: $4"; return 1; fi
   # Tabs inherit the caller's environment. Clear its role; a scoping command declares its own.
   local cmd="unset ORBIT_SESSION_ROLE; $4"
-  local tf="${TMPDIR:-/tmp}/ops-term.$$.${EPOCHREALTIME/./}"
+  local tf=${5:-"${TMPDIR:-/tmp}/ops-term.$$.${EPOCHREALTIME/./}"}
   osascript -e 'on run argv' -e 'tell application "Ghostty"
     set t to new tab in front window with configuration {initial working directory:(item 2 of argv), environment variables:{"AGENT_ROLE=" & (item 1 of argv), "AGENT_RUN=" & (item 4 of argv), "AGENT_TERM_FILE=" & (item 5 of argv)}}
     perform action ("set_tab_title:" & (item 3 of argv)) on focused terminal of t
