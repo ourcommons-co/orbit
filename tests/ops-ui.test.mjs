@@ -3494,12 +3494,14 @@ test('YOLO is an unnumbered toggle row after the others, always shown: on in rev
   };
   const none = rows(null).lines;
   assert.ok(!none.some((l) => l.startsWith('__yolo__')), 'no yolo.row yet: no row');
-  const on = rows('on since 2026-10-06T00:00:00.000Z (migrations up to none)');
+  const on = rows(JSON.stringify({ state: 'on', limits: 'unrestricted', migrations: { policy: 'none' } }));
   assert.deepEqual(on.lines.filter((l) => !l.startsWith('__yolo__')), none, 'every other row keeps its place and key');
-  assert.equal(on.lines.at(-1), '__yolo__\t  🔥  YOLO · on · migrations up to none', 'last in CONFIG, no action key');
+  assert.equal(on.lines.at(-1), '__yolo__\t  🔥  YOLO · on · unrestricted · migration policy: none', 'last in CONFIG, no action key');
+  assert.equal(rows(JSON.stringify({ state: 'on', limits: 'unrestricted', migrations: { policy: 'none' }, human: 'changed human wording' })).lines.at(-1), on.lines.at(-1));
+  assert.match(rows('{broken').lines.at(-1), /YOLO · not allowed here$/);
   assert.match(on.raw, /\x1b\[1;7;38;2;255;158;100m🔥  YOLO · on/, 'reverse amber while on');
-  assert.match(rows('off (allowed here; migrations up to additive)').lines.at(-1), /^__yolo__\t +🔥  YOLO · off: agents ask before they land$/);
-  assert.match(rows('not allowed (no yolo block in .orbit/config.json)').lines.at(-1), /^__yolo__\t +🔥  YOLO · not allowed here$/, 'shown, not hidden');
+  assert.match(rows(JSON.stringify({ state: 'off', limits: 'unrestricted', migrations: { policy: 'additive' } })).lines.at(-1), /^__yolo__\t +🔥  YOLO · off: agents ask before they land$/);
+  assert.match(rows(JSON.stringify({ state: 'not-allowed' })).lines.at(-1), /^__yolo__\t +🔥  YOLO · not allowed here$/, 'shown, not hidden');
   assert.match(menuBody('_ops_menu_step'), /__yolo__\) _ops_run YOLO _ops_yolo ;;/);
   assert.match(menuBody('_ops_cache_start'), /_ops_yolo_put "\$_OPS_CACHE"/, 'one status read for the row and the badge');
 });
@@ -3508,19 +3510,34 @@ test('YOLO toggles: off at once, on only after a typed y, and says how to allow 
   const fx = zshFixture(t);
   const status = () => fx.run('node "$ORBIT_HOME/lib/yolo.mjs" status "$ORBIT_MAIN"').stdout.trim();
   const put = () => { const r = fx.run('c=$(mktemp -d); : > $c/unavailable; _ops_yolo_put $c; print -r -- "$(<$c/yolo.row)|$(<$c/unavailable)"'); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
-  assert.equal(put(), 'not allowed (no yolo block in .orbit/config.json)|', 'never unavailable: the row always shows');
+  assert.equal(JSON.parse(put().slice(0, -1)).state, 'not-allowed', 'never unavailable: the row always shows');
   const refused = fx.run('_ops_yolo </dev/null');
   assert.notEqual(refused.status, 0, 'not allowed: nothing switches');
   assert.match(refused.stdout, /add "yolo": \{ "migrations": "none" \}/, 'and it says how to allow it');
   adoptFixture(fx.main, { extra: { paths: { worktrees: join(fx.base, 'wt') }, yolo: { migrations: 'none' } } });
-  assert.match(put(), /^off \(allowed here; migrations up to none\)\|$/);
+  assert.equal(JSON.parse(put().slice(0, -1)).state, 'off');
   // no typed y (no terminal): it stays off
   let r = fx.run('_ops_yolo </dev/null');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Switch yolo on\? \[y\/N\]/);
   assert.match(status(), /^off /);
   assert.equal(fx.run('"$ORBIT_HOME/bin/orbit" yolo on "$ORBIT_MAIN"').status, 0);
-  assert.match(put(), /^on since \S+ \(migrations up to none\)\|$/);
+  assert.equal(JSON.parse(put().slice(0, -1)).state, 'on');
+  const changedHuman = fx.run(`
+    node() {
+      if [[ $1 == */lib/yolo.mjs && $2 == status && $3 != --json ]]; then
+        print 'an entirely different human status'; return 0
+      fi
+      command node "$@"
+    }
+    c=$(mktemp -d)
+    _ops_yolo_put "$c"
+    _ops_preview __yolo__ "$c"
+  `);
+  assert.equal(changedHuman.status, 0, changedHuman.stderr);
+  assert.match(plain(changedHuman.stdout), /on since .* · unrestricted · migration policy: none \(not enforced\)/);
+  assert.match(changedHuman.stdout, /Enter switches it off/);
+
   r = fx.run('_ops_yolo </dev/null');
   assert.equal(r.status, 0, r.stderr);
   assert.match(status(), /^off /, 'enter on an on row switches it off without asking');

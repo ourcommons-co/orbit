@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
+import { yoloWorld } from './helpers/yolo.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -446,4 +448,18 @@ test('GitHub issues skip offline and local-only reads, and report failed or malf
     ? { status: 0, stdout: JSON.stringify([issue]) } : { status: 1, stderr: 'PR query failed' } });
   assert.deepEqual(partial.issues, [issue]);
   assert.match(partial.needsYou.find(n => n.kind === 'github-issues').text, /PR issue links unavailable; verify before minting/);
+});
+
+
+test('EN-MX8E8MBFNQLP: pm status shows the migration policy the runtime uses', (t) => {
+  const w = yoloWorld(t);
+  for (const [yolo, policy] of [[{}, 'additive'], [{ migrations: 'destructive-staging' }, 'destructive-staging'], [null, 'none']]) {
+    adoptFixture(w.main, { backlog: false, chain: false, adapter: false, extra: yolo ? { yolo } : {} });
+    const r = spawnExited(process.execPath, [join(import.meta.dirname, '../ops/pm.mjs'), 'orbit-info', '--json'], {
+      cwd: w.main, env: withoutOrbitEnv(hermeticEnv(w.env)), encoding: 'utf8', timeout: 30000,
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const info = JSON.parse(r.stdout);
+    assert.equal(info.controls.yoloMigrations, policy);
+  }
 });

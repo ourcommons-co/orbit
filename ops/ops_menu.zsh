@@ -127,16 +127,22 @@ _ops_preview() {
         node "$OPS_DIR/markdown_view.mjs" --excerpt Verdict --width 40 ${notes[1,6]}
       fi ;;
     __yolo__)
-      local s
-      if [[ -n $2 && -r $2/yolo.row ]]; then s=$(<"$2/yolo.row")
-      else s=$(node "$ORBIT_HOME/lib/yolo.mjs" status "$main" 2>/dev/null); fi
+      local s state
+      if [[ -n $2 && -r $2/yolo.line && -r $2/yolo.fields ]]; then
+        s=$(<"$2/yolo.line")
+        read -r state _ < "$2/yolo.fields"
+      else
+        s=$(node "$ORBIT_HOME/lib/yolo.mjs" status --json "$main" 2>/dev/null)
+        s=$(print -r -- "$s" | _ops_yolo_read)
+        state=${s%%$'\n'*}; s=${s#*$'\n'}
+      fi
       print "Yolo for this repository on this machine: ${OPS_BOLD}${s:-unknown}${OPS_RESET}"
       print "\nWhile it is on, agents Orbit starts here work without permission prompts or approval"
       print "questions, and may push, open pull requests and merge under the yolo rules (orbit yolo rules)."
       print "Hooks, git guards and the repository's rules still hold."
-      case $s in
-        on\ *) print "\nEnter switches it off." ;;
-        off\ *) print "\nEnter switches it on, after a y to confirm." ;;
+      case $state in
+        on) print "\nEnter switches it off." ;;
+        off) print "\nEnter switches it on, after a y to confirm." ;;
         *) print "\nThe repository must allow it first: add \"yolo\": { \"migrations\": \"none\" } (or additive,"
            print "destructive-staging) to .orbit/config.json through a pull request (docs/CONFIG.md)." ;;
       esac
@@ -314,7 +320,7 @@ _ops_menu_state() {
   {
     print -r -- "$w $OPS_LIST_LINES $behind $ahead $stranded $maintain_auto"
     print -rl -- "$backlog" "$mq" "$tokens"
-    for f in for_you.rows pane.size load.row keep-awake.row unblock.row drain.row lanes.row worktrees.row einstein.row yolo.row update.row unavailable; do
+    for f in for_you.rows pane.size load.row keep-awake.row unblock.row drain.row lanes.row worktrees.row einstein.row yolo.row yolo.fields yolo.line update.row unavailable; do
       print -r -- "$f"; [[ -r $c/$f ]] && print -r -- "$(<"$c/$f")"
     done
     [[ -e $c/show-unavailable ]] && print show-unavailable
@@ -696,19 +702,50 @@ _ops_rollback() {
   "$ORBIT_HOME/bin/orbit" update --to "$previous"
 }
 
-# _ops_yolo_put <cache>: YOLO's row state (orbit yolo status, one line). The row always shows, "not allowed here"
+# Parse JSON for both the pane and toggle, sharing the command's human renderer.
+_ops_yolo_read() {
+  node --input-type=module -e '
+    import { readFileSync } from "node:fs";
+    import { pathToFileURL } from "node:url";
+    const { renderStatus } = await import(pathToFileURL(process.argv[2]));
+    try {
+      const s = JSON.parse(readFileSync(0, "utf8"));
+      const line = renderStatus(s);
+      console.log(s.state); console.log(line);
+    } catch { console.log("not-allowed"); console.log("status unavailable"); }
+  ' ops-yolo "$ORBIT_HOME/lib/yolo.mjs"
+}
+
+# _ops_yolo_put <cache>: YOLO's structured status (orbit yolo status --json). The row always shows, "not allowed here"
 # where the repository does not allow yolo.
 _ops_yolo_put() {
-  node "$ORBIT_HOME/lib/yolo.mjs" status "$ORBIT_MAIN" > "$1/yolo.row" 2>/dev/null || print off > "$1/yolo.row"
+  # Collect the structured status once and render its cache files in the same process.
+  node --input-type=module -e '
+    import { writeFileSync } from "node:fs";
+    import { join } from "node:path";
+    import { pathToFileURL } from "node:url";
+    const { statusData, renderStatus } = await import(pathToFileURL(process.argv[2]));
+    const s = statusData(process.argv[3]), cache = process.argv[4];
+    writeFileSync(join(cache, "yolo.row"), JSON.stringify(s) + "\n");
+    writeFileSync(join(cache, "yolo.fields"), [s.state, s.limits, s.migrations.policy].join(" ") + "\n");
+    writeFileSync(join(cache, "yolo.line"), renderStatus(s) + "\n");
+  ' ops-yolo "$ORBIT_HOME/lib/yolo.mjs" "$ORBIT_MAIN" "$1" 2>/dev/null || {
+    print '{"state":"not-allowed","since":null,"reason":"status unavailable","limits":"unrestricted","migrations":{"policy":null,"enforced":false}}' > "$1/yolo.row"
+    print not-allowed > "$1/yolo.fields"
+    print 'status unavailable' > "$1/yolo.line"
+  }
   return 0
 }
 
 # _ops_yolo: YOLO. Switch yolo off at once; switch it on only on a typed y, after its rules are shown.
 _ops_yolo() {
-  local s; s=$(node "$ORBIT_HOME/lib/yolo.mjs" status "$ORBIT_MAIN") || return 1
-  case $s in
-    on\ *) "$ORBIT_HOME/bin/orbit" yolo off "$ORBIT_MAIN" && ops_result 'yolo off' ;;
-    off\ *)
+  local s state
+  s=$(node "$ORBIT_HOME/lib/yolo.mjs" status --json "$ORBIT_MAIN") || return 1
+  s=$(print -r -- "$s" | _ops_yolo_read)
+  state=${s%%$'\n'*}; s=${s#*$'\n'}
+  case $state in
+    on) "$ORBIT_HOME/bin/orbit" yolo off "$ORBIT_MAIN" && ops_result 'yolo off' ;;
+    off)
       print "Yolo for ${ORBIT_MAIN/#$HOME/~}: $s."
       print "Agents Orbit starts here then work without permission prompts or approval questions, and may"
       print "push, open pull requests and merge under the yolo rules. Hooks, git guards and the repository's"

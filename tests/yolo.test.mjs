@@ -8,6 +8,7 @@ import { autonomy, switchFile, yoloRules } from "../plugin/lib/autonomy.mjs";
 import { HOWTO } from "../plugin/lib/yolo-asks.mjs";
 import { readLog } from "../plugin/lib/yolo-log.mjs";
 import { CLAUSE, status, switchOff, switchOn } from "../lib/yolo.mjs";
+import { adoptFixture, withoutOrbitEnv } from "./helpers/ops-fixture.mjs";
 import { hermeticEnv } from "./helpers/hermetic-env.mjs";
 import { spawnExited } from './helpers/child-status.mjs';
 
@@ -41,9 +42,9 @@ test("orbit yolo on refuses: no allowance, the installed copy, not adopted, outs
 
 test("orbit yolo off and status", (t) => {
   const w = yoloWorld(t);
-  assert.equal(status(w.main, opts(w)), "off (allowed here; migrations up to destructive-staging)");
+  assert.equal(status(w.main, opts(w)), "off (allowed here) · migration policy: destructive-staging (not enforced)");
   switchOn(w.main, opts(w));
-  assert.equal(status(w.main, opts(w)), "on since 2026-10-06T09:00:00.000Z (migrations up to destructive-staging)");
+  assert.equal(status(w.main, opts(w)), "on since 2026-10-06T09:00:00.000Z · unrestricted · migration policy: destructive-staging (not enforced)");
   assert.equal(switchOff(w.main, opts(w)).ok, true);
   assert.equal(autonomy(w.main, { env: w.env, home: w.home }).yolo, false);
   assert.deepEqual(readLog(nameOf(w), { env: w.env, home: w.home }).map((e) => e.event), ["on", "off"]);
@@ -156,4 +157,38 @@ test("R2: a malformed known key still refuses orbit yolo on and status, naming i
   assert.equal(on.ok, false);
   assert.match(on.message, /is invalid:[\s\S]*router\.mode/);
   assert.match(status(w.main, o), /^not allowed \([\s\S]*router\.mode/);
+});
+
+
+test("EN-MX8E8MBFNQLP: orbit yolo status --json reports state, limits and migration policy", (t) => {
+  const w = yoloWorld(t);
+  const run = (dir = w.main, args = ["--json", dir]) => {
+    const r = spawnExited("bash", [ORBIT, "yolo", "status", ...args], {
+      cwd: dir, encoding: "utf8", env: withoutOrbitEnv(hermeticEnv(w.env)),
+    });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const expected = (state, policy, since = null, reason = null) => ({
+    state, since, reason, limits: "unrestricted", migrations: { policy, enforced: false },
+  });
+  for (const policy of ["none", "additive", "destructive-staging"]) {
+    adoptFixture(w.main, { extra: { yolo: { migrations: policy } } });
+    assert.deepEqual(run(), expected("off", policy));
+    w.on();
+    assert.deepEqual(run(), expected("on", policy, "2026-10-06T00:00:00.000Z"));
+    switchOff(w.main, opts(w));
+  }
+  adoptFixture(w.main, { extra: { yolo: {} } });
+  assert.deepEqual(run(w.main, ["--json"]), expected("off", "additive"), "default cwd and policy");
+  assert.deepEqual(run(w.main, [w.main, "--json"]), expected("off", "additive"), "flag after dir");
+  adoptFixture(w.main);
+  assert.deepEqual(run(), expected("not-allowed", null, null, "no yolo block in .orbit/config.json"));
+  const outside = run(w.home);
+  assert.deepEqual(outside, expected("not-allowed", null, null, outside.reason));
+  assert.match(outside.reason, /not inside a git repository/);
+  writeFileSync(join(w.main, ".orbit", "config.json"), "{broken");
+  const unreadable = run();
+  assert.deepEqual(unreadable, expected("not-allowed", null, null, unreadable.reason));
+  assert.match(unreadable.reason, /config.json/);
 });

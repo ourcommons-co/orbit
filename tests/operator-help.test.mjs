@@ -171,3 +171,11 @@ test('Mirror help publishes the Reflection default and explicit OpenRouter dispa
   }
   assert.match(operatorHelp('dispatch'), /bypasses automatic routing/);
 });
+
+
+test('yolo help documents the structured status contract', () => {
+  const text = operatorHelp('yolo');
+  assert.match(text, /orbit yolo status --json \[dir\]/);
+  assert.match(text, /state .*since, reason, limits \(unrestricted\)/);
+  assert.match(text, /migrations: \{ policy, enforced \}/);
+});

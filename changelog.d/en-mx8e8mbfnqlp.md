@@ -1,0 +1,1 @@
+- After the next `orbit update`, `orbit yolo status` and the Ops YOLO row and badge say `unrestricted · migration policy: <policy>` instead of `migrations up to <ceiling>`; the status line explicitly says the policy is not enforced. Scripts that parsed the old line should use `orbit yolo status --json`, the stable structured form.

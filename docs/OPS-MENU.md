@@ -90,7 +90,7 @@ launching it; validation does not require installing a development checkout.
 | Inspect backlog holds | UNBLOCK | Read the ranked queue, preview a dry run, or start /unblock. |
 | Inspect machine load | LOAD | Read memory, CPU, GPU and process headroom; Enter opens the live machine view. |
 | Recover an unlanded task | NOT LANDED / `wt stranded` | `r` resumes selected work; BACKLOG's stranded rows use `ctrl-o`. No push or merge is authorized by resuming. |
-| Switch yolo mode | YOLO / `orbit yolo on\|off` | The row reads `🔥 YOLO · on` or `· off`. Enter switches it off at once, or on after a typed `y`. Reads `· not allowed here` until the repository allows yolo (`yolo` in `.orbit/config.json`). |
+| Switch yolo mode | YOLO / `orbit yolo on\|off` | The row reads `🔥  YOLO · on · unrestricted · migration policy: <policy>` or `· off`. Enter switches it off at once, or on after a typed `y`. Reads `· not allowed here` until the repository allows yolo (`yolo` in `.orbit/config.json`). |
 | Use the shell / inspect past actions | TERMINAL or Esc / `a` | Exit the menu, or open activity by project and inspect the full retained output of an action. Type `ops` to return. |
 
 The Codex task picker (`wt`) and Ops BACKLOG both supply the complete dispatch brief, including the task's
@@ -453,8 +453,8 @@ while the menu sits there starts the flash, and pulling stops it: up to date, th
 a flash, since it cannot fast-forward. PULL itself checks for local changes and a stale git lock,
 fetches, and fast-forwards only.
 
-**The YOLO row.** The yolo toggle for this repository on this machine, from `orbit yolo status` when the menu
-opens: `🔥  YOLO · on · migrations up to <ceiling>` in reverse amber (in CONFIG), or
+**The YOLO row.** The yolo toggle for this repository on this machine, from `orbit yolo status --json` when the menu
+opens: `🔥  YOLO · on · unrestricted · migration policy: <policy>` in reverse amber (in CONFIG), or
 `🔥  YOLO · off: agents ask before they land`. Enter on `on` runs `orbit yolo off`; on `off` it shows what yolo
 allows and switches it on only after a typed `y` (`orbit yolo on`). Where the repository does not allow yolo (no
 `yolo` block in `.orbit/config.json`, docs/CONFIG.md) the row still shows, as `🔥  YOLO · not allowed here`, and its
@@ -1082,7 +1082,7 @@ checks; `tests/ops-backlog.test.mjs` retains the existing lens and count coverag
 HOME is the project's home base, laid out from the top of the pane without requiring an attention row:
 
 ```
-⌂ HOME · <project>                     🔥 YOLO on · migrations up to <ceiling> · ● live · 15:06
+⌂ HOME · <project>                     🔥 YOLO on · unrestricted · migration policy: <policy> · ● live · 15:06
 ────────────────────────────────────────────────────────────────────────────────────────────
 NEEDS YOU                                                                                  4
  ▶ ✋ Codex · NF-2 waiting on you                                                 ↓ FOR YOU
@@ -1172,7 +1172,7 @@ startup publisher renders HOME before the menu opens, with every pending fact ma
 as reading. Focusing HOME only reads
 the published cache, without starting Node. Its pane generation refreshes changed overview facts even when
 the menu rows stay identical, without moving focus. No collector or new polling service is started by HOME:
-it reads the files the menu already keeps (`yolo.row`, `stranded.count`, `unblock.row`, `unavailable` and those
+it reads the files the menu already keeps (`yolo.row` (JSON), `stranded.count`, `unblock.row`, `unavailable` and those
 in the table below).
 An attention row shows its own detail above the compact project overview. Waiting
 agents show `✋ waiting on you · <role tab>`, the task head and status, worktree,
