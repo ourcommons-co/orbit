@@ -2,7 +2,7 @@
 id: CH-MX92AU61XXOI
 title: Serialize Wave 8 Antigravity and practical-router tasks for zero-overlap overnight drain
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -13,6 +13,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: backlog/t-mx8fd4xgyyb6.md and backlog/t-mx8dnu86cvzr.md list the Wave 8 agy 1.5.24 BF task ID in depends_on, backlog/t-mx8k1ktf4jzd.md replaces changelog.d/*.md with changelog.d/t-mx8k1ktf4jzd.md, and node ops/backlog_cli.mjs lint passes.
     check:
@@ -56,6 +57,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: small
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a24168-868f-7522-9aac-3ce9f084adee, usage: { input: 58311, cache_read: 11008, output: 256 }, context_pct: 8.7 }
 ---
 
 Pre-drain backlog-only hardening chore for Wave 8:
