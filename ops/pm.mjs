@@ -24,6 +24,7 @@ import { collectPmHealth, renderPmHealth } from '../lib/pm-health.mjs';
 import { collectOrbitInfo, renderOrbitInfo } from '../lib/pm-info.mjs';
 import { pruneDecisions, readDecisions, recordDecision, writeLastSession } from '../lib/pm-notebook.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
+import { HOLD_RELEASE } from '../lib/antigravity-adapter.mjs';
 import { deliveryMap, deliveryMapText } from './delivery_map.mjs';
 import { pruneMintReceipts, main as mintMain } from './pm_mint.mjs';
 import { renderPmBrief } from './pm_brief.mjs';
@@ -108,6 +109,9 @@ export function buildPmLaunch({
       brief,
     ];
   } else {
+    // Hold the release AGY_CHECKED was checked on, as headless workers do (HOLD_RELEASE); an explicit caller value,
+    // such as AGY_CLI_DISABLE_AUTO_UPDATE=false, is the operator's choice and is kept.
+    launchEnv.AGY_CLI_DISABLE_AUTO_UPDATE = env.AGY_CLI_DISABLE_AUTO_UPDATE || HOLD_RELEASE.AGY_CLI_DISABLE_AUTO_UPDATE;
     command = 'agy';
     args = [
       ...(model ? ['--model', model] : []),

@@ -120,7 +120,7 @@ test('antigravityPluginStep registers Orbit plugin idempotently when ~/.gemini o
   const bin = join(base, 'bin');
   mkdirSync(home, { recursive: true });
   mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, 'agy'), '#!/bin/sh\necho "1.5.23"\n');
+  writeFileSync(join(bin, 'agy'), '#!/bin/sh\necho "1.5.24"\n');
   chmodSync(join(bin, 'agy'), 0o755);
   const env = hermeticEnv({ HOME: home, PATH: `${bin}:/usr/bin:/bin` });
   const file = join(home, '.gemini/config/plugins.json');

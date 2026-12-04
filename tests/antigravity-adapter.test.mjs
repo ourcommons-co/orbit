@@ -24,6 +24,9 @@
 // command refused. auto-mode: no --dangerously-skip-permissions in the account's default auto mode, the command
 // approved by agy's own reviewer. codex-hook and codex-rule: unattended in a scratch project whose .codex PreToolUse
 // hook (exit 2) and forbidden prefix_rule Orbit's Antigravity plugin enforced; neither command ran.
+// agy-1-5-24-*.ndjson repeat those five on 2026-12-05 on agy 1.5.24, the release an interactive agy without
+// AGY_CLI_DISABLE_AUTO_UPDATE updated itself to (BF-MX92AU0LNC8I), the same way and trimmed the same way, with
+// neon-xhigh: gemini-4-neon-xhigh at --effort xhigh, unattended, the success brief.
 // workspace-*.ndjson are live turns on agy 1.5.17 and the same model (T-MWWVV68MWYOZ), except workspace-terminal-tmp
 // and workspace-terminal-outside (+ .stderr), the terminal check repeated on 1.5.18 (T-MWXIG6T3TR3C): a write into the
 // run's TMPDIR outside the worktree, and one into a directory outside both. docs/PROVIDERS.md records the flags and
@@ -35,7 +38,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
+import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
+import { hermeticGit } from './helpers/hermetic-git.mjs';
+import { spawnExited } from './helpers/child-status.mjs';
 import { ownedProcesses } from './helpers/owned-processes.mjs';
 import { exited } from './helpers/probe.mjs';
 import {
@@ -45,6 +50,8 @@ import { googleSettings, prepareGoogleHome } from '../lib/router/provider-home.m
 import { main as routerCommand } from '../ops/router.mjs';
 import { antigravityCost, antigravityRunUsage } from '../chain/antigravity.mjs';
 
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const hasZsh = () => spawnExited('zsh', ['-fc', 'true']).status === 0;
 const STREAMS = fileURLToPath(new URL('./fixtures/antigravity/', import.meta.url));
 const stream = name => readFileSync(join(STREAMS, `${name}.ndjson`), 'utf8');
 const CONVERSATION = 'c13f1ece-6947-486b-ba5d-60607d34b230';
@@ -118,11 +125,11 @@ test('preflight passes a prepared worker home, the pinned agy and a key, and rea
   const f = fixture(t);
   assert.deepEqual(preflight(f.selection()), []);
   assert.equal(f.calls().length, 0, 'a version probe is not a launch');
-  assert.equal(AGY_CHECKED.version, '1.5.23');
+  assert.equal(AGY_CHECKED.version, '1.5.24');
   assert.ok(Object.values(AGY_CHECKED.facts).every(v => v === 'observed'), JSON.stringify(AGY_CHECKED.facts));
   assert.equal(AGY_CHECKED.command, 'agy');
-  assert.equal(parseVersion('1.5.23\n'), '1.5.23', 'agy --version prints the bare number');
-  assert.equal(parseVersion('Antigravity CLI v1.5.23 (stable, darwin-arm64)\n'), '1.5.23', 'a packaging label around the number is not another build');
+  assert.equal(parseVersion('1.5.24\n'), '1.5.24', 'agy --version prints the bare number');
+  assert.equal(parseVersion('Antigravity CLI v1.5.24 (stable, darwin-arm64)\n'), '1.5.24', 'a packaging label around the number is not another build');
   assert.equal(parseVersion('command not found'), null);
 });
 
@@ -130,13 +137,13 @@ test('preflight refuses, naming the fix, when agy is missing or is not the check
   const f = fixture(t);
   const missing = preflight(f.selection({ env: { ...f.env, PATH: join(f.base, 'empty') } }));
   assert.deepEqual(codes(missing), ['executable']);
-  assert.match(missing[0].message, /agy is not on the launch PATH.*install Antigravity CLI 1\.5\.23/);
+  assert.match(missing[0].message, /agy is not on the launch PATH.*install Antigravity CLI 1\.5\.24/);
   const notExecutable = preflight(f.selection({ executable: join(f.base, 'calls.log') }));
   assert.deepEqual(codes(notExecutable), ['executable']);
-  for (const version of ['1.4.0', '1.5.16', '1.5.17', '1.5.19', '1.5.20', '1.5.22', 'no version here']) {
+  for (const version of ['1.4.0', '1.5.16', '1.5.17', '1.5.19', '1.5.20', '1.5.22', '1.5.23', 'no version here']) {
     const wrong = preflight(f.selection({ env: { ...f.env, STUB_VERSION: version } }));
     assert.deepEqual(codes(wrong), ['version'], version);
-    assert.match(wrong[0].message, /checked against agy 1\.5\.23.*install that release/, version);
+    assert.match(wrong[0].message, /checked against agy 1\.5\.24.*install that release/, version);
   }
   assert.equal(f.calls().length, 0);
 });
@@ -219,7 +226,7 @@ test('the launch plan is agy -p in stream-json mode with the model, its effort a
   assert.equal(plan.env.AGY_CLI_DISABLE_AUTO_UPDATE, 'true', 'the checked release is kept');
   assert.equal(plan.env.PATH, f.env.PATH);
   // The record a consumer keeps names what was launched and never the key.
-  assert.deepEqual(plan.record, { harness: 'antigravity', version: '1.5.23', provider: 'google', model: MODEL, effort: 'low', permission_mode: 'unattended', worktree: f.worktree, worker_home: f.workerHome });
+  assert.deepEqual(plan.record, { harness: 'antigravity', version: '1.5.24', provider: 'google', model: MODEL, effort: 'low', permission_mode: 'unattended', worktree: f.worktree, worker_home: f.workerHome });
   assert.doesNotMatch(JSON.stringify({ args: plan.args, record: plan.record }), /fixture-key-not-real/);
   // The effort defaults to the one the slug carries, and a time bound is passed through.
   assert.deepEqual(launchPlan(f.selection({ effort: null, printTimeout: '45m' })).args.slice(6), ['--effort', 'low', '--dangerously-skip-permissions', '--print-timeout', '45m']);
@@ -594,6 +601,44 @@ test('the agy 1.5.23 requalification captures read as the adapter expects', () =
   }
 });
 
+test('the agy 1.5.24 requalification captures read as the adapter expects', () => {
+  const ok = readOutcome({ stdout: stream('agy-1-5-24-success'), stderr: '', code: 0 });
+  assert.equal(ok.state, 'answered');
+  assert.equal(ok.permission_mode, 'always-proceed');
+  assert.equal(ok.model, MODEL);
+  assert.equal(ok.answer, 'DONE');
+  assert.deepEqual(ok.usage, { input: 12206, cache_creation: 0, cache_read: 7908, output: 155 });
+  for (const name of ['agy-1-5-24-success', 'agy-1-5-24-neon-xhigh']) {
+    const { usage } = JSON.parse(stream(name).trim().split('\n').at(-1)).result;
+    assert.equal(usage.total_tokens, usage.input_tokens + usage.output_tokens, `${name}: total is input + output; cache reads apart`);
+    assert.ok(usage.thinking_tokens < usage.output_tokens, `${name}: thinking sits inside output`);
+  }
+  const xhigh = readOutcome({ stdout: stream('agy-1-5-24-neon-xhigh'), stderr: '', code: 0 });
+  assert.equal(xhigh.state, 'answered');
+  assert.equal(xhigh.model, 'gemini-4-neon-xhigh');
+  assert.equal(xhigh.answer, 'DONE');
+  // --mode accept-edits without --dangerously-skip-permissions: the command is refused, SUCCESS on exit 0 with an
+  // empty response, the notice on stderr, and the unattended launch fails the turn.
+  const denied = readOutcome({ stdout: stream('agy-1-5-24-soft-denied'), stderr: notice('agy-1-5-24-soft-denied'), code: 0 });
+  assert.equal(denied.state, 'failed');
+  assert.equal(denied.status, 'SUCCESS');
+  assert.equal(denied.answer, null);
+  assert.deepEqual(JSON.parse(stream('agy-1-5-24-soft-denied').trim().split('\n').at(-1)).result.denied_actions, [{ action: 'command', display_name: 'Bash' }]);
+  assert.match(notice('agy-1-5-24-soft-denied'), /required the "command" permission that headless mode cannot prompt for, so it was auto-denied/);
+  // The subscription account's auto mode still reports request-review, and is still refused unattended.
+  const auto = readOutcome({ stdout: stream('agy-1-5-24-auto-mode'), stderr: '', code: 0 });
+  assert.equal(auto.status, 'SUCCESS');
+  assert.equal(auto.permission_mode, 'request-review');
+  assert.equal(auto.failure.kind, 'permission_mode');
+  for (const [name, reason] of [['agy-1-5-24-codex-hook', /hook denied forbidden-hook-cmd/], ['agy-1-5-24-codex-rule', /no force push/]]) {
+    const out = readOutcome({ stdout: stream(name), stderr: '', code: 0 });
+    assert.equal(out.state, 'failed', name);
+    assert.equal(out.failure.kind, 'hook_denied', name);
+    assert.match(out.failure.message, reason, name);
+    assert.equal(out.answer, null, name);
+  }
+});
+
 test('a 402 depleted-credits stream carries paid_bound failure code while an invalid-key error does not', () => {
   const depleted = readOutcome({ stdout: stream('error-status'), stderr: '', code: 1 });
   assert.equal(depleted.state, 'failed');
@@ -602,4 +647,33 @@ test('a 402 depleted-credits stream carries paid_bound failure code while an inv
   const badKey = readOutcome({ stdout: stream('error-status').replace(/Error 402[^"]*/i, 'Error 401: invalid API key'), stderr: '', code: 1 });
   assert.equal(badKey.state, 'failed');
   assert.equal(badKey.failure.code, undefined);
+});
+
+// BF-MX92AU0LNC8I: the interactive `agy` wrapper (_agent_launch antigravity in ops/agents.zsh) started agy without
+// AGY_CLI_DISABLE_AUTO_UPDATE, so agy updated itself from 1.5.23 to 1.5.24 underneath AGY_CHECKED. The real wrapper
+// runs here against the fixture agy in an adopted scratch repository: a non-passthrough launch holds the release unless
+// the caller set the variable, and a passthrough command (`agy --version`, `agy update`) gets nothing added.
+test('R2: the interactive agy wrapper holds the checked release unless the caller sets AGY_CLI_DISABLE_AUTO_UPDATE', { skip: !hasZsh() }, t => {
+  const f = fixture(t);
+  const repo = join(f.base, 'adopted');
+  mkdirSync(repo);
+  const env = { ...f.env, PATH: `${f.bin}:${process.env.PATH}`, TMPDIR: f.base, ORBIT_HOME: ROOT, ORBIT_INTERACTIVE_NO_YOLO: '1' }; // path-allow: real node, git and zsh behind the fixture agy
+  delete env.AGY_CLI_DISABLE_AUTO_UPDATE;
+  assert.equal(spawnExited('git', ['init', '-q', '-b', 'fixture', repo], { env, encoding: 'utf8' }).status, 0); hermeticGit(repo, { env });
+  writeFileSync(join(repo, '.orbit/config.json'), JSON.stringify(adoptFixture(repo, { backlog: false, adapter: false })));
+  const agy = (args, extra = {}) => {
+    writeFileSync(f.log, '');
+    const r = spawnExited('zsh', ['-fc', 'source "$ORBIT_HOME/ops/agents.zsh"; _agent_launch antigravity "$@"', 'fixture', repo, ...args],
+      { cwd: repo, env: { ...env, ...extra }, encoding: 'utf8', timeout: 30_000 });
+    assert.equal(r.status, 0, r.stderr);
+    return f.calls();
+  };
+  const [held] = agy(['--prompt-interactive', 'hello']);
+  assert.deepEqual(held.argv, ['--prompt-interactive', 'hello']);
+  assert.equal(held.env.UPDATE, 'true', 'an interactive launch keeps the checked release');
+  for (const value of ['false', '1']) assert.equal(agy(['hello'], { AGY_CLI_DISABLE_AUTO_UPDATE: value })[0].env.UPDATE, value, `the caller's ${value} is kept`);
+  assert.equal(agy(['hello'], { AGY_CLI_DISABLE_AUTO_UPDATE: '' })[0].env.UPDATE, 'true', 'an empty value counts as unset');
+  const log = join(f.base, 'version.log');
+  agy(['--version'], { STUB_VERSION_LOG: log });
+  assert.equal(JSON.parse(readFileSync(log, 'utf8').trim()).UPDATE, null, 'a passthrough command gets no added environment');
 });

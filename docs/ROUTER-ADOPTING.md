@@ -342,11 +342,12 @@ activation; the new operator activation may replace older G2–G5 withdrawals.
 Gemini 4 is optional: a project that never names `homes.google` or `bounds.google` in its settings keeps the
 activation it has, without the Gemini profiles. To add it, on each machine that dispatches:
 
-1. **Install `agy` 1.5.23**, Google's Antigravity CLI (https://antigravity.google/docs/getting-started?tab=cli:
+1. **Install `agy` 1.5.24**, Google's Antigravity CLI (https://antigravity.google/docs/getting-started?tab=cli:
    `curl -fsSL https://antigravity.google/cli/install.sh | bash`, which installs the latest release into
    `~/.local/bin`), and keep that release: Orbit passes `AGY_CLI_DISABLE_AUTO_UPDATE=true` and refuses any other
-   version. Add `export AGY_CLI_DISABLE_AUTO_UPDATE=true` to your shell profile as well, or your own `agy` runs update
-   it (`=1` does not hold it; [PROVIDERS.md](PROVIDERS.md), "Holding the release"). Starting `agy` interactively under your own HOME offers a Google sign-in; Orbit never uses one, so you
+   version. Orbit's interactive launches (the `agy` shell wrapper and `orbit pm --provider antigravity`) set it too
+   unless you set it yourself. Add `export AGY_CLI_DISABLE_AUTO_UPDATE=true` to your shell profile as well, or an
+   `agy` started outside Orbit's wrapper updates it (`=1` does not hold it; [PROVIDERS.md](PROVIDERS.md), "Holding the release"). Starting `agy` interactively under your own HOME offers a Google sign-in; Orbit never uses one, so you
    need not sign in, and a cached sign-in stays out of reach of Orbit's worker home.
 2. **Provide the key.** Export `GEMINI_API_KEY` in the shell that dispatches, or store it in the macOS Keychain
    under the account named for the project's main checkout in `~/.config/orbit/router-keychains.json`

@@ -382,7 +382,7 @@ test('gemini profiles lead implementation tiers and recover off-provider', t => 
   const home = join(env.HOME, 'workers', 'google');
   prepareGoogleHome({ env, home });
   const ready = { env, project: join(env.HOME, 'repo'), homes: { google: home }, bounds: { google: bound(1) },
-    builds: { antigravity: '1.5.23' }, profiles: Object.values(gemini) };
+    builds: { antigravity: '1.5.24' }, profiles: Object.values(gemini) };
   assert.deepEqual(profileReadiness(profileById('carbon-medium'), ready), []);
   // The operator may add settings of their own: readiness asks what the adapter's preflight asks, the Gemini provider.
   const own = join(env.HOME, 'workers', 'own');
@@ -396,7 +396,7 @@ test('gemini profiles lead implementation tiers and recover off-provider', t => 
     'worker settings': { ...ready, homes: { google: env.HOME } },
     'google bound': { ...ready, bounds: { reflection: bound(1) } },
     build: { ...ready, builds: { codex: '1' } },
-    'agy release': { ...ready, builds: { antigravity: '1.5.20' } },
+    'agy release': { ...ready, builds: { antigravity: '1.5.23' } },
   };
   const expected = {
     activation: /carbon-medium is not in the current activation/,
@@ -405,7 +405,7 @@ test('gemini profiles lead implementation tiers and recover off-provider', t => 
     'worker settings': /Antigravity worker settings missing or without "modelProvider": "gemini"/,
     'google bound': /google requires an enforced paid allowance/,
     build: /antigravity executable\/build unavailable/,
-    'agy release': /agy 1\.5\.20 is not the release the Antigravity adapter was checked on \(1\.5\.23\)/,
+    'agy release': /agy 1\.5\.23 is not the release the Antigravity adapter was checked on \(1\.5\.24\)/,
   };
   const { request, ctx } = input('ordinary');
   request.requires.permissions = ['unrestricted-write'];
@@ -438,11 +438,11 @@ test('activation with Google reads the build of an agy whose first --version tak
 // clock-allow: outlasts the old 2 s version-probe bound on purpose, as a freshly installed agy's first run did
 Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2500);
 require('fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify({ argv: process.argv.slice(2), HOME: process.env.HOME, hold: process.env.AGY_CLI_DISABLE_AUTO_UPDATE }) + '\\n');
-console.log('1.5.23');
+console.log('1.5.24');
 `, { mode: 0o755 });
   env.PATH = bin;
   const preview = activationPreview(env.HOME, { env, gates: {}, settings: { homes: { google } } });
-  assert.equal(preview.record.builds.antigravity, '1.5.23');
+  assert.equal(preview.record.builds.antigravity, '1.5.24');
   for (const id of ['hydrogen-low', 'carbon-medium', 'neon-high']) {
     const reasons = preview.profiles.find(r => r.id === id).reasons;
     assert.ok(!reasons.some(r => /antigravity executable\/build unavailable/.test(r)), `${id}: ${reasons.join('; ')}`);
@@ -534,19 +534,19 @@ test('a bounded small task holds when hydrogen-low is the only available candida
 
 test('the Antigravity launch adapter applies a pinned writable Gemini profile on the checked build only', () => {
   const p = profileConfig(profileById('neon-high'));
-  const a = antigravityLaunch(p, { writable: true, workerHome: '/tmp/dedicated-google', build: '1.5.23' });
+  const a = antigravityLaunch(p, { writable: true, workerHome: '/tmp/dedicated-google', build: '1.5.24' });
   assert.deepEqual(a.refused, []);
   assert.deepEqual(a.args, ['--model', 'gemini-4-neon-high', '--effort', 'high']);
   assert.equal(a.workerHome, '/tmp/dedicated-google');
   assert.deepEqual(a.env, {});
-  assert.equal(antigravityLaunch(p, { writable: true, workerHome: '/tmp/g', build: 'Antigravity CLI v1.5.23 (stable)' }).refused.length, 0, 'a packaging label is the same build');
+  assert.equal(antigravityLaunch(p, { writable: true, workerHome: '/tmp/g', build: 'Antigravity CLI v1.5.24 (stable)' }).refused.length, 0, 'a packaging label is the same build');
   const codes = r => r.refused.map(x => x.code);
-  assert.deepEqual(codes(antigravityLaunch(p, { writable: false, workerHome: '/tmp/g', build: '1.5.23' })), ['antigravity-read-only-unavailable']);
+  assert.deepEqual(codes(antigravityLaunch(p, { writable: false, workerHome: '/tmp/g', build: '1.5.24' })), ['antigravity-read-only-unavailable']);
   assert.deepEqual(codes(antigravityLaunch(p, { writable: true, workerHome: '/tmp/g', build: '1.5.16' })), ['antigravity-build-unqualified']);
   assert.deepEqual(codes(antigravityLaunch(p, { writable: true, workerHome: '/tmp/g', build: null })), ['antigravity-build-unqualified']);
-  assert.deepEqual(codes(antigravityLaunch(p, { writable: true, workerHome: null, build: '1.5.23' })), ['worker-home-required']);
-  assert.deepEqual(codes(antigravityLaunch({ ...p, effort: 'low' }, { writable: true, workerHome: '/tmp/g', build: '1.5.23' })), ['effort-unsupported']);
-  assert.deepEqual(codes(antigravityLaunch({ ...p, provider: 'openai' }, { writable: true, workerHome: '/tmp/g', build: '1.5.23' })), ['antigravity-provider-unqualified']);
+  assert.deepEqual(codes(antigravityLaunch(p, { writable: true, workerHome: null, build: '1.5.24' })), ['worker-home-required']);
+  assert.deepEqual(codes(antigravityLaunch({ ...p, effort: 'low' }, { writable: true, workerHome: '/tmp/g', build: '1.5.24' })), ['effort-unsupported']);
+  assert.deepEqual(codes(antigravityLaunch({ ...p, provider: 'openai' }, { writable: true, workerHome: '/tmp/g', build: '1.5.24' })), ['antigravity-provider-unqualified']);
 });
 test('substantive review raises consequence; Mirror cannot satisfy read-only eligibility', () => {
   const work = characterizeWork({ task, declared, requires: { permissions: ['read-only'] }, context: { role: 'review', complexity: 'small' } });

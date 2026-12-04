@@ -1066,7 +1066,7 @@ const fs = require('fs');
 const argv = process.argv.slice(2);
 if (argv[0] === '--version') {
   fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ tool: 'agy-version', env: { HOME: process.env.HOME, UPDATE: process.env.AGY_CLI_DISABLE_AUTO_UPDATE ?? null } }) + '\\n');
-  console.log(process.env.STUB_AGY_VERSION || '1.5.23'); process.exit(0);
+  console.log(process.env.STUB_AGY_VERSION || '1.5.24'); process.exit(0);
 }
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ tool: 'agy', argv, cwd: process.cwd(), env: { HOME: process.env.HOME, KEY: process.env.GEMINI_API_KEY ?? null,
   UPDATE: process.env.AGY_CLI_DISABLE_AUTO_UPDATE ?? null, ORBIT_HEADLESS: process.env.ORBIT_HEADLESS ?? null } }) + '\\n');
@@ -1337,7 +1337,7 @@ test('R4: under --provider auto a drifted agy runs the Codex fixed configuration
   writeFileSync(join(f.env.HOME, '.codex/auth.json'), JSON.stringify({ tokens: { account_id: 'fixture-only' } }));
   const r = f.orbit(['dispatch', ID, '--headless', '--provider', 'auto'], { ...decidedGemini(f), STUB_AGY_VERSION: '9.9.9' });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stderr, /router: build-unqualified: agy qualified 1\.5\.23, observed 9\.9\.9\. Running fixed\./);
+  assert.match(r.stderr, /router: build-unqualified: agy qualified 1\.5\.24, observed 9\.9\.9\. Running fixed\./);
   assert.match(r.stdout, /dispatched T-HEADLESS0001 headless to Codex in /);
   const [dir] = f.runs(); f.waitFor(join(dir, 'exit.json'));
   const run = JSON.parse(readFileSync(join(dir, 'run.json')));
@@ -1364,7 +1364,7 @@ for (const [name, change, expected] of [
   ['expired google bound', (f, a) => { a.bounds.google.expires_at = '2000-01-01'; }, /Gemini needs a current provider-enforced paid allowance/],
   ['paid ceiling', (f, a) => { a.bounds.google.usd = 76; }, /Gemini paid ceiling exhausted.*orbit router usage show/],
   // BF-MX5U4B3IMOU9: readiness asks the adapter's release question, so the refusal names the build before any launch check.
-  ['unqualified agy build', (f, a) => { a.builds.antigravity = '1.5.16'; }, /Gemini not ready: agy 1\.5\.16 is not the release the Antigravity adapter was checked on \(1\.5\.23\)/],
+  ['unqualified agy build', (f, a) => { a.builds.antigravity = '1.5.16'; }, /Gemini not ready: agy 1\.5\.16 is not the release the Antigravity adapter was checked on \(1\.5\.24\)/],
 ]) test(`antigravity pinned dispatch refuses before the worktree: ${name}`, { skip: NO_ZSH }, t => {
   const f = geminiFixture(t, { yolo: name !== 'yolo off' });
   const file = activationFile(f.main, f.env), activation = JSON.parse(readFileSync(file));
