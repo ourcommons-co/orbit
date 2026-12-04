@@ -656,6 +656,26 @@ test('a path missing at fresh verification is told apart: a change while reading
   const pruned = await fresh(indexed);
   assert.equal(pruned.state, 'fresh'); assert.deepEqual(pruned.worktrees.map(w => w.path), [f.main]);
 });
+test('a locked worktree whose folder is gone names the unlock', async t => {
+  const f = fixture(t), second = join(f.root, 'second worktree'), desc = await f.desc();
+  f.git('worktree', 'add', '-qb', 'second', second);
+  const index = new BacklogIndex(null);
+  const fresh = () => index.reconcile(desc, { verify: true });
+  await fresh();
+  f.git('worktree', 'lock', '--reason', 'test lock', second);
+  rmSync(second, { recursive: true });
+  const refuses = async commands => {
+    const error = { message: `worktree ${second} is registered but its folder is gone: run ${commands} in the main checkout` };
+    await assert.rejects(fresh(), error);
+    await assert.rejects(index.freshAssociations(desc), error);
+    await assert.rejects(new BacklogIndex(null).reconcile(desc, { verify: true }), error);
+  };
+  await refuses(`\`git worktree unlock '${second}'\`, then \`git worktree prune\``);
+  f.git('worktree', 'unlock', second);
+  await refuses('`git worktree prune`');
+  f.git('worktree', 'prune');
+  assert.equal((await fresh()).state, 'fresh');
+});
 test('a stale fresh refusal names its sources and unwatched paths on one line, the first few of many', async t => {
   const { snapshot, statePaths } = await import('../lib/backlog-state.mjs');
   const stale = (n, errors) => ({ id: `/r/.git\0/w/${n}`, worktree: `/w/${n}`, state: 'stale', errors });
@@ -1101,7 +1121,7 @@ test('the base source yields to the event loop while it parses', async t => {
 });
 
 // The real observer on an empty index, in its own home. serialised() is the length of every JSON text it has written.
-async function manyObserver(t, f, name, { traceWatchers = false, closeLatency = 0, watchFault = null } = {}) {
+async function manyObserver(t, f, name, { traceWatchers = false, closeLatency = 0, watchFault = null, refuseWatch = null } = {}) {
   const home = join(f.root, name), preload = join(home, 'serialised-seam.mjs'), log = join(home, 'serialised.log');
   mkdirSync(home); writeFileSync(log, '0');
   const trace = join(home, 'watchers.jsonl'); writeFileSync(trace, '');
@@ -1111,6 +1131,7 @@ async function manyObserver(t, f, name, { traceWatchers = false, closeLatency = 
       const watch = fs.watch;
       fs.watch = function(path, ...args) {
         record({ event: 'attempt', path: String(path) });
+        if (path === ${JSON.stringify(refuseWatch)}) throw Object.assign(new Error('EMFILE: fixture watch limit'), { code: 'EMFILE' });
         const watcher = watch.call(this, path, ...args), close = watcher.close;
         const fault = ${JSON.stringify(watchFault)};
         if (fault && String(path) === fault.path) {
@@ -1274,6 +1295,22 @@ test('a lost watcher path is retried, reports its error, and recovers when resto
   const recovered = await o.snapshot(f.main, { fresh: true, task: ID });
   assert.equal(recovered.state, 'fresh'); assert.equal(recovered.watchErrors[path], undefined);
   assert.ok(o.trace().filter(e => e.event === 'open' && e.path === path).length >= 2, 'the restored path is watched again');
+});
+test('a watch error for a path no longer watched is dropped', async t => {
+  const cleanups = [], f = fixture({ after: cleanup => cleanups.push(cleanup) }), second = join(f.root, 'second');
+  f.git('worktree', 'add', '-qb', 'second', second);
+  const path = join(second, 'backlog');
+  const o = await manyObserver(t, f, 'watch-error-home', { traceWatchers: true, refuseWatch: path });
+  t.after(() => { for (const cleanup of cleanups) cleanup(); });
+  const fresh = () => o.snapshot(f.main, { fresh: true });
+  const status = () => o.snapshot(f.main, { command: 'status' });
+  await assert.rejects(fresh(), e => e.message.includes(`cannot watch ${path} (EMFILE: fixture watch limit)`));
+  assert.equal((await status()).watchErrors[path], 'EMFILE: fixture watch limit');
+  f.git('worktree', 'remove', second);
+  const value = await fresh();
+  assert.equal(value.state, 'fresh');
+  assert.equal(value.owner.pid, o.observer.pid);
+  assert.deepEqual((await status()).watchErrors, {});
 });
 test('a fresh association request still refuses when a worktree cannot be read', async t => {
   const f = fixture(t), second = join(f.root, 'unreadable');
