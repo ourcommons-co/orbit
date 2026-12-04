@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { isMain } from '../lib/is-main.mjs';
+import { HOLD_RELEASE } from '../lib/antigravity-adapter.mjs';
 import { CODEX_CONTRACT } from '../lib/router/launch.mjs';
 import { loadProject, mainCheckout, topLevel } from '../plugin/lib/config.mjs';
 import { where } from '../plugin/lib/installed.mjs';
@@ -219,9 +220,12 @@ export function pruneMintReceipts(main, { env = process.env, now = Date.now(), m
 }
 
 // Mint subprocesses are workers, not interactive PM sessions. Keep the parent's role intact.
-function mintWorkerEnv(env) {
+function mintWorkerEnv(env, provider) {
   const childEnv = { ...env };
   delete childEnv.ORBIT_SESSION_ROLE;
+  if (provider === 'antigravity') {
+    childEnv.AGY_CLI_DISABLE_AUTO_UPDATE = env.AGY_CLI_DISABLE_AUTO_UPDATE || HOLD_RELEASE.AGY_CLI_DISABLE_AUTO_UPDATE;
+  }
   return childEnv;
 }
 
@@ -439,7 +443,7 @@ export async function runMonitor(jobFile, { runWorker = null } = {}) {
         budgetUsd: job.budgetUsd ?? DEFAULT_BUDGET_USD, profile: job.profile ?? null,
       });
       const res = await runBounded(inv.command, inv.args, {
-        cwd: inv.cwd, env: mintWorkerEnv(process.env), timeoutMs: job.timeoutMs ?? DEFAULT_TIMEOUT_MS, logFile: job.logFile,
+        cwd: inv.cwd, env: mintWorkerEnv(process.env, job.provider), timeoutMs: job.timeoutMs ?? DEFAULT_TIMEOUT_MS, logFile: job.logFile,
       });
       if (res.timedOut) throw new Error(`mint worker timed out after ${Math.round((job.timeoutMs ?? DEFAULT_TIMEOUT_MS) / 1000)}s`);
       if (res.error) throw res.error;
