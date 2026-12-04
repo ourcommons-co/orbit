@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync, readFileSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { execFile, execFileSync } from 'node:child_process';
 import { practicalFixture, childSpec } from './helpers/practical-router.mjs';
 import { childRequest, childRouteInput, registerParent, beginChild, reconcileChild, finishChild, readParent, revokeParent, delegationBrief } from '../lib/router/children.mjs';
 import { activationFile, writeActivation } from '../lib/router/activation.mjs';
@@ -28,17 +27,99 @@ test('a child has its own policy decision, frozen contract and dispatch identity
   assert.equal(readParent(f.parent).children.one.contract.owner, 'orbit-controller');
 });
 
+// The process races run ops/router.mjs as a subprocess and keep its status and stderr, so a lock refusal (exit 1, empty
+// stdout) is reported as what it is rather than as unparseable JSON (BF-MX4E94DI6T9O).
+const routerCli = fileURLToPath(new URL('../ops/router.mjs', import.meta.url));
+function requestChild(f, file, env = f.env) {
+  return new Promise(resolveRun => {
+    const started = Date.now();
+    execFile(process.execPath, [routerCli, 'child', 'request', '--input', file], { cwd: f.root, env, timeout: 30_000 }, (e, stdout, stderr) => {
+      const status = e ? (typeof e.code === 'number' ? e.code : `${e.code ?? 'error'}/${e.signal}`) : 0;
+      let body = null; try { body = JSON.parse(stdout); } catch { /* reported through status and stderr */ }
+      resolveRun({ status, stdout, stderr, body, ms: Date.now() - started });
+    });
+  });
+}
+const shown = r => `status ${r.status} after ${r.ms}ms\nstdout: ${r.stdout}\nstderr: ${r.stderr}`;
+const until = async (ready, what, ms = 20_000) => {
+  for (const end = Date.now() + ms; !ready();) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise(r => setTimeout(r, 20));
+  }
+};
+
 test('two process requests racing for one parent slot reserve only once', async t => {
-  const f = practicalFixture(t, { maxChildren: 1 }), cli = fileURLToPath(new URL('../ops/router.mjs', import.meta.url));
+  const f = practicalFixture(t, { maxChildren: 1 });
   const files = ['a', 'b'].map(key => { const file = join(f.root, `${key}.json`); writeFileSync(file, JSON.stringify(childSpec({ key }))); return file; });
-  const responses = await Promise.all(files.map(async file => {
-    try { return { status: 0, ...JSON.parse((await promisify(execFile)(process.execPath, [cli, 'child', 'request', '--input', file], { cwd: f.root, env: f.env, timeout: 15_000 })).stdout) }; }
-    catch (e) { return { status: e.code, ...JSON.parse(e.stdout) }; }
-  }));
-  assert.deepEqual(responses.map(r => r.status).sort(), [0, 3]);
-  assert.equal(responses.filter(r => r.choice).length, 1);
-  assert.equal(responses.find(r => !r.choice).reasons[0].code, 'child-concurrency');
+  const responses = await Promise.all(files.map(file => requestChild(f, file)));
+  assert.deepEqual(responses.map(r => r.status).sort(), [0, 3], responses.map(shown).join('\n'));
+  assert.equal(responses.filter(r => r.body?.choice).length, 1);
+  assert.equal(responses.find(r => r.status === 3).body.reasons[0].code, 'child-concurrency');
   assert.equal(Object.keys(readParent(f.parent).allowance.reservations).length, 1);
+});
+
+test('parent lock contention preserves the child request verdict', async t => {
+  const f = practicalFixture(t, { maxChildren: 1 });
+  // A git shim on the fixture PATH holds the first request's discovery (the plan store's worktree listing) until the
+  // test releases it, so the first request is deterministically mid-transaction while the second one runs. Real git is
+  // resolved on the fixture PATH before the shim exists.
+  const gate = join(f.root, 'gate'), realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8', env: f.env }).trim();
+  mkdirSync(gate);
+  writeFileSync(join(f.env.HOME, 'bin', 'git'), `#!/bin/sh
+if [ "$3" = worktree ] && [ "$4" = list ] && mkdir "${gate}/reached" 2>/dev/null; then
+  ticks=0; deadline=600; while [ ! -e "${gate}/release" ] && [ "$ticks" -lt "$deadline" ]; do sleep 0.05; ticks=$((ticks+1)); done
+fi
+exec "${realGit}" "$@"
+`, { mode: 0o755 });
+  const [a, b] = ['a', 'b'].map(key => { const file = join(f.root, `${key}.json`); writeFileSync(file, JSON.stringify(childSpec({ key }))); return file; });
+  const first = requestChild(f, a);
+  let firstDone = false; first.then(() => { firstDone = true; });
+  await until(() => existsSync(join(gate, 'reached')) || firstDone, 'the first request to reach discovery');
+  assert.equal(firstDone, false, 'the first request ended before discovery');
+  const second = await requestChild(f, b);
+  writeFileSync(join(gate, 'release'), '');
+  const winner = await first;
+  assert.equal(second.status, 3, shown(second));
+  assert.equal(second.body.choice, null, shown(second));
+  assert.equal(second.body.reasons[0].code, 'child-concurrency', shown(second));
+  assert.equal(winner.status, 0, shown(winner));
+  assert.ok(winner.body.choice, shown(winner));
+  const parent = readParent(f.parent);
+  assert.deepEqual(Object.keys(parent.allowance.reservations), ['a']);
+  assert.equal(parent.children.a.state, 'reserved');
+  assert.equal(parent.children.b, undefined);
+  assert.equal(parent.claims, undefined, 'a finished request leaves no claim on the slot');
+});
+
+test('a held or abandoned parent lock refuses a child request within a bound and is left in place', async t => {
+  const f = practicalFixture(t, { maxChildren: 1 }), lock = `${f.parent}.lock`;
+  const file = join(f.root, 'a.json'); writeFileSync(file, JSON.stringify(childSpec({ key: 'a' })));
+  mkdirSync(lock, { mode: 0o700 });
+  const r = await requestChild(f, file);
+  assert.equal(r.status, 1, shown(r));
+  assert.match(r.stderr, /state lock busy: .*parent-fixture\.json\.lock; inspect the writer/, shown(r));
+  assert.ok(r.ms < 15_000, shown(r));
+  assert.ok(statSync(lock).isDirectory(), 'the refusal never removes a lock it does not own');
+  rmSync(lock, { recursive: true });
+  const parent = readParent(f.parent);
+  assert.deepEqual(Object.keys(parent.allowance.reservations), []);
+  assert.deepEqual(parent.children, {});
+});
+
+test('a live claim on the parent slot holds a request; an ended claimant\'s claim is dropped', t => {
+  const f = practicalFixture(t, { maxChildren: 1 });
+  const claim = pid => { const p = readParent(f.parent); p.claims = { other: { key: 'other', pid, start: null, at: new Date().toISOString() } };
+    writeFileSync(f.parent, `${JSON.stringify(p, null, 2)}\n`); };
+  claim(process.pid);
+  const live = childRequest(f.parent, childSpec(), { env: f.env });
+  assert.equal(live.reasons[0].code, 'child-concurrency');
+  assert.deepEqual(Object.keys(readParent(f.parent).claims), ['other'], 'a live claim is never taken over');
+  claim(spawnExited('true').pid);
+  const freed = childRequest(f.parent, childSpec(), { env: f.env });
+  assert.ok(freed.choice, JSON.stringify(freed.reasons));
+  const parent = readParent(f.parent);
+  assert.equal(parent.claims, undefined);
+  assert.deepEqual(Object.keys(parent.allowance.reservations), ['one']);
 });
 
 test('only independent evidence and a native receipt release dependencies, and total child allowance persists', t => {
