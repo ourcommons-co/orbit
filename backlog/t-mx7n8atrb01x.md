@@ -1,7 +1,7 @@
 ---
 id: T-MX7N8ATRB01X
 title: Admit a pm.allowDispatch headless launch that the router refuses as agent-launcher because the PM session is the parent
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -44,6 +44,7 @@ spec:
       - tests/router-request.test.mjs
   consequence: high
   complexity: ordinary
+actuals: { model: claude-fable-5-2, harness: claude, cost_usd: 13.438532, session: b785877b-d661-4563-b741-4f2ef3b3b062, usage: { input: 114, cache_creation: 177958, cache_read: 7803982, output: 41485 }, context_pct: 19 }
 ---
 
 Found while working on EN-MX7M5ZWENEMI, from the operator's live PM dispatch test of that task.
@@ -89,6 +90,9 @@ and `admitted: 'pm'`. Every other launcher hold is still `agent-launcher`, and a
 **Siblings.** A drain a PM session starts under `pm.allowDrain` launches with `ORBIT_ADMISSION_BY=drain` below the same
 PM session, so its units meet the same refusal: minted as T-MX86M83MBNRA. BACKLOG's "Let Orbit decide" and Morse's
 launches name their launcher too, but start from the operator's shell or the Morse host, with no agent above them.
+
+**Also found.** ShellCheck 0.12 reports SC2337 in chain/launch-agent.sh and install.sh on unchanged code, failing
+tests/static-safety.test.mjs on a machine with that version: minted as T-MX87Z69GDCJB.
 
 - Agent decision (2026-12-04, yolo): the admitted hold stays in the route input, marked `admitted: 'pm'`, and the handout waives it. Why: the route input keeps showing that the asking session held the worktree and why that refused nothing, and the judgement stays in the pure handout function. Alternatives: drop the launcher's hold in `readHolds` (rejected: the record would no longer show the PM session was seen); skip the ancestor scan for an admitted request (rejected: the PM session's hold would then read as `competing-work`).
 - Agent decision (2026-12-04, yolo): the admission covers every agent ancestor's hold, not only the nearest one. Why: `_task_headless` skips its whole ancestor check for an admitted PM dispatch, and the Router should not refuse a launch the shell gate admitted. Alternatives: admit only the nearest agent ancestor (rejected: stricter than the gate that already let the launch through); match the PM session by id (rejected: the request carries no verified PM session id beyond the process tree).
