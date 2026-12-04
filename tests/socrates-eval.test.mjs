@@ -391,3 +391,10 @@ test('freeze frames UTF-8 path lengths in bytes and rejects a symlinked register
   rmSync(join(set,'n01.md'));symlinkSync(join(f.set,'n01.md'),join(set,'n01.md'));
   assert.throws(()=>registered.verify(),/freeze.*symlink/);
 });
+
+test('socrates eval refuses the antigravity reviewer before any model turn', t => {
+  const f = fixture(t), r = f.cli('--profile', 'a', '--reviewer', 'antigravity');
+  assert.equal(r.status, 64);
+  assert.match(r.stderr, /the antigravity reviewer has no eval path: eval reads Claude's and Codex's usage and structured findings only/);
+  assert.ok(!existsSync(f.env.LOG), 'no reviewer ran');
+});

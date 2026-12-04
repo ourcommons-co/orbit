@@ -181,6 +181,9 @@ export async function evalMain(argv, {context,project,socrates,reviewPrompt,revi
       if (flag==='--set') { if(given) fail('give --set once'); given=value; }
       if (flag==='--profile') names.push(value);
       if (flag==='--freeze') { if(freezeFile) fail('give --freeze once'); freezeFile=value; }
+      // The planted-flaw comparison reads Claude's and Codex's usage and structured findings only (reviewUsage, the
+      // --json-schema/--output-schema envelope); comparing the antigravity reviewer is follow-on work (T-MX8FD4XGYYB6).
+      if (flag==='--reviewer' && value==='antigravity') fail('the antigravity reviewer has no eval path: eval reads Claude\'s and Codex\'s usage and structured findings only, so compare it with --reviewer codex|claude or review one file with socrates.mjs --reviewer antigravity');
       if (flag==='--reviewer') reviewerOverride=value;
       if (flag==='--study') { if(studyDir) fail('give --study once'); studyDir=value; }
     }
@@ -204,6 +207,7 @@ export async function evalMain(argv, {context,project,socrates,reviewPrompt,revi
     options={main:mainCheckout(context) ?? context,config:socrates};
     profiles=names.map(name=> {
       const profile=loadProfile({...options,name}), reviewer=reviewerOverride ?? profile.provider;
+      if (reviewer==='antigravity') fail('the antigravity reviewer has no eval path: eval reads Claude\'s and Codex\'s usage and structured findings only');
       return {profile,reviewer,...reviewSetup(reviewer,{profile,project}),denyRead:[]};
     });
   } catch(e) { console.error(`socrates eval: ${e.message}`); return 64; }
