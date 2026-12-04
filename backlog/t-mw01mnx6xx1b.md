@@ -1,7 +1,7 @@
 ---
 id: T-MW01MNX6XX1B
 title: Trial GitHub merge queue on main to end manual merge-main catch-up rounds
-status: TODO
+status: WONTFIX
 owner: operator
 stream: implement
 points: 2
@@ -137,3 +137,5 @@ Agent decision (2026-11-11, yolo): trial no third-party queue now; fix the lande
 
 This task stays the operator's: installing an app or changing a ruleset is a repository setting. If the lander's
 numbers after its fixes do not beat agents merging, the order to try is GitHub's queue for latency alone, then Trunk.
+
+Operator decision (2026-12-04): close WONTFIX; keep landing.authority: agents auto-merge without a GitHub Merge Queue. Catch-up merges fell 45 -> 5 after #1155, and 6-worker drains land cleanly without pinned-PR stalls.

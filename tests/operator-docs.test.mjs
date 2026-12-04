@@ -12,6 +12,17 @@ import { localMarkdownErrors } from './helpers/task-links.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
+test('PR pipeline plan records the operator decision matching the configured landing authority', () => {
+  const plan = readFileSync(join(ROOT, 'docs/plans/pr-pipeline.md'), 'utf8');
+  const section = plan.split('## Before anything lands\n')[1]?.split('\n## ')[0];
+  assert.ok(section, 'missing landing decision section');
+  assert.match(section, /Operator decision \(2026-12-04\): keep `landing\.authority: agents` auto-merge without a GitHub Merge Queue/);
+  assert.match(section, /45 -> 5 after #1155/);
+  assert.match(section, /6-worker drains land cleanly without pinned-PR stalls/);
+  const config = JSON.parse(readFileSync(join(ROOT, '.orbit/config.json'), 'utf8'));
+  assert.equal(config.landing.authority, 'agents');
+});
+
 /** README plus top-level operator guides in docs/*.md (excluding docs/research/** & docs/superpowers/**). */
 function topLevelDocs() {
   const docs = readdirSync(join(ROOT, 'docs'), { withFileTypes: true })

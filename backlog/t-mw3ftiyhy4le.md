@@ -39,7 +39,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
-route: { class: product, detail: "premise: the fix landed in #1208 (CODEX_CONTRACT in ops/socrates.mjs:59 and ops/design_map_repair.mjs); its check passes today; close as done, or keep as a 2-point tests-only pin" }
+route: { class: product, detail: "premise: AC1 fails on HEAD because ops/design_map_repair.mjs was retired in b4842f170b8c31557fd51732a1d2a15db82791c7 (2026-11-29). The requested verified-DONE closure needs revised acceptance or an operator waiver." }
 ---
 
 ## Review note (2026-11-27): close candidate, the fix has landed

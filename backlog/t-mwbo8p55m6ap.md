@@ -2,7 +2,7 @@
 id: T-MWBO8P55M6AP
 title: Set landing back to the lander, with direct landing when idle, and start it
 type: CH
-status: TODO
+status: WONTFIX
 owner: operator
 stream: implement
 kind: docs
@@ -113,3 +113,5 @@ BATCH runs under it work again from that day.
 Agent decision (2026-11-11, yolo): make the return to the lander an operator task that waits on T-MWBJ85R4J7EA alone. Why: the setting is safe only with a lander running, which only the operator can start, and that task is the first point at which the lander is no slower than agents merging for a lone pull request. Alternatives: let T-MWBJ85R4J7EA set the authority back when it lands (rejected: an agent's merge would point every new session at a lander that is not running, the state measured at 459 minutes); make it wait on the whole lander series (rejected: the last three tasks soften a hold and a stop and do not decide whether the lander is faster, so the wait is the operator's choice, written in the steps).
 
 Agent decision (2026-11-11, yolo): add this task to the initiative EN-MWBIJKL3KCMK as its twenty-first member. Why: the initiative's title is to settle the landing path, and with the setting on `agents` its lander tasks change nothing on this repository until this step is taken. Alternatives: leave it beside the initiative like the merge queue trial (rejected: the initiative would close with the fixed lander never switched on or the choice never recorded); fold it into T-MWBJ86O7B52P, the last lander task (rejected: that task is an agent's and could then never close on an agent's work).
+
+Operator decision (2026-12-04): close WONTFIX; keep landing.authority: agents auto-merge without a GitHub Merge Queue. Catch-up merges fell 45 -> 5 after #1155, and 6-worker drains land cleanly without pinned-PR stalls.

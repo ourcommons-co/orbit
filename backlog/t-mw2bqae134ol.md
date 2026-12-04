@@ -2,7 +2,7 @@
 id: T-MW2BQAE134OL
 title: Let a boundary settle while a unit waits on an open pull request only the operator can land
 type: BF
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 kind: bugfix
@@ -39,7 +39,6 @@ spec:
     tier_hint: frontier
   consequence: low
   complexity: complex
-route: { class: product, detail: "premise: it fixes a program boundary's settle; programs retired 2026-11-05, none is unfinished here, and CH-MW3VR7PCL575 removes the settle verb; close, or keep for adopters still running programs" }
 ---
 
 ## Review note (2026-11-27): close candidate, superseded by the programs' retirement
@@ -71,3 +70,5 @@ An unheld lane is a separate case: a queued pull request whose supervisor is gon
 wakes it, rather than letting the fix strand it silently; a `next_wake` to re-read the pull request is the likely answer.
 
 Agent decision (2026-11-05, yolo): log a program `held` (`route`) to settle that boundary, on top of the lane hold the playbook asks for. Why: nothing in the program can move until the operator lands the pull request, the runtime already uses that hold for operator-only states, and `wake --release` undoes it. Alternatives: poll in the foreground (rejected: it spends up to the lease's USD 10 waiting on a person); end the turn unsettled (rejected: the brief forbids it, and it leaves the lease open); finish PR #1100 from the boundary (rejected: a boundary does no unit work, and the task is routed to the operator); change `needsSession` in this session (rejected: a runtime change is not a health recovery, and the installed copy would not run it anyway).
+
+Operator decision (2026-12-04): close WONTFIX; programs subsystem retired 2026-11-05.

@@ -3,7 +3,7 @@ id: T-MWWVV68MWYOZ
 title: Qualify a bounded Antigravity mode for workspace, read-only and child seats
 type: RS
 kind: feature
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 points: 5
@@ -44,7 +44,6 @@ spec:
   capabilities: { required: [node-tests, macos-only], tier_hint: frontier }
   consequence: high
   complexity: complex
-route: { class: product, detail: "premise: On pinned agy 1.5.17 (macOS), the scoped editor denied a sibling edit, but the terminal created a file in a temporary directory outside the worktree. AC1 stays open. T-MWXIG6T3TR3C should repeat the terminal-escape check on the installed 1.5.18. Workspace, read-only and Router child seats remain refused pending qualification." }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1582)
@@ -82,3 +81,5 @@ can run on it. Children are also held by the Router's own child-boundary qualifi
 Keep each seat refused until its evidence exists.
 
 Agent decision (2026-11-26, yolo): use the locally retained agy 1.5.17 executable for the live runs, under scratch worker homes with updates disabled. Why: this tests the build the adapter admits. Alternatives: use the installed 1.5.18 (rejected: the adapter refuses that build); change the adapter pin (rejected: the unattended contract would need fresh qualification).
+
+Operator decision (2026-12-04): close WONTFIX on the negative result: /tmp writes escape the worktree on agy 1.5.17/1.5.18; workspace-write refusal is already pinned in lib/antigravity-adapter.mjs and docs/PROVIDERS.md.

@@ -2,7 +2,7 @@
 id: T-MW2AL9NSKO6T
 title: Find why the real PTY HOME startup tests time out on a developer's macOS machine but pass in CI
 type: BF
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 kind: bugfix
@@ -44,7 +44,6 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
-route: { class: ops, detail: "access: ae30f82b is absent from available local and installed object stores and GitHub origin (HTTP 422); need its archive/object to run the required historical comparison. Head passes 3 natural plus 1 delayed run per case; cause unresolved, task remains open." }
 ---
 
 ## Review note (2026-11-27, checked at 8d7d78b2)
@@ -111,3 +110,5 @@ Agent decision (2026-12-01, yolo): retain the current code and deadline, publish
 ## Validation and handoff
 
 AC1 and AC2's literal shell checks can pass with these evidence lines, but both substantive criteria remain incomplete: there is no historical export run and no established cause or permitted two-revision closure. Leave their done marks unset. AC3 remains pending CI, with no local whole-suite run under AGENTS.md. Routing requires an accessible archive/object for ae30f82b, or an operator revision of the historical-comparison requirement; no answer is awaited by this session.
+
+Operator decision (2026-12-04): close WONTFIX; pre-release SHA ae30f82b is unreachable and HEAD passes 3 natural + 1 delayed run per case; do not manufacture DONE.

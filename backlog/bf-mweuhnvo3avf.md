@@ -2,7 +2,7 @@
 id: BF-MWEUHNVO3AVF
 title: "run-update-freeze test reads the freeze record before the holder is written, then hangs the shard"
 type: BF
-status: TODO
+status: DONE
 owner: operator
 stream: needs_operator
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-11-13
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "'an old record for a reused group ID cannot release the new live group' in tests/run-update-freeze.test.mjs waits for the freeze record that carries holder.pgid, not only for the child's receipt file, so it passes when the record is published after the receipt (a fixture delays the record's write). It fails on the code before the fix with that delay."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 300
   - id: AC2
+    done: true
     covers: regression-test
     text: "When a test in tests/run-update-freeze.test.mjs fails before its freeze record exists, the child it started is still ended and the file exits: the fixture tracks the started child's group from the spawn, not only from the records read at teardown. A case that throws right after f.start leaves no live child (asserted with the helpers' ownedProcesses)."
     check:
@@ -45,7 +47,6 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
-route: { class: product, detail: "premise: both criteria were met by BF-MWHWB8UY03O6 (#1290) and T-MWN0DTZNNNI8 (#1503); both checks pass today; close as superseded" }
 ---
 
 ## Review note (2026-11-27): close candidate, both criteria were met by other tasks
@@ -85,3 +86,5 @@ so a test that fails before the record exists leaves the child alive and its pip
 
 The two cases above, in tests/run-update-freeze.test.mjs. Run each against the parent commit once before the fix.
 The failure mode is the second: a test that throws early must still leave no child behind.
+
+Operator decision (2026-12-04): close as DONE; fix already landed on main and checks pass.

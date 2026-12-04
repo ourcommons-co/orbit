@@ -2,9 +2,10 @@
 id: EN-MX4LOHG465OM
 title: "Wave 4 compounding drain: close Waves 1-2 & EN-MWEN53FDRT8P, pm-mint fix, observer/reader perf, stray load & D5 triage"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
+tags: [initiative-closure]
 points: 2
 depends_on:
   - EN-MWEN53FDRT8P
@@ -37,3 +38,5 @@ Socrates-reviewed 10-task (27pt) consequence-low compounding drain: closes EN-MW
 - [T-MW2B00DOWRNF](t-mw2b00dowrnf.md)
 - [T-MWLJZGUDCMSB](t-mwljzgudcmsb.md)
 - [CH-MX4LOH7OPZGS](ch-mx4loh7opzgs.md)
+
+Operator decision (2026-12-04): close as DONE; all 10 members are DONE or WONTFIX, with waived members retaining their reasons in their own files.

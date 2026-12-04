@@ -1,7 +1,7 @@
 ---
 id: T-MWD9GKITRZ32
 title: Read a merged unit's ci from each workflow's newest run, not every run on the head
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 kind: bugfix
@@ -33,7 +33,6 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
-route: { class: product, detail: "premise: it fixes a reading only programs use; programs retired 2026-11-05 and CH-MW3VR7PCL575 removes their write verbs; close, or keep for adopters still running programs" }
 ---
 
 ## Review note (2026-11-27): close candidate, superseded by the programs' retirement
@@ -70,3 +69,5 @@ every entry and stays over the whole rollup.
   older passing one and a newer failing one read `unknown`.
 - A failure mode: a failed entry with a malformed `detailsUrl` and no `startedAt` still reads `unknown`, so a failure
   never disappears because its run could not be placed.
+
+Operator decision (2026-12-04): close WONTFIX; programs subsystem retired 2026-11-05.

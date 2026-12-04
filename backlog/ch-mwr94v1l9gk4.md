@@ -2,7 +2,7 @@
 id: CH-MWR94V1L9GK4
 title: Qualify the Brotli security update and apply it when Node jobs are settled
 type: CH
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 kind: docs
@@ -62,7 +62,6 @@ acceptance_criteria:
     covers: suite-green
     text: Record the final PR head, ci-ok run ID and passing result in the PR body under the repository’s suite-green rules.
     check: { command: npm test, expected_exit: 0 }
-route: { class: ops, detail: "access: a quiet window with no Node jobs on the workstation, which only the operator can hold while Morse launches workers. Swept by DO-MWXJLF7QVFTQ." }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1582)
@@ -100,3 +99,5 @@ Design Map `SEAG-25A-GRACEFUL_DRAIN_ON_RESCHEDULE` supplies the ordering for a p
 Agent decision (2026-11-22, yolo): Limit the requested live command to Brotli and its Homebrew-selected dependencies and dependents. Why: the request names Brotli and its Node window. Alternatives: combine it with Git, fzf and OpenSSL (rejected: widens the change); stop after writing a recommendation (rejected: misses the conditional upgrade).
 
 Sweep (2026-11-27, DO-MWXJLF7QVFTQ): operator, routed ops so an unattended grant does not launch it. Evidence: the upgrade runs only in an observed quiet window with new Node jobs kept out, and an unattended Morse grant keeps launching them; only the operator can hold the window.
+
+Operator decision (2026-12-04): close WONTFIX; superseded by orbit tools upgrade. vercel 68.0.0 and node 26.14.0 already upgraded via orbit update; the operator runs --all-brew in quiet windows.
