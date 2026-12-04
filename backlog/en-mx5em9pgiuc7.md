@@ -2,7 +2,7 @@
 id: EN-MX5EM9PGIUC7
 title: "Wave 5 compounding drain: backlog observer/index perf & hygiene, cached-dispatch flake, and Seedling/architecture specs"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2
@@ -40,3 +40,5 @@ Tracks:
 - [RS-MW1GTU568YK7](rs-mw1gtu568yk7.md)
 - [T-MW1RBOD2U316](t-mw1rbod2u316.md)
 - [T-MW2WDMVWCOUE](t-mw2wdmvwcoue.md)
+
+Closure reconciliation (2026-12-04): `node ops/backlog_cli.mjs delivery-map EN-MX5EM9PGIUC7` confirms 9/9 members DONE with no missing or non-DONE members. Closed under the operator decision recorded in CH-MX8EL6AMYHOE.

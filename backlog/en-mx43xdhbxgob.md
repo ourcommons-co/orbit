@@ -2,7 +2,7 @@
 id: EN-MX43XDHBXGOB
 title: "Wave 3 compounding drain: 3 Linux CI flakes, clear Wave 1 pending items, PM/REFRESH/backlog fixes, lane outcomes, Einstein falsifiers & adaptive Seedling"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2
@@ -45,3 +45,5 @@ Third wave of the 6-worker compounding backlog drain (14 consequence:low tasks, 
 - [BF-MX43XD4HQIMG](bf-mx43xd4hqimg.md)
 - [BF-MX43XD8OSBUE](bf-mx43xd8osbue.md)
 - [BF-MX43XDCY7WFO](bf-mx43xdcy7wfo.md)
+
+Closure reconciliation (2026-12-04): `node ops/backlog_cli.mjs delivery-map EN-MX43XDHBXGOB` confirms 14/14 members DONE with no missing or non-DONE members. Closed under the operator decision recorded in CH-MX8EL6AMYHOE.
