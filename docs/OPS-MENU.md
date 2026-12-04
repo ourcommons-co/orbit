@@ -2650,7 +2650,7 @@ an `ops_fzf --mode view` list with a bar under it that explains the highlighted 
   parked branches with no folder (shown only: nothing in the view deletes a branch), and how far the main
   checkout is behind.
 - **ELIGIBLE NOW**, **NEEDS A DECISION**, **KEPT** (grouped under the live agent holding each worktree, one `✗` line per
-  blocker) and **PERMANENT**: the clean-up tree described under "Behaviour the tests pin".
+  blocker), **ORPHANED** and **PERMANENT**: the clean-up tree described under "Behaviour the tests pin".
 - Per worktree, plain lines: `transfer` (a pending Morse transfer of the worktree: `→ <successor> · <state>:
   <reason>`, the ticket's successor and its state while it is `requested`, `pausing`, `stopped` or `assigned`;
   an acknowledged or aborted ticket leaves the row unchanged, docs/MORSE.md "Operator surfaces"), `inside`
@@ -2667,6 +2667,20 @@ remote refs), changed and untracked file counts, and idle age. `wt clean -n` pri
 HOME / FOR YOU's **NEEDS YOU** counts it from the cleanup collector's cached `worktrees.row` and
 points to WORKTREES. Its independent once-a-minute collector cannot hold up the fast local snapshot;
 the view never makes a second cleanup judgement.
+
+**ORPHANED** lists orphaned worktree folders: a folder directly under the worktrees root whose `.git` file names
+`<main>/.git/worktrees/<name>`, where that admin folder is missing or does not point back at it, as after the main
+checkout is cloned again while its worktrees folder is kept (and a brainstorm space moved aside, above). The admin
+folder held the worktree's HEAD and index, so git cannot say what its branch, commits or uncommitted changes were, or
+whether its work landed. Clean-up never removes one, attended or unattended: orphans are not eligible, kept or a
+decision, and do not change those counts. `wt clean -n` prints the same group, `wt clean` names how many it left, the
+Ops menu's WORKTREES pane counts them, and `wt clean --unattended` ignores them. A registered worktree, a folder with
+no `.git`, one with an unreadable or malformed `.git` and a folder nested deeper are not listed. Removal is one explicit
+operator action per folder: **`d`** on its row (it asks first) or **`orbit wt drop <path>`**, which says git cannot
+check the folder, then, holding the clean-up lock, refuses while a process has its working folder inside it or a live
+agent runs in it or holds it by path, and otherwise renames it into the trash that clean-up sweeps. `orbit wt archive`
+refuses an orphan: there is no HEAD to snapshot. The rule guard refuses an agent's `wt drop` on an orphan: no session
+owns one.
 
 **`a` archives and removes the selected NEEDS A DECISION worktree.** From any shell,
 `orbit wt archive <path>` explicitly makes the same decision for one registered worktree, regardless
@@ -3083,7 +3097,15 @@ locked with the reason `ops brainstorm space`, which marks it. Every open fetche
 checks it out detached (even if a branch was checked out by hand), resets and runs `git clean -ffdx`,
 with git hooks off, so its HEAD is `origin/<base>` and its tree is clean. Only a worktree carrying the
 mark is ever reset: the main checkout, a worktree made at that path by hand and a foreign folder are
-refused and left as they are. A space deleted by hand is unlocked, pruned and made again. The space never shows
+refused and left as they are. A space deleted by hand is unlocked, pruned and made again. An **orphaned** space,
+whose registration in the main checkout is gone (the main checkout was cloned again while its worktrees folder was kept,
+so the folder's `.git` file names a `<main>/.git/worktrees/<name>` that is missing or no longer points back at it), is
+moved aside to a timestamped sibling, `<worktrees>/brainstorm.orphaned-<YYYYMMDD-HHMMSS>`, with every file it had,
+and the space is made again; one line on stderr says where it went, and BRAINSTORM or EINSTEIN Qualify carries on.
+Before the move its `.git` is rewritten to name an admin folder that does not exist, so git run in the moved folder
+can never read or write the rebuilt space's HEAD and index; it is still an orphan, so WORKTREES lists it under
+**ORPHANED**. A folder with no `.git`, one whose `.git` names another repository or is malformed, and a registered
+worktree without the mark are still refused (`move it aside and retry`) and left exactly as they are. The space never shows
 in the `wt` picker or a BACKLOG worktree tag (both read branches, and the picker skips it by path), `wt clean` never
 judges it, and the WORKTREES view lists it under **PERMANENT** with the sessions open in it rather than
 as a blocked worktree. Several brainstorm tabs share it: their launch sets
@@ -3698,6 +3720,12 @@ viewer (`ops/open_file.mjs`).
 - **wt drop removes one eligible worktree and explains a kept one** (`tests/ops-worktrees.test.mjs`):
   only the named eligible worktree goes, blockers name recovery commands, and the rule guard protects
   another session's worktree for both drop and archive.
+- **orphaned worktree folders** (`tests/ops-worktrees.test.mjs`, `tests/ops-brainstorm.test.mjs`,
+  `tests/ops-einstein.test.mjs`, BF-MX4L09HFCRK0): an orphaned brainstorm space is moved aside whole, sealed so git
+  in it cannot reach the rebuilt space, and rebuilt, also through EINSTEIN Qualify after a real re-clone; foreign and
+  malformed folders are still refused. `wt clean -n` and the view list orphans under ORPHANED with unchanged counts,
+  `wt clean` and `--unattended` remove none, and `wt drop` removes one through the trash under the clean-up lock,
+  refusing a process inside, a holder by path and an agent caller (rule guard).
 - **FOR YOU: worktree needs a decision count comes from the cleanup cache row**
   (`tests/for-you.test.mjs`): NEEDS YOU counts the group and points to WORKTREES; empty or unavailable
   counts add no row.

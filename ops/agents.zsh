@@ -656,6 +656,64 @@ _wt_mint() {
     ops_result "minted $id"
 }
 
+# _wt_orphan <folder> [git common dir]: succeeds when folder is an orphaned worktree of ORBIT_MAIN, as after the main
+# checkout is cloned again while its worktrees folder is kept: its .git is a file whose gitdir names
+# <common dir>/worktrees/<name>, and that admin folder is missing or its own gitdir file does not point back at this
+# folder's .git (git names an admin folder after the worktree's basename, so a worktree made later at the same path
+# reuses the name). The admin folder held the worktree's HEAD and index, so git cannot say what an orphan's branch,
+# commits or uncommitted changes were. A .git that is a folder, a link, unreadable, malformed or names another
+# repository is no orphan.
+_wt_orphan() {
+  local dir=${1:A} common=$2 line='' target back=''
+  [[ -d $dir && -f $dir/.git && ! -L $dir/.git && -r $dir/.git ]] || return 1
+  [[ -n $common ]] || common=$(git -C "$ORBIT_MAIN" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+  [[ -n $common ]] || return 1
+  { IFS= read -r line || [[ -n $line ]] } 2>/dev/null < "$dir/.git" || return 1
+  [[ $line == 'gitdir: '?* ]] || return 1
+  target=${line#gitdir: }
+  [[ $target == /* ]] || target=$dir/$target
+  target=${target:a}
+  [[ ${target:h:t} == worktrees && -n ${target:t} && ${target:h:h:A} == ${common:A} ]] || return 1
+  [[ -d $target && -f $target/gitdir && -r $target/gitdir ]] || return 0
+  { IFS= read -r back || [[ -n $back ]] } 2>/dev/null < "$target/gitdir"
+  [[ $back == /* ]] || back=$target/$back
+  [[ ${back:A} != "$dir/.git" ]]
+}
+
+# _wt_orphan_aside <orphan>: seal the orphan's .git so it names an admin folder that does not exist, then rename the
+# folder to a timestamped sibling, <path>.orphaned-<YYYYMMDD-HHMMSS>, and print that path. Every file stays. The seal
+# matters: a worktree made again at the old path recreates <common dir>/worktrees/<name>, and git run in the old folder
+# would then read and write the new one's HEAD and index. Sealed, it is still an orphan (_wt_orphan), so WORKTREES
+# lists it and `orbit wt drop` can remove it.
+_wt_orphan_aside() {
+  local dir=${1:A} stamp aside line target i=1
+  zmodload zsh/datetime || return 1
+  stamp=$(strftime '%Y%m%d-%H%M%S' $EPOCHSECONDS)
+  aside=$dir.orphaned-$stamp
+  while [[ -e $aside || -L $aside ]]; do aside=$dir.orphaned-$stamp-$(( i++ )); done
+  { IFS= read -r line || [[ -n $line ]] } 2>/dev/null < "$dir/.git" || return 1
+  target=${line#gitdir: }
+  [[ $target == /* ]] || target=$dir/$target
+  target=${target:a}
+  { print -r -- "gitdir: ${target:h}/${target:t}.orphaned-$stamp" > "$dir/.git.sealing" &&
+    mv -f -- "$dir/.git.sealing" "$dir/.git" } 2>/dev/null || { rm -f -- "$dir/.git.sealing"; return 1; }
+  mv -- "$dir" "$aside" || return 1
+  print -r -- "$aside"
+}
+
+# _wt_orphans: the orphaned worktree folders (_wt_orphan) directly under the worktrees root, one path per line. The
+# brainstorm path itself is left to _bs_refresh, which moves an orphan there aside on its next open.
+_wt_orphans() {
+  local common d
+  [[ -n $ORBIT_WT && -d $ORBIT_WT ]] || return 0
+  common=$(git -C "$ORBIT_MAIN" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+  for d in "$ORBIT_WT"/*(DN/); do
+    [[ ${d:A} == ${ORBIT_BRAINSTORM:A} || ${d:A} == ${ORBIT_MAIN:A} ]] && continue
+    _wt_orphan "$d" "$common" && print -r -- "${d:A}"
+  done
+  return 0
+}
+
 # _bs_refresh: bring the brainstorm space to origin/$ORBIT_BASE and print its path. It is one permanent
 # checkout with no branch (detached HEAD), made with a plain `git worktree add`: no dependency install,
 # no env links and no git hooks, because nothing is built, run or committed there. It is created
@@ -665,15 +723,22 @@ _wt_mint() {
 # discards every stray file, ignored ones included, so a session starts on exactly origin/$ORBIT_BASE
 # with a clean tree. Git runs with hooks off: the space's own .husky/_ must never run. Sessions
 # already open there see the newer snapshot.
+# A space whose registration is gone (an orphan, _wt_orphan: the main checkout was cloned again while the worktrees
+# folder was kept) is sealed and moved aside to a timestamped sibling (_wt_orphan_aside), never deleted, and the space
+# is made again; a foreign folder or an unmarked worktree at the path is still refused.
 _BS_MARK='ops brainstorm space'
 _bs_refresh() {
-  local main=$ORBIT_MAIN dir=$ORBIT_BRAINSTORM mark
+  local main=$ORBIT_MAIN dir=$ORBIT_BRAINSTORM mark aside
   local -a g; g=(git -c core.hooksPath=/dev/null)
   if [[ ${dir:A} == ${main:A} || ${main:A} == ${dir:A}/* ]]; then
     print -u2 "brainstorm: the space ${dir/#$HOME/~} cannot be the main checkout or contain it"; return 1
   fi
   git -C "$main" fetch -q origin "$ORBIT_BASE" ||
     print -u2 "brainstorm: could not fetch origin/$ORBIT_BASE; using the copy fetched last"
+  if [[ -e $dir ]] && _wt_orphan "$dir"; then
+    aside=$(_wt_orphan_aside "$dir") || { print -u2 "brainstorm: ${dir/#$HOME/~} is an orphaned worktree but could not be moved aside"; return 1; }
+    print -u2 "brainstorm: ${dir/#$HOME/~} was an orphaned worktree (its registration in ${main/#$HOME/~} is gone); moved aside to ${aside/#$HOME/~}, rebuilding the space"
+  fi
   if [[ ! -e $dir ]]; then
     git -C "$main" worktree unlock "$dir" 2>/dev/null   # a space deleted by hand: free its registration
     git -C "$main" worktree prune
@@ -683,7 +748,7 @@ _bs_refresh() {
   mark=$(git -C "$main" worktree list --porcelain | awk -v wt="${dir:A}" '
     $1 == "worktree" { cur = substr($0, 10) } $1 == "locked" && cur == wt { print substr($0, 8); exit }')
   if [[ $mark != "$_BS_MARK" || $(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) != "${dir:A}" ]]; then
-    print -u2 "brainstorm: ${dir/#$HOME/~} is not the brainstorm space (a worktree of ${main/#$HOME/~} locked \"$_BS_MARK\"); move it aside and open BRAINSTORM again"
+    print -u2 "brainstorm: ${dir/#$HOME/~} is not the brainstorm space (a worktree of ${main/#$HOME/~} locked \"$_BS_MARK\"); move it aside and retry"
     return 1
   fi
   $g -C "$dir" checkout -q -f --detach origin/$ORBIT_BASE && $g -C "$dir" reset -q --hard &&
@@ -1199,9 +1264,13 @@ _wt_end() {
 
 # _agent_holds: agent_holds.mjs's AGENT and HOLD records for every worktree: which live agent
 # runs in each one, or works in it by path for an orchestrator (see that file).
+# --also <folder> adds a folder git does not list (an orphan, for wt drop).
 _agent_holds() {
   setopt localoptions pipefail
-  git -C "$ORBIT_MAIN" worktree list --porcelain | awk '/^worktree /{print substr($0,10)}' |
+  local -a also
+  while [[ $1 == --also ]]; do also+=("$2"); shift 2; done
+  { git -C "$ORBIT_MAIN" worktree list --porcelain | awk '/^worktree /{print substr($0,10)}' &&
+    { (( ${#also} == 0 )) || print -rl -- $also; }; } |
     node "$OPS_DIR/agent_holds.mjs" "$ORBIT_MAIN" "$@"
 }
 
@@ -1516,6 +1585,56 @@ _wt_auto_preflight() {
   return 0
 }
 
+# _wt_trash_open: make this run's trash folder under ~/.cache/wt-trash and publish its owner (this shell's pid) there,
+# setting the caller's trash and trash_owner. The removals rename folders into it; _wt_sweep_trash deletes them later.
+_wt_trash_open() {
+  local trash_lock trash_rc
+  mkdir -p "$HOME/.cache/wt-trash" || return 1
+  zmodload zsh/system || return 1
+  : >> "$HOME/.cache/wt-trash/.sweep.lock" || return 1
+  zsystem flock -t 2 -i 0.05 -f trash_lock "$HOME/.cache/wt-trash/.sweep.lock"; trash_rc=$?
+  if (( trash_rc )); then
+    (( trash_rc == 2 )) || { print -u2 -r -- "cleanup refused: cannot lock ~/.cache/wt-trash/.sweep.lock"; return 1; }
+    print -u2 -r -- "cleanup refused: ~/.cache/wt-trash/.sweep.lock is still held after 2s; a previous clean-up's background delete may be stopped; try again when it finishes"
+    return 75
+  fi
+  {
+    trash=$(mktemp -d "$HOME/.cache/wt-trash/run.XXXXXX") || return 1
+    # Publish the cleaner's actual PID before another sweeper can claim this still-filling run.
+    trash_owner=$sysparams[pid]
+    print -r -- "$trash_owner" > "$trash.pid.next" && mv -f -- "$trash.pid.next" "$trash.pid" || return 1
+  } always { zsystem flock -u "$trash_lock"; }
+}
+
+# _wt_drop_orphan <orphan>: `wt drop` on an orphaned worktree folder (_wt_orphan), run holding the clean-up lock
+# (_wt_clean_alone). Git cannot check it, so it says so. It refuses, leaving the folder as it is, while a process has
+# its working folder inside it, the process scan cannot see this shell, or a live agent runs in it or holds it by path
+# (agent_holds.mjs, given the folder, since git no longer lists it); otherwise it renames the folder into the trash
+# and sweeps it in the background, as clean-up does.
+_wt_drop_orphan() {
+  local dir=$1 me procs who holds trash trash_owner
+  print -r -- "wt drop: ${dir/#$HOME/~} is an orphaned worktree folder: its registration in ${ORBIT_MAIN/#$HOME/~} is gone, so git cannot check its branch, commits or uncommitted changes; it goes as it is"
+  zmodload zsh/system || return 1
+  me=$sysparams[pid]
+  procs=$(_wt_procs)
+  print -r -- "$procs" | awk -F'\t' -v me="$me" '$1 == "PROC" && $2 == me { found = 1 } END { exit !found }' ||
+    { print -u2 -r -- "wt drop refused: cannot read the processes' working folders; ${dir/#$HOME/~} stays"; return 1; }
+  who=$(print -r -- "$procs" | _wt_cwd_in "$dir")
+  [[ -z $who ]] || { print -u2 -r -- "wt drop refused: a process works inside it: ${who//$'\n'/, }; ${dir/#$HOME/~} stays"; return 1; }
+  holds=$(_agent_holds --also "$dir") || { print -u2 -r -- "wt drop refused: live-agent checks failed; ${dir/#$HOME/~} stays"; return 1; }
+  who=$(print -r -- "$holds" | awk -F'\t' -v d="$dir" '
+    $1 == "HOLD" && ($2 == d || index($2, d "/") == 1) { print $3 " (" $4 ")" }
+    $1 == "AGENT" && ($9 == d || index($9, d "/") == 1) { print $2 " (runs in it)" }' | sort -u)
+  [[ -z $who ]] || { print -u2 -r -- "wt drop refused: a live agent holds it: ${who//$'\n'/, }; ${dir/#$HOME/~} stays"; return 1; }
+  _wt_trash_open || return
+  if ! mv -- "$dir" "$trash/0-${dir:t}" 2>/dev/null; then
+    rmdir "$trash" 2>/dev/null && rm -f -- "$trash.pid"
+    print -u2 -r -- "wt drop refused: could not move ${dir/#$HOME/~} into the trash; it stays"; return 1
+  fi
+  ( trap '' HUP; _wt_sweep_trash "$trash" "$trash_owner" >/dev/null 2>&1 & )
+  print -r -- "removed ${dir/#$HOME/~}; freeing disk space in the background (~/.cache/wt-trash/sweep.log)"
+}
+
 # Explicit single-worktree actions share cleanup's judge, locks and retirement path.
 _wt_one() {
   local verb=$1 dir=$2 _wt_target _wt_archive=0
@@ -1523,6 +1642,14 @@ _wt_one() {
   if [[ $verb == archive && $dir == list ]]; then node "$OPS_DIR/wt_snapshot.mjs" list "$ORBIT_MAIN"; return; fi
   _wt_target=${dir:A}
   [[ $_wt_target != ${ORBIT_MAIN:A} && $_wt_target != ${ORBIT_BRAINSTORM:A} ]] || { print -u2 'cannot remove a permanent checkout'; return 1; }
+  # An orphaned folder (_wt_orphans: directly under the worktrees root) has no registration for the judge to read.
+  if [[ ${_wt_target:h} == ${ORBIT_WT:A} ]] && _wt_orphan "$_wt_target"; then
+    if [[ $verb == archive ]]; then
+      print -u2 -r -- "wt archive: ${_wt_target/#$HOME/~} is an orphaned worktree folder: its registration is gone, so there is no HEAD to snapshot; orbit wt drop ${(q)_wt_target} removes it as it is"
+      return 1
+    fi
+    _wt_clean_alone _wt_drop_orphan "$_wt_target"; return
+  fi
   [[ $verb == archive ]] && _wt_archive=1
   _wt_clean
 }
@@ -1583,24 +1710,8 @@ _wt_clean() {
     (( preflight_rc )) && return 1
     cwdprocs=$(_wt_procs --strict "$_wt_auto_pid") || { _wt_auto_reason='cwd process probe failed (missing self row or unreadable processes)'; return 1; }
   fi
-  local trash trash_lock trash_owner trash_rc
-  if (( ! dry )); then
-    mkdir -p "$HOME/.cache/wt-trash" || return 1
-    zmodload zsh/system || return 1
-    : >> "$HOME/.cache/wt-trash/.sweep.lock" || return 1
-    zsystem flock -t 2 -i 0.05 -f trash_lock "$HOME/.cache/wt-trash/.sweep.lock"; trash_rc=$?
-    if (( trash_rc )); then
-      (( trash_rc == 2 )) || { print -u2 -r -- "cleanup refused: cannot lock ~/.cache/wt-trash/.sweep.lock"; return 1; }
-      print -u2 -r -- "cleanup refused: ~/.cache/wt-trash/.sweep.lock is still held after 2s; a previous clean-up's background delete may be stopped; try again when it finishes"
-      return 75
-    fi
-    {
-      trash=$(mktemp -d "$HOME/.cache/wt-trash/run.XXXXXX") || return 1
-      # Publish the cleaner's actual PID before another sweeper can claim this still-filling run.
-      trash_owner=$sysparams[pid]
-      print -r -- "$trash_owner" > "$trash.pid.next" && mv -f -- "$trash.pid.next" "$trash.pid" || return 1
-    } always { zsystem flock -u "$trash_lock"; }
-  fi
+  local trash trash_owner
+  if (( ! dry )); then _wt_trash_open || return; fi
   if (( ! quiet )); then
     ops_phase 1 3 "fetching origin/$ORBIT_BASE"
     ops_spin "git fetch origin $ORBIT_BASE" git -C "$main" fetch -q origin "$ORBIT_BASE" || return 1
@@ -1900,6 +2011,13 @@ _wt_clean() {
     remaining=(${remaining:#$wpath})
   done < "$candidates"
   rm -f "$candidates"
+  # Orphaned folders (_wt_orphans): listed apart (ORPHAN records, the ORPHANED group), never judged, counted with the
+  # eligible or kept, or removed here, attended or not: git cannot say whether their work landed. wt drop removes one.
+  local -a orphans
+  if (( ! unattended && ! decision_count )) && [[ -z $_wt_target ]]; then
+    orphans=(${(f)"$(_wt_orphans)"})
+    for p in $orphans; do records+=("ORPHAN"$'\t'"$p"); done
+  fi
 
   if (( decision_count )); then
     { print -r -- "$holds"; print -rl -- $records; } | node "$OPS_DIR/clean_view.mjs" --decision-count
@@ -1927,7 +2045,7 @@ _wt_clean() {
     local -A word=(agent 'agent in it' job 'agent job' held 'held by an agent' unmerged "not in $ORBIT_BASE"
       dirty 'local changes' locked locked detached detached nested 'holds a worktree' nopr 'no merged PR')
     local -a parts; for k in ${(ko)tally}; do parts+=("${word[$k]:-$k} ${tally[$k]}"); done
-    print "${OPS_BOLD_OK}${#removed} eligible now${OPS_RESET} · ${OPS_BOLD}${#kept} kept${OPS_RESET}${parts:+  ${OPS_DIM}(${(j: · :)parts})${OPS_RESET}}"
+    print "${OPS_BOLD_OK}${#removed} eligible now${OPS_RESET} · ${OPS_BOLD}${#kept} kept${OPS_RESET}${parts:+  ${OPS_DIM}(${(j: · :)parts})${OPS_RESET}}${orphans:+ · ${OPS_WARN}${#orphans} orphaned${OPS_RESET}}"
     (( ${#removed} )) && print "\n${OPS_BOLD}Would be removed${OPS_RESET}"
     for k in $removed; do print "  ${OPS_OK}✓${OPS_RESET} ${k%%$'\t'*}"; done
     return 0
@@ -1944,6 +2062,7 @@ _wt_clean() {
     return $auto_refused
   fi
   print -P "${OPS_OK}${${dry/1/would remove}/0/removed} ${#removed}${OPS_RESET} · ${OPS_MUTED}kept ${#kept} · $(( EPOCHSECONDS - t0 ))s${OPS_RESET}"
+  (( dry || ! ${#orphans} )) || print -r -- "${#orphans} orphaned worktree folder(s) left as they are: wt clean -n lists them; orbit wt drop <path> removes one"
   ops_result "${${dry/1/would remove}/0/removed} ${#removed}, kept ${#kept}"
   # Nothing is removed past this point: the next clean-up need not wait for the sweep.
   [[ -n $_wt_clean_lock ]] && { zsystem flock -u "$_wt_clean_lock"; _wt_clean_lock=''; }
@@ -2207,6 +2326,18 @@ _wt_pair_action() {
   esac
 }
 
+# _wt_view_drop_orphan <folder>: d on an ORPHANED row of WORKTREES. It asks first (a key read from stdin, the
+# terminal under fzf), then runs wt drop, which rechecks that the folder is an orphan, for processes and holders.
+_wt_view_drop_orphan() {
+  local dir=$1 answer='' rc=1
+  print -r -- "Remove the orphaned folder ${dir/#$HOME/~} and every file in it? Git cannot check its work. [y/N]"
+  read -r -k 1 -u 0 answer; print
+  if [[ $answer == [yY] ]]; then _wt_one drop "$dir"; rc=$?
+  else print -r -- "Kept ${dir/#$HOME/~}."; fi
+  if [[ -t 0 ]]; then print -n 'Press a key for WORKTREES'; read -sk 1; print; fi
+  return $rc
+}
+
 # fzf's hidden base64 target is data, never shell source. Recheck work and holders after the provider choice.
 _wt_view_action() {
   local action=$1 token=$2 dir key facts engine launch session brief command
@@ -2217,6 +2348,9 @@ _wt_view_action() {
     _wt_pair_action "$action" "$token"; rc=$?
     if [[ -t 0 ]]; then print -n 'Press a key for WORKTREES'; read -sk 1; print; fi
     return $rc
+  fi
+  if [[ $action == remove ]] && node -e 'const t=JSON.parse(Buffer.from(process.argv[1],"base64url")); process.exit(t.orphan && t.path ? 0 : 1)' "$token"; then
+    _wt_view_drop_orphan "$dir"; return
   fi
   [[ $action == (stop|remove) ]] && { print 'Select an agent row offering this action.'; return 1; }
   if [[ $action == archive ]]; then

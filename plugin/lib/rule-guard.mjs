@@ -7,7 +7,7 @@
 // both name is Orbit's launchers' to set, in code). In yolo, also working in the main checkout or in a worktree no
 // session owns. It lexes command lines: direct forms, not every disguise.
 import { spawnSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { autonomy } from "./autonomy.mjs";
@@ -208,6 +208,23 @@ export function context({ cwd, session, pid = null, env = process.env, home = en
   };
 }
 
+// orphanFolder(path): path is an orphaned worktree folder (ops/agents.zsh _wt_orphan): its .git is a file naming
+// <git dir>/worktrees/<name>, and that admin folder is missing or does not point back at it. No session owns one,
+// and git cannot check its work, so removing one (`wt drop`) is the operator's. Unreadable or malformed: not one.
+export function orphanFolder(path) {
+  try {
+    const gitfile = join(path, ".git");
+    if (!lstatSync(gitfile).isFile()) return false;
+    const line = readFileSync(gitfile, "utf8").split("\n")[0];
+    if (!line.startsWith("gitdir: ") || line.length === 8) return false;
+    const target = resolve(path, line.slice(8));
+    if (basename(dirname(target)) !== "worktrees") return false;
+    let back;
+    try { back = realpathSync(resolve(target, readFileSync(join(target, "gitdir"), "utf8").split("\n")[0])); } catch { return true; }
+    return back !== realpathSync(gitfile);
+  } catch { return false; }
+}
+
 // A path word as the shell would see it: a leading ~ or $HOME expanded (the lexer does not expand), then made absolute.
 // The lexer has already removed quotes, so a quoted '~' is expanded too: the guard then judges more, never less.
 const pathOf = (ctx, cwd, p) => resolve(cwd, p.replace(/^(~|\$HOME|\$\{HOME\})(?=\/|$)/, () => ctx.home));
@@ -403,8 +420,12 @@ export function judge(input, ctx) {
       const wtArgs = basename(w[0] ?? "") === "orbit" && w[1] === "wt" ? w.slice(2)
         : w[0] === "wt" ? w.slice(1) : [];
       if (["drop", "archive"].includes(wtArgs[0]) && wtArgs[1] && !(wtArgs[0] === "archive" && wtArgs[1] === "list")) {
-        const refusal = place(ctx.at(pathOf(ctx, cwd, wtArgs[1])));
+        const target = pathOf(ctx, cwd, wtArgs[1]);
+        const refusal = place(ctx.at(target));
         if (refusal) return refusal;
+        if (wtArgs[0] === "drop" && orphanFolder(target)) {
+          return `${target} is an orphaned worktree folder: no session owns it and git cannot check its work, so removing it is the operator's: they run \`! orbit wt drop <path>\` or press d on its WORKTREES row`;
+        }
       }
       const r = w[0] === "git" ? judgeGit(w.slice(1), cwd, ctx)
         : w[0] === "gh" && w[1] === "pr" && w[2] === "merge" ? judgeMerge(w.slice(3), cwd, ctx)
