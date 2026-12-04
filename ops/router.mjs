@@ -265,11 +265,19 @@ function request(argv, { env, cwd, out, err, now, preview = false }) {
     input.request.plan = { running: true, revision: o.session, snapshot: dispatch.snapshot };
     delete dispatch.snapshot;
   }
+  if (o.harness) {
+    // --harness is the operator's harness lock (BF-MX88YPWDYZNB): recorded, so a stage assigned on another harness
+    // revises instead of revalidating against this one, and applied before the work's eligible classes are computed.
+    // A running BATCH snapshot already pins the engine; the lock stays the snapshot's.
+    input.ctx.roster = input.ctx.roster.filter(m => m.harness === o.harness);
+    input.sources.roster = { status: 'read', count: input.ctx.roster.length, harness: o.harness };
+    if (!input.request.plan?.snapshot) input.request.locks = [{ by: 'operator', harness: o.harness }];
+  }
   if (practicalPolicy(mode.config.router?.policy) && o.boundary !== 'manual') {
     const bounded = practicalActive && o.offlineWorkspace && o.boundary === 'headless'
       && o.role === 'implement' && (!o.harness || o.harness === 'codex') && (preview || root !== main) && offlineSmallTask(taskRow);
     if (bounded) input.request.requires.permissions = ['workspace-write'];
-    practicalInput(input, { main, task: taskRow, env, now, advice: !preview && !input.request.plan?.snapshot, context: { gitWorktree: preview || root !== main } });
+    practicalInput(input, { main, task: taskRow, env, now, harness: o.harness, advice: !preview && !input.request.plan?.snapshot, context: { gitWorktree: preview || root !== main } });
     if (bounded) {
       input.request.work.sandbox = 'workspace-write';
       input.ctx.candidates = input.ctx.candidates.filter(candidate => candidate.harness === 'codex');
@@ -284,11 +292,6 @@ function request(argv, { env, cwd, out, err, now, preview = false }) {
       run: s.run == null ? null : boundedText(s.run, 256), why: boundedText(s.why, 1024),
     })),
   };
-  if (o.harness) {
-    input.ctx.roster = input.ctx.roster.filter(m => m.harness === o.harness);
-    if (input.ctx.candidates) input.ctx.candidates = input.ctx.candidates.filter(m => m.harness === o.harness);
-    input.sources.roster = { status: 'read', count: input.ctx.roster.length, harness: o.harness };
-  }
   for (const source of Object.values(input.sources)) {
     if (typeof source.detail === 'string') source.detail = boundedText(source.detail);
   }

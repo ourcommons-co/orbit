@@ -692,8 +692,14 @@ it is tagged "tests".
 
 ## Locks and plan snapshots
 
-An operator lock (`{ by: 'operator', harness?, model?, effort? }`) selects within hard eligibility, with no
-predictor call, and the decision records it (`lock.status: applied`). Anything not set by the operator is refused,
+An operator lock (`{ by: 'operator', harness?, model?, effort? }`) selects within hard eligibility, and the decision
+records it (`lock.status: applied`). A lock that names a model, and a running BATCH snapshot, select at stage `lock`
+with no predictor call. A lock without a model, such as `{ harness: 'codex' }`, narrows the pool to the
+configurations it matches: one match under a non-practical policy is taken at stage `lock`, and otherwise the tier is
+chosen within the match by the usual incumbent and predictor path (complex work pinned to Codex gets `sol-high`, not
+Codex's first profile). `orbit router request --harness <h>` records `{ by: 'operator', harness: <h> }` as
+`request.locks` and narrows the roster and candidates before the work's eligible classes are computed; with a running
+snapshot in `--dispatch` it records no lock beside the snapshot's. Anything not set by the operator is refused,
 not ignored. Locks that set one field differently conflict and refuse; agreeing partial locks merge. A lock or
 running BATCH snapshot naming an effort the harness cannot take refuses: Claude's empty `effort_values` in
 `chain/harnesses.mjs` means no Claude effort is applied or dropped silently.
@@ -843,7 +849,7 @@ and never writes, launches or renews a grant.
 | `unassigned` (no assignment for this explicit binding) | select | `route` without a binding; the choice becomes the record |
 | `needs_revalidation` (step unchanged) | revalidate | `route` with the recorded configuration as `binding`: reused with **no predictor call** while still eligible; `held` when it is not, unless an already-authorized recorded fallback is eligible (`fallback`, not recorded) |
 | `needs_revision` (the step's semantic revision moved: requirements, dependencies or goal) | revise | a new decision for this stage only; earlier decision revisions stay in history and other stages keep theirs |
-| an operator lock on an assigned stage | revise | an `override` record with `operator_lock: true` |
+| an operator lock on an assigned stage | revise | an `override` record with `operator_lock: true`, chosen within the lock; when the recorded configuration already meets the lock and is still eligible (a routine `orbit dispatch --provider codex` over a Codex stage), it is reused as `revalidate`, with no predictor call or write. A recorded configuration on another harness, or one the locked harness no longer admits, revises instead of holding with `binding-invalid` |
 | `invalidated` (step deleted or plan retired) or `unsupported` | — | `held`: references are withheld, never remapped by title or position |
 Inheritance needs an explicit binding: a new task bound to the same initiative reuses the stage, while unrelated
 work under another binding selects for itself. A child whose `requirements_ref` differs from the stage's is refused

@@ -9,6 +9,9 @@ import { execFileSync } from 'node:child_process';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { route } from '../lib/router/controller.mjs';
 import { OPUS, FABLE, SOL, LOW, request, qual, ctx, unreachable, codes } from './helpers/router-fixture.mjs';
+import { characterizeWork } from '../lib/router/characterization.mjs';
+import { practicalPredictor } from '../lib/router/policy.mjs';
+import { POLICY_VERSION, PROFILES, profileConfig } from '../lib/router/profiles.mjs';
 
 const both = (over = {}) => ctx({ qualifications: [qual(OPUS), qual(SOL), qual(SOL, { effort: 'high' })], incumbents: [OPUS, SOL], predictor: unreachable, ...over });
 const opLock = (fields) => ({ by: 'operator', ...fields });
@@ -93,4 +96,49 @@ test('D5 running snapshot pins native default effort', async t => {
     assert.deepEqual(decisions.native.choice, { ...SOL, effort: null });
     assert.equal(decisions.native.predictor.called, false);
   });
+});
+
+// BF-MX88YPWDYZNB: `orbit dispatch --provider codex` passes `--harness codex`, which the request records as a
+// harness-only operator lock. That lock narrows the pool to the harness; it does not pick the harness's first profile.
+const codexTiers = () => {
+  const task = { id: 'T-TIER', title: 'Implement a complex change', status: 'TODO', owner: 'agent', depends_on: [], spec: { consequence: 'low', effects: { writes: ['lib/a.mjs'] } },
+    acceptance_criteria: [{ id: 'AC1', text: 'Pass', check: { command: 'node --test tests/a.test.mjs', expected_exit: 0 } }] };
+  const work = characterizeWork({ task, declared: { ...LOW }, requires: { tools: ['read'], permissions: ['read-only'] }, context: { complexity: 'complex' } });
+  const req = { task, caller: { authorized: true }, boundary: 'headless', role: 'implement', declared: { ...LOW },
+    requires: { tools: ['read'], permissions: ['read-only'] }, work, policy_version: POLICY_VERSION, locks: [opLock({ harness: 'codex' })] };
+  const configs = PROFILES.map(profileConfig);
+  const context = { candidates: configs, holds: [], availability: { claude: 'available', codex: 'available', mirror: 'available' }, incumbents: configs,
+    qualifications: PROFILES.map(p => ({ ...profileConfig(p), id: p.id, roles: ['implement'], consequence: 'high', tools: ['read'], permissions: ['read-only'], authority: 'evidence' })),
+    predictor: practicalPredictor(work) };
+  return { req, context };
+};
+
+test('BF-MX88YPWDYZNB: a harness-only operator lock with several eligible profiles chooses the tier within that harness', () => {
+  const { req, context } = codexTiers();
+  const decision = route(req, context);
+  assert.equal(req.work.classification, 'complex');
+  assert.equal(decision.outcome, 'selected', JSON.stringify(decision.reasons));
+  assert.equal(decision.predictor.called, true, 'the harness lock narrows the pool; the policy still chooses the tier');
+  assert.equal(decision.choice.profile, 'sol-high', 'complex work gets the harness\'s complex profile, not its first (sol-low)');
+  assert.deepEqual(decision.lock, { status: 'applied', source: 'operator', fields: { harness: 'codex' } });
+
+  // Without the practical policy the same lock still chooses within the harness, by the predictor the caller supplies.
+  const asked = [];
+  const tiered = route(request({ locks: [opLock({ harness: 'codex' })] }), both({ predictor: (configs) => { asked.push(...configs); return configs.find(c => c.effort === 'high'); } }));
+  assert.deepEqual([tiered.outcome, tiered.stage, tiered.choice], ['selected', 'choice', { ...SOL, effort: 'high' }]);
+  assert.ok(asked.length === 2 && asked.every(c => c.harness === 'codex'), 'the predictor sees only the locked harness');
+  assert.deepEqual(tiered.lock, { status: 'applied', source: 'operator', fields: { harness: 'codex' } });
+});
+
+test('BF-MX88YPWDYZNB: a model lock and a running snapshot still select directly; an ineligible harness lock refuses', () => {
+  const model = route(request({ locks: [opLock({ harness: 'codex' }), opLock({ model: SOL.model, effort: 'high' })] }), both());
+  assert.deepEqual([model.stage, model.choice, model.predictor.called], ['lock', { ...SOL, effort: 'high' }, false]);
+  const running = route(request({ boundary: 'batch-replan', plan: { revision: 4, running: true, snapshot: { provider: 'codex', model: SOL.model } } }), both());
+  assert.deepEqual([running.stage, running.lock.source, running.choice, running.predictor.called], ['lock', 'snapshot', { ...SOL, effort: null }, false]);
+  const single = route(request({ locks: [opLock({ harness: 'claude' })] }), both());
+  assert.deepEqual([single.stage, single.choice, single.predictor.called], ['lock', { ...OPUS, effort: null }, false], 'one match, no practical policy: the lock decides');
+  const ineligible = route(request({ locks: [opLock({ harness: 'mirror' })] }), both());
+  assert.deepEqual([ineligible.outcome, ineligible.stage, ineligible.lock.status], ['refused', 'lock', 'ineligible']);
+  assert.equal(codes(ineligible.reasons)[0], 'lock-ineligible');
+  assert.equal(ineligible.predictor.called, false);
 });

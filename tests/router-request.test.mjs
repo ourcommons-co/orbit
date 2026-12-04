@@ -8,6 +8,8 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, sy
 import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { plainData } from '../lib/durable-plan.mjs';
+import { readPlan } from '../lib/durable-plan-store.mjs';
+import { stageHistory } from '../lib/router/assignments.mjs';
 import { handoutReasons } from '../lib/router/eligibility.mjs';
 import { routeInput } from '../lib/router/request.mjs';
 import { create } from '../ops/backlog_cli.mjs';
@@ -776,4 +778,80 @@ test('BF-MX5MS4ZKCZTA: a main checkout whose backlog CLI cannot run is unknown, 
   assert.match(input.sources.task.detail, /EACCES/);
   assert.deepEqual(input.request.task, { id: f.id });
   assert.ok(codes(f.decide().reasons).includes('task-not-open'));
+});
+
+// BF-MX88YPWDYZNB: `orbit dispatch <id> --headless --provider codex` asks for `--harness codex`. The request recorded no
+// operator lock, so `orbit plan route` revalidated a stage recorded on another harness against codex alone and held it
+// (automatic-refused, binding-invalid, no-authorized-fallback) instead of revising it onto codex.
+function pinnedProject(t) {
+  const f = practicalFixture(t), id = 'T-FIXTURE00001';
+  const row = { id, status: 'TODO', owner: 'agent', depends_on: [], kind: 'bugfix', summary: 'Pin the provider',
+    spec: { complexity: 'small', consequence: 'low', effects: { writes: ['fixture.mjs'] } },
+    acceptance_criteria: [{ id: 'AC1', text: 'Pass acceptance', check: { command: 'node --test tests/fixture.test.mjs', expected_exit: 0 } }] };
+  writeFileSync(join(f.root, 'bin/backlog'), `#!/usr/bin/env node\nconsole.log(JSON.stringify({ok:true,data:process.argv[2]==='show'?${JSON.stringify(row)}:[]}));\n`, { mode: 0o755 });
+  const procs = join(f.root, 'procs.json'); writeFileSync(procs, '[]');
+  Object.assign(f.env, { OPS_PROCS: procs, OPS_CLAUDE_SESSIONS: join(f.root, 'sessions'), OPS_CLAUDE_PROJECTS: join(f.root, 'projects') });
+  const orbit = args => spawnExited(join(ROOT, 'bin/orbit'), args, { cwd: f.root, env: f.env, encoding: 'utf8', timeout: 30_000 });
+  const input = join(f.root, 'input.json'), dispatch = join(f.root, 'dispatch.json'), decision = join(f.root, 'decision.json');
+  const ask = (...extra) => {
+    const r = orbit(['router', 'request', id, '--role', 'implement', '--out', input, '--boundary', 'headless', '--tool', 'shell', '--permission', 'workspace-write', ...extra]);
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(readFileSync(input, 'utf8'));
+  };
+  const route = () => {
+    const r = orbit(['plan', 'route', '--step', 'build', '--binding', `task:${id}`, '--input', input, '--out', decision, '--json']);
+    return { status: r.status, result: JSON.parse(r.stdout || '{}'), stderr: r.stderr };
+  };
+  return { f, id, orbit, ask, route, dispatch };
+}
+
+test('BF-MX88YPWDYZNB: --harness records the operator harness lock and narrows candidates before the work is characterized', t => {
+  const p = pinnedProject(t);
+  const codex = p.ask('--harness', 'codex');
+  assert.deepEqual(codex.request.locks, [{ by: 'operator', harness: 'codex' }]);
+  assert.ok(codex.ctx.roster.length && codex.ctx.roster.every(m => m.harness === 'codex'));
+  assert.ok(codex.ctx.candidates.length && codex.ctx.candidates.every(m => m.harness === 'codex'));
+  assert.deepEqual(codex.sources.roster, { status: 'read', count: codex.ctx.roster.length, harness: 'codex' });
+  // The work's eligible classes are those the pinned harness can serve: Mirror's one profile serves none of this task's.
+  const all = p.ask();
+  assert.ok(!Object.hasOwn(all.request, 'locks'), 'no --harness, no lock');
+  assert.ok(all.request.work.eligible_classes.length > 0);
+  assert.deepEqual(p.ask('--harness', 'mirror').request.work.eligible_classes, []);
+  assert.deepEqual(codex.request.work.eligible_classes, all.request.work.eligible_classes, 'codex serves every class this task can take');
+
+  // A running BATCH snapshot keeps its own lock: --harness adds no operator lock beside it.
+  writeFileSync(p.dispatch, JSON.stringify({ writer: actor, snapshot: { provider: 'codex', model: 'gpt-6.1-sol' } }));
+  const snapshot = p.ask('--harness', 'codex', '--dispatch', p.dispatch, '--session', 'run-1');
+  assert.ok(!Object.hasOwn(snapshot.request, 'locks'));
+  assert.equal(snapshot.request.plan.snapshot.provider, 'codex');
+});
+
+test('BF-MX88YPWDYZNB: a stage recorded on claude revises onto codex under --harness codex instead of holding binding-invalid', t => {
+  const p = pinnedProject(t);
+  writeFileSync(join(p.f.root, 'plan.json'), JSON.stringify({ writer: actor, reason: 'fixture plan', goal: { text: 'Route it', source: { kind: 'task', ref: p.id } },
+    bindings: [{ kind: 'task', id: p.id }], steps: [{ id: 'build', text: 'Build', status: 'in_progress' }] }));
+  const created = p.orbit(['plan', 'create', '--input', join(p.f.root, 'plan.json'), '--expected-revision', '0', '--json']);
+  assert.equal(created.status, 0, created.stderr);
+  writeFileSync(p.dispatch, JSON.stringify({ writer: actor, refs: { acceptance_ref: 'acceptance:v1', policy_ref: 'policy:v1' }, reason: 'dispatch the build' }));
+  p.ask('--harness', 'claude', '--dispatch', p.dispatch);
+  const first = p.route();
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(JSON.parse(readFileSync(join(p.f.root, 'decision.json'), 'utf8')).choice.harness, 'claude');
+
+  p.ask('--harness', 'codex', '--dispatch', p.dispatch);
+  const switched = p.route();
+  assert.equal(switched.status, 0, `${switched.stderr}${JSON.stringify(switched.result)}`);
+  assert.deepEqual([switched.result.outcome, switched.result.operation], ['selected', 'revise']);
+  assert.ok(!codes(switched.result.reasons).includes('binding-invalid'));
+  assert.equal(JSON.parse(readFileSync(join(p.f.root, 'decision.json'), 'utf8')).choice.harness, 'codex');
+  const history = stageHistory(readPlan({ cwd: p.f.root, home: p.f.env.HOME }).plan, 'build', { kind: 'task', id: p.id });
+  assert.deepEqual(history.map(a => [a.requested.provider, a.mode, a.operator_lock, a.provenance.kind]),
+    [['claude', 'override', true, 'operator'], ['codex', 'override', true, 'operator']]);
+
+  // The next dispatch pinned to codex reuses the codex assignment.
+  p.ask('--harness', 'codex', '--dispatch', p.dispatch);
+  const again = p.route();
+  assert.equal(again.status, 0, again.stderr);
+  assert.deepEqual([again.result.outcome, again.result.operation], ['reused', 'revalidate']);
+  assert.equal(stageHistory(readPlan({ cwd: p.f.root, home: p.f.env.HOME }).plan, 'build', { kind: 'task', id: p.id }).length, 2, 'reuse writes nothing');
 });
