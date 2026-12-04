@@ -113,4 +113,12 @@ Agent decision (2026-12-02, yolo): Use Git's current worktree registration to gi
 
 Both named regressions pass with the fix. The observer now removes error entries outside the desired watch set independently of handles. Git's porcelain lock flag drives one missing-folder message shared by verified task and association reads. The tests cover an active watch failure, recovery in the original process, warm and cold reads, and the same registration after unlocking and pruning.
 
-Found work outside this initiative: the day-worktree reuse path in ops/unblock.mjs (`cutDayWorktree`, shared by REFRESH) also suggests pruning without checking whether a missing worktree is locked.
+Found work, minted as T-MX88KTSTJ0BY (2026-12-04): the day-worktree reuse path in ops/unblock.mjs (`cutDayWorktree`, shared by REFRESH) also suggests pruning without checking whether a missing worktree is locked.
+
+## Finishing (2026-12-04)
+
+Pull request #158's first `ci-ok` run (46793339566, head a8ec9e10) failed on one case outside this change: 'file opener keys are advertised in both pickers and only change the result bar (source)' at tests/ops-ui.test.mjs:4629, which read the SEEDLING picker's `--keys` line on the pull request's merge with the `main` of that day. Since then `main` changed all three of this task's source files, so `origin/main` (7bf4b64) was merged into the branch, as the review note says the later lander does. It merged with no conflict.
+
+On the merged tree both named tests pass, and each fails again with its fix taken out: with the `watchErrors` pass removed from ops/backlog_observer.mjs the fresh read after `git worktree remove` is still refused with `cannot watch …/second/backlog (EMFILE: fixture watch limit)`; with `locked` forced to false in `worktreeRecords` the refusal names only `git worktree prune`.
+
+Agent decision (2026-12-04, yolo): Merge `origin/main` into the branch rather than rebase it. Why: the branch is already published as pull request #158 and a rebase would need a force push, which the rules forbid; the task's review note names a merge. Alternatives: rebase and force-push (rejected: force push is never allowed); leave the branch behind `main` (rejected: `main` rewrote the same three files, so the regressions had to be proved against it before landing).
