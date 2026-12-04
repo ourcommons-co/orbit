@@ -32,7 +32,7 @@ spec:
     - { kind: path, ref: ops/ops_menu.zsh, ac: [AC1] }
     - { kind: path, ref: tests/ops-backlog.test.mjs, ac: [AC1] }
   effects:
-    writes: [ops/ops_menu.zsh, tests/ops-backlog.test.mjs, changelog.d/*.md]
+    writes: [ops/ops_menu.zsh, tests/ops-backlog.test.mjs, changelog.d/t-mx8k1ktf4jzd.md]
     changes: [ops-view]
   capabilities:
     required: [node-tests, shell-zsh]
