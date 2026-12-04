@@ -1,0 +1,1 @@
+- Under `router.mode: automatic`, an interactive PM session's `orbit dispatch <id> --headless` is no longer refused as `agent-launcher` where the main checkout sets `pm.allowDispatch: true`: the Router marks the PM session's own hold `admitted: "pm"` and routes the launch. Every other agent launcher is still refused. To opt out, leave `pm.allowDispatch` unset or `false`.
