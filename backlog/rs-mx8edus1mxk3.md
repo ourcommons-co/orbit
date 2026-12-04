@@ -2,7 +2,7 @@
 id: RS-MX8EDUS1MXK3
 title: Probe whether a Codex Stop hook can send a live turn back, the way Claude's stop guard does
 type: RS
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -13,48 +13,56 @@ created: 2026-12-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-04-yolo-mode-and-migration-revisit.md", session: 3e4c0768-d48b-491b-8432-18fb9c182e3e }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Review item: docs/research/codex-stop-hook-send-back.md exists with the sections Question, Setup, Hook and output, Transcript, Verdict, Follow-on and Adversarial review; its substance is reviewed in the pull request, not proven by the check."
     check:
       command: "f=docs/research/codex-stop-hook-send-back.md; test -f $f && for s in 'Question' 'Setup' 'Hook and output' 'Transcript' 'Verdict' 'Follow-on' 'Adversarial review'; do grep -q \"^## $s\" $f || exit 1; done"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: docs-accurate
     text: "Review item: Setup names the Codex version (`codex-cli` and its number, from `codex --version`) and the scratch `CODEX_HOME` used, which is a temporary folder and never the operator's own Codex home; it says how many live turns ran. Its substance is reviewed in the pull request."
     check:
       command: "f=docs/research/codex-stop-hook-send-back.md; s=$(sed -n '/^## Setup/,/^## /p' $f); echo \"$s\" | grep -qE 'codex-cli [0-9]+\\.[0-9]+' && echo \"$s\" | grep -q 'CODEX_HOME' && ! echo \"$s\" | grep -qE 'CODEX_HOME=~/\\.codex|CODEX_HOME=\\$HOME/\\.codex'"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: docs-accurate
     text: "Review item: Hook and output gives the exact hook command and the exact JSON it printed (a `\"decision\"` and a `\"reason\"`, as plugin/hooks/stop-guard.mjs prints), and says whether the second stop carried `stop_hook_active` and was let through. Transcript quotes what the rollout or `--json` events showed after the hook ran: a further agent message or tool call in the same turn, or the turn ending. Its substance is reviewed in the pull request."
     check:
       command: "f=docs/research/codex-stop-hook-send-back.md; s=$(sed -n '/^## Hook and output/,/^## /p' $f); echo \"$s\" | grep -q '\"decision\"' && echo \"$s\" | grep -q '\"reason\"' && echo \"$s\" | grep -q 'stop_hook_active'"
       expected_exit: 0
   - id: AC4
+    done: true
     covers: docs-accurate
     text: "The Verdict section has one line that is exactly `**Verdict:** yes` or `**Verdict:** no`."
     check:
       command: "sed -n '/^## Verdict/,/^## /p' docs/research/codex-stop-hook-send-back.md | grep -qxE '\\*\\*Verdict:\\*\\* (yes|no)'"
       expected_exit: 0
   - id: AC5
+    done: true
     covers: docs-accurate
     text: "The 'Asking the operator' row of docs/PROVIDERS.md's side-by-side table states the finding for Codex (whether a Stop hook can send a turn back) with the codex-cli version it was checked against, and links the research note."
     check:
       command: "grep '^| Asking the operator |' docs/PROVIDERS.md | head -1 | grep -q 'codex-stop-hook-send-back' && grep '^| Asking the operator |' docs/PROVIDERS.md | head -1 | grep -qE 'codex-cli [0-9]+\\.[0-9]+\\.[0-9]+'"
       expected_exit: 0
   - id: AC6
+    done: true
     covers: docs-accurate
     text: "Follow-on names, on a yes, a backlog task minted in this pull request for a Codex stop guard (about 3 points) by id, and that id is a file under backlog/; on a no, it says what Codex offers instead, if anything, and that no task is minted."
     check:
       command: "f=docs/research/codex-stop-hook-send-back.md; v=$(sed -n '/^## Verdict/,/^## /p' $f | grep -oE '\\*\\*Verdict:\\*\\* (yes|no)' | awk '{print $2}'); s=$(sed -n '/^## Follow-on/,/^## /p' $f); if [ \"$v\" = yes ]; then ids=$(echo \"$s\" | grep -oE '[A-Z]{1,2}-[A-Z0-9]{12}' | sort -u); test -n \"$ids\" || exit 1; for id in $ids; do x=$(echo $id | tr 'A-Z' 'a-z'); test -f backlog/$x.md || exit 1; done; elif [ \"$v\" = no ]; then test -n \"$(echo \"$s\" | sed 1d | tr -d '[:space:]')\"; else exit 1; fi"
       expected_exit: 0
   - id: AC7
+    done: true
     covers: docs-accurate
     text: "The branch changes only docs/research/, docs/PROVIDERS.md and backlog files: no hook, launcher or test."
     check:
       command: "git fetch -q origin main && git diff --name-only origin/main...HEAD | grep -q '^docs/research/codex-stop-hook-send-back.md$' && ! git diff --name-only origin/main...HEAD | grep -qvE '^(docs/research/|docs/PROVIDERS\\.md$|backlog/)'"
       expected_exit: 0
   - id: AC9
+    done: true
     covers: docs-accurate
     text: "Review item: before the pull request is opened, other frontier models attack the findings and the write-up says what survived. The section Adversarial review has a table whose first column names the reviewer, one row each: `antigravity`, which is Gemini 4 Carbon at high effort (model id `gemini-4-carbon-high`) and must have run; and Socrates' reviewers `codex` and `claude` (ops/socrates.mjs), each run or marked `unavailable` with the reason. Each row gives how it was run, what it challenged, and what was `accepted` or `rejected` with the reason. A line beginning `**Synthesis:**` says what changed in the findings and the verdict after weighing all of them, and where the reviewers disagreed. A challenge that would change the verdict is re-tested, not argued away. Its substance is reviewed in the pull request."
     check:
@@ -84,6 +92,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: small
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a24097-af49-76c3-aaf3-ca26bf95efaa, usage: { input: 115880, cache_read: 6518144, output: 29047 }, context_pct: 30.5 }
 ---
 
 A probe, not a feature. In yolo, Claude's stop guard sends a final message that asks the operator a question back
@@ -167,3 +176,15 @@ stop event (plugin/antigravity/orbit/hooks.json) and stays a named exception; Mi
 
 Related: T-MW1GF0FHUC94 (the other phase 1 member: a yolo Beam tab without permission prompts), EN-MX8EHPJ8QG94, the initiative that
 lists both.
+
+## Execution decisions
+
+Agent decision (2026-12-04, yolo): retain normalized raw exec/hook evidence and selected rollout records alongside the note, and review an independent scratch repository snapshot. Why: the same-turn claim stays inspectable without publishing host prompts or letting reviewers write another session’s checkout. Alternatives: prose-only transcript (rejected: it hides the causal hook prompt and turn IDs); full raw rollout (rejected: it includes unrelated host instructions and local paths).
+
+## Found work
+
+T-MX8UBVNFHWG0 — Add a once-only YOLO stop guard for Codex (3 points), proposed after the positive live exec result; minted in this pull request for this initiative.
+
+## Verification and proposed closure
+
+Local AC1–AC7 and AC9 pass. The live exec probe and untrusted control, three completed adversarial critiques and their dispositions are in docs/research/codex-stop-hook-send-back.md. Closure is proposed conditional on the final PR head's ci-ok and merge; AC8 stays locally unset and CI evidence belongs in the PR body.
