@@ -2,7 +2,7 @@
 id: BF-MX35OZ2AC5XX
 title: Isolate PM fixtures from the dispatch's inherited state directory
 type: BF
-status: TODO
+status: DONE
 owner: operator
 stream: needs_operator
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-11-30
 origin: { by: agent, via: drain, drain: en-mx32l31eqgl5 }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "PM notebook, snapshot/info and background-mint fixtures pass with an inherited ORBIT_STATE_DIR pointing at a separate sentinel store; they read and write only their fixture stores and leave the sentinel byte-for-byte unchanged. A named subprocess regression fails against the parent."
     check:
@@ -48,7 +49,6 @@ spec:
   capabilities: { required: [node-tests], tier_hint: standard }
   consequence: low
   complexity: ordinary
-route: { class: product, detail: "premise: Parent a339c03 already includes the complete fixture fix d397f8c (T-MX37KFS29K3J); the new regression passes unchanged fixtures, so AC1 cannot truthfully fail on the dispatched parent. Added missing unavailable-parent coverage; operator must reconcile duplicate task acceptance." }
 ---
 
 Isolate all PM fixture operations from the launcher's state directory. These tests build hermetic child environments but omit explicit env on some in-process notebook/monitor calls, which use process.env.ORBIT_STATE_DIR. Under a headless dispatch they read and write shared runtime PM records instead of only the scratch repository. Preserve production environment semantics; fix the fixtures and add a subprocess regression over an isolated sentinel parent store.
@@ -83,3 +83,9 @@ The new wrapper inspects the entire scratch parent tree, including exact file by
 Local criterion checks: AC1's exact command passed 13/13 tests; AC2's exact command passed 4/4 tests. AC2 is marked. AC1 remains unmarked because its additional current-parent-failure condition is impossible after the earlier fix; routed product/premise for reconciliation. AC3 stays unset, with CI evidence to be recorded in the PR. No local full suite was run, and no live PM store was inspected or modified. This task remains routed rather than falsely proposed closed.
 
 Affected validation: all 149 tests in the seven additional affected files passed; the PM files passed in the exact criterion runs above. Final affected selection unchanged (nine files); git diff --check passed. No sibling work was found to mint.
+
+## Acceptance reconciliation (2026-12-04)
+
+Operator decision (2026-12-04): accept AC1's parent-failure requirement through the earlier failing-parent evidence recorded by T-MX37KFS29K3J on a175c8fd5c33a3b74454a443f62703d4138f5ffb. That task landed fixture environment isolation at d397f8c before BF-MX35OZ2AC5XX branched from a339c03; PR #104 then landed the consolidated sentinel-isolation and unavailable-parent regressions in tests/pm-env-isolation.test.mjs. A failure on BF-MX35OZ2AC5XX's already-fixed parent is therefore neither required nor claimed. This decision supersedes the earlier premise route and unmarked AC1 disposition; the original criterion and investigation remain as historical evidence.
+
+Revalidation on HEAD: AC1's exact grep-plus-test command passed 28/28 tests; AC2's exact command passed 4/4 tests. AC1 and AC2 are marked done. AC3 remains unset locally; closure is conditional on this reconciliation PR's final-head ci-ok and merge. No production runtime or fixture changes were needed.
