@@ -1,7 +1,7 @@
 // Drive the machine's real maintenance command and update transaction against its own remote and HOME.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { LONG_BLOCK_MS, processHolder, setFreeze } from '../lib/freeze.mjs';
 import { newChangelogBullets } from '../lib/update-notice.mjs';
@@ -27,6 +27,7 @@ function machine(t, { optedIn = true } = {}) {
   const stub = (name, body) => writeFileSync(join(bin, name), body, { mode: 0o755 });
   for (const cmd of ['claude', 'npm']) stub(cmd, '#!/bin/sh\nexit 0\n');
   const notices = join(home, 'notices.jsonl');
+  writeFileSync(notices, '');
   const notifier = process.platform === 'darwin' ? 'osascript' : 'notify-send';
   stub(notifier, `#!${process.execPath}\nrequire('fs').appendFileSync(${JSON.stringify(notices)}, JSON.stringify(process.argv.at(-1)) + '\\n');\nprocess.exit(Number(process.env.NOTICE_EXIT || 0));`);
 
@@ -51,7 +52,7 @@ function machine(t, { optedIn = true } = {}) {
     return JSON.parse(r.stdout).auto_update;
   }
   return { home, other, copy, git, env, state, before, release, tick, head: () => git(copy, 'rev-parse', 'HEAD'),
-    notices: () => existsSync(notices) ? readFileSync(notices, 'utf8').trimEnd().split('\n').map(JSON.parse) : [] };
+    notices: () => readFileSync(notices, 'utf8').split('\n').filter(Boolean).map(JSON.parse) };
 }
 
 test('new changelog bullets keep wrapped entries across compiled sections and omit existing entries', () => {
