@@ -2,7 +2,7 @@
 id: EN-MX8E8MBFNQLP
 title: Add orbit yolo status --json, and word the status line and badge to say what yolo grants
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,6 +13,7 @@ created: 2026-12-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-04-yolo-mode-and-migration-revisit.md", session: 3e4c0768-d48b-491b-8432-18fb9c182e3e }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`orbit yolo status --json [dir]` prints one JSON object and exits 0, in each of the three states: `{ \"state\": \"on\", \"since\": <ISO time>, \"reason\": null, \"limits\": \"unrestricted\", \"migrations\": { \"policy\": <none|additive|destructive-staging>, \"enforced\": false } }`; `state: \"off\"` with `since: null`; and `state: \"not-allowed\"` with `reason` saying why (no yolo block, an unreadable config, not a repository) and `migrations.policy: null`. An unstated ceiling gives `policy: \"additive\"`, as the runtime uses (plugin/lib/autonomy.mjs:54). `--json` is not read as the directory argument. The test 'EN-MX8E8MBFNQLP: orbit yolo status --json reports state, limits and migration policy' in tests/yolo.test.mjs drives it through bin/orbit over fixture repositories in all three states."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "The human status line says what is granted without reading as an enforced capability: on is `on since <ISO time> · unrestricted · migration policy: <policy> (not enforced)`, off is `off (allowed here) · migration policy: <policy> (not enforced)`, and not allowed is unchanged. No output of `orbit yolo status` contains `migrations up to`. tests/yolo.test.mjs pins the new lines."
     check:
@@ -27,6 +29,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC3
+    done: true
     covers: behaviour-test
     text: "Every consumer that parsed the prose status reads the JSON instead: `_ops_yolo_put`, the YOLO pane and `_ops_yolo` (ops/ops_menu.zsh), the CONFIG row (ops/ops_view.sh) and the HOME header (ops/for_you.mjs). None of them matches the prose (`on\\ *`, `off\\ *`, `up to`, `^on since`). The CONFIG row reads `🔥  YOLO · on · unrestricted · migration policy: <policy>` and the HOME header `🔥 YOLO on · unrestricted · migration policy: <policy>`; off and not allowed read as today. The tests 'YOLO is an unnumbered toggle row ...' and 'YOLO toggles ...' (tests/ops-ui.test.mjs) and the HOME header test (tests/ops-home.test.mjs) are updated to feed and assert the JSON form, and a case in each asserts that a changed human line leaves the row and the badge as they were."
     check:
@@ -34,6 +37,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC4
+    done: true
     covers: behaviour-test
     text: "`orbit pm status` shows the migration policy the runtime uses: a yolo block without `migrations` shows `additive` (lib/pm-info.mjs:88 shows `none` today); a stated ceiling shows as stated; a config with no yolo block keeps `none`. No default in plugin/lib/autonomy.mjs, lib/yolo.mjs or plugin/lib/config.mjs changes. The test 'EN-MX8E8MBFNQLP: pm status shows the migration policy the runtime uses' in tests/pm-snapshot.test.mjs proves the three cases."
     check:
@@ -41,6 +45,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC5
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md (the Switch yolo mode row near line 93, \"The YOLO row\" near 456, and the HOME header sample near 1081) shows the new row and badge; docs/CONFIG.md's `yolo` rows and the `orbit yolo` help in lib/operator-help.mjs name `orbit yolo status --json` and its fields; none of them still says `migrations up to`."
     check:
@@ -48,6 +53,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC6
+    done: true
     text: "changelog.d/en-mx8e8mbfnqlp.md has one bullet: after the next `orbit update`, `orbit yolo status` and the Ops YOLO row and badge say `unrestricted · migration policy: <policy>` instead of `migrations up to <ceiling>`; a script that parsed the old line should read `orbit yolo status --json`, which is the stable form."
     check:
       command: "test -f changelog.d/en-mx8e8mbfnqlp.md && grep -q 'yolo status --json' changelog.d/en-mx8e8mbfnqlp.md"
@@ -81,6 +87,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a24057-ae0b-7442-b91f-3a45e916b617, usage: { input: 113704, cache_read: 5978368, output: 21123 }, context_pct: 28.5 }
 ---
 
 The badge says "migrations up to none" on a repository with no database, and nothing else about what yolo grants.
@@ -138,3 +145,10 @@ write the one definition of YOLO in the glossary, CONFIG, the pane prose and ope
 
 Related: DO-MX8EAF8ZG43Y, which depends on this one because it edits the same files after this lands; EN-MX8EHPJ8QG94, the
 initiative that lists both.
+
+
+Agent decision (2026-12-04, yolo): retain yolo.row as the JSON cache, derive yolo.fields and yolo.line once for CONFIG and the pane with the shared human renderer. Why: all consumers read structured fields and frame rebuilds stay within the process-start budget. Alternatives: parse JSON in every frame (rejected: exceeds the process-start budget); keep parsing human text (rejected: defeats the stable interface).
+
+Agent decision (2026-12-04, yolo): read the validated raw yolo block in pm-info and prove it through pm orbit-info --json, the existing command exposing these controls. Why: loadProject does not include yolo in its resolved object and pm status exposes a separate snapshot, so changing the fallback alone cannot fix the stated mismatch. Alternatives: add yolo to resolved config (rejected: expands the contract and touches a file the task excludes); add controls to pm status (rejected: broadens its separate snapshot interface).
+
+Agent decision (2026-12-04, yolo): compact HOME's badge before dropping collection timing when the longer header cannot fit. Why: slow and stale collection diagnostics remain visible at the existing width. Alternatives: drop the timing (rejected: hides freshness evidence); widen HOME (rejected: breaks the configured terminal width).

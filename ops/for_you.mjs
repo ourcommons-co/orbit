@@ -381,8 +381,11 @@ const unblockCounts = text => {
   return m ? { holds: +m[1], toAnswer: +m[2], frees: +m[3] } : null;
 };
 const count = text => /^\d+$/.test(flat(text)) ? Number(flat(text)) : null;
-/** `orbit yolo status`: only "on since … (migrations up to X)" is on. */
-const yoloOn = text => flat(text).match(/^on since .*\(migrations up to ([^)]*)\)$/)?.[1] ?? null;
+/** The cached structured status is independent of the CLI's human wording. */
+const yoloOn = text => {
+  try { const s = JSON.parse(text); return s.state === 'on' ? s : null; }
+  catch { return null; }
+};
 /** The menu's capability gates: "<row key>\t<missing config>", one per line. */
 export const notSetUp = text => Object.fromEntries(String(text ?? '').split('\n').map(line => line.split('\t'))
   .filter(f => /^__\w+__$/.test(f[0]) && f[1]).map(f => [f[0], flat(f[1])]));
@@ -911,10 +914,12 @@ export function renderHome(snapshot, data = {}, { now = snapshot?.capturedAt ?? 
   const slow = took !== null && (live === 'stale' || took * 1000 > MAX_AGE / 2) ? tint('warn', ` · collection ${took}s`) : '';
   const pulse = (live === 'ok' ? `${mark('ok')} ${tint('dim', 'live')}` : live === 'reading' ? `${mark('reading')} ${tint('dim', 'reading')}`
     : `${mark(live)} ${tint('warn', live === 'stale' ? `stale ${ageText(snapshot, 'agents', now)}` : 'failed')}`) + slow;
-  const right = [yolo !== null ? paint(`1;${rgb('fail')}`, `🔥 YOLO on · migrations up to ${flat(yolo)}`) : '', pulse,
+  const right = [yolo !== null ? paint(`1;${rgb('fail')}`, `🔥 YOLO on · ${flat(yolo.limits)} · migration policy: ${flat(yolo.migrations.policy)}`) : '', pulse,
     clock ? tint('dim', clock) : ''].filter(Boolean).join(tint('dim', ' · '));
   const title = `${paint(`1;${rgb('info')}`, '⌂ HOME')}${tint('dim', ' · ')}${paint('1', flat(data.project) || 'project unavailable')}`;
   let header = spread(title, right, width);
+  if (header === title && yolo !== null) header = spread(title,
+    [paint(`1;${rgb('fail')}`, '🔥 YOLO on'), pulse, clock ? tint('dim', clock) : ''].filter(Boolean).join(tint('dim', ' · ')), width);
   if (header === title && yolo !== null) header = spread(title, paint(`1;${rgb('fail')}`, '🔥 YOLO on'), width);
   const blocks = {
     header: { full: [header, tint('border', '─'.repeat(width))], compact: [header] },

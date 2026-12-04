@@ -296,15 +296,20 @@ function base() {
   const data = { live, ledger, project: 'fixture', base: 'main', mainState: '2\t0',
     backlogCount: '29 ready · 1 for you · 12 in flight, 0 waiting on you · 9 blocked', batchCount: '0 0',
     queueRow: 'ready clear', tokensRow: 'ok codex 73', loadRow: 'LOAD · normal memory',
-    yolo: 'on since 2026-10-30 (migrations up to none)', stranded: '7', unblock: 'UNBLOCK · 5 holds · 1 to answer · frees 1',
+    yolo: JSON.stringify({ state: 'on', limits: 'unrestricted', migrations: { policy: 'none', enforced: false } }), stranded: '7', unblock: 'UNBLOCK · 5 holds · 1 to answer · frees 1',
     unavailable: '' };
   return { snapshot, data };
 }
 const home = (f, options = {}) => plain(renderPreview(f.snapshot, '__home__', f.data, { now: NOW, width: 100, height: 40, ...options }));
 
 test('HOME NEEDS YOU ranks one list, urgent first, each naming the row that acts on it; YOLO sits in the header', () => {
-  const out = home(base()).split('\n');
-  assert.match(out[0], /^⌂ HOME · fixture +🔥 YOLO on · migrations up to none · ● live · \d\d:\d\d$/);
+  const f = base();
+  const out = home(f).split('\n');
+  assert.match(out[0], /^⌂ HOME · fixture +🔥 YOLO on · unrestricted · migration policy: none · ● live · \d\d:\d\d$/);
+  f.data.yolo = JSON.stringify({ ...JSON.parse(f.data.yolo), human: 'a changed human line' });
+  assert.equal(home(f).split('\n')[0], out[0], 'human wording never determines the badge');
+  f.data.yolo = '{broken';
+  assert.doesNotMatch(home(f).split('\n')[0], /YOLO/, 'malformed cached status gives no on badge');
   const needs = out.indexOf(out.find(l => l.startsWith('NEEDS YOU')));
   assert.match(out[needs], /NEEDS YOU +4$/);
   assert.match(out[needs + 1], /▶ ✋ Codex · NF-2 waiting on you +↓ FOR YOU/);
@@ -316,7 +321,7 @@ test('HOME NEEDS YOU ranks one list, urgent first, each naming the row that acts
 
 test('HOME reverse video marks only an urgent top item; a clear list says so and suggests the next dispatch', () => {
   const f = base(); f.data.backlogCount = '29 ready · 0 for you · 12 in flight · 9 blocked';
-  f.data.stranded = '0'; f.data.unblock = 'UNBLOCK · 5 holds · 0 to answer · frees 0'; f.data.yolo = 'off (allowed here; migrations up to none)';
+  f.data.stranded = '0'; f.data.unblock = 'UNBLOCK · 5 holds · 0 to answer · frees 0'; f.data.yolo = JSON.stringify({ state: 'off' });
   f.data.live.agents.forEach(a => { a.status = 'working'; });
   f.snapshot = aggregate({ project: '/p', agents: { capturedAt: NOW, available: true, data: f.data.live },
     ledger: { capturedAt: NOW, available: true, data: f.data.ledger }, terminals: { capturedAt: NOW, available: true, data: [] },

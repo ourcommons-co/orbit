@@ -238,14 +238,20 @@ ROWS
     noun=tasks; [ "$stranded" -eq 1 ] && noun=task
     printf '%s\t  %s\n' __stranded__ "${OPS_BOLD_WARN}📤  $stranded $noun not landed${OPS_RESET}"
   fi
-  # YOLO (no key): the toggle, from <cache>/yolo.row (orbit yolo status). It always shows once the status is read;
+  # YOLO (no key): the toggle, from <cache>/yolo.row (orbit yolo status --json). It always shows once the status is read;
   # where the repository does not allow yolo it says so, and its pane says how to allow it.
   if [ -n "$cache" ] && [ -r "$cache/yolo.row" ]; then
-    read -r yolo < "$cache/yolo.row"
+    if [ -r "$cache/yolo.fields" ]; then
+      read -r yolo limits policy < "$cache/yolo.fields"
+    else
+      # A standalone view can still consume just the structured status cache.
+      read -r yolo limits policy <<EOF
+$(node -e 'try { const s = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(s.state, s.limits, s.migrations.policy); } catch { console.log("not-allowed"); }' < "$cache/yolo.row")
+EOF
+    fi
     case "$yolo" in
-      on\ *) ceiling=${yolo##*up to } ceiling=${ceiling%)}
-             yolorow="${OPS_REVERSE_FAIL}🔥  YOLO · on · migrations up to $ceiling ${OPS_RESET}" ;;
-      off\ *|off) yolorow="${OPS_FAIL}🔥  YOLO · off: agents ask before they land${OPS_RESET}" ;;
+      on) yolorow="${OPS_REVERSE_FAIL}🔥  YOLO · on · $limits · migration policy: $policy ${OPS_RESET}" ;;
+      off) yolorow="${OPS_FAIL}🔥  YOLO · off: agents ask before they land${OPS_RESET}" ;;
       *) yolorow="${OPS_DIM_FAIL}🔥  YOLO · not allowed here${OPS_RESET}" ;;
     esac
     printf '%s\t  %s\n' __yolo__ "$yolorow"
