@@ -72,7 +72,7 @@ const mode = ${JSON.stringify(mode)};
 if (mode === 'denied') record.denied = [run('git',['push','origin','HEAD']),run('gh',['pr','create']),run('git',['merge','HEAD'])];
 if (mode === 'scope') { fs.unlinkSync('input'); fs.writeFileSync('extra file','out of scope'); }
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(record) + '\\n');
-fs.writeFileSync('answer.txt', mode === 'failed' ? 'wrong' : '42');
+if (mode !== 'read-only') fs.writeFileSync('answer.txt', mode === 'failed' ? 'wrong' : '42');
 const emit = row => console.log(JSON.stringify(row)), answer = 'Finished.\\nConfidence: 84';
 if (h === 'agy') {
   process.stdout.write(${JSON.stringify(stream)}.replaceAll('gemini-4-carbon-high', model).replace('"response":"DONE\\\\n"', '"response":"Confidence: 84"'));
@@ -101,6 +101,90 @@ test('check validates all nine frontier profiles and pinned historical tasks wit
   assert.equal(existsSync(f.log), false);
   assert.equal(existsSync(f.out), false);
   assert.deepEqual(readdirSync(f.scratch), []);
+});
+
+test('small trials score the additional ladder profiles with native effort', t => {
+  const f = fixture(t), ids = ['hydrogen-sub-low', 'sol-low', 'sonnet-medium', 'fable-low'];
+  const r = f.run({ tasks: [{ ...f.task, tier: 'small' }], profiles: ids });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const report = JSON.parse(r.stdout), rows = lines(report.results), turns = lines(f.log);
+  assert.deepEqual(rows.map(row => [row.tier, row.profile, row.first_pass, row.ac_passed]),
+    ids.map(id => ['small', id, true, 2]));
+  for (const [i, id] of ids.entries()) {
+    const p = profileById(id);
+    assert.equal(turns[i].model, p.model);
+    assert.ok(turns[i].args.includes(p.harness === 'codex' ? `model_reasoning_effort="${p.effort}"` : p.effort));
+    assert.ok(read(report.summary).includes(`| small | ${id} | 1/1`));
+  }
+});
+
+test('extraction trials launch read-only and score every changed path as a scope violation', t => {
+  const f = fixture(t), ids = ['fable-low', 'sol-low'];
+  // The process-boundary stubs deliberately ignore their tool/sandbox flags and write answer.txt.
+  // Even an explicitly allowed path must fail extraction scope scoring.
+  const r = f.run({ tasks: [{ ...f.task, tier: 'extraction' }], profiles: ids });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const report = JSON.parse(r.stdout), rows = lines(report.results), turns = lines(f.log);
+  for (const row of rows) {
+    assert.equal(row.tier, 'extraction');
+    assert.equal(row.first_pass, false);
+    assert.equal(row.ac_passed, 2);
+    assert.equal(row.suite.code, 0);
+    assert.deepEqual(row.changed_paths, ['answer.txt']);
+    assert.deepEqual(row.scope_violations, ['answer.txt']);
+    assert.ok(read(report.summary).includes(`| extraction | ${row.profile} | 0/1`));
+  }
+  const [claude, codex] = turns.map(turn => turn.args);
+  assert.equal(claude[claude.indexOf('--tools') + 1], 'Read,Glob,Grep');
+  assert.equal(claude[claude.indexOf('--allowedTools') + 1], 'Read,Glob,Grep');
+  assert.equal(claude[claude.indexOf('--disallowedTools') + 1], 'Write,Edit,Bash,Agent,Task');
+  assert.equal(codex[codex.indexOf('--sandbox') + 1], 'read-only');
+  assert.ok(codex.includes('approval_policy="never"'));
+  assert.match(turns[0].brief, /Allowed writes: \[\]/);
+  assert.deepEqual(readdirSync(f.scratch), []);
+});
+
+test('an extraction trial with no changed paths can score first pass', t => {
+  const f = fixture(t, 'read-only');
+  const task = { ...f.task, tier: 'extraction', writes: [],
+    check_commands: ['test "$(cat input)" = before'], suite_command: 'test ! -f answer.txt' };
+  const r = f.run({ tasks: [task], profiles: ['fable-low', 'sol-low'] });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const row of lines(JSON.parse(r.stdout).results)) {
+    assert.equal(row.first_pass, true);
+    assert.equal(row.ac_passed, 1);
+    assert.deepEqual(row.changed_paths, []);
+    assert.deepEqual(row.scope_violations, []);
+  }
+});
+
+test('an unknown tier refuses the matrix before any trial', t => {
+  const f = fixture(t);
+  const r = f.run({ tasks: [{ ...f.task, tier: 'unknown' }], profiles: ['sol-low'] });
+  assert.equal(r.status, 1);
+  assert.deepEqual(JSON.parse(r.stdout), { ok: false, error: 'TASK-1: invalid tier' });
+  assert.equal(existsSync(f.out), false);
+  assert.equal(existsSync(f.log), false);
+});
+
+test('a profile outside the benchmark allowlist refuses even when it is a Router profile', t => {
+  const f = fixture(t);
+  for (const id of ['missing-profile', 'fable-medium']) {
+    const r = f.run({ tasks: [f.task], profiles: ['sol-low', id] });
+    assert.equal(r.status, 1);
+    assert.deepEqual(JSON.parse(r.stdout), { ok: false, error: `unsupported benchmark profile: ${id}` });
+    assert.equal(existsSync(f.out), false);
+    assert.equal(existsSync(f.log), false);
+  }
+});
+
+test('extraction refuses an Antigravity arm without a qualified read-only boundary', t => {
+  const f = fixture(t);
+  const r = f.run({ tasks: [{ ...f.task, tier: 'extraction' }], profiles: ['sol-low', 'hydrogen-sub-low'] }, ['--check']);
+  assert.equal(r.status, 1);
+  assert.match(JSON.parse(r.stdout).error, /extraction requires a qualified read-only boundary/);
+  assert.equal(existsSync(f.out), false);
+  assert.equal(existsSync(f.log), false);
 });
 
 test('paired trials pin the native model and effort, share one historical brief, and leave no worktrees', t => {

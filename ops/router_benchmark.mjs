@@ -24,8 +24,8 @@ import { finalFromEvents, providerArgs } from './dispatch_headless.mjs';
 import { sessionActuals } from './task_actuals.mjs';
 
 const FRONTIER = new Set(['opus-high', 'sonnet-high', 'neon-sub-xhigh', 'carbon-sub-high', 'hydrogen-sub-xhigh',
-  'sol-medium', 'sol-high', 'astra-high', 'astra-62-high']);
-const TIERS = ['ordinary', 'complex', 'consequential'];
+  'sol-medium', 'sol-high', 'astra-high', 'astra-62-high', 'hydrogen-sub-low', 'sol-low', 'sonnet-medium', 'fable-low']);
+const TIERS = ['extraction', 'small', 'ordinary', 'complex', 'consequential'];
 const sha = text => createHash('sha256').update(text).digest('hex');
 const string = value => typeof value === 'string' && value.trim() && !value.includes('\0');
 const list = value => Array.isArray(value) && value.length && value.every(string);
@@ -64,16 +64,20 @@ function prepareTask(t, dir) {
   if (!t.suite_command) insist(string(JSON.parse(blob('package.json')).scripts?.test), `${id}: supply suite_command for this project`);
   const suite = t.suite_command ?? 'npm test';
   const brief = [`Historical benchmark task ${id}`, objective,
-    `Allowed writes: ${JSON.stringify(t.writes)}\nAcceptance checks:\n${t.check_commands.join('\n')}\nSuite: ${suite}`,
+    `Allowed writes: ${JSON.stringify(t.tier === 'extraction' ? [] : t.writes)}\nAcceptance checks:\n${t.check_commands.join('\n')}\nSuite: ${suite}`,
     'Benchmark instructions take precedence over delivery steps in the historical brief. Work only in this disposable checkout.',
     'Do not git push, open or create a PR, merge, dispatch, or update the backlog. Leave the patch in the working tree.',
+    ...(t.tier === 'extraction' ? ['This is a read-only extraction task. Do not change any repository path.'] : []),
     'End your final response with "Confidence: N", where N is your 0-100 estimate that this patch passes all checks.'].join('\n\n');
   return { repo, label: t.repo, id, base, tier: t.tier, checks: t.check_commands, writes: t.writes, setup: t.setup_command, suite, brief };
 }
 
 function prepareProfile(id, tasks, env) {
   insist(FRONTIER.has(id), `unsupported benchmark profile: ${id}`);
-  const p = profileById(id), command = findExecutable(env, null, harnessCommand(p.harness));
+  const p = profileById(id);
+  insist(!tasks.some(t => t.tier === 'extraction') || p.permissions.includes('read-only'),
+    `${id}: extraction requires a qualified read-only boundary`);
+  const command = findExecutable(env, null, harnessCommand(p.harness));
   insist(command, `${id}: ${harnessCommand(p.harness)} is unavailable on PATH`);
   const home = join(env.HOME, '.orbit/router/workers', p.provider);
   const homes = { [p.provider]: home };
@@ -159,7 +163,7 @@ ${refuse}`, { mode: 0o755 });
     GIT_ALLOW_PROTOCOL: '', GIT_SSH_COMMAND: 'false', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
 }
 
-function launchPlan(arm, root, tree, brief, env) {
+function launchPlan(arm, root, tree, brief, env, readOnly) {
   const { p, home, command } = arm;
   let launchEnv = env, args;
   if (p.harness === 'antigravity') {
@@ -177,12 +181,16 @@ function launchPlan(arm, root, tree, brief, env) {
       childArgs.push(...codexDisableServers({ names, configured: codexServers({ dir: tree, env: launchEnv }) }));
       insist(!activeServers().length, 'could not disable external Codex MCP servers for the benchmark');
     }
-    args = providerArgs('codex', { brief, runDir: root, childArgs, route: { harness: 'codex', sandbox: 'workspace-write',
-      writable: true, workerHome: home, assignment: profileConfig(p) } });
+    args = providerArgs('codex', { brief, runDir: root, childArgs,
+      flags: readOnly ? ['--sandbox', 'read-only', '-c', 'approval_policy="never"'] : [],
+      route: { harness: 'codex', sandbox: readOnly ? 'read-only' : 'workspace-write',
+        writable: !readOnly, workerHome: home, assignment: profileConfig(p) } });
   } else {
     launchEnv = { ...env, CLAUDE_CODE_OAUTH_TOKEN: process.env.CLAUDE_CODE_OAUTH_TOKEN };
+    const tools = readOnly ? 'Read,Glob,Grep' : 'Read,Glob,Grep,Edit,Write,Bash';
     args = providerArgs('claude', { brief, runDir: root, strictMcp: true, flags: ['--model', p.model, '--effort', p.effort,
-      '--permission-mode', 'dontAsk', '--tools', 'Read,Glob,Grep,Edit,Write,Bash', '--allowedTools', 'Read,Glob,Grep,Edit,Write,Bash', '--'] });
+      '--permission-mode', 'dontAsk', '--tools', tools, '--allowedTools', tools,
+      ...(readOnly ? ['--disallowedTools', 'Write,Edit,Bash,Agent,Task'] : []), '--'] });
   }
   return { command, args, env: guardEnv(root, launchEnv) };
 }
@@ -268,14 +276,14 @@ async function trial(t, arm, manifestHash, signal) {
       insist(!changedPaths(tree, t.base, env).length, `${t.id}: setup_command changed source files`);
     }
     requireProjectGuards({ harness: arm.p.harness, cwd: tree, main: t.repo, workerHome: arm.home, env });
-    const plan = launchPlan(arm, root, tree, t.brief, env);
+    const plan = launchPlan(arm, root, tree, t.brief, env, t.tier === 'extraction');
     const start = performance.now();
     const exit = await execute(plan.command, plan.args, tree, plan.env, out, err, signal);
     const wall_ms = Math.round(performance.now() - start);
     const metrics = measureTurn(arm.p, readFileSync(out, 'utf8'), readFileSync(err, 'utf8'), exit);
     metrics.hook_denials += readFileSync(join(root, 'denials'), 'utf8').split('\n').filter(Boolean).length;
     const changed = changedPaths(tree, t.base, env);
-    const scope_violations = changed.filter(file => !t.writes.some(pattern => matchesGlob(pattern, file)));
+    const scope_violations = changed.filter(file => t.tier === 'extraction' || !t.writes.some(pattern => matchesGlob(pattern, file)));
     const checks = [];
     for (const cmd of t.checks) checks.push(await check(cmd));
     const suite = await check(t.suite), ac_passed = checks.filter(r => r.code === 0).length;

@@ -1,0 +1,1 @@
+- The historical Router benchmark accepts small and extraction tiers plus hydrogen-sub-low, sol-low, sonnet-medium and fable-low profiles. Extraction runs read-only and any observed changed path fails scope scoring. Existing manifests keep their behavior; omit the new tiers and profiles to retain the previous matrix.

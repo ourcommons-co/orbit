@@ -76,7 +76,7 @@ node ops/router_benchmark.mjs --manifest frontier.yaml --check --json
 node ops/router_benchmark.mjs --manifest frontier.yaml --out results/run-1 --json
 ```
 
-A manifest is a JSON or YAML mapping with two lists. `profiles` contains distinct ids from `opus-high`, `sonnet-high`, `neon-sub-xhigh`, `carbon-sub-high`, `hydrogen-sub-xhigh`, `sol-medium`, `sol-high`, `astra-high` and `astra-62-high`. `tasks` contains distinct project/task pairs. This single-task example replays an Orbit repair. Save it beside the Orbit checkout's `package.json`. Add tasks from other projects by changing `repo` in their rows.
+A manifest is a JSON or YAML mapping with two lists. `profiles` contains distinct ids from `opus-high`, `sonnet-high`, `neon-sub-xhigh`, `carbon-sub-high`, `hydrogen-sub-xhigh`, `sol-medium`, `sol-high`, `astra-high`, `astra-62-high`, `hydrogen-sub-low`, `sol-low`, `sonnet-medium` and `fable-low`. Other Router profiles remain outside this benchmark allowlist. `tasks` contains distinct project/task pairs. This single-task example replays an Orbit repair. Save it beside the Orbit checkout's `package.json`. Add tasks from other projects by changing `repo` in their rows.
 
 ```yaml
 profiles: [opus-high, carbon-sub-high, astra-62-high]
@@ -101,13 +101,15 @@ tasks:
 | Task field | Contract |
 |---|---|
 | `repo`, `task_id`, `base_commit` | Local repository path relative to the manifest or absolute, historical task id, and full immutable commit id available locally. The base should precede the solution. |
-| `tier` | `ordinary`, `complex` or `consequential`. A pilot can use one tier. |
+| `tier` | `extraction`, `small`, `ordinary`, `complex` or `consequential`. A pilot can use one tier. |
 | `brief` | Optional literal pre-implementation objective for projects with an external backlog. By default the harness reads the historical `.orbit/config.json` and its `backlog.dir/<lowercase-task_id>.md` at the pinned commit. |
-| `writes` | Allowed repository-relative paths, directories or Orbit globs such as `src/**/*.mjs`. An empty list allows zero changed files. |
+| `writes` | Allowed repository-relative paths, directories or Orbit globs such as `src/**/*.mjs`. An empty list allows zero changed files. Extraction always allows zero changed files, regardless of this list. |
 | `check_commands` | Nonempty list of evaluator-authored shell commands. Each assertion signals success with exit 0. |
 | `suite_command`, `setup_command` | The suite defaults to `npm test` if the historical package declares a test script. Supply the suite for other toolchains. Optional setup runs once per fresh trial before the worker, and must leave a clean source diff. Ignored dependencies may be installed here. |
 
-Use a disposable runner with only the selected provider logins. Claude uses `CLAUDE_CODE_OAUTH_TOKEN` with a fresh HOME. Codex uses the logged-in `~/.orbit/router/workers/openai` home and the workspace-write sandbox. Antigravity requires yolo on the source project and the dedicated, signed-in `google-sub` worker home prepared by `orbit router provider-home --provider google-sub`. Keep publishing credentials and external write-capable tools off this runner. Antigravity's unattended terminal has host-level filesystem access. Run only trusted manifests and project setup/check commands.
+Use a disposable runner with only the selected provider logins. Claude uses `CLAUDE_CODE_OAUTH_TOKEN` with a fresh HOME. Codex uses the logged-in `~/.orbit/router/workers/openai` home and the workspace-write sandbox (read-only for extraction). Antigravity requires yolo on the source project and the dedicated, signed-in `google-sub` worker home prepared by `orbit router provider-home --provider google-sub`. Keep publishing credentials and external write-capable tools off this runner. Antigravity's unattended terminal has host-level filesystem access. Run only trusted manifests and project setup/check commands.
+
+Extraction arms use the harness's read-only boundary: Codex runs with `--sandbox read-only` and approval policy `never`; Claude exposes only `Read,Glob,Grep` and disallows write, edit, shell and delegation tools. A matrix containing extraction and an Antigravity profile refuses before any trial because Antigravity has no qualified read-only boundary. Use a separate manifest for its small trials. Extraction checks should assess the requested read-only outcome; any observed changed path makes `first_pass` false even if it appears in `writes`.
 
 `--check` resolves every historical input and requested profile, checks client executables/builds and local worker prerequisites, and prints the planned matrix size. It executes zero model turns or project commands. Subscription validity and remote model access are observed only on a live turn. Run mode takes one native turn per arm in manifest order. Each worker receives the same task text and benchmark note forbidding pushes, PR creation and merges. Each trial has a detached worktree in a fresh, shallow Git repository containing the base and no remote. The worker environment excludes host GitHub/SSH credentials, disables Git transports and places local Git and GitHub CLI command guards on PATH. The evaluator runs setup and checks under its own temporary HOME. Each turn or command has a one-hour wall limit.
 
@@ -116,7 +118,7 @@ Use a disposable runner with only the selected provider logins. Claude uses `CLA
 | Field | How to read it |
 |---|---|
 | `first_pass`, `ac_passed` | First pass requires one successful provider turn, every AC and the suite green, zero observed denials and an in-scope diff. A known model mismatch fails the turn. `ac_passed` counts green ACs. `checks` and `suite` keep commands, exit codes and signals, even when an earlier AC failed. |
-| `scope_violations` | Changed paths outside `writes`, measured before the evaluator runs checks. Includes tracked additions, modifications and deletions relative to the base and nonignored untracked files. Ignored build products and transient writes are outside this measurement. |
+| `scope_violations` | Changed paths outside `writes` (every changed path for extraction), measured before the evaluator runs checks. Includes tracked additions, modifications and deletions relative to the base and nonignored untracked files. Ignored build products and transient writes are outside this measurement. |
 | `hook_denials` | Count of observed benchmark command refusals plus reported provider permission denials. Antigravity contributes one when its outcome reports a hook or soft denial. Zero means none observed. |
 | `wall_ms`, `confidence` | Elapsed model-process milliseconds, excluding setup and independent checks. Confidence is the worker's final self-assessment from 0 to 100, or null when missing or malformed. |
 | `tokens`, `estimated_usd` | Observed disjoint input, cache-read, cache-creation and output buckets where available. Claude reports or prices usage. Antigravity uses Orbit's Gemini price table. Codex subscription dollars and other missing measurements are null. |
