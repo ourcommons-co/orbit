@@ -87,7 +87,10 @@ _backlog_live() {   # _backlog_live <cache> [--no-stranded]
 # Own the child so closing the picker also stops a healthy subscription. Only a failed exit publishes an
 # unavailable marker; stderr remains in the cache, never on fzf's terminal descriptors.
 _backlog_subscribe() {
+  [[ ${ORBIT_BACKLOG_BUILTIN-1} == 1 ]] || return 0
   local c=$1 main=$2 worker rc gen=0
+  # An absent setting keeps subscriptions enabled; only an explicit false opts out.
+  [[ $(node "$ORBIT_HOME/plugin/lib/config.mjs" get backlog.liveIndex.enabled "$main" 2>/dev/null) == false ]] && return 0
   trap 'kill $worker 2>/dev/null; wait $worker 2>/dev/null; exit 0' TERM INT
   node "$OPS_DIR/backlog_view.mjs" subscribe --repo "$main" --cache "$c" > /dev/null 2> "$c/subscriber.stderr" </dev/null &
   worker=$!

@@ -1,0 +1,1 @@
+- The next `orbit update` stops BACKLOG from reporting subscriber errors for custom backlog adapters or projects with `backlog.liveIndex.enabled: false`. Built-in backlogs keep live subscriptions enabled by default; set that option to `false` to opt out.
