@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
-import { selectAffected, staticImportCoverage } from '../ops/test_affected.mjs';
+import { extractRelativeImports, selectAffected, staticImportCoverage } from '../ops/test_affected.mjs';
 
 const orbit = resolve(import.meta.dirname, '../bin/orbit');
 const coverage = {
@@ -224,4 +224,64 @@ test('R16: a backlog change selects the backlog lint test, which catches a wrapp
   assert.notEqual(run().status, 0);
   writeFileSync(file, readFileSync(file, 'utf8').replace(`${decision}\n`, `${decision} `));
   assert.equal(run().status, 0);
+});
+
+// BF-MX4DKULVG5DN: T-MW1GF6V6T2MA broke chain/base-verdict.mjs and plugin/lib/config.mjs in a scratch clone.
+// tests/backlog-map.test.mjs imports neither, so bare node --test passed, yet the suite's real
+// --import ./tests/helpers/backlog-read-audit.mjs run failed with the mutation marker. This fixture copies that
+// real preload and its static closure, and keeps the measured test free of any import of them.
+test('suite audit dependencies select their measured tests', t => {
+  const p = project(t, { map: {} });
+  const real = resolve(import.meta.dirname, '..');
+  const preload = 'tests/helpers/backlog-read-audit.mjs';
+  const closure = new Set();
+  for (const queue = [preload]; queue.length;) {
+    const file = queue.pop();
+    if (closure.has(file)) continue;
+    closure.add(file);
+    queue.push(...extractRelativeImports(readFileSync(join(real, file), 'utf8'), file).filter(dep => existsSync(join(real, dep))));
+  }
+  for (const file of ['chain/base-verdict.mjs', 'plugin/lib/config.mjs']) assert.ok(closure.has(file), `the real preload loads ${file}`);
+  for (const file of closure) p.write(file, readFileSync(join(real, file), 'utf8'));
+  p.write('package.json', JSON.stringify({ type: 'module', scripts: {
+    test: `node --import ./${preload} --test --test-reporter=spec tests/*.test.mjs` } }));
+  p.write('ops/backlog_map.mjs', 'export const blockerMap = rows => rows.length;\n');
+  p.write('tests/backlog-map.test.mjs', "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\n"
+    + "import { blockerMap } from '../ops/backlog_map.mjs';\ntest('map', () => assert.equal(blockerMap([1]), 1));\n");
+  p.write('lib/unrelated.mjs', 'export const unrelated = 1;\n');
+  p.write('tests/unrelated.test.mjs', "import '../lib/unrelated.mjs';\n");
+  p.git('add', '-A'); p.git('commit', '-qm', 'suite preload');
+  p.git('update-ref', 'refs/remotes/origin/staging', 'HEAD');
+  const env = { ...p.env };
+  delete env.NODE_TEST_CONTEXT; delete env.NODE_OPTIONS;
+  const run = (...args) => spawnExited(process.execPath, [...args, '--test', 'tests/backlog-map.test.mjs'], { cwd: p.root, env, encoding: 'utf8' });
+  assert.equal(run().status, 0, 'bare baseline passes');
+  assert.equal(run('--import', `./${preload}`).status, 0, 'preloaded baseline passes');
+  for (const module of ['chain/base-verdict.mjs', 'plugin/lib/config.mjs']) {
+    const original = readFileSync(join(p.root, module), 'utf8');
+    p.write(module, `${original}\nthrow new Error('MEASURE_MUTATION');\n`);
+    assert.equal(run().status, 0, `${module}: bare node --test still passes`);
+    const audited = run('--import', `./${preload}`);
+    assert.notEqual(audited.status, 0, `${module}: the suite's audit preload fails`);
+    assert.match(audited.stdout + audited.stderr, /MEASURE_MUTATION/, module);
+    const r = p.cli(['--json']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '', `${module} is mapped, not reported unmapped`);
+    const selected = JSON.parse(r.stdout);
+    for (const executor of ['tests/backlog-map.test.mjs', 'tests/unrelated.test.mjs']) {
+      assert.ok(selected.includes(executor), `${module}: expected ${executor}, got ${JSON.stringify(selected)}`);
+    }
+    p.write(module, original);
+  }
+  p.write(preload, `${readFileSync(join(p.root, preload), 'utf8')}// changed\n`);
+  assert.ok(JSON.parse(p.cli(['--json']).stdout).includes('tests/backlog-map.test.mjs'), 'the preload itself selects every suite test');
+  p.git('checkout', '-q', '--', preload);
+  p.write('lib/unrelated.mjs', 'export const unrelated = 2;\n');
+  const r = p.cli();
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, 'tests/unrelated.test.mjs\n', 'an unrelated change does not select the measured test');
+  p.write('tests/fixtures/review-coverage.json', '{broken');
+  const broken = p.cli();
+  assert.equal(broken.status, 2);
+  assert.match(broken.stderr, /review-coverage\.json/);
 });

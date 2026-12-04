@@ -1042,8 +1042,11 @@ the separate paths in the brief. Both commands use Bash, jq, git, gh and orbit o
 
 `orbit test affected [--base <ref>] [--json]` compares the current checkout to its merge base with
 `origin/<base>` (configured `branches.base`, otherwise `main`). It includes committed, staged, unstaged and
-non-ignored untracked changes. Static ESM imports are followed to depth four, including literal dynamic imports;
-direct `ops/*.mjs` script spawns are discovered from test source. Computed imports are not inferred.
+non-ignored untracked changes. Static ESM imports are followed through their whole transitive closure, including
+literal dynamic imports; direct `ops/*.mjs` script spawns are discovered from test source. Computed imports are not
+inferred. Suite bootstrap is kept apart from test imports: each relative `--import`/`--require` preload in
+`package.json`'s `test` script, with its static closure, selects every test, since every suite process loads it
+even where bare `node --test` would pass (a malformed `package.json` exits 2).
 `tests/fixtures/review-coverage.json` supplies overrides. Optional adopter maps under
 `tests/fixtures/review-coverage-extra/` are unioned; Orbit itself carries none. Base-map dependents survive deletion
 or remapping. Changed tests select themselves and the test scanners, runtime changes select static safety,
