@@ -2,7 +2,7 @@
 id: EN-MWBIJKL3KCMK
 title: "Shorten the pull request pipeline: land the audit's fixes, then settle the landing path"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -35,6 +35,7 @@ created: 2026-11-11
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: Every member named in depends_on is DONE, or WONTFIX with its reason in its own file. This initiative holds no work of its own; it closes once its drain's report says complete.
     check:
@@ -125,3 +126,5 @@ Agent decision (2026-11-11, yolo): order the lander's tasks in one series, after
 Agent decision (2026-11-11, yolo): leave the standing grant's `authorisation.merge: lander` unchanged while `landing.authority` is `agents`, and say in docs/BATCH.md and the plan that a BATCH run under it waits. Why: the grant is the operator's merge approval in the operator's words, the operator is dispatching this initiative by hand, and the term is right again the day the setting returns. Alternatives: change the grant and its pinned term to `coordinator` in the same pull request (rejected: an agent rewriting the approval it works under, for runs nobody has asked for); make plan-check refuse a `lander` handoff under `agents` (rejected: new guard code in a one-line settings change, and BF-MWBGD10V1483 already covers telling a session its hand-off reaches nothing).
 
 Agent decision (2026-11-11, yolo): build no lane for tests and documentation, no grouping of minted tasks and no third-party queue in this initiative. Why: tests and documentation fail as often as runtime changes and one broke `main`; grouping saves about $2 in 16 days; and at 0.8 pull requests an hour no queue has anything to batch. Alternatives: build the lane now behind a setting (rejected: its saving depends on `main` skipping the full run too, which is the question T-MW3D1IG4VN7T answers); trial a vendor's queue beside the lander (rejected: an app with write access and a ruleset change, for a queue that did not form on the day measured).
+
+Operator decision (2026-12-04): close as DONE; all 21 members are DONE or WONTFIX, with waived members retaining their reasons in their own files.

@@ -3,7 +3,7 @@ id: BF-MWIM25ZUHNBS
 title: Find what in tests/run-update-freeze.test.mjs hangs the full macOS run
 type: BF
 kind: bugfix
-status: TODO
+status: DONE
 owner: operator
 stream: needs_operator
 points: 2
@@ -13,6 +13,7 @@ created: 2026-11-16
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "The test in tests/run-update-freeze.test.mjs that hung the full macOS run is found, reproduced (with the timing or load that made it hang), and fixed so that it either passes or fails by name within its own bound, killing every process group it started: it can no longer keep the file running until the 30-minute test-macos-full timeout. The reproduction fails on the code before the fix."
     check:
@@ -38,7 +39,6 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
-route: { class: product, detail: "premise: the hang was found and fixed by T-MWN0DTZNNNI8 (#1503); full macOS runs finish since; close as superseded, or keep the unbounded-wait residual (1 point, overlaps BF-MWX9MNRAR3RJ)" }
 ---
 
 ## Review note (2026-11-27): close candidate, superseded by T-MWN0DTZNNNI8
@@ -73,3 +73,5 @@ the runner's conditions (or by delaying lib/run-update-freeze.mjs and chain/run.
 Find which test waits: run the file with `--test-reporter=spec` and a per-test `timeout`, under delays injected at each
 record and release point. Fix the order the test relies on, and give every test that starts a group a `t.after` that
 kills it, so a failure names itself instead of hanging.
+
+Operator decision (2026-12-04): close as DONE; fix already landed on main and checks pass.

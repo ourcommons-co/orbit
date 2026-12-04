@@ -3,8 +3,8 @@ id: CH-MX8HHNZ0C047
 title: Apply operator triage across 15 routed For-You tasks and close completed initiatives EN-MX4LOHG465OM and EN-MWBIJKL3KCMK
 type: CH
 status: TODO
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 points: 2
 depends_on: []
 blocked_reason: null
@@ -59,6 +59,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+route: { class: product, detail: "premise: T-MW3FTIYHY4LE cannot meet the requested check-before-DONE condition: ops/design_map_repair.mjs was retired in b4842f1. Other triage is completed; AC1 remains unmet pending revised closure instructions." }
 ---
 
 Operator decision (2026-12-04): triage 15 of the 20 owner:operator For-You items (with BF-MX35OZ2AC5XX already handled by CH-MX8EL6AMYHOE in Wave 7, leaving only BF-MVRNPP1RHPUT, RS-MWU26VSLVDHS, BF-MWYU6EFOKCKR, and T-MVUDZLMXLPOP open for interactive/upstream work) and close the two initiatives whose remaining holdouts are settled:
@@ -84,3 +85,11 @@ Operator decision (2026-12-04): triage 15 of the 20 owner:operator For-You items
    - `EN-MWBIJKL3KCMK` (PR pipeline initiative — already carries `tags: [initiative-closure]`; verify all 21 members in its AC1 check are DONE or WONTFIX, mark AC1 `done: true`, and close DONE).
 
 4. Do NOT modify `BF-MX35OZ2AC5XX` (owned by Wave 7 `CH-MX8EL6AMYHOE`) or the 4 retained operator tasks (`BF-MVRNPP1RHPUT`, `RS-MWU26VSLVDHS`, `BF-MWYU6EFOKCKR`, `T-MVUDZLMXLPOP`).
+
+## Execution evidence (2026-12-04)
+
+The requested check for T-MW3FTIYHY4LE exits 2 on HEAD: `ops/design_map_repair.mjs` was deleted in b4842f170b8c31557fd51732a1d2a15db82791c7 (2026-11-29), retiring the design-map engine. Its surviving Socrates contract and profile tests are checked separately, but that cannot establish the original combined criterion. T-MW3FTIYHY4LE remains TODO and routed; this task remains routed with AC1 unset pending revised closure instructions. No missing runtime file or replacement acceptance check is manufactured to claim DONE.
+
+Agent decision (2026-12-04, yolo): pin the recorded landing decision against the repository configuration in tests/operator-docs.test.mjs. Why: the task requires a claim paired with evidence of the configured behavior. Alternatives: date-only grep (rejected: it cannot detect a different landing authority); new dedicated test file (rejected: the existing operator documentation suite already owns this contract).
+
+Completed triage: three already-fixed tasks and both initiatives are DONE; all eleven waived tasks are WONTFIX with dated reasons and no routes. Wave 4 has the initiative-closure tag. The four retained operator tasks, two retained initiatives, and Wave 7's BF-MX35OZ2AC5XX are unchanged. The freeze file passes 16 tests, reservation files pass 63 tests, and the surviving Socrates profile passes 12 tests. The affected selection plus operator-help and scan passes 185 tests; backlog lint passes. AC1's exact command still fails because T-MW3FTIYHY4LE remains TODO. Suite-green remains unset locally; the PR records final-head CI evidence.

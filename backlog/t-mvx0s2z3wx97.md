@@ -2,7 +2,7 @@
 id: T-MVX0S2Z3WX97
 title: "Track model spend for OpenRouter (Beam, Jev) and Reflection in TOKENS"
 type: EN
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 kind: ops-view
@@ -65,7 +65,6 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
-route: { class: product, detail: "premise: #1221 and #1229 put DeepSeek, Beam, Jev and the Router's paid budget in TOKENS; what is left is an OpenRouter account read and Beam usage from Mirror's store, and OpenRouter is no longer a default door. Narrow it to that or close it (review DO-MWXCHUS4B5SB, 2026-11-27)." }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -133,3 +132,5 @@ store until a Reflection usage API is documented, which is why AC3 lets the impl
 Retain spend reporting ownership and add direct DeepSeek plus TypeSafe/Jev classification costs, including failed attempts. Budget reservation/enforcement belongs to T-MW8JQ9MQL0XF; unknown costs remain unknown.
 
 See docs/plans/model-routing.md. No comparative research or shadow waiting quota gates activation. Technical compatibility, launch authority and normal acceptance remain required. Existing completion marks describe earlier scope; this amendment needs its own evidence.
+
+Operator decision (2026-12-04): close WONTFIX; OpenRouter, Jev, and Reflection/Beam are retired or unconfigured; unused models need no Ops TOKENS row.

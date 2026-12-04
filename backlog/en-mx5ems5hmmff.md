@@ -2,7 +2,7 @@
 id: EN-MX5EMS5HMMFF
 title: Optimize Router model selection and tier routing into orbit-best-guess-v2 from paired benchmark evidence
 type: EN
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 points: 5
@@ -115,7 +115,6 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
-route: { class: ops, detail: "access: AC2's stratified paired router_benchmark trials need an operator-provided disposable runner with provider-only logins and CLAUDE_CODE_OAUTH_TOKEN for the Claude arms; a headless dispatch on the operator machine cannot provide them. v2 code, docs, ledger evidence and the paired-run plan are in the PR; run the matrix in docs/research/router-frontier-benchmark.md (orbit-best-guess-v2, 'The paired run that would move a leader'), record its rows there, then mark AC2 and close." }
 ---
 
 Following `EN-MX4KRPJM16HU` (3 added frontier profiles), `EN-MX4KRPQ1Q1OJ` (`ops/router_benchmark.mjs`), and `BF-MX3WI4TYVTEF` (DeepSeek retirement), replace the hand-guessed `orbit-best-guess-v1` routing ladders with an empirically validated `orbit-best-guess-v2` policy.
@@ -136,3 +135,5 @@ Scope:
 - Agent decision (2026-12-02, yolo): an activation recorded under `orbit-best-guess-v1` is superseded: every reader treats it as no activation and the diagnostics name the re-activation step; a project config naming v1 still opts in and routes under v2. Why: activation evidence is policy-specific by design, and a config that kept working avoids a pull request in every adopter project. Alternatives: keep routing v1 records until they expire (rejected: their compatibility evidence never covered v2's ladders); keep throwing `invalid activation record` (rejected: crashes launches with no guidance).
 - Agent decision (2026-12-02, yolo): widen `effects.writes` to every file that reads the policy name or its activation (config validation, status, dispatch, drain and router messages, G5 gate check) and the two found-work tasks. Why: promoting `POLICY_VERSION` without them would switch practical routing off for every project whose config names v1. Alternatives: keep `POLICY_VERSION` at v1 and version only the ladders (rejected: AC1 requires the promotion); bump the version and leave those readers comparing against v1 strings (rejected: silent routing loss and stale guidance).
 - Agent decision (2026-12-02, yolo): no change to `lib/router/characterization.mjs`; `eligibility.mjs` changes only where it reads the policy name. Why: the ledger's one systematic mismatch (reversibility unknown on 122 of 127 low-consequence yolo launches) was fixed by BF-MX4KRPE43MX2 and is 0 of 18 since. Alternatives: lower the consequence floor for declared-small high-consequence work (rejected: the floor is intended); demote unknown reversibility to small-eligible (rejected: weakens the coverage rule decision 1A set).
+
+Operator decision (2026-12-04): close WONTFIX; orbit-best-guess-v2 code, docs, and activation are shipped and live; run paired frontier benchmarks on-demand when new models arrive.

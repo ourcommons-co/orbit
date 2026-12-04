@@ -40,6 +40,11 @@ and versions gated on a green full macOS run. This plan starts from there.
 
 ## Before anything lands
 
+Operator decision (2026-12-04): keep `landing.authority: agents` auto-merge without a GitHub Merge Queue.
+Catch-up merges fell 45 -> 5 after #1155, and 6-worker drains land cleanly without pinned-PR stalls.
+T-MWBO8P55M6AP and T-MW01MNX6XX1B close WONTFIX; returning to the lander and trialling a queue are declined.
+The November sequence below records the original plan, superseded by this decision where it calls for a return.
+
 When this plan was written the setting was `landing.authority: lander`, the rule-bypass guard refused `gh pr merge`
 under it, and the lander had been stopped since 2026-11-11 00:01 UTC, so no agent could land anything. The operator
 had two ways out: start the lander with its known faults, or set `landing.authority` to `agents` until the lander is
@@ -55,9 +60,7 @@ merges its own pull request once `ci-ok` passes, as before 2026-11-10. What foll
 - BATCH runs under the standing grant (`batches/STANDING-GRANT.md`) still select the `lander` handoff, which now
   hands off to nothing. The grant is the operator's text and is unchanged; start no such run until the setting
   returns or the grant is changed.
-- **Going back is the operator's step, T-MWBO8P55M6AP**: set `landing.authority` to `lander` and start the lander
-  (`orbit land start`) in one sitting, at the earliest once T-MWBJ85R4J7EA has landed. No agent task changes the
-  setting, so nothing hands off to a lander that is not running.
+- **Returning to the lander was declined on 2026-12-04 (T-MWBO8P55M6AP).** The setting stays `agents`.
 
 ## Order of work
 
@@ -77,8 +80,8 @@ side; the lander's chain is a series.
    files batch at once and run the backlog checks), T-MWBJ85R4J7EA (a lone pull request lands at once; a queue
    batches with no fill wait), T-MWBJSKG0V1O2 (the review inventory stops forcing a batch of one), T-MWBJ865HC7E2
    (a failure before the tests is retried, a hold says what it needs and can be released), T-MWBJ86O7B52P (a stop
-   drains the batch under test; a spending pause logs what it read and tells the pull requests it holds). Then the
-   operator's T-MWBO8P55M6AP returns landing to the lander.
+   drains the batch under test; a spending pause logs what it read and tells the pull requests it holds). The proposed
+   return to the lander, T-MWBO8P55M6AP, was declined on 2026-12-04; landing stays with agents.
 5. **The owned runner, made safe to switch on.** CH-MWBIV9V2KUIT, then the operator's CH-MWBIVADHBFA5.
 6. **The long tail.** T-MWAJ5WWUXXIW (a version when the schedule is late), T-MW5LI08KRDUP (the timing snapshot),
    T-MW1G3UHXXI25 then EN-MW1S8FDF8MPS (recovery reruns apart from repair rounds).
@@ -118,7 +121,7 @@ gives it up in one case.
 
 ## What only the operator can do
 
-- Start the lander or change `landing.authority` (above; the way back is T-MWBO8P55M6AP).
+- Revisit the decision to keep `landing.authority: agents` (above; T-MWBO8P55M6AP records the declined return).
 - Dispatch. A session that manages others hands over a ranked list; `orbit drain EN-MWBIJKL3KCMK` launches agents
   and runs only when the operator asks.
 - Provide and register a Mac, and set the `CI_MACOS_RUNNER` variable (CH-MWBIVADHBFA5).

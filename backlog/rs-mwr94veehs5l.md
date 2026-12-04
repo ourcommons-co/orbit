@@ -2,7 +2,7 @@
 id: RS-MWR94VEEHS5L
 title: Investigate Homebrew toolchain compatibility before scheduling the remaining upgrades
 type: RS
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 kind: docs
@@ -72,7 +72,6 @@ acceptance_criteria:
     covers: suite-green
     text: Record the final PR head, ci-ok run ID and passing result in the PR body under the repository’s suite-green rules.
     check: { command: npm test, expected_exit: 0 }
-route: { class: ops, detail: "access: scheduled quiet windows for the workstation's Homebrew changes, which only the operator can hold while Morse launches workers. Swept by DO-MWXJLF7QVFTQ." }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1582)
@@ -120,3 +119,5 @@ Design Map `SEAG-21A-TEST_EVIDENCE_OVER_VERSION_ESTIMATES` directs the investiga
 Agent decision (2026-11-22, yolo): Keep the investigations independent and sequence overlapping machine changes in their schedules. Why: pin research can start while Node work is active. Alternatives: block this record on the Brotli update (rejected: delays read-only research); combine all changes into one window (rejected: obscures which upgrade caused a regression).
 
 Sweep (2026-11-27, DO-MWXJLF7QVFTQ): operator, routed ops so an unattended grant does not launch it. Evidence: AC4 carries machine changes through scheduled quiet windows, as CH-MWR94V1L9GK4 does, and an unattended Morse grant keeps launching Node jobs; only the operator can hold the windows.
+
+Operator decision (2026-12-04): close WONTFIX; superseded by orbit tools upgrade. vercel 68.0.0 and node 26.14.0 already upgraded via orbit update; the operator runs --all-brew in quiet windows.

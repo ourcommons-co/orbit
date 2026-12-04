@@ -2,7 +2,7 @@
 id: CH-MX32M3CPC4LC
 title: "Reconcile post-clean-slate backlog ghosts: close already-landed tasks, retired-subsystem tasks, finished initiatives, and stale spec inputs"
 type: CH
-status: TODO
+status: WONTFIX
 owner: operator
 stream: needs_operator
 points: 3
@@ -86,7 +86,6 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
-route: { class: product, detail: "premise: AC1 requires DONE for EN-MWZ1J3Z06Q71 whose pinned-only criterion contradicts current routing, and EN-MWYU6DZ9IKXZ whose required native receipt remains mismatch; retain both TODO and reconcile their closure requirements." }
 ---
 
 Stage 0 backlog hygiene pass following the 2026-11-29/30 clean-slate architecture changes (retirement of Morse, Project-Map/Design-Map, PROGRAM, Memory Inbox, and self-hosted macOS runners) plus features already landed on main.
@@ -126,3 +125,5 @@ EN-MWZ1J3Z06Q71 also cannot close under its original criteria: AC1's pinned-only
 ## Local results
 
 Verified closures: EN-MWZ1J45QQ7BE, NF-MWAMERLQGTM2 and T-MWXIVW7VC0S2 pass every non-suite criterion command; EN-MWSO8TNH9C2U and EN-MWSZHBCBGL0T pass their member/outcome, drain-view and version-tag checks. The three approved retired/superseded tasks and the Jev-only T-MVTP1SFJ014Q are WONTFIX. The other twelve Wave 2 tasks retain active scope with retired targets removed. Wave 1 members are untouched. AC2 passes; AC1 remains unmet for the two premise conflicts above, so this task remains TODO and routed. AC3 and all local suite-green marks stay unset pending final-head ci-ok evidence in the pull request body.
+
+Operator decision (2026-12-04): close WONTFIX; clean-slate reconciliation is superseded; keep EN-MWZ1J3Z06Q71 and EN-MWYU6DZ9IKXZ open as TODO.

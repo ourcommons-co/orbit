@@ -3,7 +3,7 @@ id: T-MWB5SNJOIDUO
 title: Keep another launcher's reservation when routed BACKLOG dispatch is refused
 type: BF
 kind: bugfix
-status: TODO
+status: DONE
 owner: operator
 stream: needs_operator
 points: 2
@@ -13,10 +13,12 @@ created: 2026-11-11
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "Through _task_pick, a routed dispatch refused by an existing unexpired orbit:launch reservation keeps that exact reservation and does not launch a provider."
     check: { command: "node --test tests/router-dispatch-decision.test.mjs", expected_exit: 0 }
   - id: AC2
+    done: true
     covers: regression-test
     text: "A routed dispatch which took its own reservation but fails to start still releases that reservation for an immediate retry, preserving session and foreign locks."
     check: { command: "node --test tests/router-dispatch-decision.test.mjs tests/autonomy-flags.test.mjs", expected_exit: 0 }
@@ -37,7 +39,6 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
-route: { class: product, detail: "premise: the fix landed in ce9acb45 (#1334): _wt_take keeps another launcher's reservation (ops/agents.zsh:2609-2613); both checks pass today; close as done, or keep as a one-point test-only pin" }
 ---
 
 ## Review note (2026-11-27): close candidate, the fix has landed
@@ -57,3 +58,5 @@ one-point, test-only task: the spec block above describes it. Otherwise this tas
 While fixing T-MWAIXS8N170J, caller inspection found `_task_pick` invokes `_wt_untake "$dir"` unconditionally when `_task_route_dispatch` returns 2 (ops/agents.zsh, Claude/Codex/Mirror route_rc cleanup branches). Return 2 also means the initial `_wt_take` refused another launcher's existing reservation. `_wt_untake` checks only lock kind, so the outer cleanup can unlock the other launcher's reservation. The new direct `_task_route_dispatch` held-lock regression keeps the lock, but does not exercise these outer callers.
 
 Reproduce first with a named `_task_pick` integration case using a fresh linked worktree already holding `orbit:launch=<now>`; assert refusal and exact lock retention. Trace which attempt acquired the reservation, and make failure cleanup release only that attempt's lock. Keep failure-to-start cleanup coverage and test session/foreign locks. Consult the routed design map after stating the confirmed hypothesis and before fixing. Do not weaken live-agent or launch-owner refusal checks.
+
+Operator decision (2026-12-04): close as DONE; fix already landed on main and checks pass.
