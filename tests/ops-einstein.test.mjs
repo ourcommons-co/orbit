@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative as relative_ } from 'node:path';
 import { stringify } from 'yaml';
@@ -213,6 +213,55 @@ node() { print -r -- "$1" >> "$HOST_ORDER"; return 7; }
 eval "$SEEDLING_COMMAND"`], {env:{...f.env,HOST_ORDER:order,SEEDLING_COMMAND:command.split('\n').slice(1).join('\n')},encoding:'utf8'});
   assert.equal(executed.status,23,executed.stderr);
   assert.deepEqual(readFileSync(order,'utf8').trim().split('\n'),['agent',join(OPS,'einstein_qualify.mjs'),join(OPS,'seedling_land.mjs')]);
+});
+
+// BF-MX4L09HFCRK0: Qualify failed two seconds after the qualifier was chosen, because the main checkout had been cloned
+// again while its worktrees folder was kept, orphaning the brainstorm space. The real _bs_refresh runs here, no stub.
+test('BF-MX4L09HFCRK0: zsh Qualify through the real _bs_refresh rebuilds an orphaned space after a re-clone; a foreign folder is refused with "move it aside and retry"', {skip:NO_ZSH}, t => {
+  const f=fixture(t), opened=join(f.root,'opened'), origin=join(f.root,'origin.git');
+  const run=(extra={}) => spawnExited('zsh',['-f','-c',`source "$OPS_DIR/agents.zsh"
+_bs_model() { print opus; }
+ops_fzf() { cat >/dev/null; print -r -- $'claude\\tx'; }
+ops_result() { :; }
+_agent_tab() { print -r -- "$2" > "$OPENED"; print -r -- "$4" >> "$OPENED"; }
+_ops_einstein_qualify '${RUN}'`],{env:{...f.env,OPS_DIR:OPS,ORBIT_MAIN:f.main,ORBIT_BASE:'staging',OPENED:opened,...extra},cwd:f.main,encoding:'utf8',timeout:60_000});
+  // agents.zsh loads the project's config, so it names the fixture's ideas and worktrees folders
+  const configFile=join(f.main,'.orbit','config.json');
+  writeFileSync(configFile,JSON.stringify({...JSON.parse(readFileSync(configFile,'utf8')),paths:{ideas:f.ideas,worktrees:join(f.root,'trees')}},null,2));
+  const where=spawnExited('zsh',['-f','-c',`source "$OPS_DIR/agents.zsh"; print -r -- "$ORBIT_BRAINSTORM"`],{cwd:f.main,env:{...f.env,OPS_DIR:OPS,ORBIT_MAIN:f.main},encoding:'utf8'});
+  assert.equal(where.status,0,where.stderr); const space=where.stdout.trim();
+  assert.equal(space,join(f.root,'trees','brainstorm'),'the fixture\'s space, never a real one');
+  const header=(backlogWt) => writeSeedlingHeader({note:f.note,ideas:f.ideas,main:f.main,topic:'Einstein',provider:'claude',session:THREAD,launch:THREAD,backlogWt});
+  header(f.bwt.worktree);
+  // the space as Qualify made it, with a stray file of a session's
+  let r=run(); assert.equal(r.status,0,r.stderr); assert.equal(readFileSync(opened,'utf8').split('\n')[0],space);
+  writeFileSync(join(space,'stray-idea.md'),'kept\n');
+  // the re-clone: the main checkout's .git is replaced by a fresh clone of its origin; the worktrees folder stays
+  const config=readFileSync(join(f.main,'.orbit','config.json'));
+  rmSync(join(f.main,'.git'),{recursive:true,force:true});
+  const fresh=join(f.root,'fresh'); f.git('clone','-q','--no-hardlinks','--no-checkout','-b','staging',origin,fresh); hermeticGit(fresh);
+  renameSync(join(fresh,'.git'),join(f.main,'.git')); hermeticGit(f.main); f.git('-C',f.main,'reset','-q');
+  writeFileSync(join(f.main,'.orbit','config.json'),config);
+  rmSync(f.bwt.worktree,{recursive:true,force:true});   // its old backlog tree went with the old clone: cut a new one
+  header(backlogWorktree({ main:f.main, root:join(f.root,'trees'), topic:`Einstein ${RUN}`, base:'staging', backlog:{ cli:'bin/backlog', dir:'backlog' } }).worktree);
+  assert.ok(!f.git('-C',f.main,'worktree','list','--porcelain').includes(space),'the new clone knows no space');
+  rmSync(opened);
+  r=run();
+  assert.equal(r.status,0,r.stderr+r.stdout);
+  assert.doesNotMatch(r.stderr,/is not the brainstorm space/);
+  assert.equal(readFileSync(opened,'utf8').split('\n')[0],space,'its tab opens in the rebuilt space');
+  assert.match(f.git('-C',f.main,'worktree','list','--porcelain'),new RegExp(`worktree ${space}\\nHEAD [0-9a-f]+\\ndetached\\nlocked ops brainstorm space\\n`));
+  const aside=readdirSync(dirname(space)).filter(n=>n.startsWith('brainstorm.orphaned-'));
+  assert.equal(aside.length,1); assert.equal(readFileSync(join(dirname(space),aside[0],'stray-idea.md'),'utf8'),'kept\n');
+  assert.match(r.stderr,/moved aside to /);
+  // a folder that is no worktree at all is still refused, and the message names no menu entry
+  f.git('-C',f.main,'worktree','unlock',space); f.git('-C',f.main,'worktree','remove','--force',space);
+  mkdirSync(space); writeFileSync(join(space,'mine.txt'),'keep\n'); rmSync(opened);
+  r=run();
+  assert.equal(r.status,1);
+  assert.match(r.stderr,/is not the brainstorm space .*; move it aside and retry/);
+  assert.doesNotMatch(r.stderr,/open BRAINSTORM/);
+  assert.ok(!existsSync(opened),'no tab opens'); assert.deepEqual(readdirSync(space),['mine.txt']);
 });
 
 test('each graduated proposal requires its own minted task across qualification sessions', t => {

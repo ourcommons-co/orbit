@@ -2,7 +2,7 @@
 id: BF-MX4L09HFCRK0
 title: Einstein Qualify and BRAINSTORM fail when the brainstorm space is orphaned by a re-cloned main checkout
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 5
@@ -12,36 +12,42 @@ created: 2026-12-01
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "With an orphaned folder at the brainstorm path (its `.git` file names `<main git dir>/worktrees/<name>` and that folder is missing, as after the main checkout is cloned again), `_bs_refresh` exits 0 and prints the space's path. The space is then a registered worktree locked `ops brainstorm space`, detached on `origin/<base>` with a clean tree. The old folder sits beside it under a timestamped name with every file it had, an untracked one included, and one stderr line names where it went. A test named with BF-MX4L09HFCRK0 in tests/ops-brainstorm.test.mjs builds that orphan and fails on the code before the fix with `is not the brainstorm space`."
     check:
       command: grep -q BF-MX4L09HFCRK0 tests/ops-brainstorm.test.mjs && node --test tests/ops-brainstorm.test.mjs
       expected_exit: 0
   - id: AC2
+    done: true
     covers: regression-test
     text: "The move is limited to that orphan. A folder with no `.git`, a folder whose `.git` names another repository, and a registered worktree without the mark are still refused with exit 1 and left exactly as they were (the existing cases in tests/ops-brainstorm.test.mjs keep passing unchanged). After the rebuild, git run in the folder moved aside does not resolve to the rebuilt space's admin folder, so it cannot read or write the new space's HEAD or index; the same test asserts it."
     check:
       command: grep -q 'moved aside' tests/ops-brainstorm.test.mjs && node --test tests/ops-brainstorm.test.mjs
       expected_exit: 0
   - id: AC3
+    done: true
     covers: regression-test
     text: "EINSTEIN Qualify works through the real `_bs_refresh` with an orphaned space. A test named with BF-MX4L09HFCRK0 in tests/ops-einstein.test.mjs runs `_ops_einstein_qualify` without stubbing `_bs_refresh`, exits 0 and opens its tab in the rebuilt space. Where `_bs_refresh` still refuses (a foreign folder at the path), the refusal no longer tells a Qualify caller to open BRAINSTORM again; it says to move the folder aside and retry, and the test asserts the text."
     check:
       command: grep -q BF-MX4L09HFCRK0 tests/ops-einstein.test.mjs && node --test tests/ops-einstein.test.mjs
       expected_exit: 0
   - id: AC4
+    done: true
     covers: regression-test
     text: "Clean-up lists orphaned worktree folders. With two orphaned folders directly under the worktrees root, `wt clean -n` and the WORKTREES view (`_wt_clean --preview` through ops/clean_view.mjs) show each in an ORPHANED group with its path and the reason (its registration in the main checkout is gone, so git cannot say whether its work landed). `wt clean` and `wt clean --unattended` remove neither, and their eligible and kept counts are what they were without the orphans. A folder with a valid registration, a folder with no `.git`, and a nested folder two levels down are not listed. Tests named with BF-MX4L09HFCRK0 in tests/ops-worktrees.test.mjs."
     check:
       command: grep -q BF-MX4L09HFCRK0 tests/ops-worktrees.test.mjs && node --test tests/ops-worktrees.test.mjs
       expected_exit: 0
   - id: AC5
+    done: true
     covers: regression-test
     text: "The operator can remove one orphan by naming it. `orbit wt drop <orphaned folder>` prints that git cannot check the folder, removes it through clean-up's rename-to-trash path under the clean-up lock, and exits 0; the WORKTREES view offers the same on a selected ORPHANED row. The command refuses, exit 1 and the folder intact, when a process has its working folder inside it or a live agent holds it by path. `wt drop` on a registered worktree, the main checkout or the brainstorm space behaves as before. Tests in tests/ops-worktrees.test.mjs assert the removal, both refusals and the unchanged cases."
     check:
       command: grep -q 'BF-MX4L09HFCRK0.*drop' tests/ops-worktrees.test.mjs && node --test tests/ops-worktrees.test.mjs
       expected_exit: 0
   - id: AC6
+    done: true
     text: "docs/OPS-MENU.md says, under the brainstorm space, that an orphaned space is moved aside and rebuilt and what is still refused, and under WORKTREES describes the ORPHANED group, that clean-up never removes it on its own and how to remove one. `changelog.d/bf-mx4l09hfcrk0.md` carries one bullet for adopters."
     check:
       command: grep -qF ORPHANED docs/OPS-MENU.md && grep -qiF 'moved aside' docs/OPS-MENU.md && test -s changelog.d/bf-mx4l09hfcrk0.md
@@ -112,6 +118,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 7.990146, session: 47884f90-b52b-499c-b9a2-709f34a3a969, usage: { input: 218, cache_creation: 262726, cache_read: 21233530, output: 82038 }, context_pct: 27.5 }
 ---
 
 EINSTEIN Qualify failed on 2026-12-01 two seconds after the operator chose Claude as the qualifier:
@@ -144,6 +151,23 @@ The same re-clone left five other folders under the worktrees root in the same s
 worktrees). `_wt_clean` reads only `git worktree list` (`ops/agents.zsh:1593`, `_wt_candidates`), so no Orbit view
 or command lists them and nothing removes them.
 
+### Confirmed (2026-12-04)
+
+The hypothesis held. Reproduced on the parent commit (6b66cff) with
+`node --test --test-name-pattern BF-MX4L09HFCRK0 tests/ops-brainstorm.test.mjs`: the fixture makes the space, adds a
+tracked edit and an untracked file, deletes `<main>/.git/worktrees/brainstorm`, and `_bs_refresh` exits 1 with
+`brainstorm: <wt>/brainstorm is not the brainstorm space (a worktree of <main> locked "ops brainstorm space"); move it
+aside and open BRAINSTORM again`, the reported line. `tests/ops-einstein.test.mjs` replaces the main checkout's `.git`
+with a fresh clone of its origin (the operator's case) and Qualify fails the same way through the real `_bs_refresh`.
+The refusal comes from the mark check in `_bs_refresh` (`ops/agents.zsh`, `if [[ $mark != "$_BS_MARK" || ...`): the
+folder exists, so the create branch (`[[ ! -e $dir ]]`) is skipped, and git lists no worktree there, so no mark.
+
+The fix: `_wt_orphan` recognises the space's own leftover (a `.git` file naming `<common dir>/worktrees/<name>` that is
+missing or does not point back), `_wt_orphan_aside` seals its `.git` (so git in it cannot reach a rebuilt admin folder
+of the same name) and renames it to `<path>.orphaned-<stamp>`, and `_bs_refresh` then takes its existing create path.
+Every other folder reaches the unchanged mark check and its reworded refusal. `_wt_orphans` scans the worktrees root
+for the other leftovers, which `_wt_clean` lists as ORPHAN records and `wt drop` removes one at a time.
+
 ## Decisions
 
 - Operator decision (2026-12-01): when the brainstorm folder is an orphan, Orbit moves it aside to a timestamped
@@ -156,6 +180,16 @@ or command lists them and nothing removes them.
 Agent decision (2026-12-01, yolo): clean-up never removes an orphan on its own, attended or unattended; removal is one explicit operator action per folder (`orbit wt drop <path>` or the view's key on that row). Why: the admin folder is gone, so git cannot prove an orphan's work landed, and the operator asked for an offer to remove, not automatic removal. Alternatives: let `wt clean` remove orphans with the eligible worktrees (rejected: it would delete uncommitted work nothing can check); list them only, with no removal (rejected: the operator decision asks for an offer to remove them).
 
 Agent decision (2026-12-01, yolo): the refusal that remains in `_bs_refresh` is reworded to say "move it aside and retry", naming no menu entry. Why: Qualify and BRAINSTORM both reach it, and the reported message sent a Qualify caller to BRAINSTORM. Alternatives: pass the caller's name into `_bs_refresh` (rejected: a parameter for one word of a message); leave the text as it is (rejected: it misdirects the caller in the reported failure).
+
+Agent decision (2026-12-04, yolo): the moved-aside folder's `.git` is rewritten to `gitdir: <common dir>/worktrees/<name>.orphaned-<stamp>`, an admin folder that does not exist, before the rename. Why: git trusts a `.git` file without checking the back-pointer, so after the rebuild the old folder would otherwise read and write the new space's HEAD and index (AC2); the rewritten target keeps it an orphan by rules 2 and 3, so ORPHANED lists it. Alternatives: rename `.git` aside (rejected: the folder would no longer look like an orphan and would drop out of the listing); leave `.git` as it is (rejected: git in the old folder resolves to the rebuilt admin folder).
+
+Agent decision (2026-12-04, yolo): the ORPHANED listing skips the brainstorm path itself. Why: `_bs_refresh` heals an orphan there on the next BRAINSTORM or Qualify, and `wt drop` refuses that path as a permanent checkout, so listing it would offer a removal that refuses. Alternatives: list it with a different reason (rejected: a second row kind for a state the next open clears); let `wt drop` remove it (rejected: changes the unchanged permanent-checkout refusal AC5 keeps).
+
+Agent decision (2026-12-04, yolo): the rule guard (`plugin/lib/rule-guard.mjs`, outside the spec's write list) refuses an agent's `wt drop` on an orphaned folder, naming the operator's `! orbit wt drop <path>`. Why: the guard returned nothing for an orphan (git cannot map it to a repository, so no session standing), and no session can own an orphan, so any agent could otherwise delete work nothing can check. Alternatives: refuse agent callers inside `_wt_one` by process ancestry (rejected: it would also refuse the operator's own `!` command inside a Claude session); leave it to the brief's rules (rejected: the task asks to keep an agent from dropping a folder it does not own).
+
+Agent decision (2026-12-04, yolo): `wt drop` on an orphan refuses any live-agent hold (folder, child or by path, any turn state) and uses the non-strict process scan, failing closed when the scan does not see the calling shell. Why: with no admin folder there is nothing else to check, so any holder is reason to stop; the strict scan (`_wt_procs --strict`) refuses on an ordinary macOS session (verified: exit 1 here), which would make removal impossible. Alternatives: the strict scan (rejected: unusable on the operator's machine); follow clean-up's turn-state rules for holds (rejected: those rules lean on git proving the work landed, which an orphan cannot).
+
+Agent decision (2026-12-04, yolo): the WORKTREES key for an orphan row is the existing `d` (remove), which asks for `y` before running `wt drop`. Why: `d` already means remove in the view and its key list, and a confirmation guards a keystroke that deletes files git cannot check. Alternatives: a new key (rejected: one more binding for the same meaning); no confirmation (rejected: one mistyped key would delete uncheckable work).
 
 ## What an orphan is
 

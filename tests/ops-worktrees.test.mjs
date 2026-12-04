@@ -2657,3 +2657,173 @@ test('WORKTREES shows an unavailable band for a provider it cannot read', { skip
   assert.match(plain(r.stdout), /ELIGIBLE NOW \(0\)/);
   assert.match(plain(render({ text: 'CAPTURED\t100', now: 131 })), /unavailable: claude \(listing expired\)/);
 });
+
+// ── BF-MX4L09HFCRK0: orphaned worktree folders, as after the main checkout is cloned again while its worktrees folder
+// is kept. Each one's .git names <main>/.git/worktrees/<name>, which no longer exists, so git cannot check its work.
+const wtRoot = (fx) => { const r = fx.shell(`source ${JSON.stringify(AGENTS)}; print -r -- "$ORBIT_WT"`); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+// orphanAt(fx, dir): a worktree made at dir with a tracked edit and an untracked file, then its admin folder deleted
+function orphanAt(fx, dir) {
+  mkdirSync(dirname(dir), { recursive: true });
+  fx.git('-C', fx.main, 'worktree', 'add', '-q', '--detach', dir, 'origin/staging');
+  const admin = fx.git('-C', dir, 'rev-parse', '--absolute-git-dir');
+  writeFileSync(join(dir, '.gitignore'), 'edited\n');
+  writeFileSync(join(dir, 'work.txt'), 'uncommitted work\n');
+  rmSync(admin, { recursive: true, force: true });
+  return dir;
+}
+const orphanSection = (out) => { const m = plain(out).match(/ORPHANED \(\d+\)[\s\S]*?(?=\n\n|\n[A-Z]{4,}|\n\d+ eligible|$)/); return m ? m[0] : ''; };
+
+test('BF-MX4L09HFCRK0: wt clean -n and the WORKTREES view list orphaned folders in an ORPHANED group; counts and removals are unchanged', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), root = wtRoot(fx);
+  const done = fx.add('done'), kept = fx.add('kept', { commit: true });
+  const a = orphanAt(fx, join(root, 'orphan-a')), b = orphanAt(fx, join(root, 'orphan-b'));
+  // not orphans: a registered worktree, a folder with no .git, a nested orphan two levels down, a malformed .git
+  const valid = join(root, 'valid'); fx.git('-C', fx.main, 'worktree', 'add', '-q', '-b', 'chore/valid', valid, 'origin/staging');
+  const bare = join(root, 'plain'); mkdirSync(bare, { recursive: true }); writeFileSync(join(bare, 'notes.txt'), 'x\n');
+  const nested = orphanAt(fx, join(bare, 'nested'));
+  const malformed = join(root, 'malformed'); mkdirSync(malformed); writeFileSync(join(malformed, '.git'), 'not a gitdir line\n');
+  const others = [valid, bare, nested, malformed];
+  if (process.getuid?.() !== 0) {   // root reads a mode-000 file, so the unreadable case means nothing there
+    const unreadable = orphanAt(fx, join(root, 'unreadable')); chmodSync(join(unreadable, '.git'), 0o000);
+    t.after(() => { try { chmodSync(join(unreadable, '.git'), 0o644); } catch { /* removed */ } });
+    others.push(unreadable);
+  }
+  // the baseline: the same tree with the two orphans moved out of the worktrees root
+  const away = join(fx.base, 'away'); mkdirSync(away);
+  renameSync(a, join(away, 'orphan-a')); renameSync(b, join(away, 'orphan-b'));
+  const counts = (out) => plain(out).match(/would remove \d+ · kept \d+/)?.[0];
+  const baseDry = fx.run('wt clean -n'), baseSummary = fx.run('_wt_clean --summary');
+  assert.equal(baseDry.status, 0, baseDry.stderr);
+  assert.doesNotMatch(plain(baseDry.stdout), /ORPHANED/);
+  renameSync(join(away, 'orphan-a'), a); renameSync(join(away, 'orphan-b'), b);
+
+  const dry = fx.run('wt clean -n');
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.equal(counts(dry.stdout), counts(baseDry.stdout), 'eligible and kept counts as without the orphans');
+  const group = orphanSection(dry.stdout);
+  assert.match(group, /^ORPHANED \(2\)/, plain(dry.stdout));
+  for (const dir of [a, b]) assert.ok(group.includes(dir), `${dir} listed`);
+  assert.match(group, /registration in the main checkout is gone, so git cannot say whether its work landed/);
+  for (const dir of others) assert.ok(!group.includes(dir), `${dir} is not listed`);
+  const summary = fx.run('_wt_clean --summary');
+  assert.equal(plain(summary.stdout).replace(' · 2 orphaned', ''), plain(baseSummary.stdout), 'the summary only adds the orphan count');
+  assert.match(plain(summary.stdout), / · 2 orphaned/);
+
+  const view = fx.run('_wt_clean --preview');
+  assert.equal(view.status, 0, view.stderr);
+  const viewGroup = orphanSection(view.stdout);
+  assert.match(viewGroup, /^ORPHANED \(2\)/, plain(view.stdout));
+  for (const dir of [a, b]) assert.ok(viewGroup.includes(dir.replace(fx.env.HOME, '~')));
+  assert.match(viewGroup, /orphaned\s+its registration in the main checkout is gone/);
+  for (const dir of others) assert.ok(!viewGroup.includes(dir));
+  assert.match(plain(view.stdout), /· 2 orphaned/);
+  // the rows carry an orphan target for d, with a tip that names wt drop
+  const rows = fx.run('_wt_view_rows').stdout.split('\n').filter(l => l.split('\t')[2] !== '_' && l.split('\t')[2]);
+  const targets = rows.map(l => JSON.parse(Buffer.from(l.split('\t')[2], 'base64url'))).filter(x => x.orphan);
+  assert.deepEqual([...new Set(targets.map(x => x.path))].sort(), [a, b].sort());
+  assert.match(rows.find(l => l.includes('orphan-a')).split('\t')[0], /orbit wt drop/);
+
+  // wt clean removes what it removed before, and neither orphan
+  const r = fx.run('wt clean');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.equal(plain(r.stdout).match(/removed \d+ · kept \d+/)?.[0], counts(baseDry.stdout).replace('would remove', 'removed'));
+  assert.match(plain(r.stdout), /2 orphaned worktree folder\(s\) left as they are/);
+  assert.ok(!existsSync(done) && !existsSync(valid) && existsSync(kept), 'the eligible ones go as before');
+  for (const dir of [a, b, ...others.filter(d => d !== valid)]) assert.ok(existsSync(dir), `${dir} stays`);
+  assert.equal(readFileSync(join(a, 'work.txt'), 'utf8'), 'uncommitted work\n');
+});
+
+test('BF-MX4L09HFCRK0: unattended clean-up ignores orphaned folders: same removals and counts, both left whole', { skip: NO_ZSH }, t => {
+  const fx = unattendedFixture(t), eligible = fx.old(fx.add('eligible', { commit: true }));
+  fx.land('chore/eligible'); fx.staleFetch();
+  const root = wtRoot(fx);
+  const a = orphanAt(fx, join(root, 'orphan-a')), b = orphanAt(fx, join(root, 'orphan-b'));
+  const r = fx.run('--unattended');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /CLEAN UP \(unattended\): removed 1, kept 0, eligible remaining 0; complete/);
+  assert.equal(existsSync(eligible), false);
+  for (const dir of [a, b]) { assert.ok(existsSync(join(dir, 'work.txt')), dir); assert.doesNotMatch(r.stdout, new RegExp(dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))); }
+});
+
+test('BF-MX4L09HFCRK0: wt drop removes one orphaned folder through the trash under the clean-up lock; the view key asks first', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), root = wtRoot(fx);
+  const a = orphanAt(fx, join(root, 'orphan-a')), b = orphanAt(fx, join(root, 'orphan-b')), c = orphanAt(fx, join(root, 'orphan-c'));
+  const r = fx.run(`wt drop '${a}'`, { realProcs: true });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /orphaned worktree folder: its registration in .* is gone, so git cannot check its branch, commits or uncommitted changes/);
+  assert.match(r.stdout, /removed /);
+  assert.equal(existsSync(a), false);
+  assert.ok(existsSync(join(b, 'work.txt')) && existsSync(join(c, 'work.txt')), 'only the named one goes');
+  const trash = join(fx.env.HOME, '.cache', 'wt-trash');
+  assert.ok(existsSync(trash), 'it went through the trash');
+  // clean-up's lock: a run that finds it held waits, then refuses, and the folder stays
+  const held = fx.run(`
+zmodload zsh/system
+lock=$(git -C "$ORBIT_MAIN" rev-parse --path-format=absolute --git-common-dir)/orbit-wt-clean.lock; : >> "$lock"
+zsystem flock -f fd "$lock"
+ORBIT_CLEAN_WAIT=0.2 zsh -f -c "source ${JSON.stringify(AGENTS)}; wt drop ${JSON.stringify(b)}"`, { realProcs: true });
+  assert.notEqual(held.status, 0, held.stdout);
+  assert.match(held.stderr, /another clean-up/);
+  assert.ok(existsSync(join(b, 'work.txt')));
+  // the WORKTREES key: d on its row asks, and only y removes
+  const token = Buffer.from(JSON.stringify({ path: b, orphan: true })).toString('base64url');
+  const no = fx.run(`print n | _wt_view_action remove ${token}`, { realProcs: true });
+  assert.equal(no.status, 1); assert.match(no.stdout, /Remove the orphaned folder/); assert.ok(existsSync(join(b, 'work.txt')));
+  const yes = fx.run(`print y | _wt_view_action remove ${token}`, { realProcs: true });
+  assert.equal(yes.status, 0, yes.stderr + yes.stdout); assert.equal(existsSync(b), false);
+  assert.ok(existsSync(join(c, 'work.txt')));
+});
+
+test('BF-MX4L09HFCRK0: wt drop refuses an orphan with a process inside or a live agent holding it by path; other targets behave as before', { skip: NO_ZSH }, async t => {
+  const fx = fixture(t), root = wtRoot(fx);
+  const a = orphanAt(fx, join(root, 'orphan-a'));
+  // a process with its working folder inside it
+  mkdirSync(join(a, 'sub'));
+  const sleeper = spawn('sleep', ['60'], { cwd: join(a, 'sub'), stdio: 'ignore' });
+  t.after(() => sleeper.kill());
+  await sleep(200);
+  const busy = fx.run(`wt drop '${a}'`, { realProcs: true });
+  assert.equal(busy.status, 1, busy.stdout);
+  assert.match(busy.stderr, new RegExp(`a process works inside it: sleep \\(pid ${sleeper.pid}\\)`));
+  assert.ok(existsSync(join(a, 'work.txt')), 'the folder is intact');
+  sleeper.kill(); await once(sleeper, 'exit');
+  // a live agent holding it by path
+  const held = fx.run(`wt drop '${a}'`, { realProcs: true, holds: `AGENT\tclaude:4242\tclaude\t4242\t\tinteractive\tworking\t0\t${fx.main}\nHOLD\t${a}\tclaude:4242\tcd\t0\t` });
+  assert.equal(held.status, 1, held.stdout);
+  assert.match(held.stderr, /a live agent holds it: claude:4242 \(cd\)/);
+  assert.ok(existsSync(join(a, 'work.txt')));
+  // archive keeps refusing: there is no HEAD to snapshot
+  const archive = fx.run(`wt archive '${a}'`, { realProcs: true });
+  assert.equal(archive.status, 1); assert.match(archive.stderr, /no HEAD to snapshot/); assert.ok(existsSync(join(a, 'work.txt')));
+  // a malformed .git is no orphan: wt drop judges it as before (nothing registered there) and removes nothing
+  const malformed = join(root, 'malformed'); mkdirSync(malformed); writeFileSync(join(malformed, '.git'), 'gitdir:\n'); writeFileSync(join(malformed, 'keep'), 'x');
+  const bad = fx.run(`wt drop '${malformed}'`, { realProcs: true });
+  assert.equal(bad.status, 1); assert.doesNotMatch(bad.stdout, /orphaned/); assert.ok(existsSync(join(malformed, 'keep')));
+  // unchanged: the main checkout, the brainstorm space and a registered worktree
+  assert.equal(fx.run(`wt drop '${fx.main}'`).status, 1);
+  const space = fx.run('print -r -- "$ORBIT_BRAINSTORM"').stdout.trim();
+  const permanent = fx.run(`wt drop '${space}'`);
+  assert.equal(permanent.status, 1); assert.match(permanent.stderr, /cannot remove a permanent checkout/);
+  const eligible = fx.add('drop-me');
+  const dropped = fx.run(`wt drop '${eligible}'`);
+  assert.equal(dropped.status, 0, dropped.stderr + dropped.stdout); assert.equal(existsSync(eligible), false);
+  assert.doesNotMatch(dropped.stdout, /orphaned/);
+});
+
+test('BF-MX4L09HFCRK0: the rule guard keeps an agent from dropping an orphaned folder it cannot own', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), own = fx.add('own'), root = wtRoot(fx);
+  fx.git('-C', fx.main, 'worktree', 'lock', '--reason', 'orbit:session=S1', own);
+  const orphan = orphanAt(fx, join(root, 'orphan-a'));
+  for (const command of [`orbit wt drop '${orphan}'`, `wt drop '${orphan}'`]) {
+    const result = guardJudge({ tool_name: 'Bash', tool_input: { command }, cwd: own, session_id: 'S1' },
+      guardContext({ cwd: own, session: 'S1', env: fx.env, home: fx.env.HOME }));
+    assert.match(result ?? '', /is an orphaned worktree folder: no session owns it .*the operator's: they run `! orbit wt drop <path>`/, command);
+  }
+  // its own worktree is still judged as before, and a malformed .git is no orphan
+  assert.equal(guardJudge({ tool_name: 'Bash', tool_input: { command: `wt drop '${own}'` }, cwd: own, session_id: 'S1' },
+    guardContext({ cwd: own, session: 'S1', env: fx.env, home: fx.env.HOME })), null);
+  const malformed = join(root, 'malformed'); mkdirSync(malformed); writeFileSync(join(malformed, '.git'), 'nonsense\n');
+  assert.equal(guardJudge({ tool_name: 'Bash', tool_input: { command: `wt drop '${malformed}'` }, cwd: own, session_id: 'S1' },
+    guardContext({ cwd: own, session: 'S1', env: fx.env, home: fx.env.HOME })), null);
+  assert.ok(existsSync(join(orphan, 'work.txt')));
+});

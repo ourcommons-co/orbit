@@ -39,6 +39,10 @@
 //                                     session <id>; ends idle session claude 4242"
 //   SPACE  <path> <name> <short sha>  a permanent space (the brainstorm space): listed apart, never
 //                                     kept or eligible, because _wt_clean never judges it
+//   ORPHAN <path>                     an orphaned worktree folder (agents.zsh _wt_orphan): its registration in
+//                                     the main checkout is gone, so git cannot say whether its work landed. Listed
+//                                     apart (ORPHANED), never eligible, kept or a decision, never removed by clean-up;
+//                                     `orbit wt drop <path>` or d on its row removes one
 //   AGENT / HOLD  as agent_holds.mjs prints them
 //   CHAIN_ERROR <runs root path or run id> <why>  a nesting-only scan failure
 //   TRUNK  <short sha> <subject>      origin/<base>'s newest commit           (_wt_facts, plain facts)
@@ -110,9 +114,9 @@ export function age(seconds) {
   return `${Math.floor(s / 86400)}d`;
 }
 
-/** Parse the records into {wts, spaces, agents, holds} and the plain facts {trunk, main, branches, tabs, procs}. */
+/** Parse the records into {wts, spaces, orphans, agents, holds} and the plain facts {trunk, main, branches, tabs, procs}. */
 export function parse(text) {
-  const wts = [], spaces = [], agents = new Map(), holds = new Map(), details = new Map();
+  const wts = [], spaces = [], orphans = [], agents = new Map(), holds = new Map(), details = new Map();
   const facts = { trunk: null, main: null, branches: [], tabs: [], procs: [], chainErrors: [], sessions: [], runs: [], units: [], unavailable: [], processes: new Map() };
   for (const line of text.split('\n')) {
     const f = line.split('\t');
@@ -128,6 +132,8 @@ export function parse(text) {
     } else if (f[0] === 'SPACE') {
       const [, path, name, sha] = f;
       spaces.push({ path, name: name || basename(path), sha: sha ?? '' });
+    } else if (f[0] === 'ORPHAN' && f[1]) {
+      orphans.push({ path: f[1] });
     } else if (f[0] === 'SESSION') {
       const [, pid, id, state, cwd, metadata] = f;
       facts.sessions.push({ pid, id, state, cwd, ...(metadata ? JSON.parse(metadata) : {}) });
@@ -160,7 +166,7 @@ export function parse(text) {
     }
   }
   for (const wt of wts) Object.assign(wt, details.get(wt.path));
-  return { wts, spaces, agents, holds, ...facts };
+  return { wts, spaces, orphans, agents, holds, ...facts };
 }
 
 /** Group only cleanup's kept verdicts; missing timestamps or holds fail closed. */
@@ -181,6 +187,15 @@ export function decisionLines(parsed, now = Date.now() / 1000) {
 }
 
 const TASK_BRANCH = new RegExp(`(^|/)(${Object.keys(TYPES).join('|').toLowerCase()})-([0-9a-z]{12})(-(.*))?$`);
+
+export const ORPHAN_REASON = 'its registration in the main checkout is gone, so git cannot say whether its work landed';
+
+/** wt clean -n's ORPHANED group: nothing when there are no orphans. */
+export function orphanLines({ orphans = [] }) {
+  if (!orphans.length) return [];
+  return [`ORPHANED (${orphans.length}): never removed by clean-up; remove one with orbit wt drop <path>`,
+    ...orphans.flatMap(o => [`  ${o.path}`, `    ${ORPHAN_REASON}`])];
+}
 
 /** "BF-<ID> <slug>" for a task branch, else the branch minus its type prefix (agents.zsh's _branch_label). */
 export function branchLabel(branch) {
@@ -707,6 +722,23 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
     free.sort(byStack).forEach((wt, i) => drawWt(wt, '', i === free.length - 1, null));
     push('');
   }
+  // Orphaned folders: listed apart, never judged, counted or removed by clean-up; d (wt drop) removes one.
+  const { orphans } = parsed;
+  if (orphans.length) {
+    tip = tipOf(['ORPHANED', `A folder whose registration in the main checkout is gone (the checkout was cloned again, or its .git/worktrees entry deleted): ${ORPHAN_REASON}.`,
+      'Clean-up never removes one, attended or not. d on its row removes it after asking; from a shell: orbit wt drop <path>.']);
+    target = '';
+    if (out.at(-1)?.line !== '') push('');
+    push(bold(`ORPHANED (${orphans.length})`));
+    for (const o of orphans) {
+      target = targetToken({ path: o.path, orphan: true });
+      tip = tipOf([`📁 ${short(o.path)}  ·  orphaned worktree folder`, `Its ${ORPHAN_REASON}: nothing here proves it is safe to delete.`,
+        'Clean-up never removes it. d removes it (asks first; refused while a process or a live agent is in it): orbit wt drop ' + short(o.path)]);
+      push(`  ${yellow('?')} ${bold(basename(o.path))}  ${dim(short(o.path))}`);
+      push(detail('    ', ' ', 'orphaned', ORPHAN_REASON));
+    }
+    push('');
+  }
   // Permanent spaces: never removed, so never "kept" and never a blocker list.
   if (spaces.length) {
     target = '';
@@ -723,7 +755,7 @@ export function render({ text, width = 100, prs = null, git, now = Math.floor(Da
   }
   const grouped = kept.length - free.length;
   tip = ''; target = '';
-  push(dim(`${eligible.length} eligible · ${kept.length + decisions.length} kept${decisions.length ? ` · ${decisions.length} need a decision` : ''}${kept.length ? `: ${grouped} under ${roots.length} agent${roots.length === 1 ? '' : 's'}, ${free.length} under no live agent` : ''}${spaces.length ? ` · ${spaces.length} permanent` : ''}`));
+  push(dim(`${eligible.length} eligible · ${kept.length + decisions.length} kept${decisions.length ? ` · ${decisions.length} need a decision` : ''}${kept.length ? `: ${grouped} under ${roots.length} agent${roots.length === 1 ? '' : 's'}, ${free.length} under no live agent` : ''}${orphans.length ? ` · ${orphans.length} orphaned` : ''}${spaces.length ? ` · ${spaces.length} permanent` : ''}`));
   return out.map((o) => (tips ? `${o.tip}${actions && !o.target ? `\\n${rowAction(null).tip}` : ''}\t${fit(o.line, W)}${actions ? `\t${o.target || '_'}` : ''}` : fit(o.line, W))).join('\n');
 }
 
@@ -738,7 +770,8 @@ if (isMain(import.meta.url)) {
   if (process.argv.includes('--decision-count')) {
     console.log(needsDecision(parse(text)).length);
   } else if (process.argv.includes('--decisions')) {
-    console.log(decisionLines(parse(text)).join('\n'));
+    const parsed = parse(text);
+    console.log([...decisionLines(parsed), ...orphanLines(parsed)].join('\n'));
   } else if (process.argv.includes('--pair-action')) {
     const [action, token] = process.argv.slice(3);
     const wanted = JSON.parse(Buffer.from(token, 'base64url')).pair;

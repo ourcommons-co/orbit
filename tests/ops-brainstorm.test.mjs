@@ -1017,6 +1017,80 @@ test('brainstorm refresh: a first open, a stale space and a dirty one all end on
   assert.ok(existsSync(join(space, 'mine.txt')), 'its files are untouched');
 });
 
+// BF-MX4L09HFCRK0: the main checkout was cloned again while its worktrees folder was kept, so the space's folder
+// still names <main>/.git/worktrees/brainstorm, which the new clone lacks. Before the fix _bs_refresh refused it
+// with "is not the brainstorm space", which failed EINSTEIN Qualify and BRAINSTORM alike.
+test('BF-MX4L09HFCRK0: an orphaned space (its registration gone, as after a re-clone) is moved aside, kept whole, and the space rebuilt', { skip: NO_ZSH }, (t) => {
+  const fx = fixture();
+  t.after(fx.cleanup);
+  const space = join(fx.env.ORBIT_WT, 'brainstorm');
+  const admin = join(fx.main, '.git', 'worktrees', 'brainstorm');
+  let r = zsh(fx, '_bs_refresh');
+  assert.equal(r.status, 0, r.stderr);
+  writeFileSync(join(space, '.gitignore'), 'edited by a session\n');   // a tracked edit
+  writeFileSync(join(space, 'untracked.md'), 'a stray idea\n');        // an untracked file
+  rmSync(admin, { recursive: true, force: true });                     // the re-clone: the admin folder is gone
+  assert.doesNotMatch(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), /locked ops brainstorm space/, 'no mark to read');
+
+  r = zsh(fx, '_bs_refresh');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), space, 'prints the space');
+  // AC1: the space is rebuilt, registered, locked with the mark, detached on origin/staging with a clean tree
+  assert.match(fx.git('-C', fx.main, 'worktree', 'list', '--porcelain'), new RegExp(`worktree ${space}\\nHEAD [0-9a-f]+\\ndetached\\nlocked ops brainstorm space\\n`));
+  assert.equal(fx.git('-C', space, 'rev-parse', 'HEAD').trim(), fx.git('-C', fx.main, 'rev-parse', 'origin/staging').trim());
+  assert.equal(fx.git('-C', space, 'status', '--porcelain', '--ignored').trim(), '');
+  assert.equal(readFileSync(join(space, '.gitignore'), 'utf8'), '.claude/\n');
+  // the old folder sits beside it under a timestamped name with every file it had, and one stderr line says where
+  const aside = readdirSync(fx.env.ORBIT_WT).filter((n) => /^brainstorm\.orphaned-\d{8}-\d{6}$/.test(n));
+  assert.equal(aside.length, 1, `one moved-aside folder: ${readdirSync(fx.env.ORBIT_WT)}`);
+  const old = join(fx.env.ORBIT_WT, aside[0]);
+  assert.equal(readFileSync(join(old, '.gitignore'), 'utf8'), 'edited by a session\n');
+  assert.equal(readFileSync(join(old, 'untracked.md'), 'utf8'), 'a stray idea\n');
+  assert.ok(existsSync(join(old, 'scripts', 'backlog.sh')), 'its tracked files too');
+  const lines = r.stderr.trim().split('\n').filter((l) => l.startsWith('brainstorm:'));
+  assert.equal(lines.length, 1, r.stderr);
+  assert.ok(lines[0].includes(`moved aside to ${old}`), lines[0]);
+  // AC2: git run in the folder moved aside never resolves to the rebuilt space's admin folder
+  const there = spawnExited('git', ['-C', old, 'rev-parse', '--absolute-git-dir'], { env: fx.env, encoding: 'utf8' });
+  assert.ok(there.status !== 0 || realpathSync(there.stdout.trim()) !== realpathSync(admin), `the moved folder resolves to ${there.stdout}`);
+  const index = spawnExited('git', ['-C', old, 'status', '--porcelain'], { env: fx.env, encoding: 'utf8' });
+  assert.notEqual(index.status, 0, 'it cannot read the new space\'s index');
+  assert.equal(fx.git('-C', space, 'status', '--porcelain').trim(), '', 'and the new space is untouched by it');
+  // it is still recognised as an orphan, so clean-up lists it under ORPHANED and wt drop can remove it; the space is not
+  const listed = zsh(fx, '_wt_orphans');
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.deepEqual(listed.stdout.trim().split('\n'), [old]);
+  // a second open leaves both alone: nothing more is moved aside
+  r = zsh(fx, '_bs_refresh');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readdirSync(fx.env.ORBIT_WT).filter((n) => n.startsWith('brainstorm.orphaned-')).length, 1);
+});
+
+test('BF-MX4L09HFCRK0: only the orphan is moved aside; a folder whose .git names another repository is refused and left as it was', { skip: NO_ZSH }, (t) => {
+  const fx = fixture();
+  t.after(fx.cleanup);
+  const space = join(fx.env.ORBIT_WT, 'brainstorm');
+  const otherRepo = join(fx.base, 'elsewhere');
+  fx.git('init', '-q', otherRepo); hermeticGit(otherRepo);
+  mkdirSync(space, { recursive: true });
+  const gitfile = `gitdir: ${join(otherRepo, '.git', 'worktrees', 'brainstorm')}\n`;
+  writeFileSync(join(space, '.git'), gitfile);
+  writeFileSync(join(space, 'mine.txt'), 'keep\n');
+  const r = zsh(fx, '_bs_refresh');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /is not the brainstorm space/);
+  assert.match(r.stderr, /move it aside and retry/, 'names no menu entry');
+  assert.doesNotMatch(r.stderr, /open BRAINSTORM/);
+  assert.equal(readFileSync(join(space, '.git'), 'utf8'), gitfile, 'its .git untouched');
+  assert.deepEqual(readdirSync(space).sort(), ['.git', 'mine.txt']);
+  assert.deepEqual(readdirSync(fx.env.ORBIT_WT), ['brainstorm'], 'nothing moved aside');
+  // a malformed .git file is no orphan either
+  writeFileSync(join(space, '.git'), 'not a gitdir line\n');
+  const malformed = zsh(fx, '_bs_refresh');
+  assert.equal(malformed.status, 1);
+  assert.deepEqual(readdirSync(fx.env.ORBIT_WT), ['brainstorm']);
+});
+
 // ── brainstorm backlog worktree: on Orbit's built-in backlog the session may mint and edit tasks in one worktree ──
 // bwFixture: a main checkout whose backlog is the built-in one through a shim, with an origin; worktrees under wt.
 // yolo: the repository allows yolo and the machine's switch is on for it (the rule-bypass guard then judges edits).
