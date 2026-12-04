@@ -14,7 +14,7 @@ Which profile finishes the same historical task on its first attempt, within the
 ## Sampling before looking at results
 
 1. Freeze a manifest of completed tasks from Orbit and at least one adopted downstream project. Record project, pre-implementation commit, contemporaneous brief, write scope, AC commands and suite command. Keep the manifest, harness revision, runner image or toolchain versions, and dependency lockfiles with the results.
-2. Within each project, sample **ordinary** bounded implementation or repair work, **complex** work requiring several components to agree, and **consequential** work whose failure affects authority, data integrity or other high-impact behaviour. Classify consequence before complexity. Pick the strata using the historical brief and consequences, before inspecting which profile solved the task. Report the task count in each project/tier cell.
+2. Within each project, sample **extraction** read-only work, **small** bounded fixes, **ordinary** bounded implementation or repair work, **complex** work requiring several components to agree, and **consequential** work whose failure affects authority, data integrity or other high-impact behaviour. Classify consequence before complexity. Pick the strata using the historical brief and consequences, before inspecting which profile solved the task. Report the task count in each project/tier cell.
 3. Choose tasks that can be completed locally. Test the verifier on both the untouched base and the historical accepted patch. At least one AC should fail on the base and pass on the patch. Use an evaluator-owned assertion or fixture for the requested behaviour. A passing regression suite alone can reward an empty patch.
 4. Give every candidate the same tasks, dependency setup, brief, tools available on the machine, and time limit. Keep the provider's native harness and effort with the result. Use a disposable runner account or VM with provider-only logins and no repository publishing credentials, hosting connectors or access to solution history. Keep the reference patch outside the worker.
 5. Predeclare the number of independent repetitions. Each invocation runs the full rectangular matrix once. For repeats, rotate profile order across manifests to distribute warm-cache, quota and time-of-day effects. Retain all attempts, including provider failures. Label infrastructure interruptions and any replacement matrix explicitly.
@@ -43,9 +43,6 @@ requires:
   credential only the operator can supply.
 - The protocol needs a disposable runner holding only provider logins. The dispatch machine holds the operator's
   publishing credentials and the subscriptions live drains draw on: hour-long trials there would contend with them.
-- `ops/router_benchmark.mjs` scores only `ordinary`, `complex` and `consequential` tasks over nine frontier profiles.
-  `small` and `extraction`, and their profiles (`hydrogen-sub-low`, `hydrogen-low`, `beam-low`, `sol-low`,
-  `fable-low`, `sonnet-medium`), cannot be benchmarked yet.
 - The adopted downstream project on the dispatch machine records no Router launch (it has no `router` key), so it
   has no history to replay as routed work either.
 
@@ -120,15 +117,19 @@ For each class the run should answer one question, the challenger against the cu
 | `ordinary` | `hydrogen-sub-xhigh` | `sol-medium` (the ledger's workhorse), `carbon-sub-medium` |
 | `complex` | `neon-sub-xhigh` | `opus-high`, `carbon-sub-high`, `sol-high`, `astra-62-high` |
 | `consequential` | `opus-high` | `astra-high`, `astra-62-high`, `neon-sub-xhigh`, `sonnet-high` |
-| `small` | `hydrogen-sub-low` | `sol-low`, `sonnet-medium` (once the runner scores `small`) |
+| `small` | `hydrogen-sub-low` | `sol-low`, `sonnet-medium` |
+| `extraction` | `fable-low` | `sol-low` |
 
 Sample at least two tasks per class from Orbit and two from an adopted downstream project, chosen from their briefs
 before any arm runs, as "Sampling before looking at results" says. Move a profile only on more paired wins than
 losses in both projects; otherwise the order stays.
 
+The runner now accepts all five tiers and the subscription small profiles plus both extraction profiles.
+Extraction arms are read-only and every observed changed path is a scope violation; run them in a separate
+manifest from Antigravity arms. Paid `hydrogen-low` and Mirror `beam-low` remain outside the benchmark allowlist.
+
 ### Found work
 
-- `ops/router_benchmark.mjs` scores no `small` or `extraction` task and none of their profiles.
 - A Gemini choice whose Antigravity build is unqualified runs the fixed configuration rather than the next eligible
   profile of its ladder (13 launches in window B).
 
