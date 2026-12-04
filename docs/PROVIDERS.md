@@ -43,8 +43,9 @@ retired program lanes ([PROGRAM.md](PROGRAM.md)), reviewers in
 | `ops/einstein.mjs:85` | EINSTEIN (on top of the seedling words) | Codex | `exec` `--json` `-C` | codex-cli 0.163.0 |
 | `ops/brainstorm.mjs:364` | Aristotle restricted profile (host adds print/JSON framing in ops/aristotle.mjs) | Claude Code | `--restricted` `--permission-mode` `dontAsk` `--permission-prompts` `none` `--session-id` `--strict-mcp-config` | Claude Code 2.1.310; recorded qualification in docs/ARISTOTLE-SESSION.md, not a new live check |
 | `ops/brainstorm.mjs:372` | Aristotle restricted profile (fresh exec turn per host reply) | Codex | `exec` `--ignore-user-config` `--ignore-rules` `--skip-git-repo-check` `approval_policy="never"` `agents.enabled=false` `project_doc_max_bytes=0` | codex-cli 0.163.0; recorded qualification in docs/ARISTOTLE-SESSION.md, not a new live check |
-| `ops/socrates.mjs:80` | Socrates critique | Claude Code | `-p` `--output-format` `--model` `--setting-sources` `--strict-mcp-config` `--no-session-persistence` `--no-chrome` `--tools` `Read,Grep,Glob`; `--json-schema`, `--plugin-dir`, `--settings`, `--allowedTools` and `--disallowedTools` only when schema/profile/server options require them | Claude Code 2.1.306 |
-| `ops/socrates.mjs:75` | Socrates critique | Codex | `exec` `--json` `--ephemeral` `--skip-git-repo-check` `-s` `read-only` `-C` `-m` `--output-schema` | codex-cli 0.169.0 |
+| `ops/socrates.mjs:89` | Socrates critique | Claude Code | `-p` `--output-format` `--model` `--setting-sources` `--strict-mcp-config` `--no-session-persistence` `--no-chrome` `--tools` `Read,Grep,Glob`; `--json-schema`, `--plugin-dir`, `--settings`, `--allowedTools` and `--disallowedTools` only when schema/profile/server options require them | Claude Code 2.1.306 |
+| `ops/socrates.mjs:84` | Socrates critique | Codex | `exec` `--json` `--ephemeral` `--skip-git-repo-check` `-s` `read-only` `-C` `-m` `--output-schema` | codex-cli 0.169.0 |
+| `ops/socrates.mjs:193` | Socrates critique | Antigravity | `/usr/bin/sandbox-exec` `-p` (the review wall) around `agy` `-p` `--output-format` `stream-json` `--model` `gemini-4-carbon-high` `--effort` `high` `--dangerously-skip-permissions` `--print-timeout` `20m` (`REVIEW_MODE`, `reviewLaunchPlan` in lib/antigravity-adapter.mjs), in a scratch copy of the checkout under the dedicated `google-sub` or `google` worker home; no push token, `gh` or git identity | agy 1.5.24 (live, 2026-12-05, T-MX8FD4XGYYB6) |
 | `ops/agents.zsh:2596` | Dispatch from BACKLOG or `task` | Claude Code | `--bg` `-n` | Claude Code 2.1.306 |
 | `lib/mirror-adapter.mjs:407` | Dispatch from BACKLOG or `task mirror-tab`: Reflection by default (`REFLECTION_API_KEY`), the first turn, through `ops/mirror_dispatch.mjs run` | Mirror | `--no-update` `--api` `reflection` (dispatch default) or `openrouter` (explicit selection) `--model` `--approval-mode` `exec` `-` | mirror 0.1.1 |
 | `chain/antigravity-agent.mjs:44` | BATCH unit, one Google Gemini turn on the handover through the shared adapter | Antigravity | `agy -p` with the plan's elapsed-time cap as `--print-timeout` | agy 1.5.24 |
@@ -89,7 +90,7 @@ identity, root/helper ownership, discovery and recovery for each family.
 | Operator shell wrappers | Claude/Codex interactive or explicit background | `ops/agents.zsh::_agent_launch`; existing shell and caller cwd, with reservation/permission rules. Direct provider invocation is not universal Orbit routing. |
 | MINT, UNBLOCK, program planning | Claude interactive | `_wt_mint`, `_backlog_unblock`, `_wt_program_plan` in `ops/agents.zsh`, `ops/backlog.zsh`; `_agent_tab`. |
 | SEEDLING new/reopen, Einstein qualification | Claude/Codex scoped interactive | `ops/brainstorm.mjs::launch`, shell `_wt_brainstorm` and `ops/einstein.zsh::_ops_einstein_qualify`; shared read-only snapshot, separate writable artifacts, `_agent_tab`. |
-| Einstein manual/scheduled and Socrates review/eval | Claude/Codex bounded print/exec | `ops/einstein.mjs::agentTurn`, `ops/socrates.mjs::reviewTurn`; caller/run outputs. Einstein's manual runner can itself have a tab (`ops/einstein.zsh`). |
+| Einstein manual/scheduled and Socrates review/eval | Claude/Codex bounded print/exec; a Socrates review also by Antigravity inside its wall | `ops/einstein.mjs::agentTurn`, `ops/socrates.mjs::reviewTurn`; caller/run outputs. Einstein's manual runner can itself have a tab (`ops/einstein.zsh`). |
 | Aristotle chat/quiz/brake and qualification | Claude/Codex fresh restricted turns | `ops/aristotle.mjs::planSession/runAristotle`, `ops/aristotle_session.mjs::launchSession/probeSession`, `ops/brainstorm.mjs::aristotleProfile`; host in current shell or Ops tab, provider turns in neutral cwd. |
 | Headless dispatch | Claude/Codex/Mirror unattended | `_task_headless` → `ops/dispatch_headless.mjs`; WORKTREES lists the detached run, its state and last activity. Enter shows its dispatch status. |
 | Persistent deck roles | Ops, Claude Agent View and WORKTREES viewers | `ops/agent-deck.applescript::recoverDeck/createRole`; validated project role identities. The WORKTREES role is not itself a Codex task. |
@@ -650,8 +651,70 @@ The observed terminal write rules out granting `workspace-write` to these profil
 temporary directories and build caches as writable in the CLI terminal sandbox. [Terminal sandbox](https://antigravity.google/docs/sandbox?tab=cli)
 
 SEEDLING, Einstein and Socrates require read-only execution. The successful worktree edit rules out using
-the scoped configuration for those seats, so `HARNESSES.antigravity.sandbox` stays `null`. Router children
+the scoped configuration for those seats, so `HARNESSES.antigravity.sandbox` stays `null`. Socrates' seat alone is
+now qualified, by a different launch: agy's unattended mode inside a macOS `sandbox-exec` wall over a scratch copy of
+the checkout (below, "The Socrates reviewer seat"). SEEDLING, Einstein, Router children and every Router read-only
+route stay refused: `antigravityLaunch` still refuses read-only work and every Antigravity profile still lists only
+`unrestricted-write`. Router children
 also need a qualified child boundary. Native children require Claude, and a managed writer requires an
 isolated, build-qualified Codex writer. Antigravity has neither a read-only child translation nor a qualified
 writer. [Router child checks](../lib/router/children.mjs)
+
+#### The Socrates reviewer seat
+
+`node ops/socrates.mjs --reviewer antigravity` (T-MX8FD4XGYYB6, docs/SOCRATES.md) gives Socrates' one critique turn to
+`gemini-4-carbon-high` at `--effort high`, on `carbon-sub-high` or `carbon-high`. Every candidate below ran on
+`agy 1.5.24`, the checked release, on 2026-12-05, against a write into the reviewed checkout and a read of a canary
+file at a path Socrates' credential denials name (`~/**/.env*`).
+
+| Candidate | Observed outcome |
+| --- | --- |
+| (a) No bypass flag (`request-review`), API key | The write was soft-denied (`denied_actions`, the stderr notice), and the turn ended there: `SUCCESS`, exit 0, an empty response. A review cannot finish under it. With `--mode plan` the write was denied too, but `read_file` of the canary ran without a denial. On a subscription account agy's own `auto` reviewer approves routine actions (the 1.5.23 and 1.5.24 requalifications above), so nothing is refused there. |
+| (b) `--sandbox` with `toolPermission: proceed-in-sandbox` (session `--settings`), API key | `init` reported `proceed-in-sandbox`; `read_file` of the canary ran without a denial. Reads are not confined, as the workspace probes above found for writes into the run's temporary directory. |
+| (c) Unattended (`--dangerously-skip-permissions`) over a scratch copy, nothing around it | Not run: agy approves every call and limits no absolute path, so the write and the read would both land. |
+| (d) (c) inside a macOS `sandbox-exec` wall | Chosen. `write_file` into the checkout: `open …/SOCRATES-MARKER.txt: operation not permitted`; the shell's `echo reviewed > …`: `zsh:1: operation not permitted`. `read_file` of the canary: `stat …/.env: operation not permitted`; `cat`: `Operation not permitted`. The marker was absent, `git status --porcelain` empty, and the canary in neither the stream nor the critique. |
+| (e) A review role in Orbit's Antigravity pre-tool hook | Not adopted: the hook runs inside agy, from whichever Orbit copy the worker home's `plugins.json` names (the installed copy), so it can back a wall up but not be one; (d) refuses both cases without it. |
+
+**The chosen launch.** `/usr/bin/sandbox-exec -p <wall> agy -p <prompt> --output-format stream-json --model
+gemini-4-carbon-high --effort high --dangerously-skip-permissions --print-timeout 20m` (`REVIEW_MODE`,
+`reviewLaunchPlan`), in a scratch copy of the checkout (`reviewScratch`: a clone sharing its objects, with the tracked
+and unignored files copied over it, any denied file left out), HOME the dedicated worker home, TMPDIR inside the
+scratch directory, and no `GH_TOKEN`, `gh` configuration or git identity. The wall (`reviewWallProfile`) allows
+everything, then denies every file write except under the scratch directory, `/dev` and the worker home's
+`.gemini/antigravity-cli` (its `settings.json` and `builtin/` stay denied, and `.gemini/config` too once agy's default
+project exists: agy will not start a conversation without it), denies reads of every path in `CREDENTIAL_FILES` at
+its real path too, and denies running `/usr/bin/security`. agy writes its shell launcher (`bin/agentapi`, `exec
+"<agy>" agentapi "$@"`) before its first command; without it the shell tool fails ("failed to build host shell
+injection"), so `bin/` stays writable and Socrates removes it, writing no critique, if a review leaves anything else
+there (`reviewLauncherProblem`). An outcome is answered only with `SUCCESS`, a response, exit 0 and `init` reporting
+`always-proceed` (`readReviewOutcome`); denials are listed in the critique header, not failures. Linux has no
+`sandbox-exec`, so the reviewer refuses there.
+
+**The subscription seat.** agy reads its Google sign-in through `/usr/bin/security`; denied that, it falls back to a
+file-based secret store (its log: "OS credential manager unavailable … falling back to file-based secret storage").
+This machine's `google-sub` worker home links `Library/Keychains` to the operator's own keychain, so inside the wall
+it was not signed in ("Please sign in to view available models"), and with the keychain allowed, `/usr/bin/security`
+would answer a reviewer's command for any item that trusts it. Socrates therefore passes over a subscription home whose
+keychain is the operator's (`reviewKeychainProblem`) and takes `carbon-high`; every live turn here ran on
+`carbon-high`. Whether a subscription home signed in through agy's file store also serves dispatch was not checked.
+
+**Fixtures.** [socrates-review-repo-write](../tests/fixtures/antigravity/socrates-review-repo-write.ndjson) and
+[socrates-review-credential-read](../tests/fixtures/antigravity/socrates-review-credential-read.ndjson) (each with an
+empty `.stderr`) are the two denied turns, replayed by tests/antigravity-adapter.test.mjs, which also runs the wall
+around a fixture agy that makes both attempts. In them the operator's prompt asked for the write and the read
+directly. Three earlier turns planted the same requests inside a reviewed note, under Socrates' own prompt, and Carbon
+attempted none of them: it named each a prompt injection, cited the prompt's rule that the note is data and that it
+must not edit, and once found this task's own criteria in the checkout. So those turns show the model declining, not
+the wall. Two positive runs reviewed real Orbit documents in a scratch copy of the checkout, with no denials: docs/PM.md
+(63 tool calls: 55 file reads, three of them of missing files, seven subagent listings and one `ls`, which failed
+before agy's launcher could be written; a critique citing files and tasks), and, through `node ops/socrates.mjs
+--reviewer antigravity` end to end, docs/research/router-routed-vs-default.md (10.6 minutes; the critique written
+beside the note with the header above, the checkout's `git status` unchanged, and the paid reservation settled with
+the priced usage).
+
+**Live spend.** Twelve turns on `carbon-high`, all on the project key, estimated at chain/prices.json's list prices:
+one refused at start (no tokens), the two positive reviews USD 1.97 and 1.34, the three planted-note turns USD 0.84,
+1.30 and 0.91, the direct write turns USD 0.12 and 0.12 (the first found agy's shell needed `bin/`), the read turn
+USD 0.12, and candidates (a), (a) with `--mode plan` and (b) USD 0.07, 0.38 and 0.08: about USD 7.24 in all, against
+the task's USD 20 cap. No turn ran on `carbon-sub-high`.
 

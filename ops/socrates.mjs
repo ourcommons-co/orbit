@@ -19,7 +19,7 @@ import { CODEX_CONTRACT } from '../lib/router/launch.mjs';
 import { readActivation } from '../lib/router/activation.mjs';
 import { profileById } from '../lib/router/profiles.mjs';
 import { providerEnv } from '../lib/router/provider-key.mjs';
-import { AGY_CHECKED, REVIEW_MODE, readReviewOutcome, reviewDenials, reviewKeychainProblem, reviewLaunchPlan, reviewScratch, settingsProblem, workerHomeProblem } from '../lib/antigravity-adapter.mjs';
+import { AGY_CHECKED, REVIEW_MODE, readReviewOutcome, reviewDenials, reviewKeychainProblem, reviewLauncherProblem, reviewLaunchPlan, reviewScratch, settingsProblem, workerHomeProblem } from '../lib/antigravity-adapter.mjs';
 import { antigravityRunUsage } from '../chain/antigravity.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -193,8 +193,12 @@ async function antigravityTurn({ context, prompt, promptFor, file, denyRead }) {
       r = await run(plan.command, plan.args, { input: '', cwd: plan.cwd, env: plan.env, timeoutMs: Number(process.env.OPS_REVIEW_TIMEOUT_MS) || 1_200_000 });
     } catch (e) { routed.finish({ outcome: 'failed' }); throw e; }
     const outcome = readReviewOutcome({ stdout: r.out, stderr: r.err, code: r.code });
+    // agy's launcher is the one file the wall lets a review write that a later, unwalled launch runs.
+    const launcher = reviewLauncherProblem(seat.home, plan.args[2]);
+    if (launcher) rmSync(join(seat.home, '.gemini', 'antigravity-cli', 'bin'), { recursive: true, force: true });
     const usage = antigravityRunUsage(r.out, seat.model);
-    routed.finish({ paid_usd: usage?.cost_usd ?? null, usage: usage?.tokens ?? null, outcome: outcome.state === 'answered' ? 'exited-successfully' : 'failed' });
+    routed.finish({ paid_usd: usage?.cost_usd ?? null, usage: usage?.tokens ?? null, outcome: outcome.state === 'answered' && !launcher ? 'exited-successfully' : 'failed' });
+    if (launcher) throw new Error(`the review changed agy's launcher in the worker home (${launcher}): Orbit removed it, and wrote no critique`);
     if (outcome.state !== 'answered') throw new Error(`antigravity ${outcome.failure.kind}: ${outcome.failure.message}${r.err.trim() ? ` (stderr: ${r.err.trim().slice(-600)})` : ''}`);
     const key = launchEnv.GEMINI_API_KEY;
     if (key?.trim() && outcome.answer.includes(key.trim())) throw new Error('the critique holds the Gemini API key the reviewer ran on; refusing to write it');

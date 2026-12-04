@@ -396,7 +396,7 @@ test('AC4: unwired seats refuse Mirror before launch rather than running Claude:
   const einstein = spawnExited(process.execPath, [join(ROOT, 'ops', 'einstein.mjs'), 'run', '--provider', 'mirror', '--dry-run'], { env, encoding: 'utf8' });
   assert.equal(einstein.status, 64); assert.match(einstein.stderr, /provider must be claude or codex/);
   const review = spawnExited(process.execPath, [join(ROOT, 'ops', 'socrates.mjs'), '--reviewer', 'mirror', '--context', root, '--file', join(root, FIXTURE)], { cwd: root, env, encoding: 'utf8' });
-  assert.equal(review.status, 64); assert.match(review.stderr, /specify --reviewer codex\|claude or a profile provider/);
+  assert.equal(review.status, 64); assert.match(review.stderr, /specify --reviewer codex\|claude\|antigravity or a profile provider/);
   const context = spawnExited(process.execPath, [join(ROOT, 'chain', 'context-pct.mjs'), '--session', MIRROR_SESSION], { env: { ...env, CHAIN_PROVIDER: 'mirror' }, encoding: 'utf8' });
   assert.equal(context.status, 1); assert.match(context.stderr, /mirror has no context reader/);
   assert.equal(CAPABILITIES.read_only_sandbox.supported, false); assert.equal(CAPABILITIES.ask_operator.supported, false);

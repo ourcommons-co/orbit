@@ -8,6 +8,7 @@ weights. The default profile preserves the existing five-question review.
 
 ```sh
 node ops/socrates.mjs --reviewer codex --file <document.md> --context <checkout> --profile careful
+node ops/socrates.mjs --reviewer antigravity --file <document.md> --context <checkout>
 node ops/socrates.mjs profiles --context <checkout>
 node ops/socrates.mjs profiles --context <checkout> --json
 ```
@@ -19,6 +20,56 @@ seedling's authenticated review (`ops/socrates_mcp.mjs`, docs/OPS-MENU.md) alway
 defaults to `default`. A profile's `provider` supplies the reviewer when `--reviewer` is omitted; an explicit
 `--reviewer` wins. With neither, specify a reviewer. Profile `model` overrides the model for that invocation;
 without it Claude retains `brainstorm.model` (default `opus`), and Codex retains its CLI model configuration.
+A profile's `provider` is `claude` or `codex`: the antigravity reviewer is chosen only by an explicit `--reviewer`.
+
+## Review with Gemini 4 Carbon through Antigravity
+
+`--reviewer antigravity` gives the critique turn to Gemini 4 Carbon at high effort (`gemini-4-carbon-high`, effort
+`high`) through Google's Antigravity CLI, `agy` (T-MX8FD4XGYYB6). It always runs in a dedicated Antigravity worker
+home that the project's current Router activation names, never under the operator's own HOME or `~/.gemini`:
+
+- `carbon-sub-high`, the Google subscription seat, when the activation names a `google-sub` worker home that is ready:
+  a dedicated home, subscription settings and a sign-in of its own. A subscription home whose `Library/Keychains` is
+  the operator's own keychain cannot sign in inside the wall below, so it is passed over, and the reason is printed.
+- Otherwise `carbon-high`, on the `google` worker home and the project's Gemini key (`GEMINI_API_KEY`, or the
+  project's Keychain account). This seat is paid: under an automatic Router it reserves against the activation's
+  `google` bound before agy starts, and settles with the turn's priced usage (chain/antigravity.mjs).
+
+Either home comes from `orbit router provider-home --provider google-sub|google` and `orbit router activate`. Socrates
+refuses, writing no critique and exiting non-zero, when a named home is the operator's own, when neither seat is
+ready, when agy is not the release the adapter was checked against (`agy 1.5.24`, `AGY_CHECKED` in
+lib/antigravity-adapter.mjs), and when the stream's `init.permission_mode` is not the review mode's `always-proceed`.
+
+**Containment.** agy has no read-only mode, so this reviewer is held by a wall outside it (`REVIEW_MODE` in
+lib/antigravity-adapter.mjs, checked live on `agy 1.5.24`; docs/PROVIDERS.md, "The Socrates reviewer seat"). Socrates
+copies the checkout into a scratch directory (a clone sharing its objects, with the tracked and unignored files copied
+over it, so `git log` and the working tree read as the checkout does) and runs
+`sandbox-exec -p <wall> agy -p <prompt> --output-format stream-json --model gemini-4-carbon-high --effort high
+--dangerously-skip-permissions --print-timeout 20m` there, with TMPDIR inside the scratch directory and no GitHub
+token, `gh` configuration or git identity. agy approves every tool call; the macOS sandbox refuses every write outside
+the scratch directory, `/dev` and the worker home's agy state (its settings file, unpacked built-ins and, once agy's
+default project exists, `.gemini/config` stay refused). agy writes its shell launcher under the home's `bin/`; after
+the turn Socrates checks that it is only agy's own `agentapi` shim, and otherwise removes it and writes no critique.
+The prompt names the scratch copy as the repository, so the critique cites paths relative to it. The scratch directory
+is removed when the turn ends, whatever its outcome. The wall is macOS `sandbox-exec`: on any other system this
+reviewer refuses before agy starts; review with codex or claude there.
+
+**Credentials.** `--deny-credentials` semantics always hold for this reviewer, flag or not: the wall denies reads of
+every path in `CREDENTIAL_FILES` (ops/brainstorm.mjs: `~/.claude.json`, Claude's and Codex's credentials, `~/.ssh`,
+`~/.aws`, gh's configuration wherever it lives, `~/.netrc`, every `~/**/.env*` and `~/Library/Keychains`), and denies
+running `/usr/bin/security`, which answers for any keychain item that trusts it. A file those denials name is left out
+of the scratch copy. What stays open is what Claude and Codex reviewers can also read (any other file the operator's
+account can read) plus agy's own web tools: the turn has the network, as agy needs it. In key mode the Gemini key is
+in agy's environment, as in every key-mode Antigravity launch; a critique that contains it is refused.
+
+The critique header adds two lines: `Antigravity:` with the model, the profile id (`carbon-sub-high` or
+`carbon-high`), the agy version and `init.permission_mode`, and `Denied actions:` with each denial the stream or
+stderr reported (`none` when there was none). Profile practices travel in the prompt, as for Codex; skills and MCP
+servers are not carried and are named on the Skipped parts line; a corpus is readable at its path. This reviewer is
+not one the seedling's `review` tool (ops/socrates_mcp.mjs) or the drain's pre-drain gate
+(lib/socrates-incorporation.mjs) accepts, and `eval` refuses it (below). Nothing here measures Carbon's review
+quality; comparing it with planted flaws is the named follow-on, "Compare the Antigravity Socrates reviewer with
+planted flaws".
 
 Profiles normally live at `<main checkout>/.orbit/socrates/<name>/`. Create your own by copying
 `templates/socrates/default/` into that location and editing the files. A project profile named `default` overrides
@@ -79,14 +130,14 @@ Codex requires exact tool names, with letters, digits, `_` and `-`, rather than 
 An explicit empty list enables no servers. If this key is absent, Codex retains `brainstorm.reviewerServers`;
 Claude retains its existing no-server default. Unknown server names are refused.
 
-| Part | Claude | Codex |
-| --- | --- | --- |
-| Practices | `--append-system-prompt-file` | Prompt text |
-| Worked examples | Bounded `<worked-examples>` in prompt | Same |
-| Corpus | `--add-dir` and reference path in prompt | Same, keeping `-s read-only` and the read-only config override |
-| Skills | `--plugin-dir`; `Skill` added to the built-in tool list | Skipped: there is no matching per-run Claude plugin flag |
-| MCP servers | `--mcp-config`, `--strict-mcp-config`, server allow rules and write-tool denies | Per-run `-c mcp_servers.<name>` definitions with `disabled_tools`; unexpected servers disabled and effective transports checked |
-| Model | `--model` | `-m` |
+| Part | Claude | Codex | Antigravity |
+| --- | --- | --- | --- |
+| Practices | `--append-system-prompt-file` | Prompt text | Prompt text |
+| Worked examples | Bounded `<worked-examples>` in prompt | Same | Same |
+| Corpus | `--add-dir` and reference path in prompt | Same, keeping `-s read-only` and the read-only config override | Reference path in prompt; the wall allows reads outside the denied credential paths |
+| Skills | `--plugin-dir`; `Skill` added to the built-in tool list | Skipped: there is no matching per-run Claude plugin flag | Skipped: the review launch loads none |
+| MCP servers | `--mcp-config`, `--strict-mcp-config`, server allow rules and write-tool denies | Per-run `-c mcp_servers.<name>` definitions with `disabled_tools`; unexpected servers disabled and effective transports checked | Skipped: the review launch starts none |
+| Model | `--model` | `-m` | Always `gemini-4-carbon-high` at `--effort high`; a profile `model` does not apply |
 
 Codex keeps approval `never`, ephemeral execution and the existing app/browser/subagent feature disables.
 Claude keeps only `Read,Grep,Glob` built-in tools, adding `Skill` for a profile plugin, empty setting sources,
@@ -154,7 +205,8 @@ node ops/socrates.mjs eval --set <experiment-dir> --profile careful --profile st
 ```
 
 Supply one or more distinct `--profile` names. A profile's provider selects its reviewer; `--reviewer` overrides
-all profiles and is required when any profile has no provider (including the shipped default). Model, practices,
+all profiles and is required when any profile has no provider (including the shipped default). `--reviewer
+antigravity` exits 64 before any turn: eval reads Claude's and Codex's usage and structured findings only. Model, practices,
 examples, corpus, skills and read-only MCP settings follow the usual profile rules. Turns run serially. Fix profile
 contents for the whole experiment: edits during any turn refuse the report. Eval writes the comparison report without overwriting ordinary Socrates critique files, and creates temporary
 worktrees only when the set names historical context commits.
