@@ -85,7 +85,7 @@ spec:
     - { kind: doc, ref: docs/SOCRATES.md, ac: [AC6] }
     - { kind: doc, ref: changelog.d/t-mx8fhnvodrn8.md, ac: [AC7] }
   effects:
-    writes: [ops/socrates.mjs, ops/socrates_panel.mjs, ops/task_brief.mjs, ops/backlog_cli.mjs, plugin/lib/config.mjs, plugin/skills/orbit-mint/SKILL.md, tests/socrates-panel.test.mjs, "tests/fixtures/socrates-panel/**", tests/backlog-cli.test.mjs, docs/SOCRATES.md, docs/CONFIG.md, changelog.d/t-mx8fhnvodrn8.md, backlog/t-mx8fhnvodrn8.md]
+    writes: [ops/socrates.mjs, ops/socrates_panel.mjs, ops/socrates_research.mjs, ops/task_brief.mjs, ops/backlog_cli.mjs, plugin/lib/config.mjs, plugin/skills/orbit-mint/SKILL.md, tests/socrates-panel.test.mjs, tests/socrates-profile.test.mjs, "tests/fixtures/socrates-panel/**", tests/backlog-cli.test.mjs, docs/SOCRATES.md, docs/CONFIG.md, changelog.d/t-mx8fhnvodrn8.md, backlog/t-mx8fhnvodrn8.md]
     changes: [cli-surface, config-schema]
   capabilities:
     required: [node-tests]
@@ -190,3 +190,9 @@ member), T-MW30UALEB0FT (an independent one-pass review seat, separate).
 Agent decision (2026-12-05, yolo): keep the shared research wording in ops/socrates_research.mjs, imported by the brief and kind command. Why: importing the panel orchestrator from the backlog CLI introduces a runtime import cycle through Socrates' existing dependencies. Alternatives: duplicate the wording (rejected: the criterion and brief could drift); put it in the docs kind template (rejected: that template also applies to non-research tasks).
 
 Agent decision (2026-12-05, yolo): require changed document bytes as well as a nonempty --again reason for a repeat panel. Why: it mechanically prevents an unchanged finding from consuming another pass while leaving the author responsible for judging materiality. Alternatives: trust the reason alone (rejected: it permits repeated turns on identical input); infer semantic materiality with another model (rejected: it adds spend and another judgment loop).
+
+## CI attempts
+
+- run 47391320075, head 198d52eccad2752f3b7ddf181df435495f308df8, failure, first
+
+The Ubuntu shard 4 evidence identifies the existing exact Socrates settings assertion: it did not expect researchPanel: true. Fix round 1 updates that assertion and verifies false opt-out and rejection of a non-boolean. No recovery reruns used.
