@@ -1184,7 +1184,7 @@ test('MINT description with no terminal to ask on: _wt_mint_desc refuses and nam
 test('MINT description prompt: _wt_mint_desc asks through _ops_vared, a zsh child on /dev/tty where the shell has no line editor', () => {
   const desc = body(AGENTS, '_wt_mint_desc');
   assert.doesNotMatch(desc, /^\s*vared /m, 'never a bare vared: it refuses in a subshell, where every Ops menu action runs');
-  assert.match(desc, /_ops_vared "\$\{OPS_BOLD\}description:\$\{OPS_RESET\} "/);
+  assert.match(desc, /_ops_vared "description: " "\$draft" "\$hint"/);
   const helper = body(AGENTS, '_ops_vared');
   assert.match(helper, /\[\[ -o zle \]\]/, "the shell's own vared where ZLE is on");
   assert.match(helper, /zsh -f -c '[^\n]*vared -p "\$1"[^\n]*' zsh "\$prompt" "\$text" <\/dev\/tty/, 'else a zsh child, whose vared opens the terminal itself (from the starting text)');

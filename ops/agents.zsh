@@ -542,7 +542,7 @@ _wt_pick() {
   esac
 }
 
-# _ops_vared <prompt>: a vared prompt on the terminal, its answer in REPLY, wherever the shell runs. Every Ops menu
+# _ops_vared <plain-label> [draft] [hint]: a vared prompt on the terminal, its answer in REPLY, wherever the shell runs. Every Ops menu
 # action runs in _ops_run's pipeline, a subshell, where zsh turns its line editor off and vared refuses with "ZLE not
 # enabled" (setopt zle is refused there too): on 2026-10-14 MINT's description prompt failed that way, its failure
 # was ignored and the task was minted without a description (BF-MV8ZQSODEG3D). Without ZLE a non-interactive zsh
@@ -551,12 +551,16 @@ _wt_pick() {
 # own. Returns 2 when there is no terminal to ask on (a pipe, CI) and 1 when vared fails, REPLY empty either way:
 # the caller says what happens then, never a silent empty answer.
 _ops_vared() {
-  local prompt=$1 text=${2:-}   # an optional starting text, edited in place (a mint proposal's draft)
+  local prompt=$1 text=${2:-} hint=${3:-}
+  # vared expands prompt percent sequences. Escape the label, then mark our SGR bytes as zero-width.
+  prompt="%{${OPS_BOLD}%}${prompt//\%/%%}%{${OPS_RESET}%}"
   REPLY=''
+  { : </dev/tty } 2>/dev/null || return 2
+  # The hint and ZLE share the terminal: the activity recorder must not echo a late hint over the editor.
+  if [[ -n $hint ]]; then print -r -- "$hint" >/dev/tty || return 2; fi
   if [[ -o zle ]]; then
     vared -p "$prompt" text || return 1
   else
-    { : </dev/tty } 2>/dev/null || return 2
     text=$(zsh -f -c 'text=$2; vared -p "$1" text || exit 1; print -rn -- "$text"' zsh "$prompt" "$text" </dev/tty) || return 1
   fi
   REPLY=$text
@@ -576,9 +580,8 @@ _wt_mint_desc() {
   local title=$1 draft=${2:-} ed=${VISUAL:-$EDITOR} tmp file text rc
   REPLY=''
   if [[ -z ${ed//[[:space:]]/} ]]; then
-    print -r -- "Describe it (optional): what is wrong or wanted, and what done looks like. A paste keeps its line breaks;"
-    print -r -- "alt-enter or ctrl-v, then ctrl-j starts a new line, enter mints, enter on an empty line skips it. (Set \$EDITOR to write it in your editor.)"
-    _ops_vared "${OPS_BOLD}description:${OPS_RESET} " "$draft"; rc=$?
+    local hint="Describe it (optional): what is wrong or wanted, and what done looks like. A paste keeps its line breaks;"$'\n'"alt-enter or ctrl-v, then ctrl-j starts a new line, enter mints, enter on an empty line skips it. (Set \$EDITOR to write it in your editor.)"
+    _ops_vared "description: " "$draft" "$hint"; rc=$?
     (( rc == 0 )) && return 0
     if (( rc == 2 )); then print -u2 "wt mint: no terminal to ask for the description on (set \$VISUAL or \$EDITOR to write it in your editor): cancelled"
     else print -u2 "wt mint: the description prompt ended without an answer (set \$VISUAL or \$EDITOR to write it in your editor): cancelled"; fi
@@ -620,7 +623,7 @@ _wt_mint() {
       --header="$header" --keys='enter next,esc cancel' -- \
       --ghost='the task in a few words' ${d_title:+--query=$d_title}) || { ops_result cancelled; return 0; }
   else
-    _ops_vared "${OPS_BOLD}new task name:${OPS_RESET} " "$d_title" || { ops_result cancelled; return 0; }
+    _ops_vared "new task name: " "$d_title" || { ops_result cancelled; return 0; }
     title=$REPLY
   fi
   [[ -z ${title//[[:space:]]/} ]] && { ops_result cancelled; return 0; }
@@ -789,7 +792,7 @@ _wt_pm() {
         --header="🧭 PM · $ORBIT_PROJECT (temporal fresh session, no yolo bypass, full view + web/browser)" \
         --keys='enter open,esc cancel' -- --delimiter=$'\t' --with-nth=2 --no-sort | cut -f1)
   else
-    _ops_vared "${OPS_BOLD}claude, codex or antigravity:${OPS_RESET} " || { ops_result cancelled; return 0; }
+    _ops_vared "claude, codex or antigravity: " || { ops_result cancelled; return 0; }
     provider=$REPLY
   fi
   [[ $provider == (claude|codex|antigravity) ]] || { ops_result cancelled; return 0; }
@@ -865,7 +868,7 @@ _wt_brainstorm() {
       --header="$(_ops_preview __brainstorm__)" --keys='enter next,esc cancel' -- \
       --ghost='the idea in a few words') || { ops_result cancelled; return 0; }
   else
-    _ops_vared "${OPS_BOLD}brainstorm topic:${OPS_RESET} " || { ops_result cancelled; return 0; }
+    _ops_vared "brainstorm topic: " || { ops_result cancelled; return 0; }
     topic=$REPLY
   fi
   [[ -z ${topic//[[:space:]]/} ]] && { ops_result cancelled; return 0; }
@@ -875,7 +878,7 @@ _wt_brainstorm() {
           --preview="source ${(q)OPS_DIR}/agents.zsh; _bs_engine_preview {1}" -- \
           --delimiter=$'\t' --with-nth=2 --no-sort | cut -f1)
   else
-    _ops_vared "${OPS_BOLD}claude or codex:${OPS_RESET} " || { ops_result cancelled; return 0; }
+    _ops_vared "claude or codex: " || { ops_result cancelled; return 0; }
     agent=$REPLY
   fi
   [[ $agent == (claude|codex) ]] || { ops_result cancelled; return 0; }
