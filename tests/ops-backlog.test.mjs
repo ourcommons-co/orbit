@@ -32,7 +32,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { spawnExited } from './helpers/child-status.mjs';
 import { createHash } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -2804,4 +2804,41 @@ for (const [name, builtin, enabled, failure, starts] of [
   if (!starts) assert.equal(existsSync(join(cache, 'subscriber.stderr')), false, 'skipped subscriptions open no output files');
   assert.equal(existsSync(join(cache, 'subscriber.error')), failure, 'only an actual subscriber failure publishes an error');
   if (failure) assert.match(read(join(cache, 'subscriber.error')), /subscription failed/);
+});
+
+for (const [name, builtin, enabled, failure, starts] of [
+  ['disabled', 1, false, false, false],
+  ['enabled', 1, true, false, true],
+  ['default', 1, undefined, false, true],
+  ['custom adapter', 0, true, false, false],
+  ['failed subscriber', 1, true, true, true],
+]) test(`disabled-liveIndex-menu-watcher: ${name}`, { skip: NO_ZSH }, t => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-menu-subscribe-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const cache = join(base, 'cache');
+  mkdirSync(cache);
+  mkdirSync(join(base, 'view'));
+  symlinkSync(join(base, 'view'), join(cache, 'backlog'));
+  adoptFixture(base, { extra: { backlog: { dir: 'backlog', cli: 'ops/backlog_cli.mjs', liveIndex: { enabled } } } });
+  assert.equal(spawnExited('git', ['init', '-q', base], { env: withoutOrbitEnv() }).status, 0); hermeticGit(base);
+  mkdirSync(join(base, 'ops'));
+  writeFileSync(join(base, 'ops/backlog_cli.mjs'), '');
+  const started = join(base, 'started');
+  const r = spawnExited('zsh', ['-f', '-c', `
+    ORBIT_HOME=${JSON.stringify(ROOT)}
+    OPS_DIR=${JSON.stringify(OPS)}
+    ORBIT_MAIN=${JSON.stringify(base)}
+    ORBIT_BACKLOG_BUILTIN=${builtin}
+    node() {
+      if [[ $1 == "$OPS_DIR/backlog_view.mjs" && $2 == subscribe ]]; then
+        print started > ${JSON.stringify(started)}
+        return ${failure ? 23 : 0}
+      fi
+      command node "$@"
+    }
+    ${MENU.match(/^_ops_backlog_watch\(\) \{[\s\S]*?^\}/m)[0]}
+    _ops_backlog_watch ${JSON.stringify(cache)}
+  `], { env: withoutOrbitEnv(), encoding: 'utf8', timeout: 10000 });
+  assert.equal(existsSync(started), starts, 'only enabled built-in subscriptions start');
+  assert.equal(r.status, failure ? 23 : 0, r.stderr);
 });
