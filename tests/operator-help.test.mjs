@@ -149,8 +149,13 @@ test('mint preview and retry instructions use the published command flags', () =
   const help = operatorHelp('mint');
   const cli = readFileSync('ops/mint_land.mjs', 'utf8');
   assert.ok(docs.includes('orbit mint --from <draft> --check'));
-  assert.ok(help.includes('orbit mint --from <draft> [--check] [--json]'));
+  assert.ok(help.includes('orbit mint --from <draft> [--from <draft> ...] [--repo <main checkout>] [--pr <n>] [--check] [--json]'));
   assert.match(cli, /check: \{ type: 'boolean' \}/);
+  assert.match(cli, /from: \{ type: 'string', multiple: true \}, repo: \{ type: 'string' \}, pr: \{ type: 'string' \}/);
+  assert.match(help, /--repo <main checkout>: land in another adopted project/);
+  assert.match(help, /only\s+where that project is in yolo/);
+  assert.match(help, /--pr <n>: repair an open chore\/mint-\* pull request/);
+  assert.match(help, /MINT-ID-<n>/);
   assert.match(help, /Retry the same draft path to resume its id, branch and pull request/);
 });
 

@@ -179,7 +179,10 @@ marks.
 ## The built-in backlog
 
 `orbit mint --from <draft> [--check] [--json]` publishes one finished task file in the current
-repository's built-in backlog. The draft uses the ordinary task schema and needs no id. Use
+repository's built-in backlog. The full form is
+`orbit mint --from <draft> [--from <draft> ...] [--repo <main checkout>] [--pr <n>] [--check] [--json]`;
+the options after the first `--from` are described under *Several drafts, another repository, another
+session's pull request* below. The draft uses the ordinary task schema and needs no id. Use
 `MINT-ID` anywhere its own upper-case id belongs and `mint-id` for its lower-case filename form;
 both are replaced throughout the file. The command stamps id, TODO status, creation date and
 `originOf` provenance, ignoring those fields in the draft. The draft is never edited.
@@ -215,7 +218,36 @@ keyed by the canonical draft path. Retry that same path to resume the id, branch
 including after interruption or a failed PR creation. A corrected draft adds a normal commit to
 the same branch. Committed attempts remain visible in NOT LANDED. Concurrent runs on one draft
 and retries of merged pull requests are refused. `--json` prints the final attempt record and
-sends progress to stderr.
+sends progress to stderr. The record lists its tasks in `tasks`; `id` and `file` name the first.
+
+### Several drafts, another repository, another session's pull request
+
+- **A repeated `--from`** lands several drafts as one pull request, each with its own id, on a branch
+  named from the first draft's title. A draft names the run's n-th draft (counted from 1, in the order
+  given) with `MINT-ID-<n>`, and its filename form with `mint-id-<n>`: in `depends_on` (for example
+  `depends_on: [MINT-ID-1]`) or anywhere in its text. The command replaces each with the allocated id.
+  A placeholder past the last draft, a draft that depends on itself and drafts that depend on each
+  other in a cycle are refused before anything is cut. The checks run on every draft before the commit:
+  one failing draft lands none of them.
+- **`--repo <main checkout>`** lands in another adopted project. Everything the command reads comes
+  from that target: its config, backlog folder, base branch, git hooks (they run on its commit and
+  push), state folder (its `.orbit`) and yolo state; the session's own project contributes only the
+  drafts, and the target's checks run without the session's `ORBIT_*` variables. The push and the pull
+  request go ahead on the session's own push grant, with no prompt, whatever the target's yolo state.
+  The landing is the target's: only where the target is in yolo does the command merge, or, under
+  `landing.authority: lander`, pin the head and apply `ready-to-land`; elsewhere it stops at the open
+  pull request and its last line says no merge was requested. It refuses a worktree or a folder inside
+  a checkout (naming the main checkout), a repository that has not adopted Orbit, the installed copy
+  of Orbit and a target not on the built-in backlog. `--repo` naming the session's own repository is
+  the same as no `--repo`. The command prints paths, never a `cd` or `git -C` line: running one into
+  the target would make the session hold its worktree (ops/agent_holds.mjs).
+- **`--pr <n>`**, with or without `--repo`, repairs a mint pull request that this draft's attempt
+  record does not know, as a session that did not start it. The branch is the pull request's head and
+  each task keeps the id, status, created date and origin of its file; the files are replaced from the
+  drafts, the checks run again and a new commit is pushed without force. With several task files,
+  give each draft the `id` of the one it replaces. It refuses a merged or closed pull request, a head
+  that is not a `chore/mint-*` branch, a diff holding anything but new task files under the backlog
+  folder, and a branch that another attempt still running on this machine holds.
 
 
 Run `orbit backlog <verb> [args]` from any directory inside an adopted project, for example

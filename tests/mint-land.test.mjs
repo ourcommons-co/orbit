@@ -55,32 +55,53 @@ function fixture(t, { yolo = false, authority = 'agents', ignored = true, prefli
     ORBIT_STATE_DIR: join(root, 'state') };
   writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\n name = Fixture\n email = fixture@example.invalid\n');
   const realGit = spawnExited('sh', ['-c', 'command -v git'], { env: withoutOrbitEnv(), encoding: 'utf8' }).stdout.trim();
-  const git = (...args) => {
-    const r = spawnExited(realGit, args, { cwd: main, env, encoding: 'utf8' });
-    assert.equal(r.status, 0, r.stderr); return r.stdout.trimEnd();
+  const yoloFile = join(env.XDG_CONFIG_HOME, 'orbit/yolo.json'), yoloOn = {};
+  // One adopted project with a bare origin; GitHub state per repository (the gh stub picks it by repository name).
+  const project = (name, dir, { base = 'staging', yolo = false, authority = 'agents', ignored = true, preflight = [], required = false, method = 'merge', backlogLink = false } = {}) => {
+    const repo = `fixture/${name}`, ghState = name === 'project' ? env.GH_STATE : join(root, `gh-fixture-${name}.json`);
+    mkdirSync(dir, { recursive: true });
+    const git = (...args) => {
+      const r = spawnExited(realGit, args, { cwd: dir, env, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr); return r.stdout.trimEnd();
+    };
+    const config = adoptFixture(dir, { base, adapter: false, chain: false, extra: {
+      backlog: { dir: 'backlog', cli: 'ops/backlog_cli.mjs', preflight }, landing: { authority }, yolo: { migrations: 'none' },
+    } });
+    mkdirSync(join(dir, 'ops')); writeFileSync(join(dir, 'ops/backlog_cli.mjs'), '// built-in marker\n');
+    writeFileSync(join(dir, 'fixture.txt'), 'fixture\n');
+    if (backlogLink) {
+      mkdirSync(join(dir, 'tasks'), { recursive: true });
+      writeFileSync(join(dir, 'tasks/.gitkeep'), '');
+      rmSync(join(dir, 'backlog'), { recursive: true });
+      symlinkSync('tasks', join(dir, 'backlog'));
+    }
+    if (ignored) writeFileSync(join(dir, '.gitignore'), '.orbit/*\n!.orbit/config.json\n'); // as an adopter ignores Orbit's state
+    git('init', '-q', '-b', base); hermeticGit(dir); git('add', '.'); git('commit', '-qm', 'base');
+    if (name !== 'project') writeFileSync(join(dir, '.git/fixture-name'), repo);
+    const origin = join(root, name === 'project' ? 'origin.git' : `${name}.git`); git('init', '-q', '--bare', origin); hermeticGit(origin);
+    git('remote', 'add', 'origin', origin); git('push', '-qu', 'origin', base);
+    if (yolo) {
+      mkdirSync(dirname(yoloFile), { recursive: true });
+      yoloOn[dir] = { since: '2026-10-15' }; writeFileSync(yoloFile, JSON.stringify(yoloOn));
+    }
+    writeFileSync(ghState, JSON.stringify({ required, method, checks: 'pass', rules: [], mergeStateStatus: 'CLEAN' }));
+    const set = patch => writeFileSync(ghState, JSON.stringify({ ...JSON.parse(readFileSync(ghState)), ...patch }));
+    const remote = () => JSON.parse(readFileSync(ghState));
+    const branches = () => git('for-each-ref', '--format=%(refname:short)', 'refs/heads/chore/mint-*').split('\n').filter(Boolean);
+    const clean = () => { assert.equal(git('worktree', 'list', '--porcelain').match(/^worktree /gm).length, 1); };
+    // A pre-commit hook that records that this project's hook ran (or refuses, printing a marker).
+    const hook = ({ refuse = false } = {}) => {
+      const file = join(dir, '.git/hooks/pre-commit'), ran = join(root, `${name}-hook-ran`);
+      writeFileSync(file, refuse ? `#!/bin/sh\necho ${name}-hook-refusal >&2\nexit 1\n` : `#!/bin/sh\nprintf ran > '${ran}'\n`); chmodSync(file, 0o755);
+      return () => existsSync(ran);
+    };
+    return { name, repo, main: dir, base, origin, config, git, set, remote, branches, clean, hook,
+      saveConfig: () => writeFileSync(join(dir, '.orbit/config.json'), JSON.stringify(config)),
+      heads: () => git('ls-remote', '--heads', 'origin').split('\n').filter(Boolean).map(l => l.split('\t')[1]) };
   };
-  const config = adoptFixture(main, { base: 'staging', adapter: false, chain: false, extra: {
-    backlog: { dir: 'backlog', cli: 'ops/backlog_cli.mjs', preflight }, landing: { authority }, yolo: { migrations: 'none' },
-  } });
-  mkdirSync(join(main, 'ops')); writeFileSync(join(main, 'ops/backlog_cli.mjs'), '// built-in marker\n');
-  writeFileSync(join(main, 'fixture.txt'), 'fixture\n');
-  if (backlogLink) {
-    mkdirSync(join(main, 'tasks'), { recursive: true });
-    writeFileSync(join(main, 'tasks/.gitkeep'), '');
-    rmSync(join(main, 'backlog'), { recursive: true });
-    symlinkSync('tasks', join(main, 'backlog'));
-  }
-  if (ignored) writeFileSync(join(main, '.gitignore'), '.orbit/mint-worktrees/\n');
-  git('init', '-q', '-b', 'staging'); hermeticGit(main); git('add', '.'); git('commit', '-qm', 'base');
-  const origin = join(root, 'origin.git'); git('init', '-q', '--bare', origin); hermeticGit(origin);
-  git('remote', 'add', 'origin', origin); git('push', '-qu', 'origin', 'staging');
+  const own = project('project', main, { yolo, authority, ignored, preflight, required, method, backlogLink });
+  const { config, set } = own;
   const draft = join(root, 'draft.md'); writeFileSync(draft, source());
-  if (yolo) {
-    mkdirSync(join(env.XDG_CONFIG_HOME, 'orbit'), { recursive: true });
-    writeFileSync(join(env.XDG_CONFIG_HOME, 'orbit/yolo.json'), JSON.stringify({ [main]: { since: '2026-10-15' } }));
-  }
-  writeFileSync(env.GH_STATE, JSON.stringify({ required, method, checks: 'pass', rules: [], mergeStateStatus: 'CLEAN' }));
-  const set = patch => writeFileSync(env.GH_STATE, JSON.stringify({ ...JSON.parse(readFileSync(env.GH_STATE)), ...patch }));
   const barrier = `
 function pause(step) {
   if (process.env.FIXTURE_PAUSE !== step) return;
@@ -103,18 +124,23 @@ if (r.status === 0) {
 process.exit(r.status ?? 1);
 `);
   writeFileSync(join(bin, 'gh'), `#!${process.execPath}
-const fs = require('fs'), a = process.argv.slice(2), s = JSON.parse(fs.readFileSync(process.env.GH_STATE));
+const fs = require('fs'), path = require('path'), a = process.argv.slice(2);
+const marker = path.join(process.cwd(), '.git/fixture-name');
+const repo = a.includes('--repo') ? a[a.indexOf('--repo')+1] : a[0] === 'api' ? a[1].split('/').slice(1, 3).join('/')
+  : fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8').trim() : 'fixture/project';
+const stateFile = repo === 'fixture/project' ? process.env.GH_STATE : path.join(path.dirname(process.env.GH_STATE), 'gh-' + repo.replace('/', '-') + '.json');
+const s = JSON.parse(fs.readFileSync(stateFile));
 ${barrier}
 const body = a.includes('--body-file') ? fs.readFileSync(a[a.indexOf('--body-file')+1] === '-' ? 0 : a[a.indexOf('--body-file')+1], 'utf8') : null;
-fs.appendFileSync(process.env.GH_LOG, JSON.stringify({ argv: a, cwd: process.cwd(), body }) + '\\n');
+fs.appendFileSync(process.env.GH_LOG, JSON.stringify({ argv: a, cwd: process.cwd(), repo, body }) + '\\n');
 const out = x => console.log(JSON.stringify(x));
-const save = () => fs.writeFileSync(process.env.GH_STATE, JSON.stringify(s));
+const save = () => fs.writeFileSync(stateFile, JSON.stringify(s));
 if (s.error === a.slice(0,2).join(' ')) { console.error('fixture GitHub failure'); process.exit(1); }
-if (a[0] === 'repo') out({ nameWithOwner: 'fixture/project', mergeCommitAllowed: s.method === 'merge', squashMergeAllowed: s.method === 'squash', rebaseMergeAllowed: s.method === 'rebase' });
+if (a[0] === 'repo') out({ nameWithOwner: repo, mergeCommitAllowed: s.method === 'merge', squashMergeAllowed: s.method === 'squash', rebaseMergeAllowed: s.method === 'rebase' });
 else if (a[0] === 'api') out(s.rules);
 else if (a[1] === 'list') out(s.pr ? [s.pr] : []);
 else if (a[1] === 'create') {
-  s.pr = { number: 42, state: 'OPEN', baseRefName: a[a.indexOf('--base')+1], url: 'https://example.invalid/pull/42' }; save(); pause('pr'); console.log(s.pr.url);
+  s.pr = { number: 42, state: 'OPEN', baseRefName: a[a.indexOf('--base')+1], headRefName: a[a.indexOf('--head')+1], isCrossRepository: false, url: 'https://example.invalid/pull/42' }; save(); pause('pr'); console.log(s.pr.url);
 } else if (a[1] === 'view') out({ ...s.pr, mergeStateStatus: s.mergeStateStatus });
 else if (a[1] === 'edit') { if (a.includes('--add-label')) { s.label = a[a.indexOf('--add-label')+1]; save(); } }
 else if (a[1] === 'comment') { s.pin = a[a.indexOf('--body')+1]; save(); }
@@ -132,13 +158,20 @@ else process.exit(99);
     const dir = join(env.ORBIT_STATE_DIR, 'mint-land');
     return existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(join(dir, f))))[0] : null;
   };
-  const remote = () => JSON.parse(readFileSync(env.GH_STATE));
-  const branches = () => git('for-each-ref', '--format=%(refname:short)', 'refs/heads/chore/mint-*').split('\n').filter(Boolean);
-  const clean = () => { assert.equal(git('worktree', 'list', '--porcelain').match(/^worktree /gm).length, 1); };
+  const { git, remote, branches, clean } = own;
   const groups = [];
   const start = step => { const child = spawn(CLI, ['mint', '--from', draft], { cwd: main, env: { ...env, FIXTURE_PAUSE: step }, detached: true, stdio: 'ignore' }); groups.push(child.pid); return child; };
+  // Another adopted project in the same HOME; its attempt records live in its own state folder.
+  const addProject = (name, opts) => {
+    const other = project(name, join(home, name), opts);
+    const records = () => {
+      const dir = join(other.main, '.orbit/mint-land');
+      return existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(join(dir, f)))) : [];
+    };
+    return { ...other, receipt: () => records()[0] ?? null, calls: () => calls().filter(c => c.repo === other.repo) };
+  };
   t.after(async () => { await endGroups(groups); rmSync(root, { recursive: true, force: true }); });
-  return { root, home, main, draft, config, env, git, run, calls, set, receipt, remote, branches, clean, start };
+  return { root, home, main, draft, config, env, git, run, calls, set, receipt, remote, branches, clean, start, own, addProject };
 }
 const ok = r => assert.equal(r.status, 0, r.stderr + r.stdout);
 const failed = r => assert.equal(r.status, 1, r.stderr + r.stdout);
@@ -172,7 +205,7 @@ for (const step of ['task', 'commit']) test(`mint through a backlog symlink reco
   await paused(fx); await endGroups([child.pid]);
   const a = fx.receipt(), incomplete = { ...a };
   // Simulate the allocated file reaching disk before its identity reaches the journal.
-  for (const key of ['id', 'file', 'stamps']) delete incomplete[key];
+  for (const key of ['id', 'file', 'stamps', 'tasks']) delete incomplete[key];
   writeFileSync(mintPaths(fx.main, fx.draft, fx.env.ORBIT_STATE_DIR).status, JSON.stringify(incomplete));
   const refs = fx.git('ls-remote', 'origin');
   assert.deepEqual(fx.calls().filter(c => ['create', 'edit', 'merge'].includes(c.argv[1])), []);
@@ -227,7 +260,7 @@ test('mint through a backlog symlink preserves abandoned extra changes at the al
   const a = fx.receipt(), incomplete = { ...a }, file = join(a.worktree, a.file);
   const task = readFileSync(file, 'utf8'), refs = fx.git('ls-remote', 'origin');
   writeFileSync(join(a.worktree, 'unrelated.txt'), 'keep this');
-  for (const key of ['id', 'file', 'stamps']) delete incomplete[key];
+  for (const key of ['id', 'file', 'stamps', 'tasks']) delete incomplete[key];
   writeFileSync(mintPaths(fx.main, fx.draft, fx.env.ORBIT_STATE_DIR).status, JSON.stringify(incomplete));
   const r = fx.run(); failed(r); assert.match(r.stderr, /only one new file/);
   assert.equal(fx.git('ls-remote', 'origin'), refs); assert.deepEqual(fx.calls(), []);
@@ -450,4 +483,172 @@ for (const valid of [true, false]) test(`--check on an existing attempt preserve
   const r = fx.run(['--check']); (valid ? ok : failed)(r);
   assert.deepEqual(fx.receipt(), before); assert.deepEqual(fx.remote(), remote);
   assert.equal(fx.git('rev-parse', before.branch), before.head); assert.equal(fx.branches().length, 1); fx.clean();
+});
+
+// --repo: a session in one project mints into another adopted project's main checkout (EN-MWYBQFJRRI8X).
+// The session's own project disagrees with both targets on every input it could leak: base branch, landing
+// authority, a refusing preflight and hook, and (in turn) its yolo state.
+const holdsTarget = /(^|[\s;&|(])cd\s|git\s+-C\b/;
+for (const sessionYolo of [false, true]) test(`--repo lands under the target's config, hooks and yolo, never the session's: session yolo=${sessionYolo}`, t => {
+  const fx = fixture(t, { yolo: sessionYolo, authority: 'lander', preflight: [{ name: 'session project', run: 'echo session-preflight-ran; exit 1', deps: false }] });
+  const ownHook = fx.own.hook();
+  const targets = [true, false].map(yolo => {
+    const name = yolo ? 'yolo-target' : 'plain-target';
+    const target = fx.addProject(name, { yolo, base: 'trunk', preflight: [{ name: 'target project', run: `echo preflight-of-${name}`, deps: false }] });
+    return { yolo, target, hookRan: target.hook() };
+  });
+  const ownHeads = fx.own.heads();
+  for (const { yolo, target, hookRan } of targets) {
+    const r = fx.run(['--repo', target.main]); ok(r);
+    assert.doesNotMatch(r.stdout + r.stderr, holdsTarget);
+    assert.match(r.stdout, new RegExp(`target project: passed\\npreflight-of-${target.name}`));
+    assert.doesNotMatch(r.stdout, /session-preflight-ran/);
+    const a = target.receipt(); assert.ok(a?.id, 'the attempt is recorded in the target\'s state folder');
+    assert.ok(hookRan(), `${target.name}'s pre-commit hook ran`);
+    assert.ok(target.heads().includes(`refs/heads/${a.branch}`), `${target.name}'s origin received the branch`);
+    assert.equal(target.git('diff', '--name-status', 'origin/trunk', `origin/${a.branch}`), `A\tbacklog/${a.id.toLowerCase()}.md`);
+    assert.equal(target.calls().filter(c => c.argv[1] === 'create').length, 1, `${target.name} received a pull request`);
+    assert.ok(target.calls().find(c => c.argv[1] === 'create').argv.includes('trunk'));
+    const remote = target.remote();
+    assert.equal(remote.label, undefined, 'the session\'s lander authority is never read');
+    if (yolo) { assert.ok(remote.merge?.includes('--merge'), 'the target in yolo is landed'); assert.equal(a.state, 'merged'); }
+    else {
+      assert.equal(remote.merge, undefined); assert.equal(a.state, 'proposed');
+      assert.match(r.stdout.trim().split('\n').at(-1), /no merge was requested/);
+    }
+    target.clean(); assert.equal(target.git('status', '--porcelain'), '');
+  }
+  assert.equal(ownHook(), false, 'the session\'s own hook never ran');
+  assert.deepEqual(fx.own.heads(), ownHeads); assert.deepEqual(fx.branches(), []);
+  assert.equal(fx.receipt(), null); assert.equal(fx.remote().pr, undefined);
+  assert.deepEqual(fx.calls().filter(c => c.repo === 'fixture/project'), []);
+});
+
+test('--repo naming the session\'s own repository behaves exactly as with no --repo', t => {
+  const fx = fixture(t), ran = fx.own.hook();
+  const r = fx.run(['--repo', fx.main]); ok(r);
+  const a = fx.receipt(); assert.ok(a?.id, 'the attempt is recorded in the session\'s own state folder');
+  assert.ok(ran()); assert.equal(fx.git('diff', '--name-status', 'origin/staging', `origin/${a.branch}`), `A\t${a.file}`);
+  assert.match(r.stdout.trim().split('\n').at(-1), /no merge was requested/);
+  assert.equal(existsSync(join(fx.main, '.orbit/mint-land')), false); fx.clean();
+});
+
+for (const kind of ['worktree', 'subfolder', 'plain folder', 'unadopted repository', 'installed copy', 'custom backlog']) test(`--repo refuses a ${kind} before cutting`, t => {
+  const fx = fixture(t), target = fx.addProject('target');
+  let path = target.main, expect;
+  if (kind === 'worktree') {
+    path = join(fx.root, 'target-worktree'); target.git('worktree', 'add', '-q', '-b', 'side', path);
+    expect = new RegExp(`a worktree; name its main checkout, ${target.main}`);
+  }
+  if (kind === 'subfolder') { path = join(target.main, 'ops'); expect = new RegExp(`name its main checkout, ${target.main}`); }
+  if (kind === 'plain folder') { path = join(fx.root, 'plain'); mkdirSync(path); expect = /not a git checkout/; }
+  if (kind === 'unadopted repository') { rmSync(join(target.main, '.orbit/config.json')); expect = /has not adopted Orbit/; }
+  if (kind === 'installed copy') {
+    mkdirSync(join(fx.home, '.claude/plugins'), { recursive: true });
+    writeFileSync(join(fx.home, '.claude/plugins/known_marketplaces.json'), JSON.stringify({ orbit: { source: { source: 'directory', path: target.main } } }));
+    expect = /installed copy/;
+  }
+  if (kind === 'custom backlog') {
+    target.config.backlog.cli = 'ops/custom.mjs'; writeFileSync(join(target.main, 'ops/custom.mjs'), '// custom'); target.saveConfig();
+    expect = /built-in backlog/;
+  }
+  const heads = target.heads(), r = fx.run(['--repo', path]); failed(r); assert.match(r.stderr, expect);
+  assert.deepEqual(target.branches(), []); assert.deepEqual(target.heads(), heads); assert.deepEqual(fx.calls(), []);
+  assert.equal(target.receipt(), null); assert.deepEqual(fx.branches(), []);
+});
+
+test('--repo: the target\'s hook refusal is printed, and the worktree and branch are removed', t => {
+  const fx = fixture(t), target = fx.addProject('target', { yolo: true }); target.hook({ refuse: true });
+  const heads = target.heads(), r = fx.run(['--repo', target.main]); failed(r);
+  assert.match(r.stderr, /target-hook-refusal/);
+  target.clean(); assert.deepEqual(target.branches(), []); assert.deepEqual(target.heads(), heads);
+  assert.deepEqual(target.calls().filter(c => ['create', 'edit', 'merge', 'comment'].includes(c.argv[1])), []);
+  assert.equal(target.receipt().state, 'failed');
+});
+
+// --pr: a session that did not start the attempt repairs its pull request.
+const repaired = () => `${source()}\nRepaired by a session that did not start the attempt.\n`;
+for (const across of [false, true]) test(`--pr repairs a mint pull request this attempt record does not know, --repo=${across}`, t => {
+  const fx = fixture(t);
+  const target = across ? fx.addProject('target') : { ...fx.own, receipt: fx.receipt, calls: fx.calls };
+  const other = join(fx.root, 'another-session.md'); writeFileSync(other, source());
+  const first = spawnExited(CLI, ['mint', '--from', other, ...(across ? ['--repo', target.main] : [])], { cwd: fx.main, env: fx.env, encoding: 'utf8', timeout: 30000 });
+  ok(first); const a = target.receipt();
+  // The other session's attempt record and local branch are gone, as on another machine.
+  rmSync(across ? join(target.main, '.orbit/mint-land') : join(fx.env.ORBIT_STATE_DIR, 'mint-land'), { recursive: true });
+  target.git('branch', '-D', a.branch);
+  writeFileSync(fx.draft, repaired());
+  const r = fx.run(['--pr', '42', ...(across ? ['--repo', target.main] : [])]); ok(r);
+  assert.doesNotMatch(r.stdout + r.stderr, holdsTarget);
+  const b = target.receipt();
+  assert.equal(b.branch, a.branch); assert.equal(b.id, a.id); assert.deepEqual(b.stamps, a.stamps); assert.equal(b.pr, 42);
+  assert.equal(target.git('rev-parse', `origin/${b.branch}^`), a.head, 'a second commit, pushed without force');
+  assert.equal(target.git('rev-parse', `origin/${b.branch}`), b.head);
+  assert.equal(target.git('show', `origin/${b.branch}:${b.file}`), stampDraft(repaired(), a.stamps).trimEnd());
+  assert.equal(target.git('diff', '--name-status', `origin/${target.base}`, `origin/${b.branch}`), `A\t${b.file}`);
+  assert.equal(target.calls().filter(c => c.argv[1] === 'create').length, 1);
+  assert.ok(target.calls().some(c => c.argv[1] === 'edit' && c.argv.includes('--body-file')));
+  target.clean();
+});
+
+for (const kind of ['merged', 'closed', 'not a mint branch', 'a file outside the backlog', 'a running attempt']) test(`--pr refuses ${kind}`, async t => {
+  const fx = fixture(t), second = join(fx.root, 'second.md'); writeFileSync(second, repaired());
+  let child, expect;
+  if (kind === 'a running attempt') { child = fx.start('pr'); await paused(fx); expect = /held by a running mint attempt/; }
+  else ok(fx.run());
+  if (kind === 'merged' || kind === 'closed') { fx.set({ pr: { ...fx.remote().pr, state: kind.toUpperCase() } }); expect = new RegExp(`is ${kind}`); }
+  if (kind === 'not a mint branch') {
+    fx.git('push', '-q', 'origin', 'staging:feat/other'); fx.set({ pr: { ...fx.remote().pr, headRefName: 'feat/other' } }); expect = /not a chore\/mint-\* branch/;
+  }
+  if (kind === 'a file outside the backlog') {
+    const branch = fx.remote().pr.headRefName;
+    fx.git('switch', '-q', branch); writeFileSync(join(fx.main, 'fixture.txt'), 'changed\n'); fx.git('commit', '-qam', 'not a task');
+    fx.git('push', '-q', 'origin', branch); fx.git('switch', '-q', 'staging'); fx.git('branch', '-D', branch);
+    rmSync(join(fx.env.ORBIT_STATE_DIR, 'mint-land'), { recursive: true });
+    expect = /changes fixture.txt; --pr repairs only new task files/;
+  }
+  const refs = fx.git('ls-remote', 'origin'), before = fx.calls().length, branches = fx.branches();
+  const r = spawnExited(CLI, ['mint', '--from', second, '--pr', '42'], { cwd: fx.main, env: fx.env, encoding: 'utf8', timeout: 30000 });
+  failed(r); assert.match(r.stderr, expect);
+  assert.equal(fx.git('ls-remote', 'origin'), refs);
+  assert.deepEqual(fx.calls().slice(before).filter(c => ['create', 'edit', 'merge', 'comment'].includes(c.argv[1])), []);
+  assert.deepEqual(fx.branches(), branches, 'a refused --pr leaves no branch of its own');
+  if (child) await endGroups([child.pid]);
+});
+
+// A repeated --from: several drafts, one pull request; MINT-ID-<n> names the run's n-th draft.
+const follower = (deps = '[MINT-ID-1]') => source().replace('title: Finished task', 'title: Follow-on task')
+  .replace('depends_on: []', `depends_on: ${deps}`).replace('A complete task MINT-ID', 'A follow-on of MINT-ID-1 (mint-id-1.md), itself MINT-ID');
+test('a repeated --from lands several drafts as one pull request and resolves depends_on placeholders', t => {
+  const fx = fixture(t), second = join(fx.root, 'second.md'); writeFileSync(second, follower());
+  const r = fx.run(['--from', second]); ok(r);
+  const a = fx.receipt(), [one, two] = a.tasks.map(task => task.id);
+  assert.equal(a.tasks.length, 2); assert.notEqual(one, two);
+  assert.equal(fx.git('diff', '--name-status', 'origin/staging', `origin/${a.branch}`).split('\n').sort().join('\n'),
+    [`A\tbacklog/${one.toLowerCase()}.md`, `A\tbacklog/${two.toLowerCase()}.md`].sort().join('\n'));
+  const task = fx.git('show', `origin/${a.branch}:backlog/${two.toLowerCase()}.md`), { fm, body } = parseTask(task);
+  assert.deepEqual(fm.depends_on, [one]); assert.equal(fm.title, 'Follow-on task');
+  assert.equal(body.trim(), `A follow-on of ${one} (${one.toLowerCase()}.md), itself ${two}, with output ${two.toLowerCase()}.md.`);
+  assert.equal(parseTask(fx.git('show', `origin/${a.branch}:backlog/${one.toLowerCase()}.md`)).fm.title, 'Finished task');
+  const creates = fx.calls().filter(c => c.argv[1] === 'create');
+  assert.equal(creates.length, 1); assert.match(creates[0].body, new RegExp(`Mint ${one}: Finished task\\nMint ${two}: Follow-on task`));
+  fx.clean();
+});
+
+test('one failing draft of several lands none of them', t => {
+  const fx = fixture(t), second = join(fx.root, 'second.md'); writeFileSync(second, follower().replace('points: 1', 'points: -1'));
+  const refs = fx.git('ls-remote', 'origin'), r = fx.run(['--from', second]); failed(r);
+  assert.match(r.stderr, /points: a whole number/);
+  assert.equal(fx.git('ls-remote', 'origin'), refs); assert.deepEqual(fx.calls(), []); assert.deepEqual(fx.branches(), []); fx.clean();
+});
+
+for (const [kind, first, deps, expect] of [
+  ['drafts that name each other', '[MINT-ID-2]', '[MINT-ID-1]', /cycle: MINT-ID-1 -> MINT-ID-2 -> MINT-ID-1/],
+  ['a draft that names itself', '[]', '[MINT-ID-2]', /cycle: MINT-ID-2 -> MINT-ID-2/],
+  ['a placeholder past the run', '[]', '[MINT-ID-3]', /MINT-ID-3 names no draft of this run/],
+]) test(`refuses ${kind} in depends_on before cutting`, t => {
+  const fx = fixture(t), second = join(fx.root, 'second.md');
+  writeFileSync(fx.draft, source().replace('depends_on: []', `depends_on: ${first}`)); writeFileSync(second, follower(deps));
+  const r = fx.run(['--from', second]); failed(r); assert.match(r.stderr, expect);
+  assert.deepEqual(fx.branches(), []); assert.deepEqual(fx.calls(), []); assert.equal(fx.receipt(), null); fx.clean();
 });

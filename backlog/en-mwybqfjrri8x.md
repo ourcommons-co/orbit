@@ -31,6 +31,7 @@ acceptance_criteria:
       command: "test -f tests/mint-land.test.mjs && grep -q 'depends_on' tests/mint-land.test.mjs && node --test tests/mint-land.test.mjs"
       expected_exit: 0
   - id: AC4
+    done: true
     covers: docs-updated
     text: "docs/CONFIG.md and `orbit mint --help` (lib/operator-help.mjs) describe `--repo` with its push and landing rule, `--pr` and the repeated `--from`; changelog.d/en-mwybqfjrri8x.md says what the next `orbit update` adds."
     check:
@@ -128,3 +129,10 @@ widened it on 2026-11-27 after reading the research note.
 ## Clean-slate verification (2026-11-30)
 
 Remains TODO. ops/mint_land.mjs still parses only from/check/json, with a single string from; it has no --repo or --pr option and no repeated-draft allocation or placeholder resolution. lib/operator-help.mjs still documents the single-draft form. Existing mint-land tests and broad greps are not evidence for the missing interfaces; AC1–AC4 are not all met. Keep the criteria and implementation scope unchanged.
+
+## Agent decisions (2026-12-04)
+
+Agent decision (2026-12-04, yolo): the placeholder for another draft of the same run is `MINT-ID-<n>` (`mint-id-<n>` in filenames), n counted from 1 in `--from` order, usable in depends_on and text; any draft of the run may be named, and cycles (a draft naming itself included) are refused before cutting. Why: it extends the existing `MINT-ID` own-id placeholder with no new syntax to learn. Alternatives: a draft-file-name placeholder such as `MINT-ID(second.md)` (rejected: breaks when drafts are renamed or live in different folders); allow naming only earlier drafts (rejected: the edge case asks for cycle refusal, which implies forward names, and refusing them adds no safety).
+Agent decision (2026-12-04, yolo): with `--repo` naming another repository, attempt records live in the target's `.orbit` state folder and the target's checks, hooks and yolo lookup run with the session's `ORBIT_*` variables removed (ORBIT_HOME kept), so a task minted across repositories records operator provenance rather than the session's drain or chain unit. Why: the criterion says none of the session's own project is read, and a drain id of one project would put the task in a drain scope of another. Alternatives: keep ORBIT_STATE_DIR for the record (rejected: it is the session's project's state folder); carry the drain origin across (rejected: the drain's scope is its own project's initiative).
+Agent decision (2026-12-04, yolo): `--pr` with several task files maps drafts to files by each draft's `id` field; with one file and one draft no id is needed. Why: the stamped id is otherwise ignored in a draft, so it is free to name the task replaced, and order in a diff is not meaningful. Alternatives: map by `--from` order against sorted file names (rejected: silent mismatch replaces the wrong task); refuse `--pr` for several files (rejected: leaves a multi-draft run's PR unrepairable by another session).
+Agent decision (2026-12-04, yolo): the attempt record gains a `tasks` list, keeping `id`, `file` and `stamps` as the first task's, and older single-draft records are read as a run of one. Why: `orbit pm mint` reads `id` from the `--json` record, and an attempt in flight across an update must still resume. Alternatives: replace the fields with `tasks` only (rejected: breaks ops/pm_mint.mjs); a separate record format for several drafts (rejected: two resume paths to keep in step).
