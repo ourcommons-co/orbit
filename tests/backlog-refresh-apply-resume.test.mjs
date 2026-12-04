@@ -354,6 +354,34 @@ test('a day worktree whose folder is gone is named with its fix', (t) => {
   assert.equal(p.git('-C', p.main, 'status', '--porcelain'), '');
 });
 
+test('a locked day worktree whose folder is gone names the unlock', (t) => {
+  const p = project(t);
+  assert.equal(p.run('--pick', FAILS, '--no').status, 0);
+  const wt = p.dayWorktree(), head = p.originHead();
+  p.git('-C', p.main, 'worktree', 'lock', '--reason', 'keep registration', wt);
+  rmSync(wt, { recursive: true, force: true });
+  // The live gather already diagnoses this upstream; pin the shared cutter used by /unblock as well.
+  const cutter = spawnExited(process.execPath, ['--input-type=module', '-e', `
+    import { cutDayWorktree } from ${JSON.stringify(join(OPS, 'unblock.mjs'))};
+    cutDayWorktree(${JSON.stringify({ main: p.main, root: p.wt, base: p.baseBranch, branch: p.dayBranch(), freshen: true })});
+  `], { cwd: p.main, env: p.env, encoding: 'utf8' });
+  assert.equal(cutter.status, 1, cutter.stderr);
+  assert.match(cutter.stderr, new RegExp(escaped(wt)));
+  assert.match(cutter.stderr, new RegExp(`git worktree unlock ${escaped(wt)}[^\\n]*git worktree prune`));
+  const again = p.run('--pick', TWO, '--no');
+  assert.equal(again.status, 1, again.stderr);
+  assert.match(again.stderr, new RegExp(escaped(wt)));
+  assert.match(again.stderr, new RegExp(`git worktree unlock ${escaped(wt)}[^\\n]*git worktree prune`));
+  p.git('-C', p.main, 'worktree', 'unlock', wt);
+  const unlocked = p.run('--pick', TWO, '--no');
+  assert.equal(unlocked.status, 1, unlocked.stderr);
+  assert.match(unlocked.stderr, /git worktree prune/);
+  assert.doesNotMatch(unlocked.stderr, /git worktree unlock/);
+  assert.equal(existsSync(wt), false);
+  assert.equal(p.git('-C', p.main, 'rev-parse', p.dayBranch()), head);
+  assert.equal(p.git('-C', p.main, 'status', '--porcelain'), '');
+});
+
 test('a reused day worktree reinstalls when the lockfile moved', (t) => {
   const p = project(t);
   writeFileSync(join(p.main, 'package-lock.json'), 'old lock\n');

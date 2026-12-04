@@ -1,0 +1,1 @@
+- After `orbit update`, /unblock and REFRESH name `git worktree unlock <path>` before prune when a registered day worktree is locked and its folder is missing. Recovery remains manual; no configuration change or opt-out is needed.

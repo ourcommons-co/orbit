@@ -2,7 +2,7 @@
 id: T-MX88KTSTJ0BY
 title: Name the unlock when a locked day worktree's folder is gone
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-12-04
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "With a day worktree that was locked with `git worktree lock` and whose folder was then deleted by hand, the test 'a locked day worktree whose folder is gone names the unlock' in tests/backlog-refresh-apply-resume.test.mjs passes: `cutDayWorktree` and a REFRESH run both stop with a message that names `git worktree unlock <path>` before `git worktree prune`, nothing is created or moved, and after `git worktree unlock` the same worktree gets today's prune-only message. It fails on the code before the fix."
     check:
@@ -56,6 +57,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: small
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a23f6d-2b6c-70d3-bb41-35ee53565728, usage: { input: 50048, cache_read: 1281920, output: 4527 }, context_pct: 12.9 }
 ---
 
 Found while finishing BF-MWAOFV7Z8OAT (2026-12-04, read at the merge of that branch with `origin/main` 7bf4b64),
@@ -91,3 +93,17 @@ name the unlock before the prune, the day branch has not moved and the main chec
 assert the prune-only message. Run it once against the parent commit to see it fail.
 
 Related: BF-MWAOFV7Z8OAT (the index's messages), BF-MWAO0YZMH4MC (added this refusal). Neither is a prerequisite.
+
+## Investigation
+
+Reproduction before the fix: node --test --test-name-pattern='a locked day worktree whose folder is gone names the unlock' tests/backlog-refresh-apply-resume.test.mjs failed at the unlock-before-prune assertion. ops/unblock.mjs:113 emitted only prune.
+
+Root-cause hypothesis: worktreeOf (ops/unblock.mjs:30) returns at the branch line before reading the lock field later in the porcelain record. Reading complete records and carrying lock presence to the refusal should make the regression pass; continued missing unlock would refute this.
+
+Agent decision (2026-12-04, yolo): Preserve the pure planner's existing shape and attach the observed lock flag in dayWorktreePlan. Why: lock state is a gathered Git fact and this keeps existing pure-planner callers compatible. Alternatives: change heldWorktree to an object everywhere (rejected: unnecessary caller changes); query Git again at refusal (rejected: duplicates the observation).
+
+Confirmed cause: Git emits locked after branch in the same porcelain record; worktreeOf discarded it by returning early. Complete-record parsing now recognises both locked and locked-with-reason, carries the flag through dayWorktreePlan, and prepends the shell-quoted unlock command only for locked missing folders. The named regression passes after the fix.
+
+Sibling search: reviewed ops/unblock*.mjs, the REFRESH cutter call, and lib/backlog-index.mjs missing-folder diagnostics. The index already preserves locks and quotes the unlock argument; no additional sibling defect found. Existing tests preserve the pure planner's shape. No new found work.
+
+Validation: whole-suite AC2 remains pending CI; no local full-suite run, per AGENTS.md. Closure is proposed conditional on final-head ci-ok and merge.
