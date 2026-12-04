@@ -144,6 +144,24 @@ test('buildPmLaunch configures Claude, Codex, and Antigravity with no yolo bypas
   assert.equal(agyResume.args[agyResume.args.indexOf('--resume') + 1], 'conv-42');
 });
 
+// BF-MX92AU0LNC8I: an Antigravity PM session ran agy without AGY_CLI_DISABLE_AUTO_UPDATE, so agy updated itself
+// from 1.5.23 to 1.5.24 underneath AGY_CHECKED. The launch holds the checked release unless the caller says otherwise.
+test('R1: buildPmLaunch holds an Antigravity PM session on the checked agy release, keeping a caller override', () => {
+  const common = { main: '/repo', ideas: '/ideas', brief: 'fixture brief', projectName: 'fixture', home: '/home', env: {} };
+  const held = buildPmLaunch({ ...common, provider: 'antigravity' });
+  assert.equal(held.env.AGY_CLI_DISABLE_AUTO_UPDATE, 'true', 'agy is held off auto-update by default');
+  assert.match(held.shellCommand, /(^| )AGY_CLI_DISABLE_AUTO_UPDATE=true agy /);
+  for (const value of ['false', '1']) {
+    const own = buildPmLaunch({ ...common, provider: 'antigravity', env: { AGY_CLI_DISABLE_AUTO_UPDATE: value } });
+    assert.equal(own.env.AGY_CLI_DISABLE_AUTO_UPDATE, value, `an explicit ${value} is the caller's choice`);
+  }
+  const empty = buildPmLaunch({ ...common, provider: 'antigravity', env: { AGY_CLI_DISABLE_AUTO_UPDATE: '' } });
+  assert.equal(empty.env.AGY_CLI_DISABLE_AUTO_UPDATE, 'true', 'an empty value is unset, as the shell wrapper reads it');
+  for (const provider of ['claude', 'codex']) {
+    assert.equal(buildPmLaunch({ ...common, provider }).env.AGY_CLI_DISABLE_AUTO_UPDATE, undefined, `${provider} gets no agy setting`);
+  }
+});
+
 test('orbit pm --print-cmd creates zero worktrees and zero files on open; --record-session writes last-session.json', (t) => {
   const { main, ideas, wt } = makeFixture(t);
   const env = hermeticEnv({ ORBIT_IDEAS: ideas, ORBIT_PERSONAL_SYNC: 'off' });

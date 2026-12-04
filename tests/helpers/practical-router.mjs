@@ -48,7 +48,7 @@ export function practicalFixture(t, { readOnly = true, harness = 'claude', maxCh
  * gate records' and the activation's times. Also returns the `settings`, `gates` and `builds` it passed.
  */
 export function fixtureActivation(root, home, { fallbacks, qualificationExpiries = {}, stubs = true, publish = true,
-  writableBoundary = false, google = false, googleSub = false, agy = '1.5.23', legacyDeepseek = false,
+  writableBoundary = false, google = false, googleSub = false, agy = '1.5.24', legacyDeepseek = false,
   reflection = true, now = Date.now() } = {}) {
   const bin = join(home, 'bin'); mkdirSync(bin, { recursive: true });
   const env = hermeticEnv({ HOME: home, TYPESAFE_API_KEY: 'fixture-only', ...(reflection ? { REFLECTION_API_KEY: 'fixture-only' } : {}), ...(google ? { GEMINI_API_KEY: 'fixture-only' } : {}), PATH: `${bin}:${process.env.PATH}` }); // path-allow: child fixture resolves only stub native CLIs first

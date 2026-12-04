@@ -3430,6 +3430,9 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
         env=*) local -x "${capline#env=}" ;;
       esac
     done
+    # Hold the release the Antigravity adapter was checked on (AGY_CHECKED), as headless workers and _gemini_resume do;
+    # a caller's own value, such as AGY_CLI_DISABLE_AUTO_UPDATE=false, is kept. Pass-through commands (agy update) are not held.
+    [[ $tool == antigravity ]] && local -x AGY_CLI_DISABLE_AUTO_UPDATE=${AGY_CLI_DISABLE_AUTO_UPDATE:-true}
     # Reload Orbit's project config for $target when it sits in another adopted repository (or ORBIT_BASE is unset),
     # so _agent_guard and _agent_reserve use its ORBIT_MAIN and ORBIT_BASE rather than a previous repository's.
     _target_main=$(git -C "$target" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && _target_main=${_target_main:h}
