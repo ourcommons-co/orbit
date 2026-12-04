@@ -285,7 +285,7 @@ test('tick invokes reconcile in dryRun mode and leaves tracked backlog files cle
   assert.equal(f.head(), nextHead, 'clean checkout allows future automatic pulls');
 });
 
-test('auto-update opt-in: installs schedule alone, defers on live work, respects update freeze, and runs when idle', { skip: noZsh }, async t => {
+test('auto-update opt-in: installs schedule alone, respects update freeze, and runs when due', { skip: noZsh }, async t => {
   const f = fixture(t);
   // Can enable auto-update even before enrolling any project.
   const on = f.cli('maintain', 'auto-update', 'on', '--cadence', 'daily', '--all-brew');
@@ -309,30 +309,24 @@ test('auto-update opt-in: installs schedule alone, defers on live work, respects
   let nowMs = Date.now();
   const env = { ...f.env, ORBIT_HOME: root };
 
-  // Live work defers auto-update without calling runUpdate.
-  const deferred = await tick({ env, now: () => nowMs, scorecard: false, runUpdate: stubUpdate, checkLive: () => ['drain en-1 (live)'] });
-  assert.equal(deferred.auto_update.deferred, true);
-  assert.equal(deferred.auto_update.ran, false);
-  assert.equal(updateCalls.length, 0);
-
   // An active update freeze blocks auto-update and records the refusal once.
   const freeze = f.cli('freeze', 'set', '--scope', 'update', '--machine', '--owner', 'agent', '--holder', String(process.pid), '--for', '1h', '--reason', 'live workers', '--json');
   assert.equal(freeze.status, 0, freeze.stderr);
   const freezeId = JSON.parse(freeze.stdout).id;
-  const blocked = await tick({ env, now: () => nowMs, scorecard: false, runUpdate: stubUpdate, checkLive: () => [] });
+  const blocked = await tick({ env, now: () => nowMs, scorecard: false, runUpdate: stubUpdate });
   assert.equal(blocked.auto_update.blocked, true);
   assert.equal(blocked.auto_update.recorded, 'refused');
   assert.match(f.activity(), /UPDATE \(automatic\)/);
   const logAfterBlock = f.activity();
   // Repeated blocked tick writes nothing new.
-  const blockedAgain = await tick({ env, now: () => nowMs + 60_000, scorecard: false, runUpdate: stubUpdate, checkLive: () => [] });
+  const blockedAgain = await tick({ env, now: () => nowMs + 60_000, scorecard: false, runUpdate: stubUpdate });
   assert.equal(blockedAgain.auto_update.recorded, null);
   assert.equal(f.activity(), logAfterBlock);
 
   // Lift freeze -> idle tick runs auto-update with allBrew: true and records UPDATE (automatic).
   const lift = f.cli('freeze', 'lift', freezeId, '--owner', 'agent', '--holder', String(process.pid));
   assert.equal(lift.status, 0, lift.stderr);
-  const ran = await tick({ env, now: () => nowMs + 120_000, scorecard: false, runUpdate: stubUpdate, checkLive: () => [] });
+  const ran = await tick({ env, now: () => nowMs + 120_000, scorecard: false, runUpdate: stubUpdate });
   assert.equal(ran.auto_update.ran, true);
   assert.equal(ran.auto_update.changed, true);
   assert.equal(ran.auto_update.recorded, 'updated');
@@ -340,7 +334,7 @@ test('auto-update opt-in: installs schedule alone, defers on live work, respects
   assert.equal(updateCalls[0].allBrew, true);
 
   // Next tick within cadence window is skipped as not-due.
-  const notDue = await tick({ env, now: () => nowMs + 3_600_000, scorecard: false, runUpdate: stubUpdate, checkLive: () => [] });
+  const notDue = await tick({ env, now: () => nowMs + 3_600_000, scorecard: false, runUpdate: stubUpdate });
   assert.equal(notDue.auto_update.ran, false);
   assert.equal(notDue.auto_update.skipped, 'not-due');
   assert.equal(updateCalls.length, 1);

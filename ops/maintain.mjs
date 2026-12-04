@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { devCopyStep } from '../lib/adopt.mjs';
 import { checkFreezes, describeFreeze, LONG_BLOCK_MS, pruneDeadFreezes } from '../lib/freeze.mjs';
-import { updateLiveRuns } from '../lib/update-transaction.mjs';
-import { loadProject, mainCheckout, projects as registeredProjects } from '../plugin/lib/config.mjs';
+import { sendUpdateNotice, transactionNotice } from '../lib/update-notice.mjs';
+import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { installedBehind } from '../plugin/lib/installed-behind.mjs';
 import { withLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { appendActivity } from './activity.mjs';
@@ -122,7 +122,9 @@ async function runAutoUpdateCommand({ allBrew = false, env, orbit = ORBIT }) {
   Object.assign(childEnv, { ORBIT_HOME: orbit, OPS_PROGRESS_TTY: '/dev/null' });
   const args = [join(orbit, 'ops', 'update.mjs'), '--automatic', ...(allBrew ? ['--all-brew'] : [])];
   const t0 = Date.now();
-  const child = spawn(process.execPath, args, { cwd: env.HOME || homedir(), env: childEnv, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, args, { cwd: env.HOME || homedir(), env: childEnv, detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  let report = { steps: [], journal: null };
+  child.on('message', message => { report = message; });
   let output = '';
   child.stdout.on('data', c => { output += c; });
   child.stderr.on('data', c => { output += c; });
@@ -130,18 +132,17 @@ async function runAutoUpdateCommand({ allBrew = false, env, orbit = ORBIT }) {
     child.once('error', e => { output += `${e.message}\n`; done(127); });
     child.once('close', code => done(code ?? 1));
   });
-  const changed = output.split('\n').some(line => /^\s+set\s+/.test(line));
-  const summaryLine = output.split('\n').map(l => l.trim()).filter(Boolean).find(l => /^(FAIL|set|warn)\s+/.test(l));
-  const result = rc === 0 ? (changed ? (summaryLine || 'updated') : UP_TO_DATE) : (summaryLine || `update failed: exit ${rc}`);
-  return { rc, changed, result, output, seconds: Math.floor((Date.now() - t0) / 1000) };
+  const { steps, journal } = report;
+  const changed = steps.some(s => s.status === 'set');
+  const completed = steps.some(s => s.step === 'health' && s.status === 'ok');
+  const summary = steps.find(s => s.status === 'FAIL') ?? steps.find(s => s.status === 'set' || s.status === 'manual');
+  const result = summary ? `${summary.status} ${summary.step}: ${summary.detail}`
+    : rc === 0 ? UP_TO_DATE : output.trim() || `update failed: exit ${rc}`;
+  const notice = transactionNotice({ steps, journal, orbit, env });
+  return { rc, changed, completed, result, output, notice, seconds: Math.floor((Date.now() - t0) / 1000) };
 }
 
-/** Check for live work across registered projects (runs/programs/dispatches/drains). */
-function detectLiveWork(mains) {
-  return updateLiveRuns(mains);
-}
-
-async function runAutoUpdatePhase({ p, env, home, now, limitMs, runUpdate, checkLive }) {
+async function runAutoUpdatePhase({ p, env, home, now, limitMs, runUpdate = runAutoUpdateCommand }) {
   const cfg = readAutoUpdate(p);
   if (!cfg?.enabled) return null;
   const state = readAutoUpdateState(p);
@@ -149,42 +150,38 @@ async function runAutoUpdatePhase({ p, env, home, now, limitMs, runUpdate, check
   const lastMs = Date.parse(state.last_run || '');
   const elapsed = !Number.isFinite(lastMs) || now() - lastMs >= intervalMs;
   const behind = installedBehind({ cachedOnly: true, env, home, now: now() });
-  const orbitBehind = Number.isInteger(behind?.behind) && behind.behind > 0 && !behind.blocked;
+  const orbitBehind = behind?.target && Number.isInteger(behind.behind) && behind.behind > 0 && !behind.blocked;
   if (!elapsed && !orbitBehind) {
     return { enabled: true, ran: false, skipped: 'not-due', next_due: new Date(lastMs + intervalMs).toISOString() };
   }
 
-  const recordOutcome = ({ rc, changed, result, output = '', seconds = 0, deferred = false }) => {
+  const recordOutcome = ({ rc, changed, result, output = '', seconds = 0, completed = false, blockedSince = now() }) => {
     let recorded = null;
     withLock(p.lock, () => {
       const cur = readAutoUpdateState(p);
       const last = cur.refusal;
       const next = { ...cur };
-      if (deferred) {
-        next.deferred = { reason: result, at: new Date(now()).toISOString() };
-        writeAutoUpdateState(p, next);
-        return;
-      }
-      delete next.deferred;
-      if (rc === 0) {
+      delete next.deferred; // older ticks deferred on advisory live-work records
+      if (rc === 0 || (rc === 3 && completed)) {
         delete next.refusal;
         next.last_run = new Date(now()).toISOString();
-        next.last_rc = 0;
+        next.last_rc = rc;
         next.last_result = result;
         if (changed) recorded = 'updated';
       } else {
         next.last_rc = rc;
         next.last_result = result;
-        if (last?.result !== result) {
-          next.refusal = { result, since: new Date(now()).toISOString(), noticed: false };
-          recorded = 'refused';
-        } else if (!last.noticed && now() - Date.parse(last.since) > limitMs) {
-          next.refusal = { ...last, noticed: true };
+        const same = last?.result === result;
+        const since = new Date(same ? Math.min(Date.parse(last.since), blockedSince) : blockedSince).toISOString();
+        const refusal = { result, since, noticed: same && last.noticed };
+        if (!refusal.noticed && now() - Date.parse(refusal.since) > limitMs) {
+          refusal.noticed = true;
           recorded = 'long-block';
-        }
+        } else if (!same) recorded = 'refused';
+        next.refusal = refusal;
       }
       if (recorded) {
-        const hours = last ? Math.floor((now() - Date.parse(last.since)) / 3_600_000) : 0;
+        const hours = next.refusal ? Math.floor((now() - Date.parse(next.refusal.since)) / 3_600_000) : 0;
         record(p.activity, {
           label: 'UPDATE (automatic)',
           rc,
@@ -197,32 +194,25 @@ async function runAutoUpdatePhase({ p, env, home, now, limitMs, runUpdate, check
       }
       writeAutoUpdateState(p, next);
     });
+    if (recorded === 'long-block') sendUpdateNotice(`Automatic update blocked for over ${limitMs / 3_600_000}h. ${result}`, env);
     return recorded;
   };
 
   const frozen = checkFreezes({ scope: 'update', allProjects: true, home, mode: 'automatic', now: now(), limitMs });
   if (frozen.blocked) {
-    const reason = [...frozen.blocks.map(describeFreeze), ...frozen.notices].join('; ');
-    const recorded = recordOutcome({ rc: 1, changed: false, result: reason });
+    const reason = frozen.blocks.map(describeFreeze).join('; ');
+    const blockedSince = Math.min(now(), ...frozen.blocks.map(r => Date.parse(r.created_at)).filter(Number.isFinite));
+    const recorded = recordOutcome({ rc: 1, changed: false, result: reason, blockedSince });
     return { enabled: true, ran: false, blocked: true, result: reason, recorded };
   }
 
-  const allMains = registeredProjects(env, home);
-  const live = checkLive ? checkLive(allMains, env) : detectLiveWork(allMains);
-  if (live.length) {
-    const reason = `deferred: live work (${live.slice(0, 3).join('; ')})`;
-    recordOutcome({ rc: 0, changed: false, result: reason, deferred: true });
-    return { enabled: true, ran: false, deferred: true, result: reason, live };
-  }
-
-  const exec = runUpdate
-    ? await runUpdate({ allBrew: Boolean(cfg.all_brew), env, orbit: ORBIT })
-    : await runAutoUpdateCommand({ allBrew: Boolean(cfg.all_brew), env, orbit: ORBIT });
+  const exec = await runUpdate({ allBrew: Boolean(cfg.all_brew), env, orbit: ORBIT });
   const recorded = recordOutcome(exec);
+  if (exec.notice) sendUpdateNotice(exec.notice, env);
   return { enabled: true, ran: true, rc: exec.rc, changed: Boolean(exec.changed), result: exec.result, recorded };
 }
 
-export async function tick({ env = process.env, now = Date.now, limitMs = LONG_BLOCK_MS, autoClean = true, scorecard = true, autoUpdate = true, reconcile = reconcileBacklog, runUpdate, checkLive } = {}) {
+export async function tick({ env = process.env, now = Date.now, limitMs = LONG_BLOCK_MS, autoClean = true, scorecard = true, autoUpdate = true, reconcile = reconcileBacklog, runUpdate } = {}) {
   const p = maintainPaths(env);
   if (!readScheduleState(p.schedule, 'maintenance schedule')) return { opted_in: false, projects: [] };
   const home = env.HOME || homedir();
@@ -295,7 +285,7 @@ export async function tick({ env = process.env, now = Date.now, limitMs = LONG_B
       }
     }
   }
-  const autoUpdateResult = autoUpdate ? await runAutoUpdatePhase({ p, env, home, now, limitMs, runUpdate, checkLive }) : null;
+  const autoUpdateResult = autoUpdate ? await runAutoUpdatePhase({ p, env, home, now, limitMs, runUpdate }) : null;
   return {
     opted_in: true,
     projects: rows,

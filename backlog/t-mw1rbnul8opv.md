@@ -2,7 +2,7 @@
 id: T-MW1RBNUL8OPV
 title: Run orbit update automatically once a machine opts in, and notify when it has
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -14,6 +14,7 @@ created: 2026-11-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-11-04-ideation-does-pull-staging-and-refresh-stale-bac.md", session: 19175240-325d-4e48-a448-87d9d9a507e1 }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "Opted in, a tick updates to the newest eligible version and notifies with both versions and the CHANGELOG lines. It does not update under a freeze, an ineligible (revoked or reverted) version, or local changes. A failed health check rolls back and notifies. A long block notifies, naming the holder. Not opted in, nothing changes."
     check:
@@ -21,6 +22,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC2
+    done: true
     covers: docs-updated
     text: "docs/OPS-MENU.md's UPDATE section and AGENTS.md's safeguards table describe automatic UPDATE; changelog.d/t-mw1rbnul8opv.md says what changes and how to opt out."
     check:
@@ -51,6 +53,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: consequential
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a24187-642d-7891-8148-3597635b85e5, usage: { input: 101675, cache_read: 2569856, output: 12065 }, context_pct: 46 }
 ---
 
 ## Review note (2026-11-27, checked at 8d7d78b2)
@@ -89,3 +92,7 @@ Decisions from the brainstorm note that bear on this task:
 - Operator decision (2026-11-04): Only a freeze blocks an automatic UPDATE: not live runs, programs, drains or interactive sessions. Considered: unattended work blocks (agent's recommendation), any live agent blocks. This overrides the convention in RUNTIME_CHANGE_LAGS_INSTALLED_COPY that supervisors keep their code until the program ends; how a running supervisor stays safe is the next question.
 - Operator decision (2026-11-04): Runs hold a freeze while live: a run, program or drain takes a freeze tied to its own life, and an automatic UPDATE waits for it. Considered: versioned installs with an atomic swap (agent's recommendation; biggest piece, changes the installed copy's layout), accept the risk. Known cost: a continuous drain could hold updates off, so the long-block notice applies.
 - Agent decision (2026-11-04, yolo): Automatic UPDATE is off by default and opted into per machine. Why: `orbit update` is an adopter-facing contract (CHANGELOG.md's rule) and each machine's operator accepts the risk. Alternatives: on by default with an opt-out (rejected: changes every adopter's machine on one update); opted in per repository (rejected: the installed copy belongs to the machine, not a project).
+
+Agent decision (2026-12-05, yolo): compare the compiled changelog bullets at the two commits in the update journal. Why: released trees can share an Unreleased heading, and the journal pins the activation even if another tick starts. Alternatives: select entries by version headings (rejected: compiled entries currently share one heading); compare the mutable checkout before and after the tick (rejected: a concurrent update can change which revisions it observes).
+
+Agent decision (2026-12-05, yolo): use the existing machine opt-in and cadence, always selecting eligible tags for the automatic checkout. Why: the unattended update requires green tag evidence even when manual updates follow main. Alternatives: use the manual follow-main setting for both (rejected: unattended updates could activate an untagged commit); disable automatic updates on follow-main machines (rejected: those machines can safely activate eligible tags).
