@@ -1,0 +1,1 @@
+- The next `orbit update` fixes headless task re-dispatch after a crashed run's worktree was removed: deleted paths and invalid branch names now fall back to a surviving task branch or a fresh branch. No configuration change is needed; defer `orbit update` to keep the previous behavior.

@@ -2902,7 +2902,9 @@ _task_existing() {
   ewt=$(_wt_find "/$(_task_token "$id")(-|$)")
   [[ -n $where && -d $where ]] && ewt=$where
   [[ -n $ewt ]] && ebr=$(git -C "$ewt" branch --show-current)
-  [[ -z $ebr && -n $where && ! -d $where ]] && ebr=$where
+  # A crashed lane can still name a worktree directory that cleanup has removed.
+  [[ -z $ebr && -n $where && $where != /* && ! -d $where ]] &&
+    git -C "$ORBIT_MAIN" check-ref-format --branch "$where" >/dev/null 2>&1 && ebr=$where
   [[ -z $ebr ]] && ebr=$(git -C "$ORBIT_MAIN" for-each-ref --format='%(refname:short)' "refs/heads/*$(_task_token "$id")*" | head -1)
   return 0
 }
