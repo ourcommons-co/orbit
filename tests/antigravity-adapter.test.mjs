@@ -18,6 +18,12 @@
 // carbon-high-success.ndjson is a live turn captured on 2026-12-02 on agy 1.5.21 under the Google subscription worker
 // home, on gemini-4-carbon-high at --effort high with --dangerously-skip-permissions (EN-MX4KRPJM16HU): the same brief
 // as neon-xhigh-success (a file written and a command run), trimmed the same way.
+// agy-1-5-23-*.ndjson are live turns captured on 2026-12-04 on agy 1.5.23 under the Google subscription worker home,
+// on gemini-4-hydrogen-low through launchPlan (CH-MX8HHOUV3L73), trimmed the same way. success: unattended, a file
+// written and a command run. soft-denied (+ .stderr): no --dangerously-skip-permissions and --mode accept-edits, a
+// command refused. auto-mode: no --dangerously-skip-permissions in the account's default auto mode, the command
+// approved by agy's own reviewer. codex-hook and codex-rule: unattended in a scratch project whose .codex PreToolUse
+// hook (exit 2) and forbidden prefix_rule Orbit's Antigravity plugin enforced; neither command ran.
 // workspace-*.ndjson are live turns on agy 1.5.17 and the same model (T-MWWVV68MWYOZ), except workspace-terminal-tmp
 // and workspace-terminal-outside (+ .stderr), the terminal check repeated on 1.5.18 (T-MWXIG6T3TR3C): a write into the
 // run's TMPDIR outside the worktree, and one into a directory outside both. docs/PROVIDERS.md records the flags and
@@ -112,11 +118,11 @@ test('preflight passes a prepared worker home, the pinned agy and a key, and rea
   const f = fixture(t);
   assert.deepEqual(preflight(f.selection()), []);
   assert.equal(f.calls().length, 0, 'a version probe is not a launch');
-  assert.equal(AGY_CHECKED.version, '1.5.20');
+  assert.equal(AGY_CHECKED.version, '1.5.23');
   assert.ok(Object.values(AGY_CHECKED.facts).every(v => v === 'observed'), JSON.stringify(AGY_CHECKED.facts));
   assert.equal(AGY_CHECKED.command, 'agy');
-  assert.equal(parseVersion('1.5.20\n'), '1.5.20', 'agy --version prints the bare number');
-  assert.equal(parseVersion('Antigravity CLI v1.5.20 (stable, darwin-arm64)\n'), '1.5.20', 'a packaging label around the number is not another build');
+  assert.equal(parseVersion('1.5.23\n'), '1.5.23', 'agy --version prints the bare number');
+  assert.equal(parseVersion('Antigravity CLI v1.5.23 (stable, darwin-arm64)\n'), '1.5.23', 'a packaging label around the number is not another build');
   assert.equal(parseVersion('command not found'), null);
 });
 
@@ -124,13 +130,13 @@ test('preflight refuses, naming the fix, when agy is missing or is not the check
   const f = fixture(t);
   const missing = preflight(f.selection({ env: { ...f.env, PATH: join(f.base, 'empty') } }));
   assert.deepEqual(codes(missing), ['executable']);
-  assert.match(missing[0].message, /agy is not on the launch PATH.*install Antigravity CLI 1\.5\.20/);
+  assert.match(missing[0].message, /agy is not on the launch PATH.*install Antigravity CLI 1\.5\.23/);
   const notExecutable = preflight(f.selection({ executable: join(f.base, 'calls.log') }));
   assert.deepEqual(codes(notExecutable), ['executable']);
-  for (const version of ['1.4.0', '1.5.16', '1.5.17', '1.5.19', 'no version here']) {
+  for (const version of ['1.4.0', '1.5.16', '1.5.17', '1.5.19', '1.5.20', '1.5.22', 'no version here']) {
     const wrong = preflight(f.selection({ env: { ...f.env, STUB_VERSION: version } }));
     assert.deepEqual(codes(wrong), ['version'], version);
-    assert.match(wrong[0].message, /checked against agy 1\.5\.20.*install that release/, version);
+    assert.match(wrong[0].message, /checked against agy 1\.5\.23.*install that release/, version);
   }
   assert.equal(f.calls().length, 0);
 });
@@ -213,7 +219,7 @@ test('the launch plan is agy -p in stream-json mode with the model, its effort a
   assert.equal(plan.env.AGY_CLI_DISABLE_AUTO_UPDATE, 'true', 'the checked release is kept');
   assert.equal(plan.env.PATH, f.env.PATH);
   // The record a consumer keeps names what was launched and never the key.
-  assert.deepEqual(plan.record, { harness: 'antigravity', version: '1.5.20', provider: 'google', model: MODEL, effort: 'low', permission_mode: 'unattended', worktree: f.worktree, worker_home: f.workerHome });
+  assert.deepEqual(plan.record, { harness: 'antigravity', version: '1.5.23', provider: 'google', model: MODEL, effort: 'low', permission_mode: 'unattended', worktree: f.worktree, worker_home: f.workerHome });
   assert.doesNotMatch(JSON.stringify({ args: plan.args, record: plan.record }), /fixture-key-not-real/);
   // The effort defaults to the one the slug carries, and a time bound is passed through.
   assert.deepEqual(launchPlan(f.selection({ effort: null, printTimeout: '45m' })).args.slice(6), ['--effort', 'low', '--dangerously-skip-permissions', '--print-timeout', '45m']);
@@ -546,6 +552,46 @@ test('a captured carbon-high turn is answered at high effort and priced at the C
   // The same turn cut off before its result is not an answer.
   const cut = stdout.split('\n').filter(line => !line.includes('"event":"result"')).join('\n');
   assert.notEqual(readOutcome({ stdout: cut, stderr: '', code: 0 }).state, 'answered');
+});
+
+test('the agy 1.5.23 requalification captures read as the adapter expects', () => {
+  // The unattended launch: always-proceed, a file written and a command run, the reply, and the usage contract.
+  const ok = readOutcome({ stdout: stream('agy-1-5-23-success'), stderr: '', code: 0 });
+  assert.equal(ok.state, 'answered');
+  assert.equal(ok.permission_mode, 'always-proceed');
+  assert.equal(ok.model, MODEL);
+  assert.equal(ok.answer, 'DONE');
+  assert.deepEqual(ok.usage, { input: 12313, cache_creation: 0, cache_read: 7908, output: 142 });
+  const result = JSON.parse(stream('agy-1-5-23-success').trim().split('\n').at(-1)).result;
+  assert.equal(result.usage.total_tokens, result.usage.input_tokens + result.usage.output_tokens, 'total is input + output; cache reads apart');
+  assert.ok(result.usage.thinking_tokens < result.usage.output_tokens, 'thinking sits inside output');
+  // Not in auto mode (--mode accept-edits) and without --dangerously-skip-permissions: the command is refused, the run
+  // still ends SUCCESS with exit 0 and an empty response, and agy's notice names the refused permission.
+  const denied = readOutcome({ stdout: stream('agy-1-5-23-soft-denied'), stderr: notice('agy-1-5-23-soft-denied'), code: 0 });
+  assert.equal(denied.state, 'failed');
+  assert.equal(denied.status, 'SUCCESS');
+  assert.equal(denied.answer, null);
+  assert.match(notice('agy-1-5-23-soft-denied'), /required the "command" permission that headless mode cannot prompt for, so it was auto-denied/);
+  // The stderr notice alone fails a run whose init claimed always-proceed.
+  const notified = readOutcome({ stdout: stream('agy-1-5-23-success'), stderr: notice('agy-1-5-23-soft-denied'), code: 0 });
+  assert.equal(notified.failure.kind, 'soft_denied');
+  // A subscription account defaults to auto mode: init still says request-review, but agy's own reviewer approved
+  // the command and the run answered. An unattended launch that reports request-review is refused all the same.
+  const auto = readOutcome({ stdout: stream('agy-1-5-23-auto-mode'), stderr: '', code: 0 });
+  assert.equal(auto.status, 'SUCCESS');
+  assert.equal(auto.permission_mode, 'request-review');
+  assert.equal(auto.state, 'failed');
+  assert.equal(auto.failure.kind, 'permission_mode');
+  assert.equal(auto.answer, null);
+  // Orbit's Antigravity plugin enforces a project's .codex PreToolUse hook and forbidden prefix_rule on 1.5.23.
+  for (const [name, reason] of [['agy-1-5-23-codex-hook', /hook denied forbidden-hook-cmd/], ['agy-1-5-23-codex-rule', /no force push/]]) {
+    const out = readOutcome({ stdout: stream(name), stderr: '', code: 0 });
+    assert.equal(out.state, 'failed', name);
+    assert.equal(out.failure.kind, 'hook_denied', name);
+    assert.match(out.failure.message, /tool call denied by pre-tool hook/, name);
+    assert.match(out.failure.message, reason, name);
+    assert.equal(out.answer, null, name);
+  }
 });
 
 test('a 402 depleted-credits stream carries paid_bound failure code while an invalid-key error does not', () => {
