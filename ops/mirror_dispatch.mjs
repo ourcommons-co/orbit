@@ -42,6 +42,8 @@ import {
 } from '../lib/mirror-adapter.mjs';
 import { summaryLine, watchTurn } from './mirror_progress.mjs';
 import { prependPack } from '../lib/pack-delivery.mjs';
+import { HARNESSES } from '../chain/harnesses.mjs';
+import { withGuidance } from '../plugin/lib/delegation-guidance.mjs';
 import { mainCheckout } from '../plugin/lib/config.mjs';
 import { writeAtomic } from '../plugin/lib/state.mjs';
 import { listTrees, owner, treeAt } from '../plugin/lib/worktree-owner.mjs';
@@ -415,9 +417,11 @@ export async function main(argv = process.argv.slice(2), { env = process.env, ou
     switch (rest[0]) {
       case 'ready': { const problems = ready({ env, dir: flags.dir ?? process.cwd(), host: flags.host }); for (const p of problems) out.write(`${p.message}\n`); return problems.length ? 1 : 0; }
       case 'prepare': {
-        // A fresh turn starts with the task's pack (docs/PACKS.md#delivery); a resume's brief is only what it asks.
+        // A fresh turn starts with the task's pack (docs/PACKS.md#delivery) and ends with the delegation guidance its
+        // registry row delivers in the brief (chain/harnesses.mjs); a resume's brief is only what it asks.
         const input = readFileSync(0, 'utf8');
-        const r = prepare({ task: flags.task ?? null, worktree: dir(), brief: flags.resume ? input : prependPack(dir(), input), ...mirrorSelection(flags.host, flags.model), root: root(), resume: flags.resume ?? null });
+        const brief = flags.resume ? input : withGuidance(prependPack(dir(), input), HARNESSES[HARNESS], { env });
+        const r = prepare({ task: flags.task ?? null, worktree: dir(), brief, ...mirrorSelection(flags.host, flags.model), root: root(), resume: flags.resume ?? null });
         print({ dir: r.dir, record: r.record }); return 0;
       }
       case 'run': return await run({ worktree: dir(), root: root(), env, flags: passed, resume: Boolean(flags.resume), stdout: out, stderr: err, spawn });

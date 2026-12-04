@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHECKPOINT_FILE, LEDGER_FILE, PACK_DELIVERY, PACK_FILE, PINNED_MAX_BYTES, pinnedLines, prependPack, recordDelivery, writePack } from '../lib/pack-delivery.mjs';
 import { codexBlock, PACK_POINTER } from '../lib/codex-agents.mjs';
+import { renderDelegationGuidance } from '../plugin/lib/delegation-guidance.mjs';
+import { HARNESSES } from '../chain/harnesses.mjs';
 import { ensureTaskPlan, replaceTaskStatus } from '../lib/durable-plan-dispatch.mjs';
 import { planInput } from '../ops/drain.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
@@ -244,7 +246,8 @@ test('the Mirror dispatch prepares a fresh turn with the pack in its saved brief
   const fresh = prepare();
   assert.equal(fresh.status, 0, fresh.stderr);
   const folder = JSON.parse(fresh.stdout).dir;
-  assert.equal(readFileSync(join(folder, 'brief.md'), 'utf8'), `${PACK.trimEnd()}\n\nthe brief`);
+  // The pack first, the brief, then the delegation guidance Mirror's row delivers in its brief (T-MW30UA9DTRKH).
+  assert.equal(readFileSync(join(folder, 'brief.md'), 'utf8'), `${PACK.trimEnd()}\n\nthe brief\n\n${renderDelegationGuidance(HARNESSES.mirror.child_route)}\n`);
   const record = JSON.parse(readFileSync(join(folder, 'record.json'), 'utf8'));
   writeFileSync(join(folder, 'record.json'), JSON.stringify({ ...record, session: 'a-session' }));
   const resumed = prepare('--resume', 'a-session');

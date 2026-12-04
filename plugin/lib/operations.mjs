@@ -17,43 +17,46 @@ export const OPERATIONS = Object.freeze([
   }),
   Object.freeze({
     name: "Identify work",
-    purpose: "find what is ready, what is blocked and what unblocks the most, handed back as a ranked list",
+    purpose: "find what is ready, what is blocked and what unblocks the most",
     phrasings: ["what should I work on next", "what's ready to dispatch", "what is blocking the backlog"],
     commands: ["orbit backlog ready", "orbit backlog blockers", "orbit backlog unblockers"],
     skills: [],
-    example: "orbit backlog list --actionable; orbit backlog blockers --json; orbit backlog unblockers --json",
+    example: "orbit backlog list --actionable",
     note: "Hand back a ranked list: dispatch stays the operator's.",
   }),
   Object.freeze({
     name: "Status of my PRs and runs",
-    purpose: "show the operator's open pull requests with their ci-ok state, live runs and programs, and unlanded tasks",
+    purpose: "open PRs with ci-ok state, live runs and programs, unlanded tasks",
     phrasings: ["what's the status of my PRs", "is anything stuck", "what hasn't landed"],
     commands: ["orbit status"],
     skills: [],
-    example: "orbit status (or orbit status --json)",
+    example: "orbit status --json",
   }),
   Object.freeze({
     name: "Drain an initiative",
-    purpose: "work through an initiative's member tasks unattended, each dispatched headless as it becomes free",
+    purpose: "dispatch an initiative's tasks headless, each as it frees up",
     phrasings: ["drain this initiative", "work through this umbrella while I'm away", "what would the drain start next"],
     commands: ["orbit drain"],
     skills: [],
-    example: "orbit drain <EN-id> --check (what it would launch; writes nothing), then orbit drain <EN-id>",
-    note: "It launches agents under the project's drain grant: run it only when the operator asks for that drain.",
+    example: "orbit drain <EN-id> --check (writes nothing), then orbit drain <EN-id>",
+    note: "It launches agents under the drain grant: run it only when the operator asks.",
   }),
   Object.freeze({
     name: "Audit the pull request pipeline",
-    purpose: "report a repository's weekly time to merge, reopens, catch-up merges and failed runs by job, read-only",
+    purpose: "weekly time to merge, reopens, catch-up merges and failed runs by job, read-only",
     phrasings: ["how healthy is our PR pipeline", "what is our time to merge", "which CI job fails most"],
     commands: ["orbit pr audit"],
     skills: [],
-    example: "orbit pr audit --since <date> --json (--repo owner/name for another repository)",
+    example: "orbit pr audit --since <date> --json",
   }),
 ]);
 
 export const RULE = "For these requests run the command; do not survey Orbit's code to rediscover the procedure.";
 export const REFERENCE_DOC = "docs/AGENT-REFERENCE.md";
-/** The rendered list stays inside this many bytes: it is loaded into every session (BAAA-08A). */
+/**
+ * The rendered list stays inside this many bytes: it is loaded into every session (BAAA-08A). The Claude session's
+ * whole text, this list and the delegation guidance after it (plugin/lib/delegation-guidance.mjs), shares the budget.
+ */
 export const BYTE_BUDGET = 2000;
 
 export const SESSION_LEAD = "Orbit operations (this repository has adopted Orbit).";
@@ -70,7 +73,7 @@ export function renderOperations({ reference = null, lead = SESSION_LEAD } = {})
     const via = [...op.commands.map((c) => `\`${c}\``), ...op.skills.map((s) => `skill \`${s}\``)].join(", ");
     lines.push(`- ${op.name}: ${op.purpose}. Requests like "${op.phrasings[0]}". Run ${via}; e.g. ${op.example}.${op.note ? ` ${op.note}` : ""}`);
   }
-  lines.push("", `How Orbit works, the flows and building Orbit: ${reference ?? REFERENCE_DOC}.`);
+  lines.push("", `Orbit's flows and how to build it: ${reference ?? REFERENCE_DOC}.`);
   return lines.join("\n");
 }
 

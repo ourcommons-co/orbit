@@ -14,7 +14,7 @@ import * as tokens from '../ops/tokens.mjs';
 import * as brainstorm from '../ops/brainstorm.mjs';
 
 const root = join(import.meta.dirname, '..');
-const FIELDS = ['title', 'metering', 'resume', 'guards', 'sandbox', 'headroom', 'model_pattern', 'default_model', 'effort_values', 'time_limited', 'session_id', 'child_limits', 'batch'];
+const FIELDS = ['title', 'metering', 'resume', 'guards', 'sandbox', 'headroom', 'model_pattern', 'default_model', 'effort_values', 'time_limited', 'session_id', 'child_limits', 'batch', 'guidance', 'child_route', 'routed_child_route'];
 
 test('the registry has the four harnesses that exist, claude first, each with every capability field', () => {
   assert.deepEqual(HARNESS_IDS, ['claude', 'codex', 'mirror', 'antigravity']);
@@ -29,6 +29,7 @@ test('the claude row: dollar-metered, resumable, plugin hooks, Claude model ids,
     title: 'Claude', child_limits: 'claude-env', metering: 'dollars', resume: true, guards: 'plugin-hooks', sandbox: 'claudeSettings', headroom: 'claudePlan', batch: true,
     model_pattern: /^(claude-[A-Za-z0-9.\-[\]]+|(?:opus|sonnet|haiku|fable)(?:\[1m\])?)$/.source,
     default_model: 'claude-opus-5-5[1m]', effort_values: [], time_limited: false, session_id: null,
+    guidance: 'session-hook', child_route: 'native: the Agent tool', routed_child_route: 'native: the Agent tool',
   });
   for (const ok of ['claude-opus-5-5[1m]', 'claude-fable-5-1', 'opus', 'fable[1m]', 'haiku']) assert.ok(row.model_pattern.test(ok), ok);
   for (const bad of ['gpt-6.1-sol', 'unrecognised', 'opus[2m]', '']) assert.ok(!row.model_pattern.test(bad), bad);
@@ -40,6 +41,7 @@ test('the codex row: token-metered, no resume, git hooks only, gpt model ids, th
     title: 'Codex', child_limits: 'codex-disabled', metering: 'tokens', resume: false, guards: 'githooks-only', sandbox: 'codexArgs', headroom: 'codexLimits', batch: true,
     model_pattern: /^gpt-[A-Za-z0-9.-]+$/.source, default_model: 'gpt-6.1-sol',
     effort_values: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'], time_limited: true, session_id: /^[0-9a-f-]{36}$/i.source,
+    guidance: 'agents-block', child_route: 'native: Codex sub-agents, where your tools offer them', routed_child_route: 'none: stay inline',
   });
   for (const ok of ['gpt-6.1-sol', 'gpt-fixture']) assert.ok(row.model_pattern.test(ok), ok);
   for (const bad of ['claude-opus-5-5', 'opus', 'gpt-6.1[1m]']) assert.ok(!row.model_pattern.test(bad), bad);

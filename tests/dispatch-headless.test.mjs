@@ -534,6 +534,9 @@ test('R1: --provider auto reserves the worktree as a launch the routed session c
     } else {
       assert.match(brief, /Read AGENTS\.md first/);
       assert.doesNotMatch(brief, /EnterWorktree|CLAUDE\.md/, 'the fallback harness keeps its own form');
+      // A routed Codex worker reads no ~/.codex block: its brief gives the guidance and the route it has (T-MW30UA9DTRKH).
+      assert.match(brief, /Delegating: stay inline by default\..* (No child route exists here: stay inline|Child route here: `orbit router child`)\./);
+      assert.doesNotMatch(brief, /Child route here: Codex sub-agents/, 'a routed launch has the delegation namespace removed');
     }
     // Every form the shell rendered is kept with the run, so a recovery on another harness is briefed for it too.
     const forms = JSON.parse(readFileSync(join(run, 'briefs.json'), 'utf8'));
@@ -554,6 +557,7 @@ test('a pinned --provider codex keeps its lasting Codex reservation, which no Cl
   assert.match(lockReason(fx, wt), /^orbit:session=codex:\d+$/);
   assert.equal(claudeClaims(fx, wt), false);
   assert.equal(existsSync(join(run, 'briefs.json')), false);
+  assert.doesNotMatch(readFileSync(join(run, 'brief.md'), 'utf8'), /Delegating: stay inline/, 'an unrouted Codex reads the guidance in its ~/.codex block');
 });
 
 test('a brief named for a harness the launcher cannot start, or one that cannot be read, refuses the launch', (t) => {

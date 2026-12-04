@@ -60,13 +60,15 @@ For new initiative work use `orbit drain` ([DRAIN.md](DRAIN.md)); programs are r
 | Mint a task | `orbit mint`, `orbit backlog new`, skill `orbit-mint`. Mint when authorized, target code read, evidence cited, done settled, no open operator decision. Otherwise WORK → SEEDLING (headless: route). Execution found work: backlog new in assigned PR. |
 | Identify work | `orbit backlog ready`, `orbit backlog blockers`, `orbit backlog unblockers`. Hand back a ranked list: dispatch stays the operator's. |
 | Status of my PRs and runs | `orbit status` |
-| Drain an initiative | `orbit drain`. It launches agents under the project's drain grant: run it only when the operator asks for that drain. |
+| Drain an initiative | `orbit drain`. It launches agents under the drain grant: run it only when the operator asks. |
 | Audit the pull request pipeline | `orbit pr audit` |
 <!-- /operations -->
 
 The table is rendered from one source, `plugin/lib/operations.mjs`. The plugin's SessionStart hook
 `plugin/hooks/operations-list.mjs` gives the same list, with example requests and calls, to every Claude session in
-a repository with `.orbit/config.json`; the operator's own MINT interview stays `wt mint`.
+a repository with `.orbit/config.json`; the operator's own MINT interview stays `wt mint`. The same hook closes with
+the delegation guidance (`plugin/lib/delegation-guidance.mjs`), which Codex reads in its `~/.codex/AGENTS.md` block and
+Mirror in its dispatch brief ([PROVIDERS.md](PROVIDERS.md), "Side by side"); list and guidance share one byte budget.
 
 ## Building Orbit
 
