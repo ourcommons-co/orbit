@@ -2,7 +2,7 @@
 id: EN-MX8EHPJ8QG94
 title: "YOLO remediation and uplift: say what it grants, close the prompt gaps, and learn whether a worker can be held to its worktree"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -22,6 +22,7 @@ created: 2026-12-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-04-yolo-mode-and-migration-revisit.md", session: 3e4c0768-d48b-491b-8432-18fb9c182e3e }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: Every member named in depends_on is DONE, or WONTFIX with its reason in its own file. This initiative holds no work of its own; it closes once every member is closed.
     check:
@@ -45,6 +46,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: small
+actuals: { model: gpt-6.2-astra, harness: codex, session: 01a2413e-65b3-79a3-b081-0390d93369c4, usage: { input: 30157, cache_read: 150784, output: 872 }, context_pct: 16.8 }
 ---
 
 YOLO today carries three things under one name and one badge: rules of conduct that let agents land without asking,
