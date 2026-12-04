@@ -14,7 +14,7 @@ from the live indexes.
 | Claude Code | `2.1.306 (Claude Code)`, 2026-10-21 | https://code.claude.com/docs/llms.txt |
 | Codex | `codex-cli 0.163.0`, 2026-10-21 | https://learn.chatgpt.com/docs/llms.txt |
 | Mirror | `mirror 0.1.1`, 2026-10-30 | https://github.com/reflection-oss/mirror/blob/main/mirror-cli/README.md |
-| Antigravity | `agy 1.5.20` (observed in live runs), 2026-11-29 | https://antigravity.google/docs/cli/headless/ |
+| Antigravity | `agy 1.5.23` (observed in live runs), 2026-12-04 | https://antigravity.google/docs/cli/headless/ |
 
 A row checked against an older version says so; recheck it before relying on it after an upgrade. Every flag the
 launch table attributes to a file is checked by [tests/operator-docs.test.mjs](../tests/operator-docs.test.mjs):
@@ -49,18 +49,18 @@ retired program lanes ([PROGRAM.md](PROGRAM.md)), reviewers in
 | `ops/socrates.mjs:70` | Socrates critique | Codex | `exec` `--json` `--ephemeral` `--skip-git-repo-check` `-s` `read-only` `-C` `-m` `--output-schema` | codex-cli 0.169.0 |
 | `ops/agents.zsh:2068` | Dispatch from BACKLOG or `task` | Claude Code | `--bg` `-n` | Claude Code 2.1.306 |
 | `lib/mirror-adapter.mjs:405` | Dispatch from BACKLOG or `task mirror-tab`: Reflection by default (`REFLECTION_API_KEY`), the first turn, through `ops/mirror_dispatch.mjs run` | Mirror | `--no-update` `--api` `reflection` (dispatch default) or `openrouter` (explicit selection) `--model` `--approval-mode` `exec` `-` | mirror 0.1.1 |
-| `chain/antigravity-agent.mjs:2` | BATCH unit, one Google Gemini turn on the handover through the shared adapter | Antigravity | `agy -p` with the plan's elapsed-time cap as `--print-timeout` | agy 1.5.20 |
+| `chain/antigravity-agent.mjs:2` | BATCH unit, one Google Gemini turn on the handover through the shared adapter | Antigravity | `agy -p` with the plan's elapsed-time cap as `--print-timeout` | agy 1.5.23 |
 | `chain/mirror-agent.mjs:36` | BATCH unit: Reflection (`REFLECTION_API_KEY`) or OpenRouter as selected by the plan, one unattended turn on the handover through the adapter (docs/BATCH.md, "Mirror workers") | Mirror | `--no-update` `--api` `--model` `--approval-mode` `auto` `--reasoning-effort` `exec` `-` | mirror 0.1.1 |
 | `ops/dispatch_headless.mjs:637` | Headless dispatch (`orbit dispatch --headless --provider mirror`): Reflection by default (`REFLECTION_API_KEY`), one unattended turn on the brief through the adapter | Mirror | `--no-update` `--api` `reflection` `--model` `--approval-mode` `exec` `-` | mirror 0.1.1 |
 | `lib/mirror-adapter.mjs:723` | The dispatch's interactive view, and NOT LANDED or WORKTREES resume (`ops/mirror_dispatch.mjs run --resume`) | Mirror | `--no-update` `--api` `reflection` or `openrouter` (recorded host) `--model` `--conversation-id` | mirror 0.1.1 |
 | `ops/dispatch_headless.mjs:143` | Headless dispatch (`orbit dispatch --headless`) | Claude Code | `-p` `--output-format` `stream-json` `--verbose` `--session-id` | Claude Code 2.1.306 |
 | `ops/dispatch_headless.mjs:148` | Headless dispatch (`orbit dispatch --headless`) | Codex | `exec` `--json` `--output-last-message` | codex-cli 0.163.0 |
 | `ops/stranded_resume.mjs:218` | NOT LANDED resume | both | `--resume` `resume` | Claude Code 2.1.306, codex-cli 0.163.0 |
-| `ops/agents.zsh:2256` | NOT LANDED / WORKTREES interactive Gemini resume (`_gemini_resume`), under the dedicated worker home, omitting `--dangerously-skip-permissions` | Antigravity | `--resume` | agy 1.5.20 |
+| `ops/agents.zsh:2256` | NOT LANDED / WORKTREES interactive Gemini resume (`_gemini_resume`), under the dedicated worker home, omitting `--dangerously-skip-permissions` | Antigravity | `--resume` | agy 1.5.23 |
 | `plugin/lib/autonomy.mjs:15` | Yolo's flags for interactive launches | both | `--dangerously-skip-permissions` `--dangerously-bypass-approvals-and-sandbox` | Claude Code 2.1.306, codex-cli 0.163.0 |
 | `plugin/lib/autonomy.mjs:15` | Yolo's flag for the unattended first turn of a Beam (Mirror) dispatch; never passed to the interactive view, which would save it as the operator's default | Mirror | `--approval-mode` `auto` | mirror 0.1.1 |
-| `lib/antigravity-adapter.mjs:230` | Headless dispatch (`orbit dispatch --headless --provider antigravity --profile <id>`): one unattended turn of a pinned Gemini 4 profile on `GEMINI_API_KEY` (`google`) or subscription login (`google-sub`), under the dedicated worker home, through `monitorAntigravity` in ops/dispatch_headless.mjs | Antigravity | `-p` `--output-format` `stream-json` `--model` `--effort` `--dangerously-skip-permissions` `--print-timeout` (only when given) | agy 1.5.20 |
-| `plugin/lib/autonomy.mjs:16` | Yolo's flag for an Antigravity dispatch: the pinned dispatch refuses before the worktree where yolo is off | Antigravity | `--dangerously-skip-permissions` | agy 1.5.20 |
+| `lib/antigravity-adapter.mjs:233` | Headless dispatch (`orbit dispatch --headless --provider antigravity --profile <id>`): one unattended turn of a pinned Gemini 4 profile on `GEMINI_API_KEY` (`google`) or subscription login (`google-sub`), under the dedicated worker home, through `monitorAntigravity` in ops/dispatch_headless.mjs | Antigravity | `-p` `--output-format` `stream-json` `--model` `--effort` `--dangerously-skip-permissions` `--print-timeout` (only when given) | agy 1.5.23 |
+| `plugin/lib/autonomy.mjs:16` | Yolo's flag for an Antigravity dispatch: the pinned dispatch refuses before the worktree where yolo is off | Antigravity | `--dangerously-skip-permissions` | agy 1.5.23 |
 | `ops/agents.zsh:2593` | The `claude`, `codex` and `agy` shell wrappers: an operator's own permission flag suppresses yolo's | both | `--dangerously-skip-permissions` `--permission-mode` `--sandbox` `--ask-for-approval` `--full-auto` `--dangerously-bypass-approvals-and-sandbox` | Claude Code 2.1.306, codex-cli 0.163.0 |
 
 A Codex dispatch passes no flags of its own: `task codex` pretypes `codex <brief>` at the current prompt
@@ -456,6 +456,37 @@ scratch worker home, on `gemini-4-hydrogen-low` and `gemini-4-neon-xhigh`. `AGY_
   documented: TOKENS reads it for its Antigravity row (OPS-MENU.md, "TOKENS") and takes any line it does not
   recognise as an unreadable report, never as zero, so a release that changes the format reads as unavailable.
 
+**Requalified on `agy 1.5.23`** (2026-12-04, CH-MX8HHOUV3L73), the checked release, after `orbit update` moved the
+operator's agy from 1.5.20. Each run went through `launchPlan` and `readOutcome` under the Google subscription worker
+home, on `gemini-4-hydrogen-low` unless named, in a scratch git repository
+(tests/fixtures/antigravity/agy-1-5-23-*.ndjson). Every fact above held:
+
+- `agy --version` printed `1.5.23` in 0.1 s and wrote nothing under a scratch HOME. `--help` still lists every flag
+  Orbit passes (`-p`, `--output-format`, `--model`, `--effort`, `--dangerously-skip-permissions`, `--print-timeout`,
+  `--resume`). 1.5.22 added an `agy usage` subcommand and 1.5.23 a session-only `--settings` flag; Orbit uses neither.
+  The log says "Auto-update disabled via environment variable AGY_CLI_DISABLE_AUTO_UPDATE".
+- The unattended turn reported `always-proceed`, wrote a file, ran a command and answered `SUCCESS`, with the same
+  stream events and usage counters (`total_tokens` = input + output, thinking inside output, cache reads apart).
+  `gemini-4-neon-xhigh --effort xhigh` answered as well, and agy itself refused `--effort high` beside a `-low` slug.
+- A scratch HOME with no settings and no key asked for its own login and failed after 60 s with no tokens, while
+  this machine held a signed-in subscription. With `modelProvider: gemini` and no key agy refused to start (exit 1),
+  and a key the API rejects failed with HTTP 400, `status: ERROR`, exit 3. The $0-prepay 402 was not repeated, since a
+  funded balance cannot reproduce it.
+- With the plugin loaded, a `.codex/hooks.json` `PreToolUse` exit-2 hook and a forbidden `prefix_rule` each stopped
+  their command before it ran. Neither marker was written, and `readOutcome()` reports `hook_denied`.
+- `agy -p /usage` printed the same four tab-separated lines, and `parseAgyUsage` read them.
+- **Soft denial and auto mode.** A Google subscription account starts agy in its `auto` mode, and had done so on
+  every release from 1.5.18 (the worker home's logs: "SetCycleMode called: auto"). There, a run without
+  `--dangerously-skip-permissions` still reports `request-review` in `init`, but agy's own reviewer approves routine
+  actions instead of denying them. A command, a file write in the workspace and a file write outside it all ran, and
+  stderr carried no notice. With `--mode accept-edits` the documented soft denial returned: the command was refused,
+  `denied_actions` named it, the run ended `SUCCESS` with exit 0 and an empty response, and stderr said "a tool
+  required the "command" permission that headless mode cannot prompt for, so it was auto-denied". An API-key account
+  reports that `--mode auto` is not available, so the denial captured on 1.5.18 is its default. Orbit's unattended
+  launches are unaffected: they pass `--dangerously-skip-permissions`, and `readOutcome()` refuses a turn whose `init`
+  says `request-review` whatever its outcome (the `agy-1-5-23-auto-mode` capture). Without that flag, a
+  subscription run on 1.5.23 is not stopped by agy's permission prompts. Orbit's PreToolUse guards are what stop it.
+
 Not checked: whether Google's bill matches Orbit's price estimate (chain/prices.json). The fixture streams in
 tests/fixtures/antigravity/ are the captured runs, trimmed of scratch paths. Activation still requires the operator's
 own `antigravity-profile` record on each machine ([ROUTER-ADOPTING.md](ROUTER-ADOPTING.md#adopting-gemini-in-a-project)).
@@ -473,7 +504,8 @@ own `agy` runs hold the release too:
 export AGY_CLI_DISABLE_AUTO_UPDATE=true    # in ~/.zshrc (or the profile of whichever shell runs agy)
 ```
 
-To move to a newer release on purpose, run `agy update` and requalify the adapter on it, as T-MWXIG6T3TR3C did for 1.5.18.
+To move to a newer release on purpose, run `agy update` and requalify the adapter on it, as T-MWXIG6T3TR3C did for
+1.5.18 and CH-MX8HHOUV3L73 for 1.5.23.
 
 **Launch.** `agy -p <brief> --output-format stream-json --model <slug> --effort <effort> --dangerously-skip-permissions`
 in the worktree, with HOME set to the dedicated google worker home, `GEMINI_API_KEY` as Orbit resolved it,
@@ -492,7 +524,7 @@ so the worker home is the process's HOME:
 dedicated worker home, copies no credential and links no keychain into it, and refuses an existing different
 settings file and the operator's own HOME by any path. Google sign-in tokens live in the OS keychain (the macOS item
 `Antigravity CLI`), which a process under another HOME does not find (observed above). The
-preflight refuses, naming the fix: `agy` missing, not `1.5.20`, or its `--version` unanswered within 15 s; `GEMINI_API_KEY` unset (in API-key mode); `GOOGLE_GEMINI_BASE_URL`
+preflight refuses, naming the fix: `agy` missing, not `1.5.23`, or its `--version` unanswered within 15 s; `GEMINI_API_KEY` unset (in API-key mode); `GOOGLE_GEMINI_BASE_URL`
 set (it would redirect the endpoint from https://generativelanguage.googleapis.com); `AGY_ADC_AUTH` set (it would
 sign in with application-default credentials); worker settings without `"modelProvider": "gemini"` (in API-key mode); and a worker
 home that is the operator's HOME or shares its `~/.gemini`.
@@ -558,7 +590,10 @@ backed by `lib/router/codex-controls.mjs`):
   ([rule fixture](../tests/fixtures/antigravity/codex-controls-rule.jsonl),
   [hook fixture](../tests/fixtures/antigravity/codex-controls-hook.jsonl)), and `readOutcome()` marks those turns
   `failed` (`hook_denied`). Repeated live on `agy 1.5.20` on 2026-11-29 (subscription worker home, `gemini-4-hydrogen-low`,
-  `always-proceed`, `PreToolUse` hook blocked `prefix_rule` command before execution and marked `hook_denied`). Covered
+  `always-proceed`, `PreToolUse` hook blocked `prefix_rule` command before execution and marked `hook_denied`), and on
+  `agy 1.5.23` on 2026-12-04 under the same home: an exit-2 hook and a forbidden `prefix_rule` each blocked before
+  execution ([hook](../tests/fixtures/antigravity/agy-1-5-23-codex-hook.ndjson),
+  [rule](../tests/fixtures/antigravity/agy-1-5-23-codex-rule.ndjson)). Covered
   by `tests/router-project-guards.test.mjs`, `tests/antigravity-adapter.test.mjs` and `tests/dispatch-headless.test.mjs`.
 
 ### Antigravity workspace mode

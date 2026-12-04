@@ -797,7 +797,7 @@ engine: { provider: antigravity, model: gemini-4-carbon-medium, model_provider: 
 
 Prepare the dedicated worker HOME with `orbit router provider-home --provider google` (or `--provider google-sub` for subscription mode). The launcher checks the
 activated Google home when present, otherwise the standard home created by that command. It checks the Gemini
-settings, project API key (for `google`), repository push credential and installed `agy 1.5.20` before holding a worker.
+settings, project API key (for `google`), repository push credential and installed `agy 1.5.23` before holding a worker.
 The same adapter prepares the command for the detached monitor. [Credential setup](PROVIDERS.md#antigravity-adapter)
 
 Each unit runs one unattended `agy -p` turn on its handover. The monitor publishes the native conversation UUID to

@@ -271,7 +271,7 @@ test('provenance-matched upgrade: brew-cask never triggers npm, blocked versions
 
   const agyVerFile = join(tmpdir(), `agy-ver-${process.pid}-${Date.now()}`);
   t.after(() => rmSync(agyVerFile, { force: true }));
-  writeFileSync(agyVerFile, '1.5.20\n');
+  writeFileSync(agyVerFile, '1.5.23\n');
 
   const sb = makeSandbox(t, {
     manifest,
@@ -297,7 +297,7 @@ test('provenance-matched upgrade: brew-cask never triggers npm, blocked versions
       agy: `#!${process.execPath}
 const fs = require('fs');
 const a = process.argv[2];
-if (a === 'update') { fs.writeFileSync(${JSON.stringify(agyVerFile)}, '1.5.21\\n'); process.exit(0); }
+if (a === 'update') { fs.writeFileSync(${JSON.stringify(agyVerFile)}, '1.5.24\\n'); process.exit(0); }
 if (a === '--version') { console.log('agy ' + fs.readFileSync(${JSON.stringify(agyVerFile)}, 'utf8').trim()); process.exit(0); }
 console.log('agy --output-format stream-json');
 `,
