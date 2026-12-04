@@ -74,5 +74,5 @@ test("Mint routes researched, authorized drafts separately from interviews and e
   assert.match(operatorHelp('mint'), /orbit mint --from <draft>/);
   assert.match(bin, /mint\) exec node "\$ORBIT_HOME\/ops\/mint_land\.mjs"/);
   const cli = readFileSync(join(ROOT, 'ops/mint_land.mjs'), 'utf8');
-  assert.match(cli, /from: \{ type: 'string' \}/);
+  assert.match(cli, /from: \{ type: 'string', multiple: true \}/);
 });

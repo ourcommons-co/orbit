@@ -118,12 +118,12 @@ test('mint guidance preserves draft ownership, retry and publication contracts',
   assert.doesNotMatch(read('bin/orbit'), /\n  morse\)/);
   assert.match(read('AGENTS.md'), /An operator-requested mint through `orbit mint --from <draft>` includes its push and pull request; merge still waits for yolo or the operator\./);
   // Pair the operational claims with the actual command: allocation, retries, publication and yolo gate.
-  assert.match(cli, /draft = realpathSync\(resolve\(cwd, from\)\)/);
-  assert.match(cli, /mintPaths\(p.main, draft\)/);
-  assert.match(cli, /stampDraft\(text, record.stamps\)/);
+  assert.match(cli, /drafts = sources\.map\(s => realpathSync\(resolve\(cwd, s\)\)\)/);
+  assert.match(cli, /mintPaths\(p\.main, drafts, target\.stateDir\)/);
+  assert.match(cli, /stampDraft\(texts\[i\], task\.stamps, ids\)/);
   assert.match(cli, /'push', '--set-upstream', 'origin', record.branch/);
   assert.match(cli, /publishPullRequest\(/);
-  assert.match(cli, /yolo: autonomy\(p.main\).yolo/);
+  assert.match(cli, /yolo: autonomy\(p\.main, \{ env \}\)\.yolo/);
   assert.match(landing, /if \(!yolo\)/);
   assert.match(read('ops/backlog_mint_brief.mjs'), /orbit-mint/);
 });

@@ -821,6 +821,9 @@ mint worktree; never `cd` or run `git -C` against that worktree, which `ops/agen
 a hold. `orbit mint --from <draft> --check` previews the checks. To repair a failed check or CI failure,
 correct the draft and rerun with the same draft path to resume the command's own attempt, within the
 session's CI repair and recovery limits. This command currently needs the repository's built-in backlog.
+Several drafts land as one pull request with a repeated `--from`; `--repo <main checkout>` lands in
+another adopted project under its own config, hooks and yolo; `--pr <n>` repairs a mint pull request
+another session started (docs/CONFIG.md, the built-in backlog).
 Found work still uses `orbit backlog new` in the execution task's own pull request; BATCH
 `authorisation.mint` is unchanged; the retired `orbit morse propose-mint` path is not restored (see [Morse](MORSE.md)).
 

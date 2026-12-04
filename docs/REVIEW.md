@@ -1101,5 +1101,5 @@ During an opted-in activation, `lib/router/check-upgrades.mjs` checks the instal
 
 - `lib/launch-caps.mjs`: validates chain.launch and translates native child limits at launch; routed contracts and explicit opt-out remain separate. Execution coverage: `tests/launch-child-caps.test.mjs`.
 
-- `ops/mint_land.mjs`: finished-draft publication confines writes and commits to one new task; crash recovery, hooks, local preflight and bare-origin publishing covered by `tests/mint-land.test.mjs`.
+- `ops/mint_land.mjs`: finished-draft publication confines writes and commits to the run's new task files; crash recovery, hooks, local preflight, bare-origin publishing, `--repo` landing in another project under its own hooks and yolo, `--pr` repair and several drafts with `MINT-ID-<n>` placeholders covered by `tests/mint-land.test.mjs`.
 - `lib/backlog-land.mjs`: shared PR lookup, allowed merge method, required-check queue, all-check watch and lander pin policy covered by `tests/mint-land.test.mjs` and `tests/seedling-land.test.mjs`.

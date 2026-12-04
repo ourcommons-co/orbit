@@ -105,7 +105,7 @@ test('skill commands run in an adopted scratch project and its criteria cover ev
   assert.deepEqual([...commands].sort(), ['orbit backlog lint', 'orbit backlog lint --run-checks <id>', 'orbit backlog list', 'orbit backlog new "<title>"',
     'orbit backlog ready <id>', 'orbit config get backlog.cli', 'orbit config get backlog.dir', 'orbit mint --from <draft>',
     'orbit mint --from <draft> --check', 'orbit yolo rules'].sort());
-  assert.match(orbit('help', 'mint'), /orbit mint --from <draft> \[--check\]/);
+  assert.match(orbit('help', 'mint'), /orbit mint --from <draft> \[--from <draft> \.\.\.\] \[--repo <main checkout>\] \[--pr <n>\] \[--check\]/);
   // tests/mint-land.test.mjs exercises draft publication, preview and resume in a built-in backlog.
   assert.equal(orbit('config', 'get', 'backlog.dir'), 'backlog');
   const cli = orbit('config', 'get', 'backlog.cli');

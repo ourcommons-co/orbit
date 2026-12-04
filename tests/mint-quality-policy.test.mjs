@@ -235,7 +235,7 @@ test('report claims are paired with the surviving source and clearly proposed co
   const claims = [
     ['ops/readiness.mjs', 'reasons.length === 0', 'does not certify semantic validity'],
     ['plugin/lib/autonomy.mjs', 'With mint: none', 'BATCH still says not to mint'],
-    ['ops/mint_land.mjs', "['ready', record.id]", 'runs lint and ready before publication'],
+    ['ops/mint_land.mjs', "ids.map(id => ['ready', id])", 'runs lint and ready before publication'],
     ['ops/drain.mjs', 'origin.drain === drainId', 'fold in under the existing grant'],
     ['ops/backlog_cli.mjs', "if (!at) return { by: 'operator' }", 'falls back to operator'],
     ['docs/MORSE.md', '# Morse (retired)', 'Morse is retired'],

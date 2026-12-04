@@ -2,7 +2,7 @@
 id: EN-MWYBQFJRRI8X
 title: "Extend orbit mint --from to another repository, a branch it did not start and several drafts"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,24 +13,28 @@ created: 2026-11-27
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`orbit mint --from <draft> --repo <main checkout>` lands in another adopted project from a session elsewhere, reading the target's config, backlog, hooks and yolo state and none of the session's own project's. It pushes and opens the pull request in the target on the session's grant, with no prompt, whatever the target's yolo state. Target in yolo: it then lands as NF-MWYB9589QOU9 does. Target not in yolo: it stops at the open pull request, applies no label, never merges, and its last line says no merge was requested. The yolo state of the session's own project changes neither case. It refuses a target that is the installed copy of Orbit, a path that is not a main checkout of an adopted project, and a target not on the built-in backlog."
     check:
       command: "test -f tests/mint-land.test.mjs && grep -q -e '--repo' tests/mint-land.test.mjs && grep -q 'no merge was requested' tests/mint-land.test.mjs && node --test tests/mint-land.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "`--pr <n>` repairs a branch this session's attempt record does not know: the branch is the pull request's head, the id is the task file's, the file is replaced from the draft, the checks run again and a second commit is pushed without force. It refuses a pull request that is merged or closed, whose head is not a `chore/mint-*` branch, or whose diff holds anything but task files under the backlog folder."
     check:
       command: "test -f tests/mint-land.test.mjs && grep -q -e '--pr' tests/mint-land.test.mjs && node --test tests/mint-land.test.mjs"
       expected_exit: 0
   - id: AC3
+    done: true
     covers: behaviour-test
     text: "A repeated `--from` lands several drafts as one pull request, each with its own id, and a draft may name an earlier draft of the same run in its `depends_on` through a documented placeholder that the command replaces with the allocated id. One failing draft lands none of them."
     check:
       command: "test -f tests/mint-land.test.mjs && grep -q 'depends_on' tests/mint-land.test.mjs && node --test tests/mint-land.test.mjs"
       expected_exit: 0
   - id: AC4
+    done: true
     covers: docs-updated
     text: "docs/CONFIG.md and `orbit mint --help` (lib/operator-help.mjs) describe `--repo` with its push and landing rule, `--pr` and the repeated `--from`; changelog.d/en-mwybqfjrri8x.md says what the next `orbit update` adds."
     check:
@@ -63,6 +67,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 5.992635, session: c8741941-e84d-44a0-be2e-d1d1d45522e5, usage: { input: 186, cache_creation: 200963, cache_read: 13873834, output: 80471 }, context_pct: 21.5 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
@@ -128,3 +133,10 @@ widened it on 2026-11-27 after reading the research note.
 ## Clean-slate verification (2026-11-30)
 
 Remains TODO. ops/mint_land.mjs still parses only from/check/json, with a single string from; it has no --repo or --pr option and no repeated-draft allocation or placeholder resolution. lib/operator-help.mjs still documents the single-draft form. Existing mint-land tests and broad greps are not evidence for the missing interfaces; AC1–AC4 are not all met. Keep the criteria and implementation scope unchanged.
+
+## Agent decisions (2026-12-04)
+
+Agent decision (2026-12-04, yolo): the placeholder for another draft of the same run is `MINT-ID-<n>` (`mint-id-<n>` in filenames), n counted from 1 in `--from` order, usable in depends_on and text; any draft of the run may be named, and cycles (a draft naming itself included) are refused before cutting. Why: it extends the existing `MINT-ID` own-id placeholder with no new syntax to learn. Alternatives: a draft-file-name placeholder such as `MINT-ID(second.md)` (rejected: breaks when drafts are renamed or live in different folders); allow naming only earlier drafts (rejected: the edge case asks for cycle refusal, which implies forward names, and refusing them adds no safety).
+Agent decision (2026-12-04, yolo): with `--repo` naming another repository, attempt records live in the target's `.orbit` state folder and the target's checks, hooks and yolo lookup run with the session's `ORBIT_*` variables removed (ORBIT_HOME kept), so a task minted across repositories records operator provenance rather than the session's drain or chain unit. Why: the criterion says none of the session's own project is read, and a drain id of one project would put the task in a drain scope of another. Alternatives: keep ORBIT_STATE_DIR for the record (rejected: it is the session's project's state folder); carry the drain origin across (rejected: the drain's scope is its own project's initiative).
+Agent decision (2026-12-04, yolo): `--pr` with several task files maps drafts to files by each draft's `id` field; with one file and one draft no id is needed. Why: the stamped id is otherwise ignored in a draft, so it is free to name the task replaced, and order in a diff is not meaningful. Alternatives: map by `--from` order against sorted file names (rejected: silent mismatch replaces the wrong task); refuse `--pr` for several files (rejected: leaves a multi-draft run's PR unrepairable by another session).
+Agent decision (2026-12-04, yolo): the attempt record gains a `tasks` list, keeping `id`, `file` and `stamps` as the first task's, and older single-draft records are read as a run of one. Why: `orbit pm mint` reads `id` from the `--json` record, and an attempt in flight across an update must still resume. Alternatives: replace the fields with `tasks` only (rejected: breaks ops/pm_mint.mjs); a separate record format for several drafts (rejected: two resume paths to keep in step).
