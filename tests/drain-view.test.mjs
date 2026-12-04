@@ -485,3 +485,26 @@ test('R5: an ended drain whose initiative is DONE or WONTFIX reads complete, wha
   assert.equal(unread.word, 'ended');
   assert.equal(unread.backlogError, 'backlog unreadable');
 });
+
+
+test('archived initiative closes ended drain', async () => {
+  const d = record({
+    meta: { initiative: 'EN-X', ended: 'x' },
+    report: { complete: false, counts: { landed: 0, failed: 0, blocked: 0, pending: 1 },
+      landed: [], failed: [], blocked: [], pending: [{ id: 'T-MISSING' }] },
+  });
+  const initiative = { id: 'EN-X', status: 'TODO', archived: true };
+  const state = drainState(d, { byId: new Map([['EN-X', initiative]]) });
+  assert.equal(state.word, 'complete');
+  assert.equal(state.why, 'initiative closed');
+  const judged = await judgeAll([d], () => [initiative]);
+  assert.equal(drainRow(judged), 'idle\tDRAIN: an initiative, unattended · last en-x complete');
+
+  const open = await judgeAll([d], () => [{ ...initiative, archived: false }]);
+  assert.equal(open[0].state.word, 'ended');
+  assert.equal(drainState(d).word, 'ended');
+  assert.equal(drainState(d, { byId: new Map() }).word, 'ended');
+  const unread = await judgeAll([d], () => { throw new Error('backlog unreadable'); });
+  assert.equal(unread[0].state.word, 'ended');
+  assert.equal(unread[0].state.backlogError, 'backlog unreadable');
+});
