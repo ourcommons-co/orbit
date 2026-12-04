@@ -1832,6 +1832,7 @@ test('a subscriber that fails to start is named in the BACKLOG header and dispat
     const fx = zshFixture(t), cache = join(fx.base, 'cache');
     mkdirSync(cache);
     const r = fx.run(`
+      ORBIT_BACKLOG_BUILTIN=1
       node() {
         if [[ $1 == */backlog_view.mjs && $2 == subscribe ]]; then
           ${cause ? `print -u2 -r -- ${JSON.stringify(cause)};` : ''} return 1
@@ -1868,6 +1869,7 @@ test('a subscriber that fails to start is named in the BACKLOG header and dispat
     // Reusing a cache must clear an earlier failure before drawing or starting the subscriber.
     writeFileSync(join(cache, 'subscriber.error'), 'old startup failure');
     const r = fx.run(`
+      ORBIT_BACKLOG_BUILTIN=1
       node() {
         if [[ $1 == */backlog_view.mjs && $2 == subscribe ]]; then
           command node -e 'const fs = require("fs"); const p = process.argv[1]; const l = JSON.parse(fs.readFileSync(p)); l.rows[0].title = "updated by subscriber"; fs.writeFileSync(p, JSON.stringify(l));' ${JSON.stringify(join(fx.base, 'ledger.json'))}
@@ -2723,4 +2725,43 @@ binary: !!binary YWJj
   assert.equal(first.fm.set.has('three'), false);
   assert.equal(first.fm.map.get('one'), 1);
   assert.equal(first.fm.binary[0], 97);
+});
+
+for (const [name, builtin, enabled, failure, starts] of [
+  ['custom backlog adapter', 0, true, false, false],
+  ['disabled liveIndex', 1, false, false, false],
+  ['enabled built-in backlog', 1, true, false, true],
+  ['default built-in backlog', 1, undefined, false, true],
+  ['failed enabled subscriber', 1, true, true, true],
+]) test(`BF-MX8JTYFOVSQV: ${name} subscription`, t => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-backlog-subscribe-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const cache = join(base, 'cache'); mkdirSync(cache);
+  assert.equal(spawnExited('git', ['init', '-q', base], { env: withoutOrbitEnv() }).status, 0); hermeticGit(base);
+  mkdirSync(join(base, 'ops'));
+  writeFileSync(join(base, 'ops/backlog_cli.mjs'), '');
+  adoptFixture(base, { extra: { backlog: { dir: 'backlog', cli: 'ops/backlog_cli.mjs', liveIndex: { enabled } } } });
+  const script = `
+    ORBIT_HOME=${JSON.stringify(ROOT)}
+    OPS_DIR=${JSON.stringify(OPS)}
+    ORBIT_BACKLOG_BUILTIN=${builtin}
+    node() {
+      if [[ $1 == "$OPS_DIR/backlog_view.mjs" ]]; then
+        if [[ $2 == subscribe ]]; then
+          print started > ${JSON.stringify(join(cache, 'started'))}
+          ${failure ? 'print -u2 "subscription failed"; return 1' : 'return 0'}
+        fi
+        return 0
+      fi
+      command node "$@"
+    }
+    ${read(join(OPS, 'backlog.zsh')).match(/^_backlog_subscribe\(\) \{[\s\S]*?^\}/m)[0]}
+    _backlog_subscribe ${JSON.stringify(cache)} ${JSON.stringify(base)}
+  `;
+  const r = spawnExited('zsh', ['-f', '-c', script], { env: withoutOrbitEnv(), encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(join(cache, 'started')), starts, 'only supported subscriptions start');
+  if (!starts) assert.equal(existsSync(join(cache, 'subscriber.stderr')), false, 'skipped subscriptions open no output files');
+  assert.equal(existsSync(join(cache, 'subscriber.error')), failure, 'only an actual subscriber failure publishes an error');
+  if (failure) assert.match(read(join(cache, 'subscriber.error')), /subscription failed/);
 });
