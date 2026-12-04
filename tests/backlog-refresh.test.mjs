@@ -3,7 +3,7 @@
 // repository with a scratch origin, a pre-answered pick and a stand-in gh.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -524,4 +524,114 @@ test('an fzf failure at the pick is reported, not read as nothing picked', (t) =
       }
     }
   }
+});
+
+// BF-MWYVSJLQ6701: backlog.dir is a committed relative symlink to a tracked folder inside the checkout. Git names
+// changes under the target, so REFRESH's clean check, its staging and its rollback must use the target's path.
+/** Move the fixture's backlog into tasks/ and commit backlog as a relative symlink to it (or to link, if given). */
+function symlinkBacklog(p, link = 'tasks') {
+  p.git('-C', p.main, 'mv', 'backlog', 'tasks');
+  symlinkSync(link, join(p.main, 'backlog'));
+  p.git('-C', p.main, 'add', 'backlog');
+  p.git('-C', p.main, 'commit', '-q', '-m', 'the backlog is an alias');
+  p.git('-C', p.main, 'push', '-q', 'origin', p.config.branches.base);
+}
+/** A hook every checkout of the fixture runs (worktrees share the main repository's hooks). */
+function hook(p, name, body) {
+  const dir = join(p.main, '.git', 'hooks');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`);
+  chmodSync(join(dir, name), 0o755);
+}
+const dayWorktree = (p) => join(p.wt, p.git('-C', p.main, 'branch', '--list', '--format=%(refname:short)', 'chore/refresh-*').replace(/\//g, '-'));
+const originRefs = (p) => p.git('--git-dir', p.origin, 'for-each-ref', '--format=%(refname) %(objectname)');
+
+test('refresh through a backlog symlink', async (t) => {
+  await t.test('a yes stages and publishes only the canonical target task paths', (t) => {
+    const p = project(t);
+    symlinkBacklog(p);
+    const r = p.run('--pick', 'T-CLOSEME00001,T-UNBLOCKME001', '--yes');
+    assert.equal(r.status, 0, r.stderr);
+    const wt = dayWorktree(p);
+    assert.deepEqual(p.git('-C', wt, 'show', '--no-renames', '--name-status', '--format=', 'HEAD').split('\n').sort(), [
+      'M\ttasks/t-closeme00001.md',
+      'M\ttasks/t-unblockme001.md',
+    ], 'only the target task files, edited in place');
+    assert.equal(readlinkSync(join(wt, 'backlog')), 'tasks', 'the alias stays a symlink');
+    assert.match(readFileSync(join(wt, 'tasks', 't-closeme00001.md'), 'utf8'), /^status: DONE$/m);
+    assert.match(readFileSync(join(wt, 'tasks', 't-unblockme001.md'), 'utf8'), /^status: TODO$/m);
+    assert.equal(p.git('-C', wt, 'status', '--porcelain'), '');
+    const branch = p.git('-C', wt, 'branch', '--show-current');
+    assert.equal(p.git('--git-dir', p.origin, 'rev-parse', branch), p.git('-C', wt, 'rev-parse', 'HEAD'), 'pushed');
+    const calls = readFileSync(p.calls, 'utf8').split('\n--end--\n').filter(Boolean);
+    assert.equal(calls.length, 3, calls.join('\n'));
+    assert.match(calls[0], /^pr create .*--title Refresh the backlog: close T-CLOSEME00001; unblock T-UNBLOCKME001 /);
+    assert.equal(calls[2], 'pr merge https://example.invalid/pr/7 --merge');
+  });
+
+  await t.test('a failure before publication restores the target task bytes and index, and a retry then lands', (t) => {
+    const p = project(t);
+    symlinkBacklog(p);
+    const remote = originRefs(p);
+    const was = Object.fromEntries(['t-closeme00001.md', 't-unblockme001.md'].map((f) => [f, readFileSync(join(p.main, 'tasks', f), 'utf8')]));
+    // Refuse the commit after the task files are staged, and leave a change of its own outside the backlog.
+    hook(p, 'pre-commit', "echo 'not a task' > stray.txt\necho 'fixture: the pre-commit hook refuses' >&2\nexit 1");
+    const r = p.run('--pick', 'T-CLOSEME00001,T-UNBLOCKME001', '--yes');
+    assert.equal(r.status, 1, r.stderr);
+    const wt = dayWorktree(p);
+    assert.match(r.stderr, /stopped at git commit; rolled back T-CLOSEME00001, T-UNBLOCKME001 .*restored tasks\/t-closeme00001\.md, tasks\/t-unblockme001\.md/, r.stderr);
+    assert.match(r.stderr, /still uncommitted there, outside this rollback: stray\.txt/, 'an unrelated change is named and left');
+    for (const [f, text] of Object.entries(was)) assert.equal(readFileSync(join(wt, 'tasks', f), 'utf8'), text, `${f} is back as it was`);
+    assert.equal(p.git('-C', wt, 'diff', '--cached', '--name-only'), '', 'nothing stays staged');
+    assert.equal(p.git('-C', wt, 'status', '--porcelain'), '?? stray.txt', 'only the unrelated file is left');
+    assert.equal(p.git('-C', wt, 'rev-parse', 'HEAD'), p.git('-C', p.main, 'rev-parse', `origin/${p.config.branches.base}`), 'nothing committed');
+    assert.equal(existsSync(p.calls), false, 'no publication');
+    assert.equal(originRefs(p), remote, 'the remote is unchanged');
+
+    // The retry reuses the day worktree once the operator has cleared what was not REFRESH's.
+    rmSync(join(p.main, '.git', 'hooks', 'pre-commit'));
+    rmSync(join(wt, 'stray.txt'));
+    const again = p.run('--pick', 'T-CLOSEME00001,T-UNBLOCKME001', '--no');
+    assert.equal(again.status, 0, again.stderr);
+    assert.deepEqual(p.git('-C', wt, 'show', '--no-renames', '--name-status', '--format=', 'HEAD').split('\n').sort(), [
+      'M\ttasks/t-closeme00001.md',
+      'M\ttasks/t-unblockme001.md',
+    ]);
+    assert.equal(p.git('-C', wt, 'status', '--porcelain'), '');
+  });
+
+  await t.test('a target task already changed in the day worktree is refused before anything is applied', (t) => {
+    const p = project(t);
+    symlinkBacklog(p);
+    const remote = originRefs(p);
+    // The change lands as the day worktree is checked out, after the freshen's own clean check.
+    hook(p, 'post-checkout', "printf 'someone else\\n' >> tasks/t-plaintodo001.md");
+    const r = p.run('--pick', 'T-CLOSEME00001', '--yes');
+    assert.equal(r.status, 1, r.stderr);
+    const wt = dayWorktree(p);
+    assert.match(r.stderr, /has uncommitted changes under backlog \(tasks\/t-plaintodo001\.md\): nothing applied/, r.stderr);
+    assert.match(readFileSync(join(wt, 'tasks', 't-plaintodo001.md'), 'utf8'), /someone else\n$/, 'the change is kept');
+    assert.match(readFileSync(join(wt, 'tasks', 't-closeme00001.md'), 'utf8'), /^status: "IN_REVIEW"$/m, 'nothing applied');
+    assert.equal(p.git('-C', wt, 'status', '--porcelain'), 'M tasks/t-plaintodo001.md');
+    assert.equal(existsSync(p.calls), false, 'no publication');
+    assert.equal(originRefs(p), remote, 'the remote is unchanged');
+  });
+
+  await t.test('a link that escapes the checkout is refused without publication', (t) => {
+    const p = project(t);
+    const outside = join(p.base, 'outside');
+    p.git('-C', p.main, 'mv', 'backlog', 'tasks');
+    cpSync(join(p.main, 'tasks'), outside, { recursive: true });
+    symlinkSync('../outside', join(p.main, 'backlog'));
+    p.git('-C', p.main, 'add', 'backlog');
+    p.git('-C', p.main, 'commit', '-q', '-m', 'the backlog escapes');
+    p.git('-C', p.main, 'push', '-q', 'origin', p.config.branches.base);
+    const remote = originRefs(p);
+    const r = p.run('--pick', 'T-CLOSEME00001', '--yes');
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /escapes/, r.stderr);
+    assert.match(readFileSync(join(outside, 't-closeme00001.md'), 'utf8'), /^status: "IN_REVIEW"$/m, 'nothing written outside');
+    assert.equal(existsSync(p.calls), false, 'no publication');
+    assert.equal(originRefs(p), remote, 'the remote is unchanged');
+  });
 });

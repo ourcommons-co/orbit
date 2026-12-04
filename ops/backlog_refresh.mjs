@@ -37,7 +37,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadProject } from '../plugin/lib/config.mjs';
@@ -49,6 +49,8 @@ import { missingNodeTestFiles } from './acceptance_evidence.mjs';
 import { hasValidExpectedExit } from './readiness.mjs';
 import { checkFreezes, describeFreeze } from '../lib/freeze.mjs';
 import { mainCheckout } from '../plugin/lib/config.mjs';
+import { resolvePath } from '../plugin/lib/installed.mjs';
+import { containedPath } from '../plugin/lib/paths.mjs';
 import { claudeDrafter, hasSummary, pathIn, pickerItems, propose, readOnlyRunner, refuseClosing, stillHolds, writeProposal } from './refresh_propose.mjs';
 
 const OPS_DIR = fileURLToPath(new URL('.', import.meta.url));
@@ -412,8 +414,14 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
   const { main, base, backlog } = p;
   const { branch, worktree } = cutDayWorktree({ main, root, base, branch: `chore/refresh-${date}`, freshen: true });
   say(`worktree ${worktree} (${branch})`);
+  // Git names what sits under an internal backlog symlink by its target, and will not stage through the alias, so
+  // every path handed to Git is the canonical one, relative to the worktree; containedPath refuses an escaping link.
+  const top = resolvePath(worktree);
+  const inGit = (path) => relative(top, resolvePath(containedPath(worktree, path))).split(sep).join('/');
+  const dir = inGit(backlog.dir);
+  if (!dir) throw new Error(`${backlog.dir} resolves to the worktree itself, not a backlog folder in it: nothing applied`);
   // The clean record the rollback is measured against: after it, what differs under the backlog folder is this run's.
-  const before = changedUnder(worktree, backlog.dir);
+  const before = changedUnder(worktree, dir);
   if (before.tracked.length || before.created.length) throw new Error(`${worktree} has uncommitted changes under ${backlog.dir} (${listed([...before.tracked, ...before.created])}): nothing applied`);
   const dropped = [], applied = [];
   let step = `the re-scan in ${worktree}`, mutating = null, title, body;
@@ -421,7 +429,7 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
     const attempted = [...applied, ...(mutating ? [mutating] : [])];
     let undone, left;
     try {
-      undone = rollBack(worktree, backlog.dir);
+      undone = rollBack(worktree, dir);
       left = changedUnder(worktree, '.', 'normal');
     } catch (failed) {
       return new Error(`stopped at ${step}: ${e.message}\nThe rollback failed too (${failed.message}): ${attempted.length ? `${attempted.map((a) => a.id).join(', ')} may be applied but not committed` : 'task files may be changed'} in ${worktree}; look with git -C ${worktree} status`, { cause: e });
@@ -482,10 +490,10 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
       if (held) { dropped.push({ id: t.id, why: held }); continue; }
       const args = t.to === 'DONE' ? ['done', t.id] : ['status', t.id, 'TODO'];
       step = `${backlog.cli} ${args.join(' ')}`;
-      mutating = { ...t, files: [row.file].filter(Boolean) };
+      mutating = { ...t, files: [row.file].filter(Boolean).map(inGit) };
       const r = cli(worktree, backlog, ...args, '--json');
+      applied.push({ ...t, files: [row.file, r.file].filter(Boolean).map(inGit) });
       mutating = null;
-      applied.push({ ...t, files: [row.file, r.file].filter(Boolean) });
     }
     // The rows as this run leaves them, so two accepted edges cannot close a cycle between them.
     const rowsNow = ledger.rows.map((r) => ({ ...r, depends_on: [...(r.depends_on ?? [])] }));
@@ -500,7 +508,8 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
       const was = readFileSync(file, 'utf8');
       let text;
       try { text = writeProposal(was, pr); } catch (e) { dropped.push({ id: pr.key, why: e.message }); continue; }
-      mutating = { id: pr.key, files: [now.file] };
+      const written = [inGit(now.file)];
+      mutating = { id: pr.key, files: written };
       writeFileSync(file, text);
       try { cli(worktree, backlog, 'lint'); } catch (e) {
         writeFileSync(file, was);
@@ -512,7 +521,7 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
       if (pr.kind === 'edge') now.depends_on.push(pr.depends_on);
       if (pr.kind === 'summary') now.summary = pr.text;
       if (pr.kind === 'criteria') now.acceptance_criteria = pr.criteria;
-      applied.push({ id: pr.key, to: 'proposal', proposal: pr, files: [now.file] });
+      applied.push({ id: pr.key, to: 'proposal', proposal: pr, files: written });
     }
     for (const d of dropped) say(`  dropped ${d.id}: ${d.why}`);
     if (!applied.length) return { branch, worktree, applied, dropped, pr: null };
@@ -521,7 +530,7 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
     cli(worktree, backlog, 'lint');
     const files = [...new Set(applied.flatMap((a) => a.files))];
     step = 'the check that every changed file is a task file';
-    for (const f of files) if (!underBacklog(f, backlog.dir)) throw new Error(`${f} is outside ${backlog.dir}: nothing committed`);
+    for (const f of files) if (!underBacklog(f, dir)) throw new Error(`${f} is outside ${backlog.dir}: nothing committed`);
     step = 'git add';
     git(worktree, 'add', '-A', '--', ...files);
     const closed = applied.filter((a) => a.to === 'DONE').map((a) => a.id);
