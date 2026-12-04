@@ -1,0 +1,1 @@
+- The next `orbit update` moves repeated-procedure skill discovery from dispatched task briefs to Einstein: skill candidates need matching traces from at least three runs and a reason code, hooks and launch-selected packs cannot handle the sequence. Worker docs and test/guard lessons remain; skip `orbit einstein run` to opt out of candidate mining.

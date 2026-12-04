@@ -210,3 +210,26 @@ test('the brief names OUTCOMES.md and asks for the raw files', () => {
   assert.ok(brief.indexOf('/ideas/einstein/*/OUTCOMES.md') < brief.indexOf('## Repeat check'));
   for (const phrase of ["operator's verdicts with reasons", "graduated task's landing state", 'raw files and the traces themselves rather than a summary', 'write your own reading of them in SHORTLIST.md']) assert.ok(brief.includes(phrase), phrase);
 });
+
+for (const provider of ['claude', 'codex']) {
+  test(`${provider}: cross-run skill candidates require shared procedures in at least three runs`, () => {
+    const brief = renderFor(provider);
+    const mining = brief.split('## Cross-run skill candidates\n')[1]?.split('\n\n## ')[0];
+    assert.ok(mining, 'the rendered brief gives Einstein the mining rule');
+    for (const phrase of ['portable SKILL.md skill candidate', 'only when 3 or more distinct runs',
+      'same multi-step discovery or repair sequence', 'deterministic code, hooks, or launch-selected packs',
+      'Cite each run id', 'why each automation alternative is insufficient', 'PROPOSALS.md']) {
+      assert.ok(mining.includes(phrase), phrase);
+    }
+  });
+
+  test(`${provider}: insufficient or missing cross-run traces cannot justify a skill candidate or implementation`, () => {
+    const brief = renderFor(provider);
+    const mining = brief.split('## Cross-run skill candidates\n')[1]?.split('\n\n## ')[0];
+    assert.ok(mining);
+    assert.match(mining, /Fewer than 3 runs or missing traces.*do not propose a skill candidate/);
+    assert.match(mining, /Missing evidence is unknown coverage/);
+    assert.match(mining, /never author or install a skill or edit plugin\/skills\//);
+    assert.match(brief, /Write any Markdown you want only in the Run folder/);
+  });
+}

@@ -252,7 +252,9 @@ test('custom backlog briefs and bugfix dispatch retain the baseline apart from m
     // Retain the old hashes for every byte outside that intentionally added instruction.
     const lesson = fixture.texts[name].match(/^- At the end, consider whether a durable lesson[^\n]*\n/gm);
     assert.equal(lesson?.length, 1, `${name}: one new lesson step`);
-    assert.match(lesson[0], /a repeated multi-step procedure belongs in a skill/);
+    assert.match(lesson[0], /a stable repository fact belongs in docs/);
+    assert.match(lesson[0], /a violated invariant in a test or guard/);
+    assert.doesNotMatch(lesson[0], /skill/);
     fixture.texts[name] = fixture.texts[name].replace(lesson[0], '');
     // EN-MV9GSKJYWB8L replaces the local suite obligation with affected tests and PR CI evidence.
     // Normalize only that bullet so the old digests still protect every unrelated byte.
