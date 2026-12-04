@@ -43,6 +43,9 @@ test('withOrbitHooks merges cleanly, preserves user hooks, replaces stale Orbit 
   assert.equal(first.changed, true);
   const parsed = JSON.parse(first.text);
   assert.deepEqual(Object.keys(parsed.hooks).sort(), ['PostToolUse', 'PreCompact', 'PreToolUse', 'SessionEnd', 'SessionStart', 'Stop']);
+  assert.match(parsed.hooks.Stop[0].hooks[0].command, /codex\/hooks\/stop-guard\.mjs/);
+  assert.match(parsed.hooks.PostToolUse[0].hooks[0].command, /codex\/hooks\/inbox\.mjs/);
+  assert.equal(parsed.hooks.Stop.flatMap((g) => g.hooks).length, 1);
   assert.equal(parsed.hooks.SessionEnd[0].hooks[0].timeout, 3, 'SessionEnd uses Codex 3s cap without warnings');
   assert.equal(withOrbitHooks(first.text, ORBIT).changed, false, 'idempotent second merge');
 
@@ -51,6 +54,7 @@ test('withOrbitHooks merges cleanly, preserves user hooks, replaces stale Orbit 
     customKey: 42,
     hooks: {
       UserPromptSubmit: [{ matcher: '', hooks: [{ type: 'command', command: '/usr/local/bin/my-prompt-hook' }] }],
+      Stop: [{ matcher: '', hooks: [{ type: 'command', command: 'node \"/old/orbit/codex/hooks/inbox.mjs\"' }, { type: 'command', command: '/usr/local/bin/user-stop' }] }],
       PreToolUse: [
         { matcher: 'Bash', hooks: [{ type: 'command', command: 'node "/old/orbit/codex/hooks/pre-tool.mjs"' }] },
         { matcher: 'Bash', hooks: [{ type: 'command', command: '/usr/local/bin/my-guard.sh' }] },
@@ -67,6 +71,9 @@ test('withOrbitHooks merges cleanly, preserves user hooks, replaces stale Orbit 
   assert.equal(out.hooks.PreToolUse[0].hooks[0].command, orbitHooks(ORBIT).PreToolUse[0].hooks[0].command);
   assert.equal(out.hooks.PreToolUse[1].hooks[0].command, '/usr/local/bin/my-guard.sh');
   assert.equal(isOrbitHookCommand('node "/any/path/codex/hooks/pre-tool.mjs"'), true);
+  assert.equal(out.hooks.Stop.length, 2);
+  assert.equal(out.hooks.Stop[1].hooks[0].command, '/usr/local/bin/user-stop');
+  assert.equal(isOrbitHookCommand('node \"/any/path/codex/hooks/stop-guard.mjs\"'), true);
   assert.equal(isOrbitHookCommand('/usr/local/bin/my-guard.sh'), false);
 
   for (const broken of ['{bad', '[]', '{"hooks":[]}', '{"hooks":{"PreToolUse":"nope"}}']) {
@@ -120,6 +127,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   assert.match(applied.detail, /trusted 6 hooks/);
   const writes = readFileSync(trustLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.equal(writes.length, 6, 'only the 6 Orbit user hooks are trusted');
+  assert.ok(writes.some((w) => /Stop/.test(w.keyPath)), 'composed Stop is trusted');
   assert.ok(writes.every((w) => !w.keyPath.includes('user_custom') && !w.keyPath.includes('/proj/')), 'never trusts non-Orbit or project hooks');
 });
 
@@ -415,4 +423,16 @@ test('codex session-end releases a claimed codex worktree lock on exit', (t) => 
     assert.equal(hook(SESSION_END, { cwd: wt, session_id: 'codex-end-e', hook_event_name: 'SessionEnd' }, {}).status, 0);
     assert.equal(lock(), 'ops brainstorm space');
   }
+});
+
+test('installer requires the composed Stop entrypoint before changing user hooks', (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'orbit-stop-missing-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const dir = join(base, 'checkout/codex/hooks');
+  mkdirSync(dir, { recursive: true });
+  for (const name of ['session-start', 'session-end', 'pre-compact', 'pre-tool', 'inbox']) writeFileSync(join(dir, `${name}.mjs`), '');
+  const result = codexHooksStep({ home: join(base, 'home'), orbit: join(base, 'checkout'), trust: false });
+  assert.equal(result.status, 'FAIL');
+  assert.match(result.detail, /missing .*stop-guard\.mjs/);
+  assert.equal(existsSync(join(base, 'home/.codex/hooks.json')), false);
 });

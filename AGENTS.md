@@ -37,10 +37,12 @@ Codex runs the installed-copy guard and the rule guard's `judge()` through `code
 installed by `lib/codex-hooks.mjs` for `PreToolUse` on `Bash|apply_patch|Edit|Write`. It also installs
 `SessionStart`, `SessionEnd`, `PreCompact`, `PostToolUse` and `Stop`: `codex/hooks/session-start.mjs` claims
 the session's worktree and delivers yolo rules and the pack; `codex/hooks/inbox.mjs` delivers inbox notices
-on `PostToolUse` and `Stop`. Antigravity runs the same two guards through
+on `PostToolUse`; `codex/hooks/stop-guard.mjs` combines Stop inbox delivery and the once-only YOLO question guard.
+Antigravity runs the same two guards through
 `plugin/antigravity/orbit/hooks/pre-tool.mjs`; its `plugin/antigravity/orbit/hooks.json` registers
 `SessionStart`, `PreToolUse` and `PreInvocation` (inbox delivery), with no stop event.
-The ask guard and the stop guard are Claude-only; Codex's `Stop` hook delivers inbox notices, not the stop guard.
+The ask guard is Claude-only. Claude and Codex stop guards allow the active Stop through; new Codex inbox notices
+stay unread until the next boundary.
 Mirror runs no Orbit hooks and keeps its rules from its brief and this file
 ([docs/PROVIDERS.md](docs/PROVIDERS.md)); it gets no parity with the plugin by being dispatched.
 

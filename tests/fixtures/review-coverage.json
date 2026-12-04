@@ -308,6 +308,7 @@
   "lib/router/gates.mjs": "tests/router-gates.test.mjs",
   "lib/router/grants.mjs": "tests/router-grants.test.mjs",
   "codex/hooks/durable-plan.mjs": "tests/durable-plan-codex.test.mjs",
+  "codex/hooks/stop-guard.mjs": "tests/codex-stop-guard.test.mjs",
   "codex/hooks/inbox.mjs": "tests/codex-hooks.test.mjs",
   "codex/hooks/pre-compact.mjs": "tests/codex-hooks.test.mjs",
   "codex/hooks/session-end.mjs": "tests/codex-hooks.test.mjs",

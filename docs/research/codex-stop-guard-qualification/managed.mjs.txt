@@ -1,0 +1,9 @@
+import {appendFileSync,readFileSync} from 'node:fs';
+import {stopOutput} from "file://<ORBIT>/codex/hooks/stop-guard.mjs";
+import {appendEnvelope,orbitNotice} from "file://<ORBIT>/lib/inbox.mjs";
+const input=JSON.parse(readFileSync(0,'utf8'));
+appendFileSync("<BASE>/inputs.jsonl",JSON.stringify(input)+'\n');
+if(input.stop_hook_active) appendEnvelope("<BASE>/state/dispatch/qualification",{id:'qualification',task:'T-AAAA'},orbitNotice({run:{id:'qualification',task:'T-AAAA'},messageId:'active-notice',say:'New notice queued on active Stop.',provenance:'qualification',planRevision:1}));
+const out=await stopOutput(input);
+appendFileSync("<BASE>/outputs.jsonl",JSON.stringify({inputActive:input.stop_hook_active,out})+'\n');
+if(out)console.log(JSON.stringify(out));
