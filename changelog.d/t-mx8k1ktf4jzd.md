@@ -1,0 +1,1 @@
+- The Ops menu now skips its backlog subscriber when `backlog.liveIndex.enabled` is `false`; set it to `true` (the default) to retain live menu updates after `orbit update`.

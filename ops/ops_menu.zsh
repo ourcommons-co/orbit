@@ -474,6 +474,7 @@ _ops_load_put() {
 # closes, a job of its own like _ops_mq_watch. It uses only machine readers, independently of account requests.
 _ops_backlog_watch() {
   [[ ${ORBIT_BACKLOG_BUILTIN-1} == 1 ]] || return 0
+  [[ $(node "$ORBIT_HOME/plugin/lib/config.mjs" get backlog.liveIndex.enabled "$ORBIT_MAIN" 2>/dev/null) == false ]] && return 0
   local c=$1 sub gen=''
   while [[ -d $c && ! -L $c/backlog ]]; do sleep 0.2; done
   [[ -d $c/backlog ]] || return 0
