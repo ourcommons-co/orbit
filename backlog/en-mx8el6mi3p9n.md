@@ -2,7 +2,7 @@
 id: EN-MX8EL6MI3P9N
 title: "Wave 7 compounding drain: child-request & selection gaps, Ops line-wrap & day-lock fixes, benchmark tiers, multi-repo mint, delegation guidance, Einstein skill mining & 4-umbrella closure"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2

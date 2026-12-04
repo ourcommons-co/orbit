@@ -2,7 +2,7 @@
 id: EN-MX8JTZRYXYMD
 title: "GitHub Issues sweep (#108, #109, #115, #198) and 4-layer PM GitHub-issues visibility"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
