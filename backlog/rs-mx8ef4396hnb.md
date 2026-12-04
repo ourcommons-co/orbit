@@ -2,7 +2,7 @@
 id: RS-MX8EF4396HNB
 title: "Qualify a bounded Claude Code worker on one real task: can it commit, push and open a pull request inside its worktree's limits"
 type: RS
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: docs
@@ -62,6 +62,7 @@ acceptance_criteria:
       command: "f=docs/research/bounded-claude-worker.md; sed -n '/^## Workspace limit/,/^## /p' $f | grep -q 'proposed' && test -n \"$(sed -n '/^## Follow-on tasks/,/^## /p' $f | sed 1d | grep -v '^## ' | tr -d '[:space:]')\""
       expected_exit: 0
   - id: AC8
+    done: true
     covers: docs-accurate
     text: "The branch adds docs/research/bounded-claude-worker.md and changes only research docs and backlog files: no launch code, hook, test or setting. Nothing in the branch has the shape of an Anthropic API key (`sk-ant-` followed by 20 or more characters)."
     check:
@@ -98,6 +99,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 9.581672, session: b7763bbb-b42c-4257-915b-7d02ab84b610, usage: { input: 244, cache_creation: 291999, cache_read: 22723021, output: 135005 }, context_pct: 30.4 }
 ---
 
 The operator wants the same limits on what an agent may touch in every harness, enforced by Orbit. Before Orbit can
