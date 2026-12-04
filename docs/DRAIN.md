@@ -337,9 +337,12 @@ Every dispatch is a fresh headless session, one per task (D1), and no handover f
 
 ### The state record
 
-A headless dispatch's brief also asks for a state record: `final.json` beside `final.md` in the run folder
-(`$ORBIT_STATE_DIR/dispatch/$ORBIT_DISPATCH_RUN/final.json`, both variables set in the session). The schema is
-`lib/state-record.mjs`, and the brief's wording comes from it:
+A headless dispatch's brief asks the agent to record its state with `orbit dispatch record`, passing JSON on
+standard input (for example with a quoted here-document). The command validates the record and writes `final.json`
+atomically beside `final.md` in the current run folder. It refuses outside a headless run: both `ORBIT_STATE_DIR`
+and `ORBIT_DISPATCH_RUN` must be set, the run id must be a plain folder name, and the run folder must already exist.
+The brief names a command rather than a path because under yolo a file-tool edit in the main checkout is refused.
+A record written to the path by hand is still read. The schema and brief wording come from `lib/state-record.mjs`:
 
 ```json
 { "facts": ["..."], "numbers": { "tests": 12 }, "uncertainty": ["..."], "conclusion": "...", "next_action": "... or null",

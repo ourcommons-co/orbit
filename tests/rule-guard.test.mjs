@@ -873,3 +873,9 @@ test("yolo: a session started in a linked worktree may not create another by nam
     assert.equal(judge({ tool_name: "EnterWorktree", tool_input: { name: "first" } }, mainStart), null);
   }
 });
+
+test("BF-MX8E6V02BRUD: under yolo a file-tool write to the run folder in the main checkout is still refused", t => {
+  const g = guard(t);
+  assert.match(g.edit(join(g.main, ".orbit", "dispatch", "fixture-run", "final.json"), g.own, "Write"),
+    /is the main checkout: in yolo, work only in a worktree you created/);
+});

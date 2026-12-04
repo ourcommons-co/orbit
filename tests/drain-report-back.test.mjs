@@ -7,7 +7,7 @@ import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readStateRecord, validateStateRecord } from '../lib/state-record.mjs';
+import { STATE_RECORD_BRIEF, readStateRecord, validateStateRecord } from '../lib/state-record.mjs';
 import { transition } from '../lib/durable-plan.mjs';
 import { noteFor } from '../ops/drain.mjs';
 import { drainProject, outcomes } from './helpers/drain-fixture.mjs';
@@ -107,7 +107,7 @@ test('the status operation replaces the block whole; create may not seed it', ()
 
 // ── the brief ──
 
-test('a headless brief asks for final.json with every key; an attended one does not', () => {
+test('a headless brief asks for dispatch record with every key; an attended one does not', () => {
   const row = { id: 'T-7K3M9P2Q4R5W', title: 'Fixture', status: 'TODO', owner: 'agent', acceptance_criteria: [] };
   const brief = (...args) => {
     const r = spawnExited(process.execPath, [join(ROOT, 'ops', 'task_brief.mjs'), row.id, 'claude', '/repo', ...args], { input: JSON.stringify({ data: [row] }), encoding: 'utf8' });
@@ -115,10 +115,10 @@ test('a headless brief asks for final.json with every key; an attended one does 
     return r.stdout;
   };
   const headless = brief('feat/x', '/repo', '', 'inside', 'headless');
-  assert.match(headless, /\$ORBIT_STATE_DIR\/dispatch\/\$ORBIT_DISPATCH_RUN\/final\.json/);
+  assert.match(headless, /orbit dispatch record/);
   for (const key of ['facts', 'numbers', 'uncertainty', 'conclusion', 'next_action', 'changed_paths', 'ac_results', 'pr', 'decisions', 'left_undone', 'confidence']) assert.ok(headless.includes(`\`${key}\``), key);
   assert.match(headless, /value: 0 to 100/);
-  assert.doesNotMatch(brief('feat/x', '/repo'), /final\.json/);
+  assert.doesNotMatch(brief('feat/x', '/repo'), /orbit dispatch record/);
 });
 
 test('the continuation note points at the state record only when the plan took it', () => {
@@ -261,4 +261,10 @@ test('the same record read again writes no revision', async (t) => {
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).landed[0].evidence[0].report_back.plan, 'unchanged');
   assert.equal(statusRevisions(p, 'a').length, 1);
+});
+
+test('BF-MX8E6V02BRUD: the state-record brief names orbit dispatch record, not a path to write', () => {
+  assert.match(STATE_RECORD_BRIEF, /orbit dispatch record/);
+  assert.match(STATE_RECORD_BRIEF, /standard input/);
+  assert.doesNotMatch(STATE_RECORD_BRIEF, /\$ORBIT_STATE_DIR|\$ORBIT_DISPATCH_RUN|expand them in your shell/);
 });
