@@ -1,6 +1,7 @@
 {
   "tests/agent-deck-recovery.test.mjs": "the AppleScript deck: recovery compiled and driven through osascript",
   "tests/agent-deck.test.mjs": "the AppleScript deck: its compile checks skip off Darwin",
+  "tests/antigravity-adapter.test.mjs": "Seatbelt confinement: the Socrates review wall around a fixture agy under sandbox-exec",
   "tests/aristotle-session.test.mjs": "Seatbelt confinement: runs its profile under sandbox-exec",
   "tests/bootstrap.test.mjs": "install.sh: the bootstrap that hands over to it, on BSD userland",
   "tests/brainstorm-codex-walls.test.mjs": "Seatbelt confinement: the walls differ by platform",
@@ -16,5 +17,6 @@
   "tests/owned-processes.test.mjs": "BSD process tools: ownership read from ps",
   "tests/pty-run-teardown.test.mjs": "the zsh layer and PTY teardown, which macOS orders differently",
   "tests/refresh-check-timeout.test.mjs": "signal and descendant timing: the replay's 3 of 14, and the October audit's largest macOS-only group",
+  "tests/socrates.test.mjs": "Seatbelt confinement: the antigravity reviewer runs its turn under sandbox-exec",
   "tests/static-safety.test.mjs": "the zsh layer: every zsh file parsed by macOS's own zsh"
 }
