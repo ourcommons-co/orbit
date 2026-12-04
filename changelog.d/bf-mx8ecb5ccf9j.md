@@ -1,0 +1,1 @@
+- After the next `orbit update`, an operator permission flag on `agy` is no longer doubled by yolo, a Codex flag on an `agy` line no longer drops yolo's flag, and `orbit yolo report` includes Antigravity's refusals and merges; set `ORBIT_INTERACTIVE_NO_YOLO` as before to keep yolo's flag off an `agy` launch.

@@ -10,7 +10,9 @@ import { switchFile } from '../plugin/lib/autonomy.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
-import { lanes } from './helpers/yolo.mjs';
+import { readLog } from '../plugin/lib/yolo-log.mjs';
+import { renderReport } from '../lib/yolo-report.mjs';
+import { yoloWorld, lanes } from './helpers/yolo.mjs';
 import { listTrees, owner, SESSION_PREFIX, transitionLockPath, treeAt } from '../plugin/lib/worktree-owner.mjs';
 import { acquireHeldLock } from '../plugin/lib/state.mjs';
 
@@ -252,4 +254,45 @@ test('session-start hook injects yolo rules when yolo is active in an adopted re
   const out = JSON.parse(r.stdout);
   const text = out.injectSteps?.map((s) => s.systemMessage?.systemMessage ?? '').join('\n') ?? '';
   assert.match(text, /YOLO/i, 'yolo rules should be injected at SessionStart');
+});
+
+test('BF-MX8ECB5CCF9J: the Antigravity guard logs refused and merged events in yolo', (t) => {
+  const f = yoloWorld(t);
+  const bin = join(f.home, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho '[{"name":"ci-ok","bucket":"pass"}]'\n`, { mode: 0o755 });
+  const env = hermeticEnv({ ...f.env, PATH: `${bin}:${process.env.PATH}` }); // path-allow: the hook runs real git with a fixture gh first on PATH
+  const path = join(f.main, 'file.txt');
+  const cases = [
+    { name: 'write_file', args: { Path: path, Content: 'bad' }, decision: 'deny', tool: 'Write', command: path },
+    { name: 'run_command', args: { CommandLine: 'git push --force' }, decision: 'deny', tool: 'Bash', command: 'git push --force' },
+    { name: 'run_command', args: { CommandLine: 'gh pr merge 123 --merge' }, decision: 'allow', command: 'gh pr merge 123 --merge' },
+  ];
+  const run = (c, active) => {
+    const r = spawnExited(process.execPath, [PRE_TOOL], { env, encoding: 'utf8', input: JSON.stringify({ cwd: f.main, conversationId: 'agy-audit', toolCall: { name: c.name, args: c.args } }) });
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.decision, !active && c.name === 'write_file' ? 'allow' : c.decision, JSON.stringify(out));
+    if (out.decision === 'deny') assert.match(out.reason, /Orbit's rule-bypass guard/);
+    return out;
+  };
+  const before = cases.map(c => run(c, false));
+  assert.deepEqual(readLog(f.name(), { env }), []);
+  f.on();
+  const after = cases.map(c => run(c, true));
+  assert.deepEqual(after.slice(1), before.slice(1), 'logging preserves command verdicts and reasons');
+  const events = readLog(f.name(), { env });
+  assert.equal(events.length, 3);
+  for (const [i, e] of events.entries()) {
+    assert.equal(e.session, 'agy-audit');
+    assert.equal(e.command, cases[i].command);
+    assert.equal(e.event, i < 2 ? 'refused' : 'merged');
+    if (i < 2) {
+      assert.equal(e.tool, cases[i].tool);
+      assert.equal(after[i].reason, `BLOCKED: ${e.reason} (Orbit's rule-bypass guard).`);
+    }
+  }
+  const report = renderReport({ name: f.name(), since: new Date(0), events, prs: [] });
+  assert.match(report, /Refused \(2\)/);
+  assert.ok(report.includes(`agy-audit: ${events[0].reason}`));
 });

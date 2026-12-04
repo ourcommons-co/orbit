@@ -2,7 +2,7 @@
 id: BF-MX8ECB5CCF9J
 title: Recognise an operator's own agy permission flag under yolo, and log Antigravity's refusals and merges to the yolo log
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-12-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-04-yolo-mode-and-migration-revisit.md", session: 3e4c0768-d48b-491b-8432-18fb9c182e3e }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "Reproduced first: with yolo on, `agy --dangerously-skip-permissions 'hi'` launches agy with `--dangerously-skip-permissions` once, not twice, because `_yolo_own_flag` now has an `antigravity` branch that reads Antigravity's own permission flag as a chosen mode. The test 'BF-MX8ECB5CCF9J: an agy permission flag the operator typed wins' in tests/autonomy-flags.test.mjs (with an `agy` stub beside the claude and codex ones) fails on the parent commit, where the flag appears twice."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC2
+    done: true
     covers: regression-test
     text: "A Codex permission word on an `agy` line no longer suppresses yolo's flag: with yolo on, `agy -s read-only 'hi'` and `agy --full-auto 'hi'` each launch agy with yolo's `--dangerously-skip-permissions`, while the existing claude and codex cases ('a permission flag the operator typed wins') keep passing. The test 'BF-MX8ECB5CCF9J: a Codex permission word on an agy line does not suppress yolo' in tests/autonomy-flags.test.mjs fails on the parent commit, where the Codex branch matches `-s` and `--full-auto` and adds nothing."
     check:
@@ -27,6 +29,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC3
+    done: true
     covers: regression-test
     text: "Reproduced first: in a yolo repository, a call `plugin/antigravity/orbit/hooks/pre-tool.mjs` refuses through the rule guard (a `write_file` into the main checkout, and a `run_command` of `git push --force`) writes a `refused` event to the yolo log with the session, the mapped tool, the reason and the command or path, as plugin/hooks/rule-bypass-guard.mjs:64 and codex/hooks/pre-tool.mjs:128-130 do; a permitted `gh pr merge` writes a `merged` event; outside yolo neither is written, and the refusal and exit code are unchanged. `renderReport` (lib/yolo-report.mjs) lists the Antigravity refusal. The test 'BF-MX8ECB5CCF9J: the Antigravity guard logs refused and merged events in yolo' in tests/antigravity-plugin.test.mjs fails on the parent commit, which logs nothing."
     check:
@@ -34,6 +37,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC4
+    done: true
     text: "changelog.d/bf-mx8ecb5ccf9j.md has one bullet: after the next `orbit update`, a permission flag the operator types on `agy` is no longer doubled by yolo's, a Codex flag on an `agy` line no longer drops it, and `orbit yolo report` includes Antigravity's refusals and merges; to keep yolo's flag off an `agy` launch, set `ORBIT_INTERACTIVE_NO_YOLO` as before."
     check:
       command: "test -f changelog.d/bf-mx8ecb5ccf9j.md && grep -q 'agy' changelog.d/bf-mx8ecb5ccf9j.md"
@@ -63,6 +67,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: small
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a2402a-8ef2-7ab1-b35c-00b36e13ce12, usage: { input: 61540, cache_read: 1024896, output: 4582 }, context_pct: 15.6 }
 ---
 
 Two small Antigravity gaps under yolo, one pull request.
@@ -104,3 +109,15 @@ The one permissions table that would replace `_yolo_own_flag` is the plan's park
 
 Related: T-MWWVV68MWYOZ, BF-MW2WV1RCCLZQ (the earlier `_yolo_own_flag` fix for Codex's permission profile), EN-MX8EHPJ8QG94, the
 initiative that lists this task.
+
+## Investigation
+
+Root-cause hypothesis (before runtime edits): ops/agents.zsh:3276 routes Antigravity through Codex matching, and plugin/antigravity/orbit/hooks/pre-tool.mjs:84 denies without emitting an event. Confirmed if parent regression tests show doubled bypass, missing bypass for Codex words, and zero audit events; refuted if those inputs already behave correctly.
+
+Parent reproduction: `node --test --test-name-pattern BF-MX8ECB5CCF9J tests/autonomy-flags.test.mjs tests/antigravity-plugin.test.mjs` on the unchanged parent runtime failed all three: AC1 2 !== 1 flags; AC2 argv ["-s","read-only","hi"] missing bypass; AC3 0 !== 3 events. This confirms the hypothesis. Dedicated provider matching and the existing ctx.at(cwd)/logEvent pattern address those exact causes.
+
+Agent decision (2026-12-04, yolo): recognise --mode, --mode=* and --sandbox alongside Antigravity's bypass flag. Why: agy 1.5.23 --help identifies these as execution/permission controls. Alternatives: bypass only (rejected: overrides operator plan/sandbox choice); copy Codex matching (rejected: reproduces incorrect suppression).
+
+## Found work
+
+Caller search found only claude, codex and antigravity passed to _agent_launch; no additional provider sibling. Other pre-tool denial paths (PM, installed-copy and project .codex controls, plus guard exceptions) do not emit refused events; equivalent early denials exist in other harnesses. These broader audit-policy paths are outside this initiative's specified rule-guard parity fix and are recorded without widening scope or minting unrelated work.

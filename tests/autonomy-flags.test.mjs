@@ -21,7 +21,7 @@ function fixture(t) {
   for (const d of [home, bin, main]) mkdirSync(d, { recursive: true });
   const processes = join(base, 'processes.json'); writeFileSync(processes, '[]');
   const logger = (tool) => `#!${process.execPath}\nrequire('fs').appendFileSync(process.env.OPS_LOG, JSON.stringify({ tool: '${tool}', argv: process.argv.slice(2), role: process.env.ORBIT_SESSION_ROLE ?? null }) + '\\n');\n`;
-  for (const tool of ["claude", "codex"]) { writeFileSync(join(bin, tool), logger(tool)); chmodSync(join(bin, tool), 0o755); }
+  for (const tool of ["claude", "codex", "agy"]) { writeFileSync(join(bin, tool), logger(tool)); chmodSync(join(bin, tool), 0o755); }
   spawnSync("git", ["init", "-q", "-b", "staging", main]); hermeticGit(main);
   adoptFixture(main, { extra: { yolo: { migrations: "additive" }, worktrees: { autoClean: false } } });
   spawnSync("git", ["-C", main, "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A"]);
@@ -389,4 +389,22 @@ test("launching agy, claude or codex in a main-base repo after a staging-base re
     assert.match(r.stdout, new RegExp(`^base=main main=${other.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "m"), `${tool}: ${r.stdout}`);
   }
   assert.deepEqual(f.calls().map((c) => c.tool), ["agy", "claude", "codex"]);
+});
+
+test("BF-MX8ECB5CCF9J: an agy permission flag the operator typed wins", { skip: NO_ZSH }, (t) => {
+  const f = fixture(t); f.on();
+  const r = f.zsh("agy --dangerously-skip-permissions 'hi'; agy --mode plan 'hi'; agy --mode=auto 'hi'; agy --sandbox 'hi'");
+  assert.equal(r.status, 0, r.stderr);
+  const calls = f.calls();
+  assert.equal(calls.length, 4);
+  assert.equal(calls[0].argv.filter(a => a === '--dangerously-skip-permissions').length, 1);
+  for (const c of calls.slice(1)) assert.ok(!c.argv.includes('--dangerously-skip-permissions'), JSON.stringify(c.argv));
+});
+
+test("BF-MX8ECB5CCF9J: a Codex permission word on an agy line does not suppress yolo", { skip: NO_ZSH }, (t) => {
+  const f = fixture(t); f.on();
+  const r = f.zsh("agy -s read-only 'hi'; agy --full-auto 'hi'");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(f.calls().length, 2);
+  for (const c of f.calls()) assert.ok(c.argv.includes('--dangerously-skip-permissions'), JSON.stringify(c.argv));
 });
