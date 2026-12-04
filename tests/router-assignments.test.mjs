@@ -6,7 +6,8 @@ import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { planPaths, readPlan, writePlan } from '../lib/durable-plan-store.mjs';
 import { resolveStage, stageHistory, toProfile } from '../lib/router/assignments.mjs';
 import { fixture, actor, task as boundTask, createInput } from './helpers/durable-plan-fixture.mjs';
-import { OPUS, FABLE, LOW, request, ctx, qual, unreachable, scoring } from './helpers/router-fixture.mjs';
+import { OPUS, FABLE, SOL, LOW, request, ctx, qual, unreachable, scoring } from './helpers/router-fixture.mjs';
+import { MODELS } from '../chain/harnesses.mjs';
 
 import { fixtureActivation } from './helpers/practical-router.mjs';
 import { recordGrant, withdrawGrant } from '../lib/router/grants.mjs';
@@ -252,6 +253,46 @@ test('an operator lock on a recorded stage is an override revision recorded as s
   assert.equal(stageHistory(s.read(), 'build', boundTask).length, 2);
 });
 
+
+// BF-MX88YPWDYZNB: `orbit dispatch --headless --provider codex` asks `orbit router request --harness codex`, which
+// records the operator's harness lock and narrows the roster to codex. Over a stage recorded on another harness the
+// lock is an override that revises; over a still-eligible codex assignment it is a routine continuation that reuses.
+const codexOnly = (over = {}) => ctx({ roster: MODELS.filter(m => m.harness === 'codex'), qualifications: [qual(OPUS), qual(SOL), qual(SOL, { effort: 'high' })],
+  incumbents: [OPUS, SOL], ...over });
+const codexLock = () => request({ locks: [{ by: 'operator', harness: 'codex' }] });
+const preferHigh = (configs) => configs.find(c => c.effort === 'high') ?? null;
+
+test('BF-MX88YPWDYZNB: --harness codex over a stage recorded on claude revises it onto codex as an operator override', (t) => {
+  const s = store(t);
+  record(s, resolveStage(s.plan, { stepId: 'build', scope: boundTask, request: request(), refs }, ctx()));
+  assert.equal(stageHistory(s.read(), 'build', boundTask).at(-1).requested.provider, 'claude');
+  const revised = resolveStage(s.read(), { stepId: 'build', scope: boundTask, request: codexLock(), refs }, codexOnly({ predictor: preferHigh }));
+  assert.deepEqual([revised.outcome, revised.operation], ['selected', 'revise'], JSON.stringify(revised.reasons));
+  assert.ok(!revised.reasons.some(r => ['binding-invalid', 'no-authorized-fallback'].includes(r.code)));
+  assert.deepEqual(revised.decision.choice, { ...SOL, effort: 'high' }, 'the tier is chosen within codex, not codex\'s first profile');
+  assert.deepEqual([revised.record.mode, revised.record.operator_lock, revised.record.provenance.kind], ['override', true, 'operator']);
+  record(s, revised);
+  assert.deepEqual(stageHistory(s.read(), 'build', boundTask).map(a => a.requested.provider), ['claude', 'codex']);
+
+  // The same pin on the next dispatch is a continuation: the codex assignment is reused, with no prediction or write.
+  const before = s.read().revision;
+  const again = resolveStage(s.read(), { stepId: 'build', scope: boundTask, request: codexLock(), refs }, codexOnly({ predictor: unreachable }));
+  assert.deepEqual([again.outcome, again.operation, again.record, again.decision.predictor.called], ['reused', 'revalidate', null, false]);
+  assert.deepEqual(again.decision.choice, { ...SOL, effort: 'high' });
+  assert.equal(s.read().revision, before);
+});
+
+test('BF-MX88YPWDYZNB: a pinned harness over an ineligible profile on that harness revises; an unpinned request still holds', (t) => {
+  const s = store(t);
+  record(s, resolveStage(s.plan, { stepId: 'build', scope: boundTask, request: codexLock(), refs }, codexOnly({ predictor: preferHigh })));
+  const lapsed = { qualifications: [qual(OPUS), qual(SOL)] };   // sol at high effort is no longer qualified
+  const unpinned = resolveStage(s.read(), { stepId: 'build', scope: boundTask, request: request(), refs }, codexOnly({ ...lapsed, predictor: unreachable }));
+  assert.equal(unpinned.outcome, 'held');
+  assert.deepEqual(unpinned.reasons.map(r => r.code), ['binding-invalid', 'no-authorized-fallback']);
+  const pinned = resolveStage(s.read(), { stepId: 'build', scope: boundTask, request: codexLock(), refs }, codexOnly({ ...lapsed, predictor: unreachable }));
+  assert.deepEqual([pinned.outcome, pinned.operation, pinned.decision.choice], ['selected', 'revise', { ...SOL, effort: null }]);
+  assert.deepEqual([pinned.record.mode, pinned.record.operator_lock], ['override', true]);
+});
 
 test('D5 stage reuse checks current launch authority', (t) => {
   const s = store(t);

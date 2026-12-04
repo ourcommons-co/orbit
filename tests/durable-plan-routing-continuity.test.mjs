@@ -16,6 +16,7 @@ import { launch, providerArgs } from '../ops/dispatch_headless.mjs';
 import { ownedProcesses } from './helpers/owned-processes.mjs';
 import { fixture, actor } from './helpers/durable-plan-fixture.mjs';
 import { OPUS, FABLE, SOL, request, ctx, qual, unreachable, scoring, codes } from './helpers/router-fixture.mjs';
+import { MODELS } from '../chain/harnesses.mjs';
 
 const INITIATIVE = { kind: 'initiative', id: 'EN-INITIATIVE1' };
 const PASS = Object.fromEntries(['G1', 'G2', 'G3', 'G4'].map((g) => [g, { verdict: 'pass', expires_at: '2099-01-01T00:00:00Z' }]));
@@ -97,6 +98,31 @@ test('AC3: new facts revise one stage, an operator override revises with provena
   assert.equal(override.operation, 'revise');
   const latest = stageHistory(s.read(), 'verify', INITIATIVE).at(-1);
   assert.deepEqual([latest.requested.model, latest.operator_lock, latest.provenance.kind], [SOL.model, true, 'operator']);
+});
+
+// BF-MX88YPWDYZNB: dispatch with --provider codex asks for --harness codex, a harness-only operator lock with the roster
+// narrowed to codex. It used to revalidate the recorded claude assignment against codex alone and hold with
+// binding-invalid and no-authorized-fallback; it now revises that one stage, and the next pinned dispatch reuses it.
+test('BF-MX88YPWDYZNB: --harness codex revises a stage recorded on claude, then reuses the codex assignment', (t) => {
+  const s = initiative(t);
+  const codex = (over = {}) => both({ roster: MODELS.filter((m) => m.harness === 'codex'), qualifications: [qual(SOL), qual(SOL, { effort: 'high' })], ...over });
+  const pinned = request({ locks: [{ by: 'operator', harness: 'codex' }] });
+  const revised = s.route('build', { request: pinned, ctx: codex({ predictor: (configs) => configs.find((c) => c.effort === 'high') }) });
+  assert.deepEqual([revised.outcome, revised.operation], ['selected', 'revise'], JSON.stringify(revised.reasons));
+  assert.ok(!codes(revised.reasons).includes('binding-invalid'));
+  const latest = stageHistory(s.read(), 'build', INITIATIVE).at(-1);
+  assert.deepEqual([latest.requested, latest.mode, latest.operator_lock, latest.provenance.kind],
+    [{ provider: 'codex', model: SOL.model, effort: 'high' }, 'override', true, 'operator']);
+  assert.deepEqual(stageHistory(s.read(), 'verify', INITIATIVE).map((a) => a.requested.provider), ['claude'], 'the other stage is untouched');
+
+  const revision = s.read().revision;
+  const again = s.route('build', { request: pinned, ctx: codex({ predictor: unreachable }) });   // a call would refuse, not reuse
+  assert.deepEqual([again.outcome, again.operation, choiceOf(again)], ['reused', 'revalidate', `codex/${SOL.model}`]);
+  assert.equal(s.read().revision, revision, 'a routine pinned continuation writes no revision');
+
+  // Without the pin, a recorded assignment no longer eligible still holds.
+  const unpinned = s.route('verify', { ctx: codex({ predictor: unreachable }) });
+  assert.deepEqual([unpinned.outcome, codes(unpinned.reasons)], ['held', ['binding-invalid', 'no-authorized-fallback']]);
 });
 
 test('AC2: an unavailable selection holds, or runs an already-authorized fallback without changing the recorded intent', (t) => {
