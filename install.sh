@@ -269,7 +269,7 @@ step_claude_plugins() {
         claude plugin marketplace add anthropics/claude-plugins-official >>"$out" || failed="$failed claude-plugins-official marketplace"
     fi
     # Orbit's own plugin comes from this checkout: a local marketplace, refreshed by orbit update.
-    if echo "$missing" | grep -q '@orbit$' && [ "$(node "$LIB" has-marketplace "$CLAUDE_HOME/plugins/known_marketplaces.json" orbit "$ORBIT")" != yes ]; then
+    if echo "$missing" | grep '@orbit$' >/dev/null && [ "$(node "$LIB" has-marketplace "$CLAUDE_HOME/plugins/known_marketplaces.json" orbit "$ORBIT")" != yes ]; then
       ops_spin "claude plugin marketplace add $ORBIT" \
         claude plugin marketplace add "$ORBIT" >>"$out" || failed="$failed orbit marketplace"
     fi
@@ -454,7 +454,7 @@ item() { printf '  %-6s  %s\n' "$1" "$2"; [ "$1" = todo ] && MANUAL=1; return 0;
 manual_steps() {
   echo
   echo "Steps install.sh cannot do:"
-  if have claude && claude auth status 2>/dev/null | grep -q '"loggedIn": *true'; then
+  if have claude && claude auth status 2>/dev/null | grep '"loggedIn": *true' >/dev/null; then
     item "done" "Claude Code login (claude auth login)"
   else
     item "todo" "Claude Code login: claude auth login"

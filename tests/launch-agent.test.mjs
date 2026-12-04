@@ -19,12 +19,35 @@ import { spawnExited } from './helpers/child-status.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = readFileSync(path.join(ROOT, 'chain', 'launch-agent.sh'), 'utf8');
 
+test('T-MX87Z69GDCJB: launcher and installer avoid pipefail grep early-exit races', () => {
+  const result = spawnExited('shellcheck', ['-S', 'warning', 'chain/launch-agent.sh', 'install.sh'], {
+    cwd: ROOT, encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test('T-MX87Z69GDCJB: installer login check rejects failed auth even with matching output', () => {
+  const installer = readFileSync(path.join(ROOT, 'install.sh'), 'utf8');
+  const condition = installer.match(/if (have claude && .*); then/)[1];
+  for (const [output, status, expected] of [
+    ['{"loggedIn": true}', 0, 0],
+    ['{"loggedIn": false}', 0, 1],
+    ['{"loggedIn": true}', 1, 1],
+  ]) {
+    const result = spawnExited('bash', ['-c', `set -o pipefail
+have() { return 0; }
+claude() { printf '%s\\n' '${output}'; return ${status}; }
+if ${condition}; then exit 0; else exit 1; fi`], { encoding: 'utf8' });
+    assert.equal(result.status, expected, result.stderr);
+  }
+});
+
 test('BF-MV3X4U6U59H7: the launcher retries its fetch on a ref-lock race, three tries, and fails closed otherwise', () => {
   const fetch = script.indexOf('until out=$(git -C "$MAIN" fetch -q origin "$BASE" 2>&1); do');
   assert.ok(fetch > 0, 'the fetch is the loop condition, so its output is read on failure');
   const loop = script.slice(fetch, script.indexOf('done', fetch) + 4);
   assert.ok(loop.includes('[ "$attempt" -ge 3 ]'), 'three tries at most');
-  assert.ok(loop.includes("grep -qE 'cannot lock ref|unable to update local ref|\\.lock.: File exists'"), 'only the lock race is retried');
+  assert.ok(loop.includes("grep -E 'cannot lock ref|unable to update local ref|\\.lock.: File exists'"), 'only the lock race is retried');
   assert.ok(loop.includes('printf \'%s\\n\' "$out" >&2; exit 1'), 'anything else, or the third failure, exits 1 with the error');
   assert.ok(loop.includes('attempt=$((attempt + 1)); sleep 1'), 'a second between tries');   // clock-allow: a claim about the launcher's source, not a pause
 });
