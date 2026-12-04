@@ -532,14 +532,18 @@ variable, so either could run agy's updater; on 2026-12-04 the operator's agy mo
 `AGY_CHECKED` (BF-MX92AU0LNC8I). Both now set `AGY_CLI_DISABLE_AUTO_UPDATE=true` unless the variable is already set
 (an empty value counts as unset), so `AGY_CLI_DISABLE_AUTO_UPDATE=false agy` or a profile's own
 `export AGY_CLI_DISABLE_AUTO_UPDATE=false` lets agy update itself again. The wrapper's pass-through commands
-(`agy update`, `agy --version`) get nothing added. `orbit update`'s tools step runs `agy update` itself (tools.json
-lists agy as a self-updating tool), which moves agy whatever the variable says; T-MX943OF46E0W holds it there too.
+(`agy update`, `agy --version`) get nothing added. `orbit update`'s tools step ran `agy update` itself (tools.json
+lists agy as a self-updating tool), which moved agy whatever the variable said: on 2026-12-04 it is the likely mover
+from 1.5.23 to 1.5.24. Since T-MX943OF46E0W, when the installed agy is `AGY_CHECKED.version`, `orbit update` and an
+unnamed `orbit tools upgrade` (and their `--check` previews) leave it there and report a note; `orbit tools upgrade
+agy`, naming it, still runs `agy update`. An agy already off the checked release still updates, since its Gemini
+profiles are out until a requalification anyway.
 
 ```bash
 export AGY_CLI_DISABLE_AUTO_UPDATE=true    # in ~/.zshrc (or the profile of whichever shell runs agy)
 ```
 
-To move to a newer release on purpose, run `agy update` and requalify the adapter on it, as T-MWXIG6T3TR3C did for
+To move to a newer release on purpose, run `agy update` (or `orbit tools upgrade agy`) and requalify the adapter on it, as T-MWXIG6T3TR3C did for
 1.5.18, CH-MX8HHOUV3L73 for 1.5.23 and BF-MX92AU0LNC8I for 1.5.24.
 
 **Launch.** `agy -p <brief> --output-format stream-json --model <slug> --effort <effort> --dangerously-skip-permissions`
