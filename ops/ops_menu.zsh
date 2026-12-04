@@ -137,9 +137,11 @@ _ops_preview() {
         state=${s%%$'\n'*}; s=${s#*$'\n'}
       fi
       print "Yolo for this repository on this machine: ${OPS_BOLD}${s:-unknown}${OPS_RESET}"
-      print "\nWhile it is on, agents Orbit starts here work without permission prompts or approval"
-      print "questions, and may push, open pull requests and merge under the yolo rules (orbit yolo rules)."
-      print "Hooks, git guards and the repository's rules still hold."
+      print "\nYOLO is the operator's standing approval, for one repository on one machine,"
+      print "for agents to work and land without asking. It removes each harness's permission prompts"
+      print "and adds no limits of its own beyond Orbit's guards. Its migration ceiling is a rule"
+      print "the agent is told, not a check. Hooks, git guards and the repository's rules still hold."
+      print "Read the rules: orbit yolo rules."
       case $state in
         on) print "\nEnter switches it off." ;;
         off) print "\nEnter switches it on, after a y to confirm." ;;
