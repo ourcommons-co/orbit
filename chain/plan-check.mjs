@@ -234,7 +234,8 @@ export function checkPlanObject(fm, body, { planPath = null, root = REPO_ROOT, f
   if (typeof engine.model === 'string' && !acceptsModel(provider, engine.model, models)) err('engine.model', `must belong to engine.provider ${provider}: match its model_pattern or have a model row in chain/harnesses.mjs`);
   // The open-weight door: a plan selects the model's provider by the id its model row names, never an endpoint or
   // a key (those stay in the machine's Codex config); the launch passes the id on (chain/codex-agent.mjs).
-  const model = engine.model ?? row.default_model, modelRowOf = modelRow(model, models, provider);
+  const model = engine.model ?? (Object.hasOwn(row.default_models_by_provider ?? {}, engine.model_provider)
+    ? row.default_models_by_provider[engine.model_provider] : row.default_model), modelRowOf = modelRow(model, models, provider);
   if (engine.model_provider === undefined) {
     // A row-only id (outside the harness's pattern) is served by a custom provider: without the selection the launch
     // goes to the harness's own account with an id it does not serve (the research note's "fails open" flag).
@@ -333,7 +334,7 @@ export function checkPlanObject(fm, body, { planPath = null, root = REPO_ROOT, f
       },
       handover: { pct: handover.pct ?? 35, max_lines: handover.max_lines ?? 60 },
       stop: { extra: extraStops.map((s) => ({ code: s.code, when: s.when })) },
-      engine: { provider, model: engine.model ?? row.default_model,
+      engine: { provider, model,
         ...(engine.reasoning_effort !== undefined ? { reasoning_effort: engine.reasoning_effort } : {}),
         ...(engine.model_provider !== undefined ? { model_provider: engine.model_provider } : {}),
         ...(engine.reason !== undefined ? { reason: engine.reason } : {}) },

@@ -1,0 +1,1 @@
+- Mirror BATCH plans that omit `engine.model` now select the default for their explicit `engine.model_provider`: Reflection uses `Beam-1.0-501B-A23B`, and OpenRouter keeps its existing slug. Set `engine.model` explicitly to pin the model; mismatched model/host pairs still refuse.
