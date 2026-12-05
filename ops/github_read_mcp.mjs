@@ -12,23 +12,39 @@
 // workflow name that cannot start a flag or hold a slash), so creating, merging, commenting and dispatching have no
 // spelling, and a pull request URL, which would name its own repository, is not a number. The repository is the main
 // checkout's origin, read on the host when the server starts (the sandbox denies writes to that .git) and never an
-// argument. Output is an allow-list of fields per lookup, never gh's whole answer, with anything shaped like a GitHub
-// token blanked, gh's error text included. The remote's URL is never echoed: it may carry a credential.
-// stdout is JSON-RPC only.
+// argument. It is always passed with its host, and read only on a host gh holds a login for, with that host's own
+// token (BF-MW3DJJNCI3M5): gh sends GH_ENTERPRISE_TOKEN to any host but github.com, and reads `owner/repo` on its
+// default host. Output is an allow-list of fields per lookup, never gh's whole answer, with anything shaped like a
+// GitHub token blanked, gh's error text included. The remote's URL is never echoed: it may carry a credential. An
+// answer is kept a minute and gh runs at most once every five seconds, since every session on the account draws on
+// one GitHub API pool. stdout is JSON-RPC only.
 import { isMain } from '../lib/is-main.mjs';
 import { execFile, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const VERSION = '2025-06-18', VERSIONS = ['2024-11-05', VERSION, '2025-11-25'], FRAME_LIMIT = 65536;
 const GH_TIMEOUT_MS = 30_000, GH_OUTPUT_LIMIT = 4 * 1024 * 1024, DEFAULT_LIMIT = 20, MAX_LIMIT = 100;
+// How long an answer is kept, and the least time between two gh runs: at most 720 lookups an hour from one session.
+export const CACHE_MS = 60_000, MIN_INTERVAL_MS = 5_000;
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const result = (text, isError = false) => ({ content: [{ type: 'text', text }], isError });
 const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 
 // The variables gh takes a token from. The door may hold them; brainstorm.mjs scrubs them from the shell.
 export const GH_TOKEN_VARS = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'];
-// Variables that would widen what gh prints (debug traffic) or say which repository it reads (only --repo does).
-const GH_ENV_DROPPED = ['GH_DEBUG', 'DEBUG', 'GH_REPO', 'GH_HOST'];
+// github.com's login when it lives in a variable. The enterprise pair names no host (gh sends it to every host but
+// github.com), so it is never a login here and gh never gets it: an enterprise host reads with its own stored login.
+export const GITHUB_TOKEN_VARS = ['GH_TOKEN', 'GITHUB_TOKEN'];
+// Variables that would widen what gh prints (debug traffic), colour its JSON (CLICOLOR_FORCE and GH_FORCE_TTY, which
+// gh 2.106.1 honours on a pipe, NO_COLOR or not) or say which repository it reads (only --repo does).
+const GH_ENV_DROPPED = ['GH_DEBUG', 'DEBUG', 'GH_REPO', 'GH_HOST', 'CLICOLOR_FORCE', 'GH_FORCE_TTY'];
+const GITHUB = 'github.com';
+// github.com under the other names a remote gives it: SSH over port 443 (ssh.github.com) and the www. form.
+const GITHUB_ALIASES = new Set([GITHUB, 'ssh.github.com', 'www.github.com']);
 const TOKEN_SHAPE = /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/g;
 const NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 const WORKFLOW = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,99}$/;
@@ -79,7 +95,10 @@ const LOOKUPS = [
 ];
 export const TOOLS = LOOKUPS.map((l) => l.tool);
 
-/** gh's -R value for a remote's URL: owner/repo on github.com, host/owner/repo elsewhere; null when it names neither. */
+/**
+ * gh's -R value for a remote's URL, always host/owner/repo with github.com's aliases read as github.com; null when it
+ * names no owner and repository. Whether gh may read that host is loggedInHosts' question, asked at each lookup.
+ */
 export function githubRepo(url) {
   const text = String(url ?? '').trim();
   let host, path;
@@ -97,7 +116,36 @@ export function githubRepo(url) {
   }
   const parts = path.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '').split('/');
   if (parts.length !== 2 || !parts.every((p) => NAME.test(p)) || !/^[a-z0-9][a-z0-9.-]*$/.test(host)) return null;
-  return host === 'github.com' ? parts.join('/') : [host, ...parts].join('/');
+  return [GITHUB_ALIASES.has(host) ? GITHUB : host, ...parts].join('/');
+}
+
+/** gh's hosts file under this environment: GH_CONFIG_DIR, else XDG_CONFIG_HOME/gh, else ~/.config/gh. */
+export function ghHostsFile(env = process.env) {
+  const dir = env.GH_CONFIG_DIR || (env.XDG_CONFIG_HOME ? join(env.XDG_CONFIG_HOME, 'gh') : join(env.HOME || homedir(), '.config', 'gh'));
+  return join(dir, 'hosts.yml');
+}
+
+/**
+ * The hosts gh holds a login for: each top-level key of its hosts file (a keychain login is listed there too), and
+ * github.com when GH_TOKEN or GITHUB_TOKEN is set. An unreadable file lists none.
+ */
+export function loggedInHosts(env = process.env) {
+  const hosts = new Set();
+  let text = '';
+  try { text = readFileSync(ghHostsFile(env), 'utf8'); } catch { /* no login on file */ }
+  for (const line of text.split('\n')) {
+    const key = /^(["']?)([A-Za-z0-9][A-Za-z0-9.-]*)\1:\s*$/.exec(line); // safety-allow: regular-expression match, no child process
+    if (key) hosts.add(key[2].toLowerCase());
+  }
+  if (GITHUB_TOKEN_VARS.some((name) => env[name])) hosts.add(GITHUB);
+  return hosts;
+}
+
+/** env with only the token variables gh would send to host: github.com's own pair there, none anywhere else. */
+export function hostEnv(env, host) {
+  const out = { ...env };
+  for (const name of GH_TOKEN_VARS) if (host !== GITHUB || !GITHUB_TOKEN_VARS.includes(name)) delete out[name];
+  return out;
 }
 
 /** The main checkout's own repository, from its origin on the host; null when it has no GitHub-shaped origin. */
@@ -115,7 +163,7 @@ export function scrub(text, env = process.env) {
 
 /** One gh read with this process's own login, as { ok, stdout } or { ok: false, why }; never throws. */
 export function ghRead(argv, { env = process.env, cwd, timeoutMs = GH_TIMEOUT_MS } = {}) {
-  const childEnv = { ...env, GH_PROMPT_DISABLED: '1' };
+  const childEnv = { ...env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' };
   for (const name of GH_ENV_DROPPED) delete childEnv[name];
   return new Promise((done) => {
     execFile('gh', argv, { env: childEnv, cwd, encoding: 'utf8', timeout: timeoutMs, maxBuffer: GH_OUTPUT_LIMIT }, (e, stdout, stderr) => {
@@ -128,8 +176,16 @@ export function ghRead(argv, { env = process.env, cwd, timeoutMs = GH_TIMEOUT_MS
   });
 }
 
-export function createHandler({ repo, cwd, env = process.env, read = ghRead }) {
-  let initialized = false;
+export function createHandler({ repo, cwd, env = process.env, read = ghRead, hosts = loggedInHosts, now = Date.now, sleep = delay, cacheMs = CACHE_MS, intervalMs = MIN_INTERVAL_MS }) {
+  let initialized = false, lastRun = -Infinity;
+  const kept = new Map(); // gh argv → { at, answer }: answers the door returned as data, each for cacheMs
+  /** One gh read, at least intervalMs after the last one. */
+  const paced = async (argv, host) => {
+    const wait = lastRun + intervalMs - now();
+    if (wait > 0) await sleep(wait);
+    lastRun = now();
+    return read(argv, { env: hostEnv(env, host), cwd });
+  };
   const call = async (lookup, args = {}) => {
     const keys = object(args) ? Object.keys(args) : null;
     const extra = keys ? keys.filter((k) => !lookup.keys.includes(k)) : ['(not an arguments object)'];
@@ -137,10 +193,18 @@ export function createHandler({ repo, cwd, env = process.env, read = ghRead }) {
     const refused = lookup.refuse(args);
     if (refused) return result(refused, true);
     if (!repo) return result('This project\'s main checkout has no GitHub origin, so this door reads nothing.', true);
-    const r = await read([...lookup.argv(args), '--repo', repo], { env, cwd });
+    const host = repo.split('/')[0];
+    if (!hosts(env).has(host)) return result(`gh has no login for ${host}, the host of this project's origin, so this door reads nothing there: it reads only a host gh is logged in to.`, true);
+    const argv = [...lookup.argv(args), '--repo', repo], key = JSON.stringify(argv);
+    for (const [k, v] of kept) if (now() - v.at >= cacheMs) kept.delete(k);
+    if (kept.has(key)) return kept.get(key).answer;
+    const r = await paced(argv, host);
     if (!r.ok) return result(scrub(`The lookup failed: ${r.why}`, env), true);
-    try { return result(scrub(JSON.stringify(lookup.view(JSON.parse(r.stdout)), null, 2), env)); }
+    let answer;
+    try { answer = result(scrub(JSON.stringify(lookup.view(JSON.parse(r.stdout)), null, 2), env)); }
     catch { return result(`gh's answer to ${lookup.tool.name} was not the JSON this door reads, so it returns nothing.`, true); }
+    kept.set(key, { at: now(), answer });
+    return answer;
   };
   return async (message) => {
     const validId = typeof message?.id === 'string' || Number.isSafeInteger(message?.id);

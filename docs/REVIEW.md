@@ -909,13 +909,25 @@ the original direct path. Tab cues are deduplicated by observed transition ident
 | File | Tests |
 |---|---|
 | `ops/dispatch_review.mjs` | `tests/dispatch-review.test.mjs` |
-| `ops/github_read_mcp.mjs` | `tests/brainstorm-github-read.test.mjs` |
 | `ops/router_dispatch_choice.mjs` | `tests/router-dispatch-choice.test.mjs`: bounded unpaid chooser preview, inactive refusal and existing headless dispatch bridge |
 | `ops/router.mjs` | `tests/router-gates.test.mjs`, `tests/router-request.test.mjs` |
 
 Review boundaries: reads one pull request's number, state and head through `gh`, appends one JSON line to the
 dispatch state folder's `reviews.jsonl`, and refuses inside an agent session; it writes nothing else and never edits a
 task file. The ledger join (`applyReviews` in ops/backlog_ledger.mjs) only reads that log (EN-MVZW9H8PAOFH).
+
+### Seedling GitHub read door
+
+| File | Tests |
+|---|---|
+| `ops/github_read_mcp.mjs` | `tests/brainstorm-github-read.test.mjs`; Einstein's agent keeps the door's login: `tests/einstein.test.mjs` |
+
+Review boundaries: a host-side MCP server a seedling or Einstein run starts, holding `gh`'s login that the shell cannot
+read. Three closed lookups build one fixed `gh pr view|list` or `gh run list` argv each, on the main checkout's origin
+only, always named with its host and only on a host `gh` holds a login for, with that host's own token variables
+(never the enterprise pair). It returns allow-listed fields with token shapes blanked, drops the colour, debug,
+repository and host variables, keeps an answer a minute and runs `gh` at most once every five seconds
+(EN-MW2WV8AY6IYA, BF-MW3DJJNCI3M5; docs/OPS-MENU.md, "The GitHub door").
 
 ### Router S1 library
 

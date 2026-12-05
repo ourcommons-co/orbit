@@ -3211,17 +3211,32 @@ pull request's title, state, body and checks (`pull_request`), the open pull req
 workflow's recent runs (`workflow_runs`). There is no passthrough to `gh`: each tool builds one fixed `gh pr view`,
 `gh pr list` or `gh run list` from a checked number, count or workflow name, so creating, merging, commenting and
 dispatching have no spelling, and another repository cannot be named. The repository is the main checkout's `origin`,
-read on the host; with no GitHub origin the door reads nothing and says so. It returns an allow-list of fields, never
-`gh`'s whole answer, with anything shaped like a GitHub token blanked, and it returns neither the login nor the
-remote's URL. Codex's launch check accepts the door only at this main checkout. What it opens: pull request text in a
-private repository, to a session with the open web. The session could already read that repository's code.
+read on the host and always passed to `gh` with its host (`github.com/owner/repo`; `ssh.github.com` and
+`www.github.com` read as github.com), so `gh`'s default host is never asked. The door reads only a host `gh` holds a
+login for: a host its `hosts.yml` lists (under `GH_CONFIG_DIR`, `XDG_CONFIG_HOME/gh` or `~/.config/gh`; a keychain login
+is listed there too), or github.com when `GH_TOKEN` or `GITHUB_TOKEN` is set. Any other origin (gitlab.com, a custom
+SSH host alias, a local path, none) reads nothing, runs no `gh` and says why. `gh` gets only that host's own token:
+github.com's two variables there, none for an enterprise host, which reads with its stored login, and never
+`GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN`, which `gh` would send to any host but github.com. `CLICOLOR_FORCE`
+and `GH_FORCE_TTY` are dropped (`gh` colours its JSON on a pipe under either, `NO_COLOR` or not), with `GH_REPO`,
+`GH_HOST` and the debug variables. An answer is kept for a minute and `gh` runs at most once every five seconds, so one
+session spends at most 720 lookups an hour of the account's shared API pool; a failed lookup is not kept. It returns an
+allow-list of fields, never `gh`'s whole answer, with anything shaped like a GitHub token blanked, and it returns
+neither the login nor the remote's URL. Codex's launch check accepts the door only at this main checkout. What it
+opens: pull request text in a private repository, to a session with the open web. The session could already read that
+repository's code. An Einstein run (docs/EINSTEIN.md) has the door too, the same server with the same reach, so an
+unattended investigator with the open web reads that pull request text as well. Its agent keeps `GH_TOKEN` and
+`GITHUB_TOKEN`, the door's login when `gh` has no other, and its shells lose them as a seedling's do; every other
+credential variable is removed from the run's environment.
 
 Recorded observation (2026-11-05, macOS, Claude Code 2.1.309 and Codex CLI 0.166.0, one turn each under the launch's
 flags in a scratch folder): `gh pr view` in the shell failed with `operation not permitted` for both agents, and the
-door's `pull_request` returned the title and state. **Limit:** the deny covers `gh`'s configuration folder, and a login
-`gh` keeps in the macOS keychain is not in it. In the same record, `security find-generic-password -s gh:github.com`,
-which asks for the item's metadata only, exited 0 from both sandboxes. Whether `-w` would hand over the secret was not
-tried, so treat a keychain login as not proven to be behind this wall.
+door's `pull_request` returned the title and state. **The keychain route is closed.** The configuration folder deny
+does not cover a login `gh` keeps in the macOS keychain, and before BF-MW3DJI45M3EV a sandboxed shell could read a
+keychain item with `security find-generic-password -w`. Denying `~/Library/Keychains` refuses that lookup in both
+profiles: `seedling shell cannot read a keychain secret` (`tests/brainstorm-codex-walls.test.mjs`) creates a throwaway
+item, reads it on the host, and fails to read it from each sandbox. That proof is macOS only (see "Where gh's token
+cannot be reached" above).
 
 **The BRAINSTORM design map.** A valid configured design map adds its folder and search command to the
 brief. `ops/brainstorm.mjs command` and `ops/brainstorm_brief.mjs` accept repeated
