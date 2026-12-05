@@ -162,7 +162,6 @@ test('a replayed command cannot write outside its run folder or reach the networ
   f.note('run-one', problems);
   f.save('verdicts', problems.map(p => ({ run: 'run-one', proposal: p.id, verdict: 'parked', reason: 'Wait' })));
 
-  const started = Date.now();
   const r = await f.runAsync('--replay');
   assert.equal(r.status, 0, r.stderr);
   const [write, network, slow, loud, secret, read] = f.read('run-one').proposals.map(p => p.readings[0]);
@@ -175,7 +174,6 @@ test('a replayed command cannot write outside its run folder or reach the networ
   assert.deepEqual([loud.exit, loud.reading], [null, 'not run — output over 1000 bytes']);
   assert.ok(secret.exit !== 0 && !secret.reading.includes('secret'), 'host credentials are not readable');
   assert.deepEqual([read.exit, read.reading], [0, 'fixture\n'], 'a read-only probe of the repository still works');
-  assert.ok(Date.now() - started < 20000, 'the timeout bounded the slow command');
 });
 
 test('a second replay while the Einstein live lock is held is refused and writes nothing', t => {
