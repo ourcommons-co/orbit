@@ -946,6 +946,7 @@ _wt_brainstorm() {
 # (seedling_split_launch.mjs: the project's brainstorm.splitMaxChildren, capacity and headroom), then for each
 # reserved child: claim it (saved as starting before any tab), open its tab and record the result. A child runs in
 # a checkout pinned at the approved SHA and writes only its private result folder: no backlog worktree or landing.
+# A Codex child's temporary folder is made at the claim and recorded there: a refused claim, or open-failed, removes it.
 # A held split prints its reason and starts nothing; pressing ctrl-l again replays the admission and recovers by
 # launch identity, never opening a claimed child twice.
 _wt_seedling_split_launch() {
