@@ -57,7 +57,8 @@
 // mistaken for the run, and a run whose final message or exit record is written is exited whatever its pid does. A
 // run with neither, whose pid is gone or reused, is crashed: its monitor died before it could record an end.
 import { antigravityPushToken, providerEnv } from '../lib/router/provider-key.mjs';
-import { requireProjectGuards } from '../lib/router/project-guards.mjs';
+import { GuardRefusal, guardCondition, refusalLine, requireProjectGuards, sameExecutable, verifyCodexStart } from '../lib/router/project-guards.mjs';
+import { parseTask } from '../lib/backlog-source.mjs';
 import { checkUpgrades } from '../lib/router/check-upgrades.mjs';
 import { releaseStartup } from '../lib/activation-entry.mjs';
 import { acquireActivation } from '../lib/update-gate.mjs';
@@ -89,7 +90,7 @@ import { budgetSummary, settlePaid } from '../lib/router/budget.mjs';
 import { skillEvidence } from '../lib/router/skill-refusals.mjs';
 import { sessionObservation } from '../lib/router/session-observation.mjs';
 import { jsonLines } from '../chain/codex.mjs';
-import { readAttempts, recoveryDecision, beginAttempt, completeAttempt } from '../lib/router/attempts.mjs';
+import { readAttempts, recoveryDecision, beginAttempt, completeAttempt, withdrawAttempt } from '../lib/router/attempts.mjs';
 import { acceptanceSnapshot, verifyCompletion } from '../lib/router/completion.mjs';
 import { registerParent, revokeParent, attachParent, delegationBrief, readParent } from '../lib/router/children.mjs';
 import { siteRoute } from '../lib/router/launch-site.mjs';
@@ -245,7 +246,9 @@ export function listRuns(root, { now = Date.now(), silentMs, probe = commandOf, 
         }
       } catch { /* absent or unreadable native evidence leaves the dispatch files authoritative */ }
     }
-    out.push(runState({ dir, run, files, command: done ? null : probe(run?.pid), now, silentMs }));
+    const state = runState({ dir, run, files, command: done ? null : probe(run?.pid), now, silentMs });
+    // A start refused for its environment carries its one infrastructure reason (BF-MWUB8O0GFVBJ).
+    out.push(files.exit?.refusal ? { ...state, refusal: files.exit.refusal } : state);
   }
   return out.sort((a, b) => String(b.started ?? '').localeCompare(String(a.started ?? '')));
 }
@@ -264,7 +267,7 @@ export function statusText(runs, now = Date.now(), lanes = []) {
   return notice + 'State    Task  Provider  Age  Verdict  Details  Worktree  Log\n' + runs.map((r) => [
     r.state.padEnd(7), r.task ?? '?', (r.provider ?? '?').padEnd(6), age(r.started, now).padStart(4),
     rows.find(v => v.task === r.task && v.run === r.id)?.verdict ?? (why ? 'unavailable' : 'superseded'),
-    r.state === 'exited' ? `exit ${r.exit_code ?? '?'}` : r.state === 'crashed' ? 'monitor gone, no exit record' : r.state === 'silent' ? `quiet ${r.silent_minutes}m` : `pid ${r.pid}`,
+    r.refusal ? `refused ${r.refusal.code}${r.refusal.control ? ` (${r.refusal.control})` : ''}` : r.state === 'exited' ? `exit ${r.exit_code ?? '?'}` : r.state === 'crashed' ? 'monitor gone, no exit record' : r.state === 'silent' ? `quiet ${r.silent_minutes}m` : `pid ${r.pid}`,
     r.worktree ?? '', r.log,
   ].join('  ')).join('\n');
 }
@@ -418,6 +421,28 @@ function handOver(dir, session) {
   if (!r.ok) throw new Error(r.message);
 }
 
+/** The task's declared write scope (spec.effects.writes) from the lane's own task file, or null: what makes a control edit intentional. */
+function taskScope(dir, task) {
+  try { return parseTask(readFileSync(join(dir, 'backlog', `${String(task).toLowerCase()}.md`), 'utf8')).fm?.spec?.effects?.writes ?? null; }
+  catch { return null; }
+}
+
+/**
+ * A start refused before anything ran still leaves its run record (BF-MWUB8O0GFVBJ): run.json with the executable the
+ * refusal knew, and exit.json in the refused state with the one infrastructure reason, so `orbit dispatch status`, the
+ * drain's ledger and its report read the same refusal. No monitor, no worker, no model turn.
+ */
+function refusedRun({ root, task, dir, provider, requested, flags, now, refusal }) {
+  try {
+    const id = `${task.toLowerCase()}-${now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')}-${randomUUID().slice(0, 4)}`;
+    const runDir = join(root, id);
+    mkdirSync(runDir, { recursive: true });
+    writeAtomic(join(runDir, 'run.json'), `${JSON.stringify({ id, task, provider, requested, worktree: resolve(dir), flags, started: now.toISOString(), pid: null,
+      ...(refusal.executable ? { codex_executable: refusal.executable } : {}), refused: true }, null, 2)}\n`);
+    writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ code: 1, state: 'refused', error: refusalLine(refusal), refusal, ended: new Date().toISOString() })}\n`);
+  } catch { /* the refusal itself still stands */ }
+}
+
 /** launch: write the run folder, start the monitor in a session of its own, record its pid. */
 export function launch(...args) {
   const release = acquireActivation({ home: args[0]?.env?.HOME, env: args[0]?.env });
@@ -514,8 +539,23 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
           build: activation?.builds?.[provider], workerHome: result.env.CODEX_HOME ?? result.workerHome ?? null, ...(result.excepted.length ? { excepted: result.excepted } : {}) };
       }
     }
-    // Includes explicit routes and pinned profiles. Check the final worktree before admission or publication.
-    if (route) {
+    // Includes explicit routes and pinned profiles. Check the final worktree before admission or publication. Every
+    // writable Codex start is checked, routed or not: the fixed configuration, shadow and automatic's fallback run in the
+    // home the environment names (~/.codex by default), through the executable resolved once for this start
+    // (BF-MWUB8O0GFVBJ). A refusal leaves a run record naming the refused control, so the drain, status and report
+    // carry it as an infrastructure reason, and nothing starts.
+    let guard = null;
+    if (provider === 'codex') {
+      try {
+        guard = verifyCodexStart({ cwd: dir, main: context.main, flags, env, home: route ? route.workerHome ?? null : null, routed: Boolean(route),
+          ...(route ? { writable: true } : {}), scope: taskScope(dir, task) });
+      } catch (e) {
+        if (!(e instanceof GuardRefusal)) throw e;
+        failure = 'project-guards-unavailable';
+        refusedRun({ root, task, dir, provider, requested, flags, now, refusal: e.refusal });
+        throw new Error(`route refused: ${failure}: ${e.message}`, { cause: e });
+      }
+    } else if (route) {
       try { requireProjectGuards({ harness: provider, cwd: dir, main: context.main, workerHome: route.workerHome, flags, env }); }
       catch (e) { failure = 'project-guards-unavailable'; throw new Error(`route refused: ${failure}: ${e.message}`); }
     }
@@ -583,6 +623,9 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
     const brief_digest = createHash('sha256').update(readFileSync(briefFile)).digest('hex');
     const run = { id, task, provider, requested, brief_digest, ...(routerHarness ? { requested_flags: requestedFlags } : {}), launched, worktree: resolve(dir), flags, child_caps: caps, session: provider === 'claude' ? randomUUID() : null, started: now.toISOString(), pid: null,
       ...(mirror ? { harness: 'mirror', model: route?.assignment.model ?? mirrorChoice.model, model_provider: route?.assignment.provider ?? mirrorChoice.provider, host: hostOf(route?.assignment.provider ?? mirrorChoice.provider), record: join(mirror.dir, 'record.json') } : {}), ...(route ? { route } : {}), ...(delivery ? { pack_delivery: delivery } : {}), inbox_delivery: INBOX_DELIVERY[provider],
+      // The executable this start resolved and the controls it inspected: the monitor checks the same again before spawn.
+      ...(guard?.identity ? { codex_executable: guard.identity } : {}),
+      ...(guard?.protected ? { project_guards: { home: guard.home, digest: guard.digest, attempts: guard.attempts } } : {}),
       ...(route && decision?.plan ? { stage: decision.plan } : {}),
       // Who admitted the launch (lib/admission.mjs): drain, morse, backlog, or pm for an interactive PM session.
       ...(admission?.checked && env.ORBIT_ADMISSION_BY ? { admission_by: env.ORBIT_ADMISSION_BY } : {}),
@@ -779,6 +822,68 @@ function completeWorker(runDir, run, brief, { code, signal, usage = null, paid_u
   } catch (e) { writeFileSync(join(runDir, 'stderr.log'), `dispatch: recovery stopped: ${e.message}\n`, { flag: 'a' }); }
 }
 
+/**
+ * A start the monitor refuses for its environment: the reason in stderr.log and, as the one infrastructure reason, in
+ * exit.json's refused state. The launch ends unpaid, and a Router attempt it began is withdrawn, not failed: no worker
+ * ran, so neither a worker attempt nor a recovery escalation is spent (BF-MWUB8O0GFVBJ).
+ */
+function refuseAtMonitor(runDir, run, refusal) {
+  // The condition the drain holds the task on, for a refusal that did not name one (another routed harness's).
+  if (!refusal.condition) {
+    try { refusal = { ...refusal, worktree: refusal.worktree ?? run.worktree, condition: guardCondition({ main: run.launch?.main ?? launchContext(run.worktree).main, cwd: run.worktree, env: process.env }) }; }
+    catch { /* without one, the drain does not hold on it */ }
+  }
+  const detail = refusalLine(refusal);
+  writeFileSync(join(runDir, 'stderr.log'), `${detail}\n`, { flag: 'a' });
+  endLaunch(runDir, run, null, { outcome: 'failed', paid_usd: 0 });
+  if (run.recovery) {
+    try { withdrawAttempt(run.recovery); }
+    catch (e) { writeFileSync(join(runDir, 'stderr.log'), `dispatch: recovery attempt not withdrawn: ${e.message}\n`, { flag: 'a' }); }
+  }
+  writeAtomic(join(runDir, 'final.md'), '\n');
+  writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ code: 1, state: 'refused', error: detail, refusal, ended: new Date().toISOString() })}\n`);
+}
+
+/**
+ * The monitor's check of a Codex start, immediately before its spawn: the same inspection as dispatch, in the run's
+ * worktree and home, through the executable resolved now from the spawn's own environment. A run whose dispatch recorded
+ * an executable or controls refuses when either has changed since: a different binary never runs under an earlier proof,
+ * and an edited hook is not started unattended. A run recorded before these fields existed is inspected all the same.
+ * Returns the check, or null when it refused (the run's exit record then says why).
+ */
+function recheckCodex(runDir, run, env) {
+  const main = run.launch?.main ?? launchContext(run.worktree).main;
+  try {
+    const guard = verifyCodexStart({ cwd: run.worktree, main, flags: run.flags ?? [], env, home: run.route ? run.route.workerHome ?? null : null,
+      routed: Boolean(run.route), ...(run.route ? { writable: true } : {}) });
+    const was = run.codex_executable, digest = run.project_guards?.digest;
+    if (guard.protected) {
+      const why = r => Object.assign(r.refusal, { worktree: guard.worktree, home: guard.home, executable: guard.identity,
+        condition: guardCondition({ main, cwd: run.worktree, env, home: guard.home, executable: guard.identity.path }) });
+      if (was && !sameExecutable(was, guard.identity)) {
+        const e = new GuardRefusal(`the Codex executable changed after dispatch: ${was.executable} (${was.version ?? 'version unknown'}) was inspected, ${guard.identity.executable} (${guard.identity.version}) would start`,
+          { code: 'codex-executable-changed', control: 'codex executable', action: 'dispatch again, so the executable that will run is the one inspected' });
+        why(e); throw e;
+      }
+      if (digest && digest !== guard.digest) {
+        const e = new GuardRefusal('the project controls changed after dispatch', { code: 'controls-changed', control: '.codex', action: 'review the changed controls, then dispatch again' });
+        why(e); throw e;
+      }
+    }
+    if (guard.identity) writeAtomic(join(runDir, 'run.json'), `${JSON.stringify({ ...readJson(join(runDir, 'run.json')), codex_executable: guard.identity,
+      ...(guard.protected ? { project_guards: { ...run.project_guards, home: guard.home, digest: guard.digest, monitor: { attempts: guard.attempts, at: new Date().toISOString() } } } : {}) }, null, 2)}\n`);
+    return guard;
+  } catch (e) {
+    if (!(e instanceof GuardRefusal)) throw e;
+    if (e.refusal.executable) {
+      try { writeAtomic(join(runDir, 'run.json'), `${JSON.stringify({ ...readJson(join(runDir, 'run.json')), codex_executable_refused: e.refusal.executable }, null, 2)}\n`); }
+      catch { /* the refusal still stands */ }
+    }
+    refuseAtMonitor(runDir, run, e.refusal);
+    return null;
+  }
+}
+
 /** monitor: run the provider, then snapshot its actuals before publishing final.md and exit.json. */
 function monitor(runDir) {
   const release = acquireActivation();
@@ -789,24 +894,25 @@ function monitor(runDir) {
 function monitorActivated(runDir, release) {
   const run = readJson(join(runDir, 'run.json'));
   const brief = readFileSync(join(runDir, 'brief.md'), 'utf8');
-  if (run.route) {
+  // Codex is checked below, at its spawn; another routed harness here.
+  if (run.route && run.provider !== 'codex') {
     try { requireProjectGuards({ harness: run.provider, cwd: run.worktree, main: run.launch?.main ?? launchContext(run.worktree).main, workerHome: run.route.workerHome, flags: run.flags }); }
-    catch (e) {
-      const detail = `project-guards-unavailable: ${e.message}`;
-      writeFileSync(join(runDir, 'stderr.log'), detail + '\n', { flag: 'a' });
-      endLaunch(runDir, run, null, { outcome: 'failed', paid_usd: 0 });
-      if (run.recovery) completeAttempt({ ...run.recovery, diagnostics: [detail] });
-      writeAtomic(join(runDir, 'final.md'), '\n');
-      writeAtomic(join(runDir, 'exit.json'), JSON.stringify({ code: 1, state: 'refused', error: detail, ended: new Date().toISOString() }));
-      return;
-    }
+    catch (e) { return refuseAtMonitor(runDir, run, e instanceof GuardRefusal ? e.refusal : new GuardRefusal(e.message).refusal); }
   }
   if (run.provider === 'mirror') return monitorMirror(runDir, run, brief, release);
   if (run.provider === 'antigravity') return monitorAntigravity(runDir, run, brief, release);
   const out = openSync(join(runDir, 'events.jsonl'), 'a'), err = openSync(join(runDir, 'stderr.log'), 'a');
   let done = false;
-  // Codex under yolo's sandbox bypass persists trust for the worktree in the operator's config: undo it on exit.
   const env = { ...providerEnv(run.route?.assignment.provider, process.env, { dir: run.worktree }), ...run.child_caps?.env, ...routeEnv(run.provider, run.route ?? null) };
+  // The last provider-start boundary: a Codex start is inspected again, here, against the executable, home, flags and
+  // worktree it is about to use, and that same executable is what spawns (BF-MWUB8O0GFVBJ).
+  let command = run.provider;
+  if (run.provider === 'codex') {
+    const checked = recheckCodex(runDir, run, env);
+    if (!checked) { closeSync(out); closeSync(err); return; }
+    command = checked.identity?.executable ?? command;
+  }
+  // Codex under yolo's sandbox bypass persists trust for the worktree in the operator's config: undo it on exit.
   const trust = run.provider === 'codex' ? trustSnapshot(run.worktree, { env }) : null;
   const finish = (code, signal) => {   // once: a provider that cannot start emits error, and may emit exit too
     if (done) return;
@@ -839,7 +945,7 @@ function monitorActivated(runDir, release) {
   };
   const strictMcp = Boolean(process.env.ORBIT_DRAIN_ID && process.env.ORBIT_ALLOW_MCP !== '1');
   const argv = providerArgs(run.provider, { brief, runDir, flags: run.flags ?? [], childArgs: run.child_caps?.args ?? [], route: run.route ?? null, strictMcp, ...(run.session ? { session: run.session } : {}) });
-  const child = spawn(run.provider, argv,
+  const child = spawn(command, argv,
     { cwd: run.worktree, env, stdio: ['ignore', out, err] });
   child.on('error', (e) => { if (!done) writeFileSync(join(runDir, 'stderr.log'), `dispatch: could not start ${run.provider}: ${e.message}\n`, { flag: 'a' }); finish(127, null); });
   child.on('exit', (code, signal) => finish(code, signal));
