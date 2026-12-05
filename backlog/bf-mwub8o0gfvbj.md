@@ -2,7 +2,7 @@
 id: BF-MWUB8O0GFVBJ
 title: Verify project command controls before each unrouted writable Codex start
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -68,6 +68,7 @@ spec:
   capabilities: { required: [node-tests, shell-zsh], tier_hint: frontier }
   consequence: high
   complexity: complex
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 12.061256, session: e217adbc-e051-4000-8566-4dac1b6c26b7, usage: { input: 258, cache_creation: 347090, cache_read: 31840421, output: 145771 }, context_pct: 36.1 }
 ---
 
 The operator withdrew Codex G1. A drain pinned to Codex can still take the fixed fallback and use the operator's trusted home. PR #1509 added project checks to writable routed launches. The fixed return from `siteRoute` and the `if (route)` / `if (run.route)` guards in headless launch and monitor leave the fixed path outside that protection. A linked worktree can also differ from main even when main's inspection succeeds.
