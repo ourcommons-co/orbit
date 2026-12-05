@@ -2827,3 +2827,36 @@ test('BF-MX4L09HFCRK0: the rule guard keeps an agent from dropping an orphaned f
     guardContext({ cwd: own, session: 'S1', env: fx.env, home: fx.env.HOME })), null);
   assert.ok(existsSync(join(orphan, 'work.txt')));
 });
+
+// ── BF-MX8ED2ZBSU7R: an orphaned folder at the path resume would cut a worktree at ──
+test('BF-MX8ED2ZBSU7R: wt resume and dispatch refuse an orphaned folder at their worktree path, naming it and wt drop, and leave it whole', { skip: NO_ZSH }, t => {
+  const fx = fixture(t), branch = 'feat/resume-orphan';
+  const dir = orphanAt(fx, join(wtRoot(fx), 'feat-resume-orphan'));
+  fx.git('-C', fx.main, 'branch', branch, 'origin/staging');
+  // stranded_resume.mjs is stubbed to name the branch with no worktree: resume then cuts one at the orphan's path
+  const stubs = [
+    `ops_fzf() { cat >/dev/null; print -r -- claude; }`,
+    `node() { case "$2" in candidates) printf '%s\\trow\\n' ${JSON.stringify(branch)};; resolve) print -r -- '{"path":"x"}';; *) command node "$@";; esac; }`,
+  ].join('\n');
+  const r = fx.run(`${stubs}\n_wt_resume T-ORPHAN0001`);
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  const err = plain(r.stderr);
+  assert.match(err, /orphaned worktree folder/);
+  assert.ok(err.includes(dir), err);
+  assert.match(err, /orbit wt drop .*feat-resume-orphan/);
+  assert.match(err, /ORPHANED/);
+  assert.doesNotMatch(err, /already exists/);
+  assert.ok(existsSync(join(dir, 'work.txt')), 'the folder is left whole');
+  // dispatch's root has the same shape
+  const bgDir = orphanAt(fx, join(fx.main, '.claude', 'worktrees', 'feat-resume-orphan'));
+  const d2 = fx.run(`_bg_wt ${branch}`);
+  assert.equal(d2.status, 1);
+  assert.match(plain(d2.stderr), /orphaned worktree folder.*orbit wt drop/);
+  assert.ok(existsSync(join(bgDir, 'work.txt')));
+  // a path held by something else is not called an orphan; the cut's own error stands
+  const plainDir = join(wtRoot(fx), 'feat-resume-other'); mkdirSync(plainDir); writeFileSync(join(plainDir, 'f'), 'x');
+  fx.git('-C', fx.main, 'branch', 'feat/resume-other', 'origin/staging');
+  const o = fx.run(`${stubs.replace(branch, 'feat/resume-other')}\n_wt_resume T-ORPHAN0001`);
+  assert.equal(o.status, 1);
+  assert.doesNotMatch(o.stderr, /orphaned/);
+});

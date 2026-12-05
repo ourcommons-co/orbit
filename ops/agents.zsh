@@ -704,6 +704,15 @@ _wt_orphan_aside() {
   print -r -- "$aside"
 }
 
+# _wt_orphan_refuse <caller> <dir>: when dir is an orphaned worktree folder (_wt_orphan), say so in one line naming the
+# removal command and fail, before a worktree is cut there; never moves or deletes it (removal stays the operator's).
+# A path held by anything else is left to git's own error.
+_wt_orphan_refuse() {
+  [[ -e $2 ]] && _wt_orphan "$2" || return 0
+  print -u2 "$1: ${2/#$HOME/~} is an orphaned worktree folder (its registration in ${ORBIT_MAIN/#$HOME/~} is gone); remove it with: orbit wt drop ${(q)2} (listed under WORKTREES ORPHANED)"
+  return 1
+}
+
 # _wt_orphans: the orphaned worktree folders (_wt_orphan) directly under the worktrees root, one path per line. The
 # brainstorm path itself is left to _bs_refresh, which moves an orphan there aside on its next open.
 _wt_orphans() {
@@ -2485,6 +2494,7 @@ _wt_resume() {
     if [[ -z $dir ]]; then
       git check-ref-format --branch "$branch" >/dev/null || return 1
       dir="$ORBIT_WT/${branch//\//-}"
+      _wt_orphan_refuse resume "$dir" || return 1
       if git -C "$ORBIT_MAIN" show-ref -q --verify "refs/heads/$branch"; then _orbit_new_worktree resume "$dir" "$branch" || return 1
       elif git -C "$ORBIT_MAIN" show-ref -q --verify "refs/remotes/origin/$branch"; then _orbit_new_worktree resume "$dir" --no-track -b "$branch" "origin/$branch" || return 1
       else print -u2 'resume: branch disappeared; rescan'; return 1; fi
@@ -3083,6 +3093,7 @@ _bg_wt() {
   if [[ ${ORBIT_ADMISSION_BY:-} != drain ]]; then
     git -C "$main" fetch -q origin "$ORBIT_BASE" || return 1
   fi
+  _wt_orphan_refuse dispatch "$dir" >&2 || return 1
   if git -C "$main" show-ref -q --verify "refs/heads/$branch"; then
     _orbit_new_worktree dispatch "$dir" "$branch" >&2 || return 1
   else
