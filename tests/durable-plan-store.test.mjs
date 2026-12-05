@@ -63,6 +63,50 @@ test('a record replaced by a concurrent commit while it is being read is read, n
   validateLedger(ledger, created.plan.identity);
 });
 
+// T-MX9U7FATXA67: lstat resolves the path, then reads the inode's attributes; a rename landing between the two
+// returns the replaced inode with nlink 0 (seen on Linux and macOS). A plan hook reading outside the writer lock
+// printed "untrusted plan path" for it. The seam replays that: lstat keeps naming the replaced inode until the open.
+test('a record replaced between its lstat and its open is read, not refused as an untrusted plan path', t => {
+  const f = fixture(t), options = { cwd: f.worktree, home: f.home, expectedRevision: 0 };
+  const created = writePlan('create', createInput(), options);
+  const lstat = fs.lstatSync, open = fs.openSync;
+  let replaced, replacement, writing = false, opened = false;
+  t.mock.method(fs, 'lstatSync', (...args) => {
+    if (args[0] !== created.record || writing || opened) return lstat(...args);
+    if (!replaced) {
+      const fd = open(created.record, fs.constants.O_RDONLY);
+      writing = true;
+      try {
+        replacement = writePlan('update', { writer: actor, reason: 'Concurrent commit', pr: 'pr:2' },
+          { ...options, planId: created.plan.plan_id, expectedRevision: 1 }).plan;
+        replaced = fs.fstatSync(fd);
+      } finally { writing = false; fs.closeSync(fd); }
+      assert.equal(replaced.nlink, 0);
+    }
+    return replaced;
+  });
+  t.mock.method(fs, 'openSync', (...args) => { if (args[0] === created.record && !writing) opened = true; return open(...args); });
+  const ledger = readBoundedJson(created.record, undefined, { privateMode: true });
+  assert.ok(replaced, 'the seam ran');
+  assert.deepEqual(ledger.revisions, [created.plan, replacement]);
+  validateLedger(ledger, created.plan.identity);
+});
+
+test('a replaced record does not excuse a foreign or group-writable path: lstat nlink 0 still checks the rest', t => {
+  const f = fixture(t);
+  const created = writePlan('create', createInput(), { cwd: f.worktree, home: f.home, expectedRevision: 0 });
+  const lstat = fs.lstatSync;
+  for (const [field, value] of [['mode', 0o100620], ['uid', process.getuid() + 1]]) {
+    t.mock.method(fs, 'lstatSync', (...args) => {
+      const s = lstat(...args);
+      if (args[0] !== created.record) return s;
+      return Object.assign(Object.create(Object.getPrototypeOf(s)), s, { nlink: 0, [field]: value });
+    });
+    assert.throws(() => readBoundedJson(created.record, undefined, { privateMode: true }), /untrusted plan path/, field);
+    fs.lstatSync.mock.restore();
+  }
+});
+
 test('continuous record replacement bounds rereads and closes every opened snapshot', t => {
   const f = fixture(t), options = { cwd: f.worktree, home: f.home, expectedRevision: 0 };
   const created = writePlan('create', createInput(), options);
