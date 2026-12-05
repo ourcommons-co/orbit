@@ -1,0 +1,94 @@
+---
+id: T-MXAB58FTR9JT
+title: "Add orbit bugbash hunt: static repo scan and records hunting that re-triages open BF tasks and proposes a bugbash plan"
+type: NF
+status: TODO
+owner: agent
+stream: implement
+kind: feature
+points: 8
+depends_on:
+  - T-MXAB580TM4RP
+blocked_reason: null
+created: 2026-12-05
+origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-05-bugbash-feature.md", session: f2a80755-2045-4bf2-957c-0503a11d4537 }
+acceptance_criteria:
+  - id: AC1
+    covers: behaviour-test
+    text: "`orbit bugbash hunt [--focus <area>] [--since <ref>] [--provider claude|codex] [--dry-run]` runs in an adopted project (bin/orbit routes `bugbash` to ops/bugbash.mjs). `--dry-run` prints JSON naming the provider, run folder, session id, argv, sources and focus, and creates no folder or ledger entry. A real run records a ledger row (`{ id, started, sources, focus, provider, cost_usd, findings, outcome }`, outcome one of plan, none, invalid, failed, capped). tests/bugbash-hunt.test.mjs drives the command as a child process on a fixture project with a temporary HOME and a stubbed provider at the process boundary."
+    check:
+      command: "node --test tests/bugbash-hunt.test.mjs"
+      expected_exit: 0
+  - id: AC2
+    covers: behaviour-test
+    text: "The hunt reuses the Einstein/seedling sandbox: the main checkout read-only, only the run folder writable, non-Markdown files allowed only under `<runDir>/reproducers/` and `<runDir>/evidence/` (the runtime sources write screenshots and logs there), and credential files denied. An MCP server beyond the allowlist refuses the launch before any model starts. Named test: 'hunt sandbox writes only the run folder'."
+    check:
+      command: "grep -q 'hunt sandbox writes only the run folder' tests/bugbash-hunt.test.mjs && node --test tests/bugbash-hunt.test.mjs"
+      expected_exit: 0
+  - id: AC3
+    covers: behaviour-test
+    text: "Open BF tasks are re-triaged as findings: over a fixture backlog holding an agent-owned TODO BF, a DEFERRED BF, a BLOCKED BF and an operator-owned BF, the hunt's inventory (given to the brief and kept in the run folder) lists the TODO one as a candidate to re-check. It lists the other three as listed-but-excluded with their reason. Named test: 'open BF tasks are re-triaged'."
+    check:
+      command: "grep -q 'open BF tasks are re-triaged' tests/bugbash-hunt.test.mjs && node --test tests/bugbash-hunt.test.mjs"
+      expected_exit: 0
+  - id: AC4
+    covers: behaviour-test
+    text: "After the provider exits, the host validates `<runDir>/PLAN.md` with validatePlan. An invalid or missing plan records outcome `invalid` with the reasons and is never shown as an empty run. Named test: 'an invalid plan is recorded, not hidden'."
+    check:
+      command: "grep -q 'an invalid plan is recorded, not hidden' tests/bugbash-hunt.test.mjs && node --test tests/bugbash-hunt.test.mjs"
+      expected_exit: 0
+  - id: AC5
+    covers: docs-updated
+    text: "docs/BUGBASH.md has `## Hunt` describing the command, its flags, the sources this task implements (static, records, open-bf), the sandbox and the ledger. orbit help lists `bugbash`. changelog.d/t-mxab58ftr9jt.md has one bullet."
+    check:
+      command: "grep -q '^## Hunt' docs/BUGBASH.md && grep -q 'orbit bugbash hunt' docs/BUGBASH.md && test -f changelog.d/t-mxab58ftr9jt.md && node --test tests/operator-help.test.mjs"
+      expected_exit: 0
+  - id: AC6
+    covers: suite-green
+    text: "The whole suite passes; the final head's ci-ok run is the evidence."
+    check:
+      command: "npm test"
+      expected_exit: 0
+spec:
+  inputs:
+    - { kind: path, ref: "ops/einstein.mjs" }
+    - { kind: path, ref: "ops/brainstorm.mjs" }
+    - { kind: path, ref: "ops/einstein_scan.mjs" }
+    - { kind: path, ref: "ops/bugbash_format.mjs", from: T-MXAB580TM4RP }
+    - { kind: path, ref: "bin/orbit" }
+  outputs:
+    - { kind: path, ref: "ops/bugbash.mjs", ac: [AC1, AC2, AC3, AC4] }
+    - { kind: path, ref: "tests/bugbash-hunt.test.mjs", ac: [AC1, AC2, AC3, AC4] }
+    - { kind: doc, ref: "docs/BUGBASH.md", ac: [AC5] }
+  effects:
+    writes:
+      - "ops/bugbash.mjs"
+      - "ops/bugbash_brief.mjs"
+      - "bin/orbit"
+      - "tests/bugbash-hunt.test.mjs"
+      - "docs/BUGBASH.md"
+      - "docs/README.md"
+      - "changelog.d/t-mxab58ftr9jt.md"
+      - "ops/einstein.mjs"
+      - "ops/brainstorm.mjs"
+    changes: [cli-surface, run-log]
+  capabilities:
+    required: [node-tests]
+    tier_hint: standard
+  consequence: high
+  complexity: complex
+---
+
+The hunt phase for the two read-only sources: a static repo scan and Orbit's records and signals. Records are CI failures, recurring drain failures (ops/einstein_scan.mjs), drain reports and the open BF tasks, which are re-triaged. The run loads the bughunt skill and pack (T-MXAB580TM4RP) and writes FINDINGS and a proposed PLAN.md in the plan format. Reuse Einstein's launcher, sandbox, run folder and ledger code (ops/einstein.mjs `einsteinLaunch`, ops/brainstorm.mjs) rather than copying them. Einstein's falsifier replay (docs/EINSTEIN.md) is a precedent for contained command execution, which a reproducer needs.
+
+Out of scope: runtime sources (T-MXAB58WCQHLK), the cross-check and approval (T-MXAB597NJB5K), and scheduling (on demand only in v1). Einstein's "proposal selection stays with the operator" rule holds: the hunt mints nothing.
+
+## Decisions carried from the seedling
+
+Operator decision (2026-12-05): the operator approves the proposed bugbash plan as a whole (dropping or editing items) before any task is minted; only then is the drain runnable. Supersedes the earlier same-day decision that each finding is qualified one by one in a pool. Chosen over per-finding qualification and over auto-minting with the drain start as the only gate. Selection still stays with the operator, consistent with the Einstein decision of 2026-11-04.
+Operator decision (2026-12-05): v1 hunt sources are all four: static repo scan, records and signals, runtime browser on a web app, and runtime CLI/API probing.
+Operator decision (2026-12-05): a hunt starts on demand, with an optional focus (an area, or changes since a ref); no schedule or post-merge trigger in v1.
+Operator decision (2026-12-05): the hunt re-triages the project's already-open BF tasks as findings: it re-checks that they reproduce, dedupes new findings against them and proposes the eligible ones. DEFERRED, BLOCKED or operator-owned tasks are listed but excluded unless the operator includes them at approval (chosen over new findings only, and over including TODO BFs unchecked).
+Operator decision (2026-12-05): reproducer validation = cross-check + approval + challenge stop. The hunter writes each reproducer and its expectation source; a second agent on the other provider confirms during triage that it fails for the stated reason; the operator sees both at plan approval; at mint, reproducers land as pending tests (e.g. node --test `todo`); any rung may challenge a reproducer with evidence, which stops the climb and routes to the operator instead of escalating (chosen over operator approval alone, and over rung 1 writing the test under review).
+
+Source note: ~/orbit-dev-ideas/2026-12-05-bugbash-feature.md (revision 3; handoff from `lib/seedling-intake.mjs --handoff`). Initiative: [T-MXAB5A9S9HAV](t-mxab5a9s9hav.md).
