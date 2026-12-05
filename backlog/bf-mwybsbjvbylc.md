@@ -2,7 +2,7 @@
 id: BF-MWYBSBJVBYLC
 title: Stop an unmerged commit that only mentions a task from holding that task's dispatch
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -81,6 +81,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: ordinary
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 4.806399, session: f42e6ebe-53ad-4ee4-92d0-11f8e9776991, usage: { input: 150, cache_creation: 173884, cache_read: 10322237, output: 67514 }, context_pct: 18.8 }
 ---
 
 ## Review note (2026-11-27, checked at the head after #1584)
