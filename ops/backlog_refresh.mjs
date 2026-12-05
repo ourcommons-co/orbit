@@ -542,8 +542,8 @@ export async function apply({ project: p, root, picked, proposals = [], land, da
       ...closed.map((id) => `- ${id}: IN_REVIEW with every criterion done and its checks passing on origin/${base}: done`),
       ...unblocked.map((id) => `- ${id}: BLOCKED with every dependency DONE: status TODO`),
       ...accepted.map((pr) => `- ${pr.row}: accepted proposal: ${pr.kind === 'edge' ? `depends on ${pr.depends_on}` : pr.kind === 'summary' ? 'a summary' : `${pr.criteria.length} criteria (kind ${pr.kindName})`} (${pr.confidence.label})`),
-      // The first line only: a failed check's output can name other tasks, and a worktree's unmerged commit
-      // bodies are read for task ids (_wt_tasks).
+      // The first line only: a failed check's output can name other tasks. A commit of task files alone claims only
+      // the ids of the files it changes (_wt_tasks, BacklogIndex.associate), but its body is kept short all the same.
       ...dropped.map((d) => `- ${d.id} not applied: ${d.why.split('\n')[0]}`),
     ].join('\n');
     step = 'git commit';

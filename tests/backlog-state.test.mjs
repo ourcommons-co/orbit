@@ -926,7 +926,7 @@ test('associations asks the observer for a narrow reply', async t => {
   t.after(() => { process.env.HOME = previous; });
   // The history read comes after the sources are read and before they are verified: an armed shim edits a task there, once.
   const armed = join(f.root, 'armed'), real = execFileSync('which', ['git'], { encoding: 'utf8', env: hermeticEnv() }).trim();
-  writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase "$*" in *'log --format'*) if [ -e '${armed}' ]; then rm '${armed}'; printf '\\n' >> '${f.file}'; fi ;; esac\nexec '${real}' "$@"\n`, { mode: 0o755 });
+  writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase "$*" in *'log -z --no-renames --name-only --format'*) if [ -e '${armed}' ]; then rm '${armed}'; printf '\\n' >> '${f.file}'; fi ;; esac\nexec '${real}' "$@"\n`, { mode: 0o755 });
   const env = hermeticEnv({ HOME: home, PATH: `${bin}:/usr/bin:/bin` });
   const observer = spawn(process.execPath, [join(ROOT, 'ops/backlog_observer.mjs')], { env, stdio: 'ignore' });
   f.beforeRemove(() => stopObserverPid(observer.pid));
