@@ -2,7 +2,7 @@
 id: CH-MX92AUIY9SNF
 title: Verify Wave 8 overnight drain completion and close the Wave 8 umbrella
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -23,6 +23,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Every Wave 8 member task in depends_on is DONE on main, the Wave 8 EN- umbrella file naming T-MX8FHNVODRN8 is marked status: DONE, and node ops/backlog_cli.mjs lint passes."
     check:
@@ -54,6 +55,13 @@ spec:
     tier_hint: cheap
   consequence: low
   complexity: small
+actuals: { model: gpt-6.1-sol, harness: codex, session: 01a2443f-0100-7803-8df9-04d5c68a9e26, usage: { input: 21332, cache_read: 87168, output: 582 }, context_pct: 6.8 }
 ---
 
 Final closure chore for Wave 8: verify via node ops/backlog_cli.mjs delivery-map <EN-ID> that every Wave 8 member task in depends_on is genuinely DONE on main (never manufacture DONE for deferred or unfinished work; route to the operator if any member is not DONE), then mark the Wave 8 EN- umbrella file (the backlog/en-*.md file naming T-MX8FHNVODRN8 in depends_on) as DONE via node ops/backlog_cli.mjs done <EN-ID> and verify node ops/backlog_cli.mjs lint passes.
+
+## Verification
+
+Verified all ten prerequisite tasks are DONE on origin/main at 1f33e70116c675e7c42b67df893260b4b498a7ee using the delivery map and git show of each member file. The umbrella also includes this closure chore, which closes in the same pull request conditional on CI.
+
+Agent decision (2026-12-05, yolo): Close the umbrella and this closure chore together after verifying all ten prerequisites on main. Why: the umbrella includes its own final closure chore and both closures belong in one pull request. Alternatives: require this chore to be DONE on main first (rejected: creates a circular closure requirement); remove this chore from the umbrella (rejected: changes membership unnecessarily).

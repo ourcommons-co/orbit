@@ -2,7 +2,7 @@
 id: EN-MX92AUU7OUX3
 title: "Wave 8 overnight compounding drain: Antigravity auto-update hold + agy 1.5.24, Socrates 3-model Frontier Panel, Router PM-drain admission, and automatic orbit update"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2
