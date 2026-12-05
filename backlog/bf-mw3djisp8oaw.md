@@ -2,7 +2,7 @@
 id: BF-MW3DJISP8OAW
 title: "Stop seedling launches leaking temp folders and worktrees, correct the sandbox's descriptions, and give Einstein the same temp folder and policy check"
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,6 +13,7 @@ created: 2026-11-05
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "A launch that refuses or a tab that does not open leaves no `orbit-seedling-*` folder, and a refused launch leaves no locked `chore/mint-brainstorm-*` worktree. The tab removes its folder straight after the agent exits, before the host steps, with `command rm`, so Ctrl-C during a host step and an `rm` alias do not leave it."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC2
+    done: true
     covers: regression-test
     text: "An Einstein run on Codex has a temporary folder and passes the same policy check as a seedling, through one shared preflight."
     check:
@@ -59,6 +61,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: consequential
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 8.042485, session: ef30522c-84d1-4237-aa77-5bb0450d8852, usage: { input: 218, cache_creation: 265611, cache_read: 21167224, output: 84164 }, context_pct: 27.8 }
 ---
 
 Findings from the reviews of #1122 (BF-MW2WV7DAYZPC) and #1124 (BF-MW2WV1RCCLZQ), both merged. All from reading the code unless stated.
