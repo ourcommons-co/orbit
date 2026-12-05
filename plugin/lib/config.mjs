@@ -420,9 +420,18 @@ function configProblems(config, { root } = {}) {
 
   const einstein = config.einstein;
   if (einstein !== undefined) {
-    if (!isObject(einstein)) err("einstein", "an object: { provider, budgetUsd, agentMinutes, socratesProfile, maxOpenProposals }");
+    if (!isObject(einstein)) err("einstein", "an object: { provider, budgetUsd, agentMinutes, socratesProfile, maxOpenProposals, replay }");
     else {
-      for (const k of Object.keys(einstein)) if (!["provider", "budgetUsd", "agentMinutes", "socratesProfile", "maxOpenProposals"].includes(k)) unknown(`einstein.${k}`, "unknown (provider, budgetUsd, agentMinutes, socratesProfile, maxOpenProposals)", einstein, k);
+      for (const k of Object.keys(einstein)) if (!["provider", "budgetUsd", "agentMinutes", "socratesProfile", "maxOpenProposals", "replay"].includes(k)) unknown(`einstein.${k}`, "unknown (provider, budgetUsd, agentMinutes, socratesProfile, maxOpenProposals, replay)", einstein, k);
+      const replay = einstein.replay;
+      if (replay !== undefined) {
+        if (!isObject(replay)) err("einstein.replay", "an object: { timeoutSeconds, outputBytes }");
+        else {
+          for (const k of Object.keys(replay)) if (!["timeoutSeconds", "outputBytes"].includes(k)) unknown(`einstein.replay.${k}`, "unknown (timeoutSeconds, outputBytes)", replay, k);
+          if (replay.timeoutSeconds !== undefined && !(typeof replay.timeoutSeconds === "number" && Number.isFinite(replay.timeoutSeconds) && replay.timeoutSeconds > 0 && replay.timeoutSeconds <= 600)) err("einstein.replay.timeoutSeconds", "a positive number of seconds, at most 600");
+          if (replay.outputBytes !== undefined && !(Number.isSafeInteger(replay.outputBytes) && replay.outputBytes > 0 && replay.outputBytes <= 1048576)) err("einstein.replay.outputBytes", "a positive integer, at most 1048576");
+        }
+      }
       if (einstein.maxOpenProposals !== undefined && !(Number.isSafeInteger(einstein.maxOpenProposals) && einstein.maxOpenProposals > 0)) err("einstein.maxOpenProposals", "a positive safe integer");
       if (einstein.provider !== undefined && !["claude", "codex"].includes(einstein.provider)) err("einstein.provider", "claude or codex");
       for (const k of ["budgetUsd", "agentMinutes"]) if (einstein[k] !== undefined && !(typeof einstein[k] === "number" && Number.isFinite(einstein[k]) && einstein[k] > 0 && (k !== "agentMinutes" || einstein[k] <= 1440))) err(`einstein.${k}`, "a positive finite number (agentMinutes at most 1440)");
@@ -752,7 +761,7 @@ export function resolveConfig(config, main, home = homedir()) {
     router: { mode: config.router?.mode ?? "fixed", policy: config.router?.policy },
     chain: config.chain ?? null,
     brainstormConfig: config.brainstorm ?? {},
-    einstein: { provider: config.einstein?.provider ?? "claude", budgetUsd: config.einstein?.budgetUsd ?? 5, agentMinutes: config.einstein?.agentMinutes ?? 60, socratesProfile: config.einstein?.socratesProfile ?? null, maxOpenProposals: config.einstein?.maxOpenProposals ?? 10 },
+    einstein: { provider: config.einstein?.provider ?? "claude", budgetUsd: config.einstein?.budgetUsd ?? 5, agentMinutes: config.einstein?.agentMinutes ?? 60, socratesProfile: config.einstein?.socratesProfile ?? null, maxOpenProposals: config.einstein?.maxOpenProposals ?? 10, replay: { timeoutSeconds: config.einstein?.replay?.timeoutSeconds ?? 60, outputBytes: config.einstein?.replay?.outputBytes ?? 65536 } },
     socrates: { researchPanel: config.socrates?.researchPanel ?? true, profilesDir: config.socrates?.profilesDir ? expandHome(config.socrates.profilesDir, home) : join(main, ".orbit", "socrates"), defaultProfile: config.socrates?.defaultProfile ?? "default" },
     designMap: { dir: config.designMap?.dir ? resolve(main, expandHome(config.designMap.dir, home)) : join(main, ".orbit", "design-map"),
       sections: config.designMap?.sections === true,
