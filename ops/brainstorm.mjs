@@ -182,9 +182,10 @@ export const otherProvider = (agent) => (agent === 'claude' ? 'codex' : 'claude'
 // Codex stops waiting for a tool call after 60 s by default; a critique turn may take socrates.mjs's 20 minutes.
 const SOCRATES_TIMEOUT_SEC = 1500;
 
-/** The socrates server for a session's note (review: { note, reviewer }), as { command, args }. */
+/** The socrates server for a session's note (review: { note, reviewer, profile? }), as { command, args }. */
 export function socratesServer({ main, ideas, ops = OPS, review }) {
-  return { command: 'node', args: [join(ops, 'socrates_mcp.mjs'), '--note', review.note, '--ideas', ideas, '--reviewer', review.reviewer, '--context', main] };
+  return { command: 'node', args: [join(ops, 'socrates_mcp.mjs'), '--note', review.note, '--ideas', ideas, '--reviewer', review.reviewer, '--context', main,
+    ...(review.profile ? ['--profile', review.profile] : [])] };
 }
 const isSocrates = (ops) => (t) => t.command === 'node' && (t.args ?? [])[0] === join(ops, 'socrates_mcp.mjs');
 

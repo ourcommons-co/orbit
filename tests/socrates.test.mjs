@@ -14,6 +14,7 @@ import { POLICY_VERSION } from '../lib/router/profiles.mjs';
 import { activationFile } from '../lib/router/activation.mjs';
 import { REVIEW_MODE } from '../lib/antigravity-adapter.mjs';
 import { antigravitySeat, skippedParts } from '../ops/socrates.mjs';
+import { createHandler } from '../ops/socrates_mcp.mjs';
 
 const DEFAULT_PRACTICES = readFileSync(new URL('../templates/socrates/default/practices.md', import.meta.url), 'utf8');
 
@@ -280,4 +281,37 @@ test('the antigravity reviewer writes no critique when the stream reports anothe
   assert.match(result.stderr, /antigravity permission_mode: the review launch requires always-proceed inside its wall, but init reported request-review/);
   assert.ok(!existsSync(f.output));
   assert.equal(f.turns('google-sub').length, 1, 'the turn ran and was refused afterwards');
+});
+
+// T-MW1GMTFSD3XN: Einstein's review server starts with the run, before the investigator writes SHORTLIST.md.
+test('a review of a SHORTLIST.md not yet written is refused and succeeds once it is written', async t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'socrates-mcp-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const run = join(root, 'einstein', 'run-one'); mkdirSync(run, { recursive: true });
+  const note = join(run, 'SHORTLIST.md'), critique = join(run, 'SHORTLIST.socrates-codex.md');
+  const turns = [];
+  const turn = async (args) => { turns.push(args); writeFileSync(critique, 'A concrete critique.\n'); return { code: 0, out: `${critique}\n`, err: '' }; };
+  const handle = createHandler({ note, ideas: run, reviewer: 'codex', context: root, profile: null, turn });
+  const call = (id, args) => handle({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'review', arguments: args } }).then(r => r.result);
+  await handle({ jsonrpc: '2.0', id: 0, method: 'initialize', params: {} });
+
+  const early = await call(1, { file: note });
+  assert.equal(early.isError, true);
+  assert.match(early.content[0].text, /has not been written yet/);
+  assert.match(early.content[0].text, /write it, then call review again/);
+  assert.equal(turns.length, 0, 'no reviewer turn on a missing note');
+
+  writeFileSync(note, '# Shortlist\n');
+  const done = await call(2, { file: note });
+  assert.equal(done.isError, false, done.content[0].text);
+  assert.match(done.content[0].text, /A concrete critique/);
+  assert.equal(turns.length, 1); assert.equal(turns[0].file, note); assert.equal(turns[0].ideas, run);
+
+  writeFileSync(join(run, 'PROPOSALS.md'), '# Proposals\n');
+  for (const file of [join(run, 'PROPOSALS.md'), 'PROPOSALS.md', join(run, '..', 'run-one', 'BRIEF.md'), '/etc/hosts']) {
+    const other = await call(3, { file });
+    assert.equal(other.isError, true, file);
+    assert.match(other.content[0].text, /reviews only this session's idea note/);
+  }
+  assert.equal(turns.length, 1, 'no other path reaches a turn');
 });

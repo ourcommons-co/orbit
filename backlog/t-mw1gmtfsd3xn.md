@@ -2,7 +2,7 @@
 id: T-MW1GMTFSD3XN
 title: "Give Einstein the seedling's host-side Socrates review so its critique can run"
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -13,32 +13,38 @@ created: 2026-11-04
 origin: { by: agent, via: einstein, note: "~/orbit-dev-ideas/einstein/2026-11-04-signal-scan-8cde3701/PROPOSALS.md", run: "2026-11-04-signal-scan-8cde3701" }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "For a Claude-provider run, einsteinLaunch's argv carries the socrates MCP server bound to the run's SHORTLIST.md with reviewer codex and the main checkout as context, and its settings let the `review` tool run under --permission-mode dontAsk. On the old launcher the test fails because no socrates server is present."
     check:
       command: "grep -qF 'einsteinLaunch for claude carries the socrates server bound to SHORTLIST.md' tests/einstein.test.mjs && node --test tests/einstein.test.mjs"
       expected_exit: 0
   - id: AC2
+    done: true
     text: "For a Codex-provider run, the launch carries the same server with reviewer claude and the existing long tool timeout, and the Codex MCP inventory check accepts it rather than failing the run as an unexpected server."
     check:
       command: "grep -qF 'einsteinLaunch for codex carries the socrates server with reviewer claude' tests/einstein.test.mjs && node --test tests/einstein.test.mjs"
       expected_exit: 0
   - id: AC3
+    done: true
     text: "The Einstein brief names the review tool and no longer prescribes running socrates.mjs from the shell. It still requires one critique, a disposition for each finding, and a recorded failure with its reason when the tool refuses or fails."
     check:
       command: "grep -qF 'the Einstein brief names the review tool and not the socrates script' tests/einstein-brief.test.mjs && node --test tests/einstein-brief.test.mjs"
       expected_exit: 0
   - id: AC4
+    done: true
     text: "A configured einstein.socratesProfile reaches the critique through the server, which has no profile argument today: socrates_mcp.mjs takes it at launch and passes it to its socrates.mjs turn, and the tool's own argument stays file alone. With none configured, Socrates' default profile applies as before."
     check:
       command: "grep -q -- '--profile' ops/socrates_mcp.mjs && grep -qF 'a configured einstein.socratesProfile reaches the review turn' tests/einstein.test.mjs && node --test tests/einstein.test.mjs"
       expected_exit: 0
   - id: AC5
+    done: true
     text: "A test covers the order a run really uses: the server starts while SHORTLIST.md does not exist, a review call then is refused with its reason, and the same call succeeds as far as the stubbed turn once the file is written. A path other than the shortlist stays refused."
     check:
       command: "grep -qF 'a review of a SHORTLIST.md not yet written is refused and succeeds once it is written' tests/socrates.test.mjs && node --test tests/socrates.test.mjs"
       expected_exit: 0
   - id: AC6
+    done: true
     text: "docs/EINSTEIN.md says the critique runs through the host-side review tool, and states that a live run is its real proof and that this task did not perform one."
     check:
       command: "grep -q 'socrates_mcp' docs/EINSTEIN.md"
@@ -68,6 +74,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 1.729412, session: cd63d30e-0836-4514-986f-040e537b818c, usage: { input: 52, cache_creation: 103723, cache_read: 2450300, output: 20468 }, context_pct: 11.9 }
 ---
 
 ## Review note (2026-11-27, checked at 8d7d78b2)
@@ -128,3 +135,29 @@ Operator decision (2026-11-04): the task lands on stubbed launcher tests; the ne
 providers. `tests/socrates.test.mjs`: AC5, with a stubbed turn and no real reviewer launch. No test imports `checkRequest` today.
 
 Related: NF-MV64MQQ8N2H1 (archived, the seedling's review) and NF-MV3GJ01WXBJB (archived, Einstein qualification).
+
+## Cause (2026-12-05, confirmed)
+
+Hypothesis: Einstein reuses the seedling sandbox but not its authenticated review path. Evidence that would refute it:
+a socrates server already present in `einsteinLaunch`'s argv. Reproduced on the parent commit (66d2a2d): the new tests
+`einsteinLaunch for claude carries the socrates server bound to SHORTLIST.md` and `einsteinLaunch for codex carries the
+socrates server with reviewer claude` failed with "the claude/codex launch defines a socrates MCP server", and the
+routed Codex run's effective inventory held no `socrates` server. Localised to `ops/einstein.mjs` `einsteinLaunch`
+(it built `base` with no `review`, so `claudeArgs`, `claudeSettings` and `codexArgs` added no server and no
+`mcp__socrates` allow rule) and `ops/einstein_brief.mjs` (its Socrates section prescribed `node socrates.mjs` from the
+shell). The exact sandbox rule behind the observed EPERM stays inferred: only a live run settles it.
+
+Fix: `einsteinLaunch` passes `review: { note: <runDir>/SHORTLIST.md, reviewer: <other provider>, profile:
+einstein.socratesProfile }`, so both providers get the seedling's host-side server and Claude's settings pre-approve
+`mcp__socrates` under dontAsk (`--disallowedTools` never names it). `socratesServer` appends `--profile` when given;
+`socrates_mcp.mjs` takes `--profile` at launch and passes it to its `socrates.mjs` turn, and refuses a call on a
+not-yet-written note with that reason. The brief names the `review` tool. The critique's cost is a host-side child of
+the server and is not counted in the run's `cost_usd`, as from the shell; no new accounting was built.
+
+Not proven live: the task closes on stubbed launcher tests (operator decision, 2026-11-04). The next Einstein run's
+Socrates section is the proof.
+
+## Agent decisions
+
+Agent decision (2026-12-05, yolo): the profile travels as `review.profile` through `socratesServer`, appended as `--profile` only when set. Why: it keeps one server builder for seedlings and Einstein and leaves seedling argv unchanged. Alternatives: an environment variable for the server (rejected: invisible in the argv the inventory check and tests read); a `profile` tool argument (rejected: AC4 keeps the tool's argument file alone).
+Agent decision (2026-12-05, yolo): a call on a note that does not exist yet gets its own refusal, "has not been written yet: write it, then call review again". Why: the old reason ("is not a Markdown note in the ideas folder, so this server reviews nothing") reads as permanent to an investigator that writes the shortlist later. Alternatives: keep the old message (rejected: misleads the run order Einstein really uses); have the host create an empty SHORTLIST.md at launch (rejected: the host would write in the investigator's folder and an empty file could be reviewed).

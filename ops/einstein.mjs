@@ -11,7 +11,7 @@ import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { acquireStateLock } from '../plugin/lib/state.mjs';
-import { brainstormProject, brainstormServers, claudeArgs, claudeSettings, codexArgs, codexServers, CREDENTIAL_VARS, sq, unexpectedServers } from './brainstorm.mjs';
+import { brainstormProject, brainstormServers, claudeArgs, claudeSettings, codexArgs, codexServers, CREDENTIAL_VARS, otherProvider, sq, unexpectedServers } from './brainstorm.mjs';
 import { topicSlug, today } from './brainstorm_brief.mjs';
 import { renderEinsteinBrief } from './einstein_brief.mjs';
 import { proposalBackpressure, parseProposals } from './einstein_pool.mjs';
@@ -67,10 +67,16 @@ export function readRuns(file) {
   return readFileSync(file, 'utf8').split('\n').filter(l => l.trim()).map(JSON.parse);
 }
 
-/** Seedling argv, with headless output/caps; its ideas folder, and so its edit guard's one folder, is the run folder. No backlog worktree is created. */
-export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budgetUsd, agentMinutes, session, project, yolo, env = process.env, names = null }) {
+/**
+ * Seedling argv, with headless output/caps; its ideas folder, and so its edit guard's one folder, is the run folder. No backlog worktree is created.
+ * review: the seedling's host-side socrates server (socrates_mcp.mjs), bound to the run's SHORTLIST.md and the other
+ * provider, so the one critique runs with that provider's login, which the sandboxed shell cannot read. The server
+ * starts before the shortlist exists and refuses a call until it is written.
+ */
+export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budgetUsd, agentMinutes, socratesProfile = null, session, project, yolo, env = process.env, names = null }) {
   const servers = project.servers ?? {};
-  const base = { topic: 'Einstein', dir: main, main, wt: worktrees, ideas: runDir, brief, ops: OPS, servers, yolo, session, env };
+  const review = { note: join(runDir, 'SHORTLIST.md'), reviewer: otherProvider(provider), profile: socratesProfile };
+  const base = { topic: 'Einstein', dir: main, main, wt: worktrees, ideas: runDir, brief, ops: OPS, servers, yolo, session, review, env };
   let argv, inventory = null;
   if (provider === 'claude') {
     const settings = claudeSettings(base);
