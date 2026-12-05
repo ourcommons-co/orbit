@@ -42,6 +42,17 @@ test('resolved main checkout avoids Git only for its ordinary layout; subdirs, w
   assert.match(query(root, { GIT_DIR: join(root, '.git') }), /git/, 'explicit Git environment retains Git semantics');
 });
 
+test('einstein.replay bounds each falsifier replay: 60 s and 64 KiB by default, refusing unsafe limits', () => {
+  assert.deepEqual(resolveConfig(minimal(), FIXTURE_PROJECT).einstein.replay, { timeoutSeconds: 60, outputBytes: 65536 });
+  const set = { ...minimal(), einstein: { replay: { timeoutSeconds: 5 } } };
+  assert.deepEqual(validate(set), []);
+  assert.deepEqual(resolveConfig(set, FIXTURE_PROJECT).einstein.replay, { timeoutSeconds: 5, outputBytes: 65536 });
+  for (const timeoutSeconds of [0, -1, 601, '5', null, Infinity]) assert.ok(validate({ ...minimal(), einstein: { replay: { timeoutSeconds } } }).some(e => e.startsWith('einstein.replay.timeoutSeconds')), String(timeoutSeconds));
+  for (const outputBytes of [0, 1.5, 1048577, '100']) assert.ok(validate({ ...minimal(), einstein: { replay: { outputBytes } } }).some(e => e.startsWith('einstein.replay.outputBytes')), String(outputBytes));
+  assert.ok(validate({ ...minimal(), einstein: { replay: true } }).some(e => e.startsWith('einstein.replay:')));
+  assert.ok(validate({ ...minimal(), einstein: { replay: { network: true } } }).some(e => e.startsWith('einstein.replay.network')));
+});
+
 test('designMap.sections is a boolean opt-in, off by default', () => {
   assert.equal(resolveConfig(minimal(),FIXTURE_PROJECT).designMap.sections,false);
   for(const sections of [true,false]) {

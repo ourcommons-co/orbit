@@ -658,15 +658,19 @@ only the newest is opened (background launches tied to the same second are read 
 
 A drain's end is when a set of tasks has landed, so the loop starts what follows one. When the loop ends with any
 `ended_by` but `signal` (`drained`, `stop`, `hard-limit`, or `initiative-missing` when the initiative's file left the
-base and there is no report), and the project-map refresh schedule is on (`orbit design-map refresh --class project
-schedule daily|weekly`), it starts the scheduled refresh in the background and appends a line to
-`<state>/project-map/drain-end.log`, which then takes the refresh's output. With the schedule off nothing starts.
-A signal starts nothing, since it is the restart path: run the command again, and the refresh starts when that loop ends.
+base and there is no report):
 
-The refresh is detached, so it never holds the end up or changes the exit code or the report; one that cannot start
-is a line on stderr. Its cost is the refresh's own (docs/DESIGN-MAP.md, "Cost per run") and is not in the drain's
-`spend_usd`. A rerun of a finished drain ends at once and starts it again; a refresh that finds nothing new distils
-nothing, and one that finds another still running fails in that log.
+- it reconciles the attempts' actuals read-only into `<state>/drain/<id>/reconcile.json`, touching no tracked file;
+- when the Einstein schedule is on (`<state>/einstein/schedule.json` records a cadence: `orbit einstein schedule
+  daily|weekly`), it starts `einstein outcomes --replay` in the background, which re-runs each Einstein proposal's
+  falsifier under containment into its run's `OUTCOMES.md` (docs/EINSTEIN.md, "Falsifier replay"), and appends a line
+  to `<state>/einstein/drain-end.log`, which then takes the replay's output. With the schedule off nothing starts;
+  `orbit einstein schedule off` opts a project out.
+
+A signal starts nothing, since it is the restart path: run the command again, and the replay starts when that loop
+ends. The replay is detached, so it never holds the end up or changes the exit code or the report; one that cannot
+start is a line on stderr. It refuses while an Einstein run is live (it shares Einstein's `live.lock`), which shows in
+that log. The trigger is a convenience: tasks also close outside drains, and the replay can always be run by hand.
 
 ## In Ops
 

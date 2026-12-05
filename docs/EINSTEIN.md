@@ -221,8 +221,8 @@ The decision weighed these limits:
 
 **Reopens when** evidence over at least two drains shows graduated proposals whose falsifier readings
 moved in the predicted direction, with parked and rejected proposal counts beside them. The
-**proposed** `OUTCOMES.md` records in [EN-MW1D2UF82KQW](../backlog/en-mw1d2uf82kqw.md) are the intended
-evidence location; they are not an implemented interface or evidence that this threshold is met.
+`OUTCOMES.md` records and their replayed `readings:` ([Outcome feedback](#outcome-feedback)) are the
+evidence location; that they exist is not evidence that this threshold is met.
 Meeting the threshold reopens operator review; it does not itself grant selection authority.
 
 ## Sandbox
@@ -293,7 +293,8 @@ In the project's `.orbit/config.json`:
   "budgetUsd": 5,
   "agentMinutes": 60,
   "socratesProfile": "default",
-  "maxOpenProposals": 10
+  "maxOpenProposals": 10,
+  "replay": { "timeoutSeconds": 60, "outputBytes": 65536 }
 }
 ```
 
@@ -304,6 +305,10 @@ chooses a named profile. Einstein uses the existing `brainstorm.model` and `brai
 
 `einstein.maxOpenProposals` is a positive safe integer (default 10), limiting scheduled runs only.
 
+`einstein.replay` bounds `orbit einstein outcomes --replay`: `timeoutSeconds` (default 60, positive, at
+most 600) per command and `outputBytes` (default 65536, a positive integer at most 1048576) per command's
+output. See [Falsifier replay](#falsifier-replay).
+
 ## Outcome feedback
 
 Run `orbit einstein outcomes` in an adopted project with the built-in backlog to refresh
@@ -311,8 +316,9 @@ Run `orbit einstein outcomes` in an adopted project with the built-in backlog to
 `<state>/einstein/qualified.json` and `verdicts.json`, earlier `PROPOSALS.md` files, and task front
 matter in the configured backlog and its archive. `ORBIT_IDEAS` and `ORBIT_STATE_DIR` select the
 same roots as other Einstein commands. It writes only to the pool, with no model, host-state,
-map or memory updates. It does not execute falsifiers or infer whether an open task will land.
-Runs with no host verdicts get no file. Re-running replaces each file in place.
+map or memory updates. Without `--replay` it does not execute falsifiers; it never infers whether an
+open task will land. Runs with no host verdicts get no file. Re-running replaces each file in place,
+keeping each record's earlier `readings:`.
 
 A proposal may include an optional `falsifier`, the same read-only probe recorded in `test_result`:
 
@@ -326,12 +332,13 @@ falsifier:
 All three values must be nonempty text. If no command measures the observation, record
 `falsifier: "none — requires field observation"` with the actual reason; never invent scores.
 Old proposals without a falsifier remain valid. The parser checks its shape; it does not certify
-a shell command as read-only. This command only carries the recorded value and never runs it.
+a shell command as read-only. A plain join only carries the recorded value; `--replay` (below) runs it
+under containment.
 
 Each OUTCOMES.md contains fenced YAML with `run`, the join's ISO `date`, repository `head`, and
 `proposals`. Every proposal record contains its `proposal` id, `lens`, `family`, host `verdict`
-(`graduated`, `parked`, `rejected`, or `unqualified`), `reason`, recorded `falsifier` and empty
-`readings: []`. A graduated record also has `task`, the task's current `status`, and `actuals`:
+(`graduated`, `parked`, `rejected`, or `unqualified`), `reason`, recorded `falsifier` and its
+`readings:` history (empty until the first replay). A graduated record also has `task`, the task's current `status`, and `actuals`:
 all recorded fields, including dispatch `session` and `harness`, plus explicit `pr`, `outcome`,
 `ci_attempts`, `cost_usd`, `run` and `unit`. Missing or null fields print `unknown`, including
 missing tasks and absent falsifiers or reasons. A qualification records a task id but normally
@@ -341,5 +348,62 @@ Malformed proposals or host verdict state report an error before replacing any o
 
 The next investigator reads these raw files alongside earlier PROPOSALS.md and traces before
 its repeat check, then writes its own reading in SHORTLIST.md. The host does not summarise them
-into the brief. Refresh manually when new verdicts or task actuals are available; automatic
-triggers and bounded falsifier replay are separate work. To opt out, do not run the command.
+into the brief. Refresh manually when new verdicts or task actuals are available.
+
+### Falsifier replay
+
+`orbit einstein outcomes --replay` does the join above and also re-runs each proposal's recorded
+`falsifier.command` once, then appends one dated entry to that record's `readings:` list:
+
+```yaml
+readings:
+  - date: "2026-12-05T09:00:00.000Z"   # this replay's ISO date
+    head: "<HEAD of the main checkout at the replay>"
+    days_since_close: 3                # whole days since the graduated task's close landed, or unknown
+    command: "git log -1 --format=%H"
+    baseline: "<the baseline recorded with the proposal>"
+    exit: 0                            # the command's exit code; null when it was not run
+    reading: "<what it printed, stdout and stderr together>"
+```
+
+Earlier entries are kept, so the list is a history: a reader applies a window (a 14-day defect
+window, say) from `days_since_close` and the dates. `days_since_close` is `unknown` for a
+record with no task, an open task, or a close not yet committed on the main checkout's branch. A failing
+command is recorded with its exit code and output and is never retried. A `none — <reason>` falsifier, or
+none at all, gets no reading.
+
+The command is investigator-written text, so it runs only from a PROPOSALS.md the strict parser
+accepted, and only under limits:
+
+- **Containment.** A Seatbelt profile of the replay's own under `sandbox-exec` (macOS): reads are
+  allowed except host credentials (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.netrc`, `~/.npmrc`, `~/.docker`,
+  `~/.kube`, `~/.config/gh`, `~/.config/gcloud`, `~/Library/Keychains`); writes only under that run's
+  folder; network denied; no Mach lookups beyond user lookup, notifications and logging, so a command
+  cannot ask LaunchServices or another app to act for it; no signals to or inspection of other processes.
+  It runs from the main checkout with only `PATH`, `HOME`, `LANG`, `TERM` and a scratch `TMPDIR` in the
+  run folder, removed afterwards. `gh` and the GitHub API therefore fail there, which is why the brief
+  steers investigators toward ledger, git and transcript reads. A write outside the run folder or a
+  network attempt fails inside the command and is recorded as that failure.
+- **Time and output.** `einstein.replay.timeoutSeconds` (default 60, at most 600) bounds each command's
+  whole process group; `einstein.replay.outputBytes` (default 65536, at most 1048576) caps what it may
+  print. Reaching either stops it and records `not run — timeout` or `not run — output over <n> bytes`.
+- **One at a time.** The replay holds Einstein's `<state>/einstein/live.lock`, so it refuses (exit 1,
+  writing nothing) while an investigation or another replay is live, and a scheduled investigation skips
+  while a replay runs.
+- **No containment, no run.** Where `sandbox-exec` is missing or refuses (Linux, a nested sandbox), every
+  entry says `not run — containment unavailable…` and the command still exits 0 with the file written.
+
+Never a guess: `not run — <reason>` takes the place of any reading that could not be bounded.
+
+### The drain-end trigger
+
+A reading left to memory is never taken, so a drain's end starts the replay: when `orbit drain` ends with
+any `ended_by` but `signal` and `<state>/einstein/schedule.json` records a cadence (`orbit einstein
+schedule daily|weekly`), the loop starts `einstein outcomes --replay` detached and appends a line to
+`<state>/einstein/drain-end.log`, which then takes its output. With the schedule off nothing starts; a
+signal starts nothing, since it is the restart path. The replay never holds the end up or changes the
+drain's exit code or report. The trigger is a convenience, not the semantics: a drain also ends on STOP
+and a hard limit, and tasks close outside drains (a single `orbit dispatch --headless` never reaches a
+drain's end), so each record's landing state always comes from the task file and the command can be run
+by hand at any time. `orbit einstein schedule off` opts a project out of the trigger. To opt out of the
+replay entirely, also do not run `--replay` by hand.

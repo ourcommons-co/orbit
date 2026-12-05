@@ -1215,11 +1215,17 @@ function liveLoop(meta, initiative) {
 }
 
 /**
- * Post-exit reconciliation: runs read-only (`dryRun: true`) and writes its summary to `<state>/drain/<id>/reconcile.json`
- * so an unattended drain never dirties tracked files in the main checkout.
+ * What follows a drain's end other than a signal (the restart path). Post-exit reconciliation runs read-only
+ * (`dryRun: true`) and writes its summary to `<state>/drain/<id>/reconcile.json` so an unattended drain never dirties
+ * tracked files in the main checkout. With the Einstein schedule on, `einstein outcomes --replay` starts detached
+ * (docs/EINSTEIN.md, "Falsifier replay"); it never holds the end up.
  */
-async function drainEnded({ main, dir, env }, endedBy, say, _deps, attempts = null) {
+async function drainEnded({ id, main, dir, env }, endedBy, say, deps, attempts = null) {
   if (endedBy === 'signal') return;
+  try {
+    const { replayAfterDrain } = await import('./einstein_replay.mjs');
+    replayAfterDrain(main, { drain: id, reason: endedBy, state: join(stateRoot(main, env), 'einstein'), env }, deps);
+  } catch (e) { say(`einstein outcomes --replay not started: ${e.message}`); }
   if (attempts) {
     try {
       const { reconcileDrain } = await import('./reconcile_actuals.mjs');

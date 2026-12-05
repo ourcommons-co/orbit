@@ -87,13 +87,13 @@ export function drainProject(t, { tasks = [], grant = true, missing = [], worker
     killedAt: (phase, args = [], extra = {}) => start(args, { DRAIN_KILL_AT: phase, ...extra }, en, PHASE_KILL),
     /** What the loop's end would have started. */
     spawned: () => lines(join(p.base, 'spawned.jsonl')),
-    /** Turn the project-map refresh schedule on, as `orbit design-map refresh --class project schedule` records it, or write `text` there instead. */
-    refreshSchedule(text = JSON.stringify({ cadence: 'daily', label: 'fixture', platform: 'darwin' })) {
-      mkdirSync(join(p.main, '.orbit', 'project-map'), { recursive: true });
-      writeFileSync(join(p.main, '.orbit', 'project-map', 'schedule.json'), text);
+    /** Turn the Einstein schedule on, as `orbit einstein schedule daily` records it, or write `text` there instead. */
+    einsteinSchedule(text = JSON.stringify({ cadence: 'daily', label: 'fixture', platform: 'darwin' })) {
+      mkdirSync(join(p.main, '.orbit', 'einstein'), { recursive: true });
+      writeFileSync(join(p.main, '.orbit', 'einstein', 'schedule.json'), text);
     },
     /** The drain-end log's path. */
-    endLog: join(p.main, '.orbit', 'project-map', 'drain-end.log'),
+    endLog: join(p.main, '.orbit', 'einstein', 'drain-end.log'),
     /** What each dispatch of a task does, by task key: { a: [<first dispatch>, <second>] } (orbit-stub.mjs). */
     plan: (steps) => writeFileSync(join(p.base, 'plan.json'), JSON.stringify(Object.fromEntries(Object.entries(steps).map(([k, v]) => [ids[k] ?? k, v])))),
     /** Fail only dispatch's initial fetch, deterministically; null times keeps failing. Calls remain inspectable. */

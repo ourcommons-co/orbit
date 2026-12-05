@@ -14,28 +14,28 @@ created: 2026-11-04
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-11-04-the-prompt-is-written-to-tmp-claude-0-home-user.md", session: 21bd9313-c9b0-4970-9a11-ccd8234f42ef }
 acceptance_criteria:
   - id: AC1
-    done: false
+    done: true
     covers: behaviour-test
     text: "`orbit einstein outcomes --replay` re-runs each proposal's recorded `falsifier.command` and appends one dated entry to that record's `readings:` list in `<run>/OUTCOMES.md` (command, baseline, reading, exit code, date, HEAD, days since the task closed or `unknown`); a failing command is recorded with its exit and output, never retried; a `none — <reason>` falsifier gets no reading; earlier readings are kept, so the list is a history. Without `--replay` the command behaves as EN-MW1D2UF82KQW left it."
     check:
       command: "grep -qF 'replay appends a dated reading per falsifier and keeps earlier readings' tests/einstein-outcomes.test.mjs && node --test tests/einstein-outcomes.test.mjs"
       expected_exit: 0
   - id: AC2
-    done: false
+    done: true
     covers: behaviour-test
     text: "A replayed command runs only from a PROPOSALS.md the strict parser accepted, under Einstein's own containment (the seedling sandbox profile ops/einstein.mjs already uses, with only that run's folder writable) with network denied (the seedling profile allows it, ops/brainstorm.mjs:22: replay must not), a per-command timeout and an output cap from `einstein.replay` config with safe defaults, and one replay at a time under Einstein's `live.lock`; when containment is unavailable or a limit is hit the entry says `not run — <reason>` and the command still exits 0 with the file written. Tests prove a command that writes outside the run folder is recorded as failed and leaves no file behind, one that exceeds the timeout is recorded `not run — timeout`, one that reaches the network is recorded as failed, and a second replay while the lock is held is refused."
     check:
       command: "grep -qF 'a replayed command cannot write outside its run folder or reach the network' tests/einstein-outcomes.test.mjs && node --test tests/einstein-outcomes.test.mjs"
       expected_exit: 0
   - id: AC3
-    done: false
+    done: true
     covers: behaviour-test
     text: "The drain-end hook, `drainEnded` (ops/drain.mjs), also starts `einstein outcomes --replay` detached, gated independently of retired project-map refresh: only when `<state>/einstein/schedule.json` records a cadence and the end is not a signal, logging to `<state>/einstein/drain-end.log`, never holding the end up; with the schedule off nothing starts. The trigger is a convenience, not the semantics: a drain also ends on STOP and on a hard limit, and tasks close outside drains, so every record's landing state still comes from the task file. The spawn is injectable and the test asserts the argv and the gate."
     check:
       command: "grep -qF 'a drain that ends with the Einstein schedule on starts einstein outcomes --replay' tests/drain.test.mjs && node --test tests/drain.test.mjs"
       expected_exit: 0
   - id: AC4
-    done: false
+    done: true
     covers: docs-updated
     text: "docs/EINSTEIN.md documents `--replay`, the `readings:` history, the `einstein.replay` limits with their defaults and the drain-end trigger with its schedule gate; docs/CONFIG.md lists the new keys; changelog.d/en-mw1e5ums3fsl.md says the next `orbit update` adds the drain-end step and that `orbit einstein schedule off` opts a project out of it."
     check:
@@ -139,3 +139,10 @@ elapsed days to apply any such window.
 ## Clean-slate reconciliation (2026-11-30)
 
 The 2026-11-29/30 clean slate retired Morse, Project-Map/Design-Map and PROGRAM. Retired runtime inputs and write targets are removed from the active spec; surviving scope and checks remain TODO. Earlier references to retired subsystems are historical; the front-matter spec and criteria define the surviving scope. Replay uses Einstein containment, and its schedule gate must be implemented directly at drain end; refreshAfterDrain no longer exists.
+
+## Agent decisions (2026-12-05, execution)
+
+- Agent decision (2026-12-05, yolo): the replay runs under its own Seatbelt profile (ops/einstein_replay.mjs `replayProfile`): allow by default, then deny all network, all writes except the run folder (and /dev/null), reads of host credential paths, Mach lookups beyond user lookup, notifications and logging, LaunchServices and Apple events, and signals to or inspection of other processes. Why: the review note found no Einstein profile a host command can run under, and a probe must still read the repository, git and the system's own tools; denying Mach lookups is what stops `open`-style escapes through launchd. Alternatives: a deny-default allowlist profile like the retired prepareConfinedLaunch (rejected: git, sh and node read many system paths, so an allowlist breaks ordinary probes unpredictably); the investigator agent's sandbox settings (rejected: they are harness settings, not something a host command runs under).
+- Agent decision (2026-12-05, yolo): a join without `--replay` also keeps each record's earlier `readings:`. Why: AC1 asks for a history, and a manual refresh that reset the list to [] would erase it; on a file with no readings the output is exactly EN-MW1D2UF82KQW's. A hand-broken OUTCOMES.md refuses rather than dropping its readings. Alternatives: reset readings on a plain join (rejected: loses the history); keep readings in a separate file (rejected: AC1 names OUTCOMES.md's list).
+- Agent decision (2026-12-05, yolo): a replay that finds `live.lock` held exits 1 and writes nothing. Why: AC2 says it is refused, and writing the join without readings would hide that no replay happened. Alternatives: wait for the lock (rejected: an investigation can hold it for an hour, holding the detached drain-end child); write the join only (rejected: indistinguishable from a replay with no falsifiers).
+- Agent decision (2026-12-05, yolo): every record in a written OUTCOMES.md with a command falsifier is replayed, whatever its verdict, and `days_since_close` comes from the commit that set the task's closed status (backlog_cli `statusLandings`). Why: the reopen threshold in docs/EINSTEIN.md sets parked and rejected proposals beside graduated ones, and the commit date is the landing a reader's window counts from. Alternatives: graduated records only (rejected: loses the comparison); the task file's mtime (rejected: changes with any edit or checkout).

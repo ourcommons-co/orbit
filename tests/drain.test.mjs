@@ -519,6 +519,7 @@ test('SIGINT during the initial base fetch unwinds both startup locks before any
 test('a closed terminal (SIGHUP) ends the loop with its report', async (t) => {
   const p = drainProject(t, { tasks: [{ key: 'a' }] });
   p.plan({ a: [{ hold: 'release' }] });
+  p.einsteinSchedule();   // on, so the assertions below show the signal itself starts nothing
   const loop = p.recording(['--json']);
   await p.until(() => p.attempts()[0]?.outcome === 'live', 'the launch');
   loop.child.kill('SIGHUP');
@@ -538,6 +539,48 @@ test('a closed terminal (SIGHUP) ends the loop with its report', async (t) => {
   assert.deepEqual(tasksOf(p), ['a'], 'no further launch');
   assert.deepEqual(p.spawned(), []);
   assert.equal(existsSync(p.endLog), false);
+});
+
+// ── after the end: the Einstein falsifier replay ──
+
+test('a drain that ends with the Einstein schedule on starts einstein outcomes --replay', async (t) => {
+  const replay = { bin: process.execPath, args: [join(ROOT, 'ops', 'einstein.mjs'), 'outcomes', '--replay'], detached: true };
+  await t.test('drained, schedule on: started detached in the main checkout, logged, the end not held', async (t) => {
+    const p = drainProject(t, { tasks: [{ key: 'a' }] });
+    p.einsteinSchedule();
+    const r = await p.recording(['--json']).done;
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(report(r).ended_by, 'drained');
+    assert.deepEqual(p.spawned(), [{ ...replay, cwd: p.main }]);
+    assert.match(readFileSync(p.endLog, 'utf8'), new RegExp(`drain ${p.en.toLowerCase()} ended \\(drained\\): starting einstein outcomes --replay\n$`));
+  });
+  await t.test('ended by STOP, schedule on: a convenience trigger, it still starts', async (t) => {
+    const p = drainProject(t, { tasks: [{ key: 'a' }] });
+    p.einsteinSchedule();
+    mkdirSync(p.dir, { recursive: true }); writeFileSync(join(p.dir, 'STOP'), '');
+    const r = await p.recording(['--json']).done;
+    assert.equal(report(r).ended_by, 'stop');
+    assert.deepEqual(p.spawned(), [{ ...replay, cwd: p.main }]);
+    assert.match(readFileSync(p.endLog, 'utf8'), /ended \(stop\): starting einstein outcomes --replay/);
+  });
+  await t.test('schedule off, or unreadable: nothing starts and no log is written', async (t) => {
+    for (const schedule of [null, '{not json', JSON.stringify({ cadence: 'hourly' })]) {
+      const p = drainProject(t, { tasks: [{ key: 'a' }] });
+      if (schedule) p.einsteinSchedule(schedule);
+      const r = await p.recording(['--json']).done;
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(p.spawned(), [], `schedule ${schedule}`);
+      assert.equal(existsSync(p.endLog), false);
+    }
+  });
+  await t.test('a replay that cannot start is a line on stderr, never the exit code or the report', async (t) => {
+    const p = drainProject(t, { tasks: [{ key: 'a' }] });
+    p.einsteinSchedule();
+    const r = await p.recording(['--json'], { DRAIN_SPAWN_FAILS: 'no such binary' }).done;
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(report(r).complete, true);
+    assert.match(r.stderr, /einstein outcomes --replay not started: no such binary/);
+  });
 });
 
 // ── the rules, over hand-built rows in the shape the ledger gives ──

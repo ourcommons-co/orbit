@@ -132,7 +132,7 @@ export async function main(argv, { env = process.env } = {}) {
   if (argv[0] === 'outcomes') return outcomesMain(argv.slice(1), { env });
   if (argv[0] === 'scan') return scanMain(argv.slice(1), { env });
   const options = {};
-  if (argv[0] !== 'run') { console.error('usage: orbit einstein run [--lens <lens>] [--provider claude|codex] [--dry-run] [--scheduled] | schedule daily|weekly|off [--check] | scan [--json] | outcomes'); return 64; }
+  if (argv[0] !== 'run') { console.error('usage: orbit einstein run [--lens <lens>] [--provider claude|codex] [--dry-run] [--scheduled] | schedule daily|weekly|off [--check] | scan [--json] | outcomes [--replay]'); return 64; }
   for (let i = 1; i < argv.length; i++) {
     const flag = argv[i];
     if (flag === '--dry-run') options.dryRun = true;
