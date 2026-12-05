@@ -2,7 +2,7 @@
 id: BF-MW3DJJNCI3M5
 title: "Fix the review findings on #1129, which merged with them open: the GitHub read door a seedling uses"
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -52,6 +52,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: consequential
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 3.885085, session: 58c27fb4-c7d5-428a-a449-3024499e94e9, usage: { input: 136, cache_creation: 154891, cache_read: 8288367, output: 49387 }, context_pct: 16.9 }
 ---
 
 Work in a new branch from `origin/main` and a new pull request. The earlier instruction, to push to #1129's own
