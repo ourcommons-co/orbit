@@ -3,8 +3,8 @@ id: BF-MW3DJJAYOZQ9
 title: "Fix the review findings on #1128, which merged with them open: Edit and Write in a Claude seedling"
 type: BF
 status: DONE
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 kind: bugfix
 points: 5
 depends_on: [BF-MW3FI0Z4GTSO, BF-MW3DJJNCI3M5]
@@ -62,6 +62,7 @@ spec:
   consequence: high
   complexity: consequential
 actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 6.049522, session: 6891c49b-7712-49ea-ba57-2899bc7ce0b6, usage: { input: 238, cache_creation: 186420, cache_read: 16153249, output: 66328 }, context_pct: 19.8 }
+route: { class: ops, detail: "access: the operator reviews this change to what a seedling can write personally; pull request #275 is green (ci-ok run 47531847332, head c05cc5c)" }
 ---
 
 Work in a new branch from `origin/main` and a new pull request. The earlier instruction, to push to #1128's own
