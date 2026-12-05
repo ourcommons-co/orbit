@@ -1153,9 +1153,14 @@ if (cmd === 'auth git-credential get') {
   const files = readdirSync(f.activation.homes.google, { withFileTypes: true, recursive: true }).filter(e => !e.isDirectory());
   const settings = join(f.activation.homes.google, '.gemini/antigravity-cli/settings.json');
   const plugins = join(f.activation.homes.google, '.gemini/config/plugins.json');
-  assert.deepEqual(files.map(e => join(e.parentPath, e.name)).sort(), [settings, plugins].sort());
+  // BF-MX9ZWRZ4EOAB: the launch carries this checkout's yolo switch entry, and nothing else, into the worker home.
+  const yolo = join(f.activation.homes.google, '.config/orbit/yolo.json');
+  assert.deepEqual(files.map(e => join(e.parentPath, e.name)).sort(), [settings, plugins, yolo].sort());
   assert.ok(files.every(e => e.isFile()));
   assert.deepEqual(JSON.parse(readFileSync(settings)), { modelProvider: 'gemini' });
+  const carried = JSON.parse(readFileSync(yolo, 'utf8'));
+  assert.deepEqual(Object.keys(carried), [realpathSync(f.main)]);
+  assert.equal(typeof carried[realpathSync(f.main)].since, 'string');
   for (const e of readdirSync(dir, { withFileTypes: true, recursive: true }).filter(e => e.isFile()))
     assert.doesNotMatch(readFileSync(join(e.parentPath, e.name), 'utf8'), /github_pat_fixture|operator-token/);
   assert.doesNotMatch(r.stdout + r.stderr, /github_pat_fixture|operator-token/);
