@@ -902,6 +902,56 @@ test('deleted crashed worktree paths never become branches on headless re-dispat
   }
 });
 
+// T-MX8KUIOXUM5A: _task_existing's fallback globbed refs/heads/*<token>*, and a git ref glob's star stops at a slash,
+// so a retained feat/<token>-… branch was missed and re-dispatch derived a fresh branch beside the existing work.
+test('slash-prefixed branch recovery: headless re-dispatch after a crashed worktree is removed', { skip: NO_ZSH }, async (t) => {
+  const id = 'T-RDY0IMPL0001';
+  const crashed = 'feat/t-rdy0impl0001-crashed';
+  for (const mode of ['retained slash-prefixed branch', 'no matching branch']) {
+    await t.test(mode, (t) => {
+      const fx = zshFixture(t);
+      adoptFixture(fx.main, { commands: { newWorktree: 'git worktree add' } });
+      const wt = join(fx.main, '.claude', 'worktrees', crashed.replaceAll('/', '-'));
+      const git = (...args) => {
+        const r = spawnExited('git', ['-C', fx.main, ...args], { env: fx.env, encoding: 'utf8' });
+        assert.equal(r.status, 0, r.stderr);
+        return r.stdout.trim();
+      };
+      // A decoy: another task's slash-prefixed branch, whose token the lookup must not take for this task's.
+      git('branch', 'feat/t-rdy0impl0002-other', 'origin/staging');
+      git('worktree', 'add', '-q', '-b', crashed, wt, 'origin/staging');
+      git('worktree', 'remove', wt);
+      if (mode === 'no matching branch') git('branch', '-D', crashed);
+      assert.equal(existsSync(wt), false);
+      const r = fx.run(`
+        _main_sync() { return 0; }
+        _backlog_guard() { printf 'continue\\tlane: crashed\\t%s\\n' ${shellQuote(wt)}; }
+        # Stop after real branch/worktree creation, before any agent is launched.
+        _agent_guard() { printf 'recovered branch=%s dir=%s\\n' "$ebr" "$2"; exit 0; }
+        _task_headless ${id} codex
+      `, { ORBIT_ADMISSION_BY: 'test' });
+      assert.equal(r.status, 0, r.stderr + r.stdout);
+      const recovered = (r.stdout + r.stderr).match(/recovered branch=(\S*) dir=(.+)/);
+      assert.ok(recovered, r.stdout + r.stderr);
+      const [, ebr, dir] = recovered;
+      assert.equal(existsSync(dir), true);
+      const current = spawnExited('git', ['-C', dir, 'branch', '--show-current'], { env: fx.env, encoding: 'utf8' }).stdout.trim();
+      const branches = git('for-each-ref', '--format=%(refname:short)', 'refs/heads/').split('\n');
+      if (mode === 'retained slash-prefixed branch') {
+        assert.equal(ebr, crashed, 'the existing branch is the work continued');
+        assert.equal(current, crashed, 'the new worktree is on the retained branch');
+        assert.deepEqual(branches.filter(b => b.includes('t-rdy0impl0001')), [crashed], 'no second branch derived');
+      } else {
+        assert.equal(ebr, current, 'the derived branch is the one dispatched');
+        assert.notEqual(current, 'feat/t-rdy0impl0002-other', 'another task\'s branch is not taken');
+        assert.match(current, /^feat\/t-rdy0impl0001-/, 'a fresh branch derived for the task');
+        assert.notEqual(current, crashed);
+        git('check-ref-format', '--branch', current);
+      }
+    });
+  }
+});
+
 test('a job record with an empty project keeps its task ids', { skip: NO_ZSH }, async (t) => {
   const fx = zshFixture(t);
   const wt = join(fx.main, '.claude', 'worktrees', 'landed-task');
