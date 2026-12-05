@@ -111,7 +111,9 @@ _ops_preview() {
       print "branch, reset to origin/$ORBIT_BASE on every open and shared by every brainstorm tab."
       print "\nThe session has the open web (search, fetch, shell), reads everything but credential"
       print "files (repo, backlog, memory, Ops files, the project's read-only MCP servers, context7)"
-      print "and writes only Markdown. Its idea note goes in ${ORBIT_IDEAS/#$HOME/~}/."
+      print "and keeps only Markdown: its idea note goes in ${ORBIT_IDEAS/#$HOME/~}/. Its shell"
+      print "also writes scratch files of any kind in a temporary folder (Codex: one of its own,"
+      print "removed when it exits)."
       if [[ $ORBIT_BACKLOG_BUILTIN == 1 ]]; then
         print "Ready tasks go in the assigned backlog worktree. The host handles landing."
       elif [[ -n $ORBIT_BACKLOG_CLI ]] && _orbit_has mint && _orbit_has mint_brief; then

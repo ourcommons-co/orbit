@@ -28,7 +28,8 @@
 //     commands alike, and CREDENTIAL_VARS are scrubbed from their environment. MCP servers are only the project's
 //     brainstorm.mcpServers (each of which must refuse writes itself), Orbit's read-only GitHub door (github_read_mcp.mjs),
 //     the design map when the project has one (seedlingServers) and context7 (docs), under --strict-mcp-config.
-//   Codex: Codex's built-in :read-only permission profile plus the ideas folder as one writable path and
+//   Codex: Codex's built-in :read-only permission profile plus its writable paths (the ideas folder, the backlog
+//     folder when there is one, and the session's temporary folder, below) and
 //     network.enabled, with no approvals (nothing can escalate), apps, sub-agents and browser/computer control
 //     off (sub-agents by the router's CODEX_CONTRACT, since a model's catalog entry offers them whatever the
 //     multi_agent flag says), the credential files denied, CREDENTIAL_VARS kept from its shells, and every MCP server
@@ -44,7 +45,10 @@
 //     Claude's sandbox has a temp dir of its own and :read-only has none, so
 //     each launch makes one (seedlingTmp), writable and not Markdown-only, and points the shell's TMPDIR at it, and
 //     TMPPREFIX, where zsh makes its here-documents (default /tmp/zsh). /tmp at large stays read-only, so a macOS
-//     bash or sh here-document, always made there, is still refused. The tab removes the folder when Codex exits.
+//     bash or sh here-document, always made there, is still refused. The tab removes the folder as soon as Codex
+//     exits, before any host step, with `command rm`; a launch refused before its tab opens, or a tab that never
+//     opens, removes it too (the catch in `command`, and _bs_discard in ops/agents.zsh, which makes it and passes
+//     --tmp). An Einstein run on Codex has one as well, and passes the same preflight (codexPreflight; ops/einstein.mjs).
 //
 // Markdown only. Inside each writable folder, every file whose extension is not .md is denied to the shell
 // (markdownOnlyDenies: three glob patterns that together match any name with a dot whose extension is not md,
@@ -73,7 +77,7 @@
 import { isMain } from '../lib/is-main.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -391,6 +395,22 @@ export function seedlingTmp() {
   return mkdtempSync(join(realpathSync(tmpdir()), 'orbit-seedling-'));
 }
 
+/**
+ * The temporary folder a launcher made for this launch (`command --tmp`, the shell's _bs_tmp), its real path: one
+ * private orbit-seedling-* folder of this user's, as seedlingTmp makes, or a throw. The launcher made it so that it
+ * can remove it when the launch is refused or its tab never opens.
+ */
+export function givenSeedlingTmp(path) {
+  const real = realpathSync(path), stat = lstatSync(real);
+  if (!stat.isDirectory() || !basename(real).startsWith('orbit-seedling-') || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) {
+    throw new Error(`${path} is not a private orbit-seedling-* folder of this user's; refusing to open the session.`);
+  }
+  return real;
+}
+
+/** Remove a launch's temporary folder; a refusal or a tab that never opened leaves none behind. */
+export const removeSeedlingTmp = (tmp) => { if (tmp) rmSync(tmp, { recursive: true, force: true }); };
+
 /** One home for config discovery and login protection. Relative/glob paths cannot name a stable deny. */
 export function codexHome({ env = process.env, home = homedir() } = {}) {
   const path = env.CODEX_HOME || join(home, '.codex');
@@ -559,10 +579,10 @@ export function codexEffectivePolicy({ config, dir, bin = 'codex', env = process
 }
 
 /** Parse the complete generated filesystem word; a partial or empty expectation cannot certify a policy. */
-function codexFilesystemEntries(config) {
-  const word = config.findLast((w) => w.startsWith(`permissions.${PROFILE}.filesystem=`)) ?? '';
+function codexFilesystemEntries(config, profile = PROFILE) {
+  const word = config.findLast((w) => w.startsWith(`permissions.${profile}.filesystem=`)) ?? '';
   try {
-    const entries = Object.entries(TOML.parse(word).permissions?.[PROFILE]?.filesystem ?? {});
+    const entries = Object.entries(TOML.parse(word).permissions?.[profile]?.filesystem ?? {});
     return entries.length && entries.every(([path, mode]) => path && ['write', 'deny'].includes(mode)) ? entries : [];
   } catch { return []; }
 }
@@ -572,9 +592,9 @@ function codexFilesystemEntries(config) {
  * null when it is. Codex renders such a profile as workspace-write: sandbox_mode alone would also pass a user config's
  * workspace-write, so the roots and the denied reads must be the profile's own.
  */
-export function codexPolicyProblem(policy, config) {
-  const entries = codexFilesystemEntries(config);
-  if (!entries.some(([, mode]) => mode === 'write') || !entries.some(([, mode]) => mode === 'deny')) return 'missing or unreadable brainstorm filesystem rules';
+export function codexPolicyProblem(policy, config, profile = PROFILE) {
+  const entries = codexFilesystemEntries(config, profile);
+  if (!entries.some(([, mode]) => mode === 'write') || !entries.some(([, mode]) => mode === 'deny')) return `missing or unreadable ${profile} filesystem rules`;
   const paths = (mode) => entries.filter(([, m]) => m === mode).map(([p]) => p);
   if (policy.sandbox !== 'workspace-write') return `sandbox_mode ${policy.sandbox}`;
   if (policy.approval !== 'never') return 'an approval policy other than never';
@@ -626,14 +646,24 @@ export function brainstormServers({ main, ops = OPS, servers = {}, ui = false, u
   return { ...Object.fromEntries(Object.keys(mcp).map((n) => [n, same(n)])), context7: isContext7, [SOCRATES]: isSocrates(ops), ...research };
 }
 
-/** Shared preflight and final-boundary check. An inventory or policy we cannot read never permits a launch. */
-export function checkCodexSeedling({ config, dir, main, servers, ui, uiDesign, env = process.env, resume = null }) {
+/**
+ * The shared Codex preflight: what Codex reports it would run under, given the -c/--disable words (config) of a
+ * launch, must be the permission profile those words define (profile), offer no sub-agent tools and start only the
+ * MCP servers `allowed` accepts (name -> transport test, as brainstormServers builds). Any other answer, or one it
+ * cannot read, throws. A seedling (checkCodexSeedling) and an Einstein run (ops/einstein.mjs) both pass it.
+ */
+export function codexPreflight({ config, dir, allowed, profile = PROFILE, env = process.env, resume = null }) {
   const policy = codexEffectivePolicy({ config, dir, env, resume });
-  const replaced = codexPolicyProblem(policy, config);
-  if (replaced) throw new Error(`Codex would run this session under ${replaced}, not the ${PROFILE} permission profile; refusing to open the session.`);
+  const replaced = codexPolicyProblem(policy, config, profile);
+  if (replaced) throw new Error(`Codex would run this session under ${replaced}, not the ${profile} permission profile; refusing to open the session.`);
   if (policy.delegation.length) throw new Error(`Codex would offer this session sub-agent tools (${policy.delegation.join(', ')}); refusing to open the session.`);
-  const bad = unexpectedServers(codexEffectiveServers({ config, dir, env }), brainstormServers({ main, servers, ui, uiDesign }));
+  const bad = unexpectedServers(codexEffectiveServers({ config, dir, env }), allowed);
   if (bad.length) throw new Error(`Codex would start MCP servers this sandbox does not know (${bad.join(', ')}); refusing to open the session. Definitions: ${codexServerDefinitions(bad, { dir, env })}.`);
+}
+
+/** A seedling's preflight and final-boundary check: the shared one, with the servers a brainstorm may run. */
+export function checkCodexSeedling({ config, dir, main, servers, ui, uiDesign, env = process.env, resume = null }) {
+  codexPreflight({ config, dir, env, resume, allowed: brainstormServers({ main, servers, ui, uiDesign }) });
 }
 
 /**
@@ -790,12 +820,12 @@ if (isMain(import.meta.url)) {
     const [agent] = parsed.args;
     const args = { agent, topic: opt('--topic'), dir: opt('--dir'), main: opt('--main'), wt: opt('--wt'), sha: opt('--sha'), ideas: opt('--ideas') ?? IDEAS_DIR };
     if (!['claude', 'codex'].includes(agent) || Object.values(args).some((v) => !v)) {
-      console.error('usage: brainstorm.mjs command <claude|codex> --topic T --dir D --main M --wt W --sha S [--ideas I] [--backlog-wt B] [--domain D] [--ui]');
+      console.error('usage: brainstorm.mjs command <claude|codex> --topic T --dir D --main M --wt W --sha S [--ideas I] [--backlog-wt B] [--tmp F] [--domain D] [--ui]');
       process.exit(64);
     }
     const uiFlag = rest.includes('--ui');
     args.main = realpathSync(args.main);
-    mkdirSync(args.ideas, { recursive: true });   // the one writable path has to exist before the sandbox names it
+    mkdirSync(args.ideas, { recursive: true });   // a writable path has to exist before the sandbox names it
     args.ideas = realpathSync(args.ideas);
     const savedNote = opt('--note') ? realish(opt('--note')) : undefined;
     const project = brainstormProject(loadProject(args.main));
@@ -812,6 +842,7 @@ if (isMain(import.meta.url)) {
       if (!branch.startsWith('chore/mint-brainstorm-')) { console.error(`brainstorm: ${bwt} is not on a chore/mint-brainstorm-* branch`); process.exit(64); }
       backlog = prepareSeedlingBacklog(branch, bwt, project.backlog.dir);
     }
+    const givenTmp = opt('--tmp');
     const einsteinRun = opt('--einstein-run');
     let einstein = null;
     if (einsteinRun) {
@@ -822,7 +853,7 @@ if (isMain(import.meta.url)) {
       einstein = { run: einsteinRun, state, open: parsed.problems.filter(p => !keys.has(proposalKey(einsteinRun,p.id))).map(p=>p.id) };
     }
     const adapter = await loadAdapter();
-    let result;
+    let result, tmp = null;
     try {
       const yolo = autonomy(args.main).yolo;
       const servers = seedlingServers(project);
@@ -836,7 +867,8 @@ if (isMain(import.meta.url)) {
         if (report.worktree && backlog?.worktree !== report.worktree) throw new Error('Resume this split in its original parent backlog worktree.');
         context.splitReport = report.file;
       }
-      const tmp = agent === 'codex' ? seedlingTmp() : null;   // no folder, no tab: the catch below refuses the launch
+      // no folder, no tab: the catch below refuses the launch, and removes a folder it has (BF-MW3DJISP8OAW)
+      if (agent === 'codex') tmp = givenTmp ? givenSeedlingTmp(givenTmp) : seedlingTmp();
       result = launch({ ...args, domains: parsed.domains, project, backlog, briefFor: adapter.brainstormBrief ?? null, serverList, yolo, note: parentNote, context, einstein, ui: uiFlag, tmp });
       if (result.config) {
         checkCodexSeedling({ config: result.config, dir: args.dir, main: args.main, servers, ui: result.ui, uiDesign: project.uiDesign,
@@ -844,6 +876,9 @@ if (isMain(import.meta.url)) {
       }
       // Save the agent's status before any host step; a failed import or land must not replace it in the tab.
       if (backlog || tmp) result.command += '; _seedling_agent_status=$?';
+      // The temporary folder goes as soon as the agent exits, before any host step, so a Ctrl-C there cannot keep it;
+      // `command`, since the tab's shell is the operator's interactive zsh, where rm may be an alias or a function.
+      if (tmp) result.command += `; command rm -rf -- ${sq(tmp)}`;
       let importLog;
       if (einstein) {
         const receipt = prepareQualification({ main: args.main, ideas: args.ideas, state: einstein.state, run: einstein.run, note: result.note, worktree: backlog.worktree, session: result.launch });
@@ -863,11 +898,10 @@ if (isMain(import.meta.url)) {
           ? `; if [ "$_seedling_hungup" = 1 ]; then ${command} </dev/null >>${sq(importLog)} 2>&1; else ${command} --follow; fi; )`
           : `; ${command} --follow`;
       }
-      if (tmp) result.command += `; rm -rf -- ${sq(tmp)}`;
       if (backlog || tmp) result.command += '; (exit "$_seedling_agent_status")';
       writeSeedlingHeader({ note: result.note, ideas: args.ideas, main: args.main, topic: args.topic, provider: agent,
         session: result.session, launch: result.launch, backlogWt: backlog?.worktree });
-    } catch (e) { console.error(`brainstorm: ${e.message}`); process.exit(1); }
+    } catch (e) { removeSeedlingTmp(tmp); console.error(`brainstorm: ${e.message}`); process.exit(1); }
     const { note, title, command } = result;
     process.stdout.write(`${note}\n${title}\n${command}\n`);
   } else if (cmd === 'backlog-wt') {

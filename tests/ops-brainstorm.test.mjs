@@ -35,7 +35,7 @@ import { projectDir } from '../plugin/lib/claude-paths.mjs';
 import { withLock } from '../plugin/lib/state.mjs';
 import { collect, format } from '../ops/agent_holds.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
-import { POLICY_STUB } from './helpers/codex-policy-stub.mjs';
+import { POLICY_STUB, permissionsBlock, promptInput } from './helpers/codex-policy-stub.mjs';
 import { makeProject } from './helpers/project.mjs';
 import { fixtureActivation } from './helpers/practical-router.mjs';
 import { POLICY_VERSION } from '../lib/router/profiles.mjs';
@@ -251,7 +251,7 @@ test('brainstorm row: the topic box and model choice open a Ghostty tab in the s
   const engine = zsh(fx, '_bs_engine_preview codex');
   assert.match(engine.stdout, /Socrates on request/);
   assert.match(pv.stdout, /SEEDLING \(brainstorm\)/);
-  assert.match(pv.stdout, /has the open web \(search, fetch, shell\), reads everything but credential\nfiles \(repo, backlog, memory, Ops files, the project's read-only MCP servers, context7\)\nand writes only Markdown/);
+  assert.match(pv.stdout, /has the open web \(search, fetch, shell\), reads everything but credential\nfiles \(repo, backlog, memory, Ops files, the project's read-only MCP servers, context7\)\nand keeps only Markdown/);
   assert.ok(pv.stdout.includes(`${fx.env.ORBIT_IDEAS}/`), 'it names the ideas folder');
 });
 
@@ -610,6 +610,78 @@ test('R: the Codex launch makes the temporary folder before the tab opens, a new
   assert.equal(refused.status, 1, 'a seedling with no temporary folder does not open');
   assert.match(refused.stderr, /^brainstorm: /);
   assert.equal(refused.stdout, '', 'no command for the tab to run');
+});
+
+// BF-MW3DJISP8OAW: the folder was made before the checks that can still refuse, and a refusal left it behind, one
+// per retry. Each launch here has a temporary root of its own (not the fixture's base), so a leftover shows.
+test('R: a refused launch leaves no temporary folder: an unknown MCP server, a replaced policy, an unreadable policy', (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-bs-tmp-refused-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const bin = join(base, 'bin'), main = join(base, 'main'), dir = join(base, 'wt', 'brainstorm');
+  for (const d of [bin, main, dir, join(base, 'codex-home')]) mkdirSync(d, { recursive: true });
+  spawnExited('git', ['init', '-q', '-b', 'staging', main]); hermeticGit(main);
+  adoptFixture(main, { backlog: false, extra: { brainstorm: { model: 'opus' } } });
+  const fakes = {
+    'an unknown MCP server': fakeBin('codex', { mcpList: JSON.stringify([{ name: 'notes', enabled: true, transport: { type: 'stdio', command: 'notes-mcp' } }]) }),
+    'a replaced policy': fakeBin('codex').replace(POLICY_STUB, `if (process.argv.includes('prompt-input')) { process.stdout.write(${JSON.stringify(promptInput(permissionsBlock({ sandbox: 'read-only' })))}); process.exit(0); }\n`),
+    'an unreadable policy': fakeBin('codex').replace(POLICY_STUB, "if (process.argv.includes('prompt-input')) { console.error('no such subcommand'); process.exit(2); }\n"),
+  };
+  for (const [why, fake] of Object.entries(fakes)) {
+    writeFileSync(join(bin, 'codex'), fake);
+    chmodSync(join(bin, 'codex'), 0o755);
+    const temp = mkdtempSync(join(base, 'temp-'));
+    const r = spawnExited(process.execPath, [join(OPS, 'brainstorm.mjs'), 'command', 'codex', '--topic', 'x', '--dir', dir, '--main', main, '--wt', join(base, 'wt'), '--sha', 'abc', '--ideas', join(base, 'ideas')],
+      { env: { PATH: `${bin}:${process.env.PATH}`, HOME: base, OPS_LOG: join(base, 'calls.jsonl'), CODEX_HOME: join(base, 'codex-home'), TMPDIR: temp }, encoding: 'utf8' }); // path-allow: git and node exercise brainstorming against a scratch store and a provider stub
+    assert.equal(r.status, 1, `${why}: refused\n${r.stderr}`);
+    assert.equal(r.stdout, '', `${why}: no command for a tab`);
+    assert.deepEqual(readdirSync(temp), [], `${why}: its temporary folder is gone too`);
+  }
+});
+
+test('R: a launcher-made temporary folder (--tmp) is used when it is a private orbit-seedling-* folder, refused and left alone otherwise', (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-bs-tmp-given-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const bin = join(base, 'bin'), main = join(base, 'main'), dir = join(base, 'wt', 'brainstorm');
+  for (const d of [bin, main, dir, join(base, 'codex-home')]) mkdirSync(d, { recursive: true });
+  spawnExited('git', ['init', '-q', '-b', 'staging', main]); hermeticGit(main);
+  adoptFixture(main, { backlog: false, extra: { brainstorm: { model: 'opus' } } });
+  writeFileSync(join(bin, 'codex'), fakeBin('codex'));
+  chmodSync(join(bin, 'codex'), 0o755);
+  const run = (tmp) => spawnExited(process.execPath, [join(OPS, 'brainstorm.mjs'), 'command', 'codex', '--topic', 'x', '--dir', dir, '--main', main, '--wt', join(base, 'wt'), '--sha', 'abc', '--tmp', tmp, '--ideas', join(base, 'ideas')],
+    { env: { PATH: `${bin}:${process.env.PATH}`, HOME: base, OPS_LOG: join(base, 'calls.jsonl'), CODEX_HOME: join(base, 'codex-home'), TMPDIR: join(base, 'unused') }, encoding: 'utf8' }); // path-allow: git and node exercise brainstorming against a scratch store and a provider stub
+  const made = (name, mode) => { const f = join(base, name); mkdirSync(f, { mode }); chmodSync(f, mode); return f; };
+  const own = made('orbit-seedling-own', 0o700);
+  const r = run(own);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(words(r.stdout.trimEnd().split('\n').slice(2).join('\n')).includes(`shell_environment_policy.set.TMPDIR="${own}"`), 'the profile names the given folder');
+  for (const [why, folder] of [['another name', made('scratch', 0o700)], ['readable by others', made('orbit-seedling-open', 0o755)]]) {
+    const refused = run(folder);
+    assert.equal(refused.status, 1, `${why}: refused`);
+    assert.match(refused.stderr, /is not a private orbit-seedling-\* folder/);
+    assert.ok(existsSync(folder), `${why}: a folder it did not accept is not its to remove`);
+  }
+});
+
+test('R: the tab removes its temporary folder as soon as the agent exits, before the host steps, with command rm', { skip: NO_ZSH }, (t) => {
+  const fx = bwFixture(t);
+  writeFileSync(join(fx.base, 'bin', 'codex'), fakeBin('codex'));
+  chmodSync(join(fx.base, 'bin', 'codex'), 0o755);
+  const cut = bwCli(fx, ['backlog-wt', '--main', fx.main, '--root', fx.env.ORBIT_WT, '--topic', 'Ordered cleanup']);
+  assert.equal(cut.status, 0, cut.stderr);
+  const r = bwCli(fx, ['command', 'codex', '--topic', 'Ordered cleanup', '--main', fx.main, '--dir', fx.main, '--wt', fx.env.ORBIT_WT,
+    '--sha', 'abc', '--ideas', fx.env.ORBIT_IDEAS, '--backlog-wt', cut.stdout.trim()]);
+  assert.equal(r.status, 0, r.stderr);
+  const cmd = r.stdout.trimEnd().split('\n').slice(2).join('\n');
+  const tmp = words(cmd).find((w) => w.startsWith('shell_environment_policy.set.TMPDIR=')).match(/="(.*)"$/)[1];
+  const tail = cmd.split('; _seedling_agent_status=$?')[1];
+  assert.ok(tail.startsWith(`; command rm -rf -- ${brainstorm.sq(tmp)};`), `the first step after the agent, before any host step: ${tail.slice(0, 200)}`);
+  assert.ok(tail.indexOf('seedling_land.mjs') > tail.indexOf('command rm'), 'landing comes after');
+  // An alias or a function named rm in the operator's interactive shell does not stand in for it.
+  const removal = tail.split(';')[1];
+  const tab = spawnExited('zsh', ['-f', '-c', `alias rm='print -r -- aliased'\nrm() { print -r -- function; }\n(exit 4); _seedling_agent_status=$?;${removal}; (exit "$_seedling_agent_status")`], { encoding: 'utf8' });
+  assert.equal(tab.status, 4, tab.stderr);
+  assert.equal(tab.stdout, '', 'neither the alias nor the function ran');
+  assert.ok(!existsSync(tmp), 'the folder is gone');
 });
 
 // The refusals as the seedling met them: Codex's own sandbox, the profile's words, no model turn. macOS with Codex
@@ -1414,6 +1486,44 @@ test('brainstorm backlog worktree: on the built-in backlog the tab opens with th
       assert.ok(!existsSync(bwt));
     }
   }
+});
+
+// BF-MW3DJISP8OAW: _wt_brainstorm cut and locked the backlog worktree before the launch's checks, and a refusal just
+// returned, so each retry left one more locked chore/mint-brainstorm-* worktree (and, for Codex, a temporary folder).
+test('R: a refused launch leaves no locked backlog worktree, and neither does a tab that does not open', { skip: NO_ZSH }, (t) => {
+  const run = (fx, agent, tab = 'return 0') => zsh(fx, [
+    `ops_fzf() { case "$*" in *'brainstorm an idea'*) print -r -- 'Levy reminders' ;; *'who thinks it through'*) cat >/dev/null; print -r -- $'${agent}\\tx' ;; esac; }`,
+    `_agent_tab() { ${tab}; }`,
+    '_wt_brainstorm',
+  ].join('\n'));
+  const left = (fx) => {
+    const trees = fx.git('-C', fx.main, 'worktree', 'list', '--porcelain');
+    return { trees: trees.split('\n').filter((l) => l.startsWith('worktree ') && l.includes('chore-mint-brainstorm-')),
+      branches: fx.git('-C', fx.main, 'branch', '--list', 'chore/mint-brainstorm-*').trim(),
+      temp: readdirSync(fx.env.TMPDIR).filter((n) => n.startsWith('orbit-seedling-')) };
+  };
+  const none = { trees: [], branches: '', temp: [] };
+  // refused: Codex reports a server the sandbox does not know
+  let fx = bwFixture(t);
+  writeFileSync(join(fx.base, 'bin', 'codex'), fakeBin('codex', { mcpList: JSON.stringify([{ name: 'notes', enabled: true, transport: { type: 'stdio', command: 'notes-mcp' } }]) }));
+  chmodSync(join(fx.base, 'bin', 'codex'), 0o755);
+  let r = run(fx, 'codex');
+  assert.equal(r.status, 1, r.stderr + r.stdout);
+  assert.match(r.stderr, /refusing to open the session/);
+  assert.deepEqual(left(fx), none, 'the refused launch took its worktree, branch and temporary folder with it');
+  // the tab does not open (not in Ghostty, or osascript failed), for either model
+  for (const agent of ['codex', 'claude']) {
+    fx = bwFixture(t);
+    r = run(fx, agent, 'return 1');
+    assert.equal(r.status, 1, r.stderr + r.stdout);
+    assert.deepEqual(left(fx), none, `${agent}: a tab that never opened leaves nothing behind`);
+  }
+  // a launch that opens keeps both: the tab uses them and its host steps clean up
+  fx = bwFixture(t);
+  r = run(fx, 'codex');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.equal(left(fx).trees.length, 1);
+  assert.equal(left(fx).temp.length, 1);
 });
 
 // A glob compiled the way Claude Code's sandbox compiles a macOS write rule (its globToRegex: `*` and `?` stop at a

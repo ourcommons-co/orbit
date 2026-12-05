@@ -11,7 +11,7 @@ import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { acquireStateLock } from '../plugin/lib/state.mjs';
-import { brainstormProject, brainstormServers, claudeArgs, claudeSettings, codexArgs, codexServers, CREDENTIAL_VARS, otherProvider, sq, unexpectedServers } from './brainstorm.mjs';
+import { brainstormProject, brainstormServers, claudeArgs, claudeSettings, codexArgs, codexPreflight, codexServers, CREDENTIAL_VARS, otherProvider, removeSeedlingTmp, seedlingTmp, sq } from './brainstorm.mjs';
 import { topicSlug, today } from './brainstorm_brief.mjs';
 import { renderEinsteinBrief } from './einstein_brief.mjs';
 import { proposalBackpressure, parseProposals } from './einstein_pool.mjs';
@@ -71,9 +71,10 @@ export function readRuns(file) {
  * Seedling argv, with headless output/caps; its ideas folder, and so its edit guard's one folder, is the run folder. No backlog worktree is created.
  * review: the seedling's host-side socrates server (socrates_mcp.mjs), bound to the run's SHORTLIST.md and the other
  * provider, so the one critique runs with that provider's login, which the sandboxed shell cannot read. The server
- * starts before the shortlist exists and refuses a call until it is written.
+ * starts before the shortlist exists and refuses a call until it is written. tmp: a Codex run's own temporary folder
+ * (seedlingTmp), which its profile writes and its shells' TMPDIR and TMPPREFIX name, as a Codex seedling's.
  */
-export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budgetUsd, agentMinutes, socratesProfile = null, session, project, yolo, env = process.env, names = null }) {
+export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budgetUsd, agentMinutes, socratesProfile = null, session, project, yolo, env = process.env, names = null, tmp = null }) {
   const servers = project.servers ?? {};
   const review = { note: join(runDir, 'SHORTLIST.md'), reviewer: otherProvider(provider), profile: socratesProfile };
   const base = { topic: 'Einstein', dir: main, main, wt: worktrees, ideas: runDir, brief, ops: OPS, servers, yolo, session, review, env };
@@ -86,7 +87,7 @@ export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budge
     argv.unshift('-p', '--output-format', 'json', '--permission-mode', 'dontAsk', '--max-budget-usd', String(budgetUsd));
   } else {
     const configured = codexServers({ dir: main, env });
-    const args = codexArgs({ ...base, names: [...new Set([...configured, ...(names ?? [])])], configured });
+    const args = codexArgs({ ...base, names: [...new Set([...configured, ...(names ?? [])])], configured, tmp });
     inventory = args.slice(0, -1);
     argv = ['exec', '--json', '-C', main, ...args];
   }
@@ -157,7 +158,7 @@ export async function main(argv, { env = process.env } = {}) {
   const cancellation = new AbortController();
   const interrupt = signal => cancellation.abort(new Error(`interrupted by ${signal}`));
   if (!options.dryRun) for (const signal of EINSTEIN_SIGNALS) process.on(signal, interrupt);
-  let release, live = null, routed = null;
+  let release, live = null, routed = null, tmp = null;
   const t0 = Date.now();
   const phase = name => {
     say(`▸ ${name}`);
@@ -170,7 +171,7 @@ export async function main(argv, { env = process.env } = {}) {
     const runDir = containedPath(pool, id);
     const recent = readRuns(ledger);
     const brief = renderEinsteinBrief({ provider: row.provider, main, run: id, runDir, pool, ops: OPS, project, recent, lens: options.lens, socratesProfile: resolved.einstein.socratesProfile });
-    const buildLaunch = (launchEnv, names = null) => einsteinLaunch({ ...resolved.einstein, provider: row.provider, main, runDir, worktrees: resolved.worktrees, brief, session, project, yolo: autonomy(main, { env }).yolo, env: launchEnv, names });
+    const buildLaunch = (launchEnv, names = null) => einsteinLaunch({ ...resolved.einstein, provider: row.provider, main, runDir, worktrees: resolved.worktrees, brief, session, project, yolo: autonomy(main, { env }).yolo, env: launchEnv, names, tmp });
     let launch = row.provider === 'claude' || options.dryRun ? buildLaunch(env) : null;
     if (options.dryRun) { console.log(JSON.stringify(launch)); return 0; }
     try { release = acquireStateLock(join(state, 'live.lock'), { retries: 0 }); }
@@ -212,8 +213,10 @@ export async function main(argv, { env = process.env } = {}) {
       fixed: { harness: row.provider, model: project.model ?? null, effort: null }, args,
       env: childEnv, summary: 'Investigate repository signals and produce proposals under the Einstein acceptance contract', scope: [runDir],
       assignmentFile: join(runDir, 'router-assignment.json') }) : { args, env: childEnv, finish: () => {} };
-    // Codex config is home-specific: build it only after the Router selects CODEX_HOME.
+    // Codex config is home-specific: build it only after the Router selects CODEX_HOME. Its temporary folder is made
+    // here, for this run alone, and removed when the run ends, whatever its outcome (finally, below).
     if (!launch) {
+      tmp = seedlingTmp();
       launch = buildLaunch(routed.env);
     }
     if (launch.inventory) {
@@ -227,8 +230,10 @@ export async function main(argv, { env = process.env } = {}) {
       };
       const initial = await inventory(launch.inventory);
       const checked = buildLaunch(routed.env, initial.filter(s => s.enabled !== false).map(s => s.name));
-      const bad = unexpectedServers(await inventory(checked.inventory), brainstormServers({ main, servers: project.servers }));
-      if (bad.length) throw new Error(`unsafe Codex MCP inventory: ${bad.join(', ')}`);
+      // The seedling's own preflight, on the words the run will start under: the policy Codex reports must be the
+      // profile those words define, with no sub-agent tools, and only known MCP servers may start.
+      phase('checking the Codex policy');
+      codexPreflight({ config: checked.inventory, dir: main, env: routed.env, allowed: brainstormServers({ main, servers: project.servers }) });
       launch = checked;
     }
     phase('investigating');
@@ -250,6 +255,7 @@ export async function main(argv, { env = process.env } = {}) {
     return 0;
   } catch (e) { row.reason = e.message; row.outcome = cancellation.signal.aborted ? 'capped' : 'failed'; console.error(`einstein: ${e.message}`); return 1; }
   finally {
+    try { removeSeedlingTmp(tmp); } catch (e) { console.error(`einstein: could not remove its temporary folder ${tmp}: ${e.message}`); }
     routed?.finish({ outcome: 'failed' });
     for (const signal of EINSTEIN_SIGNALS) process.off(signal, interrupt);
     if (!options.dryRun) {

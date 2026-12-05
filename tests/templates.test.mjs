@@ -227,8 +227,10 @@ test('custom backlog briefs and bugfix dispatch retain the baseline apart from m
   // brainstorm-brief.test.mjs proves that contract. NF-MV64MQQ8N2H1 moves only the brainstorm and noWorktree
   // digests: the Socrates section asks through the socrates MCP server's review tool instead of the shell command
   // (brainstorm-brief.test.mjs pins the words). EN-MW2WV8NHSRBN moves only the noWorktree digest: Claude writes the
-  // note with Write or Edit, and "No edits" says "No code edits" (brainstorm-brief.test.mjs pins the words). All other
-  // briefs retain their exact digests.
+  // note with Write or Edit, and "No edits" says "No code edits" (brainstorm-brief.test.mjs pins the words).
+  // BF-MW3DJISP8OAW moves only the brainstorm and noWorktree digests: the Sandbox section names the shell's temporary
+  // folder, the one place a file need not be Markdown (brainstorm-brief.test.mjs and operator-docs.test.mjs pin the
+  // words). All other briefs retain their exact digests.
   // Removing the retired Memory Inbox drops its template-observation sentence from dispatch briefs;
   // restore only that baseline sentence so the old digests keep proving every unrelated byte.
   const noTemplateEdit = 'Do not edit the kind templates (templates/kinds/) unless this task is about them.';
@@ -283,8 +285,8 @@ test('custom backlog briefs and bugfix dispatch retain the baseline apart from m
     handover: '1279c3310f1be8993aa8be6997d0e279149936e5f71d80722924a615bdf848c7',
     resume: 'cf0c2e55294262495d5982bb09cf9d9855f0753f5d9e43680bc9f18f29d64bf0',
     // WORK now uses Seedling intake. The ending offers the interview only with a configured adapter.
-    brainstorm: '1eb4ef8c4510d20632593d449d27fb27c53a14909838bbc4acfbcd0b34503981',
-    noWorktree: '461fcb58488269b6d944ee709f9726dbd3e200ccfb4bde5a9f244c4d89403ca1',
+    brainstorm: '6ed5db56c4961ec01d4f638f20ae1efdeffc7a1ba57e0f458a1f190fbfaf5ee8',
+    noWorktree: '246e43bdae0fe1ab038c29a2ee1a4771230aac17c92fcbdadbec958ba1090aef',
     dispatchClaude: '01fd1bf9175efe70627449638fa2e5c13f0802a74f71783cdfd8701d406ace6f',
     dispatchCodex: 'b976c107e98ff2d409b0d60091a7158a68e84eea9259994920bb3608df371401',
   });
@@ -295,5 +297,6 @@ test('built-in brainstorm without a backlog worktree retains its pre-pointer bas
   // EN-MW2WV8AY6IYA: the Sandbox section names the github_read MCP server's tools.
   // EN-MW2WV8NHSRBN: Claude writes the note with Write or Edit, and "No edits" says "No code edits".
   // EN-MW1GTT08VOEV intentionally replaces investigation-first guidance with adaptive intake.
-  assert.equal(digestBriefs(legacyRoleGuidance(await templateBriefs(t, true))).noWorktree, '9dbe07339203102f8489e8d80d33d8e697fbc7500948c5154147d3da5076e14f');
+  // BF-MW3DJISP8OAW: the Sandbox section names the shell's temporary folder.
+  assert.equal(digestBriefs(legacyRoleGuidance(await templateBriefs(t, true))).noWorktree, '98ac0017e9fb808441f998aece71fdab615d847d26a1bd2ba5f4281fe6c6077f');
 });

@@ -17,8 +17,13 @@ orbit einstein run --lens verification-gaps --provider claude --dry-run
 
 `--dry-run` prints JSON describing the provider, working directory, unique run folder, session id,
 argv, inventory flags and timeout. It creates no folder or ledger entry and invokes no agent or inventory
-probe. A real Codex launch additionally checks its effective MCP inventory twice, including plugin
-servers, and refuses anything beyond the seedling allowlist. `--provider` overrides the configured provider.
+probe. A real Codex launch has a temporary folder of its own (`seedlingTmp`, as a Codex seedling has: the
+profile writes it and its shells' `TMPDIR` and `TMPPREFIX` name it, so a here-document works), removed when the
+run ends whatever the outcome; a dry-run makes none, so its argv names none. The launch discovers its effective MCP
+inventory, plugin servers included, then passes the seedling's shared preflight (`codexPreflight` in
+`ops/brainstorm.mjs`) on the words it will run under: the policy `codex debug prompt-input` reports must be the
+`brainstorm` profile those words define, with no sub-agent tools, and an MCP server beyond the seedling allowlist
+refuses the run. `--provider` overrides the configured provider.
 `--lens` accepts a lower-case lens slug and forces the investigation focus, keeping the same quality bar.
 Suggested lenses are hotspots, recurring-failures, toil-and-compute, debt-and-drift, reuse,
 verification-gaps, opportunities and frontier.
@@ -31,7 +36,8 @@ or a successful dry-run, 1 means skipped, failed or capped, and 64 means invalid
 **Following a run.** While a run holds the lock, the host keeps `<state>/einstein/live.json` current:
 `{id, pid, started, provider, lenses, runDir, caps, scheduled, phase, phaseAt}`, where `caps` is
 `{budgetUsd}` for Claude or `{agentMinutes}` for Codex and `phase` is one of `checking the schedule`,
-`checking headroom`, `checking the Codex MCP inventory`, `investigating` and `reading proposals`. The file
+`checking headroom`, `checking the Codex MCP inventory`, `checking the Codex policy`, `investigating` and
+`reading proposals`. The file
 is written whole and removed before the lock is released, so it exists exactly while a run does, whichever
 launcher started it (Ops, the schedule or a terminal). On standard error the run prints a `▸ <phase>` line
 per phase, `note written: <name>` as the investigator adds Markdown notes to its run folder, a

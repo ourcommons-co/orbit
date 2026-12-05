@@ -768,6 +768,26 @@ _bs_refresh() {
   print -r -- "$dir"
 }
 
+# _bs_tmp: a new temporary folder for a Codex seedling (the kind brainstorm.mjs seedlingTmp makes: a private
+# orbit-seedling-* folder), made here and passed as --tmp, so the launcher can remove it (_bs_discard) when the launch
+# is refused or its tab never opens. Once the tab runs, the tab removes it as soon as Codex exits.
+_bs_tmp() { mktemp -d "${TMPDIR:-/tmp}/orbit-seedling-XXXXXXXX"; }
+
+# _bs_discard <tmp> <backlog worktree> <mark>: a seedling launch refused, or whose tab never opened, leaves nothing
+# behind: its temporary folder goes (command rm: an alias or a function named rm does not stand in), and so does the
+# backlog worktree this launch cut (mark "new<TAB><commit>", from the cut; empty for a reused one) while untouched,
+# with its new branch (_task_uncut). It is unlocked first, since git keeps a locked worktree; one with work stays locked.
+_bs_discard() {
+  local tmp=$1 bwt=$2 mark=$3 branch sha
+  [[ -n $tmp ]] && command rm -rf -- "$tmp"
+  [[ -n $mark && -n $bwt && -d $bwt ]] || return 0
+  sha=${mark#*$'\t'}
+  branch=$(git -C "$bwt" symbolic-ref -q --short HEAD) || return 0
+  [[ $(git -C "$bwt" rev-parse HEAD 2>/dev/null) == "$sha" && -z $(git -C "$bwt" status --porcelain 2>/dev/null) ]] || return 0
+  git -C "$ORBIT_MAIN" worktree unlock "$bwt" 2>/dev/null
+  _task_uncut "$bwt" "$branch" "$mark"
+}
+
 # _bs_model: the Claude model a brainstorm runs on (brainstorm.model in the project's config; brainstorm.mjs).
 _bs_model() { node "$OPS_DIR/brainstorm.mjs" model --main "$ORBIT_MAIN" 2>/dev/null || print opus; }
 
@@ -781,6 +801,10 @@ _bs_engine_preview() {
   if [[ $ORBIT_BACKLOG_BUILTIN == 1 ]]; then
     print "It can also write tasks in its assigned backlog worktree."
   fi
+  case $1 in
+    codex) print "Its shell writes scratch files of any kind in a temporary folder of its own (TMPDIR),\nremoved when Codex exits." ;;
+    claude) print "Its shell writes scratch files of any kind in the sandbox's temporary folder (TMPDIR)." ;;
+  esac
   print "\nBoth have the open web and context7, read everything but credential files, get the"
   print "project's MCP servers read-only (brainstorm.mcpServers in its Orbit config), and the"
   print "other model gives Socrates on request."
@@ -820,12 +844,13 @@ _wt_pm() {
 
 # _wt_brainstorm: Ops → BRAINSTORM. Ask for a topic and a model, refresh the
 # brainstorm space, then open the session in a new tab on the command brainstorm.mjs builds:
-# a sandbox with the open web whose one writable place is the ideas folder (.md files), on the brief brainstorm_brief.mjs
-# renders. Several brainstorm tabs share the space (AGENT_SHARE in that command); the
+# a sandbox with the open web that writes .md files in the ideas folder (and, on the built-in backlog, in its backlog
+# worktree's backlog folder) and, for Codex, any file in its own temporary folder, on the brief brainstorm_brief.mjs
+# renders. A refused launch, or a tab that never opens, removes the folder and the worktree it cut (_bs_discard). Several brainstorm tabs share the space (AGENT_SHARE in that command); the
 # one-agent-per-worktree guard holds everywhere else.
 _wt_brainstorm() {
-  local topic agent dir sha out note title cmd bwt rows selected saved
-  local -a backlog_wt note_arg
+  local topic agent dir sha out note title cmd bwt rows selected saved made='' tmp=''
+  local -a backlog_wt note_arg tmp_arg
   if command -v fzf >/dev/null; then
     rows=$(node "$OPS_DIR/brainstorm.mjs" rows --main "$ORBIT_MAIN" --dir "$ORBIT_BRAINSTORM" --ideas "$ORBIT_IDEAS") || return 1
     if [[ $rows == *$'\n'* ]]; then
@@ -900,13 +925,19 @@ _wt_brainstorm() {
   if [[ -z $bwt ]]; then
     bwt=$(_orbit_worktree_env brainstorm node "$OPS_DIR/brainstorm.mjs" backlog-wt --main "$ORBIT_MAIN" --root "$ORBIT_WT" --topic "$topic") ||
       { print -u2 "brainstorm: could not cut the backlog worktree"; return 1; }
+    [[ -n $bwt ]] && made=new$'\t'$(git -C "$bwt" rev-parse HEAD)   # this launch's cut: a refusal removes it
   fi
   [[ -n $bwt ]] && backlog_wt=(--backlog-wt "$bwt")
+  if [[ $agent == codex ]]; then
+    tmp=$(_bs_tmp) || { print -u2 "brainstorm: could not make a temporary folder"; _bs_discard '' "$bwt" "$made"; return 1; }
+    tmp_arg=(--tmp "$tmp")
+  fi
   out=$(node "$OPS_DIR/brainstorm.mjs" command "$agent" --topic "$topic" --dir "$dir" --main "$ORBIT_MAIN" \
-    --wt "$ORBIT_WT" --sha "$sha" --ideas "$ORBIT_IDEAS" "${backlog_wt[@]}" "${note_arg[@]}") || return 1
+    --wt "$ORBIT_WT" --sha "$sha" "${tmp_arg[@]}" --ideas "$ORBIT_IDEAS" "${backlog_wt[@]}" "${note_arg[@]}") ||
+    { _bs_discard "$tmp" "$bwt" "$made"; return 1; }
   note=${out%%$'\n'*}; out=${out#*$'\n'}; title=${out%%$'\n'*}; cmd=${out#*$'\n'}
-  _agent_tab "$agent" "$dir" "$title" "$cmd" &&
-    print -P "${OPS_WARN}💡 a seedling opened in a new tab${OPS_RESET} on $sha; its idea note: ${note/#$HOME/~}" &&
+  _agent_tab "$agent" "$dir" "$title" "$cmd" || { _bs_discard "$tmp" "$bwt" "$made"; return 1; }
+  print -P "${OPS_WARN}💡 a seedling opened in a new tab${OPS_RESET} on $sha; its idea note: ${note/#$HOME/~}" &&
     { [[ -z $bwt ]] || print -P "${OPS_MUTED}its backlog changes go to ${bwt/#$HOME/~}; on exit the host lints, commits and pushes them (yolo: merge when checks pass; otherwise one question, then a pull request to $ORBIT_BASE); NOT LANDED warns if landing fails, is declined or is refused${OPS_RESET}"; } &&
     ops_result "opened with $agent in a new tab"
 }

@@ -215,6 +215,30 @@ eval "$SEEDLING_COMMAND"`], {env:{...f.env,HOST_ORDER:order,SEEDLING_COMMAND:com
   assert.deepEqual(readFileSync(order,'utf8').trim().split('\n'),['agent',join(OPS,'einstein_qualify.mjs'),join(OPS,'seedling_land.mjs')]);
 });
 
+// BF-MW3DJISP8OAW: Qualify cut and locked a backlog worktree, then returned when its tab did not open, leaving one
+// locked worktree per attempt. The worktree this attempt cut goes; one a saved seedling named is never this attempt's.
+test('zsh Qualify whose tab does not open removes the backlog worktree it cut, and keeps a saved one', {skip:NO_ZSH}, t => {
+  const f=fixture(t);
+  const run=() => spawnExited('zsh',['-f','-c',`source "$OPS_DIR/agents.zsh"
+_bs_refresh() { print -r -- "$ORBIT_MAIN"; }
+_bs_model() { print opus; }
+ops_fzf() { cat >/dev/null; print -r -- $'claude\\tx'; }
+ops_result() { :; }
+_agent_tab() { return 1; }
+_ops_einstein_qualify '${RUN}'`],{env:{...f.env,OPS_DIR:OPS,ORBIT_MAIN:f.main,ORBIT_WT:join(f.root,'trees'),ORBIT_BASE:'staging'},cwd:f.main,encoding:'utf8',timeout:60_000});
+  const configFile=join(f.main,'.orbit','config.json');
+  writeFileSync(configFile,JSON.stringify({...JSON.parse(readFileSync(configFile,'utf8')),paths:{ideas:f.ideas,worktrees:join(f.root,'trees')}},null,2));
+  const trees=() => f.git('-C',f.main,'worktree','list','--porcelain').split('\n').filter(l => l.startsWith('worktree ')).map(l => l.slice(9)).filter(w => w.includes('chore-mint-brainstorm-'));
+  const before=trees(); assert.deepEqual(before,[f.bwt.worktree],'the fixture\'s own worktree');
+  let r=run(); assert.equal(r.status,1,r.stderr);
+  assert.deepEqual(trees(),before,'the worktree this attempt cut is gone');
+  assert.equal(f.git('-C',f.main,'branch','--list','chore/mint-brainstorm-einstein-*-2'),'','with its new branch');
+  writeSeedlingHeader({note:f.note,ideas:f.ideas,main:f.main,topic:'Einstein',provider:'claude',session:THREAD,launch:THREAD,backlogWt:f.bwt.worktree});
+  r=run(); assert.equal(r.status,1,r.stderr);
+  assert.deepEqual(trees(),before,'a saved seedling\'s worktree stays');
+  assert.match(f.git('-C',f.main,'worktree','list','--porcelain'),/locked/,'and stays locked');
+});
+
 // BF-MX4L09HFCRK0: Qualify failed two seconds after the qualifier was chosen, because the main checkout had been cloned
 // again while its worktrees folder was kept, orphaning the brainstorm space. The real _bs_refresh runs here, no stub.
 test('BF-MX4L09HFCRK0: zsh Qualify through the real _bs_refresh rebuilds an orphaned space after a re-clone; a foreign folder is refused with "move it aside and retry"', {skip:NO_ZSH}, t => {
