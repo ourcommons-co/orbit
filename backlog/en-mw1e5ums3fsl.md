@@ -2,7 +2,7 @@
 id: EN-MW1E5UMS3FSL
 title: Replay each Einstein proposal's falsifier under explicit limits into OUTCOMES.md readings, and start the join when a drain ends
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -66,6 +66,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: complex
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 5.196869, session: ec957494-676f-4d2a-b2ae-4f041434b1a8, usage: { input: 206, cache_creation: 177311, cache_read: 13626487, output: 52613 }, context_pct: 18.9 }
 ---
 
 ## Review note (2026-11-27, checked at 8d7d78b2)
