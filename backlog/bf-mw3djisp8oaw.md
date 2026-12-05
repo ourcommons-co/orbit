@@ -3,8 +3,8 @@ id: BF-MW3DJISP8OAW
 title: "Stop seedling launches leaking temp folders and worktrees, correct the sandbox's descriptions, and give Einstein the same temp folder and policy check"
 type: BF
 status: DONE
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 kind: bugfix
 points: 5
 depends_on: [T-MW1GMTFSD3XN, T-MX8KUIOXUM5A, BF-MWYBSBJVBYLC]
@@ -62,6 +62,7 @@ spec:
   consequence: high
   complexity: consequential
 actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 8.042485, session: ef30522c-84d1-4237-aa77-5bb0450d8852, usage: { input: 218, cache_creation: 265611, cache_read: 21167224, output: 84164 }, context_pct: 27.8 }
+route: { class: ops, detail: "access: the operator reviews the Einstein temporary folder personally; pull request #266 is green" }
 ---
 
 Findings from the reviews of #1122 (BF-MW2WV7DAYZPC) and #1124 (BF-MW2WV1RCCLZQ), both merged. All from reading the code unless stated.
