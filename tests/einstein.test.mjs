@@ -40,7 +40,7 @@ if(args.includes('prompt-input') && process.env.POLICY_REPLACED) { process.stdou
 ${POLICY_STUB}
 if(args.includes('mcp') && process.env.PREFLIGHT==='inventory') { ${announce('.preflight-pid')} process.on('SIGTERM',()=>{}); setInterval(()=>{},1000); }
 else if(args.includes('mcp')) { console.log(JSON.stringify(process.env.BAD_MCP ? [{name:'rogue',enabled:true,transport:{command:'rogue'}}] : [])); process.exit(0); }
-if(!args.includes('mcp')) fs.appendFileSync(process.env.CALLS, JSON.stringify({tool:require('path').basename(process.argv[1]),argv:args})+'\\n');
+if(!args.includes('mcp')) fs.appendFileSync(process.env.CALLS, JSON.stringify({tool:require('path').basename(process.argv[1]),argv:args,tokens:['GH_TOKEN','GITHUB_TOKEN','SUPABASE_ACCESS_TOKEN'].filter(k=>process.env[k])})+'\\n');
 if(!args.includes('mcp')) {
 const brief=args.at(-1), dir=brief.match(/^Run folder: (.+)$/m)[1], id=brief.match(/^Run: (.+)$/m)[1];
 if(process.env.MODE==='hang') { ${announce('.pid')} process.on('SIGTERM',()=>{}); setInterval(()=>{},1000); }
@@ -201,6 +201,28 @@ test('a configured einstein.socratesProfile reaches the review turn', async t =>
   // With none configured, the turn passes no --profile, so Socrates' own default applies.
   const plain = turnArgs({ file: '/ideas/run/SHORTLIST.md', reviewer: 'codex', context: '/repo', profile: null });
   assert.ok(!plain.includes('--profile'));
+});
+
+// BF-MW3DJJNCI3M5: the agent starts the GitHub door with its own environment, so a run that deleted gh's token
+// variables from the agent left the door without a login on a machine whose only one is GH_TOKEN. The agent keeps
+// them; its shells still lose them (Claude's sandbox.credentials, Codex's shell_environment_policy.exclude).
+for (const provider of ['claude', 'codex']) test(`einstein run keeps the door login or has no door: ${provider}`, t => {
+  const f = fixture(t, { provider });
+  const r = f.run([], { GH_TOKEN: 'gh-fixture-value', GITHUB_TOKEN: 'github-fixture-value', SUPABASE_ACCESS_TOKEN: 'supabase-fixture-value' });
+  assert.equal(r.status, 0, r.stderr);
+  const [agent] = f.calls().filter(c => c.tool === provider), args = agent.argv;
+  const door = provider === 'claude'
+    ? JSON.parse(optionOf(args, '--mcp-config')).mcpServers.github_read
+    : args.find(a => a.startsWith('mcp_servers.github_read='));
+  assert.ok(door, 'the run has the door');
+  assert.deepEqual(agent.tokens, ['GH_TOKEN', 'GITHUB_TOKEN'], 'so the agent that starts it keeps its login, and no other credential');
+  if (provider === 'claude') {
+    const denied = JSON.parse(optionOf(args, '--settings')).sandbox.credentials.envVars.filter(v => v.mode === 'deny').map(v => v.name);
+    for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'SUPABASE_ACCESS_TOKEN']) assert.ok(denied.includes(name), `${name} stays out of the shell`);
+  } else {
+    const exclude = JSON.parse(args.find(a => a.startsWith('shell_environment_policy.exclude=')).slice('shell_environment_policy.exclude='.length));
+    for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'SUPABASE_ACCESS_TOKEN']) assert.ok(exclude.includes(name), `${name} stays out of the shell`);
+  }
 });
 
 test('blocked headroom and another live run are skipped without launching', t => {

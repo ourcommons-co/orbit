@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CREDENTIAL_FILES, CREDENTIAL_VARS, GITHUB_READ, brainstormServers, claudeArgs, claudeSettings, codexArgs, codexDisableServers, codexFilesystem, launch, unexpectedServers } from '../ops/brainstorm.mjs';
-import { GH_TOKEN_VARS, ghRead, githubRepo, scrub } from '../ops/github_read_mcp.mjs';
+import { GH_TOKEN_VARS, createHandler, ghRead, githubRepo, scrub } from '../ops/github_read_mcp.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
@@ -24,9 +24,13 @@ const fs = require('node:fs'), path = require('node:path');
 const argv = process.argv.slice(2);
 const hosts = fs.readFileSync(path.join(process.env.HOME, '.config', 'gh', 'hosts.yml'), 'utf8');
 const token = hosts.match(/oauth_token: (\\S+)/)[1];
-const passed = Object.fromEntries(['GH_DEBUG', 'DEBUG', 'GH_REPO', 'GH_HOST'].filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
+const passed = Object.fromEntries(['GH_DEBUG', 'DEBUG', 'GH_REPO', 'GH_HOST', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'CLICOLOR_FORCE', 'GH_FORCE_TTY'].filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
 fs.appendFileSync(process.env.FAKE_GH_LOG, JSON.stringify({ argv, passed }) + '\\n');
 const mode = process.env.FAKE_GH_MODE;
+// gh 2.106.1 colours --json output when CLICOLOR_FORCE or GH_FORCE_TTY is set, NO_COLOR or not.
+const forced = ['CLICOLOR_FORCE', 'GH_FORCE_TTY'].some((k) => process.env[k] && process.env[k] !== '0');
+const log = console.log;
+console.log = (text) => log(forced ? '\x1b[1;37m' + text + '\x1b[m' : text);
 if (mode === 'hang') setInterval(() => {}, 1000);
 else if (mode === 'fail') { console.error('HTTP 404: Not Found, as ' + token); console.error('a second line'); process.exit(1); }
 else if (mode === 'garbage') console.log('<html>a login page</html>');
@@ -44,17 +48,19 @@ else if (argv[0] === 'run' && argv[1] === 'list') console.log(JSON.stringify([{ 
 else { console.error('the fake gh has no such command'); process.exit(3); }
 `;
 
-function world(t, origin = 'git@github.com:acme/widgets.git') {
+function world(t, origin = 'git@github.com:acme/widgets.git', { hosts = ['github.com'] } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'gh-door-')));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const home = join(base, 'home'), bin = join(base, 'bin'), main = join(base, 'main'), log = join(base, 'gh.log');
   for (const d of [join(home, '.config', 'gh'), bin, main]) mkdirSync(d, { recursive: true });
-  writeFileSync(join(home, '.config', 'gh', 'hosts.yml'), `github.com:\n  oauth_token: ${TOKEN}\n`);
+  writeFileSync(join(home, '.config', 'gh', 'hosts.yml'), hosts.map((h) => `${h}:\n    oauth_token: ${TOKEN}\n    user: someone\n`).join(''));
   writeFileSync(join(bin, 'gh'), FAKE_GH);
   chmodSync(join(bin, 'gh'), 0o755);
   spawnExited('git', ['init', '-q', main]); hermeticGit(main);
   if (origin) spawnExited('git', ['-C', main, 'remote', 'add', 'origin', origin]);
   const env = { ...withoutOrbitEnv(), HOME: home, PATH: `${bin}:${process.env.PATH}`, FAKE_GH_LOG: log }; // path-allow: node and git run the door against the fake gh
+  // gh's login is the fixture's hosts file alone: no token variable or relocated config from the machine running the test.
+  for (const name of [...GH_TOKEN_VARS, 'GH_CONFIG_DIR', 'XDG_CONFIG_HOME', 'CLICOLOR_FORCE', 'GH_FORCE_TTY']) delete env[name];
   return { base, home, bin, main, log, env };
 }
 
@@ -86,7 +92,7 @@ test('AC1: pull_request returns the title, state, body and checks of the project
       { name: 'legacy', status: 'PENDING', url: 'https://ci/2' },
     ],
   });
-  assert.deepEqual(ghCalls(w).map((c) => c.argv), [['pr', 'view', '12', '--json', 'number,title,state,body,url,statusCheckRollup', '--repo', 'acme/widgets']]);
+  assert.deepEqual(ghCalls(w).map((c) => c.argv), [['pr', 'view', '12', '--json', 'number,title,state,body,url,statusCheckRollup', '--repo', 'github.com/acme/widgets']]);
 });
 
 test('AC1: open_pull_requests lists only open ones of the project\'s own repository, bounded', (t) => {
@@ -94,7 +100,7 @@ test('AC1: open_pull_requests lists only open ones of the project\'s own reposit
   const r = call(w, 'open_pull_requests', {});
   assert.equal(r.isError, false, r.text);
   assert.deepEqual(JSON.parse(r.text), [{ number: 7, title: 'Open one', state: 'OPEN', isDraft: false, headRefName: 'feat/x', url: 'https://github.com/acme/widgets/pull/7' }]);
-  assert.deepEqual(ghCalls(w).map((c) => c.argv), [['pr', 'list', '--state', 'open', '--limit', '20', '--json', 'number,title,state,isDraft,headRefName,url', '--repo', 'acme/widgets']]);
+  assert.deepEqual(ghCalls(w).map((c) => c.argv), [['pr', 'list', '--state', 'open', '--limit', '20', '--json', 'number,title,state,isDraft,headRefName,url', '--repo', 'github.com/acme/widgets']]);
   assert.equal(call(w, 'open_pull_requests', { limit: 100 }).isError, false, 'the bound itself is allowed');
 });
 
@@ -176,19 +182,24 @@ test('AC1: every gh the door runs is a read on the project\'s repository, whatev
   assert.equal(calls.length, 3);
   for (const { argv, passed } of calls) {
     assert.ok(['pr view', 'pr list', 'run list'].includes(argv.slice(0, 2).join(' ')), argv.join(' '));
-    assert.deepEqual(argv.slice(-2), ['--repo', 'acme/widgets']);
+    assert.deepEqual(argv.slice(-2), ['--repo', 'github.com/acme/widgets']);
     assert.deepEqual(passed, {}, 'gh gets neither a repository nor debug traffic from the environment');
   }
 });
 
-test('AC1: the repository comes from origin: every remote form reads its owner and repository, anything else none', () => {
+test('AC1: the repository comes from origin: every remote form reads its host, owner and repository, anything else none', () => {
   for (const [url, repo] of [
-    ['git@github.com:acme/widgets.git', 'acme/widgets'],
-    ['https://github.com/acme/widgets.git', 'acme/widgets'],
-    ['https://github.com/acme/widgets', 'acme/widgets'],
-    ['ssh://git@github.com/acme/widgets.git', 'acme/widgets'],
-    ['https://x-access-token:secret@github.com/acme/widgets.git\n', 'acme/widgets'],
+    ['git@github.com:acme/widgets.git', 'github.com/acme/widgets'],
+    ['https://github.com/acme/widgets.git', 'github.com/acme/widgets'],
+    ['https://github.com/acme/widgets', 'github.com/acme/widgets'],
+    ['ssh://git@github.com/acme/widgets.git', 'github.com/acme/widgets'],
+    ['https://x-access-token:secret@github.com/acme/widgets.git\n', 'github.com/acme/widgets'],
+    ['https://GitHub.com/acme/widgets.git', 'github.com/acme/widgets'],
+    ['https://www.github.com/acme/widgets.git', 'github.com/acme/widgets'],
+    ['git@ssh.github.com:acme/widgets.git', 'github.com/acme/widgets'],
+    ['ssh://git@ssh.github.com:443/acme/widgets.git', 'github.com/acme/widgets'],
     ['git@ghe.example.com:acme/widgets.git', 'ghe.example.com/acme/widgets'],
+    ['git@gitlab.com:acme/widgets.git', 'gitlab.com/acme/widgets'],
     ['/srv/git/widgets.git', null],
     ['file:///srv/git/widgets.git', null],
     ['https://github.com/acme', null],
@@ -206,6 +217,98 @@ test('AC1: a project with no GitHub origin reads nothing, says so, and runs no g
     assert.match(r.text, /no GitHub origin/);
     assert.deepEqual(ghCalls(w), []);
   }
+});
+
+// BF-MW3DJJNCI3M5: gh sends GH_ENTERPRISE_TOKEN to any host other than github.com, and `--repo owner/repo` reads gh's
+// default host, which is not github.com when gh holds only another host's login.
+test('AC1: door reads only a host gh is logged in to: a gitlab.com origin runs no gh', (t) => {
+  for (const origin of ['git@gitlab.com:acme/widgets.git', 'https://gitlab.com/acme/widgets.git']) {
+    const w = world(t, origin);
+    const r = call(w, 'open_pull_requests', {}, { env: { GH_ENTERPRISE_TOKEN: 'enterprise-secret-value' } });
+    assert.equal(r.isError, true, r.text);
+    assert.match(r.text, /gh has no login for gitlab\.com/);
+    assert.ok(!r.text.includes('enterprise-secret-value'));
+    assert.deepEqual(ghCalls(w), [], `${origin}: the enterprise token never leaves for a host gh is not logged in to`);
+  }
+});
+
+test('AC1: door reads only a host gh is logged in to: an SSH alias reads github.com/owner/repo', (t) => {
+  for (const origin of ['git@ssh.github.com:acme/widgets.git', 'ssh://git@ssh.github.com:443/acme/widgets.git', 'https://www.github.com/acme/widgets']) {
+    const w = world(t, origin);
+    const r = call(w, 'open_pull_requests', {});
+    assert.equal(r.isError, false, `${origin}: ${r.text}`);
+    assert.deepEqual(ghCalls(w).map((c) => c.argv.slice(-2)), [['--repo', 'github.com/acme/widgets']], origin);
+  }
+});
+
+test('AC1: door reads only a host gh is logged in to: a login to another host only gets no github.com lookup', (t) => {
+  const w = world(t, 'git@github.com:acme/widgets.git', { hosts: ['ghe.example.com'] });
+  const r = call(w, 'pull_request', { number: 1 });
+  assert.equal(r.isError, true, r.text);
+  assert.match(r.text, /gh has no login for github\.com/);
+  assert.deepEqual(ghCalls(w), [], 'the other host is never asked for the project\'s repository');
+  assert.equal(call(w, 'pull_request', { number: 1 }, { env: { GH_ENTERPRISE_TOKEN: 'x' } }).isError, true, 'an enterprise token names no host');
+  assert.deepEqual(ghCalls(w), []);
+  // GH_TOKEN is gh's github.com login, kept in a variable rather than the hosts file.
+  assert.equal(call(w, 'pull_request', { number: 1 }, { env: { GH_TOKEN: 'github-secret-value' } }).isError, false);
+  assert.deepEqual(ghCalls(w).map((c) => c.argv.slice(-2)), [['--repo', 'github.com/acme/widgets']]);
+});
+
+test('AC1: door reads only a host gh is logged in to: an enterprise host reads with its own stored login, never a token variable', (t) => {
+  const tokens = { GH_TOKEN: 'a', GITHUB_TOKEN: 'b', GH_ENTERPRISE_TOKEN: 'c', GITHUB_ENTERPRISE_TOKEN: 'd' };
+  const ghe = world(t, 'git@ghe.example.com:acme/widgets.git', { hosts: ['github.com', 'ghe.example.com'] });
+  assert.equal(call(ghe, 'open_pull_requests', {}, { env: tokens }).isError, false);
+  assert.deepEqual(ghCalls(ghe).map((c) => [c.argv.slice(-2), c.passed]), [[['--repo', 'ghe.example.com/acme/widgets'], {}]]);
+  const github = world(t);
+  assert.equal(call(github, 'open_pull_requests', {}, { env: tokens }).isError, false);
+  assert.deepEqual(ghCalls(github).map((c) => c.passed), [{ GH_TOKEN: 'a', GITHUB_TOKEN: 'b' }], 'github.com gets its own variables and no enterprise token');
+});
+
+test('AC2: door survives forced colour: CLICOLOR_FORCE and GH_FORCE_TTY leave its JSON readable', (t) => {
+  const w = world(t);
+  for (const env of [{ CLICOLOR_FORCE: '1' }, { GH_FORCE_TTY: '1' }, { CLICOLOR_FORCE: '1', GH_FORCE_TTY: '100%', NO_COLOR: '' }]) {
+    const r = call(w, 'pull_request', { number: 3 }, { env });
+    assert.equal(r.isError, false, `${JSON.stringify(env)}: ${r.text}`);
+    assert.equal(JSON.parse(r.text).number, 3);
+  }
+  assert.ok(ghCalls(w).every((c) => !('CLICOLOR_FORCE' in c.passed) && !('GH_FORCE_TTY' in c.passed)), 'gh is given neither');
+});
+
+test('AC2: door paces repeated lookups: the same lookup within a minute runs gh once', (t) => {
+  const w = world(t);
+  const ask = (id, number) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'pull_request', arguments: { number } } });
+  const replies = door(w, [ask(1, 5), ask(2, 5)]);
+  const text = (id) => replies.find((m) => m.id === id).result.content[0].text;
+  assert.equal(JSON.parse(text(1)).number, 5);
+  assert.equal(text(2), text(1));
+  assert.equal(ghCalls(w).length, 1, 'the second answer came from the door\'s cache');
+});
+
+test('AC2: door paces repeated lookups: an answer is kept a minute, a failure is not kept, and gh runs at most once every five seconds', async () => {
+  let clock = 1_000_000;
+  const reads = [], waits = [];
+  let fail = false;
+  const read = async (argv) => { reads.push({ argv, at: clock }); return fail ? { ok: false, why: 'HTTP 502' } : { ok: true, stdout: JSON.stringify([{ number: reads.length }]) }; };
+  const handle = createHandler({ repo: 'github.com/acme/widgets', env: {}, read, hosts: () => new Set(['github.com']),
+    now: () => clock, sleep: async (ms) => { waits.push(ms); clock += ms; } });
+  await handle({ jsonrpc: '2.0', id: 0, method: 'initialize', params: {} });
+  const list = async (limit) => (await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'open_pull_requests', arguments: { limit } } })).result;
+  const first = await list(5);
+  clock += 1_000;
+  assert.deepEqual(await list(5), first, 'within the minute: the kept answer');
+  assert.equal(reads.length, 1);
+  await list(6);
+  assert.deepEqual(waits, [4_000], 'a different lookup a second later waits out the five seconds');
+  assert.equal(reads[1].at - reads[0].at, 5_000);
+  clock += 60_000;
+  assert.notDeepEqual(await list(5), first, 'after a minute the answer is read again');
+  assert.equal(reads.length, 3);
+  fail = true;
+  clock += 60_000;
+  assert.equal((await list(7)).isError, true);
+  assert.equal((await list(7)).isError, true);
+  assert.equal(reads.length, 5, 'a failed lookup is asked again, paced, not kept');
+  assert.deepEqual(waits, [4_000, 5_000]);
 });
 
 test('AC1: a failed lookup reports gh\'s first line and returns no data', (t) => {
@@ -314,7 +417,7 @@ test('AC2: a credential in the origin URL is never echoed, whether origin parses
   const secret = 'origin-secret-value';
   const good = world(t, `https://x-access-token:${secret}@github.com/acme/widgets.git`);
   assert.ok(!JSON.stringify(call(good, 'open_pull_requests', {})).includes(secret));
-  assert.deepEqual(ghCalls(good)[0].argv.slice(-2), ['--repo', 'acme/widgets']);
+  assert.deepEqual(ghCalls(good)[0].argv.slice(-2), ['--repo', 'github.com/acme/widgets']);
   const bad = world(t, `https://x-access-token:${secret}@github.com/not-a-repository`);
   const r = call(bad, 'open_pull_requests', {});
   assert.equal(r.isError, true);

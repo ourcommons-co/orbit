@@ -11,6 +11,7 @@ import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { acquireStateLock } from '../plugin/lib/state.mjs';
+import { GITHUB_TOKEN_VARS } from './github_read_mcp.mjs';
 import { brainstormProject, brainstormServers, claudeArgs, claudeSettings, codexArgs, codexPreflight, codexServers, CREDENTIAL_VARS, otherProvider, removeSeedlingTmp, seedlingTmp, sq } from './brainstorm.mjs';
 import { topicSlug, today } from './brainstorm_brief.mjs';
 import { renderEinsteinBrief } from './einstein_brief.mjs';
@@ -207,7 +208,10 @@ export async function main(argv, { env = process.env } = {}) {
     mkdirSync(pool, { recursive: true }); mkdirSync(runDir, { mode: 0o700 });
     writeFileSync(join(runDir, 'BRIEF.md'), brief, { flag: 'wx', mode: 0o600 });
     const childEnv = { ...env, ORBIT_IDEAS: dirname(pool), ORBIT_WORKTREE_GUARD_SKIP: '1', AGENT_SHARE: '1', ORBIT_SESSION_ROLE: 'scoping' };
-    for (const key of Object.keys(childEnv)) if (key.startsWith('CHAIN_') || CREDENTIAL_VARS.includes(key)) delete childEnv[key];
+    // The agent keeps github.com's token variables, as a seedling's does: it starts the GitHub door (github_read_mcp.mjs)
+    // with its own environment, and the door's gh may have no other login. Its shells still lose them (the sandbox's
+    // credential scrub, Codex's shell_environment_policy.exclude); every other credential variable goes here.
+    for (const key of Object.keys(childEnv)) if (key.startsWith('CHAIN_') || (CREDENTIAL_VARS.includes(key) && !GITHUB_TOKEN_VARS.includes(key))) delete childEnv[key];
     const args = launch ? launch.argv.slice(0, -1) : ['exec', '--json', '-C', main];
     routed = options.scheduled ? prepareUnattended({ dir: main, run: id, role: 'investigate',
       fixed: { harness: row.provider, model: project.model ?? null, effort: null }, args,
