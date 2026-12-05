@@ -2,7 +2,7 @@
 id: CH-MX9ZG4WZ95JX
 title: Serialize Wave 9 Einstein and Seedling containment DAG and record PM-reviewed branch-closure landing note
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -13,6 +13,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: All Wave 9 depends_on edges and narrowed changelog.d paths are recorded on the 10 backlog files, all 7 Seedling security tasks carry the 2026-12-05 Operator decision line instructing branch-staged done before route without --auto merge, and node ops/backlog_cli.mjs lint passes.
     check:
@@ -105,6 +106,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: small
+actuals: { harness: antigravity, session: f6e75898-7659-41a0-9c10-329c427e17b9 }
 ---
 
 Pre-drain backlog-only hardening chore for Wave 9:

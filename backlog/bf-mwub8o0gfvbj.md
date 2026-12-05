@@ -7,7 +7,7 @@ owner: agent
 stream: implement
 kind: bugfix
 points: 8
-depends_on: []
+depends_on: [BF-MW3DJISP8OAW, BF-MX4M8CAQI650]
 blocked_reason: null
 created: 2026-11-24
 origin: { by: operator }
@@ -56,7 +56,7 @@ spec:
     - { kind: path, ref: ops/drain.mjs, ac: [AC7] }
     - { kind: path, ref: tests/fixed-codex-project-guards.test.mjs, ac: [AC1, AC2, AC3, AC4, AC5, AC6, AC7] }
   effects:
-    writes: [ lib/router/**, lib/durable-plan-codex-capability.mjs, ops/dispatch_headless.mjs, ops/drain.mjs, ops/agents.zsh, chain/**, tests/**, docs/ROUTER-ADOPTING.md, changelog.d/** ]
+    writes: [lib/router/**, lib/durable-plan-codex-capability.mjs, ops/dispatch_headless.mjs, ops/drain.mjs, ops/agents.zsh, chain/**, tests/fixed-codex-project-guards.test.mjs, tests/codex-hooks.test.mjs, tests/codex-trust-write.test.mjs, tests/*router*, tests/*dispatch*, tests/*drain*, tests/*chain*, docs/ROUTER-ADOPTING.md, changelog.d/bf-mwub8o0gfvbj.md]
     changes: [cli-surface, run-log]
   capabilities: { required: [node-tests, shell-zsh], tier_hint: frontier }
   consequence: high

@@ -7,7 +7,7 @@ owner: agent
 stream: implement
 kind: bugfix
 points: 2
-depends_on: []
+depends_on: [BF-MX8ED2ZBSU7R]
 blocked_reason: null
 created: 2026-12-04
 origin: { by: operator }
@@ -32,7 +32,7 @@ spec:
     - { kind: path, ref: ops/agents.zsh, ac: [AC1] }
     - { kind: path, ref: tests/ops-backlog.test.mjs, ac: [AC1] }
   effects:
-    writes: [ops/agents.zsh, tests/ops-backlog.test.mjs, changelog.d/*.md]
+    writes: [ops/agents.zsh, tests/ops-backlog.test.mjs, changelog.d/t-mx8kuioxum5a.md]
     changes: [cli-surface]
   capabilities:
     required: [node-tests, shell-zsh]

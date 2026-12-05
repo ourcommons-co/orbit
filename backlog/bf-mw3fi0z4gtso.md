@@ -94,3 +94,5 @@ failures as found work, without expanding this task.
 
 This adds a writable path: the operator must personally review the pull request before merge. CI green alone,
 yolo and drain grants do not authorize its merge. Record measured sandbox evidence and all granted paths in the PR.
+
+Operator decision (2026-12-05): stage branch closure (ops/backlog_cli.mjs done BF-MW3FI0Z4GTSO) on the pull request branch before routing (ops/backlog_cli.mjs route BF-MW3FI0Z4GTSO ops --detail "...") and do not queue gh pr merge --auto; the interactive PM session audits the green pull request diff personally and merges under pm.allowMerge so the merge lands status: DONE cleanly.

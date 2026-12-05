@@ -22,6 +22,8 @@ depends_on:
   - BF-MWXCEF9Z925D
   - T-MW3FISJT0JGS
   - T-MW3FIT16GT1W
+  - BF-MWUB8O0GFVBJ
+  - BF-MWYBSBJVBYLC
 blocked_reason: null
 created: 2026-12-05
 origin:
@@ -31,7 +33,7 @@ acceptance_criteria:
     covers: docs-accurate
     text: "Every Wave 9 prerequisite task in depends_on is DONE on main, the Wave 9 EN- umbrella file naming T-MX9U7FATXA67 has status: DONE, and node ops/backlog_cli.mjs lint passes."
     check:
-      command: 'for f in t-mx9u7fatxa67 t-mx93zokntzkk bf-mx4m8caqi650 bf-mx8ed2zbsu7r t-mx8kuioxum5a en-mw1e5ums3fsl t-mw1gmtfsd3xn bf-mw3djisp8oaw bf-mw3fi0z4gtso bf-mw3djjnci3m5 bf-mw3djjayozq9 bf-mwxcef9z925d t-mw3fisjt0jgs t-mw3fit16gt1w; do grep -q "^status: DONE$" backlog/$f.md || exit 1; done && en=$(grep -l "T-MX9U7FATXA67" backlog/en-*.md | head -1) && test -n "$en" && grep -q "^status: DONE$" "$en" && node ops/backlog_cli.mjs lint'
+      command: 'for f in t-mx9u7fatxa67 t-mx93zokntzkk bf-mx4m8caqi650 bf-mx8ed2zbsu7r t-mx8kuioxum5a en-mw1e5ums3fsl t-mw1gmtfsd3xn bf-mw3djisp8oaw bf-mw3fi0z4gtso bf-mw3djjnci3m5 bf-mw3djjayozq9 bf-mwxcef9z925d t-mw3fisjt0jgs t-mw3fit16gt1w bf-mwub8o0gfvbj bf-mwybsbjvbylc; do grep -q "^status: DONE$" backlog/$f.md || exit 1; done && en=$(grep -l "T-MX9U7FATXA67" backlog/en-*.md | head -1) && test -n "$en" && grep -q "^status: DONE$" "$en" && node ops/backlog_cli.mjs lint'
       expected_exit: 0
   - id: AC2
     covers: suite-green

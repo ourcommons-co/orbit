@@ -9,6 +9,7 @@ kind: bugfix
 points: 5
 depends_on:
   - BF-MW3DJI45M3EV
+  - BF-MW3DJISP8OAW
 blocked_reason: null
 created: 2026-11-05
 origin: { by: operator }
@@ -102,3 +103,5 @@ Security change: it bears on what a seedling can read or write. The operator rev
 The findings come from one review pass with no second verification. Each says how far it was tested; check a finding before fixing it, and say in the pull request if one does not hold.
 
 Agent decision (2026-11-05, yolo): hold #1125, #1128 and #1129 and put each review's findings in tasks rather than in the chat or as pull request comments. Why: the operator asked for these reviews while waiting, the findings bear on what a seedling can reach, and a dispatched agent reads the task file. Alternatives: merge them on green and fix later (rejected: each widens what a seedling reaches, and the tasks reserve them for the operator's review); leave the findings in the session (rejected: they would be lost with it).
+
+Operator decision (2026-12-05): stage branch closure (ops/backlog_cli.mjs done BF-MW3DJJNCI3M5) on the pull request branch before routing (ops/backlog_cli.mjs route BF-MW3DJJNCI3M5 ops --detail "...") and do not queue gh pr merge --auto; the interactive PM session audits the green pull request diff personally and merges under pm.allowMerge so the merge lands status: DONE cleanly.

@@ -21,6 +21,8 @@ depends_on:
   - BF-MWXCEF9Z925D
   - T-MW3FISJT0JGS
   - T-MW3FIT16GT1W
+  - BF-MWUB8O0GFVBJ
+  - BF-MWYBSBJVBYLC
   - CH-MX9ZG4WZ95JX
   - CH-MX9ZG525UCMZ
 blocked_reason: null
@@ -43,6 +45,8 @@ Operator decision (2026-12-05): chain the Seedling and Einstein containment work
 - [EN-MW1E5UMS3FSL](en-mw1e5ums3fsl.md)
 - [T-MW1GMTFSD3XN](t-mw1gmtfsd3xn.md)
 - [BF-MW3DJISP8OAW](bf-mw3djisp8oaw.md)
+- [BF-MWUB8O0GFVBJ](bf-mwub8o0gfvbj.md)
+- [BF-MWYBSBJVBYLC](bf-mwybsbjvbylc.md)
 - [BF-MW3FI0Z4GTSO](bf-mw3fi0z4gtso.md)
 - [BF-MW3DJJNCI3M5](bf-mw3djjnci3m5.md)
 - [BF-MW3DJJAYOZQ9](bf-mw3djjayozq9.md)

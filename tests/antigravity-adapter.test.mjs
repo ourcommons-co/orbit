@@ -48,6 +48,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
+import { yoloWorld } from './helpers/yolo.mjs';
+import { autonomy, switchFile } from '../plugin/lib/autonomy.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { ownedProcesses } from './helpers/owned-processes.mjs';
 import { exited } from './helpers/probe.mjs';
@@ -259,6 +261,45 @@ test("the worker gets the operator's git identity and none of its credential set
   assert.doesNotMatch(JSON.stringify(plan.env), /operator-secret/);
   assert.equal(plan.env.GH_TOKEN, 'github_pat_fixture');
   assert.doesNotMatch(JSON.stringify([plan.record, plan.args]), /github_pat_fixture/);
+});
+
+// BF-MX9ZWRZ4EOAB: a headless Gemini worker saw yolo off (no `orbit yolo rules`, so no push or pull request) because
+// its HOME is the worker home, where the machine's switch (<config>/orbit/yolo.json) does not exist.
+test('R1: a headless worker launched in a yolo checkout sees yolo on, and sees it off once the operator switches it off', t => {
+  const f = fixture(t), w = yoloWorld(t), other = join(f.base, 'other-project');
+  execFileSync('git', ['-C', w.main, 'worktree', 'add', '-q', '-b', 'feat/r1', join(w.main, '.claude', 'worktrees', 'r1')]);
+  const worktree = join(w.main, '.claude', 'worktrees', 'r1'), runDir = join(f.base, 'run');
+  mkdirSync(runDir);
+  // The operator's switch, under the operator's HOME, names this checkout and another project.
+  const operatorSwitch = switchFile(f.env, f.home);
+  mkdirSync(dirname(operatorSwitch), { recursive: true });
+  writeFileSync(operatorSwitch, JSON.stringify({ [w.main]: { since: '2026-12-05T00:00:00.000Z' }, [other]: { since: '2026-12-01T00:00:00.000Z' } }));
+  const seen = plan => autonomy(worktree, { env: plan.env, home: plan.env.HOME });
+  const plan = launchPlan(f.selection({ worktree, runDir }));
+  assert.equal(seen(plan).yolo, true, 'the worker sees the operator\'s yolo for this checkout');
+  assert.equal(seen(plan).since, '2026-12-05T00:00:00.000Z');
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(switchFile(plan.env, plan.env.HOME), 'utf8'))), [w.main], 'only this checkout\'s entry is carried');
+  // A plan without a run folder writes nothing into the worker home.
+  writeFileSync(operatorSwitch, JSON.stringify({ [other]: { since: '2026-12-01T00:00:00.000Z' } }));
+  assert.equal(seen(launchPlan(f.selection({ worktree }))).yolo, true, 'no run folder: the worker home is not touched');
+  // Switched off on the operator's side: the next launch takes the entry away.
+  assert.equal(seen(launchPlan(f.selection({ worktree, runDir }))).yolo, false, 'switched off: the worker sees yolo off');
+});
+
+test('R1: an unreadable operator switch or worker switch launches with yolo off, never a guess', t => {
+  const f = fixture(t), w = yoloWorld(t), runDir = join(f.base, 'run');
+  mkdirSync(runDir);
+  const operatorSwitch = switchFile(f.env, f.home), workerSwitch = switchFile({}, f.workerHome);
+  mkdirSync(dirname(operatorSwitch), { recursive: true });
+  writeFileSync(operatorSwitch, JSON.stringify({ [w.main]: { since: '2026-12-05T00:00:00.000Z' } }));
+  mkdirSync(dirname(workerSwitch), { recursive: true });
+  writeFileSync(workerSwitch, 'not json');
+  let plan = launchPlan(f.selection({ worktree: w.main, runDir }));
+  assert.equal(autonomy(w.main, { env: plan.env, home: plan.env.HOME }).yolo, true, 'a malformed worker switch is replaced');
+  writeFileSync(operatorSwitch, '[1]');
+  plan = launchPlan(f.selection({ worktree: w.main, runDir }));
+  assert.equal(autonomy(w.main, { env: plan.env, home: plan.env.HOME }).yolo, false, 'a malformed operator switch is yolo off');
+  assert.deepEqual(JSON.parse(readFileSync(workerSwitch, 'utf8')), {});
 });
 
 test('the launch plan refuses what it cannot launch, with a code', t => {

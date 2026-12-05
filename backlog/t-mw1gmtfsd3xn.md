@@ -7,7 +7,7 @@ owner: agent
 stream: implement
 kind: bugfix
 points: 3
-depends_on: []
+depends_on: [EN-MW1E5UMS3FSL]
 blocked_reason: null
 created: 2026-11-04
 origin: { by: agent, via: einstein, note: "~/orbit-dev-ideas/einstein/2026-11-04-signal-scan-8cde3701/PROPOSALS.md", run: "2026-11-04-signal-scan-8cde3701" }
