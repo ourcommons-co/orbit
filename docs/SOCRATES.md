@@ -118,8 +118,9 @@ careful/
 ```
 
 `corpusDir` references an existing directory using an absolute path or `~/...`, like `socrates.profilesDir`.
-Orbit expands `~/` before naming the reference directory in the prompt and passing it as `--add-dir` to either
-reviewer. Its files are read on demand, without copying them into the profile. Invalid paths, missing directories
+Orbit expands `~/` before naming the reference directory in the prompt and passing it as `--add-dir` to Claude.
+Codex gets no `--add-dir`, which would make the folder writable beside its review profile: that profile reads it
+anyway, and its one writable path stays the turn's temporary folder (BF-MW3FI0Z4GTSO). Its files are read on demand, without copying them into the profile. Invalid paths, missing directories
 and file paths are refused before review. The ban on symlinks inside the profile still applies.
 
 Every key is optional. `provider` is `claude` or `codex`; `model` is a nonempty CLI model identifier;
@@ -134,7 +135,7 @@ Claude retains its existing no-server default. Unknown server names are refused.
 | --- | --- | --- | --- |
 | Practices | `--append-system-prompt-file` | Prompt text | Prompt text |
 | Worked examples | Bounded `<worked-examples>` in prompt | Same | Same |
-| Corpus | `--add-dir` and reference path in prompt | Same, keeping `-s read-only` and the read-only config override | Reference path in prompt; the wall allows reads outside the denied credential paths |
+| Corpus | `--add-dir` and reference path in prompt | Reference path in prompt, under the read-only `orbit_review` permission profile (no `--add-dir`, which would make it writable) | Reference path in prompt; the wall allows reads outside the denied credential paths |
 | Skills | `--plugin-dir`; `Skill` added to the built-in tool list | Skipped: there is no matching per-run Claude plugin flag | Skipped: the review launch loads none |
 | MCP servers | `--mcp-config`, `--strict-mcp-config`, server allow rules and write-tool denies | Per-run `-c mcp_servers.<name>` definitions with `disabled_tools`; unexpected servers disabled and effective transports checked | Skipped: the review launch starts none |
 | Model | `--model` | `-m` | Always `gemini-4-carbon-high` at `--effort high`; a profile `model` does not apply |

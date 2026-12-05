@@ -3621,8 +3621,14 @@ ideas subfolder as PROGRAM.md and reviewed with that worktree as `--context`, ke
 allowed roots.
 
 The `ops/review_once.mjs` alias accepts the same arguments and produces the same output.
-It runs one critique turn, read-only (Codex `exec --ephemeral -s read-only` with the same discovery and
-verification checks; Claude `-p --tools Read,Grep,Glob` with no settings files, MCP or saved session).
+It runs one critique turn, read-only (Codex `exec --ephemeral` under the `orbit_review` permission profile, with the
+same discovery and verification checks; Claude `-p --tools Read,Grep,Glob` with no settings files, MCP or saved session).
+The Codex profile extends `:read-only` with one writable path: a private temporary folder made for that turn
+(`orbit-socrates-*` under the temporary root), which its shells' TMPDIR and TMPPREFIX name, so a zsh here-document
+works while the checkout, /tmp at large and, with `--deny-credentials`, the credential files stay refused. Before the
+turn, the seedling's shared policy check (`codexPreflight`) asks Codex what it would run under and refuses any other
+policy, an unreadable answer, sub-agent tools or an unexpected server; the folder is removed however the turn ends,
+a refusal, a failed start, SIGINT, SIGTERM or SIGHUP included (BF-MW3FI0Z4GTSO).
 The critique is written through a fresh Markdown temp file renamed into place, replacing an output link
 without following it. Repository review directories that resolve outside the checkout are refused.
 Codex switches off every MCP server except those named by `brainstorm.reviewerServers`, including plugin

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
+import { POLICY_STUB } from './helpers/codex-policy-stub.mjs';
 
 const cliPath = fileURLToPath(new URL('../ops/socrates.mjs', import.meta.url));
 const starter = fileURLToPath(new URL('../templates/socrates/eval/', import.meta.url));
@@ -36,6 +37,7 @@ function fixture(t) {
     writeFileSync(join(bin,provider),`#!${process.execPath}
 const fs=require('fs'),args=process.argv.slice(2);
 if(args.includes('mcp')){console.log('[]');process.exit(0);}
+${provider === 'codex' ? POLICY_STUB : ''}
 const input=fs.readFileSync(0,'utf8');fs.appendFileSync(process.env.LOG,JSON.stringify({provider:'${provider}',args,input})+'\\n');
 if(process.env.FAIL_REVIEW){console.error('review unavailable');process.exit(1);}
 const findings=${provider === 'claude' ? "['Offline use requires a network.','Consider a local cache.','A separate concern.']" : "['Offline use requires a network.','A separate concern.']"};

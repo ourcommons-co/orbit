@@ -55,8 +55,8 @@ What exists today, read on 2026-10-07 at `ad67354`, and what this design preserv
   pins a terminal by id (`--term`), and ops/agents.zsh captures that id at launch (`_AGENT_TERM`, line 1432). Voyager's
   window pairing uses the same identities: a terminal id or window id, never a title.
 - ops/review_once.mjs: one read-only critique turn by one model on one idea note. Its `reviewerArgs` is the
-  provider-launch pattern Voyager's debate adapter reuses (Codex `exec --json --ephemeral -s read-only` with every
-  other MCP server off; Claude `-p --output-format json --setting-sources '' --strict-mcp-config
+  provider-launch pattern Voyager's debate adapter reuses (Codex `exec --json --ephemeral` under the read-only
+  `orbit_review` permission profile, its one writable path a private temporary folder, with every other MCP server off; Claude `-p --output-format json --setting-sources '' --strict-mcp-config
   --no-session-persistence --tools Read,Grep,Glob`). It is a single critique, not a debate; docs/OPS-MENU.md line
   879 still names a `tools/plan-debate` that is absent from this checkout (`ls tools`: no such directory).
 - chain/briefs/AGENT.md and plugin/lib/autonomy.mjs: the headless unit loop (gate, worktree, refresh, do, end, PR),
@@ -596,7 +596,8 @@ refused) because the earlier reports showed two models accepting a false premise
 **Roles and providers.** `roles.author` is the drafting agent's provider; `roles.critic` is the other one by
 default (`claude` ↔ `codex`), a model override allowed. The critic runs read-only on a snapshot of the repository
 with the document at the request's `content_sha256`, using the launch pattern verified in ops/review_once.mjs
-(`reviewerArgs`: Codex `exec --json --ephemeral -s read-only` with other MCP servers off; Claude `-p --output-format
+(`reviewerArgs`: Codex `exec --json --ephemeral` under the read-only `orbit_review` permission profile with other MCP
+servers off; Claude `-p --output-format
 json --setting-sources '' --strict-mcp-config --no-session-persistence --tools Read,Grep,Glob`). The critic returns
 structured findings; the author revises the document on a scratch copy and returns the revision and dispositions;
 the runner validates each reply against the contract before it keeps anything.

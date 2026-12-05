@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,8 @@ import { POLICY_VERSION } from '../lib/router/profiles.mjs';
 import { activationFile } from '../lib/router/activation.mjs';
 import { REVIEW_MODE } from '../lib/antigravity-adapter.mjs';
 import { antigravitySeat, skippedParts } from '../ops/socrates.mjs';
+import * as socratesModule from '../ops/socrates.mjs';
+import { POLICY_STUB, SANDBOX_TEXT, permissionsBlock, promptInput } from './helpers/codex-policy-stub.mjs';
 import { createHandler } from '../ops/socrates_mcp.mjs';
 
 const DEFAULT_PRACTICES = readFileSync(new URL('../templates/socrates/default/practices.md', import.meta.url), 'utf8');
@@ -29,6 +31,7 @@ for (const reviewer of ['codex', 'claude']) {
     writeFileSync(join(bin, reviewer), `#!${process.execPath}
 const fs = require('fs'), args = process.argv.slice(2);
 if (args.includes('mcp')) { console.log('[]'); process.exit(0); }
+${reviewer === 'codex' ? POLICY_STUB : ''}
 fs.appendFileSync(process.env.LOG, JSON.stringify({ args, input: fs.readFileSync(0, 'utf8'), cwd: process.cwd(), role: process.env.ORBIT_SESSION_ROLE ?? null }) + '\\n');
 console.log(JSON.stringify(${reviewer === 'codex' ? "{ type: 'item.completed', item: { type: 'agent_message', text: 'A concrete critique.' } }" : "{ subtype: 'success', result: 'A concrete critique.' }"}));
 `);
@@ -50,8 +53,8 @@ console.log(JSON.stringify(${reviewer === 'codex' ? "{ type: 'item.completed', i
     const args = calls[0].args;
     if (reviewer === 'codex') {
       assert.ok(args.includes('--ephemeral'));
-      assert.equal(args[args.indexOf('-s') + 1], 'read-only');
-      assert.ok(args.includes('approval_policy="never"'));
+      assert.ok(!args.includes('-s'), 'no -s, which would replace the review profile');
+      for (const w of ['default_permissions="orbit_review"', 'permissions.orbit_review.extends=":read-only"', 'approval_policy="never"']) assert.ok(args.includes(w), w);
     } else {
       assert.equal(args[args.indexOf('--tools') + 1], 'Read,Grep,Glob');
       assert.ok(args.includes('--strict-mcp-config'));
@@ -93,7 +96,9 @@ const servers = Object.entries(config.mcp_servers ?? {}).map(([name, s]) => {
     : { type: 'streamable_http', url: s.url } };
 });
 if (args.includes('mcp')) console.log(JSON.stringify(servers));
-else {
+else if (args.includes('prompt-input')) {
+  ${POLICY_STUB}
+} else {
   fs.readFileSync(0, 'utf8');
   console.log(JSON.stringify({type:'turn.started'}));
   console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'Routed critique.'}}));
@@ -314,4 +319,229 @@ test('a review of a SHORTLIST.md not yet written is refused and succeeds once it
     assert.match(other.content[0].text, /reviews only this session's idea note/);
   }
   assert.equal(turns.length, 1, 'no other path reaches a turn');
+});
+
+// BF-MW3FI0Z4GTSO: a Codex review ran under sandbox_mode read-only with no temporary folder, so a zsh here-document in
+// its shell failed ("can't create temp file for here document: operation not permitted"), and nothing checked the policy
+// Codex would really apply. Each run here has a temporary root of its own (TMPDIR, not the fixture's base), so a folder
+// left behind shows. Only the CLI is doubled: it answers the preflight from its own words (POLICY_STUB) unless told to
+// answer otherwise, and records the folder its turn was given.
+const realCodex = (() => { const r = spawnExited('sh', ['-c', 'command -v codex'], { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : null; })();
+const needsCodex = { skip: process.platform === 'darwin' && realCodex ? false : 'needs Codex on macOS' };
+const TMP_WORD = 'shell_environment_policy.set.TMPDIR=';
+
+function tmpReviewFixture(t, { codex = null } = {}) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'socrates-tmp-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const ideas = join(root, 'ideas'), bin = join(root, 'bin'), context = join(root, 'repo'), home = join(root, 'home'), log = join(root, 'calls');
+  for (const dir of [ideas, bin, context, join(home, '.codex'), join(home, '.ssh')]) mkdirSync(dir, { recursive: true });
+  writeFileSync(join(home, '.ssh', 'id_probe'), 'a private key\n');
+  const file = join(ideas, 'saved.md'); writeFileSync(file, '# Saved idea\n');
+  writeFileSync(join(bin, 'codex'), codex ?? `#!${process.execPath}
+const fs = require('fs'), args = process.argv.slice(2), log = (x) => fs.appendFileSync(process.env.LOG, JSON.stringify(x) + '\\n');
+const armed = process.env.LOG + '.armed';
+log({ kind: args.includes('prompt-input') ? 'policy' : args.includes('mcp') ? 'mcp' : args[0], args });
+if (args.includes('mcp')) {
+  // spawn-fail: the preflight's inventory is the last call before the turn; after it, this file cannot be run
+  if (process.env.FAKE_MODE === 'spawn-fail' && fs.existsSync(armed)) fs.chmodSync(__filename, 0o644);
+  console.log('[]'); process.exit(0);
+}
+if (args.includes('prompt-input')) {
+  if (process.env.FAKE_MODE === 'spawn-fail') fs.writeFileSync(armed, '');
+  if (process.env.FAKE_POLICY) { process.stdout.write(process.env.FAKE_POLICY); process.exit(0); }
+  if (process.env.FAKE_EDIT) {
+    const word = args.find((a) => /^permissions\\.[^.]+\\.filesystem=/.test(a)) ?? '';
+    const pairs = [...word.matchAll(/("(?:[^"\\\\]|\\\\.)*")="(write|deny)"/g)].map((m) => [JSON.parse(m[1]), m[2]]);
+    const pick = (mode) => pairs.filter(([, m]) => m === mode).map(([p]) => p);
+    const edit = JSON.parse(process.env.FAKE_EDIT), SANDBOX_TEXT = ${JSON.stringify(SANDBOX_TEXT)}, block = ${permissionsBlock.toString()};
+    const policy = { network: false, roots: [...pick('write'), ...(edit.addRoot ? [edit.addRoot] : [])], denied: edit.dropDenied ? [] : pick('deny'), ...edit.policy };
+    process.stdout.write(JSON.stringify([...(edit.items ?? []), { type: 'message', role: 'developer', content: [{ type: 'input_text', text: block(policy) }] }]));
+    process.exit(0);
+  }
+}
+${POLICY_STUB}
+fs.readFileSync(0, 'utf8');
+const tmp = JSON.parse((args.find((a) => a.startsWith(${JSON.stringify(TMP_WORD)})) ?? '').slice(${TMP_WORD.length}) || 'null');
+log({ kind: 'turn', tmp, existed: Boolean(tmp && fs.existsSync(tmp)), pid: process.pid });
+if (process.env.FAKE_MODE === 'hang') setInterval(() => {}, 1000);
+else console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'A concrete critique.' } }));
+`);
+  chmodSync(join(bin, 'codex'), 0o755);
+  const output = join(ideas, 'saved.socrates-codex.md');
+  // Read while a hanging double may still append: a missing log is no calls, and a half-written line is skipped.
+  const calls = () => {
+    let text;
+    try { text = readFileSync(log, 'utf8'); } catch { return []; }
+    return text.split('\n').flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
+  };
+  // Each run gets a fresh temporary root, so whatever it leaves behind is its own.
+  const env = (extra = {}) => {
+    const temp = mkdtempSync(join(root, 'temp-'));
+    // No other codex on PATH: a double that cannot be run must fail the spawn, not hand the turn to a real CLI.
+    return { temp, env: { PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`, HOME: home, CODEX_HOME: join(home, '.codex'), // path-allow: Socrates runs against scratch folders and a provider double
+      ORBIT_IDEAS: ideas, TMPDIR: temp, LOG: log, REAL_CODEX: realCodex ?? '', ...extra } };
+  };
+  const argv = (deny) => [join(ops, 'socrates.mjs'), '--reviewer', 'codex', '--file', file, '--context', context, ...(deny ? ['--deny-credentials'] : [])];
+  const cli = ({ deny = false, extra = {} } = {}) => {
+    const { temp, env: e } = env(extra);
+    rmSync(log, { force: true });
+    return { temp, result: spawnExited(process.execPath, argv(deny), { env: e, encoding: 'utf8' }) };
+  };
+  return { root, ideas, bin, context, home, file, output, calls, cli, env, argv };
+}
+
+const filesystemWord = (args) => args.find((a) => /^permissions\.orbit_review\.filesystem=/.test(a));
+const configWords = (args) => args.flatMap((a, i) => (args[i - 1] === '-c' ? [a] : []));
+
+test('socrates codex review temporary folder: a here-document runs there while checkout writes and credential reads stay refused', needsCodex, t => {
+  const sandboxed = spawnExited(realCodex, ['sandbox', '--', 'true'], { encoding: 'utf8' });
+  if (sandboxed.status !== 0) { t.skip('Codex cannot start its sandbox here (already inside one)'); return; }
+  // The double answers the preflight with the real CLI, and runs its turn as the shell would: the real `codex sandbox`
+  // under the review's own policy words, which is what a model's shell command meets.
+  const f = tmpReviewFixture(t, { codex: `#!${process.execPath}
+const fs = require('fs'), { spawnSync } = require('child_process'), args = process.argv.slice(2);
+if (args[0] !== 'exec') { const r = spawnSync(process.env.REAL_CODEX, args, { stdio: 'inherit' }); process.exit(r.status ?? 1); }
+fs.readFileSync(0, 'utf8');
+const words = args.flatMap((a, i) => (args[i - 1] === '-c' && /^(default_permissions|permissions\\.|shell_environment_policy\\.|sandbox_mode|approval_policy)/.test(a) ? ['-c', a] : []));
+const shell = (line) => spawnSync(process.env.REAL_CODEX, ['sandbox', ...words, '--', '/bin/zsh', '-f', '-c', line], { cwd: process.cwd(), encoding: 'utf8' });
+const tmp = JSON.parse((args.find((a) => a.startsWith(${JSON.stringify(TMP_WORD)})) ?? '').slice(${TMP_WORD.length}) || 'null');
+const result = (r) => ({ status: r.status, out: r.stdout, err: r.stderr });
+const record = { tmp, existed: Boolean(tmp && fs.existsSync(tmp)), probes: {
+  here: result(shell("cat <<'E'\\nthrough a here-document\\nE")),
+  big: result(shell('cat <<E | wc -c\\n' + 'x'.repeat(20000) + '\\nE')),
+  checkout: result(shell('echo x > ' + process.cwd() + '/written.md')),
+  slashTmp: result(shell('echo x > /tmp/orbit-socrates-probe-' + process.pid)),
+  key: result(shell('cat "$HOME/.ssh/id_probe"')),
+} };
+fs.appendFileSync(process.env.LOG, JSON.stringify({ kind: 'turn', ...record }) + '\\n');
+console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'A concrete critique.' } }));
+` });
+  for (const deny of [false, true]) {
+    const what = deny ? 'a credential-protected review' : 'an ordinary review';
+    const { temp, result } = f.cli({ deny });
+    assert.equal(result.status, 0, `${what}: ${result.stderr}`);
+    const turn = f.calls().find((c) => c.kind === 'turn');
+    assert.ok(turn?.tmp && turn.existed, `${what}: the turn had a temporary folder of its own: ${JSON.stringify(turn)}`);
+    assert.equal(dirname(turn.tmp), temp, `${what}: under the temporary root the review inherited`);
+    assert.equal(turn.probes.here.status, 0, `${what}: ${turn.probes.here.err}`);
+    assert.match(turn.probes.here.out, /through a here-document/);
+    assert.equal(turn.probes.big.status, 0, `${what}: a 20,000-byte here-document: ${turn.probes.big.err}`);
+    assert.equal(Number(turn.probes.big.out.trim()), 20001);
+    assert.notEqual(turn.probes.checkout.status, 0, `${what}: the checkout refuses a write`);
+    assert.ok(!existsSync(join(f.context, 'written.md')), `${what}: and has no new file`);
+    assert.notEqual(turn.probes.slashTmp.status, 0, `${what}: /tmp at large stays read-only`);
+    if (deny) {
+      assert.notEqual(turn.probes.key.status, 0, 'a denied credential refuses a read');
+      assert.doesNotMatch(turn.probes.key.out, /a private key/);
+    }
+    assert.deepEqual(readdirSync(temp), [], `${what}: its temporary folder is gone afterwards`);
+    assert.match(readFileSync(f.output, 'utf8'), /A concrete critique/);
+  }
+});
+
+test('socrates codex review temporary folder: ordinary and credential-protected reviews pass the shared preflight', t => {
+  const f = tmpReviewFixture(t);
+  for (const deny of [false, true]) {
+    const what = deny ? 'a credential-protected review' : 'an ordinary review';
+    const { temp, result } = f.cli({ deny });
+    assert.equal(result.status, 0, `${what}: ${result.stderr}`);
+    const calls = f.calls(), turn = calls.find((c) => c.kind === 'turn'), exec = calls.find((c) => c.kind === 'exec');
+    const policy = calls.findIndex((c) => c.kind === 'policy');
+    assert.ok(policy !== -1 && policy < calls.indexOf(exec), `${what}: Codex is asked for its policy before the turn`);
+    assert.ok(calls.slice(policy + 1, calls.indexOf(exec)).some((c) => c.kind === 'mcp'), `${what}: and for its MCP servers after that`);
+    assert.deepEqual(configWords(calls[policy].args), configWords(exec.args), `${what}: the preflight ran under exactly the turn's words`);
+    assert.ok(!exec.args.includes('-s'), `${what}: no -s, which would replace the profile`);
+    for (const w of ['default_permissions="orbit_review"', 'permissions.orbit_review.extends=":read-only"', 'approval_policy="never"']) assert.ok(exec.args.includes(w), `${what}: ${w}`);
+    assert.ok(!exec.args.some((a) => /network\.enabled=true|danger|bypass/.test(a)), `${what}: network stays off and nothing bypasses the sandbox`);
+    const rules = Object.entries(JSON.parse(filesystemWord(exec.args).slice('permissions.orbit_review.filesystem='.length).replace(/"=/g, '":')));
+    assert.deepEqual(rules.filter(([, m]) => m === 'write').map(([p]) => p), [turn.tmp], `${what}: the one writable path is its temporary folder`);
+    assert.equal(dirname(turn.tmp), temp);
+    assert.ok(exec.args.includes(`shell_environment_policy.set.TMPPREFIX=${JSON.stringify(join(turn.tmp, 'zsh'))}`), `${what}: zsh makes its here-documents there`);
+    const denied = rules.filter(([, m]) => m === 'deny').map(([p]) => p);
+    if (deny) for (const p of [join(f.home, '.ssh'), join(f.home, '.codex', 'auth.json')]) assert.ok(denied.includes(p), `${what}: ${p} stays denied`);
+    else assert.deepEqual(denied, [], `${what}: denies nothing it did not deny before`);
+    assert.deepEqual(readdirSync(temp), [], `${what}: its temporary folder is gone afterwards`);
+  }
+  // The shared preflight itself, against the real CLI where there is one: both policies are what Codex would apply.
+  if (!needsCodex.skip) {
+    const env = { PATH: process.env.PATH, HOME: f.home, CODEX_HOME: join(f.home, '.codex') }; // path-allow: the real Codex reads a scratch home
+    const tmp = mkdtempSync(join(f.root, 'orbit-socrates-'));
+    for (const denyRead of [[], [join(f.home, '.ssh'), join(f.home, '.codex', 'auth.json')]]) {
+      const config = socratesModule.codexReviewConfig({ context: f.context, env, tmp, denyRead });
+      assert.doesNotThrow(() => socratesModule.checkCodexReview({ config, context: f.context, env }), `the real Codex applies the review policy (denies: ${denyRead.length})`);
+    }
+  }
+});
+
+test('socrates codex review temporary folder: success, spawn failure, refusal and cancellation remove it', async t => {
+  const f = tmpReviewFixture(t);
+  let run = f.cli();
+  assert.equal(run.result.status, 0, run.result.stderr);
+  const turn = f.calls().find((c) => c.kind === 'turn');
+  assert.ok(turn.existed, 'the folder existed while the turn ran');
+  assert.deepEqual(readdirSync(run.temp), [], 'success: removed');
+
+  run = f.cli({ extra: { FAKE_MODE: 'spawn-fail' } });
+  chmodSync(join(f.bin, 'codex'), 0o755);
+  assert.equal(run.result.status, 1, 'spawn failure: the review fails');
+  assert.match(run.result.stderr, /codex exited 127/);
+  assert.ok(!f.calls().some((c) => c.kind === 'turn'), 'no turn ran');
+  assert.deepEqual(readdirSync(run.temp), [], 'spawn failure: removed');
+
+  run = f.cli({ extra: { FAKE_EDIT: JSON.stringify({ policy: { sandbox: 'read-only' } }) } });
+  assert.equal(run.result.status, 1, 'refusal: the review fails');
+  assert.match(run.result.stderr, /Codex would run this session under sandbox_mode read-only, not the orbit_review permission profile/);
+  assert.ok(!f.calls().some((c) => c.kind === 'exec'), 'no turn started');
+  assert.deepEqual(readdirSync(run.temp), [], 'refusal: removed');
+
+  for (const signal of ['SIGTERM', 'SIGINT']) {
+    const { temp, env } = f.env({ FAKE_MODE: 'hang' });
+    for (const stale of [join(f.root, 'calls'), f.output]) rmSync(stale, { force: true });
+    const child = spawn(process.execPath, f.argv(false), { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL'); });
+    const closed = new Promise((resolve) => child.on('close', (code, sig) => resolve({ code, sig })));
+    let started;
+    for (let i = 0; i < 400 && !(started = f.calls().find((c) => c.kind === 'turn')); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(started?.existed, `${signal}: the turn started with its folder`);
+    child.kill(signal);
+    const end = await closed;
+    assert.ok(end.code !== 0, `${signal}: cancelled, not a success: ${JSON.stringify(end)}`);
+    assert.deepEqual(readdirSync(temp), [], `${signal}: cancellation removed it`);
+    let alive = true;
+    for (let i = 0; i < 100 && alive; i++) { try { process.kill(started.pid, 0); await new Promise((r) => setTimeout(r, 50)); } catch { alive = false; } }
+    assert.ok(!alive, `${signal}: the reviewer was stopped too`);
+    assert.ok(!existsSync(f.output), `${signal}: no critique was written`);
+  }
+});
+
+test('socrates codex review temporary folder: malformed or mismatched policy evidence stops the review', t => {
+  const f = tmpReviewFixture(t);
+  const block = (policy) => promptInput(permissionsBlock({ network: false, ...policy }));
+  const cases = [
+    ['output that is not JSON', { FAKE_POLICY: 'not json' }, /its prompt input is not JSON/],
+    ['no permissions block', { FAKE_POLICY: JSON.stringify([{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'You are Codex.' }] }]) }, /0 permissions blocks/],
+    ['two permissions blocks', { FAKE_POLICY: JSON.stringify([...JSON.parse(block({})), ...JSON.parse(block({}))]) }, /2 permissions blocks/],
+    ['a block with no sandbox_mode', { FAKE_POLICY: promptInput('<permissions instructions>\nNothing here.\n</permissions instructions>') }, /no sandbox_mode/],
+    ['a read-only sandbox', { FAKE_EDIT: JSON.stringify({ policy: { sandbox: 'read-only' } }) }, /under sandbox_mode read-only/],
+    ['full access', { FAKE_EDIT: JSON.stringify({ policy: { sandbox: 'danger-full-access' } }) }, /under sandbox_mode danger-full-access/],
+    ['an approval policy other than never', { FAKE_EDIT: JSON.stringify({ policy: { approval: 'on-request' } }) }, /under an approval policy other than never/],
+    ['network on', { FAKE_EDIT: JSON.stringify({ policy: { network: true } }) }, /under network on/],
+    ['an extra writable root', { FAKE_EDIT: JSON.stringify({ addRoot: '/' }) }, /under writable roots .*\//],
+    ['no writable root', { FAKE_EDIT: JSON.stringify({ policy: { roots: [] } }) }, /under writable roots none/],
+    ['a sub-agent tool', { FAKE_EDIT: JSON.stringify({ items: [{ type: 'additional_tools', role: 'developer', tools: [{ type: 'namespace', name: 'collaboration', tools: [{ name: 'spawn_agent' }] }] }] }) }, /sub-agent tools \(collaboration\.spawn_agent\)/],
+  ];
+  for (const [why, extra, message] of cases) {
+    const run = f.cli({ extra });
+    assert.equal(run.result.status, 1, `${why}: refused\n${run.result.stderr}`);
+    assert.match(run.result.stderr, message, why);
+    assert.ok(!f.calls().some((c) => c.kind === 'exec'), `${why}: no turn started`);
+    assert.deepEqual(readdirSync(run.temp), [], `${why}: its temporary folder is gone`);
+    assert.ok(!existsSync(f.output), `${why}: no critique`);
+  }
+  // Credential denials the policy does not carry stop a credential-protected review.
+  const run = f.cli({ deny: true, extra: { FAKE_EDIT: JSON.stringify({ dropDenied: true }) } });
+  assert.equal(run.result.status, 1, run.result.stderr);
+  assert.match(run.result.stderr, /under reads of .*\.ssh.* not denied/);
+  assert.ok(!f.calls().some((c) => c.kind === 'exec'));
+  assert.deepEqual(readdirSync(run.temp), []);
 });

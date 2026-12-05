@@ -9,6 +9,7 @@ import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { fixtureActivation } from './helpers/practical-router.mjs';
 import { critiquePath } from '../ops/socrates.mjs';
 import { checkPanel } from '../ops/socrates_panel.mjs';
+import { POLICY_STUB } from './helpers/codex-policy-stub.mjs';
 
 const cliPath = new URL('../ops/socrates.mjs', import.meta.url).pathname;
 function fixture(t, { carbon = false, missing = [], failed = '', loggedOut = '' } = {}) {
@@ -25,6 +26,7 @@ function fixture(t, { carbon = false, missing = [], failed = '', loggedOut = '' 
 const fs = require('fs'), path = require('path'), args = process.argv.slice(2);
 if (args.includes('--version')) { console.log('1.5.24'); process.exit(0); }
 if (args.includes('mcp')) { console.log('[]'); process.exit(0); }
+${reviewer === 'codex' ? POLICY_STUB : ''}
 if (args[0] === 'login' || args[0] === 'auth') process.exit(${reviewer === loggedOut ? 1 : 0});
 const log = ${reviewer === 'antigravity' ? "path.join(process.env.HOME, '.gemini/antigravity-cli/panel-turns')" : 'process.env.LOG'};
 fs.openSync(process.env.PANEL_LOCK, 'wx');

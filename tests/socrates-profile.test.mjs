@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate, resolveConfig } from '../plugin/lib/config.mjs';
 import { CODEX_CONTRACT } from '../lib/router/launch.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
+import { POLICY_STUB } from './helpers/codex-policy-stub.mjs';
 
 const ops = fileURLToPath(new URL('../ops/', import.meta.url));
 const profiles = await import('../ops/socrates_profile.mjs').catch(() => ({}));
@@ -37,6 +38,7 @@ function fixture(t) {
     writeFileSync(join(bin, reviewer), `#!${process.execPath}
 const fs = require('fs'), args = process.argv.slice(2);
 if (args.includes('mcp')) { console.log(JSON.stringify([{name:'notes',enabled:true,transport:{command:'notes-server',args:['--read-only',process.cwd()]}}])); process.exit(0); }
+${reviewer === 'codex' ? POLICY_STUB : ''}
 fs.appendFileSync(process.env.LOG, JSON.stringify({reviewer:'${reviewer}',args,input:fs.readFileSync(0,'utf8')})+'\\n');
 console.log(JSON.stringify(${reviewer === 'claude' ? "{subtype:'success',result:'Supported critique.'}" : "{type:'item.completed',item:{type:'agent_message',text:'Supported critique.'}}"}));
 `);
@@ -105,12 +107,19 @@ for (const reviewer of ['claude', 'codex']) test(`${reviewer} launches a complet
       'Edit,Write,NotebookEdit,EnterWorktree,ExitWorktree,CronCreate,CronDelete,RemoteTrigger,Workflow,mcp__notes__write_note']);
     assert.doesNotMatch(call.input, /Check facts before proposing fixes/);
   } else {
-    assert.deepEqual(call.args, ['exec','--json','--ephemeral','--skip-git-repo-check','-s','read-only',
-      '-c','sandbox_mode="read-only"','-c','approval_policy="never"','-c','model_reasoning_effort="high"',
+    // The review profile names the turn's own temporary folder (BF-MW3FI0Z4GTSO); no -s, which would replace it, and no
+    // --add-dir, which would make the corpus writable beside it.
+    const tmp = JSON.parse(call.args.find(a => a.startsWith('shell_environment_policy.set.TMPDIR=')).split('=')[1]);
+    assert.match(basename(tmp), /^orbit-socrates-/);
+    assert.deepEqual(call.args, ['exec','--json','--ephemeral','--skip-git-repo-check',
+      '-c','default_permissions="orbit_review"','-c','permissions.orbit_review.extends=":read-only"','-c',`permissions.orbit_review.filesystem={${JSON.stringify(tmp)}="write"}`,
+      '-c',`shell_environment_policy.set.TMPDIR=${JSON.stringify(tmp)}`,'-c',`shell_environment_policy.set.TMPPREFIX=${JSON.stringify(join(tmp, 'zsh'))}`,
+      '-c','approval_policy="never"','-c','model_reasoning_effort="high"',
       ...['apps','multi_agent','computer_use','browser_use','browser_use_external','in_app_browser','in_app_local_automation'].flatMap(x=>['--disable',x]),
       '-c','agents.enabled=false','-c','features.multi_agent=false','-c','features.multi_agent_v2=false','-c','agents.max_threads=1',
       '-c',`mcp_servers.notes={command="notes-server",args=["--read-only",${JSON.stringify(f.main)}],enabled=true,disabled_tools=["write_note"]}`,
-      '-C',f.main,'-m','fixture-model',...common,...CODEX_CONTRACT]);
+      '-C',f.main,'-m','fixture-model',...CODEX_CONTRACT]);
+    assert.ok(!existsSync(tmp), 'and removes it after the turn');
     assert.match(call.input, /Check facts before proposing fixes/);
   }
   assert.match(call.input, /worked-examples/); assert.match(call.input, /duplicate feature/);

@@ -2,7 +2,7 @@
 // Its text follows what codex-cli 0.166.0 prints: tests/brainstorm-codex-walls.test.mjs checks the parser against the
 // real CLI where one is installed.
 
-const SANDBOX_TEXT = {
+export const SANDBOX_TEXT = {
   'workspace-write': 'The sandbox permits reading files, and editing files in `cwd` and `writable_roots`. Editing files in other directories requires approval.',
   'read-only': 'The sandbox only permits reading files.',
   'danger-full-access': 'No filesystem sandboxing - all commands are permitted.',
@@ -31,7 +31,7 @@ export const promptInput = (block) => JSON.stringify([
 
 /**
  * Source lines for a fake codex: it answers `debug prompt-input` with the profile its own -c words name, as the real
- * CLI does when nothing replaces that profile, after the items given (a tool list, say). A fake that models something
+ * CLI does when nothing replaces that profile (its writable roots, denied reads and network switch), after the items given (a tool list, say). A fake that models something
  * else answers before these lines run.
  */
 export const policyStub = (items = []) => `if (process.argv.includes('prompt-input')) {
@@ -40,7 +40,9 @@ export const policyStub = (items = []) => `if (process.argv.includes('prompt-inp
   const pick = (mode) => pairs.filter(([, m]) => m === mode).map(([p]) => p).sort();
   const block = ${permissionsBlock.toString()};
   const SANDBOX_TEXT = ${JSON.stringify(SANDBOX_TEXT)};
-  const text = block({ roots: pick('write'), denied: pick('deny') });
+  // network: on only where the words switch it on (a profile extending :read-only has it off)
+  const network = process.argv.some((a) => /^permissions\.[^.]+\.network\.enabled=true$/.test(a));
+  const text = block({ network, roots: pick('write'), denied: pick('deny') });
   process.stdout.write(JSON.stringify([...${JSON.stringify(items)}, { type: 'message', role: 'developer', content: [{ type: 'input_text', text }] }]));
   process.exit(0);
 }
