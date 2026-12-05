@@ -24,10 +24,10 @@ import { nativeProbe, linkKeychains } from '../lib/router/probes/native.mjs';
 import { checkUpgrades } from '../lib/router/check-upgrades.mjs';
 import { observeBuild, requalify } from '../lib/router/requalify.mjs';
 import { VERSION_TIMEOUT_MS } from '../lib/harness-version.mjs';
-import { fixtureActivation, practicalFixture, removeFixture } from './helpers/practical-router.mjs';
+import { childSpec, fixtureActivation, practicalFixture, removeFixture } from './helpers/practical-router.mjs';
 import { main as routerCommand } from '../ops/router.mjs';
 import { main as launchSite, siteRoute } from '../lib/router/launch-site.mjs';
-import { readParent } from '../lib/router/children.mjs';
+import { readParent, childRouteInput } from '../lib/router/children.mjs';
 import { makeProject } from './helpers/project.mjs';
 import { appendGateRecord, gateRecord } from '../lib/router/gates.mjs';
 import { gateGaps } from '../lib/router/modes.mjs';
@@ -1419,4 +1419,33 @@ test('a complete declared-small task with unrestricted writes is ordinary only a
   for (const [consequence, expected] of [['unknown', 'unknown'], ['high', 'consequential']]) {
     assert.equal(characterizeWork({ task: { ...small, spec: { ...small.spec, consequence } }, requires: { permissions: ['unrestricted-write'] } }).classification, expected);
   }
+});
+
+// T-MX8DNU86CVZR: an unattended decision filtered its candidates to the launcher's harness only after practicalInput had
+// computed work.eligible_classes over every harness, so Jev advice could pick a class the launcher cannot serve.
+test('T-MX8DNU86CVZR: an unattended decision computes eligible classes over its fixed launcher harness alone', t => {
+  const f = practicalFixture(t), acceptance = [{ id: 'AC1', text: 'Converts', check: { command: 'node --test tests/a.test.mjs', expected_exit: 0 } }];
+  const decide = (harness, readOnly) => runDecision({ dir: f.root, run: `eligible:${harness}:${readOnly}`, role: readOnly ? 'extract' : 'implement',
+    fixed: profileConfig(PROFILES.find(p => p.harness === harness)), readOnly, summary: 'Convert the fixture', scope: ['lib/a.mjs'], acceptance, env: f.env }).decision;
+  for (const readOnly of [true, false]) {
+    // Mirror's one profile serves none of the classes this work could take; every harness together serves some.
+    const mirror = decide('mirror', readOnly);
+    assert.deepEqual(mirror.characterization.eligible_classes, [], `readOnly=${readOnly}`);
+    assert.equal(mirror.choice, null);
+    const codex = decide('codex', readOnly);
+    assert.ok(codex.characterization.eligible_classes.length > 0, `readOnly=${readOnly}: codex serves this work`);
+    assert.equal(codex.choice.harness, 'codex');
+  }
+});
+
+// T-MX8DNU86CVZR, the child sibling: childRouteInput keeps filtering after practicalInput, which is safe because
+// eligibility's childHarnessReason (lib/router/eligibility.mjs) already excludes every other harness from the classes.
+test('T-MX8DNU86CVZR: a child route input computes eligible classes over its contract harness alone', t => {
+  const f = practicalFixture(t), probe = () => ({ status: 0, stdout: 'fixture\n' });
+  const mirror = childRouteInput(f.parent, childSpec({ harness: 'mirror', mechanism: 'managed' }), { env: f.env, probe });
+  assert.deepEqual(mirror.request.work.eligible_classes, []);
+  assert.ok(mirror.ctx.candidates.length && mirror.ctx.candidates.every(c => c.harness === 'mirror'));
+  const claude = childRouteInput(f.parent, childSpec(), { env: f.env, probe });
+  assert.ok(claude.request.work.eligible_classes.includes('extraction'));
+  assert.ok(claude.ctx.candidates.length && claude.ctx.candidates.every(c => c.harness === 'claude'));
 });

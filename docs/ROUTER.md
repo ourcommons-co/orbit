@@ -1419,7 +1419,7 @@ T32, T37, T38) run S3, the guard as a subprocess hook, and the shipped Claude la
 `tests/severity-tiers.test.mjs` runs `orbit router severity` as a child process over scratch git repositories, one named test per signal and unreadable input.
 `tests/router-assignments.test.mjs` (T39, T40) runs S2 against the shipped durable-plan store.
 
-For a declared-small, low-consequence headless task with local write paths, declared offline capabilities and independent local Node test checks, the chooser can select a Codex workspace-write launch. The launcher enforces that sandbox with network access disabled even when the project normally bypasses approvals. A complete low-risk task without the small-fix contract runs in the ordinary tier. Missing risk information retains the existing capable default.
+For a declared-small, low-consequence headless task with local write paths, declared offline capabilities and independent local Node test checks (the small-fix contract, `offlineSmallTask`), the chooser was built to select a Codex workspace-write launch, enforced with network access disabled even when the project normally bypasses approvals. That launch is off (`HOST_LANDS_BOUNDED_WORKERS` in `ops/router.mjs`) until the host lands a bounded worker's work: Codex keeps a linked worktree's git directory read-only under workspace-write, so a worker that commits its own work fails (BF-MX9SL95AZ4AG, [research/bounded-codex-worker.md](research/bounded-codex-worker.md)). Until then such a task keeps the permission and flags it was launched with. A complete low-risk task without the small-fix contract runs in the ordinary tier. Missing risk information retains the existing capable default.
 
 ### Requalifying a client update
 
