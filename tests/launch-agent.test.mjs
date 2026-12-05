@@ -3,7 +3,7 @@
 import { chainEnv } from './helpers/chain-project.mjs'; // first: clears a session's CHAIN_* before chain modules load
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +19,9 @@ import { spawnExited } from './helpers/child-status.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = readFileSync(path.join(ROOT, 'chain', 'launch-agent.sh'), 'utf8');
 
-test('T-MX87Z69GDCJB: launcher and installer avoid pipefail grep early-exit races', () => {
+const NO_SHELLCHECK = spawnExited('sh', ['-c', 'command -v shellcheck']).status === 0 ? false : 'shellcheck unavailable';
+
+test('T-MX87Z69GDCJB: launcher and installer avoid pipefail grep early-exit races', { skip: NO_SHELLCHECK }, () => {
   const result = spawnExited('shellcheck', ['-S', 'warning', 'chain/launch-agent.sh', 'install.sh'], {
     cwd: ROOT, encoding: 'utf8',
   });
@@ -141,4 +143,25 @@ test('R2: launch-agent reports a version timeout and continues without a version
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, '');
   assert.match(result.stderr, /codex --version did not answer within 15 s/);
+});
+
+// Run only the lint subtest in a fresh process so its dependency probe sees this PATH.
+test('BF-MX9SL90HRYQ0: shellcheck absence skips lint and an installed shellcheck runs', t => {
+  const bin = mkdtempSync(path.join(tmpdir(), 'launch-shellcheck-'));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  symlinkSync('/bin/sh', path.join(bin, 'sh'));
+  const git = spawnExited('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  symlinkSync(git, path.join(bin, 'git'));
+  const lint = () => spawnExited(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern=^T-MX87Z69GDCJB: launcher and installer avoid', fileURLToPath(import.meta.url)], {
+    cwd: ROOT, env: chainEnv({ PATH: bin, NODE_TEST_CONTEXT: undefined }), encoding: 'utf8',
+  });
+  const missing = lint();
+  assert.equal(missing.status, 0, missing.stdout + missing.stderr);
+  assert.match(missing.stdout, /# SKIP shellcheck unavailable/);
+  const marker = path.join(bin, 'called');
+  writeFileSync(path.join(bin, 'shellcheck'), `#!/bin/sh\nprintf '%s\\n' "$@" > '${marker}'\n`, { mode: 0o755 });
+  const installed = lint();
+  assert.equal(installed.status, 0, installed.stdout + installed.stderr);
+  assert.match(installed.stdout, /^ok \d+ - T-MX87Z69GDCJB: launcher and installer avoid pipefail grep early-exit races\s*$/m);
+  assert.match(readFileSync(marker, 'utf8'), /chain\/launch-agent\.sh/);
 });

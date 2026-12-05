@@ -134,12 +134,46 @@ process.exit(r.status ?? 1);
 `);
       chmodSync(shim, 0o755);
     },
+    /** Inject one failure per named worker or worktree-add Git operation; all later calls use real Git. */
+    failWorkerGit(errors) {
+      const git = spawnExited('sh', ['-c', 'command -v git'], { env, encoding: 'utf8' }).stdout.trim();
+      const injector = join(p.base, 'worker-git.mjs');
+      writeFileSync(join(bin, 'git'), `#!/bin/sh
+if [ "$1" = -C ] && [ "$3" = worktree ] && [ "$4" = add ]; then
+  exec ${JSON.stringify(process.execPath)} ${JSON.stringify(injector)} "$@"
+fi
+case "$1" in add|commit|fetch|rebase|push) exec ${JSON.stringify(process.execPath)} ${JSON.stringify(injector)} "$@" ;; esac
+exec ${JSON.stringify(git)} "$@"
+`, { mode: 0o755 });
+      writeFileSync(injector, `
+import { existsSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+const args = process.argv.slice(2), errors = ${JSON.stringify(errors)};
+const op = args[0] === '-C' ? args[2] : args[0];
+const marker = ${JSON.stringify(p.base)} + '/failed-' + op;
+if (errors[op] && !existsSync(marker)) {
+  writeFileSync(marker, 'injected');
+  console.error(errors[op]); process.exit(1);
+}
+const r = spawnSync(${JSON.stringify(git)}, args, { stdio: 'inherit' });
+if (r.error) throw r.error;
+process.exit(r.status ?? 1);
+`);
+    },
     /** Create a file under the scratch folder: the release a held agent waits for, load.json, gh-fail. */
     put: (name, text = '') => writeFileSync(join(p.base, name), text),
     calls: (cmd = 'dispatch') => lines(join(p.base, 'calls.jsonl')).filter((c) => c.cmd === cmd),
     attempts: () => lines(join(dir, 'attempts.jsonl')),
     log: (event) => lines(join(dir, 'log.jsonl')).filter((e) => !event || e.event === event),
     json: (name) => JSON.parse(readFileSync(join(dir, name), 'utf8')),
+    /** Worker final messages for assertions after the loop ends, including continued runs. */
+    diagnostics() {
+      return this.attempts().map(a => {
+        let final;
+        try { final = readFileSync(join(a.run_dir, 'final.md'), 'utf8').trim(); } catch { final = a.detail ?? 'no final message'; }
+        return `${this.key(a.task)} attempt ${a.attempt}: ${a.outcome}: ${final}`;
+      }).join('\n');
+    },
     /** A task's worktree, as the stub dispatch cuts it. */
     worktree: (k) => join(p.main, '.claude', 'worktrees', `feat-${(ids[k] ?? k).toLowerCase()}`),
     /**
