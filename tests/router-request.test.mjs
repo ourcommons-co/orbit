@@ -19,6 +19,8 @@ import { actor } from './helpers/durable-plan-fixture.mjs';
 import { FABLE, OPUS, codes, qual } from './helpers/router-fixture.mjs';
 import { INCUMBENT, fixture } from './helpers/router-request-fixture.mjs';
 import { childSpec, practicalFixture } from './helpers/practical-router.mjs';
+import { dispatchPreviewInput } from '../ops/router.mjs';
+import { offlineSmallTask } from '../lib/router/characterization.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const NO_ZSH = spawnExited('sh', ['-c', 'command -v zsh']).status === 0 ? false : 'zsh is not installed here';
@@ -860,10 +862,10 @@ test('BF-MX5MS4ZKCZTA: a main checkout whose backlog CLI cannot run is unknown, 
 // BF-MX88YPWDYZNB: `orbit dispatch <id> --headless --provider codex` asks for `--harness codex`. The request recorded no
 // operator lock, so `orbit plan route` revalidated a stage recorded on another harness against codex alone and held it
 // (automatic-refused, binding-invalid, no-authorized-fallback) instead of revising it onto codex.
-function pinnedProject(t) {
+function pinnedProject(t, spec = {}) {
   const f = practicalFixture(t), id = 'T-FIXTURE00001';
   const row = { id, status: 'TODO', owner: 'agent', depends_on: [], kind: 'bugfix', summary: 'Pin the provider',
-    spec: { complexity: 'small', consequence: 'low', effects: { writes: ['fixture.mjs'] } },
+    spec: { complexity: 'small', consequence: 'low', effects: { writes: ['fixture.mjs'] }, ...spec },
     acceptance_criteria: [{ id: 'AC1', text: 'Pass acceptance', check: { command: 'node --test tests/fixture.test.mjs', expected_exit: 0 } }] };
   writeFileSync(join(f.root, 'bin/backlog'), `#!/usr/bin/env node\nconsole.log(JSON.stringify({ok:true,data:process.argv[2]==='show'?${JSON.stringify(row)}:[]}));\n`, { mode: 0o755 });
   const procs = join(f.root, 'procs.json'); writeFileSync(procs, '[]');
@@ -879,7 +881,7 @@ function pinnedProject(t) {
     const r = orbit(['plan', 'route', '--step', 'build', '--binding', `task:${id}`, '--input', input, '--out', decision, '--json']);
     return { status: r.status, result: JSON.parse(r.stdout || '{}'), stderr: r.stderr };
   };
-  return { f, id, orbit, ask, route, dispatch };
+  return { f, id, row, orbit, ask, route, dispatch };
 }
 
 test('BF-MX88YPWDYZNB: --harness records the operator harness lock and narrows candidates before the work is characterized', t => {
@@ -931,4 +933,21 @@ test('BF-MX88YPWDYZNB: a stage recorded on claude revises onto codex under --har
   assert.equal(again.status, 0, again.stderr);
   assert.deepEqual([again.result.outcome, again.result.operation], ['reused', 'revalidate']);
   assert.equal(stageHistory(readPlan({ cwd: p.f.root, home: p.f.env.HOME }).plan, 'build', { kind: 'task', id: p.id }).length, 2, 'reuse writes nothing');
+});
+
+// BF-MX9SL95AZ4AG: in Wave 8 a headless dispatch of a small-fix task (offlineSmallTask) had its request forced to
+// workspace-write and its work.sandbox set, so dispatch_headless dropped the yolo flag and ran Codex under
+// --sandbox workspace-write. That sandbox keeps the linked worktree's .git/worktrees/<name> read-only, so the worker's
+// own git commit failed (index.lock EPERM; docs/research/bounded-codex-worker.md) and the task was stranded. Until the
+// host lands a bounded worker's work, the request keeps the permission the launcher asked for.
+test('BF-MX9SL95AZ4AG: a headless offlineSmallTask request does not force workspace-write while the worker lands its own work', t => {
+  const p = pinnedProject(t, { capabilities: { required: ['node-tests'] } });
+  assert.equal(offlineSmallTask(p.row), true, 'the fixture row is the small-fix contract the bounded launch matched');
+  for (const permission of ['unrestricted-write', 'workspace-write']) {
+    const input = dispatchPreviewInput(p.id, { cwd: p.f.root, env: p.f.env, permission });
+    assert.equal(input.sources.task.status, 'read', JSON.stringify(input.sources.task));
+    assert.deepEqual(input.request.requires.permissions, [permission], `${permission}: the launcher's permission is kept`);
+    assert.equal(input.request.work.sandbox, undefined, `${permission}: no sandbox for dispatch_headless to impose`);
+    assert.ok(input.ctx.candidates.some(c => c.harness !== 'codex'), `${permission}: candidates are not narrowed to Codex`);
+  }
 });

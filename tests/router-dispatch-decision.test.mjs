@@ -452,7 +452,10 @@ for (const failure of [false, true]) test(`BACKLOG bridge reports a write failur
   else assert.equal(r.stderr, '', 'manual policy boundaries intentionally have no decision file');
 });
 
-test('headless YOLO dispatch selects and records a bounded small Codex profile', async t => {
+// BF-MX9SL95AZ4AG: this launch used to run under --sandbox workspace-write with the yolo flag dropped. Codex keeps a
+// linked worktree's git directory read-only there, so the worker could not commit its own work. Until the host lands a
+// bounded worker's work, the small-fix task keeps its small profile and runs as the operator launched it.
+test('BF-MX9SL95AZ4AG: headless YOLO dispatch of a small-fix task keeps the yolo launch and imposes no workspace sandbox', async t => {
   const f = fixture(t), config = join(f.main, '.orbit/config.json');
   writeFileSync(config, JSON.stringify({ ...json(config), router: { mode: 'automatic', policy: 'orbit-best-guess-v1' } }));
   const path = join(f.main, 'backlog', f.id.toLowerCase() + '.md');
@@ -473,15 +476,17 @@ console.log(JSON.stringify({type:'turn_context',payload:{model,effort:'low',mode
   f.git('-C', f.main, 'worktree', 'add', '-q', '-b', 'feat/small', wt);
   const env = { ...f.env, ...activation.env, PATH: [bin, join(ROOT, 'bin'), f.env.PATH].join(delimiter) }; // path-allow: real router and fixture providers
   const launch = spawnExited(process.execPath, [join(ROOT, 'ops/dispatch_headless.mjs'), 'launch', '--task', f.id, '--provider', 'codex',
-    '--dir', wt, '--state', join(home, 'state'), '--router-harness', '--', '--dangerously-bypass-approvals-and-sandbox'],
+    '--dir', wt, '--state', join(home, 'state'), '--', '--dangerously-bypass-approvals-and-sandbox'],
     { cwd: wt, env, input: 'small task', encoding: 'utf8', timeout: 30000 });
   assert.equal(launch.status, 0, launch.stderr);
   const runDir = /log=(.+)/.exec(launch.stdout)[1];
   await waitFile(join(runDir, 'exit.json'));
   try {
     const run = json(join(runDir, 'run.json')), row = log(f.main), args = json(join(home, 'argv.json'));
-    assert.equal(run.route?.sandbox, 'workspace-write', JSON.stringify(row));
-    assert.equal(args.includes('--dangerously-bypass-approvals-and-sandbox'), false);
+    assert.equal(run.route?.harness, 'codex', JSON.stringify(row));
+    assert.equal(run.route?.sandbox, undefined, JSON.stringify(row));
+    assert.equal(args.includes('--sandbox'), false);
+    assert.equal(args.includes('--dangerously-bypass-approvals-and-sandbox'), true);
     assert.equal(row.policy.classification, 'small');
     assert.ok(row.chosen.profile === 'sol-low' || row.chosen.model === 'gpt-6.1-sol', JSON.stringify(row.chosen));
     assert.equal(row.receipt, 'confirmed');

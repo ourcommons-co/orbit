@@ -214,6 +214,14 @@ function readAvailability(harness, { env, now }) {
   return { state: Math.max(...used) >= 100 ? 'exhausted' : 'available', as_of: reading.as_of ?? null };
 }
 
+/**
+ * Whether the host lands a bounded headless Codex worker's work. Codex's workspace-write sandbox keeps a linked
+ * worktree's git directory read-only, so a worker that commits its own work fails there (index.lock EPERM;
+ * docs/research/bounded-codex-worker.md, follow-on 1). Until the host commits, pushes and opens the pull request, a
+ * small-fix task (offlineSmallTask) keeps the permission its launcher asked for and gets no sandbox (BF-MX9SL95AZ4AG).
+ */
+const HOST_LANDS_BOUNDED_WORKERS = false;
+
 /** Read-only chooser input: no advice call, plan, assignment, reservation or launch. */
 export function dispatchPreviewInput(task, { cwd, env = process.env, now = Date.now(), permission = 'workspace-write' }) {
   return request([task, '--role', 'implement', '--out', '-', '--boundary', 'headless', '--ledger-cached', '--offline-workspace',
@@ -282,7 +290,7 @@ function request(argv, { env, cwd, out, err, now, preview = false }) {
     if (!input.request.plan?.snapshot) input.request.locks = [{ by: 'operator', harness: o.harness }];
   }
   if (practicalPolicy(mode.config.router?.policy) && o.boundary !== 'manual') {
-    const bounded = practicalActive && o.offlineWorkspace && o.boundary === 'headless'
+    const bounded = HOST_LANDS_BOUNDED_WORKERS && practicalActive && o.offlineWorkspace && o.boundary === 'headless'
       && o.role === 'implement' && (!o.harness || o.harness === 'codex') && (preview || root !== main) && offlineSmallTask(taskRow);
     if (bounded) input.request.requires.permissions = ['workspace-write'];
     practicalInput(input, { main, task: taskRow, env, now, harness: o.harness, advice: !preview && !input.request.plan?.snapshot, context: { gitWorktree: preview || root !== main } });
