@@ -3183,7 +3183,9 @@ Codex's temporary folder. `:read-only` has none, so the launch makes one for eac
 `orbit-seedling-*` folder under the host's temporary root: `_bs_tmp` in Ops, passed as `--tmp`, or `seedlingTmp`) and the
 tab removes it as soon as Codex exits, before any host step, with `command rm` (so a Ctrl-C during landing, or an `rm`
 alias in the operator's shell, cannot keep it). A launch refused before its tab opens, or a tab that never opens,
-removes it too, with the backlog worktree that launch cut while it is untouched (`_bs_discard`). An Einstein run on
+removes it too, with the backlog worktree that launch cut while it is untouched (`_bs_discard`). A split child on Codex
+makes its folder at the claim and records it in the attempt (`seedling_split_launch.mjs`); its tab removes it the same
+way, a refused build removes it before marking the child failed, and `open-failed` removes it too. An Einstein run on
 Codex makes one the same way, removed when the run ends, and passes the same preflight (`codexPreflight`;
 docs/EINSTEIN.md). The profile writes it, any file type,
 and `shell_environment_policy.set` points `TMPDIR` at it and `TMPPREFIX` inside it, since zsh makes here-documents from

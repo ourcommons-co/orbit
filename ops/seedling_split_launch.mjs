@@ -42,7 +42,7 @@ import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { loadProject } from '../plugin/lib/config.mjs';
 import { acquireHeldLock, withLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { listTrees } from '../plugin/lib/worktree-owner.mjs';
-import { brainstormProject, checkCodexSeedling, codexArgs, codexEffectiveServers, launch, seedlingServers, seedlingTmp, sq } from './brainstorm.mjs';
+import { brainstormProject, checkCodexSeedling, codexArgs, codexEffectiveServers, givenSeedlingTmp, launch, removeSeedlingTmp, seedlingServers, seedlingTmp, sq } from './brainstorm.mjs';
 import { childBrief } from './brainstorm_brief.mjs';
 import { readSeedling, writeSeedlingHeader } from './seedling.mjs';
 import { approvedSplit, readLaunch, readSplitLedger, splitLocation } from './seedling_split_review.mjs';
@@ -275,8 +275,9 @@ function findRow(ledger, child, launchId = null) {
 
 /**
  * Claim one reserved child and build its tab command. The claim (state starting, a fresh launch id, its private
- * result folder) is saved before anything can open a tab; a build that fails afterwards (provider gone, policy refused)
- * marks the attempt failed with its reason and frees the slot, since no tab was issued.
+ * result folder and, for Codex, its temporary folder) is saved before anything can open a tab; a build that fails
+ * afterwards (provider gone, policy refused) marks the attempt failed with its reason, removes the temporary folder and
+ * frees the slot, since no tab was issued.
  */
 export function claimChild({ main, note, child, env = process.env, ops = import.meta.dirname }) {
   const claim = locked(main, note, (ctx) => {
@@ -293,8 +294,10 @@ export function claimChild({ main, note, child, env = process.env, ops = import.
     mkdirSync(attemptsDir(ctx), { recursive: true, mode: 0o700 });
     row.state = 'starting';
     row.attempt = { launch: launchId, session: row.provider === 'claude' ? launchId : null, result, note: join(result, 'result.md'),
-      term: join(attemptsDir(ctx), `${launchId}.term`), tab: null, claimedAt: new Date().toISOString(), exit: null };
-    saveLaunch(ctx, ledger);
+      term: join(attemptsDir(ctx), `${launchId}.term`), tab: null, claimedAt: new Date().toISOString(), exit: null,
+      // Recorded, so that open-failed can remove it too (T-MXA6QETF1E7Z).
+      tmp: row.provider === 'codex' ? seedlingTmp() : null };
+    try { saveLaunch(ctx, ledger); } catch (e) { removeSeedlingTmp(row.attempt.tmp); throw e; }
     return { ctx, project, split, wave, row: structuredClone(row) };
   });
   const { ctx, project, split, wave, row } = claim;
@@ -303,6 +306,7 @@ export function claimChild({ main, note, child, env = process.env, ops = import.
     const built = childCommand({ ctx, project, split, wave, row, env, ops });
     return { provider: row.provider, dir: wave.snapshot, title: built.title, term: row.attempt.term, launch: row.attempt.launch, command: built.command };
   } catch (e) {
+    removeSeedlingTmp(row.attempt.tmp);   // no tab, no folder
     const reason = shown(e.message).slice(0, 400);
     locked(main, note, (ctx2) => {
       const ledger = readLaunch(ctx2);
@@ -325,7 +329,7 @@ function childCommand({ ctx, project, split, wave, row, env, ops }) {
   const serverList = row.provider === 'codex' ? codexEffectiveServers({
     config: codexArgs({ main: ctx.project, ideas: result, brief: '', servers, yolo, env }).slice(0, -1), dir: wave.snapshot, env,
   }) : null;
-  const tmp = row.provider === 'codex' ? seedlingTmp() : null;
+  const { tmp } = row.attempt;
   const brief = childBrief({ agent: row.provider, split, child: split.children.find((c) => c.id === row.id), note, dir: wave.snapshot });
   const built = launch({
     agent: row.provider, topic, dir: wave.snapshot, main: ctx.project, wt: project.worktrees, sha: wave.checkout, ideas: result, env,
@@ -335,15 +339,21 @@ function childCommand({ ctx, project, split, wave, row, env, ops }) {
   });
   if (built.config) checkCodexSeedling({ config: built.config, dir: wave.snapshot, main: ctx.project, servers, ui: built.ui, uiDesign: bs.uiDesign, env });
   const host = ['node', join(ops, 'seedling_split_launch.mjs'), 'exited', ctx.project, ctx.note, row.id, launchId];
-  let command = `${built.command}; _seedling_agent_status=$?; ${host.map(sq).join(' ')} "$_seedling_agent_status"`;
-  if (tmp) command += `; rm -rf -- ${sq(tmp)}`;
-  command += '; (exit "$_seedling_agent_status")';
+  // The temporary folder goes as soon as the agent exits, before the host step, so a Ctrl-C there cannot keep it;
+  // `command`, since the tab's shell is the operator's interactive zsh, where rm may be an alias or a function.
+  let command = `${built.command}; _seedling_agent_status=$?`;
+  if (tmp) command += `; command rm -rf -- ${sq(tmp)}`;
+  command += `; ${host.map(sq).join(' ')} "$_seedling_agent_status"; (exit "$_seedling_agent_status")`;
   return { title: built.title, command };
 }
 
 const readTerm = (file) => { for (const f of [file, `${file}.tmp`]) { try { const id = readFileSync(f, 'utf8').trim(); if (id) return id; } catch { /* none */ } } return null; };
 
-/** The tab opened: record its terminal id. The tab opener failed: the tab may exist, so the attempt is unknown. */
+/**
+ * The tab opened: record its terminal id. The tab opener failed: the tab may exist, so the attempt is unknown, and its
+ * temporary folder goes (a tab that did open only loses its scratch space). Only a private orbit-seedling-* folder of
+ * this user's is removed, whatever path the ledger names.
+ */
 export function recordOpen({ main, note, child, launch: launchId, ok }) {
   return locked(main, note, (ctx) => {
     const ledger = readLaunch(ctx);
@@ -351,7 +361,10 @@ export function recordOpen({ main, note, child, launch: launchId, ok }) {
     if (!row || !['starting', 'unknown'].includes(row.state)) return row?.state ?? 'unknown';
     row.attempt.tab = readTerm(row.attempt.term);
     if (ok) Object.assign(row, { state: 'opened', reason: null });
-    else Object.assign(row, { state: 'unknown', reason: 'the tab opener failed after the claim; a tab may exist' });
+    else {
+      Object.assign(row, { state: 'unknown', reason: 'the tab opener failed after the claim; a tab may exist' });
+      if (row.attempt.tmp) { try { removeSeedlingTmp(givenSeedlingTmp(row.attempt.tmp)); } catch { /* gone already, or not ours to remove */ } }
+    }
     saveLaunch(ctx, ledger);
     return row.state;
   });

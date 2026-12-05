@@ -59,11 +59,12 @@ case "$*" in
   *) exit 2 ;;
 esac\n`);
   // The Ghostty tab: records what it was asked to open and prints a terminal id. TAB_CRASH kills the host on either
-  // side of creating the tab, the write-ahead crash window.
+  // side of creating the tab, the write-ahead crash window; TAB_FAIL fails the opener (no terminal id).
   tool('osascript', `#!${process.execPath}
 const fs = require('fs');
 const [role, dir, title, cmd, term] = process.argv.slice(-5);
 if (process.env.TAB_CRASH === 'before') { process.kill(process.ppid, 'SIGKILL'); process.exit(1); }
+if (process.env.TAB_FAIL) process.exit(1);
 const n = fs.existsSync(process.env.TABS) ? fs.readFileSync(process.env.TABS, 'utf8').split('\\n').filter(Boolean).length : 0;
 fs.appendFileSync(process.env.TABS, JSON.stringify({ role, dir, title, cmd, term }) + '\\n');
 fs.writeSync(1, 'term-' + (n + 1) + '\\n');
@@ -80,7 +81,7 @@ if (process.env.CLAUDE_RESULT) fs.appendFileSync(settings.sandbox.filesystem.all
   tool('codex', `#!${process.execPath}
 const fs = require('fs');
 fs.appendFileSync(process.env.CALLS, JSON.stringify({ tool: 'codex', argv: process.argv.slice(2), cwd: process.cwd(), note: process.env.ORBIT_SEEDLING_NOTE || null }) + '\\n');
-if (process.argv.includes('mcp')) { process.stdout.write('[]'); process.exit(0); }
+if (process.argv.includes('mcp')) { process.stdout.write(process.env.MCP_LIST || '[]'); process.exit(0); }
 if (process.env.POLICY === 'bad' && process.argv.includes('prompt-input')) { process.stdout.write(${JSON.stringify(unsafe)}); process.exit(0); }
 ${POLICY_STUB}
 if (process.env.CODEX_RESULT) fs.appendFileSync(process.env.ORBIT_SEEDLING_NOTE, '\\n' + process.env.CODEX_RESULT + '\\n');
@@ -342,4 +343,48 @@ test('a crash on either side of the tab leaves an unknown attempt that is never 
   assert.equal(fx.tabs().length, 2);
   assert.match(r.stdout, /Child resume · Resume · codex · failed \(not opened: Codex would run this session under sandbox_mode danger-full-access/);
   assert.match(r.stdout, /Child picker · Picker · claude · opened · no live session seen · tab term-2/);
+});
+
+// T-MXA6QETF1E7Z: a Codex child's temporary folder (seedlingTmp, under the fixture's own TMPDIR) goes whatever happens
+// to its launch: refused before its tab, a tab opener that fails, or a tab whose agent exits.
+test('split child refused launch leaves no temporary folder', { skip: noZsh }, (t) => {
+  const fx = fixture(t, { cap: 8 });
+  const tmp = join(fx.base, 'tmp');
+  const leftovers = () => readdirSync(tmp).filter((n) => n.startsWith('orbit-seedling-'));
+  const unknownServer = JSON.stringify([{ name: 'notes', enabled: true, transport: { type: 'stdio', command: 'notes-mcp' } }]);
+  for (const [name, extra, refusal] of [
+    ['policy', { POLICY: 'bad' }, /Child resume · Resume · codex · failed \(not opened: Codex would run this session under sandbox_mode danger-full-access/],
+    ['servers', { MCP_LIST: unknownServer }, /Child resume · Resume · codex · failed \(not opened: Codex would start MCP servers this sandbox does not know \(notes\)/],
+  ]) {
+    const note = fx.parent(name);
+    fx.approve(note);
+    const r = fx.launch(note, extra);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, refusal);
+    assert.deepEqual(leftovers(), [], `a launch refused by ${name} leaves no temporary folder`);
+  }
+
+  // The tab opener fails: the attempt is unknown (a tab may exist), and its folder goes.
+  const unopened = fx.parent('unopened');
+  fx.approve(unopened);
+  const tabs = fx.tabs().length;
+  let r = fx.launch(unopened, { TAB_FAIL: '1' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fx.tabs().length, tabs);
+  assert.match(r.stdout, /Child resume · Resume · codex · unknown \(the tab opener failed after the claim; a tab may exist\)/);
+  assert.deepEqual(leftovers(), [], 'a tab that never opened leaves no temporary folder');
+
+  // A tab that opens removes its folder straight after the agent exits, before the exited host step, with `command rm`:
+  // an rm function in the operator's interactive zsh does not stand in.
+  const opened = fx.parent('opened');
+  fx.approve(opened);
+  r = fx.launch(opened);
+  assert.equal(r.status, 0, r.stderr);
+  const tab = fx.tabs().at(-1);
+  assert.equal(tab.role, 'codex');
+  assert.equal(leftovers().length, 1, 'the open tab keeps its folder while it runs');
+  assert.match(tab.cmd, /; _seedling_agent_status=\$\?; command rm -rf -- '?\/[^;']+\/orbit-seedling-[^;']+'?; '?node'? '?\/[^;']+seedling_split_launch\.mjs'? '?exited'? /);
+  assert.equal(fx.runTab({ ...tab, cmd: `rm() { :; }; ${tab.cmd}` }, { CODEX_RESULT: 'Status: complete' }).status, 0);
+  assert.deepEqual(leftovers(), [], 'the tab removed its folder when Codex exited');
+  assert.match(fx.status(opened), /Child resume · Resume · codex · returned/);
 });
