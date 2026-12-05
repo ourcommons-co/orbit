@@ -289,7 +289,7 @@ test('a first mismatch launches the continuation with the changed inputs named; 
   stale(p, 'a');
   p.put('release');
   const r = await loop.done;
-  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.status, 0, r.stderr + p.diagnostics());
   assert.equal(dispatches(p, 'a'), 2);
   const note = p.calls().at(-1).note;
   assert.match(note, /citing inputs that have changed: task_file_sha/);

@@ -19,7 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { gitRetry } from './git-retry.mjs';
 import { appendLaunch, launchRecord } from '../../../lib/router/launch-log.mjs';
 import { ensureTaskPlan } from '../../../lib/durable-plan-dispatch.mjs';
 import { spawnExited } from '../../helpers/child-status.mjs';
@@ -56,14 +56,7 @@ record({ cmd: 'dispatch', task, provider, ...(profile ? { profile } : {}), dispa
 if (step.refuse) { consumeStep(); for (const l of step.stderr ?? []) console.error(l); console.error(`${task} not dispatched: ${step.refuse}`); process.exit(1); }
 
 const git = async (...a) => {
-  let r;
-  // Initial fetches share origin/<base> with landing workers. Retry ref contention here, before a refusal can
-  // become reported()'s landing verdict; other errors still refuse immediately with their original stderr.
-  for (let i = 0; i < 20; i++) {
-    r = spawnExited('git', a, { encoding: 'utf8' });
-    if (r.status === 0 || a[2] !== 'fetch' || !r.stderr.includes('cannot lock ref') || i === 19) break;
-    await sleep(50);
-  }
+  const r = await gitRetry(a);
   if (r.status !== 0) { console.error(`orbit stub: git ${a.join(' ')}: ${r.stderr}`); process.exit(1); }
   return r.stdout.trim();
 };

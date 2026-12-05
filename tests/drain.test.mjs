@@ -15,6 +15,7 @@ import { POLICY_VERSION } from '../lib/router/profiles.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
 import { fixtureActivation } from './helpers/practical-router.mjs';
 import { drainProject, outcomes } from './helpers/drain-fixture.mjs';
+import { gitRetry } from './fixtures/drain/git-retry.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
@@ -244,7 +245,7 @@ test('an existing worktree: one the drain did not launch holds its task; the dra
   const r = await p.drain(['--json']);
   assert.equal(r.status, 1);
   const out = report(r);
-  assert.deepEqual(outcomes(p, out), { landed: ['own'], blocked: ['held'], failed: [], pending: [] });
+  assert.deepEqual(outcomes(p, out), { landed: ['own'], blocked: ['held'], failed: [], pending: [] }, p.diagnostics());
   assert.deepEqual(tasksOf(p), ['own', 'own'], 'the held task is never launched');
   assert.deepEqual(out.blocked[0].reasons.map((x) => x.code), ['held']);
   assert.ok(out.blocked[0].reasons[0].detail.includes(foreign), 'the reason names the worktree');
@@ -742,4 +743,40 @@ test('a drain starts the unattended clean-up at its start and end', async t => {
     }
     writeFileSync(release, 'release');
   });
+});
+
+test('BF-MX9SL90HRYQ0: continuation retries worker index/ref locks through landing', async t => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.plan({ a: [{ land: false, reportHold: 'release' }] });
+  const loop = p.start(['--json']);
+  await p.until(() => p.attempts().some(a => a.run_dir && existsSync(join(a.run_dir, 'awaiting-report'))), 'first worker committed');
+  p.failWorkerGit({
+    add: "fatal: Unable to create 'index.lock': File exists",
+    commit: "fatal: cannot lock ref 'HEAD': File exists",
+    fetch: "error: cannot lock ref 'refs/remotes/origin/staging': File exists",
+    rebase: "fatal: Unable to create 'index.lock': File exists",
+    push: 'remote: error: cannot lock ref refs/heads/staging: File exists',
+  });
+  p.put('release');
+  const r = await loop.done;
+  assert.equal(r.status, 0, r.stderr + p.diagnostics());
+  assert.deepEqual(p.attempts().map(a => a.outcome), ['ended', 'landed']);
+  for (const op of ['add', 'commit', 'fetch', 'rebase', 'push']) assert.ok(existsSync(join(p.base, `failed-${op}`)), op);
+});
+
+test('BF-MX9SL90HRYQ0: fixture launch retries a worktree ref lock', async t => {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  p.failWorkerGit({ worktree: "fatal: cannot lock ref 'refs/heads/feat-task': File exists" });
+  const r = await p.drain(['--json']);
+  assert.equal(r.status, 0, r.stderr + p.diagnostics());
+  assert.equal(p.calls().length, 1, 'the launch retries before refusing or consuming a step');
+  assert.ok(existsSync(join(p.base, 'failed-worktree')));
+});
+
+test('BF-MX9SL90HRYQ0: fixture Git reports permanent errors without retrying', async t => {
+  const p = drainProject(t);
+  p.failWorkerGit({ add: 'fatal: Permission denied' });
+  const r = await gitRetry(['add', '-A'], { cwd: p.main, env: p.env });
+  assert.equal(r.status, 1, 'retrying would execute real git add and incorrectly succeed');
+  assert.match(r.stderr, /Permission denied/);
 });

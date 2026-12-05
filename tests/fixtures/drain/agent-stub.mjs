@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { spawnExited } from '../../helpers/child-status.mjs';
 import { exitWithTestOwner } from '../../helpers/test-owner.mjs';
+import { gitRetry } from './git-retry.mjs';
 import { makeReady } from './ready-task.mjs';
 
 exitWithTestOwner(JSON.parse(process.env.DRAIN_TEST_OWNER));
@@ -28,13 +29,13 @@ const [runDir, stepText] = process.argv.slice(2);
 const step = JSON.parse(stepText), run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'));
 const base = process.env.DRAIN_STUB, main = join(base, 'main'), dir = run.worktree;
 const trunk = JSON.parse(readFileSync(join(main, '.orbit', 'config.json'), 'utf8')).branches.base;
-const sh = (cmd, ...a) => spawnExited(cmd, a, { cwd: dir, encoding: 'utf8' });
-const must = (cmd, ...a) => { const r = sh(cmd, ...a); if (r.status !== 0) throw new Error(`${cmd} ${a.join(' ')}: ${r.stderr || r.stdout}`); return r.stdout.trim(); };
+const sh = (cmd, ...a) => cmd === 'git' ? gitRetry(a, { cwd: dir }) : spawnExited(cmd, a, { cwd: dir, encoding: 'utf8' });
+const must = async (cmd, ...a) => { const r = await sh(cmd, ...a); if (r.status !== 0) throw new Error(`${cmd} ${a.join(' ')}: ${r.stderr || r.stdout}`); return r.stdout.trim(); };
 const number = [...run.task].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9000, 7) + 1000;
-const pr = (state, labels = []) => {
+const pr = async (state, labels = []) => {
   mkdirSync(join(base, 'prs'), { recursive: true });
   writeFileSync(join(base, 'prs', `${number}.json`), JSON.stringify({ number, url: `https://example.invalid/pr/${number}`, headRefName: run.branch, state,
-    headRefOid: must('git', 'rev-parse', 'HEAD'), labels: labels.map((name) => ({ name })), mergedAt: state === 'MERGED' ? new Date().toISOString() : null, body: step.body ?? '' }));
+    headRefOid: await must('git', 'rev-parse', 'HEAD'), labels: labels.map((name) => ({ name })), mergedAt: state === 'MERGED' ? new Date().toISOString() : null, body: step.body ?? '' }));
 };
 
 let code = step.exit ?? 0, final = step.final ?? `finished ${run.task}`;
@@ -42,28 +43,30 @@ try {
   // A folder that is gone means the test ended: stop waiting, write nothing.
   while (step.hold && !existsSync(join(base, step.hold))) { if (!existsSync(base)) process.exit(0); await sleep(40); }
   for (const title of [].concat(step.mint ?? [])) {
-    const minted = JSON.parse(must(join(dir, 'bin', 'backlog'), 'new', title, '--json'));
+    const minted = JSON.parse(await must(join(dir, 'bin', 'backlog'), 'new', title, '--json'));
     makeReady(join(dir, (minted.data ?? minted).file));
-    must('git', 'add', '-A'); must('git', 'commit', '-q', '-m', `mint: ${title}`);
+    await must('git', 'add', '-A'); await must('git', 'commit', '-q', '-m', `mint: ${title}`);
   }
   writeFileSync(join(dir, `work-${run.task.toLowerCase()}.txt`), `${run.id}\n`, { flag: 'a' });
-  must('git', 'add', '-A'); must('git', 'commit', '-q', '-m', `work on ${run.task}`);
-  if (step.pr === 'open') pr('OPEN');
-  if (step.pr === 'pinned') pr('OPEN', ['ready-to-land']);
+  await must('git', 'add', '-A'); await must('git', 'commit', '-q', '-m', `work on ${run.task}`);
+  if (step.pr === 'open') await pr('OPEN');
+  if (step.pr === 'pinned') await pr('OPEN', ['ready-to-land']);
   if (step.land !== false) {
-    must(join(dir, 'bin', 'backlog'), 'done', run.task);
-    must('git', 'add', '-A'); must('git', 'commit', '-q', '-m', `close ${run.task}`);
+    await must(join(dir, 'bin', 'backlog'), 'done', run.task);
+    await must('git', 'add', '-A'); await must('git', 'commit', '-q', '-m', `close ${run.task}`);
     // Two agents land at once: the second rebases onto the first, as a merge of the base would. Every worktree shares
     // the main checkout's origin/<base> ref, so a fetch that finds it locked by another fetch is tried again too.
-    let pushed = false;
+    let pushed = false, lastPush;
     for (let i = 0; i < 20 && !pushed; i++) {
-      if (sh('git', 'fetch', '-q', 'origin', trunk).status !== 0) { await sleep(50); continue; }
-      must('git', 'rebase', '-q', `origin/${trunk}`);
-      pushed = sh('git', 'push', '-q', 'origin', `HEAD:${trunk}`).status === 0;
+      await must('git', 'fetch', '-q', 'origin', trunk);
+      await must('git', 'rebase', '-q', `origin/${trunk}`);
+      lastPush = await sh('git', 'push', '-q', 'origin', `HEAD:${trunk}`);
+      pushed = lastPush.status === 0;
+      if (!pushed && !/non-fast-forward|fetch first|cannot lock ref/i.test(lastPush.stderr)) throw new Error(`git push: ${lastPush.stderr}`);
       if (!pushed) await sleep(50);
     }
-    if (!pushed) throw new Error('could not land');
-    pr('MERGED');
+    if (!pushed) throw new Error(`could not land: ${lastPush?.stderr}`);
+    await pr('MERGED');
   }
 } catch (e) { code = 1; final = `agent stub failed: ${e.message}`; }
 if (step.reportHold) {
