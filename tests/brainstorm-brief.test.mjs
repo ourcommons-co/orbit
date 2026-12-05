@@ -147,7 +147,9 @@ test('the CLI renders the brief from the project\'s own config', (t) => {
 test('sandbox rules: read everything, write only the idea note, never cross-session memory', () => {
   const b = brief('claude');
   for (const s of ['this repo', 'the backlog', 'cross-session memory', 'the read-only MCP servers (law-index, supabase)', 'context7 (library docs)']) assert.ok(b.includes(s), `it may read ${s}`);
-  assert.ok(b.includes('No code edits, commits, branches, backlog changes, memory writes, database writes or dispatching other agents, and no file that is not a .md file.'));
+  assert.ok(b.includes('No code edits, commits, branches, backlog changes, memory writes, database writes or dispatching other agents, and no file that is not a .md file outside the temporary folder.'));
+  assert.ok(b.includes("- Scratch files of any kind go in the sandbox's own temporary folder ($TMPDIR), the one place a file need not be Markdown. Nothing there is kept."), 'Claude: its sandbox\'s temporary folder');
+  assert.ok(brief('codex').includes("- Scratch files of any kind (a here-document, a script's output) go in this session's own temporary folder, $TMPDIR, the one place a file need not be Markdown. It is removed when the session ends: keep nothing there."), 'Codex: a folder of its own');
   assert.ok(b.includes('The sandbox refuses them, not just this brief'));
   assert.ok(b.includes(`Write Markdown files only, and only the idea note: ${NOTE}.`), 'Markdown only, and the one file');
   assert.ok(b.includes('Credential files (Claude\'s and Codex\'s own config, ssh and cloud keys, every .env file) are unreadable here'));

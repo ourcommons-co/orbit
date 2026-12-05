@@ -27,6 +27,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC3
+    done: true
     covers: regression-test
     text: "The Codex brief, the SEEDLING pane, the Codex preview and docs/OPS-MENU.md no longer say non-.md files are refused everywhere or that the ideas folder is the one write path: they name the temporary folder. docs/PROVIDERS.md's shell wrapper row lists a named profile (`default_permissions`) as suppressing yolo. The test 'seedling descriptions name the temporary folder' in tests/operator-docs.test.mjs pins the four descriptions."
     check:
@@ -105,3 +106,41 @@ later merges `origin/main` first. Files this task creates: changelog.d/bf-mw3dji
 Tests: tests/ops-brainstorm.test.mjs and tests/einstein.test.mjs. Remove the fixtures' `TMPDIR: base` where it hides a leak, so the folder's removal is asserted.
 
 Operator decision (2026-12-05): stage branch closure (ops/backlog_cli.mjs done BF-MW3DJISP8OAW) on the pull request branch before routing (ops/backlog_cli.mjs route BF-MW3DJISP8OAW ops --detail "...") and do not queue gh pr merge --auto; the interactive PM session audits the green pull request diff personally and merges under pm.allowMerge so the merge lands status: DONE cleanly.
+
+## Cause (2026-12-05, checked at 9db2657)
+
+Hypothesis, stated before the fix: each leak is a resource made before a step that can still refuse, with a refusal
+path that only returns. Confirmed by tests written first and run against 9db2657, each failing there:
+
+- `node --test --test-name-pattern='refused launch leaves no|as soon as the agent exits' tests/ops-brainstorm.test.mjs`
+  failed three ways: `an unknown MCP server: its temporary folder is gone too` (actual `[ 'orbit-seedling-rLx22Y' ]`):
+  `seedlingTmp()` ran at ops/brainstorm.mjs:839, before `checkCodexSeedling` at :842, and the catch at :869 only
+  exited. `the first step after the agent, before any host step` (the tail began `; node …/seedling_land.mjs`): the
+  `rm -rf` was appended at :866, after both host steps. `the refused launch took its worktree, branch and temporary
+  folder with it` (actual: the locked `chore-mint-brainstorm-levy-reminders` worktree, its branch and a folder):
+  `_wt_brainstorm` (ops/agents.zsh:901-906) cut and locked the worktree, then `|| return 1`.
+- `zsh Qualify whose tab does not open removes the backlog worktree it cut` (tests/ops-einstein.test.mjs) failed on
+  ops/einstein.zsh at 9db2657: `_agent_tab … || return 1`.
+- `einstein codex run has a temporary folder and a policy check` (tests/einstein.test.mjs) failed with a TypeError:
+  the exec argv had no `shell_environment_policy.set.TMPDIR` word (`einsteinLaunch` called `codexArgs` with no `tmp`),
+  and no `debug prompt-input` ran before the exec.
+- `seedling descriptions name the temporary folder` (tests/operator-docs.test.mjs) failed on the four descriptions.
+
+The fix: the launch removes its folder on every refusal (`removeSeedlingTmp` in the catch); the tab removes it first
+after the agent, with `command rm`; Ops makes the folder itself (`_bs_tmp`, passed as `command --tmp`, accepted only
+as a private `orbit-seedling-*` folder of the user's), so `_bs_discard` can remove it and the backlog worktree that
+launch cut (unlocked, then `_task_uncut`, which keeps one with work) when the launch is refused or the tab never
+opens; Einstein's Codex run makes a folder (`seedlingTmp`), removes it in `finally`, and passes `codexPreflight`,
+the seedling's check generalised by profile name and allowed servers, which `checkCodexSeedling` now calls too.
+
+Findings checked: every finding held. One part was not reproduced: that Einstein's shell met the same here-document
+refusal is inferred from the seedling's recorded probe (BF-MW2WV7DAYZPC), since no real Codex runs in the tests.
+Sibling found: the seedling split child launch (ops/seedling_split_launch.mjs `childCommand`) has the same three
+defects; minted as T-MXA6QETF1E7Z.
+
+## Agent decisions
+
+- Agent decision (2026-12-05, yolo): Ops makes a Codex seedling's temporary folder itself (`_bs_tmp`) and passes it as `brainstorm.mjs command --tmp`, accepted only as a private `orbit-seedling-*` folder of the user's, so the launcher can remove it when the tab never opens. Why: the launcher is the only party that sees the tab fail, and it needs the path without a new output contract. Alternatives: print the folder as an extra output line (rejected: changes the three-line contract agents.zsh, einstein.zsh, pm.mjs and many tests read); parse it out of the tab command (rejected: fragile, the operator-influenced brief precedes it).
+- Agent decision (2026-12-05, yolo): Einstein's second, async inventory check is replaced by the shared synchronous `codexPreflight` (policy, sub-agent tools, then the inventory), after the async discovery. Why: one preflight for both, as AC2 and BF-MW3FI0Z4GTSO want. Alternatives: an async policy probe of Einstein's own (rejected: a second preflight, which the decision recorded with #1138 rejects); the preflight beside the old second inventory (rejected: a duplicate `codex mcp list` per run).
+- Agent decision (2026-12-05, yolo): `orbit einstein run --dry-run` makes no temporary folder, so its argv names none. Why: a dry-run writes nothing. Alternatives: make one on dry-run (rejected: a write, and a leak if the argv is never run); a placeholder path (rejected: names a folder that does not exist).
+- Agent decision (2026-12-05, yolo): a tab that never opens removes the folder even outside Ghostty, where `_agent_tab` prints the command to run by hand. Why: AC1 asks it, and nothing else would remove the folder. Alternatives: keep it for a manual run (rejected: leaks one folder per attempt, the bug itself); stop printing the command (rejected: `_agent_tab` is shared by every Ops launch).

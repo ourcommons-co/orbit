@@ -238,3 +238,32 @@ test('PM issue visibility and the four-layer intake lesson are documented', () =
   const playbook = readFileSync(join(ROOT, 'docs/research/pm-session-playbook.md'), 'utf8');
   assert.match(playbook, /Watch GitHub issues alongside the backlog \| 1, 2, 3, 4/);
 });
+
+// BF-MW3DJISP8OAW: a Codex seedling writes any file in its own temporary folder, so the descriptions an operator
+// audits the walls by no longer call the ideas folder the one write path or say every non-.md file is refused.
+test('seedling descriptions name the temporary folder', async () => {
+  const { renderBrief } = await import('../ops/brainstorm_brief.mjs');
+  const read = (file) => readFileSync(join(ROOT, file), 'utf8');
+  const one = (s) => s.replace(/\s+/g, ' ');
+  // the Codex brief: Markdown is what it keeps, its temporary folder takes any file, and the refusal says so
+  const codex = renderBrief({ agent: 'codex', topic: 'x', sha: 'abc1234', note: '/ideas/x.md', ops: join(ROOT, 'ops'), main: '/main' });
+  assert.match(codex, /this session's own temporary folder, \$TMPDIR, the one place a file need not be Markdown/);
+  assert.match(codex, /no file that is not a \.md file outside the temporary folder\./);
+  assert.doesNotMatch(codex, /no file that is not a \.md file\./, 'the stale refusal is gone');
+  // the SEEDLING pane (ops/ops_menu.zsh) and the Codex preview (_bs_engine_preview, ops/agents.zsh)
+  const pane = one(read('ops/ops_menu.zsh').match(/^ {4}__brainstorm__\)\n[\s\S]*?;;$/m)[0].replace(/"\n\s*print "/g, ' '));
+  assert.match(pane, /keeps only Markdown: its idea note goes in .*scratch files of any kind in a temporary folder \(Codex: one of its own, removed when it exits\)/);
+  assert.doesNotMatch(pane, /writes only Markdown/);
+  const preview = read('ops/agents.zsh').match(/^_bs_engine_preview\(\) \{\n[\s\S]*?^\}$/m)[0];
+  assert.match(preview, /codex\) print "Its shell writes scratch files of any kind in a temporary folder of its own \(TMPDIR\),/);
+  // docs/OPS-MENU.md, SEEDLING: the sandbox paragraph and the Codex shell row
+  const menu = one(read('docs/OPS-MENU.md'));
+  assert.doesNotMatch(menu, /writes Markdown files in one place, the ideas folder/);
+  assert.doesNotMatch(menu, /the ideas folder as the one `write` path/);
+  assert.match(menu, /Its shell also writes scratch files of any kind in a temporary folder: Codex's own, made for the session and removed when Codex exits/);
+  assert.match(menu, /the session's temporary folder, any file type/);
+  // docs/PROVIDERS.md: a named Codex permission profile suppresses yolo in the shell wrapper, as _yolo_own_flag reads it
+  const wrapper = read('docs/PROVIDERS.md').split('\n').find((l) => l.includes('The `claude`, `codex` and `agy` shell wrappers'));
+  assert.match(wrapper, /`-c default_permissions=…` \(a named profile/);
+  assert.match(read('ops/agents.zsh'), /\[\[ \$word =~ '\^\[\[:space:\]\]\*default_permissions\[\[:space:\]\]\*=' \]\] && return 0/);
+});

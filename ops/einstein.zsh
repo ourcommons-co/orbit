@@ -26,8 +26,8 @@ _ops_einstein_stop() {
 }
 
 _ops_einstein_qualify() {
-  local run=$1 note="$ORBIT_IDEAS/einstein/$1/PROPOSALS.md" topic="Einstein $1" saved bwt agent dir sha out title cmd
-  local -a backlog_wt
+  local run=$1 note="$ORBIT_IDEAS/einstein/$1/PROPOSALS.md" topic="Einstein $1" saved bwt agent dir sha out title cmd made='' tmp=''
+  local -a backlog_wt tmp_arg
   saved=$(node "$OPS_DIR/brainstorm.mjs" note --note "$note" --main "$ORBIT_MAIN" --ideas "$ORBIT_IDEAS") || return 1
   [[ $saved == *$'\n'* ]] && bwt=${saved#*$'\n'}
   agent=$(printf '%s\t%s\n' claude "Claude ($(_bs_model))" codex 'Codex (high reasoning)' |
@@ -38,13 +38,20 @@ _ops_einstein_qualify() {
   sha=$(git -C "$dir" rev-parse --short HEAD) || return 1
   if [[ -z $bwt ]]; then
     bwt=$(node "$OPS_DIR/brainstorm.mjs" backlog-wt --main "$ORBIT_MAIN" --root "$ORBIT_WT" --topic "$topic") || return 1
+    [[ -n $bwt ]] && made=new$'\t'$(git -C "$bwt" rev-parse HEAD)   # this launch's cut: a refusal removes it
   fi
   [[ -n $bwt ]] || { print -u2 'Einstein qualification requires the built-in backlog.'; return 1; }
   backlog_wt=(--backlog-wt "$bwt")
+  # A refused launch, or a tab that never opens, leaves no temporary folder or newly cut worktree (_bs_discard).
+  if [[ $agent == codex ]]; then
+    tmp=$(_bs_tmp) || { _bs_discard '' "$bwt" "$made"; return 1; }
+    tmp_arg=(--tmp "$tmp")
+  fi
   out=$(node "$OPS_DIR/brainstorm.mjs" command "$agent" --topic "$topic" --dir "$dir" --main "$ORBIT_MAIN" \
-    --wt "$ORBIT_WT" --sha "$sha" --ideas "$ORBIT_IDEAS" "${backlog_wt[@]}" --note "$note" --einstein-run "$run") || return 1
+    --wt "$ORBIT_WT" --sha "$sha" "${tmp_arg[@]}" --ideas "$ORBIT_IDEAS" "${backlog_wt[@]}" --note "$note" --einstein-run "$run") ||
+    { _bs_discard "$tmp" "$bwt" "$made"; return 1; }
   out=${out#*$'\n'}; title=${out%%$'\n'*}; cmd=${out#*$'\n'}
-  _agent_tab "$agent" "$dir" "$title" "$cmd" || return 1
+  _agent_tab "$agent" "$dir" "$title" "$cmd" || { _bs_discard "$tmp" "$bwt" "$made"; return 1; }
   print -r -- "Einstein qualification opened on $note; backlog tasks go to $bwt. Land that branch by hand."
   ops_result "qualification opened with $agent"
 }

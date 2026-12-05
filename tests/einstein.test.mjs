@@ -15,6 +15,7 @@ import { fixtureActivation } from './helpers/practical-router.mjs';
 import { POLICY_VERSION } from '../lib/router/profiles.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { brainstormServers, unexpectedServers } from '../ops/brainstorm.mjs';
+import { POLICY_STUB, permissionsBlock, promptInput } from './helpers/codex-policy-stub.mjs';
 import { createHandler, serverOptions, turnArgs } from '../ops/socrates_mcp.mjs';
 
 const orbit = resolve('bin/orbit');
@@ -32,7 +33,11 @@ function fixture(t, { provider = 'claude', yolo = false, mode = 'none', agentMin
   // A stub that stays up publishes its pid by rename, so the test's teardown never reads a prefix of it as a pid.
   const announce = suffix => `fs.writeFileSync(process.env.CALLS+'${suffix}.next', String(process.pid)); fs.renameSync(process.env.CALLS+'${suffix}.next', process.env.CALLS+'${suffix}');`;
   script('orbit', `const fs=require('fs'); if(process.env.PREFLIGHT==='headroom') { ${announce('.preflight-pid')} process.on('SIGTERM',()=>{}); setInterval(()=>{},1000); } else { require('fs').appendFileSync(process.env.CALLS, JSON.stringify({ tool: 'headroom', argv: process.argv.slice(2) })+'\\n'); console.log(JSON.stringify({block: process.env.BLOCK ? [{detail:'quota exhausted'}] : [],warn:[]})); process.exit(process.env.BLOCK ? 1 : 0); }`);
+  // codex debug prompt-input: the profile its own words name, as the real CLI reports when nothing replaces it
+  // POLICY_REPLACED: Codex reports a read-only sandbox instead (a user config, or a release that changes precedence).
   const agent = `const fs=require('fs'), args=process.argv.slice(2);
+if(args.includes('prompt-input') && process.env.POLICY_REPLACED) { process.stdout.write(${JSON.stringify(promptInput(permissionsBlock({ sandbox: 'read-only' })))}); process.exit(0); }
+${POLICY_STUB}
 if(args.includes('mcp') && process.env.PREFLIGHT==='inventory') { ${announce('.preflight-pid')} process.on('SIGTERM',()=>{}); setInterval(()=>{},1000); }
 else if(args.includes('mcp')) { console.log(JSON.stringify(process.env.BAD_MCP ? [{name:'rogue',enabled:true,transport:{command:'rogue'}}] : [])); process.exit(0); }
 if(!args.includes('mcp')) fs.appendFileSync(process.env.CALLS, JSON.stringify({tool:require('path').basename(process.argv[1]),argv:args})+'\\n');
@@ -207,6 +212,33 @@ test('blocked headroom and another live run are skipped without launching', t =>
   assert.deepEqual(f.rows().map(r => r.outcome), ['skipped', 'skipped']);
 });
 
+// BF-MW3DJISP8OAW: the run passed no temporary folder (so a here-document in its shell was refused, as a seedling's
+// was), and its unattended codex exec had no policy check. It now passes the seedling's shared preflight.
+test('einstein codex run has a temporary folder and a policy check', t => {
+  const f = fixture(t, { provider: 'codex', mode: 'proposals' }), temp = join(f.root, 'temp'); mkdirSync(temp);
+  let r = f.run([], { TMPDIR: temp });
+  assert.equal(r.status, 0, r.stderr);
+  const [exec] = f.calls().filter(c => c.tool === 'codex'), args = exec.argv;
+  const tmp = args.find(a => a.startsWith('shell_environment_policy.set.TMPDIR=')).match(/="(.*)"$/)[1];
+  assert.equal(dirname(tmp), temp, 'a folder of its own under the temporary root the run inherited');
+  assert.match(tmp, /\/orbit-seedling-[^/]+$/);
+  assert.ok(args.includes(`shell_environment_policy.set.TMPPREFIX="${tmp}/zsh"`), 'zsh makes its here-documents there');
+  assert.ok(args.some(a => a.startsWith('permissions.brainstorm.filesystem=') && a.includes(`${JSON.stringify(tmp)}="write"`)), 'the profile writes it');
+  assert.deepEqual(readdirSync(temp), [], 'and the run removes it when it ends');
+  assert.match(r.stdout + r.stderr, /checking the Codex policy/);
+  // The policy Codex reports is not the profile: refused before the run, and the folder still goes.
+  r = f.run([], { TMPDIR: temp, POLICY_REPLACED: '1' });
+  assert.equal(r.status, 1);
+  assert.equal(f.rows()[1].outcome, 'failed');
+  assert.match(f.rows()[1].reason, /Codex would run this session under sandbox_mode read-only, not the brainstorm permission profile/);
+  assert.equal(f.calls().filter(c => c.tool === 'codex').length, 1, 'no second run started');
+  assert.deepEqual(readdirSync(temp), [], 'a refused run leaves no folder either');
+  // One preflight: the seedling's check is the same function Einstein calls.
+  const source = file => readFileSync(resolve(file), 'utf8');
+  assert.match(source('ops/einstein.mjs'), /codexPreflight\(\{ config: checked\.inventory, dir: main, env: routed\.env, allowed: brainstormServers\(/);
+  assert.match(source('ops/brainstorm.mjs'), /export function checkCodexSeedling\([^)]*\) \{\n  codexPreflight\(/);
+});
+
 test('Claude budget exhaustion and an unsafe Codex inventory are recorded', t => {
   const f = fixture(t, { mode: 'budget' }); assert.equal(f.run().status, 1); assert.equal(f.rows()[0].outcome, 'capped');
   const r = f.run(['--provider', 'codex'], { BAD_MCP: '1' }); assert.equal(r.status, 1);
@@ -238,7 +270,7 @@ if (process.argv.includes('--version')) { console.log('fixture'); process.exit(0
     if (v && typeof v === 'object' && !Array.isArray(v)) merge(a[k] ??= {}, v); else a[k] = v;
   } };
   for (let i = 0; i < args.length; i++) if (args[i] === '-c') merge(config, toml.parse(args[++i]));
-  fs.appendFileSync(process.env.CALLS, JSON.stringify({tool: args.includes('mcp') ? 'inventory' : 'exec-config', home, config, argv: args})+'\\n');
+  fs.appendFileSync(process.env.CALLS, JSON.stringify({tool: args.includes('mcp') ? 'inventory' : args.includes('prompt-input') ? 'policy' : 'exec-config', home, config, argv: args})+'\\n');
   for (const server of Object.values(config.mcp_servers ?? {})) {
     if (!!server.command === !!server.url) { console.error('invalid transport'); process.exit(2); }
   }
@@ -256,8 +288,9 @@ for (const config of ['', '[mcp_servers.worker_only]\nurl="https://worker.invali
   test(`routed Einstein inventories the worker home (${config ? 'URL server' : 'empty config'})`, t => {
     const f = routedEinstein(t, config), r = f.run(['--scheduled']);
     assert.equal(r.status, 0, r.stderr);
-    const calls = f.calls().filter(c => ['inventory', 'exec-config'].includes(c.tool));
-    assert.deepEqual(calls.map(c => c.home), [f.worker, f.worker, f.worker]);
+    const calls = f.calls().filter(c => ['inventory', 'policy', 'exec-config'].includes(c.tool));
+    assert.deepEqual(calls.map(c => c.tool), ['inventory', 'policy', 'inventory', 'exec-config'], 'discover, then the shared preflight, then the run');
+    assert.deepEqual(calls.map(c => c.home), [f.worker, f.worker, f.worker, f.worker]);
     const effective = calls.at(-1).config.mcp_servers;
     assert.equal(effective.operator_only, undefined, 'operator config never becomes a worker override');
     if (config) {
