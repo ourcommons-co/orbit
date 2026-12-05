@@ -10,6 +10,7 @@ depends_on:
   - EN-MXAA9Z5OQAJ3
   - EN-MXAA9ZJ5MLGW
   - T-MW3FIT16GT1W
+  - T-MXABC63MR9DY
 blocked_reason: null
 created: 2026-12-05
 origin:
@@ -113,3 +114,5 @@ spec:
 ---
 
 Source spec: ~/orbit-dev-ideas/2026-12-05-socrates-panel-and-skills.md (Task 4). Operator decision (2026-12-05): require frontier Socrates panel synthesis + V2 rewrite whenever drafting specs or plans across RS, AR, NF, EN, multi-task wave plans, and high-consequence tasks, backed by a portable socrates-panel skill across Claude, Codex, and Antigravity.
+
+Sequencing note (2026-12-05, seedling ~/orbit-dev-ideas/2026-12-05-co-operative-swarms-vs-adversarial-swarms.md): now depends on T-MXABC63MR9DY, which also writes ops/socrates_mcp.mjs and ops/pm.mjs and which the operator asked for asap. Keep its `--reviewer antigravity` and Carbon-first fallback working when adding `--panel` and the panel default for `orbit pm critique`.
