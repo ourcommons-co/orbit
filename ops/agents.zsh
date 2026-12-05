@@ -1176,11 +1176,17 @@ _wt_times() {
 }
 
 # _wt_tasks <path> <branch> [jobs]: the backlog task ids worked on in a worktree, space separated:
-# the id in the branch or folder name, ids named by its unmerged commits, and the ids of any live
-# Agent View job whose session folder is this worktree (jobs = _agent_jobs output).
+# the id in the branch or folder name, ids its unmerged commits claim, and the ids of any live
+# Agent View job whose session folder is this worktree (jobs = _agent_jobs output). A commit that changes
+# at least one file, and only task files ($ORBIT_BACKLOG_DIR/<type>-<id>.md, archive included), claims the
+# ids its message names whose files it changes: a commit that only mentions a task gives no hold on it.
+# Every other commit (any other file changed, an empty or a merge commit) claims every id its message
+# names. The same rule as commitClaims in lib/backlog-index.mjs (BF-MWYBSBJVBYLC).
 _wt_tasks() {
   local w=$1 b=$2 jobs=$3 enc=${1//[^A-Za-z0-9]/-} proj jids line commits gitdir backend rebased original tip
-  local -a ids f tips=(HEAD)
+  local claimed msg file dir=${ORBIT_BACKLOG_DIR:-} id
+  local -a ids f tips=(HEAD) toks files
+  integer i
   [[ $b =~ "(^|/)(${(L)_task_codes})-([0-9a-z]{12})(-|$)" ]] && ids+=("${(U)match[2]}-${(U)match[3]}")
   [[ ${w:t} =~ "^(${(L)_task_codes})-([0-9a-z]{12})(-|$)" ]] && ids+=("${(U)match[1]}-${(U)match[2]}")
   gitdir=$(_wt_read_git "$w" rev-parse --absolute-git-dir) || return $?
@@ -1200,7 +1206,7 @@ _wt_tasks() {
   commits=$(
     local err rc
     for tip in "${tips[@]}"; do
-      { err=$(_wt_read_git "$w" log --format='%s%n%b' "origin/$ORBIT_BASE..$tip" 2>&1 >&3) } 3>&1
+      { err=$(_wt_read_git "$w" log -z --no-renames --name-only --format='%x00%s%n%b' "origin/$ORBIT_BASE..$tip" 2>&1 >&3) } 3>&1
       rc=$?
       if (( rc != 0 )); then
         [[ -d $w ]] && print -u2 -r -- "cannot read commits in $w: ${err:-git exited $rc without a reason}"
@@ -1209,7 +1215,25 @@ _wt_tasks() {
     done
     return 0
   ) || return $?
-  ids+=(${(f)"$(print -r -- "$commits" | grep -oE "\b(${_task_codes})-[0-9A-Z]{12}\b")"})
+  # Per commit: an empty token (the format's leading NUL), the message, then each changed file. What each commit
+  # claims goes to one grep, in log order: its whole message, or only the ids of the task files it changes that
+  # its message names.
+  toks=("${(@ps:\0:)commits}")
+  for (( i = 1; i < $#toks; )); do
+    [[ -z ${toks[i]} ]] || { (( i++ )); continue; }
+    msg=${toks[i+1]} files=() file=x
+    for (( i += 2; i <= $#toks && ${#toks[i]}; i++ )); do files+=("${toks[i]#$'\n'}"); done
+    for file in "${files[@]}"; do
+      [[ -n $dir && ${file:t} =~ '^[a-z]{1,3}-[0-9a-z]{12}\.md$' && ( ${file:h} == "$dir" || ${file:h} == "$dir/archive" ) ]] || { file=; break; }
+    done
+    if (( $#files )) && [[ -n $file ]]; then
+      for file in "${files[@]}"; do
+        id=${(U)${file:t}%.md}
+        [[ $msg =~ "(^|[^A-Za-z0-9_])$id([^A-Za-z0-9_]|\$)" ]] && claimed+="$id"$'\n'
+      done
+    else claimed+="$msg"$'\n'; fi
+  done
+  ids+=(${(f)"$(print -r -- "$claimed" | grep -oE "\b(${_task_codes})-[0-9A-Z]{12}\b")"})
   while IFS= read -r line; do
     f=("${(@ps:\t:)line}"); proj=$f[1] jids=$f[2]
     [[ -n $proj && $proj == "$enc" ]] && ids+=(${=jids})

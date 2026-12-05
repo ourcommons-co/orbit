@@ -348,7 +348,9 @@ const STATE_RANK = ['waiting', 'working', 'live', 'done'];   // the agent a tag 
 /**
  * The one tag of an in-flight row: {kind: 'agent', state, agent, worktree} | {kind: 'worktree', worktree} |
  * {kind: 'batch', batch, run, unit} | {kind: 'branch', branch} | {kind: 'none'}. A worktree carries the task when
- * _wt_tasks names it there or its branch carries the task's token; a live agent holding such a worktree
+ * its task ids name it (_wt_tasks, or BacklogIndex.associate on the built-in backlog: its branch and folder names
+ * and the ids its unmerged commits claim, which leave out a task a backlog-only commit merely mentions) or its
+ * branch carries the task's token; a live agent holding such a worktree
  * (agent_holds.mjs) makes it 'agent'. A task a live batch run will take (live.batch, batch_claims.mjs) is 'batch'
  * unless an agent or worktree already has it (the run's unit agent at work); that tag then names the run's claim
  * in its batch field, so every task a run holds still reads 🧩.

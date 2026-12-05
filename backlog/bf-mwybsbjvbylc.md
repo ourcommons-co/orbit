@@ -13,6 +13,7 @@ created: 2026-11-27
 origin: { by: operator }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: regression-test
     text: "A worktree on branch `feat/t-holdera00001-work` with one unmerged commit that changes only that task's file (`<backlog.dir>/t-holdera00001.md`) under the subject `backlog: T-HOLDERA00001 waits on RS-MENTIONED001's decision` holds T-HOLDERA00001 and not RS-MENTIONED001. The named case `a commit that only mentions a task does not hold it` in tests/backlog-detached-holds.test.mjs asserts it on both readers (the shared path through `BacklogIndex.freshAssociations`, the direct path through `_wt_tasks` with `ORBIT_BACKLOG_BUILTIN=0`): the WT record's ids are `T-HOLDERA00001` alone; with a live agent in that worktree, `inFlightTag('RS-MENTIONED001', live).kind` is `none`, `guard('RS-MENTIONED001', ledger, live).action` is `dispatch` (today `goto`), REFRESH's `piles` does not keep RS-MENTIONED001, and T-HOLDERA00001 is still agent-held. The same holds when the other id is only in the commit body, and for a commit changing two task files that names a third task (the two are held, the third is not). An index reloaded from a store written by the code before the fix does not answer with the old ids for an unchanged head. The case fails on the code before the fix."
     check:
@@ -20,6 +21,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC2
+    done: true
     covers: regression-test
     text: "The rule never drops a hold that work on a task earns. A named case `a commit that changes code, or no file, still claims the ids its message names` in tests/backlog-detached-holds.test.mjs asserts on both readers that a detached worktree holds every id named by a commit that changes a non-backlog file, by an empty commit (`--allow-empty`, as the existing detached fixture makes) and by a commit that changes a task file together with a non-backlog file. The existing cases keep their names and still pass unchanged in what they assert: `direct path: a real detached worktree is emitted with an empty branch, and its tasks are held`, `shared path: a detached worktree with several task ids holds each of them, with and without an agent` and `a worktree in the middle of a rebase keeps its task hold` (BF-MWAO0VMWZM6W: an id carried only by a commit of the branch being rebased)."
     check:
@@ -27,6 +29,7 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 600
   - id: AC3
+    done: true
     covers: regression-test
     text: "Holds stay fail-closed under the new rule. A named case `unreadable evidence for the mention rule refuses the scan` in tests/backlog-detached-holds.test.mjs asserts on both readers that when Git cannot give what the rule reads for a worktree with a mention-only commit (under rule 1 the changed-file list: Git exiting non-zero, and on the shared path the read running past `freshAssociations`' deadline), the whole request is refused naming that worktree, in the words those readers use today (`cannot read Git state of worktree <path>: ...` or `fresh association deadline exceeded`; `cannot read commits in <path>` on the direct path), with no WT record for it and never a record with fewer ids. A commit the rule cannot classify (no changed-file list: an empty commit, a merge commit) claims the ids in its message as before. tests/backlog-state.test.mjs still passes, including `fresh associations refuse Git state changing during collection and bound Git work` and `a fresh association request still refuses when a worktree cannot be read`."
     check:
@@ -34,16 +37,19 @@ acceptance_criteria:
       expected_exit: 0
       timeout_s: 900
   - id: AC4
+    done: true
     text: "docs/OPS-MENU.md, in the REFRESH paragraph that today reads 'Task ids still come from branch names, worktree names and unmerged commit messages, including detached worktrees', states the rule that landed: which unmerged commits give a worktree their ids, that a commit that only mentions a task gives no hold on it, and that a detached or rebasing worktree still gets its ids from its commits. The comments that state the old rule say the new one (`_wt_tasks`' header in ops/agents.zsh, `inFlightTag`'s in ops/backlog_view.mjs, the commit-body note in ops/backlog_refresh.mjs)."
     check:
       command: "tr '\\n' ' ' < docs/OPS-MENU.md | grep -q 'a commit that only mentions a task'"
       expected_exit: 0
   - id: AC5
+    done: true
     text: "The rule chosen is recorded in this task under a `## Rule chosen` heading: the rule in one sentence, the evidence it was chosen on (what real unmerged and landed commits look like, measured), and what it still gets wrong, with the yolo decision line beside it."
     check:
       command: "grep -q '^## Rule chosen' backlog/bf-mwybsbjvbylc.md"
       expected_exit: 0
   - id: AC6
+    done: true
     text: "changelog.d/bf-mwybsbjvbylc.md has one bullet: after the next `orbit update` an unmerged commit that only mentions a task no longer keeps BACKLOG from dispatching that task or REFRESH from closing it; there is nothing to opt out of."
     check:
       command: "test -f changelog.d/bf-mwybsbjvbylc.md"
@@ -217,3 +223,57 @@ and clock of tests/backlog-state.test.mjs for the shared one.
   (`_backlog_live_records` in ops/backlog.zsh, `_wt_tasks`' job loop), and any CI change.
 
 Agent decision (2026-11-27, yolo): one task covers both readers, `associate` and `_wt_tasks`. Why: they feed the same guard and BF-MWAO0VMWZM6W changed them together so they agree; a rule in one alone leaves the false hold on the other path. Alternatives: fix the shared index only and mint the direct path separately (rejected: a project on a custom backlog would keep the defect and the two readers would disagree in between); fix it in the dispatch guard only (rejected: REFRESH and wt clean read the same records and would keep the mention).
+
+## Failing case first (2026-12-05)
+
+`node --test --test-name-pattern='only mentions|still claims|unreadable evidence' tests/backlog-detached-holds.test.mjs`
+with the new cases and the parent's `lib/backlog-index.mjs` and `ops/agents.zsh` (b96b7e2): 0 pass, 3 fail.
+`a commit that only mentions a task does not hold it`: the direct path's WT record held
+`[ 'RS-MENTIONED001', 'T-HOLDERA00001' ]`, expected `[ 'T-HOLDERA00001' ]`. `a commit that changes code, or no file,
+still claims the ids its message names`: RS-SIDE00000002, named only by a task-file-only commit, was held.
+`unreadable evidence for the mention rule refuses the scan`: the gather exited 0 with the WT record
+`T-HOLDERA00001 RS-MENTIONED001`, since the parent never asked Git for the changed files. All three pass with the fix.
+
+## Cause
+
+Confirmed where the task's hypothesis put it: `associate` in lib/backlog-index.mjs matched every id in
+`git log --format=%s%n%b <base>..<head>`, and `_wt_tasks` in ops/agents.zsh grepped the same output, so an id in
+any unmerged message became one of the worktree's tasks with nothing about the commit's content consulted. With the
+WT record narrowed to `T-HOLDERA00001` and nothing else changed, `inFlightTag('RS-MENTIONED001', live).kind` is
+`none` and `guard(...)` answers `dispatch` (the first case asserts both on both readers): no other source (branch
+token, job name, batch or program claim) binds the hold. The fix gives each reader the files each commit changes, in
+the same `git log` (`-z --no-renames --name-only`), and applies the rule below. The association cache key carries
+the rule's version and backlog folder, and a stored snapshot is reloaded into the cache only when it records the
+same rule version, so a list computed by the old rule is read again rather than answered for an unchanged head.
+
+## Rule chosen
+
+A commit that changes at least one file, and only task files (`<backlog.dir>/<type>-<id>.md` or
+`<backlog.dir>/archive/<type>-<id>.md`), claims only the ids its message names whose task files it changes; every
+other commit (one that changes any other file, an empty commit, a merge commit, for which Git lists no files) claims
+every id its message names, as before, and so does every commit when the backlog folder is unknown.
+
+Evidence (2026-12-05, measured with `commitClaims` on this repository): of the last 340 non-merge commits on
+origin/main (all there are), 103 name a task id and 66 change only task files; the rule drops a mention from 3 of
+them, each a mint naming the task or initiative it came from (e52e048e drops BF-MX9SL95AZ4AG, efbf411e and 702f71b8
+drop EN-MWEN53FDRT8P), and none of them was work on the dropped task. Of the 59 registered worktrees, 2 had
+unmerged commits (2 commits, both naming ids, 1 task-file-only); the rule drops nothing there. The task's own
+count on the older history (112 task-file-only commits of 500, 13 naming a task whose file they do not change)
+points the same way. Rule 2 (where the id sits in the subject) was rejected because it would lose the ids of
+commits that name their task elsewhere in the subject or only in the body; rule 3 (in the guard) because REFRESH
+and `wt clean` read the same records and would keep the mention. Only ids already named are kept, never ids added
+from file names, so the rule never holds a task it did not hold before.
+
+What it still gets wrong: a commit that changes code, or a code file beside task files, still holds every task its
+message names (12 landed commits that change other files name two or more tasks); a backlog-only commit that edits
+another task's file and names it (an /unblock session writing answers into several tasks, a backlog review) still
+holds that task while its session lives, since editing a task's file is read as work on it; and a task file of
+another project folder layout (`backlog.dir` changed while a worktree's commits are unmerged) is judged by the
+current folder. The two readers also still differ, as before this change, on lower-case ids in a message: the shared
+path matches them, the direct path does not.
+
+`wt clean` (its Agent View job match) and the take check call `_wt_tasks` too and follow the narrower list: a worktree
+that only mentions a task a live job works on is no longer kept or refused for that job. The gather the guard and
+REFRESH read is the path the cases cover.
+
+Agent decision (2026-12-05, yolo): rule 1, by what the commit changes, keyed on the backlog folder (`backlog.dir`, as `taskTree` reads it) and keeping only ids the message names. Why: it drops exactly the mention-only ids measured above and never drops a code, empty or merge commit's claim, so the detached and rebase holds stay. Alternatives: key on the file name alone with no folder (rejected: a fixture or changelog file named like a task would count as a task file and could drop a real hold); claim the ids of every task file changed, named or not (rejected: a backlog review or /unblock commit would newly hold every task it edits); rule 2 or rule 3 (rejected above).

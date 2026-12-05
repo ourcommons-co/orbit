@@ -737,9 +737,14 @@ refresh worktree does not hold its earlier picks by itself; an agent there or a 
 confirmation name the kept rows and their holders. Unjudged and kept rows are listed with
 their reasons and never offered, even through `--pick`. A failed live gather stops REFRESH before changes.
 The live scan and dispatch guard use `orbit backlog-state associations --fresh`. Fresh associations verify
-Git only: the base commit, every registered worktree's readable Git metadata and HEAD, unmerged commit messages,
-and stable worktree paths, branches and heads across the read. Task ids still come from branch names, worktree
-names and unmerged commit messages, including detached worktrees. This request does not read, parse or verify
+Git only: the base commit, every registered worktree's readable Git metadata and HEAD, unmerged commits' messages
+and the files they change, and stable worktree paths, branches and heads across the read. Task ids still come from
+branch names, worktree names and unmerged commits, including detached worktrees and the original commits of a
+worktree stopped in a rebase. An unmerged commit claims every id its message names, unless it changes at least one
+file and only task files (`<backlog.dir>/<type>-<id>.md`, archive included): then it claims only the ids it names
+whose task files it changes. So a commit that only mentions a task (a dependency edit, a mint naming its drain)
+gives no hold on it, while a code commit, an empty commit or a merge commit still claims every id it names. This
+request does not read, parse or verify
 any worktree's task files; a missing or malformed task file no longer blocks the live scan or dispatch guard.
 An unreadable worktree or Git history still refuses the entire request, naming the worktree; it never means
 “no hold”. `orbit backlog-state snapshot --fresh --json` continues to verify task records and refuses stale or

@@ -22,6 +22,7 @@ import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { BacklogIndex } from '../lib/backlog-index.mjs';
 
+const TASK_DIR = 'docs/backlog';   // adoptFixture's backlog.dir
 const OPS = join(fileURLToPath(new URL('..', import.meta.url)), 'ops');
 const NO_ZSH = spawnExited('sh',['-c', 'command -v zsh']).status === 0 ? false : 'zsh is not installed here; the gather is a zsh function';
 
@@ -86,7 +87,9 @@ function rebaseProject(t, { backend = 'merge', detached = false } = {}) {
   p.git('-C', p.main, 'commit', '-qm', 'upstream change');
   p.git('-C', p.main, 'push', '-q', 'origin', p.branch);
   const common = p.git('-C', p.main, 'rev-parse', '--absolute-git-dir');
-  const desc = { common, base: `origin/${p.branch}` };
+  // A real descriptor carries the project's backlog config (lib/backlog-state.mjs descriptor): its folder decides
+  // which commits change only task files.
+  const desc = { common, base: `origin/${p.branch}`, config: { dir: TASK_DIR, cli: 'scripts/backlog.sh' } };
   const read = async (builtin, index = new BacklogIndex(null), holds = '') => {
     if (builtin === '0') return p.gather(builtin, { holds });
     const value = await index.freshAssociations(desc);
@@ -138,7 +141,7 @@ test('rebase associations change with metadata alone, survive restart, and retai
   p.start();
   const folder = join(p.git('-C', p.wt, 'rev-parse', '--absolute-git-dir'), 'rebase-merge'), hidden = join(p.base, 'paused-rebase');
   const name = readFileSync(join(folder, 'head-name'), 'utf8'), tip = readFileSync(join(folder, 'orig-head'), 'utf8');
-  const desc = { ...p.desc, main: p.main, config: { dir: 'backlog', cli: 'scripts/backlog.sh' } };
+  const desc = { ...p.desc, main: p.main };
   const tasks = async () => (await index.freshAssociations(p.desc)).worktrees.find(w => w.path === p.wt).tasks;
   // Removing only the metadata leaves the porcelain HEAD, branch and path unchanged.
   renameSync(folder, hidden);
@@ -311,4 +314,150 @@ exec "${git}" "$@"
   assert.equal(gone.status, 0, gone.stderr);
   assert.equal(wtFields(gone.stdout)[wt], undefined, 'a folder lost during git log is skipped');
   assert.equal(gone.stderr, '');
+});
+
+// BF-MWYBSBJVBYLC: a commit names other tasks without working on them (a dependency edit, a mint naming its drain).
+// A commit that changes at least one file and only task files (`<backlog.dir>/<type>-<id>.md`, archive included)
+// claims only the ids it names whose files it changes; every other commit claims every id its message names.
+/** A TODO row with nothing done: free to dispatch unless something holds it. */
+const todo = (id) => ({ ...closable(id), status: 'TODO', acceptance_criteria: [{ id: 'AC1', text: 'works', done: false, check: { command: 'true', expected_exit: 0 } }] });
+/** A worktree of `p` on `branch` (detached when `detach`), with one commit per step: { files: {path: text}, message } or { merge }. */
+function worktreeWith(p, name, branch, steps, { detach = false } = {}) {
+  const wt = join(p.base, 'wt', name);
+  p.git('-C', p.main, 'worktree', 'add', '-q', '-b', branch, wt);
+  for (const step of steps) {
+    if (step.merge) { p.git('-C', wt, 'merge', '-q', '--no-ff', '-m', step.message, step.merge); continue; }
+    if (step.branch) p.git('-C', wt, 'checkout', '-q', '-b', step.branch);
+    const files = Object.entries(step.files ?? {});
+    for (const [file, text] of files) { mkdirSync(join(wt, file, '..'), { recursive: true }); writeFileSync(join(wt, file), text); }
+    if (files.length) p.git('-C', wt, 'add', '--', ...files.map(([file]) => file));
+    p.git('-C', wt, 'commit', '-q', ...(files.length ? [] : ['--allow-empty']), '-m', step.message);
+    if (step.back) p.git('-C', wt, 'checkout', '-q', step.back);
+  }
+  if (detach) p.git('-C', wt, 'checkout', '-q', '--detach');
+  return wt;
+}
+/** Both readers' records for `p`, with `holds`: the direct path's own gather, and the shared path's freshAssociations rows. */
+async function bothReaders(p, holds = '', index = new BacklogIndex(null)) {
+  const common = p.git('-C', p.main, 'rev-parse', '--absolute-git-dir');
+  const value = await index.freshAssociations({ common, base: `origin/${p.branch}`, config: { dir: TASK_DIR, cli: 'scripts/backlog.sh' } });
+  const associations = [
+    ...value.worktrees.filter(w => w.path !== p.main).map(w => ['WT', w.path, w.branch, w.tasks.join(' ')].join('\t')),
+    ...value.branches.map(b => `BR\t${b}`),
+  ].join('\n');
+  return { direct: p.gather('0', { holds }), shared: p.gather('1', { associations, holds }) };
+}
+const sortedIds = (field) => field.split(' ').filter(Boolean).sort();
+
+test('a commit that only mentions a task does not hold it', { skip: NO_ZSH }, async t => {
+  const { guard } = await import('../ops/backlog_view.mjs');
+  const p = project(t), task = (id) => `${TASK_DIR}/${id.toLowerCase()}.md`;
+  const subject = worktreeWith(p, 'subject', 'feat/t-holdera00001-work', [
+    { files: { [task('T-HOLDERA00001')]: 'depends_on: [RS-MENTIONED001]\n' }, message: "backlog: T-HOLDERA00001 waits on RS-MENTIONED001's decision" }]);
+  const body = worktreeWith(p, 'body', 'feat/t-holderb00001-work', [
+    { files: { [task('T-HOLDERB00001')]: 'depends_on: [RS-MENTIONED002]\n' }, message: 'backlog: T-HOLDERB00001 waits on a decision\n\nThe decision is RS-MENTIONED002.' }]);
+  const two = worktreeWith(p, 'two', 'feat/t-holderc00001-work', [
+    { files: { [task('T-HOLDERC00001')]: 'a\n', [`${TASK_DIR}/archive/t-holderc00002.md`]: 'b\n' },
+      message: 'backlog: T-HOLDERC00001 and T-HOLDERC00002 wait on RS-MENTIONED003' }]);
+  const expected = { [subject]: ['T-HOLDERA00001'], [body]: ['T-HOLDERB00001'], [two]: ['T-HOLDERC00001', 'T-HOLDERC00002'] };
+  const mentioned = ['RS-MENTIONED001', 'RS-MENTIONED002', 'RS-MENTIONED003'], held = Object.values(expected).flat();
+  const holds = [subject, body, two].map((wt, i) => agentIn(wt).replaceAll('codex:77', `codex:7${i}`).replaceAll('\t77\t', `\t7${i}\t`)).join('\n');
+  const reads = await bothReaders(p, holds);
+  for (const [reader, records] of Object.entries(reads)) {
+    const fields = wtFields(records);
+    for (const [wt, ids] of Object.entries(expected)) assert.deepEqual(sortedIds(fields[wt][1]), ids, `${reader}: ${wt}`);
+    const live = parseLive(records);
+    const dispatch = { rows: [...held, ...mentioned].map(todo), actionable: [], blockers: [], unblockers: [] };
+    for (const id of mentioned) {
+      assert.equal(inFlightTag(id, live).kind, 'none', `${reader}: ${id} is not in flight`);
+      assert.equal(guard(id, dispatch, live).action, 'dispatch', `${reader}: ${id} dispatches`);
+    }
+    for (const id of held) assert.equal(inFlightTag(id, live).kind, 'agent', `${reader}: ${id} is still agent-held`);
+    const sorted = piles(ledgerOf(...held, ...mentioned), live);
+    assert.deepEqual(ids(sorted.kept).sort(), [...held].sort(), `${reader}: REFRESH keeps only the worked tasks`);
+    assert.deepEqual(ids(sorted.closable).sort(), mentioned, `${reader}: REFRESH can close the mentioned tasks`);
+  }
+
+  // A store written before the rule held the mention for this unchanged head; it is not answered again.
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const common = p.git('-C', p.main, 'rev-parse', '--absolute-git-dir');
+  const desc = { common, main: p.main, base: `origin/${p.branch}`, config: { dir: TASK_DIR, cli: 'scripts/backlog.sh' } };
+  await new BacklogIndex(db).reconcile(desc);
+  const [row] = db.prepare('SELECT body FROM snapshots').all(), stored = JSON.parse(row.body);
+  const { associationRule: _, ...old } = stored;   // the code before the rule wrote no rule version
+  old.worktrees = old.worktrees.map(w => w.path === subject ? { ...w, tasks: ['T-HOLDERA00001', 'RS-MENTIONED001'] } : w);
+  db.prepare('UPDATE snapshots SET body = ?').run(JSON.stringify(old));
+  const reloaded = await new BacklogIndex(db).freshAssociations(desc);
+  assert.deepEqual(reloaded.worktrees.find(w => w.path === subject).tasks, ['T-HOLDERA00001'], 'a list stored by the old rule is not reloaded');
+});
+
+test('a commit that changes code, or no file, still claims the ids its message names', { skip: NO_ZSH }, async t => {
+  const p = project(t);
+  const wt = worktreeWith(p, 'detached-code', 'fix/code-work', [
+    { files: { 'src/code.txt': 'code\n' }, message: 'fix: code for T-CODE00000001 (T-CODE00000002)' },
+    { message: 'chore: T-EMPTY0000001 and RS-EMPTY0000002' },                                   // --allow-empty: no file
+    { files: { [`${TASK_DIR}/t-mixed0000001.md`]: 'a\n', 'src/other.txt': 'b\n' }, message: 'feat: T-MIXED0000001 with RS-MIXED0000002' },
+    // a task-only commit reached through a merge keeps the rule; the merge itself lists no files and claims its ids
+    { branch: 'side-work', files: { [`${TASK_DIR}/t-side00000001.md`]: 'c\n' }, message: 'backlog: T-SIDE00000001 notes RS-SIDE00000002', back: 'fix/code-work' },
+    { merge: 'side-work', message: 'merge: T-MERGE0000001' },
+  ], { detach: true });
+  const expected = ['RS-EMPTY0000002', 'RS-MIXED0000002', 'T-CODE00000001', 'T-CODE00000002', 'T-EMPTY0000001', 'T-MERGE0000001', 'T-MIXED0000001', 'T-SIDE00000001'];
+  for (const holds of ['', agentIn(wt)]) {
+    for (const [reader, records] of Object.entries(await bothReaders(p, holds))) {
+      assert.equal(wtFields(records)[wt][0], '', `${reader}: the worktree is detached`);
+      assert.deepEqual(sortedIds(wtFields(records)[wt][1]), expected, reader);
+      const live = parseLive(records);
+      for (const id of expected) assert.equal(inFlightTag(id, live).kind, holds ? 'agent' : 'worktree', `${reader}: ${id}`);
+      assert.equal(inFlightTag('RS-SIDE00000002', live).kind, 'none', `${reader}: a task-only commit's mention holds nothing`);
+      const sorted = piles(ledgerOf(...expected, 'RS-SIDE00000002'), live);
+      assert.deepEqual(ids(sorted.kept).sort(), expected, reader);
+      assert.deepEqual(ids(sorted.closable), ['RS-SIDE00000002'], reader);
+    }
+  }
+});
+
+test('unreadable evidence for the mention rule refuses the scan', { skip: NO_ZSH }, async t => {
+  const p = project(t), bin = join(p.base, 'bin');
+  const wt = worktreeWith(p, 'mention', 'feat/t-holdera00001-work', [
+    { files: { [`${TASK_DIR}/t-holdera00001.md`]: 'a\n' }, message: "backlog: T-HOLDERA00001 waits on RS-MENTIONED001's decision" }]);
+  const head = p.git('-C', wt, 'rev-parse', 'HEAD'), common = p.git('-C', p.main, 'rev-parse', '--absolute-git-dir');
+  const desc = { common, base: `origin/${p.branch}`, config: { dir: TASK_DIR, cli: 'scripts/backlog.sh' } };
+
+  // direct path: Git cannot list the files the worktree's commits change
+  mkdirSync(bin);
+  const git = spawnExited('sh', ['-c', 'command -v git'], { env: p.env, encoding: 'utf8' }).stdout.trim();
+  writeFileSync(join(bin, 'git'), `#!/bin/sh
+if [ "$1" = -C ] && [ "$2" = "$FIXTURE_WT" ]; then
+  for a; do if [ "$a" = --name-only ]; then echo 'name-only-marker: cannot list changed files' >&2; exit 9; fi; done
+fi
+exec "${git}" "$@"
+`);
+  chmodSync(join(bin, 'git'), 0o755);
+  const failed = spawnExited('zsh', ['-f', '-c', GATHER, 'failed-names', OPS, p.main, '0'], {
+    cwd: p.main, encoding: 'utf8', timeout: 60_000, env: { ...p.env, PATH: `${bin}:${p.env.PATH}`, FIXTURE_WT: wt },
+  });
+  assert.equal(failed.status, 9, failed.stderr + failed.stdout);
+  assert.ok(failed.stderr.includes(`cannot read commits in ${wt}: name-only-marker: cannot list changed files`), failed.stderr);
+  assert.equal(wtFields(failed.stdout)[wt], undefined, 'no WT record, and so none with fewer ids');
+
+  // shared path: Git exits non-zero on the read, then the read runs past the deadline; neither is cached
+  const index = new BacklogIndex(null), run = index.command.bind(index);
+  let fail = true;
+  index.command = async (common, args, options) => {
+    if (fail && args[0] === 'log' && args.includes('--name-only') && args.at(-1).endsWith(head)) throw Object.assign(new Error('fixture: cannot list changed files'), { code: 128 });
+    return run(common, args, options);
+  };
+  await assert.rejects(index.freshAssociations(desc), e => e.message.includes(`cannot read Git state of worktree ${wt}: fixture: cannot list changed files`));
+  let clock = 0;
+  const slow = new BacklogIndex(null, { now: () => clock }), read = slow.command.bind(slow);
+  slow.command = async (common, args, options) => {
+    const result = await read(common, args, options);
+    if (args[0] === 'log' && args.includes('--name-only') && args.at(-1).endsWith(head)) clock += 6000;
+    return result;
+  };
+  await assert.rejects(slow.freshAssociations(desc), /fresh association deadline exceeded/);
+  fail = false;
+  assert.deepEqual((await index.freshAssociations(desc)).worktrees.find(w => w.path === wt).tasks, ['T-HOLDERA00001'], 'a refused read left nothing cached');
 });
