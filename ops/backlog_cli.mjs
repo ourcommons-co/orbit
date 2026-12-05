@@ -111,7 +111,7 @@ import { reason } from '../lib/child-reason.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { Document, parse as parseYaml, stringify as stringifyYaml } from 'yaml';
@@ -123,6 +123,7 @@ import { decisionLines, DECISION_ROLLOUT, DECISION_SINCE } from '../plugin/lib/y
 
 import { writeAtomic, withLock } from '../plugin/lib/state.mjs';
 import { containedPath, runPath, validRunId } from '../plugin/lib/paths.mjs';
+import { resolvePath } from '../plugin/lib/installed.mjs';
 import { blockClaimErrors } from '../lib/task-claims.mjs';
 import { checkTimeoutErrors } from '../lib/check-timeout.mjs';
 import { blockerMap, EFFORTS, KINDS as UNBLOCK_KINDS } from './backlog_map.mjs';
@@ -1074,9 +1075,22 @@ export function showText(r) {
 
 const table = (rows) => rows.map((r) => `${r.id}  ${String(r.type ?? '').padEnd(2)}  ${String(r.status).padEnd(11)} ${String(r.owner).padEnd(8)} ${String(r.points ?? '-').padStart(2)}  ${r.title}`).join('\n') || '(no open tasks)';
 
+/**
+ * The backlog folder as Git names it, '/'-separated. A committed symlink to a folder inside the checkout is a single
+ * entry in Git's trees, and every task is recorded under its target, so a history read names the target (the rule
+ * BF-MWYVSJLQ6701 set for REFRESH); containedPath refuses a link that escapes the checkout. `named(path)` puts a
+ * path Git reports back under the configured folder, as readTasks names a task file.
+ */
+function gitFolder(b) {
+  const dir = relative(resolvePath(b.root), resolvePath(containedPath(b.root, b.rel))).split(sep).join('/');
+  const alias = relative(b.root, b.dir).split(sep).join('/');
+  const named = (path) => (dir !== alias && path.startsWith(`${dir}/`) ? `${alias}${path.slice(dir.length)}` : path);
+  return { dir, named };
+}
+
 /** Literal history paths, matching the archive depth readTasks supports. Enumerate folders once per report. */
 function taskHistoryPaths(b, ids) {
-  const dir = relative(b.root, b.dir);
+  const { dir } = gitFolder(b);
   let folders;
   try {
     folders = readdirSync(containedPath(b.dir, ARCHIVE), { withFileTypes: true })
@@ -1141,7 +1155,7 @@ function reportHistories(b, ids) {
   const head = spawnSync('git', ['-C', b.root, 'rev-parse', '--verify', '--quiet', 'HEAD'], { encoding: 'utf8' });
   if (head.status === 1 || !ids.length) return new Map(ids.map((id) => [id, empty()]));
   if (head.status !== 0) throw new Error(`cannot read task history: ${reason(head)}`);
-  const tip = head.stdout.trim(), dir = relative(b.root, b.dir);
+  const tip = head.stdout.trim(), { dir } = gitFolder(b);
   const paths = taskHistoryPaths(b, ids);
   const wanted = new Set([...paths.values()].flat());
   // No path simplification here: a task may follow a different parent from its neighbour at the same merge.
@@ -1318,15 +1332,16 @@ export function actualsReport(b, { kind = null, origin = null } = {}) {
  * has no entry, and a task closed where it sits has none either.
  */
 export function archiveLandings(b) {
+  const { dir, named } = gitFolder(b);
   const r = spawnSync('git', ['-C', b.root, 'log', '--first-parent', '--no-renames', '--diff-filter=AD', '--name-status', '--format=%x00%cI%n%s', '--',
-    join(b.rel, ARCHIVE)], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    join(dir, ARCHIVE)], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const landed = new Map();
   if (r.status !== 0) return landed;
   for (const entry of r.stdout.split('\0').slice(1)) {
     const [date, subject, ...files] = entry.split('\n').filter(Boolean);
     const pr = prOf(subject);
     for (const change of files) {
-      const [status, file] = change.split('\t');
+      const [status, path] = change.split('\t'), file = named(path);
       // A committed reopen removes the old landing: an uncommitted re-close cannot inherit its PR.
       if (!landed.has(file)) landed.set(file, status === 'A' ? { at: Date.parse(date), pr } : null);
     }
@@ -1352,8 +1367,9 @@ const CLOSED_STATUS_LINE = `^status: (${CLOSED.join('|')})`;
  * as a flow mapping (which the CLI's own close refuses to edit) has no landing. A close not yet committed has none.
  */
 export function statusLandings(b) {
+  const { dir, named } = gitFolder(b);
   const r = spawnSync('git', ['-C', b.root, 'log', '--first-parent', '--no-renames', '-p', `-G${CLOSED_STATUS_LINE}`, '--format=%x00%cI%n%s', '--',
-    b.rel], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+    dir || '.'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   const landed = new Map();
   if (r.status !== 0) return landed;
   const closed = new RegExp(`^([-+])status: (?:${CLOSED.join('|')})\\s*$`);
@@ -1368,7 +1384,7 @@ export function statusLandings(b) {
     };
     for (const line of lines.slice(2)) {
       const header = /^diff --git a\/(.+) b\/(.+)$/.exec(line); // safety-allow: regular-expression match on git's own patch header
-      if (header) { settle(); file = header[2]; continue; }
+      if (header) { settle(); file = named(header[2]); continue; }
       const m = closed.exec(line); // safety-allow: regular-expression match on a patch line, no child process
       if (m) { if (m[1] === '+') set = true; else removed = true; }
     }

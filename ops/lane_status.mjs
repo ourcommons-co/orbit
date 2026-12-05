@@ -1,11 +1,13 @@
 // Read-only local collection and pure presentation of laneOutcomes. No view classifies a lane itself.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { boundedMap, git, repositoryIdentity, worktreeRecords } from '../lib/backlog-index.mjs';
 import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
+import { resolvePath } from '../plugin/lib/installed.mjs';
+import { containedPath } from '../plugin/lib/paths.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { parseTask, TASK_FILE } from '../lib/backlog-source.mjs';
 import { textCols, wrap } from './markdown_view.mjs';
@@ -57,10 +59,13 @@ export function lanesText(lanes, { width = Infinity, home = homedir() } = {}) {
  * { id, status } for each task file under the backlog folder as the base holds it, closed and archived ones too,
  * never the executing branch's proposed closure. `builtin` reads Orbit's own files strictly. A project's own files
  * are named and written as it likes, so there a file whose front matter states no id and status is left out.
+ * Git records a folder reached through a committed symlink under its target, so the grep names the target as the
+ * main checkout resolves it; a link that escapes the checkout is refused (containedPath), not read.
  */
-async function baseTasks(common, project, builtin) {
+export async function baseTasks(common, main, project, builtin) {
+  const dir = relative(resolvePath(main), resolvePath(containedPath(main, project.backlog.dir))).split(sep).join('/') || '.';
   let text;
-  try { text = await git(common, ['grep', '-e', '^---$', '-e', '^id:', '-e', '^status:', `origin/${project.base}`, '--', project.backlog.dir]); }
+  try { text = await git(common, ['grep', '-e', '^---$', '-e', '^id:', '-e', '^status:', `origin/${project.base}`, '--', dir]); }
   catch (e) { if (e.code === 1) text = ''; else throw e; }
   const files = new Map();
   for (const line of text.split('\n')) {
@@ -123,14 +128,14 @@ export async function readLanes(repo, { state, env = process.env, tasks, worktre
     const project = loadProject(repo), main = mainCheckout(repo) ?? repo, common = await repositoryIdentity(repo);
     if (!tasks) {
       if (!project.backlog) tasks = [];
-      else if (builtinBacklog(main, project.backlog)) tasks = await baseTasks(common, project, true);
+      else if (builtinBacklog(main, project.backlog)) tasks = await baseTasks(common, main, project, true);
       else {
         const { stdout } = await execFileAsync(join(main, project.backlog.cli), ['list', '--json'], { cwd: main, env: { ...env, ORBIT_MAIN: main }, encoding: 'utf8', timeout: 5000, maxBuffer: 16 << 20 });
         const result = JSON.parse(stdout);
         if (result.ok === false || !Array.isArray(result.data)) throw new Error('backlog list --json returned an invalid answer');
         // A project's `list` may answer its open rows only, so the closed and archived ones come from the base's
         // folder. The CLI's row wins for a task both name; the base read adds to its answer and never fails it.
-        const closed = project.backlog.dir ? await baseTasks(common, project, false).catch(() => []) : [];
+        const closed = project.backlog.dir ? await baseTasks(common, main, project, false).catch(() => []) : [];
         tasks = [...new Map([...closed, ...result.data].map(t => [t.id, t])).values()];
       }
     }
