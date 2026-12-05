@@ -1058,20 +1058,22 @@ harness as its surface. `fixed` and `shadow` never read the store.
   `fixed`, `executed`, admission authority and `excepted` to the shared launch log. Headless also keeps `route.excepted`
   in `run.json`. Log failures are reported without blocking the launch; passing gates produce a line with no exceptions.
 - **A refusal launches nothing:** a refused or held decision, a decision for another harness than the site launches,
-  an activated Mirror build that changed or cannot be observed (`build-unqualified`), a Mirror or agy whose
-  `--version` did not answer within 15 s (`build-timeout`: the first run after an upgrade is slow while macOS checks
-  the new binary, so every build probe shares that bound, `VERSION_TIMEOUT_MS`; a Codex or Claude timeout runs fixed
-  and says so), a pinned Gemini profile whose agy is not the activated build, a Mirror assignment outside the pinned adapter contract, a writable Codex worker without
+  a pinned Mirror (`--provider mirror`) whose build changed or cannot be observed (`build-unqualified`), a pinned Mirror
+  or agy whose `--version` did not answer within 15 s (`build-timeout`: the first run after an upgrade is slow while
+  macOS checks the new binary, so every build probe shares that bound, `VERSION_TIMEOUT_MS`; a Codex or Claude timeout
+  runs fixed and says so), a pinned Gemini profile whose agy is not the activated build, a Mirror assignment outside the pinned adapter contract, a writable Codex worker without
   `router.workerHome`, or Codex effort `ultra`. BATCH stops
   the unit; the interactive wrapper starts nothing (any other resolver failure there runs the fixed command).
-- **An unverifiable agy runs fixed under "Let Orbit decide".** There the site's fixed configuration is on another
-  harness (Codex), so a Gemini route whose agy drifted from the activated build, cannot be observed, did not answer
-  `--version`, or is not the release the adapter was checked on (`build-unqualified`, `build-timeout`,
-  `antigravity-build-unqualified`) runs that configuration, with the reason ending "Running fixed", and reserves no
-  Gemini spend. Selection already passes over Gemini on an activated agy that is not the checked release, so this check
+- **An unverifiable agy or Mirror runs fixed under "Let Orbit decide".** There the site's fixed configuration is on
+  another harness (Codex), so a Gemini or Mirror (`beam-low`) route whose build drifted from the activated one, cannot
+  be observed, did not answer `--version`, or is not the release the adapter was checked on (`build-unqualified`,
+  `build-timeout`, `antigravity-build-unqualified`, `mirror-build-unqualified`) runs that configuration, with the
+  reason ending "Running fixed", and reserves no Gemini or Reflection spend
+  ([BF-MX4M8CAQI650](../backlog/bf-mx4m8caqi650.md)). Any other adapter refusal, such as a Mirror assignment outside
+  the adapter's contract (`mirror-provider-unqualified`), still refuses. Selection already passes over Gemini on an activated agy that is not the checked release, so this check
   is the last guard, for a decision made before it; a refusal with nothing else eligible names that build
-  (`antigravity-build-unqualified`). A pinned `--provider antigravity --profile <id>` has no other configuration and still refuses, as
-  Mirror does on both paths. The automatic upgrade probe (`autoProbeUpdates`, `lib/router/check-upgrades.mjs`) does
+  (`antigravity-build-unqualified`). A pinned `--provider antigravity --profile <id>` or `--provider mirror` has no
+  other configuration and still refuses. The automatic upgrade probe (`autoProbeUpdates`, `lib/router/check-upgrades.mjs`) does
   not cover agy: the adapter runs one checked release, so a newer build has no qualification to earn until the
   adapter itself moves.
 - **A malformed decision names `decision-unreadable` on stderr.** Fixed never reads it; shadow reports it and

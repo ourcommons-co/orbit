@@ -486,21 +486,27 @@ test('R2: the launch-time build check reads a codex whose first --version takes 
   slowHarness(bin, 'codex', 3000);
   env.PATH = `${bin}:/usr/bin:/bin`;
   const fixed = { harness: 'codex', model: 'gpt-6.1-sol', effort: null };
-  const site = (choice, probe) => siteRoute({ config: { router: { mode: 'automatic' } }, fixed, launchHarness: choice.harness,
+  const site = (choice, probe, onSite = fixed) => siteRoute({ config: { router: { mode: 'automatic' } }, fixed: onSite, launchHarness: choice.harness,
     decision: { outcome: 'selected', choice, reasons: [] }, gates: ALL_GATES, env, probe,
     activation: { builds: { codex: 'codex 9.9.9', mirror: 'mirror 9.9.9' } } });
   const sol = profileConfig(profileById('sol-medium'));
   const slow = site(sol);
   assert.ok(!slow.reasons.some(r => /^build-/.test(r.code)), JSON.stringify(slow.reasons));
-  // Never answering is a timeout, not a changed build: codex runs fixed, and Mirror, with nothing to fall back to, refuses.
+  // Never answering is a timeout, not a changed build: codex runs fixed, and so does a Mirror route chosen in place of
+  // it (BF-MX4M8CAQI650); a pinned Mirror, with nothing to fall back to, refuses.
   const lost = site(sol, timedOutProbe(seen));
   assert.deepEqual([lost.executed, lost.refused, lost.reasons.map(r => r.code)], [fixed, false, ['build-timeout']]);
   assert.match(lost.reasons[0].detail, /^codex --version did not answer within 15 s.*Running fixed$/);
   assert.doesNotMatch(lost.reasons[0].detail, /qualified|observed/);
-  const mirror = site(profileConfig(profileById('beam-low')), timedOutProbe(seen));
-  assert.deepEqual([mirror.executed, mirror.refused, mirror.reasons.map(r => r.code)], [null, true, ['build-timeout']]);
-  assert.match(mirror.reasons[0].detail, /^mirror --version did not answer within 15 s/);
-  assert.deepEqual(seen, [VERSION_TIMEOUT_MS, VERSION_TIMEOUT_MS]);
+  const beam = profileConfig(profileById('beam-low'));
+  const mirror = site(beam, timedOutProbe(seen));
+  assert.deepEqual([mirror.executed, mirror.refused, mirror.reasons.map(r => r.code)], [fixed, false, ['build-timeout']]);
+  assert.match(mirror.reasons[0].detail, /^mirror --version did not answer within 15 s.*Running fixed$/);
+  const pinned = { harness: 'mirror', model: null, effort: null };
+  const refused = site(beam, timedOutProbe(seen), pinned);
+  assert.deepEqual([refused.executed, refused.refused, refused.reasons.map(r => r.code)], [null, true, ['build-timeout']]);
+  assert.doesNotMatch(refused.reasons[0].detail, /Running fixed/);
+  assert.deepEqual(seen, [VERSION_TIMEOUT_MS, VERSION_TIMEOUT_MS, VERSION_TIMEOUT_MS]);
 });
 test('R3: requalification reads a codex whose first --version takes 3 s, and fails a probe that never answers as a timeout', t => {
   const env = fixture(t), bin = join(env.HOME, 'bin'), file = join(env.HOME, 'settings.json'), seen = [];
