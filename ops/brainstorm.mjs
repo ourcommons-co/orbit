@@ -452,8 +452,7 @@ export function codexArgs({ main, ideas, brief, names = [], configured = names, 
     ...c(`permissions.${PROFILE}.network.enabled=true`),
     ...c('approval_policy="never"'),
     ...c('model_reasoning_effort="high"'),
-    // Codex sets these in the environment of every shell it starts, whatever the tab's environment says
-    ...(tmp ? [...c(`shell_environment_policy.set.TMPDIR=${toml(tmp)}`), ...c(`shell_environment_policy.set.TMPPREFIX=${toml(join(tmp, 'zsh'))}`)] : []),
+    ...(tmp ? codexTmpWords(tmp) : []),
     // and these it leaves out of them: Codex's shells inherit the tab's environment, tokens included (codex-cli 0.166.0)
     ...c(`shell_environment_policy.exclude=${toml([...new Set([...CREDENTIAL_VARS, ...codexConfigTexts({ dir: main, env, home }).flatMap(codexShellExcludes)])])}`),
     ...codexDisableServers({ names, configured, keep: [...Object.keys(servers), GITHUB_READ, 'context7', ...(review ? [SOCRATES] : []), ...Object.keys(research)] }),
@@ -479,6 +478,13 @@ export function codexArgs({ main, ideas, brief, names = [], configured = names, 
     brief,
   ];
 }
+
+/**
+ * The words that point a Codex launch's shells at its temporary folder: Codex sets these in the environment of every
+ * shell it starts, whatever the launching environment says. TMPPREFIX is where zsh makes its here-documents (default
+ * /tmp/zsh), which no profile extending :read-only lets it write.
+ */
+export const codexTmpWords = (tmp) => ['-c', `shell_environment_policy.set.TMPDIR=${JSON.stringify(tmp)}`, '-c', `shell_environment_policy.set.TMPPREFIX=${JSON.stringify(join(tmp, 'zsh'))}`];
 
 /** The texts of the Codex user config and the repo's project config, where they exist. */
 const codexConfigTexts = ({ dir, env = process.env, home = homedir() }) => [join(codexHome({ env, home }), 'config.toml'), join(dir, '.codex', 'config.toml')]
@@ -521,10 +527,11 @@ export function codexDisableServers({ names, keep = [], configured = [] }) {
 
 /**
  * A Codex permission profile that denies reading each folder (a design-map study: ops/design_map_study.mjs). Read-only
- * elsewhere, or with write everywhere. Not -s: the CLI flag would replace the profile.
+ * elsewhere, or with write everywhere, or with write to the named folders only (writable: a Socrates review's
+ * temporary folder). Not -s: the CLI flag would replace the profile.
  */
-export function codexDenyProfile(name, denyRead, { write = false } = {}) {
-  const rules = [...(write ? [['/', 'write']] : []), ...denyRead.map(p => [p, 'deny'])];
+export function codexDenyProfile(name, denyRead, { write = false, writable = [] } = {}) {
+  const rules = [...(write ? [['/', 'write']] : []), ...writable.map(p => [p, 'write']), ...denyRead.map(p => [p, 'deny'])];
   return ['-c', `default_permissions=${JSON.stringify(name)}`, '-c', `permissions.${name}.extends=":read-only"`,
     '-c', `permissions.${name}.filesystem={${rules.map(([p, mode]) => `${JSON.stringify(p)}="${mode}"`).join(',')}}`];
 }
@@ -590,15 +597,17 @@ function codexFilesystemEntries(config, profile = PROFILE) {
 /**
  * Why a reported policy is not the permission profile a launch's words define, naming what stands in its place, or
  * null when it is. Codex renders such a profile as workspace-write: sandbox_mode alone would also pass a user config's
- * workspace-write, so the roots and the denied reads must be the profile's own.
+ * workspace-write, so the roots and the denied reads must be the profile's own. network: whether the profile has the
+ * network on (a seedling's does; a Socrates review's, extending :read-only, does not). requireDeny: whether the
+ * profile must deny reads (a seedling's always denies the credential files; an ordinary review denies nothing).
  */
-export function codexPolicyProblem(policy, config, profile = PROFILE) {
+export function codexPolicyProblem(policy, config, profile = PROFILE, { network = true, requireDeny = true } = {}) {
   const entries = codexFilesystemEntries(config, profile);
-  if (!entries.some(([, mode]) => mode === 'write') || !entries.some(([, mode]) => mode === 'deny')) return `missing or unreadable ${profile} filesystem rules`;
+  if (!entries.some(([, mode]) => mode === 'write') || (requireDeny && !entries.some(([, mode]) => mode === 'deny'))) return `missing or unreadable ${profile} filesystem rules`;
   const paths = (mode) => entries.filter(([, m]) => m === mode).map(([p]) => p);
   if (policy.sandbox !== 'workspace-write') return `sandbox_mode ${policy.sandbox}`;
   if (policy.approval !== 'never') return 'an approval policy other than never';
-  if (!policy.network) return 'network off';
+  if (policy.network !== network) return `network ${policy.network ? 'on' : 'off'}`;
   const roots = policy.roots.map((r) => realish(r)).sort(), wanted = paths('write').map((r) => realish(r)).sort();
   if (roots.join('\n') !== wanted.join('\n')) return `writable roots ${policy.roots.join(', ') || 'none'}`;
   const denied = new Set(policy.denied.map((d) => realish(d)));
@@ -648,17 +657,21 @@ export function brainstormServers({ main, ops = OPS, servers = {}, ui = false, u
 
 /**
  * The shared Codex preflight: what Codex reports it would run under, given the -c/--disable words (config) of a
- * launch, must be the permission profile those words define (profile), offer no sub-agent tools and start only the
- * MCP servers `allowed` accepts (name -> transport test, as brainstormServers builds). Any other answer, or one it
- * cannot read, throws. A seedling (checkCodexSeedling) and an Einstein run (ops/einstein.mjs) both pass it.
+ * launch, must be the permission profile those words define (profile, with its network and requireDeny, as
+ * codexPolicyProblem reads them), offer no sub-agent tools and start only the MCP servers `allowed` accepts (name ->
+ * transport test, as brainstormServers builds). Any other answer, or one it cannot read, throws; otherwise it returns
+ * the servers Codex reported. A seedling (checkCodexSeedling), an Einstein run (ops/einstein.mjs) and a Socrates review
+ * (ops/socrates.mjs) pass it.
  */
-export function codexPreflight({ config, dir, allowed, profile = PROFILE, env = process.env, resume = null }) {
+export function codexPreflight({ config, dir, allowed, profile = PROFILE, network = true, requireDeny = true, env = process.env, resume = null }) {
   const policy = codexEffectivePolicy({ config, dir, env, resume });
-  const replaced = codexPolicyProblem(policy, config, profile);
+  const replaced = codexPolicyProblem(policy, config, profile, { network, requireDeny });
   if (replaced) throw new Error(`Codex would run this session under ${replaced}, not the ${profile} permission profile; refusing to open the session.`);
   if (policy.delegation.length) throw new Error(`Codex would offer this session sub-agent tools (${policy.delegation.join(', ')}); refusing to open the session.`);
-  const bad = unexpectedServers(codexEffectiveServers({ config, dir, env }), allowed);
+  const effective = codexEffectiveServers({ config, dir, env });
+  const bad = unexpectedServers(effective, allowed);
   if (bad.length) throw new Error(`Codex would start MCP servers this sandbox does not know (${bad.join(', ')}); refusing to open the session. Definitions: ${codexServerDefinitions(bad, { dir, env })}.`);
+  return effective;
 }
 
 /** A seedling's preflight and final-boundary check: the shared one, with the servers a brainstorm may run. */

@@ -7,6 +7,10 @@
 //
 // Idea critiques go beside the note; checkout critiques go under .orbit/reviews/ in the main checkout.
 // The reviewer stays read-only: Codex disables unexpected servers and tools; Claude restricts tools and plugins;
+// Codex runs under the orbit_review permission profile, extending :read-only with one writable path, a private
+// temporary folder made for that turn alone (its shells' TMPDIR and TMPPREFIX, so a zsh here-document works), which
+// the shared Codex preflight (codexPreflight in brainstorm.mjs) checks before the turn and which is removed however
+// the turn ends, a SIGINT, SIGTERM or SIGHUP included (BF-MW3FI0Z4GTSO);
 // Antigravity (Gemini 4 Carbon at high effort, T-MX8FD4XGYYB6) works in a scratch copy of the checkout inside a macOS
 // sandbox that denies writes outside it and the credential paths below, always (lib/antigravity-adapter.mjs, REVIEW_MODE).
 // --deny-credentials also denies the reviewer's read tools the login files a seedling's shell cannot read
@@ -22,12 +26,12 @@ import { providerEnv } from '../lib/router/provider-key.mjs';
 import { AGY_CHECKED, REVIEW_MODE, readReviewOutcome, reviewDenials, reviewKeychainProblem, reviewLauncherProblem, reviewLaunchPlan, reviewScratch, settingsProblem, workerHomeProblem } from '../lib/antigravity-adapter.mjs';
 import { antigravityRunUsage } from '../chain/antigravity.mjs';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { IDEAS_DIR } from './brainstorm_brief.mjs';
-import { CODEX_DISABLE, DEFAULT_MODEL, brainstormProject, claudeDenyRules, codexDenyProfile, codexDisableServers, codexEffectiveServers, codexLoginFiles, codexServerDefinitions, codexServers, claudeDeny, credentialFiles, mcpServers, reviewerServers, unexpectedServers } from './brainstorm.mjs';
+import { CODEX_DISABLE, DEFAULT_MODEL, brainstormProject, claudeDenyRules, codexDenyProfile, codexDisableServers, codexEffectiveServers, codexLoginFiles, codexPreflight, codexServers, codexTmpWords, claudeDeny, credentialFiles, mcpServers, reviewerServers } from './brainstorm.mjs';
 
 import { loadProfile, listProfiles, validProfileName } from './socrates_profile.mjs';
 import { panelMain } from './socrates_panel.mjs';
@@ -60,11 +64,21 @@ export function reviewPrompt({ note, file, context, name = 'this project', descr
   ].join('\n\n');
 }
 
-/** The Codex reviewer's -c/--disable words: also what `codex mcp list` is asked under. keep: the servers it may run. */
-export function codexReviewConfig({ context, env = process.env, keep = [], servers = {}, denyRead = [] }) {
-  // -s (below) and -c both: the user config may say danger-full-access (a debate tool saw it win once).
-  // A study review denies folders through a read-only permission profile instead; -s would replace the profile.
-  const sandbox = denyRead.length ? codexDenyProfile('orbit_review', denyRead) : ['-c', 'sandbox_mode="read-only"'];
+/** The Codex reviewer's permission profile: :read-only, its temporary folder writable, denyRead denied. */
+export const REVIEW_PROFILE = 'orbit_review';
+
+/** A new temporary folder for one Codex review turn, private to the user, its real path (the profile names it exactly). */
+export const reviewTmp = () => mkdtempSync(join(realpathSync(tmpdir()), 'orbit-socrates-'));
+
+/**
+ * The Codex reviewer's -c/--disable words: also what `codex mcp list` and the preflight are asked under. keep: the
+ * servers it may run. tmp: the turn's temporary folder (reviewTmp), its one writable path.
+ */
+export function codexReviewConfig({ context, env = process.env, keep = [], servers = {}, denyRead = [], tmp }) {
+  if (!tmp) throw new Error('a Codex review needs its temporary folder');
+  // A permission profile, never -s, which would replace it. The user config may say danger-full-access (a debate tool
+  // saw it win once): the preflight (checkCodexReview) refuses any policy but this profile's.
+  const sandbox = [...codexDenyProfile(REVIEW_PROFILE, denyRead, { writable: [tmp] }), ...codexTmpWords(tmp)];
   const config = [...sandbox, '-c', 'approval_policy="never"', '-c', 'model_reasoning_effort="high"',
     ...CODEX_DISABLE.flatMap((f) => ['--disable', f]), ...CODEX_CONTRACT];
   const names = codexEffectiveServers({ config, dir: context, env }).filter(s => s.enabled !== false).map(s => s.name);
@@ -77,12 +91,25 @@ export function codexReviewConfig({ context, env = process.env, keep = [], serve
   return [...config, ...codexDisableServers({ names, keep, configured: codexServers({ dir: context, env }) }), ...definitions];
 }
 
+/**
+ * The shared Codex preflight on a review's words: Codex must report the review profile (its temporary folder the one
+ * writable root, every denied read denied, the network off, no approvals), no sub-agent tools, and only the servers
+ * brainstorm.reviewerServers keeps. Anything else, or an answer it cannot read, throws before the turn starts. Returns
+ * the servers Codex reported.
+ */
+export function checkCodexReview({ config, context, env = process.env, keep = [], servers = {} }) {
+  return codexPreflight({ config, dir: context, env, profile: REVIEW_PROFILE, network: false, requireDeny: false,
+    allowed: reviewerServers({ main: context, servers, allow: keep }) });
+}
+
 /** argv for the reviewer CLI (after its name). */
-export function reviewerArgs(reviewer, { context, env = process.env, keep = [], model = DEFAULT_MODEL, config = null, profile = null, servers = {}, outputSchema = null, denyRead = [] }) {
+export function reviewerArgs(reviewer, { context, env = process.env, keep = [], model = DEFAULT_MODEL, config = null, profile = null, servers = {}, outputSchema = null, denyRead = [], tmp = null }) {
   const format = outputSchema ? (reviewer === 'codex' ? ['--output-schema',outputSchema] : ['--json-schema',readFileSync(outputSchema,'utf8')]) : [];
   const corpus = profile?.corpusDir ? ['--add-dir', profile.corpusDir] : [];
   if (reviewer === 'codex') {
-    return ['exec', '--json', '--ephemeral', '--skip-git-repo-check', ...(denyRead.length ? [] : ['-s', 'read-only']), ...(config ?? codexReviewConfig({ context, env, keep, servers, denyRead })), '-C', context, ...(profile?.model ? ['-m', profile.model] : []), ...corpus, ...format];
+    // No --add-dir: Codex makes that folder writable, beside the profile, where the preflight cannot see it. :read-only
+    // reads the corpus anyway, and the prompt names it.
+    return ['exec', '--json', '--ephemeral', '--skip-git-repo-check', ...(config ?? codexReviewConfig({ context, env, keep, servers, denyRead, tmp })), '-C', context, ...(profile?.model ? ['-m', profile.model] : []), ...format];
   }
   const tools = ['--tools', 'Read,Grep,Glob'];
   if (profile?.skillsDir) tools[1] += ',Skill';
@@ -111,17 +138,24 @@ export function critiqueFrom(reviewer, out, { structured = false } = {}) {
   return result.trim();
 }
 
-function run(bin, args, { input, cwd, timeoutMs, env: launchEnv = process.env }) {
+/** The signals that stop a Codex review turn, after its temporary folder is removed. */
+const REVIEW_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+
+/** One reviewer process. signal: an AbortSignal that stops it (SIGTERM), as the timeout does. */
+function run(bin, args, { input, cwd, timeoutMs, env: launchEnv = process.env, signal = null }) {
   return new Promise((resolve) => {
     const env = { ...launchEnv };
     delete env.ORBIT_SESSION_ROLE;
     const child = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '', err = '';
     const timer = setTimeout(() => { child.kill('SIGTERM'); err += `\ntimed out after ${timeoutMs} ms`; }, timeoutMs);
+    const stop = () => { child.kill('SIGTERM'); err += `\n${signal.reason?.message ?? 'cancelled'}`; };
+    if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
+    const done = (result) => { clearTimeout(timer); signal?.removeEventListener('abort', stop); resolve(result); };
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
-    child.on('error', (e) => { clearTimeout(timer); resolve({ code: 127, out, err: e.message }); });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code, out, err }); });
+    child.on('error', (e) => done({ code: 127, out, err: e.message }));
+    child.on('close', (code) => done({ code, out, err }));
     child.stdin.on('error', () => {});
     child.stdin.end(input);
   });
@@ -221,15 +255,23 @@ export async function reviewTurn(reviewer, { context, project, profile, keep, se
     ownModel: Boolean(profile.model), summary: 'Read-only substantive review of the supplied document', scope: [file],
     // Codex routing may select a different CODEX_HOME. Build its MCP config only after that home is known.
     args: reviewer === 'codex' ? [] : reviewerArgs(reviewer, { context, keep, model: profile.model ?? project.model, profile, servers, outputSchema, denyRead }) });
-  let r;
+  let r, tmp = null;
+  // A Codex turn has a temporary folder to remove: a signal stops the turn, and the folder goes before the signal is
+  // raised again (finally, below), so the process still ends as that signal would have ended it.
+  const cancel = reviewer === 'codex' ? new AbortController() : null;
+  const interrupt = (signal) => cancel.abort(Object.assign(new Error(`interrupted by ${signal}`), { signal }));
+  if (cancel) for (const signal of REVIEW_SIGNALS) process.on(signal, interrupt);
   try {
     if (reviewer === 'codex') {
       if (denyCredentials) denyRead = [...new Set([...denyRead, ...codexLoginFiles({ env: routed.env })])];
-      const config = codexReviewConfig({ context, env: routed.env, keep, servers, denyRead });
-      const effective = codexEffectiveServers({ config, dir: context, env: routed.env });
-      const bad = unexpectedServers(effective, reviewerServers({ main: context, servers, allow: keep }));
-      if (bad.length) throw new Error(`Codex would start MCP servers a read-only review does not expect (${bad.join(', ')}); refusing. Definitions: ${codexServerDefinitions(bad, { dir: context, env: routed.env })}.`);
-      mcp = effective.filter(s => s.enabled !== false).map(s => s.name);
+      tmp = reviewTmp();
+      const config = codexReviewConfig({ context, env: routed.env, keep, servers, denyRead, tmp });
+      // The turn runs under the Router's words too (its model and contract follow the review's): ask under both, -m as
+      // the model key, since `codex debug prompt-input` and `codex mcp list` take only config overrides.
+      const routerWords = routed.args.flatMap((a, i, all) => (all[i - 1] === '-c' || ['--enable', '--disable'].includes(all[i - 1]) ? [all[i - 1], a]
+        : all[i - 1] === '-m' ? ['-c', `model=${JSON.stringify(a)}`] : []));
+      const model = profile.model ? ['-c', `model=${JSON.stringify(profile.model)}`] : [];
+      mcp = checkCodexReview({ config: [...config, ...model, ...routerWords], context, env: routed.env, keep, servers }).filter(s => s.enabled !== false).map(s => s.name);
       // Keep the router's model/effort arguments last, as in the other unattended launches.
       routed.args.unshift(...reviewerArgs(reviewer, { context, config, profile, outputSchema, denyRead }));
     }
@@ -242,12 +284,21 @@ export async function reviewTurn(reviewer, { context, project, profile, keep, se
         throw error;
       }
     }
+    // A signal during the preflight (whose probes run synchronously) is seen here, before any turn starts.
+    if (cancel?.signal.aborted) throw cancel.signal.reason;
     console.error(`asking ${LABEL[reviewer]} for one critique turn on ${basename(file)}…`);
     r = await run(reviewer, routed.args,
-      { input: prompt, cwd: context, env: routed.env, timeoutMs: Number(process.env.OPS_REVIEW_TIMEOUT_MS) || 1_200_000 });
+      { input: prompt, cwd: context, env: routed.env, timeoutMs: Number(process.env.OPS_REVIEW_TIMEOUT_MS) || 1_200_000, signal: cancel?.signal });
+    if (cancel?.signal.aborted) throw cancel.signal.reason;
   } catch (e) {
     routed.finish({ outcome: 'failed' });
     throw e;
+  } finally {
+    try { if (tmp) rmSync(tmp, { recursive: true, force: true }); } catch (e) { console.error(`socrates: could not remove the review's temporary folder ${tmp}: ${e.message}`); }
+    if (cancel) {
+      for (const signal of REVIEW_SIGNALS) process.off(signal, interrupt);
+      if (cancel.signal.aborted) process.kill(process.pid, cancel.signal.reason.signal);
+    }
   }
   routed.finish({ outcome: r.code === 0 ? 'exited-successfully' : 'failed' });
   if (r.code !== 0) throw new Error(`${reviewer} exited ${r.code}: ${r.err.slice(-1500)}`);

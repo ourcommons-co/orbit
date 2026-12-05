@@ -833,7 +833,8 @@ for (const mode of ['review', 'brainstorm']) {
     assert.ok(!lists[1].argv.includes('mcp_servers.already-off.enabled=false'), 'disabled servers need no override');
     const launched = mode === 'review' ? calls.find(c => c.argv[0] === 'exec').argv : words(r.stdout.trimEnd().split('\n').slice(2).join('\n')).slice(3);
     const config = a => a.flatMap((v, i) => ['-c', '--disable'].includes(a[i - 1]) ? [a[i - 1], v] : []);
-    assert.deepEqual(config(launched), [...config(lists[1].argv), ...(mode === 'review' ? CODEX_CONTRACT : [])], 'the validated words and unattended child caps reach the actual session');
+    // A review's preflight is asked under the unattended child caps too (BF-MW3FI0Z4GTSO), so its words are the session's.
+    assert.deepEqual(config(launched), config(lists[1].argv), 'the validated words and unattended child caps reach the actual session');
     if (mode === 'review') {
       assert.ok(lists[1].argv.includes('mcp_servers.context7.enabled=false'), 'review keeps only reviewerServers');
       assert.match(readFileSync(join(fx.ideas, 'plugin.socrates-codex.md'), 'utf8'), /A critique\./);
@@ -920,7 +921,8 @@ test('second opinion: one critique turn from the other model, written beside the
   const [cx] = execs();
   assert.equal(cx.cwd, checkout);
   assert.equal(cx.role, null, 'the second opinion remains execution');
-  for (const f of ['exec', '--ephemeral', '-s', 'read-only', 'sandbox_mode="read-only"', 'approval_policy="never"', '-C', checkout]) assert.ok(cx.argv.includes(f), `codex runs read-only: ${f}`);
+  for (const f of ['exec', '--ephemeral', 'default_permissions="orbit_review"', 'permissions.orbit_review.extends=":read-only"', 'approval_policy="never"', '-C', checkout]) assert.ok(cx.argv.includes(f), `codex runs read-only: ${f}`);
+  assert.ok(!cx.argv.includes('-s'), 'no -s, which would replace the review profile (BF-MW3FI0Z4GTSO)');
   assert.deepEqual(cx.argv.filter((_, i) => cx.argv[i - 1] === '--disable'), CODEX_DISABLE);
   assert.match(cx.stdin, new RegExp(`<idea-note path="${note}">\\n# Levy reminders by SMS\\n`), 'the note goes to the reviewer as data');
 
@@ -951,7 +953,9 @@ test('second opinion: one critique turn from the other model, written beside the
     assert.equal(r.stdout.trim(), out);
     assert.match(readFileSync(out, 'utf8'), /Codex says: the SMS gateway already exists/);
     const last = execs().at(-1);
-    assert.deepEqual(last.argv, cx.argv, 'repository reviews retain the same read-only reviewer arguments');
+    // each turn has a temporary folder of its own (BF-MW3FI0Z4GTSO): the same words, but for its name
+    const anyTmp = (argv) => argv.map((w) => w.replace(/orbit-socrates-[A-Za-z0-9]+/g, 'orbit-socrates-*'));
+    assert.deepEqual(anyTmp(last.argv), anyTmp(cx.argv), 'repository reviews retain the same read-only reviewer arguments');
     assert.match(last.stdin, /A proposed program/);
     assert.doesNotMatch(last.stdin, /Another model wrote the idea note/, 'a program is not presented as a seedling note');
   }
@@ -1007,7 +1011,7 @@ test('second opinion: one critique turn from the other model, written beside the
   const before = execs().length;
   r = review('--reviewer', 'codex', '--file', note);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /Codex would start MCP servers a read-only review does not expect \(notes\)/);
+  assert.match(r.stderr, /Codex would start MCP servers this sandbox does not know \(notes\)/);
   assert.equal(execs().length, before);
   writeFileSync(join(bin, 'codex'), fakeBin('codex', { code: 3 }));
   rmSync(codexOut);
@@ -1996,6 +2000,7 @@ const authedCodex = (log) => `#!${process.execPath}
 const fs = require('fs'), path = require('path');
 const argv = process.argv.slice(2);
 if (argv.includes('mcp')) { process.stdout.write('[]'); process.exit(0); }
+${POLICY_STUB}
 let auth = null;
 try { auth = JSON.parse(fs.readFileSync(path.join(process.env.HOME, '.codex', 'auth.json'), 'utf8')); } catch {}
 const stdin = (() => { try { return fs.readFileSync(0, 'utf8'); } catch { return ''; } })();
@@ -2103,6 +2108,7 @@ const argv = process.argv.slice(2);
 if (argv.includes('--version')) { console.log('fixture'); process.exit(0); }
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ argv, home: process.env.CODEX_HOME }) + '\\n');
 if (argv.includes('mcp')) { console.log('[]'); process.exit(0); }
+${POLICY_STUB}
 fs.readFileSync(0, 'utf8');
 console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'Fixture critique.' } }));
 `);

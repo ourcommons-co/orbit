@@ -232,9 +232,9 @@ test('every repository interface the design cites is still where it says', () =>
   assert.match(unblock, /chore\/refresh-unblock-<YYYY-MM-DD>/);
   assert.match(design, /`\/unblock` edits task files only, on a `chore\/refresh-unblock-<date>` branch/);
   const review = read('ops/socrates.mjs');
-  for (const flag of ["'exec', '--json', '--ephemeral'", "'-s', 'read-only'", "'--setting-sources', ''", "'--strict-mcp-config'", "'--no-session-persistence'", "'--tools', 'Read,Grep,Glob'"]) assert.ok(review.includes(flag), flag);
+  for (const flag of ["'exec', '--json', '--ephemeral'", "REVIEW_PROFILE = 'orbit_review'", "codexDenyProfile(REVIEW_PROFILE", "'--setting-sources', ''", "'--strict-mcp-config'", "'--no-session-persistence'", "'--tools', 'Read,Grep,Glob'"]) assert.ok(review.includes(flag), flag);
   assert.match(design, /`-p --output-format json --setting-sources '' --strict-mcp-config\s+--no-session-persistence --tools Read,Grep,Glob`/);
-  assert.match(design, /`exec --json --ephemeral -s read-only`/);
+  assert.match(design, /`exec --json --ephemeral` under the read-only `orbit_review` permission profile/);
   assert.match(read('ops/agent-deck.applescript'), /perform action "toggle_maximize"/);
   assert.match(read('ops/agent-deck.applescript'), /on recoveryPlan\(roleIds, windowRows\)/);
   assert.match(design, /`perform action "toggle_maximize"`/);

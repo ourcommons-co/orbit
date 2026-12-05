@@ -272,3 +272,17 @@ the real Router and Socrates CLI with a provider double and synthetic credential
 they establish the final launch policy, not a live model's sandbox enforcement.
 BF-MWXCEF9Z925D tracks the remaining Claude-side relocated Codex login denies.
 These security changes still require the operator's personal review before merge.
+
+A Socrates Codex review now has a temporary folder of its own (BF-MW3FI0Z4GTSO). Its policy had been
+`sandbox_mode="read-only"` (and `-s read-only`), no writable root at all, so the reviewer's shell met row 13: on
+codex-cli 0.174.0 a zsh here-document under those words failed with `can't create temp file for here document:
+operation not permitted`, and a 20,000-byte one gave zero bytes. A review now runs under the `orbit_review` permission
+profile, which extends `:read-only` with one writable path, `orbit-socrates-*`, made for that turn under the temporary
+root (mode 0700) and named by its shells' TMPDIR and TMPPREFIX; `--deny-credentials` adds the credential files and
+logins as deny entries, as before. That folder is the only path the change grants. Measured on codex-cli 0.174.0 with
+the real `codex sandbox` under the review's own words, for an ordinary and a credential-protected review: the
+here-document ran (20,000 bytes through it), a write in the checkout and one in /tmp at large were refused, and with
+`--deny-credentials` a read of `~/.ssh` was refused. Before the turn the review passes the seedling's shared policy
+check (`codexPreflight`, generalised by the profile's network setting, off here, and by whether it must deny reads),
+under the Router's words too; malformed or mismatched evidence refuses it. The folder is removed however the turn
+ends: success, a failed start, a refusal, or a SIGINT, SIGTERM or SIGHUP, after which the signal is raised again.
