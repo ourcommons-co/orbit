@@ -43,9 +43,9 @@ import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import { ptyRunFixture } from './helpers/pty-run.mjs';
 import { exited, spawnExited } from './helpers/child-status.mjs';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readerClock } from './helpers/reader-clock.mjs';
 import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
@@ -2418,4 +2418,86 @@ _wt_view_action ${key} ${row.split('\t')[2]}`, {
   assert.equal(act('codex', 'stop', 'codex tab', holds('codex').replace('interactive\tidle', 'interactive\tworking')).status, 1);
   const status = act('mirror', 'goto', 'mirror headless');
   assert.equal(status.status, 0, status.stderr); assert.match(status.stdout, /T-A/); assert.doesNotMatch(status.stdout, /OTHER/);
+});
+
+// T-MX93ZOKNTZKK: history through a backlog symlink. backlog.dir is a committed relative symlink to a tracked task
+// folder inside the checkout, so Git stores the alias as one symlink entry and records every task under the target.
+// Lane status's base read and the backlog CLI's history and landing readers must ask Git for the target's path, and
+// read exactly what they read from an equivalent plain folder; a link that escapes the checkout is refused, not read.
+test('history through a backlog symlink: base tasks, mint points and landings read as for a plain folder', async (t) => {
+  const { baseTasks } = await import('../ops/lane_status.mjs');
+  const { repositoryIdentity } = await import('../lib/backlog-index.mjs');
+  const { loadProject } = await import('../plugin/lib/config.mjs');
+  const cli = await import('../ops/backlog_cli.mjs');
+  const env = { ...withoutOrbitEnv(), GIT_CONFIG_NOSYSTEM: '1' };
+  const task = (id, status, points) => `---\nid: ${id}\ntitle: Fixture ${id}\ntype: T\nstatus: ${status}\nowner: agent\nstream: implement\nkind: chore\npoints: ${points}\ndepends_on: []\nblocked_reason: null\ncreated: 2026-11-01\norigin: { by: operator }\n${status === 'DONE' ? 'actuals: { session: fixture-session }\n' : ''}acceptance_criteria: []\n---\n\nBody.\n`;
+  // One task minted, resized, closed in place and archived over separate commits, on the same dates in each layout.
+  const scratch = (layout) => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), `orbit-backlog-${layout}-`)));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    let day = 0;
+    const git = (...args) => {
+      const date = `2026-11-0${day}T12:00:00Z`;
+      const r = spawnExited('git', ['-C', root, ...args], { env: { ...env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date }, encoding: 'utf8' });
+      assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+      return r.stdout.trim();
+    };
+    const commit = (message) => { day++; git('add', '-A'); git('commit', '-q', '-m', message); };
+    git('init', '-q', '-b', 'staging'); hermeticGit(root, { env });
+    git('config', 'user.name', 'Fixture'); git('config', 'user.email', 'fixture@example.test');
+    adoptFixture(root, { chain: false, adapter: false });
+    const configFile = join(root, '.orbit', 'config.json'), config = JSON.parse(readFileSync(configFile, 'utf8'));
+    config.backlog = { dir: 'backlog', cli: 'ops/backlog_cli.mjs', operator: 'operator' };
+    writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
+    rmSync(join(root, 'docs', 'backlog'), { recursive: true, force: true });
+    mkdirSync(join(root, 'ops')); writeFileSync(join(root, 'ops', 'backlog_cli.mjs'), '// fixture: the built-in backlog\n');
+    const folder = layout === 'plain' ? join(root, 'backlog') : join(root, 'docs', 'tasks');
+    mkdirSync(join(folder, cli.ARCHIVE), { recursive: true }); writeFileSync(join(folder, cli.ARCHIVE, '.gitkeep'), '');
+    if (layout === 'link') symlinkSync(join('docs', 'tasks'), join(root, 'backlog'));
+    if (layout === 'escape') {
+      rmSync(folder, { recursive: true }); mkdirSync(join(root, '..', `${basename(root)}-outside`, cli.ARCHIVE), { recursive: true });
+      t.after(() => rmSync(join(root, '..', `${basename(root)}-outside`), { recursive: true, force: true }));
+      writeFileSync(join(root, '..', `${basename(root)}-outside`, 't-fixture00001.md'), task('T-FIXTURE00001', 'DONE', 3));
+      symlinkSync(join('..', `${basename(root)}-outside`), join(root, 'backlog'));
+    }
+    commit('adopt');
+    if (layout !== 'escape') {
+      const file = join(root, 'backlog', 't-fixture00001.md');
+      writeFileSync(file, task('T-FIXTURE00001', 'TODO', 2)); writeFileSync(join(root, 'backlog', 't-fixture00002.md'), task('T-FIXTURE00002', 'TODO', 1)); commit('mint');
+      writeFileSync(file, task('T-FIXTURE00001', 'TODO', 3)); commit('resize (#4)');
+      writeFileSync(file, task('T-FIXTURE00001', 'DONE', 3)); commit('Merge pull request #5 from fixture/close');
+      renameSync(file, join(root, 'backlog', cli.ARCHIVE, 't-fixture00001.md')); commit('archive (#6)');
+    }
+    git('update-ref', 'refs/remotes/origin/staging', 'HEAD');
+    return root;
+  };
+  const read = async (root) => {
+    const b = cli.backlogOf(root, env);
+    const lane = await baseTasks(await repositoryIdentity(root), root, loadProject(root), true);
+    const ledger = cli.routingLedger(b, { env: { ...env, ORBIT_STATE_DIR: join(root, '.orbit', 'state') } });
+    return {
+      lane: lane.map((v) => [v.id, v.status]).sort(),
+      ledger,
+      report: cli.actualsReport(b).map(({ mint_commit, close_commit, ...r }) => ({ ...r, commits: [Boolean(mint_commit), Boolean(close_commit)] })),
+      archive: Object.fromEntries(cli.archiveLandings(b)),
+      status: Object.fromEntries(cli.statusLandings(b)),
+    };
+  };
+  const plain = await read(scratch('plain'));
+  // The plain folder is the reference: it reads the base's tasks, the first revision's points and both landings.
+  assert.deepEqual(plain.lane, [['T-FIXTURE00001', 'DONE'], ['T-FIXTURE00002', 'TODO']]);
+  assert.deepEqual(plain.ledger.map((r) => [r.id, r.points_mint]), [['T-FIXTURE00001', 2]]);
+  assert.deepEqual(plain.report.map((r) => [r.id, r.points_mint, r.minted_at, r.closed_at, r.commits]),
+    [['T-FIXTURE00001', 2, '2026-11-02T12:00:00.000Z', '2026-11-04T12:00:00.000Z', [true, true]]]);
+  const landing = { at: Date.parse('2026-11-05T12:00:00Z'), pr: 6 };
+  assert.deepEqual(plain.archive[`backlog/${cli.ARCHIVE}/t-fixture00001.md`], landing);
+  assert.deepEqual(plain.status[`backlog/${cli.ARCHIVE}/t-fixture00001.md`], landing);
+  assert.deepEqual(await read(scratch('link')), plain, 'the alias reads the target folder exactly as the plain folder');
+  // An escaping link is refused, never read: the config, the CLI and the lane read each refuse it, and so does a
+  // history reader handed the folder directly.
+  const escape = scratch('escape');
+  assert.throws(() => loadProject(escape), /escapes/);
+  assert.throws(() => cli.backlogOf(escape, env), /escapes/);
+  await assert.rejects(baseTasks(await repositoryIdentity(escape), escape, { base: 'staging', backlog: { dir: 'backlog' } }, true), /escapes/);
+  assert.throws(() => cli.statusLandings({ root: escape, dir: join(escape, 'backlog'), rel: 'backlog' }), /escapes/);
 });
