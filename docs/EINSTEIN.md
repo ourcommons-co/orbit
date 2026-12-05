@@ -192,9 +192,24 @@ report unknown coverage. Only then suggest at least two active solutions plus do
 an explanation; it never removes a problem or decides its rank.
 
 The brief instructs exactly one Socrates critique of `SHORTLIST.md` by the other provider, through
-`ops/socrates.mjs`, using `einstein.socratesProfile` or Socrates' default profile. Every finding gets
-an accepted, refuted-with-evidence, or unresolved disposition. An unavailable critic is recorded as
-incomplete review. These research and critique steps are instructions to the investigator; the host
+the host-side `review` tool of the seedling's `socrates` MCP server (`ops/socrates_mcp.mjs`), using
+`einstein.socratesProfile` or Socrates' default profile. The investigator's sandbox cannot read the
+other provider's login, so `ops/socrates.mjs` run from its shell fails (run
+2026-11-04-signal-scan-8cde3701 exited at start-up with no critique). `einsteinLaunch` therefore
+starts the server for both providers, bound to the run folder's `SHORTLIST.md`, with the other
+provider as reviewer, the main checkout as context and the profile, if one is configured, as
+`--profile`; the tool's one argument is the file. Claude's settings pre-approve `mcp__socrates` under
+`--permission-mode dontAsk`; Codex gets the 1500-second tool timeout, and the run's MCP inventory
+check accepts that server at exactly `ops/socrates_mcp.mjs`. The server starts before the shortlist
+exists and refuses a call, saying so, until it is written. The critique runs as a host-side child of
+the server, so its cost is not counted in the run's `cost_usd` (Claude's `--max-budget-usd` does not
+bound it either), as it would not have been from the shell. Every finding gets an accepted,
+refuted-with-evidence, or unresolved disposition. An unavailable critic, or a refused or failed tool
+call, is recorded with its reason as incomplete review.
+
+The stubbed launcher tests prove the wiring only. A live Einstein run, with its proposal's Socrates
+section holding a critique path or a recorded failure, is the real proof; T-MW1GMTFSD3XN, which
+added this path, did not perform one. These research and critique steps are instructions to the investigator; the host
 validates the proposal format and records the process outcome, not the truth of its claims.
 
 ### Proposal selection decision

@@ -14,15 +14,17 @@ import { validate, resolveConfig } from '../plugin/lib/config.mjs';
 import { fixtureActivation } from './helpers/practical-router.mjs';
 import { POLICY_VERSION } from '../lib/router/profiles.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
+import { brainstormServers, unexpectedServers } from '../ops/brainstorm.mjs';
+import { createHandler, serverOptions, turnArgs } from '../ops/socrates_mcp.mjs';
 
 const orbit = resolve('bin/orbit');
-function fixture(t, { provider = 'claude', yolo = false, mode = 'none', agentMinutes = 1 } = {}) {
+function fixture(t, { provider = 'claude', yolo = false, mode = 'none', agentMinutes = 1, einstein = {} } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'einstein-')));
   const track = ownedProcesses(t, root);
   const main = join(root, 'repo'), home = join(root, 'home'), bin = join(root, 'bin'), ideas = join(root, 'ideas'), state = join(main, '.orbit');
   for (const d of [main, home, bin]) mkdirSync(d);
   spawnSync('git', ['init', '-q', main]); hermeticGit(main);
-  adoptFixture(main, { backlog: false, chain: false, adapter: false, extra: { paths: { ideas, worktrees: join(root, 'wt') }, einstein: { provider, budgetUsd: 3, agentMinutes }, yolo: {} } });
+  adoptFixture(main, { backlog: false, chain: false, adapter: false, extra: { paths: { ideas, worktrees: join(root, 'wt') }, einstein: { provider, budgetUsd: 3, agentMinutes, ...einstein }, yolo: {} } });
   const env = { ...withoutOrbitEnv(), HOME: home, CODEX_HOME: join(home, '.codex'), CLAUDE_CONFIG_DIR: join(home, '.claude'), PATH: `${bin}:${dirname(process.execPath)}:${process.env.PATH}`, ORBIT_IDEAS: ideas, ORBIT_STATE_DIR: state, CALLS: join(root, 'calls.jsonl'), MODE: mode }; // path-allow: git, bash and node run the scratch orbit command with stubbed providers
   for (const key of Object.keys(env)) if (key.startsWith('CHAIN_')) delete env[key];
   if (yolo) { mkdirSync(dirname(switchFile(env)), { recursive: true }); writeFileSync(switchFile(env), JSON.stringify({ [main]: { since: '2026-01-01T00:00:00Z' } })); }
@@ -108,6 +110,93 @@ for (const provider of ['claude', 'codex']) for (const mode of ['none', 'proposa
     assert.equal(f.calls().filter(c => c.tool === provider).length, 1);
   });
 }
+
+// T-MW1GMTFSD3XN: the investigator's sandbox cannot run socrates.mjs with the other provider's login, so its one
+// critique goes through the seedling's host-side review server, bound to the run's SHORTLIST.md.
+const optionOf = (args, flag) => args[args.indexOf(flag) + 1];
+const dryLaunch = (f) => { const r = f.run(['--dry-run']); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout); };
+const claudeSocrates = (launch) => JSON.parse(optionOf(launch.argv, '--mcp-config')).mcpServers.socrates;
+const codexSocrates = (launch) => {
+  const word = launch.argv.find(a => a.startsWith('mcp_servers.socrates='));
+  if (!word) return undefined;
+  return { args: JSON.parse(word.match(/args=(\[[^\]]*\])/)[1]), command: JSON.parse(word.match(/command=("[^"]*")/)[1]), word };
+};
+
+test('einsteinLaunch for claude carries the socrates server bound to SHORTLIST.md', t => {
+  const f = fixture(t), launch = dryLaunch(f), args = launch.argv;
+  const server = claudeSocrates(launch);
+  assert.ok(server, 'the claude launch defines a socrates MCP server');
+  assert.equal(server.type, 'stdio'); assert.equal(server.command, 'node');
+  assert.equal(server.args[0], resolve('ops/socrates_mcp.mjs'));
+  assert.equal(optionOf(server.args, '--note'), join(launch.runDir, 'SHORTLIST.md'));
+  assert.equal(optionOf(server.args, '--ideas'), launch.runDir);
+  assert.equal(optionOf(server.args, '--reviewer'), 'codex');
+  assert.equal(optionOf(server.args, '--context'), f.main);
+  assert.ok(!server.args.includes('--profile'), 'no profile configured: Socrates\' default applies');
+  // dontAsk refuses any tool without an allow rule: the review tool must be pre-approved and never denied.
+  assert.equal(optionOf(args, '--permission-mode'), 'dontAsk');
+  const settings = JSON.parse(optionOf(args, '--settings'));
+  assert.ok(settings.permissions.allow.includes('mcp__socrates'), 'the review tool runs without a prompt');
+  assert.ok(!settings.permissions.deny.some(r => r.startsWith('mcp__socrates')));
+  assert.ok(!optionOf(args, '--disallowedTools').split(',').some(r => r.startsWith('mcp__socrates')));
+  // The server's own launch options are exactly what socrates_mcp.mjs accepts.
+  assert.deepEqual(serverOptions(server.args.slice(1)), { note: join(launch.runDir, 'SHORTLIST.md'), ideas: launch.runDir, reviewer: 'codex', context: f.main, profile: null });
+});
+
+test('einsteinLaunch for codex carries the socrates server with reviewer claude', t => {
+  const f = fixture(t, { provider: 'codex' }), launch = dryLaunch(f);
+  const server = codexSocrates(launch);
+  assert.ok(server, 'the codex launch defines a socrates MCP server');
+  assert.equal(server.command, 'node'); assert.equal(server.args[0], resolve('ops/socrates_mcp.mjs'));
+  assert.equal(optionOf(server.args, '--note'), join(launch.runDir, 'SHORTLIST.md'));
+  assert.equal(optionOf(server.args, '--ideas'), launch.runDir);
+  assert.equal(optionOf(server.args, '--reviewer'), 'claude');
+  assert.equal(optionOf(server.args, '--context'), f.main);
+  assert.match(server.word, /default_tools_approval_mode="approve"/);
+  assert.match(server.word, /tool_timeout_sec=1500/, 'the long review timeout, not Codex\'s 60 s default');
+  // The run's MCP inventory check accepts exactly this server, and still refuses a stand-in at another path.
+  const allowed = brainstormServers({ main: f.main });
+  const listed = { name: 'socrates', enabled: true, transport: { command: server.command, args: server.args } };
+  assert.deepEqual(unexpectedServers([listed], allowed), []);
+  assert.deepEqual(unexpectedServers([{ ...listed, transport: { command: 'node', args: ['/elsewhere/socrates_mcp.mjs'] } }], allowed), ['socrates']);
+});
+
+test('the routed codex run starts with the socrates server in its effective inventory', t => {
+  const f = routedEinstein(t), r = f.run(['--scheduled']);
+  assert.equal(r.status, 0, r.stderr);
+  const socrates = f.calls().filter(c => c.tool === 'exec-config').at(-1).config.mcp_servers.socrates;
+  assert.ok(socrates, 'the inventory check let the socrates server through');
+  assert.equal(socrates.args[socrates.args.indexOf('--reviewer') + 1], 'claude');
+  assert.equal(socrates.tool_timeout_sec, 1500);
+});
+
+test('a configured einstein.socratesProfile reaches the review turn', async t => {
+  for (const provider of ['claude', 'codex']) {
+    const f = fixture(t, { provider, einstein: { socratesProfile: 'precise' } }), launch = dryLaunch(f);
+    const server = provider === 'claude' ? claudeSocrates(launch) : codexSocrates(launch);
+    assert.equal(optionOf(server.args, '--profile'), 'precise', `${provider}: the server is launched with the profile`);
+    // The server hands that profile to its socrates.mjs turn; the tool's own argument stays file alone.
+    const options = serverOptions(server.args.slice(1));
+    assert.equal(options.profile, 'precise');
+    mkdirSync(launch.runDir, { recursive: true });
+    const shortlist = join(launch.runDir, 'SHORTLIST.md'); writeFileSync(shortlist, '# Shortlist\n');
+    const critique = join(launch.runDir, 'SHORTLIST.socrates-x.md'); writeFileSync(critique, 'A critique.\n');
+    const turns = [];
+    const handle = createHandler({ ...options, turn: async (turn) => { turns.push(turn); return { code: 0, out: `${critique}\n`, err: '' }; } });
+    await handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
+    const refused = await handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'review', arguments: { file: shortlist, profile: 'other' } } });
+    assert.equal(refused.result.isError, true, 'a profile is never a tool argument');
+    const done = await handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'review', arguments: { file: shortlist } } });
+    assert.equal(done.result.isError, false, done.result.content[0].text);
+    assert.equal(turns.length, 1); assert.equal(turns[0].profile, 'precise');
+    const argv = turnArgs(turns[0]);
+    assert.equal(optionOf(argv, '--profile'), 'precise'); assert.equal(optionOf(argv, '--reviewer'), provider === 'claude' ? 'codex' : 'claude');
+    assert.ok(argv.includes('--deny-credentials'));
+  }
+  // With none configured, the turn passes no --profile, so Socrates' own default applies.
+  const plain = turnArgs({ file: '/ideas/run/SHORTLIST.md', reviewer: 'codex', context: '/repo', profile: null });
+  assert.ok(!plain.includes('--profile'));
+});
 
 test('blocked headroom and another live run are skipped without launching', t => {
   const f = fixture(t);

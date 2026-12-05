@@ -4,15 +4,18 @@
 // so socrates.mjs run from its shell fails to authenticate. Claude and Codex start their MCP servers themselves, on
 // the host side and outside the shell sandbox, as they do the read-only Supabase server that reads its own token. So
 // this server, started with the session's note and the other provider fixed at launch (brainstorm.mjs launch), runs
-// that one socrates.mjs turn where the login works and hands back only the critique.
+// that one socrates.mjs turn where the login works and hands back only the critique. Einstein (einstein.mjs) starts
+// the same server bound to its run's SHORTLIST.md, with einstein.socratesProfile as --profile when one is configured.
 //
-//   node socrates_mcp.mjs --note <idea note> --ideas <ideas folder> --reviewer codex|claude --context <main checkout>
+//   node socrates_mcp.mjs --note <idea note> --ideas <ideas folder> --reviewer codex|claude --context <main checkout> [--profile <name>]
 //
 // The tool takes one argument, file, which must be the session's note: no other file, path, command, reviewer or
 // output. The note must be Markdown inside the ideas folder, so the critique goes beside it there (never under the
 // repository's .orbit/reviews). Each call is one critique turn by socrates.mjs with its read-only reviewer arguments,
 // one at a time, and --deny-credentials: the reviewer's own read tools are denied the login files too, so a note
-// that asks the reviewer to quote one gets nothing back. A failed turn writes no critique and returns the reason.
+// that asks the reviewer to quote one gets nothing back. A failed turn writes no critique and returns the reason. The
+// note may be written after the server starts (Einstein's shortlist is): until it exists, a call is refused and says so.
+// The profile is fixed at launch like the reviewer; the tool's caller never chooses one.
 // stdout is JSON-RPC only.
 import { isMain } from '../lib/is-main.mjs';
 import { spawn } from 'node:child_process';
@@ -36,6 +39,19 @@ export const TOOL = {
 };
 
 const real = (p) => { try { return realpathSync(p); } catch { return null; } };
+// A Socrates profile name, as config.mjs validates einstein.socratesProfile: never a path.
+const PROFILE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const USAGE = 'usage: socrates_mcp.mjs --note <idea note> --ideas <ideas folder> --reviewer codex|claude --context <main checkout> [--profile <name>]';
+
+/** The server's launch options from its argv, or { error } with the usage line. */
+export function serverOptions(argv) {
+  const opt = (k) => { const i = argv.indexOf(k); return i === -1 ? undefined : argv[i + 1]; };
+  const options = { note: opt('--note'), ideas: opt('--ideas'), reviewer: opt('--reviewer'), context: opt('--context'), profile: opt('--profile') ?? null };
+  const { profile, ...required } = options;
+  if (Object.values(required).some((v) => !v) || !['codex', 'claude'].includes(options.reviewer) ||
+    (argv.includes('--profile') && !PROFILE_NAME.test(profile ?? ''))) return { error: USAGE };
+  return options;
+}
 
 /** The note this server may review: its real path when it is a Markdown file inside the ideas folder, else null. */
 export function designatedNote({ note, ideas }) {
@@ -51,15 +67,21 @@ export function checkRequest(args, { note, ideas }) {
     return { ok: false, why: `The review takes only file, this session's idea note: no command, reviewer, output or other argument (got ${keys ? keys.join(', ') || 'nothing' : 'no arguments object'}).` };
   }
   const own = designatedNote({ note, ideas });
+  if (!own && note && String(note).endsWith('.md') && !existsSync(note)) return { ok: false, why: `${note} has not been written yet: write it, then call review again.` };
   if (!own) return { ok: false, why: `${note} is not a Markdown note in the ideas folder (${ideas}), so this server reviews nothing.` };
   if (real(resolve(ideas, args.file)) !== own) return { ok: false, why: `This tool reviews only this session's idea note, ${note}; ${args.file} is not it.` };
   return { ok: true, file: own };
 }
 
+/** socrates.mjs's argv for one turn: the profile only when one was given, so Socrates' default applies otherwise. */
+export function turnArgs({ file, reviewer, context, profile = null }) {
+  return [join(HERE, 'socrates.mjs'), '--reviewer', reviewer, '--file', file, '--context', context, ...(profile ? ['--profile', profile] : []), '--deny-credentials'];
+}
+
 /** One socrates.mjs turn on file by reviewer, with this process's own environment (the host's, its login readable). */
-export function socratesTurn({ file, reviewer, context, ideas, env = process.env }) {
+export function socratesTurn({ file, reviewer, context, ideas, profile = null, env = process.env }) {
   return new Promise((done) => {
-    const child = spawn(process.execPath, [join(HERE, 'socrates.mjs'), '--reviewer', reviewer, '--file', file, '--context', context, '--deny-credentials'],
+    const child = spawn(process.execPath, turnArgs({ file, reviewer, context, profile }),
       { cwd: context, env: { ...env, ORBIT_IDEAS: ideas }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     child.stdout.on('data', (d) => { out += d; });
@@ -69,7 +91,7 @@ export function socratesTurn({ file, reviewer, context, ideas, env = process.env
   });
 }
 
-export function createHandler({ note, ideas, reviewer, context, turn = socratesTurn }) {
+export function createHandler({ note, ideas, reviewer, context, profile = null, turn = socratesTurn }) {
   let initialized = false, busy = false;
   const review = async (args) => {
     const verdict = checkRequest(args, { note, ideas });
@@ -77,7 +99,7 @@ export function createHandler({ note, ideas, reviewer, context, turn = socratesT
     if (busy) return result('A review of this note is already running; wait for it.', true);
     busy = true;
     try {
-      const r = await turn({ file: verdict.file, reviewer, context, ideas });
+      const r = await turn({ file: verdict.file, reviewer, context, ideas, profile });
       const path = r.out.trim().split('\n').at(-1);
       if (r.code !== 0 || !path || !existsSync(path)) {
         return result(`The review failed, so no critique was written: ${(r.err.trim() || `socrates.mjs exited ${r.code}`).slice(-1500)}`, true);
@@ -129,11 +151,9 @@ export async function serve(options, { input = process.stdin, output = process.s
 }
 
 if (isMain(import.meta.url)) {
-  const argv = process.argv.slice(2);
-  const opt = (k) => { const i = argv.indexOf(k); return i === -1 ? undefined : argv[i + 1]; };
-  const options = { note: opt('--note'), ideas: opt('--ideas'), reviewer: opt('--reviewer'), context: opt('--context') };
-  if (Object.values(options).some((v) => !v) || !['codex', 'claude'].includes(options.reviewer)) {
-    console.error('usage: socrates_mcp.mjs --note <idea note> --ideas <ideas folder> --reviewer codex|claude --context <main checkout>');
+  const options = serverOptions(process.argv.slice(2));
+  if (options.error) {
+    console.error(options.error);
     process.exit(64);
   }
   process.stdin.setEncoding('utf8');

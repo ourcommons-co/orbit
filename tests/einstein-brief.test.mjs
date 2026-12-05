@@ -45,13 +45,33 @@ Each finding has a disposition.
 test('the scientific brief includes coverage, repeats, evidence, alternatives and one cross-provider critique', () => {
   const brief = renderEinsteinBrief({ provider: 'codex', main: '/repo', run: 'run-one', runDir: '/ideas/einstein/run-one', pool: '/ideas/einstein', ops: '/orbit/ops', project: { name: 'fixture', backlog: { cli: 'ops/backlog_cli.mjs', dir: 'backlog' } }, recent: [{ id: 'old', lenses: ['hotspots'], outcome: 'none' }], socratesProfile: 'precise', lens: 'verification-gaps' });
   for (const phrase of ['docs/research/einstein-method.md', 'signal scan', 'recent coverage', 'hotspots', 'old', 'forced', 'list --json', 'archive', 'ledger(backlogOf()).all', 'rejected', 'refuted', 'observe', 'define', 'hypothesise', 'test', 'measure', 'rank', 'pairwise', 'at least two', 'doing nothing', 'solution unknown: investigate', 'Executable by AI', 'yes, partly or no', 'evidence for every claim', 'PROPOSALS.md', 'No recommendations', 'finding', 'disposition', 'Markdown', 'never mint']) assert.ok(brief.includes(phrase), phrase);
-  assert.match(brief, /socrates\.mjs.*--reviewer claude.*--profile precise/);
   assert.match(brief, /once/);
+});
+
+// T-MW1GMTFSD3XN: the investigator's sandbox cannot run socrates.mjs with the other provider's login (run
+// 2026-11-04-signal-scan-8cde3701 failed at start-up), so the brief names the host-side review tool instead.
+test('the Einstein brief names the review tool and not the socrates script', () => {
+  for (const [provider, other, tool] of [['claude', 'Codex', 'mcp__socrates__review'], ['codex', 'Claude', 'review']]) {
+    for (const socratesProfile of [null, 'precise']) {
+      const brief = renderEinsteinBrief({ provider, main: '/repo', run: 'r', runDir: '/ideas/einstein/r', pool: '/ideas/einstein', ops: '/orbit/ops', socratesProfile });
+      const section = brief.split('## Socrates\n')[1].split('\n\n## ')[0];
+      assert.ok(section.includes(tool), `${provider}: names ${tool}`);
+      assert.match(section, /`socrates` MCP server/);
+      assert.ok(section.includes('file set to /ideas/einstein/r/SHORTLIST.md'), `${provider}: the tool's one argument`);
+      assert.ok(section.includes(other), `${provider}: the other provider reviews`);
+      assert.doesNotMatch(section, /node .*socrates\.mjs|--reviewer|--file|--context/, `${provider}: no shell command`);
+      assert.match(section, /do not run socrates\.mjs from the shell/i);
+      assert.match(section, /once/); assert.match(section, /disposition/);
+      assert.match(section, /refuses or the review fails.*record the failure and the reason/s);
+      assert.match(section, socratesProfile ? /profile precise/ : /default profile/);
+    }
+  }
 });
 
 test('Claude uses the other critic and the default Socrates profile when no override is given', () => {
   const brief = renderEinsteinBrief({ provider: 'claude', main: '/repo', run: 'r', runDir: '/ideas/einstein/r', pool: '/ideas/einstein', ops: '/orbit/ops' });
-  assert.match(brief, /--reviewer codex/);
+  assert.match(brief, /asks Codex for one critique turn/);
+  assert.match(brief, /Socrates' default profile/);
   assert.doesNotMatch(brief, /--profile/);
 });
 
