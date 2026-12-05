@@ -3540,7 +3540,7 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
   # A routed launch (router.mode; lib/router/launch-site.mjs): the adapter's arguments come first and its environment
   # is this command's. Fixed prints nothing, so the command line is unchanged; an operator's own -m or --model is kept.
   if ! _agent_passthrough "$1" && [[ $tool == (claude|codex) ]]; then
-    local routed line rrc a previous model route_parent='' bg_parent='' bg_assignment=''; local -a route route_meta
+    local routed line rrc a previous model route_parent='' bg_parent='' bg_assignment='' codex_bin=''; local -a route route_meta
     label=${label:-$(_task_label "$target")}
     # Any backlog type's task id (T-, BF-, EN-, CH-, …), not only T-: the launch is logged against it and may be a parent.
     [[ $label =~ '^[A-Z]+-[A-Z0-9]+( |$)' ]] && route_meta+=(--task "${label%% *}")
@@ -3581,6 +3581,8 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
         background_assignment=*) bg_assignment=${line#background_assignment=} ;;
         arg=*) route+=("${line#arg=}") ;;
         env=ORBIT_ROUTER_PARENT=*) route_parent=${line#env=ORBIT_ROUTER_PARENT=}; local -x "${line#env=}" ;;
+        # The Codex file launch-site.mjs inspected for this protected start: the one that runs (BF-MWUB8O0GFVBJ).
+        env=ORBIT_CODEX_EXECUTABLE=*) codex_bin=${line#env=ORBIT_CODEX_EXECUTABLE=} ;;
         env=*) local -x "${line#env=}" ;;
       esac
     done
@@ -3625,6 +3627,7 @@ _agent_launch() {  # _agent_launch <tool> <target-dir> <args...>
       set -- "${(@0)checked}"
     fi
     local bin=$tool
+    [[ $tool == codex && -n ${codex_bin:-} ]] && bin=$codex_bin
     [[ $tool == antigravity ]] && bin=agy
     if (( $#bgrec )); then
       node "$OPS_DIR/dispatch_bg.mjs" launch "${bgrec[@]}" -- "$bin" "$@"; rc=$?

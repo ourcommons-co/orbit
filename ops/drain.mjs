@@ -85,6 +85,7 @@ import { readiness } from './readiness.mjs';
 import { publishRoutes } from './drain_routes.mjs';
 import { GEMINI_PROFILES, listRuns, pinnedProfileReady, runOver } from './dispatch_headless.mjs';
 import { checkWellScoped } from '../lib/task-readiness.mjs';
+import { guardCondition, refusalLine } from '../lib/router/project-guards.mjs';
 import { quarantineClosure } from '../lib/tripwires.mjs';
 import { autoHarnesses } from '../lib/router/simple-router.mjs';
 import { checkSocratesGate, readSocratesReview } from '../lib/socrates-incorporation.mjs';
@@ -122,6 +123,33 @@ export function scopeOf(all, initiativeId, drainId = drainIdOf(initiativeId)) {
 // handed to the operator, or a dependency reopened). in_progress, in_review and held are what an attempt leaves.
 const STOPS_RETRY = new Set(['not_found', 'closed', 'blocked', 'deferred', 'owned_by_operator', 'unmet_dependencies']);
 const COUNTED = new Set(['live', 'ended', 'landed']);   // attempt rows that are a launch that happened
+/**
+ * An attempt row whose start its environment refused (a project-guard refusal at dispatch or in the monitor,
+ * BF-MWUB8O0GFVBJ): no worker ran, so it is not COUNTED. It spends no task attempt, no worker retry and no recovery, and
+ * it holds the task while the refused condition is unchanged, across restarts, since the row is in attempts.jsonl.
+ */
+export const INFRA_REFUSED = 'infra-refused';
+
+/** The infrastructure refusal a run's exit record carries, or null: what keeps an attempt from counting. */
+export const infrastructureRefusal = (exit) => (exit?.state === 'refused' && exit.refusal?.kind === 'infrastructure' ? exit.refusal : null);
+
+/** How a live attempt whose run has ended settles: landed, an infrastructure refusal (uncounted) or ended. */
+export function endedOutcome({ exit, done }) {
+  const refusal = !done && infrastructureRefusal(exit);
+  if (refusal) return { outcome: INFRA_REFUSED, refusal, detail: refusalLine(refusal) };
+  return { outcome: done ? 'landed' : 'ended' };
+}
+
+/**
+ * The refusal that holds a task now, or null: its latest launch was refused for its environment and the condition the
+ * refusal named (lib/router/project-guards.mjs guardCondition) is unchanged. A changed condition lets it launch again; a
+ * later launch that happened supersedes the refusal.
+ */
+export function infrastructureHold(rows, id, { conditionOf }) {
+  const last = rows.filter((a) => a.task === id && (COUNTED.has(a.outcome) || a.outcome === INFRA_REFUSED)).at(-1);
+  if (last?.outcome !== INFRA_REFUSED || !last.refusal?.condition) return null;
+  return conditionOf(last.refusal) === last.refusal.condition ? last.refusal : null;
+}
 const ALIVE = new Set(['free', 'retry', 'running', 'waiting-pr', 'waiting']);
 // The phase stash's states (drain.json): the launch has begun, then the dispatch has named its run.
 const LAUNCHING = 'launching', DISPATCHED = 'dispatched-awaiting-report';
@@ -152,7 +180,7 @@ export const incompleteFields = (row, options) => readiness(row, options).reason
  * @returns {Map<string, {id, state, step?: string, reasons: {code, detail}[], prs?: object[]}>}
  */
 export function classify({ scope, rows, statusOf, attempts = [], holds = () => [], prs = { error: null, open: () => [] }, merged = () => null, refusals = () => 0,
-  planHolds = () => null, quarantined = null, requireSpec = false, now = Date.now(), prWaitMs = DEFAULTS.prWaitMinutes * 60_000, rule = defaultHandOut, maxRefusals = DEFAULTS.refusals,
+  infrastructure = () => null, planHolds = () => null, quarantined = null, requireSpec = false, now = Date.now(), prWaitMs = DEFAULTS.prWaitMinutes * 60_000, rule = defaultHandOut, maxRefusals = DEFAULTS.refusals,
   landing = { authority: null, running: false } } = {}) {
   const ids = [...scope.members, ...scope.folded, ...(scope.kept ?? [])], inScope = new Set(ids);
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -171,6 +199,12 @@ export function classify({ scope, rows, statusOf, attempts = [], holds = () => [
     const mine = attempts.filter((a) => a.task === id && COUNTED.has(a.outcome));
     // A row still at `launching` is a dispatch that may yet start its run (the loop was killed mid-launch).
     if (mine.some((a) => a.outcome === 'live') || attempts.some((a) => a.task === id && a.outcome === 'launching')) { set(id, 'running'); continue; }
+    // Its last start was refused for its environment and nothing has changed: pending, not failed, and not relaunched.
+    const infra = infrastructure(id);
+    if (infra) {
+      set(id, 'blocked', [{ code: 'infrastructure_refused', detail: refusalLine(infra), refusal: infra.code, control: infra.control ?? null, action: infra.action ?? null }], { step: 'infrastructure' });
+      continue;
+    }
     const refused = refusals(id) >= maxRefusals
       ? [{ code: 'dispatch_refused', detail: `the dispatch refused it ${refusals(id)} times in a row: ${refusals.last?.(id) ?? 'no reason given'}` }] : null;
     if (mine.length) {
@@ -762,7 +796,7 @@ async function settle(ctx, facts, attempts) {
       // The plan is written before the row moves: a loop killed between the two reads the same record again, and writes nothing.
       const reportBack = readReportBack(ctx, a);
       const paidBound = !done && exit?.failure?.code === 'paid_bound';
-      await commit(a, { ...attemptSkills(a), outcome: done ? 'landed' : 'ended', ended: exit?.ended ?? iso(), exit_code: exit?.code ?? null, report_back: reportBack,
+      await commit(a, { ...attemptSkills(a), ...endedOutcome({ exit, done }), ended: exit?.ended ?? iso(), exit_code: exit?.code ?? null, report_back: reportBack,
         ...(paidBound ? { paid_bound: true, paid_bound_detail: exit.failure.message ?? 'Google paid allowance depleted' } : {}),
         ...(r ? {} : { detail: 'its run folder is gone' }) });
     } else if (a.outcome === 'ended' && done && !attempts.rows().some((o) => o.task === a.task && o.n > a.n && COUNTED.has(o.outcome))) {
@@ -928,7 +962,11 @@ function judge(ctx, facts, attempts, refusals) {
   const project = loadProject(ctx.main), authority = project.landing?.authority ?? null;
   // Read only where it can matter: under lander, whether this machine's lander is alive to take a pinned pull request.
   const landing = { authority, running: authority === 'lander' && landerState(join(stateRoot(ctx.main, ctx.env), 'land')).state === 'running' };
-  const states = classify({ requireSpec: project.backlog?.requireSpec === true, landing, scope: facts.scope, rows: facts.ledger.all, statusOf: facts.ledger.statusOf, attempts: attempts.rows(),
+  const rows = attempts.rows();
+  const conditionOf = (r) => guardCondition({ main: ctx.main, cwd: r.worktree ?? null, env: ctx.childEnv ?? ctx.env,
+    ...(r.home ? { home: r.home } : {}), executable: r.executable?.path ?? null });
+  const states = classify({ requireSpec: project.backlog?.requireSpec === true, landing, scope: facts.scope, rows: facts.ledger.all, statusOf: facts.ledger.statusOf, attempts: rows,
+    infrastructure: (id) => infrastructureHold(rows, id, { conditionOf }),
     holds: (id) => (mine.has(id) ? [] : holds(id)), prs: { error: facts.prs.error, open }, merged, refusals: count, planHolds: (id) => ctx.planHolds.get(id) ?? null, now: Date.now(), prWaitMs: ctx.prWaitMs, rule: ctx.rule });
   return { states, order: launchOrder(states, facts.ledger.rows) };
 }
@@ -1627,6 +1665,17 @@ async function launch(ctx, { task, facts, attempts, refusals, grant, log, say, p
     refusals.set(task, { n: (refusals.get(task)?.n ?? 0) + 1, why });
     log('refused', { task, attempt, detail: why, exit_code: r.code });
     say(`${task} not launched: ${why}`);
+    return false;
+  }
+  // A start refused for its environment leaves a run record and no worker: an uncounted attempt that holds the task
+  // while its condition is unchanged (infrastructureHold), never a dispatch strike or a failed attempt.
+  const infra = infrastructureRefusal(readJson(join(found.log, 'exit.json')));
+  if (infra) {
+    attempts.set(row.n, { outcome: INFRA_REFUSED, run: found.id, run_dir: found.log, worktree: found.worktree ?? infra.worktree ?? null, refusal: infra, detail: refusalLine(infra), exit_code: r.code });
+    ctx.phase(task, null);
+    refusals.delete(task);
+    log('refused', { task, attempt, run: found.id, detail: refusalLine(infra), infrastructure: infra, exit_code: r.code });
+    say(`${task} not launched (infrastructure, not counted as an attempt): ${refusalLine(infra)}`);
     return false;
   }
   refusals.delete(task);

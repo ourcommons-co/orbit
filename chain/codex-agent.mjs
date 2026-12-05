@@ -34,6 +34,9 @@ delete env.CHAIN_SESSION_ID;
 // replace the plan's model and effort words.
 const routed = env.CHAIN_ROUTE_ARGS_JSON ? JSON.parse(env.CHAIN_ROUTE_ARGS_JSON) : null;
 delete env.CHAIN_ROUTE_ARGS_JSON;
+// The executable launch-site.mjs inspected for a protected unrouted unit, spawned by its path (BF-MWUB8O0GFVBJ).
+const executable = env.ORBIT_CODEX_EXECUTABLE || 'codex';
+delete env.ORBIT_CODEX_EXECUTABLE;
 let session = null, log = initialLog, child, failure = null, killTimer;
 const terminate = () => {
   if (!child?.pid) return;
@@ -51,7 +54,7 @@ args.push(...childCaps('codex', launchContext(process.cwd()).config, { routed: B
 args.push(readFileSync(brief, 'utf8'));
 // A writable sandbox makes Codex persist trust for this directory in the operator's config: undo it on exit.
 const trust = study.length ? null : trustSnapshot(process.cwd(), { env });
-child = spawn('codex', args, { env, detached: true, stdio: ['ignore', 'pipe', 'inherit'] });
+child = spawn(executable, args, { env, detached: true, stdio: ['ignore', 'pipe', 'inherit'] });
 const startup = setTimeout(() => { failure = 'no thread.started within 30 seconds'; terminate(); }, 30_000);
 const deadline = setTimeout(() => {
   failure = `agent time limit of ${minutes} minutes reached`;
