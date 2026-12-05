@@ -5,7 +5,7 @@
 //   preflight      installed, auth-required, unavailable, error and ready are told apart for both providers, from
 //                  the clients' own inventories (stubbed provider processes: the module under test is real), never
 //                  from a token; a headless session reports auth-required once and never starts a sign-in
-//   brainstorm     the UI brainstorm stays read-only: Refero is the one research server it gains, at its official
+//   brainstorm     the UI brainstorm keeps a seedling's walls: Refero is the one research server it gains, at its official
 //                  endpoint, and no write tool or other host rides in with it, for Claude and for Codex
 //   handoff        cloud creation is handed to a visibly scoped design session through a handoff record in the task
 //                  worktree; the selected artifact and revision are recorded with the export's hash, and drift is reported
@@ -366,6 +366,17 @@ test('brainstorm brief: the UI section names the tools, the handoff and the evid
   const codex = renderBrief({ ...base, agent: 'codex', ui: true });
   assert.doesNotMatch(codex, /run `\/design/);
   assert.match(codex, /## UI design/);
+});
+
+test('brainstorm brief: a UI-scoped seedling brief names its edit tools', () => {
+  // A Claude seedling has Write and Edit behind the edit guard (BF-MW3DJJAYOZQ9), a Codex one apply_patch: the brief
+  // says which, and that they write only Markdown, rather than that the sandbox has no edit tools.
+  const base = { topic: 'Settings screen #ui', sha: '1a2b3c4', note: '/home/someone/ideas/2026-10-01-settings.md', ops: '/home/someone/orbit/ops', main: '/home/someone/project', ...PROJECT, servers: [], ui: true };
+  const claude = renderBrief({ ...base, agent: 'claude' });
+  const codex = renderBrief({ ...base, agent: 'codex' });
+  assert.doesNotMatch(claude + codex, /no edit tools/);
+  assert.match(claude, /cannot create a Claude Design artifact here \(its edit tools, Write and Edit, write only Markdown files/);
+  assert.match(codex, /cannot create a Claude Design artifact here \(its edit tools, apply_patch, write only Markdown files/);
 });
 
 test('brainstorm brief CLI: --ui and a #ui topic add the section; a plain topic does not', (t) => {

@@ -267,3 +267,21 @@ test('seedling descriptions name the temporary folder', async () => {
   assert.match(wrapper, /`-c default_permissions=…` \(a named profile/);
   assert.match(read('ops/agents.zsh'), /\[\[ \$word =~ '\^\[\[:space:\]\]\*default_permissions\[\[:space:\]\]\*=' \]\] && return 0/);
 });
+
+test('seedling docs say what the edit guard refusal covers', () => {
+  // BF-MW3DJJAYOZQ9: `|| exit 2` turns a non-zero exit into a refusal, not a timeout or hooks switched off; the docs
+  // and the code comment said "any edit when the guard itself fails", which a timeout and disabled hooks were not.
+  const one = (file) => readFileSync(join(ROOT, file), 'utf8').replace(/\s+/g, ' ');
+  const menu = one('docs/OPS-MENU.md');
+  assert.doesNotMatch(menu, /any edit when the guard itself fails/, 'the overstated claim is gone');
+  const row = read('docs/OPS-MENU.md').split('\n').find((l) => l.startsWith('| Edits | a seedling writes its note with `Edit` and `Write`')) ?? '';
+  assert.match(row, /`\\\|\\\| exit 2`, which turns a non-zero exit \(a guard that crashes or cannot load\) into a refusal; `onFailure: 'block'` refuses a timeout too\. Neither holds when hooks are off/);
+  assert.match(row, /pin `disableAllHooks: false`/);
+  assert.match(row, /an `Edit\(\.\.\.\)` rule for each of the sandbox's `denyWrite` paths/);
+  assert.match(row, /Residual: a note swapped for a link inside one tool call/);
+  const code = read('ops/brainstorm.mjs').replace(/\n\s*\/\/\s*/g, ' ');
+  assert.match(code, /`\|\| exit 2` refuses when the guard exits non-zero .* onFailure: 'block' also refuses when the guard times out or cannot start\. Neither holds when hooks are off/);
+  assert.doesNotMatch(read('lib/ui-design.mjs'), /no edit tools/);
+  assert.doesNotMatch(one('docs/UI-DESIGN.md'), /SEEDLING \(brainstorm\) stays read-only/);
+  function read(file) { return readFileSync(join(ROOT, file), 'utf8'); }
+});

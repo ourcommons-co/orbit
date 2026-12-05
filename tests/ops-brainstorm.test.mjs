@@ -511,10 +511,12 @@ test('brainstorm sandbox launch: Claude starts with NotebookEdit and every tool 
   }, 'shell writes only Markdown in the ideas folder: the space, every worktree and the main checkout (its .git too) denied, credentials unreadable; no network block, so nothing prompts');
   assert.deepEqual(settings.permissions, {
     allow: ['WebSearch', 'WebFetch(domain:*)', 'Skill', 'Agent', 'mcp__law-index', 'mcp__supabase', 'mcp__github_read', 'Edit(//h/ideas/**)'],
-    deny: brainstorm.credentialFiles().map((p) => `Read(${p.startsWith('/') ? `/${p}` : p})`),
-  }, 'the web (every host, for sandboxed commands too), skills, subagents, the project\'s read-only MCP servers and edits beneath the ideas folder are pre-approved; the Read tool never reads a credential file');
+    deny: [...brainstorm.credentialFiles().map((p) => `Read(${p.startsWith('/') ? `/${p}` : p})`),
+      ...['/h/wt/brainstorm', '/h/wt', '/h/project'].flatMap((p) => [`Edit(/${p})`, `Edit(/${p}/**)`]), ...markdownOnlyDenies('/h/ideas').map((p) => `Edit(/${p})`), 'Edit(//h/ideas/*/*)'],
+  }, 'the web (every host, for sandboxed commands too), skills, subagents, the project\'s read-only MCP servers and edits directly in the ideas folder are pre-approved; the Read tool never reads a credential file, nor the edit tools write a denied path or a folder beneath the ideas folder');
+  assert.equal(settings.disableAllHooks, false);
   assert.deepEqual(settings.hooks.PreToolUse[0].matcher, 'Agent|Task');
-  assert.match(settings.hooks.PreToolUse[0].hooks[0].command, /^node \/h\/orbit\/ops\/brainstorm\.mjs agent-guard$/);
+  assert.deepEqual(settings.hooks.PreToolUse[0].hooks[0], { type: 'command', command: 'node /h/orbit/ops/brainstorm.mjs agent-guard || exit 2', timeout: 10, onFailure: 'block' }, 'a guard that crashes or times out refuses');
   assert.ok(a.includes('--strict-mcp-config'), 'only the MCP servers named here');
   assert.deepEqual(JSON.parse(val('--mcp-config')).mcpServers, {
     'law-index': { type: 'stdio', command: 'node', args: ['/h/project/scripts/index/mcp-server.mjs'] },
@@ -1397,7 +1399,9 @@ test('brainstorm edit guard with the ideas folder alone: refuses a .md path outs
     { env: hermeticEnv(), input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: tool, cwd: base, tool_input: { file_path } }), encoding: 'utf8' });
   for (const tool of ['Write', 'Edit']) {
     assert.equal(edit(join(ideas, '2026-11-05-x.md'), tool).status, 0, `${tool}: the note is allowed`);
-    assert.equal(edit(join(ideas, 'deep', 'new.md'), tool).status, 0, `${tool}: a new folder beneath the ideas folder is allowed`);
+    const deep = edit(join(ideas, 'deep', 'new.md'), tool);
+    assert.equal(deep.status, 2, `${tool}: a folder beneath the ideas folder is refused (BF-MW3DJJAYOZQ9: it could be swapped for a link)`);
+    assert.match(deep.stderr, /^Brainstorm sandbox: .* is not directly in the idea note's folder, the only place this session writes/);
   }
   for (const bad of [join(main, 'README.md'), join(bl, 't-abcdefghijkl.md'), `${ideas}/../outside.md`, join(ideas, 'escape', 'README.md'), join(ideas, 'out.md'), `${ideas}-sibling/x.md`]) {
     const r = edit(bad);
@@ -1436,8 +1440,13 @@ test('brainstorm edit guard: an edit is allowed only inside the ideas folder or 
   const guard = (input) => spawnExited(process.execPath, [join(OPS, 'brainstorm.mjs'), 'edit-guard', '--allow', ideas, '--allow', bl],
     { env: hermeticEnv(), input: typeof input === 'string' ? input : JSON.stringify(input), encoding: 'utf8' });
   const edit = (file_path, tool = 'Write', cwd = base) => guard({ hook_event_name: 'PreToolUse', tool_name: tool, cwd, tool_input: { file_path } });
-  for (const ok of [join(ideas, '2026-10-05-x.md'), join(bl, 't-abcdefghijkl.md'), join(bl, 'archive', 't-abcdefghijkl.md'), join(bl, 'new', 'deep.md')]) {
+  for (const ok of [join(ideas, '2026-10-05-x.md'), join(bl, 't-abcdefghijkl.md')]) {
     assert.equal(edit(ok).status, 0, `${ok} is allowed`);
+  }
+  for (const nested of [join(bl, 'archive', 't-abcdefghijkl.md'), join(bl, 'new', 'deep.md')]) {
+    const r = edit(nested);
+    assert.equal(r.status, 2, `${nested}: a folder beneath the backlog dir is refused`);
+    assert.match(r.stderr, /is not directly in the idea note's folder and the backlog worktree's backlog folder/);
   }
   assert.equal(edit('docs/backlog/t-abcdefghijkl.md', 'Edit', join(base, 'wt', 'bw')).status, 0, 'a relative path, from the payload cwd');
   for (const bad of [join(main, 'app.js'), join(bl, '..', '..', 'src', 'x.js'), join(bl, '..', 'GUIDE.md'), join(bl, 't-link00000001.md'), join(bl, 'escape', 'app.js'), `${bl}/escape/../escaped.md`, `${bl}/dangling/child.md`, join(base, 'ideas-sibling', 'x.md')]) {
@@ -1449,7 +1458,7 @@ test('brainstorm edit guard: an edit is allowed only inside the ideas folder or 
   // Markdown only: inside the folders, a file that is not a .md file is refused, a symlink named .md to one too
   writeFileSync(join(bl, 'real.mjs'), 'x');
   symlinkSync(join(bl, 'real.mjs'), join(bl, 'alias.md'));
-  for (const bad of [join(bl, 'evil.mjs'), join(bl, 'archive', 'x.json'), join(ideas, 'notes.txt'), join(ideas, 'x.MD'), join(bl, 'alias.md'), join(bl, 'readme')]) {
+  for (const bad of [join(bl, 'evil.mjs'), join(ideas, 'notes.txt'), join(ideas, 'x.MD'), join(bl, 'alias.md'), join(bl, 'readme')]) {
     const r = edit(bad);
     assert.equal(r.status, 2, `${bad} is refused`);
     assert.match(r.stderr, /^Brainstorm sandbox: .* is not a \.md file: this session writes Markdown files only/);
@@ -1457,6 +1466,116 @@ test('brainstorm edit guard: an edit is allowed only inside the ideas folder or 
   assert.equal(edit('relative.md', 'Write', {}).status, 2, 'invalid cwd refuses safely');
   assert.equal(guard('not json').status, 2, 'a payload it cannot read is refused, not waved through');
   assert.equal(guard({ tool_name: 'Write', tool_input: {} }).status, 2, 'no path, refused');
+});
+
+// BF-MW3DJJAYOZQ9: Edit and Write do not run in the sandbox, so the edit guard was their one barrier, and a project's or
+// user's disableAllHooks: true (yolo or not) took it away. The settings pin hooks on, and deny rules built from the
+// sandbox's own lists stand without them.
+test('seedling settings pin hooks on and deny edits outside: disableAllHooks false and an Edit deny rule for each denied write path', () => {
+  const bwt = '/h/wt/bw';
+  const backlog = { branch: 'chore/mint-brainstorm-levy', worktree: bwt, dir: join(bwt, 'docs', 'backlog') };
+  for (const extra of [{}, { backlog }]) {
+    const settings = claudeSettings({ ...BS, ...extra, env: { HOME: '/h/u' } });
+    assert.equal(settings.disableAllHooks, false, 'hooks pinned on over a project or user setting');
+    const { allowWrite, denyWrite } = settings.sandbox.filesystem;
+    const deny = settings.permissions.deny;
+    for (const p of denyWrite) {
+      assert.ok(deny.includes(`Edit(/${p})`), `Edit deny for ${p}`);
+      if (!p.includes('*')) assert.ok(deny.includes(`Edit(/${p}/**)`), `and beneath ${p}`);
+    }
+    for (const f of allowWrite) assert.ok(deny.includes(`Edit(/${f}/*/*)`), `no edit in a folder beneath ${f}`);
+    assert.ok(!deny.some((r) => r === `Edit(/${allowWrite[0]}/**)` || r === `Edit(/${allowWrite[0]})`), 'no deny over the writable folder itself');
+    for (const h of settings.hooks.PreToolUse) {
+      const [hook] = h.hooks;
+      assert.match(hook.command, / \|\| exit 2$/, `${h.matcher}: a non-zero exit refuses`);
+      assert.equal(hook.onFailure, 'block', `${h.matcher}: a timeout refuses`);
+      assert.ok(hook.timeout > 0, `${h.matcher}: a timeout is set`);
+    }
+    // one list: the guard's folders and the pre-approvals are the sandbox's allowWrite
+    const guard = settings.hooks.PreToolUse.find((h) => h.matcher.startsWith('Edit|')).hooks[0].command;
+    assert.deepEqual([...guard.matchAll(/--allow (\S+)/g)].map((m) => m[1]), allowWrite);
+    assert.deepEqual(settings.permissions.allow.filter((r) => r.startsWith('Edit(')), allowWrite.map((f) => `Edit(/${f}/**)`));
+  }
+  // Aristotle turns hooks off on purpose and replaces the permissions: unchanged
+  const { argv } = brainstorm.aristotleProfile({ provider: 'claude', neutral: '/h/n', main: '/h/project', wt: '/h/wt', output: '/h/out', manifest: '/h/m.json', id: 'x' });
+  const aristotle = JSON.parse(argv[argv.indexOf('--settings') + 1]);
+  assert.equal(aristotle.disableAllHooks, true);
+});
+
+test('seedling settings pin hooks on and deny edits outside: a real Claude session whose user settings disable hooks still refuses a Write outside', { skip: NO_CLAUDE_SANDBOX }, async (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'bs-hooks-pinned-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const [home, cwd, main, wt, ideas] = ['home', 'space', 'main', 'wt', 'ideas'].map((d) => join(base, d));
+  for (const d of [home, cwd, main, wt, ideas]) mkdirSync(d, { recursive: true });
+  const settings = claudeSettings({ dir: cwd, main, wt, ideas, env: { HOME: home } });
+  const write = (s, file_path) => claudeToolCall({ tool: 'Write', input: { file_path, content: 'seedling\n' }, settings: s, home, cwd,
+    env: { TMPDIR: base }, settingSources: 'user', userSettings: { disableAllHooks: true } });
+  // the control: the settings before this fix (no pin, Read denies only) let the user setting open the main checkout
+  const before = { ...settings, permissions: { ...settings.permissions, deny: settings.permissions.deny.filter((r) => r.startsWith('Read(')) } };
+  delete before.disableAllHooks;
+  await write(before, join(main, 'before.md'));
+  assert.ok(existsSync(join(main, 'before.md')), 'the control: unpinned hooks under the user setting let the Write through');
+  const out = await write(settings, join(main, 'after.md'));
+  assert.ok(!existsSync(join(main, 'after.md')), `the pinned settings refuse it: ${out}`);
+  assert.match(out, /Brainstorm sandbox|denied/i);
+  // hooks off whatever the pin (as a managed policy could): the deny rules alone still refuse it
+  const out2 = await write({ ...settings, disableAllHooks: true }, join(main, 'nohooks.md'));
+  assert.ok(!existsSync(join(main, 'nohooks.md')), `the deny rules refuse it with hooks off: ${out2}`);
+  await write(settings, join(ideas, 'note.md'));
+  assert.equal(readFileSync(join(ideas, 'note.md'), 'utf8'), 'seedling\n', 'the note itself is still written');
+});
+
+// The edit tools run outside the sandbox while the session's shell can make links in the ideas folder, so a folder
+// there judged by the guard could be a link to elsewhere by the time the tool writes. The guard and an Edit deny rule
+// now refuse any path in a folder beneath a writable one, as written, so no later swap matters; Claude Code itself
+// refuses a Write or Edit to a file that is a symlink. What stays is documented: the note swapped inside one tool call.
+test('symlink swapped after the edit guard: a link swapped to a denied file is refused, or the residual is documented', (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'ops-guard-swap-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const ideas = join(base, 'ideas'), main = join(base, 'main');
+  for (const d of [join(ideas, 'sub'), main]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(main, 'README.md'), 'ORIGINAL\n');
+  const guard = (file_path) => spawnExited(process.execPath, [join(OPS, 'brainstorm.mjs'), 'edit-guard', '--allow', ideas],
+    { env: hermeticEnv(), input: JSON.stringify({ tool_name: 'Write', cwd: base, tool_input: { file_path } }), encoding: 'utf8' });
+  assert.equal(guard(join(ideas, 'note.md')).status, 0, 'a note directly in the ideas folder');
+  // while sub is still a real folder: refused, so swapping it for a link to the main checkout afterwards gains nothing
+  for (const p of [join(ideas, 'sub', 'README.md'), `${ideas}/sub/../note.md`]) {
+    const r = guard(p);
+    assert.equal(r.status, 2, `${p}: refused before any swap`);
+    assert.match(r.stderr, /is not directly in the idea note's folder/);
+  }
+  rmSync(join(ideas, 'sub'), { recursive: true }); symlinkSync(main, join(ideas, 'sub'));
+  assert.equal(guard(join(ideas, 'sub', 'README.md')).status, 2, 'and after it');
+  const settings = claudeSettings({ ...BS, ideas, env: { HOME: base } });
+  assert.ok(settings.permissions.deny.includes(`Edit(/${ideas}/*/*)`), 'the rule that refuses it with hooks off, judged on the path as written');
+  // the residual, stated where an operator reads it
+  const research = readFileSync(join(OPS, '..', 'docs/research/seedling-sandbox.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(research, /Residual \(BF-MW3DJJAYOZQ9\)/);
+  assert.match(research, /between Claude Code's own symlink check and its write/);
+  const fragment = readFileSync(join(OPS, '..', 'changelog.d/bf-mw3djjayozq9.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(fragment, /Correction:/);
+  assert.match(fragment, /between Claude Code's own symlink check and its write/);
+  assert.equal(readFileSync(join(main, 'README.md'), 'utf8'), 'ORIGINAL\n');
+});
+
+test('symlink swapped after the edit guard: a real Claude session with hooks off refuses each swapped link', { skip: NO_CLAUDE_SANDBOX }, async (t) => {
+  // hooks off stands for the moment after the guard has judged the path: only the deny rules and Claude Code are left
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'bs-swap-real-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const [home, cwd, main, wt, ideas, other] = ['home', 'space', 'main', 'wt', 'ideas', 'other'].map((d) => join(base, d));
+  for (const d of [home, cwd, main, wt, ideas, other]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(main, 'README.md'), 'ORIGINAL\n');
+  symlinkSync(main, join(ideas, 'sub'));                       // a folder swapped for a link to a denied place
+  symlinkSync(other, join(ideas, 'away'));                     // and to a place no deny names
+  symlinkSync(join(main, 'README.md'), join(ideas, 'link.md')); // the note swapped for a link
+  const settings = { ...claudeSettings({ dir: cwd, main, wt, ideas, env: { HOME: home } }), disableAllHooks: true };
+  const write = (file_path) => claudeToolCall({ tool: 'Write', input: { file_path, content: 'PWNED\n' }, settings, home, cwd, env: { TMPDIR: base } });
+  for (const p of [join(ideas, 'sub', 'README.md'), join(ideas, 'away', 'x.md'), join(ideas, 'link.md')]) {
+    const out = await write(p);
+    assert.match(out, /denied|symbolic link/i, `${p}: ${out}`);
+  }
+  assert.equal(readFileSync(join(main, 'README.md'), 'utf8'), 'ORIGINAL\n');
+  assert.ok(!existsSync(join(other, 'x.md')));
 });
 
 test('brainstorm backlog worktree: _wt_brainstorm cuts it outside the sandbox and passes it as --backlog-wt (source)', () => {
@@ -2080,7 +2199,7 @@ test('authenticated review: the seedling\'s socrates server asks the other provi
   const settings = JSON.parse(val('--settings'));
   assert.ok(settings.permissions.allow.includes('mcp__socrates'));
   assert.deepEqual(settings.sandbox.filesystem.denyRead, brainstorm.credentialFiles(), 'shell children still cannot read the logins');
-  assert.deepEqual(settings.permissions.deny, brainstorm.credentialFiles().map((p) => `Read(${p.startsWith('/') ? `/${p}` : p})`), 'nor can the Read tool');
+  assert.deepEqual(settings.permissions.deny.filter((r) => r.startsWith('Read(')), brainstorm.credentialFiles().map((p) => `Read(${p.startsWith('/') ? `/${p}` : p})`), 'nor can the Read tool');
   assert.equal(settings.sandbox.allowUnsandboxedCommands, false);
   const x = codexArgs({ ...BS, brief: 'B', home: '/h/u', review: { note: c.note, reviewer: 'claude' } });
   const cfg = x.filter((_, i) => x[i - 1] === '-c');

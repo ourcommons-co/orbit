@@ -81,7 +81,9 @@ outputs the evidence record must leave pending (`refero-research`, `design-artif
 
 ## Permission and handoff boundaries
 
-A UI-scoped SEEDLING (brainstorm) stays read-only. It gains one server, Refero at its official endpoint, the same way
+A UI-scoped SEEDLING (brainstorm) keeps a seedling's walls: it writes only Markdown files in its ideas folder (and,
+on the built-in backlog, its backlog folder), with `Edit` and `Write` behind the edit guard and its deny rules, and
+reads the rest. It gains one server, Refero at its official endpoint, the same way
 for both agents: Claude under `--strict-mcp-config` beside context7, pre-approved like the project's own read-only
 servers; Codex with the plugin's `refero` kept on and defined at that endpoint, every other plugin server still
 switched off, and the launch refused if a server named `refero` points anywhere else. The sandbox, the denied tools,

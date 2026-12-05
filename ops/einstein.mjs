@@ -12,7 +12,7 @@ import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { acquireStateLock } from '../plugin/lib/state.mjs';
 import { GITHUB_TOKEN_VARS } from './github_read_mcp.mjs';
-import { brainstormProject, brainstormServers, claudeArgs, claudeSettings, codexArgs, codexPreflight, codexServers, CREDENTIAL_VARS, otherProvider, removeSeedlingTmp, seedlingTmp, sq } from './brainstorm.mjs';
+import { brainstormProject, brainstormServers, claudeArgs, codexArgs, codexPreflight, codexServers, CREDENTIAL_VARS, otherProvider, removeSeedlingTmp, seedlingTmp } from './brainstorm.mjs';
 import { topicSlug, today } from './brainstorm_brief.mjs';
 import { renderEinsteinBrief } from './einstein_brief.mjs';
 import { proposalBackpressure, parseProposals } from './einstein_pool.mjs';
@@ -81,10 +81,7 @@ export function einsteinLaunch({ provider, main, runDir, worktrees, brief, budge
   const base = { topic: 'Einstein', dir: main, main, wt: worktrees, ideas: runDir, brief, ops: OPS, servers, yolo, session, review, env };
   let argv, inventory = null;
   if (provider === 'claude') {
-    const settings = claudeSettings(base);
-    settings.permissions.allow.push(`Write(/${runDir}/**)`);
-    argv = claudeArgs({ ...base, model: project.model });
-    argv[argv.indexOf('--settings') + 1] = JSON.stringify(settings);
+    argv = claudeArgs({ ...base, model: project.model, allow: [`Write(/${runDir}/**)`] });
     argv.unshift('-p', '--output-format', 'json', '--permission-mode', 'dontAsk', '--max-budget-usd', String(budgetUsd));
   } else {
     const configured = codexServers({ dir: main, env });

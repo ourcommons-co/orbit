@@ -243,7 +243,7 @@ test('both child launches isolate writes and recover by identity', { skip: noZsh
   for (const denied of [pickerTab.dir, fx.main, fx.wt]) assert.ok(settings.sandbox.filesystem.denyWrite.includes(denied), denied);
   assert.ok(settings.sandbox.filesystem.denyRead.includes('~/.ssh') && settings.permissions.deny.includes('Read(~/.ssh)'));
   const hooks = settings.hooks.PreToolUse.flatMap((h) => h.hooks.map((x) => x.command));
-  assert.ok(hooks.some((c) => c.endsWith('agent-guard')));
+  assert.ok(hooks.some((c) => c.endsWith('agent-guard || exit 2')));
   assert.deepEqual(hooks.find((c) => c.includes('edit-guard')).match(/--allow \S+/g), [`--allow ${claudeResult}`]);
   const disallowed = claude.argv[claude.argv.indexOf('--disallowedTools') + 1].split(',');
   assert.ok(settings.permissions.allow.includes('Agent') && disallowed.includes('EnterWorktree') && disallowed.includes('AskUserQuestion'));
