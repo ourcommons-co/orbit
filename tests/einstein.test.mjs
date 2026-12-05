@@ -232,8 +232,8 @@ for (const preflight of ['headroom', 'inventory']) test(`interrupted ${preflight
 
 test('config defaults and invalid Einstein values are validated', () => {
   const base = { orbit: 1, name: 'fixture', branches: { base: 'main', protected: ['main'] } };
-  assert.deepEqual(resolveConfig(base, '/repo').einstein, { provider: 'claude', budgetUsd: 5, agentMinutes: 60, socratesProfile: null, maxOpenProposals: 10 });
-  for (const value of [[], { provider: 'other' }, { budgetUsd: 0 }, { budgetUsd: '5' }, { agentMinutes: -1 }, { agentMinutes: Infinity }, { socratesProfile: '../escape' }, { typo: true }]) assert.ok(validate({ ...base, einstein: value }).some(e => e.startsWith('einstein')));
+  assert.deepEqual(resolveConfig(base, '/repo').einstein, { provider: 'claude', budgetUsd: 5, agentMinutes: 60, socratesProfile: null, maxOpenProposals: 10, replay: { timeoutSeconds: 60, outputBytes: 65536 } });
+  for (const value of [[], { provider: 'other' }, { budgetUsd: 0 }, { budgetUsd: '5' }, { agentMinutes: -1 }, { agentMinutes: Infinity }, { socratesProfile: '../escape' }, { typo: true }, { replay: { timeoutSeconds: 0 } }]) assert.ok(validate({ ...base, einstein: value }).some(e => e.startsWith('einstein')));
 });
 
 // The run is visible while it lasts: a live-state file the Ops page reads, phase lines and the run folder's notes
