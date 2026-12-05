@@ -2915,7 +2915,10 @@ _task_existing() {
   # A crashed lane can still name a worktree directory that cleanup has removed.
   [[ -z $ebr && -n $where && $where != /* && ! -d $where ]] &&
     git -C "$ORBIT_MAIN" check-ref-format --branch "$where" >/dev/null 2>&1 && ebr=$where
-  [[ -z $ebr ]] && ebr=$(git -C "$ORBIT_MAIN" for-each-ref --format='%(refname:short)' "refs/heads/*$(_task_token "$id")*" | head -1)
+  # The token is matched here, not in a ref glob: git's star stops at a slash, so refs/heads/*<token>* would miss
+  # feat/<token>-… (T-MX8KUIOXUM5A).
+  local tok=$(_task_token "$id")
+  [[ -z $ebr ]] && ebr=${${(M)${(f)"$(git -C "$ORBIT_MAIN" for-each-ref --format='%(refname:short)' refs/heads/)"}:#*${tok}*}[1]}
   return 0
 }
 
