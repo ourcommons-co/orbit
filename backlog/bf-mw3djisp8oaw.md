@@ -7,7 +7,7 @@ owner: agent
 stream: implement
 kind: bugfix
 points: 5
-depends_on: []
+depends_on: [T-MW1GMTFSD3XN, T-MX8KUIOXUM5A, BF-MWYBSBJVBYLC]
 blocked_reason: null
 created: 2026-11-05
 origin: { by: operator }
@@ -103,3 +103,5 @@ tests/einstein.test.mjs), T-MVULFARGQSIW and BF-MWXCEF9Z925D (the same tail of o
 later merges `origin/main` first. Files this task creates: changelog.d/bf-mw3djisp8oaw.md.
 
 Tests: tests/ops-brainstorm.test.mjs and tests/einstein.test.mjs. Remove the fixtures' `TMPDIR: base` where it hides a leak, so the folder's removal is asserted.
+
+Operator decision (2026-12-05): stage branch closure (ops/backlog_cli.mjs done BF-MW3DJISP8OAW) on the pull request branch before routing (ops/backlog_cli.mjs route BF-MW3DJISP8OAW ops --detail "...") and do not queue gh pr merge --auto; the interactive PM session audits the green pull request diff personally and merges under pm.allowMerge so the merge lands status: DONE cleanly.

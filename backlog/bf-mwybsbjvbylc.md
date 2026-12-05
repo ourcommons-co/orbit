@@ -7,7 +7,7 @@ owner: agent
 stream: implement
 kind: bugfix
 points: 3
-depends_on: []
+depends_on: [T-MX8KUIOXUM5A]
 blocked_reason: null
 created: 2026-11-27
 origin: { by: operator }

@@ -7,7 +7,7 @@ owner: agent
 stream: implement
 kind: bugfix
 points: 3
-depends_on: []
+depends_on: [T-MW3FISJT0JGS]
 blocked_reason: null
 created: 2026-11-05
 origin: { by: operator }
@@ -87,3 +87,5 @@ Found while closing BF-MW3DJI45M3EV, which closed three routes to the gh token o
 Security change: it bears on what a seedling can read or write. The operator reviews this task's pull request personally, and it is not merged on a green check alone, under a drain's grant or otherwise (docs/research/seedling-sandbox.md).
 
 Tests: only fake values and throwaway items, in a temporary HOME; tests/helpers/seedling-sandbox.mjs runs the real sandboxes with no login.
+
+Operator decision (2026-12-05): stage branch closure (ops/backlog_cli.mjs done T-MW3FIT16GT1W) on the pull request branch before routing (ops/backlog_cli.mjs route T-MW3FIT16GT1W ops --detail "...") and do not queue gh pr merge --auto; the interactive PM session audits the green pull request diff personally and merges under pm.allowMerge so the merge lands status: DONE cleanly.

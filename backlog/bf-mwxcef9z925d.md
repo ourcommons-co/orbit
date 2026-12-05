@@ -7,7 +7,7 @@ owner: agent
 stream: implement
 kind: bugfix
 points: 3
-depends_on: []
+depends_on: [BF-MW3DJJAYOZQ9]
 blocked_reason: null
 created: 2026-11-26
 origin: { by: operator }
@@ -85,3 +85,5 @@ fix, rerun, search siblings and record the cause. Never merge on a green check a
 the operator personally reviews this security change.
 
 Minted by the execution agent under the yolo found-work grant; standalone CLI provenance retained.
+
+Operator decision (2026-12-05): stage branch closure (ops/backlog_cli.mjs done BF-MWXCEF9Z925D) on the pull request branch before routing (ops/backlog_cli.mjs route BF-MWXCEF9Z925D ops --detail "...") and do not queue gh pr merge --auto; the interactive PM session audits the green pull request diff personally and merges under pm.allowMerge so the merge lands status: DONE cleanly.

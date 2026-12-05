@@ -41,7 +41,7 @@ spec:
       - tests/router-launch-site.test.mjs
       - tests/router-practical.test.mjs
       - docs/ROUTER.md
-      - changelog.d/*.md
+      - changelog.d/bf-mx4m8caqi650.md
     changes:
       - cli-surface
   capabilities:

@@ -7,7 +7,7 @@ owner: agent
 stream: implement
 kind: bugfix
 points: 2
-depends_on: []
+depends_on: [BF-MWXCEF9Z925D]
 blocked_reason: null
 created: 2026-11-05
 origin: { by: operator }
@@ -75,3 +75,5 @@ Found while closing BF-MW3DJI45M3EV. `CREDENTIAL_FILES` names `~/.claude/.creden
 `credentialFiles` in ops/brainstorm.mjs is the place: BF-MW3DJI45M3EV does this for gh's config folder, and BF-MW3DJIGHR527 owns the same move for CODEX_HOME, so this covers Claude's only. Test with a fake file in a temporary HOME; tests/helpers/seedling-sandbox.mjs runs the real Claude sandbox and Read tool with no login.
 
 Security change: it bears on what a seedling can read or write. The operator reviews this task's pull request personally, and it is not merged on a green check alone, under a drain's grant or otherwise (docs/research/seedling-sandbox.md).
+
+Operator decision (2026-12-05): stage branch closure (ops/backlog_cli.mjs done T-MW3FISJT0JGS) on the pull request branch before routing (ops/backlog_cli.mjs route T-MW3FISJT0JGS ops --detail "...") and do not queue gh pr merge --auto; the interactive PM session audits the green pull request diff personally and merges under pm.allowMerge so the merge lands status: DONE cleanly.
