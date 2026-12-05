@@ -1,0 +1,1 @@
+- **Headless Gemini workers see yolo:** an Antigravity headless dispatch now copies the checkout's entry of this machine's yolo switch into the worker home on every launch, so the worker's SessionStart hook and `orbit yolo rules` see yolo on and the worker pushes and opens its pull request; switching yolo off (`orbit yolo off`) removes the entry at the next launch.
