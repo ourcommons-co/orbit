@@ -2,7 +2,7 @@
 id: T-MX9U7FATXA67
 title: Stop concurrent plan hooks failing as untrusted plan path in durable-plan-claude's two-session test
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -47,6 +47,7 @@ spec:
     tier_hint: standard
   consequence: low
   complexity: ordinary
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 1.84585, session: 05e705c5-b6f8-4833-8b82-b0f2b2179b27, usage: { input: 90, cache_creation: 84137, cache_read: 3573771, output: 22882 }, context_pct: 9.8 }
 ---
 
 Found during BF-MX9SL95AZ4AG. Its pull request (#251) had one failing test on CI, in a file that change does not touch:
