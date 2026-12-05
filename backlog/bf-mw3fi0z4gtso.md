@@ -3,8 +3,8 @@ id: BF-MW3FI0Z4GTSO
 title: Give Socrates a temporary folder after the shared Codex preflight lands
 type: BF
 status: DONE
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 kind: bugfix
 points: 3
 depends_on:
@@ -52,6 +52,7 @@ spec:
   consequence: high
   complexity: consequential
 actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 6.602378, session: 5596c2c6-a501-4734-8963-88803c67a8fe, usage: { input: 178, cache_creation: 237819, cache_read: 15788068, output: 77075 }, context_pct: 25.2 }
+route: { class: ops, detail: "access: the operator reviews the new writable path personally; pull request #273 is green (ci-ok run 47515711369)" }
 ---
 
 ## Review note (2026-11-27, checked at 086665a8)
