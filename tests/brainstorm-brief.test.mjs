@@ -157,7 +157,7 @@ test('sandbox rules: read everything, write only the idea note, never cross-sess
   assert.ok(b.includes('/.claude/projects/-home-someone-project/memory/'), 'the memory folder follows the main checkout, not one username');
   assert.ok(b.includes('reset on every BRAINSTORM open'));
   assert.ok(b.includes(`run the backlog CLI's read verbs from the main checkout: cd ${MAIN} && scripts/backlog.sh list --json`), 'the snapshot has no node_modules');
-  assert.ok(b.includes('Write it with Write or Edit (a hook refuses any path outside the ideas folder).'), 'Claude writes the note with the edit tools');
+  assert.ok(b.includes('Write it with Write or Edit (a hook refuses any path not directly in the ideas folder), or from the shell.'), 'Claude writes the note with the edit tools, or from the shell when the guard cannot run');
   assert.doesNotMatch(b, /write the note from the shell|switched off|cat > |<<'NOTE'/, 'and is not sent to the shell to write it');
   assert.match(brief('codex'), /Write it with apply_patch or the shell\./, 'Codex keeps apply_patch');
 });
@@ -290,7 +290,7 @@ test('with a backlog worktree: the session may mint and edit tasks through the m
     assert.doesNotMatch(end, /wt mint|Ops → MINT/);
   }
   assert.ok(!brief('claude').includes('yours to write in'), 'without a backlog worktree there is nothing to write in');
-  assert.match(brief('claude', builtin), /Write it with Write or Edit \(a hook refuses any path outside the ideas folder and the backlog folder below\)/);
+  assert.match(brief('claude', builtin), /Write it with Write or Edit \(a hook refuses any path not directly in the ideas folder or the backlog folder below\), or from the shell\./);
   // a shim CLI runs as itself, from the main checkout
   assert.ok(brief('claude', { ...builtin, backlog: { dir: 'backlog', cli: 'scripts/backlog-cli.sh' } }).includes(`cd ${BW.worktree} && ${MAIN}/scripts/backlog-cli.sh new`));
   // no backlog worktree: today's read-only brief

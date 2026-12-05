@@ -2,7 +2,7 @@
 id: BF-MW3DJJAYOZQ9
 title: "Fix the review findings on #1128, which merged with them open: Edit and Write in a Claude seedling"
 type: BF
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: bugfix
@@ -61,6 +61,7 @@ spec:
     tier_hint: frontier
   consequence: high
   complexity: consequential
+actuals: { model: claude-opus-5-5, harness: claude, cost_usd: 6.049522, session: 6891c49b-7712-49ea-ba57-2899bc7ce0b6, usage: { input: 238, cache_creation: 186420, cache_read: 16153249, output: 66328 }, context_pct: 19.8 }
 ---
 
 Work in a new branch from `origin/main` and a new pull request. The earlier instruction, to push to #1128's own
