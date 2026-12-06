@@ -30,7 +30,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { ptyRunFixture } from './helpers/pty-run.mjs';
 import { exited, spawnExited } from './helpers/child-status.mjs';
-import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -999,7 +999,7 @@ test('process starts: shared readers, staggered startup and idle deadlines retai
   assert.match(menuBody('_ops_cache_build'), /attention\.expires/);
   assert.doesNotMatch(menuBody('_ops_cache_build'), /for_you\.mjs.*expired/);
   assert.match(menuBody('_ops_cache_build'), /__yolo__ __diagrams__; do _ops_cache_put "\$c" \$k; done/);
-  assert.match(menuBody('_ops_load_watch'), /while sleep \$_OPS_TOKENS_POLL/);
+  assert.match(menuBody('_ops_load_watch'), /while _ops_watch_wait "\$c" "\$_OPS_TOKENS_POLL"/);
 });
 
 const STARTUP_KEYS = [...ROW_KEYS, '__stranded__', '__update__', '__yolo__'];
@@ -1726,7 +1726,8 @@ test('pull row flashes in MAINTAIN while only behind, static when current or car
   // the menu re-checks origin/staging while it stays open, at least as often as the tab badge (300 s)
   assert.ok(Number(MENU.match(/^_OPS_RECHECK=(\d+)/m)?.[1]) <= 300);
   const build = menuBody('_ops_cache_build');
-  assert.match(build, /now - remote_at >= _OPS_RECHECK \* 1000/);
+  assert.match(build, /remote_gap = _OPS_RECHECK \* 1000/);
+  assert.match(build, /now - remote_done_at >= remote_gap/);
   assert.match(menuBody('_ops_remote_collect'), /git -C "\$ORBIT_MAIN" fetch -q origin "\$ORBIT_BASE"/);
   assert.match(menuBody('_ops_remote_collect'), /_ops_menu_state "\$c"/, 'redraws after each successful fetch');
   assert.match(MENU, /--bind="every\(\$_OPS_TICK\):bg-transform:sh \$\{\(q\)OPS_DIR\}\/ops_view\.sh tick \$\{\(q\)_OPS_CACHE\} \{1\} \{\*f\}"/);
@@ -3642,7 +3643,7 @@ test('LOAD follows TOKENS without a number key, uses the local pane, polls at TO
   assert.match(menuBody('_ops_preview'), /__load__\)[\s\S]*?CHAIN_REPO_ROOT="\$main" node "\$OPS_DIR\/load.mjs" --pane --width="\$\{FZF_PREVIEW_COLUMNS:-80\}" --row-file "\$2\/load.row.new"/);
   assert.match(menuBody('_ops_load_put'), /_ops_preview __load__ "\$c"/);
   assert.match(menuBody('_ops_load_put'), /mv -f "\$c\/load.row.new" "\$c\/load.row"; _ops_menu_state/);
-  assert.match(menuBody('_ops_load_watch'), /while sleep \$_OPS_TOKENS_POLL/);
+  assert.match(menuBody('_ops_load_watch'), /while _ops_watch_wait "\$c" "\$_OPS_TOKENS_POLL"/);
   assert.match(menuBody('_ops_cache_start'), /_ops_load_watch "\$_OPS_CACHE"[\s\S]*_OPS_LOADER=\$!/);
   assert.match(menuBody('_ops_cache_stop'), /for job in [^\n]*\$_OPS_LOADER[^\n]*; do _ops_stop_tree "\$job"; done/);
   assert.match(menuBody('_ops_menu_step'), /__load__\) _ops_load_view ;;/);
@@ -6057,4 +6058,215 @@ test('PULL stops flashing when orbit maintain is actively handling automatic pul
   r = fx.run(`_ops_menu_state ${JSON.stringify(cache)} >/dev/null; print -r -- "auto=$(<${JSON.stringify(join(cache, 'maintain.auto'))}) flash=$([[ -e ${JSON.stringify(join(cache, 'menu.flash'))} ]] && print yes || print no)"`, { XDG_CONFIG_HOME: env.XDG_CONFIG_HOME });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'auto=0 flash=yes', 'maintain off flashes PULL as before');
+});
+
+test('BF-249: slow _ops_local_collect enforces post-completion gap', { skip: NO_ZSH }, t => {
+  const fx = zshFixture(t);
+  const runCase = ({ localPoll = 10, localTimeout = 25, recheck = 60, localDurations, remoteDuration = 0, limitMs }) => {
+    const cache = mkdtempSync(join(fx.base, 'gap-'));
+    const clock = join(cache, 'clock'), log = join(cache, 'events');
+    const startMs = 1_700_000_000_000;
+    writeFileSync(clock, String(startMs));
+    writeFileSync(join(cache, 'local.idx'), '');
+    writeFileSync(join(cache, 'durs'), localDurations.join('\n') + '\n');
+    const r = fx.run(`
+      zmodload zsh/datetime
+      source ${JSON.stringify(MENU_FILE)}
+      _OPS_LOCAL_POLL=${localPoll}
+      _OPS_LOCAL_TIMEOUT=${localTimeout}
+      _OPS_RECHECK=${recheck}
+      _ops_now() { cat "$CACHE/clock"; }
+      _ops_pane_width() { print 100; }
+      _ops_cache_put() { :; }
+      _ops_aristotle_put() { :; }
+      _ops_menu_state() { :; }
+      _ops_local_publish() { :; }
+      _ops_tree() { print "$1"; }
+      _ops_local_collect() {
+        local idx=0 dur=0 target=0 cur=0
+        idx=$(( $(wc -l < "$CACHE/local.idx") + 1 ))
+        print 1 >> "$CACHE/local.idx"
+        dur=$(sed -n "\${idx}p" "$CACHE/durs")
+        [[ -n $dur ]] || dur=1000
+        print "local_start $idx $2" >> "$LOG"
+        target=$(( $2 + dur ))
+        while [[ -d $CACHE ]]; do
+          cur=$(<"$CACHE/clock")
+          (( \${cur:-0} >= target )) && break
+          command sleep 0.005
+        done
+        print "local_end $idx $(<"$CACHE/clock")" >> "$LOG"
+        print '{}' > "$1/sources.json"
+      }
+      _ops_remote_collect() {
+        local s=$(<"$CACHE/clock") target cur=0
+        print "remote_start $s" >> "$LOG"
+        target=$(( s + ${remoteDuration} ))
+        while [[ -d $CACHE ]]; do
+          cur=$(<"$CACHE/clock")
+          (( \${cur:-0} >= target )) && break
+          command sleep 0.005
+        done
+        print "remote_end $(<"$CACHE/clock")" >> "$LOG"
+      }
+      sleep() {
+        command sleep 0.015
+        local n=$(<"$CACHE/clock"); (( n += 1000 ))
+        print $n > "$CACHE/.clock.tmp" && mv -f "$CACHE/.clock.tmp" "$CACHE/clock"
+        (( n < ${startMs + limitMs} ))
+      }
+      _ops_cache_build "$CACHE"
+    `, { CACHE: cache, LOG: log });
+    assert.equal(r.status, 0, r.stderr);
+    const rows = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(l => l.split(' '));
+    const localStarts = rows.filter(x => x[0] === 'local_start').map(x => Number(x[2]));
+    const localEnds = rows.filter(x => x[0] === 'local_end').map(x => Number(x[2]));
+    const remoteStarts = rows.filter(x => x[0] === 'remote_start').map(x => Number(x[1]));
+    const remoteEnds = rows.filter(x => x[0] === 'remote_end').map(x => Number(x[1]));
+    return { localStarts, localEnds, remoteStarts, remoteEnds };
+  };
+
+  // 12s local collect (>= 10s _OPS_LOCAL_POLL) must wait max(10000, min(120000, 2*12000)) = 24000ms after completion,
+  // and a subsequent 1s fast collect returns to the 10000ms post-completion floor.
+  const slow = runCase({ localDurations: [12000, 1000, 1000], limitMs: 65000 });
+  assert.ok(slow.localStarts.length >= 3, `expected >= 3 local runs: ${JSON.stringify(slow)}`);
+  assert.ok(slow.localStarts[1] - slow.localEnds[0] >= 24000,
+    `post-completion gap after 12s run must be >= 24000ms, got ${slow.localStarts[1] - slow.localEnds[0]}ms (${JSON.stringify(slow)})`);
+  assert.ok(slow.localStarts[2] - slow.localEnds[1] >= 10000 && slow.localStarts[2] - slow.localEnds[1] < 15000,
+    `fast run restores 10000ms post-completion floor, got ${slow.localStarts[2] - slow.localEnds[1]}ms`);
+
+  // Very slow collect (70s with 80s timeout) caps backoff at 120000ms (not 140000ms and not 0ms).
+  const capped = runCase({ localTimeout: 80, localDurations: [70000, 1000], limitMs: 205000 });
+  assert.ok(capped.localStarts.length >= 2, `expected >= 2 capped runs: ${JSON.stringify(capped)}`);
+  const capGap = capped.localStarts[1] - capped.localEnds[0];
+  assert.ok(capGap >= 120000 && capGap <= 122000, `expected 120000ms capped gap, got ${capGap}ms`);
+
+  // Slow remote collect (70s > 60s _OPS_RECHECK) spaces the next remote collect 60s after completion, not immediately.
+  const remote = runCase({ localDurations: [1000], remoteDuration: 70000, limitMs: 145000 });
+  assert.ok(remote.remoteStarts.length >= 2, `expected >= 2 remote runs: ${JSON.stringify(remote)}`);
+  assert.ok(remote.remoteStarts[1] - remote.remoteEnds[0] >= 60000,
+    `remote post-completion gap must be >= 60000ms, got ${remote.remoteStarts[1] - remote.remoteEnds[0]}ms (${JSON.stringify(remote)})`);
+});
+
+test('BF-249: idle ops menu backs off background watchers and wakes on activity', { skip: NO_ZSH }, async t => {
+  const fx = zshFixture(t);
+  const oldTime = new Date(Date.now() - 600_000);
+  const backdate = (p) => utimesSync(p, oldTime, oldTime);
+
+  // Part A: ops_view.sh refreshes <cache>/active on focus, pick, navigate (non-restore), and lens without node on focus,
+  // while restore, tick, and reload-triggered focus do not falsely reset idle time.
+  const vc = mkdtempSync(join(fx.base, 'view-active-'));
+  const activeFile = join(vc, 'active');
+  writeFileSync(join(vc, 'menu.on'), '__sep_work__\tWORK\n__backlog__\tBACKLOG\n__pull__\tPULL\n');
+  writeFileSync(join(vc, 'rows.ready'), 'r\n');
+  writeFileSync(join(vc, 'header.ready'), 'h\n');
+  writeFileSync(join(vc, 'rows.me'), 'm\n');
+  writeFileSync(join(vc, 'header.me'), 'hm\n');
+  writeFileSync(join(vc, 'lens'), 'ready\n');
+  writeFileSync(activeFile, '\n');
+
+  const expectRefresh = (label, args, env = {}) => {
+    backdate(activeFile);
+    const before = statSync(activeFile).mtimeMs;
+    const r = view(args, env);
+    assert.equal(r.status, 0, `${label}: ${r.stderr}`);
+    assert.ok(statSync(activeFile).mtimeMs > before, `${label} must refresh active mtime`);
+  };
+  const expectUnchanged = (label, args, env = {}) => {
+    backdate(activeFile);
+    const before = statSync(activeFile).mtimeMs;
+    const r = view(args, env);
+    assert.equal(r.status, 0, `${label}: ${r.stderr}`);
+    assert.equal(statSync(activeFile).mtimeMs, before, `${label} must not refresh active mtime`);
+  };
+
+  expectRefresh('focus', ['focus', vc, '__pull__', '3', join(vc, 'menu.on')], { FZF_ACTION: 'down' });
+  expectRefresh('pick', ['pick', vc, '2', join(vc, 'menu.on')]);
+  expectRefresh('navigate accept', ['navigate', vc, 'accept', '__pull__', '3', join(vc, 'menu.on')]);
+  expectRefresh('lens', ['lens', vc, 'next']);
+  expectUnchanged('tick', ['tick', vc, '__pull__']);
+  expectUnchanged('restore without menu.restore', ['restore', vc, '__pull__', '3', join(vc, 'menu.on')]);
+  expectUnchanged('focus from reload-sync', ['focus', vc, '__pull__', '3', join(vc, 'menu.on')], { FZF_ACTION: 'reload-sync' });
+  expectUnchanged('navigate restore', ['navigate', vc, 'restore', '__pull__', '3', join(vc, 'menu.on')]);
+
+  // _ops_run refreshes $_OPS_CACHE/active on return.
+  backdate(activeFile);
+  const beforeRun = statSync(activeFile).mtimeMs;
+  const runRes = fx.run(`_OPS_CACHE=${JSON.stringify(vc)}; _ops_toast() { :; }; _ops_run TEST true`);
+  assert.equal(runRes.status, 0, runRes.stderr);
+  assert.ok(statSync(activeFile).mtimeMs > beforeRun, '_ops_run must refresh $_OPS_CACHE/active');
+
+  // Part B: idle cache backs off _ops_cache_build and all 5 watchers; refreshing active wakes them promptly.
+  const idleCache = mkdtempSync(join(fx.base, 'idle-cache-'));
+  const refCache = mkdtempSync(join(fx.base, 'ref-cache-'));
+  const countsDir = mkdtempSync(join(fx.base, 'counts-'));
+  const einsteinDir = join(fx.base, 'einstein-state', 'einstein');
+  mkdirSync(einsteinDir, { recursive: true });
+  writeFileSync(join(idleCache, 'active'), '\n');
+  backdate(join(idleCache, 'active'));
+  writeFileSync(join(refCache, 'active'), '\n');
+  const script = [
+    `source ${JSON.stringify(AGENTS)}`,
+    `_OPS_LOCAL_POLL=0.1; _OPS_RECHECK=0.1; _OPS_MQ_POLL=0.1; _OPS_TOKENS_POLL=0.1`,
+    `export ORBIT_OPS_IDLE_SECONDS=60 ORBIT_OPS_IDLE_POLL=120 ORBIT_OPS_WATCH_SLICE=0.05`,
+    `export ORBIT_STATE_DIR=${JSON.stringify(join(fx.base, 'einstein-state'))}`,
+    `_orbit_has() { return 0; }`,
+    `_ops_pane_width() { print 80; }`,
+    `_ops_cache_put() { :; }`,
+    `_ops_aristotle_put() { :; }`,
+    `_ops_menu_state() { :; }`,
+    `_ops_local_publish() { :; }`,
+    `_ops_local_collect() { print 1 >> "$COUNTS/local"; print '{}' > "$1/sources.json"; }`,
+    `_ops_remote_collect() { print 1 >> "$COUNTS/remote"; }`,
+    `_ops_worktrees_put() { print 1 >> "$COUNTS/worktrees"; }`,
+    `_ops_mq_put() { if [[ $1 == "$REF" ]]; then print 1 >> "$COUNTS/ref"; else print 1 >> "$COUNTS/mq"; fi; }`,
+    `_ops_tokens_put() { print 1 >> "$COUNTS/tokens"; }`,
+    `_ops_load_put() { print 1 >> "$COUNTS/load"; }`,
+    `_ops_einstein_put() { print 1 >> "$COUNTS/einstein"; }`,
+    `_ops_cache_build "$IDLE" >/dev/null 2>&1 </dev/null &`,
+    `_ops_worktrees_watch "$IDLE" >/dev/null 2>&1 </dev/null &`,
+    `_ops_mq_watch "$IDLE" >/dev/null 2>&1 </dev/null &`,
+    `_ops_tokens_watch "$IDLE" >/dev/null 2>&1 </dev/null &`,
+    `_ops_load_watch "$IDLE" >/dev/null 2>&1 </dev/null &`,
+    `_ops_einstein_watch "$IDLE" >/dev/null 2>&1 </dev/null &`,
+    `_ops_mq_watch "$REF" >/dev/null 2>&1 </dev/null &`,
+    `while [[ -d $IDLE ]]; do command sleep 0.05; done`,
+  ].join('\n');
+  const child = spawn('zsh', ['-f', '-c', script], {
+    cwd: fx.main, detached: true, stdio: 'ignore',
+    env: { ...fx.env, IDLE: idleCache, REF: refCache, COUNTS: countsDir },
+  });
+  fx.track(child.pid);
+
+  const count = (name) => {
+    try { return readFileSync(join(countsDir, name), 'utf8').trim().split('\n').filter(Boolean).length; }
+    catch { return 0; }
+  };
+  const pollUntil = async (fn, label) => {
+    const deadline = Date.now() + 15_000;
+    while (!fn()) {
+      assert.ok(Date.now() < deadline, `timed out waiting for ${label}: ${JSON.stringify(Object.fromEntries(watchers.map(w => [w, count(w)])))}`);
+      await sleep(25);
+    }
+  };
+  const watchers = ['local', 'remote', 'worktrees', 'mq', 'tokens', 'load', 'einstein'];
+
+  // Wait for every watcher's initial pass.
+  await pollUntil(() => watchers.every(w => count(w) >= 1), 'initial pass of all watchers');
+  // Create einstein live.json while idle so Einstein has a pending state change that stays deferred until wake.
+  writeFileSync(join(einsteinDir, 'live.json'), '{"pid":1}\n');
+  // Use the active reference watcher to prove multiple active-cadence intervals elapsed while the idle menu slept.
+  const refBase = count('ref');
+  await pollUntil(() => count('ref') >= refBase + 4, 'active reference watcher to advance 4 polls');
+  for (const w of watchers) {
+    assert.equal(count(w), 1, `idle watcher ${w} backed off instead of polling at active cadence (count=${count(w)})`);
+  }
+
+  // Operator interaction via ops_view.sh focus refreshes <cache>/active and wakes all watchers promptly.
+  const wake = view(['focus', idleCache, '__pull__', '3', join(vc, 'menu.on')], { FZF_ACTION: 'down' });
+  assert.equal(wake.status, 0, wake.stderr);
+  await pollUntil(() => watchers.every(w => count(w) >= 2), 'all watchers to wake after activity');
+
+  rmSync(idleCache, { recursive: true, force: true });
+  rmSync(refCache, { recursive: true, force: true });
 });

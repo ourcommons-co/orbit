@@ -42,6 +42,7 @@ _ops_capabilities() {
 }
 
 _ops_toggle_unavailable() {
+  [[ -d $1 ]] && { print -r -- '' > "$1/active" 2>/dev/null || true; }
   if [[ -f $1/show-unavailable ]]; then rm -f "$1/show-unavailable"; else : > "$1/show-unavailable"; fi
   _ops_menu_state "$1" >/dev/null
   sh "$OPS_DIR/ops_view.sh" prepare_reload "$1" "${2:-}" "${4:-}"
@@ -381,6 +382,53 @@ _ops_mq_put() {
   _ops_menu_state "$c" >/dev/null
 }
 
+# _ops_sleep <seconds>: wait without forking when zsh/zselect is available; fall back to sleep (including test doubles).
+_ops_sleep() {
+  local -F secs=$1
+  if (( ! $+functions[sleep] )) && zmodload zsh/zselect 2>/dev/null; then
+    local -i cs=$(( secs * 100 ))
+    (( cs < 1 )) && cs=1
+    zselect -t "$cs" 2>/dev/null
+    (( $? <= 1 )) && return 0
+    return 1
+  fi
+  sleep "$secs"
+}
+
+# _ops_is_idle <cache> [now_sec]: 0 when the operator has been inactive for ORBIT_OPS_IDLE_SECONDS (default 300).
+# A missing active marker is treated as active so standalone cache-worker harnesses keep polling.
+_ops_is_idle() {
+  local c=$1; local -a st
+  zmodload zsh/datetime 2>/dev/null
+  local -i now_sec=${2:-$EPOCHSECONDS} idle_after=${ORBIT_OPS_IDLE_SECONDS:-300}
+  [[ -e $c/active ]] || return 1
+  zmodload -F zsh/stat b:zstat 2>/dev/null || return 1
+  zstat -A st +mtime -- "$c/active" 2>/dev/null || return 1
+  (( now_sec - st[1] >= idle_after ))
+}
+
+# _ops_watch_wait <cache> <active_seconds>: sleep until the next poll is due (active_seconds, or
+# ORBIT_OPS_IDLE_POLL when idle), in short slices so teardown, parent exit, or refreshed activity wakes promptly.
+_ops_watch_wait() {
+  local c=$1
+  zmodload zsh/datetime 2>/dev/null
+  local -F poll=$2 idle_poll=${ORBIT_OPS_IDLE_POLL:-120} target elapsed slice started=$EPOCHREALTIME
+  local -F max_slice=${ORBIT_OPS_WATCH_SLICE:-1}
+  (( max_slice > 0 )) || max_slice=1
+  while [[ -d $c ]] && kill -0 $$ 2>/dev/null; do
+    target=$poll
+    if _ops_is_idle "$c" && (( idle_poll > target )); then
+      target=$idle_poll
+    fi
+    elapsed=$(( EPOCHREALTIME - started ))
+    (( elapsed >= target )) && return 0
+    slice=$(( target - elapsed ))
+    (( slice > max_slice )) && slice=$max_slice
+    _ops_sleep "$slice" || return 1
+  done
+  return 1
+}
+
 # _ops_mq_watch <cache>: keep MERGE QUEUE's pane and row current every _OPS_MQ_POLL seconds until the menu closes.
 # GitHub is read only when a status cache has expired.
 _ops_mq_watch() {
@@ -389,7 +437,7 @@ _ops_mq_watch() {
   sleep 0.2   # stagger first reads; rows are already visible
   export FZF_PREVIEW_COLUMNS=$(_ops_pane_width)
   _ops_mq_put "$c"
-  while sleep $_OPS_MQ_POLL && [[ -d $c ]] && kill -0 $$ 2>/dev/null; do _ops_mq_put "$c"; done
+  while _ops_watch_wait "$c" "$_OPS_MQ_POLL"; do _ops_mq_put "$c"; done
 }
 
 # _ops_tokens_put <cache>: TOKENS's pane, published as _ops_mq_put publishes MERGE QUEUE's: whole, with a new pane
@@ -415,7 +463,7 @@ _ops_tokens_watch() {
   sleep 0.3   # stagger first reads; rows are already visible
   export FZF_PREVIEW_COLUMNS=$(_ops_pane_width)
   _ops_tokens_put "$c"
-  while sleep $_OPS_TOKENS_POLL && [[ -d $c ]] && kill -0 $$ 2>/dev/null; do _ops_tokens_put "$c"; done
+  while _ops_watch_wait "$c" "$_OPS_TOKENS_POLL"; do _ops_tokens_put "$c"; done
 }
 
 # _ops_einstein_put <cache>: the EINSTEIN pane and row from one einstein_view.mjs call. While a run is live the
@@ -444,16 +492,20 @@ _ops_einstein_put() {
 # run ends. A run started anywhere (Run now's tab, the schedule, a terminal) shows the same way.
 _ops_einstein_watch() {
   local c=$1 live="${ORBIT_STATE_DIR:-$ORBIT_MAIN/.orbit}/einstein/live.json" was=1
-  local -i n=0
+  zmodload zsh/datetime 2>/dev/null
+  local -F last_put=0
   sleep 0.5   # stagger first reads; rows are already visible
   export FZF_PREVIEW_COLUMNS=$(_ops_pane_width)
   while [[ -d $c ]] && kill -0 $$ 2>/dev/null; do
     if [[ -e $live ]]; then
-      (( was == 0 || n % 5 == 0 )) && _ops_einstein_put "$c"
+      if (( was == 0 || EPOCHREALTIME - last_put >= 5 )); then
+        _ops_einstein_put "$c"
+        last_put=$EPOCHREALTIME
+      fi
       was=1
-    elif (( was )); then _ops_einstein_put "$c"; was=0
+    elif (( was )); then _ops_einstein_put "$c"; was=0; last_put=$EPOCHREALTIME
     fi
-    n+=1; sleep 1
+    _ops_watch_wait "$c" 1 || break
   done
 }
 
@@ -496,7 +548,7 @@ _ops_load_watch() {
   sleep 0.4   # stagger first reads; rows are already visible
   export FZF_PREVIEW_COLUMNS=$(_ops_pane_width)
   _ops_load_put "$c"
-  while sleep $_OPS_TOKENS_POLL && [[ -d $c ]] && kill -0 $$ 2>/dev/null; do _ops_load_put "$c"; done
+  while _ops_watch_wait "$c" "$_OPS_TOKENS_POLL"; do _ops_load_put "$c"; done
 }
 
 # _ops_cache_put <cache> <key>: build one row's pane and publish it whole (fzf never reads half a pane).
@@ -608,7 +660,8 @@ _ops_remote_collect() {
 # The existing worker owns both schedules. A hung remote request cannot prevent a
 # local attempt. A slow local attempt times out; no replacement overlaps it.
 _ops_cache_build() {
-  local c=$1 k local_pid='' remote_pid='' stage='' now local_at=0 remote_at=0 expired=0 pane_size=''
+  local c=$1 k local_pid='' remote_pid='' stage='' pane_size=''
+  local -i now=0 local_at=0 local_done_at=0 local_dur=0 local_backoff=0 local_gap=0 remote_at=0 remote_done_at=0 remote_gap=0 idle_ms=0 expired=0
   export FZF_PREVIEW_COLUMNS=$(_ops_pane_width)
   mkdir -p "$c/tmp" && export TMPDIR=$c/tmp   # temp files go with the cache when the menu stops this job
   { for k in __pm__ __brainstorm__ __terminal__ __refresh__ __yolo__ __diagrams__; do _ops_cache_put "$c" $k; done; _ops_aristotle_put "$c"; } &   # EINSTEIN: _ops_einstein_watch
@@ -628,6 +681,9 @@ _ops_cache_build() {
         fi
         wait "$local_pid" 2>/dev/null
         _ops_local_publish "$c" "$stage"
+        local_done_at=$(_ops_now)
+        (( local_dur = local_done_at - local_at ))
+        (( local_dur < 0 )) && local_dur=0
         local_pid=''
       fi
     fi
@@ -641,17 +697,31 @@ _ops_cache_build() {
       fi
       expired=$now
     fi
-    if [[ -z $local_pid ]] && (( local_at == 0 || now - local_at >= _OPS_LOCAL_POLL * 1000 )); then
+    (( idle_ms = ${ORBIT_OPS_IDLE_POLL:-120} * 1000 ))
+    (( local_backoff = local_dur * 2 ))
+    (( local_backoff > 120000 )) && local_backoff=120000
+    (( local_gap = _OPS_LOCAL_POLL * 1000 ))
+    (( local_backoff > local_gap )) && local_gap=$local_backoff
+    (( remote_gap = _OPS_RECHECK * 1000 ))
+    if _ops_is_idle "$c" "$(( now / 1000 ))"; then
+      (( idle_ms > local_gap )) && local_gap=$idle_ms
+      (( idle_ms > remote_gap )) && remote_gap=$idle_ms
+    fi
+    if [[ -z $local_pid ]] && (( local_at == 0 || now - local_done_at >= local_gap )); then
       stage=$(mktemp -d "$c/.local-XXXXXX") || return 1
       local_at=$now
       { _ops_local_collect "$stage" "$local_at" && : > "$stage/complete"; } & local_pid=$!
     fi
-    [[ -n $remote_pid ]] && ! kill -0 "$remote_pid" 2>/dev/null && { wait "$remote_pid" 2>/dev/null; remote_pid=''; }
-    if [[ -z $remote_pid ]] && (( remote_at == 0 || now - remote_at >= _OPS_RECHECK * 1000 )); then
+    if [[ -n $remote_pid ]] && ! kill -0 "$remote_pid" 2>/dev/null; then
+      wait "$remote_pid" 2>/dev/null
+      remote_done_at=$(_ops_now)
+      remote_pid=''
+    fi
+    if [[ -z $remote_pid ]] && (( remote_at == 0 || now - remote_done_at >= remote_gap )); then
       remote_at=$now
       _ops_remote_collect "$c" & remote_pid=$!
     fi
-    sleep 1 || break
+    _ops_sleep "${ORBIT_OPS_WATCH_SLICE:-1}" || break
   done
   [[ -n $local_pid ]] && kill -KILL $(_ops_tree "$local_pid") 2>/dev/null
   [[ -n $remote_pid ]] && kill -KILL $(_ops_tree "$remote_pid") 2>/dev/null
@@ -668,8 +738,9 @@ _ops_worktrees_put() {
 }
 
 _ops_worktrees_watch() {
-  _ops_worktrees_put "$1"
-  while sleep $_OPS_RECHECK && [[ -d $1 ]] && kill -0 $$ 2>/dev/null; do _ops_worktrees_put "$1"; done
+  local c=$1
+  _ops_worktrees_put "$c"
+  while _ops_watch_wait "$c" "$_OPS_RECHECK"; do _ops_worktrees_put "$c"; done
 }
 
 # _ops_update_cached <cache>: the UPDATE row from the installed-copy check's 15-minute cache (installed-behind.mjs,
@@ -777,6 +848,7 @@ _ops_cache_start() {
   _ops_yolo_put "$_OPS_CACHE"
   _ops_update_cached "$_OPS_CACHE"   # the UPDATE row from the cache, before any fetch
   print -r -- $EPOCHSECONDS > "$_OPS_CACHE/started"
+  print -r -- '' > "$_OPS_CACHE/active"
   print -r -- "$ORBIT_BASE" > "$_OPS_CACHE/base"
   print -r -- "${ORBIT_PROJECT:-${ORBIT_MAIN:t}}" > "$_OPS_CACHE/project"
   {
@@ -887,6 +959,7 @@ _ops_run() {
     [[ -n $OPS_LAST_FILE ]] && printf '%s\0' "${_OPS_LAST[@]}" > "$OPS_LAST_FILE"
     _ops_toast "$label" "$rc" "$secs" "$result" "$outcome"
   fi
+  [[ -n $_OPS_CACHE && -d $_OPS_CACHE ]] && { print -r -- '' > "$_OPS_CACHE/active" 2>/dev/null || true; }
   return "$rc"
 }
 

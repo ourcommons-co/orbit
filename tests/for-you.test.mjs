@@ -269,7 +269,7 @@ test('real cache worker continues local refresh across failed fetch, expires a s
       command sleep 0.05
       local n=$(<"$CACHE/clock"); (( n += 1000 )); print $n > "$CACHE/clock"
       if (( n == ${NOW + 32000} )); then cp "$CACHE/for_you.json" "$CACHE/expired.json"; fi
-      (( n < ${NOW + 75000} ))
+      (( n < ${NOW + 110000} ))
     }
     _ops_cache_build "$CACHE"
   `, { CACHE: cache, EVENTS: events, ORBIT_MAIN: cache });

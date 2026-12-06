@@ -2235,18 +2235,16 @@ _wt_procs() {
   local utf8=C.UTF-8
   [[ $OSTYPE == darwin* ]] && utf8=en_US.UTF-8   # lsof names must match the worktree's own path bytes
   if [[ $1 == --strict ]]; then
-    local raw errors rc users
+    local raw errors rc
     errors=$(mktemp "${TMPDIR:-/tmp}/wt-lsof.XXXXXX") || return 1
-    raw=$(LC_ALL=$utf8 lsof -n -P -a -d cwd -F pRcn 2> "$errors"); rc=$?
+    # -w suppresses benign mount-table stat warnings on Linux (tracefs/fuse/overlay) while keeping real errors and nonzero exits fail-closed.
+    raw=$(LC_ALL=$utf8 lsof -w -n -P -a -u "$UID" -d cwd -F pRcn 2> "$errors"); rc=$?
     if (( rc )) || [[ -s $errors ]]; then rm -f "$errors"; return 1; fi
     rm -f "$errors"
-    users=$(ps -axo pid=,uid= 2>/dev/null) || return 1
-    # Refuse incomplete visibility, including silently omitted other-user processes and Linux's permission-denied cwd pseudo-names.
-    { print -r -- "$users" | awk -v uid="$UID" '$1 > 0 && $2 != uid {print "EXPECT " $1}'; print -r -- "$raw"; } |
-      awk -v self="$2" '
-      /^EXPECT / { expected[$2]=1 }
+    # Refuse incomplete visibility within this UID: missing self row or unreadable cwd pseudo-names.
+    print -r -- "$raw" | awk -v self="$2" '
       /^p/ { p=substr($0,2) } /^n/ { if (substr($0,2,1) != "/" || $0 ~ /Permission denied|readlink:|stat:/) bad=1; seen[p]=1 }
-      END { for (p in expected) if (!seen[p]) bad=1; exit (bad || !seen[self]) }' || return 1
+      END { exit (bad || !seen[self]) }' || return 1
     print -r -- "$raw" | awk '/^p/{p=substr($0,2)} /^R/{r=substr($0,2)} /^c/{c=substr($0,2)} /^n/{print "PROC\t" p "\t" c "\t" substr($0,2) "\t" r}'
     return
   fi

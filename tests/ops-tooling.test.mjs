@@ -1558,7 +1558,7 @@ test('ops menu offers MERGE QUEUE: in MAINTAIN carries the advisory level, stand
   assert.match(MENU, /^_ops_mq_status\(\) \{ ORBIT_STATE_DIR=\$\{ORBIT_STATE_DIR:-\$ORBIT_MAIN\/\.orbit\} _orbit_cmd merge_status "\$@"; \}$/m,
     "the project's mergeStatus command on the main checkout's own .orbit, whatever the shell's cwd");
   assert.match(menuFn('_ops_mq_put'), /_ops_preview __mq__ "\$c" > "\$c\/\.mq\.tmp"/);
-  assert.match(menuFn('_ops_mq_watch'), /while sleep \$_OPS_MQ_POLL && \[\[ -d \$c \]\] && kill -0 \$\$ 2>\/dev\/null; do _ops_mq_put "\$c"; done/);
+  assert.match(menuFn('_ops_mq_watch'), /while _ops_watch_wait "\$c" "\$_OPS_MQ_POLL"; do _ops_mq_put "\$c"; done/);
   assert.match(menuFn('_ops_cache_start'), /_ops_mq_watch "\$_OPS_CACHE" >\/dev\/null 2>&1 <\/dev\/null &!\n {2}typeset -g _OPS_MQER=\$!/);
   assert.match(menuFn('_ops_cache_stop'), /for job in [^\n]*\$_OPS_MQER[^\n]*; do _ops_stop_tree "\$job"; done/, 'closing the menu stops it, so Ops makes no GitHub call while closed');
   assert.doesNotMatch(menuFn('_ops_cache_build'), /__mq__/, 'not the builder: its own watch keeps it live');
@@ -1648,7 +1648,7 @@ test('ops menu offers TOKENS: in CONFIG reads the worst provider, yellow at warn
   // the pane: tokens.mjs at the preview's width, given the cache; built by its watch job, never by fzf or the builder
   assert.match(menuFn('_ops_preview'), /^ {4}__tokens__\)\n(?: {6}#.*\n)* {6}\[\[ -n \$2 \]\] && node "\$OPS_DIR\/tokens\.mjs" --pane --width="\$\{FZF_PREVIEW_COLUMNS:-80\}" --row-file "\$2\/tokens\.row\.new"/m);
   assert.match(menuFn('_ops_tokens_put'), /_ops_preview __tokens__ "\$c" > "\$c\/\.tokens\.tmp"/);
-  assert.match(menuFn('_ops_tokens_watch'), /while sleep \$_OPS_TOKENS_POLL && \[\[ -d \$c \]\] && kill -0 \$\$ 2>\/dev\/null; do _ops_tokens_put "\$c"; done/);
+  assert.match(menuFn('_ops_tokens_watch'), /while _ops_watch_wait "\$c" "\$_OPS_TOKENS_POLL"; do _ops_tokens_put "\$c"; done/);
   assert.match(menuFn('_ops_cache_start'), /_ops_tokens_watch "\$_OPS_CACHE" >\/dev\/null 2>&1 <\/dev\/null &!\n {2}typeset -g _OPS_TOKENER=\$!/);
   assert.match(menuFn('_ops_cache_stop'), /for job in [^\n]*\$_OPS_TOKENER[^\n]*; do _ops_stop_tree "\$job"; done/, 'closing the menu stops it');
   assert.doesNotMatch(menuFn('_ops_cache_build'), /__tokens__/, 'not the builder: its own watch keeps it live');
