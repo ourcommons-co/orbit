@@ -141,18 +141,21 @@ export const CONTEXT7 = { type: 'http', url: 'https://mcp.context7.com/mcp' };
 
 // Credential files no brainstorm reads, with the Read tool or a shell command: Claude Code's own config
 // (every project's MCP server entries and their tokens: the Supabase token source; ~/.claude/.claude.json when
-// CLAUDE_CONFIG_DIR names the default folder), its OAuth credentials, Codex's,
-// ssh, aws, gh, netrc, every .env file under the home folder, and the macOS keychain. A login keychain answers without
-// a prompt to `security`, the binary gh's keyring library reads through, in a sandbox too (BF-MW3DJI45M3EV); the process
-// reads the keychain's file itself, so denying the folder refuses it. Sandbox path syntax (~/ is the home folder).
+// CLAUDE_CONFIG_DIR names the default folder), its OAuth credentials, Codex's login and config (which may hold MCP env
+// tokens or shell_environment_policy.set), ssh, aws, gh, netrc, git's plain-text credential store (~/.git-credentials
+// and $XDG_CONFIG_HOME/git/credentials, defaulting to ~/.config/git/credentials), every .env file under the home
+// folder, and the macOS keychain. A login keychain answers without a prompt to `security`, the binary gh's keyring
+// library reads through, in a sandbox too (BF-MW3DJI45M3EV); the process reads the keychain's file itself, so denying
+// the folder refuses it. Sandbox path syntax (~/ is the home folder).
 export const CREDENTIAL_FILES = [
-  '~/.claude.json', '~/.claude/.claude.json', '~/.claude/.credentials.json', '~/.codex/auth.json',
-  '~/.ssh', '~/.aws', '~/.config/gh', '~/.netrc', '~/**/.env*', '~/Library/Keychains',
+  '~/.claude.json', '~/.claude/.claude.json', '~/.claude/.credentials.json', '~/.codex/auth.json', '~/.codex/config.toml',
+  '~/.ssh', '~/.aws', '~/.config/gh', '~/.netrc', '~/.git-credentials', '~/.config/git/credentials', '~/**/.env*', '~/Library/Keychains',
 ];
 
 // Environment variables kept from sandboxed commands (the supabase-mcp server reads the token itself, and the
 // GitHub door's gh its own: the same login the ~/.config/gh deny keeps from the shell, when it lives in a variable).
 export const CREDENTIAL_VARS = ['SUPABASE_ACCESS_TOKEN', ...GH_TOKEN_VARS];
+const CREDENTIAL_VAR_SET = new Set(CREDENTIAL_VARS.map((v) => v.toUpperCase()));
 
 // The seedling's GitHub reads (github_read_mcp.mjs): an MCP server the agent starts on the host side, as it starts
 // supabase-mcp, so gh's login works there while the seedling's shell and Read tool still cannot read it. It offers a
@@ -164,6 +167,11 @@ export function githubReadServer({ main, ops = OPS }) {
 
 const GLOB_CHARS = /[*?[\]{}\0]/;
 
+const expandFile = (dir, name) => {
+  const raw = join(resolve(dir), name), viaRealDir = join(realish(dir), name);
+  return [raw, viaRealDir, realish(viaRealDir)];
+};
+
 /**
  * Relocated or symlinked Claude credential and config files: CLAUDE_CONFIG_DIR moves .credentials.json and
  * .claude.json (which holds user/project MCP server definitions and their env tokens); CLAUDE_SECURESTORAGE_CONFIG_DIR
@@ -173,10 +181,6 @@ const GLOB_CHARS = /[*?[\]{}\0]/;
 export function claudeCredentialFiles({ env = process.env, home = env.HOME || homedir() } = {}) {
   const defaultDir = join(home, '.claude');
   const defaults = new Set([join(home, '.claude.json'), join(defaultDir, '.claude.json'), join(defaultDir, '.credentials.json')]);
-  const expandFile = (dir, name) => {
-    const raw = join(resolve(dir), name), viaRealDir = join(realish(dir), name);
-    return [raw, viaRealDir, realish(viaRealDir)];
-  };
   const candidates = [realish(join(home, '.claude.json')), ...expandFile(defaultDir, '.claude.json'), ...expandFile(defaultDir, '.credentials.json')];
   for (const [name, files] of [['CLAUDE_CONFIG_DIR', ['.credentials.json', '.claude.json']], ['CLAUDE_SECURESTORAGE_CONFIG_DIR', ['.credentials.json']]]) {
     const value = env[name];
@@ -195,26 +199,56 @@ export function claudeCredentialFiles({ env = process.env, home = env.HOME || ho
 }
 
 /**
- * CREDENTIAL_FILES, plus gh's config folder, Codex's login and Claude's credentials/config wherever this environment
- * moves them: gh reads GH_CONFIG_DIR, then XDG_CONFIG_HOME/gh, then ~/.config/gh; Codex reads CODEX_HOME/auth.json,
- * then ~/.codex/auth.json; Claude reads .credentials.json under CLAUDE_SECURESTORAGE_CONFIG_DIR or CLAUDE_CONFIG_DIR
- * (and .claude.json under CLAUDE_CONFIG_DIR). All of them are denied, whichever tool would pick them, each at its real
- * path too (a link's target is what a sandbox sees), while unmodified default paths stay represented by CREDENTIAL_FILES
- * alone. A value that is not absolute or that a deny rule would read as a glob cannot be named, and throws: the launch
- * refuses.
+ * Relocated or symlinked git credential-store files: ~/.git-credentials and $XDG_CONFIG_HOME/git/credentials
+ * (defaulting to ~/.config/git/credentials). Unmodified default locations stay represented by CREDENTIAL_FILES alone;
+ * a relative or glob-bearing XDG_CONFIG_HOME or symlink target throws and refuses the launch.
+ */
+export function gitCredentialFiles({ env = process.env, home = env.HOME || homedir() } = {}) {
+  const defaultXdgDir = join(home, '.config', 'git');
+  const defaults = new Set([join(home, '.git-credentials'), join(defaultXdgDir, 'credentials')]);
+  const candidates = [realish(join(home, '.git-credentials')), ...expandFile(defaultXdgDir, 'credentials')];
+  const xdg = env.XDG_CONFIG_HOME;
+  if (xdg) {
+    if (!isAbsolute(xdg) || GLOB_CHARS.test(xdg)) {
+      throw new Error(`XDG_CONFIG_HOME is ${xdg}, so this session's walls cannot name git's credential file; refusing to open the session. Make it an absolute path with no glob characters.`);
+    }
+    const expanded = expandFile(join(xdg, 'git'), 'credentials');
+    const bad = expanded.find((p) => GLOB_CHARS.test(p));
+    if (bad) throw new Error(`XDG_CONFIG_HOME resolves to ${bad}, so this session's walls cannot name git's credential file; refusing to open the session. Make it an absolute path with no glob characters.`);
+    candidates.push(...expanded);
+  }
+  return [...new Set(candidates)].filter((f) => !defaults.has(f));
+}
+
+/**
+ * CREDENTIAL_FILES, plus gh's config folder, git's credential store, Codex's login/config and Claude's
+ * credentials/config wherever this environment moves them: gh reads GH_CONFIG_DIR, then XDG_CONFIG_HOME/gh, then
+ * ~/.config/gh; git credential-store reads ~/.git-credentials and XDG_CONFIG_HOME/git/credentials (default
+ * ~/.config/git/credentials); Codex reads CODEX_HOME/auth.json and CODEX_HOME/config.toml, then ~/.codex/*; Claude
+ * reads .credentials.json under CLAUDE_SECURESTORAGE_CONFIG_DIR or CLAUDE_CONFIG_DIR (and .claude.json under
+ * CLAUDE_CONFIG_DIR). All of them are denied, whichever tool would pick them, each at its real path too (a link's
+ * target is what a sandbox sees), while unmodified default paths stay represented by CREDENTIAL_FILES alone. A value
+ * that is not absolute or that a deny rule would read as a glob cannot be named, and throws: the launch refuses.
  */
 export function credentialFiles({ env = process.env, home = env.HOME || homedir() } = {}) {
   const atHome = join(home, '.config', 'gh'), folders = [atHome];
   for (const [name, sub] of [['GH_CONFIG_DIR', ''], ['XDG_CONFIG_HOME', 'gh']]) {
     const value = env[name];
     if (!value) continue;
-    if (!isAbsolute(value) || /[*?[\]{}]/.test(value)) throw new Error(`${name} is ${value}, so this session's walls cannot name gh's config folder; refusing to open the session. Make it an absolute path with no glob characters.`);
-    folders.push(resolve(value, sub));
+    if (!isAbsolute(value) || GLOB_CHARS.test(value)) throw new Error(`${name} is ${value}, so this session's walls cannot name gh's config folder; refusing to open the session. Make it an absolute path with no glob characters.`);
+    const resolved = resolve(value, sub), real = realish(resolved);
+    if (GLOB_CHARS.test(real)) throw new Error(`${name} resolves to ${real}, so this session's walls cannot name gh's config folder; refusing to open the session. Make it an absolute path with no glob characters.`);
+    folders.push(resolved);
   }
-  const codexDefault = join(home, '.codex', 'auth.json');
-  const codex = [...new Set([realish(codexDefault), ...codexLoginFiles({ env, home })])].filter((f) => f !== codexDefault);
+  const codexDefaults = new Set([join(home, '.codex', 'auth.json'), join(home, '.codex', 'config.toml')]);
+  const codex = [...new Set([
+    realish(join(home, '.codex', 'auth.json')),
+    realish(join(home, '.codex', 'config.toml')),
+    ...codexLoginFiles({ env, home }),
+  ])].filter((f) => !codexDefaults.has(f));
   const claude = claudeCredentialFiles({ env, home });
-  return [...new Set([...CREDENTIAL_FILES, ...folders.flatMap((f) => [f, realish(f)]).filter((f) => f !== atHome), ...codex, ...claude])];
+  const git = gitCredentialFiles({ env, home });
+  return [...new Set([...CREDENTIAL_FILES, ...folders.flatMap((f) => [f, realish(f)]).filter((f) => f !== atHome), ...codex, ...claude, ...git])];
 }
 
 /** A Read deny rule for one credential path: an absolute path is //path in a permission rule. */
@@ -478,15 +512,19 @@ export const removeSeedlingTmp = (tmp) => { if (tmp) rmSync(tmp, { recursive: tr
 /** One home for config discovery and login protection. Relative/glob paths cannot name a stable deny. */
 export function codexHome({ env = process.env, home = env.HOME || homedir() } = {}) {
   const path = env.CODEX_HOME || join(home, '.codex');
-  if (!isAbsolute(path) || /[*?[\]{}]/.test(path)) throw new Error('CODEX_HOME must be an absolute path with no glob characters; refusing to open the session.');
-  return realish(path);
+  if (!isAbsolute(path) || GLOB_CHARS.test(path)) throw new Error('CODEX_HOME must be an absolute path with no glob characters; refusing to open the session.');
+  const real = realish(path);
+  if (env.CODEX_HOME && GLOB_CHARS.test(real)) throw new Error(`CODEX_HOME resolves to ${real}, so this session's walls cannot name Codex's files; refusing to open the session. Make it an absolute path with no glob characters.`);
+  return real;
 }
 
 export const codexLoginFiles = ({ env = process.env, home = env.HOME || homedir() } = {}) => {
-  const dir = codexHome({ env, home });
-  const raw = join(resolve(env.CODEX_HOME || join(home, '.codex')), 'auth.json');
-  const resolved = join(dir, 'auth.json');
-  return [...new Set([raw, resolved, realish(resolved)])];
+  codexHome({ env, home });
+  const dir = env.CODEX_HOME || join(home, '.codex');
+  const out = ['auth.json', 'config.toml'].flatMap((name) => expandFile(dir, name));
+  const bad = env.CODEX_HOME ? out.find((p) => GLOB_CHARS.test(p)) : null;
+  if (bad) throw new Error(`CODEX_HOME resolves to ${bad}, so this session's walls cannot name Codex's files; refusing to open the session. Make it an absolute path with no glob characters.`);
+  return [...new Set(out)];
 };
 const filesystemWord = (entries) => `{${entries.map(([path, mode]) => `${JSON.stringify(path)}=${JSON.stringify(mode)}`).join(',')}}`;
 
@@ -505,11 +543,13 @@ export function codexFilesystem({ ideas, backlog = null, env = process.env, home
  * yolo changes nothing: the profile prompts for nothing (approvals are off), so there is no prompt to remove.
  * review ({ note, reviewer }): the session's socrates server. tmp: the session's temporary folder (seedlingTmp).
  */
-export function codexArgs({ main, ideas, brief, names = [], configured = names, ops = OPS, servers = {}, backlog = null, yolo = false, resume = null, env = process.env, home = env.HOME || homedir(), review = null, ui = false, uiDesign = undefined, tmp = null }) {
+export function codexArgs({ main, dir = main, ideas, brief, names = [], configured = names, ops = OPS, servers = {}, backlog = null, yolo = false, resume = null, env = process.env, home = env.HOME || homedir(), review = null, ui = false, uiDesign = undefined, tmp = null }) {
   const toml = (v) => JSON.stringify(v);   // a JSON string is a TOML basic string
   const c = (kv) => ['-c', kv];
   const mcp = mcpServers({ main, ops, servers });
   const research = researchServers({ ui, config: uiDesign });
+  const configs = codexConfigEntries({ dir, main, env, home });
+  assertNoCodexShellCredentialSets({ configs });
   void yolo;
   return [
     ...c(`default_permissions=${toml(PROFILE)}`),
@@ -520,7 +560,7 @@ export function codexArgs({ main, ideas, brief, names = [], configured = names, 
     ...c('model_reasoning_effort="high"'),
     ...(tmp ? codexTmpWords(tmp) : []),
     // and these it leaves out of them: Codex's shells inherit the tab's environment, tokens included (codex-cli 0.166.0)
-    ...c(`shell_environment_policy.exclude=${toml([...new Set([...CREDENTIAL_VARS, ...codexConfigTexts({ dir: main, env, home }).flatMap(codexShellExcludes)])])}`),
+    ...c(`shell_environment_policy.exclude=${toml([...new Set([...CREDENTIAL_VARS, ...configs.flatMap(({ file, text }) => codexShellExcludes(text, file))])])}`),
     ...codexDisableServers({ names, configured, keep: [...Object.keys(servers), GITHUB_READ, 'context7', ...(review ? [SOCRATES] : []), ...Object.keys(research)] }),
     // approved without a prompt (approvals are off, so a prompt would be a refusal): every server
     // refuses writes itself
@@ -552,13 +592,40 @@ export function codexArgs({ main, ideas, brief, names = [], configured = names, 
  */
 export const codexTmpWords = (tmp) => ['-c', `shell_environment_policy.set.TMPDIR=${JSON.stringify(tmp)}`, '-c', `shell_environment_policy.set.TMPPREFIX=${JSON.stringify(join(tmp, 'zsh'))}`];
 
+/** Repo-local .codex/config.toml paths Codex loads: dir and its ancestors up to the enclosing git root. */
+function repoConfigPaths(dir) {
+  if (!dir) return [];
+  const resolved = resolve(dir), dirs = [];
+  let cur = resolved, foundGit = false;
+  while (true) {
+    dirs.push(cur);
+    if (existsSync(join(cur, '.git'))) { foundGit = true; break; }
+    const parent = dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  return (foundGit ? dirs : [resolved]).map((d) => join(d, '.codex', 'config.toml'));
+}
+
+/** Existing Codex config files for a launch: user/worker CODEX_HOME and repo/ancestor .codex/config.toml. */
+const codexConfigFiles = ({ dir, main = null, env = process.env, home = env.HOME || homedir() }) =>
+  [...new Set([join(codexHome({ env, home }), 'config.toml'), ...repoConfigPaths(dir), ...(main && main !== dir ? repoConfigPaths(main) : [])])]
+    .filter(existsSync);
+
+const codexConfigEntries = (opts) => codexConfigFiles(opts).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+
 /** The texts of the Codex user config and the repo's project config, where they exist. */
-const codexConfigTexts = ({ dir, env = process.env, home = env.HOME || homedir() }) => [join(codexHome({ env, home }), 'config.toml'), join(dir, '.codex', 'config.toml')]
-  .filter(existsSync).map((f) => readFileSync(f, 'utf8'));
+const codexConfigTexts = (opts) => codexConfigEntries(opts).map(({ text }) => text);
 
 /** Every MCP server name defined in the Codex user config and the repo's project config. */
 export function codexServers({ dir, env = process.env }) {
   return [...new Set(codexConfigTexts({ dir, env }).flatMap(codexServerNames))];
+}
+
+function parseCodexToml(toml, source = 'a Codex config.toml') {
+  try { return TOML.parse(toml); } catch {
+    throw new Error(`could not read ${source}, so this launch cannot check its shell_environment_policy; refusing to open the session.`);
+  }
 }
 
 /**
@@ -566,13 +633,68 @@ export function codexServers({ dir, env = process.env }) {
  * to it, so the launch carries it on: what the operator kept from their shells stays kept. A list this cannot read throws
  * (the launch refuses) rather than dropping it.
  */
-export function codexShellExcludes(toml) {
-  const table = toml.match(/^\s*\[shell_environment_policy\][^\n]*\n((?:(?!^\s*\[)[\s\S])*)/m)?.[1] ?? '';
-  const key = table.match(/^\s*exclude\s*=/m) ?? toml.match(/^\s*shell_environment_policy\.exclude\s*=/m);
-  if (!key) return [];
-  const list = key.input.slice(key.index + key[0].length).match(/^\s*\[((?:\s|,|#[^\n]*\n|"(?:[^"\\]|\\.)*"|'[^']*')*)\]/)?.[1];
-  if (list === undefined) throw new Error('could not read shell_environment_policy.exclude in a Codex config.toml, so this launch would drop it; refusing to open the session.');
-  return [...list.replace(/#[^\n]*\n/g, '').matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g)].map((m) => m[2] ?? JSON.parse(`"${m[1]}"`));
+export function codexShellExcludes(toml, source = 'a Codex config.toml') {
+  const parsed = parseCodexToml(toml, source);
+  const policy = parsed.shell_environment_policy;
+  if (policy === undefined) return [];
+  if (policy === null || typeof policy !== 'object' || Array.isArray(policy)) {
+    throw new Error(`could not read shell_environment_policy.exclude in ${source}, so this launch would drop it; refusing to open the session.`);
+  }
+  const exclude = policy.exclude;
+  if (exclude === undefined) return [];
+  if (!Array.isArray(exclude) || !exclude.every((v) => typeof v === 'string')) {
+    throw new Error(`could not read shell_environment_policy.exclude in ${source}, so this launch would drop it; refusing to open the session.`);
+  }
+  return exclude;
+}
+
+/**
+ * Credential variables (CREDENTIAL_VARS, case-insensitive) named under shell_environment_policy.set in a Codex
+ * config.toml. Codex applies `set` after `exclude` (codex-cli 0.166.0/0.174.0) and merges `-c` tables rather than
+ * clearing them, so a token written there would reach a seedling's shell unless refused. Unreadable TOML or a
+ * non-table shell_environment_policy.set throws (fail closed).
+ */
+export function codexShellCredentialSets(toml, source = 'a Codex config.toml') {
+  const parsed = parseCodexToml(toml, source);
+  const policy = parsed.shell_environment_policy;
+  if (policy === undefined) return [];
+  if (policy === null || typeof policy !== 'object' || Array.isArray(policy)) {
+    throw new Error(`could not read shell_environment_policy in ${source}; refusing to open the session.`);
+  }
+  const set = policy.set;
+  if (set === undefined) return [];
+  if (set === null || typeof set !== 'object' || Array.isArray(set)) {
+    throw new Error(`could not read shell_environment_policy.set in ${source}; refusing to open the session.`);
+  }
+  return Object.keys(set).filter((k) => CREDENTIAL_VAR_SET.has(k.toUpperCase()));
+}
+
+function configOverrideWords(argv) {
+  const out = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if ((a === '-c' || a === '--config') && i + 1 < argv.length) out.push(argv[++i]);
+    else if (a.startsWith('--config=')) out.push(a.slice('--config='.length));
+    else if (a.startsWith('-c') && a.length > 2) out.push(a.slice(2));
+  }
+  return out;
+}
+
+/** Refuse the launch if any Codex config or launch -c override sets a credential variable under shell_environment_policy.set. */
+function assertNoCodexShellCredentialSets({ configs = [], config = [] }) {
+  for (const { file, text } of configs) {
+    const bad = codexShellCredentialSets(text, file);
+    if (bad.length) {
+      throw new Error(`Codex config ${file} sets credential variable(s) under shell_environment_policy.set (${bad.join(', ')}), which overrides exclude and would reach the seedling's shell; refusing to open the session.`);
+    }
+  }
+  for (const word of configOverrideWords(config)) {
+    if (!/^\s*["']?shell_environment_policy["']?(?:\s*\.\s*["']?set["']?(?:\.|[\s=])|\s*=)/.test(word)) continue;
+    const bad = codexShellCredentialSets(word, 'a launch -c override');
+    if (bad.length) {
+      throw new Error(`launch config sets credential variable(s) under shell_environment_policy.set (${bad.join(', ')}), which overrides exclude and would reach the seedling's shell; refusing to open the session.`);
+    }
+  }
 }
 
 /**
@@ -757,9 +879,11 @@ export function checkedCodexSeedlingArgs({ argv, dir, main, ui = false, env = pr
   for (const path of codexLoginFiles({ env })) if (!entries.some(([p, mode]) => p === path && mode === 'deny')) entries.push([path, 'deny']);
   const index = config.findLastIndex(w => w.startsWith(`permissions.${PROFILE}.filesystem=`));
   config[index] = `permissions.${PROFILE}.filesystem=${filesystemWord(entries)}`;
+  const configs = codexConfigEntries({ dir, main, env });
+  assertNoCodexShellCredentialSets({ configs, config });
   const exclude = config.findLast(w => w.startsWith('shell_environment_policy.exclude='));
   const previous = exclude ? TOML.parse(exclude).shell_environment_policy.exclude : [];
-  config.push('-c', `shell_environment_policy.exclude=${JSON.stringify([...new Set([...CREDENTIAL_VARS, ...previous, ...codexConfigTexts({ dir, env }).flatMap(codexShellExcludes)])])}`);
+  config.push('-c', `shell_environment_policy.exclude=${JSON.stringify([...new Set([...CREDENTIAL_VARS, ...previous, ...configs.flatMap(({ file, text }) => codexShellExcludes(text, file))])])}`);
   const project = brainstormProject(loadProject(main)), servers = seedlingServers(project, { env });
   checkCodexSeedling({ config, dir, main, servers, ui, uiDesign: project.uiDesign, env });
   return [...config, argv.at(-1)];
@@ -816,7 +940,7 @@ export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, en
     // The environment is for the notifier; the marker lets the live-process probe identify this launch
     // before that notifier fills in Session, including daemon-backed TUIs with no open rollout.
     const identifiedBrief = backlog ? `${seedlingMarker({ main, topic, backlogWt: backlog.worktree, launch: session })}\n${brief}` : brief;
-    argv = ['codex', ...codexArgs({ main, ideas, brief: identifiedBrief, names, configured, ops, servers, backlog, yolo, resume, review, ui: scope.ui, uiDesign, tmp, env })];
+    argv = ['codex', ...codexArgs({ main, dir, ideas, brief: identifiedBrief, names, configured, ops, servers, backlog, yolo, resume, review, ui: scope.ui, uiDesign, tmp, env })];
   } else throw new Error(`brainstorm: unknown agent ${agent}`);
   // config: Codex's -c/--disable words, for the check against the servers it would start
   // Only global options belong to the MCP inventory probe, never the resume subcommand.
@@ -946,7 +1070,7 @@ if (isMain(import.meta.url)) {
       const yolo = autonomy(args.main).yolo;
       const servers = seedlingServers(project);
       const serverList = agent === 'codex' ? codexEffectiveServers({
-        config: codexArgs({ main: args.main, ideas: args.ideas, brief: '', servers, backlog, yolo }).slice(0, -1), dir: args.dir,
+        config: codexArgs({ main: args.main, dir: args.dir, ideas: args.ideas, brief: '', servers, backlog, yolo }).slice(0, -1), dir: args.dir,
       }) : null;
       const context = savedNote ? seedlingContext({ ...args, note: savedNote, engine: agent, forceFresh: rest.includes('--fresh') }) : { source: 'fresh' };
       const parentNote = savedNote ?? continueNotePath(args.topic, { ideas: args.ideas });
