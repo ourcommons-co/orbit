@@ -3,8 +3,8 @@ id: T-MW3FIT16GT1W
 title: "Close a seedling shell's other routes to a GitHub token: git's credential store, a token in a Codex config, and Linux's Secret Service"
 type: BF
 status: DONE
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 kind: bugfix
 points: 3
 depends_on: [T-MW3FISJT0JGS]
@@ -58,6 +58,7 @@ spec:
   consequence: high
   complexity: consequential
 actuals: { harness: antigravity, session: 5e56b2b1-b845-4ffc-833b-091cfa940e95 }
+route: { class: ops, detail: "access: the operator reviews this credential wall personally; pull request #281 is green (ci-ok run 47618664328, head 5b02ac6)" }
 ---
 
 ## Review note (2026-11-27, checked at 086665a8)
