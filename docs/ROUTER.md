@@ -1374,6 +1374,35 @@ starts, the monitor hands the worktree on: the ended attempt's own lock (its end
 pid-less conversation lock, or an unclaimed reservation) becomes a launch reservation the successor claims. A lock
 that is anyone else's stops the recovery with `recovery stopped` in the run's `stderr.log`, and starts nothing.
 
+**Remote-CI settlement (`reconcilePendingAttempt`).** When attempt 1 exits `0` after queueing `gh pr merge --auto`
+while GitHub Actions checks are still running, `verifyCompletion` persists `state: 'stopped', pending_ci: true,
+failure: null`. Before evaluating recovery on a follow-up launch, `reconcilePendingAttempt` (`lib/router/attempts.mjs`,
+backed by `inspectPullRequestCi` in `lib/router/completion.mjs`) fast-paths with zero subprocesses unless the latest
+attempt is stopped with `pending_ci: true`, and otherwise reconciles it under lock against `gh pr view` and local
+`git rev-parse HEAD` bound to `OPEN` state, the recorded PR URL, `headRefOid === HEAD`, and `newestRuns`
+(`lib/status.mjs`) so superseded red runs are ignored. Once every check in `newestRuns` is `COMPLETED`, it settles
+`pending_ci: false` and records `failure: { verified: true, class: 'local-code-error', source: 'remote-ci', head }`
+plus failed-check `diagnostics` only when `ci-ok` concluded `FAILURE` alongside at least one non-verdict check job
+concluding `FAILURE` with zero infrastructure conclusions. Pending checks, `gh`/`git` failures, PR URL mismatches, and
+stale head SHAs fail closed (`pending_ci` remains `true`); infrastructure failures (`TIMED_OUT`, `STARTUP_FAILURE`,
+`ACTION_REQUIRED`, or `CANCELLED` without a failing test job) settle `pending_ci: false` with `failure: null` and
+infrastructure diagnostics so recovery holds for the infrastructure path instead of spending attempt 2; and `CLOSED` or
+`MERGED` pull requests record `terminal_pr` and clear `failure` (even after an earlier local failure) so closed work
+never launches a repair worker. When a follow-up launch authorizes recovery without an existing recovery header in its
+brief, `ops/dispatch_headless.mjs` appends the bounded recovery header and serialized `decision.recovery.diagnostics`
+before writing `brief.md`.
+
+**Drain pinned-profile continuation (`authority: 'drain-pinned-profile'`).** Decision 2A escalates unpinned verified
+failures across vendors through `RECOVERY[from]`, and `T-MWA9SW8PYMAF` keeps standalone `orbit dispatch --headless
+--profile <id>` launches single-attempt so an explicit profile choice never silently switches vendors or auto-spawns a
+successor in `completeWorker`. As a narrow amendment for Option 3C drain retries (`ops/drain.mjs`), when `orbit drain`
+itself launches with `--profile <id>` (`ORBIT_ADMISSION_BY === 'drain'`, guarded against spoofing by
+`plugin/lib/rule-guard.mjs`), `drainPinnedRecoveryDecision` authorizes attempt 2 on that same pinned profile and logs
+`authority: 'drain-pinned-profile'` (`drainPinned: true` in `beginAttempt`). It preserves the 2-attempt ceiling, `G5`
+gate, branch/acceptance/grant/PR-identity checks, and same-profile pinning (never escalating cross-vendor), while
+unpinned drains keep cross-vendor `RECOVERY[from]` escalation and standalone `--profile` dispatches remain
+single-attempt.
+
 `lib/router/recovery.mjs` implements the general R09 and R10 contract. Qualifying a broader cascade through E5
 still requires G1–G4 and the design baseline's
 [five applicability conditions](superpowers/specs/2026-11-02-model-routing-design.md#evaluation-acceptance-and-recovery):

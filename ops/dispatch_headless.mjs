@@ -90,7 +90,7 @@ import { budgetSummary, settlePaid } from '../lib/router/budget.mjs';
 import { skillEvidence } from '../lib/router/skill-refusals.mjs';
 import { sessionObservation } from '../lib/router/session-observation.mjs';
 import { jsonLines } from '../chain/codex.mjs';
-import { readAttempts, recoveryDecision, beginAttempt, completeAttempt, withdrawAttempt } from '../lib/router/attempts.mjs';
+import { readAttempts, reconcilePendingAttempt, recoveryDecision, drainPinnedRecoveryDecision, beginAttempt, completeAttempt, withdrawAttempt } from '../lib/router/attempts.mjs';
 import { acceptanceSnapshot, verifyCompletion } from '../lib/router/completion.mjs';
 import { registerParent, revokeParent, attachParent, delegationBrief, readParent } from '../lib/router/children.mjs';
 import { siteRoute } from '../lib/router/launch-site.mjs';
@@ -471,7 +471,7 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
   now ??= new Date();
   const activation = context.config.router?.policy ? readActivation(context.main, { env, now: +now }) : null;
   const fixed = { harness: provider, model: modelIndex >= 0 ? flags[modelIndex + 1] ?? null : flags.find(f => f.startsWith('--model='))?.slice(8) ?? (provider === 'mirror' ? mirrorChoice.model : null), effort: null, ...(provider === 'mirror' ? { provider: mirrorChoice.provider } : {}) };
-  let result = null, failure = null, id = null, paidReservation = null, monitorStarted = false, admission = null, mirrorLock = null;
+  let result = null, failure = null, id = null, paidReservation = null, monitorStarted = false, admission = null, mirrorLock = null, drainPinned = false;
   const warnings = [], launchId = randomUUID();
   try {
     // A drain's launch (ORBIT_DRAIN_PLAN, its plan input): the plan is there before routing or the session reads it, and
@@ -487,6 +487,33 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
       if (provider === 'antigravity' && flags.join(' ') !== '--dangerously-skip-permissions')
         throw new Error('Gemini runs only unattended, every tool call approved, which needs yolo for this repository; switch it on with orbit yolo on, or dispatch another provider');
       ({ decision, gates, result } = pinnedProfileReady({ dir, provider, profile, env, now: +now }));
+      const attempts = reconcilePendingAttempt({ main: context.main, artifact, dir, env });
+      if (attempts.attempts.length > 0) {
+        if (env.ORBIT_ADMISSION_BY === 'drain') {
+          const predecessor = attempts.attempts.at(-1);
+          const check = drainPinnedRecoveryDecision(attempts, activation, {
+            choice: result.executed,
+            gates: predecessor ? activationGates(context.main, predecessor.choice.harness, activation, { now: +now }) : gates,
+            now: +now,
+          });
+          if (check.outcome !== 'selected' || !check.recovery) {
+            const detail = check.reasons?.[0]?.detail ?? 'drain pinned-profile recovery held';
+            decision = { ...decision, outcome: 'held', choice: null, reasons: check.reasons ?? [{ code: 'recovery-held', detail }] };
+            result = { ...result, routed: false, refused: true, reasons: decision.reasons };
+            for (const x of result.reasons) say(`router: ${x.code}: ${x.detail}`);
+            throw new Error(`route refused: recovery-held: ${detail}`);
+          }
+          decision = { ...decision, recovery: check.recovery, reasons: [...(decision.reasons ?? []), ...(check.reasons ?? [])] };
+          result.reasons.push(...(check.reasons ?? []));
+          drainPinned = true;
+        } else {
+          const detail = 'standalone --profile dispatch does not auto-recover; omit --profile to escalate or start a fresh branch';
+          decision = { ...decision, outcome: 'held', choice: null, reasons: [{ code: 'recovery-held', detail }] };
+          result = { ...result, routed: false, refused: true, reasons: decision.reasons };
+          for (const x of result.reasons) say(`router: ${x.code}: ${x.detail}`);
+          throw new Error(`route refused: recovery-held: ${detail}`);
+        }
+      }
       route = { harness: provider, assignment: { model: result.executed.model, effort: result.executed.effort, provider: result.executed.provider },
         writable: true, workerHome: result.env.CODEX_HOME ?? result.workerHome ?? null, build: activation?.builds?.[provider] ?? null };
     }
@@ -502,8 +529,9 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
       if (!decision && !decisionFile) decision = buildDecision({ dir, task, boundary: 'headless', env, context, offlineWorkspace: portableFlags, harness: routerHarness ? null : provider,
         requires: { tools: ['read', 'shell', 'edit'], permissions: [flags.some(f => ['--dangerously-skip-permissions', '--dangerously-bypass-approvals-and-sandbox', 'auto'].includes(f)) ? 'unrestricted-write' : 'workspace-write'] } }).decision;
       if (activation && context.mode === 'automatic') {
-        const attempts = readAttempts(context.main, artifact), predecessor = attempts.attempts.at(-1);
-        decision = recoveryDecision(decision, attempts, activation, { gates: predecessor ? activationGates(context.main, predecessor.choice.harness, activation) : null });
+        const attempts = reconcilePendingAttempt({ main: context.main, artifact, dir, env });
+        const predecessor = attempts.attempts.at(-1);
+        decision = recoveryDecision(decision, attempts, activation, { gates: predecessor ? activationGates(context.main, predecessor.choice.harness, activation, { now: +now }) : null, now: +now });
       }
       // A pinned harness reads its own gates and is never left: a decision for another one is refused below (site-harness).
       const gated = routerHarness ? decision?.choice?.harness ?? provider : provider;
@@ -524,7 +552,10 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
       }
       result = siteRoute({ config: context.config, fixed, launchHarness: selected, decision, gates, writable: true, assignmentFile: 'run-folder', activation, env });
       for (const x of result.reasons) say(`router: ${x.code}: ${x.detail}`);
-      if (result.refused) throw new Error(`route refused: ${result.reasons.map(x => x.code).join(', ')}`);
+      if (result.refused) {
+        const held = result.reasons.find(x => x.code === 'recovery-held' && x.detail);
+        throw new Error(held ? `route refused: recovery-held: ${held.detail}` : `route refused: ${result.reasons.map(x => x.code).join(', ')}`);
+      }
       if (result.routed) {
         if (provider !== selected) {
           // Permission consent translates across CLIs; provider-specific flags never leak to another harness.
@@ -562,6 +593,9 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
     // Routing has settled the harness: the session is briefed in that harness's form, and a Mirror the Router chose
     // takes the lasting lock its pinned dispatch reserves, since no hook of Mirror's will claim the launch reservation.
     if (forms?.[provider]) brief = forms[provider];
+    if (decision?.recovery && !brief.includes('Bounded recovery: the predecessor has stopped.')) {
+      brief = `${brief}\n\nBounded recovery: the predecessor has stopped. Continue the existing branch and PR. Preserve its changes. This is the final worker attempt.\n${JSON.stringify(decision.recovery.diagnostics ?? [])}`;
+    }
     if (routerHarness && provider === 'mirror') mirrorLock = holdForMirror(dir);
     // This is the launch's pack delivery. Mirror's one turn starts with the pack.
     const delivery = existsSync(join(dir, PACK_FILE)) ? PACK_DELIVERY[provider] : null;
@@ -602,7 +636,7 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
       const prior = readAttempts(context.main, artifact).attempts.at(-1);
       const acceptance = prior?.acceptance ?? acceptanceSnapshot(context, task, dir);
       const branch = spawnSync('git', ['branch', '--show-current'], { cwd: dir, encoding: 'utf8' }).stdout.trim();
-      beginAttempt({ main: context.main, artifact, id: launchId, choice: result.executed, acceptance, branch, grant: activation.reference, recovery: decision?.recovery });
+      beginAttempt({ main: context.main, artifact, id: launchId, choice: result.executed, acceptance, branch, grant: activation.reference, recovery: decision?.recovery, drainPinned });
       recovery = { main: context.main, artifact, id: launchId, acceptance };
     }
     // No Router children are qualified on Antigravity: it is no parent (NF-MWWRKC0OCHUR, a follow-up).
