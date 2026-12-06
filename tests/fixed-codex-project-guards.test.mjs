@@ -17,7 +17,7 @@ import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { launch, listRuns, statusText } from '../ops/dispatch_headless.mjs';
 import { main as siteMain } from '../lib/router/launch-site.mjs';
-import { controlDrift, guardCondition, requireProjectGuards, verifyCodexStart } from '../lib/router/project-guards.mjs';
+import { controlDrift, guardCondition, offlineDenials, requireProjectGuards, verifyCodexStart } from '../lib/router/project-guards.mjs';
 import { beginAttempt, readAttempts } from '../lib/router/attempts.mjs';
 import { classify, endedOutcome, infrastructureHold, infrastructureRefusal, INFRA_REFUSED, launchOrder, reportText } from '../ops/drain.mjs';
 
@@ -369,6 +369,34 @@ test('fixed Codex: offline denials from the reviewed hook and the resolved execp
   both(f, '.codex/hooks/orbit-denials.json', JSON.stringify({ denials: [{ ...JSON.parse(DENIALS).denials[0], hook: 'scripts/guard.sh' }] }));
   assert.match(refusal().cause, /must name a reviewed \.codex hook/);
   assert.equal(f.calls().filter(c => c.argv[0] === 'exec').length, 0);
+});
+
+test('fixed Codex: offline denial crash probe reports signal SIGKILL even when stdin hits EPIPE', t => {
+  const f = fixture(t);
+  f.trust(f.defaultHome, f.lane);
+  const controls = ['hooks.json', 'hooks/orbit-denials.json', 'hooks/production-guard.sh', 'rules/safety.rules'];
+  const runProbe = result => offlineDenials({ cwd: f.lane, main: f.main, controls, home: f.defaultHome, env: f.env(),
+    executable: f.installs.a.real, timeoutMs: 4000, probe: () => result });
+  // Direct unit check: Linux spawnSync sets both signal SIGKILL and error.code EPIPE when a hook self-kills before reading stdin.
+  const sigkillEpipe = refusalOf(() => runProbe({ status: null, signal: 'SIGKILL', error: Object.assign(new Error('spawnSync hook EPIPE'), { code: 'EPIPE' }), stdout: '', stderr: '' }));
+  assert.equal(sigkillEpipe.cause, '.codex/hooks/production-guard.sh did not refuse git push --force origin main: signal SIGKILL, not exit 2');
+  assert.equal(sigkillEpipe.control, HOOK_PATH);
+  // Timeout handling still precedes hook.signal so inspectNative retries timeouts instead of failing immediately.
+  assert.throws(() => runProbe({ status: null, signal: 'SIGKILL', error: Object.assign(new Error('spawnSync hook ETIMEDOUT'), { code: 'ETIMEDOUT' }), stdout: '', stderr: '' }),
+    { code: 'ETIMEDOUT' });
+  // Failure modes without a signal still report hook.error (code, else message).
+  const enoent = refusalOf(() => runProbe({ status: null, signal: null, error: Object.assign(new Error('spawnSync hook ENOENT'), { code: 'ENOENT' }), stdout: '', stderr: '' }));
+  assert.equal(enoent.cause, '.codex/hooks/production-guard.sh did not refuse git push --force origin main: ENOENT, not exit 2');
+  const plainErr = refusalOf(() => runProbe({ status: null, signal: null, error: new Error('hook spawn failed'), stdout: '', stderr: '' }));
+  assert.equal(plainErr.cause, '.codex/hooks/production-guard.sh did not refuse git push --force origin main: hook spawn failed, not exit 2');
+  // Real spawnSync reproduction: overflow the stdin pipe buffer while the hook self-kills with SIGKILL.
+  both(f, HOOK_PATH, '#!/bin/sh\nkill -9 $$\n', 0o755);
+  const bigDenial = { ...JSON.parse(DENIALS).denials[0], command: ['git', 'push', '--force', 'origin', 'main', 'x'.repeat(131072)] };
+  both(f, '.codex/hooks/orbit-denials.json', JSON.stringify({ denials: [bigDenial] }));
+  const r = refusalOf(() => verifyCodexStart({ cwd: f.lane, main: f.main, env: f.env() }));
+  assert.equal(r.cause.slice(r.cause.lastIndexOf(': ')), ': signal SIGKILL, not exit 2');
+  assert.equal(r.control, HOOK_PATH);
+  assert.deepEqual(r.attempts.map(a => a.outcome), ['fail']);
 });
 
 test('fixed Codex: attendance: timeouts retried and recorded, unattended starts refused, an operator-opened session asked once', async t => {
