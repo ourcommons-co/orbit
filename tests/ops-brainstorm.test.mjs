@@ -933,7 +933,7 @@ test('second opinion: one critique turn from the other model, written beside the
   assert.match(readFileSync(join(ideas, '2026-10-01-levy-reminders-by-sms.socrates-claude.md'), 'utf8'), /Claude says: parked is wiser\./);
   const [cl] = readLog(log, 'claude');
   assert.equal(cl.role, null, 'the second opinion remains execution');
-  for (const [flag, value] of [['--tools', 'Read,Grep,Glob'], ['--setting-sources', ''], ['--model', 'opus']]) assert.equal(cl.argv[cl.argv.indexOf(flag) + 1], value);
+  for (const [flag, value] of [['--tools', 'Read,Grep,Glob'], ['--setting-sources', ''], ['--model', 'claude-fable-5-1[1m]']]) assert.equal(cl.argv[cl.argv.indexOf(flag) + 1], value);
   assert.ok(cl.argv.includes('--no-session-persistence') && cl.argv.includes('--strict-mcp-config'));
 
   assert.deepEqual(readdirSync(ideas).sort(), ['2026-10-01-levy-reminders-by-sms.md', '2026-10-01-levy-reminders-by-sms.socrates-claude.md', '2026-10-01-levy-reminders-by-sms.socrates-codex.md']);

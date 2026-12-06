@@ -6,13 +6,15 @@ import { dirname, join } from 'node:path';
 import { spawnExited } from './helpers/child-status.mjs';
 import { project } from './helpers/backlog-fixture.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
+import { hermeticEnv } from './helpers/hermetic-env.mjs';
 import { fixtureActivation } from './helpers/practical-router.mjs';
 import { critiquePath } from '../ops/socrates.mjs';
-import { checkPanel, extractHeadingDigests, normalizedBodyDigest, panelMain, platformRequiredReviewers } from '../ops/socrates_panel.mjs';
-import { loadProfile } from '../ops/socrates_profile.mjs';
+import { checkPanel, extractHeadingDigests, normalizedBodyDigest, platformRequiredReviewers } from '../ops/socrates_panel.mjs';
 import { POLICY_STUB } from './helpers/codex-policy-stub.mjs';
 
 const cliPath = new URL('../ops/socrates.mjs', import.meta.url).pathname;
+const panelModuleUrl = new URL('../ops/socrates_panel.mjs', import.meta.url).href;
+const profileModuleUrl = new URL('../ops/socrates_profile.mjs', import.meta.url).href;
 
 function fixture(t, { carbon = false, google = false, missing = [], failed = '', loggedOut = '', delayMs = 80, waitPeers = 1, doc = '# Findings\nInitial finding.\n', failQuotaModels = '' } = {}) {
   const p = project(t), bin = join(p.env.HOME, 'bin'), log = join(p.env.HOME, 'turns'), callsLog = join(p.env.HOME, 'calls.jsonl');
@@ -214,22 +216,22 @@ test('panel --require-all enforces platform-aware seats (3 on Darwin, codex+clau
 
   // Off Darwin (platform: 'linux'): codex + claude satisfy --require-all while antigravity is recorded unavailable (non-darwin).
   const fLinux = fixture(t, { delayMs: 20 });
-  const prevEnv = { ...process.env };
-  Object.assign(process.env, fLinux.env);
-  try {
-    const profile = loadProfile({ main: fLinux.main });
-    const projectCfg = { name: 'fixture', description: '', backlog: null, servers: {}, model: 'opus', reviewerServers: [] };
-    const code = await panelMain(['--file', fLinux.file, '--context', fLinux.main, '--require-all'], {
-      context: fLinux.main, project: projectCfg, profile, socrates: {}, platform: 'linux',
-    });
-    assert.equal(code, 0);
-    assert.match(fLinux.record(), /\| antigravity \| unavailable \| non-darwin: Carbon needs macOS sandbox-exec/);
-    assert.match(fLinux.record(), /\| codex \| ran \|/);
-    assert.match(fLinux.record(), /\| claude \| ran \|/);
-  } finally {
-    for (const k of Object.keys(process.env)) if (!(k in prevEnv)) delete process.env[k];
-    Object.assign(process.env, prevEnv);
-  }
+  const linuxRun = spawnExited(process.execPath, [
+    '--input-type=module',
+    '-e',
+    `import { panelMain } from ${JSON.stringify(panelModuleUrl)};
+     import { loadProfile } from ${JSON.stringify(profileModuleUrl)};
+     const main = ${JSON.stringify(fLinux.main)}, file = ${JSON.stringify(fLinux.file)};
+     const profile = loadProfile({ main });
+     const project = { name: 'fixture', description: '', backlog: null, servers: {}, model: 'opus', reviewerServers: [] };
+     process.exitCode = await panelMain(['--file', file, '--context', main, '--require-all'], {
+       context: main, project, profile, socrates: {}, platform: 'linux',
+     });`,
+  ], { env: hermeticEnv(fLinux.env), cwd: fLinux.main, encoding: 'utf8' });
+  assert.equal(linuxRun.status, 0, linuxRun.stderr);
+  assert.match(fLinux.record(), /\| antigravity \| unavailable \| non-darwin: Carbon needs macOS sandbox-exec/);
+  assert.match(fLinux.record(), /\| codex \| ran \|/);
+  assert.match(fLinux.record(), /\| claude \| ran \|/);
 
   // checkPanel --require-all checks platform seats cleanly for darwin vs linux and honors allowDegraded.
   const twoSeatRecord = [

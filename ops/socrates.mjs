@@ -19,10 +19,11 @@
 import { isMain } from '../lib/is-main.mjs';
 import { spawn } from 'node:child_process';
 import { prepareUnattended } from '../lib/router/unattended.mjs';
+import { launchContext } from '../lib/router/launch-log.mjs';
 import { CODEX_CONTRACT } from '../lib/router/launch.mjs';
 import { activatesHarness, agyUnchecked, profileReadiness, readActivation } from '../lib/router/activation.mjs';
 import { budgetSummary } from '../lib/router/budget.mjs';
-import { FRONTIER_REVIEW_SEATS, profileById } from '../lib/router/profiles.mjs';
+import { FRONTIER_REVIEW_SEATS, practicalPolicy, profileById } from '../lib/router/profiles.mjs';
 import { providerEnv, providerKey } from '../lib/router/provider-key.mjs';
 import { AGY_CHECKED, REVIEW_MODE, findExecutable, readReviewOutcome, reviewDenials, reviewKeychainProblem, reviewLauncherProblem, reviewLaunchPlan, reviewScratch, settingsProblem, workerHomeProblem } from '../lib/antigravity-adapter.mjs';
 import { antigravityRunUsage } from '../chain/antigravity.mjs';
@@ -383,6 +384,8 @@ export function resolveFrontierSeats(reviewer, { context, env = process.env, now
   let activation = null;
   try { activation = readActivation(main, { env, now }); } catch { activation = null; }
   const activated = Boolean(activation && activatesHarness(activation, reviewer));
+  const routerContext = launchContext(context);
+  const routingActive = routerContext.mode === 'automatic' && practicalPolicy(routerContext.config?.router?.policy);
   for (let i = 0; i < ladder.length; i++) {
     const id = ladder[i], p = profileById(id);
     if (activated) {
@@ -394,7 +397,8 @@ export function resolveFrontierSeats(reviewer, { context, env = process.env, now
     }
     const headroom = seatHeadroomProblem(p, { index: i, total: ladder.length, env, now, activation });
     if (headroom) { passed.push({ index: i, profile: id, reason: headroom, text: `${id}: ${headroom}` }); continue; }
-    const workerHome = reviewer === 'codex' && activated ? (activation.homes?.openai ?? null) : null;
+    // Only route Codex onto the activated OpenAI worker home when automatic Router routing is enabled; fixed/shadow preserve process.env.CODEX_HOME.
+    const workerHome = reviewer === 'codex' && activated && routingActive ? (activation.homes?.openai ?? null) : null;
     seats.push({ index: i, profile: p.id, harness: p.harness, provider: p.provider, model: p.model, effort: p.effort, paid: Boolean(p.paid), workerHome, main });
   }
   return { seats, passed, activation, main };

@@ -550,9 +550,9 @@ test('socrates codex review temporary folder: malformed or mismatched policy evi
 // and runtime quota/402/429/exhaustion fallback down each vendor ladder.
 const orbitBin = fileURLToPath(new URL('../bin/orbit', import.meta.url));
 
-function frontierFixture(t, { activate = false, google = false, googleSub = false, mutateActivation = null } = {}) {
+function frontierFixture(t, { activate = false, mode = activate ? 'automatic' : 'fixed', google = false, googleSub = false, mutateActivation = null } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'socrates-frontier-')));
-  const context = makeProject({ patch: c => ({ ...c, router: { mode: activate ? 'automatic' : 'fixed', policy: POLICY_VERSION } }) });
+  const context = makeProject({ patch: c => ({ ...c, router: { mode, policy: POLICY_VERSION } }) });
   t.after(() => { rmSync(root, { recursive: true, force: true }); rmSync(context, { recursive: true, force: true }); });
   const home = join(root, 'home'), ideas = join(root, 'ideas'), bin = join(home, 'bin'), log = join(root, 'calls.jsonl');
   for (const dir of [home, ideas, bin]) mkdirSync(dir, { recursive: true });
@@ -582,7 +582,7 @@ const effortFlag = args.indexOf('--effort');
 const effort = effortFlag >= 0 ? args[effortFlag + 1] : (args.find(a => a.startsWith('model_reasoning_effort=')) ?? null);
 if ('${reviewer}' !== 'antigravity') {
   fs.readFileSync(0, 'utf8');
-  fs.appendFileSync(process.env.LOG, JSON.stringify({ reviewer: '${reviewer}', model, effort, args }) + '\\n');
+  fs.appendFileSync(process.env.LOG, JSON.stringify({ reviewer: '${reviewer}', model, effort, codexHome: process.env.CODEX_HOME ?? null, args }) + '\\n');
 } else {
   fs.appendFileSync(path.join(process.env.HOME, '.gemini', 'antigravity-cli', 'stub-turns.jsonl'), JSON.stringify({ model, effort, home: process.env.HOME }) + '\\n');
 }
@@ -722,4 +722,30 @@ test('antigravity falls back at runtime from carbon-sub-high to carbon-high on 4
   const apiTurns = readFileSync(join(f.homes.google, '.gemini', 'antigravity-cli', 'stub-turns.jsonl'), 'utf8').trim().split('\n');
   assert.equal(subTurns.length, 1);
   assert.equal(apiTurns.length, 1);
+});
+
+test('BF-MXBP8PBLXJ0U: fixed and shadow router modes preserve operator CODEX_HOME even with an activation on disk, while automatic routes worker home and keeps frontier seats', t => {
+  for (const mode of ['fixed', 'shadow']) {
+    const f = frontierFixture(t, { activate: true, mode });
+    const operatorHome = join(f.home, 'operator-codex');
+    mkdirSync(operatorHome, { recursive: true });
+    const res = f.runOrbit(['--reviewer', 'codex', '--file', f.file, '--context', f.context], { CODEX_HOME: operatorHome });
+    assert.equal(res.status, 0, `${mode}: ${res.stderr}`);
+    const [call] = f.calls();
+    assert.equal(call.codexHome, operatorHome, `${mode} mode must preserve operator CODEX_HOME`);
+    assert.notEqual(call.codexHome, f.homes.openai, `${mode} mode must not pre-overwrite CODEX_HOME with worker home`);
+    assert.equal(call.model, 'gpt-6.2-astra');
+  }
+
+  const fAuto = frontierFixture(t, { activate: true, mode: 'automatic' });
+  const operatorHome = join(fAuto.home, 'operator-codex');
+  mkdirSync(operatorHome, { recursive: true });
+  const cxRes = fAuto.runOrbit(['--reviewer', 'codex', '--file', fAuto.file, '--context', fAuto.context], { CODEX_HOME: operatorHome });
+  assert.equal(cxRes.status, 0, cxRes.stderr);
+  const clRes = fAuto.runOrbit(['--reviewer', 'claude', '--file', fAuto.file, '--context', fAuto.context]);
+  assert.equal(clRes.status, 0, clRes.stderr);
+  const [cxCall, clCall] = fAuto.calls();
+  assert.equal(cxCall.codexHome, fAuto.homes.openai, 'automatic mode routes Codex to activated openai worker home');
+  assert.equal(cxCall.model, 'gpt-6.2-astra', 'automatic mode retains primary Codex frontier seat');
+  assert.equal(clCall.model, 'claude-fable-5-1[1m]', 'automatic mode retains primary Claude frontier seat');
 });
