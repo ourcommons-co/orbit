@@ -3598,8 +3598,9 @@ accepts or rejects, with reasons, under "Socrates".
 the seedling's shell cannot authenticate. The launch therefore gives the session one more MCP server,
 `ops/socrates_mcp.mjs`. Claude and Codex start their MCP servers themselves, on the host side and outside the shell
 sandbox, as they start the read-only Supabase server that reads its own token. This server is the one process that
-may use the other provider's login, through the `socrates.mjs` turn it runs. It is fixed at launch to the session's
-note and the other provider (`--note`, `--reviewer`), and its one tool takes only `file`. A path that is not that
+may use the reviewer's login, through the `socrates.mjs` turn it runs. It is fixed at launch to the session's
+note and reviewer (`--note`, `--reviewer`, and `--fallback`: Gemini 4 Carbon first with the session's other provider
+as fallback unless `socrates.carbonFirst` is `false`), and its one tool takes only `file`. A path that is not that
 note is refused: another file, a path escape, a link to a login file. So is any other argument (a command, a
 reviewer, an output), and so is a note outside the ideas folder, so a critique never lands in the repository. Each
 call runs one critique turn, one call at a time, with `socrates.mjs`'s read-only reviewer arguments, and the critique

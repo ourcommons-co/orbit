@@ -528,7 +528,7 @@ test('brainstorm sandbox launch: Claude starts with NotebookEdit and every tool 
   const launched = launch({ ...BS, agent: 'claude' });
   const w = words(launched.command);
   assert.deepEqual(w.slice(0, 5), ['AGENT_SHARE=1', 'AGENT_LABEL=💡 Levy reminders by SMS', 'ORBIT_SESSION_ROLE=scoping', 'ORBIT_WORKTREE_GUARD_SKIP=1', 'claude']);
-  assert.deepEqual(w.slice(5, -1), claudeArgs({ ...BS, brief: 'x', review: { note: launched.note, reviewer: 'codex' } }).slice(0, -1), 'the command line quotes every flag intact');
+  assert.deepEqual(w.slice(5, -1), claudeArgs({ ...BS, brief: 'x', review: { note: launched.note, reviewer: 'antigravity', fallback: 'codex' } }).slice(0, -1), 'the command line quotes every flag intact');
 });
 
 test('brainstorm sandbox launch: Codex starts in its read-only profile with only the ideas folder writable', () => {
@@ -2190,12 +2190,17 @@ test('authenticated review: the seedling\'s socrates server asks the other provi
   assert.deepEqual(readdirSync(fx.ideas).sort(), ['2026-10-24-levy-reminders-by-sms.md', '2026-10-24-levy-reminders-by-sms.socrates-codex.md']);
   assert.equal(fx.git('status', '--porcelain', '--ignored').stdout, '', 'nothing written in the checkout');
 
-  // the launch carries the server for each provider, with the other provider as reviewer, and every wall as before
+  // the launch carries the server for each provider, Carbon-first with the other provider as fallback, and every wall as before
   const c = launch({ ...BS, agent: 'claude' });
   const a = words(c.command).slice(5);
   const val = (flag) => a[a.indexOf(flag) + 1];
   assert.deepEqual(JSON.parse(val('--mcp-config')).mcpServers.socrates,
-    { type: 'stdio', command: 'node', args: ['/h/orbit/ops/socrates_mcp.mjs', '--note', c.note, '--ideas', '/h/ideas', '--reviewer', 'codex', '--context', '/h/project'] });
+    { type: 'stdio', command: 'node', args: ['/h/orbit/ops/socrates_mcp.mjs', '--note', c.note, '--ideas', '/h/ideas', '--reviewer', 'antigravity', '--fallback', 'codex', '--context', '/h/project'] });
+  // socrates.carbonFirst: false restores the other-provider-only launch byte-identically
+  const cOff = launch({ ...BS, agent: 'claude', project: { ...PROJECT, carbonFirst: false } });
+  const aOff = words(cOff.command).slice(5);
+  assert.deepEqual(JSON.parse(aOff[aOff.indexOf('--mcp-config') + 1]).mcpServers.socrates,
+    { type: 'stdio', command: 'node', args: ['/h/orbit/ops/socrates_mcp.mjs', '--note', cOff.note, '--ideas', '/h/ideas', '--reviewer', 'codex', '--context', '/h/project'] });
   const settings = JSON.parse(val('--settings'));
   assert.ok(settings.permissions.allow.includes('mcp__socrates'));
   assert.deepEqual(settings.sandbox.filesystem.denyRead, brainstorm.credentialFiles(), 'shell children still cannot read the logins');

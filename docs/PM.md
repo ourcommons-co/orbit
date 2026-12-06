@@ -13,7 +13,7 @@ orbit pm pulse [--offline]
 orbit pm mint --title "<title>" [--type CODE] [--kind <kind>] [--brief <file>|-] [--note <idea.md>] [--provider claude|codex|antigravity] [--dry-run] [--json]
 orbit pm mint --plan <plan.json | -> [--provider claude|codex|antigravity] [--dry-run] [--json]
 orbit pm mints [--prune] [--clear-failed] [--json]
-orbit pm critique <note.md | EN-id> [--reviewer claude|codex] [--json]
+orbit pm critique <note.md | EN-id> [--reviewer antigravity|claude|codex] [--json]
 orbit pm notebook [--decide "<text>"] [--prune] [--json]
 ```
 
@@ -34,7 +34,7 @@ receipts behind each, are in [the PM session playbook](research/pm-session-playb
 ## Six core workflows
 
 1. **Ideate & research:** Explore inline using full repo/web/browser/DB visibility; save maturing notes in `<ideas>/<YYYY-MM-DD>-<slug>.md` (`Status: exploring|ready|minted|parked`) and record durable choices in `<ideas>/pm/DECISIONS.md`.
-2. **Design drains:** Audit the last drain's `.orbit/drain/<id>/REPORT.md` for one cause behind many failures first. Decompose an `EN-` initiative + child tasks, mint the whole batch in one PR with `orbit pm mint --plan -` (the JSON plan piped on stdin, since the PM guard blocks writing a plan file outside the ideas folder), check PDDL order/write-sets/Monte-Carlo projections via `orbit drain <EN-id> --check --json`, and critique the pre-drain bundle via `orbit pm critique <EN-id>`.
+2. **Design drains:** Audit the last drain's `.orbit/drain/<id>/REPORT.md` for one cause behind many failures first. Decompose an `EN-` initiative + child tasks, mint the whole batch in one PR with `orbit pm mint --plan -` (the JSON plan piped on stdin, since the PM guard blocks writing a plan file outside the ideas folder), check PDDL order/write-sets/Monte-Carlo projections via `orbit drain <EN-id> --check --json`, and critique the pre-drain bundle via `orbit pm critique <EN-id>` (tries Gemini 4 Carbon first and falls back to cross-family `codex`/`claude` with `**Carbon did not run:** <reason>` unless `--reviewer` is passed explicitly or `socrates.carbonFirst` is `false`; `--json` reports `reviewer` and `carbon_refusal`).
 3. **Orbit deployment Q&A:** Inspect live config, checkout role, version, controls, drain grant, and `$ORBIT_HOME/docs/` via `orbit pm orbit-info --json`.
 4. **Status briefings, GitHub issues & warning triage:** Run `orbit pm status --json` for ranked Needs You items, in-flight initiatives, blockers/unblockers, open PRs/CI, tip drift, installed-Orbit lag, and ranked next-dispatch candidates.
    - **`orbitUpdate`.** How far the installed Orbit copy is behind the version `orbit update` would move it to: `{ behind, target, branch, blocked, checkedAt }`, or `null` when no copy is installed or the cache is cold, stale (over 15 minutes) or unreadable. It reads only the advisory cache that session-start hooks and the Ops menu refresh (`plugin/lib/installed-behind.mjs`): no subprocess, no network, and the target is the eligible version tag `ops/version.mjs` chose. When `behind > 0`, Needs you gets a `medium` item, shown by `orbit pm status` and always in the opening Project Pulse. A fix merged to `main` does not reach the machine until it is tagged and the operator runs `orbit update`.
