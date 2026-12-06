@@ -79,7 +79,7 @@ test('pm-guard blocks direct git/PR mutations and allows read-only orbit/git/gh 
     for (const cmd of ['git commit -m "x"', 'git push origin main', 'git worktree add /tmp/wt', 'git switch -c feat/x', 'gh pr create --title x', 'gh pr merge 12', 'gh api -X PUT repos/o/r/pulls/12/merge']) {
       assert.ok(judgePm({ tool, command: cmd, cwd: repo }, { ideas, home, env }), `${tool} should block: ${cmd}`);
     }
-    for (const cmd of ['orbit pm status --json', 'orbit pm health', 'orbit pm mint --title "x"', 'git status', 'git log -n 5', 'gh pr list', 'orbit wt clean -n']) {
+    for (const cmd of ['orbit pm status --json', 'orbit pm health', 'orbit pm mint --title "x"', 'orbit socrates panel --file ideas/spec.md --require-all', 'orbit socrates panel check --file ideas/spec.md --require-rewrite', 'git status', 'git log -n 5', 'gh pr list', 'orbit wt clean -n']) {
       assert.equal(judgePm({ tool, command: cmd, cwd: repo }, { ideas, home, env }), null, `${tool} should allow: ${cmd}`);
     }
   }
@@ -92,6 +92,7 @@ test('pmClaudeAllow enables wide web access + read-only CLI while excluding muta
   assert.ok(allow.includes('Skill'));
   assert.ok(allow.includes('Edit(//tmp/ideas/**)'));
   assert.ok(allow.includes('Bash(orbit pm status*)'));
+  assert.ok(allow.includes('Bash(orbit socrates panel*)'));
   assert.ok(allow.includes('Bash(orbit backlog ready*)'));
   assert.ok(allow.includes('Bash(orbit backlog refresh --summary*)'));
   assert.ok(allow.includes('Bash(orbit pr audit*)'));

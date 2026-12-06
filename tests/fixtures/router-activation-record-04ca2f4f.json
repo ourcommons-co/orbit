@@ -12,6 +12,7 @@
     "pro-high",
     "fable-low",
     "fable-medium",
+    "fable-high",
     "opus-high",
     "sonnet-medium",
     "sonnet-high",
@@ -85,6 +86,10 @@
       "fable-medium": [
         "opus-high",
         "astra-high"
+      ],
+      "fable-high": [
+        "astra-high",
+        "opus-high"
       ],
       "pro-high": [
         "astra-high",
@@ -189,6 +194,20 @@
       {
         "harness": "codex",
         "model": "deepseek-v4-pro",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "authorized_by": "operator",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing"
+      },
+      {
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
         "roles": [
           "implement",
           "review",
@@ -481,6 +500,35 @@
           "summarize"
         ],
         "consequence": "high",
+        "tools": [
+          "read",
+          "shell",
+          "edit"
+        ],
+        "permissions": [
+          "read-only",
+          "workspace-write",
+          "unrestricted-write"
+        ],
+        "authority": "operator-exception",
+        "policy_version": "orbit-best-guess-v1",
+        "reference": "docs/superpowers/specs/2026-11-02-model-routing-design.md#2026-11-09-practical-unattended-routing",
+        "expires_at": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "id": "activation-fable-high",
+        "harness": "claude",
+        "model": "claude-fable-5-1[1m]",
+        "effort": "high",
+        "roles": [
+          "implement",
+          "review",
+          "investigate",
+          "coordinate",
+          "extract",
+          "summarize"
+        ],
+        "consequence": "low",
         "tools": [
           "read",
           "shell",

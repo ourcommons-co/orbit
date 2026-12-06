@@ -10,6 +10,7 @@
 #   orbit config check|env|get|main|projects|default ...   read a project's Orbit config (docs/CONFIG.md)
 #   orbit backlog <verb> [args]               run the current project's configured backlog CLI
 #   orbit router request <task-id> --role <role> --out <file>   the Router's input from live sources (docs/ROUTER.md)
+#   orbit socrates [panel [check] | profiles | eval] ...   one-turn or 3-frontier-seat adversarial Socrates review (docs/SOCRATES.md)
 #   orbit status [--json]                    my PRs, live runs and unlanded tasks (read-only)
 #   orbit pm [--provider claude|codex|antigravity] | status | health | orbit-info | mint | mints | critique | pulse | notebook   Project Manager front door (docs/PM.md)
 #   orbit changelog compile | check --base <rev>   fold changelog.d/ into [Unreleased]; refuse direct edits
@@ -97,6 +98,7 @@ case "$cmd" in
   changelog) exec node "$ORBIT_HOME/ops/changelog.mjs" "$@" ;;
   plan) exec node "$ORBIT_HOME/ops/plan.mjs" "$@" ;;
   router) exec node "$ORBIT_HOME/ops/router.mjs" "$@" ;;
+  socrates) exec node "$ORBIT_HOME/ops/socrates.mjs" "$@" ;;
   review) exec node "$ORBIT_HOME/ops/dispatch_review.mjs" "$@" ;;
   backlog-state) exec node "$ORBIT_HOME/ops/backlog_state.mjs" "$@" ;;
   mint) exec node "$ORBIT_HOME/ops/mint_land.mjs" "$@" ;;

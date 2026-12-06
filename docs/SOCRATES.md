@@ -7,20 +7,59 @@ context on every run: the method, worked examples, skills, references and model.
 weights. The default profile preserves the existing five-question review.
 
 ```sh
-node ops/socrates.mjs --reviewer codex --file <document.md> --context <checkout> --profile careful
-node ops/socrates.mjs --reviewer antigravity --file <document.md> --context <checkout>
-node ops/socrates.mjs profiles --context <checkout>
-node ops/socrates.mjs profiles --context <checkout> --json
+orbit socrates --reviewer codex --file <document.md> --context <checkout> --profile careful
+orbit socrates --reviewer antigravity --file <document.md> --context <checkout>
+orbit socrates panel --file <document.md> --context <checkout> --require-all
+orbit socrates panel check --file <document.md> --context <checkout> --require-all --require-rewrite
+orbit socrates profiles --context <checkout>
+orbit socrates profiles --context <checkout> --json
 ```
 
-`--deny-credentials` also denies the reviewer's read tools the login files a seedling's shell cannot read; the
+`orbit socrates` dispatches directly to `ops/socrates.mjs` (and `orbit help socrates` prints its usage). `--deny-credentials` also denies the reviewer's read tools the login files a seedling's shell cannot read; the
 seedling's authenticated review (`ops/socrates_mcp.mjs`, docs/OPS-MENU.md) always passes it.
 
 `review_once.mjs` remains an alias, accepting the same flags. `--profile` overrides `socrates.defaultProfile`, which
 defaults to `default`. A profile's `provider` supplies the reviewer when `--reviewer` is omitted; an explicit
-`--reviewer` wins. With neither, specify a reviewer. Profile `model` overrides the model for that invocation;
-without it Claude retains `brainstorm.model` (default `opus`), and Codex retains its CLI model configuration.
+`--reviewer` wins. With neither, specify a reviewer. Profile `model` overrides the model for that invocation on Claude
+and Codex; without a profile `model` override, each reviewer resolves its high-effort frontier seat from
+`FRONTIER_REVIEW_SEATS` (`lib/router/profiles.mjs`, below).
 A profile's `provider` is `claude` or `codex`: the antigravity reviewer is chosen only by an explicit `--reviewer`.
+
+## Frontier review seats (`FRONTIER_REVIEW_SEATS`) and runtime quota fallback
+
+Moving frontier review seats are tracked in one Router-backed dependency, `FRONTIER_REVIEW_SEATS` in
+`lib/router/profiles.mjs`, ordered best-first per reviewer harness at `high` effort:
+
+| Reviewer | Seat ladder (`FRONTIER_REVIEW_SEATS`) | Models |
+| --- | --- | --- |
+| `codex` | `astra-62-high` → `astra-high` | `gpt-6.2-astra` → `gpt-6-astra` (effort `high`) |
+| `claude` | `fable-high` → `opus-high` | `claude-fable-5-1[1m]` → `claude-opus-5-5[1m]` (effort `high`) |
+| `antigravity` | `carbon-sub-high` → `carbon-high` | `gemini-4-carbon-high` subscription (`google-sub`) → API key (`google`, effort `high`) |
+
+Router qualification boundaries remain intact: `fable-high` pins the qualified `claude-fable-5-1[1m]` release and never
+implicitly qualifies an unrequalified release (such as `claude-fable-5-2` before `orbit router requalify`).
+
+Before running a turn (whenever no named profile `model` overrides Claude or Codex), Socrates checks each candidate seat
+in the vendor ladder:
+
+- **Activation and qualification:** When the project has a current Router activation for that harness, a seat not listed
+  in `activation.profiles`, with an expired or missing review qualification, or failing `profileReadiness` (worker home,
+  auth, settings, build) is passed over cleanly to the next seat in the ladder.
+- **Preflight headroom and paid bounds:** Cached account windows (`claude-rate-limits.json`, `claude-plan-limits.json`,
+  `codex-plan-limits.json`, `antigravity-quota.json`) and Router paid bounds are checked before launching. When a primary
+  subscription seat's active window is at or above 90% used (`HEADROOM_FALLBACK_PCT`), Socrates steps down to the vendor
+  fallback seat (`fable-high` → `opus-high`, `astra-62-high` → `astra-high`); when a subscription window reaches 100%
+  (with a future reset) or `antigravity` `google-sub` quota is exhausted, Socrates skips that seat (falling back to
+  `carbon-high` on Antigravity, or marking the reviewer unavailable when no seat remains). Unknown headroom never blocks.
+- **Runtime quota / 402 / 429 / exhaustion fallback:** If a seat fails at runtime due to period usage/token exhaustion,
+  HTTP `402` (`RESOURCE_EXHAUSTED`, depleted prepayment credits), HTTP `429` rate limits, quota errors, or Router paid
+  budget limits, Socrates automatically falls back down that same vendor's ladder and records the fallback provenance in
+  `How it ran` (for example, `claude -p, read-only, one turn, opus-high (fallback from fable-high: <reason>)`). Non-quota
+  failures (such as policy refusals, permission-mode mismatches, or generic CLI crashes) do not trigger fallback.
+
+`orbit pm health` (`lib/pm-health.mjs`) inspects and reports read-only 3-seat readiness across `codex`, `claude`, and
+`antigravity` (showing the active seat, any preflight fallback, or unavailability reason). Interactive PM sessions
+(`plugin/lib/pm-guard.mjs`) pre-allow `Bash(orbit socrates panel*)`.
 
 ## Review with Gemini 4 Carbon through Antigravity
 
@@ -424,40 +463,57 @@ use immutable files and reviewer read isolation for a registered study.
 
 ## Panel
 
-Run all frontier reviewers serially, one critique turn each:
+Run all frontier reviewers **in parallel** (`Promise.all`), one blinded critique turn each:
 
 ```sh
-node "$ORBIT_HOME/ops/socrates.mjs" panel --file findings.md --context "$PWD"
+orbit socrates panel --file findings.md --context "$PWD"
+orbit socrates panel --file findings.md --context "$PWD" --require-all
+orbit socrates panel --file findings.md --context "$PWD" --require-all --allow-degraded "Carbon billing depleted"
 ```
 
 The default reviewers are `codex,claude,antigravity`. Narrow them with
 `--reviewers codex,claude`; `--profile <name>` and `--deny-credentials` work as in a
-single review. Each reviewer uses the single-review setup, turn and critique writer.
-Antigravity selects a ready Carbon worker home from the Router activation and runs
-`gemini-4-carbon-high` inside its macOS review wall.
+single review. Each reviewer resolves its high-effort seat from `FRONTIER_REVIEW_SEATS`
+(unless a named profile sets `model`), runs preflight headroom/qualification checks and
+runtime quota/402/429/exhaustion fallback down its vendor ladder, and writes its critique
+atomically as soon as it completes. Reviewers are blinded to sibling `.socrates-*.md`
+critiques and panel records through per-reviewer read denials (`permissions.orbit_review.filesystem`
+on Codex, `--settings` `permissions.deny` on Claude, and Seatbelt read denials + scratch copy
+exclusions on Antigravity) as well as explicit prompt isolation.
 
-Before a turn, Orbit checks the executable and login (Codex and Claude), or the
-adapter preflight and dedicated Carbon worker home (Antigravity). A missing harness,
-login or preflight prerequisite is `unavailable`, with its reason; a failed turn is
-`failed`. Other reviewers continue. The command exits 0 if any reviewer ran, 1 if none
-did, and 64 for invalid input or an unauthorised repeat pass. If Carbon was requested
-and did not run, the first line after the record title is
+Before a turn, Orbit checks the executable, frontier seat readiness/headroom and login (Codex
+and Claude), or macOS `sandbox-exec`, adapter preflight and dedicated Carbon worker homes
+(Antigravity). A missing harness, login, headroom or preflight prerequisite is `unavailable`,
+with its reason; a failed turn is `failed`. Other reviewers continue in parallel.
+
+- **Default exit semantics:** exits `0` if at least one reviewer ran, `1` if none did, and `64`
+  for invalid input or an unauthorised repeat pass.
+- **Platform-aware strictness (`--require-all`):** on macOS (`darwin`), requires all three seats
+  (`codex,claude,antigravity`, with Antigravity on `gemini-4-carbon-high`); off macOS (such as
+  Linux), requires `codex,claude` and records `antigravity` as `unavailable`
+  (`non-darwin: Carbon needs macOS sandbox-exec`). Exits `1` (after writing the record) if any
+  required seat did not run, unless `--allow-degraded "<reason>"` is supplied (which records
+  `Degraded: <reason>` in the panel record and still requires at least one reviewer to have run).
+
+If Carbon was requested and did not run, the first line after the record title is
 `**Carbon did not run:** <reason>`.
 
 Each critique goes to `critiquePath(file, reviewer)` as for a single review. One
-Markdown record at `critiquePath(file, 'panel')` names the document SHA-256, profile
-and profile hash, pass number, and each reviewer's status, model, launch method and
-critique path. For checkout files these live under `.orbit/reviews/`; idea records
-stay beside the note. The record includes a ready-to-paste `## Adversarial review`
-skeleton, with reviewer rows filled in.
+Markdown record at `critiquePath(file, 'panel')` names the document path, raw `Document SHA-256`,
+`Normalized body SHA-256` (excluding `## Adversarial review`), profile and profile hash, pass
+number, optional `Degraded` reason, each reviewer's status, model, launch method (including any
+fallback provenance in `How it ran`) and critique path, and a `### Pre-review section digests`
+table recording normalized SHA-256 digests for every `## <Heading>` in the pre-review document.
+For checkout files these live under `.orbit/reviews/`; idea records stay beside the note. The
+record includes a ready-to-paste `## Adversarial review` skeleton, with reviewer rows filled in.
 
-The calling author writes the synthesis. Paste the skeleton into the write-up and
-fill the challenge table, one challenge per row:
+The calling author writes the synthesis and rewrites targeted sections of the document. Paste the
+skeleton into the write-up and fill the challenge table, one challenge per row:
 
 ```markdown
 | ID | Disposition | Targets | Reason | Raised by | Disagreement | Challenge |
 | --- | --- | --- | --- | --- | --- | --- |
-| F1 | Accepted | findings.md | Re-tested and corrected | codex, antigravity | Claude accepted the original claim | Missing boundary evidence |
+| F1 | Accepted | ## Architecture, ## Risks | Re-tested and rewrote both sections | codex, antigravity | Claude accepted the original claim | Missing boundary evidence |
 
 **Synthesis:** The boundary test changed the finding and narrowed the verdict.
 ```
@@ -469,18 +525,35 @@ that would change the verdict. The first three columns use the existing
 `parseDispositions` format, so incorporation readers can read them too.
 
 ```sh
-node "$ORBIT_HOME/ops/socrates.mjs" panel check --file findings.md --context "$PWD" --require antigravity
+orbit socrates panel check --file findings.md --context "$PWD" --require antigravity
+orbit socrates panel check --file findings.md --context "$PWD" --require-all --require-rewrite
 ```
 
 The check reads the panel record and the write-up's section. It requires matching
 reviewer statuses and models, valid challenge dispositions and reasons, only reviewers
 that ran as raisers, and text after `**Synthesis:**`. `--require antigravity` requires
-Carbon to have run on `gemini-4-carbon-high`. This checks completeness mechanically;
-the pull request reviews the substance of the synthesis.
+Carbon to have run on `gemini-4-carbon-high`; `--require-all` applies the platform-aware seat
+set (`codex,claude,antigravity` on Darwin, `codex,claude` off Darwin) unless
+`--allow-degraded "<reason>"` is passed.
+
+**Per-heading rewrite verification:** To prevent 1-whitespace gaming (such as adding a space,
+blank line, or only pasting `## Adversarial review`), section digests normalize content by
+collapsing all whitespace runs before SHA-256 hashing. Whenever an `Accepted` finding targets
+a `## <Heading>` section (written either as `## <Heading>` or matching a recorded pre-review
+heading name), `panel check` verifies that every targeted section's normalized content digest
+changed from the pre-review record; any unchanged targeted section fails the check. Passing
+`--require-rewrite` additionally requires every `Accepted` finding to name concrete target
+headings or file paths and requires pre-review digests to be present and substantively changed.
+
+**Pre-drain gate unification (`checkSocratesGate`):** `lib/socrates-incorporation.mjs`
+(`readSocratesReview` and `checkSocratesGate`) accepts a verified `.socrates-panel.md` record
+paired with its rewritten document alongside legacy single-reviewer JSON records, enforcing
+cross-family coverage (at least one reviewer differing from `plan_author`), panel synthesis
+completeness, and per-heading normalized digest rewrites through the same verifier.
 
 A repeat panel refuses before any model turn unless given `--again "what changed"`.
-Use it only after a material rewrite. Unchanged document bytes refuse even with a
-reason. A new record replaces the previous one and records the incremented pass
+Use it only after a material rewrite. Unchanged document bytes or whitespace-only changes refuse
+even with a reason. A new record replaces the previous one and records the incremented pass
 number, reason and previous document hash; each reviewer still gets only one turn.
 
 Research tasks (`type: RS`) get the panel step in their dispatch brief, and setting
