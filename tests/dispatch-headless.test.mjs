@@ -1651,3 +1651,199 @@ test('BF-MX8E6V02BRUD: orbit dispatch record refuses outside a headless run and 
   }
   assert.notEqual(f.command(undefined, {}, ['--state', f.state]).status, 0, 'cannot redirect the destination with arguments');
 });
+
+// ---- Option 3C pending_ci reconciliation and drain pinned-profile retries (BF-MXBURT7H6CX5) -------------------------
+
+function writePrViewStub(f, prFile) {
+  const gh = join(f.base, 'bin', 'gh');
+  writeFileSync(gh, `#!${process.execPath}
+const fs = require('fs');
+const args = process.argv.slice(2);
+if (args[0] === 'pr' && args[1] === 'view') {
+  const payload = JSON.parse(fs.readFileSync(${JSON.stringify(prFile)}, 'utf8'));
+  if (payload.error) { process.stderr.write(payload.error + '\\n'); process.exit(1); }
+  process.stdout.write(JSON.stringify(payload) + '\\n');
+  process.exit(0);
+}
+process.stdout.write('[]\\n');
+`, { mode: 0o755 });
+}
+
+function makeTaskWorktree(f, branch = 'feat/t-headless0001-option3c') {
+  const wt = join(f.main, '.claude', 'worktrees', branch.replaceAll('/', '-'));
+  f.git('-C', f.main, 'worktree', 'add', '-q', wt, '-b', branch, 'origin/staging');
+  const head = f.git('-C', wt, 'rev-parse', 'HEAD').trim();
+  return { wt, branch, head };
+}
+
+function runHeadlessLaunch(f, args, extraEnv = {}, brief = 'Fix the bug.\n') {
+  const env = { ...f.env, ...extraEnv };
+  for (const [k, v] of Object.entries(extraEnv)) if (v === undefined) delete env[k];
+  return spawnExited(process.execPath, [join(ROOT, 'ops', 'dispatch_headless.mjs'), 'launch', ...args], {
+    cwd: f.main, env, input: brief, encoding: 'utf8', timeout: 60_000,
+  });
+}
+
+test('BF-MXBURT7H6CX5: unpinned Option 3C retry reconciles pending_ci on red head-bound newestRuns and escalates via RECOVERY[from] with CI diagnostics', async t => {
+  const f = geminiFixture(t);
+  routerStub(f, ['opus-high', 'astra-high']);
+  const { wt, head } = makeTaskWorktree(f);
+  const prFile = join(f.base, 'pr.json');
+  writePrViewStub(f, prFile);
+  const prUrl = 'https://github.com/example/fixture/pull/274';
+  writeFileSync(prFile, JSON.stringify({
+    number: 274, state: 'OPEN', url: prUrl, headRefOid: head,
+    statusCheckRollup: [{ name: 'ci-ok', workflowName: 'test', status: 'IN_PROGRESS', conclusion: null, detailsUrl: 'https://github.com/example/fixture/actions/runs/101/job/1', startedAt: '2026-12-06T00:00:00Z' }],
+  }));
+  const first = runHeadlessLaunch(f, [
+    '--task', ID, '--provider', 'codex', '--router-harness', '--dir', wt, '--state', join(f.main, '.orbit'),
+    '--', '--dangerously-bypass-approvals-and-sandbox',
+  ], { ...decidedGemini(f, 'neon-high'), ORBIT_ADMISSION_BY: 'drain' });
+  assert.equal(first.status, 0, first.stderr);
+  const [firstDir] = f.runs();
+  f.waitFor(join(firstDir, 'exit.json'));
+  await waitExit(JSON.parse(readFileSync(join(firstDir, 'run.json'), 'utf8')).pid);
+
+  // Remote CI now finishes red on the exact PR head.
+  writeFileSync(prFile, JSON.stringify({
+    number: 274, state: 'OPEN', url: prUrl, headRefOid: head,
+    statusCheckRollup: [
+      { name: 'scope', workflowName: 'test', status: 'COMPLETED', conclusion: 'SUCCESS', detailsUrl: 'https://github.com/example/fixture/actions/runs/101/job/1', startedAt: '2026-12-06T00:00:00Z' },
+      { name: 'test (ubuntu-latest, 5)', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/101/job/2', startedAt: '2026-12-06T00:01:00Z' },
+      { name: 'ci-ok', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/101/job/3', startedAt: '2026-12-06T00:02:00Z' },
+    ],
+  }));
+
+  const second = runHeadlessLaunch(f, [
+    '--task', ID, '--provider', 'codex', '--router-harness', '--dir', wt, '--state', join(f.main, '.orbit'),
+    '--', '--dangerously-bypass-approvals-and-sandbox',
+  ], { ORBIT_ROUTER_DECISION: undefined, ORBIT_ROUTER_GATES: undefined, ORBIT_ADMISSION_BY: 'drain' });
+  assert.equal(second.status, 0, second.stderr);
+  const secondDir = f.runs().find(d => d !== firstDir);
+  f.waitFor(join(secondDir, 'exit.json'));
+  const secondRun = JSON.parse(readFileSync(join(secondDir, 'run.json'), 'utf8'));
+  await waitExit(secondRun.pid);
+  assert.equal(secondRun.launched.harness, 'claude');
+  assert.equal(secondRun.launched.model, profileById('opus-high').model);
+  const brief = readFileSync(join(secondDir, 'brief.md'), 'utf8');
+  assert.match(brief, /Bounded recovery: the predecessor has stopped\. Continue the existing branch and PR\. Preserve its changes\. This is the final worker attempt\./);
+  assert.match(brief, /"source":"remote-ci"/);
+  assert.match(brief, /test \(ubuntu-latest, 5\)/);
+});
+
+test('BF-MXBURT7H6CX5: drain-admitted --profile Option 3C retry runs attempt 2 on the pinned profile and caps at 2 while standalone --profile stays single-attempt', async t => {
+  const f = geminiFixture(t);
+  const { wt, head } = makeTaskWorktree(f, 'feat/t-headless0001-pinned');
+  const prFile = join(f.base, 'pr.json');
+  writePrViewStub(f, prFile);
+  const prUrl = 'https://github.com/example/fixture/pull/287';
+  writeFileSync(prFile, JSON.stringify({
+    number: 287, state: 'OPEN', url: prUrl, headRefOid: head,
+    statusCheckRollup: [{ name: 'ci-ok', workflowName: 'test', status: 'IN_PROGRESS', conclusion: null, detailsUrl: 'https://github.com/example/fixture/actions/runs/201/job/1', startedAt: '2026-12-06T00:00:00Z' }],
+  }));
+  const first = runHeadlessLaunch(f, [
+    '--task', ID, '--provider', 'antigravity', '--profile', 'neon-high', '--dir', wt, '--state', join(f.main, '.orbit'),
+    '--', '--dangerously-skip-permissions',
+  ], { ORBIT_ADMISSION_BY: 'drain' });
+  assert.equal(first.status, 0, first.stderr);
+  const [firstDir] = f.runs();
+  f.waitFor(join(firstDir, 'exit.json'));
+  await waitExit(JSON.parse(readFileSync(join(firstDir, 'run.json'), 'utf8')).pid);
+
+  // Remote CI finishes red on the pinned profile's PR head.
+  writeFileSync(prFile, JSON.stringify({
+    number: 287, state: 'OPEN', url: prUrl, headRefOid: head,
+    statusCheckRollup: [
+      { name: 'prescreen', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/201/job/2', startedAt: '2026-12-06T00:01:00Z' },
+      { name: 'ci-ok', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/201/job/3', startedAt: '2026-12-06T00:02:00Z' },
+    ],
+  }));
+
+  // Standalone --profile dispatch (no ORBIT_ADMISSION_BY=drain) must still refuse attempt 2.
+  const standalone = runHeadlessLaunch(f, [
+    '--task', ID, '--provider', 'antigravity', '--profile', 'neon-high', '--dir', wt, '--state', join(f.main, '.orbit'),
+    '--', '--dangerously-skip-permissions',
+  ], { ORBIT_ADMISSION_BY: undefined });
+  assert.equal(standalone.status, 1);
+  assert.match(standalone.stderr, /route refused: recovery-held: standalone --profile dispatch does not auto-recover/);
+
+  // Drain-admitted --profile dispatch runs attempt 2 on the same pinned profile.
+  const second = runHeadlessLaunch(f, [
+    '--task', ID, '--provider', 'antigravity', '--profile', 'neon-high', '--dir', wt, '--state', join(f.main, '.orbit'),
+    '--', '--dangerously-skip-permissions',
+  ], { ORBIT_ADMISSION_BY: 'drain' });
+  assert.equal(second.status, 0, second.stderr);
+  const secondDir = f.runs().find(d => d !== firstDir);
+  f.waitFor(join(secondDir, 'exit.json'));
+  const secondRun = JSON.parse(readFileSync(join(secondDir, 'run.json'), 'utf8'));
+  await waitExit(secondRun.pid);
+  assert.equal(secondRun.launched.harness, 'antigravity');
+  assert.equal(secondRun.launched.model, profileById('neon-high').model);
+  assert.equal(f.calls('claude').length + f.calls('codex').length, 0);
+  const brief = readFileSync(join(secondDir, 'brief.md'), 'utf8');
+  assert.match(brief, /Bounded recovery: the predecessor has stopped\. Continue the existing branch and PR\. Preserve its changes\. This is the final worker attempt\./);
+  assert.match(brief, /"source":"remote-ci"/);
+  assert.match(brief, /prescreen/);
+  const launches = readLaunches(f.main).rows.filter(r => r.site === 'headless');
+  assert.equal(launches.at(-1).recovery?.authority, 'drain-pinned-profile');
+
+  // Hard cap at 2 attempts: a 3rd drain --profile attempt is refused.
+  const third = runHeadlessLaunch(f, [
+    '--task', ID, '--provider', 'antigravity', '--profile', 'neon-high', '--dir', wt, '--state', join(f.main, '.orbit'),
+    '--', '--dangerously-skip-permissions',
+  ], { ORBIT_ADMISSION_BY: 'drain' });
+  assert.equal(third.status, 1);
+  assert.match(third.stderr, /route refused: recovery-held: two worker attempts used/);
+});
+
+test('BF-MXBURT7H6CX5: Option 3C retries hold fail-closed on infrastructure CI failures, stale head SHAs, and closed PRs without burning attempt 2', async t => {
+  for (const [label, prPayload, expected] of [
+    ['infrastructure TIMED_OUT failure', head => ({
+      number: 288, state: 'OPEN', url: 'https://github.com/example/fixture/pull/288', headRefOid: head,
+      statusCheckRollup: [
+        { name: 'test (ubuntu-latest, 5)', workflowName: 'test', status: 'COMPLETED', conclusion: 'TIMED_OUT', detailsUrl: 'https://github.com/example/fixture/actions/runs/301/job/1', startedAt: '2026-12-06T00:00:00Z' },
+        { name: 'ci-ok', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/301/job/2', startedAt: '2026-12-06T00:01:00Z' },
+      ],
+    }), /route refused: recovery-held: no verified implementation failure/],
+    ['stale headRefOid mismatch', () => ({
+      number: 288, state: 'OPEN', url: 'https://github.com/example/fixture/pull/288', headRefOid: '0'.repeat(40),
+      statusCheckRollup: [
+        { name: 'prescreen', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/301/job/1', startedAt: '2026-12-06T00:00:00Z' },
+        { name: 'ci-ok', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/301/job/2', startedAt: '2026-12-06T00:01:00Z' },
+      ],
+    }), /route refused: recovery-held: CI is pending or unknown/],
+    ['CLOSED PR', head => ({
+      number: 288, state: 'CLOSED', url: 'https://github.com/example/fixture/pull/288', headRefOid: head,
+      statusCheckRollup: [
+        { name: 'prescreen', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/301/job/1', startedAt: '2026-12-06T00:00:00Z' },
+        { name: 'ci-ok', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/301/job/2', startedAt: '2026-12-06T00:01:00Z' },
+      ],
+    }), /route refused: recovery-held: PR is CLOSED/],
+  ]) await t.test(label, async t => {
+    const f = geminiFixture(t);
+    const { wt, head } = makeTaskWorktree(f, 'feat/t-headless0001-hold');
+    const prFile = join(f.base, 'pr.json');
+    writePrViewStub(f, prFile);
+    writeFileSync(prFile, JSON.stringify({
+      number: 288, state: 'OPEN', url: 'https://github.com/example/fixture/pull/288', headRefOid: head,
+      statusCheckRollup: [{ name: 'ci-ok', workflowName: 'test', status: 'IN_PROGRESS', conclusion: null, detailsUrl: 'https://github.com/example/fixture/actions/runs/301/job/1', startedAt: '2026-12-06T00:00:00Z' }],
+    }));
+    const first = runHeadlessLaunch(f, [
+      '--task', ID, '--provider', 'antigravity', '--profile', 'neon-high', '--dir', wt, '--state', join(f.main, '.orbit'),
+      '--', '--dangerously-skip-permissions',
+    ], { ORBIT_ADMISSION_BY: 'drain' });
+    assert.equal(first.status, 0, first.stderr);
+    const [firstDir] = f.runs();
+    f.waitFor(join(firstDir, 'exit.json'));
+    await waitExit(JSON.parse(readFileSync(join(firstDir, 'run.json'), 'utf8')).pid);
+
+    writeFileSync(prFile, JSON.stringify(prPayload(head)));
+    const retry = runHeadlessLaunch(f, [
+      '--task', ID, '--provider', 'antigravity', '--profile', 'neon-high', '--dir', wt, '--state', join(f.main, '.orbit'),
+      '--', '--dangerously-skip-permissions',
+    ], { ORBIT_ADMISSION_BY: 'drain' });
+    assert.equal(retry.status, 1);
+    assert.match(retry.stderr, expected);
+    assert.equal(f.runs().length, 1, 'attempt 2 must not launch when held');
+  });
+});
