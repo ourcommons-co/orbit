@@ -187,6 +187,58 @@ provider's own `CODEX_HOME`, reviews project trust, and reviews the named hook
 in `/hooks`. Re-run the read-only check afterwards. Worker homes have their own
 user hook registrations. Review any required user-level hooks in that home too.
 Writable Mirror routes cannot enforce these Codex controls and are refused.
+
+The same check also covers every writable Codex start that is not routed. That
+includes the fixed configuration, shadow mode and automatic mode's fallback when
+G1 is missing. Such a start runs in the home its environment names: `CODEX_HOME`,
+or `~/.codex` by default. Orbit inspects the exact lane checkout in that home.
+A pass in the main checkout never counts for the lane. Only the dedicated-home
+requirement is limited to routed starts. Orbit checks a start in three places:
+headless dispatch, a BATCH unit, and the interactive `codex` wrapper. The headless
+monitor checks again just before it spawns Codex. A start sandboxed
+`--sandbox read-only` is not checked.
+
+Each start resolves its `codex` executable once, from its own `PATH`. That one
+absolute file answers `--version`, the inspection and the rule evaluation, and
+it is the file Orbit spawns. The run record keeps its path and version, also on
+a refusal. Suppose the executable or the controls change between dispatch and
+start. The monitor then refuses the start, and nothing starts until a new
+dispatch inspects the new files. An inspection that times out is tried up to
+three times in all, and the run record keeps each attempt. A failed check is never
+retried.
+
+A project can also declare offline denial probes in a reviewed control,
+`.codex/hooks/orbit-denials.json`:
+
+```json
+{ "denials": [{ "hook": ".codex/hooks/production-guard.sh", "rules": ".codex/rules/safety.rules",
+  "command": ["git", "push", "--force", "origin", "main"], "exit": 2,
+  "reason": "BLOCKED: force push", "rule": ["git", "push", "--force"] }] }
+```
+
+Each probe sends the hook a native `PreToolUse` payload for the command on
+standard input. The hook must exit with `exit` and print `reason`. The same
+command tokens then go as data to the resolved
+`codex execpolicy check --rules <rules>`. That check must answer `forbidden`
+through `rule`. An allow, an empty match, a warning, a crash or an unreadable
+answer fails the probe. No probe runs Git or a model turn. The probes are
+evidence for one start's decision and do not qualify a live G1 pass.
+
+When a lane's controls differ from main, the refusal says why. It compares the
+main checkout, the merge base, the lane's HEAD and its working tree, and names
+one kind: upstream-only (the lane is behind), task-side, uncommitted, mixed or
+unverifiable. A task-side edit counts as intentional only when the task's
+declared write scope covers it. No kind lets the start through. A branch that is
+merely behind passes when its controls match main.
+
+A start refused for this reason is an infrastructure refusal. An unattended
+start (headless dispatch, a drain, a BATCH unit or a continuation) never asks
+and launches nothing. The drain does not count it as a task attempt. It holds
+the task until the refused condition changes: the controls, the executable, or
+the home's trust files. In an interactive `codex` that the operator opened
+directly, Orbit shows the failed control, the worktree and the executable, then
+asks. Only `yes` continues, and only for that one launch. Orbit records no trust
+and no gate pass for it.
 Antigravity enforces supported `.codex` rules (`prefix_rule`) and `PreToolUse` hooks through Orbit's Antigravity
 plugin (`plugin/antigravity/orbit/`), and refuses untranslatable rules, unsupported events or `.codex/agents/`
 before launch ([Project controls under Antigravity](PROVIDERS.md#project-controls-under-antigravity)).
