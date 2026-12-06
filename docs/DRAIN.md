@@ -16,7 +16,7 @@ live backlog at every pick and runs as many tasks at once as its grant allows; i
 stage reports, re-planning or boundary sessions.
 
 ```bash
-orbit drain <EN-id> [--workers n] [--provider claude|codex|mirror|antigravity|auto] [--profile <id>] [--budget-usd n] [--wall-clock-hours n] [--hard] [--land-routes] [--json]
+orbit drain <EN-id> [--workers n] [--provider claude|codex|mirror|antigravity|auto] [--profile <id>] [--budget-usd n] [--wall-clock-hours n] [--socrates-review <file>] [--skip-socrates] [--hard] [--land-routes] [--json]
 orbit drain <EN-id> --check [--json]     # what the next tick would launch, with the compiled order and the projected plans; launches nothing
 ```
 
@@ -29,7 +29,7 @@ each launch leaves the harness to the Router (refusing `--profile`, falling back
 built) and records the harness that actually launched in `attempts.jsonl`. `--json` prints the report as JSON when the loop ends. Exit 0: every
 task in scope landed. Exit 1: the loop ended and the report names tasks that did not land. Exit 2: it refused to
 start (no grant, a worker count outside the grant, an unknown initiative, a member that is in neither backlog
-folder, a loop of the same drain already running, or an unready Antigravity profile).
+folder, a loop of the same drain already running, an unready Antigravity profile, or a refused pre-drain Socrates gate).
 
 After its first gather and after writing its final `report.json` and `REPORT.md`, the drain starts
 `orbit wt clean --unattended` detached. The end run also happens on STOP, SIGINT and SIGTERM, ignoring the
@@ -67,12 +67,30 @@ grant again and logs the old hash when it changed. Orbit's own grant is [batches
 An interactive PM session (`orbit pm`, `ORBIT_SESSION_ROLE=pm`) starts a drain only where the main checkout's
 `.orbit/config.json` sets `pm.allowDrain: true` ([PM.md](PM.md#orchestration-authority)); it is `false` when absent, and
 a feature worktree's config cannot set it. Without it the drain refuses, naming `pm.allowDrain`, before it writes any
-state or launches anything; `orbit drain <EN-id> --check` still reads. With it the drain runs exactly as the operator's
-would, under the same grant and worker ceiling. The drain runs in the PM session's shell, so the PM session is an
-agent ancestor of each dispatch's Router request; under `router.mode: automatic` the Router admits that launch as the
-drain's (the hold is marked `admitted: "drain"`, [ROUTER.md](ROUTER.md)) only while the main checkout grants
-`pm.allowDrain`, and refuses it as `agent-launcher` otherwise. `drain.json` records who started it as `started_by`: `pm`
-or `operator`. The workers it launches never inherit the PM role.
+state or launches anything; `orbit drain <EN-id> --check` still reads. With it the drain runs under the same grant and
+worker ceiling, and **runs the pre-drain Socrates gate by default** (`lib/socrates-incorporation.mjs`):
+
+- For any initiative with 3 or more members or any high-consequence member (`needsSocratesGate`), a PM-started drain
+  refuses before writing drain state or launching any worker (exit 2), naming the missing review and
+  `orbit pm critique <EN-id>`, unless a valid cross-family review record exists (from `antigravity`/Carbon, `codex`,
+  or `claude` other than `plan_author`, with zero design-map injection and every `Accepted` finding incorporated in a
+  diff).
+- Without `--socrates-review`, a PM-started drain automatically reads the newest review record for its initiative under
+  the main checkout's `.orbit/pm/critique/` (written by `orbit pm critique <EN-id>`). A record for an older revision of
+  the initiative or its member set does not satisfy the gate; execution-lifecycle updates on landed members (`status: DONE`,
+  AC `done` marks, `actuals`) do not change that revision so a resumed drain keeps matching its approved review.
+- A PM-started drain refuses `--skip-socrates` (exit 2): skipping the pre-drain Socrates gate stays the operator's.
+  Operator-started drains behave as before — the gate stays opt-in (`--socrates-review <file>` or
+  `ORBIT_DRAIN_SOCRATES_GATE=1`) and `--skip-socrates` remains accepted.
+- A resumed drain keeps its recorded `started_by` (`pm` or `operator`) in `drain.json` and applies that rule on resume:
+  resuming a `started_by: pm` drain (even from an operator shell) still runs the pre-drain Socrates gate and refuses
+  `--skip-socrates`, while resuming a `started_by: operator` drain keeps operator semantics.
+
+The drain runs in the PM session's shell, so the PM session is an agent ancestor of each dispatch's Router request;
+under `router.mode: automatic` the Router admits that launch as the drain's (the hold is marked `admitted: "drain"`,
+[ROUTER.md](ROUTER.md)) only while the main checkout grants `pm.allowDrain`, and refuses it as `agent-launcher`
+otherwise. `drain.json` records who started it as `started_by`: `pm` or `operator`. The workers it launches never
+inherit the PM role.
 
 A drain's start and resume also run `orbit gates check` ([GATES.md](GATES.md)), at most 15 seconds. A backend that is
 not ok is a warning on stderr and a `gates-check` row in `log.jsonl`; it never refuses or holds the drain. `--check`
@@ -708,6 +726,7 @@ Tests: `tests/drain.test.mjs` (order, the cap, spacing, resume, the retry and th
 `tests/drain-stop.test.mjs` (STOP, limits, holds), `tests/drain-routes.test.mjs` (optional route publication and failures), `tests/drain-scope.test.mjs` (fold-in and the outcomes),
 `tests/drain-prelaunch.test.mjs` (the protocol, the plan and a kill at each phase),
 `tests/drain-report-back.test.mjs` (the state record, its plan status and the report),
+`tests/drain-pm-socrates-gate.test.mjs` (PM default pre-drain Socrates gate, `.orbit/pm/critique/` discovery, stale/same-family/`--skip-socrates` refusals and `started_by` resume semantics),
 `tests/plan-select.test.mjs` (the projected plans and their replay) and
 `tests/drain-view.test.mjs` (the Ops view over a real drain's files, and STOP from it). Each
 runs the command as a child process on a scratch repository, with stubs on PATH for `orbit dispatch`,

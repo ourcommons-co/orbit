@@ -127,7 +127,9 @@ release):
   Carbon refuses or fails, unless `socrates.carbonFirst` is `false`).
 - **Pre-drain Socrates gate (`lib/socrates-incorporation.mjs`, `ops/drain.mjs`):** `checkSocratesGate` accepts
   `antigravity` as a cross-family reviewer for plans authored by `claude` or `codex`, still refuses a same-family
-  reviewer, and sets `recommended_reviewer` to `antigravity` first.
+  reviewer, and sets `recommended_reviewer` to `antigravity` first. PM-started drains run this gate by default (reading
+  the review record written by `orbit pm critique <EN-id>` under `.orbit/pm/critique/` and refusing `--skip-socrates`),
+  while operator-started drains keep the gate opt-in (`docs/DRAIN.md`).
 
 Set `"socrates": { "carbonFirst": false }` in `.orbit/config.json` to turn Carbon-first off on all three surfaces and
 restore the `codex`/`claude` default.

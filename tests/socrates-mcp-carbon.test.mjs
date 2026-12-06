@@ -237,7 +237,7 @@ test('AC1+AC2: Carbon runs when a Carbon seat is ready in both socrates_mcp.mjs 
   assert.equal(parsedEn.carbon_refusal, null);
   assert.match(parsedEn.output, /\.socrates-antigravity\.md$/);
   assert.match(readFileSync(parsedEn.output, 'utf8'), /Carbon critique: check the boundary\./);
-  assert.deepEqual(readdirSync(join(f.main, '.orbit', 'pm', 'critique')), [], 'staging directory cleaned up');
+  assert.deepEqual(readdirSync(join(f.main, '.orbit', 'pm', 'critique')), ['en-aaa111222333.json'], 'staging directory cleaned up and review record persisted');
 });
 
 test('AC1+AC2: when no Carbon seat is ready, both socrates_mcp.mjs and orbit pm critique fall back with Carbon did not run', (t) => {

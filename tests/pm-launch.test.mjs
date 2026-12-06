@@ -59,7 +59,7 @@ test('orbit pm critique <EN-id> stages its bundle inside the checkout so socrate
   const staging = join(realpathSync(main), '.orbit', 'pm', 'critique');
   assert.equal(dirname(dirname(bundle)), staging);
   assert.equal(existsSync(dirname(bundle)), false, 'disposable bundle directory is removed');
-  assert.deepEqual(readdirSync(staging), []);
+  assert.deepEqual(readdirSync(staging), ['en-aaa111222333.json'], 'only the persisted review record remains');
   const output = JSON.parse(r.stdout).output;
   assert.equal(output, critiquePath(bundle, 'claude', { ideas, main: realpathSync(main) }));
   assert.equal(dirname(output), join(realpathSync(main), '.orbit', 'reviews'));
@@ -180,7 +180,7 @@ test('EN-MXAA9ZWKRYRM: orbit pm critique runs the parallel frontier panel by def
   assert.match(enJson.output, /\.socrates-panel\.md$/);
   assert.equal(dirname(enJson.output), join(realpathSync(main), '.orbit', 'reviews'));
   assert.deepEqual([...enJson.reviewers_ran].sort(), ['claude', 'codex']);
-  assert.deepEqual(readdirSync(join(main, '.orbit', 'pm', 'critique')), [], 'disposable EN- bundle directory is removed');
+  assert.deepEqual(readdirSync(join(main, '.orbit', 'pm', 'critique')), ['en-aaa111222333.json'], 'disposable EN- bundle directory is removed and review record persisted');
 
   // 3. Failure modes: conflicting flags, blank --allow-degraded/--again, and panel failure clean up staging dir.
   for (const [args, expect] of [
@@ -200,7 +200,7 @@ test('EN-MXAA9ZWKRYRM: orbit pm critique runs the parallel frontier panel by def
   });
   assert.equal(failEn.status, 1);
   assert.match(failEn.stderr, /socrates panel failed/);
-  assert.deepEqual(readdirSync(join(main, '.orbit', 'pm', 'critique')), [], 'staging directory cleaned up on panel failure');
+  assert.deepEqual(readdirSync(join(main, '.orbit', 'pm', 'critique')), ['en-aaa111222333.json'], 'staging directory cleaned up on panel failure while keeping prior review record');
 });
 
 function makeFixture(t) {
