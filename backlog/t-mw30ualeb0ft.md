@@ -8,6 +8,7 @@ stream: implement
 kind: feature
 points: 8
 depends_on:
+  - BF-MXBURT7H6CX5
   - T-MW30UA5A22JX
   - T-MW30UAH95DFY
 unblock: { kind: build, effort: hard }

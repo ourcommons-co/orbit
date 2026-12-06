@@ -2,7 +2,7 @@
 id: EN-MXAAA09SGBTJ
 title: Frontier Socrates panel skill, moving review pins, quota fallback, and cross-harness skill sync
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2

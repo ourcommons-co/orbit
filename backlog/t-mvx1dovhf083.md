@@ -2,7 +2,7 @@
 id: T-MVX1DOVHF083
 title: Investigate Entire as a forge layer beside GitHub for Orbit's CI cost and delay
 type: RS
-status: TODO
+status: WONTFIX
 owner: agent
 stream: implement
 kind: docs
@@ -115,3 +115,7 @@ Agent decision (2026-11-01, yolo): kind docs, type RS, with the research-note sh
 Related: CH-MV9F0FMXJBYP (self-hosted Ubuntu runner, DEFERRED) is the other route to lower CI cost; the note should say how Entire compares with it. AGENTS.md's "Making a change" step 2 describes today's CI shape.
 
 Tests that prove it: the AC checks above. tests/scan.test.mjs keeps home paths out of the note. tests/operator-docs.test.mjs covers the docs index entry.
+
+## Outcome (2026-12-06)
+
+WONTFIX by operator decision (2026-12-06): Repository moved out of private; GitHub Actions CI cost layer no longer needed.

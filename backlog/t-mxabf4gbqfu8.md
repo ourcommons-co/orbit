@@ -8,6 +8,7 @@ stream: implement
 kind: feature
 points: 3
 depends_on:
+  - BF-MXBURT7H6CX5
   - T-MXABC63MR9DY
 blocked_reason: null
 created: 2026-12-05
