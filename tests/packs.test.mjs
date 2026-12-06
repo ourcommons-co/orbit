@@ -42,6 +42,21 @@ test('each implement pack pins the text of every criterion its kind requires', (
   }
 });
 
+test('implement-bugfix pins systematic-debugging within the SessionStart byte cap and detects template drift', () => {
+  const text = readFileSync(join(ROOT, 'packs', 'implement-bugfix.md'), 'utf8');
+  const parsed = parsePack(text);
+  const p = parsed.sections.Pinned;
+  assert.equal(p.length, 8);
+  assert.match(p.find((r) => r.id === 'R-ngbq').text, /\$ORBIT_HOME\/plugin\/skills\/systematic-debugging\/SKILL\.md.*boundary\/multi-process.*Claude, Codex, Antigravity/);
+  assert.match(p.find((r) => r.id === 'R-imdf').text, /`systematic-debugging` mandatorily before any 2nd hypothesis attempt/);
+  assert.ok(parsed.sections.Guidance.some((r) => r.id === 'R-sdbg' && r.text.includes('$ORBIT_HOME/plugin/skills/systematic-debugging/SKILL.md')));
+  // Failure mode: drifting templates/kinds/bugfix.md without updating packs/implement-bugfix.md fails lint.
+  const driftedBugfix = readFileSync(join(ROOT, 'templates/kinds/bugfix.md'), 'utf8').replaceAll('systematic-debugging', 'other-skill');
+  const errors = lintPacks({ 'implement-bugfix': text }, (src) => (src === 'templates/kinds/bugfix.md' ? driftedBugfix : null));
+  assert.ok(errors.some((e) => e === 'implement-bugfix: R-ngbq is not byte-equal to any line of templates/kinds/bugfix.md'), JSON.stringify(errors));
+  assert.ok(errors.some((e) => e === 'implement-bugfix: R-imdf is not byte-equal to any line of templates/kinds/bugfix.md'), JSON.stringify(errors));
+});
+
 // ── The lint, over hand-built packs ──
 
 test('a well-formed pack passes, and parsePack gives each rule its id, source and text', () => {

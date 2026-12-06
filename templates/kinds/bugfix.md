@@ -26,9 +26,10 @@ run it against the parent commit once before you commit the fix).
 
 1. **Reproduce first.** Write the smallest failing test for the reported inputs and run it against the parent commit
    before any fix. Record the command and the observed failure; a test that already passes proves nothing.
-2. **Localise with evidence.** Trace the failure to a file:line or a log line, rather than guessing from the symptom.
-3. **State one root-cause hypothesis** in the task before changing code. Say what evidence would confirm or refute it;
-   if it is refuted, investigate again before choosing a fix.
+2. **Localise with evidence.** Trace to file:line or log line; read
+   `$ORBIT_HOME/plugin/skills/systematic-debugging/SKILL.md` for boundary/multi-process bugs (Claude, Codex, Antigravity).
+3. **State one root-cause hypothesis** in the task before changing code (confirm/refute evidence); read
+   `systematic-debugging` mandatorily before any 2nd hypothesis attempt.
 4. **Fix** the cause with the smallest change supported by that evidence.
 5. **Run the regression test.** Confirm it fails on the code before the fix and passes after it, with the test files
    the fix touches; the whole suite runs once, at the end of the unit (the unit brief's rule), not after each edit.

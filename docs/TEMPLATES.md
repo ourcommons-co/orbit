@@ -71,19 +71,47 @@ The yolo rules, `show` text output, template content and lint rules are unchange
 ## The bugfix method
 
 The bugfix template also has a **How** section. `ops/task_brief.mjs` includes that section inline only for tasks with
-`kind: bugfix`, for either provider. It gives the agent seven steps:
+`kind: bugfix`, across Claude, Codex, and Antigravity, and `packs/implement-bugfix.md` pins its core steps for
+`SessionStart` and `PreCompact` re-injection ([PACKS.md](PACKS.md)). It gives the agent seven steps:
 
 1. Reproduce first: run the failing test against the parent commit before any fix, and record the command and failure.
-2. Localise with evidence, such as a file:line or a log line.
-3. State one root-cause hypothesis in the task before changing code, with evidence that would confirm or refute it.
+2. Localise with evidence to a `file:line` or log line; for boundary or multi-process bugs on Claude, Codex, or
+   Antigravity, read `$ORBIT_HOME/plugin/skills/systematic-debugging/SKILL.md`.
+3. State one root-cause hypothesis in the task before changing code with confirming/refuting evidence; read
+   `systematic-debugging` mandatorily before any 2nd hypothesis attempt.
 4. Fix the cause with the smallest change the evidence supports.
-5. Verify the regression test fails before the fix and passes after it, then run the whole suite.
+5. Verify the regression test fails before the fix and passes after it, with the test files the fix touches; the whole
+   suite runs once at the end of the unit, not after each edit.
 6. Search for siblings of the same pattern in callers and nearby code; list any as found work through the
    repository's process, without expanding the task's scope.
 7. Record the confirmed cause and supporting evidence in the task body.
 
-This is an agent method, not a new lint rule: lint still checks the required tags and check commands, and does not
-enforce the method's prose. It requires no debugging plugin. Other kinds' dispatch briefs are unchanged.
+**The portable `systematic-debugging` skill.** Orbit ships `plugin/skills/systematic-debugging/SKILL.md` (requiring no
+external or Claude-only debugging plugin) to extend `packs/implement-bugfix.md` without repeating its pinned rules. It
+supplies four multi-step diagnostic playbooks:
+
+1. Cross-process, hook, and macOS Seatbelt (`sandbox-exec`) boundary tracing without weakening guards.
+2. Minimal hermetic git and worktree reproduction harnesses (`withoutOrbitEnv`, `adoptFixture`, `hermeticGit`).
+3. Deterministic lock, race, and timing isolation without wall-clock sleeps (`plugin/lib/state.mjs`, `tests/helpers/probe.mjs`).
+4. The 2-refuted-hypothesis stop rule requiring fresh trace instrumentation before any 3rd production edit.
+
+How bugfix tasks load it across harnesses:
+
+- **Claude Code:** exposed directly by the Orbit plugin (`orbit@orbit`), loadable through the `Skill` tool or by
+  reading `$ORBIT_HOME/plugin/skills/systematic-debugging/SKILL.md`; `SessionStart` and `PreCompact` inject
+  `packs/implement-bugfix.md` `## Pinned`.
+- **Codex:** `install.sh` and `orbit update` (`orbitSkillsSteps` in `lib/personal-sync.mjs`) symlink
+  `$ORBIT/plugin/skills/systematic-debugging` into `~/.agents/skills/systematic-debugging` and existing Router worker
+  homes (`~/.orbit/router/workers/openai/.agents/skills/`); Codex `SessionStart` hooks inject `## Pinned` alongside the
+  inline `## How (a bugfix)` brief section.
+- **Antigravity:** `orbitSkillsSteps` links `systematic-debugging` into `~/.agents/skills/` and existing Antigravity
+  Router worker homes (`~/.orbit/router/workers/{google,google-sub}/.agents/skills/`) and registers
+  `<workerHome>/.agents/skills` in `<workerHome>/.gemini/config/skills.json`; Antigravity `SessionStart` hooks inject
+  `## Pinned` alongside the inline `## How (a bugfix)` brief section.
+
+`lib/router/skill-refusals.mjs` passively records completed skill calls and `SKILL.md` reads as `skill_loads` across all
+three harnesses. This is an agent method, not a new backlog lint rule: lint still checks the required tags and check
+commands, and does not enforce the method's prose. Other kinds' dispatch briefs are unchanged.
 
 ## The typed spec block
 

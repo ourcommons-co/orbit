@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse, stringify } from 'yaml';
@@ -9,7 +9,8 @@ import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { KINDS, TEMPLATES } from '../ops/templates.mjs';
 import { FOUND_WORK_STEP } from '../plugin/lib/autonomy.mjs';
 import { mintBrief } from '../ops/backlog_mint_brief.mjs';
-import { discoverSkills } from '../lib/personal-sync.mjs';
+import { discoverSkills, orbitSkillsSteps } from '../lib/personal-sync.mjs';
+import { skillEvidence } from '../lib/router/skill-refusals.mjs';
 import { TYPES } from '../ops/backlog_cli.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 
@@ -137,4 +138,132 @@ test('skill commands run in an adopted scratch project and its criteria cover ev
   assert.match(orbit('backlog', 'ready', strengthTask), /ready to dispatch/);
   orbit('backlog', 'lint');
   orbit('backlog', 'lint', '--run-checks', strengthTask);
+});
+
+test('systematic-debugging stays within 220 lines, resolves every $ORBIT_HOME path, and provides all four playbooks', () => {
+  const raw = readFileSync(join(SKILLS, 'systematic-debugging/SKILL.md'), 'utf8');
+  const lineCount = raw.trimEnd().split('\n').length;
+  assert.ok(lineCount <= 220, `expected <= 220 lines, got ${lineCount}`);
+  const { front, body } = readSkill('systematic-debugging');
+  assert.deepEqual(Object.keys(front).sort(), ['description', 'name']);
+  assert.equal(front.name, 'systematic-debugging');
+  for (const term of [/boundary|Seatbelt/i, /hermetic/i, /lock|race|timing/i, /second hypothesis/i]) {
+    assert.match(front.description, term);
+  }
+  // No Claude shell-on-load syntax so strict routed launches can load the skill safely.
+  assert.doesNotMatch(body, /!`|```!|!\$ARGUMENTS/);
+  const paths = [...body.matchAll(/`([^`]*\/[^`]*)`/g)].map(m => m[1]);
+  assert.ok(paths.length >= 10, 'references concrete Orbit files');
+  for (const path of paths) {
+    assert.ok(path.startsWith('$ORBIT_HOME/'), `path has an explicit Orbit root: ${path}`);
+    const relative = path.slice('$ORBIT_HOME/'.length);
+    assert.ok(existsSync(join(ROOT, relative)), `skill reference exists: ${relative}`);
+  }
+  for (const required of [
+    /Playbook 1:.*Cross-process.*hook.*Seatbelt/i,
+    /Playbook 2:.*hermetic git.*worktree/i,
+    /withoutOrbitEnv/,
+    /Playbook 3:.*lock.*race.*timing/i,
+    /Playbook 4:.*2-refuted-hypothesis/i,
+    /fresh trace instrumentation/i,
+  ]) assert.match(body, required);
+});
+
+test('systematic-debugging is exposed to Claude, synced to Codex and Antigravity worker homes, and observed by skill_loads', t => {
+  const marketplace = JSON.parse(readFileSync(join(ROOT, '.claude-plugin/marketplace.json'), 'utf8'));
+  const plugin = marketplace.plugins.find(p => p.name === 'orbit');
+  assert.equal(
+    realpathSync(join(ROOT, plugin.source, 'skills/systematic-debugging/SKILL.md')),
+    realpathSync(join(SKILLS, 'systematic-debugging/SKILL.md')),
+  );
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-debug-sync-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home');
+  const openai = join(home, '.orbit/router/workers/openai');
+  const googleSub = join(home, '.orbit/router/workers/google-sub');
+  mkdirSync(openai, { recursive: true });
+  mkdirSync(googleSub, { recursive: true });
+  const env = { ...withoutOrbitEnv(), HOME: home };
+  const steps = orbitSkillsSteps({ home, orbit: ROOT, env });
+  assert.ok(steps.every(s => s.status === 'set'), JSON.stringify(steps));
+  for (const dir of [home, openai, googleSub]) {
+    assert.equal(
+      readlinkSync(join(dir, '.agents/skills/systematic-debugging')),
+      join(ROOT, 'plugin/skills/systematic-debugging'),
+    );
+  }
+  const agySkills = JSON.parse(readFileSync(join(googleSub, '.gemini/config/skills.json'), 'utf8'));
+  assert.deepEqual(agySkills.entries, [{ path: join(googleSub, '.agents/skills') }]);
+
+  const stream = [
+    JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'c1', name: 'Skill', input: { skill: 'systematic-debugging' } }] } }),
+    JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'c1', is_error: false, content: 'ok' }] } }),
+    JSON.stringify({ type: 'item.completed', item: { type: 'command_execution', command: 'cat "$ORBIT_HOME/plugin/skills/systematic-debugging/SKILL.md"', exit_code: 0, status: 'completed' } }),
+    JSON.stringify({ event: 'step_update', step_update: { step_type: 'tool', state: 'DONE', tool_info: { name: 'read_file', parameters: { Path: '/opt/orbit/plugin/skills/systematic-debugging/SKILL.md' } } } }),
+  ].join('\n');
+  assert.deepEqual(skillEvidence(stream), { skill_loads: [{ skill: 'systematic-debugging', count: 3 }] });
+});
+
+test('systematic-debugging commands and hook boundary failure modes work in an adopted scratch repository', t => {
+  const { body } = readSkill('systematic-debugging');
+  const commands = new Set([...body.matchAll(/`(orbit [^`]+)`/g)].map(m => m[1]));
+  assert.deepEqual([...commands].sort(), [
+    'orbit backlog route <id> <class> --detail "<why>"',
+    'orbit backlog show <id>',
+    'orbit config get backlog.cli',
+    'orbit test affected',
+  ].sort());
+
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-debug-cmd-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home'), origin = join(base, 'origin.git'), cwd = join(base, 'repo');
+  mkdirSync(home); mkdirSync(cwd);
+  const env = { ...Object.fromEntries(Object.entries(withoutOrbitEnv()).filter(([k]) => !k.startsWith('CHAIN_'))),
+    HOME: home, GIT_CONFIG_GLOBAL: join(home, '.gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
+  const run = (cmd, args, opts = {}) => spawnExited(cmd, args, { cwd, env, encoding: 'utf8', ...opts });
+  const ok = (cmd, args, opts = {}) => {
+    const r = run(cmd, args, opts);
+    assert.equal(r.status, 0, `${cmd} ${args.join(' ')}\n${r.stdout}${r.stderr}`);
+    return r.stdout.trim();
+  };
+  ok('git', ['init', '-q', '--bare', origin]); hermeticGit(origin, { env });
+  ok('git', ['init', '-q', '-b', 'main']); hermeticGit(cwd, { env });
+  ok('git', ['config', 'user.name', 'fixture']);
+  ok('git', ['config', 'user.email', 'fixture@localhost.invalid']);
+  adoptFixture(cwd, { base: 'main', adapter: false, chain: false, extra: {
+    backlog: { dir: 'backlog', cli: 'bin/backlog', operator: 'operator' }, commands: {},
+  } });
+  mkdirSync(join(cwd, 'bin'));
+  writeFileSync(join(cwd, 'bin/backlog'), '#!/bin/sh\nexec "$TEST_NODE" "$TEST_BACKLOG" "$@"\n', { mode: 0o755 });
+  Object.assign(env, { TEST_NODE: process.execPath, TEST_BACKLOG: join(ROOT, 'ops/backlog_cli.mjs') });
+  ok('git', ['add', '.']);
+  ok('git', ['commit', '-qm', 'init']);
+  ok('git', ['remote', 'add', 'origin', origin]);
+  ok('git', ['push', '-qu', 'origin', 'main']);
+
+  const orbit = (...args) => ok(join(ROOT, 'bin/orbit'), args);
+  const orbitRaw = (...args) => run(join(ROOT, 'bin/orbit'), args);
+  assert.equal(orbit('config', 'get', 'backlog.cli'), 'bin/backlog');
+  const [id] = orbit('backlog', 'new', 'Boundary repro task').split('\t');
+  assert.match(orbit('backlog', 'show', id), /Boundary repro task/);
+  assert.match(orbit('backlog', 'route', id, 'product', '--detail', 'premise: repro disproved assumption'), /routed|product/i);
+  assert.equal(orbit('test', 'affected'), '');
+
+  // Failure modes: unknown task, invalid route class, invalid test-affected flag, and malformed hook JSON fail closed.
+  const missing = orbitRaw('backlog', 'show', 'T-NOSUCHTASK00');
+  assert.notEqual(missing.status, 0);
+  const badRoute = orbitRaw('backlog', 'route', id, 'invalid-class', '--detail', 'why');
+  assert.notEqual(badRoute.status, 0);
+  const badAffected = orbitRaw('test', 'affected', '--unknown-flag');
+  assert.equal(badAffected.status, 2);
+
+  const claudeGuard = run(process.execPath, [join(ROOT, 'plugin/hooks/rule-bypass-guard.mjs')], { input: '{not json' });
+  assert.equal(claudeGuard.status, 2);
+  assert.match(claudeGuard.stderr, /BLOCKED/);
+  const codexGuard = run(process.execPath, [join(ROOT, 'codex/hooks/pre-tool.mjs')], { input: '{not json' });
+  assert.equal(codexGuard.status, 2);
+  assert.match(codexGuard.stderr, /BLOCKED/);
+  const agyGuard = run(process.execPath, [join(ROOT, 'plugin/antigravity/orbit/hooks/pre-tool.mjs')], { input: '{not json' });
+  assert.equal(agyGuard.status, 0);
+  assert.equal(JSON.parse(agyGuard.stdout).decision, 'deny');
 });
