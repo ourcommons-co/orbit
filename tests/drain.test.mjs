@@ -1039,7 +1039,7 @@ if (argv[0] === 'dispatch' && argv.includes('--headless')) {
     if (g.status !== 0) { console.error(g.stderr); process.exit(1); }
   }
   const launchArgs = [${JSON.stringify(join(ROOT, 'ops', 'dispatch_headless.mjs'))}, 'launch', '--task', task, '--dir', wt, '--state', ${JSON.stringify(join(p.main, '.orbit'))}];
-  const env = { ...process.env };
+  const env = { ...process.env }; // env-allow: orbit test shim forwards the hermetic environment runDrain gave it
   if (provider === 'auto') {
     launchArgs.push('--provider', 'codex', '--router-harness', '--', '--dangerously-bypass-approvals-and-sandbox');
     if (!fs.existsSync(${JSON.stringify(countFile)})) env.ORBIT_ROUTER_DECISION = ${JSON.stringify(firstDecision)};
