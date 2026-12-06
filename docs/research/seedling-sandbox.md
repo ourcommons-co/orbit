@@ -286,6 +286,30 @@ and symlinked `auth.json`, and a loopback Messages server (no login, no model tu
 both the real Claude OS sandbox and the real `Read` tool refused the symlinked
 `CODEX_HOME`, its directory target and the `auth.json` symlink target, while the
 unaware control read the synthetic token.
+
+Relocated Claude logins and config files now receive the same treatment in Claude and
+Codex seedlings, Socrates reviewers, and Aristotle profiles (T-MW3FISJT0JGS). Checked
+on 2026-12-06 against Claude Code 2.1.332 in a scratch HOME (no real credentials):
+`CLAUDE_CONFIG_DIR` moves both `.credentials.json` (OAuth tokens) and `.claude.json`
+(user- and project-scoped `mcpServers` entries and their `env` tokens); setting
+`CLAUDE_CONFIG_DIR=$HOME/.claude` writes `$HOME/.claude/.claude.json`; and
+`CLAUDE_SECURESTORAGE_CONFIG_DIR` moves `.credentials.json` (preferred over
+`CLAUDE_CONFIG_DIR` by Claude Code) without moving `.claude.json`. `CREDENTIAL_FILES`
+now includes `~/.claude/.claude.json`, and `claudeCredentialFiles` / `credentialFiles`
+in `ops/brainstorm.mjs` resolve `CLAUDE_CONFIG_DIR` (`.credentials.json` and
+`.claude.json`), `CLAUDE_SECURESTORAGE_CONFIG_DIR` (`.credentials.json`), and symlink
+targets at both relocated and default locations while filtering unmodified default paths
+so default locations count as no relocation (`credentialFiles(...) === CREDENTIAL_FILES`).
+Relative, tilde, or glob-bearing values (or symlink targets) refuse before any tab opens
+or note is written. `aristotleProfile` now inherits `credentialFiles({ env, home })` and
+`readDenyRule` for both providers, and Socrates reviewers inherit the relocated denies
+through `credentialFiles`. Measured on 2026-12-06 on macOS against Claude Code 2.1.332
+(OS sandbox and `Read` tool via a loopback Messages server) and `codex-cli 0.174.0`
+(`codex sandbox`), scratch HOME, synthetic credentials and symlinks (no login, no model
+turn): both real sandboxes and the real Claude `Read` tool refused every direct, folder,
+and symlink-target path for `.credentials.json` and `.claude.json` under
+`CLAUDE_CONFIG_DIR` and `.credentials.json` under `CLAUDE_SECURESTORAGE_CONFIG_DIR`,
+while unaware controls read all three synthetic tokens.
 These security changes still require the operator's personal review before merge.
 
 A Socrates Codex review now has a temporary folder of its own (BF-MW3FI0Z4GTSO). Its policy had been
