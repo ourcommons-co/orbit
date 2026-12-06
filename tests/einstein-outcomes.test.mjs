@@ -144,6 +144,29 @@ test('replay appends a dated reading per falsifier and keeps earlier readings', 
   assert.equal(rows[1].readings.length, 2); assert.equal(readFileSync(count, 'utf8'), 'xx');
 });
 
+test('BF-einstein-landings: outcomes --replay computes days_since_close on every platform', async t => {
+  const f = fixture(t);
+  const problems = ['P1', 'P2'].map(id => ({ ...f.proposal(id), falsifier: falsifier('git rev-parse HEAD', 'abc at proposal time') }));
+  f.note('run-one', problems);
+  const closed = 'EN-AAAAAAAAAAAA', uncommitted = 'EN-BBBBBBBBBBBB';
+  f.task(closed, 'DONE', { pr: 7 }); f.commit();
+  f.task(uncommitted, 'DONE', { pr: 8 });
+  f.save('qualified', [{ run: 'run-one', proposal: 'P1', task: closed }, { run: 'run-one', proposal: 'P2', task: uncommitted }]);
+
+  const r = await f.runAsync('--replay');
+  assert.equal(r.status, 0, r.stderr);
+  const [committed, pending] = f.read('run-one').proposals.map(p => p.readings[0]);
+  assert.equal(committed.days_since_close, 0, 'a committed closed task computes days_since_close on every platform');
+  assert.equal(pending.days_since_close, 'unknown', 'an uncommitted close has no landing commit');
+  if (process.platform === 'darwin') {
+    assert.equal(committed.exit, 0);
+    assert.equal(committed.reading, `${f.head()}\n`);
+  } else {
+    assert.equal(committed.exit, null);
+    assert.equal(committed.reading, `not run — containment unavailable on ${process.platform}`);
+  }
+});
+
 test('a replayed command cannot write outside its run folder or reach the network', darwinOnly, async t => {
   const f = fixture(t, { replay: { timeoutSeconds: 1, outputBytes: 1000 } });
   const connections = [];
