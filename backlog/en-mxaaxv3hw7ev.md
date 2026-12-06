@@ -7,6 +7,7 @@ owner: agent
 stream: implement
 points: 1
 depends_on:
+  - BF-MXBURT7H6CX5
   - T-MW30UALEB0FT
   - T-MXAAXVHL1WFT
   - T-MXAAXVUG21LQ
@@ -50,6 +51,7 @@ resident Chief-of-Staff agent; individual agents never discern their own routing
 
 ## Members
 
+- [BF-MXBURT7H6CX5](bf-mxburt7h6cx5.md): settle pending_ci and support drain pinned-profile Option 3C retries (run first)
 - [T-MW30UALEB0FT](t-mw30ualeb0ft.md): the independent seat (existing; build first)
 - [T-MXAAXVHL1WFT](t-mxaaxvhl1wft.md): hold a drain's High-tier pull request until the seat accepts its head
 - [T-MXAAXVUG21LQ](t-mxaaxvug21lq.md): dual-stance Socrates with a stance tally
