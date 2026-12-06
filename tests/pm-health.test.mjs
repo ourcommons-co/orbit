@@ -1,14 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { MEMORY_INDEX_CAP_BYTES, PACK_MAX_BYTES, collectPmHealth, inspectAutoMemory, inspectPacks, renderPmHealth } from '../lib/pm-health.mjs';
+import { orbitSkillsSteps } from '../lib/personal-sync.mjs';
 import { collectSystemsState } from '../ops/systems_state.mjs';
 import { systemFacts, systemNeeds } from '../ops/for_you.mjs';
 import { glossary } from '../ops/help_view.mjs';
+
+const ORBIT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 
 function makeHealthFixture(t) {
   const base = mkdtempSync(join(tmpdir(), 'orbit-pm-health-'));
@@ -102,4 +106,45 @@ test('Ops HOME systems_state/for_you surfaces running and failed PM mints and GL
   assert.match(pmRow[1][1], /1 running · 1 failed/);
 
   assert.ok(glossary.terms.some((entry) => entry.term === 'PM'), 'GLOSSARY.json should define PM');
+});
+
+test('BF-MXAA9YWXINZK: pm-health detects missing and stale plugin/skills links across operator home and existing worker homes', (t) => {
+  const { home, main, ideas } = makeHealthFixture(t);
+  const env = { HOME: home, ORBIT_IDEAS: ideas };
+  const openai = join(home, '.orbit/router/workers/openai');
+  const google = join(home, '.orbit/router/workers/google');
+  const googleSub = join(home, '.orbit/router/workers/google-sub');
+  mkdirSync(openai, { recursive: true });
+  mkdirSync(google, { recursive: true });
+  mkdirSync(googleSub, { recursive: true });
+
+  // Before links exist, pm-health surfaces drift warnings for operator home and every existing worker home.
+  const missing = collectPmHealth(main, { env, home, orbit: ORBIT });
+  assert.equal(missing.sync.status, 'warn');
+  assert.ok(missing.sync.drift.some((d) => d.step === 'codex-skills' && d.detail.includes('~/.agents/skills/orbit-pm')), JSON.stringify(missing.sync));
+  assert.ok(missing.sync.drift.some((d) => d.step === 'codex-skills' && d.detail.includes('workers/openai/.agents/skills')), JSON.stringify(missing.sync));
+  assert.ok(missing.sync.drift.some((d) => d.step === 'codex-skills' && d.detail.includes('workers/google/.agents/skills')), JSON.stringify(missing.sync));
+  assert.ok(missing.sync.drift.some((d) => d.step === 'codex-skills' && d.detail.includes('workers/google-sub/.agents/skills')), JSON.stringify(missing.sync));
+  assert.ok(missing.warnings.some((w) => /skills\/personal-rules drift/.test(w)), JSON.stringify(missing.warnings));
+
+  // Applying orbitSkillsSteps resolves all plugin/skills drift cleanly.
+  const applied = orbitSkillsSteps({ home, orbit: ORBIT, env });
+  assert.ok(applied.every((s) => s.status === 'set'), JSON.stringify(applied));
+  const synced = collectPmHealth(main, { env, home, orbit: ORBIT });
+  assert.equal(synced.sync.status, 'ok', JSON.stringify(synced.sync));
+  assert.deepEqual(synced.sync.drift, []);
+
+  // A stale Orbit skill symlink in a worker home surfaces drift again without touching the filesystem.
+  const stale = join(openai, '.agents/skills/deleted-orbit-skill');
+  symlinkSync(join(ORBIT, 'plugin/skills/deleted-orbit-skill'), stale);
+  const drifted = collectPmHealth(main, { env, home, orbit: ORBIT });
+  assert.equal(drifted.sync.status, 'warn');
+  assert.ok(drifted.sync.drift.some((d) => d.step === 'codex-skills' && /deleted-orbit-skill/.test(d.detail)), JSON.stringify(drifted.sync));
+  assert.ok(drifted.warnings.some((w) => /skills\/personal-rules drift/.test(w)));
+
+  // Malformed Antigravity worker skills.json also surfaces drift as manual.
+  writeFileSync(join(google, '.gemini/config/skills.json'), '{broken');
+  const malformed = collectPmHealth(main, { env, home, orbit: ORBIT });
+  assert.equal(malformed.sync.status, 'warn');
+  assert.ok(malformed.sync.drift.some((d) => d.status === 'manual' && /workers\/google\/\.gemini\/config\/skills\.json/.test(d.detail)), JSON.stringify(malformed.sync));
 });

@@ -434,3 +434,39 @@ test("adopt --check prints the advisory watchman note without changing config or
   assert.ok(!existsSync(join(demo, '.watchmanconfig')));
   assert.ok(!existsSync(log));
 });
+
+// BF-MXAA9YWXINZK: orbit update links shipped plugin/skills/* into ~/.agents/skills/ and existing Router worker homes.
+test('BF-MXAA9YWXINZK: update links plugin/skills into operator home and existing worker homes, previews under --check, and is idempotent', (t) => {
+  const w = installedFixture(t); copyUpdateRuntime(w.copy);
+  const openai = join(w.home, '.orbit/router/workers/openai');
+  const google = join(w.home, '.orbit/router/workers/google');
+  const googleSub = join(w.home, '.orbit/router/workers/google-sub');
+  const deepseek = join(w.home, '.orbit/router/workers/deepseek');
+  for (const dir of [openai, google, googleSub, deepseek]) mkdirSync(dir, { recursive: true });
+  const env = { ...w.env, ORBIT_CLAUDE: '/usr/bin/true' };
+
+  const preview = update({ check: true, home: w.home, orbit: w.copy, env }).filter((s) => s.step === 'codex-skills');
+  assert.equal(preview.length, 4, JSON.stringify(preview));
+  assert.ok(preview.every((s) => s.status === 'would'), JSON.stringify(preview));
+  assert.equal(existsSync(join(w.home, '.agents/skills/orbit-pm')), false, '--check writes nothing');
+  assert.equal(existsSync(join(google, '.gemini/config/skills.json')), false, '--check writes no worker skills.json');
+
+  const applied = update({ home: w.home, orbit: w.copy, env }).filter((s) => s.step === 'codex-skills');
+  assert.equal(applied.length, 4, JSON.stringify(applied));
+  assert.ok(applied.every((s) => s.status === 'set'), JSON.stringify(applied));
+  for (const targetHome of [w.home, openai, google, googleSub]) {
+    for (const skill of ['orbit-mint', 'orbit-pm']) {
+      const dst = join(targetHome, '.agents/skills', skill);
+      assert.equal(existsSync(join(dst, 'SKILL.md')), true, `${dst} linked`);
+    }
+  }
+  for (const agyHome of [google, googleSub]) {
+    const skillsJson = JSON.parse(readFileSync(join(agyHome, '.gemini/config/skills.json'), 'utf8'));
+    assert.deepEqual(skillsJson.entries, [{ path: join(agyHome, '.agents/skills') }]);
+  }
+  assert.equal(existsSync(join(deepseek, '.agents')), false, 'retired deepseek worker home is never written');
+
+  const again = update({ home: w.home, orbit: w.copy, env }).filter((s) => s.step === 'codex-skills');
+  assert.equal(again.length, 4);
+  assert.ok(again.every((s) => s.status === 'ok'), JSON.stringify(again));
+});

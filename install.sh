@@ -31,7 +31,8 @@
 #   codex-notifier  ~/.codex/orbit-notify.sh, the Codex session notifier
 #   codex-config    ~/.codex/config.toml from codex/config.toml when there is none; then only its
 #                   notify line, which must run the notifier (an existing notifier is chained)
-#   codex-skills    ~/.agents/skills links to each shipped plugin skill; conflicts are manual
+#   codex-skills    ~/.agents/skills and existing Router worker homes linked to each shipped plugin skill
+#                   (plus worker .gemini/config/skills.json for Antigravity); conflicts are manual (lib/personal-sync.mjs)
 #   codex-agents    Orbit's operations block in ~/.codex/AGENTS.md (lib/codex-agents.mjs): only the block
 #                   between Orbit's markers is written; an AGENTS.override.md is manual
 #   codex-hooks     Orbit's user hooks in ~/.codex/hooks.json (lib/codex-hooks.mjs): installed-copy and
@@ -61,7 +62,7 @@ for arg in "$@"; do
   case "$arg" in
     --check) CHECK=1 ;;
     --no-hygiene) NO_HYGIENE=--no-hygiene ;;
-    -h|--help) sed -n '3,51p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,52p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "usage: $0 [--check] [--no-hygiene]" >&2; exit 1 ;;
   esac
 done
@@ -324,41 +325,11 @@ step_context7() {
 }
 
 step_codex_skills() {
-  local file name src dst label links='' pending=0
-  local -a sources=()
-  for file in "$ORBIT"/plugin/skills/*/SKILL.md; do
-    [ -f "$file" ] || continue
-    src=${file%/SKILL.md}
-    name=${src##*/}
-    dst="$HOME/.agents/skills/$name"
-    label="~/.agents/skills/$name"
-    sources+=("$src")
-    links="${links:+$links and }$label to $src"
-    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
-      continue
-    elif [ -e "$dst" ] || [ -L "$dst" ]; then
-      report manual codex-skills "$label already exists and is not this Orbit link; move it aside yourself to use Orbit's skill"
-      return
-    else
-      pending=$((pending + 1))
-    fi
-  done
-  if [ "${#sources[@]}" -eq 0 ]; then
-    report FAIL codex-skills "no SKILL.md files under $ORBIT/plugin/skills"
-  elif [ "$pending" = 0 ]; then
-    report ok codex-skills "linked $links"
-  elif [ "$CHECK" = 1 ]; then
-    report would codex-skills "link $links"
-  else
-    mkdir -p "$HOME/.agents/skills" || { report FAIL codex-skills "could not create ~/.agents/skills"; return; }
-    for src in "${sources[@]}"; do
-      name=${src##*/}
-      dst="$HOME/.agents/skills/$name"
-      if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then continue; fi
-      ln -s "$src" "$dst" || { report FAIL codex-skills "could not link ~/.agents/skills/$name to $src"; return; }
-    done
-    report set codex-skills "linked $links"
-  fi
+  if ! have node; then report manual codex-skills "node not found: brew-bundle installs it, then re-run"; return; fi
+  local out status step detail
+  if [ "$CHECK" = 1 ]; then out=$(node "$ORBIT/lib/personal-sync.mjs" --orbit-skills --check "$ORBIT"); else out=$(node "$ORBIT/lib/personal-sync.mjs" --orbit-skills "$ORBIT"); fi
+  if [ -z "$out" ]; then report FAIL codex-skills "could not sync Orbit plugin skills"; return; fi
+  while IFS=$'\t' read -r status step detail; do report "$status" "$step" "$detail"; done <<< "$out"
 }
 
 step_codex_agents() {
