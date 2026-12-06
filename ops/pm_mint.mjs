@@ -31,7 +31,7 @@ import { appendPmNotice, consumePmNotices, formatPmNotices, MINT_LANDED, mintsRo
 import { slugOf, cutMintWorktree } from './backlog_mint.mjs';
 import { CODEX_DISABLE, sq } from './brainstorm.mjs';
 import { TASK_ID, TYPES } from './backlog_cli.mjs';
-import { mintFrom } from './mint_land.mjs';
+import { formatPanelGateProvenance, mintFrom, verifySpecPanelGate } from './mint_land.mjs';
 import { readiness } from './readiness.mjs';
 import { readMintJobs } from '../lib/pm-snapshot.mjs';
 
@@ -86,8 +86,20 @@ export function validateMintPlan(plan) {
     visiting.delete(k);
     visited.add(k);
   };
+  if (plan.panelNote !== undefined && plan.panelNote !== null && (typeof plan.panelNote !== 'string' || !plan.panelNote.trim())) {
+    throw new Error('mint plan panelNote must be a non-empty file path string');
+  }
+  if (plan.allowDegraded !== undefined && plan.allowDegraded !== null && (typeof plan.allowDegraded !== 'string' || !plan.allowDegraded.trim())) {
+    throw new Error('mint plan allowDegraded must be a non-empty reason string');
+  }
+  if (plan.skipPanel !== undefined && plan.skipPanel !== null && (typeof plan.skipPanel !== 'string' || !plan.skipPanel.trim())) {
+    throw new Error('mint plan skipPanel must be a non-empty reason string');
+  }
   for (const k of keys) dfs(k);
   return {
+    ...(plan.panelNote ? { panelNote: plan.panelNote.trim() } : {}),
+    ...(plan.allowDegraded ? { allowDegraded: plan.allowDegraded.trim() } : {}),
+    ...(plan.skipPanel ? { skipPanel: plan.skipPanel.trim() } : {}),
     initiative: plan.initiative && typeof plan.initiative === 'object' && plan.initiative.title
       ? {
           title: String(plan.initiative.title).trim(),
@@ -293,6 +305,20 @@ function patchTaskFrontmatter(file, patch) {
 /** Execute a cohesive batch mint (--plan) inside one disposable worktree and open ONE backlog PR. */
 function executeBatchPlan(job, { main, project, dryRun }) {
   const plan = validateMintPlan(job.plan);
+  const memberCount = new Set([...(plan.initiative?.members ?? []), ...plan.tasks.map((t) => t.key)]).size;
+  const panelGate = verifySpecPanelGate({
+    enabled: project.socrates?.specPanelGate === true,
+    tasks: plan.tasks,
+    initiative: plan.initiative,
+    memberCount,
+    note: job.note ?? plan.panelNote ?? null,
+    allowDegraded: job.allowDegraded ?? plan.allowDegraded ?? null,
+    skipPanel: job.skipPanel ?? plan.skipPanel ?? null,
+    main,
+    ideas: process.env.ORBIT_IDEAS || project.ideas,
+    cwd: main,
+    env: process.env,
+  });
   const { branch, worktree } = cutMintWorktree({ main, root: project.worktrees, slug: `pm-batch-${job.slug}`, base: project.base });
   const cliEnv = {
     ...process.env,
@@ -377,13 +403,14 @@ function executeBatchPlan(job, { main, project, dryRun }) {
     }
 
     if (dryRun) {
-      return { status: 'dry-run', taskId: initiativeId ?? createdIds[0], taskIds: createdIds, pr: null, url: null };
+      return { status: 'dry-run', taskId: initiativeId ?? createdIds[0], taskIds: createdIds, pr: null, url: null, ...(panelGate.required ? { panelGate } : {}) };
     }
 
     // 5. Commit explicit task files, push, and open ONE PR
     runInWt('git', ['add', '--', ...createdFiles]);
     const prTitle = plan.initiative ? `Mint initiative ${initiativeId}: ${plan.initiative.title}` : `Mint PM batch (${createdIds.length} tasks)`;
-    const prBody = `Minted via \`orbit pm mint --plan\`.\n\n${createdIds.map((id) => `- ${id}`).join('\n')}\n`;
+    const gateProvenance = formatPanelGateProvenance(panelGate);
+    const prBody = `Minted via \`orbit pm mint --plan\`.\n\n${createdIds.map((id) => `- ${id}`).join('\n')}${gateProvenance ? `\n\n${gateProvenance}` : ''}\n`;
     runInWt('git', ['commit', '-m', `${prTitle}\n\n${prBody}`]);
     runInWt('git', ['push', '--set-upstream', 'origin', branch]);
 
@@ -403,6 +430,7 @@ function executeBatchPlan(job, { main, project, dryRun }) {
       taskIds: createdIds,
       pr: published.number ?? null,
       url: published.url ?? null,
+      ...(panelGate.required ? { panelGate } : {}),
     };
   } finally {
     spawnSync('git', ['-C', main, 'worktree', 'remove', '--force', worktree], { encoding: 'utf8' });
@@ -451,7 +479,15 @@ export async function runMonitor(jobFile, { runWorker = null } = {}) {
     }
 
     if (!existsSync(job.draftFile)) throw new Error('mint worker exited without writing draft.md');
-    const landed = mintFrom({ from: job.draftFile, check: Boolean(job.dryRun), json: true, cwd: job.main });
+    const landed = mintFrom({
+      from: job.draftFile,
+      note: job.note ?? null,
+      allowDegraded: job.allowDegraded ?? null,
+      skipPanel: job.skipPanel ?? null,
+      check: Boolean(job.dryRun),
+      json: true,
+      cwd: job.main,
+    });
     const status = job.dryRun ? 'dry-run' : mapLandStatus(landed?.state);
     const prNum = typeof landed?.pr === 'number' ? landed.pr : (landed?.pr?.number ?? null);
     const prUrl = landed?.url ?? landed?.pr?.url ?? null;
@@ -460,6 +496,7 @@ export async function runMonitor(jobFile, { runWorker = null } = {}) {
       taskId: landed?.id ?? null,
       pr: prNum,
       url: prUrl,
+      ...(landed?.panelGate ? { panelGate: landed.panelGate } : {}),
       endedAt: new Date().toISOString(),
     });
     appendPmNotice(job.main, {
@@ -480,6 +517,7 @@ export async function runMonitor(jobFile, { runWorker = null } = {}) {
 export function startMintJob({
   cwd = process.cwd(), title = '', type = null, kind = null, brief = '', note = null,
   plan = null, provider = 'claude', profile = null, dryRun = false,
+  allowDegraded = null, skipPanel = null, platform = process.platform,
   timeoutMs = DEFAULT_TIMEOUT_MS, budgetUsd = DEFAULT_BUDGET_USD,
   env = process.env, spawnMonitor = true,
 } = {}) {
@@ -505,6 +543,28 @@ export function startMintJob({
   }
   if (!effectiveTitle) throw new Error('orbit pm mint: --title or --plan is required');
   if (type && !Object.hasOwn(TYPES, type)) throw new Error(`orbit pm mint: invalid --type ${type}`);
+
+  const effectiveNote = note || validatedPlan?.panelNote || null;
+  const effectiveAllowDegraded = allowDegraded ?? validatedPlan?.allowDegraded ?? null;
+  const effectiveSkipPanel = skipPanel ?? validatedPlan?.skipPanel ?? null;
+  const ideas = env.ORBIT_IDEAS || project.ideas;
+  const memberCount = validatedPlan
+    ? new Set([...(validatedPlan.initiative?.members ?? []), ...validatedPlan.tasks.map((t) => t.key)]).size
+    : 1;
+  const panelGate = verifySpecPanelGate({
+    enabled: project.socrates?.specPanelGate === true,
+    tasks: validatedPlan ? validatedPlan.tasks : [{ type: type || null, kind: kind || null }],
+    initiative: validatedPlan?.initiative ?? null,
+    memberCount,
+    note: effectiveNote,
+    allowDegraded: effectiveAllowDegraded,
+    skipPanel: effectiveSkipPanel,
+    main,
+    ideas,
+    cwd,
+    env,
+    platform,
+  });
 
   // Concurrency & duplicate-slug guards
   const existing = readMintJobs(main, { env });
@@ -537,7 +597,10 @@ export function startMintJob({
     type: type || null,
     kind: kind || null,
     brief: String(brief ?? ''),
-    note: note || null,
+    note: panelGate.notePath ?? effectiveNote,
+    allowDegraded: effectiveAllowDegraded,
+    skipPanel: effectiveSkipPanel,
+    panelGate: panelGate.required ? panelGate : null,
     plan: validatedPlan,
     provider,
     profile: profile || null,
@@ -606,6 +669,8 @@ export async function main(argv) {
       kind: { type: 'string' },
       brief: { type: 'string' },
       note: { type: 'string' },
+      'allow-degraded': { type: 'string' },
+      'skip-panel': { type: 'string' },
       plan: { type: 'string' },
       provider: { type: 'string', default: 'claude' },
       profile: { type: 'string' },
@@ -650,6 +715,8 @@ export async function main(argv) {
     kind: values.kind,
     brief,
     note: values.note,
+    allowDegraded: values['allow-degraded'] ?? null,
+    skipPanel: values['skip-panel'] ?? null,
     plan,
     provider: values.provider,
     profile: values.profile,
@@ -659,7 +726,10 @@ export async function main(argv) {
   });
 
   if (values.json) {
-    console.log(JSON.stringify({ jobId: job.id, status: job.status, mode: job.mode, title: job.title, pid: job.pid, dir: job.dir }, null, 2));
+    console.log(JSON.stringify({
+      jobId: job.id, status: job.status, mode: job.mode, title: job.title, pid: job.pid, dir: job.dir,
+      ...(job.panelGate?.required ? { panelGate: job.panelGate } : {}),
+    }, null, 2));
   } else {
     console.log(`Started background mint ${job.id} (${job.mode}): "${job.title}" (pid ${job.pid ?? 'pending'})`);
     console.log(`Check progress with \`orbit pm mints\`; completion will surface automatically in chat.`);

@@ -245,6 +245,7 @@
   "plugin/lib/yolo-log.mjs": "tests/autonomy.test.mjs",
   "plugin/skills/orbit-mint/SKILL.md": "tests/orbit-skills.test.mjs",
   "plugin/skills/orbit-pm/SKILL.md": "tests/pm-launch.test.mjs",
+  "plugin/skills/socrates-panel/SKILL.md": "tests/orbit-skills.test.mjs",
   "plugin/skills/systematic-debugging/SKILL.md": "tests/orbit-skills.test.mjs",
   "plugin/scripts/handoff-save.mjs": "tests/handoff.test.mjs",
   "tests/fixtures/ci-timings.json": "tests/ci-workflow.test.mjs",

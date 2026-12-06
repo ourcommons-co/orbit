@@ -105,8 +105,12 @@ test('skill commands run in an adopted scratch project and its criteria cover ev
   const commands = new Set([...body.matchAll(/`(orbit [^`]+)`/g)].map(m => m[1]));
   assert.deepEqual([...commands].sort(), ['orbit backlog lint', 'orbit backlog lint --run-checks <id>', 'orbit backlog list', 'orbit backlog new "<title>"',
     'orbit backlog ready <id>', 'orbit config get backlog.cli', 'orbit config get backlog.dir', 'orbit mint --from <draft>',
-    'orbit mint --from <draft> --check', 'orbit yolo rules'].sort());
+    'orbit mint --from <draft> --check', 'orbit mint --from <draft> --note <note.md>', 'orbit pm mint --plan',
+    'orbit socrates panel check --file <note.md> --require-rewrite', 'orbit yolo rules'].sort());
   assert.match(orbit('help', 'mint'), /orbit mint --from <draft> \[--from <draft> \.\.\.\] \[--repo <main checkout>\] \[--pr <n>\] \[--check\]/);
+  assert.match(orbit('help', 'mint'), /--note <note\.md>.*--skip-panel <reason>/);
+  assert.match(orbit('help', 'pm'), /orbit pm mint.*--plan <plan\.json>/);
+  assert.match(orbit('help', 'socrates'), /orbit socrates panel check.*--require-rewrite/);
   // tests/mint-land.test.mjs exercises draft publication, preview and resume in a built-in backlog.
   assert.equal(orbit('config', 'get', 'backlog.dir'), 'backlog');
   const cli = orbit('config', 'get', 'backlog.cli');
@@ -266,4 +270,77 @@ test('systematic-debugging commands and hook boundary failure modes work in an a
   const agyGuard = run(process.execPath, [join(ROOT, 'plugin/antigravity/orbit/hooks/pre-tool.mjs')], { input: '{not json' });
   assert.equal(agyGuard.status, 0);
   assert.equal(JSON.parse(agyGuard.stdout).decision, 'deny');
+});
+
+test('EN-MXAA9ZWKRYRM: socrates-panel has portable 2-key frontmatter, $ORBIT_HOME paths, all 6 protocol steps, and cross-skill references', () => {
+  const raw = readFileSync(join(SKILLS, 'socrates-panel/SKILL.md'), 'utf8');
+  const lineCount = raw.trimEnd().split('\n').length;
+  assert.ok(lineCount <= 220, `expected <= 220 lines, got ${lineCount}`);
+  const { front, body } = readSkill('socrates-panel');
+  assert.deepEqual(Object.keys(front).sort(), ['description', 'name']);
+  assert.equal(front.name, 'socrates-panel');
+  for (const term of [/RS.*AR.*NF.*EN/i, /high-consequence/i, /frontier/i, /V2/i]) {
+    assert.match(front.description, term);
+  }
+  assert.doesNotMatch(body, /!`|```!|!\$ARGUMENTS/);
+  const paths = [...body.matchAll(/`([^`]*\/[^`]*)`/g)].map(m => m[1]);
+  assert.ok(paths.length >= 8, `references concrete Orbit files (got ${paths.length})`);
+  for (const path of paths) {
+    assert.ok(path.startsWith('$ORBIT_HOME/'), `path has an explicit Orbit root: ${path}`);
+    const relative = path.slice('$ORBIT_HOME/'.length);
+    assert.ok(existsSync(join(ROOT, relative)), `skill reference exists: ${relative}`);
+  }
+  for (const stepPattern of [
+    /Step 1:.*V1 draft/i,
+    /Step 2:.*parallel.*panel/i,
+    /orbit socrates panel --file <note\.md> --require-all/,
+    /Step 3:.*raw critiques.*cross-examine/i,
+    /1-of-3 lone catches/i,
+    /inter-model disagreements/i,
+    /Step 4:.*V2 rewrite/i,
+    /Mermaid schematics/i,
+    /spec:`? blocks/i,
+    /Step 5:.*## Adversarial review/i,
+    /Step 6:.*Verify mechanically/i,
+    /orbit socrates panel check --file <note\.md> --require-all --require-rewrite/,
+  ]) assert.match(body, stepPattern);
+
+  // Referenced from both orbit-pm and orbit-mint skills.
+  for (const skillName of ['orbit-pm', 'orbit-mint']) {
+    const skillBody = readSkill(skillName).body;
+    assert.match(skillBody, /socrates-panel/, `${skillName} mentions socrates-panel`);
+    assert.ok(skillBody.includes('$ORBIT_HOME/plugin/skills/socrates-panel/SKILL.md'), `${skillName} names $ORBIT_HOME path`);
+  }
+});
+
+test('EN-MXAA9ZWKRYRM: socrates-panel is exposed to Claude, synced to Codex and Antigravity worker homes, and observed by skill_loads', t => {
+  const marketplace = JSON.parse(readFileSync(join(ROOT, '.claude-plugin/marketplace.json'), 'utf8'));
+  const plugin = marketplace.plugins.find(p => p.name === 'orbit');
+  assert.equal(
+    realpathSync(join(ROOT, plugin.source, 'skills/socrates-panel/SKILL.md')),
+    realpathSync(join(SKILLS, 'socrates-panel/SKILL.md')),
+  );
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-panel-sync-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home');
+  const openai = join(home, '.orbit/router/workers/openai');
+  const googleSub = join(home, '.orbit/router/workers/google-sub');
+  mkdirSync(openai, { recursive: true });
+  mkdirSync(googleSub, { recursive: true });
+  const env = { ...withoutOrbitEnv(), HOME: home };
+  const steps = orbitSkillsSteps({ home, orbit: ROOT, env });
+  assert.ok(steps.every(s => s.status === 'set'), JSON.stringify(steps));
+  for (const dir of [home, openai, googleSub]) {
+    assert.equal(
+      readlinkSync(join(dir, '.agents/skills/socrates-panel')),
+      join(ROOT, 'plugin/skills/socrates-panel'),
+    );
+  }
+  const stream = [
+    JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 's1', name: 'Skill', input: { skill: 'socrates-panel' } }] } }),
+    JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 's1', is_error: false, content: 'ok' }] } }),
+    JSON.stringify({ type: 'item.completed', item: { type: 'command_execution', command: 'cat "$ORBIT_HOME/plugin/skills/socrates-panel/SKILL.md"', exit_code: 0, status: 'completed' } }),
+    JSON.stringify({ event: 'step_update', step_update: { step_type: 'tool', state: 'DONE', tool_info: { name: 'read_file', parameters: { Path: '/opt/orbit/plugin/skills/socrates-panel/SKILL.md' } } } }),
+  ].join('\n');
+  assert.deepEqual(skillEvidence(stream), { skill_loads: [{ skill: 'socrates-panel', count: 3 }] });
 });

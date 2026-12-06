@@ -9,7 +9,8 @@ import { adoptFixture, withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { endGroups } from './helpers/owned-processes.mjs';
-import { mintPaths, stampDraft } from '../ops/mint_land.mjs';
+import { mintPaths, needsSpecPanelGate, stampDraft, verifySpecPanelGate } from '../ops/mint_land.mjs';
+import { extractHeadingDigests, normalizedBodyDigest } from '../lib/socrates-incorporation.mjs';
 import { parseTask } from '../ops/backlog_cli.mjs';
 
 const CLI = join(import.meta.dirname, '../bin/orbit');
@@ -651,4 +652,218 @@ for (const [kind, first, deps, expect] of [
   writeFileSync(fx.draft, source().replace('depends_on: []', `depends_on: ${first}`)); writeFileSync(second, follower(deps));
   const r = fx.run(['--from', second]); failed(r); assert.match(r.stderr, expect);
   assert.deepEqual(fx.branches(), []); assert.deepEqual(fx.calls(), []); assert.equal(fx.receipt(), null); fx.clean();
+});
+
+// ── EN-MXAA9ZWKRYRM: socrates.specPanelGate enforcement in ops/mint_land.mjs ──
+
+function writePanelFixture(ideasDir, name, { threeSeats = true, rewrite = true, whitespaceOnly = false } = {}) {
+  mkdirSync(ideasDir, { recursive: true });
+  const v1 = '# Spec Plan\n\n## Architecture\nSerial polling loop.\n\n## Risks\nUnbounded retry.\n';
+  const digests = extractHeadingDigests(v1);
+  const bodySha = normalizedBodyDigest(v1);
+  const table = [
+    '| Reviewer | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- |',
+    '| codex | ran |  | gpt-6.2-astra | codex exec, read-only, one turn, astra-62-high | spec.socrates-codex.md |',
+    '| claude | ran |  | claude-fable-5-1[1m] | claude -p, read-only, one turn, fable-high | spec.socrates-claude.md |',
+    threeSeats
+      ? '| antigravity | ran |  | gemini-4-carbon-high | /usr/bin/sandbox-exec, scratch checkout, high effort, carbon-sub-high | spec.socrates-antigravity.md |'
+      : '| antigravity | unavailable | non-darwin: Carbon needs macOS sandbox-exec | gemini-4-carbon-high | not run | spec.socrates-antigravity.md |',
+  ].join('\n');
+  const notePath = join(ideasDir, `${name}.md`);
+  const recordPath = join(ideasDir, `${name}.socrates-panel.md`);
+  const record = [
+    '# Socrates panel',
+    '',
+    `Document: ${notePath}`,
+    `Normalized body SHA-256: ${bodySha}`,
+    '',
+    table,
+    '',
+    '### Pre-review section digests',
+    '',
+    '| Heading | SHA-256 |',
+    '| --- | --- |',
+    ...digests.map((d) => `| ${d.heading} | ${d.sha256} |`),
+    '',
+  ].join('\n');
+  const v2Body = whitespaceOnly
+    ? v1.replace('Serial polling loop.', 'Serial   polling  loop.  \n')
+    : rewrite
+      ? v1.replace('Serial polling loop.', 'Parallel blinded Promise.all panel execution.')
+      : v1;
+  const note = [
+    v2Body,
+    '## Adversarial review',
+    '',
+    table,
+    '',
+    '| ID | Disposition | Targets | Reason | Raised by | Disagreement | Challenge |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| F1 | Accepted | ## Architecture | Switched to parallel panel | codex, claude | None | Serial loop triples latency |',
+    '',
+    '**Synthesis:** Accepted parallel execution and rewrote Architecture.',
+    '',
+  ].join('\n');
+  writeFileSync(notePath, note);
+  writeFileSync(recordPath, record);
+  return { notePath, recordPath };
+}
+
+test('EN-MXAA9ZWKRYRM: needsSpecPanelGate triggers on RS/AR/NF/EN, multi-task waves, and consequence: high', () => {
+  for (const type of ['RS', 'AR', 'NF', 'EN']) {
+    const need = needsSpecPanelGate({ tasks: [{ type, spec: { consequence: 'low' } }] });
+    assert.equal(need.required, true, type);
+    assert.ok(need.gatedTypes.includes(type), type);
+  }
+  assert.equal(needsSpecPanelGate({ tasks: [{ type: 'BF', spec: { consequence: 'low' } }] }).required, false);
+  assert.equal(needsSpecPanelGate({ tasks: [{ type: 'DO', spec: { consequence: 'low' } }] }).required, false);
+  assert.equal(needsSpecPanelGate({ tasks: [{ type: 'CH', spec: { consequence: 'low' } }] }).required, false);
+
+  const wave = needsSpecPanelGate({ tasks: [{ type: 'BF' }, { type: 'BF' }] });
+  assert.equal(wave.required, true);
+  assert.ok(wave.reasons.some((r) => /multi-task wave/.test(r)));
+
+  const declaredHigh = needsSpecPanelGate({ tasks: [{ type: 'BF', spec: { consequence: 'high' } }] });
+  assert.equal(declaredHigh.required, true);
+  assert.ok(declaredHigh.reasons.includes('consequence: high'));
+
+  const pathHigh = needsSpecPanelGate({ tasks: [{ type: 'BF', spec: { consequence: 'low', effects: { writes: ['.githooks/pre-commit'] } } }] });
+  assert.equal(pathHigh.required, true);
+  assert.ok(pathHigh.reasons.includes('consequence: high'));
+});
+
+test('EN-MXAA9ZWKRYRM: verifySpecPanelGate enforces platform-aware seats, rewrite digests, and --allow-degraded/--skip-panel', t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'mint-panel-gate-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const ideas = join(root, 'ideas');
+  const twoSeat = writePanelFixture(ideas, 'two-seat', { threeSeats: false, rewrite: true });
+  const threeSeat = writePanelFixture(ideas, 'three-seat', { threeSeats: true, rewrite: true });
+  const wsOnly = writePanelFixture(ideas, 'ws-only', { threeSeats: true, whitespaceOnly: true });
+
+  // Linux accepts codex + claude; Darwin refuses without antigravity unless explicit allowDegraded is given.
+  const okLinux = verifySpecPanelGate({ enabled: true, tasks: [{ type: 'NF' }], note: twoSeat.notePath, main: root, ideas, platform: 'linux' });
+  assert.equal(okLinux.ok, true);
+  assert.deepEqual(okLinux.reviewersRan, ['codex', 'claude']);
+
+  assert.throws(
+    () => verifySpecPanelGate({ enabled: true, tasks: [{ type: 'NF' }], note: twoSeat.notePath, main: root, ideas, platform: 'darwin' }),
+    /antigravity must have run on gemini-4-carbon-high/,
+  );
+  const okDegraded = verifySpecPanelGate({
+    enabled: true, tasks: [{ type: 'NF' }], note: twoSeat.notePath, allowDegraded: 'Carbon billing depleted', main: root, ideas, platform: 'darwin',
+  });
+  assert.equal(okDegraded.ok, true);
+  assert.equal(okDegraded.degraded, 'Carbon billing depleted');
+
+  const okDarwin = verifySpecPanelGate({ enabled: true, tasks: [{ type: 'NF' }], note: threeSeat.notePath, main: root, ideas, platform: 'darwin' });
+  assert.equal(okDarwin.ok, true);
+  assert.deepEqual(okDarwin.reviewersRan, ['codex', 'claude', 'antigravity']);
+
+  // 1-whitespace edit on targeted section is refused.
+  assert.throws(
+    () => verifySpecPanelGate({ enabled: true, tasks: [{ type: 'NF' }], note: wsOnly.notePath, main: root, ideas, platform: 'darwin' }),
+    /normalized content digest is unchanged/,
+  );
+
+  // Blank skipPanel / allowDegraded refuse even when gate is disabled.
+  assert.throws(() => verifySpecPanelGate({ enabled: false, tasks: [{ type: 'BF' }], skipPanel: '   ', main: root }), /--skip-panel requires a non-empty reason/);
+  assert.throws(() => verifySpecPanelGate({ enabled: false, tasks: [{ type: 'BF' }], allowDegraded: '', main: root }), /--allow-degraded requires a non-empty reason/);
+});
+
+test('EN-MXAA9ZWKRYRM: orbit mint --from enforces socrates.specPanelGate with --note, origin.note, and --skip-panel provenance', t => {
+  const fx = fixture(t);
+  fx.config.socrates = { specPanelGate: true };
+  fx.own.saveConfig();
+  const ideas = join(fx.home, 'project-ideas');
+  const verified = writePanelFixture(ideas, 'verified-spec', { threeSeats: true, rewrite: true });
+  const wsBad = writePanelFixture(ideas, 'ws-spec', { threeSeats: true, whitespaceOnly: true });
+
+  // 1. NF draft without --note is refused before cutting any worktree/branch or calling gh.
+  const missing = fx.run(['--check']);
+  failed(missing);
+  assert.match(missing.stderr, /socrates\.specPanelGate requires a verified panel-synthesized spec\/plan note/);
+  assert.deepEqual(fx.branches(), []);
+  assert.deepEqual(fx.calls(), []);
+  fx.clean();
+
+  // 2. NF draft with unrewritten (whitespace-only) note is refused.
+  const wsRes = fx.run(['--note', wsBad.notePath, '--check']);
+  failed(wsRes);
+  assert.match(wsRes.stderr, /normalized content digest is unchanged/);
+  assert.deepEqual(fx.branches(), []);
+  fx.clean();
+
+  // 3. NF draft with blank --skip-panel is refused.
+  const blankSkip = fx.run(['--skip-panel', '   ', '--check']);
+  failed(blankSkip);
+  assert.match(blankSkip.stderr, /--skip-panel requires a non-empty reason/);
+
+  // 4. Low-consequence BF draft needs no --note even when specPanelGate is true.
+  const bfDraft = join(fx.root, 'bf-low.md');
+  writeFileSync(bfDraft, `---
+title: Low-consequence bugfix
+type: BF
+kind: bugfix
+owner: agent
+stream: implement
+points: 1
+depends_on: []
+acceptance_criteria:
+  - id: AC1
+    text: Regression fails before fix
+    covers: regression-test
+    check: { command: test -f not-fixed, expected_exit: 0 }
+    done: false
+  - id: AC2
+    text: The whole suite passes
+    covers: suite-green
+    check: { command: npm test, expected_exit: 0 }
+    done: false
+---
+A small bugfix MINT-ID.
+`);
+  const bfOk = spawnExited(CLI, ['mint', '--from', bfDraft, '--check'], { cwd: fx.main, env: fx.env, encoding: 'utf8', timeout: 30000 });
+  ok(bfOk);
+  fx.clean();
+
+  // 5. Two low-consequence BF drafts (multi-task wave >= 2) ARE gated without --note.
+  const bfDraft2 = join(fx.root, 'bf-low-2.md');
+  writeFileSync(bfDraft2, readFileSync(bfDraft, 'utf8').replace('title: Low-consequence bugfix', 'title: Second bugfix'));
+  const waveFail = spawnExited(CLI, ['mint', '--from', bfDraft, '--from', bfDraft2, '--check'], { cwd: fx.main, env: fx.env, encoding: 'utf8', timeout: 30000 });
+  failed(waveFail);
+  assert.match(waveFail.stderr, /multi-task wave \(2 tasks\/members\)/);
+
+  // 6. Verified --note passes and stamps Spec panel gate provenance into PR body and attempt receipt.
+  const okVerified = fx.run(['--note', verified.notePath]);
+  ok(okVerified);
+  const receipt = JSON.parse(readFileSync(mintPaths(fx.main, fx.draft, fx.env.ORBIT_STATE_DIR).status, 'utf8'));
+  assert.equal(receipt.panelGate.skipped, false);
+  assert.deepEqual(receipt.panelGate.reviewersRan, ['codex', 'claude', 'antigravity']);
+  const createCall = fx.calls().find((c) => c.argv[1] === 'create');
+  assert.match(createCall.body, /Spec panel gate: verified \(verified-spec\.md; seats: codex, claude, antigravity\)/);
+  fx.clean();
+
+  // 7. Explicit --skip-panel records skip provenance in PR body and receipt.
+  fx.set({ pr: null });
+  const skipDraft = join(fx.root, 'skip-draft.md');
+  writeFileSync(skipDraft, source().replace('title: Finished task', 'title: Emergency override task'));
+  const okSkip = spawnExited(CLI, ['mint', '--from', skipDraft, '--skip-panel', 'Operator approved emergency spec'], {
+    cwd: fx.main, env: fx.env, encoding: 'utf8', timeout: 30000,
+  });
+  ok(okSkip);
+  const skipReceipt = JSON.parse(readFileSync(mintPaths(fx.main, skipDraft, fx.env.ORBIT_STATE_DIR).status, 'utf8'));
+  assert.equal(skipReceipt.panelGate.skipped, true);
+  assert.equal(skipReceipt.panelGate.skipReason, 'Operator approved emergency spec');
+  const skipCreate = fx.calls().filter((c) => c.argv[1] === 'create').at(-1);
+  assert.match(skipCreate.body, /Spec panel gate: skipped \(--skip-panel: Operator approved emergency spec\)/);
+  fx.clean();
+
+  // 8. Draft carrying origin.note automatically resolves its verified panel note without --note flag.
+  const originDraft = join(fx.root, 'origin-draft.md');
+  writeFileSync(originDraft, source().replace('title: Finished task', 'title: Origin note task').replace('origin: { by: agent }', `origin: { by: operator, via: seedling, note: ${JSON.stringify(verified.notePath)} }`));
+  const okOrigin = spawnExited(CLI, ['mint', '--from', originDraft, '--check'], { cwd: fx.main, env: fx.env, encoding: 'utf8', timeout: 30000 });
+  ok(okOrigin);
+  assert.match(okOrigin.stdout, /Spec panel gate: verified \(verified-spec\.md/);
+  fx.clean();
 });

@@ -120,10 +120,11 @@ release):
   Carbon's. When Carbon refuses or fails, the same tool call runs one fallback turn and writes
   `**Carbon did not run:** <reason>` as the first line after the critique's `# ...` title. If the fallback also fails,
   no critique is written and both reasons are returned.
-- **`orbit pm critique <note.md | EN-id>` (`ops/pm.mjs`):** with no `--reviewer`, tries Carbon first and falls back to
-  the cross-family reviewer (`codex` from a Claude PM session, `claude` otherwise) with the same
-  `**Carbon did not run:** <reason>` line. An explicit `--reviewer antigravity|claude|codex` runs only that reviewer
-  with no fallback. `--json` reports the `reviewer` that ran and `carbon_refusal` (the reason string, or `null`).
+- **`orbit pm critique <note.md | EN-id>` (`ops/pm.mjs`):** with no `--reviewer`, runs the **parallel frontier panel**
+  (`ops/socrates.mjs panel`) by default, reporting `mode: "panel"`, `reviewers`, `reviewers_ran`, and `carbon_refusal`
+  under `--json`. Pass `--reviewer antigravity|claude|codex` to run only that reviewer with no fallback, or `--single`
+  for the single-reviewer Carbon-first-with-cross-family-fallback path (writing `**Carbon did not run:** <reason>` when
+  Carbon refuses or fails, unless `socrates.carbonFirst` is `false`).
 - **Pre-drain Socrates gate (`lib/socrates-incorporation.mjs`, `ops/drain.mjs`):** `checkSocratesGate` accepts
   `antigravity` as a cross-family reviewer for plans authored by `claude` or `codex`, still refuses a same-family
   reviewer, and sets `recommended_reviewer` to `antigravity` first.
@@ -561,3 +562,53 @@ Research tasks (`type: RS`) get the panel step in their dispatch brief, and sett
 antigravity` for the minter to sharpen to the write-up's path. Existing tasks are not
 retrofitted. Set `socrates.researchPanel: false` in `.orbit/config.json` to disable
 both defaults. Other task types keep their existing briefs and kind criteria.
+
+### The `socrates-panel` skill (6-step protocol)
+
+`plugin/skills/socrates-panel/SKILL.md` is Orbit's portable frontier panel synthesis skill across Claude, Codex, and
+Antigravity (synced into `~/.agents/skills/socrates-panel` and Router worker homes by `orbit update` and `install.sh`,
+and referenced from `plugin/skills/orbit-pm/SKILL.md`, `plugin/skills/orbit-mint/SKILL.md`, `templates/kinds/feature.md`,
+and `packs/implement-feature.md`). It codifies the 6-step workflow for specs, designs, schematics, research write-ups,
+and wave plans:
+
+1. Author a complete V1 draft grounded in verified `file:line` repository evidence, interfaces, `spec:` blocks, and Mermaid schematics.
+2. Run the parallel blinded frontier panel (`orbit socrates panel --file <note.md> --require-all`, or `orbit pm critique <note.md>`, or the host-side `socrates` MCP `review` tool when launched with `--panel`).
+3. Read every raw `.socrates-<reviewer>.md` critique and cross-examine **1-of-3 lone catches** and **inter-model disagreements** against repository code (never discarding lone catches or resolving conflicts by vote).
+4. Perform a cohesive V2 rewrite of targeted `## <Heading>` sections, `spec:` blocks, acceptance criteria, and Mermaid schematics.
+5. Append the `## Adversarial review` audit trail (verbatim reviewer table, 7-column challenge table naming concrete `## <Heading>` targets for every `Accepted` row, and `**Synthesis:**`).
+6. Run `orbit socrates panel check --file <note.md> --require-all --require-rewrite` and confirm exit `0` before minting or draining.
+
+### Contained seedling panel mode (`ops/socrates_mcp.mjs --panel`)
+
+Alongside single-reviewer `--reviewer antigravity --fallback codex|claude`, `ops/socrates_mcp.mjs` supports `--panel`
+so contained brainstorm seedlings can trigger host-side parallel frontier panel reviews on their designated idea note
+without exposing credentials inside the sandbox:
+
+```sh
+node ops/socrates_mcp.mjs --note <idea note> --ideas <ideas folder> --panel \
+  [--reviewers codex,claude,antigravity] [--require-all] [--allow-degraded <reason>] [--again <reason>] \
+  --context <main checkout> [--profile <name>]
+```
+
+- Always runs `ops/socrates.mjs panel` with `--deny-credentials` on the host side, confined strictly to the session's
+  designated `.md` note inside `--ideas`.
+- Accepts `file` (must resolve to the designated note) and optional `again` (single-line material rewrite reason for
+  pass 2+); refuses any other tool argument (`reviewer`, `reviewers`, `profile`, `allowDegraded`, `command`, `output`).
+- Returns both the `.socrates-panel.md` record and the raw critiques of every reviewer that ran (verified to stay
+  inside `--ideas`). When `--require-all` or all reviewers fail, returns an MCP error (`isError: true`) with the reason.
+
+### Spec panel gate on minting (`socrates.specPanelGate`)
+
+Set `"socrates": { "specPanelGate": true }` in `.orbit/config.json` (enabled in Orbit's own config; defaults to `false`
+for external adopters) to enforce verified panel synthesis at mint time in both `ops/mint_land.mjs` (`orbit mint --from`)
+and `ops/pm_mint.mjs` (`orbit pm mint --plan` and `orbit pm mint --title ... --note`):
+
+- **Triggers:** minting any `RS`, `AR`, `NF`, or `EN` task (including an `EN` initiative umbrella), any multi-task wave
+  (`>= 2` drafts, tasks, or initiative members), or any `consequence: high` task (declared or path-derived).
+- **Verification:** requires `--note <note.md>` (or `plan.panelNote`, or a draft's `origin.note` in `orbit mint --from`)
+  to pass `checkPanel(..., { requireAll: true, requireRewrite: true })` against its `.socrates-panel.md` record before
+  cutting a worktree or spawning a background worker.
+- **Platform-aware seats and overrides:** enforces `codex,claude,antigravity` on macOS (`darwin`) and `codex,claude`
+  off macOS; pass `--allow-degraded "<reason>"` (or `plan.allowDegraded`) only when a required seat is legitimately
+  unavailable (for example, Carbon billing depleted). Pass `--skip-panel "<reason>"` (or `plan.skipPanel`) for an
+  explicit operator override; verified or skipped provenance is recorded in the mint PR body and job/attempt receipt.

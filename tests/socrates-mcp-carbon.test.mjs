@@ -207,9 +207,9 @@ test('AC1+AC2: Carbon runs when a Carbon seat is ready in both socrates_mcp.mjs 
   assert.deepEqual(f.calls(), [], 'fallback reviewer did not run');
   assert.equal(f.agyTurns('google-sub').length, 1);
 
-  // orbit pm critique on a note
+  // orbit pm critique --single on a note (Carbon-first fallback path preserved alongside panel default)
   rmSync(carbonCritique, { force: true });
-  const pmNote = f.pmCritique(f.note, ['--json'], { ORBIT_PM_PROVIDER: 'claude' });
+  const pmNote = f.pmCritique(f.note, ['--single', '--json'], { ORBIT_PM_PROVIDER: 'claude' });
   assert.equal(pmNote.status, 0, pmNote.stderr);
   const parsedNote = JSON.parse(pmNote.stdout);
   assert.equal(parsedNote.ok, true);
@@ -228,8 +228,8 @@ test('AC1+AC2: Carbon runs when a Carbon seat is ready in both socrates_mcp.mjs 
   assert.equal(parsedExplicit.carbon_refusal, null);
   assert.equal(parsedExplicit.output, carbonCritique);
 
-  // orbit pm critique on an EN- initiative bundle
-  const pmEn = f.pmCritique('EN-AAA111222333', ['--json'], { ORBIT_PM_PROVIDER: 'claude' });
+  // orbit pm critique --single on an EN- initiative bundle
+  const pmEn = f.pmCritique('EN-AAA111222333', ['--single', '--json'], { ORBIT_PM_PROVIDER: 'claude' });
   assert.equal(pmEn.status, 0, pmEn.stderr);
   const parsedEn = JSON.parse(pmEn.stdout);
   assert.equal(parsedEn.ok, true);
@@ -253,9 +253,9 @@ test('AC1+AC2: when no Carbon seat is ready, both socrates_mcp.mjs and orbit pm 
   assert.match(readFileSync(codexCritique, 'utf8'), /Codex fallback critique\./);
   assert.ok(mcpRes.content[0].text.includes(lines[1]), 'MCP result carries the Carbon did not run line');
 
-  // orbit pm critique falls back to codex (from claude PM) and claude (from codex PM)
+  // orbit pm critique --single falls back to codex (from claude PM) and claude (from codex PM)
   for (const [pmProvider, expected] of [['claude', 'codex'], ['codex', 'claude']]) {
-    const r = f.pmCritique(f.note, ['--json'], { ORBIT_PM_PROVIDER: pmProvider });
+    const r = f.pmCritique(f.note, ['--single', '--json'], { ORBIT_PM_PROVIDER: pmProvider });
     assert.equal(r.status, 0, r.stderr);
     const payload = JSON.parse(r.stdout);
     assert.equal(payload.ok, true);
@@ -277,7 +277,7 @@ test('AC1+AC2: an unchecked agy release falls back with Carbon did not run on bo
   assert.equal(lines[0], '# Socrates (claude) on 2026-12-05-carbon-review.md');
   assert.match(lines[1], /^\*\*Carbon did not run:\*\* "1\.5\.23" is not the release this adapter was checked against agy 1\.5\.24/);
 
-  const pmRes = f.pmCritique(f.note, ['--json'], { ORBIT_PM_PROVIDER: 'codex', STUB_AGY_VERSION: '1.5.23' });
+  const pmRes = f.pmCritique(f.note, ['--single', '--json'], { ORBIT_PM_PROVIDER: 'codex', STUB_AGY_VERSION: '1.5.23' });
   assert.equal(pmRes.status, 0, pmRes.stderr);
   const payload = JSON.parse(pmRes.stdout);
   assert.equal(payload.reviewer, 'claude');
@@ -295,7 +295,7 @@ test('AC1+AC2: Carbon HTTP 402 and exhausted paid bound fall back with Carbon di
   assert.match(lines402[1], /^\*\*Carbon did not run:\*\* .*402.*prepayment credits are depleted/);
   assert.equal(f402.agyTurns('google').length, 1);
 
-  const pm402 = f402.pmCritique(f402.note, ['--json'], { ORBIT_PM_PROVIDER: 'claude', STUB_AGY_402: '1' });
+  const pm402 = f402.pmCritique(f402.note, ['--single', '--json'], { ORBIT_PM_PROVIDER: 'claude', STUB_AGY_402: '1' });
   assert.equal(pm402.status, 0, pm402.stderr);
   const payload402 = JSON.parse(pm402.stdout);
   assert.equal(payload402.reviewer, 'codex');
@@ -309,7 +309,7 @@ test('AC1+AC2: Carbon HTTP 402 and exhausted paid bound fall back with Carbon di
     version: 1, target_usd: 25, ceiling_usd: 75,
     reservations: { exhausted: { amount: 75, state: 'settled', spent: 75, day: '2026-12-05' } },
   }));
-  const pmBound = fBound.pmCritique(fBound.note, ['--json'], { ORBIT_PM_PROVIDER: 'claude' });
+  const pmBound = fBound.pmCritique(fBound.note, ['--single', '--json'], { ORBIT_PM_PROVIDER: 'claude' });
   assert.equal(pmBound.status, 0, pmBound.stderr);
   const payloadBound = JSON.parse(pmBound.stdout);
   assert.equal(payloadBound.reviewer, 'codex');
@@ -366,7 +366,7 @@ test('AC1+AC2: non-darwin child processes fall back with Carbon did not run', of
   const codexOut = join(f.ideas, '2026-12-05-carbon-review.socrates-codex.md');
   assert.match(readFileSync(codexOut, 'utf8').split('\n')[1], /^\*\*Carbon did not run:\*\* .*runs only inside macOS \/usr\/bin\/sandbox-exec/);
 
-  const pmRes = f.pmCritique(f.note, ['--json'], { ORBIT_PM_PROVIDER: 'claude' });
+  const pmRes = f.pmCritique(f.note, ['--single', '--json'], { ORBIT_PM_PROVIDER: 'claude' });
   assert.equal(pmRes.status, 0, pmRes.stderr);
   const payload = JSON.parse(pmRes.stdout);
   assert.equal(payload.reviewer, 'codex');
@@ -381,17 +381,17 @@ test('AC1+AC2: when both Carbon and the fallback fail, both reasons are returned
   assert.match(mcpRes.content[0].text, /codex fixture failure/);
   assert.deepEqual(readdirSync(f.ideas), ['2026-12-05-carbon-review.md'], 'no critique written when both fail');
 
-  const pmRes = f.pmCritique(f.note, ['--json'], { ORBIT_PM_PROVIDER: 'claude', STUB_CODEX_FAIL: '1' });
+  const pmRes = f.pmCritique(f.note, ['--single', '--json'], { ORBIT_PM_PROVIDER: 'claude', STUB_CODEX_FAIL: '1' });
   assert.equal(pmRes.status, 1);
   assert.match(pmRes.stderr, /no Carbon worker home is ready/);
   assert.match(pmRes.stderr, /codex fixture failure/);
   assert.deepEqual(readdirSync(f.ideas), ['2026-12-05-carbon-review.md']);
 });
 
-test('AC4: socrates.carbonFirst: false turns Carbon-first off in orbit pm critique and the pre-drain gate', (t) => {
+test('AC4: socrates.carbonFirst: false turns Carbon-first off in orbit pm critique --single and the pre-drain gate', (t) => {
   const f = carbonFixture(t, { googleSub: true, google: false, carbonFirst: false });
   for (const [pmProvider, expected] of [['claude', 'codex'], ['codex', 'claude']]) {
-    const r = f.pmCritique(f.note, ['--json'], { ORBIT_PM_PROVIDER: pmProvider });
+    const r = f.pmCritique(f.note, ['--single', '--json'], { ORBIT_PM_PROVIDER: pmProvider });
     assert.equal(r.status, 0, r.stderr);
     const payload = JSON.parse(r.stdout);
     assert.equal(payload.reviewer, expected);

@@ -57,6 +57,19 @@ test('implement-bugfix pins systematic-debugging within the SessionStart byte ca
   assert.ok(errors.some((e) => e === 'implement-bugfix: R-imdf is not byte-equal to any line of templates/kinds/bugfix.md'), JSON.stringify(errors));
 });
 
+test('implement-feature pins socrates-panel within the SessionStart byte cap and detects template drift', () => {
+  const text = readFileSync(join(ROOT, 'packs', 'implement-feature.md'), 'utf8');
+  const parsed = parsePack(text);
+  const p = parsed.sections.Pinned;
+  assert.equal(p.length, 8);
+  assert.match(p.find((r) => r.id === 'R-spg1').text, /\$ORBIT_HOME\/plugin\/skills\/socrates-panel\/SKILL\.md.*panel check --require-rewrite/);
+  assert.ok(parsed.sections.Guidance.some((r) => r.id === 'R-spnl' && r.text.includes('$ORBIT_HOME/plugin/skills/socrates-panel/SKILL.md')));
+  // Failure mode: drifting templates/kinds/feature.md without updating packs/implement-feature.md fails lint.
+  const driftedFeature = readFileSync(join(ROOT, 'templates/kinds/feature.md'), 'utf8').replaceAll('socrates-panel', 'other-skill');
+  const errors = lintPacks({ 'implement-feature': text }, (src) => (src === 'templates/kinds/feature.md' ? driftedFeature : null));
+  assert.ok(errors.some((e) => e === 'implement-feature: R-spg1 is not byte-equal to any line of templates/kinds/feature.md'), JSON.stringify(errors));
+});
+
 // ── The lint, over hand-built packs ──
 
 test('a well-formed pack passes, and parsePack gives each rule its id, source and text', () => {
