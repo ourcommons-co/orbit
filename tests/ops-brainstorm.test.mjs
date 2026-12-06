@@ -2571,6 +2571,211 @@ test('relocated Codex login is denied to a Claude seedling: the real Claude sand
   assert.ok((await read({}, targetAuth)).includes(secret), 'the control: unaware rules let the Read tool through');
 });
 
+// T-MW3FISJT0JGS: Claude Code moves .credentials.json under CLAUDE_SECURESTORAGE_CONFIG_DIR or CLAUDE_CONFIG_DIR
+// (and moves .claude.json under CLAUDE_CONFIG_DIR). Every seedling wall (Claude shell sandbox, Claude Read rules,
+// Codex profile, and Aristotle profiles) denies the moved files and their symlink targets while keeping the defaults
+// denied; the default location counts as no relocation, and an unnameable value refuses the launch.
+function movedClaudeFixture(t, prefix) {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home'), cleanHome = join(base, 'clean-home'), ideas = join(base, 'ideas'), cwd = join(base, 'cwd');
+  const directDir = join(base, 'direct-claude'), realDir = join(base, 'real-claude'), linkDir = join(base, 'link-claude');
+  const targetDir = join(base, 'target-claude'), secureReal = join(base, 'real-secure'), secureLink = join(base, 'link-secure');
+  const secureTargetDir = join(base, 'target-secure'), defaultTargetDir = join(base, 'default-target');
+  for (const d of [join(home, '.claude'), cleanHome, ideas, cwd, directDir, realDir, targetDir, secureReal, secureTargetDir, defaultTargetDir, join(base, 'codex-home')]) {
+    mkdirSync(d, { recursive: true });
+  }
+  const secretCreds = 'fake-claude-oauth-token', secretConfig = 'fake-claude-mcp-token', secretSecure = 'fake-claude-secure-token';
+  writeFileSync(join(directDir, '.credentials.json'), `${JSON.stringify({ claudeAiOauth: { accessToken: secretCreds } })}\n`);
+  writeFileSync(join(directDir, '.claude.json'), `${JSON.stringify({ mcpServers: { s: { env: { TOKEN: secretConfig } } } })}\n`);
+  const targetCreds = join(targetDir, '.credentials.json'), targetConfig = join(targetDir, '.claude.json');
+  writeFileSync(targetCreds, `${JSON.stringify({ claudeAiOauth: { accessToken: secretCreds } })}\n`);
+  writeFileSync(targetConfig, `${JSON.stringify({ mcpServers: { s: { env: { TOKEN: secretConfig } } } })}\n`);
+  symlinkSync(targetCreds, join(realDir, '.credentials.json'));
+  symlinkSync(targetConfig, join(realDir, '.claude.json'));
+  symlinkSync(realDir, linkDir);
+  const secureTarget = join(secureTargetDir, '.credentials.json');
+  writeFileSync(secureTarget, `${JSON.stringify({ claudeAiOauth: { accessToken: secretSecure } })}\n`);
+  symlinkSync(secureTarget, join(secureReal, '.credentials.json'));
+  symlinkSync(secureReal, secureLink);
+  const defaultCredTarget = join(defaultTargetDir, '.credentials.json'), defaultCfgTarget = join(defaultTargetDir, '.claude.json');
+  writeFileSync(defaultCredTarget, JSON.stringify({ claudeAiOauth: { accessToken: 'fake-default-oauth' } }));
+  writeFileSync(defaultCfgTarget, JSON.stringify({ mcpServers: {} }));
+  symlinkSync(defaultCredTarget, join(home, '.claude', '.credentials.json'));
+  symlinkSync(defaultCfgTarget, join(home, '.claude.json'));
+  const script = join(base, 'try-claude.sh');
+  const paths = {
+    targetCreds, folderCreds: join(realDir, '.credentials.json'), linkCreds: join(linkDir, '.credentials.json'),
+    targetConfig, folderConfig: join(realDir, '.claude.json'), linkConfig: join(linkDir, '.claude.json'),
+    secureTarget, secureFolder: join(secureReal, '.credentials.json'), secureLinkFile: join(secureLink, '.credentials.json'),
+  };
+  writeFileSync(script, Object.entries(paths).map(([k, p]) => `cat ${p}; echo "${k}=$?"`).join('; ') + '\n');
+  return { base, home, cleanHome, ideas, cwd, directDir, realDir, linkDir, targetDir, secureReal, secureLink,
+    defaultCredTarget, defaultCfgTarget, secretCreds, secretConfig, secretSecure, script, paths };
+}
+
+test('relocated Claude login is denied to a seedling: CLAUDE_CONFIG_DIR and CLAUDE_SECURESTORAGE_CONFIG_DIR in the shell wall and Read rules', (t) => {
+  const fx = movedClaudeFixture(t, 'bs-claude-wall-');
+  const { home, cleanHome, directDir, realDir, linkDir, secureReal, secureLink, defaultCredTarget, defaultCfgTarget, paths } = fx;
+  for (const [env, expected] of [
+    [{ HOME: cleanHome, CLAUDE_CONFIG_DIR: directDir }, [join(directDir, '.credentials.json'), join(directDir, '.claude.json')]],
+    [{ HOME: cleanHome, CLAUDE_CONFIG_DIR: `${directDir}/` }, [join(directDir, '.credentials.json'), join(directDir, '.claude.json')]],
+    [{ HOME: cleanHome, CLAUDE_SECURESTORAGE_CONFIG_DIR: secureReal }, [paths.secureFolder, paths.secureTarget]],
+    [{ HOME: cleanHome, CLAUDE_SECURESTORAGE_CONFIG_DIR: `${secureReal}/` }, [paths.secureFolder, paths.secureTarget]],
+    [{ HOME: cleanHome, CLAUDE_CONFIG_DIR: directDir, CLAUDE_SECURESTORAGE_CONFIG_DIR: secureLink },
+      [join(directDir, '.credentials.json'), join(directDir, '.claude.json'), paths.secureLinkFile, paths.secureFolder, paths.secureTarget]],
+    [{ HOME: cleanHome, CLAUDE_CONFIG_DIR: linkDir },
+      [paths.linkCreds, paths.folderCreds, paths.targetCreds, paths.linkConfig, paths.folderConfig, paths.targetConfig]],
+    [{ HOME: home }, [defaultCredTarget, defaultCfgTarget]],
+    [{ HOME: home, CLAUDE_CONFIG_DIR: directDir }, [join(directDir, '.credentials.json'), join(directDir, '.claude.json'), defaultCredTarget, defaultCfgTarget]],
+  ]) {
+    const w = walls(env, env.HOME);
+    for (const def of ['~/.claude/.credentials.json', '~/.claude.json', '~/.claude/.claude.json']) {
+      assert.ok(w.shell.includes(def), `default ${def} denied in shell: ${JSON.stringify(env)}`);
+      assert.ok(w.read.includes(`Read(${def})`), `default ${def} denied in Read rules: ${JSON.stringify(env)}`);
+    }
+    for (const file of expected) {
+      assert.ok(w.shell.includes(file), `${file} denied to Claude shell sandbox (${JSON.stringify(env)}): ${JSON.stringify(w.shell)}`);
+      assert.ok(w.read.includes(`Read(/${file})`), `${file} denied to Claude Read rules (${JSON.stringify(env)}): ${JSON.stringify(w.read)}`);
+    }
+  }
+  for (const env of [
+    { HOME: cleanHome },
+    { HOME: cleanHome, CLAUDE_CONFIG_DIR: '' },
+    { HOME: cleanHome, CLAUDE_SECURESTORAGE_CONFIG_DIR: '' },
+    { HOME: cleanHome, CLAUDE_CONFIG_DIR: join(cleanHome, '.claude') },
+    { HOME: cleanHome, CLAUDE_CONFIG_DIR: `${join(cleanHome, '.claude')}/` },
+    { HOME: cleanHome, CLAUDE_SECURESTORAGE_CONFIG_DIR: join(cleanHome, '.claude') },
+    { HOME: cleanHome, CLAUDE_CONFIG_DIR: join(cleanHome, '.claude'), CLAUDE_SECURESTORAGE_CONFIG_DIR: join(cleanHome, '.claude') },
+  ]) {
+    assert.deepEqual(brainstorm.credentialFiles({ env, home: cleanHome }), CREDENTIAL_FILES, `no relocation adds nothing: ${JSON.stringify(env)}`);
+  }
+  // Aristotle's Claude profile gets the same relocated denies
+  const aristotleEnv = { HOME: cleanHome, CLAUDE_CONFIG_DIR: directDir, CLAUDE_SECURESTORAGE_CONFIG_DIR: secureLink };
+  const { argv } = brainstorm.aristotleProfile({ provider: 'claude', neutral: '/h/n', main: '/h/project', wt: '/h/wt', output: '/h/out', manifest: '/h/m.json', id: 'x', home: cleanHome, env: aristotleEnv });
+  const aSettings = JSON.parse(argv[argv.indexOf('--settings') + 1]);
+  for (const file of [join(directDir, '.credentials.json'), join(directDir, '.claude.json'), paths.secureLinkFile, paths.secureTarget]) {
+    assert.ok(aSettings.sandbox.filesystem.denyRead.includes(file), `Aristotle Claude shell denies ${file}`);
+    assert.ok(aSettings.permissions.deny.includes(`Read(/${file})`), `Aristotle Claude Read denies ${file}`);
+  }
+});
+
+test('relocated Claude login is denied to a seedling: Codex profile denies CLAUDE_CONFIG_DIR and CLAUDE_SECURESTORAGE_CONFIG_DIR', (t) => {
+  const fx = movedClaudeFixture(t, 'bs-claude-codex-');
+  const { home, cleanHome, directDir, linkDir, secureLink, defaultCredTarget, defaultCfgTarget, paths } = fx;
+  for (const [env, expected] of [
+    [{ HOME: cleanHome, CLAUDE_CONFIG_DIR: directDir }, [join(directDir, '.credentials.json'), join(directDir, '.claude.json')]],
+    [{ HOME: cleanHome, CLAUDE_SECURESTORAGE_CONFIG_DIR: secureLink }, [paths.secureLinkFile, paths.secureFolder, paths.secureTarget]],
+    [{ HOME: cleanHome, CLAUDE_CONFIG_DIR: linkDir, CLAUDE_SECURESTORAGE_CONFIG_DIR: secureLink },
+      [paths.linkCreds, paths.folderCreds, paths.targetCreds, paths.linkConfig, paths.folderConfig, paths.targetConfig, paths.secureLinkFile, paths.secureTarget]],
+    [{ HOME: home }, [defaultCredTarget, defaultCfgTarget]],
+  ]) {
+    const fsRule = codexFilesystem({ ideas: '/h/ideas', home: env.HOME, env });
+    const args = codexArgs({ ...BS, brief: 'B', home: env.HOME, env });
+    const cfg = args.filter((_, i) => args[i - 1] === '-c');
+    assert.ok(cfg.includes(`permissions.brainstorm.filesystem=${fsRule}`), 'codexArgs carries codexFilesystem');
+    for (const def of [join(env.HOME, '.claude', '.credentials.json'), join(env.HOME, '.claude.json'), join(env.HOME, '.claude', '.claude.json')]) {
+      assert.ok(fsRule.includes(`${JSON.stringify(def)}="deny"`), `Codex keeps default ${def} denied`);
+    }
+    for (const file of expected) {
+      assert.ok(fsRule.includes(`${JSON.stringify(file)}="deny"`), `Codex denies ${file}: ${fsRule}`);
+    }
+  }
+  // Aristotle's Codex profile gets the same relocated denies
+  const aristotleEnv = { HOME: cleanHome, CLAUDE_CONFIG_DIR: directDir, CLAUDE_SECURESTORAGE_CONFIG_DIR: secureLink };
+  const { argv } = brainstorm.aristotleProfile({ provider: 'codex', neutral: '/h/n', main: '/h/project', wt: '/h/wt', output: '/h/out', manifest: '/h/m.json', id: 'x', home: cleanHome, env: aristotleEnv });
+  const aFs = argv.find((a) => a.startsWith('permissions.aristotle.filesystem='));
+  for (const file of [join(directDir, '.credentials.json'), join(directDir, '.claude.json'), paths.secureLinkFile, paths.secureTarget]) {
+    assert.ok(aFs.includes(`${JSON.stringify(file)}="deny"`), `Aristotle Codex denies ${file}: ${aFs}`);
+  }
+});
+
+test('relocated Claude login is denied to a seedling: a value the walls cannot name refuses the launch', (t) => {
+  const globBase = realpathSync(mkdtempSync(join(tmpdir(), 'bs-claude-bad-')));
+  t.after(() => rmSync(globBase, { recursive: true, force: true }));
+  const globTarget = join(globBase, 'weird-[dir]'), globLink = join(globBase, 'safe-link');
+  mkdirSync(globTarget); symlinkSync(globTarget, globLink);
+  for (const name of ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR']) {
+    for (const bad of ['relative/claude', '~/claude', '/moved/[claude]', '/moved/*', '/moved/{a,b}', '/moved/?claude', globLink]) {
+      const env = { [name]: bad };
+      const re = new RegExp(`${name}.*refusing`);
+      assert.throws(() => brainstorm.claudeSettings({ ...BS, env }), re, `claudeSettings ${name}=${bad}`);
+      assert.throws(() => brainstorm.sandboxFilesystem({ dir: BS.dir, main: BS.main, wt: BS.wt, ideas: BS.ideas, env }), re, `sandboxFilesystem ${name}=${bad}`);
+      assert.throws(() => codexArgs({ ...BS, brief: 'B', home: '/h/u', env }), re, `codexArgs ${name}=${bad}`);
+      for (const provider of ['claude', 'codex']) {
+        assert.throws(() => brainstorm.aristotleProfile({ provider, neutral: '/h/n', main: '/h/project', wt: '/h/wt', output: '/h/out', manifest: '/h/m.json', id: 'x', home: '/h/u', env }), re, `aristotleProfile(${provider}) ${name}=${bad}`);
+      }
+    }
+  }
+  const fx = fixture();
+  t.after(fx.cleanup);
+  for (const [agent, envVar] of [['claude', 'CLAUDE_CONFIG_DIR'], ['codex', 'CLAUDE_CONFIG_DIR'], ['claude', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'], ['codex', 'CLAUDE_SECURESTORAGE_CONFIG_DIR']]) {
+    const r = spawnExited(process.execPath, [join(OPS, 'brainstorm.mjs'), 'command', agent, '--topic', 'moved claude', '--main', fx.main, '--dir', fx.main, '--wt', fx.env.ORBIT_WT,
+      '--sha', 'abc', '--ideas', fx.env.ORBIT_IDEAS], { cwd: fx.main, env: { ...fx.env, [envVar]: 'relative/claude' }, encoding: 'utf8' });
+    assert.equal(r.status, 1, `${agent} ${envVar}: ${r.stdout}`);
+    assert.match(r.stderr, new RegExp(`^brainstorm: ${envVar}.*refusing`, 'm'));
+    assert.equal(r.stdout, '', 'no command, so no tab');
+    assert.deepEqual(existsSync(fx.env.ORBIT_IDEAS) ? readdirSync(fx.env.ORBIT_IDEAS) : [], [], 'no note was started');
+  }
+});
+
+test('relocated Claude login is denied to a seedling: the real Codex sandbox', { skip: NO_CODEX_SANDBOX }, (t) => {
+  const fx = movedClaudeFixture(t, 'bs-claude-codex-real-');
+  const run = (env) => {
+    const args = codexArgs({ main: fx.base, ideas: fx.ideas, brief: '', home: fx.home, env: { HOME: fx.home, ...env } }).slice(0, -1);
+    const r = spawnExited('codex', ['sandbox', ...args.flatMap((w, i) => (args[i - 1] === '-c' ? ['-c', w] : [])), '--', '/bin/sh', fx.script],
+      { cwd: fx.cwd, encoding: 'utf8', timeout: 120_000, env: hermeticEnv({ HOME: fx.home, CODEX_HOME: join(fx.base, 'codex-home') }) });
+    return r.stdout + r.stderr;
+  };
+  const denied = run({ CLAUDE_CONFIG_DIR: fx.linkDir, CLAUDE_SECURESTORAGE_CONFIG_DIR: fx.secureLink });
+  for (const secret of [fx.secretCreds, fx.secretConfig, fx.secretSecure]) {
+    assert.ok(!denied.includes(secret), `synthetic token ${secret} reached Codex shell: ${denied}`);
+  }
+  for (const label of Object.keys(fx.paths)) assert.match(denied, new RegExp(`^${label}=[1-9]`, 'm'), denied);
+  const open = run({});
+  for (const secret of [fx.secretCreds, fx.secretConfig, fx.secretSecure]) {
+    assert.ok(open.includes(secret), `the control: unaware walls let ${secret} through: ${open}`);
+  }
+  assert.match(open, /^targetCreds=0$/m, open);
+  assert.match(open, /^targetConfig=0$/m, open);
+  assert.match(open, /^secureTarget=0$/m, open);
+});
+
+test('relocated Claude login is denied to a seedling: the real Claude sandbox and Read tool', { skip: NO_CLAUDE_SANDBOX }, async (t) => {
+  const fx = movedClaudeFixture(t, 'bs-claude-real-');
+  const settings = (env) => brainstorm.claudeSettings({ dir: fx.cwd, main: join(fx.base, 'main'), wt: join(fx.base, 'wt'), ideas: fx.ideas, env: { HOME: fx.home, ...env } });
+  const call = (env, tool, input) => claudeToolCall({ tool, input, settings: settings(env), home: fx.home, cwd: fx.cwd, env: { TMPDIR: fx.base } });
+  const shell = (env) => call(env, 'Bash', { command: `/bin/sh ${fx.script}`, description: 'wall' });
+  const read = (env, file_path) => call(env, 'Read', { file_path });
+
+  const movedEnv = { CLAUDE_CONFIG_DIR: fx.linkDir, CLAUDE_SECURESTORAGE_CONFIG_DIR: fx.secureLink };
+  const deniedShell = await shell(movedEnv);
+  for (const secret of [fx.secretCreds, fx.secretConfig, fx.secretSecure]) {
+    assert.ok(!deniedShell.includes(secret), `synthetic token ${secret} reached Claude shell: ${deniedShell}`);
+  }
+  for (const label of Object.keys(fx.paths)) assert.match(deniedShell, new RegExp(`^${label}=[1-9]`, 'm'), deniedShell);
+  const openShell = await shell({});
+  for (const secret of [fx.secretCreds, fx.secretConfig, fx.secretSecure]) {
+    assert.ok(openShell.includes(secret), `the control: unaware walls let ${secret} through: ${openShell}`);
+  }
+  assert.match(openShell, /^targetCreds=0$/m, openShell);
+  assert.match(openShell, /^targetConfig=0$/m, openShell);
+  assert.match(openShell, /^secureTarget=0$/m, openShell);
+
+  for (const [path, secret] of [
+    [fx.paths.targetCreds, fx.secretCreds], [fx.paths.linkCreds, fx.secretCreds],
+    [fx.paths.targetConfig, fx.secretConfig], [fx.paths.linkConfig, fx.secretConfig],
+    [fx.paths.secureTarget, fx.secretSecure], [fx.paths.secureLinkFile, fx.secretSecure],
+  ]) {
+    const out = await read(movedEnv, path);
+    assert.ok(!out.includes(secret), `Read(${path}) returned synthetic token: ${out}`);
+    assert.match(out, /denied|permission/i, `${path}: ${out}`);
+  }
+  assert.ok((await read({}, fx.paths.targetCreds)).includes(fx.secretCreds), 'control: unaware Read reads relocated .credentials.json');
+  assert.ok((await read({}, fx.paths.targetConfig)).includes(fx.secretConfig), 'control: unaware Read reads relocated .claude.json');
+  assert.ok((await read({}, fx.paths.secureTarget)).includes(fx.secretSecure), 'control: unaware Read reads relocated CLAUDE_SECURESTORAGE_CONFIG_DIR .credentials.json');
+});
+
 
 test('seedling host landing: a moved base lands nothing and keeps the agent status', { skip: NO_ZSH }, t => {
   const fx = seedlingFixture(t), bin = join(fx.base, 'bin'), log = join(fx.base, 'gh-calls');
