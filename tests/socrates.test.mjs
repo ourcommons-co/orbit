@@ -545,3 +545,181 @@ test('socrates codex review temporary folder: malformed or mismatched policy evi
   assert.ok(!f.calls().some((c) => c.kind === 'exec'));
   assert.deepEqual(readdirSync(run.temp), []);
 });
+
+// EN-MXAA9ZJ5MLGW: FRONTIER_REVIEW_SEATS, orbit socrates CLI dispatch, preflight headroom/qualification checks,
+// and runtime quota/402/429/exhaustion fallback down each vendor ladder.
+const orbitBin = fileURLToPath(new URL('../bin/orbit', import.meta.url));
+
+function frontierFixture(t, { activate = false, google = false, googleSub = false, mutateActivation = null } = {}) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'socrates-frontier-')));
+  const context = makeProject({ patch: c => ({ ...c, router: { mode: activate ? 'automatic' : 'fixed', policy: POLICY_VERSION } }) });
+  t.after(() => { rmSync(root, { recursive: true, force: true }); rmSync(context, { recursive: true, force: true }); });
+  const home = join(root, 'home'), ideas = join(root, 'ideas'), bin = join(home, 'bin'), log = join(root, 'calls.jsonl');
+  for (const dir of [home, ideas, bin]) mkdirSync(dir, { recursive: true });
+  let baseEnv = { HOME: home, CODEX_HOME: home, PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`, ORBIT_IDEAS: ideas, LOG: log }; // path-allow: fixture CLIs only
+  let homes = {};
+  if (activate) {
+    const act = fixtureActivation(context, home, { google, googleSub, reflection: false });
+    homes = act.homes;
+    if (mutateActivation) {
+      const af = activationFile(context, act.env);
+      const rec = JSON.parse(readFileSync(af, 'utf8'));
+      mutateActivation(rec);
+      writeFileSync(af, JSON.stringify(rec, null, 2));
+    }
+    baseEnv = { ...act.env, HOME: home, CODEX_HOME: home, PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`, ORBIT_IDEAS: ideas, LOG: log, ...(google ? { GEMINI_API_KEY: 'fixture-only' } : {}) }; // path-allow: fixture CLIs only
+  }
+  const writeStub = (reviewer) => {
+    const name = reviewer === 'antigravity' ? 'agy' : reviewer;
+    writeFileSync(join(bin, name), `#!${process.execPath}
+const fs = require('fs'), path = require('path'), args = process.argv.slice(2);
+if (args.includes('--version')) { console.log('1.5.24'); process.exit(0); }
+if (args.includes('mcp')) { console.log('[]'); process.exit(0); }
+${reviewer === 'codex' ? POLICY_STUB : ''}
+const modelFlag = args.indexOf('${reviewer === 'codex' ? '-m' : '--model'}');
+const model = modelFlag >= 0 ? args[modelFlag + 1] : null;
+const effortFlag = args.indexOf('--effort');
+const effort = effortFlag >= 0 ? args[effortFlag + 1] : (args.find(a => a.startsWith('model_reasoning_effort=')) ?? null);
+if ('${reviewer}' !== 'antigravity') {
+  fs.readFileSync(0, 'utf8');
+  fs.appendFileSync(process.env.LOG, JSON.stringify({ reviewer: '${reviewer}', model, effort, args }) + '\\n');
+} else {
+  fs.appendFileSync(path.join(process.env.HOME, '.gemini', 'antigravity-cli', 'stub-turns.jsonl'), JSON.stringify({ model, effort, home: process.env.HOME }) + '\\n');
+}
+const failModels = (process.env.FAIL_QUOTA_MODELS || '').split(',').filter(Boolean);
+const failGeneric = (process.env.FAIL_GENERIC_MODELS || '').split(',').filter(Boolean);
+if ('${reviewer}' === 'antigravity') {
+  const id = 'c13f1ece-6947-486b-ba5d-60607d34b230';
+  console.log(JSON.stringify({ event: 'init', conversation_id: id, init: { model, cwd: process.cwd(), permission_mode: 'always-proceed' } }));
+  const isSub = process.env.ORBIT_AGY_AUTH_MODE === 'subscription' || !process.env.GEMINI_API_KEY;
+  if (isSub && process.env.FAIL_AGY_SUB_429 === '1') {
+    console.log(JSON.stringify({ event: 'result', result: { conversation_id: id, status: 'ERROR', error: 'Error 429 RESOURCE_EXHAUSTED: subscription quota exceeded' } }));
+    process.exit(1);
+  }
+  console.log(JSON.stringify({ event: 'result', result: { conversation_id: id, status: 'SUCCESS', response: 'Carbon critique via ' + (isSub ? 'sub' : 'api-key') } }));
+  process.exit(0);
+}
+if (failModels.includes(model)) {
+  if ('${reviewer}' === 'claude') {
+    console.log(JSON.stringify({ is_error: true, subtype: 'error', result: 'HTTP 429 rate_limit_error: period usage tokens exhausted for ' + model }));
+  } else {
+    console.error('HTTP 429 insufficient_quota: rate limit exceeded for ' + model);
+  }
+  process.exit(1);
+}
+if (failGeneric.includes(model)) {
+  console.error('unexpected internal crash on ' + model);
+  process.exit(1);
+}
+console.log(JSON.stringify(${reviewer === 'codex'
+  ? "{ type: 'item.completed', item: { type: 'agent_message', text: 'Codex critique from ' + model } }"
+  : "{ subtype: 'success', result: 'Claude critique from ' + model }"}));
+`, { mode: 0o755 });
+  };
+  for (const r of ['codex', 'claude', 'antigravity']) writeStub(r);
+  const file = join(ideas, 'spec.md');
+  writeFileSync(file, '# Spec\n\n## Architecture\nInitial architecture.\n');
+  const calls = () => {
+    let text;
+    try { text = readFileSync(log, 'utf8'); } catch { return []; }
+    return text.split('\n').flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
+  };
+  const runOrbit = (args, extra = {}) => spawnExited(orbitBin, ['socrates', ...args], { env: { ...baseEnv, ...extra }, cwd: context, encoding: 'utf8' });
+  return { root, context, home, ideas, homes, file, env: baseEnv, calls, runOrbit };
+}
+
+test('orbit socrates resolves high-effort frontier seats from FRONTIER_REVIEW_SEATS and falls back on runtime 429/quota errors', t => {
+  // Primary seats: codex -> astra-62-high (gpt-6.2-astra), claude -> fable-high (claude-fable-5-1[1m], --effort high).
+  const f = frontierFixture(t);
+  const cRes = f.runOrbit(['--reviewer', 'claude', '--file', f.file, '--context', f.context]);
+  assert.equal(cRes.status, 0, cRes.stderr);
+  const xRes = f.runOrbit(['--reviewer', 'codex', '--file', f.file, '--context', f.context]);
+  assert.equal(xRes.status, 0, xRes.stderr);
+  const calls = f.calls();
+  assert.equal(calls[0].model, 'claude-fable-5-1[1m]');
+  assert.equal(calls[0].effort, 'high');
+  assert.equal(calls[1].model, 'gpt-6.2-astra');
+  assert.equal(calls[1].effort, 'model_reasoning_effort="high"');
+
+  // Runtime quota/429 fallback: fable-high -> opus-high, astra-62-high -> astra-high.
+  const fFallback = frontierFixture(t);
+  const claudeFb = fFallback.runOrbit(['--reviewer', 'claude', '--file', fFallback.file, '--context', fFallback.context],
+    { FAIL_QUOTA_MODELS: 'claude-fable-5-1[1m]' });
+  assert.equal(claudeFb.status, 0, claudeFb.stderr);
+  assert.match(claudeFb.stderr, /fable-high exhausted.*falling back to opus-high/);
+  assert.match(readFileSync(claudeFb.stdout.trim(), 'utf8'), /Claude critique from claude-opus-5-5\[1m\]/);
+
+  const codexFb = fFallback.runOrbit(['--reviewer', 'codex', '--file', fFallback.file, '--context', fFallback.context],
+    { FAIL_QUOTA_MODELS: 'gpt-6.2-astra' });
+  assert.equal(codexFb.status, 0, codexFb.stderr);
+  assert.match(codexFb.stderr, /astra-62-high exhausted.*falling back to astra-high/);
+  assert.match(readFileSync(codexFb.stdout.trim(), 'utf8'), /Codex critique from gpt-6-astra/);
+  assert.deepEqual(fFallback.calls().map(c => c.model), ['claude-fable-5-1[1m]', 'claude-opus-5-5[1m]', 'gpt-6.2-astra', 'gpt-6-astra']);
+
+  // Non-quota generic crash does NOT trigger fallback.
+  const fCrash = frontierFixture(t);
+  const crashRes = fCrash.runOrbit(['--reviewer', 'claude', '--file', fCrash.file, '--context', fCrash.context],
+    { FAIL_GENERIC_MODELS: 'claude-fable-5-1[1m]' });
+  assert.equal(crashRes.status, 1);
+  assert.deepEqual(fCrash.calls().map(c => c.model), ['claude-fable-5-1[1m]'], 'non-quota failure must not fall back');
+
+  // When both seats on the vendor ladder hit quota exhaustion, Socrates refuses and reports both.
+  const fBoth = frontierFixture(t);
+  const bothRes = fBoth.runOrbit(['--reviewer', 'claude', '--file', fBoth.file, '--context', fBoth.context],
+    { FAIL_QUOTA_MODELS: 'claude-fable-5-1[1m],claude-opus-5-5[1m]' });
+  assert.equal(bothRes.status, 1);
+  assert.match(bothRes.stderr, /fable-high.*opus-high/);
+  assert.equal(existsSync(join(fBoth.ideas, 'spec.socrates-claude.md')), false);
+});
+
+test('socrates preflight qualification and headroom checks step down or refuse before invoking the CLI', t => {
+  // Activation without fable-high skips straight to opus-high at preflight.
+  const fQual = frontierFixture(t, {
+    activate: true,
+    mutateActivation: (rec) => { rec.profiles = rec.profiles.filter(id => id !== 'fable-high'); },
+  });
+  const qRes = fQual.runOrbit(['--reviewer', 'claude', '--file', fQual.file, '--context', fQual.context]);
+  assert.equal(qRes.status, 0, qRes.stderr);
+  assert.match(qRes.stderr, /passed over fable-high: not in the current activation/);
+  assert.deepEqual(fQual.calls().map(c => c.model), ['claude-opus-5-5[1m]']);
+
+  // Low cached headroom (92% active 5h window) steps down fable-high -> opus-high at preflight.
+  const fHeadroom = frontierFixture(t);
+  const cacheDir = join(fHeadroom.home, '.cache', 'orbit');
+  mkdirSync(cacheDir, { recursive: true });
+  const futureReset = Math.floor((Date.now() + 3_600_000) / 1000);
+  writeFileSync(join(cacheDir, 'claude-rate-limits.json'), JSON.stringify({
+    at: Date.now(),
+    rate_limits: { five_hour: { used_percentage: 92, resets_at: futureReset } },
+  }));
+  const hRes = fHeadroom.runOrbit(['--reviewer', 'claude', '--file', fHeadroom.file, '--context', fHeadroom.context]);
+  assert.equal(hRes.status, 0, hRes.stderr);
+  assert.deepEqual(fHeadroom.calls().map(c => c.model), ['claude-opus-5-5[1m]']);
+
+  // 100% exhausted active window refuses before launching Claude.
+  const fFull = frontierFixture(t);
+  const fullCache = join(fFull.home, '.cache', 'orbit');
+  mkdirSync(fullCache, { recursive: true });
+  writeFileSync(join(fullCache, 'claude-rate-limits.json'), JSON.stringify({
+    at: Date.now(),
+    rate_limits: { five_hour: { used_percentage: 100, resets_at: futureReset } },
+  }));
+  const fullRes = fFull.runOrbit(['--reviewer', 'claude', '--file', fFull.file, '--context', fFull.context]);
+  assert.equal(fullRes.status, 1);
+  assert.match(fullRes.stderr, /no claude frontier review seat is ready.*100% used/);
+  assert.deepEqual(fFull.calls(), []);
+});
+
+test('antigravity falls back at runtime from carbon-sub-high to carbon-high on 429 RESOURCE_EXHAUSTED', onMacOS, t => {
+  const f = frontierFixture(t, { activate: true, google: true, googleSub: true });
+  const res = f.runOrbit(['--reviewer', 'antigravity', '--file', f.file, '--context', f.context], { FAIL_AGY_SUB_429: '1' });
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stderr, /carbon-sub-high exhausted.*falling back to carbon-high/);
+  const critique = readFileSync(res.stdout.trim(), 'utf8');
+  assert.match(critique, /profile carbon-high/);
+  assert.match(critique, /Carbon critique via api-key/);
+  const subTurns = readFileSync(join(f.homes['google-sub'], '.gemini', 'antigravity-cli', 'stub-turns.jsonl'), 'utf8').trim().split('\n');
+  const apiTurns = readFileSync(join(f.homes.google, '.gemini', 'antigravity-cli', 'stub-turns.jsonl'), 'utf8').trim().split('\n');
+  assert.equal(subTurns.length, 1);
+  assert.equal(apiTurns.length, 1);
+});

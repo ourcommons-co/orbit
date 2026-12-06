@@ -8,17 +8,31 @@ import { project } from './helpers/backlog-fixture.mjs';
 import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { fixtureActivation } from './helpers/practical-router.mjs';
 import { critiquePath } from '../ops/socrates.mjs';
-import { checkPanel } from '../ops/socrates_panel.mjs';
+import { checkPanel, extractHeadingDigests, normalizedBodyDigest, panelMain, platformRequiredReviewers } from '../ops/socrates_panel.mjs';
+import { loadProfile } from '../ops/socrates_profile.mjs';
 import { POLICY_STUB } from './helpers/codex-policy-stub.mjs';
 
 const cliPath = new URL('../ops/socrates.mjs', import.meta.url).pathname;
-function fixture(t, { carbon = false, missing = [], failed = '', loggedOut = '' } = {}) {
-  const p = project(t), bin = join(p.env.HOME, 'bin'), log = join(p.env.HOME, 'turns');
+
+function fixture(t, { carbon = false, google = false, missing = [], failed = '', loggedOut = '', delayMs = 80, waitPeers = 1, doc = '# Findings\nInitial finding.\n', failQuotaModels = '' } = {}) {
+  const p = project(t), bin = join(p.env.HOME, 'bin'), log = join(p.env.HOME, 'turns'), callsLog = join(p.env.HOME, 'calls.jsonl');
+  const activeDir = join(p.env.HOME, 'in-flight');
   mkdirSync(bin);
+  mkdirSync(activeDir);
   let env = withoutOrbitEnv(p.env), homes;
-  if (carbon) ({ env, homes } = fixtureActivation(p.main, p.env.HOME, { googleSub: true }));
-  env = { ...withoutOrbitEnv(env), HOME: p.env.HOME, CODEX_HOME: p.env.HOME, PATH: `${bin}:/usr/bin:/bin`, LOG: log }; // path-allow: fixture CLIs only; git comes from the system
-  env.PANEL_LOCK = carbon ? join(homes['google-sub'], '.gemini/antigravity-cli/panel-active') : join(p.env.HOME, 'panel-active');
+  if (carbon || google) ({ env, homes } = fixtureActivation(p.main, p.env.HOME, { google, googleSub: carbon }));
+  env = {
+    ...withoutOrbitEnv(env),
+    HOME: p.env.HOME,
+    CODEX_HOME: p.env.HOME,
+    PATH: `${bin}:/usr/bin:/bin`, // path-allow: fixture CLIs only; git comes from the system
+    LOG: log,
+    CALLS_LOG: callsLog,
+    ACTIVE_DIR: activeDir,
+    WAIT_PEERS: String(waitPeers),
+    FAIL_QUOTA_MODELS: failQuotaModels,
+    ...(google ? { GEMINI_API_KEY: 'fixture-only' } : {}),
+  };
   for (const reviewer of ['codex', 'claude', 'antigravity']) {
     const name = reviewer === 'antigravity' ? 'agy' : reviewer;
     if (missing.includes(reviewer)) { rmSync(join(bin, name), { force: true }); continue; }
@@ -28,41 +42,131 @@ if (args.includes('--version')) { console.log('1.5.24'); process.exit(0); }
 if (args.includes('mcp')) { console.log('[]'); process.exit(0); }
 ${reviewer === 'codex' ? POLICY_STUB : ''}
 if (args[0] === 'login' || args[0] === 'auth') process.exit(${reviewer === loggedOut ? 1 : 0});
+const modelFlag = args.indexOf('${reviewer === 'codex' ? '-m' : '--model'}');
+const model = modelFlag >= 0 ? args[modelFlag + 1] : null;
+const input = '${reviewer}' === 'antigravity' ? '' : fs.readFileSync(0, 'utf8');
 const log = ${reviewer === 'antigravity' ? "path.join(process.env.HOME, '.gemini/antigravity-cli/panel-turns')" : 'process.env.LOG'};
-fs.openSync(process.env.PANEL_LOCK, 'wx');
+const marker = path.join(process.env.ACTIVE_DIR, '${reviewer}-' + process.pid);
+const targetPeers = Number(process.env.WAIT_PEERS || '1');
+let concurrent = 1;
+if ('${reviewer}' !== 'antigravity') {
+  fs.writeFileSync(marker, String(Date.now()));
+  concurrent = fs.readdirSync(process.env.ACTIVE_DIR).length;
+}
 fs.appendFileSync(log, '${reviewer}\\n');
-setTimeout(() => {
-fs.unlinkSync(process.env.PANEL_LOCK);
-if (${reviewer === failed}) { console.error('fixture turn failed'); process.exit(1); }
-if ('${reviewer}' === 'antigravity') {
- const id = 'c13f1ece-6947-486b-ba5d-60607d34b230';
- console.log(JSON.stringify({event:'init', conversation_id:id, init:{model:'gemini-4-carbon-high',cwd:process.cwd(),permission_mode:'always-proceed'}}));
- console.log(JSON.stringify({event:'result', result:{conversation_id:id,status:'SUCCESS',response:'Carbon critique.'}}));
-} else console.log(JSON.stringify(${reviewer === 'codex' ? "{type:'item.completed',item:{type:'agent_message',text:'Codex critique.'}}" : "{subtype:'success',result:'Claude critique.'}"}));
-}, 50);
+const finish = () => {
+  if ('${reviewer}' !== 'antigravity') {
+    concurrent = Math.max(concurrent, fs.readdirSync(process.env.ACTIVE_DIR).length);
+    fs.appendFileSync(process.env.CALLS_LOG, JSON.stringify({ reviewer: '${reviewer}', model, args, input, concurrent }) + '\\n');
+    try { fs.unlinkSync(marker); } catch {}
+  }
+  const failQuota = (process.env.FAIL_QUOTA_MODELS || '').split(',').filter(Boolean);
+  if (failQuota.includes(model)) {
+    if ('${reviewer}' === 'claude') {
+      console.log(JSON.stringify({ is_error: true, subtype: 'error', result: 'HTTP 429 rate_limit_error: period usage tokens exhausted' }));
+    } else {
+      console.error('HTTP 429 insufficient_quota: period token limit reached');
+    }
+    process.exit(1);
+  }
+  if (${reviewer === failed}) { console.error('fixture turn failed'); process.exit(1); }
+  if ('${reviewer}' === 'antigravity') {
+    const id = 'c13f1ece-6947-486b-ba5d-60607d34b230';
+    console.log(JSON.stringify({event:'init', conversation_id:id, init:{model:'gemini-4-carbon-high',cwd:process.cwd(),permission_mode:'always-proceed'}}));
+    console.log(JSON.stringify({event:'result', result:{conversation_id:id,status:'SUCCESS',response:'Carbon critique.'}}));
+  } else console.log(JSON.stringify(${reviewer === 'codex'
+    ? "{type:'item.completed',item:{type:'agent_message',text:'Codex critique from ' + model + '.'}}"
+    : "{subtype:'success',result:'Claude critique from ' + model + '.'}"}));
+};
+const deadline = Date.now() + Math.max(${delayMs}, targetPeers > 1 ? 2500 : 0);
+const poll = () => {
+  if ('${reviewer}' !== 'antigravity') {
+    concurrent = Math.max(concurrent, fs.readdirSync(process.env.ACTIVE_DIR).length);
+    if (concurrent >= targetPeers && Date.now() >= deadline - (targetPeers > 1 ? 2400 : 0)) { setTimeout(finish, 40); return; }
+  }
+  if (Date.now() >= deadline) { finish(); return; }
+  setTimeout(poll, 25);
+};
+setTimeout(poll, ${delayMs});
 `, { mode: 0o755 });
   }
-  const file = join(p.main, 'findings.md'); writeFileSync(file, '# Findings\nInitial finding.\n');
+  const file = join(p.main, 'findings.md');
+  writeFileSync(file, doc);
   const recordPath = critiquePath(file, 'panel', { main: p.main });
   const cli = (...args) => spawnExited(process.execPath, [cliPath, 'panel', ...(args[0] === 'check' ? [args.shift()] : []), '--file', file, '--context', p.main, ...args], { env, cwd: p.main, encoding: 'utf8' });
-  const turns = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [];
-  return { ...p, file, recordPath, cli, turns, homes, record: () => readFileSync(recordPath, 'utf8') };
+  const turns = () => { try { return readFileSync(log, 'utf8').trim().split('\n').filter(Boolean); } catch { return []; } };
+  const calls = () => {
+    let text;
+    try { text = readFileSync(callsLog, 'utf8'); } catch { return []; }
+    return text.split('\n').flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
+  };
+  return { ...p, env, file, recordPath, cli, turns, calls, homes, record: () => readFileSync(recordPath, 'utf8') };
 }
 
-test('the Socrates panel runs codex, claude and antigravity once each and writes one record', { skip: process.platform !== 'darwin' }, t => {
-  const f = fixture(t, { carbon: true });
+test('the Socrates panel runs codex, claude and antigravity in parallel once each and writes one record with frontier seats', { skip: process.platform !== 'darwin' }, t => {
+  const f = fixture(t, { carbon: true, delayMs: 50, waitPeers: 2 });
   const result = f.cli();
   assert.equal(result.status, 0, result.stderr);
+  const record = f.record();
   for (const r of ['codex', 'claude', 'antigravity']) {
-    assert.match(f.record(), new RegExp(`\\| ${r} \\| ran \\|`));
-    assert.match(readFileSync(critiquePath(f.file, r, { main: f.main }), 'utf8'), /critique\./i);
+    assert.match(record, new RegExp(`\\| ${r} \\| ran \\|`));
+    assert.match(readFileSync(critiquePath(f.file, r, { main: f.main }), 'utf8'), /critique/i);
   }
-  assert.deepEqual(f.turns(), ['codex', 'claude']);
+  assert.deepEqual([...f.turns()].sort(), ['claude', 'codex']);
+  assert.ok(f.calls().some(c => c.concurrent >= 2), `expected codex and claude to overlap in parallel: ${JSON.stringify(f.calls().map(c => ({ r: c.reviewer, c: c.concurrent })))}`);
   assert.equal(readFileSync(join(f.homes['google-sub'], '.gemini/antigravity-cli/panel-turns'), 'utf8'), 'antigravity\n');
   const sha = createHash('sha256').update(readFileSync(f.file)).digest('hex');
-  assert.ok(f.record().includes(`Document SHA-256: ${sha}`));
-  assert.match(f.record(), /Profile SHA-256: [a-f0-9]{64}/);
-  assert.match(f.record(), /\| antigravity \| ran \|  \| gemini-4-carbon-high \| \/usr\/bin\/sandbox-exec/);
+  assert.ok(record.includes(`Document SHA-256: ${sha}`));
+  assert.ok(record.includes(`Normalized body SHA-256: ${normalizedBodyDigest(readFileSync(f.file, 'utf8'))}`));
+  assert.match(record, /Profile SHA-256: [a-f0-9]{64}/);
+  assert.match(record, /\| codex \| ran \|  \| gpt-6\.2-astra \| codex exec, read-only, one turn, astra-62-high \|/);
+  assert.match(record, /\| claude \| ran \|  \| claude-fable-5-1\[1m\] \| claude -p, read-only, one turn, fable-high \|/);
+  assert.match(record, /\| antigravity \| ran \|  \| gemini-4-carbon-high \| \/usr\/bin\/sandbox-exec, scratch checkout, high effort, carbon-sub-high \|/);
+});
+
+test('panel runs codex and claude in parallel blinded to sibling .socrates-*.md critiques', t => {
+  const f = fixture(t, { delayMs: 50, waitPeers: 2 });
+  // Seed a sibling critique file in the reviews directory to confirm it is denied too.
+  const priorSibling = critiquePath(f.file, 'other', { main: f.main });
+  mkdirSync(dirname(priorSibling), { recursive: true });
+  writeFileSync(priorSibling, '# Prior sibling critique\nSECRET_SIBLING_CRITIQUE\n');
+
+  const result = f.cli('--reviewers', 'codex,claude');
+  assert.equal(result.status, 0, result.stderr);
+  const calls = f.calls();
+  assert.equal(calls.length, 2);
+  assert.ok(calls.some(c => c.concurrent >= 2), 'codex and claude ran concurrently via Promise.all');
+
+  const codexCall = calls.find(c => c.reviewer === 'codex');
+  const claudeCall = calls.find(c => c.reviewer === 'claude');
+  const codexCritique = critiquePath(f.file, 'codex', { main: f.main });
+  const claudeCritique = critiquePath(f.file, 'claude', { main: f.main });
+  const panelRecord = f.recordPath;
+
+  // Codex permission profile denies every sibling .socrates-*.md path.
+  const fsWord = codexCall.args.find(a => a.startsWith('permissions.orbit_review.filesystem=')) ?? '';
+  for (const denied of [codexCritique, claudeCritique, panelRecord, priorSibling]) {
+    assert.ok(fsWord.includes(`${JSON.stringify(denied)}="deny"`), `codex must deny sibling ${denied}: ${fsWord}`);
+  }
+  // Claude --settings denies every sibling .socrates-*.md path.
+  const settingsIdx = claudeCall.args.indexOf('--settings');
+  assert.ok(settingsIdx >= 0, 'claude must receive --settings with blinding denials');
+  const settings = JSON.parse(claudeCall.args[settingsIdx + 1]);
+  for (const denied of [codexCritique, claudeCritique, panelRecord, priorSibling]) {
+    assert.ok(settings.permissions.deny.includes(`Read(/${denied})`), `claude must deny sibling ${denied}`);
+  }
+  // Prompts explicitly instruct reviewers not to read sibling critiques.
+  assert.match(codexCall.input, /do not read or reference any \.socrates-\*\.md/);
+  assert.match(claudeCall.input, /do not read or reference any \.socrates-\*\.md/);
+});
+
+test('panel records runtime quota/429 fallback provenance in How it ran', t => {
+  const f = fixture(t, { failQuotaModels: 'claude-fable-5-1[1m],gpt-6.2-astra', delayMs: 20 });
+  const result = f.cli('--reviewers', 'codex,claude');
+  assert.equal(result.status, 0, result.stderr);
+  const record = f.record();
+  assert.match(record, /\| claude \| ran \|  \| claude-opus-5-5\[1m\] \| claude -p, read-only, one turn, opus-high \(fallback from fable-high: .*429.*period usage tokens exhausted\)/);
+  assert.match(record, /\| codex \| ran \|  \| gpt-6-astra \| codex exec, read-only, one turn, astra-high \(fallback from astra-62-high: .*429.*insufficient_quota/);
 });
 
 test('a reviewer whose harness is missing is recorded unavailable and the panel still exits 0', t => {
@@ -80,13 +184,79 @@ test('the panel record says at the top when Carbon was asked for and did not run
   assert.match(f.record(), /^# Socrates panel\n\*\*Carbon did not run:\*\* antigravity executable is not on PATH/);
 });
 
-test('a second panel pass on the same file needs --again with a reason', t => {
+test('panel --require-all enforces platform-aware seats (3 on Darwin, codex+claude off Darwin) unless --allow-degraded is passed', async t => {
+  assert.deepEqual(platformRequiredReviewers('darwin'), ['codex', 'claude', 'antigravity']);
+  assert.deepEqual(platformRequiredReviewers('linux'), ['codex', 'claude']);
+
+  // On Darwin without antigravity: --require-all exits 1 (still writes record), --allow-degraded exits 0 and records Degraded.
+  const fFail = fixture(t, { missing: ['antigravity'], delayMs: 20 });
+  if (process.platform === 'darwin') {
+    const strict = fFail.cli('--require-all');
+    assert.equal(strict.status, 1);
+    assert.match(strict.stderr, /--require-all failed on darwin.*antigravity/);
+    assert.ok(existsSync(fFail.recordPath), 'panel record is written even when --require-all fails');
+
+    // Blank --allow-degraded refuses with 64.
+    const blank = fFail.cli('--require-all', '--allow-degraded', '   ');
+    assert.equal(blank.status, 64);
+
+    // Explicit --allow-degraded succeeds after fresh file (or with --again after rewrite).
+    const fDeg = fixture(t, { missing: ['antigravity'], delayMs: 20 });
+    const degraded = fDeg.cli('--require-all', '--allow-degraded', 'Carbon billing depleted');
+    assert.equal(degraded.status, 0, degraded.stderr);
+    assert.match(fDeg.record(), /^Degraded: Carbon billing depleted$/m);
+
+    // Full 3-seat panel passes --require-all on Darwin.
+    const fAll = fixture(t, { carbon: true, delayMs: 20 });
+    const okAll = fAll.cli('--require-all');
+    assert.equal(okAll.status, 0, okAll.stderr);
+  }
+
+  // Off Darwin (platform: 'linux'): codex + claude satisfy --require-all while antigravity is recorded unavailable (non-darwin).
+  const fLinux = fixture(t, { delayMs: 20 });
+  const prevEnv = { ...process.env };
+  Object.assign(process.env, fLinux.env);
+  try {
+    const profile = loadProfile({ main: fLinux.main });
+    const projectCfg = { name: 'fixture', description: '', backlog: null, servers: {}, model: 'opus', reviewerServers: [] };
+    const code = await panelMain(['--file', fLinux.file, '--context', fLinux.main, '--require-all'], {
+      context: fLinux.main, project: projectCfg, profile, socrates: {}, platform: 'linux',
+    });
+    assert.equal(code, 0);
+    assert.match(fLinux.record(), /\| antigravity \| unavailable \| non-darwin: Carbon needs macOS sandbox-exec/);
+    assert.match(fLinux.record(), /\| codex \| ran \|/);
+    assert.match(fLinux.record(), /\| claude \| ran \|/);
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in prevEnv)) delete process.env[k];
+    Object.assign(process.env, prevEnv);
+  }
+
+  // checkPanel --require-all checks platform seats cleanly for darwin vs linux and honors allowDegraded.
+  const twoSeatRecord = [
+    '# Socrates panel',
+    '',
+    '| Reviewer | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- |',
+    '| codex | ran |  | gpt-6.2-astra | codex exec, read-only, one turn, astra-62-high | c.md |',
+    '| claude | ran |  | claude-fable-5-1[1m] | claude -p, read-only, one turn, fable-high | l.md |',
+    '| antigravity | unavailable | non-darwin: Carbon needs macOS sandbox-exec | gemini-4-carbon-high | not run | a.md |',
+  ].join('\n');
+  const writeup = '# Spec\n\n## Adversarial review\n\n' + twoSeatRecord.split('\n\n')[1] + '\n\nNo challenges.\n\n**Synthesis:** Verified.\n';
+  assert.deepEqual(checkPanel(writeup, twoSeatRecord, { requireAll: true, platform: 'linux' }), []);
+  assert.ok(checkPanel(writeup, twoSeatRecord, { requireAll: true, platform: 'darwin' }).some(g => /antigravity must have run/.test(g)));
+  assert.deepEqual(checkPanel(writeup, twoSeatRecord, { requireAll: true, allowDegraded: 'Carbon billing depleted', platform: 'darwin' }), []);
+});
+
+test('a second panel pass on the same file needs --again with a reason and rejects whitespace-only edits', t => {
   const f = fixture(t);
   assert.equal(f.cli('--reviewers', 'claude').status, 0);
   const previous = f.record();
   assert.equal(f.cli('--reviewers', 'claude').status, 64);
   assert.equal(f.cli('--reviewers', 'claude', '--again', '   ').status, 64);
   assert.equal(f.cli('--reviewers', 'claude', '--again', 'no rewrite').status, 64);
+  // A 1-whitespace edit must also be refused by --again.
+  writeFileSync(f.file, '# Findings\nInitial finding.   \n\n');
+  assert.equal(f.cli('--reviewers', 'claude', '--again', 'added space').status, 64);
   assert.deepEqual(f.turns(), ['claude']);
   writeFileSync(f.file, '# Findings\nRe-tested the boundary and changed the verdict.\n');
   const next = f.cli('--reviewers', 'claude', '--again', 'Re-tested boundary');
@@ -105,11 +275,80 @@ test('the panel reports unavailable logins, failed turns, and exits 1 when none 
   assert.deepEqual(f.turns(), ['claude']);
 });
 
-function completed(f, challenge = '| F1 | Accepted | findings.md | Re-tested the limit | codex | Claude saw no defect | The boundary needed a test |') {
-  return '# Findings\n\n' + f.record().split('## Adversarial review')[1].replace(/^/, '## Adversarial review')
+function completed(f, challenge = '| F1 | Accepted | findings.md | Re-tested the limit | codex | Claude saw no defect | The boundary needed a test |', body = '# Findings\n\n') {
+  return body + f.record().split('## Adversarial review')[1].replace(/^/, '## Adversarial review')
     .replace('| --- | --- | --- | --- | --- | --- | --- |', `| --- | --- | --- | --- | --- | --- | --- |\n${challenge}`)
     .replace('**Synthesis:**', `**Synthesis:** We accepted the tested boundary correction and rejected the unsupported alternatives; reviewers disagreed on scope.`);
 }
+
+test('panel records normalized per-Heading SHA-256 digests and panel check defeats 1-whitespace edits on targeted headings', t => {
+  const v1 = [
+    '# Feature Spec',
+    '',
+    '## Architecture',
+    'Uses serial polling over HTTP.',
+    '',
+    '```md',
+    '## Not A Real Heading Inside Fence',
+    '```',
+    '',
+    '## Risks',
+    'No retry cap yet.',
+    '',
+  ].join('\n');
+  const digests = extractHeadingDigests(v1);
+  assert.deepEqual(digests.map(d => d.heading), ['Architecture', 'Risks']);
+
+  const f = fixture(t, { doc: v1, delayMs: 20 });
+  assert.equal(f.cli('--reviewers', 'codex').status, 0);
+  const record = f.record();
+  assert.match(record, /### Pre-review section digests/);
+  for (const d of digests) {
+    assert.ok(record.includes(`| ${d.heading} | ${d.sha256} |`), `record must include digest for ${d.heading}`);
+  }
+
+  // 1-whitespace edit on ## Architecture + pasting ## Adversarial review MUST FAIL both default check and --require-rewrite.
+  const whitespaceOnly = v1.replace('Uses serial polling over HTTP.', 'Uses  serial   polling over HTTP.  \n\n');
+  const pasted = completed(f, '| F1 | Accepted | ## Architecture | Switched to parallel wakeups | codex | None | Serial polling stalls |', `${whitespaceOnly}\n`);
+  writeFileSync(f.file, pasted);
+  const wsDefault = f.cli('check');
+  assert.equal(wsDefault.status, 1, 'default check must reject unchanged targeted ## Heading');
+  assert.match(wsDefault.stderr, /F1 targets ## Architecture whose normalized content digest is unchanged/);
+  const wsStrict = f.cli('check', '--require-rewrite');
+  assert.equal(wsStrict.status, 1, '--require-rewrite must reject 1-whitespace edit');
+  assert.match(wsStrict.stderr, /F1 targets ## Architecture whose normalized content digest is unchanged/);
+
+  // Rewriting Architecture alone while leaving Risks unchanged MUST FAIL when both are targeted.
+  const partialRewrite = v1.replace('Uses serial polling over HTTP.', 'Runs reviewers in parallel with Promise.all.');
+  writeFileSync(f.file, completed(f, '| F1 | Accepted | ## Architecture, Risks | Updated both | codex | None | Needed parallel + cap |', `${partialRewrite}\n`));
+  const partialRes = f.cli('check', '--require-rewrite');
+  assert.equal(partialRes.status, 1);
+  assert.match(partialRes.stderr, /F1 targets ## Risks whose normalized content digest is unchanged/);
+
+  // Accepted finding with `none` target MUST FAIL --require-rewrite.
+  writeFileSync(f.file, completed(f, '| F1 | Accepted | none | Vague | codex | None | Missing target |', `${partialRewrite}\n`));
+  const noTarget = f.cli('check', '--require-rewrite');
+  assert.equal(noTarget.status, 1);
+  assert.match(noTarget.stderr, /F1 is Accepted and must name concrete target/);
+
+  // Accepted finding targeting a non-existent heading MUST FAIL.
+  writeFileSync(f.file, completed(f, '| F1 | Accepted | ## Nonexistent Section | Made up | codex | None | Bad heading |', `${partialRewrite}\n`));
+  const missingHeading = f.cli('check', '--require-rewrite');
+  assert.equal(missingHeading.status, 1);
+  assert.match(missingHeading.stderr, /does not exist in the document/);
+
+  // Substantively rewriting ALL targeted headings PASSES both check and check --require-rewrite.
+  const fullRewrite = partialRewrite.replace('No retry cap yet.', 'Caps retries at 2 attempts with quota fallback.');
+  writeFileSync(f.file, completed(f, '| F1 | Accepted | ## Architecture, Risks | Rewrote architecture and added retry cap | codex | None | Needed parallel + cap |', `${fullRewrite}\n`));
+  assert.equal(f.cli('check').status, 0);
+  const okStrict = f.cli('check', '--require-rewrite');
+  assert.equal(okStrict.status, 0, okStrict.stderr);
+  assert.match(okStrict.stdout, /panel synthesis complete/);
+
+  // Rejected finding targeting an unchanged heading PASSES --require-rewrite.
+  writeFileSync(f.file, completed(f, '| F1 | Rejected | ## Risks | Verified safe | codex | None | Disagreed on risk |', `${v1}\n`));
+  assert.equal(f.cli('check', '--require-rewrite').status, 0);
+});
 
 test('panel check refuses a challenge without a disposition and a reason', t => {
   const f = fixture(t);
