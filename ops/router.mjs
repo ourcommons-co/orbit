@@ -56,6 +56,8 @@ import { runManagedChild, managedChildText } from '../lib/router/managed-child.m
 import { existsSync, readFileSync, lstatSync } from 'node:fs';
 import { severityText } from '../lib/router/severity.mjs';
 import { severity } from './router_severity.mjs';
+import { redactSeatResult, runSeat, seatText } from '../lib/router/seat.mjs';
+import { pollSeat, pollText, watchSeat } from '../lib/router/seat-trigger.mjs';
 
 const USAGE = `usage: orbit router request <task-id> --role <role> --out <file> [--ledger-cached] [--harness <h>] [--boundary manual|headless|batch-plan|child] [--input <child-contract.json>] [--session <id>] [--declare <field>=<value>]... [--tool <name>]... [--permission <name>]... [--dispatch <file.json>]
        orbit router activate --policy orbit-best-guess-v2 [--settings <file.json>] [--days <n>] [--check] [--json]
@@ -68,6 +70,9 @@ const USAGE = `usage: orbit router request <task-id> --role <role> --out <file> 
        orbit router guard-check --provider openai|mirror [--dir <worktree>]
        orbit router report [--since <days>] [--fresh] [--json]
        orbit router severity <base> <head> [--task <id>]... [--json]
+       orbit router seat run <pr> [--task <id>]... [--author <harness>] [--reviewer <harness>] [--no-load-slot] [--json]
+       orbit router seat poll [--no-load-slot] [--json]
+       orbit router seat watch [--once] [--interval <seconds>] [--no-load-slot] [--json]
        orbit router gate record <G1..G7> pass|fail|inconclusive --evidence <ref> --expires <date> [--surface <s>]
        orbit router gate except <G2|G3|G4> --reference <ref> --expires <date> --surface <s>
        orbit router gate show [--surface <s>] [--json]
@@ -442,10 +447,100 @@ function grant(verb, rest, { env, cwd, out, err, now }) {
   } catch (e) { err(`router: ${e.message}\n`); return 1; }
 }
 
+async function seat(verb, rest, { env, cwd, out, err, now }) {
+  const usage = () => { err(`${USAGE}\n`); return 2; };
+  if (verb === 'run') {
+    let values, positionals;
+    try {
+      ({ values, positionals } = parseArgs({
+        args: rest,
+        allowPositionals: true,
+        options: {
+          task: many,
+          author: string,
+          reviewer: string,
+          'no-load-slot': { type: 'boolean' },
+          json: { type: 'boolean' },
+        },
+      }));
+    } catch (e) { err(`router: ${e.message}\n${USAGE}\n`); return 2; }
+    if (positionals.length !== 1) return usage();
+    const rawPr = positionals[0].replace(/^#/, '');
+    if (!/^[1-9]\d*$/.test(rawPr)) return usage();
+    const pr = Number(rawPr);
+    try {
+      const result = await runSeat(pr, {
+        cwd,
+        env,
+        now,
+        tasks: values.task ?? [],
+        authorHarness: values.author ?? null,
+        requestedReviewer: values.reviewer ?? null,
+        useLoadSlot: values['no-load-slot'] ? false : null,
+      });
+      const redacted = redactSeatResult(result.record, { file: result.file, cached: result.cached });
+      out(values.json ? `${JSON.stringify(redacted, null, 2)}\n` : seatText(redacted));
+      return 0;
+    } catch (e) { err(`orbit router seat: ${e.message}\n`); return 2; }
+  }
+  if (verb === 'poll') {
+    let values;
+    try {
+      ({ values } = parseArgs({
+        args: rest,
+        allowPositionals: false,
+        options: { 'no-load-slot': { type: 'boolean' }, json: { type: 'boolean' } },
+      }));
+    } catch (e) { err(`router: ${e.message}\n${USAGE}\n`); return 2; }
+    try {
+      const result = await pollSeat(cwd, { env, now, useLoadSlot: values['no-load-slot'] ? false : null });
+      out(values.json ? `${JSON.stringify(result, null, 2)}\n` : pollText(result));
+      return 0;
+    } catch (e) { err(`orbit router seat: ${e.message}\n`); return 2; }
+  }
+  if (verb === 'watch') {
+    let values;
+    try {
+      ({ values } = parseArgs({
+        args: rest,
+        allowPositionals: false,
+        options: { once: { type: 'boolean' }, interval: string, 'no-load-slot': { type: 'boolean' }, json: { type: 'boolean' } },
+      }));
+    } catch (e) { err(`router: ${e.message}\n${USAGE}\n`); return 2; }
+    let intervalSeconds = null;
+    if (values.interval !== undefined) {
+      const n = Number(values.interval);
+      if (!Number.isFinite(n) || n <= 0) { err(`router: --interval takes a positive number of seconds\n${USAGE}\n`); return 2; }
+      intervalSeconds = n;
+    }
+    const abort = new AbortController();
+    const stop = () => abort.abort();
+    for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, stop);
+    try {
+      const result = await watchSeat(cwd, {
+        env,
+        intervalSeconds,
+        once: Boolean(values.once),
+        signal: abort.signal,
+        useLoadSlot: values['no-load-slot'] ? false : null,
+      });
+      if (values.json) out(`${JSON.stringify(result, null, 2)}\n`);
+      else if (!result.enabled) out(pollText({ enabled: false }));
+      else if (result.last) out(pollText(result.last));
+      else out('seat watch: stopped\n');
+      return 0;
+    } catch (e) { err(`orbit router seat: ${e.message}\n`); return 2; }
+    finally { for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.off(sig, stop); }
+  }
+  return usage();
+}
+
 /**
  * Each family keeps its own exits. request: 0 with the file written, whatever it reports as unknown; 2 on a usage or
  * input error, with nothing written. severity: 0 with the answer printed, an `unknown` tier included; 2 on a usage
- * error or outside a git repository. gate and grant: see above. Anything else is a usage error naming them all.
+ * error or outside a git repository. seat: 0 whatever the verdict (accept, reject, skipped or unavailable), with no
+ * finding printed; 2 on a usage error or unadopted checkout. gate and grant: see above. Anything else is a usage error
+ * naming them all.
  */
 export function main(argv, { env = process.env, cwd = process.cwd(), out = (s) => process.stdout.write(s), err = (s) => process.stderr.write(s), now = Date.now() } = {}) {
   const [family, ...rest] = argv;
@@ -556,6 +651,7 @@ export function main(argv, { env = process.env, cwd = process.cwd(), out = (s) =
       return 0;
     } catch (e) { err(`orbit router severity: ${e.message}\n`); return 2; }
   }
+  if (family === 'seat') return seat(rest[0], rest.slice(1), at);
   if (family === 'gate') return gate(rest[0], rest.slice(1), at);
   if (family === 'grant') return grant(rest[0], rest.slice(1), at);
   if (family !== 'request') { err(`${USAGE}\n`); return 2; }
@@ -563,4 +659,4 @@ export function main(argv, { env = process.env, cwd = process.cwd(), out = (s) =
   catch (e) { err(`orbit router: ${e.message}\n`); return 2; }
 }
 
-if (isMain(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (isMain(import.meta.url)) process.exitCode = await main(process.argv.slice(2));
