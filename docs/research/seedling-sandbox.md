@@ -286,3 +286,32 @@ here-document ran (20,000 bytes through it), a write in the checkout and one in 
 check (`codexPreflight`, generalised by the profile's network setting, off here, and by whether it must deny reads),
 under the Router's words too; malformed or mismatched evidence refuses it. The folder is removed however the turn
 ends: success, a failed start, a refusal, or a SIGINT, SIGTERM or SIGHUP, after which the signal is raised again.
+
+## Edit and Write in a Claude seedling: a second barrier (BF-MW3DJJAYOZQ9)
+
+The rows above are dated (2026-10/11); this note adds to them rather than rewriting them. Since EN-MW2WV8NHSRBN every
+Claude seedling has Edit and Write, and the table's "No edit tools outside those folders" row reads "Edit and Write
+behind the hook" for all of them. Those tools do not run in the OS sandbox, and the edit guard hook was their only
+barrier. Measured on 2026-12-06 with Claude Code 2.1.332 on macOS, a loopback Messages server and a scratch HOME
+(`tests/helpers/seedling-sandbox.mjs`, no login, no model turn, `--dangerously-skip-permissions` as yolo):
+
+- With `disableAllHooks: true` in the user's settings, a Write into the main checkout under the seedling's settings
+  succeeded. The settings now pin `disableAllHooks: false` (the flag's settings outrank a project's and the user's),
+  and after that the guard ran and refused it. They also carry `Edit(...)` deny rules for each of the sandbox's
+  `denyWrite` paths (the Markdown-only globs among them), from the same list: with hooks forced off as well, as a
+  managed policy could, those rules alone refused the Write.
+- A hook that timed out let the Write through; with `onFailure: 'block'` a timeout, and an exit 1, refused it.
+  `|| exit 2` covers a non-zero exit only, and nothing covers hooks switched off but the deny rules.
+- The symlink race. Claude Code's Write and Edit refuse a file that is itself a symbolic link ("Refusing to write …:
+  it is a symbolic link"), and its permission check resolves a linked folder: with hooks off, a Write to
+  `<ideas>/escape/README.md` with `escape` a link to the main checkout was denied by the main checkout's rule. With
+  no such rule, the same Write overwrote the main checkout's file, so a folder the shell swaps for a link after the
+  guard has judged it was a real way out. The edit tools now write only files directly in a writable folder: the
+  guard refuses a folder beneath it and a `..` step as written, and an `Edit(/<folder>/*/*)` deny rule refuses any
+  path in such a folder by its written form, so no later swap changes the verdict (measured: a linked folder to the
+  main checkout, one to an undenied folder, a real nested folder and a dotted one, all denied with hooks off; a note
+  directly in the folder written). A `..` step is written to its lexically normalised path.
+
+Residual (BF-MW3DJJAYOZQ9): the note itself swapped for a link inside one tool call, between Claude Code's own symlink
+check and its write. That window is Claude Code's, not one these settings can close; Orbit has no evidence of how wide
+it is. A hard link into the ideas folder stays refused by the sandbox (the review of #1128).

@@ -11,13 +11,16 @@
 //   node brainstorm.mjs backlog-wt --main M --root R --topic T
 //       on Orbit's built-in backlog, cuts the session's backlog worktree and prints its path; else prints nothing
 //   node brainstorm.mjs edit-guard --allow P [--allow P2]
-//       PreToolUse hook (Edit|Write|MultiEdit|NotebookEdit): refuses a file path outside the allowed folders, symlinks
-//       resolved, and any file that is not a .md file
+//       PreToolUse hook (Edit|Write|MultiEdit|NotebookEdit): refuses a file path not directly in one of the allowed
+//       folders (symlinks resolved; as written, no folder beneath it and no .. step), and any file that is not a .md file
 //
 // The session has the open web, reads everything but credentials, and writes Markdown files in the ideas folder
 // only, by mechanism rather than by asking it nicely (the brief says the same in words). The same walls stand in
 // yolo: none of them prompts, so yolo adds only the flag that removes prompts.
-//   Claude: Edit and Write run behind the edit-guard hook, whose allowed folder is the ideas folder; NotebookEdit and
+//   Claude: Edit and Write, which do not run in the sandbox, have two barriers. The edit-guard hook, whose allowed
+//     folder is the ideas folder: its `|| exit 2` refuses on a non-zero exit, onFailure: 'block' on a timeout, and
+//     disableAllHooks: false keeps it on against a project's or user's settings. And Edit deny rules, which hold with
+//     hooks off: the sandbox's denied write paths and every folder beneath a writable one (claudeSettings). NotebookEdit and
 //     every tool a configured server lists under deny are disallowed, as are worktree, cron, remote-trigger and
 //     workflow tools; every shell command runs in Claude
 //     Code's sandbox with the ideas folder as its only writable path (plus the sandbox's own temp dir), the
@@ -301,17 +304,35 @@ export function sandboxFilesystem({ dir, main, wt, ideas, backlog = null, env = 
   };
 }
 
+// An Edit permission rule for one of the sandbox's denied write paths (an absolute path is //path in a rule): the path
+// itself and, unless it is a glob, everything beneath it. Edit rules cover Write, MultiEdit and NotebookEdit too.
+const editDenyRules = (p) => [`Edit(/${p})`, ...(p.includes('*') ? [] : [`Edit(/${p}/**)`])];
+// Beneath each writable folder, every path in a folder of its own: the edit tools write files directly in the folder
+// only (editAllowed says why), judged on the path as written, so no link swapped in later can carry a write elsewhere.
+const editNestedDenyRules = (f) => [...new Set([f, realish(f)])].map((d) => `Edit(/${d}/*/*)`);
+
+// A guard hook. `|| exit 2` refuses when the guard exits non-zero (only exit 2 blocks a tool, so a guard that crashes
+// or cannot load, exit 1, would let the call through); onFailure: 'block' also refuses when the guard times out or
+// cannot start. Neither holds when hooks are off: disableAllHooks: false pins them on against a project's or user's
+// settings, and the Edit deny rules stand without them.
+const guardHook = (command) => ({ type: 'command', command: `${command} || exit 2`, timeout: GUARD_TIMEOUT_SEC, onFailure: 'block' });
+const GUARD_TIMEOUT_SEC = 10;
+
 /**
  * Claude's --settings for a brainstorm: the sandbox (open network, credentials scrubbed), the permission rules
- * (the web, skills and subagents pre-approved; the credential files denied to the Read tool) and the hooks: the
- * one that refuses a worktree subagent, and the edit guard.
+ * (the web, skills and subagents pre-approved; the credential files denied to the Read tool, the sandbox's denied
+ * write paths to the edit tools) and the hooks, pinned on: the one that refuses a worktree subagent, and the edit
+ * guard. The edit guard's folders, the edit pre-approvals and the Edit deny rules all come from sandboxFilesystem's
+ * lists, so the shell's walls and the edit tools' walls cannot drift apart.
  */
-export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, backlog = null, review = null, research = {}, env = process.env }) {
+export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, backlog = null, review = null, research = {}, env = process.env, allow = [] }) {
   const guard = (sub) => `node ${sq(join(ops, 'brainstorm.mjs'))} ${sub}`;
-  const hooks = [{ matcher: 'Agent|Task', hooks: [{ type: 'command', command: guard('agent-guard') }] }];
-  const writable = backlog ? [ideas, backlog.dir] : [ideas];
-  // Only exit 2 blocks a tool: a guard that crashes or cannot load (exit 1) would let the edit through, so refuse then too.
-  hooks.push({ matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: [{ type: 'command', command: `${guard(`edit-guard ${writable.map((f) => `--allow ${sq(f)}`).join(' ')}`)} || exit 2` }] });
+  const filesystem = sandboxFilesystem({ dir, main, wt, ideas, backlog, env });
+  const writable = filesystem.allowWrite;
+  const hooks = [
+    { matcher: 'Agent|Task', hooks: [guardHook(guard('agent-guard'))] },
+    { matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: [guardHook(guard(`edit-guard ${writable.map((f) => `--allow ${sq(f)}`).join(' ')}`))] },
+  ];
   return {
     sandbox: {
       enabled: true,
@@ -319,7 +340,7 @@ export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, 
       autoAllowBashIfSandboxed: true,
       allowUnsandboxedCommands: false,  // dangerouslyDisableSandbox is ignored
       excludedCommands: [],             // the highest scope's list wins whole: nothing runs outside
-      filesystem: sandboxFilesystem({ dir, main, wt, ideas, backlog, env }),
+      filesystem,
       // no network block: every host is pre-allowed by the WebFetch(domain:*) rule below, so nothing prompts
       credentials: { envVars: CREDENTIAL_VARS.map((name) => ({ name, mode: 'deny' })) },
     },
@@ -327,10 +348,14 @@ export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, 
       // Every server refuses writes itself, so its tools need no prompt; nor do edits to the writable folders (an
       // absolute path is //path in a permission rule).
       // (a UI brainstorm's research server is read-only too: pre-approved like the project's)
-      allow: [...CLAUDE_ALLOW, ...Object.keys(servers).map((n) => `mcp__${n}`), `mcp__${GITHUB_READ}`, ...(review ? [`mcp__${SOCRATES}`] : []), ...writable.map((f) => `Edit(/${f}/**)`), ...Object.keys(research).map((n) => `mcp__${n}`)],
-      // the Read tool (a deny rule holds in every permission mode, yolo's included)
-      deny: credentialFiles({ env }).map(readDenyRule),
+      allow: [...CLAUDE_ALLOW, ...Object.keys(servers).map((n) => `mcp__${n}`), `mcp__${GITHUB_READ}`, ...(review ? [`mcp__${SOCRATES}`] : []), ...writable.map((f) => `Edit(/${f}/**)`), ...Object.keys(research).map((n) => `mcp__${n}`), ...allow],
+      // A deny rule holds in every permission mode, yolo's included, and with hooks off: the credential files to the
+      // Read tool, and the sandbox's denied write paths (the Markdown-only globs among them) to the edit tools, the
+      // second barrier beside the edit guard on tools that do not run in the sandbox.
+      deny: [...credentialFiles({ env }).map(readDenyRule), ...filesystem.denyWrite.flatMap(editDenyRules), ...writable.flatMap(editNestedDenyRules)],
     },
+    // A project's or user's disableAllHooks: true would otherwise turn both guards off, yolo or not.
+    disableAllHooks: false,
     hooks: { PreToolUse: hooks },
   };
 }
@@ -339,12 +364,12 @@ export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, 
  * argv for claude (after the word claude). yolo adds the flag that removes prompts and drops no wall. review
  * ({ note, reviewer }): the session's socrates server.
  */
-export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, servers = {}, model = DEFAULT_MODEL, backlog = null, yolo = false, session = null, resume = null, review = null, ui = false, uiDesign = undefined, env = process.env, deny = [] }) {
+export function claudeArgs({ topic, dir, main, wt, ideas, brief, ops = OPS, servers = {}, model = DEFAULT_MODEL, backlog = null, yolo = false, session = null, resume = null, review = null, ui = false, uiDesign = undefined, env = process.env, deny = [], allow = [] }) {
   const mcp = Object.fromEntries(Object.entries(mcpServers({ main, ops, servers })).map(([k, v]) => [k, { type: 'stdio', ...v }]));
   mcp[GITHUB_READ] = { type: 'stdio', ...githubReadServer({ main, ops }) };
   if (review) mcp[SOCRATES] = { type: 'stdio', ...socratesServer({ main, ideas, ops, review }) };
   const research = researchServers({ ui, config: uiDesign });
-  const settings = claudeSettings({ dir, main, wt, ideas, ops, servers, backlog, review, research, env });
+  const settings = claudeSettings({ dir, main, wt, ideas, ops, servers, backlog, review, research, env, allow });
   return [
     '-n', `brainstorm: ${topic}`, '--model', model, '--no-chrome',
     ...(resume ? ['--resume', resume] : session ? ['--session-id', session] : []),
@@ -774,20 +799,29 @@ export function supabaseServer({ main, ref, env = process.env, home = homedir() 
 export const realish = resolvePath;
 
 /**
- * The edit guard's judgement: { ok } when target (relative to cwd) is a .md file inside one of the allowed folders.
- * The folder is judged on the resolved path, the extension on the path as written and on the resolved one (a
- * symlink named x.md to a file of another name is a way round, so both must end in .md).
+ * The edit guard's judgement: { ok } when target (relative to cwd) is a .md file directly in one of the allowed
+ * folders. The folder is judged on the resolved path and on the path as written, which may name no `..` step and no
+ * folder beneath the allowed one: the edit tools do not run in the sandbox, and the session's shell could swap such
+ * a folder for a link to elsewhere between this judgement and the write (a symlinked file itself Claude Code's Write
+ * and Edit refuse). The extension is judged on the path as written and on the resolved one (a symlink named x.md to a
+ * file of another name is a way round, so both must end in .md).
  */
 export function editAllowed(target, { cwd = process.cwd(), allow = [] } = {}) {
   if (typeof target !== 'string' || !target) return { ok: false, why: 'the edit names no file path to judge' };
-  let real;
+  const places = allow.length > 1 ? "the idea note's folder and the backlog worktree's backlog folder, the only places" : "the idea note's folder, the only place";
+  let real, direct;
   try {
     real = realish(target, cwd);
-    if (!allow.some((a) => { const r = realish(a); return real === r || real.startsWith(r + sep); })) {
-      const places = allow.length > 1 ? "the idea note's folder and the backlog worktree's backlog folder, the only places" : "the idea note's folder, the only place";
+    const roots = allow.map((a) => realish(a));
+    if (!roots.some((r) => real === r || real.startsWith(r + sep))) {
       return { ok: false, why: `${target} is outside ${places} this session writes. Do not retry it another way.` };
     }
+    const written = dirname(resolve(cwd, target));
+    direct = !target.split(sep).includes('..') && allow.some((a, i) => dirname(real) === roots[i] && (written === roots[i] || written === resolve(a)));
   } catch { return { ok: false, why: 'cannot resolve the edit path safely' }; }
+  if (!direct) {
+    return { ok: false, why: `${target} is not directly in ${places} this session writes: write a file directly in the folder, by a path with no .. step and no folder beneath it. Do not retry it another way.` };
+  }
   if (!/\.md$/.test(basename(target)) || !/\.md$/.test(basename(real))) {
     return { ok: false, why: `${target} is not a .md file: this session writes Markdown files only. Do not retry it another way.` };
   }

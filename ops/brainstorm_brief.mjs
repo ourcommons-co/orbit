@@ -98,8 +98,8 @@ export function renderBrief({ agent, topic, sha, note, ops, main, name = 'projec
     ? '- Scratch files of any kind (a here-document, a script\'s output) go in this session\'s own temporary folder, $TMPDIR, the one place a file need not be Markdown. It is removed when the session ends: keep nothing there.'
     : '- Scratch files of any kind go in the sandbox\'s own temporary folder ($TMPDIR), the one place a file need not be Markdown. Nothing there is kept.';
   const writeNote = agent === 'claude'
-    ? (bw ? 'Write it with Write or Edit (a hook refuses any path outside the ideas folder and the backlog folder below), or from the shell.'
-      : 'Write it with Write or Edit (a hook refuses any path outside the ideas folder).')
+    ? (bw ? 'Write it with Write or Edit (a hook refuses any path not directly in the ideas folder or the backlog folder below), or from the shell.'
+      : 'Write it with Write or Edit (a hook refuses any path not directly in the ideas folder), or from the shell.')
     : 'Write it with apply_patch or the shell.';
   const backlogWork = bw ? `
 - The backlog is yours to change, in one place only: the backlog worktree ${bw.worktree} (branch ${bw.branch}, cut from origin/${base}), whose ${backlog.dir}/ folder is the one other place you keep files. Run the main checkout's backlog CLI there:

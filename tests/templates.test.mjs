@@ -192,6 +192,17 @@ test('kind-template pointers reach every built-in brief with one absolute direct
 // NF-MV3G8ORUXYLF changes only the shared yolo guidance. Keep the old digests proving every other byte.
 const legacyYolo = "If `orbit yolo rules` prints anything, follow it: it is the operator's standing approval to work without asking, and it overrides the steps here that ask the operator, never the repository's rules.";
 function legacyRoleGuidance(fixture) {
+  // BF-MW3DJJAYOZQ9 changes the note's write sentence (directly in the folder, or from the shell);
+  // tests/brainstorm-brief.test.mjs pins its words. Map it back once so the old digests prove every other byte.
+  for (const [name, now, before] of [
+    ['brainstorm', 'Write it with Write or Edit (a hook refuses any path not directly in the ideas folder or the backlog folder below), or from the shell.',
+      'Write it with Write or Edit (a hook refuses any path outside the ideas folder and the backlog folder below), or from the shell.'],
+    ['noWorktree', 'Write it with Write or Edit (a hook refuses any path not directly in the ideas folder), or from the shell.',
+      'Write it with Write or Edit (a hook refuses any path outside the ideas folder).'],
+  ]) {
+    assert.equal(fixture.texts[name].split(now).length - 1, 1, `${name}: the new write sentence once`);
+    fixture.texts[name] = fixture.texts[name].replace(now, before);
+  }
   const texts = { ...fixture.texts };
   for (const name of ['brainstorm', 'noWorktree', 'dispatchClaude', 'dispatchCodex']) {
     assert.doesNotMatch(texts[name], /Design map:/, `${name}: retired design-map pointer is absent`);
