@@ -47,17 +47,42 @@ export function triggerCleanup(main, { force = false, logFile = '', phase = 'lau
   }
 }
 
+const END_MAX_PASSES = 20;
+
 function run(main, logFile, phase) {
   process.on('SIGHUP', () => {});
   // This process boundary also reports ENOENT on hosts without zsh. The command itself is unchanged.
   const reportFailure = detail => { process.stderr.write(`${detail}\n`); fail(logFile, phase, detail); };
-  const child = spawn('zsh', ['-f', '-c', "trap '' HUP; exec orbit wt clean --unattended"], {
-    cwd: main, stdio: ['ignore', 1, 2],
-  });
-  child.on('error', e => reportFailure(e.message));
-  child.on('exit', (code, signal) => {
-    if (code !== 0) reportFailure(`orbit wt clean --unattended exited ${signal ?? code}`);
-  });
+  const runPass = (pass) => {
+    let out = '', done = false;
+    const child = spawn('zsh', ['-f', '-c', "trap '' HUP; exec orbit wt clean --unattended"], {
+      cwd: main, stdio: ['ignore', phase === 'end' ? 'pipe' : 1, 2],
+    });
+    if (child.stdout) {
+      child.stdout.on('data', chunk => {
+        out += chunk;
+        process.stdout.write(chunk);
+      });
+    }
+    child.on('error', e => {
+      if (done) return;
+      done = true;
+      reportFailure(e.message);
+    });
+    child.on('close', (code, signal) => {
+      if (done) return;
+      done = true;
+      if (code !== 0) {
+        reportFailure(`orbit wt clean --unattended exited ${signal ?? code}`);
+        return;
+      }
+      if (phase === 'end' && pass < END_MAX_PASSES) {
+        const m = out.match(/removed (\d+), kept \d+, eligible remaining (\d+)/);
+        if (m && Number(m[1]) > 0 && Number(m[2]) > 0) runPass(pass + 1);
+      }
+    });
+  };
+  runPass(1);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

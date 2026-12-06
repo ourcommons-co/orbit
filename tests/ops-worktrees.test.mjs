@@ -1811,21 +1811,18 @@ if (file.endsWith('/agent_holds.mjs')) {
 else { const r = cp.spawnSync(${JSON.stringify(process.execPath)}, args, { stdio: 'inherit' }); process.exit(r.status ?? 1); }
 `);
   script('lsof', prelude + `
+const args = process.argv.slice(2), uIdx = args.indexOf('-u');
+if (uIdx < 0 || args[uIdx + 1] !== String(process.getuid())) { console.error('lsof: missing -u ' + process.getuid()); process.exit(2); }
 fs.appendFileSync(${JSON.stringify(probeCounter)}, 'probe\\n');
 const later = fs.readFileSync(${JSON.stringify(probeCounter)}, 'utf8').trim().split('\\n').length > 1;
 if (later && s.lateFailure) process.exit(1);
 if (s.fail === 'missing-lsof') process.exit(127);
 if (s.fail === 'lsof-error') { console.error('cannot inspect processes'); process.exit(1); }
+if (s.fail === 'lsof-stderr') console.error('lsof: warning on stderr');
 if (s.fail !== 'sentinel') console.log('p' + fs.readFileSync(${JSON.stringify(sentinel)}, 'utf8').trim() + '\\nccleaner\\nn' + process.cwd());
 if (s.fail === 'permission') console.log('p42\\ncother\\nn/proc/42/cwd (readlink: Permission denied)');
+if (s.fail === 'non-abs') console.log('p42\\ncother\\nnunknown-cwd');
 for (const p of [...(s.processes || []), ...(later && s.lateProcess ? [s.lateProcess] : [])]) console.log('p' + p.pid + '\\nc' + p.command + '\\nn' + p.cwd);
-`);
-  const realPs = spawnExited('sh', ['-c', 'command -v ps'], { encoding: 'utf8' }).stdout.trim();
-  script('ps', prelude + `
-if (process.argv.slice(2).join(' ') === '-axo pid=,uid=') {
-  console.log(fs.readFileSync(${JSON.stringify(sentinel)}, 'utf8').trim() + ' ' + process.getuid());
-  if (s.fail === 'foreign') console.log('99 ' + (process.getuid() + 1));
-} else { const r = cp.spawnSync(${JSON.stringify(realPs)}, process.argv.slice(2), { stdio: 'inherit' }); process.exit(r.status ?? 1); }
 `);
   script('claude', prelude + `
 const args = process.argv.slice(2);
@@ -1899,7 +1896,7 @@ test('unattended clean-up removes only what no one is in', { skip: NO_ZSH }, t =
 });
 
 test('unattended clean-up fails closed and makes no GitHub call', { skip: NO_ZSH }, async t => {
-  for (const fail of ['sentinel', 'missing-lsof', 'lsof-error', 'permission', 'foreign', 'roots', 'holds', 'sessions', 'jobs']) await t.test(fail, t => {
+  for (const fail of ['sentinel', 'missing-lsof', 'lsof-error', 'lsof-stderr', 'permission', 'non-abs', 'roots', 'holds', 'sessions', 'jobs']) await t.test(fail, t => {
     const fx = unattendedFixture(t), dir = fx.old(fx.add('keep'));
     const r = fx.run('--unattended', { fail });
     assert.notEqual(r.status, 0, r.stdout + r.stderr);
@@ -2859,4 +2856,20 @@ test('BF-MX8ED2ZBSU7R: wt resume and dispatch refuse an orphaned folder at their
   const o = fx.run(`${stubs.replace(branch, 'feat/resume-other')}\n_wt_resume T-ORPHAN0001`);
   assert.equal(o.status, 1);
   assert.doesNotMatch(o.stderr, /orphaned/);
+});
+
+test('BF-249: _wt_procs --strict succeeds against real OS processes', { skip: NO_ZSH }, t => {
+  const fx = fixture(t);
+  const r = fx.run('out=$(_wt_procs --strict $$); rc=$?; print -r -- "PID=$$"; print -r -- "RC=$rc"; print -r -- "$out"', { realProcs: true });
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const pid = r.stdout.match(/^PID=(\d+)$/m)?.[1];
+  const rc = r.stdout.match(/^RC=(\d+)$/m)?.[1];
+  assert.ok(pid, r.stdout);
+  assert.equal(rc, '0', `real host _wt_procs --strict must succeed:\n${r.stdout}\n${r.stderr}`);
+  const selfRow = r.stdout.split('\n').find(l => l.startsWith(`PROC\t${pid}\t`));
+  assert.ok(selfRow, `expected PROC row for self pid ${pid}`);
+  assert.equal(selfRow.split('\t')[3], fx.main, `self cwd matches fixture checkout: ${selfRow}`);
+  // Still fails closed when the sentinel self PID is absent.
+  const missing = fx.run('_wt_procs --strict 0', { realProcs: true });
+  assert.notEqual(missing.status, 0, 'missing self PID must fail closed');
 });

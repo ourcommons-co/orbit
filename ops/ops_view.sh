@@ -36,7 +36,7 @@
 # "<level> <short>" advisory, from its live pane's builder), memory.count (MEMORY's "<pending> <trigger> <proposal>"),
 # unblock.row (UNBLOCK's pure hold/free label, built alongside its pane),
 # tokens.row (TOKENS's "<level> <provider> <pct>", "warn codex on credits", or "none", from its watch),
-# loading (the focused pane is a loader), frame (the loader's spinner frame), started (epoch seconds),
+# loading (the focused pane is a loader), frame (the loader's spinner frame), started (epoch seconds), active (mtime of last operator interaction),
 # header (the menu header: the centred wordmark, then the last action's result line once one ran), gen.<key> / seen.<key> (a pane
 # rebuilt while the menu is open: its generation written / shown; PROGRAMS's chain tiles, MERGE QUEUE's
 # status and TOKENS's providers), batch.count ("<live> <needs you> [waiting program summary]", for the PROGRAMS row) and base (the project's base
@@ -281,11 +281,19 @@ rows() {
   raw_rows "$@" | node "$(dirname "$0")/menu_sections.mjs" group "${10:-}"
 }
 
+# mark_active <cache>: record operator interaction via mtime alone (sh builtin, no forks or node).
+mark_active() {
+  [ -n "${1:-}" ] && [ -d "$1" ] || return 0
+  printf '\n' > "$1/active" 2>/dev/null || :
+}
+
 pick() {
+  mark_active "$1"
   node "$(dirname "$0")/menu_sections.mjs" pick "$1" "$2" '' '' "${3:-}"
 }
 
 navigate() {
+  [ "${2:-}" = restore ] || mark_active "$1"
   node "$(dirname "$0")/menu_sections.mjs" navigate "$@"
 }
 
@@ -295,6 +303,9 @@ navigate() {
 # navigation keeps for enter and the reload's restore, over fzf's displayed snapshot. In sh and awk alone: fzf holds
 # the input while a transform runs, and a node start per arrow key cost 97 ms (docs/research/ops-latency.md).
 focus() {
+  if [ -z "${_ops_restoring:-}" ]; then
+    case ${FZF_ACTION:-} in load|reload|reload-sync|start) ;; *) mark_active "$1" ;; esac
+  fi
   case $2 in __sep_*|__spacer_*) ;; *) return 0 ;; esac
   focus_dir=1
   case ${FZF_ACTION:-} in *up*|*prev*|*backward*) focus_dir=-1 ;; esac
@@ -324,6 +335,7 @@ prepare_reload() {
 
 restore() {
   # no target to restore (most reloads: PULL's flash, a redrawn count): only the divider guard, without node
+  _ops_restoring=1
   if [ ! -f "$1/menu.restore" ]; then focus "$1" "${2:-}" "${3:-1}" "${4:-}"; return $?; fi
   navigate "$1" restore "${2:-}" "${3:-1}" "${4:-}"
   restore_status=$?
@@ -532,6 +544,7 @@ lens() {
     case $lens_now in me) lens_to=ready ;; flight) lens_to=me ;; blocked) lens_to=flight ;; map) lens_to=blocked ;; all) lens_to=map ;; *) lens_to=all ;; esac
   fi
   [ -n "$lens_to" ] && [ -r "$1/rows.$lens_to" ] && [ -r "$1/header.$lens_to" ] || return 1
+  mark_active "$1"
   printf '%s\n' "$lens_to" > "$1/lens"
   printf "transform-header(cat '%s/header.%s')+reload-sync(cat '%s/rows.%s')+refresh-preview\n" "$1" "$lens_to" "$1" "$lens_to"
 }

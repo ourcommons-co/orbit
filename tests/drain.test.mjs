@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, renameSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnExited } from './helpers/child-status.mjs';
 import { dirname, join } from 'node:path';
 import { uptime } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -822,4 +823,80 @@ test('BF-MX9SL90HRYQ0: fixture Git reports permanent errors without retrying', a
   const r = await gitRetry(['add', '-A'], { cwd: p.main, env: p.env });
   assert.equal(r.status, 1, 'retrying would execute real git add and incorrectly succeed');
   assert.match(r.stderr, /Permission denied/);
+});
+
+const NO_ZSH = spawnExited('sh', ['-c', 'command -v zsh']).status !== 0 ? 'zsh is not installed here' : false;
+
+test('BF-249: wt_autoclean phase end drains remaining eligible batches up to bounded pass cap', { skip: NO_ZSH }, t => {
+  const p = drainProject(t, { autoClean: true });
+  const bin = join(p.base, 'stub-bin'), orbit = join(bin, 'orbit');
+  const readJsonl = (file) => {
+    try { return readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); }
+    catch { return []; }
+  };
+  writeFileSync(orbit, `#!${process.execPath}\n` + `
+    const fs = require('fs');
+    const callsFile = process.env.BF249_CALLS, planFile = process.env.BF249_PLAN;
+    let calls = 0;
+    try { calls = fs.readFileSync(callsFile, 'utf8').trim().split('\\n').filter(Boolean).length; } catch {}
+    fs.appendFileSync(callsFile, JSON.stringify({ pass: calls + 1, args: process.argv.slice(2) }) + '\\n');
+    const plan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+    const step = plan[Math.min(calls, plan.length - 1)];
+    if (step.stdout) process.stdout.write(step.stdout + '\\n');
+    if (step.stderr) process.stderr.write(step.stderr + '\\n');
+    process.exit(step.exit ?? 0);
+  `);
+  chmodSync(orbit, 0o755);
+  let caseNo = 0;
+  const runCase = (phase, plan) => {
+    caseNo += 1;
+    const planFile = join(p.base, `clean-plan-${caseNo}.json`);
+    const callsFile = join(p.base, `clean-calls-${caseNo}.jsonl`);
+    const logFile = join(p.base, `drain-${caseNo}.jsonl`);
+    writeFileSync(planFile, JSON.stringify(plan));
+    const r = spawnExited(process.execPath, [join(ROOT, 'ops/wt_autoclean.mjs'), '--run', p.main, logFile, phase], {
+      cwd: p.main, env: { ...p.env, BF249_CALLS: callsFile, BF249_PLAN: planFile }, encoding: 'utf8', timeout: 30_000,
+    });
+    return { r, calls: readJsonl(callsFile), logged: readJsonl(logFile) };
+  };
+  // phase === 'end' drains 3 batches (5 + 5 + 2) until eligible remaining reaches 0.
+  const multi = runCase('end', [
+    { stdout: 'CLEAN UP (unattended): removed 5, kept 0, eligible remaining 7; complete' },
+    { stdout: 'CLEAN UP (unattended): removed 5, kept 0, eligible remaining 2; complete' },
+    { stdout: 'CLEAN UP (unattended): removed 2, kept 0, eligible remaining 0; complete' },
+  ]);
+  assert.equal(multi.r.status, 0, multi.r.stderr);
+  assert.equal(multi.calls.length, 3, 'phase end repeats until eligible remaining is 0');
+  assert.match(multi.r.stdout, /eligible remaining 7[\s\S]*eligible remaining 2[\s\S]*eligible remaining 0/);
+  assert.deepEqual(multi.logged, []);
+  // phase === 'start' (and 'launch') preserves single-invocation 5-worktree cap.
+  for (const phase of ['start', 'launch']) {
+    const single = runCase(phase, [
+      { stdout: 'CLEAN UP (unattended): removed 5, kept 0, eligible remaining 7; complete' },
+    ]);
+    assert.equal(single.r.status, 0, single.r.stderr);
+    assert.equal(single.calls.length, 1, `${phase} runs once even with remaining eligible worktrees`);
+  }
+  // Zero progress (removed 0) stops immediately without looping.
+  const zero = runCase('end', [
+    { stdout: 'CLEAN UP (unattended): removed 0, kept 2, eligible remaining 5; another clean-up holds the lock; skipped' },
+  ]);
+  assert.equal(zero.r.status, 0, zero.r.stderr);
+  assert.equal(zero.calls.length, 1, 'removed 0 stops immediately');
+  // Endless remaining eligible worktrees stop at the bounded pass cap (20).
+  const capped = runCase('end', [
+    { stdout: 'CLEAN UP (unattended): removed 5, kept 0, eligible remaining 99; complete' },
+  ]);
+  assert.equal(capped.r.status, 0, capped.r.stderr);
+  assert.equal(capped.calls.length, 20, 'phase end stops at the 20-pass cap');
+  // Failure on a later pass reports cleanup-failed and stops.
+  const failed = runCase('end', [
+    { stdout: 'CLEAN UP (unattended): removed 5, kept 0, eligible remaining 5; complete' },
+    { stdout: 'CLEAN UP (unattended): removed 0, kept 0, eligible remaining 0; refused: base fetch failed', exit: 1 },
+  ]);
+  assert.equal(failed.calls.length, 2);
+  assert.equal(failed.logged.length, 1);
+  assert.equal(failed.logged[0].event, 'cleanup-failed');
+  assert.equal(failed.logged[0].phase, 'end');
+  assert.match(failed.logged[0].detail, /exited 1/);
 });
