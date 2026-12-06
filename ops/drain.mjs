@@ -88,7 +88,13 @@ import { checkWellScoped } from '../lib/task-readiness.mjs';
 import { guardCondition, refusalLine } from '../lib/router/project-guards.mjs';
 import { quarantineClosure } from '../lib/tripwires.mjs';
 import { autoHarnesses } from '../lib/router/simple-router.mjs';
-import { checkSocratesGate, readSocratesReview } from '../lib/socrates-incorporation.mjs';
+import {
+  checkSocratesGate,
+  findLatestSocratesReview,
+  initiativeRevision,
+  needsSocratesGate,
+  readSocratesReview,
+} from '../lib/socrates-incorporation.mjs';
 
 // SIGHUP is a closed terminal tab; use the same signals for setup and cleanup.
 const DRAIN_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
@@ -1206,6 +1212,53 @@ function compiledLines(c) {
   ];
 }
 
+/** Effective drain owner for the Socrates gate: recorded `started_by` on resume, else the current caller. */
+const effectiveStartedBy = (prior, env) => (prior?.started_by === 'pm' || prior?.started_by === 'operator' ? prior.started_by : startedByOf(env));
+
+function evaluateSocratesGate(ctx, facts, { prior, startedBy }) {
+  const gateOwner = prior?.started_by === 'pm' || prior?.started_by === 'operator' ? prior.started_by : startedBy;
+  const allById = new Map(facts.ledger.all.map((r) => [r.id, r]));
+  const memberTasks = facts.scope.members.map((m) => allById.get(m)).filter(Boolean);
+  const enRow = allById.get(facts.scope.initiative.id) ?? facts.scope.initiative;
+  const expectedRevision = initiativeRevision(enRow, memberTasks);
+  const defaultAuthor = (startedBy === 'pm' && ['claude', 'codex', 'antigravity'].includes(ctx.env.ORBIT_PM_PROVIDER))
+    ? ctx.env.ORBIT_PM_PROVIDER
+    : (ctx.limits.provider === 'codex' ? 'codex' : 'claude');
+  const need = needsSocratesGate(memberTasks);
+
+  let reviewRecord = null;
+  let reviewPath = ctx.socratesReview ?? null;
+  let requireRevision = false;
+  let readError = null;
+  if (ctx.socratesReview) {
+    reviewRecord = readSocratesReview(ctx.socratesReview);
+    if (!reviewRecord) readError = `cannot read --socrates-review file: ${ctx.socratesReview}`;
+  } else if (gateOwner === 'pm' && need.required) {
+    const found = findLatestSocratesReview(ctx.main, facts.scope.initiative.id);
+    if (found?.error) {
+      readError = `Socrates gate refused launch (socrates_review_unreadable): cannot read review record ${found.path} (${found.error}); re-run \`orbit pm critique ${facts.scope.initiative.id}\``;
+    } else {
+      reviewRecord = found?.record ?? null;
+      reviewPath = found?.path ?? null;
+      requireRevision = true;
+    }
+  }
+
+  const gate = checkSocratesGate({
+    tasks: memberTasks,
+    reviewRecord,
+    skip: Boolean(ctx.skipSocrates),
+    defaultAuthor,
+    carbonFirst: ctx.carbonFirst,
+    initiative: facts.scope.initiative.id,
+    expectedRevision,
+    requireRevision,
+    startedBy: gateOwner,
+  });
+
+  return { gateOwner, gate, reviewRecord, reviewPath, expectedRevision, readError };
+}
+
 /** --check: what the next tick would do, with nothing launched and only the compiled order's text written. */
 async function check(ctx, json) {
   const ready = checkProfileReady(ctx);
@@ -1216,10 +1269,11 @@ async function check(ctx, json) {
   const { states, order } = judge(ctx, facts, attempts, new Map());
   const grant = readGrant(ctx.main);
   const harnesses = ctx.limits.provider === 'auto' ? autoHarnesses(ctx.env) : [ctx.limits.provider];
-  const byId = new Map(facts.ledger.rows.map((r) => [r.id, r]));
-  const memberTasks = facts.scope.members.map((m) => byId.get(m)).filter(Boolean);
-  const socratesRecord = ctx.socratesReview ? readSocratesReview(ctx.socratesReview) : null;
-  const socratesGate = checkSocratesGate({ tasks: memberTasks, reviewRecord: socratesRecord, skip: Boolean(ctx.skipSocrates), defaultAuthor: ctx.limits.provider === 'codex' ? 'codex' : 'claude', carbonFirst: ctx.carbonFirst });
+  const prior = readJson(join(ctx.dir, 'drain.json'));
+  const evalGate = evaluateSocratesGate(ctx, facts, { prior, startedBy: startedByOf(ctx.env) });
+  const socratesGate = evalGate.readError && !ctx.socratesReview
+    ? { ...evalGate.gate, ok: false, code: 'socrates_review_unreadable', detail: evalGate.readError }
+    : evalGate.gate;
   const compiled = await compiledOrder(ctx, facts, states, order);
   const plan = {
     drain: ctx.id, initiative: facts.scope.initiative, state: ctx.dir, provider: ctx.limits.provider,
@@ -1335,22 +1389,38 @@ export async function main(argv, env = process.env, deps = {}) {
   const prior = readJson(join(dir, 'drain.json'));
   const other = liveLoop(prior, args.initiative);
   if (other) return refuse(`drain ${id} is already running (pid ${other})`);
+  const gateOwner = effectiveStartedBy(prior, env);
+  if (args.skipSocrates && gateOwner === 'pm') {
+    return refuse(prior?.started_by === 'pm'
+      ? "--skip-socrates is not allowed on a drain started by a PM session (recorded started_by: pm); the skip stays the operator's"
+      : "--skip-socrates is not allowed from a PM session; the skip stays the operator's");
+  }
   const initialReady = checkProfileReady(ctx);
   if (!initialReady.ok) return refuse(initialReady.message);
   const first = await gather(ctx, attempts);
   if (interrupted) return refuse('interrupted during startup');
   if (!first.scope) return refuse(`no task ${args.initiative} in the backlog or its archive`);
   if (first.scope.missing.length) return refuse(`${args.initiative}'s delivery map names ${first.scope.missing.join(', ')}, in neither the backlog folder nor its archive: fix the initiative's file first`);
+  const runGate = gateOwner === 'pm'
+    ? true
+    : Boolean((args.socratesReview || env.ORBIT_DRAIN_SOCRATES_GATE === '1') && !args.skipSocrates);
+  let gateSummary = null;
+  if (runGate) {
+    const { gate, reviewRecord, reviewPath, expectedRevision, readError } = evaluateSocratesGate(ctx, first, { prior, startedBy });
+    if (readError) return refuse(readError);
+    if (!gate.ok) return refuse(`Socrates gate refused launch (${gate.code}): ${gate.detail}`);
+    if (gate.required) {
+      gateSummary = {
+        required: true,
+        reason: gate.reason,
+        reviewer: reviewRecord?.reviewer ?? null,
+        review_record: reviewPath,
+        initiative_revision: expectedRevision,
+      };
+    }
+  }
   mkdirSync(dir, { recursive: true }); // A synchronous trigger failure needs its log before the drain's notes exist.
   triggerCleanup(main_, { env: childEnv, logFile: join(dir, 'log.jsonl'), phase: 'start' });
-  if ((args.socratesReview || env.ORBIT_DRAIN_SOCRATES_GATE === '1') && !args.skipSocrates) {
-    const byId = new Map(first.ledger.rows.map((r) => [r.id, r]));
-    const memberTasks = first.scope.members.map((m) => byId.get(m)).filter(Boolean);
-    const reviewRecord = args.socratesReview ? readSocratesReview(args.socratesReview) : null;
-    if (args.socratesReview && !reviewRecord) return refuse(`cannot read --socrates-review file: ${args.socratesReview}`);
-    const gate = checkSocratesGate({ tasks: memberTasks, reviewRecord, defaultAuthor: args.limits.provider === 'codex' ? 'codex' : 'claude', carbonFirst: ctx.carbonFirst });
-    if (!gate.ok) return refuse(`Socrates gate refused launch (${gate.code}): ${gate.detail}`);
-  }
 
   mkdirSync(join(dir, 'notes'), { recursive: true });
   mkdirSync(join(dir, 'plans'), { recursive: true });
@@ -1368,7 +1438,15 @@ export async function main(argv, env = process.env, deps = {}) {
     else delete meta.phases[task];
     writeAtomic(join(dir, 'drain.json'), `${JSON.stringify(meta, null, 2)}\n`);
   };
-  log(prior ? 'resume' : 'start', { initiative: args.initiative, by: startedBy, grant_sha256: grant.sha256, limits: args.limits, ...(prior && prior.grant_sha256 !== grant.sha256 ? { grant_changed_from: prior.grant_sha256 } : {}) });
+  log(prior ? 'resume' : 'start', {
+    initiative: args.initiative,
+    by: startedBy,
+    ...(prior?.started_by && prior.started_by !== startedBy ? { started_by: gateOwner } : {}),
+    ...(gateSummary ? { socrates_gate: gateSummary } : {}),
+    grant_sha256: grant.sha256,
+    limits: args.limits,
+    ...(prior && prior.grant_sha256 !== grant.sha256 ? { grant_changed_from: prior.grant_sha256 } : {}),
+  });
   say(`${prior ? 'resumed' : 'started'} for ${args.initiative}: ${first.scope.members.length} member(s), ${first.scope.folded.length} folded in, ${args.limits.workers} worker(s), state ${dir}`);
 
   releaseActivation(); releaseStartup();

@@ -2,7 +2,7 @@
 id: T-MXABF4GBQFU8
 title: Run the pre-drain Socrates gate by default on drains a PM session starts
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -15,18 +15,22 @@ created: 2026-12-05
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-05-co-operative-swarms-vs-adversarial-swarms.md", session: af16881a-1fbd-4484-9783-2a1e508c29ac }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "`orbit drain <EN-id>` started from a PM session (`startedByOf(env) === 'pm'`) runs the pre-drain Socrates gate without `--socrates-review` or ORBIT_DRAIN_SOCRATES_GATE: for an initiative the gate requires (3+ members or a high-consequence member, `needsSocratesGate`), it refuses before any launch, exit 2, naming the missing review and the command that makes one, unless a valid cross-family review record for the initiative exists. An operator-started drain behaves exactly as today."
     check: { command: "node --test tests/drain-pm-socrates-gate.test.mjs", expected_exit: 0 }
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "`orbit pm critique <EN-id>` writes a review record the gate reads (reviewer, plan_author, design_map_injected, the critique path and the initiative's revision) at a stable path under the main checkout's .orbit/pm/critique/, and a PM-started drain finds the newest record for its initiative there without a flag; a record for an older revision of the initiative's member set does not satisfy the gate."
     check: { command: "node --test tests/drain-pm-socrates-gate.test.mjs", expected_exit: 0 }
   - id: AC3
+    done: true
     covers: behaviour-test
     text: "A PM-started drain refuses `--skip-socrates` (the skip stays the operator's); an operator-started drain still accepts it. A resumed drain applies the rule of its recorded `started_by`."
     check: { command: "node --test tests/drain-pm-socrates-gate.test.mjs", expected_exit: 0 }
   - id: AC4
+    done: true
     covers: docs-updated
     text: "docs/DRAIN.md ('Started by a PM session') says a PM-started drain runs the pre-drain Socrates gate by default and cannot skip it; docs/PM.md's 'Design drains' workflow says `orbit pm critique <EN-id>` produces the record the drain reads; changelog.d/t-mxabf4gbqfu8.md says what changes for PM-started drains and that operator-started drains are unchanged."
     check: { command: "grep -qi 'pre-drain Socrates gate' docs/DRAIN.md && grep -q 'skip-socrates' docs/DRAIN.md && test -f changelog.d/t-mxabf4gbqfu8.md", expected_exit: 0 }
@@ -54,6 +58,7 @@ spec:
     tier_hint: standard
   consequence: high
   complexity: ordinary
+actuals: { harness: antigravity, session: 26ff03d2-c704-42db-8e65-d66aac8f9fdf }
 ---
 
 The pre-drain Socrates gate exists (lib/socrates-incorporation.mjs: cross-family review, no design-map injection,
@@ -75,6 +80,8 @@ Depends on T-MXABC63MR9DY because both write ops/pm.mjs and lib/socrates-incorpo
 `antigravity` an accepted gate reviewer. The incorporation rule (every Accepted finding maps to a changed file) is
 kept as it is: how `orbit pm critique` records dispositions for an initiative bundle, and which files count as its
 changes, is the implementer's agent decision, recorded in the pull request.
+
+Agent decision (2026-12-07, yolo): `orbit pm critique <EN-id>` writes a JSON review record to `<main>/.orbit/pm/critique/<en-id>.json` with `dispositions: []` (author-owned, never scraped from critic prose) and `changed_files` computed from committed git diffs on `main` since the prior critique's `base_sha` (`[]` on the first critique), while computing `initiative_revision` as a canonical SHA-256 over the plan-defining fields of the initiative and its member set (omitting execution-lifecycle fields such as `status`, AC `done` marks, and `actuals`). Why: preserves the mechanical incorporation check intact (any recorded `Accepted` finding still must match `changed_files`), avoids false-positive incorporation from listing all member files, and allows resumed PM drains to stay valid after earlier members land as `DONE` while rejecting any change to the member set or a task's plan. Alternatives: populating `changed_files` with all initiative member files (rejected: would falsely satisfy `verifyIncorporation` for unaddressed `Accepted` findings); hashing raw task file bytes including `status` and `actuals` (rejected: would invalidate every PM-started drain on resume as soon as one task landed).
 
 Tests that prove it: tests/drain-pm-socrates-gate.test.mjs runs `orbit drain` as a child process on a scratch
 repository with ORBIT_SESSION_ROLE=pm and `pm.allowDrain: true` in a fixture config, stubs for `orbit dispatch`,

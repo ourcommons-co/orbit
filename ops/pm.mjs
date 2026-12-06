@@ -13,12 +13,13 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isMain } from '../lib/is-main.mjs';
 import { loadProject, mainCheckout, topLevel } from '../plugin/lib/config.mjs';
 import { pmClaudeAllow, pmClaudeDeny } from '../plugin/lib/pm-guard.mjs';
+import { writeAtomic } from '../plugin/lib/state.mjs';
 import { collectPmSnapshot, readAllBuiltinTasks, renderPmStatus, renderProjectPulse } from '../lib/pm-snapshot.mjs';
 import { collectPmHealth, renderPmHealth } from '../lib/pm-health.mjs';
 import { collectOrbitInfo, renderOrbitInfo } from '../lib/pm-info.mjs';
@@ -29,7 +30,16 @@ import { deliveryMap, deliveryMapText } from './delivery_map.mjs';
 import { pruneMintReceipts, main as mintMain } from './pm_mint.mjs';
 import { renderPmBrief } from './pm_brief.mjs';
 import { DEFAULT_MODEL, brainstormProject, sq } from './brainstorm.mjs';
-import { parsePanelRecord } from '../lib/socrates-incorporation.mjs';
+import {
+  crossFamilyReviewer,
+  findLatestSocratesReview,
+  initiativeRevision,
+  parsePanelRecord,
+  pickPanelReviewer,
+  pmCritiqueDir,
+  pmCritiqueRecordPath,
+} from '../lib/socrates-incorporation.mjs';
+import { loadProfile } from './socrates_profile.mjs';
 import { failureReason, withCarbonNotice, writeCritiqueAtomic } from './socrates_mcp.mjs';
 
 const OPS = dirname(fileURLToPath(import.meta.url));
@@ -37,8 +47,8 @@ const ORBIT_HOME = resolve(OPS, '..');
 export const PM_PROVIDERS = Object.freeze(['claude', 'codex', 'antigravity']);
 export const CRITIQUE_REVIEWERS = Object.freeze(['antigravity', 'claude', 'codex']);
 
-function gitOut(cwd, args) {
-  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 10_000 });
+function gitOut(cwd, args, env = process.env) {
+  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env, timeout: 10_000 });
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
@@ -147,7 +157,8 @@ export async function runCritique(target, {
   const main = mainCheckout(root);
   const project = loadProject(main);
   const ideas = env.ORBIT_IDEAS || project.ideas;
-  const crossFamily = env.ORBIT_PM_PROVIDER === 'claude' ? 'codex' : 'claude';
+  const planAuthor = PM_PROVIDERS.includes(env.ORBIT_PM_PROVIDER) ? env.ORBIT_PM_PROVIDER : 'claude';
+  const crossFamily = crossFamilyReviewer(planAuthor, { carbonFirst: false });
   const carbonFirst = project.socrates?.carbonFirst !== false;
   const explicit = reviewer !== null && reviewer !== undefined;
   if (explicit && !CRITIQUE_REVIEWERS.includes(reviewer)) {
@@ -167,11 +178,24 @@ export async function runCritique(target, {
     throw new Error('orbit pm critique: --again requires a non-empty reason');
   }
   const usePanel = !explicit && !single;
-  const primary = explicit ? reviewer : (carbonFirst ? 'antigravity' : crossFamily);
-  const fallback = !explicit && single && carbonFirst ? crossFamily : null;
+  const primary = explicit ? reviewer : crossFamilyReviewer(planAuthor, { carbonFirst });
+  const fallback = !explicit && single && primary === 'antigravity' ? crossFamily : null;
+
+  const isDesignMapInjected = () => {
+    try {
+      const loaded = loadProfile({ main, config: project.socrates, ...(profile ? { name: profile } : {}) });
+      if (!loaded.corpusDir) return false;
+      const dmDir = project.designMap?.dir ? resolve(project.designMap.dir) : null;
+      const corpus = resolve(loaded.corpusDir);
+      return Boolean(dmDir && (corpus === dmDir || corpus.startsWith(`${dmDir}${sep}`)));
+    } catch {
+      return false;
+    }
+  };
 
   let fileToReview = null;
   let tempDir = null;
+  let initiativeMeta = null;
   try {
     if (/^EN-[0-9A-Z]+$/i.test(target)) {
       if (!builtinBacklog(main, project.backlog)) {
@@ -180,6 +204,27 @@ export async function runCritique(target, {
       const all = readAllBuiltinTasks(main, project.backlog.dir);
       const dm = deliveryMap(target.toUpperCase(), all);
       if (!dm) throw new Error(`orbit pm critique: initiative ${target} not found in ${project.backlog.dir}/`);
+      const byId = new Map(all.map((t) => [String(t.id).toUpperCase(), t]));
+      const enRow = byId.get(dm.id.toUpperCase()) ?? { id: dm.id, title: dm.title };
+      const memberRows = dm.members.map((m) => byId.get(String(m.id).toUpperCase())).filter(Boolean);
+      const revision = initiativeRevision(enRow, memberRows);
+      const headSha = gitOut(main, ['rev-parse', 'HEAD'], env);
+      const priorRecord = findLatestSocratesReview(main, dm.id)?.record ?? null;
+      let changedFiles = [];
+      if (priorRecord?.base_sha && headSha && priorRecord.base_sha !== headSha) {
+        const anc = spawnSync('git', ['-C', main, 'merge-base', '--is-ancestor', priorRecord.base_sha, headSha], { encoding: 'utf8', env, timeout: 10_000 });
+        if (anc.status === 0) {
+          const diff = gitOut(main, ['diff', '--name-only', `${priorRecord.base_sha}..${headSha}`], env);
+          changedFiles = diff ? diff.split('\n').map((s) => s.trim()).filter(Boolean) : [];
+        }
+      }
+      initiativeMeta = {
+        id: dm.id,
+        revision,
+        baseSha: headSha,
+        changedFiles,
+        recordPath: pmCritiqueRecordPath(main, dm.id),
+      };
       const drainCheck = spawnSync(process.execPath, [join(OPS, 'drain.mjs'), dm.id, '--check'], { cwd: main, env, encoding: 'utf8', timeout: 30_000 });
       const bundle = [
         `# Pre-Drain Initiative Critique Bundle: ${dm.id} — ${dm.title}`,
@@ -200,7 +245,7 @@ export async function runCritique(target, {
           return `\n### ${m.id}: ${m.title ?? 'missing'}\n\n${text}`;
         }),
       ].join('\n');
-      const critiqueDir = join(main, '.orbit', 'pm', 'critique');
+      const critiqueDir = pmCritiqueDir(main);
       mkdirSync(critiqueDir, { recursive: true });
       tempDir = mkdtempSync(join(critiqueDir, 'orbit-pm-critique-'));
       fileToReview = join(tempDir, `${dm.id.toLowerCase()}-pre-drain.md`);
@@ -210,6 +255,29 @@ export async function runCritique(target, {
       if (!existsSync(candidate)) throw new Error(`orbit pm critique: file not found: ${target}`);
       fileToReview = realpathSync(candidate);
     }
+
+    const writeInitiativeRecord = ({ mode, reviewer: recReviewer, reviewersRan = null, critiquePath: outFile, critiques = null, carbonRefusal = null }) => {
+      if (!initiativeMeta) return null;
+      const record = {
+        version: 1,
+        initiative: initiativeMeta.id,
+        initiative_revision: initiativeMeta.revision,
+        ...(initiativeMeta.baseSha ? { base_sha: initiativeMeta.baseSha } : {}),
+        created_at: new Date().toISOString(),
+        mode,
+        reviewer: recReviewer,
+        ...(Array.isArray(reviewersRan) ? { reviewers_ran: reviewersRan } : {}),
+        plan_author: planAuthor,
+        design_map_injected: isDesignMapInjected(),
+        critique_path: outFile,
+        ...(critiques ? { critiques } : {}),
+        carbon_refusal: carbonRefusal,
+        dispositions: [],
+        changed_files: initiativeMeta.changedFiles,
+      };
+      writeAtomic(initiativeMeta.recordPath, `${JSON.stringify(record, null, 2)}\n`);
+      return initiativeMeta.recordPath;
+    };
 
     if (usePanel) {
       const panelArgs = [
@@ -237,6 +305,16 @@ export async function runCritique(target, {
       const carbonRefusal = carbonRow && carbonRow.status !== 'ran'
         ? (carbonRow.reason || 'antigravity did not run')
         : null;
+      const selectedReviewer = pickPanelReviewer(reviewersRan, planAuthor, { carbonFirst });
+      const critiques = Object.fromEntries(reviewerRows.filter((r) => r.status === 'ran' && r.critique).map((r) => [r.reviewer, r.critique]));
+      const reviewRecordPath = writeInitiativeRecord({
+        mode: 'panel',
+        reviewer: selectedReviewer,
+        reviewersRan,
+        critiquePath: panelOut,
+        critiques,
+        carbonRefusal,
+      });
       if (json) {
         console.log(JSON.stringify({
           ok: true,
@@ -246,6 +324,7 @@ export async function runCritique(target, {
           reviewers: reviewerRows,
           reviewers_ran: reviewersRan,
           carbon_refusal: carbonRefusal,
+          ...(reviewRecordPath ? { review_record: reviewRecordPath, initiative_revision: initiativeMeta.revision } : {}),
         }, null, 2));
       } else {
         process.stdout.write(`${panelOut}\n`);
@@ -285,8 +364,24 @@ export async function runCritique(target, {
         throw new Error(`socrates failed: ${(first.stderr || first.stdout || first.error?.message || `exit ${first.status}`).trim()}`);
       }
     }
-    if (json) console.log(JSON.stringify({ ok: true, target, reviewer: ranReviewer, output: outPath, carbon_refusal: carbonRefusal }, null, 2));
-    else process.stdout.write(`${outPath}\n`);
+    const reviewRecordPath = writeInitiativeRecord({
+      mode: 'single',
+      reviewer: ranReviewer,
+      critiquePath: outPath,
+      carbonRefusal,
+    });
+    if (json) {
+      console.log(JSON.stringify({
+        ok: true,
+        target,
+        reviewer: ranReviewer,
+        output: outPath,
+        carbon_refusal: carbonRefusal,
+        ...(reviewRecordPath ? { review_record: reviewRecordPath, initiative_revision: initiativeMeta.revision } : {}),
+      }, null, 2));
+    } else {
+      process.stdout.write(`${outPath}\n`);
+    }
     return 0;
   } finally {
     if (tempDir) rmSync(tempDir, { recursive: true, force: true });
