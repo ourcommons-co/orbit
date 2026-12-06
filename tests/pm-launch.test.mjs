@@ -10,6 +10,7 @@ import { spawnExited } from './helpers/child-status.mjs';
 import { buildPmLaunch } from '../ops/pm.mjs';
 import { renderPmBrief } from '../ops/pm_brief.mjs';
 import { critiquePath } from '../ops/socrates.mjs';
+import { POLICY_STUB } from './helpers/codex-policy-stub.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PM_CLI = join(ROOT, 'ops', 'pm.mjs');
@@ -76,6 +77,130 @@ test('orbit pm critique <EN-id> cleans up its bundle when the reviewer fails', (
   assert.equal(existsSync(dirname(bundle)), false);
   assert.deepEqual(readdirSync(join(main, '.orbit', 'pm', 'critique')), []);
   assert.equal(existsSync(join(main, '.orbit', 'reviews')), false);
+});
+
+function panelCritiqueFixture(t) {
+  const fixture = makeFixture(t);
+  const { base, main, ideas } = fixture;
+  mkdirSync(ideas, { recursive: true });
+  writeFileSync(join(main, 'backlog', 'en-aaa111222333.md'), `---
+id: EN-AAA111222333
+title: Fixture panel initiative
+type: EN
+status: TODO
+owner: agent
+stream: implement
+points: 1
+depends_on: []
+created: 2026-12-05
+---
+
+Fixture initiative specification.
+`);
+  const note = join(ideas, '2026-12-06-panel-default.md');
+  writeFileSync(note, '# Panel default note\n\n## Architecture\nUses serial loops.\n');
+  const bin = join(base, 'bin');
+  mkdirSync(bin);
+  const activeDir = join(base, 'in-flight');
+  mkdirSync(activeDir);
+  const callsLog = join(base, 'calls.jsonl');
+  for (const reviewer of ['codex', 'claude']) {
+    writeFileSync(join(bin, reviewer), `#!${process.execPath}
+const fs = require('node:fs'), path = require('node:path');
+const args = process.argv.slice(2);
+if (args.includes('--version')) { console.log('fixture'); process.exit(0); }
+if (args.includes('mcp')) { console.log('[]'); process.exit(0); }
+${reviewer === 'codex' ? POLICY_STUB : ''}
+if (args[0] === 'login' || args[0] === 'auth') process.exit(0);
+const input = fs.readFileSync(0, 'utf8');
+const marker = path.join(process.env.ACTIVE_DIR, '${reviewer}-' + process.pid);
+fs.writeFileSync(marker, '1');
+let concurrent = fs.readdirSync(process.env.ACTIVE_DIR).length;
+const finish = () => {
+  concurrent = Math.max(concurrent, fs.readdirSync(process.env.ACTIVE_DIR).length);
+  fs.appendFileSync(process.env.CALLS_LOG, JSON.stringify({ reviewer: '${reviewer}', concurrent, args, input }) + '\\n');
+  try { fs.unlinkSync(marker); } catch {}
+  if (process.env.PANEL_FAIL_ALL === '1') { console.error('${reviewer} fixture panel fail'); process.exit(7); }
+  console.log(JSON.stringify(${reviewer === 'codex'
+    ? "{ type: 'item.completed', item: { type: 'agent_message', text: 'Codex panel critique.' } }"
+    : "{ subtype: 'success', result: 'Claude panel critique.' }"}));
+};
+const deadline = Date.now() + 1500;
+const poll = () => {
+  concurrent = Math.max(concurrent, fs.readdirSync(process.env.ACTIVE_DIR).length);
+  if (concurrent >= 2 || Date.now() >= deadline) { finish(); return; }
+  setTimeout(poll, 20);
+};
+setTimeout(poll, 25);
+`, { mode: 0o755 });
+  }
+  const codexHome = join(base, '.codex');
+  mkdirSync(codexHome, { recursive: true });
+  writeFileSync(join(codexHome, 'config.toml'), '');
+  const env = hermeticEnv({
+    HOME: base,
+    CODEX_HOME: codexHome,
+    PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
+    ORBIT_IDEAS: ideas,
+    ORBIT_PERSONAL_SYNC: 'off',
+    ACTIVE_DIR: activeDir,
+    CALLS_LOG: callsLog,
+  });
+  const calls = () => {
+    try { return readFileSync(callsLog, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse); }
+    catch { return []; }
+  };
+  return { ...fixture, note, env, calls };
+}
+
+test('EN-MXAA9ZWKRYRM: orbit pm critique runs the parallel frontier panel by default on notes and EN- bundles', (t) => {
+  const { main, ideas, note, env, calls } = panelCritiqueFixture(t);
+
+  // 1. Note target with --reviewer omitted runs codex and claude in parallel and writes .socrates-panel.md beside note.
+  const rNote = spawnExited(process.execPath, [PM_CLI, 'critique', note, '--json'], { cwd: main, env, encoding: 'utf8' });
+  assert.equal(rNote.status, 0, rNote.stderr);
+  const noteJson = JSON.parse(rNote.stdout);
+  assert.equal(noteJson.ok, true);
+  assert.equal(noteJson.mode, 'panel');
+  assert.equal(noteJson.output, critiquePath(realpathSync(note), 'panel', { ideas: realpathSync(ideas), main: realpathSync(main) }));
+  assert.deepEqual([...noteJson.reviewers_ran].sort(), ['claude', 'codex']);
+  assert.match(noteJson.carbon_refusal, /antigravity executable is not on PATH/);
+  assert.ok(existsSync(noteJson.output));
+  const noteRecord = readFileSync(noteJson.output, 'utf8');
+  assert.match(noteRecord, /^# Socrates panel/m);
+  assert.match(noteRecord, /### Pre-review section digests/);
+  assert.ok(calls().some((c) => c.concurrent >= 2), 'codex and claude overlapped concurrently in panel default');
+
+  // 2. EN- initiative target with --reviewer omitted runs panel on the staged bundle and cleans up staging dir.
+  const rEn = spawnExited(process.execPath, [PM_CLI, 'critique', 'EN-AAA111222333', '--json'], { cwd: main, env, encoding: 'utf8' });
+  assert.equal(rEn.status, 0, rEn.stderr);
+  const enJson = JSON.parse(rEn.stdout);
+  assert.equal(enJson.ok, true);
+  assert.equal(enJson.mode, 'panel');
+  assert.match(enJson.output, /\.socrates-panel\.md$/);
+  assert.equal(dirname(enJson.output), join(realpathSync(main), '.orbit', 'reviews'));
+  assert.deepEqual([...enJson.reviewers_ran].sort(), ['claude', 'codex']);
+  assert.deepEqual(readdirSync(join(main, '.orbit', 'pm', 'critique')), [], 'disposable EN- bundle directory is removed');
+
+  // 3. Failure modes: conflicting flags, blank --allow-degraded/--again, and panel failure clean up staging dir.
+  for (const [args, expect] of [
+    [['critique', note, '--reviewer', 'claude', '--single'], /cannot be combined/],
+    [['critique', note, '--reviewer', 'claude', '--require-all'], /cannot be combined/],
+    [['critique', note, '--single', '--reviewers', 'codex,claude'], /cannot be combined/],
+    [['critique', note, '--allow-degraded', '   '], /--allow-degraded requires a non-empty reason/],
+    [['critique', note, '--again', '   '], /--again requires a non-empty reason/],
+  ]) {
+    const bad = spawnExited(process.execPath, [PM_CLI, ...args], { cwd: main, env, encoding: 'utf8' });
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, expect);
+  }
+
+  const failEn = spawnExited(process.execPath, [PM_CLI, 'critique', 'EN-AAA111222333'], {
+    cwd: main, env: { ...env, PANEL_FAIL_ALL: '1' }, encoding: 'utf8',
+  });
+  assert.equal(failEn.status, 1);
+  assert.match(failEn.stderr, /socrates panel failed/);
+  assert.deepEqual(readdirSync(join(main, '.orbit', 'pm', 'critique')), [], 'staging directory cleaned up on panel failure');
 });
 
 function makeFixture(t) {
@@ -225,7 +350,9 @@ test('orbit-pm skill pipes plans on stdin with no heredoc and leaves task-author
   assert.doesNotMatch(skill, /<<'?EOF'?\s*\.\.\./, 'no heredoc example');
   assert.match(skill, /\| orbit pm mint --plan - --json/);
   assert.match(skill, /`\$ORBIT_HOME\/plugin\/skills\/orbit-mint\/SKILL\.md`/);
+  assert.match(skill, /`\$ORBIT_HOME\/plugin\/skills\/socrates-panel\/SKILL\.md`/);
   assert.ok(existsSync(join(ROOT, 'plugin', 'skills', 'orbit-mint', 'SKILL.md')));
+  assert.ok(existsSync(join(ROOT, 'plugin', 'skills', 'socrates-panel', 'SKILL.md')));
   assert.doesNotMatch(skill, /behaviour-test|suite-green|docs-updated/, 'covers: tags stay in orbit-mint, not restated here');
   assert.match(skill, /REPORT\.md/);
   assert.match(skill, /three buckets/);

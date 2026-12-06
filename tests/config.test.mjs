@@ -107,7 +107,7 @@ test("a minimal config and the fixture project's full one are valid; the docs li
   for (const key of ["orbit", "name", "description", "branches.base", "branches.protected", "branches.prefixes", "paths.worktrees", "paths.ideas",
     "environments", "backlog.dir", "backlog.cli", "backlog.operator", "backlog.specBlock", "backlog.requireSpec", "backlog.generalityScan", "adapter", "chain.plans", "chain.briefs", "chain.standingGrant", "chain.programGrant", "chain.stopCodes",
     "chain.supervisorModel", "chain.launch", "chain.headroom", "brainstorm.model", "brainstorm.mcpServers", "brainstorm.reviewerServers", "autoMode", "yolo", "yolo.migrations",
-    "pm.allowDispatch", "pm.allowDrain", "pm.allowMerge", "socrates.carbonFirst", "uiDesign", "uiDesign.enabled", "uiDesign.refero", "uiDesign.claudeDesign", "uiDesign.tags", "uiDesign.handoffs", ...Object.keys(COMMANDS).map((c) => `commands.${c}`)]) {
+    "pm.allowDispatch", "pm.allowDrain", "pm.allowMerge", "socrates.carbonFirst", "socrates.specPanelGate", "uiDesign", "uiDesign.enabled", "uiDesign.refero", "uiDesign.claudeDesign", "uiDesign.tags", "uiDesign.handoffs", ...Object.keys(COMMANDS).map((c) => `commands.${c}`)]) {
     assert.ok(docs.includes(`\`${key}\``), `docs/CONFIG.md describes ${key}`);
   }
 });
@@ -593,6 +593,25 @@ test('socrates.carbonFirst is a boolean defaulting to true, and orbit config che
     assert.equal(bad.status, 1, `orbit config check refuses socrates.carbonFirst=${JSON.stringify(carbonFirst)}`);
     assert.match(bad.stderr, /socrates\.carbonFirst: a boolean/);
   }
+});
+
+test('socrates.specPanelGate is a boolean defaulting to false for external adopters, enabled true for Orbit, and refuses non-booleans', (t) => {
+  assert.equal(resolveConfig(minimal(), '/h/demo', '/h').socrates.specPanelGate, false);
+  for (const specPanelGate of [true, false]) {
+    const c = { ...minimal(), socrates: { specPanelGate } };
+    assert.deepEqual(validate(c), []);
+    assert.equal(resolveConfig(c, '/h/demo', '/h').socrates.specPanelGate, specPanelGate);
+    const ok = configCli(withConfig(t, (cfg) => { cfg.socrates = { specPanelGate }; }), 'check');
+    assert.equal(ok.status, 0, ok.stderr);
+  }
+  for (const specPanelGate of ['true', 'false', 0, 1, null, [], {}]) {
+    assert.ok(validate({ ...minimal(), socrates: { specPanelGate } }).includes('socrates.specPanelGate: a boolean'), JSON.stringify(specPanelGate));
+    const bad = configCli(withConfig(t, (cfg) => { cfg.socrates = { specPanelGate }; }), 'check');
+    assert.equal(bad.status, 1, `orbit config check refuses socrates.specPanelGate=${JSON.stringify(specPanelGate)}`);
+    assert.match(bad.stderr, /socrates\.specPanelGate: a boolean/);
+  }
+  const own = JSON.parse(readFileSync(new URL('../.orbit/config.json', import.meta.url)));
+  assert.equal(own.socrates?.specPanelGate, true);
 });
 
 test('pm: each authority flag is a strict boolean, false unless set, and an unknown flag is named', () => {

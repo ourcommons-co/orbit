@@ -40,3 +40,8 @@ whose check is `true` or a command that passes whether or not the feature exists
 - A stub stands in for a process boundary, never for the module under test.
 - Never the operator's real HOME or checkout: build fixtures with tests/helpers/ops-fixture.mjs and strip inherited
   ORBIT_* variables (`withoutOrbitEnv`).
+
+## Spec and design review
+
+- For RS, AR, NF, EN, wave plans, or complex/high-consequence features, follow
+  `$ORBIT_HOME/plugin/skills/socrates-panel/SKILL.md` (Claude, Codex, Antigravity) and pass `panel check --require-rewrite`.

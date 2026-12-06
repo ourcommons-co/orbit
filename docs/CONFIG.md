@@ -94,7 +94,8 @@ and auto-mode rules.
 | `socrates.profilesDir` | no | Profiles root: an absolute directory or under `~/`, default `<main checkout>/.orbit/socrates`. Set a private directory to keep confidential material outside Git. See [SOCRATES.md](SOCRATES.md). |
 | `socrates.defaultProfile` | no | Named Socrates context profile, default `default` (falls back to Orbit's shipped profile). `--profile` overrides it. |
 | `socrates.researchPanel` | no | Boolean, default `true`. Add the Socrates panel and synthesis step to research (`type: RS`) briefs and an adversarial-review criterion when setting their docs kind. Set `false` to opt out. |
-| `socrates.carbonFirst` | no | Boolean, default `true`. Try Gemini 4 Carbon (`antigravity`) first in the seedling `review` tool (`ops/socrates_mcp.mjs`), `orbit pm critique` and the pre-drain Socrates gate (`lib/socrates-incorporation.mjs`), falling back to the cross-family `codex`/`claude` reviewer with a `**Carbon did not run:** <reason>` line when no Carbon seat is ready or Carbon fails. Set `false` to turn Carbon-first off on all three surfaces and restore the `codex`/`claude` default. |
+| `socrates.carbonFirst` | no | Boolean, default `true`. Try Gemini 4 Carbon (`antigravity`) first in the seedling single-reviewer `review` tool (`ops/socrates_mcp.mjs`), `orbit pm critique --single` and the pre-drain Socrates gate (`lib/socrates-incorporation.mjs`), falling back to the cross-family `codex`/`claude` reviewer with a `**Carbon did not run:** <reason>` line when no Carbon seat is ready or Carbon fails. Set `false` to turn Carbon-first off on those surfaces and restore the `codex`/`claude` default. |
+| `socrates.specPanelGate` | no | Boolean, default `false` for external adopters (`true` in Orbit's `.orbit/config.json`). When `true`, `orbit mint --from` (`ops/mint_land.mjs`) and `orbit pm mint` (`ops/pm_mint.mjs`) require a passing `orbit socrates panel check --require-all --require-rewrite` on the source spec/plan note (`--note <note.md>`, draft `origin.note`, or `plan.panelNote`) whenever minting `RS`, `AR`, `NF`, `EN`, a multi-task wave (`>= 2` tasks or members), or any `consequence: high` task. Seat enforcement is platform-aware (`codex,claude,antigravity` on Darwin; `codex,claude` off Darwin; optional `--allow-degraded "<reason>"`), and `--skip-panel "<reason>"` records an explicit operator override in the mint PR body and receipt. |
 | `einstein.provider` | no | Investigator provider, `claude` (default) or `codex`; `orbit einstein run --provider` overrides it. See [EINSTEIN.md](EINSTEIN.md). |
 | `einstein.budgetUsd` | no | Positive dollar cap for Claude Einstein runs, default `5`. Codex has no monetary cap and records `cost_usd: null`. |
 | `einstein.agentMinutes` | no | Codex Einstein process-group time cap, default `60`; positive, at most `1440`. The launcher terminates the agent and descendant critics at the cap. |
@@ -223,6 +224,13 @@ including after interruption or a failed PR creation. A corrected draft adds a n
 the same branch. Committed attempts remain visible in NOT LANDED. Concurrent runs on one draft
 and retries of merged pull requests are refused. `--json` prints the final attempt record and
 sends progress to stderr. The record lists its tasks in `tasks`; `id` and `file` name the first.
+
+When the target project sets `socrates.specPanelGate: true`, `orbit mint --from` also accepts
+`--note <note.md>`, `--allow-degraded <reason>`, and `--skip-panel <reason>` (falling back to a
+draft's `origin.note` when `--note` is omitted) and requires a passing `panel check --require-all
+--require-rewrite` before cutting a worktree whenever minting `RS`, `AR`, `NF`, `EN`, two or more
+drafts, or any `consequence: high` task. Verified or skipped gate provenance is stamped into the
+attempt record and pull request body.
 
 ### Several drafts, another repository, another session's pull request
 

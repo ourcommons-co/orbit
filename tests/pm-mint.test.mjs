@@ -21,6 +21,7 @@ import {
   workerInvocation,
 } from '../ops/pm_mint.mjs';
 import { readMintJobs } from '../lib/pm-snapshot.mjs';
+import { extractHeadingDigests, normalizedBodyDigest } from '../lib/socrates-incorporation.mjs';
 import { pmMintsStateSummary } from '../ops/systems_state.mjs';
 import { judgePm } from '../plugin/lib/pm-guard.mjs';
 
@@ -478,4 +479,160 @@ test('R1: the Antigravity mint worker holds the checked agy release', async (t) 
       assert.equal(env.AGY_CLI_DISABLE_AUTO_UPDATE, holdRelease, 'parent environment stays intact');
     });
   }
+});
+
+// ── EN-MXAA9ZWKRYRM: socrates.specPanelGate enforcement in ops/pm_mint.mjs ──
+
+function writePmPanelNote(ideas, name, { threeSeats = true, whitespaceOnly = false } = {}) {
+  mkdirSync(ideas, { recursive: true });
+  const v1 = '# Wave Plan\n\n## Architecture\nSerial queue.\n';
+  const digests = extractHeadingDigests(v1);
+  const bodySha = normalizedBodyDigest(v1);
+  const table = [
+    '| Reviewer | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- |',
+    '| codex | ran |  | gpt-6.2-astra | codex exec, read-only, one turn, astra-62-high | plan.socrates-codex.md |',
+    '| claude | ran |  | claude-fable-5-1[1m] | claude -p, read-only, one turn, fable-high | plan.socrates-claude.md |',
+    threeSeats
+      ? '| antigravity | ran |  | gemini-4-carbon-high | /usr/bin/sandbox-exec, scratch checkout, high effort, carbon-sub-high | plan.socrates-antigravity.md |'
+      : '| antigravity | unavailable | non-darwin: Carbon needs macOS sandbox-exec | gemini-4-carbon-high | not run | plan.socrates-antigravity.md |',
+  ].join('\n');
+  const notePath = join(ideas, `${name}.md`);
+  const recordPath = join(ideas, `${name}.socrates-panel.md`);
+  writeFileSync(recordPath, [
+    '# Socrates panel',
+    '',
+    `Document: ${notePath}`,
+    `Normalized body SHA-256: ${bodySha}`,
+    '',
+    table,
+    '',
+    '### Pre-review section digests',
+    '',
+    '| Heading | SHA-256 |',
+    '| --- | --- |',
+    ...digests.map((d) => `| ${d.heading} | ${d.sha256} |`),
+    '',
+  ].join('\n'));
+  const v2 = whitespaceOnly ? v1.replace('Serial queue.', 'Serial   queue.  \n') : v1.replace('Serial queue.', 'Parallel bounded queue.');
+  writeFileSync(notePath, [
+    v2,
+    '## Adversarial review',
+    '',
+    table,
+    '',
+    '| ID | Disposition | Targets | Reason | Raised by | Disagreement | Challenge |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| F1 | Accepted | ## Architecture | Switched to parallel queue | codex, claude | None | Serial queue stalls |',
+    '',
+    '**Synthesis:** Adopted parallel bounded queue after verifying code.',
+    '',
+  ].join('\n'));
+  return { notePath, recordPath };
+}
+
+test('EN-MXAA9ZWKRYRM: validateMintPlan validates panelNote, allowDegraded, and skipPanel', () => {
+  const ok = validateMintPlan({
+    panelNote: '~/ideas/wave.md',
+    allowDegraded: 'Carbon credits depleted',
+    skipPanel: 'Operator override',
+    tasks: [{ key: 'a', title: 'Task A', type: 'NF' }],
+  });
+  assert.equal(ok.panelNote, '~/ideas/wave.md');
+  assert.equal(ok.allowDegraded, 'Carbon credits depleted');
+  assert.equal(ok.skipPanel, 'Operator override');
+
+  assert.throws(() => validateMintPlan({ panelNote: '   ', tasks: [{ key: 'a', title: 'A' }] }), /panelNote must be a non-empty/);
+  assert.throws(() => validateMintPlan({ allowDegraded: 42, tasks: [{ key: 'a', title: 'A' }] }), /allowDegraded must be a non-empty/);
+  assert.throws(() => validateMintPlan({ skipPanel: '', tasks: [{ key: 'a', title: 'A' }] }), /skipPanel must be a non-empty/);
+});
+
+test('EN-MXAA9ZWKRYRM: orbit pm mint enforces socrates.specPanelGate on --plan and single-task --note with --skip-panel provenance', (t) => {
+  const { main, ideas } = makeMintRepo(t);
+  const cfgPath = join(main, '.orbit', 'config.json');
+  const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+  cfg.socrates = { specPanelGate: true };
+  writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));
+  assert.equal(spawnExited('git', ['-C', main, 'add', '.orbit/config.json'], { encoding: 'utf8' }).status, 0);
+  assert.equal(spawnExited('git', ['-C', main, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@localhost.invalid', 'commit', '-m', 'enable specPanelGate'], { encoding: 'utf8' }).status, 0);
+  assert.equal(spawnExited('git', ['-C', main, 'push', 'origin', 'main'], { encoding: 'utf8' }).status, 0);
+
+  const env = hermeticEnv({ ORBIT_STATE_DIR: join(main, '.orbit'), ORBIT_IDEAS: ideas });
+  const verified3 = writePmPanelNote(ideas, 'verified-wave', { threeSeats: true });
+  const twoSeat = writePmPanelNote(ideas, 'two-seat-wave', { threeSeats: false });
+  const wsOnly = writePmPanelNote(ideas, 'ws-only-wave', { threeSeats: true, whitespaceOnly: true });
+
+  // 1. Batch --plan with EN / multi-task wave / high-consequence BF refuses before creating any job directory.
+  const wavePlan = {
+    initiative: { title: 'Gated wave', summary: 'Ship wave' },
+    tasks: [
+      { key: 'a', title: 'Doc A', type: 'DO', kind: 'docs', points: 1, summary: 'A' },
+      { key: 'b', title: 'Doc B', type: 'DO', kind: 'docs', points: 1, summary: 'B', depends_on: ['a'] },
+    ],
+  };
+  assert.throws(() => startMintJob({ cwd: main, dryRun: true, plan: wavePlan, env, spawnMonitor: false }), /socrates\.specPanelGate requires/);
+  assert.throws(
+    () => startMintJob({ cwd: main, dryRun: true, plan: { ...wavePlan, panelNote: wsOnly.notePath }, env, spawnMonitor: false }),
+    /normalized content digest is unchanged/,
+  );
+  // Platform-aware seat check: Darwin rejects 2-seat panel without allowDegraded, Linux accepts it.
+  assert.throws(
+    () => startMintJob({ cwd: main, dryRun: true, plan: { ...wavePlan, panelNote: twoSeat.notePath }, env, platform: 'darwin', spawnMonitor: false }),
+    /antigravity must have run on gemini-4-carbon-high/,
+  );
+  const linuxJob = startMintJob({
+    cwd: main,
+    dryRun: true,
+    plan: { ...wavePlan, initiative: { title: 'Linux gated wave', summary: 'Ship wave' }, panelNote: twoSeat.notePath },
+    env,
+    platform: 'linux',
+    spawnMonitor: false,
+  });
+  assert.equal(linuxJob.panelGate.skipped, false);
+  assert.deepEqual(linuxJob.panelGate.reviewersRan, ['codex', 'claude']);
+
+  // Single high-consequence BF plan is gated too.
+  assert.throws(() => startMintJob({
+    cwd: main,
+    dryRun: true,
+    plan: { tasks: [{ key: 'h', title: 'High BF', type: 'BF', kind: 'bugfix', points: 1, spec: { consequence: 'high', effects: { writes: ['lib/a.mjs'] } } }] },
+    env,
+    spawnMonitor: false,
+  }), /consequence: high/);
+
+  // 2. Batch --plan with verified panelNote runs monitor cleanly and records panelGate provenance.
+  const okBatch = startMintJob({
+    cwd: main,
+    dryRun: true,
+    plan: { ...wavePlan, initiative: { title: 'Verified gated wave', summary: 'Ship wave' }, panelNote: verified3.notePath },
+    env,
+    spawnMonitor: false,
+  });
+  const finBatch = runFixtureMonitor(okBatch, env);
+  assert.equal(finBatch.status, 'dry-run', finBatch.error || '');
+  assert.equal(finBatch.panelGate.skipped, false);
+  assert.deepEqual(finBatch.panelGate.reviewersRan, ['codex', 'claude', 'antigravity']);
+
+  // 3. Batch --plan with explicit --skip-panel records skip provenance; blank --skip-panel refuses.
+  assert.throws(() => startMintJob({ cwd: main, dryRun: true, plan: wavePlan, skipPanel: '  ', env, spawnMonitor: false }), /--skip-panel requires a non-empty reason/);
+  const skipBatch = startMintJob({
+    cwd: main,
+    dryRun: true,
+    plan: { tasks: [{ key: 's', title: 'Emergency NF', type: 'NF', kind: 'docs', points: 1, summary: 'Urgent.' }] },
+    skipPanel: 'Operator approved hotfix',
+    env,
+    spawnMonitor: false,
+  });
+  assert.equal(skipBatch.panelGate.skipped, true);
+  assert.equal(skipBatch.panelGate.skipReason, 'Operator approved hotfix');
+  const finSkip = runFixtureMonitor(skipBatch, env);
+  assert.equal(finSkip.status, 'dry-run', finSkip.error || '');
+  assert.equal(finSkip.panelGate.skipReason, 'Operator approved hotfix');
+
+  // 4. Single-task orbit pm mint --type NF refuses upfront without verified --note; --type BF starts without --note.
+  assert.throws(() => startMintJob({ cwd: main, title: 'Gated NF single', type: 'NF', dryRun: true, env, spawnMonitor: false }), /socrates\.specPanelGate requires/);
+  const okNfSingle = startMintJob({ cwd: main, title: 'Verified NF single', type: 'NF', note: verified3.notePath, dryRun: true, env, spawnMonitor: false });
+  assert.equal(okNfSingle.panelGate.skipped, false);
+  const okBfSingle = startMintJob({ cwd: main, title: 'Low BF single', type: 'BF', dryRun: true, env, spawnMonitor: false });
+  assert.equal(okBfSingle.panelGate, null);
 });

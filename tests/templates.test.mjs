@@ -123,6 +123,16 @@ test('EN-MXAA9Z5OQAJ3: bugfix template and dispatch briefs direct Claude, Codex,
   assert.doesNotMatch(feat.stdout, /## How \(a bugfix\)/, 'non-bugfix tasks do not inline bugfix How section');
 });
 
+test('EN-MXAA9ZWKRYRM: feature template directs specs, wave plans, and complex/high-consequence features to socrates-panel', () => {
+  const review = section('feature', 'Spec and design review');
+  assert.ok(review, 'feature template has a Spec and design review section');
+  const flat = review.replace(/\s+/g, ' ');
+  assert.match(flat, /RS, AR, NF, EN/);
+  assert.match(flat, /\$ORBIT_HOME\/plugin\/skills\/socrates-panel\/SKILL\.md/);
+  assert.match(flat, /Claude, Codex, Antigravity/);
+  assert.match(flat, /panel check --require-rewrite/);
+});
+
 test('kind templates: a malformed one is refused, naming the file and what is wrong', () => {
   const dir = mkdtempSync(join(tmpdir(), 'orbit-kinds-'));
   try {

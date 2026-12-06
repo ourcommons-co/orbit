@@ -8,7 +8,7 @@
 //   orbit pm pulse [--offline]
 //   orbit pm mint --title <t> [...] | --plan <plan.json> [...]
 //   orbit pm mints [--prune] [--json]
-//   orbit pm critique <note.md | EN-id> [--reviewer antigravity|claude|codex] [--json]
+//   orbit pm critique <note.md | EN-id> [--reviewer antigravity|claude|codex] [--single] [--reviewers codex,claude,antigravity] [--require-all] [--allow-degraded <reason>] [--again <reason>] [--profile <name>] [--json]
 //   orbit pm notebook [--decide "<text>"] [--prune] [--json]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,6 +29,7 @@ import { deliveryMap, deliveryMapText } from './delivery_map.mjs';
 import { pruneMintReceipts, main as mintMain } from './pm_mint.mjs';
 import { renderPmBrief } from './pm_brief.mjs';
 import { DEFAULT_MODEL, brainstormProject, sq } from './brainstorm.mjs';
+import { parsePanelRecord } from '../lib/socrates-incorporation.mjs';
 import { failureReason, withCarbonNotice, writeCritiqueAtomic } from './socrates_mcp.mjs';
 
 const OPS = dirname(fileURLToPath(import.meta.url));
@@ -128,8 +129,19 @@ export function buildPmLaunch({
   return { provider, title, cwd: main, command, args, env: launchEnv, shellCommand };
 }
 
-/** Run one-shot Socrates critique on either an idea note (.md) or an EN- initiative bundle. */
-export async function runCritique(target, { reviewer = null, json = false, cwd = process.cwd(), env = process.env } = {}) {
+/** Run Socrates critique on an idea note (.md) or EN- initiative bundle (parallel frontier panel by default). */
+export async function runCritique(target, {
+  reviewer = null,
+  single = false,
+  reviewers = null,
+  requireAll = false,
+  allowDegraded = null,
+  again = null,
+  profile = null,
+  json = false,
+  cwd = process.cwd(),
+  env = process.env,
+} = {}) {
   const root = topLevel(cwd);
   if (!root) throw new Error('orbit pm critique: run inside a git repository');
   const main = mainCheckout(root);
@@ -141,8 +153,22 @@ export async function runCritique(target, { reviewer = null, json = false, cwd =
   if (explicit && !CRITIQUE_REVIEWERS.includes(reviewer)) {
     throw new Error(`orbit pm critique: --reviewer must be antigravity, claude or codex (got ${reviewer || 'empty'})`);
   }
+  const hasPanelFlags = Boolean(reviewers || requireAll || allowDegraded !== null || again !== null);
+  if (explicit && single) {
+    throw new Error('orbit pm critique: --reviewer and --single cannot be combined');
+  }
+  if ((explicit || single) && hasPanelFlags) {
+    throw new Error('orbit pm critique: --reviewer/--single cannot be combined with panel options (--reviewers, --require-all, --allow-degraded, --again)');
+  }
+  if (allowDegraded !== null && !String(allowDegraded).trim()) {
+    throw new Error('orbit pm critique: --allow-degraded requires a non-empty reason');
+  }
+  if (again !== null && !String(again).trim()) {
+    throw new Error('orbit pm critique: --again requires a non-empty reason');
+  }
+  const usePanel = !explicit && !single;
   const primary = explicit ? reviewer : (carbonFirst ? 'antigravity' : crossFamily);
-  const fallback = !explicit && carbonFirst ? crossFamily : null;
+  const fallback = !explicit && single && carbonFirst ? crossFamily : null;
 
   let fileToReview = null;
   let tempDir = null;
@@ -185,11 +211,54 @@ export async function runCritique(target, { reviewer = null, json = false, cwd =
       fileToReview = realpathSync(candidate);
     }
 
+    if (usePanel) {
+      const panelArgs = [
+        join(OPS, 'socrates.mjs'),
+        'panel',
+        '--file', fileToReview,
+        '--context', main,
+        ...(reviewers ? ['--reviewers', reviewers] : []),
+        ...(profile ? ['--profile', profile] : []),
+        ...(requireAll ? ['--require-all'] : []),
+        ...(allowDegraded ? ['--allow-degraded', String(allowDegraded).trim()] : []),
+        ...(again ? ['--again', String(again).trim()] : []),
+      ];
+      const res = spawnSync(process.execPath, panelArgs, { cwd: main, env: { ...env, ORBIT_IDEAS: ideas }, encoding: 'utf8' });
+      const panelOut = String(res.stdout ?? '').trim().split('\n').at(-1) || '';
+      if (res.status !== 0 || !panelOut || !existsSync(panelOut)) {
+        throw new Error(`socrates panel failed: ${(res.stderr || res.stdout || res.error?.message || `exit ${res.status}`).trim()}`);
+      }
+      const parsed = parsePanelRecord(readFileSync(panelOut, 'utf8'));
+      const reviewerRows = parsed.reviewers.map(([rev, status, reason, model, how, critique]) => ({
+        reviewer: rev, status, reason, model, how, critique,
+      }));
+      const reviewersRan = reviewerRows.filter((r) => r.status === 'ran').map((r) => r.reviewer);
+      const carbonRow = reviewerRows.find((r) => r.reviewer === 'antigravity');
+      const carbonRefusal = carbonRow && carbonRow.status !== 'ran'
+        ? (carbonRow.reason || 'antigravity did not run')
+        : null;
+      if (json) {
+        console.log(JSON.stringify({
+          ok: true,
+          mode: 'panel',
+          target,
+          output: panelOut,
+          reviewers: reviewerRows,
+          reviewers_ran: reviewersRan,
+          carbon_refusal: carbonRefusal,
+        }, null, 2));
+      } else {
+        process.stdout.write(`${panelOut}\n`);
+      }
+      return 0;
+    }
+
     const runTurn = (rev) => spawnSync(process.execPath, [
       join(OPS, 'socrates.mjs'),
       '--reviewer', rev,
       '--file', fileToReview,
       '--context', main,
+      ...(profile ? ['--profile', profile] : []),
     ], { cwd: main, env: { ...env, ORBIT_IDEAS: ideas }, encoding: 'utf8' });
     const turnOutput = (r) => {
       const out = String(r.stdout ?? '').trim().split('\n').at(-1) || '';
@@ -416,10 +485,31 @@ export async function main(argv) {
     const { values, positionals } = parseArgs({
       args: rest,
       allowPositionals: true,
-      options: { reviewer: { type: 'string' }, json: { type: 'boolean', default: false } },
+      options: {
+        reviewer: { type: 'string' },
+        single: { type: 'boolean', default: false },
+        reviewers: { type: 'string' },
+        'require-all': { type: 'boolean', default: false },
+        'allow-degraded': { type: 'string' },
+        again: { type: 'string' },
+        profile: { type: 'string' },
+        json: { type: 'boolean', default: false },
+      },
     });
-    if (!positionals[0]) { console.error('usage: orbit pm critique <note.md | EN-id> [--reviewer antigravity|claude|codex] [--json]'); return 2; }
-    return runCritique(positionals[0], { reviewer: values.reviewer, json: values.json });
+    if (!positionals[0]) {
+      console.error('usage: orbit pm critique <note.md | EN-id> [--reviewer antigravity|claude|codex] [--single] [--reviewers codex,claude,antigravity] [--require-all] [--allow-degraded <reason>] [--again <reason>] [--profile <name>] [--json]');
+      return 2;
+    }
+    return runCritique(positionals[0], {
+      reviewer: values.reviewer,
+      single: values.single,
+      reviewers: values.reviewers ?? null,
+      requireAll: values['require-all'],
+      allowDegraded: values['allow-degraded'] ?? null,
+      again: values.again ?? null,
+      profile: values.profile ?? null,
+      json: values.json,
+    });
   }
   return launchInteractive(argv);
 }

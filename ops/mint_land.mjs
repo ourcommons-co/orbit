@@ -4,23 +4,28 @@
 // --pr repairs a mint pull request this attempt record does not know; a repeated --from lands several drafts.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { stringify } from 'yaml';
-import { CONFIG_FILE, loadProject, mainCheckout, topLevel } from '../plugin/lib/config.mjs';
+import { CONFIG_FILE, expandHome, loadProject, mainCheckout, topLevel } from '../plugin/lib/config.mjs';
 import { resolvePath, where } from '../plugin/lib/installed.mjs';
 import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { containedPath } from '../plugin/lib/paths.mjs';
 import { acquireHeldLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { findPullRequest, github, repository, publishPullRequest, landPullRequest } from '../lib/backlog-land.mjs';
+import { checkPanel, parsePanelRecord, platformRequiredReviewers } from '../lib/socrates-incorporation.mjs';
+import { effectiveConsequence } from '../lib/task-readiness.mjs';
 import { backlogOf, create, originOf, parseTask, TASK_ID, TYPES } from './backlog_cli.mjs';
 import { slugOf } from './backlog_mint.mjs';
+import { critiquePath } from './socrates.mjs';
 
-export const USAGE = 'usage: orbit mint --from <draft> [--from <draft> ...] [--repo <main checkout>] [--pr <n>] [--check] [--json]';
+export const USAGE = 'usage: orbit mint --from <draft> [--from <draft> ...] [--repo <main checkout>] [--pr <n>] [--note <note.md>] [--allow-degraded <reason>] [--skip-panel <reason>] [--check] [--json]';
+export const PANEL_GATED_TYPES = Object.freeze(['RS', 'AR', 'NF', 'EN']);
 const OPS = dirname(fileURLToPath(import.meta.url));
 const names = text => text.split('\0').filter(Boolean);
 const run = (cwd, command, args, options = {}) => spawnSync(command, args, { cwd, encoding: 'utf8', ...options });
@@ -232,7 +237,147 @@ function readRecord(file) {
   return r;
 }
 
-export function mintFrom({ from, repo = null, pr = null, check = false, json = false, cwd = process.cwd() }) {
+/** Whether a mint payload triggers `socrates.specPanelGate`: RS/AR/NF/EN, multi-task wave (>= 2), or consequence: high. */
+export function needsSpecPanelGate({ tasks = [], initiative = null, memberCount = null } = {}) {
+  const list = Array.isArray(tasks) ? tasks.filter(Boolean) : [];
+  const gatedTypes = new Set();
+  if (initiative) gatedTypes.add('EN');
+  let highConsequenceCount = 0;
+  for (const t of list) {
+    const type = typeof t.type === 'string' ? t.type.trim().toUpperCase() : '';
+    if (PANEL_GATED_TYPES.includes(type)) gatedTypes.add(type);
+    if (effectiveConsequence(t).consequence === 'high') highConsequenceCount++;
+  }
+  const totalCount = Number.isInteger(memberCount)
+    ? memberCount
+    : list.length + (Array.isArray(initiative?.members) ? initiative.members.length : 0);
+  const reasons = [];
+  if (gatedTypes.size > 0) reasons.push(`type ${[...gatedTypes].join('/')}`);
+  if (totalCount >= 2) reasons.push(`multi-task wave (${totalCount} tasks/members)`);
+  if (highConsequenceCount > 0) reasons.push('consequence: high');
+  return {
+    required: reasons.length > 0,
+    reasons,
+    gatedTypes: [...gatedTypes],
+    totalCount,
+    highConsequenceCount,
+  };
+}
+
+/**
+ * Enforce `socrates.specPanelGate` before minting: requires a passing `panel check --require-all --require-rewrite`
+ * on the source spec/plan note (`--note` or `plan.panelNote`) with platform-aware seats, unless `--skip-panel <reason>`
+ * records explicit operator override provenance.
+ */
+export function verifySpecPanelGate({
+  enabled = false,
+  tasks = [],
+  initiative = null,
+  memberCount = null,
+  note = null,
+  allowDegraded = null,
+  skipPanel = null,
+  main,
+  ideas = null,
+  cwd = process.cwd(),
+  env = process.env,
+  platform = process.platform,
+} = {}) {
+  if (allowDegraded !== null && allowDegraded !== undefined && !String(allowDegraded).trim()) {
+    throw new Error('--allow-degraded requires a non-empty reason');
+  }
+  if (skipPanel !== null && skipPanel !== undefined && !String(skipPanel).trim()) {
+    throw new Error('--skip-panel requires a non-empty reason');
+  }
+  const cleanDegraded = allowDegraded != null ? String(allowDegraded).trim() : null;
+  const cleanSkip = skipPanel != null ? String(skipPanel).trim() : null;
+  if (!enabled) {
+    return { ok: true, required: false, skipped: false, reasons: [], reasonSummary: '', skipReason: null, notePath: null, panelRecordPath: null, reviewersRan: [], degraded: null };
+  }
+  const need = needsSpecPanelGate({ tasks, initiative, memberCount });
+  if (!need.required) {
+    return { ok: true, required: false, skipped: false, reasons: [], reasonSummary: '', skipReason: null, notePath: null, panelRecordPath: null, reviewersRan: [], degraded: null };
+  }
+  const reasonSummary = need.reasons.join('; ');
+  if (cleanSkip) {
+    return { ok: true, required: true, skipped: true, reasons: need.reasons, reasonSummary, skipReason: cleanSkip, notePath: null, panelRecordPath: null, reviewersRan: [], degraded: null };
+  }
+  if (!note || typeof note !== 'string' || !note.trim()) {
+    throw new Error(
+      `socrates.specPanelGate requires a verified panel-synthesized spec/plan note (--note <note.md> or plan.panelNote) for ${reasonSummary}; `
+      + 'run `orbit socrates panel --file <note.md> --require-all`, rewrite V2, and verify `orbit socrates panel check --file <note.md> --require-rewrite`, or pass --skip-panel "<reason>"',
+    );
+  }
+  const home = env?.HOME || homedir();
+  const expanded = expandHome(note.trim(), home);
+  const candidate = resolve(cwd || main || process.cwd(), expanded);
+  if (!existsSync(candidate)) {
+    throw new Error(`socrates.specPanelGate: source spec/plan note not found: ${note}`);
+  }
+  const realNote = realpathSync(candidate);
+  if (!realNote.endsWith('.md') || !candidate.endsWith('.md') || !statSync(realNote).isFile()) {
+    throw new Error(`socrates.specPanelGate: source spec/plan note must be a Markdown (.md) file: ${note}`);
+  }
+  const realMain = main && existsSync(main) ? realpathSync(main) : main;
+  const realIdeas = ideas && existsSync(ideas) ? realpathSync(ideas) : ideas;
+  let panelRecordPath;
+  if (realIdeas && realNote.startsWith(realIdeas + sep)) {
+    panelRecordPath = critiquePath(realNote, 'panel', { ideas: realIdeas, main: realMain });
+  } else if (realMain && realNote.startsWith(realMain + sep)) {
+    panelRecordPath = critiquePath(realNote, 'panel', { ideas: realIdeas, main: realMain });
+  } else {
+    panelRecordPath = realNote.replace(/\.md$/, '') + '.socrates-panel.md';
+  }
+  if (!existsSync(panelRecordPath)) {
+    throw new Error(
+      `socrates.specPanelGate: missing Socrates panel record (${panelRecordPath}) for ${note} (${reasonSummary}); `
+      + `run \`orbit socrates panel --file ${note} --require-all\`, rewrite V2, and verify \`orbit socrates panel check --file ${note} --require-rewrite\`, or pass --skip-panel "<reason>"`,
+    );
+  }
+  const noteText = readFileSync(realNote, 'utf8');
+  const recordText = readFileSync(panelRecordPath, 'utf8');
+  const gaps = checkPanel(noteText, recordText, {
+    requireAll: true,
+    allowDegraded: cleanDegraded,
+    requireRewrite: true,
+    platform,
+    documentPath: realNote,
+  });
+  if (gaps.length > 0) {
+    throw new Error(
+      `socrates.specPanelGate: panel check --require-rewrite failed for ${note} (${reasonSummary}) on ${platform} `
+      + `(required seats: ${platformRequiredReviewers(platform).join(',')}): ${gaps.join('; ')}`,
+    );
+  }
+  const parsed = parsePanelRecord(recordText);
+  const reviewersRan = parsed.reviewers.filter((r) => r[1] === 'ran').map((r) => r[0]);
+  return {
+    ok: true,
+    required: true,
+    skipped: false,
+    reasons: need.reasons,
+    reasonSummary,
+    skipReason: null,
+    notePath: realNote,
+    panelRecordPath,
+    reviewersRan,
+    degraded: cleanDegraded ?? parsed.degradedReason ?? null,
+  };
+}
+
+/** One-line provenance string for mint PR bodies when `socrates.specPanelGate` applies. */
+export function formatPanelGateProvenance(gate) {
+  if (!gate?.required) return '';
+  const oneLine = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').trim();
+  if (gate.skipped) {
+    return `Spec panel gate: skipped (--skip-panel: ${oneLine(gate.skipReason)}) [${gate.reasonSummary}]`;
+  }
+  const seats = gate.reviewersRan?.length ? gate.reviewersRan.join(', ') : 'none';
+  const deg = gate.degraded ? `; degraded: ${oneLine(gate.degraded)}` : '';
+  return `Spec panel gate: verified (${basename(gate.notePath)}; seats: ${seats}${deg}) [${gate.reasonSummary}]`;
+}
+
+export function mintFrom({ from, repo = null, pr = null, note = null, allowDegraded = null, skipPanel = null, platform = process.platform, check = false, json = false, cwd = process.cwd() }) {
   const sources = [from ?? []].flat();
   if (!sources.length) throw new Error(USAGE);
   const number = pr == null ? null : Number(pr);
@@ -251,6 +396,21 @@ export function mintFrom({ from, repo = null, pr = null, check = false, json = f
     return parsed.fm;
   });
   checkPlaceholders(texts);
+  const originNotes = [...new Set(fms.map((fm) => (typeof fm?.origin?.note === 'string' && fm.origin.note.trim() ? fm.origin.note.trim() : null)).filter(Boolean))];
+  const resolvedNote = note ?? (originNotes.length === 1 ? originNotes[0] : null);
+  const panelGate = verifySpecPanelGate({
+    enabled: p.socrates?.specPanelGate === true,
+    tasks: fms,
+    memberCount: fms.length,
+    note: resolvedNote,
+    allowDegraded,
+    skipPanel,
+    main: p.main,
+    ideas: (target.own ? env.ORBIT_IDEAS : null) || p.ideas,
+    cwd,
+    env,
+    platform,
+  });
   containedPath(p.main, p.backlog.dir);
   const slug = slugOf(fms[0].title);
   if (p.protected.includes(`chore/mint-${slug}`)) throw new Error('mint refuses a protected branch name');
@@ -356,7 +516,10 @@ export function mintFrom({ from, repo = null, pr = null, check = false, json = f
     const gitFiles = confine(record, git);
     const one = s => s.replace(/[\r\n]+/g, ' ');
     const title = ids.length === 1 ? `backlog: mint ${ids[0]}, ${one(fms[0].title)}` : `backlog: mint ${ids.join(', ')}`;
+    if (panelGate.required) update({ panelGate });
     if (check) {
+      const gateLine = formatPanelGateProvenance(panelGate);
+      if (gateLine) line(gateLine);
       line(`Would push ${record.branch}: ${record.tasks.map(t => t.file).join(', ')}\n${title}`);
       remove();
       if (checkedAttempt) {
@@ -372,7 +535,8 @@ export function mintFrom({ from, repo = null, pr = null, check = false, json = f
     }
     repoInfo ??= repository(p.main); api ??= github(p.main, repoInfo.nameWithOwner);
     if (!lookedUp) open = findPullRequest(api, record.branch, record.base);
-    const body = `${record.tasks.map((t, i) => `Mint ${t.id}: ${one(fms[i].title)}`).join('\n')}\n`;
+    const gateProvenance = formatPanelGateProvenance(panelGate);
+    const body = `${record.tasks.map((t, i) => `Mint ${t.id}: ${one(fms[i].title)}`).join('\n')}${gateProvenance ? `\n\n${gateProvenance}` : ''}\n`;
     const bodyFile = join(paths.dir, `${paths.key}-body.md`); writeFileSync(bodyFile, body);
     git(record.worktree, 'add', '--', ...gitFiles);
     confine(record, git);
@@ -407,8 +571,18 @@ export function mintFrom({ from, repo = null, pr = null, check = false, json = f
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const { values } = parseArgs({ options: { from: { type: 'string', multiple: true }, repo: { type: 'string' }, pr: { type: 'string' },
+      note: { type: 'string' }, 'allow-degraded': { type: 'string' }, 'skip-panel': { type: 'string' },
       check: { type: 'boolean' }, json: { type: 'boolean' } } });
     if (!values.from?.length) throw new Error(USAGE);
-    mintFrom(values);
+    mintFrom({
+      from: values.from,
+      repo: values.repo,
+      pr: values.pr,
+      note: values.note ?? null,
+      allowDegraded: values['allow-degraded'] ?? null,
+      skipPanel: values['skip-panel'] ?? null,
+      check: values.check,
+      json: values.json,
+    });
   } catch (error) { console.error(`mint: ${error.message}`); process.exitCode = 1; }
 }

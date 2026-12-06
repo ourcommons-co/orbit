@@ -28,6 +28,7 @@
     }
   },
   "landing": { "authority": "agents", "direct": "when-idle" },
+  "socrates": { "specPanelGate": true },
   "pm": { "allowDispatch": true, "allowDrain": true, "allowMerge": true },
   "yolo": { "migrations": "none" },
   "drain": { "grant": { "file": "batches/DRAIN-GRANT.md", "terms": { "atMost": { "workers": 6 } } }, "note": "batches/DRAIN-NOTE.md" },
