@@ -1219,7 +1219,7 @@ async function check(ctx, json) {
   const byId = new Map(facts.ledger.rows.map((r) => [r.id, r]));
   const memberTasks = facts.scope.members.map((m) => byId.get(m)).filter(Boolean);
   const socratesRecord = ctx.socratesReview ? readSocratesReview(ctx.socratesReview) : null;
-  const socratesGate = checkSocratesGate({ tasks: memberTasks, reviewRecord: socratesRecord, skip: Boolean(ctx.skipSocrates), defaultAuthor: ctx.limits.provider === 'codex' ? 'codex' : 'claude' });
+  const socratesGate = checkSocratesGate({ tasks: memberTasks, reviewRecord: socratesRecord, skip: Boolean(ctx.skipSocrates), defaultAuthor: ctx.limits.provider === 'codex' ? 'codex' : 'claude', carbonFirst: ctx.carbonFirst });
   const compiled = await compiledOrder(ctx, facts, states, order);
   const plan = {
     drain: ctx.id, initiative: facts.scope.initiative, state: ctx.dir, provider: ctx.limits.provider,
@@ -1295,7 +1295,7 @@ export async function main(argv, env = process.env, deps = {}) {
   const say = (line) => process.stderr.write(`drain ${id}: ${line}\n`);
   const ctx = {
     id, initiative: args.initiative, main: main_, base: project.base, env, childEnv, orbit: 'orbit', dir, dispatch: join(root, 'dispatch'), limits: args.limits,
-    socratesReview: args.socratesReview ?? null, skipSocrates: Boolean(args.skipSocrates),
+    socratesReview: args.socratesReview ?? null, skipSocrates: Boolean(args.skipSocrates), carbonFirst: project.socrates?.carbonFirst !== false,
     rule: await handOutRule(project), prs: new Map(), planHolds: new Map(), prWaitMs: knob(env, 'ORBIT_DRAIN_PR_WAIT_MINUTES', DEFAULTS.prWaitMinutes) * 60_000,
     atPhase: deps.atPhase ?? (() => {}),   // the tests' seam: called as a launch passes each phase (drain-phase-kill.mjs)
     selectPlans: deps.selectPlans,         // the tests' seam: a selector that fails (drain-select-fault.mjs)
@@ -1348,7 +1348,7 @@ export async function main(argv, env = process.env, deps = {}) {
     const memberTasks = first.scope.members.map((m) => byId.get(m)).filter(Boolean);
     const reviewRecord = args.socratesReview ? readSocratesReview(args.socratesReview) : null;
     if (args.socratesReview && !reviewRecord) return refuse(`cannot read --socrates-review file: ${args.socratesReview}`);
-    const gate = checkSocratesGate({ tasks: memberTasks, reviewRecord, defaultAuthor: args.limits.provider === 'codex' ? 'codex' : 'claude' });
+    const gate = checkSocratesGate({ tasks: memberTasks, reviewRecord, defaultAuthor: args.limits.provider === 'codex' ? 'codex' : 'claude', carbonFirst: ctx.carbonFirst });
     if (!gate.ok) return refuse(`Socrates gate refused launch (${gate.code}): ${gate.detail}`);
   }
 

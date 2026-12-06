@@ -262,9 +262,10 @@ export const otherProvider = (agent) => (agent === 'claude' ? 'codex' : 'claude'
 // Codex stops waiting for a tool call after 60 s by default; a critique turn may take socrates.mjs's 20 minutes.
 const SOCRATES_TIMEOUT_SEC = 1500;
 
-/** The socrates server for a session's note (review: { note, reviewer, profile? }), as { command, args }. */
+/** The socrates server for a session's note (review: { note, reviewer, fallback?, profile? }), as { command, args }. */
 export function socratesServer({ main, ideas, ops = OPS, review }) {
-  return { command: 'node', args: [join(ops, 'socrates_mcp.mjs'), '--note', review.note, '--ideas', ideas, '--reviewer', review.reviewer, '--context', main,
+  return { command: 'node', args: [join(ops, 'socrates_mcp.mjs'), '--note', review.note, '--ideas', ideas, '--reviewer', review.reviewer,
+    ...(review.fallback ? ['--fallback', review.fallback] : []), '--context', main,
     ...(review.profile ? ['--profile', review.profile] : [])] };
 }
 const isSocrates = (ops) => (t) => t.command === 'node' && (t.args ?? [])[0] === join(ops, 'socrates_mcp.mjs');
@@ -909,8 +910,11 @@ export function launch({ agent, topic, dir, main, wt, sha, ideas = IDEAS_DIR, en
   const resume = context.source === 'conversation' ? context.session : null;
   const thread = resume || (agent === 'claude' ? session : null);
   const servers = seedlingServers(project, { env });
+  const carbonFirst = (project.carbonFirst ?? project.socrates?.carbonFirst) !== false;
   // socrates false: a split child (ops/seedling_split_launch.mjs) gets no review server, so no second provider process.
-  const review = socrates ? { note, reviewer: otherProvider(agent) } : null;
+  const review = socrates
+    ? (carbonFirst ? { note, reviewer: 'antigravity', fallback: otherProvider(agent) } : { note, reviewer: otherProvider(agent) })
+    : null;
   // UI scope: the topic's tag or the --ui flag (never a keyword); it adds the research server and the brief's UI section.
   const uiDesign = project.uiDesign ?? uiDesignConfig(undefined);
   const scope = uiScope({ topic, flag: ui === true, config: uiDesign });
@@ -1001,6 +1005,7 @@ export function brainstormProject(r) {
     servers: bs.mcpServers ?? {}, model: bs.model ?? DEFAULT_MODEL, reviewerServers: bs.reviewerServers ?? [],
     splitMaxChildren: bs.splitMaxChildren ?? 0,
     uiDesign: uiDesignConfig(r.uiDesign),
+    carbonFirst: r.socrates?.carbonFirst ?? true,
   };
 }
 

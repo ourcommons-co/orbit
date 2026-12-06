@@ -3,11 +3,12 @@
 // A seedling's shell children and Read tool cannot read the reviewer's login files (brainstorm.mjs CREDENTIAL_FILES),
 // so socrates.mjs run from its shell fails to authenticate. Claude and Codex start their MCP servers themselves, on
 // the host side and outside the shell sandbox, as they do the read-only Supabase server that reads its own token. So
-// this server, started with the session's note and the other provider fixed at launch (brainstorm.mjs launch), runs
-// that one socrates.mjs turn where the login works and hands back only the critique. Einstein (einstein.mjs) starts
-// the same server bound to its run's SHORTLIST.md, with einstein.socratesProfile as --profile when one is configured.
+// this server, started with the session's note and reviewer (Carbon first with the other provider as fallback unless
+// socrates.carbonFirst is false; brainstorm.mjs launch), runs that critique turn where the login works and hands back
+// only the critique. Einstein (einstein.mjs) starts the same server bound to its run's SHORTLIST.md, with
+// einstein.socratesProfile as --profile when one is configured.
 //
-//   node socrates_mcp.mjs --note <idea note> --ideas <ideas folder> --reviewer codex|claude --context <main checkout> [--profile <name>]
+//   node socrates_mcp.mjs --note <idea note> --ideas <ideas folder> --reviewer codex|claude|antigravity [--fallback codex|claude] --context <main checkout> [--profile <name>]
 //
 // The tool takes one argument, file, which must be the session's note: no other file, path, command, reviewer or
 // output. The note must be Markdown inside the ideas folder, so the critique goes beside it there (never under the
@@ -19,8 +20,9 @@
 // stdout is JSON-RPC only.
 import { isMain } from '../lib/is-main.mjs';
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,16 +43,51 @@ export const TOOL = {
 const real = (p) => { try { return realpathSync(p); } catch { return null; } };
 // A Socrates profile name, as config.mjs validates einstein.socratesProfile: never a path.
 const PROFILE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-const USAGE = 'usage: socrates_mcp.mjs --note <idea note> --ideas <ideas folder> --reviewer codex|claude --context <main checkout> [--profile <name>]';
+const REVIEWERS = ['codex', 'claude', 'antigravity'];
+const FALLBACK_REVIEWERS = ['codex', 'claude'];
+const USAGE = 'usage: socrates_mcp.mjs --note <idea note> --ideas <ideas folder> --reviewer codex|claude|antigravity [--fallback codex|claude] --context <main checkout> [--profile <name>]';
 
 /** The server's launch options from its argv, or { error } with the usage line. */
 export function serverOptions(argv) {
   const opt = (k) => { const i = argv.indexOf(k); return i === -1 ? undefined : argv[i + 1]; };
+  const hasFallback = argv.includes('--fallback');
+  const fallback = hasFallback ? opt('--fallback') : undefined;
   const options = { note: opt('--note'), ideas: opt('--ideas'), reviewer: opt('--reviewer'), context: opt('--context'), profile: opt('--profile') ?? null };
   const { profile, ...required } = options;
-  if (Object.values(required).some((v) => !v) || !['codex', 'claude'].includes(options.reviewer) ||
+  if (Object.values(required).some((v) => !v) || !REVIEWERS.includes(options.reviewer) ||
+    (hasFallback && (options.reviewer !== 'antigravity' || !FALLBACK_REVIEWERS.includes(fallback))) ||
     (argv.includes('--profile') && !PROFILE_NAME.test(profile ?? ''))) return { error: USAGE };
-  return options;
+  return hasFallback ? { ...options, fallback } : options;
+}
+
+/** Extract a concise single-line failure reason from a socrates.mjs turn result ({ code, out, err }). */
+export function failureReason(r) {
+  const raw = String(r?.err ?? '').trim();
+  if (!raw) return r?.code === 0 ? 'socrates.mjs wrote no critique' : `socrates.mjs exited ${r?.code ?? 'unknown'}`;
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  // socrates.mjs prints progress lines ("asking Antigravity...", "socrates: passed over ...") before the final error.
+  const relevant = lines.filter((l) => !/^asking (?:Antigravity|Codex|Claude)\b/.test(l) && !/^socrates: passed over /.test(l));
+  const chosen = (relevant.length ? relevant : lines).join(' ').replace(/^socrates:\s*/, '').trim();
+  return chosen.slice(-1500) || `socrates.mjs exited ${r?.code ?? 'unknown'}`;
+}
+
+/** Insert `**Carbon did not run:** <reason>` as the first line after the critique's `# ...` title. */
+export function withCarbonNotice(markdown, reason) {
+  const clean = String(reason ?? '').replace(/[\r\n]+/g, ' ').trim();
+  const notice = `**Carbon did not run:** ${clean}`;
+  const nl = markdown.indexOf('\n');
+  if (markdown.startsWith('# ') && nl !== -1) return `${markdown.slice(0, nl)}\n${notice}${markdown.slice(nl)}`;
+  return `${notice}\n\n${markdown}`;
+}
+
+/** Atomic rewrite replacing a critique file without following a planted symlink. */
+export function writeCritiqueAtomic(out, text) {
+  const tmp = `${out}.${process.pid}.${randomBytes(4).toString('hex')}.tmp.md`;
+  try {
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(tmp, text, { flag: 'wx' });
+    renameSync(tmp, out);
+  } finally { rmSync(tmp, { force: true }); }
 }
 
 /** The note this server may review: its real path when it is a Markdown file inside the ideas folder, else null. */
@@ -91,7 +128,7 @@ export function socratesTurn({ file, reviewer, context, ideas, profile = null, e
   });
 }
 
-export function createHandler({ note, ideas, reviewer, context, profile = null, turn = socratesTurn }) {
+export function createHandler({ note, ideas, reviewer, context, profile = null, fallback = null, turn = socratesTurn }) {
   let initialized = false, busy = false;
   const review = async (args) => {
     const verdict = checkRequest(args, { note, ideas });
@@ -101,10 +138,22 @@ export function createHandler({ note, ideas, reviewer, context, profile = null, 
     try {
       const r = await turn({ file: verdict.file, reviewer, context, ideas, profile });
       const path = r.out.trim().split('\n').at(-1);
-      if (r.code !== 0 || !path || !existsSync(path)) {
-        return result(`The review failed, so no critique was written: ${(r.err.trim() || `socrates.mjs exited ${r.code}`).slice(-1500)}`, true);
+      if (r.code === 0 && path && existsSync(path)) {
+        return result(`Critique written to ${path}\n\n${readFileSync(path, 'utf8')}`);
       }
-      return result(`Critique written to ${path}\n\n${readFileSync(path, 'utf8')}`);
+      if (reviewer === 'antigravity' && fallback) {
+        const carbonWhy = failureReason(r);
+        const fb = await turn({ file: verdict.file, reviewer: fallback, context, ideas, profile });
+        const fbPath = fb.out.trim().split('\n').at(-1);
+        if (fb.code !== 0 || !fbPath || !existsSync(fbPath)) {
+          const fallbackWhy = failureReason(fb);
+          return result(`The review failed, so no critique was written: Carbon (antigravity) failed: ${carbonWhy}; fallback (${fallback}) failed: ${fallbackWhy}`, true);
+        }
+        const annotated = withCarbonNotice(readFileSync(fbPath, 'utf8'), carbonWhy);
+        writeCritiqueAtomic(fbPath, annotated);
+        return result(`Critique written to ${fbPath}\n\n${annotated}`);
+      }
+      return result(`The review failed, so no critique was written: ${(r.err.trim() || `socrates.mjs exited ${r.code}`).slice(-1500)}`, true);
     } finally { busy = false; }
   };
   return async (message) => {

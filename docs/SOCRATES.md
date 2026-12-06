@@ -65,11 +65,32 @@ in agy's environment, as in every key-mode Antigravity launch; a critique that c
 The critique header adds two lines: `Antigravity:` with the model, the profile id (`carbon-sub-high` or
 `carbon-high`), the agy version and `init.permission_mode`, and `Denied actions:` with each denial the stream or
 stderr reported (`none` when there was none). Profile practices travel in the prompt, as for Codex; skills and MCP
-servers are not carried and are named on the Skipped parts line; a corpus is readable at its path. This reviewer is
-not one the seedling's `review` tool (ops/socrates_mcp.mjs) or the drain's pre-drain gate
-(lib/socrates-incorporation.mjs) accepts, and `eval` refuses it (below). Nothing here measures Carbon's review
-quality; comparing it with planted flaws is the named follow-on, "Compare the Antigravity Socrates reviewer with
-planted flaws".
+servers are not carried and are named on the Skipped parts line; a corpus is readable at its path. `eval` still
+refuses `--reviewer antigravity` (below). Nothing here measures Carbon's review quality; comparing it with planted
+flaws is the named follow-on, "Compare the Antigravity Socrates reviewer with planted flaws".
+
+### Carbon-first default and fallback
+
+By default (`socrates.carbonFirst: true` in `.orbit/config.json`), Gemini 4 Carbon (`antigravity`) is tried first on
+three surfaces and falls back to the cross-family `codex`/`claude` reviewer when no Carbon seat is ready or Carbon
+fails (missing activation or ready worker home, paid budget bound or HTTP 402, non-macOS host, or an unchecked `agy`
+release):
+
+- **Seedling authenticated review (`ops/socrates_mcp.mjs`, launched by `ops/brainstorm.mjs`):** launched with
+  `--reviewer antigravity --fallback codex|claude` (the session's other provider). When Carbon runs, the critique is
+  Carbon's. When Carbon refuses or fails, the same tool call runs one fallback turn and writes
+  `**Carbon did not run:** <reason>` as the first line after the critique's `# ...` title. If the fallback also fails,
+  no critique is written and both reasons are returned.
+- **`orbit pm critique <note.md | EN-id>` (`ops/pm.mjs`):** with no `--reviewer`, tries Carbon first and falls back to
+  the cross-family reviewer (`codex` from a Claude PM session, `claude` otherwise) with the same
+  `**Carbon did not run:** <reason>` line. An explicit `--reviewer antigravity|claude|codex` runs only that reviewer
+  with no fallback. `--json` reports the `reviewer` that ran and `carbon_refusal` (the reason string, or `null`).
+- **Pre-drain Socrates gate (`lib/socrates-incorporation.mjs`, `ops/drain.mjs`):** `checkSocratesGate` accepts
+  `antigravity` as a cross-family reviewer for plans authored by `claude` or `codex`, still refuses a same-family
+  reviewer, and sets `recommended_reviewer` to `antigravity` first.
+
+Set `"socrates": { "carbonFirst": false }` in `.orbit/config.json` to turn Carbon-first off on all three surfaces and
+restore the `codex`/`claude` default.
 
 Profiles normally live at `<main checkout>/.orbit/socrates/<name>/`. Create your own by copying
 `templates/socrates/default/` into that location and editing the files. A project profile named `default` overrides

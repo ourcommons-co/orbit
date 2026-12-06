@@ -2,7 +2,7 @@
 id: T-MXABC63MR9DY
 title: "Make Gemini Carbon the default Socrates reviewer in seedlings, pm critique and the pre-drain gate, falling back to cross-family"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 kind: feature
@@ -13,22 +13,27 @@ created: 2026-12-05
 origin: { by: operator, via: seedling, note: "~/orbit-dev-ideas/2026-12-05-co-operative-swarms-vs-adversarial-swarms.md", session: af16881a-1fbd-4484-9783-2a1e508c29ac }
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "A seedling's authenticated review (`ops/socrates_mcp.mjs`, launched by ops/brainstorm.mjs) accepts `--reviewer antigravity --fallback codex|claude`; ops/brainstorm.mjs launches it with Carbon first and the session's other provider as fallback. When the Carbon turn runs, the critique is Carbon's; when it refuses or fails (no ready Carbon seat, a paid bound or HTTP 402, a non-macOS host, an unchecked agy release), the same call runs one fallback turn and the returned critique's first line after its title is `**Carbon did not run:** <reason>`. A fallback that also fails returns both reasons and writes no critique."
     check: { command: "node --test tests/socrates-mcp-carbon.test.mjs", expected_exit: 0 }
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "`orbit pm critique <note.md | EN-id>` with no `--reviewer` tries Carbon first and falls back to the existing cross-family choice with the same `Carbon did not run` line; `--reviewer antigravity|claude|codex` runs exactly that reviewer with no fallback; `--json` reports the reviewer that ran and any Carbon refusal reason."
     check: { command: "node --test tests/socrates-mcp-carbon.test.mjs", expected_exit: 0 }
   - id: AC3
+    done: true
     covers: behaviour-test
     text: "The pre-drain gate (`checkSocratesGate` in lib/socrates-incorporation.mjs) accepts a review record whose reviewer is `antigravity` as cross-family for a plan authored by claude or codex, and still refuses a same-family reviewer; `recommended_reviewer` names antigravity first. tests/socrates-incorporation.test.mjs covers both."
     check: { command: "node --test tests/socrates-incorporation.test.mjs tests/socrates-mcp-carbon.test.mjs", expected_exit: 0 }
   - id: AC4
+    done: true
     covers: behaviour-test
     text: "`socrates.carbonFirst` in .orbit/config.json (boolean, default true) turns Carbon-first off on all three surfaces when false, restoring today's reviewer choice exactly; `orbit config check` refuses a non-boolean value."
     check: { command: "node --test tests/socrates-mcp-carbon.test.mjs tests/config.test.mjs", expected_exit: 0 }
   - id: AC5
+    done: true
     covers: docs-updated
     text: "docs/SOCRATES.md no longer says the seedling's review tool and the pre-drain gate refuse the antigravity reviewer, and documents Carbon-first with its fallback and the `Carbon did not run` line; docs/PM.md's critique usage lists `--reviewer antigravity|claude|codex`; docs/CONFIG.md documents `socrates.carbonFirst`; changelog.d/t-mxabc63mr9dy.md says reviews now try Carbon first, that the paid `carbon-high` seat spends against the Router's google bound, and how to opt out."
     check: { command: "grep -q 'carbonFirst' docs/CONFIG.md && grep -q 'Carbon did not run' docs/SOCRATES.md && grep -q 'antigravity|claude|codex' docs/PM.md && ! grep -q 'not one the seedling' docs/SOCRATES.md && test -f changelog.d/t-mxabc63mr9dy.md", expected_exit: 0 }
@@ -60,6 +65,7 @@ spec:
     tier_hint: standard
   consequence: high
   complexity: ordinary
+actuals: { harness: antigravity, session: 6397449c-507e-4a5b-9e05-27fc64768096 }
 ---
 
 Gemini 4 Carbon already reviews through the CLI (`ops/socrates.mjs --reviewer antigravity`, T-MX8FD4XGYYB6) and

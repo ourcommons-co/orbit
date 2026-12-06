@@ -8,7 +8,7 @@
 //   orbit pm pulse [--offline]
 //   orbit pm mint --title <t> [...] | --plan <plan.json> [...]
 //   orbit pm mints [--prune] [--json]
-//   orbit pm critique <note.md | EN-id> [--reviewer claude|codex] [--json]
+//   orbit pm critique <note.md | EN-id> [--reviewer antigravity|claude|codex] [--json]
 //   orbit pm notebook [--decide "<text>"] [--prune] [--json]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,10 +29,12 @@ import { deliveryMap, deliveryMapText } from './delivery_map.mjs';
 import { pruneMintReceipts, main as mintMain } from './pm_mint.mjs';
 import { renderPmBrief } from './pm_brief.mjs';
 import { DEFAULT_MODEL, brainstormProject, sq } from './brainstorm.mjs';
+import { failureReason, withCarbonNotice, writeCritiqueAtomic } from './socrates_mcp.mjs';
 
 const OPS = dirname(fileURLToPath(import.meta.url));
 const ORBIT_HOME = resolve(OPS, '..');
 export const PM_PROVIDERS = Object.freeze(['claude', 'codex', 'antigravity']);
+export const CRITIQUE_REVIEWERS = Object.freeze(['antigravity', 'claude', 'codex']);
 
 function gitOut(cwd, args) {
   const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 10_000 });
@@ -126,17 +128,21 @@ export function buildPmLaunch({
   return { provider, title, cwd: main, command, args, env: launchEnv, shellCommand };
 }
 
-/** Run one-shot cross-family Socrates critique on either an idea note (.md) or an EN- initiative bundle. */
-async function runCritique(target, { reviewer = null, json = false, cwd = process.cwd(), env = process.env } = {}) {
+/** Run one-shot Socrates critique on either an idea note (.md) or an EN- initiative bundle. */
+export async function runCritique(target, { reviewer = null, json = false, cwd = process.cwd(), env = process.env } = {}) {
   const root = topLevel(cwd);
   if (!root) throw new Error('orbit pm critique: run inside a git repository');
   const main = mainCheckout(root);
   const project = loadProject(main);
   const ideas = env.ORBIT_IDEAS || project.ideas;
-  const chosenReviewer = reviewer || (env.ORBIT_PM_PROVIDER === 'claude' ? 'codex' : 'claude');
-  if (!['claude', 'codex'].includes(chosenReviewer)) {
-    throw new Error(`orbit pm critique: --reviewer must be claude or codex (got ${chosenReviewer})`);
+  const crossFamily = env.ORBIT_PM_PROVIDER === 'claude' ? 'codex' : 'claude';
+  const carbonFirst = project.socrates?.carbonFirst !== false;
+  const explicit = reviewer !== null && reviewer !== undefined;
+  if (explicit && !CRITIQUE_REVIEWERS.includes(reviewer)) {
+    throw new Error(`orbit pm critique: --reviewer must be antigravity, claude or codex (got ${reviewer || 'empty'})`);
   }
+  const primary = explicit ? reviewer : (carbonFirst ? 'antigravity' : crossFamily);
+  const fallback = !explicit && carbonFirst ? crossFamily : null;
 
   let fileToReview = null;
   let tempDir = null;
@@ -179,18 +185,39 @@ async function runCritique(target, { reviewer = null, json = false, cwd = proces
       fileToReview = realpathSync(candidate);
     }
 
-    const r = spawnSync(process.execPath, [
+    const runTurn = (rev) => spawnSync(process.execPath, [
       join(OPS, 'socrates.mjs'),
-      '--reviewer', chosenReviewer,
+      '--reviewer', rev,
       '--file', fileToReview,
       '--context', main,
     ], { cwd: main, env: { ...env, ORBIT_IDEAS: ideas }, encoding: 'utf8' });
+    const turnOutput = (r) => {
+      const out = String(r.stdout ?? '').trim().split('\n').at(-1) || '';
+      return r.status === 0 && out && existsSync(out) ? out : null;
+    };
+    const turnFailure = (r) => ({ code: r.status ?? 1, out: r.stdout ?? '', err: r.stderr || r.error?.message || r.stdout || '' });
 
-    if (r.status !== 0) {
-      throw new Error(`socrates failed: ${(r.stderr || r.stdout || r.error?.message || `exit ${r.status}`).trim()}`);
+    let ranReviewer = primary;
+    let carbonRefusal = null;
+    const first = runTurn(primary);
+    let outPath = turnOutput(first);
+    if (!outPath) {
+      if (fallback) {
+        carbonRefusal = failureReason(turnFailure(first));
+        const second = runTurn(fallback);
+        outPath = turnOutput(second);
+        if (!outPath) {
+          throw new Error(`socrates failed: Carbon (antigravity) failed: ${carbonRefusal}; fallback (${fallback}) failed: ${failureReason(turnFailure(second))}`);
+        }
+        const annotated = withCarbonNotice(readFileSync(outPath, 'utf8'), carbonRefusal);
+        writeCritiqueAtomic(outPath, annotated);
+        ranReviewer = fallback;
+      } else {
+        throw new Error(`socrates failed: ${(first.stderr || first.stdout || first.error?.message || `exit ${first.status}`).trim()}`);
+      }
     }
-    if (json) console.log(JSON.stringify({ ok: true, target, reviewer: chosenReviewer, output: r.stdout.trim() }, null, 2));
-    else process.stdout.write(r.stdout);
+    if (json) console.log(JSON.stringify({ ok: true, target, reviewer: ranReviewer, output: outPath, carbon_refusal: carbonRefusal }, null, 2));
+    else process.stdout.write(`${outPath}\n`);
     return 0;
   } finally {
     if (tempDir) rmSync(tempDir, { recursive: true, force: true });
@@ -391,7 +418,7 @@ export async function main(argv) {
       allowPositionals: true,
       options: { reviewer: { type: 'string' }, json: { type: 'boolean', default: false } },
     });
-    if (!positionals[0]) { console.error('usage: orbit pm critique <note.md | EN-id> [--reviewer claude|codex] [--json]'); return 2; }
+    if (!positionals[0]) { console.error('usage: orbit pm critique <note.md | EN-id> [--reviewer antigravity|claude|codex] [--json]'); return 2; }
     return runCritique(positionals[0], { reviewer: values.reviewer, json: values.json });
   }
   return launchInteractive(argv);

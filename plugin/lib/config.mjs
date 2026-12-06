@@ -494,10 +494,11 @@ function configProblems(config, { root } = {}) {
 
   const soc = config.socrates;
   if (soc !== undefined) {
-    if (!isObject(soc)) err("socrates", "an object: { profilesDir, defaultProfile, researchPanel }");
+    if (!isObject(soc)) err("socrates", "an object: { profilesDir, defaultProfile, researchPanel, carbonFirst }");
     else {
-      for (const k of Object.keys(soc)) if (!["profilesDir", "defaultProfile", "researchPanel"].includes(k)) unknown(`socrates.${k}`, "unknown (profilesDir, defaultProfile, researchPanel)", soc, k);
+      for (const k of Object.keys(soc)) if (!["profilesDir", "defaultProfile", "researchPanel", "carbonFirst"].includes(k)) unknown(`socrates.${k}`, "unknown (profilesDir, defaultProfile, researchPanel, carbonFirst)", soc, k);
       if (soc.researchPanel !== undefined && typeof soc.researchPanel !== "boolean") err("socrates.researchPanel", "a boolean");
+      if (soc.carbonFirst !== undefined && typeof soc.carbonFirst !== "boolean") err("socrates.carbonFirst", "a boolean");
       if (soc.profilesDir !== undefined && (!isString(soc.profilesDir) || !(soc.profilesDir.startsWith("~/") || isAbsolute(soc.profilesDir)))) err("socrates.profilesDir", "an absolute path or one under ~/");
       if (soc.defaultProfile !== undefined && (typeof soc.defaultProfile !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(soc.defaultProfile))) err("socrates.defaultProfile", "a profile name: letters, digits, - or _");
     }
@@ -762,7 +763,7 @@ export function resolveConfig(config, main, home = homedir()) {
     chain: config.chain ?? null,
     brainstormConfig: config.brainstorm ?? {},
     einstein: { provider: config.einstein?.provider ?? "claude", budgetUsd: config.einstein?.budgetUsd ?? 5, agentMinutes: config.einstein?.agentMinutes ?? 60, socratesProfile: config.einstein?.socratesProfile ?? null, maxOpenProposals: config.einstein?.maxOpenProposals ?? 10, replay: { timeoutSeconds: config.einstein?.replay?.timeoutSeconds ?? 60, outputBytes: config.einstein?.replay?.outputBytes ?? 65536 } },
-    socrates: { researchPanel: config.socrates?.researchPanel ?? true, profilesDir: config.socrates?.profilesDir ? expandHome(config.socrates.profilesDir, home) : join(main, ".orbit", "socrates"), defaultProfile: config.socrates?.defaultProfile ?? "default" },
+    socrates: { researchPanel: config.socrates?.researchPanel ?? true, carbonFirst: config.socrates?.carbonFirst ?? true, profilesDir: config.socrates?.profilesDir ? expandHome(config.socrates.profilesDir, home) : join(main, ".orbit", "socrates"), defaultProfile: config.socrates?.defaultProfile ?? "default" },
     designMap: { dir: config.designMap?.dir ? resolve(main, expandHome(config.designMap.dir, home)) : join(main, ".orbit", "design-map"),
       sections: config.designMap?.sections === true,
       requirePrRecord: config.designMap?.requirePrRecord === true,

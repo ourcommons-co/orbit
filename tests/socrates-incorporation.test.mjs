@@ -34,10 +34,14 @@ test('needsSocratesGate triggers for >=3 tasks or any high-consequence / protect
   assert.deepEqual(needHigh.high_tasks, ['T-4']);
 });
 
-test('crossFamilyReviewer enforces opposite model family between claude and codex', () => {
-  assert.equal(crossFamilyReviewer('claude'), 'codex');
-  assert.equal(crossFamilyReviewer('codex'), 'claude');
-  assert.equal(crossFamilyReviewer('unknown'), 'codex');
+test('crossFamilyReviewer recommends antigravity first by default and opposite claude/codex family when carbonFirst is false', () => {
+  assert.equal(crossFamilyReviewer('claude'), 'antigravity');
+  assert.equal(crossFamilyReviewer('codex'), 'antigravity');
+  assert.equal(crossFamilyReviewer('unknown'), 'antigravity');
+  assert.equal(crossFamilyReviewer('antigravity'), 'codex');
+  assert.equal(crossFamilyReviewer('claude', { carbonFirst: false }), 'codex');
+  assert.equal(crossFamilyReviewer('codex', { carbonFirst: false }), 'claude');
+  assert.equal(crossFamilyReviewer('unknown', { carbonFirst: false }), 'codex');
 });
 
 test('parseDispositions extracts Accepted/Rejected/Deferred findings and targets across bullet, table, and heading formats', () => {
@@ -90,9 +94,31 @@ test('checkSocratesGate enforces cross-family review, zero design-map injection,
   ];
 
   assert.equal(checkSocratesGate({ tasks, skip: true }).ok, true);
-  assert.equal(checkSocratesGate({ tasks, reviewRecord: null }).code, 'socrates_review_missing');
+  const missing = checkSocratesGate({ tasks, reviewRecord: null });
+  assert.equal(missing.code, 'socrates_review_missing');
+  assert.equal(missing.recommended_reviewer, 'antigravity');
+  assert.equal(checkSocratesGate({ tasks, reviewRecord: null, carbonFirst: false }).recommended_reviewer, 'codex');
   assert.equal(checkSocratesGate({ tasks, reviewRecord: { reviewer: 'claude', plan_author: 'claude' } }).code, 'same_family_review');
+  assert.equal(checkSocratesGate({ tasks, reviewRecord: { reviewer: 'codex', plan_author: 'codex' } }).code, 'same_family_review');
+  assert.equal(checkSocratesGate({ tasks, reviewRecord: { reviewer: 'antigravity', plan_author: 'antigravity' } }).code, 'same_family_review');
+  assert.equal(checkSocratesGate({ tasks, reviewRecord: { reviewer: 'gemini', plan_author: 'claude' } }).code, 'invalid_reviewer');
   assert.equal(checkSocratesGate({ tasks, reviewRecord: { reviewer: 'codex', plan_author: 'claude', design_map_injected: true } }).code, 'design_map_injected');
+
+  // Antigravity review is accepted as cross-family for plans authored by claude or codex
+  for (const author of ['claude', 'codex']) {
+    const agyPass = checkSocratesGate({
+      tasks,
+      reviewRecord: {
+        reviewer: 'antigravity',
+        plan_author: author,
+        dispositions_markdown: '- F1: Accepted — target: backlog/tasks/T-1.md',
+        changed_files: ['backlog/tasks/T-1.md'],
+      },
+    });
+    assert.equal(agyPass.ok, true, `antigravity accepted for ${author}-authored plan`);
+    assert.equal(agyPass.recommended_reviewer, 'antigravity');
+    assert.equal(agyPass.incorporation.verified.length, 1);
+  }
 
   const uninc = checkSocratesGate({
     tasks,
@@ -131,7 +157,28 @@ test('ops/drain.mjs integrates --socrates-review, --skip-socrates, and ORBIT_DRA
   const plan = JSON.parse(chk.stdout);
   assert.equal(plan.socrates_gate.required, true);
   assert.equal(plan.socrates_gate.reason, 'initiative-size');
-  assert.equal(plan.socrates_gate.recommended_reviewer, 'codex');
+  assert.equal(plan.socrates_gate.recommended_reviewer, 'antigravity');
+
+  // Antigravity cross-family review passes the pre-drain gate
+  const agyReview = join(p.base, 'agy-review.json');
+  writeFileSync(agyReview, JSON.stringify({
+    reviewer: 'antigravity',
+    plan_author: 'claude',
+    dispositions_markdown: '- F1: Accepted — target: backlog/tasks/plan.md',
+    changed_files: ['backlog/tasks/plan.md'],
+  }));
+  const chkAgy = await p.drain(['--check', '--socrates-review', agyReview, '--json']);
+  assert.equal(chkAgy.status, 0, chkAgy.stderr);
+  assert.equal(JSON.parse(chkAgy.stdout).socrates_gate.ok, true);
+
+  // socrates.carbonFirst: false restores codex as recommended_reviewer
+  const configPath = join(p.main, '.orbit', 'config.json');
+  const origConfig = readFileSync(configPath, 'utf8');
+  writeFileSync(configPath, JSON.stringify({ ...JSON.parse(origConfig), socrates: { carbonFirst: false } }));
+  const chkOff = await p.drain(['--check', '--json']);
+  assert.equal(chkOff.status, 0, chkOff.stderr);
+  assert.equal(JSON.parse(chkOff.stdout).socrates_gate.recommended_reviewer, 'codex');
+  writeFileSync(configPath, origConfig);
 
   // Strict mode refuses without a cross-family Socrates review
   const refused = await p.drain(['--json'], { ORBIT_DRAIN_SOCRATES_GATE: '1' });
