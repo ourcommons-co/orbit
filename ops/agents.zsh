@@ -2237,7 +2237,8 @@ _wt_procs() {
   if [[ $1 == --strict ]]; then
     local raw errors rc
     errors=$(mktemp "${TMPDIR:-/tmp}/wt-lsof.XXXXXX") || return 1
-    raw=$(LC_ALL=$utf8 lsof -n -P -a -u "$UID" -d cwd -F pRcn 2> "$errors"); rc=$?
+    # -w suppresses benign mount-table stat warnings on Linux (tracefs/fuse/overlay) while keeping real errors and nonzero exits fail-closed.
+    raw=$(LC_ALL=$utf8 lsof -w -n -P -a -u "$UID" -d cwd -F pRcn 2> "$errors"); rc=$?
     if (( rc )) || [[ -s $errors ]]; then rm -f "$errors"; return 1; fi
     rm -f "$errors"
     # Refuse incomplete visibility within this UID: missing self row or unreadable cwd pseudo-names.

@@ -1812,7 +1812,7 @@ else { const r = cp.spawnSync(${JSON.stringify(process.execPath)}, args, { stdio
 `);
   script('lsof', prelude + `
 const args = process.argv.slice(2), uIdx = args.indexOf('-u');
-if (uIdx < 0 || args[uIdx + 1] !== String(process.getuid())) { console.error('lsof: missing -u ' + process.getuid()); process.exit(2); }
+if (!args.includes('-w') || uIdx < 0 || args[uIdx + 1] !== String(process.getuid())) { console.error('lsof: missing -w -u ' + process.getuid()); process.exit(2); }
 fs.appendFileSync(${JSON.stringify(probeCounter)}, 'probe\\n');
 const later = fs.readFileSync(${JSON.stringify(probeCounter)}, 'utf8').trim().split('\\n').length > 1;
 if (later && s.lateFailure) process.exit(1);
@@ -2860,7 +2860,19 @@ test('BF-MX8ED2ZBSU7R: wt resume and dispatch refuse an orphaned folder at their
 
 test('BF-249: _wt_procs --strict succeeds against real OS processes', { skip: NO_ZSH }, t => {
   const fx = fixture(t);
-  const r = fx.run('out=$(_wt_procs --strict $$); rc=$?; print -r -- "PID=$$"; print -r -- "RC=$rc"; print -r -- "$out"', { realProcs: true });
+  const r = fx.run([
+    'out=$(_wt_procs --strict $$); rc=$?',
+    'print -r -- "PID=$$"',
+    'print -r -- "RC=$rc"',
+    'if (( rc )); then',
+    '  utf8=C.UTF-8; [[ $OSTYPE == darwin* ]] && utf8=en_US.UTF-8',
+    '  err=$(mktemp); raw=$(LC_ALL=$utf8 lsof -w -n -P -a -u "$UID" -d cwd -F pRcn 2>"$err"); lrc=$?',
+    '  print -r -- "DIAG lsof_rc=$lrc stderr=$(<"$err")"',
+    '  print -r -- "$raw" | awk \'/^p/{p=substr($0,2)} /^n/{if (substr($0,2,1)!="/" || $0 ~ /Permission denied|readlink:|stat:/) print "DIAG bad pid=" p " row=" $0}\'',
+    '  rm -f "$err"',
+    'fi',
+    'print -r -- "$out"',
+  ].join('\n'), { realProcs: true });
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const pid = r.stdout.match(/^PID=(\d+)$/m)?.[1];
   const rc = r.stdout.match(/^RC=(\d+)$/m)?.[1];
