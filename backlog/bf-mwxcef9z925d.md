@@ -3,8 +3,8 @@ id: BF-MWXCEF9Z925D
 title: Deny relocated Codex logins in Claude seedling and protected reviewer read policies
 type: BF
 status: DONE
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 kind: bugfix
 points: 3
 depends_on: [BF-MW3DJJAYOZQ9]
@@ -42,6 +42,7 @@ spec:
   consequence: high
   complexity: ordinary
 actuals: { harness: antigravity, session: eb8bb9bf-2701-45f2-b3c3-386e12fa6e3b }
+route: { class: ops, detail: "access: git push to origin was refused with HTTP 403 using the repository token; committed fix and staged DONE closure are preserved on branch feat/bf-mwxcef9z925d-deny-relocated-codex-logins-in-claude-se (commit ecbe5ef) for push, PR creation, CI verification, and the operator's personal security review" }
 ---
 
 ## Review note (2026-11-27, checked at 43cd7f01)
