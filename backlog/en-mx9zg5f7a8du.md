@@ -2,7 +2,7 @@
 id: EN-MX9ZG5F7A8DU
 title: "Wave 9 compounding drain: Einstein falsifier replay, Seedling and reviewer containment chain, and CI/worktree reliability"
 type: EN
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 2

@@ -2,7 +2,7 @@
 id: CH-MX9ZG525UCMZ
 title: Verify Wave 9 drain completion and close the Wave 9 umbrella
 type: CH
-status: TODO
+status: DONE
 owner: agent
 stream: implement
 points: 1
@@ -30,6 +30,7 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: docs-accurate
     text: "Every Wave 9 prerequisite task in depends_on is DONE on main, the Wave 9 EN- umbrella file naming T-MX9U7FATXA67 has status: DONE, and node ops/backlog_cli.mjs lint passes."
     check:
@@ -61,6 +62,7 @@ spec:
     tier_hint: cheap
   consequence: low
   complexity: small
+actuals: { harness: antigravity, session: 68e53f86-b9bd-46ff-9274-4b10a2a357bc }
 ---
 
 Final closure chore for Wave 9: verify that every Wave 9 prerequisite task in depends_on is genuinely DONE on main (never manufacture DONE for deferred or incomplete work; route to the operator if any member is not DONE), then mark the Wave 9 EN- umbrella file (the backlog/en-*.md file naming T-MX9U7FATXA67 in depends_on) and this closure chore DONE via node ops/backlog_cli.mjs done <ID> and verify node ops/backlog_cli.mjs lint passes.
