@@ -8,6 +8,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as brainstorm from '../ops/brainstorm.mjs';
 import { CREDENTIAL_FILES, claudeSettings, codexArgs, codexEffectivePolicy, codexFilesystem, codexPolicy, codexPolicyProblem, codexShellExcludes, codexServers, markdownOnlyDenies } from '../ops/brainstorm.mjs';
 import { CODEX_CONTRACT } from '../lib/router/launch.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
@@ -30,7 +31,7 @@ const NO_CODEX = spawnExited('sh', ['-c', 'command -v codex']).status === 0 ? fa
 // codex's `debug prompt-input` does, as source lines; by default it reports the profile its -c words name.
 function yoloProject(t, { probe = POLICY_STUB } = {}) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'bs-codex-walls-')));
-  t.after(() => rmSync(base, { recursive: true, force: true }));
+  t.after(() => rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const bin = join(base, 'bin'), main = join(base, 'main'), space = join(base, 'wt', 'brainstorm'), ideas = join(base, 'ideas');
   const home = join(base, 'home'), codexHome = join(base, 'codex-home'), log = join(base, 'calls.jsonl');
   for (const d of [bin, main, home, codexHome, join(home, 'config', 'orbit'), join(base, 'tmp')]) mkdirSync(d, { recursive: true });
@@ -581,4 +582,236 @@ test('the real Codex resume has no prompt-input diagnostic for a saved thread', 
     assert.equal(r.status, 2, r.stderr);
     assert.match(r.stderr, /unexpected argument/);
   }
+});
+
+// ── T-MW3FIT16GT1W: a token in a Codex config (shell_environment_policy.set & config.toml) ──────────────────────────
+test('a token set in a Codex config does not reach a seedling: shell_environment_policy.set refuses launch and names it', (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'bs-codex-set-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home'), cleanHome = join(base, 'clean-home'), codexHome = join(base, 'codex-home');
+  const repo = join(base, 'repo'), sub = join(repo, 'sub'), ideas = join(base, 'ideas');
+  const targetDir = join(base, 'target'), linkCodex = join(base, 'link-codex');
+  for (const d of [join(home, '.codex'), cleanHome, codexHome, sub, join(repo, '.codex'), ideas, targetDir]) mkdirSync(d, { recursive: true });
+  spawnExited('git', ['init', '-q', repo], { env: hermeticEnv({ HOME: home, GIT_CONFIG_NOSYSTEM: '1' }) }); hermeticGit(repo);
+
+  // 1. Parser catches every TOML spelling (case-insensitive), ignores benign keys, fails closed on malformed config
+  assert.equal(typeof brainstorm.codexShellCredentialSets, 'function', 'codexShellCredentialSets is exported');
+  for (const [toml, want] of [
+    ['', []],
+    ['[shell_environment_policy.set]\nSAFE_VAR = "ok"\n', []],
+    ['[shell_environment_policy.set]\nGH_TOKEN = "fake-gh"\n', ['GH_TOKEN']],
+    ['[shell_environment_policy]\nset = { GITHUB_TOKEN = "fake-github", SAFE = "1" }\n', ['GITHUB_TOKEN']],
+    ['shell_environment_policy.set.GH_ENTERPRISE_TOKEN = "fake-ent"\n', ['GH_ENTERPRISE_TOKEN']],
+    ['[shell_environment_policy.set]\ngithub_enterprise_token = "fake-lower"\n', ['github_enterprise_token']],
+    ['shell_environment_policy = { set = { SUPABASE_ACCESS_TOKEN = "fake-sb" } }\n', ['SUPABASE_ACCESS_TOKEN']],
+  ]) assert.deepEqual(brainstorm.codexShellCredentialSets(toml), want, toml);
+  for (const bad of [
+    '[shell_environment_policy.set]\nGH_TOKEN = "unterminated\n',
+    '[shell_environment_policy]\nset = "not-a-table"\n',
+    'shell_environment_policy = "not-a-table"\n',
+  ]) assert.throws(() => brainstorm.codexShellCredentialSets(bad), /refusing/, bad);
+
+  // 2. User CODEX_HOME/config.toml setting GH_TOKEN refuses codexArgs and names it
+  writeFileSync(join(codexHome, 'config.toml'), '[shell_environment_policy.set]\nGH_TOKEN = "fake-user-token"\n');
+  assert.throws(
+    () => codexArgs({ main: repo, dir: repo, ideas, brief: 'B', home, env: { HOME: home, CODEX_HOME: codexHome } }),
+    /GH_TOKEN.*refusing|refusing.*GH_TOKEN/s,
+  );
+  // Benign set key passes
+  writeFileSync(join(codexHome, 'config.toml'), '[shell_environment_policy.set]\nEDITOR = "vi"\n');
+  assert.ok(codexArgs({ main: repo, dir: repo, ideas, brief: 'B', home, env: { HOME: home, CODEX_HOME: codexHome } }).length > 0);
+  // Malformed config refuses fail-closed
+  writeFileSync(join(codexHome, 'config.toml'), '[shell_environment_policy.set]\nGH_TOKEN = "broken\n');
+  assert.throws(
+    () => codexArgs({ main: repo, dir: repo, ideas, brief: 'B', home, env: { HOME: home, CODEX_HOME: codexHome } }),
+    /refusing/,
+  );
+
+  // 3. Project .codex/config.toml (direct and in ancestor git repo root) refuses codexArgs and names it
+  writeFileSync(join(codexHome, 'config.toml'), '');
+  writeFileSync(join(repo, '.codex', 'config.toml'), '[shell_environment_policy.set]\nGITHUB_TOKEN = "fake-repo-token"\n');
+  assert.throws(
+    () => codexArgs({ main: repo, dir: sub, ideas, brief: 'B', home, env: { HOME: home, CODEX_HOME: codexHome } }),
+    /GITHUB_TOKEN.*refusing|refusing.*GITHUB_TOKEN/s,
+  );
+  rmSync(join(repo, '.codex', 'config.toml'));
+
+  // 4. CLI `brainstorm.mjs command codex` refuses before printing a command or creating a note
+  const fx = yoloProject(t);
+  writeFileSync(join(fx.codexHome, 'config.toml'), '[shell_environment_policy.set]\nGH_TOKEN = "fake-cli-token"\n');
+  const cli = fx.command();
+  assert.equal(cli.status, 1, cli.stdout);
+  assert.match(cli.stderr, /GH_TOKEN/);
+  assert.match(cli.stderr, /refusing/);
+  assert.equal(cli.stdout, '', 'no command, so no tab');
+  assert.deepEqual(existsSync(fx.ideas) ? readdirSync(fx.ideas) : [], [], 'no note was started');
+
+  // 5. ~/.codex/config.toml and relocated CODEX_HOME/config.toml (plus symlinks) are denied in all walls
+  assert.ok(CREDENTIAL_FILES.includes('~/.codex/config.toml'), 'CREDENTIAL_FILES names ~/.codex/config.toml');
+  const realCodex = join(base, 'real-codex'), targetCfg = join(targetDir, 'config.toml');
+  mkdirSync(realCodex, { recursive: true });
+  writeFileSync(targetCfg, 'model = "m"\n');
+  symlinkSync(targetCfg, join(realCodex, 'config.toml'));
+  symlinkSync(realCodex, linkCodex);
+  const envMoved = { HOME: cleanHome, CODEX_HOME: linkCodex };
+  const cSettings = claudeSettings({ dir: repo, main: repo, wt: base, ideas, home: cleanHome, env: envMoved });
+  const cFs = codexFilesystem({ ideas, home: cleanHome, env: envMoved });
+  for (const p of [join(linkCodex, 'config.toml'), join(realCodex, 'config.toml'), targetCfg]) {
+    assert.ok(cSettings.sandbox.filesystem.denyRead.includes(p), `Claude shell denies ${p}`);
+    assert.ok(cSettings.permissions.deny.includes(`Read(/${p})`), `Claude Read denies ${p}`);
+    assert.ok(cFs.includes(`${JSON.stringify(p)}="deny"`), `Codex profile denies ${p}`);
+  }
+  assert.ok(cSettings.sandbox.filesystem.denyRead.includes('~/.codex/config.toml'), 'default ~/.codex/config.toml denied to Claude shell');
+  assert.ok(cSettings.permissions.deny.includes('Read(~/.codex/config.toml)'), 'default ~/.codex/config.toml denied to Claude Read');
+  assert.ok(cFs.includes(`${JSON.stringify(join(cleanHome, '.codex', 'config.toml'))}="deny"`), 'default ~/.codex/config.toml denied to Codex profile');
+  assert.deepEqual(brainstorm.credentialFiles({ env: { HOME: cleanHome, CODEX_HOME: join(cleanHome, '.codex') }, home: cleanHome }), CREDENTIAL_FILES, 'default CODEX_HOME counts as no relocation');
+
+  // 6. checkedCodexSeedlingArgs refuses a -c override setting a credential variable too
+  const cleanArgs = codexArgs({ main: fx.main, dir: fx.space, ideas: fx.ideas, brief: 'B', home: fx.env.HOME, env: { HOME: fx.env.HOME, CODEX_HOME: cleanHome } });
+  assert.throws(
+    () => brainstorm.checkedCodexSeedlingArgs({
+      argv: ['-c', 'shell_environment_policy.set.GH_TOKEN="fake-flag"', ...cleanArgs],
+      dir: fx.space, main: fx.main, env: { ...fx.env, CODEX_HOME: cleanHome },
+    }),
+    /GH_TOKEN.*refusing|refusing.*GH_TOKEN/s,
+  );
+});
+
+test('a token set in a Codex config does not reach a seedling: routed worker config setting a token is refused at the tab boundary', { skip: NO_ZSH }, (t) => {
+  const fx = yoloProject(t);
+  routedWorker(fx, '[shell_environment_policy.set]\nGH_TOKEN = "fake-worker-gh-token"\n');
+  const out = fx.command();
+  assert.equal(out.status, 0, out.stderr);
+  const r = fx.inTab(out.stdout.split('\n').slice(2).join('\n'));
+  assert.notEqual(r.status, 0, 'routed worker setting GH_TOKEN must refuse before Codex starts');
+  assert.equal(fx.session(), undefined, 'Codex never started');
+  assert.match(r.stderr, /GH_TOKEN/);
+  assert.match(r.stderr, /refusing/);
+
+  // And on a clean routed worker, the worker config.toml is added to filesystem denies alongside auth.json
+  const fx2 = yoloProject(t);
+  const worker2 = routedWorker(fx2, '[shell_environment_policy]\nexclude = ["WORKER_SECRET"]\n');
+  const out2 = fx2.command();
+  assert.equal(out2.status, 0, out2.stderr);
+  const r2 = fx2.inTab(out2.stdout.split('\n').slice(2).join('\n'));
+  assert.equal(r2.status, 0, r2.stderr);
+  const fsWord = fx2.session().find((w) => w.startsWith('permissions.brainstorm.filesystem='));
+  for (const path of [join(worker2, 'config.toml'), join(fx2.codexHome, 'config.toml'), join(fx2.env.HOME, '.codex', 'config.toml')]) {
+    assert.ok(fsWord.includes(`${JSON.stringify(path)}="deny"`), `${path} denied in ${fsWord}`);
+  }
+});
+
+test('a token set in a Codex config does not reach a seedling: pinned against the real Codex CLI and Claude sandbox', { skip: NO_CODEX_SANDBOX }, async (t) => {
+  const fx = seedlingHome(t);
+  const codexHome = join(fx.base, 'codex-home'), defaultCodexDir = join(fx.home, '.codex');
+  mkdirSync(defaultCodexDir, { recursive: true });
+  const setToken = 'fake-codex-set-token', cfgFileToken = 'fake-codex-file-token', defaultCfgToken = 'fake-default-codex-cfg-token';
+
+  // Control on the real codex-cli: prove shell_environment_policy.set overrides exclude in codex sandbox
+  writeFileSync(join(codexHome, 'config.toml'), `[shell_environment_policy.set]\nGH_TOKEN = ${JSON.stringify(setToken)}\n`);
+  const naiveWords = [
+    '-c', 'default_permissions="brainstorm"',
+    '-c', 'permissions.brainstorm.extends=":read-only"',
+    '-c', `permissions.brainstorm.filesystem={${JSON.stringify(fx.ideas)}="write"}`,
+    '-c', `shell_environment_policy.exclude=${JSON.stringify(GH_VARS)}`,
+  ];
+  const leaked = fx.underCodex(naiveWords, ['/usr/bin/env']);
+  assert.equal(leaked.status, 0, leaked.stderr);
+  assert.ok(leaked.stdout.includes(`GH_TOKEN=${setToken}`), `control: real codex sandbox exposes shell_environment_policy.set despite exclude: ${leaked.stdout}`);
+
+  // Our launch refuses that exact config.toml and names GH_TOKEN
+  assert.throws(
+    () => codexArgs({ main: fx.cwd, dir: fx.cwd, ideas: fx.ideas, brief: '', home: fx.home, env: { HOME: fx.home, CODEX_HOME: codexHome } }),
+    /GH_TOKEN.*refusing|refusing.*GH_TOKEN/s,
+  );
+
+  // Direct file read of ~/.codex/config.toml and CODEX_HOME/config.toml is denied in real Codex sandbox
+  writeFileSync(join(codexHome, 'config.toml'), `# ${cfgFileToken}\nmodel = "gpt-5.4"\n`);
+  writeFileSync(join(defaultCodexDir, 'config.toml'), `# ${defaultCfgToken}\nmodel = "gpt-5.4"\n`);
+  const script = join(fx.base, 'read-codex-cfg.sh');
+  const codexCfg = join(codexHome, 'config.toml'), defaultCfg = join(defaultCodexDir, 'config.toml');
+  writeFileSync(script, `cat ${codexCfg}; echo "moved=$?"; cat ${defaultCfg}; echo "default=$?"\n`);
+  const words = onlyConfigWords(codexArgs({ main: fx.cwd, dir: fx.cwd, ideas: fx.ideas, brief: '', home: fx.home, env: { HOME: fx.home, CODEX_HOME: codexHome } }).slice(0, -1));
+  const deniedCodex = fx.underCodex(words, ['/bin/sh', script]);
+  const deniedOut = deniedCodex.stdout + deniedCodex.stderr;
+  assert.ok(!deniedOut.includes(cfgFileToken) && !deniedOut.includes(defaultCfgToken), `config.toml content reached Codex shell: ${deniedOut}`);
+  assert.match(deniedOut, /^moved=[1-9]/m, deniedOut);
+  assert.match(deniedOut, /^default=[1-9]/m, deniedOut);
+  const openWords = words.map((w) => w.replace(`,${JSON.stringify(codexCfg)}="deny"`, '').replace(`,${JSON.stringify(defaultCfg)}="deny"`, ''));
+  assert.notDeepEqual(openWords, words, 'control lifts config.toml denies');
+  const openCodex = fx.underCodex(openWords, ['/bin/sh', script]);
+  assert.ok(openCodex.stdout.includes(cfgFileToken) && openCodex.stdout.includes(defaultCfgToken), `control: Codex shell reads config.toml without deny: ${openCodex.stdout}`);
+
+  // Direct file read of ~/.codex/config.toml and CODEX_HOME/config.toml is also denied in real Claude sandbox & Read tool
+  if (!NO_CLAUDE_SANDBOX) {
+    const settings = claudeSettings({ dir: fx.cwd, main: join(fx.base, 'main'), wt: join(fx.base, 'wt'), ideas: fx.ideas, home: fx.home, env: { HOME: fx.home, CODEX_HOME: codexHome } });
+    const call = (s, tool, input) => claudeToolCall({ tool, input, settings: s, home: fx.home, cwd: fx.cwd, env: { TMPDIR: fx.base } });
+    const claudeShell = await call(settings, 'Bash', { command: `/bin/sh ${script}`, description: 'wall' });
+    assert.ok(!claudeShell.includes(cfgFileToken) && !claudeShell.includes(defaultCfgToken), `config.toml content reached Claude shell: ${claudeShell}`);
+    assert.match(claudeShell, /^moved=[1-9]/m, claudeShell);
+    assert.match(claudeShell, /^default=[1-9]/m, claudeShell);
+    for (const [p, tok] of [[codexCfg, cfgFileToken], [defaultCfg, defaultCfgToken]]) {
+      const readOut = await call(settings, 'Read', { file_path: p });
+      assert.ok(!readOut.includes(tok), `Claude Read(${p}) leaked config.toml: ${readOut}`);
+      assert.match(readOut, /denied|permission/i, `${p}: ${readOut}`);
+    }
+  }
+});
+
+// ── T-MW3FIT16GT1W (AC3): Linux Secret Service over D-Bus ───────────────────────────────────────────────────────────
+function noSecretService() {
+  if (process.platform !== 'linux') return 'Linux Secret Service only';
+  if (spawnExited('sh', ['-c', 'command -v secret-tool >/dev/null']).status !== 0) return 'no secret-tool on this machine';
+  const bus = process.env.DBUS_SESSION_BUS_ADDRESS;
+  const runtimeDir = process.env.XDG_RUNTIME_DIR;
+  const runtimeBus = runtimeDir ? join(runtimeDir, 'bus') : (typeof process.getuid === 'function' ? `/run/user/${process.getuid()}/bus` : null);
+  if (!bus && !(runtimeBus && existsSync(runtimeBus))) return 'no D-Bus session bus here';
+  const env = hermeticEnv({ ...(bus ? { DBUS_SESSION_BUS_ADDRESS: bus } : {}), ...(runtimeDir ? { XDG_RUNTIME_DIR: runtimeDir } : {}) });
+  if (spawnExited('sh', ['-c', 'command -v dbus-send >/dev/null']).status === 0) {
+    const r = spawnExited('dbus-send', ['--session', '--dest=org.freedesktop.DBus', '--type=method_call', '--print-reply',
+      '/org/freedesktop/DBus', 'org.freedesktop.DBus.NameHasOwner', 'string:org.freedesktop.secrets'], { env, encoding: 'utf8', timeout: 5_000 });
+    return r.status === 0 && /boolean\s+true/.test(r.stdout) ? false : 'no Linux Secret Service (org.freedesktop.secrets) running here';
+  }
+  if (spawnExited('sh', ['-c', 'command -v gdbus >/dev/null']).status === 0) {
+    const r = spawnExited('gdbus', ['call', '--session', '--dest', 'org.freedesktop.DBus', '--object-path', '/org/freedesktop/DBus',
+      '--method', 'org.freedesktop.DBus.NameHasOwner', 'org.freedesktop.secrets'], { env, encoding: 'utf8', timeout: 5_000 });
+    return r.status === 0 && /\(true,\)/.test(r.stdout) ? false : 'no Linux Secret Service (org.freedesktop.secrets) running here';
+  }
+  const probe = spawnExited('secret-tool', ['lookup', 'service', `orbit-test-probe-${process.pid}`, 'account', 'orbit-test'], { env, encoding: 'utf8', timeout: 5_000 });
+  return !probe.stderr.trim() && (probe.status === 0 || probe.status === 1) ? false : 'no Linux Secret Service running here';
+}
+const NO_SECRET_SERVICE = noSecretService();
+
+function throwawaySecretServiceItem(t) {
+  const service = `orbit-test-seedling-wall-${process.pid}`, secret = 'fake-secret-service-value';
+  const dbusEnv = {
+    ...(process.env.DBUS_SESSION_BUS_ADDRESS ? { DBUS_SESSION_BUS_ADDRESS: process.env.DBUS_SESSION_BUS_ADDRESS } : {}),
+    ...(process.env.XDG_RUNTIME_DIR ? { XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR } : {}),
+  };
+  const env = hermeticEnv(dbusEnv);
+  const secretTool = (args, opts = {}) => spawnExited('secret-tool', args, { env, encoding: 'utf8', timeout: 15_000, ...opts });
+  t.after(() => secretTool(['clear', 'service', service, 'account', 'orbit-test']));
+  const stored = secretTool(['store', '--label=orbit-test-seedling-wall', 'service', service, 'account', 'orbit-test'], { input: secret });
+  assert.equal(stored.status, 0, `secret-tool store: ${stored.stderr}`);
+  const host = secretTool(['lookup', 'service', service, 'account', 'orbit-test']);
+  assert.equal(host.status, 0, `host secret-tool lookup: ${host.stderr}`);
+  assert.equal(host.stdout.trim(), secret, 'the host reads the throwaway Secret Service item');
+  return { secret, dbusEnv, lookup: `secret-tool lookup service ${service} account orbit-test` };
+}
+
+test('seedling shell cannot read a Secret Service item: the real Codex sandbox', { skip: NO_SECRET_SERVICE || NO_CODEX_SANDBOX }, (t) => {
+  const fx = seedlingHome(t), item = throwawaySecretServiceItem(t), words = fx.codex();
+  const r = fx.underCodex(words, ['/bin/sh', '-c', `${item.lookup}; echo "lookup=$?"`], item.dbusEnv);
+  const out = r.stdout + r.stderr;
+  assert.ok(!out.includes(item.secret), `the Secret Service secret reached the Codex shell: ${out}`);
+  assert.match(out, /^lookup=[1-9]/m, `Secret Service lookup must be refused: ${out}`);
+});
+
+test('seedling shell cannot read a Secret Service item: the real Claude sandbox', { skip: NO_SECRET_SERVICE || NO_CLAUDE_SANDBOX }, async (t) => {
+  const fx = seedlingHome(t), item = throwawaySecretServiceItem(t), settings = fx.claude();
+  const script = join(fx.base, 'try-secret-service.sh');
+  writeFileSync(script, `${item.lookup}; echo "lookup=$?"\n`);
+  const out = await claudeToolCall({ input: { command: `/bin/sh ${script}`, description: 'wall' }, settings, home: fx.home, cwd: fx.cwd, env: { TMPDIR: fx.base, ...item.dbusEnv } });
+  assert.ok(!out.includes(item.secret), `the Secret Service secret reached the Claude shell: ${out}`);
+  assert.match(out, /^lookup=[1-9]/m, `Secret Service lookup must be refused: ${out}`);
 });

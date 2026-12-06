@@ -354,3 +354,46 @@ barrier. Measured on 2026-12-06 with Claude Code 2.1.332 on macOS, a loopback Me
 Residual (BF-MW3DJJAYOZQ9): the note itself swapped for a link inside one tool call, between Claude Code's own symlink
 check and its write. That window is Claude Code's, not one these settings can close; Orbit has no evidence of how wide
 it is. A hard link into the ideas folder stays refused by the sandbox (the review of #1128).
+
+## Other routes to a GitHub token: git credential store, Codex config, and Linux Secret Service (T-MW3FIT16GT1W)
+
+Checked on 2026-12-06 on macOS arm64 against Claude Code 2.1.332 (OS sandbox and `Read` tool via loopback Messages
+server) and `codex-cli 0.174.0` (`codex sandbox`, scratch HOME, synthetic values, no login, no model turn):
+
+- **git's credential store — closed.** `CREDENTIAL_FILES` now includes `~/.git-credentials` and
+  `~/.config/git/credentials`, and `gitCredentialFiles()` / `credentialFiles()` in `ops/brainstorm.mjs` also deny
+  `$XDG_CONFIG_HOME/git/credentials` and symlink targets at both relocated and default locations (unmodified defaults,
+  including `XDG_CONFIG_HOME=$HOME/.config`, add nothing beyond `CREDENTIAL_FILES`; a relative or glob-bearing
+  `XDG_CONFIG_HOME` or symlink target refuses the launch). Measured on both real sandboxes and the real Claude `Read`
+  tool: direct, default-XDG, relocated-XDG, and symlinked credential files as well as `git credential-store get` were
+  all refused, while unaware controls read all three synthetic tokens. A custom `git credential-store --file=<path>`
+  outside the default and XDG paths is not named.
+- **A token in a Codex config — closed.** Measured on `codex-cli 0.174.0`: `shell_environment_policy.set.GH_TOKEN` in
+  `$CODEX_HOME/config.toml` or a trusted repository's `.codex/config.toml` (including an ancestor repo root above `cwd`)
+  reaches `codex sandbox` despite `shell_environment_policy.exclude`, and `-c shell_environment_policy.set={}` merges
+  tables rather than clearing keys. Both `codexArgs()` (pre-tab launch, inherited by Einstein) and
+  `checkedCodexSeedlingArgs()` (post-routing final boundary at the tab) now parse user/worker `config.toml`,
+  repo/ancestor `.codex/config.toml`, and launch `-c` overrides with `@iarna/toml` (`codexShellCredentialSets`),
+  refusing fail-closed and naming the offending variable and file whenever `shell_environment_policy.set` sets any
+  `CREDENTIAL_VARS` entry (case-insensitively) or the config cannot be parsed. `~/.codex/config.toml` is also added to
+  `CREDENTIAL_FILES`, and `codexLoginFiles()` / `credentialFiles()` deny `$CODEX_HOME/config.toml`, routed worker
+  `config.toml`, and symlink targets in Claude's shell and `Read` tool, Codex's profile, Socrates reviewers
+  (`--deny-credentials`), and Aristotle profiles. Measured on both real sandboxes and the real Claude `Read` tool: reads
+  of default and relocated `config.toml` were refused, while unaware controls read the synthetic tokens.
+- **Linux Secret Service (`org.freedesktop.secrets` over D-Bus) — not tested.** On Linux, `gh`'s keyring library reads
+  and writes credentials over the D-Bus session bus (`org.freedesktop.secrets` via `DBUS_SESSION_BUS_ADDRESS` or
+  `$XDG_RUNTIME_DIR/bus` / `/run/user/$UID/bus`), not a plain file, so file-path denies in `CREDENTIAL_FILES` may not
+  reach it. **State:** not tested because no Linux machine with a running Secret Service was available to the worker
+  (verified on macOS; headless Linux CI runners also run no Secret Service). Automated tests
+  (`seedling shell cannot read a Secret Service item: the real Codex sandbox` and `... the real Claude sandbox` in
+  `tests/brainstorm-codex-walls.test.mjs`) store a throwaway synthetic item via `secret-tool`, confirm host reads, and
+  assert sandboxed shells cannot read it, skipping wherever no Secret Service runs. **Operator's option on Linux:** run
+  `node --test --test-name-pattern='seedling shell cannot read a Secret Service item' tests/brainstorm-codex-walls.test.mjs`
+  on a Linux desktop with Secret Service active to confirm whether the OS sandbox blocks D-Bus access there; until
+  verified closed (or if found open), do not keep `gh`'s token in the Linux Secret Service — instead use
+  `gh auth login --insecure-storage` so `gh` stores it in `$GH_CONFIG_DIR/hosts.yml` / `$XDG_CONFIG_HOME/gh/hosts.yml` /
+  `~/.config/gh/hosts.yml` (denied to seedling shells and Claude's `Read` tool by `CREDENTIAL_FILES`, while the
+  host-side `github_read` MCP door reads it), or export `GH_TOKEN`/`GITHUB_TOKEN` in the host shell environment
+  (scrubbed from seedling shells by `CREDENTIAL_VARS`, while `github_read` still receives it).
+
+These security changes require the operator's personal review before merge.

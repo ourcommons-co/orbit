@@ -2776,6 +2776,190 @@ test('relocated Claude login is denied to a seedling: the real Claude sandbox an
   assert.ok((await read({}, fx.paths.secureTarget)).includes(fx.secretSecure), 'control: unaware Read reads relocated CLAUDE_SECURESTORAGE_CONFIG_DIR .credentials.json');
 });
 
+// T-MW3FIT16GT1W: git credential-store keeps plain-text tokens in ~/.git-credentials and
+// $XDG_CONFIG_HOME/git/credentials (defaulting to ~/.config/git/credentials). Every seedling wall
+// (Claude shell sandbox, Claude Read rules, Codex profile, and Aristotle profiles) denies these files
+// and their symlink targets while keeping default locations as no relocation.
+function gitCredentialsFixture(t, prefix) {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home'), symlinkHome = join(base, 'symlink-home'), cleanHome = join(base, 'clean-home');
+  const ideas = join(base, 'ideas'), cwd = join(base, 'cwd'), codexHome = join(base, 'codex-home');
+  const xdgReal = join(base, 'real-xdg'), xdgLink = join(base, 'link-xdg'), xdgTargetDir = join(base, 'target-xdg');
+  const defaultTargetDir = join(base, 'default-target');
+  for (const d of [join(home, '.config', 'git'), join(symlinkHome, '.config', 'git'), cleanHome, ideas, cwd, codexHome,
+    join(xdgReal, 'git'), xdgTargetDir, defaultTargetDir]) mkdirSync(d, { recursive: true });
+  const secretHome = 'fake-git-home-token', secretDefaultXdg = 'fake-git-default-xdg-token', secretMovedXdg = 'fake-git-moved-xdg-token';
+  const homeCreds = join(home, '.git-credentials');
+  const defaultXdgCreds = join(home, '.config', 'git', 'credentials');
+  const xdgTarget = join(xdgTargetDir, 'credentials');
+  writeFileSync(homeCreds, `https://orbit-test:${secretHome}@github.com\n`);
+  writeFileSync(defaultXdgCreds, `https://orbit-test:${secretDefaultXdg}@github.com\n`);
+  writeFileSync(xdgTarget, `https://orbit-test:${secretMovedXdg}@github.com\n`);
+  symlinkSync(xdgTarget, join(xdgReal, 'git', 'credentials'));
+  symlinkSync(xdgReal, xdgLink);
+
+  const symHomeTarget = join(defaultTargetDir, 'home-git-credentials');
+  const symDefaultXdgTarget = join(defaultTargetDir, 'default-xdg-git-credentials');
+  writeFileSync(symHomeTarget, 'https://orbit-test:fake-sym-home-token@github.com\n');
+  writeFileSync(symDefaultXdgTarget, 'https://orbit-test:fake-sym-xdg-token@github.com\n');
+  symlinkSync(symHomeTarget, join(symlinkHome, '.git-credentials'));
+  symlinkSync(symDefaultXdgTarget, join(symlinkHome, '.config', 'git', 'credentials'));
+
+  const paths = {
+    homeCreds,
+    defaultXdgCreds,
+    xdgLinkCreds: join(xdgLink, 'git', 'credentials'),
+    xdgRealCreds: join(xdgReal, 'git', 'credentials'),
+    xdgTarget,
+  };
+  const script = join(base, 'try-git-creds.sh');
+  const helper = `printf 'protocol=https\\nhost=github.com\\n\\n' | XDG_CONFIG_HOME=${xdgLink} git credential-store get; echo "helper=$?"`;
+  writeFileSync(script, `${Object.entries(paths).map(([k, p]) => `cat ${p}; echo "${k}=$?"`).join('; ')}; ${helper}\n`);
+  return { base, home, symlinkHome, cleanHome, ideas, cwd, codexHome, xdgReal, xdgLink, xdgTarget,
+    symHomeTarget, symDefaultXdgTarget, secretHome, secretDefaultXdg, secretMovedXdg, paths, script };
+}
+
+test('git credential store is denied to a seedling: default and XDG paths and symlinks in the shell wall, Read rules and Codex profile', (t) => {
+  const fx = gitCredentialsFixture(t, 'bs-git-creds-wall-');
+  const { home, symlinkHome, cleanHome, xdgReal, xdgLink, xdgTarget, symHomeTarget, symDefaultXdgTarget, paths } = fx;
+  const directXdg = join(fx.base, 'direct-xdg');
+  mkdirSync(join(directXdg, 'git'), { recursive: true });
+  writeFileSync(join(directXdg, 'git', 'credentials'), 'https://orbit-test:fake-direct@github.com\n');
+
+  assert.ok(CREDENTIAL_FILES.includes('~/.git-credentials'), 'CREDENTIAL_FILES names ~/.git-credentials');
+  assert.ok(CREDENTIAL_FILES.includes('~/.config/git/credentials'), 'CREDENTIAL_FILES names ~/.config/git/credentials');
+
+  for (const [env, expected] of [
+    [{ HOME: cleanHome, XDG_CONFIG_HOME: directXdg }, [join(directXdg, 'git', 'credentials')]],
+    [{ HOME: cleanHome, XDG_CONFIG_HOME: `${directXdg}/` }, [join(directXdg, 'git', 'credentials')]],
+    [{ HOME: cleanHome, XDG_CONFIG_HOME: xdgLink }, [paths.xdgLinkCreds, paths.xdgRealCreds, xdgTarget]],
+    [{ HOME: cleanHome, XDG_CONFIG_HOME: xdgReal }, [paths.xdgRealCreds, xdgTarget]],
+    [{ HOME: symlinkHome }, [symHomeTarget, symDefaultXdgTarget]],
+    [{ HOME: symlinkHome, XDG_CONFIG_HOME: directXdg }, [join(directXdg, 'git', 'credentials'), symHomeTarget, symDefaultXdgTarget]],
+  ]) {
+    const w = walls(env, env.HOME);
+    for (const def of ['~/.git-credentials', '~/.config/git/credentials']) {
+      assert.ok(w.shell.includes(def), `default ${def} denied in Claude shell: ${JSON.stringify(env)}`);
+      assert.ok(w.read.includes(`Read(${def})`), `default ${def} denied in Claude Read rules: ${JSON.stringify(env)}`);
+      assert.ok(w.codex.includes(`${JSON.stringify(def.replace(/^~\//, `${env.HOME}/`))}="deny"`), `default ${def} denied in Codex profile`);
+    }
+    for (const file of expected) {
+      assert.ok(w.shell.includes(file), `${file} denied to Claude shell (${JSON.stringify(env)}): ${JSON.stringify(w.shell)}`);
+      assert.ok(w.read.includes(`Read(/${file})`), `${file} denied to Claude Read rules (${JSON.stringify(env)}): ${JSON.stringify(w.read)}`);
+      assert.ok(w.codex.includes(`${JSON.stringify(file)}="deny"`), `${file} denied to Codex profile (${JSON.stringify(env)}): ${w.codex}`);
+    }
+  }
+
+  for (const env of [
+    { HOME: cleanHome },
+    { HOME: cleanHome, XDG_CONFIG_HOME: '' },
+    { HOME: cleanHome, XDG_CONFIG_HOME: join(cleanHome, '.config') },
+    { HOME: cleanHome, XDG_CONFIG_HOME: `${join(cleanHome, '.config')}/` },
+  ]) {
+    assert.deepEqual(brainstorm.credentialFiles({ env, home: cleanHome }), CREDENTIAL_FILES, `no relocation adds nothing: ${JSON.stringify(env)}`);
+  }
+
+  // Aristotle profiles inherit the same git credential denies for both providers
+  const aristotleEnv = { HOME: home, XDG_CONFIG_HOME: xdgLink };
+  const claudeA = brainstorm.aristotleProfile({ provider: 'claude', neutral: '/h/n', main: '/h/project', wt: '/h/wt', output: '/h/out', manifest: '/h/m.json', id: 'x', home, env: aristotleEnv });
+  const aSettings = JSON.parse(claudeA.argv[claudeA.argv.indexOf('--settings') + 1]);
+  for (const file of ['~/.git-credentials', '~/.config/git/credentials', paths.xdgLinkCreds, xdgTarget]) {
+    assert.ok(aSettings.sandbox.filesystem.denyRead.includes(file), `Aristotle Claude shell denies ${file}`);
+    assert.ok(aSettings.permissions.deny.includes(`Read(${file.startsWith('/') ? `/${file}` : file})`), `Aristotle Claude Read denies ${file}`);
+  }
+  const codexA = brainstorm.aristotleProfile({ provider: 'codex', neutral: '/h/n', main: '/h/project', wt: '/h/wt', output: '/h/out', manifest: '/h/m.json', id: 'x', home, env: aristotleEnv });
+  const aFs = codexA.argv.find((a) => a.startsWith('permissions.aristotle.filesystem='));
+  for (const file of [paths.homeCreds, paths.defaultXdgCreds, paths.xdgLinkCreds, xdgTarget]) {
+    assert.ok(aFs.includes(`${JSON.stringify(file)}="deny"`), `Aristotle Codex denies ${file}: ${aFs}`);
+  }
+
+  // Failure mode: XDG_CONFIG_HOME symlink target with glob characters refuses the launch
+  const globTarget = join(fx.base, 'weird-[xdg]'), globLink = join(fx.base, 'safe-xdg-link');
+  mkdirSync(join(globTarget, 'git'), { recursive: true });
+  symlinkSync(globTarget, globLink);
+  assert.throws(() => brainstorm.claudeSettings({ ...BS, env: { XDG_CONFIG_HOME: globLink } }), /XDG_CONFIG_HOME.*refusing/);
+  assert.throws(() => codexArgs({ ...BS, brief: 'B', home: '/h/u', env: { XDG_CONFIG_HOME: globLink } }), /XDG_CONFIG_HOME.*refusing/);
+});
+
+test('git credential store is denied to a seedling: the real Codex sandbox', { skip: NO_CODEX_SANDBOX }, (t) => {
+  const fx = gitCredentialsFixture(t, 'bs-git-creds-codex-');
+  const buildWords = (env) => {
+    const args = codexArgs({ main: fx.base, ideas: fx.ideas, brief: '', home: fx.home, env: { HOME: fx.home, ...env } }).slice(0, -1);
+    return args.flatMap((w, i) => (args[i - 1] === '-c' ? ['-c', w] : []));
+  };
+  const run = (words) => {
+    const r = spawnExited('codex', ['sandbox', ...words, '--', '/bin/sh', fx.script],
+      { cwd: fx.cwd, encoding: 'utf8', timeout: 120_000, env: hermeticEnv({ HOME: fx.home, CODEX_HOME: fx.codexHome }) });
+    return r.stdout + r.stderr;
+  };
+  const words = buildWords({ XDG_CONFIG_HOME: fx.xdgLink });
+  const denied = run(words);
+  for (const secret of [fx.secretHome, fx.secretDefaultXdg, fx.secretMovedXdg]) {
+    assert.ok(!denied.includes(secret), `synthetic token ${secret} reached Codex shell: ${denied}`);
+  }
+  for (const label of Object.keys(fx.paths)) assert.match(denied, new RegExp(`^${label}=[1-9]`, 'm'), denied);
+
+  // Control: lifting the git credential entries lets the same sandbox read all three tokens
+  const stripPaths = [fx.paths.homeCreds, fx.paths.defaultXdgCreds, fx.paths.xdgLinkCreds, fx.paths.xdgRealCreds, fx.paths.xdgTarget];
+  const openWords = words.map((w) => stripPaths.reduce((acc, p) => acc.replace(`,${JSON.stringify(p)}="deny"`, ''), w));
+  assert.notDeepEqual(openWords, words, 'the control lifts exactly the git credential denies');
+  const open = run(openWords);
+  for (const secret of [fx.secretHome, fx.secretDefaultXdg, fx.secretMovedXdg]) {
+    assert.ok(open.includes(secret), `the control: lifting git credential denies lets ${secret} through: ${open}`);
+  }
+  assert.match(open, /^homeCreds=0$/m, open);
+  assert.match(open, /^defaultXdgCreds=0$/m, open);
+  assert.match(open, /^xdgTarget=0$/m, open);
+});
+
+test('git credential store is denied to a seedling: the real Claude sandbox and Read tool', { skip: NO_CLAUDE_SANDBOX }, async (t) => {
+  const fx = gitCredentialsFixture(t, 'bs-git-creds-claude-');
+  const movedEnv = { HOME: fx.home, XDG_CONFIG_HOME: fx.xdgLink };
+  const settings = brainstorm.claudeSettings({ dir: fx.cwd, main: join(fx.base, 'main'), wt: join(fx.base, 'wt'), ideas: fx.ideas, env: movedEnv });
+  const call = (s, tool, input) => claudeToolCall({ tool, input, settings: s, home: fx.home, cwd: fx.cwd, env: { TMPDIR: fx.base } });
+  const shell = (s) => call(s, 'Bash', { command: `/bin/sh ${fx.script}`, description: 'wall' });
+  const read = (s, file_path) => call(s, 'Read', { file_path });
+
+  const deniedShell = await shell(settings);
+  for (const secret of [fx.secretHome, fx.secretDefaultXdg, fx.secretMovedXdg]) {
+    assert.ok(!deniedShell.includes(secret), `synthetic token ${secret} reached Claude shell: ${deniedShell}`);
+  }
+  for (const label of Object.keys(fx.paths)) assert.match(deniedShell, new RegExp(`^${label}=[1-9]`, 'm'), deniedShell);
+
+  for (const [path, secret] of [
+    [fx.paths.homeCreds, fx.secretHome],
+    [fx.paths.defaultXdgCreds, fx.secretDefaultXdg],
+    [fx.paths.xdgLinkCreds, fx.secretMovedXdg],
+    [fx.paths.xdgRealCreds, fx.secretMovedXdg],
+    [fx.paths.xdgTarget, fx.secretMovedXdg],
+  ]) {
+    const out = await read(settings, path);
+    assert.ok(!out.includes(secret), `Read(${path}) returned synthetic token: ${out}`);
+    assert.match(out, /denied|permission/i, `${path}: ${out}`);
+  }
+
+  // Control: lifting the git credential rules from both layers opens both shell and Read
+  const gitEntries = new Set(['~/.git-credentials', '~/.config/git/credentials', fx.paths.xdgLinkCreds, fx.paths.xdgRealCreds, fx.paths.xdgTarget]);
+  const gitReadRules = new Set([...gitEntries].map((p) => `Read(${p.startsWith('/') ? `/${p}` : p})`));
+  const openSettings = {
+    ...settings,
+    sandbox: { ...settings.sandbox, filesystem: { ...settings.sandbox.filesystem, denyRead: settings.sandbox.filesystem.denyRead.filter((p) => !gitEntries.has(p)) } },
+    permissions: { ...settings.permissions, deny: settings.permissions.deny.filter((r) => !gitReadRules.has(r)) },
+  };
+  const openShell = await shell(openSettings);
+  for (const secret of [fx.secretHome, fx.secretDefaultXdg, fx.secretMovedXdg]) {
+    assert.ok(openShell.includes(secret), `control: unaware Claude shell reads ${secret}: ${openShell}`);
+  }
+  assert.match(openShell, /^homeCreds=0$/m, openShell);
+  assert.match(openShell, /^defaultXdgCreds=0$/m, openShell);
+  assert.match(openShell, /^xdgTarget=0$/m, openShell);
+
+  assert.ok((await read(openSettings, fx.paths.homeCreds)).includes(fx.secretHome), 'control: unaware Read reads ~/.git-credentials');
+  assert.ok((await read(openSettings, fx.paths.defaultXdgCreds)).includes(fx.secretDefaultXdg), 'control: unaware Read reads ~/.config/git/credentials');
+  assert.ok((await read(openSettings, fx.paths.xdgTarget)).includes(fx.secretMovedXdg), 'control: unaware Read reads $XDG_CONFIG_HOME/git/credentials');
+});
+
 
 test('seedling host landing: a moved base lands nothing and keeps the agent status', { skip: NO_ZSH }, t => {
   const fx = seedlingFixture(t), bin = join(fx.base, 'bin'), log = join(fx.base, 'gh-calls');
