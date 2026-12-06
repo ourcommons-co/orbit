@@ -47,14 +47,15 @@ export async function outcomesMain(argv, { env = process.env } = {}) {
     const { qualified, verdicts } = readQualifications(state);
     const { pool, invalidRuns } = readProposalPool(root);
     if (invalidRuns.length) throw new Error(`invalid proposal run ${invalidRuns[0].run}: ${invalidRuns[0].reason}`);
-    const tasks = readTasks({ root: main, dir: containedPath(main, project.backlog.dir) });
+    const backlogDir = containedPath(main, project.backlog.dir);
+    const tasks = readTasks({ root: main, dir: backlogDir });
     const git = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: main, env, encoding: 'utf8' });
     if (git.status !== 0) throw new Error('cannot read join HEAD');
     const now = new Date(), date = now.toISOString(), head = git.stdout.trim();
     let landings = null;
     const daysSinceClose = task => {
       if (!task || !CLOSED.includes(task.fm.status)) return 'unknown';
-      const at = (landings ??= statusLandings({ root: main, rel: project.backlog.dir })).get(task.rel)?.at;
+      const at = (landings ??= statusLandings({ root: main, dir: backlogDir, rel: project.backlog.dir })).get(task.rel)?.at;
       return Number.isFinite(at) ? Math.max(0, Math.floor((now.getTime() - at) / DAY_MS)) : 'unknown';
     };
     // Prepare every join before writing, so malformed source records leave previous outcomes intact.
