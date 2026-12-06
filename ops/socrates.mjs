@@ -248,7 +248,7 @@ export async function reviewTurn(reviewer, { context, project, profile, keep, se
   if (denyCredentials) {
     // Keep the operator's default and relocated logins denied even when routing changes homes.
     denyRead = [...new Set([...denyRead, ...credentialFiles().map(p => p.replace(/^~\//, `${homedir()}/`)),
-      ...(reviewer === 'codex' ? codexLoginFiles({}) : [])])];
+      ...codexLoginFiles({})])];
   }
   let mcp = Object.keys(servers);
   const routed = prepareUnattended({ dir: context, role: 'review', fixed: { harness: reviewer, model: profile.model ?? project.model, effort: null },

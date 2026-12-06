@@ -270,7 +270,22 @@ login, the operator's relocated login and all earlier denies. Unreadable config 
 an unnameable home refuses before the review starts. Scratch-home tests exercise
 the real Router and Socrates CLI with a provider double and synthetic credentials;
 they establish the final launch policy, not a live model's sandbox enforcement.
-BF-MWXCEF9Z925D tracks the remaining Claude-side relocated Codex login denies.
+
+Claude seedlings and credential-protected Claude Socrates reviews now enforce the
+same relocated Codex login denies (BF-MWXCEF9Z925D). `credentialFiles` resolves
+`CODEX_HOME` and symlink targets (for a symlinked `CODEX_HOME`, a symlinked
+`auth.json`, and a dotfile-manager symlink at `~/.codex/auth.json`) while filtering
+out the unmodified default path so non-relocated environments keep `CREDENTIAL_FILES`
+unchanged; `claudeSettings` derives its `Read(...)` deny rules directly from
+`sandboxFilesystem().denyRead`, and `ops/socrates.mjs` applies `codexLoginFiles` to
+credential-protected Claude reviewers as well as Codex reviewers (Antigravity reviews
+inherit it through `credentialFiles`). Relative, tilde or glob-bearing `CODEX_HOME`
+values refuse before any tab opens, note is written, or review turn starts. Measured
+on 2026-12-06 with Claude Code 2.1.332 on macOS, scratch HOME, synthetic relocated
+and symlinked `auth.json`, and a loopback Messages server (no login, no model turn):
+both the real Claude OS sandbox and the real `Read` tool refused the symlinked
+`CODEX_HOME`, its directory target and the `auth.json` symlink target, while the
+unaware control read the synthetic token.
 These security changes still require the operator's personal review before merge.
 
 A Socrates Codex review now has a temporary folder of its own (BF-MW3FI0Z4GTSO). Its policy had been

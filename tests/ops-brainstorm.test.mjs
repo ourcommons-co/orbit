@@ -2211,17 +2211,39 @@ test('authenticated review: the seedling\'s socrates server asks the other provi
 });
 
 // Exercise real routing and the Socrates CLI, with a provider double and synthetic logins only.
-function credentialReviewFixture(t, { routed = true, failure = null } = {}) {
+function credentialReviewFixture(t, { reviewer = 'codex', routed = true, failure = null, linked = false } = {}) {
   const context = makeProject({ patch: c => ({ ...c, router: { mode: routed ? 'automatic' : 'fixed', policy: POLICY_VERSION } }) });
   t.after(() => rmSync(context, { recursive: true, force: true }));
   const home = join(context, 'home');
   const { env, homes } = fixtureActivation(context, home);
   const operator = join(home, 'operator'); mkdirSync(operator);
+  mkdirSync(join(home, '.codex'), { recursive: true });
+  writeFileSync(join(home, '.codex', 'auth.json'), JSON.stringify({ token: 'synthetic-default' }));
+  let codexHome = operator, authTarget = null;
+  if (linked) {
+    authTarget = join(home, 'auth-target', 'auth.json');
+    mkdirSync(dirname(authTarget), { recursive: true });
+    writeFileSync(authTarget, JSON.stringify({ token: 'synthetic-relocated' }));
+    symlinkSync(authTarget, join(operator, 'auth.json'));
+    codexHome = join(home, 'operator-link');
+    symlinkSync(operator, codexHome);
+  }
   const worker = routed ? homes.openai : operator;
   if (failure === 'unreadable config') mkdirSync(join(worker, 'config.toml'));
   const log = join(home, 'review-calls.jsonl');
   writeFileSync(log, '');
-  writeFileSync(join(home, 'bin', 'codex'), `#!${process.execPath}
+  if (reviewer === 'claude') {
+    writeFileSync(join(home, 'bin', 'claude'), `#!${process.execPath}
+const fs = require('fs');
+const argv = process.argv.slice(2);
+if (argv.includes('--version')) { console.log('fixture'); process.exit(0); }
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ argv, home: process.env.CODEX_HOME }) + '\\n');
+fs.readFileSync(0, 'utf8');
+console.log(JSON.stringify({ subtype: 'success', result: 'Fixture critique.' }));
+`);
+    chmodSync(join(home, 'bin', 'claude'), 0o755);
+  } else {
+    writeFileSync(join(home, 'bin', 'codex'), `#!${process.execPath}
 const fs = require('fs');
 const argv = process.argv.slice(2);
 if (argv.includes('--version')) { console.log('fixture'); process.exit(0); }
@@ -2231,11 +2253,12 @@ ${POLICY_STUB}
 fs.readFileSync(0, 'utf8');
 console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'Fixture critique.' } }));
 `);
+  }
   const file = join(context, 'proposal.md'); writeFileSync(file, '# Proposal');
-  const result = spawnExited(process.execPath, [join(OPS, 'socrates.mjs'), '--reviewer', 'codex', '--file', file, '--context', context, '--deny-credentials'],
-    { env: { ...env, CODEX_HOME: failure === 'unnameable home' ? 'relative-home' : operator }, encoding: 'utf8' });
+  const result = spawnExited(process.execPath, [join(OPS, 'socrates.mjs'), '--reviewer', reviewer, '--file', file, '--context', context, '--deny-credentials'],
+    { env: { ...env, CODEX_HOME: failure === 'unnameable home' ? 'relative-home' : codexHome }, encoding: 'utf8' });
   const calls = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);
-  return { result, calls, home, operator, worker, context };
+  return { result, calls, home, operator, codexHome, authTarget, worker, context };
 }
 
 test('authenticated review: BF-MWX8OEB5W1VI denies the default and final routed CODEX_HOME logins', t => {
@@ -2270,6 +2293,25 @@ for (const failure of ['unreadable config', 'unnameable home']) {
     assert.ok(!existsSync(join(f.context, '.orbit', 'reviews')), 'no critique published');
   });
 }
+
+test('authenticated review: a credential-protected Claude reviewer denies the relocated Codex login', t => {
+  for (const routed of [false, true]) {
+    const f = credentialReviewFixture(t, { reviewer: 'claude', routed, linked: true });
+    assert.equal(f.result.status, 0, `routed=${routed}: ${f.result.stderr}`);
+    assert.equal(f.calls.length, 1, `routed=${routed}: one claude turn`);
+    const argv = f.calls[0].argv;
+    const settings = JSON.parse(argv[argv.indexOf('--settings') + 1]);
+    const deny = settings.permissions?.deny ?? [];
+    for (const login of [join(f.home, '.codex', 'auth.json'), join(f.codexHome, 'auth.json'), join(f.operator, 'auth.json'), f.authTarget]) {
+      assert.ok(deny.includes(`Read(/${login})`), `routed=${routed}: Claude reviewer must deny ${login}: ${JSON.stringify(deny)}`);
+    }
+  }
+  const bad = credentialReviewFixture(t, { reviewer: 'claude', routed: false, failure: 'unnameable home' });
+  assert.equal(bad.result.status, 1, bad.result.stderr);
+  assert.match(bad.result.stderr, /CODEX_HOME.*absolute/);
+  assert.deepEqual(bad.calls, [], 'unnameable CODEX_HOME starts no Claude review turn');
+  assert.ok(!existsSync(join(bad.context, '.orbit', 'reviews')), 'no critique published');
+});
 
 test('authenticated review: only this session\'s note, one turn by the other provider; path escapes, credentials, commands and repository outputs are refused, and a failed login leaves no critique', (t) => {
   const fx = reviewFixture(t);
@@ -2438,6 +2480,95 @@ test('relocated gh config is denied to a seedling: the real Claude sandbox and R
     assert.match(out, /denied|permission/i, out);
   }
   assert.ok((await read({})).includes(fx.secret), 'the control: unaware rules let the Read tool through');
+});
+
+// BF-MWXCEF9Z925D: Claude seedlings deny relocated CODEX_HOME logins (and symlink targets) in both the shell sandbox
+// and Read rules, and refuse an unnameable CODEX_HOME before opening a tab or writing a note.
+test('relocated Codex login is denied to a Claude seedling: CODEX_HOME and its link target, in the shell sandbox and Read rules', (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'bs-codex-claude-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home'), cleanHome = join(base, 'clean-home');
+  const realDir = join(base, 'real-codex'), linkDir = join(base, 'link-codex');
+  const targetDir = join(base, 'target-auth'), defaultTarget = join(base, 'default-auth');
+  for (const d of [join(home, '.codex'), cleanHome, realDir, targetDir, defaultTarget]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(targetDir, 'auth.json'), JSON.stringify({ token: 'synthetic-relocated' }));
+  writeFileSync(join(defaultTarget, 'auth.json'), JSON.stringify({ token: 'synthetic-default' }));
+  symlinkSync(realDir, linkDir);
+  symlinkSync(join(targetDir, 'auth.json'), join(realDir, 'auth.json'));
+  symlinkSync(join(defaultTarget, 'auth.json'), join(home, '.codex', 'auth.json'));
+
+  const directDir = join(base, 'direct-codex');
+  mkdirSync(directDir);
+  writeFileSync(join(directDir, 'auth.json'), JSON.stringify({ token: 'synthetic-direct' }));
+
+  for (const [env, expected] of [
+    [{ HOME: cleanHome, CODEX_HOME: directDir }, [join(directDir, 'auth.json')]],
+    [{ HOME: cleanHome, CODEX_HOME: `${directDir}/` }, [join(directDir, 'auth.json')]],
+    [{ HOME: cleanHome, CODEX_HOME: linkDir }, [join(linkDir, 'auth.json'), join(realDir, 'auth.json'), join(targetDir, 'auth.json')]],
+    [{ HOME: cleanHome, CODEX_HOME: realDir }, [join(realDir, 'auth.json'), join(targetDir, 'auth.json')]],
+    [{ HOME: home }, [join(defaultTarget, 'auth.json')]],
+    [{ HOME: home, CODEX_HOME: directDir }, [join(directDir, 'auth.json'), join(defaultTarget, 'auth.json')]],
+  ]) {
+    const w = walls(env, env.HOME);
+    assert.ok(w.shell.includes('~/.codex/auth.json'), `default denied in shell: ${JSON.stringify(env)}`);
+    assert.ok(w.read.includes('Read(~/.codex/auth.json)'), `default denied in Read rules: ${JSON.stringify(env)}`);
+    for (const login of expected) {
+      assert.ok(w.shell.includes(login), `${login} denied to Claude shell sandbox (${JSON.stringify(env)}): ${JSON.stringify(w.shell)}`);
+      assert.ok(w.read.includes(`Read(/${login})`), `${login} denied to Claude Read rules (${JSON.stringify(env)}): ${JSON.stringify(w.read)}`);
+    }
+  }
+  for (const env of [{ HOME: cleanHome }, { HOME: cleanHome, CODEX_HOME: '' }, { HOME: cleanHome, CODEX_HOME: join(cleanHome, '.codex') }]) {
+    assert.deepEqual(brainstorm.credentialFiles({ env, home: cleanHome }), CREDENTIAL_FILES, `no relocation adds nothing: ${JSON.stringify(env)}`);
+  }
+});
+
+test('relocated Codex login is denied to a Claude seedling: a CODEX_HOME the walls cannot name refuses the launch', (t) => {
+  for (const bad of ['relative/codex', '~/codex', '/moved/[codex]', '/moved/*', '/moved/{a,b}']) {
+    const env = { CODEX_HOME: bad };
+    assert.throws(() => brainstorm.claudeSettings({ ...BS, env }), /CODEX_HOME.*refusing/, `claudeSettings: ${bad}`);
+    assert.throws(() => brainstorm.sandboxFilesystem({ dir: BS.dir, main: BS.main, wt: BS.wt, ideas: BS.ideas, env }), /CODEX_HOME.*refusing/, `sandboxFilesystem: ${bad}`);
+    assert.throws(() => codexArgs({ ...BS, brief: 'B', home: '/h/u', env }), /CODEX_HOME.*refusing/, `codexArgs: ${bad}`);
+  }
+  const fx = fixture();
+  t.after(fx.cleanup);
+  const r = spawnExited(process.execPath, [join(OPS, 'brainstorm.mjs'), 'command', 'claude', '--topic', 'moved codex', '--main', fx.main, '--dir', fx.main, '--wt', fx.env.ORBIT_WT,
+    '--sha', 'abc', '--ideas', fx.env.ORBIT_IDEAS], { cwd: fx.main, env: { ...fx.env, CODEX_HOME: 'relative/codex' }, encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /^brainstorm: CODEX_HOME.*refusing/m);
+  assert.equal(r.stdout, '', 'no command, so no tab');
+  assert.deepEqual(existsSync(fx.env.ORBIT_IDEAS) ? readdirSync(fx.env.ORBIT_IDEAS) : [], [], 'no note was started');
+});
+
+test('relocated Codex login is denied to a Claude seedling: the real Claude sandbox and Read tool', { skip: NO_CLAUDE_SANDBOX }, async (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'bs-codex-real-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home'), ideas = join(base, 'ideas'), cwd = join(base, 'cwd');
+  const folder = join(base, 'moved', 'codex'), link = join(base, 'codex-link'), targetDir = join(base, 'target');
+  for (const d of [home, ideas, cwd, folder, targetDir]) mkdirSync(d, { recursive: true });
+  const secret = 'fake-codex-auth-token', targetAuth = join(targetDir, 'auth.json'), folderAuth = join(folder, 'auth.json'), linkAuth = join(link, 'auth.json');
+  writeFileSync(targetAuth, `${JSON.stringify({ token: secret })}\n`);
+  symlinkSync(targetAuth, folderAuth);
+  symlinkSync(folder, link);
+  const script = join(base, 'try.sh');
+  writeFileSync(script, `cat ${targetAuth}; echo "target=$?"; cat ${folderAuth}; echo "folder=$?"; cat ${linkAuth}; echo "linked=$?"\n`);
+  const settings = (env) => brainstorm.claudeSettings({ dir: cwd, main: join(base, 'main'), wt: join(base, 'wt'), ideas, env: { HOME: home, ...env } });
+  const call = (env, tool, input) => claudeToolCall({ tool, input, settings: settings(env), home, cwd, env: { TMPDIR: base } });
+  const shell = (env) => call(env, 'Bash', { command: `/bin/sh ${script}`, description: 'wall' });
+  const read = (env, file_path) => call(env, 'Read', { file_path });
+
+  const deniedShell = await shell({ CODEX_HOME: link });
+  assert.ok(!deniedShell.includes(secret), `the synthetic token reached the shell: ${deniedShell}`);
+  for (const label of ['target', 'folder', 'linked']) assert.match(deniedShell, new RegExp(`^${label}=[1-9]`, 'm'), deniedShell);
+  const openShell = await shell({});
+  assert.match(openShell, /^target=0$/m, `the control: unaware walls let it through: ${openShell}`);
+  assert.ok(openShell.includes(secret));
+
+  for (const path of [targetAuth, folderAuth, linkAuth]) {
+    const out = await read({ CODEX_HOME: link }, path);
+    assert.ok(!out.includes(secret), `Read(${path}) returned the synthetic token: ${out}`);
+    assert.match(out, /denied|permission/i, `${path}: ${out}`);
+  }
+  assert.ok((await read({}, targetAuth)).includes(secret), 'the control: unaware rules let the Read tool through');
 });
 
 
