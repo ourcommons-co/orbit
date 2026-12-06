@@ -12,7 +12,10 @@ import { uptime } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { classify, foundWork, launchOrder, parseDrain } from '../ops/drain.mjs';
 import { GEMINI_PROFILES } from '../ops/dispatch_headless.mjs';
-import { POLICY_VERSION } from '../lib/router/profiles.mjs';
+import { POLICY_VERSION, profileById, profileConfig } from '../lib/router/profiles.mjs';
+import { readAttempts } from '../lib/router/attempts.mjs';
+import { readLaunches } from '../lib/router/launch-log.mjs';
+import { writeAtomic } from '../plugin/lib/state.mjs';
 import { switchFile } from '../plugin/lib/autonomy.mjs';
 import { fixtureActivation } from './helpers/practical-router.mjs';
 import { drainProject, outcomes } from './helpers/drain-fixture.mjs';
@@ -899,4 +902,255 @@ test('BF-249: wt_autoclean phase end drains remaining eligible batches up to bou
   assert.equal(failed.logged[0].event, 'cleanup-failed');
   assert.equal(failed.logged[0].phase, 'end');
   assert.match(failed.logged[0].detail, /exited 1/);
+});
+
+// ---- BF-MXBURT7H6CX5: end-to-end Option 3C pending_ci reconciliation in ops/drain.mjs --------------------------------
+
+function option3cDrainSetup(t, { mode }) {
+  const p = drainProject(t, { tasks: [{ key: 'a' }] });
+  const cfgPath = join(p.main, '.orbit', 'config.json');
+  const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+  writeFileSync(cfgPath, `${JSON.stringify({ ...cfg, router: { mode: 'automatic', policy: POLICY_VERSION }, yolo: { migrations: 'none' } }, null, 2)}\n`);
+  p.git('-C', p.main, 'add', '.orbit/config.json');
+  p.git('-C', p.main, 'commit', '-qm', 'enable automatic router and yolo');
+  p.git('-C', p.main, 'push', '-q', 'origin', 'HEAD');
+  const act = fixtureActivation(p.main, p.env.HOME, { stubs: false, google: true });
+  const yolo = switchFile(act.env);
+  mkdirSync(dirname(yolo), { recursive: true });
+  writeFileSync(yolo, JSON.stringify({ [p.main]: { since: '2026-12-06T00:00:00.000Z' } }));
+
+  const bin = join(p.base, 'option3c-bin');
+  mkdirSync(bin, { recursive: true });
+  const prFile = join(p.base, 'prs', '287.json');
+  const countFile = join(p.base, 'worker-count.json');
+  const streamSuccess = readFileSync(join(ROOT, 'tests', 'fixtures', 'antigravity', 'success.ndjson'), 'utf8');
+  const taskId = p.ids.a;
+  const branch = `feat/${taskId.toLowerCase()}`;
+  const wt = join(p.main, '.claude', 'worktrees', `feat-${taskId.toLowerCase()}`);
+  const prUrl = 'https://github.com/example/fixture/pull/287';
+
+  // Helper code embedded in agy & claude stubs to perform attempt 1 (open PR with IN_PROGRESS CI) or attempt 2 (land).
+  const workerBody = `
+const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+const countFile = ${JSON.stringify(countFile)}, prFile = ${JSON.stringify(prFile)};
+let n = 0;
+try { n = JSON.parse(fs.readFileSync(countFile, 'utf8')); } catch {}
+n += 1;
+fs.writeFileSync(countFile, JSON.stringify(n));
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
+if (n === 1) {
+  fs.writeFileSync('attempt-1.txt', 'first attempt\\n');
+  git('add', 'attempt-1.txt');
+  git('commit', '-qm', 'attempt 1 change');
+  git('push', '-q', '-u', 'origin', 'HEAD');
+  const head = git('rev-parse', 'HEAD');
+  fs.mkdirSync(path.dirname(prFile), { recursive: true });
+  fs.writeFileSync(prFile, JSON.stringify({
+    number: 287, url: ${JSON.stringify(prUrl)}, state: 'OPEN', headRefName: ${JSON.stringify(branch)}, headRefOid: head, labels: [],
+    statusCheckRollup: [{ name: 'ci-ok', workflowName: 'test', status: 'IN_PROGRESS', conclusion: null,
+      detailsUrl: 'https://github.com/example/fixture/actions/runs/501/job/1', startedAt: '2026-12-06T00:00:00Z' }],
+  }));
+} else {
+  const r = execFileSync(${JSON.stringify(process.execPath)}, [${JSON.stringify(join(ROOT, 'ops', 'backlog_cli.mjs'))}, 'done', ${JSON.stringify(taskId)}], { encoding: 'utf8' });
+  fs.writeFileSync('attempt-2.txt', 'fixed\\n');
+  git('add', '-A');
+  git('commit', '-qm', 'attempt 2 fix');
+  git('push', '-q', 'origin', 'HEAD:' + ${JSON.stringify(p.config.branches.base)});
+  const pr = JSON.parse(fs.readFileSync(prFile, 'utf8'));
+  fs.writeFileSync(prFile, JSON.stringify({ ...pr, state: 'MERGED', mergedAt: new Date().toISOString() }));
+}
+`;
+
+  writeFileSync(join(bin, 'agy'), `#!${process.execPath}
+const argv = process.argv.slice(2);
+if (argv[0] === '--version') { console.log(${JSON.stringify(act.builds.antigravity)}); process.exit(0); }
+${workerBody}
+process.stdout.write(${JSON.stringify(streamSuccess)}.replace(/"model":"gemini-4-[a-z]+-[a-z]+"/, '"model":"' + argv[argv.indexOf('--model') + 1] + '"'));
+process.exit(0);
+`, { mode: 0o755 });
+
+  writeFileSync(join(bin, 'claude'), `#!${process.execPath}
+const argv = process.argv.slice(2);
+if (argv[0] === '--version') { console.log('fixture'); process.exit(0); }
+${workerBody}
+console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's-recovery' }));
+console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'Fixed CI failure and landed.' }));
+process.exit(0);
+`, { mode: 0o755 });
+
+  writeFileSync(join(bin, 'codex'), `#!${process.execPath}
+if (process.argv[2] === '--version') { console.log('fixture'); process.exit(0); }
+process.exit(0);
+`, { mode: 0o755 });
+
+  // gh stub serving both `gh pr list` (for ops/drain.mjs) and `gh pr view` (for inspectPullRequestCi / verifyCompletion).
+  writeFileSync(join(bin, 'gh'), `#!${process.execPath}
+const fs = require('fs'), path = require('path');
+const argv = process.argv.slice(2);
+const opt = name => { const i = argv.indexOf(name); return i === -1 ? null : argv[i + 1]; };
+const dir = ${JSON.stringify(join(p.base, 'prs'))};
+const readAll = () => fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))) : [];
+if (argv[0] === 'pr' && argv[1] === 'list') {
+  const state = (opt('--state') || 'open').toUpperCase(), head = opt('--head');
+  console.log(JSON.stringify(readAll().filter(x => (state === 'ALL' || x.state === state) && (!head || x.headRefName === head))));
+  process.exit(0);
+}
+if (argv[0] === 'pr' && argv[1] === 'view') {
+  const pr = readAll()[0];
+  if (!pr) { console.error('no pull requests found'); process.exit(1); }
+  console.log(JSON.stringify(pr));
+  process.exit(0);
+}
+console.error('gh stub unsupported: ' + argv.join(' '));
+process.exit(1);
+`, { mode: 0o755 });
+
+  const offered = ['opus-high', 'astra-high'].map(id => ({
+    ...profileConfig(profileById(id)),
+    admission: 'incumbent', qualification: `activation-${id}`, authority: 'operator-exception', reference: 'fixture-only',
+  }));
+  const firstDecision = join(p.base, 'first-decision.json');
+  writeFileSync(firstDecision, JSON.stringify({ outcome: 'selected', choice: profileConfig(profileById('neon-xhigh')), eligible: offered, reasons: [] }));
+
+  // orbit shim bridging ops/drain.mjs to REAL ops/dispatch_headless.mjs launch.
+  writeFileSync(join(bin, 'orbit'), `#!${process.execPath}
+const fs = require('fs'), { spawnSync } = require('child_process');
+const argv = process.argv.slice(2);
+const opt = name => { const i = argv.indexOf(name); return i === -1 ? null : argv[i + 1]; };
+if (argv[0] === 'load' && argv[1] === 'check') { console.log(JSON.stringify({ verdict: 'fit', refusals: [], unreadable: [] })); process.exit(0); }
+if (argv[0] === 'plan' && argv[1] === 'route') {
+  const out = opt('--out');
+  fs.writeFileSync(out, JSON.stringify({ outcome: 'selected', choice: ${JSON.stringify(offered[0])}, eligible: ${JSON.stringify(offered)}, reasons: [] }));
+  process.exit(0);
+}
+if (argv[0] === 'plan') {
+  const r = spawnSync(${JSON.stringify(process.execPath)}, [${JSON.stringify(join(ROOT, 'ops', 'plan.mjs'))}, ...argv.slice(1)], { stdio: 'inherit' });
+  process.exit(r.status ?? 1);
+}
+if (argv[0] === 'router' && argv[1] === 'request') {
+  fs.writeFileSync(opt('--out'), JSON.stringify({ request: { task: { id: argv[2] } }, writer: JSON.parse(fs.readFileSync(opt('--dispatch'), 'utf8')).writer }));
+  process.exit(0);
+}
+if (argv[0] === 'dispatch' && argv.includes('--headless')) {
+  const task = argv[1], provider = opt('--provider'), profile = opt('--profile'), note = opt('--note');
+  const wt = ${JSON.stringify(wt)}, branch = ${JSON.stringify(branch)};
+  if (!fs.existsSync(wt)) {
+    const g = spawnSync('git', ['-C', ${JSON.stringify(p.main)}, 'worktree', 'add', '-q', wt, '-b', branch, 'origin/' + ${JSON.stringify(p.config.branches.base)}], { encoding: 'utf8' });
+    if (g.status !== 0) { console.error(g.stderr); process.exit(1); }
+  }
+  const launchArgs = [${JSON.stringify(join(ROOT, 'ops', 'dispatch_headless.mjs'))}, 'launch', '--task', task, '--dir', wt, '--state', ${JSON.stringify(join(p.main, '.orbit'))}];
+  const env = { ...process.env }; // env-allow: orbit test shim forwards the hermetic environment runDrain gave it
+  if (provider === 'auto') {
+    launchArgs.push('--provider', 'codex', '--router-harness', '--', '--dangerously-bypass-approvals-and-sandbox');
+    if (!fs.existsSync(${JSON.stringify(countFile)})) env.ORBIT_ROUTER_DECISION = ${JSON.stringify(firstDecision)};
+    else delete env.ORBIT_ROUTER_DECISION;
+  } else {
+    launchArgs.push('--provider', provider, ...(profile ? ['--profile', profile] : []), '--', '--dangerously-skip-permissions');
+  }
+  const brief = 'Work on ' + task + (note && fs.existsSync(note) ? '\\n\\n' + fs.readFileSync(note, 'utf8') : '') + '\\n';
+  const r = spawnSync(${JSON.stringify(process.execPath)}, launchArgs, { cwd: ${JSON.stringify(p.main)}, env, input: brief, encoding: 'utf8' });
+  if (r.stdout) process.stdout.write(r.stdout);
+  if (r.stderr) process.stderr.write(r.stderr);
+  process.exit(r.status ?? 1);
+}
+console.error('orbit shim unsupported: ' + argv.join(' '));
+process.exit(2);
+`, { mode: 0o755 });
+
+  const env = {
+    ...act.env,
+    PATH: `${bin}:${act.env.PATH}`,
+    GEMINI_API_KEY: 'fixture-gemini-key',
+    ORBIT_ANTIGRAVITY_GITHUB_TOKEN: 'github_pat_fixture',
+  };
+  return { p, env, wt, prFile, prUrl, branch, taskId, artifact: `${wt}:${taskId}`, mode };
+}
+
+test('BF-MXBURT7H6CX5: drain Option 3C reconciles pending_ci for pinned-profile retries, unpinned escalation, and infrastructure holds', async t => {
+  await t.test('pinned --profile drain runs attempt 2 on the pinned profile and lands after red remote CI', async t => {
+    const s = option3cDrainSetup(t, { mode: 'pinned' });
+    const loop = s.p.start(['--provider', 'antigravity', '--profile', 'neon-xhigh', '--json'], s.env);
+    await s.p.until(() => {
+      const a = readAttempts(s.p.main, s.artifact).attempts[0];
+      return a?.state === 'stopped' && a.pending_ci === true;
+    }, 'attempt 1 stopped with pending_ci: true');
+
+    // Flip remote PR checks to red on the matching head SHA so Option 3C triggers attempt 2.
+    const pr = JSON.parse(readFileSync(s.prFile, 'utf8'));
+    writeAtomic(s.prFile, JSON.stringify({
+      ...pr,
+      statusCheckRollup: [
+        { name: 'prescreen', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/501/job/2', startedAt: '2026-12-06T00:01:00Z' },
+        { name: 'ci-ok', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/501/job/3', startedAt: '2026-12-06T00:02:00Z' },
+      ],
+    }));
+
+    const r = await loop.done;
+    assert.equal(r.status, 0, `${r.stderr}\n${s.p.diagnostics()}`);
+    assert.deepEqual(outcomes(s.p, report(r)).landed, ['a']);
+    const attempts = s.p.attempts().filter(a => a.outcome !== 'refused');
+    assert.equal(attempts.length, 2, 'attempt 1 and Option 3C attempt 2');
+    assert.equal(attempts[1].profile, 'neon-xhigh');
+    assert.equal(attempts[1].provider, 'antigravity');
+    const brief2 = readFileSync(join(attempts[1].run_dir, 'brief.md'), 'utf8');
+    assert.match(brief2, /Bounded recovery: the predecessor has stopped\./);
+    assert.match(brief2, /"source":"remote-ci"/);
+    const launches = readLaunches(s.p.main).rows.filter(row => row.site === 'headless' && row.task === s.taskId);
+    assert.equal(launches.at(-1).recovery?.authority, 'drain-pinned-profile');
+  });
+
+  await t.test('pinned --profile drain holds without burning attempt 2 when remote CI failed on TIMED_OUT infrastructure', async t => {
+    const s = option3cDrainSetup(t, { mode: 'pinned-infra' });
+    const loop = s.p.start(['--provider', 'antigravity', '--profile', 'neon-xhigh', '--json'], s.env);
+    await s.p.until(() => {
+      const a = readAttempts(s.p.main, s.artifact).attempts[0];
+      return a?.state === 'stopped' && a.pending_ci === true;
+    }, 'attempt 1 stopped with pending_ci: true');
+
+    const pr = JSON.parse(readFileSync(s.prFile, 'utf8'));
+    writeAtomic(s.prFile, JSON.stringify({
+      ...pr,
+      statusCheckRollup: [
+        { name: 'test (ubuntu-latest, 5)', workflowName: 'test', status: 'COMPLETED', conclusion: 'TIMED_OUT', detailsUrl: 'https://github.com/example/fixture/actions/runs/501/job/2', startedAt: '2026-12-06T00:01:00Z' },
+        { name: 'ci-ok', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/501/job/3', startedAt: '2026-12-06T00:02:00Z' },
+      ],
+    }));
+
+    const r = await loop.done;
+    assert.equal(r.status, 1, r.stderr);
+    const refused = s.p.log('refused');
+    assert.ok(refused.length >= 1, 'infrastructure hold refused attempt 2');
+    assert.match(refused[0].detail, /route refused: recovery-held: no verified implementation failure/);
+    assert.equal(readAttempts(s.p.main, s.artifact).attempts.length, 1, 'attempt 2 was never burned');
+  });
+
+  await t.test('unpinned --provider auto drain reconciles pending_ci and escalates attempt 2 via RECOVERY[from] with CI diagnostics', async t => {
+    const s = option3cDrainSetup(t, { mode: 'auto' });
+    const loop = s.p.start(['--provider', 'auto', '--json'], s.env);
+    await s.p.until(() => {
+      const a = readAttempts(s.p.main, s.artifact).attempts[0];
+      return a?.state === 'stopped' && a.pending_ci === true;
+    }, 'attempt 1 stopped with pending_ci: true');
+
+    const pr = JSON.parse(readFileSync(s.prFile, 'utf8'));
+    writeAtomic(s.prFile, JSON.stringify({
+      ...pr,
+      statusCheckRollup: [
+        { name: 'test (ubuntu-latest, 5)', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/501/job/2', startedAt: '2026-12-06T00:01:00Z' },
+        { name: 'ci-ok', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://github.com/example/fixture/actions/runs/501/job/3', startedAt: '2026-12-06T00:02:00Z' },
+      ],
+    }));
+
+    const r = await loop.done;
+    assert.equal(r.status, 0, `${r.stderr}\n${s.p.diagnostics()}`);
+    assert.deepEqual(outcomes(s.p, report(r)).landed, ['a']);
+    const attempts = s.p.attempts().filter(a => a.outcome !== 'refused');
+    assert.equal(attempts.length, 2);
+    assert.equal(attempts[0].provider, 'antigravity');
+    assert.equal(attempts[1].provider, 'claude', 'escalated across vendors from neon-xhigh to opus-high on Claude');
+    const brief2 = readFileSync(join(attempts[1].run_dir, 'brief.md'), 'utf8');
+    assert.match(brief2, /Bounded recovery: the predecessor has stopped\./);
+    assert.match(brief2, /"source":"remote-ci"/);
+    assert.match(brief2, /test \(ubuntu-latest, 5\)/);
+  });
 });

@@ -13,8 +13,8 @@ import { practicalPredictor } from '../lib/router/policy.mjs';
 import { route } from '../lib/router/controller.mjs';
 import { reservePaid, settlePaid, budgetSummary, readBudget, reconcilePaid } from '../lib/router/budget.mjs';
 import { activationPreview, writeActivation, readActivation, readActivationRecord, supersededActivation, activationGap, activationFile, activationGates, profileReadiness, activatesProvider, activatesHarness } from '../lib/router/activation.mjs';
-import { readAttempts, recoveryDecision, beginAttempt, completeAttempt, completeBatchAttempt } from '../lib/router/attempts.mjs';
-import { verifyCompletion, freezeAcceptance } from '../lib/router/completion.mjs';
+import { readAttempts, reconcilePendingAttempt, recoveryDecision, drainPinnedRecoveryDecision, beginAttempt, completeAttempt, completeBatchAttempt } from '../lib/router/attempts.mjs';
+import { inspectPullRequestCi, verifyCompletion, freezeAcceptance } from '../lib/router/completion.mjs';
 import { CODEX_CONTRACT, antigravityLaunch, codexLaunch, mirrorLaunch, observedMirror, launchReceipt } from '../lib/router/launch.mjs';
 import { practicalInput } from '../lib/router/practical.mjs';
 import { eligibility, characterize } from '../lib/router/eligibility.mjs';
@@ -1474,4 +1474,225 @@ test('T-MX8DNU86CVZR: a child route input computes eligible classes over its con
   const claude = childRouteInput(f.parent, childSpec(), { env: f.env, probe });
   assert.ok(claude.request.work.eligible_classes.includes('extraction'));
   assert.ok(claude.ctx.candidates.length && claude.ctx.candidates.every(c => c.harness === 'claude'));
+});
+
+// ---- BF-MXBURT7H6CX5: pending_ci settlement (newestRuns + head/PR binding) and drain-pinned-profile retries --------
+
+test('BF-MXBURT7H6CX5: reconcilePendingAttempt settles pending_ci against head-bound newestRuns and holds fail-closed on non-code or terminal PR states', t => {
+  const head = 'a'.repeat(40), otherHead = 'b'.repeat(40), prUrl = 'https://github.com/example/repo/pull/274';
+  const check = (name, status, conclusion, { run = 101, startedAt = '2026-12-06T00:00:00Z', workflowName = 'test', state } = {}) => ({
+    name, workflowName, status, conclusion, ...(state ? { state } : {}),
+    detailsUrl: `https://github.com/example/repo/actions/runs/${run}/job/${name.length}`, startedAt,
+  });
+  const seed = (extra = {}) => {
+    const env = fixture(t), main = env.HOME, artifact = `/fixture/wt-${Math.random()}:BF-TEST`;
+    const first = profileConfig(profileById('neon-sub-xhigh'));
+    beginAttempt({ main, artifact, id: 'one', choice: first, acceptance: task.acceptance_criteria, branch: 'feat/test', pr: prUrl, grant: 'grant' });
+    completeAttempt({ main, artifact, id: 'one', failure: null, diagnostics: [], pending_ci: true, pr: prUrl, ...extra });
+    return { main, artifact, dir: main };
+  };
+  const stubExec = (prReply, gitHead = head) => (bin, args) => {
+    if (bin === 'gh') return typeof prReply === 'function' ? prReply(args) : { status: 0, stdout: JSON.stringify(prReply) };
+    if (bin === 'git') return gitHead instanceof Error ? { status: 1, stderr: gitHead.message, stdout: '' } : { status: 0, stdout: `${gitHead}\n` };
+    throw new Error(`unexpected binary: ${bin}`);
+  };
+
+  // Fast path: zero subprocesses when pending_ci !== true or state !== 'stopped'.
+  {
+    const env = fixture(t), main = env.HOME, artifact = '/fixture/fast:BF-TEST';
+    let calls = 0;
+    const execute = () => { calls++; return { status: 0, stdout: '{}' }; };
+    assert.deepEqual(reconcilePendingAttempt({ main, artifact, dir: main, execute }).attempts, []);
+    beginAttempt({ main, artifact, id: 'live', choice: profileConfig(profileById('neon-sub-xhigh')), acceptance: task.acceptance_criteria, branch: 'feat/test', grant: 'grant' });
+    reconcilePendingAttempt({ main, artifact, dir: main, execute });
+    completeAttempt({ main, artifact, id: 'live', pending_ci: false, failure: null });
+    reconcilePendingAttempt({ main, artifact, dir: main, execute });
+    assert.equal(calls, 0, 'fast path runs no subprocess when latest attempt is not stopped with pending_ci: true');
+  }
+
+  // Happy path: OPEN + matching PR URL + headRefOid === HEAD + completed newestRuns with ci-ok FAILURE + test job FAILURE.
+  {
+    const { main, artifact, dir } = seed();
+    const state = reconcilePendingAttempt({
+      main, artifact, dir,
+      execute: stubExec({
+        number: 274, state: 'OPEN', url: prUrl, headRefOid: head,
+        statusCheckRollup: [
+          check('scope', 'COMPLETED', 'SUCCESS'),
+          check('backlog', 'COMPLETED', 'SKIPPED'),
+          check('test (ubuntu-latest, 5)', 'COMPLETED', 'FAILURE'),
+          check('ci-ok', 'COMPLETED', 'FAILURE'),
+        ],
+      }),
+    });
+    const last = state.attempts.at(-1);
+    assert.equal(last.pending_ci, false);
+    assert.deepEqual(last.failure, { verified: true, class: 'local-code-error', source: 'remote-ci', head });
+    assert.equal(last.diagnostics.length, 1);
+    assert.equal(last.diagnostics[0].source, 'remote-ci');
+    assert.equal(last.diagnostics[0].number, 274);
+    assert.equal(last.diagnostics[0].head, head);
+    assert.deepEqual(last.diagnostics[0].failed_checks.map(c => c.name), ['test (ubuntu-latest, 5)']);
+    assert.deepEqual(readAttempts(main, artifact).attempts.at(-1).failure, last.failure, 'settled state persisted to disk');
+  }
+
+  // Superseded red run ignored when newestRuns has a newer passing run or newer IN_PROGRESS run.
+  {
+    const { main, artifact, dir } = seed();
+    const passed = reconcilePendingAttempt({
+      main, artifact, dir,
+      execute: stubExec({
+        number: 274, state: 'OPEN', url: prUrl, headRefOid: head,
+        statusCheckRollup: [
+          check('prescreen', 'COMPLETED', 'FAILURE', { run: 101, startedAt: '2026-12-06T00:00:00Z' }),
+          check('ci-ok', 'COMPLETED', 'FAILURE', { run: 101, startedAt: '2026-12-06T00:01:00Z' }),
+          check('prescreen', 'COMPLETED', 'SUCCESS', { run: 102, startedAt: '2026-12-06T00:10:00Z' }),
+          check('ci-ok', 'COMPLETED', 'SUCCESS', { run: 102, startedAt: '2026-12-06T00:11:00Z' }),
+        ],
+      }),
+    });
+    assert.equal(passed.attempts.at(-1).pending_ci, false);
+    assert.equal(passed.attempts.at(-1).failure, null, 'superseded red run never poisons a passing rerun');
+  }
+  {
+    const { main, artifact, dir } = seed();
+    const rerunPending = reconcilePendingAttempt({
+      main, artifact, dir,
+      execute: stubExec({
+        number: 274, state: 'OPEN', url: prUrl, headRefOid: head,
+        statusCheckRollup: [
+          check('prescreen', 'COMPLETED', 'FAILURE', { run: 101, startedAt: '2026-12-06T00:00:00Z' }),
+          check('ci-ok', 'COMPLETED', 'FAILURE', { run: 101, startedAt: '2026-12-06T00:01:00Z' }),
+          check('prescreen', 'IN_PROGRESS', null, { run: 102, startedAt: '2026-12-06T00:10:00Z' }),
+        ],
+      }),
+    });
+    assert.equal(rerunPending.attempts.at(-1).pending_ci, true);
+    assert.equal(rerunPending.attempts.at(-1).failure, null);
+  }
+
+  // Pending checks (IN_PROGRESS, QUEUED, WAITING, StatusContext PENDING/EXPECTED, empty rollup, missing ci-ok) keep pending_ci: true.
+  for (const [label, rollup] of [
+    ['empty rollup', []],
+    ['IN_PROGRESS check', [check('prescreen', 'IN_PROGRESS', null)]],
+    ['QUEUED ci-ok', [check('prescreen', 'COMPLETED', 'FAILURE'), check('ci-ok', 'QUEUED', null)]],
+    ['WAITING check', [check('prescreen', 'WAITING', null)]],
+    ['StatusContext PENDING', [{ context: 'ci-ok', state: 'PENDING' }]],
+    ['StatusContext EXPECTED', [{ context: 'ci-ok', state: 'EXPECTED' }]],
+    ['missing ci-ok mid-workflow', [check('scope', 'COMPLETED', 'SUCCESS')]],
+  ]) {
+    const { main, artifact, dir } = seed();
+    const state = reconcilePendingAttempt({ main, artifact, dir, execute: stubExec({ number: 274, state: 'OPEN', url: prUrl, headRefOid: head, statusCheckRollup: rollup }) });
+    assert.equal(state.attempts.at(-1).pending_ci, true, label);
+    assert.equal(state.attempts.at(-1).failure, null, label);
+  }
+
+  // Infrastructure conclusions (TIMED_OUT, STARTUP_FAILURE, ACTION_REQUIRED, CANCELLED without test FAILURE, ci-ok FAILURE alone, mixed FAILURE+TIMED_OUT) settle pending_ci: false with failure: null.
+  for (const [label, rollup] of [
+    ['TIMED_OUT job', [check('test (ubuntu-latest, 5)', 'COMPLETED', 'TIMED_OUT'), check('ci-ok', 'COMPLETED', 'FAILURE')]],
+    ['STARTUP_FAILURE job', [check('prescreen', 'COMPLETED', 'STARTUP_FAILURE'), check('ci-ok', 'COMPLETED', 'FAILURE')]],
+    ['ACTION_REQUIRED job', [check('prescreen', 'COMPLETED', 'ACTION_REQUIRED'), check('ci-ok', 'COMPLETED', 'FAILURE')]],
+    ['CANCELLED without test FAILURE', [check('test (ubuntu-latest, 5)', 'COMPLETED', 'CANCELLED'), check('ci-ok', 'COMPLETED', 'FAILURE')]],
+    ['ci-ok CANCELLED', [check('test (ubuntu-latest, 5)', 'COMPLETED', 'FAILURE'), check('ci-ok', 'COMPLETED', 'CANCELLED')]],
+    ['mixed FAILURE and TIMED_OUT', [check('test (ubuntu-latest, 1)', 'COMPLETED', 'FAILURE'), check('test (ubuntu-latest, 2)', 'COMPLETED', 'TIMED_OUT'), check('ci-ok', 'COMPLETED', 'FAILURE')]],
+    ['ci-ok FAILURE without failing non-verdict job', [check('scope', 'COMPLETED', 'SUCCESS'), check('ci-ok', 'COMPLETED', 'FAILURE')]],
+  ]) {
+    const { main, artifact, dir } = seed();
+    const state = reconcilePendingAttempt({ main, artifact, dir, execute: stubExec({ number: 274, state: 'OPEN', url: prUrl, headRefOid: head, statusCheckRollup: rollup }) });
+    assert.equal(state.attempts.at(-1).pending_ci, false, label);
+    assert.equal(state.attempts.at(-1).failure, null, `${label} must not set local-code-error`);
+  }
+
+  // Fail-closed on headRefOid mismatch, PR URL mismatch, git error, gh error, or malformed JSON.
+  for (const [label, exec] of [
+    ['headRefOid mismatch', stubExec({ number: 274, state: 'OPEN', url: prUrl, headRefOid: otherHead, statusCheckRollup: [check('prescreen', 'COMPLETED', 'FAILURE'), check('ci-ok', 'COMPLETED', 'FAILURE')] }, head)],
+    ['PR URL mismatch', stubExec({ number: 999, state: 'OPEN', url: 'https://github.com/example/repo/pull/999', headRefOid: head, statusCheckRollup: [check('prescreen', 'COMPLETED', 'FAILURE'), check('ci-ok', 'COMPLETED', 'FAILURE')] }, head)],
+    ['git rev-parse error', stubExec({ number: 274, state: 'OPEN', url: prUrl, headRefOid: head, statusCheckRollup: [check('prescreen', 'COMPLETED', 'FAILURE'), check('ci-ok', 'COMPLETED', 'FAILURE')] }, new Error('not a git repo'))],
+    ['gh exit nonzero', stubExec(() => ({ status: 1, stderr: 'network timeout', stdout: '' }))],
+    ['gh malformed JSON', stubExec(() => ({ status: 0, stdout: '{bad json' }))],
+  ]) {
+    const { main, artifact, dir } = seed();
+    const ci = inspectPullRequestCi({ dir, previousPr: prUrl, execute: exec });
+    assert.equal(ci.pending_ci, null, label);
+    assert.equal(ci.ci_failed, false, label);
+    const state = reconcilePendingAttempt({ main, artifact, dir, execute: exec });
+    assert.equal(state.attempts.at(-1).pending_ci, true, `${label} keeps pending_ci fail-closed`);
+    assert.equal(state.attempts.at(-1).failure, null, label);
+  }
+
+  // CLOSED or MERGED PR sets terminal_pr, settles pending_ci: false, and clears even an earlier local failure.
+  for (const terminal of ['CLOSED', 'MERGED']) {
+    const localFailure = { verified: true, class: 'local-code-error', source: 'independent-acceptance-check', criterion: 'AC1' };
+    const { main, artifact, dir } = seed({ failure: localFailure });
+    const state = reconcilePendingAttempt({
+      main, artifact, dir,
+      execute: stubExec({ number: 274, state: terminal, url: prUrl, headRefOid: head, statusCheckRollup: [check('prescreen', 'COMPLETED', 'FAILURE'), check('ci-ok', 'COMPLETED', 'FAILURE')] }),
+    });
+    const last = state.attempts.at(-1);
+    assert.equal(last.pending_ci, false, terminal);
+    assert.equal(last.terminal_pr, terminal, terminal);
+    assert.equal(last.failure, null, `${terminal} clears even an earlier local failure`);
+    const { request, ctx } = input('complex');
+    const act = { reference: 'grant', recovery: { max_attempts: 2, mapping: RECOVERY }, gates: { antigravity: { G5: { verdict: 'excepted', seat: 'operator', reference: 'grant', surface: 'antigravity', expires_at: future, policy: POLICY_VERSION, scope: 'verified-implementation-recovery', max_attempts: 2 } } } };
+    assert.equal(recoveryDecision(route(request, ctx), state, act).outcome, 'held', `${terminal} holds recoveryDecision`);
+    assert.equal(drainPinnedRecoveryDecision(state, act, { choice: profileConfig(profileById('neon-sub-xhigh')) }).outcome, 'held', `${terminal} holds drainPinnedRecoveryDecision`);
+  }
+});
+
+test('BF-MXBURT7H6CX5: drainPinnedRecoveryDecision and beginAttempt scope same-profile attempt 2 strictly to drain-pinned-profile under the 2-attempt and G5 caps', t => {
+  const env = fixture(t), main = env.HOME, artifact = '/fixture/pinned:BF-TEST';
+  const pinned = profileConfig(profileById('neon-sub-xhigh'));
+  const other = profileConfig(profileById('carbon-sub-high'));
+  const activation = {
+    reference: 'grant',
+    recovery: { max_attempts: 2, mapping: RECOVERY },
+    gates: { antigravity: { G5: { verdict: 'excepted', seat: 'operator', reference: 'grant', surface: 'antigravity', expires_at: future, policy: POLICY_VERSION, scope: 'verified-implementation-recovery', max_attempts: 2 } } },
+  };
+  beginAttempt({ main, artifact, id: 'one', choice: pinned, acceptance: task.acceptance_criteria, branch: 'feat/pinned', pr: 'https://example.invalid/pr/287', grant: 'grant' });
+  // Live predecessor holds.
+  assert.equal(drainPinnedRecoveryDecision(readAttempts(main, artifact), activation, { choice: pinned }).outcome, 'held');
+  // Stopped with pending_ci: true holds.
+  completeAttempt({ main, artifact, id: 'one', pending_ci: true, failure: null, pr: 'https://example.invalid/pr/287' });
+  assert.equal(drainPinnedRecoveryDecision(readAttempts(main, artifact), activation, { choice: pinned }).outcome, 'held');
+
+  // Reconcile verified remote-ci failure, then check gates/profile/authorization invariants.
+  const head = 'c'.repeat(40);
+  reconcilePendingAttempt({
+    main, artifact, dir: main,
+    execute: bin => bin === 'git' ? { status: 0, stdout: `${head}\n` } : {
+      status: 0, stdout: JSON.stringify({
+        number: 287, state: 'OPEN', url: 'https://example.invalid/pr/287', headRefOid: head,
+        statusCheckRollup: [
+          { name: 'prescreen', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://example.invalid/actions/runs/5/job/1', startedAt: '2026-12-06T00:00:00Z' },
+          { name: 'ci-ok', workflowName: 'test', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://example.invalid/actions/runs/5/job/2', startedAt: '2026-12-06T00:01:00Z' },
+        ],
+      }),
+    },
+  });
+  const settled = readAttempts(main, artifact);
+  // Different profile refused (never switches profile under drain-pinned-profile).
+  assert.equal(drainPinnedRecoveryDecision(settled, activation, { choice: other }).outcome, 'held');
+  // Missing/failed G5 gate refused.
+  assert.equal(drainPinnedRecoveryDecision(settled, activation, { choice: pinned, gates: { G5: { verdict: 'fail', expires_at: future } } }).outcome, 'held');
+  // Valid drain-pinned-profile decision succeeds.
+  const check = drainPinnedRecoveryDecision(settled, activation, { choice: pinned });
+  assert.equal(check.outcome, 'selected');
+  assert.equal(check.recovery.authority, 'drain-pinned-profile');
+  assert.equal(check.recovery.attempt, 2);
+  assert.equal(check.recovery.predecessor, 'one');
+  assert.equal(check.recovery.pr, 'https://example.invalid/pr/287');
+
+  // beginAttempt refuses authority:'drain-pinned-profile' without drainPinned:true, refuses mismatched profile, and refuses missing recovery.
+  assert.throws(() => beginAttempt({ main, artifact, id: 'bad-flag', choice: pinned, acceptance: task.acceptance_criteria, branch: 'feat/pinned', grant: 'grant', recovery: check.recovery }), /authorized stronger successor/);
+  assert.throws(() => beginAttempt({ main, artifact, id: 'bad-profile', choice: other, acceptance: task.acceptance_criteria, branch: 'feat/pinned', grant: 'grant', recovery: check.recovery, drainPinned: true }), /authorized stronger successor/);
+  assert.throws(() => beginAttempt({ main, artifact, id: 'no-recovery', choice: pinned, acceptance: task.acceptance_criteria, branch: 'feat/pinned', grant: 'grant', drainPinned: true }), /authorized stronger successor/);
+  // beginAttempt preserves branch/acceptance/grant/PR invariants.
+  assert.throws(() => beginAttempt({ main, artifact, id: 'bad-branch', choice: pinned, acceptance: task.acceptance_criteria, branch: 'other', grant: 'grant', recovery: check.recovery, drainPinned: true }), /cannot change artifact, acceptance or grant/);
+  assert.throws(() => beginAttempt({ main, artifact, id: 'bad-pr', choice: pinned, acceptance: task.acceptance_criteria, branch: 'feat/pinned', pr: 'https://example.invalid/pr/999', grant: 'grant', recovery: check.recovery, drainPinned: true }), /cannot replace the existing PR/);
+
+  // Authorized attempt 2 succeeds and hard-caps at 2 attempts.
+  beginAttempt({ main, artifact, id: 'two', choice: pinned, acceptance: task.acceptance_criteria, branch: 'feat/pinned', grant: 'grant', recovery: check.recovery, drainPinned: true });
+  completeAttempt({ main, artifact, id: 'two', failure: { verified: true, class: 'local-code-error' }, pending_ci: false, pr: 'https://example.invalid/pr/287' });
+  assert.equal(drainPinnedRecoveryDecision(readAttempts(main, artifact), activation, { choice: pinned }).outcome, 'held');
+  assert.throws(() => beginAttempt({ main, artifact, id: 'three', choice: pinned, acceptance: task.acceptance_criteria, branch: 'feat/pinned', grant: 'grant', recovery: check.recovery, drainPinned: true }), /two worker attempts/);
 });
