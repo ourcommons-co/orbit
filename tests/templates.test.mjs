@@ -101,6 +101,28 @@ test('NF-MV7HZZWWS599 (presence-only): the bugfix template runs the whole suite 
   assert.match(section('bugfix', 'How').replace(/\s+/g, ' '), /the whole suite runs once, at the end of the unit \(the unit brief's rule\), not after each edit/);
 });
 
+test('EN-MXAA9Z5OQAJ3: bugfix template and dispatch briefs direct Claude, Codex, and Antigravity workers to systematic-debugging', () => {
+  const how = section('bugfix', 'How').replace(/\s+/g, ' ');
+  assert.match(how, /\$ORBIT_HOME\/plugin\/skills\/systematic-debugging\/SKILL\.md.*boundary\/multi-process.*Claude, Codex, Antigravity/);
+  assert.match(how, /`systematic-debugging` mandatorily before any 2nd hypothesis attempt/);
+  const bugTask = { id: 'BF-ABCDEFGHIJKL', title: 'Fix boundary bug', kind: 'bugfix', acceptance_criteria: [] };
+  const featTask = { id: 'NF-ABCDEFGHIJKL', title: 'Add feature', kind: 'feature', acceptance_criteria: [] };
+  const env = withoutOrbitEnv();
+  for (const provider of ['claude', 'codex', 'antigravity']) {
+    const r = spawnExited(process.execPath, [join(KIND_ROOT, 'ops/task_brief.mjs'), bugTask.id, provider, KIND_ROOT], {
+      input: JSON.stringify({ data: [bugTask] }), env, encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, `${provider}: ${r.stderr}`);
+    assert.match(r.stdout, /\$ORBIT_HOME\/plugin\/skills\/systematic-debugging\/SKILL\.md/, `${provider}: carries skill path`);
+    assert.match(r.stdout, /`systematic-debugging` mandatorily before any 2nd hypothesis attempt/, `${provider}: mandates before 2nd hypothesis`);
+  }
+  const feat = spawnExited(process.execPath, [join(KIND_ROOT, 'ops/task_brief.mjs'), featTask.id, 'antigravity', KIND_ROOT], {
+    input: JSON.stringify({ data: [featTask] }), env, encoding: 'utf8',
+  });
+  assert.equal(feat.status, 0, feat.stderr);
+  assert.doesNotMatch(feat.stdout, /## How \(a bugfix\)/, 'non-bugfix tasks do not inline bugfix How section');
+});
+
 test('kind templates: a malformed one is refused, naming the file and what is wrong', () => {
   const dir = mkdtempSync(join(tmpdir(), 'orbit-kinds-'));
   try {
@@ -281,6 +303,19 @@ test('custom backlog briefs and bugfix dispatch retain the baseline apart from m
     const suiteOnce = 'Confirm it fails on the code before the fix and passes after it, with the test files\n   the fix touches; the whole suite runs once, at the end of the unit (the unit brief\'s rule), not after each edit.\n   Keep the regression test with the fix.';
     assert.equal(fixture.texts[name].split(suiteOnce).length - 1, 1, `${name}: the rewritten step 5 once`);
     fixture.texts[name] = fixture.texts[name].replace(suiteOnce, 'Confirm it fails on the code before the fix and passes after it, then run the whole\n   suite. Keep the regression test with the fix.');
+    // EN-MXAA9Z5OQAJ3 updates steps 2-3 of templates/kinds/bugfix.md to direct bugfix workers to systematic-debugging.
+    // Put the baseline steps back so the old digests keep proving every other byte.
+    const debugSteps =
+      '2. **Localise with evidence.** Trace to file:line or log line; read\n' +
+      '   `$ORBIT_HOME/plugin/skills/systematic-debugging/SKILL.md` for boundary/multi-process bugs (Claude, Codex, Antigravity).\n' +
+      '3. **State one root-cause hypothesis** in the task before changing code (confirm/refute evidence); read\n' +
+      '   `systematic-debugging` mandatorily before any 2nd hypothesis attempt.';
+    const baselineDebugSteps =
+      '2. **Localise with evidence.** Trace the failure to a file:line or a log line, rather than guessing from the symptom.\n' +
+      '3. **State one root-cause hypothesis** in the task before changing code. Say what evidence would confirm or refute it;\n' +
+      '   if it is refuted, investigate again before choosing a fix.';
+    assert.equal(fixture.texts[name].split(debugSteps).length - 1, 1, `${name}: the systematic-debugging steps once`);
+    fixture.texts[name] = fixture.texts[name].replace(debugSteps, baselineDebugSteps);
     // DO-MVFY8EB7VJZI appends one hold warning to "Where to work"; tests/ops-tooling.test.mjs pins its words.
     // Strip it once so the old digests keep proving every other byte.
     const holdWarning = " Never cd into, or run git -C against, another task's worktree: Orbit reads that as working there and blocks that task's dispatch. To look at one, read its files by absolute path, or run git log or git show <branch>:<path> from your own worktree.";
