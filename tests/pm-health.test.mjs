@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
-import { MEMORY_INDEX_CAP_BYTES, PACK_MAX_BYTES, collectPmHealth, inspectAutoMemory, inspectPacks, renderPmHealth } from '../lib/pm-health.mjs';
+import { MEMORY_INDEX_CAP_BYTES, PACK_MAX_BYTES, collectPmHealth, inspectAutoMemory, inspectFrontierSeats, inspectPacks, renderPmHealth } from '../lib/pm-health.mjs';
+import { fixtureActivation } from './helpers/practical-router.mjs';
+import { withoutOrbitEnv } from './helpers/ops-fixture.mjs';
 import { orbitSkillsSteps } from '../lib/personal-sync.mjs';
 import { collectSystemsState } from '../ops/systems_state.mjs';
 import { systemFacts, systemNeeds } from '../ops/for_you.mjs';
@@ -147,4 +149,63 @@ test('BF-MXAA9YWXINZK: pm-health detects missing and stale plugin/skills links a
   const malformed = collectPmHealth(main, { env, home, orbit: ORBIT });
   assert.equal(malformed.sync.status, 'warn');
   assert.ok(malformed.sync.drift.some((d) => d.status === 'manual' && /workers\/google\/\.gemini\/config\/skills\.json/.test(d.detail)), JSON.stringify(malformed.sync));
+});
+
+test('EN-MXAA9ZJ5MLGW: pm-health reports 3-seat frontier panel readiness, fallback provenance, and platform-aware degradation', (t) => {
+  const { home, main: rawMain, ideas } = makeHealthFixture(t);
+  const main = realpathSync(rawMain);
+  const { env: actEnv } = fixtureActivation(main, home, { google: true, googleSub: true, reflection: false });
+  const env = { ...withoutOrbitEnv(actEnv), HOME: home, ORBIT_IDEAS: ideas, ORBIT_PERSONAL_SYNC: 'off' };
+
+  // On Darwin with all 3 CLIs and google-sub ready, all 3 primary seats report ready.
+  const darwinReady = collectPmHealth(main, { env, home, orbit: ORBIT, platform: 'darwin' });
+  assert.equal(darwinReady.socratesPanel.status, process.platform === 'darwin' ? 'ok' : 'warn');
+  assert.equal(darwinReady.socratesPanel.seats.codex.seat, 'astra-62-high');
+  assert.equal(darwinReady.socratesPanel.seats.codex.model, 'gpt-6.2-astra');
+  assert.equal(darwinReady.socratesPanel.seats.claude.seat, 'fable-high');
+  assert.equal(darwinReady.socratesPanel.seats.claude.model, 'claude-fable-5-1[1m]');
+  if (process.platform === 'darwin') {
+    assert.equal(darwinReady.socratesPanel.readyCount, 3);
+    assert.equal(darwinReady.socratesPanel.seats.antigravity.seat, 'carbon-sub-high');
+    assert.deepEqual(darwinReady.socratesPanel.missingRequired, []);
+    const rendered = renderPmHealth(darwinReady);
+    assert.match(rendered, /Socrates Panel \(3-seat readiness: 3\/3 ready/);
+    assert.match(rendered, /codex:\s+astra-62-high \(gpt-6\.2-astra, high\) · ready/);
+    assert.match(rendered, /claude:\s+fable-high \(claude-fable-5-1\[1m\], high\) · ready/);
+    assert.match(rendered, /antigravity:\s+carbon-sub-high \(gemini-4-carbon-high, high\) · ready/);
+  }
+
+  // Low Claude headroom (92% active 5h window) steps down fable-high -> opus-high in health report.
+  const cacheDir = join(home, '.cache', 'orbit');
+  mkdirSync(cacheDir, { recursive: true });
+  const futureReset = Math.floor((Date.now() + 3_600_000) / 1000);
+  writeFileSync(join(cacheDir, 'claude-rate-limits.json'), JSON.stringify({
+    at: Date.now(),
+    rate_limits: { five_hour: { used_percentage: 92, resets_at: futureReset } },
+  }));
+  const stepped = inspectFrontierSeats(main, { env, platform: 'darwin' });
+  assert.equal(stepped.seats.claude.ready, true);
+  assert.equal(stepped.seats.claude.seat, 'opus-high');
+  assert.equal(stepped.seats.claude.fallback, true);
+  assert.equal(stepped.seats.claude.fallbackFrom, 'fable-high');
+  assert.match(renderPmHealth(collectPmHealth(main, { env, home, orbit: ORBIT, platform: 'darwin' })), /opus-high.*fallback from fable-high/);
+
+  // Exhausted Claude headroom (100% active window) degrades readiness and warns.
+  writeFileSync(join(cacheDir, 'claude-rate-limits.json'), JSON.stringify({
+    at: Date.now(),
+    rate_limits: { five_hour: { used_percentage: 100, resets_at: futureReset } },
+  }));
+  const exhausted = collectPmHealth(main, { env, home, orbit: ORBIT, platform: 'darwin' });
+  assert.equal(exhausted.socratesPanel.seats.claude.ready, false);
+  assert.ok(exhausted.socratesPanel.missingRequired.includes('claude'));
+  assert.ok(exhausted.warnings.some((w) => /Socrates panel 3-seat readiness degraded.*claude/.test(w)));
+
+  // Off Darwin (Linux): only codex and claude are required; antigravity reports non-darwin without warning.
+  rmSync(join(cacheDir, 'claude-rate-limits.json'), { force: true });
+  const linux = collectPmHealth(main, { env, home, orbit: ORBIT, platform: 'linux' });
+  assert.deepEqual(linux.socratesPanel.required, ['codex', 'claude']);
+  assert.equal(linux.socratesPanel.seats.antigravity.ready, false);
+  assert.match(linux.socratesPanel.seats.antigravity.reason, /non-darwin/);
+  assert.equal(linux.socratesPanel.status, 'ok');
+  assert.ok(!linux.warnings.some((w) => /Socrates panel 3-seat readiness/.test(w)));
 });

@@ -8,6 +8,9 @@ import {
   crossFamilyReviewer,
   parseDispositions,
   verifyIncorporation,
+  extractHeadingDigests,
+  normalizedBodyDigest,
+  readSocratesReview,
   checkSocratesGate,
 } from '../lib/socrates-incorporation.mjs';
 import { parseDrain } from '../ops/drain.mjs';
@@ -236,4 +239,99 @@ test('evals/promptfoo 15-note fixtures are opaque (zero fNN/sNN leakage) and 20-
   }
   assert.equal(highMisroutes, 0, 'zero high-consequence misroutes');
   assert.ok(lowCount / tasks.length >= 0.2, `expected >=20% low-tier savings, got ${lowCount}/${tasks.length}`);
+});
+
+test('EN-MXAA9ZJ5MLGW: checkSocratesGate and readSocratesReview accept a verified .socrates-panel.md + rewritten document and reject unrewritten or same-family panels', async (t) => {
+  const tasks = [
+    { id: 'T-1', spec: { consequence: 'low', effects: { writes: ['lib/a.mjs'] } } },
+    { id: 'T-2', spec: { consequence: 'low', effects: { writes: ['lib/b.mjs'] } } },
+    { id: 'T-3', spec: { consequence: 'low', effects: { writes: ['lib/c.mjs'] } } },
+  ];
+  const v1 = '# Initiative Plan\n\n## Architecture\nSerial loop.\n\n## Risks\nUnbounded retries.\n';
+  const digests = extractHeadingDigests(v1);
+  const bodySha = normalizedBodyDigest(v1);
+  const table = [
+    '| Reviewer | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- |',
+    '| codex | ran |  | gpt-6.2-astra | codex exec, read-only, one turn, astra-62-high | plan.socrates-codex.md |',
+    '| claude | ran |  | claude-fable-5-1[1m] | claude -p, read-only, one turn, fable-high | plan.socrates-claude.md |',
+    '| antigravity | unavailable | non-darwin: Carbon needs macOS sandbox-exec | gemini-4-carbon-high | not run | plan.socrates-antigravity.md |',
+  ].join('\n');
+  const buildPanelRecord = (docPath = null, reviewerTable = table) => [
+    '# Socrates panel',
+    '',
+    ...(docPath ? [`Document: ${docPath}`] : []),
+    `Normalized body SHA-256: ${bodySha}`,
+    '',
+    reviewerTable,
+    '',
+    '### Pre-review section digests',
+    '',
+    '| Heading | SHA-256 |',
+    '| --- | --- |',
+    ...digests.map((d) => `| ${d.heading} | ${d.sha256} |`),
+    '',
+  ].join('\n');
+
+  const reviewSection = [
+    '## Adversarial review',
+    '',
+    table,
+    '',
+    '| ID | Disposition | Targets | Reason | Raised by | Disagreement | Challenge |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| F1 | Accepted | ## Architecture | Switched to parallel Promise.all | codex | None | Serial loop is slow |',
+    '',
+    '**Synthesis:** Rewrote Architecture for parallel execution based on Codex feedback.',
+    '',
+  ].join('\n');
+
+  // 1-whitespace edit on targeted section is rejected by checkSocratesGate.
+  const wsDoc = `${v1.replace('Serial loop.', 'Serial   loop.  \n')}\n${reviewSection}`;
+  const wsGate = checkSocratesGate({ tasks, panelRecord: buildPanelRecord(), document: wsDoc, defaultAuthor: 'claude' });
+  assert.equal(wsGate.ok, false);
+  assert.equal(wsGate.code, 'panel_verification_failed');
+  assert.match(wsGate.detail, /F1 targets ## Architecture whose normalized content digest is unchanged/);
+
+  // Substantive rewrite of targeted section passes checkSocratesGate.
+  const v2 = `${v1.replace('Serial loop.', 'Parallel Promise.all execution blinded to sibling critiques.')}\n${reviewSection}`;
+  const okGate = checkSocratesGate({ tasks, panelRecord: buildPanelRecord(), document: v2, defaultAuthor: 'claude' });
+  assert.equal(okGate.ok, true, okGate.detail ?? '');
+  assert.equal(okGate.panel.verified, true);
+  assert.deepEqual(okGate.panel.reviewers_ran, ['codex', 'claude']);
+  assert.equal(okGate.incorporation.ok, true);
+  assert.equal(okGate.incorporation.accepted, 1);
+
+  // Platform-aware requireAll on checkSocratesGate: Linux passes with codex+claude, Darwin fails without antigravity.
+  assert.equal(checkSocratesGate({ tasks, panelRecord: buildPanelRecord(), document: v2, requireAll: true, platform: 'linux' }).ok, true);
+  assert.equal(checkSocratesGate({ tasks, panelRecord: buildPanelRecord(), document: v2, requireAll: true, platform: 'darwin' }).ok, false);
+
+  // Same-family-only panel (only claude ran for a claude-authored plan) is rejected.
+  const sameFamTable = [
+    '| Reviewer | Status | Reason | Model | How it ran | Critique |',
+    '| --- | --- | --- | --- | --- | --- |',
+    '| claude | ran |  | claude-fable-5-1[1m] | claude -p, read-only, one turn, fable-high | plan.socrates-claude.md |',
+  ].join('\n');
+  const sameFamDoc = `${v1.replace('Serial loop.', 'Parallel.')}\n## Adversarial review\n\n${sameFamTable}\n\nNo challenges.\n\n**Synthesis:** Ok.\n`;
+  const sameFam = checkSocratesGate({ tasks, panelRecord: buildPanelRecord(null, sameFamTable), document: sameFamDoc, defaultAuthor: 'claude' });
+  assert.equal(sameFam.ok, false);
+  assert.equal(sameFam.code, 'same_family_review');
+
+  // Missing document fails cleanly with panel_unreadable.
+  const missingDoc = checkSocratesGate({ tasks, panelRecord: buildPanelRecord(), document: null, defaultAuthor: 'claude' });
+  assert.equal(missingDoc.ok, false);
+  assert.equal(missingDoc.code, 'panel_unreadable');
+
+  // End-to-end through readSocratesReview + `orbit drain --check --socrates-review <spec.socrates-panel.md> --json`.
+  const p = drainProject(t, { tasks: [{ key: 'a' }, { key: 'b' }, { key: 'c' }] });
+  const specPath = join(p.base, 'plan.md');
+  const panelPath = join(p.base, 'plan.socrates-panel.md');
+  writeFileSync(specPath, v2);
+  writeFileSync(panelPath, buildPanelRecord(specPath));
+  const loaded = readSocratesReview(panelPath);
+  assert.equal(loaded.kind, 'socrates-panel');
+  assert.equal(loaded.document_path, specPath);
+  const drainCheck = await p.drain(['--check', '--socrates-review', panelPath, '--json']);
+  assert.equal(drainCheck.status, 0, drainCheck.stderr);
+  assert.equal(JSON.parse(drainCheck.stdout).socrates_gate.ok, true);
 });

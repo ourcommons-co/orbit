@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { spawnExited } from './helpers/child-status.mjs';
 import { promisify } from 'node:util';
-import { PROFILES, POLICY_VERSION, PREFERENCES, RECOVERY, profileConfig, profileById, profileFor, nativeEfforts } from '../lib/router/profiles.mjs';
+import { PROFILES, POLICY_VERSION, PREFERENCES, RECOVERY, FRONTIER_REVIEW_SEATS, agentAlias, profileConfig, profileById, profileFor, nativeEfforts } from '../lib/router/profiles.mjs';
 import { plainData } from '../lib/durable-plan.mjs';
 import { characterizeWork, offlineSmallTask } from '../lib/router/characterization.mjs';
 import { practicalPredictor } from '../lib/router/policy.mjs';
@@ -293,6 +293,25 @@ test('the sonnet, astra-62 and carbon-high profiles carry their models and nativ
     for (const [carbon, neon] of [['carbon-sub-high', 'neon-sub-high'], ['carbon-high', 'neon-high']]) if (ids.includes(carbon)) assert.equal(ids.indexOf(carbon), ids.indexOf(neon) + 1, `${carbon} follows ${neon}`);
   }
   assert.deepEqual(RECOVERY['sonnet-medium'], ['opus-high', 'astra-high']);
+  // EN-MXAA9ZJ5MLGW: fable-high and FRONTIER_REVIEW_SEATS pin qualified high-effort review seats per vendor ladder.
+  const fableHigh = profileById('fable-high');
+  assert.deepEqual([fableHigh.harness, fableHigh.provider, fableHigh.model, fableHigh.effort], ['claude', 'anthropic', 'claude-fable-5-1[1m]', 'high']);
+  assert.ok(nativeEfforts('claude', fableHigh.model).includes('high'));
+  assert.equal(agentAlias(fableHigh.model), null, 'fable-high keeps exact-release qualification boundaries intact');
+  assert.equal(agentAlias('claude-fable-5-2'), null, 'an unqualified release never gets an implicit alias');
+  assert.deepEqual(FRONTIER_REVIEW_SEATS, {
+    codex: ['astra-62-high', 'astra-high'],
+    claude: ['fable-high', 'opus-high'],
+    antigravity: ['carbon-sub-high', 'carbon-high'],
+  });
+  for (const [harness, seats] of Object.entries(FRONTIER_REVIEW_SEATS)) {
+    for (const id of seats) {
+      const p = profileById(id);
+      assert.ok(p, `FRONTIER_REVIEW_SEATS.${harness} seat ${id} must exist in PROFILES`);
+      assert.equal(p.harness, harness);
+      assert.equal(p.effort, 'high');
+    }
+  }
   // Routed work with every new profile eligible still goes where it went before.
   for (const [tier, lead] of [['ordinary', 'sol-medium'], ['complex', 'opus-high'], ['consequential', 'opus-high']]) {
     const { request, ctx } = input(tier);
@@ -814,7 +833,8 @@ test('an activation that outlives a paid bound is refused with the days that fit
 // T-MWX86ROYAX6G: making Reflection and DeepSeek optional changes nothing for settings that name them. The fixture is
 // the record the base commit (04ca2f4f) wrote for the fixture settings at this `now`, its paths relative to the project,
 // with the recovery ladders of decision 2A (BF-MX4KRPE43MX2): sol-medium, sol-high and astra-high escalate to opus-high,
-// and the sonnet-medium, sonnet-high and astra-62-high profiles, ladders and trust of EN-MX4KRPJM16HU added. It still
+// and the sonnet-medium, sonnet-high and astra-62-high profiles, ladders and trust of EN-MX4KRPJM16HU (plus fable-high
+// of EN-MXAA9ZJ5MLGW) added. It still
 // names DeepSeek's profiles, home and bound: since DeepSeek's retirement (BF-MX3WI4TYVTEF) the record written is that
 // one less every DeepSeek part, and the fixture itself is a record written before the retirement, which must still route.
 // The fixture was written under orbit-best-guess-v1: orbit-best-guess-v2 (EN-MX5EMS5HMMFF) writes the same record under

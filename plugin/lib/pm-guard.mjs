@@ -194,6 +194,7 @@ export function pmClaudeAllow(ideas, pm = null) {
     'Bash(orbit pm pulse*)',
     'Bash(orbit pm notebook*)',
     'Bash(orbit pm critique*)',
+    'Bash(orbit socrates panel*)',
     'Bash(orbit status*)',
     'Bash(orbit backlog list*)',
     'Bash(orbit backlog ready*)',
