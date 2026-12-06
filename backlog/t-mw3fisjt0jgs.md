@@ -3,8 +3,8 @@ id: T-MW3FISJT0JGS
 title: "Deny a relocated Claude login to a seedling: CLAUDE_CONFIG_DIR moves the credentials file the wall names by a fixed path"
 type: BF
 status: DONE
-owner: agent
-stream: implement
+owner: operator
+stream: needs_operator
 kind: bugfix
 points: 2
 depends_on: [BF-MWXCEF9Z925D]
@@ -43,6 +43,7 @@ spec:
   consequence: high
   complexity: consequential
 actuals: { harness: antigravity, session: ad9defc7-78c9-4ae1-8b05-42b1636de7e7 }
+route: { class: ops, detail: "access: the operator reviews this credential wall personally; pull request #280 is green (ci-ok run 47615655414, head 9343489)" }
 ---
 
 ## Review note (2026-11-27, checked at 086665a8)
