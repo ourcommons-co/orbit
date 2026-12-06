@@ -162,12 +162,13 @@ export function githubReadServer({ main, ops = OPS }) {
 }
 
 /**
- * CREDENTIAL_FILES, plus gh's config folder wherever this environment moves it: gh reads GH_CONFIG_DIR, then
- * XDG_CONFIG_HOME/gh, then ~/.config/gh. All of them are denied, whichever gh would pick, each at its real path too (a
- * link's target is what a sandbox sees). A value that is not absolute (gh would read it beside whichever folder the
- * shell is in) or that a deny rule would read as a glob cannot be named, and throws: the launch refuses.
+ * CREDENTIAL_FILES, plus gh's config folder and Codex's login wherever this environment moves them: gh reads
+ * GH_CONFIG_DIR, then XDG_CONFIG_HOME/gh, then ~/.config/gh; Codex reads CODEX_HOME/auth.json, then ~/.codex/auth.json.
+ * All of them are denied, whichever tool would pick them, each at its real path too (a link's target is what a sandbox
+ * sees), while unmodified default paths stay represented by CREDENTIAL_FILES alone. A value that is not absolute or
+ * that a deny rule would read as a glob cannot be named, and throws: the launch refuses.
  */
-export function credentialFiles({ env = process.env, home = homedir() } = {}) {
+export function credentialFiles({ env = process.env, home = env.HOME || homedir() } = {}) {
   const atHome = join(home, '.config', 'gh'), folders = [atHome];
   for (const [name, sub] of [['GH_CONFIG_DIR', ''], ['XDG_CONFIG_HOME', 'gh']]) {
     const value = env[name];
@@ -175,7 +176,9 @@ export function credentialFiles({ env = process.env, home = homedir() } = {}) {
     if (!isAbsolute(value) || /[*?[\]{}]/.test(value)) throw new Error(`${name} is ${value}, so this session's walls cannot name gh's config folder; refusing to open the session. Make it an absolute path with no glob characters.`);
     folders.push(resolve(value, sub));
   }
-  return [...new Set([...CREDENTIAL_FILES, ...folders.flatMap((f) => [f, realish(f)]).filter((f) => f !== atHome)])];
+  const codexDefault = join(home, '.codex', 'auth.json');
+  const codex = [...new Set([realish(codexDefault), ...codexLoginFiles({ env, home })])].filter((f) => f !== codexDefault);
+  return [...new Set([...CREDENTIAL_FILES, ...folders.flatMap((f) => [f, realish(f)]).filter((f) => f !== atHome), ...codex])];
 }
 
 /** A Read deny rule for one credential path: an absolute path is //path in a permission rule. */
@@ -289,8 +292,8 @@ export function besideThePath(root, rel) {
  * is writable anyway: the denies keep it so whatever the defaults become. In each writable folder, every file that
  * is not a .md file is denied too (markdownOnlyDenies), and the credential files are denied to reads.
  */
-export function sandboxFilesystem({ dir, main, wt, ideas, backlog = null, env = process.env }) {
-  const denyRead = credentialFiles({ env });
+export function sandboxFilesystem({ dir, main, wt, ideas, backlog = null, env = process.env, home = env.HOME || homedir() }) {
+  const denyRead = credentialFiles({ env, home });
   if (!backlog) return { allowWrite: [ideas], denyWrite: [...new Set([dir, wt, main]), ...markdownOnlyDenies(ideas)], denyRead };
   const inWt = relative(wt, backlog.worktree);
   const others = inWt.startsWith('..') ? [wt] : besideThePath(wt, inWt);
@@ -325,9 +328,9 @@ const GUARD_TIMEOUT_SEC = 10;
  * guard. The edit guard's folders, the edit pre-approvals and the Edit deny rules all come from sandboxFilesystem's
  * lists, so the shell's walls and the edit tools' walls cannot drift apart.
  */
-export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, backlog = null, review = null, research = {}, env = process.env, allow = [] }) {
+export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, backlog = null, review = null, research = {}, env = process.env, home = env.HOME || homedir(), allow = [] }) {
   const guard = (sub) => `node ${sq(join(ops, 'brainstorm.mjs'))} ${sub}`;
-  const filesystem = sandboxFilesystem({ dir, main, wt, ideas, backlog, env });
+  const filesystem = sandboxFilesystem({ dir, main, wt, ideas, backlog, env, home });
   const writable = filesystem.allowWrite;
   const hooks = [
     { matcher: 'Agent|Task', hooks: [guardHook(guard('agent-guard'))] },
@@ -352,7 +355,7 @@ export function claudeSettings({ dir, main, wt, ideas, ops = OPS, servers = {}, 
       // A deny rule holds in every permission mode, yolo's included, and with hooks off: the credential files to the
       // Read tool, and the sandbox's denied write paths (the Markdown-only globs among them) to the edit tools, the
       // second barrier beside the edit guard on tools that do not run in the sandbox.
-      deny: [...credentialFiles({ env }).map(readDenyRule), ...filesystem.denyWrite.flatMap(editDenyRules), ...writable.flatMap(editNestedDenyRules)],
+      deny: [...filesystem.denyRead.map(readDenyRule), ...filesystem.denyWrite.flatMap(editDenyRules), ...writable.flatMap(editNestedDenyRules)],
     },
     // A project's or user's disableAllHooks: true would otherwise turn both guards off, yolo or not.
     disableAllHooks: false,
@@ -437,15 +440,17 @@ export function givenSeedlingTmp(path) {
 export const removeSeedlingTmp = (tmp) => { if (tmp) rmSync(tmp, { recursive: true, force: true }); };
 
 /** One home for config discovery and login protection. Relative/glob paths cannot name a stable deny. */
-export function codexHome({ env = process.env, home = homedir() } = {}) {
+export function codexHome({ env = process.env, home = env.HOME || homedir() } = {}) {
   const path = env.CODEX_HOME || join(home, '.codex');
   if (!isAbsolute(path) || /[*?[\]{}]/.test(path)) throw new Error('CODEX_HOME must be an absolute path with no glob characters; refusing to open the session.');
   return realish(path);
 }
 
-export const codexLoginFiles = (options) => {
-  const path = join(codexHome(options), 'auth.json');
-  return [...new Set([path, realish(path)])];
+export const codexLoginFiles = ({ env = process.env, home = env.HOME || homedir() } = {}) => {
+  const dir = codexHome({ env, home });
+  const raw = join(resolve(env.CODEX_HOME || join(home, '.codex')), 'auth.json');
+  const resolved = join(dir, 'auth.json');
+  return [...new Set([raw, resolved, realish(resolved)])];
 };
 const filesystemWord = (entries) => `{${entries.map(([path, mode]) => `${JSON.stringify(path)}=${JSON.stringify(mode)}`).join(',')}}`;
 
