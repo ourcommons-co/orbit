@@ -749,3 +749,67 @@ test('BF-MXBP8PBLXJ0U: fixed and shadow router modes preserve operator CODEX_HOM
   assert.equal(cxCall.model, 'gpt-6.2-astra', 'automatic mode retains primary Codex frontier seat');
   assert.equal(clCall.model, 'claude-fable-5-1[1m]', 'automatic mode retains primary Claude frontier seat');
 });
+
+test('reviewTurn forwards maxBudgetUsd, returns observed cost_usd, and stops without fallback on spendCap or timeoutMs', async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'socrates-caps-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const bin = join(root, 'bin'), context = makeProject(), log = join(root, 'calls.jsonl');
+  t.after(() => rmSync(context, { recursive: true, force: true }));
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'claude'), `#!${process.execPath}
+const fs = require('fs'), args = process.argv.slice(2);
+fs.readFileSync(0, 'utf8');
+fs.appendFileSync(process.env.CALL_LOG, JSON.stringify({ args }) + '\\n');
+if (process.env.MODE === 'budget') {
+  console.log(JSON.stringify({ type: 'result', subtype: 'error_max_budget_usd', is_error: true, total_cost_usd: 0.42 }));
+  process.exit(0);
+}
+if (process.env.MODE === 'hang') {
+  setTimeout(() => {}, 30000);
+  return;
+}
+console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'OK', total_cost_usd: 0.125, usage: { input_tokens: 100, output_tokens: 20 } }));
+`);
+  chmodSync(join(bin, 'claude'), 0o755);
+
+  const file = join(context, 'doc.md');
+  writeFileSync(file, '# doc\n');
+  const baseEnv = { PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`, HOME: root, CALL_LOG: log };
+  const project = { name: 'demo', description: '', backlog: null, servers: {}, model: 'claude-sonnet-4-6', reviewerServers: [] };
+  const profile = { name: 'test', model: null, practices: null, practicesFile: null, skillsDir: null, corpusDir: null, examples: null };
+
+  // 1. Happy path: forwards --max-budget-usd and surfaces cost_usd and usage.
+  const ok = await socratesModule.reviewTurn('claude', {
+    context, projectDir: context, project, profile, keep: [], servers: {}, prompt: 'review', file,
+    env: baseEnv, maxBudgetUsd: 0.5, timeoutMs: 5000, quiet: true,
+  });
+  assert.equal(ok.critique, 'OK');
+  assert.equal(ok.cost_usd, 0.125);
+  assert.deepEqual(ok.usage, { input_tokens: 100, output_tokens: 20 });
+  const firstCall = JSON.parse(readFileSync(log, 'utf8').trim());
+  const budgetIdx = firstCall.args.indexOf('--max-budget-usd');
+  assert.ok(budgetIdx >= 0, 'passes --max-budget-usd');
+  assert.equal(firstCall.args[budgetIdx + 1], '0.5');
+
+  // 2. Spend cap error stops immediately with spendCap: true and does not fall back to second Claude seat.
+  writeFileSync(log, '');
+  await assert.rejects(
+    () => socratesModule.reviewTurn('claude', {
+      context, projectDir: context, project, profile, keep: [], servers: {}, prompt: 'review', file,
+      env: { ...baseEnv, MODE: 'budget' }, maxBudgetUsd: 0.4, timeoutMs: 5000, quiet: true,
+    }),
+    (err) => err.spendCap === true && err.cost_usd === 0.42,
+  );
+  assert.equal(readFileSync(log, 'utf8').trim().split('\n').length, 1, 'no fallback seat after spendCap');
+
+  // 3. Time cap stops cleanly with timedOut: true and does not fall back to second Claude seat.
+  writeFileSync(log, '');
+  await assert.rejects(
+    () => socratesModule.reviewTurn('claude', {
+      context, projectDir: context, project, profile, keep: [], servers: {}, prompt: 'review', file,
+      env: { ...baseEnv, MODE: 'hang' }, timeoutMs: 250, quiet: true,
+    }),
+    (err) => err.timedOut === true,
+  );
+  assert.equal(readFileSync(log, 'utf8').trim().split('\n').length, 1, 'no fallback seat after timeoutMs');
+});

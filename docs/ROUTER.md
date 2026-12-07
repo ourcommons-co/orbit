@@ -841,6 +841,65 @@ prerequisites is reported under `logged` (`task-prerequisites`) and does not rai
 `routine` or `unknown`, the three commits are full ids, and each reason is `{ tier, code, path | task, detail }`. The
 command exits 0 whenever it printed an answer, `unknown` included, and 2 on a usage error or outside a git repository.
 It writes nothing and is open to any session.
+
+## Independent seat
+
+`orbit router seat run <pr> [--task <id>]... [--author <harness>] [--reviewer <harness>] [--no-load-slot] [--json]`
+runs a hidden, one-pass, read-only review of a `high` or `medium` pull request on an immutable snapshot of its head
+commit (`lib/router/seat.mjs`, `lib/router/seat-trigger.mjs`).
+
+**At this stage the seat is evidence-gathering only and prevents no defect.** Its verdict holds nothing: a flagged
+pull request still lands on `ci-ok` alone until a later operator switch moves a tier to holding, `orbit router seat run`
+exits `0` for `accept`, `reject`, `skipped` and `unavailable` alike (exiting `2` only on a usage error or an unadopted
+checkout), and no finding is posted to a PR comment, check run, stdout or stderr.
+
+- **Frozen head, raw sources, no parent framing.** The command reads only structural PR metadata (`number`, `state`,
+  `isDraft`, `baseRefName`, `baseRefOid`, `headRefName`, `headRefOid`) with read-only `gh pr view`, classifies the diff
+  from `<base>` to `<head>` through `orbit router severity`, and checks out `<head>` into a temporary read-only
+  snapshot outside the repository (using a temporary bare clone with alternates if `<head>` is not yet in local objects,
+  so the repository's working tree, index and refs are never modified). The reviewer prompt carries only the task's
+  authoritative contract from the base commit, the base/head diff stat and changed paths, and the snapshot path so the
+  reviewer can inspect raw source files at `<head>`. PR titles, PR bodies, comments, commit messages and author session
+  notes are never included in the prompt. The reviewer edits nothing and never re-runs the author.
+- **Routine PRs start nothing.** When severity is `routine`, no reviewer is launched and the record is stored with
+  `verdict: "skipped"` and `tier: "routine"`.
+- **Private store and hidden reports.** Every record is written atomically to `<main>/.orbit/router/seat/pr-<pr>-<head_sha>.json`,
+  with `.orbit/router/` and `.orbit/router/seat/` set to mode `0700` and each record file set to mode `0600`. Each
+  record binds `pr`, `base_sha`, `head_sha`, `contract_hash` (SHA-256 of the base task contract), `tier`, `author`,
+  `reviewer`, `verdict` (`accept`, `reject`, `skipped` or `unavailable`), `unavailable_reason`, `findings` (each with a
+  deterministic `SF-<12-hex>` identifier), `caps` (`effective_budget_usd`, `observed_cost_usd`, `timeout_seconds`,
+  `elapsed_ms`) and `recorded_at`. Asking for the same `(pr, head_sha)` a second time returns the existing record
+  without starting another reviewer. Hidden means no channel Orbit provides shows the report or any finding to the
+  author (stdout prints only PR, head SHA, tier, status and — with `--json` — `contract_hash` and the record path,
+  never `verdict`, `summary` or `findings`); a same-user process on the same machine can still read a `0600` file, and
+  no operator reads reports during report-only collection.
+- **Reviewer pairing.** The reviewer must be a read-only harness from another provider (`HARNESS_PROVIDER` in
+  `lib/router/seat.mjs`):
+  - `claude` author → `codex` (or `antigravity` on macOS when activated and ready)
+  - `codex` author → `claude` (or `antigravity` on macOS when activated and ready)
+  - `mirror` author → `claude` or `codex` (or `antigravity` on macOS when activated and ready)
+  - `antigravity` author → `claude` or `codex`
+  - **Mirror cannot review:** `mirror` has no read-only sandbox (`sandbox: null` in `chain/harnesses.mjs`), so a Mirror
+    session can be reviewed but is always refused as a reviewer (`no-eligible-reviewer`).
+  - **Same provider and nested Codex are refused:** Codex reviewing Codex is refused, and launching Codex from inside a
+    Codex sandbox or session (`CODEX_SANDBOX` or `CODEX_THREAD_ID`) is refused (`no-eligible-reviewer`). An
+    unidentifiable author fails closed (`author-unknown`).
+- **Unavailable is never `accept`.** Any review that cannot start or finish is recorded as `verdict: "unavailable"` with
+  a structured `unavailable_reason: { code, detail }` — including no eligible reviewer (`no-eligible-reviewer`,
+  `author-unknown`), unreadable head or contract (`head-unreadable`, `contract-unreadable`), spend, time or concurrency
+  cap hit (`spend-cap`, `time-cap`, `concurrency-cap`), malformed or failed reviewer output (`reviewer-output-invalid`,
+  `reviewer-failed`), or severity tier `unknown` (`tier-unknown`).
+- **Launch trigger and caps.** `orbit router seat poll [--no-load-slot] [--json]` and
+  `orbit router seat watch [--once] [--interval <seconds>] [--no-load-slot] [--json]` poll open non-draft PRs locally
+  with read-only `gh pr list`, so PRs opened from Claude, Codex, Mirror and Antigravity sessions are all covered without
+  provider credentials in CI or harness-specific hooks. Polling is **off by default** unless the main checkout's
+  `.orbit/config.json` sets `router.seat.enabled: true` (a worktree cannot raise it); when off, `poll` and `watch` run
+  no `gh` command, create no store directory and start nothing. Each review is capped by `router.seat` ([CONFIG.md](CONFIG.md)):
+  spend defaults to the lower of `$1` (`maxBudgetUsd`) or `10%` of the unit's observed cost (`maxCostShare`), wall time
+  to `600` seconds (`timeoutSeconds`), and concurrent reviews to `1` (`maxConcurrent`). Actual reviewer turns run through
+  `orbit load run --priority side` when `useLoadSlot` is `true` (default), while Routine, cached and preflight-unavailable
+  checks skip the load slot.
+
 ## Persisted assignments: select, revalidate, revise
 `resolveStage(plan, stage, ctx)` in `lib/router/assignments.mjs` decides one stage of a stored durable plan
 ([routing extension v1](DURABLE-PLAN.md#routing-reference-extension-v1-d3)) with S1's `route` and returns the decision
