@@ -199,6 +199,53 @@ function validateRouterRules(rules, err) {
   }
 }
 
+export const DEFAULT_ROUTER_SEAT = Object.freeze({
+  enabled: false,
+  maxBudgetUsd: 1,
+  maxCostShare: 0.1,
+  timeoutSeconds: 600,
+  maxConcurrent: 1,
+  pollSeconds: 60,
+  useLoadSlot: true,
+});
+
+export function routerSeatConfig(seat) {
+  const s = isObject(seat) ? seat : {};
+  return {
+    enabled: s.enabled === true,
+    maxBudgetUsd: typeof s.maxBudgetUsd === "number" && Number.isFinite(s.maxBudgetUsd) && s.maxBudgetUsd > 0 ? s.maxBudgetUsd : DEFAULT_ROUTER_SEAT.maxBudgetUsd,
+    maxCostShare: typeof s.maxCostShare === "number" && Number.isFinite(s.maxCostShare) && s.maxCostShare > 0 && s.maxCostShare <= 1 ? s.maxCostShare : DEFAULT_ROUTER_SEAT.maxCostShare,
+    timeoutSeconds: typeof s.timeoutSeconds === "number" && Number.isFinite(s.timeoutSeconds) && s.timeoutSeconds > 0 ? s.timeoutSeconds : DEFAULT_ROUTER_SEAT.timeoutSeconds,
+    maxConcurrent: Number.isInteger(s.maxConcurrent) && s.maxConcurrent >= 1 ? s.maxConcurrent : DEFAULT_ROUTER_SEAT.maxConcurrent,
+    pollSeconds: Number.isInteger(s.pollSeconds) && s.pollSeconds >= 5 ? s.pollSeconds : DEFAULT_ROUTER_SEAT.pollSeconds,
+    useLoadSlot: s.useLoadSlot !== undefined ? s.useLoadSlot === true : DEFAULT_ROUTER_SEAT.useLoadSlot,
+  };
+}
+
+// The independent seat (docs/ROUTER.md, "Independent seat"): off unless enabled; bounds spend, time, and concurrency.
+function validateRouterSeat(seat, err, unknown) {
+  const keys = ["enabled", "maxBudgetUsd", "maxCostShare", "timeoutSeconds", "maxConcurrent", "pollSeconds", "useLoadSlot"];
+  if (!isObject(seat)) { err("router.seat", `an object: { ${keys.join(", ")} }`); return; }
+  for (const k of Object.keys(seat)) if (!keys.includes(k)) unknown(`router.seat.${k}`, `unknown (${keys.join(", ")})`, seat, k);
+  if (seat.enabled !== undefined && typeof seat.enabled !== "boolean") err("router.seat.enabled", "true or false");
+  if (seat.useLoadSlot !== undefined && typeof seat.useLoadSlot !== "boolean") err("router.seat.useLoadSlot", "true or false");
+  if (seat.maxBudgetUsd !== undefined && !(typeof seat.maxBudgetUsd === "number" && Number.isFinite(seat.maxBudgetUsd) && seat.maxBudgetUsd > 0 && seat.maxBudgetUsd <= 100)) {
+    err("router.seat.maxBudgetUsd", "a positive finite number of dollars, at most 100");
+  }
+  if (seat.maxCostShare !== undefined && !(typeof seat.maxCostShare === "number" && Number.isFinite(seat.maxCostShare) && seat.maxCostShare > 0 && seat.maxCostShare <= 1)) {
+    err("router.seat.maxCostShare", "a share above 0 and at most 1");
+  }
+  if (seat.timeoutSeconds !== undefined && !(typeof seat.timeoutSeconds === "number" && Number.isFinite(seat.timeoutSeconds) && seat.timeoutSeconds > 0 && seat.timeoutSeconds <= 3600)) {
+    err("router.seat.timeoutSeconds", "a positive number of seconds, at most 3600");
+  }
+  if (seat.maxConcurrent !== undefined && !(Number.isInteger(seat.maxConcurrent) && seat.maxConcurrent >= 1 && seat.maxConcurrent <= 8)) {
+    err("router.seat.maxConcurrent", "a whole number from 1 to 8");
+  }
+  if (seat.pollSeconds !== undefined && !(Number.isInteger(seat.pollSeconds) && seat.pollSeconds >= 5 && seat.pollSeconds <= 3600)) {
+    err("router.seat.pollSeconds", "a whole number of seconds from 5 to 3600");
+  }
+}
+
 // The severity lists (docs/ROUTER.md, "Severity tiers"): path patterns relative to the repository. The same rule as
 // patternProblem in lib/router/severity.mjs, kept here because the plugin imports nothing outside itself.
 function validateRouterSeverity(severity, err, unknown) {
@@ -252,13 +299,14 @@ function configProblems(config, { root } = {}) {
   if (config.router !== undefined) {
     if (!isObject(config.router)) err("router", "an object: { mode, workerHome, rules }");
     else {
-      for (const k of Object.keys(config.router)) if (!["mode", "workerHome", "rules", "policy", "severity"].includes(k)) unknown(`router.${k}`, "unknown (mode, workerHome, rules, policy, severity)", config.router, k);
+      for (const k of Object.keys(config.router)) if (!["mode", "workerHome", "rules", "policy", "severity", "seat"].includes(k)) unknown(`router.${k}`, "unknown (mode, workerHome, rules, policy, severity, seat)", config.router, k);
       // orbit-best-guess-v1 still opts in: it is superseded by v2 (EN-MX5EMS5HMMFF), and practical routing runs the current policy.
       if (config.router.policy !== undefined && !['orbit-best-guess-v2', 'orbit-best-guess-v1'].includes(config.router.policy)) err('router.policy', 'orbit-best-guess-v2 (orbit-best-guess-v1 also opts in)');
       if (config.router.mode !== undefined && !["fixed", "shadow", "automatic"].includes(config.router.mode)) err("router.mode", "fixed, shadow or automatic");
       if (config.router.workerHome !== undefined && !isString(config.router.workerHome)) err("router.workerHome", "a path to a dedicated, logged-in CODEX_HOME");
       if (config.router.rules !== undefined) validateRouterRules(config.router.rules, err);
       if (config.router.severity !== undefined) validateRouterSeverity(config.router.severity, err, unknown);
+      if (config.router.seat !== undefined) validateRouterSeat(config.router.seat, err, unknown);
     }
   }
 
@@ -760,7 +808,7 @@ export function resolveConfig(config, main, home = homedir()) {
     adapter: config.adapter ? join(main, config.adapter) : null,
     ci: config.ci ?? null,
     landing: config.landing ?? null,
-    router: { mode: config.router?.mode ?? "fixed", policy: config.router?.policy },
+    router: { mode: config.router?.mode ?? "fixed", policy: config.router?.policy, seat: routerSeatConfig(config.router?.seat) },
     chain: config.chain ?? null,
     brainstormConfig: config.brainstorm ?? {},
     einstein: { provider: config.einstein?.provider ?? "claude", budgetUsd: config.einstein?.budgetUsd ?? 5, agentMinutes: config.einstein?.agentMinutes ?? 60, socratesProfile: config.einstein?.socratesProfile ?? null, maxOpenProposals: config.einstein?.maxOpenProposals ?? 10, replay: { timeoutSeconds: config.einstein?.replay?.timeoutSeconds ?? 60, outputBytes: config.einstein?.replay?.outputBytes ?? 65536 } },

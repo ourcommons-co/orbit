@@ -107,7 +107,7 @@ test("a minimal config and the fixture project's full one are valid; the docs li
   for (const key of ["orbit", "name", "description", "branches.base", "branches.protected", "branches.prefixes", "paths.worktrees", "paths.ideas",
     "environments", "backlog.dir", "backlog.cli", "backlog.operator", "backlog.specBlock", "backlog.requireSpec", "backlog.generalityScan", "adapter", "chain.plans", "chain.briefs", "chain.standingGrant", "chain.programGrant", "chain.stopCodes",
     "chain.supervisorModel", "chain.launch", "chain.headroom", "brainstorm.model", "brainstorm.mcpServers", "brainstorm.reviewerServers", "autoMode", "yolo", "yolo.migrations",
-    "pm.allowDispatch", "pm.allowDrain", "pm.allowMerge", "socrates.carbonFirst", "socrates.specPanelGate", "uiDesign", "uiDesign.enabled", "uiDesign.refero", "uiDesign.claudeDesign", "uiDesign.tags", "uiDesign.handoffs", ...Object.keys(COMMANDS).map((c) => `commands.${c}`)]) {
+    "pm.allowDispatch", "pm.allowDrain", "pm.allowMerge", "router.severity", "router.seat", "socrates.carbonFirst", "socrates.specPanelGate", "uiDesign", "uiDesign.enabled", "uiDesign.refero", "uiDesign.claudeDesign", "uiDesign.tags", "uiDesign.handoffs", ...Object.keys(COMMANDS).map((c) => `commands.${c}`)]) {
     assert.ok(docs.includes(`\`${key}\``), `docs/CONFIG.md describes ${key}`);
   }
 });
@@ -656,4 +656,52 @@ test('pm: the authority is read from the main checkout, so a linked worktree can
   const outside = mkdtempSync(join(tmpdir(), 'orbit-pm-outside-'));
   t.after(() => rmSync(outside, { recursive: true, force: true }));
   assert.deepEqual(pmAuthority(outside), none, 'outside git: no grant');
+});
+
+test('router.seat: defaults off with bounded caps, validates types and ranges, and refuses unknown keys', (t) => {
+  assert.deepEqual(resolveConfig(minimal(), '/h/demo', '/h').router.seat, {
+    enabled: false,
+    maxBudgetUsd: 1,
+    maxCostShare: 0.1,
+    timeoutSeconds: 600,
+    maxConcurrent: 1,
+    pollSeconds: 60,
+    useLoadSlot: true,
+  });
+  const custom = {
+    enabled: true,
+    maxBudgetUsd: 0.75,
+    maxCostShare: 0.2,
+    timeoutSeconds: 300,
+    maxConcurrent: 2,
+    pollSeconds: 30,
+    useLoadSlot: false,
+  };
+  assert.deepEqual(validate({ ...minimal(), router: { seat: custom } }), []);
+  assert.deepEqual(resolveConfig({ ...minimal(), router: { seat: custom } }, '/h/demo', '/h').router.seat, custom);
+  const okCli = configCli(withConfig(t, (cfg) => { cfg.router = { seat: custom }; }), 'check');
+  assert.equal(okCli.status, 0, okCli.stderr);
+
+  const badCases = [
+    [true, 'router.seat: an object'],
+    [[], 'router.seat: an object'],
+    [{ enabled: 'true' }, 'router.seat.enabled: true or false'],
+    [{ useLoadSlot: 'false' }, 'router.seat.useLoadSlot: true or false'],
+    [{ maxBudgetUsd: 0 }, 'router.seat.maxBudgetUsd: a positive finite number of dollars, at most 100'],
+    [{ maxBudgetUsd: 101 }, 'router.seat.maxBudgetUsd: a positive finite number of dollars, at most 100'],
+    [{ maxCostShare: 0 }, 'router.seat.maxCostShare: a share above 0 and at most 1'],
+    [{ maxCostShare: 1.5 }, 'router.seat.maxCostShare: a share above 0 and at most 1'],
+    [{ timeoutSeconds: 0 }, 'router.seat.timeoutSeconds: a positive number of seconds, at most 3600'],
+    [{ maxConcurrent: 0 }, 'router.seat.maxConcurrent: a whole number from 1 to 8'],
+    [{ maxConcurrent: 1.5 }, 'router.seat.maxConcurrent: a whole number from 1 to 8'],
+    [{ pollSeconds: 4 }, 'router.seat.pollSeconds: a whole number of seconds from 5 to 3600'],
+    [{ mode: 'hold' }, 'router.seat.mode: unknown'],
+  ];
+  for (const [seat, expected] of badCases) {
+    const errors = validate({ ...minimal(), router: { seat } });
+    assert.ok(errors.some((e) => e.includes(expected)), `${JSON.stringify(seat)} -> ${JSON.stringify(errors)}`);
+  }
+  const badCli = configCli(withConfig(t, (cfg) => { cfg.router = { seat: { enabled: 'yes' } }; }), 'check');
+  assert.equal(badCli.status, 1);
+  assert.match(badCli.stderr, /router\.seat\.enabled: true or false/);
 });

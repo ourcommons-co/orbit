@@ -123,13 +123,15 @@ export function checkCodexReview({ config, context, env = process.env, keep = []
  * Async Codex review config builder used during parallel panel / review turns so `codex mcp list` never blocks
  * sibling reviewers on the event loop. Produces identical arguments to `codexReviewConfig`.
  */
-async function codexReviewConfigAsync({ context, env = process.env, keep = [], servers = {}, denyRead = [], tmp, model = null, effort = 'high', signal = null }) {
+async function codexReviewConfigAsync({ context, env = process.env, keep = [], servers = {}, denyRead = [], tmp, model = null, effort = 'high', signal = null, timeoutMs = 60_000 }) {
   if (!tmp) throw new Error('a Codex review needs its temporary folder');
+  const probeTimeoutMs = Math.min(60_000, Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 60_000);
   const sandbox = [...codexDenyProfile(REVIEW_PROFILE, denyRead, { writable: [tmp] }), ...codexTmpWords(tmp)];
   const config = [...sandbox, '-c', 'approval_policy="never"', '-c', `model_reasoning_effort=${JSON.stringify(effort || 'high')}`,
     ...(model ? ['-c', `model=${JSON.stringify(model)}`] : []),
     ...CODEX_DISABLE.flatMap((f) => ['--disable', f]), ...CODEX_CONTRACT];
-  const r = await run('codex', [...config, 'mcp', 'list', '--json'], { input: '', cwd: context, env, timeoutMs: 60_000, signal });
+  const r = await run('codex', [...config, 'mcp', 'list', '--json'], { input: '', cwd: context, env, timeoutMs: probeTimeoutMs, signal });
+  if (r.timedOut) throw Object.assign(new Error(`codex mcp list timed out after ${probeTimeoutMs} ms`), { timedOut: true, code: 'ETIMEDOUT' });
   if (r.code !== 0) throw new Error(`codex mcp list failed: ${String(r.err || '').trim().slice(0, 400)}`);
   const names = JSON.parse(r.out).filter(s => s.enabled !== false).map(s => s.name);
   const mcp = mcpServers({ main: context, servers });
@@ -142,14 +144,17 @@ async function codexReviewConfigAsync({ context, env = process.env, keep = [], s
 }
 
 /** Async equivalent of `checkCodexReview` so policy/MCP probes never block sibling parallel reviewers. */
-async function checkCodexReviewAsync({ config, context, env = process.env, keep = [], servers = {}, signal = null }) {
-  const p = await run('codex', [...config, 'debug', 'prompt-input'], { input: '', cwd: context, env, timeoutMs: 60_000, signal });
+async function checkCodexReviewAsync({ config, context, env = process.env, keep = [], servers = {}, signal = null, timeoutMs = 60_000 }) {
+  const probeTimeoutMs = Math.min(60_000, Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 60_000);
+  const p = await run('codex', [...config, 'debug', 'prompt-input'], { input: '', cwd: context, env, timeoutMs: probeTimeoutMs, signal });
+  if (p.timedOut) throw Object.assign(new Error(`codex debug prompt-input timed out after ${probeTimeoutMs} ms`), { timedOut: true, code: 'ETIMEDOUT' });
   if (p.code !== 0) throw new Error(`could not read the policy Codex would run under: codex debug prompt-input failed: ${String(p.err || '').trim().slice(0, 400)}`);
   const policy = codexPolicy(p.out);
   const replaced = codexPolicyProblem(policy, config, REVIEW_PROFILE, { network: false, requireDeny: false });
   if (replaced) throw new Error(`Codex would run this session under ${replaced}, not the ${REVIEW_PROFILE} permission profile; refusing to open the session.`);
   if (policy.delegation.length) throw new Error(`Codex would offer this session sub-agent tools (${policy.delegation.join(', ')}); refusing to open the session.`);
-  const m = await run('codex', [...config, 'mcp', 'list', '--json'], { input: '', cwd: context, env, timeoutMs: 60_000, signal });
+  const m = await run('codex', [...config, 'mcp', 'list', '--json'], { input: '', cwd: context, env, timeoutMs: probeTimeoutMs, signal });
+  if (m.timedOut) throw Object.assign(new Error(`codex mcp list timed out after ${probeTimeoutMs} ms`), { timedOut: true, code: 'ETIMEDOUT' });
   if (m.code !== 0) throw new Error(`codex mcp list failed: ${String(m.err || '').trim().slice(0, 400)}`);
   const effective = JSON.parse(m.out);
   const allowed = reviewerServers({ main: context, servers, allow: keep });
@@ -159,7 +164,7 @@ async function checkCodexReviewAsync({ config, context, env = process.env, keep 
 }
 
 /** argv for the reviewer CLI (after its name). */
-export function reviewerArgs(reviewer, { context, env = process.env, keep = [], model = DEFAULT_MODEL, effort = null, config = null, profile = null, servers = {}, outputSchema = null, denyRead = [], tmp = null }) {
+export function reviewerArgs(reviewer, { context, env = process.env, keep = [], model = DEFAULT_MODEL, effort = null, config = null, profile = null, servers = {}, outputSchema = null, denyRead = [], tmp = null, maxBudgetUsd = null }) {
   const format = outputSchema ? (reviewer === 'codex' ? ['--output-schema',outputSchema] : ['--json-schema',readFileSync(outputSchema,'utf8')]) : [];
   const corpus = profile?.corpusDir ? ['--add-dir', profile.corpusDir] : [];
   if (reviewer === 'codex') {
@@ -170,13 +175,30 @@ export function reviewerArgs(reviewer, { context, env = process.env, keep = [], 
   }
   const tools = ['--tools', 'Read,Grep,Glob'];
   if (profile?.skillsDir) tools[1] += ',Skill';
+  const budget = Number.isFinite(maxBudgetUsd) && maxBudgetUsd > 0 ? ['--max-budget-usd', String(maxBudgetUsd)] : [];
   const settings = { ...(profile?.skillsDir ? { disableAllHooks: true } : {}), ...(denyRead.length ? { permissions: { deny: claudeDenyRules(denyRead) } } : {}) };
-  return ['-p', '--output-format', 'json', ...format, '--model', model, ...(effort ? ['--effort', effort] : []), '--setting-sources', '', '--strict-mcp-config',
+  return ['-p', '--output-format', 'json', ...format, '--model', model, ...(effort ? ['--effort', effort] : []), ...budget, '--setting-sources', '', '--strict-mcp-config',
     '--no-session-persistence', '--no-chrome', ...tools,
     ...(profile?.practicesFile ? ['--append-system-prompt-file', profile.practicesFile] : []), ...corpus,
     ...(profile?.skillsDir ? ['--plugin-dir', profile.skillsDir] : []), ...(Object.keys(settings).length ? ['--settings', JSON.stringify(settings)] : []),
     ...(Object.keys(servers).length ? ['--mcp-config', JSON.stringify({ mcpServers: mcpServers({main:context,servers}) }),
       '--allowedTools', Object.keys(servers).map(n => `mcp__${n}__*`).join(','), '--disallowedTools', claudeDeny(servers).join(',')] : [])];
+}
+
+/** Observed cost and token usage from one CLI reviewer's stdout, where reported; null when unknown. */
+export function cliReviewMetrics(reviewer, out) {
+  if (reviewer === 'codex') {
+    const events = String(out ?? '').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+    const done = [...events].reverse().find((e) => e.type === 'turn.completed');
+    const cost = Number.isFinite(done?.cost_usd) ? done.cost_usd : Number.isFinite(done?.total_cost_usd) ? done.total_cost_usd : null;
+    return { cost_usd: cost, usage: done?.usage ?? null, spendCap: false };
+  }
+  try {
+    const r = JSON.parse(String(out ?? ''));
+    const cost = Number.isFinite(r?.total_cost_usd) ? r.total_cost_usd : Number.isFinite(r?.cost_usd) ? r.cost_usd : null;
+    const spendCap = r?.subtype === 'error_max_budget_usd' || /error_max_budget_usd|max[_ -]?budget[_ -]?usd/i.test(String(r?.error ?? r?.result ?? ''));
+    return { cost_usd: cost, usage: r?.usage ?? null, spendCap };
+  } catch { return { cost_usd: null, usage: null, spendCap: false }; }
 }
 
 /** The reviewer's critique text from its stdout, or throw. */
@@ -190,6 +212,9 @@ export function critiqueFrom(reviewer, out, { structured = false } = {}) {
     return text.trim();
   }
   const r = JSON.parse(out);
+  if (r.subtype === 'error_max_budget_usd') {
+    throw Object.assign(new Error('claude failed: error_max_budget_usd'), { spendCap: true, cost_usd: Number.isFinite(r.total_cost_usd) ? r.total_cost_usd : null });
+  }
   const result = structured ? (r.structured_output === undefined ? '' : JSON.stringify(r.structured_output)) : String(r.result ?? '');
   if (r.is_error || r.subtype !== 'success' || !result.trim()) throw new Error(`claude failed: ${out.slice(0, 400)}`);
   return result.trim();
@@ -204,15 +229,21 @@ function run(bin, args, { input, cwd, timeoutMs, env: launchEnv = process.env, s
     const env = { ...launchEnv };
     delete env.ORBIT_SESSION_ROLE;
     const child = spawn(bin, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
-    let out = '', err = '';
-    const timer = setTimeout(() => { child.kill('SIGTERM'); err += `\ntimed out after ${timeoutMs} ms`; }, timeoutMs);
+    let out = '', err = '', timedOut = false, killTimer = null;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGTERM');
+      killTimer = setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, 2000);
+      killTimer.unref();
+      err += `\ntimed out after ${timeoutMs} ms`;
+    }, timeoutMs);
     const stop = () => { child.kill('SIGTERM'); err += `\n${signal.reason?.message ?? 'cancelled'}`; };
     if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
-    const done = (result) => { clearTimeout(timer); signal?.removeEventListener('abort', stop); resolve(result); };
+    const done = (result) => { clearTimeout(timer); if (killTimer) clearTimeout(killTimer); signal?.removeEventListener('abort', stop); resolve(result); };
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
-    child.on('error', (e) => done({ code: 127, out, err: e.message }));
-    child.on('close', (code) => done({ code, out, err }));
+    child.on('error', (e) => done({ code: 127, out, err: e.message, timedOut }));
+    child.on('close', (code) => done({ code, out, err, timedOut }));
     child.stdin.on('error', () => {});
     child.stdin.end(input);
   });
@@ -497,34 +528,36 @@ export function antigravitySeat({ context, env = process.env, now = Date.now() }
 }
 
 /** One contained Antigravity attempt on a single resolved Carbon seat. */
-async function antigravityAttempt(seat, { context, prompt, promptFor, file, denyRead, env }) {
+async function antigravityAttempt(seat, { context, projectDir = context, prompt, promptFor, file, denyRead, env, timeoutMs = null, quiet = false }) {
   const launchEnv = { ...(seat.authMode === 'api-key' ? providerEnv('google', env, { main: seat.main }) : env),
     ORBIT_AGY_AUTH_MODE: seat.authMode };
   // --deny-credentials semantics always hold for this reviewer: its wall is the only one around it.
   const home = env.HOME || homedir();
   const deny = reviewDenials([...credentialFiles({ env, home }), ...denyRead], home);
   const scratch = reviewScratch(context, { env, skip: deny.denies });
+  const effectiveTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : (Number(env.OPS_REVIEW_TIMEOUT_MS) || 1_200_000);
   try {
     const plan = reviewLaunchPlan({ prompt: promptFor ? promptFor(scratch.cwd) : prompt, scratch, model: seat.model,
       workerHome: seat.home, authMode: seat.authMode, env: launchEnv, deny });
-    const routed = prepareUnattended({ dir: context, role: 'review', fixed: { harness: 'antigravity', provider: seat.provider, model: seat.model, effort: seat.effort },
+    const routed = prepareUnattended({ dir: projectDir, role: 'review', fixed: { harness: 'antigravity', provider: seat.provider, model: seat.model, effort: seat.effort },
       ownModel: true, summary: 'Read-only substantive review of the supplied document', scope: [file], args: [], env: launchEnv });
-    console.error(`asking Antigravity (${seat.profile}) for one critique turn on ${basename(file)}…`);
+    if (!quiet) console.error(`asking Antigravity (${seat.profile}) for one critique turn on ${basename(file)}…`);
     let r;
     try {
-      r = await run(plan.command, plan.args, { input: '', cwd: plan.cwd, env: plan.env, timeoutMs: Number(process.env.OPS_REVIEW_TIMEOUT_MS) || 1_200_000 });
+      r = await run(plan.command, plan.args, { input: '', cwd: plan.cwd, env: plan.env, timeoutMs: effectiveTimeoutMs });
     } catch (e) { routed.finish({ outcome: 'failed' }); throw e; }
     const outcome = readReviewOutcome({ stdout: r.out, stderr: r.err, code: r.code });
     // agy's launcher is the one file the wall lets a review write that a later, unwalled launch runs.
     const launcher = reviewLauncherProblem(seat.home, plan.args[2]);
     if (launcher) rmSync(join(seat.home, '.gemini', 'antigravity-cli', 'bin'), { recursive: true, force: true });
     const usage = antigravityRunUsage(r.out, seat.model);
-    routed.finish({ paid_usd: usage?.cost_usd ?? null, usage: usage?.tokens ?? null, outcome: outcome.state === 'answered' && !launcher ? 'exited-successfully' : 'failed' });
+    routed.finish({ paid_usd: usage?.cost_usd ?? null, usage: usage?.tokens ?? null, outcome: !r.timedOut && outcome.state === 'answered' && !launcher ? 'exited-successfully' : 'failed' });
+    if (r.timedOut) throw Object.assign(new Error(`antigravity timed out after ${effectiveTimeoutMs} ms`), { timedOut: true, code: 'ETIMEDOUT' });
     if (launcher) throw new Error(`the review changed agy's launcher in the worker home (${launcher}): Orbit removed it, and wrote no critique`);
     if (outcome.state !== 'answered') throw new Error(`antigravity ${outcome.failure.kind}: ${outcome.failure.message}${r.err.trim() ? ` (stderr: ${r.err.trim().slice(-600)})` : ''}`);
     const key = launchEnv.GEMINI_API_KEY;
     if (key?.trim() && outcome.answer.includes(key.trim())) throw new Error('the critique holds the Gemini API key the reviewer ran on; refusing to write it');
-    return { critique: outcome.answer, raw: r.out, stderr: r.err, mcp: [],
+    return { critique: outcome.answer, raw: r.out, stderr: r.err, mcp: [], cost_usd: usage?.cost_usd ?? null, usage: usage?.tokens ?? null,
       seat: { profile: seat.profile, model: seat.model, version: AGY_CHECKED.version, permission_mode: outcome.permission_mode, denied: outcome.denied, cost_usd: usage?.cost_usd ?? null } };
   } finally { scratch.cleanup(); }
 }
@@ -533,49 +566,50 @@ async function antigravityAttempt(seat, { context, prompt, promptFor, file, deny
  * One contained Antigravity turn: tries ready Carbon seats in FRONTIER_REVIEW_SEATS order with runtime quota/402/429
  * fallback down the ladder. Each scratch copy is removed whatever happens.
  */
-async function antigravityTurn({ context, prompt, promptFor, file, denyRead }) {
-  const env = process.env;
-  const { seats, passed } = resolveFrontierSeats('antigravity', { context, env });
-  if (!seats.length) throw new Error(`no Carbon worker home is ready for the antigravity reviewer: ${passed.map(x => x.text).join('; ')}`);
+async function antigravityTurn({ context, projectDir = context, prompt, promptFor, file, denyRead, env = process.env, timeoutMs = null, quiet = false }) {
+  const { seats, passed } = resolveFrontierSeats('antigravity', { context: projectDir, env });
+  if (!seats.length) throw Object.assign(new Error(`no Carbon worker home is ready for the antigravity reviewer: ${passed.map(x => x.text).join('; ')}`), { unavailable: true });
   const skippedHigher = passed.filter(x => x.index < seats[0].index);
-  for (const entry of skippedHigher) console.error(`socrates: passed over ${entry.text}`);
+  if (!quiet) for (const entry of skippedHigher) console.error(`socrates: passed over ${entry.text}`);
   let fallback = skippedHigher.length ? { from: skippedHigher[0].profile, reason: summarizeQuotaReason(skippedHigher[0].reason) } : null;
   const runtimeFailures = [];
   for (let i = 0; i < seats.length; i++) {
     const seat = seats[i];
     try {
-      const res = await antigravityAttempt(seat, { context, prompt, promptFor, file, denyRead, env });
+      const res = await antigravityAttempt(seat, { context, projectDir, prompt, promptFor, file, denyRead, env, timeoutMs, quiet });
       return { ...res, model: seat.model, seat: { ...res.seat, ...(fallback ? { fallback } : {}) } };
     } catch (e) {
-      if (i + 1 < seats.length && isQuotaOrExhaustionError(e.message)) {
+      if (i + 1 < seats.length && !e.timedOut && !e.spendCap && isQuotaOrExhaustionError(e.message)) {
         const reason = summarizeQuotaReason(e.message);
         runtimeFailures.push(`${seat.profile}: ${reason}`);
-        console.error(`socrates: ${seat.profile} exhausted (${reason}); falling back to ${seats[i + 1].profile}`);
+        if (!quiet) console.error(`socrates: ${seat.profile} exhausted (${reason}); falling back to ${seats[i + 1].profile}`);
         fallback = { from: seat.profile, reason };
         continue;
       }
-      if (runtimeFailures.length) throw new Error(`${runtimeFailures.join('; ')}; ${seat.profile}: ${e.message}`);
+      if (runtimeFailures.length) throw Object.assign(new Error(`${runtimeFailures.join('; ')}; ${seat.profile}: ${e.message}`), { timedOut: e.timedOut, spendCap: e.spendCap });
       throw e;
     }
   }
 }
 
-async function cliReviewAttempt(reviewer, { context, project, profile, keep, servers, prompt, file, outputSchema, denyRead, denyCredentials, preflightLogin, seat }) {
-  const launchEnv = seat?.workerHome ? { ...process.env, CODEX_HOME: seat.workerHome } : process.env;
+async function cliReviewAttempt(reviewer, { context, projectDir = context, project, profile, keep, servers, prompt, file, outputSchema, denyRead, denyCredentials, preflightLogin, seat, env = process.env, timeoutMs = null, maxBudgetUsd = null, quiet = false }) {
+  const launchEnv = seat?.workerHome ? { ...env, CODEX_HOME: seat.workerHome } : env;
+  const home = env.HOME || homedir();
   const chosenModel = profile.model ?? seat?.model ?? project.model;
   const chosenEffort = profile.model ? null : (seat?.effort ?? null);
+  const effectiveTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : (Number(env.OPS_REVIEW_TIMEOUT_MS) || 1_200_000);
   let effectiveDenyRead = [...denyRead];
   if (denyCredentials) {
     // Keep the operator's default and relocated logins denied even when routing changes homes.
-    effectiveDenyRead = [...new Set([...effectiveDenyRead, ...credentialFiles().map(p => p.replace(/^~\//, `${homedir()}/`)),
-      ...codexLoginFiles({})])];
+    effectiveDenyRead = [...new Set([...effectiveDenyRead, ...credentialFiles({ env, home }).map(p => p.replace(/^~\//, `${home}/`)),
+      ...codexLoginFiles({ env })])];
   }
   let mcp = Object.keys(servers);
   const fixed = { harness: reviewer, ...(seat?.provider ? { provider: seat.provider } : {}), model: chosenModel, effort: chosenEffort };
-  const routed = prepareUnattended({ dir: context, role: 'review', fixed,
+  const routed = prepareUnattended({ dir: projectDir, role: 'review', fixed,
     ownModel: Boolean(profile.model || seat), summary: 'Read-only substantive review of the supplied document', scope: [file], env: launchEnv,
     // Codex routing may select a different CODEX_HOME. Build its MCP config only after that home is known.
-    args: reviewer === 'codex' ? [] : reviewerArgs(reviewer, { context, keep, model: chosenModel, effort: chosenEffort, profile, servers, outputSchema, denyRead: effectiveDenyRead }) });
+    args: reviewer === 'codex' ? [] : reviewerArgs(reviewer, { context, env: launchEnv, keep, model: chosenModel, effort: chosenEffort, profile, servers, outputSchema, denyRead: effectiveDenyRead, maxBudgetUsd }) });
   let r, tmp = null;
   // A Codex turn has a temporary folder to remove: a signal stops the turn, and the folder goes before the signal is
   // raised again (finally, below), so the process still ends as that signal would have ended it.
@@ -587,15 +621,15 @@ async function cliReviewAttempt(reviewer, { context, project, profile, keep, ser
       if (denyCredentials) effectiveDenyRead = [...new Set([...effectiveDenyRead, ...codexLoginFiles({ env: routed.env })])];
       tmp = reviewTmp();
       const config = await codexReviewConfigAsync({ context, env: routed.env, keep, servers, denyRead: effectiveDenyRead, tmp,
-        model: profile.model ? null : (seat?.model ?? null), effort: chosenEffort ?? 'high', signal: cancel?.signal });
+        model: profile.model ? null : (seat?.model ?? null), effort: chosenEffort ?? 'high', signal: cancel?.signal, timeoutMs: effectiveTimeoutMs });
       // The turn runs under the Router's words too (its model and contract follow the review's): ask under both, -m as
       // the model key, since `codex debug prompt-input` and `codex mcp list` take only config overrides.
       const routerWords = routed.args.flatMap((a, i, all) => (all[i - 1] === '-c' || ['--enable', '--disable'].includes(all[i - 1]) ? [all[i - 1], a]
         : all[i - 1] === '-m' ? ['-c', `model=${JSON.stringify(a)}`] : []));
       const model = profile.model ? ['-c', `model=${JSON.stringify(profile.model)}`] : [];
-      mcp = (await checkCodexReviewAsync({ config: [...config, ...model, ...routerWords], context, env: routed.env, keep, servers, signal: cancel?.signal })).filter(s => s.enabled !== false).map(s => s.name);
+      mcp = (await checkCodexReviewAsync({ config: [...config, ...model, ...routerWords], context, env: routed.env, keep, servers, signal: cancel?.signal, timeoutMs: effectiveTimeoutMs })).filter(s => s.enabled !== false).map(s => s.name);
       // Keep the router's model/effort arguments last, as in the other unattended launches.
-      routed.args.unshift(...reviewerArgs(reviewer, { context, config, profile, model: chosenModel, effort: chosenEffort, outputSchema, denyRead: effectiveDenyRead }));
+      routed.args.unshift(...reviewerArgs(reviewer, { context, env: routed.env, config, profile, model: chosenModel, effort: chosenEffort, outputSchema, denyRead: effectiveDenyRead }));
     }
     if (preflightLogin) {
       const auth = await run(reviewer, reviewer === 'codex' ? ['login', 'status'] : ['auth', 'status', '--json'],
@@ -608,9 +642,9 @@ async function cliReviewAttempt(reviewer, { context, project, profile, keep, ser
     }
     // A signal during the preflight (whose probes run synchronously) is seen here, before any turn starts.
     if (cancel?.signal.aborted) throw cancel.signal.reason;
-    console.error(`asking ${LABEL[reviewer]}${seat ? ` (${seat.profile})` : ''} for one critique turn on ${basename(file)}…`);
+    if (!quiet) console.error(`asking ${LABEL[reviewer]}${seat ? ` (${seat.profile})` : ''} for one critique turn on ${basename(file)}…`);
     r = await run(reviewer, routed.args,
-      { input: prompt, cwd: context, env: routed.env, timeoutMs: Number(process.env.OPS_REVIEW_TIMEOUT_MS) || 1_200_000, signal: cancel?.signal });
+      { input: prompt, cwd: context, env: routed.env, timeoutMs: effectiveTimeoutMs, signal: cancel?.signal });
     if (cancel?.signal.aborted) throw cancel.signal.reason;
   } catch (e) {
     routed.finish({ outcome: 'failed' });
@@ -622,44 +656,50 @@ async function cliReviewAttempt(reviewer, { context, project, profile, keep, ser
       if (cancel.signal.aborted) process.kill(process.pid, cancel.signal.reason.signal);
     }
   }
-  routed.finish({ outcome: r.code === 0 ? 'exited-successfully' : 'failed' });
-  if (r.code !== 0) throw new Error(`${reviewer} exited ${r.code}: ${cliFailureDetail(reviewer, r)}`);
-  return { critique: critiqueFrom(reviewer, r.out, {structured:!!outputSchema}), raw: r.out, mcp,
+  const metrics = cliReviewMetrics(reviewer, r.out);
+  routed.finish({ paid_usd: metrics.cost_usd, usage: metrics.usage, outcome: !r.timedOut && r.code === 0 ? 'exited-successfully' : 'failed' });
+  if (r.timedOut) throw Object.assign(new Error(`${reviewer} timed out after ${effectiveTimeoutMs} ms`), { timedOut: true, code: 'ETIMEDOUT' });
+  if (r.code !== 0) {
+    const detail = cliFailureDetail(reviewer, r);
+    const spendCap = metrics.spendCap || /error_max_budget_usd|max[_ -]?budget[_ -]?usd|spend[_ -]?cap|budget[_ -]?exceeded/i.test(detail);
+    throw Object.assign(new Error(`${reviewer} exited ${r.code}: ${detail}`), { ...(spendCap ? { spendCap: true } : {}), cost_usd: metrics.cost_usd });
+  }
+  return { critique: critiqueFrom(reviewer, r.out, {structured:!!outputSchema}), raw: r.out, mcp, cost_usd: metrics.cost_usd, usage: metrics.usage,
     model: routed.decision?.choice?.model ?? seat?.model ?? profile.model ?? (reviewer === 'codex' ? 'CLI default' : project.model),
     seat: seat ? { profile: seat.profile, model: seat.model, effort: seat.effort } : null };
 }
 
 /** One read-only turn, without publishing a critique; eval, single-file review and panel share this path. */
-export async function reviewTurn(reviewer, { context, project, profile, keep, servers, prompt, promptFor = null, file, outputSchema = null, denyRead = [], denyCredentials = false, preflightLogin = false }) {
-  if (reviewer === 'antigravity') return antigravityTurn({ context, prompt, promptFor, file, denyRead });
+export async function reviewTurn(reviewer, { context, projectDir = context, project, profile, keep, servers, prompt, promptFor = null, file, outputSchema = null, denyRead = [], denyCredentials = false, preflightLogin = false, env = process.env, timeoutMs = null, maxBudgetUsd = null, quiet = false }) {
+  if (reviewer === 'antigravity') return antigravityTurn({ context, projectDir, prompt, promptFor, file, denyRead, env, timeoutMs, quiet });
   if (profile?.model) {
-    return cliReviewAttempt(reviewer, { context, project, profile, keep, servers, prompt, file, outputSchema, denyRead, denyCredentials, preflightLogin, seat: null });
+    return cliReviewAttempt(reviewer, { context, projectDir, project, profile, keep, servers, prompt, file, outputSchema, denyRead, denyCredentials, preflightLogin, seat: null, env, timeoutMs, maxBudgetUsd, quiet });
   }
-  const { seats, passed } = resolveFrontierSeats(reviewer, { context, env: process.env });
+  const { seats, passed } = resolveFrontierSeats(reviewer, { context: projectDir, env });
   if (!seats.length) {
     const error = new Error(`no ${reviewer} frontier review seat is ready: ${passed.map(x => x.text).join('; ')}`);
     error.unavailable = true;
     throw error;
   }
   const skippedHigher = passed.filter(x => x.index < seats[0].index);
-  for (const entry of skippedHigher) console.error(`socrates: passed over ${entry.text}`);
+  if (!quiet) for (const entry of skippedHigher) console.error(`socrates: passed over ${entry.text}`);
   let fallback = skippedHigher.length ? { from: skippedHigher[0].profile, reason: summarizeQuotaReason(skippedHigher[0].reason) } : null;
   const runtimeFailures = [];
   for (let i = 0; i < seats.length; i++) {
     const seat = seats[i];
     try {
-      const res = await cliReviewAttempt(reviewer, { context, project, profile, keep, servers, prompt, file, outputSchema, denyRead, denyCredentials,
-        preflightLogin: preflightLogin && i === 0, seat });
+      const res = await cliReviewAttempt(reviewer, { context, projectDir, project, profile, keep, servers, prompt, file, outputSchema, denyRead, denyCredentials,
+        preflightLogin: preflightLogin && i === 0, seat, env, timeoutMs, maxBudgetUsd, quiet });
       return { ...res, seat: { ...res.seat, ...(fallback ? { fallback } : {}) } };
     } catch (e) {
-      if (i + 1 < seats.length && isQuotaOrExhaustionError(e.message)) {
+      if (i + 1 < seats.length && !e.timedOut && !e.spendCap && isQuotaOrExhaustionError(e.message)) {
         const reason = summarizeQuotaReason(e.message);
         runtimeFailures.push(`${seat.profile}: ${reason}`);
-        console.error(`socrates: ${seat.profile} exhausted (${reason}); falling back to ${seats[i + 1].profile}`);
+        if (!quiet) console.error(`socrates: ${seat.profile} exhausted (${reason}); falling back to ${seats[i + 1].profile}`);
         fallback = { from: seat.profile, reason };
         continue;
       }
-      if (runtimeFailures.length) throw new Error(`${runtimeFailures.join('; ')}; ${seat.profile}: ${e.message}`);
+      if (runtimeFailures.length) throw Object.assign(new Error(`${runtimeFailures.join('; ')}; ${seat.profile}: ${e.message}`), { timedOut: e.timedOut, spendCap: e.spendCap, cost_usd: e.cost_usd });
       throw e;
     }
   }
