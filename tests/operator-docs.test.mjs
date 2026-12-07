@@ -285,3 +285,99 @@ test('seedling docs say what the edit guard refusal covers', () => {
   assert.doesNotMatch(one('docs/UI-DESIGN.md'), /SEEDLING \(brainstorm\) stays read-only/);
   function read(file) { return readFileSync(join(ROOT, file), 'utf8'); }
 });
+
+test('PM tandem swarms playbook and orbit-pm skill match the shipped commands, flags and files', () => {
+  const read = (file) => readFileSync(join(ROOT, file), 'utf8');
+  const pmDoc = read('docs/PM.md');
+  const tandem = pmDoc.split('\n## Tandem swarms\n')[1]?.split('\n## ')[0];
+  assert.ok(tandem, 'docs/PM.md has a ## Tandem swarms section');
+
+  // Every Orbit implementation file named in ## Tandem swarms exists on disk.
+  const referencedFiles = [
+    'ops/pm.mjs',
+    'ops/socrates.mjs',
+    'ops/socrates_panel.mjs',
+    'templates/socrates/constructive/practices.md',
+    'ops/drain.mjs',
+    'lib/socrates-incorporation.mjs',
+    'ops/hand_out.mjs',
+    'ops/plan_compile.mjs',
+    'ops/plan_select.mjs',
+    'lib/router/seat.mjs',
+    'plugin/lib/drain-seat.mjs',
+    'plugin/lib/rule-guard.mjs',
+    'ops/land.mjs',
+    'ops/land_path.mjs',
+    'ops/drain_integration_review.mjs',
+  ];
+  for (const file of referencedFiles) {
+    assert.ok(tandem.includes(file), `## Tandem swarms names ${file}`);
+    assert.ok(existsSync(join(ROOT, file)), `named file exists: ${file}`);
+  }
+
+  // Pair each stance's documented commands, flags and outcome codes with the code that implements them.
+  const drain = read('ops/drain.mjs');
+  const incorporation = read('lib/socrates-incorporation.mjs');
+  const panel = read('ops/socrates_panel.mjs');
+  const pmCli = read('ops/pm.mjs');
+  const router = read('ops/router.mjs');
+  const integration = read('ops/drain_integration_review.mjs');
+  const drainSeat = read('plugin/lib/drain-seat.mjs');
+  const snapshot = read('lib/pm-snapshot.mjs');
+
+  for (const claim of [
+    /orbit pm critique/,
+    /--stances adversarial,constructive/,
+    /panel check/,
+    /panel tally --dir/,
+    /checkSocratesGate/,
+    /needsSocratesGate/,
+    /on by default for PM-started drains/i,
+    /--skip-socrates/,
+    /ORBIT_DRAIN_SOCRATES_GATE=1/,
+    /orbit drain <EN-id>/,
+    /orbit dispatch <id> --headless/,
+    /router\.seat\.enabled: true/,
+    /orbit router severity <base> <head>/,
+    /orbit router seat run <pr>/,
+    /orbit router seat run --range <base>\.\.<head>/,
+    /--disable-auto/,
+    /seat-hold/,
+    /seat_rejected/,
+    /seat_unavailable/,
+    /seat_bypassed/,
+    /drain-seat/,
+    /integration-review\.json/,
+    /integration-review-unavailable/,
+    /node ops\/drain_integration_review\.mjs --drain <id>/,
+    /https:\/\/arxiv\.org\/abs\/2512\.08296/,
+    /https:\/\/arxiv\.org\/abs\/2503\.13657/,
+    /https:\/\/arxiv\.org\/html\/2502\.08788v3/,
+    /Operator decision \(2026-10-21\)/,
+    /Operator decision \(2026-12-05\)/,
+  ]) assert.match(tandem, claim);
+
+  assert.match(pmCli, /if \(sub === 'critique'\)/);
+  assert.match(panel, /'--stances'/);
+  assert.match(panel, /argv\[0\] === 'tally'/);
+  assert.match(panel, /argv\[0\] === 'check'/);
+  assert.match(drain, /checkSocratesGate/);
+  assert.match(drain, /needsSocratesGate/);
+  assert.match(drain, /ORBIT_DRAIN_SOCRATES_GATE/);
+  assert.match(incorporation, /export function checkSocratesGate/);
+  assert.match(incorporation, /export function needsSocratesGate/);
+  assert.match(drain, /--disable-auto/);
+  assert.match(drain, /seat_rejected/);
+  assert.match(drain, /seat_unavailable/);
+  assert.match(drain, /seat_bypassed/);
+  assert.match(drain, /integration-review/);
+  assert.match(drainSeat, /SEAT_HOLD_REASON = 'seat-hold'/);
+  assert.match(router, /orbit router severity <base> <head>/);
+  assert.match(router, /orbit router seat run <pr>/);
+  assert.match(router, /orbit router seat run --range <base>\.\.<head>/);
+  assert.match(integration, /export const INTEGRATION_REVIEW_FILE = 'integration-review\.json'/);
+  assert.match(integration, /usage: node ops\/drain_integration_review\.mjs --drain <id>/);
+  assert.match(snapshot, /kind: 'drain-seat'/);
+  assert.match(snapshot, /kind: 'integration-review'/);
+  assert.match(snapshot, /kind: 'integration-review-unavailable'/);
+});
