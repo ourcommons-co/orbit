@@ -12,7 +12,7 @@ trigger holds. Until then a brief, a template or a drain note stays the source, 
 
 ## What a pack is
 
-One Markdown file per workflow under `packs/`: `packs/land.md` (finishing a task and landing its pull request) and
+One Markdown file per workflow under `packs/`: `packs/land.md` (finishing a task and landing its pull request), `packs/bughunt.md` (systematic bug hunting, open-BF re-triage, and plan writing for bugbash hunters), and
 `packs/implement-<kind>.md`, one for each kind in `templates/kinds/` ([TEMPLATES.md](TEMPLATES.md)). After a title and
 a line on what the pack is for, it has two sections:
 
@@ -60,6 +60,7 @@ pins the rules of both sections, each of which names its authority.
 
 `task` and `orbit dispatch` write the pack for the task's kind, `packs/implement-<kind>.md`, to `.orbit/pack.md` in its
 worktree, from the Orbit checkout that dispatches. A task with no kind gets no pack, and BATCH runs do not write one yet.
+`packs/bughunt.md` is not delivered by `orbit dispatch`: `plugin/skills/bughunt/SKILL.md` loads it strictly for bugbash hunters ([BUGBASH.md](BUGBASH.md)), while fix workers keep `packs/implement-bugfix.md`.
 In a project that does not ignore `.orbit/`, the pack and the checkpoint go in the clone's `.git/info/exclude`, so the
 worktree still reads as untouched. A failed write is one stderr line: the brief still has the rules, so it stops nothing.
 

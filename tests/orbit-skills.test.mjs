@@ -344,3 +344,75 @@ test('EN-MXAA9ZWKRYRM: socrates-panel is exposed to Claude, synced to Codex and 
   ].join('\n');
   assert.deepEqual(skillEvidence(stream), { skill_loads: [{ skill: 'socrates-panel', count: 3 }] });
 });
+
+test('bughunt stays within 220 lines, resolves every $ORBIT_HOME path, and covers pack load, four sources, triage, and PLAN.md', () => {
+  const raw = readFileSync(join(SKILLS, 'bughunt/SKILL.md'), 'utf8');
+  const lineCount = raw.trimEnd().split('\n').length;
+  assert.ok(lineCount <= 220, `expected <= 220 lines, got ${lineCount}`);
+  const { front, body } = readSkill('bughunt');
+  assert.deepEqual(Object.keys(front).sort(), ['description', 'name']);
+  assert.equal(front.name, 'bughunt');
+  for (const term of [/bughunt|bugbash/i, /packs\/bughunt\.md/i, /triage/i, /PLAN\.md/]) {
+    assert.match(front.description, term);
+  }
+  // No Claude shell-on-load syntax so strict routed launches can load the skill safely.
+  assert.doesNotMatch(body, /!`|```!|!\$ARGUMENTS/);
+  const paths = [...body.matchAll(/`([^`]*\/[^`]*)`/g)].map(m => m[1]);
+  assert.ok(paths.includes('$ORBIT_HOME/packs/bughunt.md'));
+  assert.ok(paths.includes('$ORBIT_HOME/ops/bugbash_format.mjs'));
+  assert.ok(paths.includes('$ORBIT_HOME/docs/BUGBASH.md'));
+  for (const path of paths) {
+    assert.ok(path.startsWith('$ORBIT_HOME/'), `path has an explicit Orbit root: ${path}`);
+    const relative = path.slice('$ORBIT_HOME/'.length);
+    assert.ok(existsSync(join(ROOT, relative)), `skill reference exists: ${relative}`);
+  }
+  for (const required of [
+    /\$ORBIT_HOME\/packs\/bughunt\.md/,
+    /Static repo scan \(`static`\)/i,
+    /Records, signals, and open-BF re-triage \(`records`, `open-bf`\)/i,
+    /Runtime browser on a web app \(`browser`\)/i,
+    /Runtime CLI and API probing \(`cli-api`\)/i,
+    /Triage and write PLAN\.md/i,
+    /withoutOrbitEnv/,
+    /validate PLAN\.md/,
+  ]) assert.match(body, required);
+});
+
+test('bughunt is exposed to Claude, synced to Codex and Antigravity worker homes, and observed by skill_loads', t => {
+  const marketplace = JSON.parse(readFileSync(join(ROOT, '.claude-plugin/marketplace.json'), 'utf8'));
+  const plugin = marketplace.plugins.find(p => p.name === 'orbit');
+  assert.equal(
+    realpathSync(join(ROOT, plugin.source, 'skills/bughunt/SKILL.md')),
+    realpathSync(join(SKILLS, 'bughunt/SKILL.md')),
+  );
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'orbit-bughunt-sync-')));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const home = join(base, 'home');
+  const openai = join(home, '.orbit/router/workers/openai');
+  const google = join(home, '.orbit/router/workers/google');
+  const googleSub = join(home, '.orbit/router/workers/google-sub');
+  mkdirSync(openai, { recursive: true });
+  mkdirSync(google, { recursive: true });
+  mkdirSync(googleSub, { recursive: true });
+  const env = { ...withoutOrbitEnv(), HOME: home };
+  const steps = orbitSkillsSteps({ home, orbit: ROOT, env });
+  assert.ok(steps.every(s => s.status === 'set'), JSON.stringify(steps));
+  for (const dir of [home, openai, google, googleSub]) {
+    assert.equal(
+      readlinkSync(join(dir, '.agents/skills/bughunt')),
+      join(ROOT, 'plugin/skills/bughunt'),
+    );
+  }
+  for (const agyHome of [google, googleSub]) {
+    const agySkills = JSON.parse(readFileSync(join(agyHome, '.gemini/config/skills.json'), 'utf8'));
+    assert.deepEqual(agySkills.entries, [{ path: join(agyHome, '.agents/skills') }]);
+  }
+
+  const stream = [
+    JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'b1', name: 'Skill', input: { skill: 'bughunt' } }] } }),
+    JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'b1', is_error: false, content: 'ok' }] } }),
+    JSON.stringify({ type: 'item.completed', item: { type: 'command_execution', command: 'cat "$ORBIT_HOME/plugin/skills/bughunt/SKILL.md"', exit_code: 0, status: 'completed' } }),
+    JSON.stringify({ event: 'step_update', step_update: { step_type: 'tool', state: 'DONE', tool_info: { name: 'read_file', parameters: { Path: '/opt/orbit/plugin/skills/bughunt/SKILL.md' } } } }),
+  ].join('\n');
+  assert.deepEqual(skillEvidence(stream), { skill_loads: [{ skill: 'bughunt', count: 3 }] });
+});
