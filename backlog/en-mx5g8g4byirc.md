@@ -9,6 +9,7 @@ kind: feature
 points: 5
 depends_on:
   - EN-MX5G8FBIK237
+  - EN-MX5G8H29ICER
 blocked_reason: null
 created: 2026-12-02
 origin:
@@ -39,6 +40,8 @@ spec:
     - kind: doc
       ref: docs/research/session-identity.md
     - kind: path
+      ref: lib/session-native-evidence.mjs
+    - kind: path
       ref: ops/dispatch_headless.mjs
     - kind: path
       ref: chain/launch-agent.sh
@@ -62,6 +65,8 @@ spec:
         - AC2
   effects:
     writes:
+      - lib/session-names.mjs
+      - lib/session-native-evidence.mjs
       - ops/dispatch_headless.mjs
       - chain/launch-agent.sh
       - chain/*-agent.mjs
@@ -80,7 +85,7 @@ spec:
   complexity: complex
 ---
 
-Bind Claude's preallocated session and the IDs that Codex, Mirror and Antigravity publish later. Reuse the per-launch records in ops/dispatch_headless.mjs:553–565,640–645,697–704,774–800 and the unit publication in chain/launch-agent.sh:297–320. Strip inherited references while preserving the new launch's locator. The agent can see the reserved name in the brief even when host state or launch environment is unavailable. Record verification on the host and keep publication idempotent after duplicate events. Preserve the current run/unit IDs and execution limits.
+Bind Claude's preallocated session and the IDs that Codex, Mirror and Antigravity publish later, using `lib/session-names.mjs` and `lib/session-native-evidence.mjs` across headless dispatch as well as BATCH Codex (`chain/codex-agent.mjs`), BATCH Mirror (`chain/mirror-agent.mjs`), and BATCH Antigravity (`chain/antigravity-agent.mjs`). Reuse the per-launch records in `ops/dispatch_headless.mjs:658-677,752,809,970` and the unit publication in `chain/launch-agent.sh:297–320`, explicitly keeping `chain/launch-agent.sh:306-311`'s ~35s no-ID fail-stop intact. Strip inherited references while preserving the new launch's locator. The agent can see the reserved name in the brief even when host state or launch environment is unavailable. Record verification on the host and keep publication idempotent after duplicate events. Preserve the current run/unit IDs and execution limits.
 
 Drive the existing dispatch and launch-agent entry points under scratch HOME with fixture provider processes. Check the actual brief, visible binding and recorded native ID for each provider in both modes. Interleave two units in one checkout and finish with a duplicate or missing event. Reuse tests/dispatch-headless.test.mjs and tests/launch-agent.test.mjs fixture patterns.
 
