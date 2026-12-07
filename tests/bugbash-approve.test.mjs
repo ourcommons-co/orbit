@@ -282,7 +282,7 @@ test('an approved plan mints one bugbash initiative with its new BF, the re-tria
   assert.match(f.calls('gh').find(c => c.argv[1] === 'create' && c.body).body, /Spec panel gate: operator approval \(orbit bugbash approve .* at .*\) \[type EN; multi-task wave/);
   // Backlog lint passes on the minted tree.
   const clone = join(f.root, 'clone');
-  assert.equal(spawnExited('git', ['clone', '-q', '-b', branch, f.origin, clone], { env: f.env }).status, 0);
+  assert.equal(spawnExited('git', ['clone', '-q', '--no-local', '-b', branch, f.origin, clone], { env: f.env }).status, 0); hermeticGit(clone);
   const lint = spawnExited(process.execPath, [BACKLOG_CLI, 'lint'], { cwd: clone, env: { ...f.env, ORBIT_BACKLOG_DIR: 'backlog' }, encoding: 'utf8' });
   ok(lint);
 });
