@@ -19,6 +19,7 @@
 #   orbit test affected [--base <ref>] [--json] [--measure]   list tests affected by this worktree's changes
 #   orbit load forecast [--horizon <minutes>] [--json]   forecast local program and unit load
 #   orbit load salvage [--json | --ask | --kill <pid>...]   list or end processes burning CPU in deleted folders
+#   orbit bugbash hunt [--focus <area>] [--since <ref>] [--provider claude|codex] [--dry-run]   propose a bugbash plan; mints nothing (docs/BUGBASH.md)
 #   orbit aristotle [--codex] [--dry-run] [--brake <manifest>] | qualify | finish | stop ...   the teaching session (docs/ARISTOTLE.md)
 #   orbit ui-design preflight|scope|handoff|brief|smoke ...   Refero and Claude Design in UI flows (docs/UI-DESIGN.md)
 #   orbit wt clean [-n] [--unattended]                       wt clean from any shell, a headless one too (docs/OPS-MENU.md)
@@ -80,7 +81,7 @@ for arg in "$@"; do
 done
 # The operator may give Orbit stable CLI entry points independent of the launching terminal.
 case "$cmd" in
-  dispatch|drain|router|chain|einstein|socrates|review)
+  dispatch|drain|router|chain|einstein|bugbash|socrates|review)
     if [[ -n ${HOME:-} && -d "$HOME/.config/orbit/cli-bin" && ${PATH%%:*} != "$HOME/.config/orbit/cli-bin" ]]; then
       export PATH="$HOME/.config/orbit/cli-bin:$PATH"
     fi ;;
@@ -131,6 +132,7 @@ case "$cmd" in
   diagrams) exec node "$ORBIT_HOME/ops/diagrams.mjs" "$@" ;;
   ui-design) exec node "$ORBIT_HOME/ops/ui_design.mjs" "$@" ;;
   einstein) exec node "$ORBIT_HOME/ops/einstein.mjs" "$@" ;;
+  bugbash) exec node "$ORBIT_HOME/ops/bugbash.mjs" "$@" ;;
   aristotle) exec node "$ORBIT_HOME/ops/aristotle.mjs" "$@" ;;
   # Shell helpers for a session without Orbit's zsh lines (a supervisor's Bash or Claude's ! shell).
   wt) [[ "${1:-}" = clean || "${1:-}" = claim || "${1:-}" = footprint || "${1:-}" = archive || "${1:-}" = drop ]] || { echo "usage: orbit wt clean [-n] [--unattended] | archive <path>|list | drop <path> | claim <path> | footprint [--json] [<worktree>...]" >&2; exit 2; }; exec zsh -f -c 'source "$ORBIT_HOME/ops/agents.zsh" && wt "$@"' orbit-wt "$@" ;;

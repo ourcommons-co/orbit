@@ -8,8 +8,9 @@ Currently shipped:
 
 - `packs/bughunt.md` and `plugin/skills/bughunt/SKILL.md` (hunter pack and portable cross-harness skill)
 - `ops/bugbash_format.mjs` (pure plan parser, validator, and `validate` CLI)
+- `orbit bugbash hunt` (`ops/bugbash.mjs`, `ops/bugbash_brief.mjs`): the hunt over the static, records and open-BF sources ([Hunt](#hunt))
 
-The hunt launcher (`orbit bugbash hunt`), runtime browser and CLI/API sources, cross-check and approval gate (`orbit bugbash approve`), bash drain escalation policy, and Ops entry are tracked as subsequent tasks in the bugbash initiative.
+The runtime browser and CLI/API sources, cross-check and approval gate (`orbit bugbash approve`), bash drain escalation policy, and Ops entry are tracked as subsequent tasks in the bugbash initiative.
 
 ## Pack and skill
 
@@ -21,6 +22,88 @@ The hunt launcher (`orbit bugbash hunt`), runtime browser and CLI/API sources, c
 4. Writing and validating `PLAN.md`.
 
 `bughunt` is strictly for hunters. Fix workers dispatched to resolve minted bugbash tasks keep `packs/implement-bugfix.md` and `plugin/skills/systematic-debugging/SKILL.md`. `orbit update` and `install.sh` sync `plugin/skills/bughunt/` across `~/.agents/skills/` and existing Codex and Antigravity Router worker homes (`~/.orbit/router/workers/{openai,google,google-sub}/.agents/skills/`, plus `.gemini/config/skills.json`).
+
+## Hunt
+
+```sh
+orbit bugbash hunt [--focus <area>] [--since <ref>] [--provider claude|codex] [--dry-run]
+```
+
+Run it in an adopted project, on demand (no schedule in v1). It starts one headless hunter, Claude or Codex, which loads the bughunt skill and pack and writes notes (FINDINGS.md and others), reproducers and a proposed `PLAN.md` in a run folder of its own. The host then validates the plan and records the run. The hunt mints nothing, and the hunter edits nothing outside its run folder. The operator approves a plan as a whole, dropping or editing items, before any task is minted (a later task, `orbit bugbash approve`).
+
+| Flag | Meaning |
+| --- | --- |
+| `--focus <area>` | An area to hunt first (a path, a subsystem): one line, at most 200 characters. It names the run folder and becomes the ledger's `focus`. |
+| `--since <ref>` | Hunt the changes since a git ref first. The ref must name a commit in the main checkout; the inventory lists the files changed from it to `HEAD` (at most 500). The ledger's `focus` reads `since <ref>`, after the area when both are given. |
+| `--provider claude\|codex` | The hunter. Default: the project's `einstein.provider`. |
+| `--dry-run` | Prints `{ provider, runDir, session, cwd, argv, sources, skipped, focus }` as JSON and starts nothing: no run folder, no ledger row, no lock and no records gather. |
+
+The hunt reuses Einstein's launcher and caps ([EINSTEIN.md](EINSTEIN.md)): `einstein.budgetUsd` for Claude, `einstein.agentMinutes` for Codex, `orbit chain headroom` before the run. It refuses to start while another hunt is live in the same project (`<state>/bugbash/live.lock`).
+
+### Sources
+
+This hunt implements three of the v1 sources. `browser` and `cli-api` are a later task, and the brief tells the hunter to report them as skipped in `## Coverage`.
+
+- **`static`:** the repository at `HEAD`, read-only, starting from `--since` or `--focus`.
+- **`records`:** the host runs Einstein's scanners itself (`gather` and `scan` in `ops/einstein_scan.mjs`: merged pull requests with their `## CI attempts`, drain attempts, gate decisions, land records and plans). It writes the result to `<runDir>/evidence/candidates.json`, which the plan's `recordsSnapshot` must cite. It writes no Einstein state. If the records cannot be gathered (for example `gh pr list` fails), `records` is dropped from the run's sources and listed as skipped with the reason. It is never read as zero findings.
+- **`open-bf`:** on Orbit's built-in backlog, the host reads every BF task (another backlog CLI, or none, skips this source with the reason). An open, agent-owned `TODO` BF is a candidate to re-check. These are listed but excluded, with their reason:
+  - `DEFERRED` or `BLOCKED` tasks (with the `blocked_reason`);
+  - `IN_PROGRESS` or `IN_REVIEW` tasks;
+  - operator-owned tasks (`owner` equal to `backlog.operator`);
+  - tasks routed to the operator;
+  - tasks with a `waits_for`.
+
+  The operator may still include an excluded task at approval. Closed BF tasks (the newest 500) are listed for dedupe. A `TODO` task held by a live session or open pull request is not detected (that needs the hand-out rule's worktree scan); the hunter re-checks it like any other.
+
+The host writes this inventory to `<runDir>/INVENTORY.md`: a summary, plus the whole inventory in one fenced `json` block. The same summary is part of the hunter's brief (`<runDir>/BRIEF.md`).
+
+### Sandbox
+
+The hunter runs in the Einstein/seedling sandbox ([OPS-MENU.md](OPS-MENU.md), "SEEDLING"; the header of `ops/brainstorm.mjs`):
+
+- The main checkout, every worktree and the project directory are read-only.
+- Credential files are denied to reads, and credential variables are scrubbed.
+- The run folder is the only writable path.
+- MCP servers are limited to the project's `brainstorm.mcpServers`, Orbit's read-only GitHub door and context7. There is no Socrates server: the cross-check is a later step. Claude runs under `--strict-mcp-config`. On Codex, the seedling's preflight (`codexPreflight`) refuses the launch before any model turn if Codex would start a server outside that list, or run under any other policy.
+
+Inside the run folder:
+
+- **Directly in `<runDir>`:** Markdown only. The Markdown-only patterns (`markdownOnlyDenies(runDir, { except })`) cover files directly in the run folder and in every first-level folder except `reproducers/` and `evidence/`. Those other folders are matched by `segmentsBeside`, a set of globs that match any folder name but the two.
+- **`<runDir>/reproducers/` and `<runDir>/evidence/`:** any file, written directly in the folder by the sandboxed shell (a here-document, a command's redirected output). On Codex, a file one level deeper is allowed too.
+- **Claude's Edit and Write tools:** Markdown directly in the run folder only. They run outside the OS sandbox, and the shell could swap an open folder for a link to elsewhere (BF-MW3DJJAYOZQ9). So `edit-guard` refuses them there and names the shell as the way (`--open`).
+- **Claude's Edit deny rules:** Claude Code also gives these rules to its sandbox. They therefore leave the two open folders out, one level deep, and deny every other sub-folder.
+- **Claude's permission check:** a hunt never passes Claude `--dangerously-skip-permissions`, even in yolo, so the check stays on. It resolves a folder swapped for a link to a path no allow rule covers.
+
+Seedling and Einstein sandboxes are unchanged: their whole run folder stays Markdown-only. `tests/bugbash-hunt.test.mjs` checks these walls in the real Claude and Codex sandboxes where they can start (macOS). Limits:
+
+- A first-level folder name whose distinguishing character is not a lower-case letter, digit, `-`, `_` or `.` (macOS matches case-insensitively) is not covered by the Markdown-only patterns. Neither is a file name with no dot. Such a file grants nothing the open folders do not.
+- On Linux, Claude Code skips write globs, so there only the edit guard and the folder grants hold.
+
+### Plan validation and the ledger
+
+When the hunter exits, the host reads `<runDir>/PLAN.md` with `parsePlan` and `validatePlan`. It also checks that the plan describes this run:
+
+- its `run` and `hunter`;
+- only the sources this run hunted, in the front matter and on each finding;
+- only open-BF candidates from the inventory;
+- every `crossCheck` left `null` for the other provider;
+- `recordsSnapshot` citing the host's snapshot, unchanged since the host wrote it (SHA-256).
+
+Each run that gets past the lock appends one row to `<state>/bugbash/runs.jsonl` (`<state>` is `ORBIT_STATE_DIR` or the main checkout's `.orbit`) and prints it on stdout:
+
+```json
+{ "id": "2026-12-08-static-records-1a2b3c4d", "started": "…", "sources": ["static", "records", "open-bf"], "focus": null, "provider": "claude", "cost_usd": 0.25, "findings": 1, "outcome": "plan" }
+```
+
+| Outcome | When | Exit |
+| --- | --- | --- |
+| `plan` | a valid plan with findings | 0 |
+| `none` | a valid plan with `No findings` | 0 |
+| `invalid` | `PLAN.md` missing, unparseable, failing validation or not this run's; `reasons` lists every reason, and the outcome line names them, so it never reads as an empty run | 1 |
+| `failed` | the hunter exited non-zero, a preflight refused the launch (an unknown MCP server, a replaced Codex policy), or another error; `reason` says which | 1 |
+| `capped` | the Claude budget, the Codex time limit, an interrupt, or blocked headroom (where Einstein records `skipped`: the hunt has no `skipped` outcome) | 1 |
+
+`cost_usd` is Claude's reported cost, or `null` (Codex, or unknown). A refusal before the lock (a bad flag or `--since` ref: exit 64; another live hunt: exit 1) records no row. Progress and a one-line outcome go to stderr.
 
 ## Plan format
 

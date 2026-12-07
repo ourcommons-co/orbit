@@ -91,7 +91,7 @@ For the operator running daily work:
 - [MEMORY.md](MEMORY.md) — retired; kept as a short record of the removal and backward-compatible config key.
 - [SOCRATES.md](SOCRATES.md) — shape one-turn critiques with named practices, examples, skills and reference profiles.
 - [EINSTEIN.md](EINSTEIN.md) — investigate problems on demand in a headless sandbox and retain proposals for operator qualification.
-- [BUGBASH.md](BUGBASH.md) — bugbash hunter pack and skill (`packs/bughunt.md`, `plugin/skills/bughunt/SKILL.md`) and the `PLAN.md` schema and validator (`ops/bugbash_format.mjs`).
+- [BUGBASH.md](BUGBASH.md) — bugbash hunter pack and skill (`packs/bughunt.md`, `plugin/skills/bughunt/SKILL.md`), `orbit bugbash hunt` (static, records and open-BF sources, its sandbox and ledger), and the `PLAN.md` schema and validator (`ops/bugbash_format.mjs`).
 - [BATCH.md](BATCH.md) — plan and supervise batches, read their logs, and stop or hand over at unit boundaries.
 - [PROGRAM.md](PROGRAM.md) — coordinate stages and lanes; its reading guide distinguishes shipped runtime from proposed design.
 - [DIAGRAMS.md](DIAGRAMS.md) — a project's architecture diagrams, checked against its code by its own command with no model: the config contract, `orbit diagrams`, the daily check and the Ops DIAGRAMS row.
