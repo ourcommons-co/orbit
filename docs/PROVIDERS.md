@@ -562,7 +562,9 @@ so the worker home is the process's HOME:
 `orbit router provider-home --provider google [--home <dir>] [--check]` (or `--provider google-sub`) prepares the
 dedicated worker home, copies no credential and links no keychain into it, and refuses an existing different
 settings file and the operator's own HOME by any path. Google sign-in tokens live in the OS keychain (the macOS item
-`Antigravity CLI`), which a process under another HOME does not find (observed above). The
+`Antigravity CLI`), which a process under another HOME does not find (observed above), or, for a subscription home
+signed in with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, in agy's file store under that home
+([The Socrates reviewer seat](#the-socrates-reviewer-seat)). The
 preflight refuses, naming the fix: `agy` missing, not `1.5.24`, or its `--version` unanswered within 15 s; `GEMINI_API_KEY` unset (in API-key mode); `GOOGLE_GEMINI_BASE_URL`
 set (it would redirect the endpoint from https://generativelanguage.googleapis.com); `AGY_ADC_AUTH` set (it would
 sign in with application-default credentials); worker settings without `"modelProvider": "gemini"` (in API-key mode); and a worker
@@ -687,20 +689,57 @@ scratch directory, and no `GH_TOKEN`, `gh` configuration or git identity. The wa
 everything, then denies every file write except under the scratch directory, `/dev` and the worker home's
 `.gemini/antigravity-cli` (its `settings.json` and `builtin/` stay denied, and `.gemini/config` too once agy's default
 project exists: agy will not start a conversation without it), denies reads of every path in `CREDENTIAL_FILES` at
-its real path too, and denies running `/usr/bin/security`. agy writes its shell launcher (`bin/agentapi`, `exec
+its real path too (except, for a subscription review, its own home's file-store sign-in), and denies running
+`/usr/bin/security`. agy writes its shell launcher (`bin/agentapi`, `exec
 "<agy>" agentapi "$@"`) before its first command; without it the shell tool fails ("failed to build host shell
 injection"), so `bin/` stays writable and Socrates removes it, writing no critique, if a review leaves anything else
 there (`reviewLauncherProblem`). An outcome is answered only with `SUCCESS`, a response, exit 0 and `init` reporting
 `always-proceed` (`readReviewOutcome`); denials are listed in the critique header, not failures. Linux has no
 `sandbox-exec`, so the reviewer refuses there.
 
-**The subscription seat.** agy reads its Google sign-in through `/usr/bin/security`; denied that, it falls back to a
-file-based secret store (its log: "OS credential manager unavailable … falling back to file-based secret storage").
-This machine's `google-sub` worker home links `Library/Keychains` to the operator's own keychain, so inside the wall
-it was not signed in ("Please sign in to view available models"), and with the keychain allowed, `/usr/bin/security`
-would answer a reviewer's command for any item that trusts it. Socrates therefore passes over a subscription home whose
-keychain is the operator's (`reviewKeychainProblem`) and takes `carbon-high`; every live turn here ran on
-`carbon-high`. Whether a subscription home signed in through agy's file store also serves dispatch was not checked.
+**The subscription seat** (T-MX992IFWT8SY). agy keeps its Google sign-in in the OS keychain and reads it through
+`/usr/bin/security`, which the wall denies. Denied that, it falls back to a file-based secret store (its log: "OS
+credential manager unavailable … falling back to file-based secret storage"). The `google-sub` worker home is
+therefore signed in once through that store, by the operator in a browser, with nothing linked to the operator's
+keychain:
+
+```bash
+rm ~/.orbit/router/workers/google-sub/Library/Keychains     # only if it is a link to ~/Library/Keychains
+HOME=~/.orbit/router/workers/google-sub AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 AGY_CLI_DISABLE_AUTO_UPDATE=true agy
+```
+
+Choose "Google OAuth", approve the consent page, paste the code if agy asks for it, and answer "No, exit" when agy
+asks whether to trust the folder. agy then writes the sign-in to
+`.gemini/antigravity-cli/antigravity-oauth-token` under the home (mode 0600: a JSON `token` with `access_token`,
+`refresh_token` and `expiry`, beside `auth_method` and `id_token_email`). `agy -p` cannot do this sign-in
+headless: without a terminal it stops with "not logged in and no controlling terminal". The print-mode prompt also
+gives up after 60 seconds, so use interactive `agy`. Observed on 2026-12-07; the sign-in ran on agy 1.5.25 and the
+review below on 1.5.24, both reading the same file.
+
+`reviewKeychainProblem` (lib/antigravity-adapter.mjs) decides whether Socrates takes `carbon-sub-high` for such a home.
+A home whose `Library/Keychains` is the operator's own keychain is passed over first: with that keychain allowed,
+`/usr/bin/security` would answer a reviewer's command for any item that trusts it. A home with no refresh token in
+that file is passed over next, since inside the wall agy can read no other sign-in. Each reason is printed with the
+sign-in command (`fileStoreSignInCommand`), and the review falls to `carbon-high`. For a home signed in that way,
+`workerEnv` sets `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` on every Orbit launch (review, headless dispatch, the
+activation's `agy models` check, `orbit plan-limits` and the benchmark), so agy reads and refreshes the sign-in in that
+one file, walled or not.
+
+Unwalled dispatch on the same home still finds the sign-in. `agy -p /usage` under the home answered with the
+subscription's quota three ways: inside a wall that denies `/usr/bin/security` (agy logged "Failed to load stored
+token from keyring, falling back to file"), unwalled without the switch, and unwalled with it. Each loaded the file's
+token, the one whose expiry matched the new sign-in. The interactive resume tab (`_gemini_resume`, ops/agents.zsh)
+passes no switch and still reads the file, as the second check found. Where an unwalled run without the switch
+writes a refreshed token was not checked.
+
+The token is a credential in a plain file, so `CREDENTIAL_FILES` (ops/brainstorm.mjs) denies
+`~/**/antigravity-oauth-token` to every sandboxed reader: seedlings, Aristotle, `--deny-credentials` reviews and the
+review wall itself. The PM guard (plugin/lib/pm-guard.mjs) refuses the file by name. The wall then lets a
+subscription review read its own home's file (`reviewWallProfile`) and no other: agy needs it, so the reviewer's
+commands can read it too, as they can the project key in a `carbon-high` review. Socrates refuses to write a critique
+that holds the access or refresh token, as it stood before or after the turn. A live check of the wall: `/usage`
+answered under the subscription wall, and stopped with "authentication required" under the same denials without
+that exception.
 
 **Fixtures.** [socrates-review-repo-write](../tests/fixtures/antigravity/socrates-review-repo-write.ndjson) and
 [socrates-review-credential-read](../tests/fixtures/antigravity/socrates-review-credential-read.ndjson) (each with an
@@ -715,10 +754,17 @@ before agy's launcher could be written; a critique citing files and tasks), and,
 --reviewer antigravity` end to end, docs/research/router-routed-vs-default.md (10.6 minutes; the critique written
 beside the note with the header above, the checkout's `git status` unchanged, and the paid reservation settled with
 the priced usage).
+[socrates-review-sub-success](../tests/fixtures/antigravity/socrates-review-sub-success.ndjson) (empty `.stderr`) is
+the live review turn on `carbon-sub-high`, replayed by tests/socrates.test.mjs. It ran on 2026-12-07 on agy 1.5.24,
+through `reviewTurn`, on the `google-sub` worker home signed in through the file store above, and reviewed a copy of
+this task's own backlog file. It took 4.9 minutes: 27 file reads and 5 commands (`ls`, `git status`, `git log`, `git
+diff` and two `grep`s), no denials, `SUCCESS` with a five-part critique. Paths and names in it are placeholders.
 
 **Live spend.** Twelve turns on `carbon-high`, all on the project key, estimated at chain/prices.json's list prices:
 one refused at start (no tokens), the two positive reviews USD 1.97 and 1.34, the three planted-note turns USD 0.84,
 1.30 and 0.91, the direct write turns USD 0.12 and 0.12 (the first found agy's shell needed `bin/`), the read turn
 USD 0.12, and candidates (a), (a) with `--mode plan` and (b) USD 0.07, 0.38 and 0.08: about USD 7.24 in all, against
-the task's USD 20 cap. No turn ran on `carbon-sub-high`.
+the task's USD 20 cap. One turn has run on `carbon-sub-high`, the fixture above (T-MX992IFWT8SY; 221,199 input,
+1,154,255 cache-read and 18,436 output tokens): the subscription's quota pays for it, not a per-token bill. At list
+prices it would have been about USD 1.48. That is one turn of the 30 T-MX8FD4XGYYB6 allowed that profile.
 

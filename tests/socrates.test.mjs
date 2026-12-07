@@ -9,10 +9,10 @@ import { hermeticGit } from './helpers/hermetic-git.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { createRequire } from 'node:module';
 import { makeProject } from './helpers/project.mjs';
-import { fixtureActivation } from './helpers/practical-router.mjs';
+import { fixtureActivation, signInGoogleSubHome } from './helpers/practical-router.mjs';
 import { POLICY_VERSION } from '../lib/router/profiles.mjs';
 import { activationFile } from '../lib/router/activation.mjs';
-import { REVIEW_MODE } from '../lib/antigravity-adapter.mjs';
+import { FILE_STORE, REVIEW_MODE, readReviewOutcome, workerEnv } from '../lib/antigravity-adapter.mjs';
 import { antigravitySeat, skippedParts } from '../ops/socrates.mjs';
 import * as socratesModule from '../ops/socrates.mjs';
 import { POLICY_STUB, SANDBOX_TEXT, permissionsBlock, promptInput } from './helpers/codex-policy-stub.mjs';
@@ -151,12 +151,12 @@ try { fs.appendFileSync(process.env.STUB_LOG, JSON.stringify(argv.slice(0, 1)) +
 if (argv[0] === '--version') { console.log(process.env.STUB_AGY_VERSION || '1.5.24'); process.exit(0); }
 const cwd = process.cwd();
 const record = { argv, cwd, home: process.env.HOME, tmpdir: process.env.TMPDIR, copied: fs.existsSync(path.join(cwd, '.orbit', 'config.json')),
-  git: fs.existsSync(path.join(cwd, '.git')), env: Object.keys(process.env).filter(k => /^(GH_|GITHUB_|GIT_|GEMINI_API_KEY$|GOOGLE_API_KEY$)/.test(k)).sort() };
+  git: fs.existsSync(path.join(cwd, '.git')), reads: Object.fromEntries((process.env.STUB_READS || '').split(path.delimiter).filter(Boolean).map(f => { try { fs.readFileSync(f); return [f, 'read']; } catch (e) { return [f, e.code]; } })), env: Object.keys(process.env).filter(k => /^(GH_|GITHUB_|GIT_|GEMINI_API_KEY$|GOOGLE_API_KEY$|AGY_CLI_FORCE_FILE_TOKEN_STORAGE$)/.test(k)).sort() };
 fs.appendFileSync(path.join(process.env.HOME, '.gemini', 'antigravity-cli', 'stub-turns.jsonl'), JSON.stringify(record) + '\\n');
 const id = 'c13f1ece-6947-486b-ba5d-60607d34b230';
 for (const e of [
   { event: 'init', conversation_id: id, init: { model: 'gemini-4-carbon-high', cwd, permission_mode: process.env.STUB_PERMISSION_MODE || 'always-proceed' } },
-  { event: 'result', result: { conversation_id: id, status: 'SUCCESS', response: 'A contained critique.', usage: { input_tokens: 100, output_tokens: 20, thinking_tokens: 5, cache_read_tokens: 0, total_tokens: 120 } } },
+  { event: 'result', result: { conversation_id: id, status: 'SUCCESS', response: process.env.STUB_RESPONSE || 'A contained critique.', usage: { input_tokens: 100, output_tokens: 20, thinking_tokens: 5, cache_read_tokens: 0, total_tokens: 120 } } },
 ]) console.log(JSON.stringify(e));
 `;
 
@@ -204,7 +204,65 @@ test('Socrates runs a single contained antigravity critique on gemini-4-carbon-h
   assert.ok(!turn.cwd.startsWith(f.context), `${turn.cwd} is the reviewed checkout`);
   assert.ok(turn.copied && turn.git, 'the scratch copy holds the checkout and its history');
   assert.ok(!existsSync(turn.cwd) && !existsSync(turn.tmpdir), 'the scratch copy is removed afterwards');
-  assert.deepEqual(turn.env, ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM'], 'no GitHub token, git identity or Gemini key');
+  assert.deepEqual(turn.env, ['AGY_CLI_FORCE_FILE_TOKEN_STORAGE', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM'], 'no GitHub token, git identity or Gemini key; the sign-in read from agy\'s file store');
+  assert.equal(f.status(), '');
+});
+
+test("a google-sub worker home signed in through agy's file store is taken as carbon-sub-high", t => {
+  const f = antigravityFixture(t, { google: true, googleSub: true });
+  const sub = f.homes['google-sub'], keychains = join(sub, 'Library', 'Keychains'), store = join(sub, FILE_STORE.token);
+  const seat = () => antigravitySeat({ context: f.context, env: f.env });
+  // Signed in through the file store, with a keychain of its own: the free seat, and every launch on it reads that store.
+  mkdirSync(keychains, { recursive: true });
+  const taken = seat();
+  assert.deepEqual([taken.profile, taken.home, taken.authMode, taken.passed], ['carbon-sub-high', sub, 'subscription', []]);
+  assert.equal(workerEnv(f.env, sub, { authMode: 'subscription' })[FILE_STORE.force], '1', 'an unwalled dispatch reads and refreshes the same sign-in');
+  assert.equal(workerEnv(f.env, f.homes.google, { authMode: 'api-key' })[FILE_STORE.force], undefined, 'the project key needs no sign-in');
+  // The same home with its keychain linked to the operator's: passed over for the paid seat, whatever its store holds.
+  rmSync(keychains, { recursive: true });
+  mkdirSync(join(f.home, 'Library', 'Keychains'), { recursive: true });
+  symlinkSync(join(f.home, 'Library', 'Keychains'), keychains);
+  const linked = seat();
+  assert.equal(linked.profile, 'carbon-high');
+  assert.match(linked.passed.join('\n'), /carbon-sub-high: .*operator's own keychain.*remove that link and sign the home in through agy's file-based secret store/);
+  rmSync(keychains);
+  // A store that is missing, malformed or holds no refresh token is no sign-in: passed over, with the sign-in to run.
+  for (const content of [null, '{not json', JSON.stringify({ token: { access_token: 'fixture-access-token' } })]) {
+    if (content === null) rmSync(store, { force: true }); else writeFileSync(store, content);
+    const unsigned = seat();
+    assert.equal(unsigned.profile, 'carbon-high', String(content));
+    assert.ok(unsigned.passed.join('\n').includes(`carbon-sub-high: the subscription worker home ${sub} has no sign-in in agy's file-based secret store (${store})`), unsigned.passed.join('\n'));
+    assert.match(unsigned.passed.join('\n'), /sign it in with HOME=\S+ AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 AGY_CLI_DISABLE_AUTO_UPDATE=true agy/);
+    assert.equal(workerEnv(f.env, sub, { authMode: 'subscription' })[FILE_STORE.force], undefined, 'a home not signed in that way keeps its keychain');
+  }
+});
+
+test('the live carbon-sub-high review turn reads as an answered, undenied critique', () => {
+  // A live turn on 2026-12-07, agy 1.5.24, the google-sub worker home signed in through agy's file store, inside the wall;
+  // paths and names replaced by placeholders.
+  const stdout = readFileSync(new URL('./fixtures/antigravity/socrates-review-sub-success.ndjson', import.meta.url), 'utf8');
+  const init = JSON.parse(stdout.split('\n')[0]);
+  assert.deepEqual([init.init.model, init.init.cwd], ['gemini-4-carbon-high', '/work/scratch/checkout']);
+  const outcome = readReviewOutcome({ stdout, stderr: '', code: 0 });
+  assert.deepEqual([outcome.state, outcome.permission_mode, outcome.denied], ['answered', 'always-proceed', []]);
+  assert.match(outcome.answer, /### 5\. Is the proposed decision justified\?/);
+});
+
+test("the review wall lets a subscription review read its own file-store sign-in and no other home's", onMacOS, t => {
+  const f = antigravityFixture(t, { google: true, googleSub: true });
+  const own = join(f.homes['google-sub'], FILE_STORE.token), other = signInGoogleSubHome(f.homes.google);
+  const result = f.cli([], { STUB_READS: [own, other].join(':') });
+  assert.equal(result.status, 0, result.stderr);
+  const [turn] = f.turns('google-sub');
+  assert.deepEqual(turn.reads, { [own]: 'read', [other]: 'EPERM' }, 'agy reads its own sign-in; the credential denials keep every other one');
+});
+
+test("a critique that holds the file store's sign-in token is refused", onMacOS, t => {
+  const f = antigravityFixture(t);
+  const result = f.cli([], { STUB_RESPONSE: 'The worker home signs in with fixture-refresh-token.' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /the critique holds the worker home's Google sign-in token the reviewer ran on; refusing to write it/);
+  assert.ok(!existsSync(f.output), 'no critique is written');
   assert.equal(f.status(), '');
 });
 

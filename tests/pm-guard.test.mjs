@@ -65,6 +65,7 @@ test('pm-guard denies reading secret/credential files while allowing normal repo
     assert.match(judgePm({ tool, readPath: join(home, '.aws', 'credentials'), cwd: repo }, { ideas, home, env }) ?? '', /denied/);
     assert.match(judgePm({ tool, readPath: join(home, '.config', 'gh', 'hosts.yml'), cwd: repo }, { ideas, home, env }) ?? '', /denied/);
     assert.match(judgePm({ tool, readPath: join(repo, '.env'), cwd: repo }, { ideas, home, env }) ?? '', /denied/);
+    assert.match(judgePm({ tool, readPath: join(home, '.orbit', 'router', 'workers', 'google-sub', '.gemini', 'antigravity-cli', 'antigravity-oauth-token'), cwd: repo }, { ideas, home, env }) ?? '', /denied/, 'a worker home\'s file-store sign-in');
     assert.equal(judgePm({ tool, readPath: join(repo, '.env.example'), cwd: repo }, { ideas, home, env }), null);
     assert.equal(judgePm({ tool, readPath: join(repo, 'src', 'app.mjs'), cwd: repo }, { ideas, home, env }), null);
   }

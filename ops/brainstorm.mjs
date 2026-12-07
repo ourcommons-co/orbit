@@ -144,12 +144,13 @@ export const CONTEXT7 = { type: 'http', url: 'https://mcp.context7.com/mcp' };
 // CLAUDE_CONFIG_DIR names the default folder), its OAuth credentials, Codex's login and config (which may hold MCP env
 // tokens or shell_environment_policy.set), ssh, aws, gh, netrc, git's plain-text credential store (~/.git-credentials
 // and $XDG_CONFIG_HOME/git/credentials, defaulting to ~/.config/git/credentials), every .env file under the home
-// folder, and the macOS keychain. A login keychain answers without a prompt to `security`, the binary gh's keyring
+// folder, agy's file-based Google sign-in in any home under it (a subscription worker home's, T-MX992IFWT8SY), and the
+// macOS keychain. A login keychain answers without a prompt to `security`, the binary gh's keyring
 // library reads through, in a sandbox too (BF-MW3DJI45M3EV); the process reads the keychain's file itself, so denying
 // the folder refuses it. Sandbox path syntax (~/ is the home folder).
 export const CREDENTIAL_FILES = [
   '~/.claude.json', '~/.claude/.claude.json', '~/.claude/.credentials.json', '~/.codex/auth.json', '~/.codex/config.toml',
-  '~/.ssh', '~/.aws', '~/.config/gh', '~/.netrc', '~/.git-credentials', '~/.config/git/credentials', '~/**/.env*', '~/Library/Keychains',
+  '~/.ssh', '~/.aws', '~/.config/gh', '~/.netrc', '~/.git-credentials', '~/.config/git/credentials', '~/**/.env*', '~/**/antigravity-oauth-token', '~/Library/Keychains',
 ];
 
 // Environment variables kept from sandboxed commands (the supabase-mcp server reads the token itself, and the
