@@ -75,7 +75,7 @@ MCP Agent Mail's project-scoped adjective and noun give an operator a short voca
 
 ## Operator decisions needed
 
-These are product choices reserved for the operator. Each row gives the recommendation first. The independent evidence reader can proceed while the implementation choices await signoff.
+These were product choices reserved for the operator; each row gives the recommendation first. On 2026-12-07 the operator approved all four recommendations below (the CLI commands `orbit session self`, `orbit session list`, `orbit session show`, and `orbit session register`, plus the binding store, remain **proposed** until implemented).
 
 | Recommendation (**proposed**) | Choice for the operator |
 |---|---|
@@ -85,14 +85,19 @@ These are product choices reserved for the operator. Each row gives the recommen
 | Use a project-scoped adjective and noun with a numeric overflow form. Mirror it into Claude's native display name on eligible fresh launches. | Approve the spoken syntax and native display default, or select native IDs or a work/role-based name. |
 | Make hand-started registration explicit. | Decide whether entry into an adopted project should instead automatically publish a hand-started session. |
 
+- Operator decision (2026-12-07): Q1 (Unit of identity) — Name the native provider conversation; verified resume keeps its name, while a fresh handover, retry, or `/clear` that allocates a new UUID gets a new name.
+- Operator decision (2026-12-07): Q2 (Persistence & spoken syntax) — Persist the project-local binding index without reusing retired names, using `adjective-noun` (`quiet-fern`, overflow `quiet-fern-2`) and mirroring `--name` onto eligible fresh Claude launches unless the operator passed an explicit name.
+- Operator decision (2026-12-07): Q3 (Hand-started sessions) — Keep hand-started registration explicit via `orbit session register` (**proposed**) rather than auto-publishing raw launches on directory entry.
+- Operator decision (2026-12-07): Q4 (Subagents) — Give independently evidenced children their own name plus a verified parent link; opaque helpers with no independent native ID remain `unknown` rather than sharing the parent's name.
+
 T-MVZTP6F5SCN1 (WORKTREES) and T-MVZTP65OSH7B (continue a dispatched session) can consume these joins. T-MVZTP613F46M already landed the lock-release work. RS-MW1GTU568YK7 is DONE and its Seedling split design distinguishes parent and child launches. These relationships add no prerequisite to the research.
 
 ## Follow-on tasks
 
 | Task | Depends on | Deliverable and decision status |
 |---|---|---|
-| EN-MX5G8EIRSW77 | None | Read and validate exact provider evidence. Ready independently of naming policy. |
-| EN-MX5G8FBIK237 | EN-MX5G8EIRSW77 | Persist names and expose exact project lookup. Blocked on conversation lifetime, storage and spoken form. |
-| EN-MX5G8G4BYIRC | EN-MX5G8FBIK237 | Connect headless dispatch and BATCH publication. Blocked on the conversation/registration contract. |
-| EN-MX5G8H29ICER | EN-MX5G8FBIK237 | Cover interactive launches and hand-started registration. Blocked on spoken/native display and registration policy. |
-| EN-MX5G8HRRBMBK | EN-MX5G8FBIK237 | Bind identifiable children, preserve lineage and report unqualified children. Blocked on child naming policy. |
+| EN-MX5G8EIRSW77 | None | Read and validate exact provider evidence. DONE. |
+| EN-MX5G8FBIK237 | EN-MX5G8EIRSW77 | Persist names and expose exact project lookup (**proposed** `orbit session self`, `list`, `show`). Unblocked (Q1–Q2 approved 2026-12-07). |
+| EN-MX5G8G4BYIRC | EN-MX5G8FBIK237 | Connect headless dispatch and BATCH publication. Unblocked (Q1–Q2 approved 2026-12-07); depends on EN-MX5G8FBIK237. |
+| EN-MX5G8H29ICER | EN-MX5G8FBIK237 | Cover interactive launches and hand-started registration (**proposed** `orbit session register`). Unblocked (Q1–Q3 approved 2026-12-07); depends on EN-MX5G8FBIK237. |
+| EN-MX5G8HRRBMBK | EN-MX5G8FBIK237 | Bind identifiable children, preserve lineage and report unqualified children. Unblocked (Q4 approved 2026-12-07); depends on EN-MX5G8FBIK237. |

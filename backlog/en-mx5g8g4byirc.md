@@ -2,14 +2,14 @@
 id: EN-MX5G8G4BYIRC
 title: Publish session identity for headless dispatches and BATCH units
 type: EN
-status: BLOCKED
+status: TODO
 owner: agent
 stream: implement
 kind: feature
 points: 5
 depends_on:
   - EN-MX5G8FBIK237
-blocked_reason: Operator decision needed on the conversation lifetime and persistent name allocated to each managed launch.
+blocked_reason: null
 created: 2026-12-02
 origin:
   by: agent
@@ -83,3 +83,6 @@ spec:
 Bind Claude's preallocated session and the IDs that Codex, Mirror and Antigravity publish later. Reuse the per-launch records in ops/dispatch_headless.mjs:553–565,640–645,697–704,774–800 and the unit publication in chain/launch-agent.sh:297–320. Strip inherited references while preserving the new launch's locator. The agent can see the reserved name in the brief even when host state or launch environment is unavailable. Record verification on the host and keep publication idempotent after duplicate events. Preserve the current run/unit IDs and execution limits.
 
 Drive the existing dispatch and launch-agent entry points under scratch HOME with fixture provider processes. Check the actual brief, visible binding and recorded native ID for each provider in both modes. Interleave two units in one checkout and finish with a duplicate or missing event. Reuse tests/dispatch-headless.test.mjs and tests/launch-agent.test.mjs fixture patterns.
+
+Operator decision (2026-12-07): Q1 (Unit of identity) — Name the native provider conversation; verified resume keeps its name, while a fresh handover, retry, or `/clear` that allocates a new UUID gets a new name.
+Operator decision (2026-12-07): Q2 (Persistence & spoken syntax) — Persist the project-local binding index without reusing retired names, using `adjective-noun` (`quiet-fern`, overflow `quiet-fern-2`).
