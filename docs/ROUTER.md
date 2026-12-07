@@ -848,10 +848,15 @@ It writes nothing and is open to any session.
 runs a hidden, one-pass, read-only review of a `high` or `medium` pull request on an immutable snapshot of its head
 commit (`lib/router/seat.mjs`, `lib/router/seat-trigger.mjs`).
 
-**At this stage the seat is evidence-gathering only and prevents no defect.** Its verdict holds nothing: a flagged
-pull request still lands on `ci-ok` alone until a later operator switch moves a tier to holding, `orbit router seat run`
+**The seat holds High-tier drain work and is report-only elsewhere.** When `router.seat.enabled` is `true` in the main
+checkout, a drain holds High-tier member pull requests until an `accept` record exists for that exact head SHA —
+enforced at the rule guard (`plugin/lib/rule-guard.mjs`), the drain loop (`ops/drain.mjs`, including disabling queued
+auto-merge on a moved High-tier head and reporting `seat_rejected`, `seat_unavailable`, and `seat_bypassed`), and
+`orbit land` under `landing.authority: lander` ([DRAIN.md](DRAIN.md#high-tier-independent-seat-hold)). Medium-tier
+drain work and all non-drain pull requests remain report-only and hold nothing. `orbit router seat run` itself still
 exits `0` for `accept`, `reject`, `skipped` and `unavailable` alike (exiting `2` only on a usage error or an unadopted
-checkout), and no finding is posted to a PR comment, check run, stdout or stderr.
+checkout), posts no finding to a PR comment, check run, stdout or stderr, and keeps findings hidden from the author;
+held High-tier drain verdicts are surfaced to the operator through the drain report and `orbit pm status --json`.
 
 - **Frozen head, raw sources, no parent framing.** The command reads only structural PR metadata (`number`, `state`,
   `isDraft`, `baseRefName`, `baseRefOid`, `headRefName`, `headRefOid`) with read-only `gh pr view`, classifies the diff
@@ -871,8 +876,9 @@ checkout), and no finding is posted to a PR comment, check run, stdout or stderr
   `elapsed_ms`) and `recorded_at`. Asking for the same `(pr, head_sha)` a second time returns the existing record
   without starting another reviewer. Hidden means no channel Orbit provides shows the report or any finding to the
   author (stdout prints only PR, head SHA, tier, status and — with `--json` — `contract_hash` and the record path,
-  never `verdict`, `summary` or `findings`); a same-user process on the same machine can still read a `0600` file, and
-  no operator reads reports during report-only collection.
+  never `verdict`, `summary` or `findings`); a same-user process on the same machine can still read a `0600` file.
+  Report-only verdicts (Medium-tier and non-drain) stay unread during collection; held High-tier drain verdicts
+  (`seat_rejected`, `seat_unavailable`, `seat_bypassed`) are surfaced to the operator through the drain escalation.
 - **Reviewer pairing.** The reviewer must be a read-only harness from another provider (`HARNESS_PROVIDER` in
   `lib/router/seat.mjs`):
   - `claude` author → `codex` (or `antigravity` on macOS when activated and ready)

@@ -16,7 +16,7 @@
 // it can record it) | an agent step (tests/fixtures/drain/agent-stub.mjs).
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gitRetry } from './git-retry.mjs';
@@ -42,6 +42,88 @@ if (argv[0] === 'plan') {
   const r = spawnExited(process.execPath, [fileURLToPath(new URL('../../../ops/plan.mjs', import.meta.url)), ...argv.slice(1)], { encoding: 'utf8' });
   process.stdout.write(r.stdout); process.stderr.write(r.stderr);
   process.exit(r.status);
+}
+if (argv[0] === 'router' && argv[1] === 'severity') {
+  record({ cmd: 'severity', args: argv.slice(2) });
+  if (existsSync(join(base, 'severity-fail'))) { console.error('orbit router severity: injected failure'); process.exit(2); }
+  const plan = json(join(base, 'severity.json'), null);
+  const headArg = argv[3];
+  if (plan) {
+    const entry = plan[headArg] ?? plan.default ?? null;
+    if (entry === 'fail' || entry?.fail) { console.error(entry?.stderr ?? 'orbit router severity: stub failure'); process.exit(entry?.exit ?? 2); }
+    if (entry) {
+      const tier = typeof entry === 'string' ? entry : entry.tier;
+      console.log(JSON.stringify({
+        tier,
+        base: argv[2],
+        head: headArg,
+        merge_base: argv[2],
+        reasons: tier === 'high' ? [{ tier: 'high', code: 'high-path', detail: 'stub high-tier path' }] : [],
+        logged: [],
+        unknown: tier === 'unknown' ? [{ code: 'stub-unknown', detail: 'stub unknown tier' }] : [],
+        lists: { configured: true, high: 1, medium: 0 },
+      }));
+      process.exit(0);
+    }
+  }
+  const r = spawnExited(process.execPath, [fileURLToPath(new URL('../../../ops/router.mjs', import.meta.url)), ...argv.slice(1)], { encoding: 'utf8' });
+  process.stdout.write(r.stdout); process.stderr.write(r.stderr);
+  process.exit(r.status);
+}
+if (argv[0] === 'router' && argv[1] === 'seat' && argv[2] === 'run') {
+  const prNum = Number(String(argv[3] ?? '').replace(/^#/, ''));
+  record({ cmd: 'seat-run', pr: prNum, args: argv.slice(2) });
+  const prFile = join(base, 'prs', `${prNum}.json`);
+  const prData = json(prFile, null);
+  const headSha = prData?.headRefOid?.toLowerCase() ?? null;
+  const seatPlan = json(join(base, 'seat-plan.json'), {});
+  const spec = (headSha && seatPlan[`${prNum}:${headSha}`]) ?? seatPlan[String(prNum)] ?? seatPlan.default ?? { verdict: 'unavailable', unavailable_reason: { code: 'no-eligible-reviewer', detail: 'stub seat default unavailable' } };
+  if (spec.holdFile) {
+    while (!existsSync(join(base, spec.holdFile))) {
+      if (!existsSync(base)) process.exit(0);
+      await new Promise((r) => setTimeout(r, 30));
+    }
+  }
+  if (spec.fail) {
+    console.error(spec.stderr ?? 'orbit router seat: stub failure');
+    process.exit(spec.exit ?? 2);
+  }
+  if (!headSha || !/^[0-9a-f]{40}$/i.test(headSha)) {
+    console.error(`orbit router seat: PR #${prNum} has no valid headRefOid`);
+    process.exit(2);
+  }
+  const seatDir = join(main, '.orbit', 'router', 'seat');
+  mkdirSync(seatDir, { recursive: true, mode: 0o700 });
+  const recPath = join(seatDir, `pr-${prNum}-${headSha}.json`);
+  if (spec.corrupt) {
+    writeFileSync(recPath, '{corrupt seat json', { mode: 0o600 });
+  } else if (!spec.skipWrite) {
+    const rec = {
+      version: 1,
+      pr: prNum,
+      head_sha: headSha,
+      base_sha: prData?.baseRefOid ?? null,
+      merge_base: prData?.baseRefOid ?? null,
+      tasks: [],
+      contract_hash: null,
+      tier: spec.tier ?? 'high',
+      severity_reasons: [],
+      author: { harness: 'claude', provider: 'anthropic', source: 'stub' },
+      reviewer: spec.verdict === 'unavailable' ? null : { harness: 'codex', provider: 'openai', model: 'stub', effort: null, profile: null },
+      verdict: spec.verdict ?? 'accept',
+      unavailable_reason: spec.verdict === 'unavailable' ? (spec.unavailable_reason ?? { code: 'no-eligible-reviewer', detail: 'stub unavailable' }) : null,
+      summary: spec.summary ?? `stub seat ${spec.verdict ?? 'accept'}`,
+      findings: spec.findings ?? (spec.verdict === 'reject' ? [{ id: 'SF-000000000001', severity: 'high', category: 'guard', file: 'guards/policy.mjs', line: 1, criterion: 'AC1', title: 'SECRET_SEAT_FINDING', detail: 'SECRET_SEAT_DETAIL', evidence: 'line 1' }] : []),
+      caps: { max_budget_usd: 1, max_cost_share: 0.1, unit_cost_usd: null, effective_budget_usd: 1, timeout_seconds: 600, observed_cost_usd: null, elapsed_ms: 5 },
+      recorded_at: new Date().toISOString(),
+      hidden: true,
+      holds_nothing: true,
+    };
+    writeFileSync(recPath, `${JSON.stringify(rec, null, 2)}\n`, { mode: 0o600 });
+    chmodSync(recPath, 0o600);
+  }
+  console.log(JSON.stringify({ pr: prNum, head_sha: headSha, tier: spec.tier ?? 'high', status: 'recorded', cached: false, hidden: true, holds_nothing: true, record: recPath }));
+  process.exit(0);
 }
 if (argv[0] !== 'dispatch' || !argv.includes('--headless')) { console.error(`orbit stub: no such command: ${argv.join(' ')}`); process.exit(2); }
 

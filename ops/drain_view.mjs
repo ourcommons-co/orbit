@@ -141,6 +141,69 @@ export function quarantinedTasks(d) {
   return [...ids];
 }
 
+const SEAT_BLOCK_CODES = new Set(['seat_rejected', 'seat_unavailable']);
+
+/**
+ * Unresolved High-tier independent seat escalations for a drain (T-MXAAXVHL1WFT, AC2 & AC3):
+ * `seat_rejected`, `seat_unavailable` (cleared when the task lands DONE/WONTFIX), and `seat_bypassed`.
+ * Clears completely once the initiative itself is DONE, WONTFIX, or archived.
+ */
+export function seatEscalations(d, { byId } = {}) {
+  const initRow = byId && d.meta?.initiative ? byId.get(String(d.meta.initiative).toUpperCase()) : null;
+  if (initRow && (initRow.status === 'DONE' || initRow.status === 'WONTFIX' || initRow.archived === true)) return [];
+  const seen = new Set();
+  const out = [];
+  const push = (entry) => {
+    const key = `${entry.task}:${entry.code}:${entry.pr ?? ''}:${entry.head ?? ''}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(entry);
+  };
+  const resolved = (taskId) => {
+    const row = byId?.get(taskId);
+    return row?.status === 'DONE' || row?.status === 'WONTFIX';
+  };
+  for (const t of d.report?.blocked ?? []) {
+    if (!t?.id || resolved(t.id)) continue;
+    for (const r of t.reasons ?? []) {
+      if (!SEAT_BLOCK_CODES.has(r?.code)) continue;
+      push({
+        task: t.id,
+        code: r.code,
+        pr: r.pr ?? t.pr?.number ?? null,
+        head: r.head ?? t.pr?.head ?? null,
+        detail: String(r.detail ?? '').replace(/\s+/g, ' ').trim(),
+      });
+    }
+  }
+  if (!d.meta?.ended) {
+    for (const s of d.states?.states ?? []) {
+      if (!s?.id || s.state !== 'blocked' || resolved(s.id)) continue;
+      for (const r of s.reasons ?? []) {
+        if (!SEAT_BLOCK_CODES.has(r?.code)) continue;
+        push({
+          task: s.id,
+          code: r.code,
+          pr: r.pr ?? null,
+          head: r.head ?? null,
+          detail: String(r.detail ?? '').replace(/\s+/g, ' ').trim(),
+        });
+      }
+    }
+  }
+  for (const b of d.report?.seat_bypassed ?? []) {
+    if (!b || typeof b !== 'object') continue;
+    push({
+      task: b.task ?? b.id ?? 'unknown',
+      code: 'seat_bypassed',
+      pr: b.pr ?? null,
+      head: b.head ?? null,
+      detail: String(b.detail ?? '').replace(/\s+/g, ' ').trim(),
+    });
+  }
+  return out;
+}
+
 /** Tripwire events logged by the drain. */
 export function tripwireEvents(d) {
   const out = [];
@@ -473,6 +536,10 @@ export function reportDetail(d, state, { now = Date.now() } = {}) {
     lines.push(`${paint(kind === 'failed' ? 'fail' : 'warn', kind === 'failed' ? '✗' : '⚠')} ${t.id} ${paint(kind === 'failed' ? 'fail' : 'warn', kind)} ${paint('dim', `· ${kind === 'failed' ? `${t.attempts} runs ended without landing` : (t.reasons ?? []).map((x) => `${x.code}: ${x.detail}`).join('; ')}`)}`);
     if (t.route?.command) lines.push(`    ${paint('accent', 'r')} ${paint('dim', t.route.command)}`);
     if (t.pr?.url) lines.push(`    ${paint('accent', 'p')} ${paint('dim', `pull request #${t.pr.number} ${String(t.pr.state ?? '').toLowerCase()}`)}`);
+  }
+  if (r.seat_bypassed?.length) {
+    lines.push('', `${paint('boldInput', 'Seat bypassed')} ${paint('dim', `· ${r.seat_bypassed.length}`)}`);
+    for (const b of r.seat_bypassed) lines.push(`${paint('fail', '⚠')} ${b.task} ${paint('dim', `· ${b.detail}`)}`);
   }
   if (remaining.pending?.length) {
     lines.push('', `${paint('info', 'Pending')} ${paint('dim', `· minted on a branch that has not landed · ${remaining.pending.length}`)}`);

@@ -37,11 +37,14 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { loadProject, mainCheckout } from '../plugin/lib/config.mjs';
+import { findDrainMembership, inspectSeatRecord, readLandSeatHolds, SEAT_HOLD_REASON, seatEnabledFor, tierRequiresHold } from '../plugin/lib/drain-seat.mjs';
 import { withLock, writeAtomic } from '../plugin/lib/state.mjs';
 import { landerState, liveLander } from '../plugin/lib/lander-state.mjs';
 import { isMain } from '../lib/is-main.mjs';
 import { ciState } from '../lib/status.mjs';
 import { isBacklogOnly } from '../chain/base-verdict.mjs';
+import { taskIdsIn } from './backlog_cli.mjs';
+import { severity } from './router_severity.mjs';
 
 export const LEASE_REF = 'refs/orbit/land-lease';
 export const LEASE_TTL_MS = 10 * 60_000;
@@ -297,10 +300,52 @@ export function nextBatch(ctx, { ready, dropped, skipped }, now = Date.now(), ex
   return { ...seen, base_sha, built, id: batchId({ base_sha, ...built }), left: [...built.left, ...ordered.filter((c) => !queued.has(c.number)).map((c) => c.number)] };
 }
 
+/**
+ * Independent seat hold for a drain member PR under `orbit land` (T-MXAAXVHL1WFT, AC7).
+ * Returns null when the project has `router.seat.enabled` off, the PR is not a durable drain member,
+ * the pinned head is Routine/Medium, or a valid `accept` seat record exists for exact `(pr, head_sha)`.
+ * Fails closed on unreadable drain state, failed/unknown severity, or unreadable seat store.
+ */
+export function seatHoldFor(ctx, pr, baseSha) {
+  if (!seatEnabledFor(ctx.main)) return null;
+  const membership = findDrainMembership(ctx.main, { pr: pr.number, branch: pr.branch ?? null }, { env: ctx.env });
+  if (!membership.member && membership.unreadable.length === 0) return null;
+  const tasks = [...new Set([
+    ...membership.matches.map((m) => m.task).filter(Boolean),
+    ...(pr.branch ? taskIdsIn(pr.branch) : []),
+  ])];
+  let sev;
+  try {
+    sev = severity(baseSha, pr.head_sha, { cwd: ctx.main, env: ctx.env, tasks });
+  } catch (e) {
+    sev = { tier: 'unknown', unknown: [{ code: 'severity-failed', detail: e.message }] };
+  }
+  if (!tierRequiresHold(sev.tier)) return null;
+  const seat = inspectSeatRecord(ctx.main, pr.number, pr.head_sha);
+  if (seat.state === 'present' && seat.record.verdict === 'accept') return null;
+  const detail = seat.state === 'present'
+    ? `independent seat verdict is ${seat.record.verdict}${seat.record.unavailable_reason?.code ? ` (${seat.record.unavailable_reason.code})` : ''}`
+    : seat.state === 'unreadable'
+      ? seat.error
+      : sev.tier === 'high'
+        ? 'no independent seat accept record for pinned head'
+        : `severity tier is ${sev.tier} (fail closed) with no independent seat accept record`;
+  return {
+    number: pr.number,
+    head_sha: pr.head_sha,
+    reason: SEAT_HOLD_REASON,
+    tier: sev.tier,
+    seat_verdict: seat.state === 'present' ? seat.record.verdict : seat.state,
+    drain: membership.matches[0]?.drain ?? null,
+    task: membership.matches[0]?.task ?? null,
+    detail,
+  };
+}
+
 /** One tick's work, past the lease: { batch?, ready, dropped, skipped, reason, wait_ms? }. Throws when it could not finish. */
 export function shadowTick(ctx, now = Date.now()) {
   const { base, size, dir } = ctx;
-  const { built, id, base_sha, left, ...seen } = nextBatch(ctx, triage(readPulls(ctx)), now);
+  const { built, id, base_sha, left, ...seen } = nextBatch(ctx, triage(readPulls(ctx)), now, (c, baseSha) => seatHoldFor(ctx, c, baseSha)?.reason ?? null);
   if (!built) return seen;
   const record = { id, mode: 'shadow', state: 'shadow', created: iso(now), base, base_sha, tip_sha: built.tip_sha, run_id: null, size, reason: seen.reason,
     prs: built.prs, handed_back: built.handed_back, dropped: seen.dropped, skipped: seen.skipped, left };
@@ -380,10 +425,12 @@ export async function main(argv, env = process.env) {
     const held = heldOn(records, base);
     // The pause the last tick was under: a lander that has stopped since leaves its last reading here.
     const pause = readJson(join(dir, 'pause.json'));
+    const seatHolds = Object.values(readLandSeatHolds(root, { env }).holds);
     const status = { authority: project.landing?.authority ?? 'manual', running: landerState(dir).state === 'running',
       stop_requested: existsSync(stopFile) || existsSync(stopNowFile), stop_now: existsSync(stopNowFile), local, remote_lease: remote,
       spending_pause: pause ? { since: pause.since, reason: pause.reason, net: pause.net, budget: pause.budget, pct: pause.pct, waiting: pause.ready?.length ?? 0 } : null,
       held: held ? { batch: held.id, reason: held.hold_reason, waiting: held.waiting ?? held.prs?.length ?? 0, run_url: held.red?.run_url ?? null, held_at: held.held_at ?? null } : null,
+      ...(seatHolds.length ? { seat_holds: seatHolds } : {}),
       batches: records.map(({ id, mode, state, tip_sha, run_id, hold_reason }) => ({ id, mode, state, tip_sha, run_id, hold_reason })) };
     const pulls = (n) => `${n} ready pull ${n === 1 ? 'request' : 'requests'}`;
     const heldText = held ? `; held: batch ${held.id} (${held.hold_reason}), ${pulls(status.held.waiting)} waiting behind it: orbit land unhold releases it` : '';
