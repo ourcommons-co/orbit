@@ -13,18 +13,21 @@ origin:
   by: operator
 acceptance_criteria:
   - id: AC1
+    done: true
     covers: behaviour-test
     text: "orbit pm critique <id> accepts any built-in backlog initiative umbrella (type: EN, no kind, empty acceptance_criteria, and >= 1 non-self member, including T- IDs with body self-links) while preserving existing-file precedence and refusing single implementation or 0-member tasks without writing .orbit/plan/; <main>/.orbit/pm/critique/<id>.json passes checkSocratesGate on a PM-started drain. Proven in tests/drain-pm-socrates-gate.test.mjs."
     check:
       command: node --test tests/drain-pm-socrates-gate.test.mjs
       expected_exit: 0
   - id: AC2
+    done: true
     covers: behaviour-test
     text: "geminiResumePlan (ops/router_dispatch_choice.mjs) sets forceFileTokenStorage: true strictly for subscription worker homes holding a file-store refresh token (fileStoreSignedIn), and _gemini_resume (ops/agents.zsh) passes AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 strictly in that case and omits it for non-file-store subscription and api-key homes; zsh -n ops/agents.zsh and tests/router-dispatch-choice.test.mjs pass."
     check:
       command: zsh -n ops/agents.zsh && node --test tests/router-dispatch-choice.test.mjs
       expected_exit: 0
   - id: AC3
+    done: true
     covers:
       - behaviour-test
       - docs-updated
@@ -82,6 +85,8 @@ spec:
       - tests/router-dispatch-choice.test.mjs
       - tests/operator-docs.test.mjs
       - changelog.d/*.md
+      - docs/PM.md
+      - docs/SOCRATES.md
     changes:
       - cli-surface
   capabilities:
@@ -109,3 +114,11 @@ Operator decision (2026-12-07): Approve the 3-step sequence — land one cohesiv
    - Extend `tests/router-dispatch-choice.test.mjs` (`_gemini_resume`) covering file-store subscription (`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` present), non-file-store subscription (absent), and `api-key` (absent) worker homes.
 3. **Enable `router.seat` in `.orbit/config.json` with frontier-safe caps:**
    - Set `"seat": { "enabled": true, "maxBudgetUsd": 5, "maxCostShare": 0.5, "timeoutSeconds": 900 }` under `"router"` in `.orbit/config.json` (leaving `DEFAULT_ROUTER_SEAT.enabled = false` in `plugin/lib/config.mjs` unchanged for external adopters) and verify `./bin/orbit config check` and `tests/config.test.mjs` pass.
+
+## Agent decisions
+
+Agent decision (2026-12-07, yolo): docs/PM.md and docs/SOCRATES.md also move to `<note.md | initiative-id>` and say which tasks count as umbrellas, and spec.effects.writes grows to name them. Why: they documented the `EN-id`-only form, which the change made wrong (R-7k3f). Alternatives: leave them (rejected: the docs would contradict the command); change only the synopsis lines (rejected: the refusal rules would go undocumented).
+Agent decision (2026-12-07, yolo): T-MX992IFWT8SY's closed decision log (backlog/t-mx992ifwt8sy.md:131) is left as written; this task's change supersedes it, as docs/PROVIDERS.md now says. Why: a DONE task's decisions record what was decided then, and the zsh layer still never spells the file-store path (the plan's `forceFileTokenStorage` carries a boolean), which was that decision's concern. Alternatives: edit the old decision line (rejected: rewrites a closed task's history); add a superseded-by note there (rejected: a second file to keep in step for no reader the docs do not already serve).
+Agent decision (2026-12-07, yolo): existing-file precedence is proven with a file named exactly like a task id, which `orbit pm critique` hands to Socrates as a note (Socrates refuses it as not Markdown) and writes no initiative record. Why: an id-shaped name cannot end in `.md` and still match TASK_ID, so the refusal is the observable outcome of the precedence. Alternatives: no precedence test (rejected: the criterion names it); stub Socrates (rejected: stubs the module under test's own path).
+Agent decision (2026-12-07, yolo): no Socrates panel rerun at execution (R-spg1). Why: the scope is the operator's approved, already-minted spec, and the panel applies to drafting it. Alternatives: run the panel on the diff (rejected: reviews code, not a spec, at paid cost); route for a panel (rejected: nothing in the spec is open).
+

@@ -8,7 +8,7 @@
 //   orbit pm pulse [--offline]
 //   orbit pm mint --title <t> [...] | --plan <plan.json> [...]
 //   orbit pm mints [--prune] [--json]
-//   orbit pm critique <note.md | EN-id> [--reviewer antigravity|claude|codex] [--single] [--reviewers codex,claude,antigravity] [--require-all] [--allow-degraded <reason>] [--again <reason>] [--profile <name>] [--json]
+//   orbit pm critique <note.md | initiative-id> [--reviewer antigravity|claude|codex] [--single] [--reviewers codex,claude,antigravity] [--require-all] [--allow-degraded <reason>] [--again <reason>] [--profile <name>] [--json]
 //   orbit pm notebook [--decide "<text>"] [--prune] [--json]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,6 +26,7 @@ import { collectOrbitInfo, renderOrbitInfo } from '../lib/pm-info.mjs';
 import { pruneDecisions, readDecisions, recordDecision, writeLastSession } from '../lib/pm-notebook.mjs';
 import { builtinBacklog } from '../lib/builtin-backlog.mjs';
 import { HOLD_RELEASE } from '../lib/antigravity-adapter.mjs';
+import { TASK_ID } from './backlog_cli.mjs';
 import { deliveryMap, deliveryMapText } from './delivery_map.mjs';
 import { pruneMintReceipts, main as mintMain } from './pm_mint.mjs';
 import { renderPmBrief } from './pm_brief.mjs';
@@ -139,7 +140,20 @@ export function buildPmLaunch({
   return { provider, title, cwd: main, command, args, env: launchEnv, shellCommand };
 }
 
-/** Run Socrates critique on an idea note (.md) or EN- initiative bundle (parallel frontier panel by default). */
+/**
+ * Why a task is not an initiative umbrella `orbit pm critique <id>` can review, or null when it is one: type EN, no
+ * kind, no acceptance criteria and at least one member other than itself. The id prefix does not matter (a T- task
+ * may be an umbrella), so a single implementation task or an empty umbrella is refused before any drain check runs.
+ */
+export function umbrellaRefusal(row, memberIds) {
+  if (String(row?.type ?? '').toUpperCase() !== 'EN') return `is type ${row?.type ?? 'unknown'}, not an initiative (type: EN)`;
+  if (row.kind) return `is an implementation task (kind: ${row.kind})`;
+  if (Array.isArray(row.acceptance_criteria) && row.acceptance_criteria.length > 0) return 'is an implementation task (it has acceptance criteria)';
+  if (!memberIds.length) return 'has no member tasks (nothing in depends_on and no task file linked)';
+  return null;
+}
+
+/** Run Socrates critique on an idea note (.md) or an initiative umbrella's bundle (parallel frontier panel by default). */
 export async function runCritique(target, {
   reviewer = null,
   single = false,
@@ -197,16 +211,24 @@ export async function runCritique(target, {
   let tempDir = null;
   let initiativeMeta = null;
   try {
-    if (/^EN-[0-9A-Z]+$/i.test(target)) {
+    // An existing file always wins; otherwise a task id names an initiative umbrella on the built-in backlog.
+    const candidate = resolve(cwd, target);
+    if (!existsSync(candidate) && TASK_ID.test(target.toUpperCase())) {
       if (!builtinBacklog(main, project.backlog)) {
-        throw new Error('orbit pm critique <EN-id> requires Orbit\'s built-in backlog');
+        throw new Error('orbit pm critique <initiative-id> requires Orbit\'s built-in backlog');
       }
       const all = readAllBuiltinTasks(main, project.backlog.dir);
       const dm = deliveryMap(target.toUpperCase(), all);
       if (!dm) throw new Error(`orbit pm critique: initiative ${target} not found in ${project.backlog.dir}/`);
       const byId = new Map(all.map((t) => [String(t.id).toUpperCase(), t]));
       const enRow = byId.get(dm.id.toUpperCase()) ?? { id: dm.id, title: dm.title };
-      const memberRows = dm.members.map((m) => byId.get(String(m.id).toUpperCase())).filter(Boolean);
+      // The drain's own scope (ops/drain.mjs scopeOf): a body link back to the umbrella itself is not a member.
+      const self = dm.id.toUpperCase();
+      const members = dm.members.filter((m) => String(m.id).toUpperCase() !== self);
+      const memberIds = members.map((m) => String(m.id).toUpperCase());
+      const refusal = umbrellaRefusal(enRow, memberIds);
+      if (refusal) throw new Error(`orbit pm critique: ${dm.id} ${refusal}; critique an initiative umbrella (type: EN, no kind, no acceptance criteria, at least one member) or a note file`);
+      const memberRows = memberIds.map((id) => byId.get(id)).filter(Boolean);
       const revision = initiativeRevision(enRow, memberRows);
       const headSha = gitOut(main, ['rev-parse', 'HEAD'], env);
       const priorRecord = findLatestSocratesReview(main, dm.id)?.record ?? null;
@@ -240,7 +262,7 @@ export async function runCritique(target, {
         '```',
         '',
         '## Member Task Specifications',
-        ...dm.members.map((m) => {
+        ...members.map((m) => {
           const text = m.file && existsSync(m.file) ? readFileSync(m.file, 'utf8') : '(missing file)';
           return `\n### ${m.id}: ${m.title ?? 'missing'}\n\n${text}`;
         }),
@@ -251,7 +273,6 @@ export async function runCritique(target, {
       fileToReview = join(tempDir, `${dm.id.toLowerCase()}-pre-drain.md`);
       writeFileSync(fileToReview, bundle, 'utf8');
     } else {
-      const candidate = resolve(cwd, target);
       if (!existsSync(candidate)) throw new Error(`orbit pm critique: file not found: ${target}`);
       fileToReview = realpathSync(candidate);
     }
@@ -592,7 +613,7 @@ export async function main(argv) {
       },
     });
     if (!positionals[0]) {
-      console.error('usage: orbit pm critique <note.md | EN-id> [--reviewer antigravity|claude|codex] [--single] [--reviewers codex,claude,antigravity] [--require-all] [--allow-degraded <reason>] [--again <reason>] [--profile <name>] [--json]');
+      console.error('usage: orbit pm critique <note.md | initiative-id> [--reviewer antigravity|claude|codex] [--single] [--reviewers codex,claude,antigravity] [--require-all] [--allow-degraded <reason>] [--again <reason>] [--profile <name>] [--json]');
       return 2;
     }
     return runCritique(positionals[0], {

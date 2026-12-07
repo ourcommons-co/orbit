@@ -2944,7 +2944,7 @@ _mirror_resume() {
 # (T-MWXIVW7VC0S2). Checks live holders and validates the recorded session and dedicated Google worker home first;
 # omits --dangerously-skip-permissions so the interactive tab never runs unattended bypass flags.
 _gemini_resume() {
-  local dir=$1 title=$2 target=${3:-$1} plan_json session worktree worker_home facts held
+  local dir=$1 title=$2 target=${3:-$1} plan_json session worktree worker_home file_store facts held
   facts=$(_agent_holds) || { print -u2 'resume: cannot verify live agents'; return 1; }
   held=$(print -r -- "$facts" | _binding_holds "$dir")
   if [[ -n $held ]]; then
@@ -2953,9 +2953,11 @@ _gemini_resume() {
   fi
   _agent_guard antigravity "$dir" || return 1
   plan_json=$(node "$OPS_DIR/router_dispatch_choice.mjs" "$ORBIT_MAIN" "$target" --gemini-resume-plan "$target") || return 1
-  IFS=$'\x1f' read -r session worktree worker_home < <(node -e 'const p=JSON.parse(process.argv[1]); console.log([p.session||"", p.worktree||"", p.workerHome||""].join("\x1f"))' "$plan_json") || return 1
+  IFS=$'\x1f' read -r session worktree worker_home file_store < <(node -e 'const p=JSON.parse(process.argv[1]); console.log([p.session||"", p.worktree||"", p.workerHome||"", p.forceFileTokenStorage===true?"1":""].join("\x1f"))' "$plan_json") || return 1
   [[ -n $session && -n $worktree && -n $worker_home ]] || { print -u2 'resume: incomplete Gemini resume plan'; return 1; }
-  _agent_tab antigravity "$worktree" "$title" "HOME=${(q)worker_home} AGY_CLI_DISABLE_AUTO_UPDATE=true ORBIT_INTERACTIVE_NO_YOLO=1 agy --resume ${(q)session}" || return 1
+  # A subscription home signed in through agy's file store keeps refreshing its token there (the plan's
+  # forceFileTokenStorage), as its headless turns do; other homes get no switch.
+  _agent_tab antigravity "$worktree" "$title" "HOME=${(q)worker_home}${file_store:+ AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1} AGY_CLI_DISABLE_AUTO_UPDATE=true ORBIT_INTERACTIVE_NO_YOLO=1 agy --resume ${(q)session}" || return 1
 }
 
 # _task_existing <id> <guard's where>: existing work for the task (a worktree or a branch carrying its id), so the

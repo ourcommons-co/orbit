@@ -20,6 +20,7 @@ import {
   pmCritiqueRecordPath,
 } from '../lib/socrates-incorporation.mjs';
 import { startedByOf } from '../ops/drain.mjs';
+import { create } from '../ops/backlog_cli.mjs';
 import { drainProject, outcomes } from './helpers/drain-fixture.mjs';
 import { spawnExited } from './helpers/child-status.mjs';
 import { POLICY_STUB } from './helpers/codex-policy-stub.mjs';
@@ -63,9 +64,9 @@ console.log(JSON.stringify({ subtype: 'success', result: 'Claude pre-drain criti
 `);
   chmodSync(join(bin, 'claude'), 0o755);
 
-  const critique = (args = [], extra = {}) => spawnExited(
+  const critique = (args = [], extra = {}, target = p.en) => spawnExited(
     process.execPath,
-    [PM_CLI, 'critique', p.en, ...args],
+    [PM_CLI, 'critique', target, ...args],
     {
       cwd: p.main,
       env: { ...p.env, CODEX_HOME: codexHome, ORBIT_IDEAS: ideas, ...PM_ENV, ...extra },
@@ -85,6 +86,23 @@ function patchTaskFile(p, key, transform, message = `update ${key}`) {
   p.git('-C', p.main, 'commit', '-q', '-m', message);
   p.git('-C', p.main, 'push', '-q', 'origin', p.config.branches.base);
   return file;
+}
+
+/**
+ * Mint a T- task on the fixture's backlog, typed EN as a feature umbrella is (T-MXAB5A9S9HAV's shape): its members in
+ * depends_on and its body, plus a link back to itself, then commit and push. Returns the new id.
+ */
+function tUmbrella(p, memberKeys, title = 'T umbrella') {
+  const members = memberKeys.map((k) => p.ids[k]);
+  const { id, file } = create(p.b, { title, dependsOn: members, now: new Date(Date.UTC(2026, 10, 2)) });
+  const path = join(p.main, file);
+  const links = [id, ...members].map((m) => `- [${m}](${m.toLowerCase()}.md)`).join('\n');
+  const text = readFileSync(path, 'utf8').replace('status: TODO\n', 'type: EN\nstatus: TODO\n');
+  writeFileSync(path, `${text.trimEnd()}\n\n## Members\n\n${links}\n`);
+  p.git('-C', p.main, 'add', '-A');
+  p.git('-C', p.main, 'commit', '-q', '-m', `umbrella ${id}`);
+  p.git('-C', p.main, 'push', '-q', 'origin', p.config.branches.base);
+  return id;
 }
 
 test('pure helpers: initiativeRevision, pickPanelReviewer, findLatestSocratesReview, and checkSocratesGate PM rules', (t) => {
@@ -472,4 +490,69 @@ test('AC3: --skip-socrates is refused for PM and accepted for operator; resumed 
   assert.equal(pmResumesOp.status, 0, pmResumesOp.stderr);
   assert.deepEqual(outcomes(pOpResume, report(pmResumesOp)).landed, ['a', 'b', 'c']);
   assert.equal(pOpResume.json('drain.json').started_by, 'operator');
+});
+
+test('AC1 (EN-MXD3VYB8VWEG): orbit pm critique <T-id> reviews a T- initiative umbrella whose record passes a PM-started drain\'s gate', async (t) => {
+  const p = withReviewStubs(drainProject(t, { tasks: [{ key: 'a' }, { key: 'b' }, { key: 'c' }], pm: { allowDrain: true } }));
+  const tid = tUmbrella(p, ['a', 'b', 'c']);
+  assert.match(tid, /^T-/);
+
+  // Without a record the PM drain over the T- umbrella refuses and names the critique to run.
+  const missing = await p.start(['--check', '--json'], PM_ENV, tid).done;
+  assert.equal(missing.status, 0, missing.stderr);
+  assert.equal(report(missing).socrates_gate.code, 'socrates_review_missing');
+  assert.match(report(missing).socrates_gate.detail, new RegExp(`orbit pm critique ${tid}`));
+
+  const crit = p.critique(['--reviewer', 'codex', '--json'], {}, tid);
+  assert.equal(crit.status, 0, crit.stderr);
+  const recordPath = pmCritiqueRecordPath(p.main, tid);
+  assert.equal(JSON.parse(crit.stdout).review_record, recordPath);
+  assert.ok(recordPath.endsWith(`${tid.toLowerCase()}.json`));
+  const rec = JSON.parse(readFileSync(recordPath, 'utf8'));
+  assert.equal(rec.initiative, tid);
+  // The record's revision is the drain's own, so the PM drain over the T- umbrella passes its gate and launches.
+  const chk = await p.start(['--check', '--json'], PM_ENV, tid).done;
+  assert.equal(chk.status, 0, chk.stderr);
+  assert.equal(report(chk).socrates_gate.ok, true, JSON.stringify(report(chk).socrates_gate));
+  const run = await p.start(['--json'], PM_ENV, tid).done;
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(outcomes(p, report(run)).landed, ['a', 'b', 'c']);
+  const state = JSON.parse(readFileSync(join(p.main, '.orbit', 'drain', tid.toLowerCase(), 'drain.json'), 'utf8'));
+  assert.equal(state.started_by, 'pm');
+});
+
+test('AC1 (EN-MXD3VYB8VWEG): orbit pm critique refuses an implementation task or a member-less umbrella before any drain check, and a file of the same name wins', async (t) => {
+  const p = withReviewStubs(drainProject(t, { tasks: [{ key: 'a' }, { key: 'b' }, { key: 'plain', bare: true }], pm: { allowDrain: true } }));
+  // Its only link is back to itself (tUmbrella adds one), which is not a member.
+  const empty = tUmbrella(p, [], 'Empty umbrella');
+  const plan = join(p.main, '.orbit', 'plan');
+  const refused = (id, why) => {
+    const r = p.critique(['--reviewer', 'codex', '--json'], {}, id);
+    assert.equal(r.status, 1, `${id}: ${r.stdout}`);
+    assert.match(r.stderr, why);
+    assert.match(r.stderr, /critique an initiative umbrella/);
+    assert.equal(existsSync(pmCritiqueRecordPath(p.main, id)), false, `${id}: no review record`);
+    assert.equal(existsSync(plan), false, `${id}: no .orbit/plan/ written`);
+  };
+  refused(p.ids.a, /is type T, not an initiative/);
+  refused(empty, /has no member tasks/);
+  // An EN-typed task with a kind, or with acceptance criteria, is a single implementation task, members or not.
+  patchTaskFile(p, 'plain', (text) => text.replace('status: TODO\n', 'type: EN\nkind: feature\nstatus: TODO\n').replace('depends_on: []', `depends_on: [${p.ids.a}]`));
+  refused(p.ids.plain, /is an implementation task \(kind: feature\)/);
+  patchTaskFile(p, 'plain', (text) => text.replace('kind: feature\n', '').replace('acceptance_criteria: []\n', `acceptance_criteria:\n  - { id: AC1, covers: docs-accurate, text: Accurate., check: { command: 'true', expected_exit: 0 } }\n`));
+  refused(p.ids.plain, /has acceptance criteria/);
+
+  // Control: the fixture's EN umbrella does run the drain check, which writes .orbit/plan/.
+  assert.equal(p.critique(['--reviewer', 'codex', '--json']).status, 0);
+  assert.equal(existsSync(plan), true, 'an umbrella critique runs drain --check, which writes .orbit/plan/');
+
+  // An existing file named like a task id wins: it goes to Socrates as a note (which wants Markdown), and no initiative
+  // review is bundled or recorded for the task of that id.
+  const noteId = p.ids.b;
+  writeFileSync(join(p.main, noteId), '# A note that happens to share a task id\n');
+  t.after(() => rmSync(join(p.main, noteId), { force: true }));
+  const note = p.critique(['--reviewer', 'codex', '--json'], {}, noteId);
+  assert.equal(note.status, 1, note.stdout);
+  assert.match(note.stderr, /must be Markdown/);
+  assert.equal(existsSync(pmCritiqueRecordPath(p.main, noteId)), false);
 });

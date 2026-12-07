@@ -7,7 +7,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { autonomy } from '../plugin/lib/autonomy.mjs';
 import { isMain } from '../lib/is-main.mjs';
 import { HARNESSES } from '../chain/harnesses.mjs';
-import { settingsProblem, workerHomeProblem } from '../lib/antigravity-adapter.mjs';
+import { fileStoreSignedIn, settingsProblem, workerHomeProblem } from '../lib/antigravity-adapter.mjs';
 import { launchContext } from '../lib/router/launch-log.mjs';
 import { readActivation, activationGates } from '../lib/router/activation.mjs';
 import { providerKey } from '../lib/router/provider-key.mjs';
@@ -140,7 +140,10 @@ export function geminiResumePlan(dir, runOrId, { env = process.env, now = Date.n
   if (authMode === 'api-key' && !providerKey('google', { env, main: ctx.main, presenceOnly: true })) {
     return { ...base, ok: false, code: 'unavailable_identity', reason: 'GEMINI_API_KEY missing for the Google worker home' };
   }
-  return { ...base, ok: true, code: null, reason: null, command: ['agy', '--resume', session] };
+  // A subscription home signed in through agy's file store keeps refreshing that sign-in there, as its headless turns do
+  // (workerEnv): the interactive tab runs unwalled, so without the switch a refresh would move to the keychain.
+  const forceFileTokenStorage = Boolean(authMode === 'subscription' && workerHome && fileStoreSignedIn(workerHome));
+  return { ...base, ok: true, code: null, reason: null, forceFileTokenStorage, command: ['agy', '--resume', session] };
 }
 
 /** Pure human-readable preview for resuming a recorded Gemini run in an interactive agy tab. */

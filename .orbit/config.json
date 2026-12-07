@@ -25,7 +25,8 @@
         "lib/versions.mjs", "ops/version.mjs", "ops/freeze.mjs", "lib/freeze.mjs", "lib/run-update-freeze*.mjs",
         "ops/maintain.mjs", "plugin/lib/config.mjs"
       ]
-    }
+    },
+    "seat": { "enabled": true, "maxBudgetUsd": 5, "maxCostShare": 0.5, "timeoutSeconds": 900 }
   },
   "landing": { "authority": "agents", "direct": "when-idle" },
   "socrates": { "specPanelGate": true },
