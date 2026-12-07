@@ -867,3 +867,86 @@ A small bugfix MINT-ID.
   assert.match(okOrigin.stdout, /Spec panel gate: verified \(verified-spec\.md/);
   fx.clean();
 });
+
+// ── T-MXAB597NJB5K: the confined landing orbit bugbash approve shares (ops/bugbash_approve.mjs) ──
+const BF_OPEN = 'BF-MXEXISTING01', BF_DONE = 'BF-MXCLOSED0001';
+const bfFile = (id, status) => `---
+id: ${id}
+title: "Defect ${id}"
+type: BF
+status: ${status}
+owner: agent
+stream: implement
+points: 1
+depends_on: []
+blocked_reason: null
+created: 2026-12-01
+origin: { by: operator }
+acceptance_criteria: []
+---
+
+The report of ${id}.
+`;
+// The bugbash approval's call into mintFrom, made in its own process with the fixture's environment and PATH.
+function bugbashFixture(t, opts = {}) {
+  const fx = fixture(t, opts);
+  fx.config.socrates = { specPanelGate: true };
+  fx.own.saveConfig();
+  for (const [id, status] of [[BF_OPEN, 'TODO'], [BF_DONE, 'DONE']]) writeFileSync(join(fx.main, 'backlog', `${id.toLowerCase()}.md`), bfFile(id, status));
+  fx.git('add', '.'); fx.git('commit', '-qm', 'open and closed BF tasks'); fx.git('push', '-q', 'origin', 'staging');
+  const mint = (bugbash, { approval = { command: 'orbit bugbash approve run-1', at: '2026-12-08T00:00:00.000Z', tty: true }, env = {} } = {}) => spawnExited(process.execPath, ['--input-type=module', '-e',
+    `import { mintFrom } from ${JSON.stringify(new URL('../ops/mint_land.mjs', import.meta.url).href)};
+try { mintFrom({ from: [process.argv[1]], bugbash: JSON.parse(process.argv[2]), operatorApproval: JSON.parse(process.argv[3]) }); }
+catch (e) { console.error('mint: ' + e.message); process.exitCode = 1; }`, fx.draft, JSON.stringify(bugbash), JSON.stringify(approval)],
+  { cwd: fx.main, env: { ...fx.env, ...env }, encoding: 'utf8', timeout: 30000 });
+  const extras = (more = {}) => ({ tests: [{ path: 'tests/bugbash/run-1-f1.test.mjs', text: "// pending reproducer for MINT-ID-1\n" }],
+    updates: [{ id: BF_OPEN, append: '## Bugbash\n\nMember of MINT-ID-1.' }], ...more });
+  return { ...fx, mint, extras };
+}
+
+test('bugbash approve lands its new task, the selected open BF and a pending test in one confined pull request under socrates.specPanelGate', t => {
+  const fx = bugbashFixture(t);
+  const r = fx.mint(fx.extras()); ok(r);
+  const a = fx.receipt(), id = a.id, file = `backlog/${id.toLowerCase()}.md`;
+  assert.equal(fx.git('rev-list', '--count', `origin/staging..origin/${a.branch}`), '1');
+  assert.deepEqual(fx.git('diff', '--name-status', 'origin/staging', `origin/${a.branch}`).split('\n').sort(),
+    [`A\t${file}`, 'A\ttests/bugbash/run-1-f1.test.mjs', `M\tbacklog/${BF_OPEN.toLowerCase()}.md`].sort());
+  assert.equal(fx.git('show', `origin/${a.branch}:tests/bugbash/run-1-f1.test.mjs`), `// pending reproducer for ${id}`);
+  assert.equal(fx.git('show', `origin/${a.branch}:backlog/${BF_OPEN.toLowerCase()}.md`), `${bfFile(BF_OPEN, 'TODO').trimEnd()}\n\n## Bugbash\n\nMember of ${id}.`);
+  const body = fx.calls().find(c => c.argv[1] === 'create').body;
+  assert.match(body, new RegExp(`Update ${BF_OPEN}: bugbash member and evidence\\nPending test tests/bugbash/run-1-f1\\.test\\.mjs`));
+  assert.match(body, /Spec panel gate: operator approval \(orbit bugbash approve run-1 at 2026-12-08T00:00:00\.000Z, at a terminal\) \[type NF\]/);
+  assert.deepEqual(a.extras.tests, ['tests/bugbash/run-1-f1.test.mjs']);
+  // The same approval run again finds its attempt and publishes nothing new; another payload cannot borrow it.
+  ok(fx.mint(fx.extras()));
+  assert.equal(fx.calls().filter(c => c.argv[1] === 'create').length, 1);
+  const borrowed = fx.mint(fx.extras({ tests: [] })); failed(borrowed);
+  assert.match(borrowed.stderr, /attempt belongs to a different bugbash approval/);
+  fx.clean();
+});
+
+test('bugbash approve refuses any path outside its confinement and an approval from inside an agent session, publishing nothing', t => {
+  const fx = bugbashFixture(t);
+  const refused = [
+    [fx.extras({ tests: [{ path: 'scripts/run-1-f1.test.mjs', text: 'x' }] }), /scripts\/run-1-f1\.test\.mjs is not under the test root tests\/bugbash/],
+    [fx.extras({ tests: [{ path: 'tests/bugbash/../../backlog/x.md', text: 'x' }] }), /parent traversal/],
+    [fx.extras({ updates: [{ id: 'NF-111111111111', append: 'x' }] }), /NF-111111111111 is not a BF task id/],
+    [fx.extras({ updates: [{ id: BF_DONE, append: 'x' }] }), new RegExp(`updates only an open BF task: ${BF_DONE} is DONE`)],
+    [fx.extras({ updates: [{ id: 'BF-MXNOTHERE001', append: 'x' }] }), /updates only an existing open BF task: backlog\/bf-mxnothere001\.md is not on staging/],
+  ];
+  for (const [extras, message] of refused) {
+    const r = fx.mint(extras); failed(r); assert.match(r.stderr, message);
+  }
+  const inside = fx.mint(fx.extras(), { env: { CLAUDECODE: '1' } }); failed(inside);
+  assert.match(inside.stderr, /operator approval is the operator's act, not an agent session's \(claude\)/);
+  assert.deepEqual(fx.calls(), []); assert.deepEqual(fx.branches(), []);
+  assert.equal(fx.git('ls-remote', '--heads', 'origin'), fx.git('ls-remote', '--heads', 'origin', 'staging'));
+  fx.clean();
+});
+
+test('bugbash approve refuses a change its checks or hooks make outside the confined paths', t => {
+  const fx = bugbashFixture(t, { preflight: [{ name: 'extra change', run: 'echo extra > tests/other.test.mjs', deps: false }] });
+  const r = fx.mint(fx.extras()); failed(r);
+  assert.match(r.stderr, /bugbash approve may change only its new task files, the selected open BF tasks and pending tests under tests\/bugbash/);
+  assert.deepEqual(fx.calls(), []); assert.deepEqual(fx.branches(), []); fx.clean();
+});

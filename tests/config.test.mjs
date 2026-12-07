@@ -53,6 +53,20 @@ test('einstein.replay bounds each falsifier replay: 60 s and 64 KiB by default, 
   assert.ok(validate({ ...minimal(), einstein: { replay: { network: true } } }).some(e => e.startsWith('einstein.replay.network')));
 });
 
+test('bugbash.pendingTest names where approved reproducers land and their pending marker: tests/bugbash and todo by default', () => {
+  assert.deepEqual(resolveConfig(minimal(), FIXTURE_PROJECT).bugbash.pendingTest, { dir: 'tests/bugbash', marker: 'todo' });
+  const set = { ...minimal(), bugbash: { pendingTest: { dir: 'test/pending', marker: 'skip' } } };
+  assert.deepEqual(validate(set), []);
+  assert.deepEqual(resolveConfig(set, FIXTURE_PROJECT).bugbash.pendingTest, { dir: 'test/pending', marker: 'skip' });
+  for (const dir of ['', '/abs/tests', '../tests', 'tests/../x', './tests', '.hidden/tests', 'tests//x', 7]) {
+    assert.ok(validate({ ...minimal(), bugbash: { pendingTest: { dir } } }).some(e => e.startsWith('bugbash.pendingTest.dir')), String(dir));
+  }
+  assert.ok(validate({ ...minimal(), bugbash: { pendingTest: { marker: 'only' } } }).some(e => e.startsWith('bugbash.pendingTest.marker')));
+  assert.ok(validate({ ...minimal(), bugbash: { pendingTest: { runner: 'jest' } } }).some(e => e.startsWith('bugbash.pendingTest.runner')));
+  assert.ok(validate({ ...minimal(), bugbash: { ladder: [] } }).some(e => e.startsWith('bugbash.ladder')));
+  assert.ok(validate({ ...minimal(), bugbash: true }).some(e => e.startsWith('bugbash:')));
+});
+
 test('designMap.sections is a boolean opt-in, off by default', () => {
   assert.equal(resolveConfig(minimal(),FIXTURE_PROJECT).designMap.sections,false);
   for(const sections of [true,false]) {

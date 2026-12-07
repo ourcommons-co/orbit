@@ -27,7 +27,7 @@ const HOST_NOTES = ['BRIEF.md', 'AGENT.md', 'INVENTORY.md'];
 const MAX_SINCE_FILES = 500, MAX_CLOSED = 500;
 const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 export const OUTCOMES = Object.freeze(['plan', 'none', 'invalid', 'failed', 'capped']);
-const USAGE = 'usage: orbit bugbash hunt [--focus <area>] [--since <ref>] [--provider claude|codex] [--dry-run]';
+const USAGE = 'usage: orbit bugbash hunt [--focus <area>] [--since <ref>] [--provider claude|codex] [--dry-run]\n       orbit bugbash approve <run> [--cross-check | --check [--json] | --approve] [--drop <id>] [--include <id>] [--points <id>=<n>] [--policy <key>=<value>]';
 
 /**
  * Open BF tasks sorted into candidates to re-check and listed-but-excluded ones, with the reason, and closed BF tasks
@@ -231,5 +231,7 @@ export async function main(argv, { env = process.env } = {}) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const outputError = (error) => { if (!['EIO', 'EPIPE'].includes(error.code)) throw error; };
   for (const output of [process.stdout, process.stderr]) output.on('error', outputError);
-  process.exitCode = await main(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  // orbit bugbash approve: the operator's gate between hunt and bash (ops/bugbash_approve.mjs).
+  process.exitCode = argv[0] === 'approve' ? await (await import('./bugbash_approve.mjs')).main(argv.slice(1)) : await main(argv);
 }
