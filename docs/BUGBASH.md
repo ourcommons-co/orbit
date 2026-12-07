@@ -8,10 +8,10 @@ Currently shipped:
 
 - `packs/bughunt.md` and `plugin/skills/bughunt/SKILL.md` (hunter pack and portable cross-harness skill)
 - `ops/bugbash_format.mjs` (pure plan parser, validator, and `validate` CLI)
-- `orbit bugbash hunt` (`ops/bugbash.mjs`, `ops/bugbash_brief.mjs`): the hunt over the static, records and open-BF sources ([Hunt](#hunt))
+- `orbit bugbash hunt` (`ops/bugbash.mjs`, `ops/bugbash_brief.mjs`): the hunt over the static, records and open-BF sources ([Hunt](#hunt)), and over the runtime browser and CLI/API sources when it has a target (`ops/bugbash_runtime.mjs`, [Runtime sources](#runtime-sources))
 - `orbit bugbash approve` (`ops/bugbash_approve.mjs`): the cross-check, the operator's review and the mint of the bugbash initiative ([Approve](#approve))
 
-The runtime browser and CLI/API sources, bash drain escalation policy, and Ops entry are tracked as subsequent tasks in the bugbash initiative.
+The bash drain escalation policy and the Ops entry are tracked as subsequent tasks in the bugbash initiative.
 
 ## Pack and skill
 
@@ -27,7 +27,7 @@ The runtime browser and CLI/API sources, bash drain escalation policy, and Ops e
 ## Hunt
 
 ```sh
-orbit bugbash hunt [--focus <area>] [--since <ref>] [--provider claude|codex] [--dry-run]
+orbit bugbash hunt [--focus <area>] [--since <ref>] [--target <url>] [--provider claude|codex] [--dry-run]
 ```
 
 Run it in an adopted project, on demand (no schedule in v1). It starts one headless hunter, Claude or Codex, which loads the bughunt skill and pack and writes notes (FINDINGS.md and others), reproducers and a proposed `PLAN.md` in a run folder of its own. The host then validates the plan and records the run. The hunt mints nothing, and the hunter edits nothing outside its run folder. The operator approves a plan as a whole, dropping or editing items, before any task is minted ([Approve](#approve)).
@@ -36,14 +36,15 @@ Run it in an adopted project, on demand (no schedule in v1). It starts one headl
 | --- | --- |
 | `--focus <area>` | An area to hunt first (a path, a subsystem): one line, at most 200 characters. It names the run folder and becomes the ledger's `focus`. |
 | `--since <ref>` | Hunt the changes since a git ref first. The ref must name a commit in the main checkout; the inventory lists the files changed from it to `HEAD` (at most 500). The ledger's `focus` reads `since <ref>`, after the area when both are given. |
+| `--target <url>` | The runtime target: a URL on `bugbash.app`'s origin, or on a `bugbash.staging` origin the main checkout's config lists. Any other URL is refused with exit 2 and no ledger row. Without it the target is the app when `bugbash.app` is set, else none; staging is never a default ([Runtime sources](#runtime-sources)). |
 | `--provider claude\|codex` | The hunter. Default: the project's `einstein.provider`. |
-| `--dry-run` | Prints `{ provider, runDir, session, cwd, argv, sources, skipped, focus }` as JSON and starts nothing: no run folder, no ledger row, no lock and no records gather. |
+| `--dry-run` | Prints `{ provider, runDir, session, cwd, argv, sources, skipped, focus, runtime }` as JSON and starts nothing: no run folder, no ledger row, no lock, no records gather, no app and no proxy. `runtime` is `{ target, servers, appWorktree }`: the target (`{ kind, url }` or `null`), the runtime MCP servers the launch adds and the app's worktree. |
 
 The hunt reuses Einstein's launcher and caps ([EINSTEIN.md](EINSTEIN.md)): `einstein.budgetUsd` for Claude, `einstein.agentMinutes` for Codex, `orbit chain headroom` before the run. It refuses to start while another hunt is live in the same project (`<state>/bugbash/live.lock`).
 
 ### Sources
 
-This hunt implements three of the v1 sources. `browser` and `cli-api` are a later task, and the brief tells the hunter to report them as skipped in `## Coverage`.
+A hunt implements all five v1 sources. `static`, `records` and `open-bf` are below; `browser` and `cli-api` need a target and are in [Runtime sources](#runtime-sources). A source the run cannot hunt is dropped from its sources and listed as skipped with the reason, in the inventory, the brief and the ledger row; the brief tells the hunter to record it in `## Coverage`.
 
 - **`static`:** the repository at `HEAD`, read-only, starting from `--since` or `--focus`.
 - **`records`:** the host runs Einstein's scanners itself (`gather` and `scan` in `ops/einstein_scan.mjs`: merged pull requests with their `## CI attempts`, drain attempts, gate decisions, land records and plans). It writes the result to `<runDir>/evidence/candidates.json`, which the plan's `recordsSnapshot` must cite. It writes no Einstein state. If the records cannot be gathered (for example `gh pr list` fails), `records` is dropped from the run's sources and listed as skipped with the reason. It is never read as zero findings.
@@ -93,18 +94,125 @@ When the hunter exits, the host reads `<runDir>/PLAN.md` with `parsePlan` and `v
 Each run that gets past the lock appends one row to `<state>/bugbash/runs.jsonl` (`<state>` is `ORBIT_STATE_DIR` or the main checkout's `.orbit`) and prints it on stdout:
 
 ```json
-{ "id": "2026-12-08-static-records-1a2b3c4d", "started": "…", "sources": ["static", "records", "open-bf"], "focus": null, "provider": "claude", "cost_usd": 0.25, "findings": 1, "outcome": "plan" }
+{ "id": "2026-12-08-static-records-1a2b3c4d", "started": "…", "sources": ["static", "records", "open-bf"], "skipped": [{ "source": "browser", "reason": "no runtime target: …" }, { "source": "cli-api", "reason": "no runtime target: …" }], "target": null, "focus": null, "provider": "claude", "cost_usd": 0.25, "findings": 1, "outcome": "plan" }
 ```
+
+`skipped` lists every source the run did not hunt, with its reason; `target` is the runtime target's URL, or `null`.
 
 | Outcome | When | Exit |
 | --- | --- | --- |
 | `plan` | a valid plan with findings | 0 |
 | `none` | a valid plan with `No findings` | 0 |
 | `invalid` | `PLAN.md` missing, unparseable, failing validation or not this run's; `reasons` lists every reason, and the outcome line names them, so it never reads as an empty run | 1 |
-| `failed` | the hunter exited non-zero, a preflight refused the launch (an unknown MCP server, a replaced Codex policy), or another error; `reason` says which | 1 |
+| `failed` | the hunter exited non-zero, a preflight refused the launch (an unknown MCP server, a replaced Codex policy), the app's `reset` failed or its `start` never answered `readyPath`, or another error; `reason` says which | 1 |
 | `capped` | the Claude budget, the Codex time limit, an interrupt, or blocked headroom (where Einstein records `skipped`: the hunt has no `skipped` outcome) | 1 |
 
-`cost_usd` is Claude's reported cost, or `null` (Codex, or unknown). A refusal before the lock (a bad flag or `--since` ref: exit 64; another live hunt: exit 1) records no row. Progress and a one-line outcome go to stderr.
+`cost_usd` is Claude's reported cost, or `null` (Codex, or unknown). A refusal before the lock (a bad flag or `--since` ref: exit 64; a `--target` outside the app and the staging list: exit 2; another live hunt: exit 1) records no row. Progress and a one-line outcome go to stderr.
+
+## Runtime sources
+
+The two runtime sources drive the project while it runs. Each needs a target, and a hunt has at most one:
+
+- **The local app**, `bugbash.app` in the main checkout's config ([CONFIG.md](CONFIG.md)): a loopback `baseUrl` only.
+  It is the default target when set, or named with a `--target` on its origin.
+- **A staging origin**, from `bugbash.staging` in the main checkout's config, named each run with `--target`. A
+  feature worktree's config cannot add one: the hunt reads the list from the main checkout whatever checkout it runs
+  in (`bugbashRuntime`, as `pmAuthority` reads the PM flags). An entry is a bare origin, since the containment admits a
+  whole origin.
+
+Any other URL is refused with exit 2. Production is never a target. Without a target, `browser` and `cli-api` are
+skipped with the reason `no runtime target`.
+
+### The app's lifecycle
+
+With the app as the target, after the lock, the headroom check and the run folder, the host:
+
+1. Refuses to start when something already answers at `baseUrl` + `readyPath` (a stale app would be hunted, not
+   `HEAD`'s).
+2. Cuts a detached worktree of `HEAD` at `<worktrees>/bugbash-<run>`, owned by the run. The hunter's sandbox denies
+   writes to every worktree.
+3. Runs `reset` there, then starts `start` in its own process group (output in `<runDir>/evidence/app.log`). Both get
+   the operator's environment minus `ORBIT_*`, `CHAIN_*` and credential variables, plus `PORT` and `BUGBASH_BASE_URL`.
+   A fresh worktree has no ignored files (`node_modules`, `.env`): make `reset` the install or seed step.
+4. Polls `readyPath` until it answers 2xx or 3xx, for at most `startTimeoutSeconds`. A `reset` that fails, or a start
+   that exits or never answers, ends the run `failed` with the reason before the hunter starts.
+5. When the run ends (success, failure, SIGTERM, SIGINT or SIGHUP, or the ready timeout), it stops the app's whole
+   process group (SIGTERM, then SIGKILL after 5 seconds) and removes the worktree, before it writes the ledger row.
+   A SIGKILL of the hunt process itself cannot be caught: then the app outlives it.
+
+### Containment
+
+For each runtime source that is on, the host runs a forward proxy on `127.0.0.1` for the run's life. It forwards
+only to the target's origin; anything else gets 403 and a `blocked` line in the source's log:
+
+- a plain request, whose URL's origin must be the target's;
+- a `CONNECT` tunnel, admitted only to the target's host and port (Chrome tunnels `ws://` that way too);
+- a WebSocket upgrade.
+
+So a redirect, or a page's own script, image or fetch, to another origin is held as well as the start URL. The logs
+are `<runDir>/evidence/browser-network.jsonl` and `<runDir>/evidence/probe-network.jsonl`, one JSON line per request
+(`at`, `method`, `url`, `decision`, and `status` or `reason`).
+
+### Browser
+
+The browser source is on when there is a target, Chrome or Chromium is found (`ORBIT_BUGBASH_BROWSER`, else the usual
+install paths, else `google-chrome` or `chromium` on `PATH`) and Node has its built-in `WebSocket`. Otherwise it is
+skipped with the reason. The hunt launch then adds a `bugbash-browser` MCP server to that one hunter's MCP config,
+allow list and Codex preflight, never to a dispatch ([PROVIDERS.md](PROVIDERS.md#browser-and-computer-use-in-a-headless-dispatch)):
+`node ops/bugbash_runtime.mjs browser-mcp`. Claude and Codex start MCP servers on the host side, outside the
+hunter's shell sandbox (as the GitHub door, `ops/github_read_mcp.mjs`), so the server can write the run's evidence.
+It starts headless Chrome on first use, with a throwaway profile, every request (loopback included) through the
+browser proxy, WebRTC limited to proxied UDP and background networking off. It drives Chrome over the DevTools
+protocol, with no package to install.
+
+| Tool | Does |
+| --- | --- |
+| `navigate` | Opens a URL on the target (a path is taken relative to it). Another origin is refused and logged before anything loads. Answers the page's URL and title and what the proxy blocked while it loaded. |
+| `snapshot` | The page's URL, title, visible text, links and form controls, each with a CSS selector. |
+| `click`, `type` | Click an element; set an input's value as typing would, optionally submitting its form. |
+| `evaluate` | A JavaScript expression's JSON value in the page. |
+| `screenshot` | A PNG under `<runDir>/evidence/screenshots/`. |
+| `console`, `network` | Console messages and page errors (`<runDir>/evidence/console.jsonl`); the page's requests (`<runDir>/evidence/browser-requests.jsonl`) and the proxy's blocks. |
+
+Every tool that reads or acts on the page first checks the tab's URL. When a script has moved the tab off the target
+(to a `file:`, `data:` or `chrome:` URL, which never reaches the proxy), it blanks the tab, logs the move and refuses.
+
+### CLI/API probes
+
+The `cli-api` source is on when there is a target and process containment exists: macOS's `/usr/bin/sandbox-exec`, as
+for [replay](#cross-check). Elsewhere it is skipped with the reason. The launch then adds a `bugbash-probe` server
+with one tool, `probe { command }`, which runs `/bin/sh -c <command>` from the app's worktree (or the main checkout,
+for a staging target):
+
+- under Seatbelt: writes only in the probe's own folder, `<runDir>/evidence/probes/<n>/`;
+- every credential file the seedling sandbox denies, unreadable;
+- outbound connections only to the probe proxy and, for a loopback target, the target's port: an undeclared endpoint
+  is refused by the proxy when the probe uses it, and by the sandbox when it does not;
+- a scratch `HOME` and `TMPDIR` in that folder;
+- a minimal environment with no inherited `ORBIT_*`, `CHAIN_*` or credential variable, plus `HTTP_PROXY`,
+  `HTTPS_PROXY` and `ALL_PROXY` at the probe proxy, `NODE_USE_ENV_PROXY=1` (Node 22.21 and later, and 24.5 and later,
+  honour it in `fetch`) and `BUGBASH_TARGET`;
+- `einstein.replay`'s timeout and output cap.
+
+Each probe appends `{ n, command, cwd, exit, output }` to `<runDir>/evidence/probes.jsonl` and returns it. The brief
+tells the hunter to run every probe through this tool, and to quote the exact command and output in a `cli-api`
+finding.
+
+### Runtime findings and approval
+
+[Approve](#approve) replays a reproducer offline, with the network denied and the app stopped. A runtime finding that
+reproduces only against the live target is `kind: investigation`, unless the hunter writes an offline reproducer for
+it (for example, a test that starts the app in-process).
+
+### Staging write risk
+
+A staging target is a shared environment: the hunter's form submissions and API writes reach other people's data
+there. The brief tells it to read before it writes, write only what a defect needs, and never delete or change data
+the run did not create. Only the main checkout can list a staging origin, and a run names it each time.
+
+Limit: the containment holds the runtime tools, not the hunter's own shell. The seedling sandbox keeps its open
+network for web research, so a hunter that ignores its brief can still reach any host from its shell, as in any hunt.
+Closing that for runtime hunts is a separate task.
 
 ## Approve
 
@@ -338,3 +446,60 @@ Scanned `static` and `records` at `HEAD` abc1234 (snapshot age 5m). Skipped `bro
 
 None.
 ````
+
+## Live proof
+
+One completed live hunt with both runtime sources, against the hermetic fixture project in
+`tests/fixtures/bugbash-runtime-app/`: a node http notes app and its CLI, with no packages and no network, whose
+`README.md` states the expected behaviour.
+
+- run: 2026-12-08-static-records-15709413
+- date: 2026-12-08 (dev branch of T-MXAB58WCQHLK, before merge)
+- provider: claude (`einstein.budgetUsd` 4; cost $1.38; 4 minutes 19 seconds)
+- sources hunted: `static`, `browser`, `cli-api`. Skipped with their reasons in the ledger: `open-bf` (no backlog
+  configured) and `records` (`gh pr list` failed: the scratch repository has no remote).
+- target: `http://127.0.0.1:4310/`, the app Orbit started from `HEAD` in its own worktree (`reset`, then `start`,
+  ready on `/health`)
+- findings: 6 (ledger outcome `plan`). The browser source found stored XSS on the notes page, with a screenshot under
+  `evidence/screenshots/`. The cli-api probes, 4 of them, found an empty note accepted with 201 against the README's
+  400, `cli.mjs count` off by one, `cli.mjs add` with no text exiting 0, and a malformed `Host` header crashing the
+  server. The static read found a JSON `null` body crashing it too. All 6 are `kind: investigation`, since they
+  reproduce only against the live app (see [Runtime findings and approval](#runtime-findings-and-approval)).
+- `validatePlan`: valid. The host's `judgePlan` passed it, and `node ops/bugbash_format.mjs validate` on the run's
+  `PLAN.md` reports `valid ... (6 findings)`.
+- containment: the browser proxy logged 18 blocked requests, all Chrome's own background traffic to Google hosts. The
+  hunter made no off-target request. After the run the app's worktree was gone and nothing listened on port 4310.
+
+The proof ran the branch from a plain copy of it outside `.claude/worktrees`. An earlier attempt from this session's
+own worktree left an invalid plan: the hunter's reads of `ORBIT_HOME` under another session's worktree were refused.
+An installed copy never meets that.
+
+### Reproducing the proof
+
+```sh
+mkdir -p /tmp/notes && cp tests/fixtures/bugbash-runtime-app/*.* /tmp/notes/ && cd /tmp/notes
+git init -q -b main && printf '.orbit/\n' > .gitignore && git add -A && git commit -qm notes
+mkdir .orbit && cat > .orbit/config.json <<'JSON'
+{ "orbit": 1, "name": "notes", "branches": { "base": "main", "protected": ["main"] },
+  "paths": { "ideas": "/tmp/notes-ideas", "worktrees": "/tmp/notes-wt" },
+  "bugbash": { "app": { "start": "node server.mjs", "reset": "node server.mjs --reset",
+    "baseUrl": "http://127.0.0.1:4310", "readyPath": "/health", "startTimeoutSeconds": 20 } } }
+JSON
+orbit bugbash hunt --dry-run   # sources include browser and cli-api; runtime.servers lists both servers
+orbit bugbash hunt
+```
+
+### Using it on your own project
+
+1. In the main checkout's `.orbit/config.json`, set `bugbash.app`. Use a loopback `baseUrl` your app can be told to
+   listen on (it gets `PORT` and `BUGBASH_BASE_URL`), a `readyPath` that answers once it serves, and a `reset` that
+   installs dependencies and seeds data, since the app runs in a fresh worktree of `HEAD` without ignored files. Run
+   `orbit config check`.
+2. Make sure nothing else listens on that port: a hunt refuses to start when something already answers there.
+3. Run `orbit bugbash hunt --dry-run`. Check that `sources` has `browser` and `cli-api`, or read `skipped` for why
+   not (Chrome missing: set `ORBIT_BUGBASH_BROWSER`; probes need macOS). Then run `orbit bugbash hunt`, optionally
+   with `--focus` or `--since`.
+4. For a staging environment, list its origin in `bugbash.staging` on the main checkout, never production, and run
+   `orbit bugbash hunt --target https://staging.example.com/`. Read [Staging write risk](#staging-write-risk) first.
+5. Review the run folder's `PLAN.md` and `evidence/` (screenshots, `console.jsonl`, the network logs and
+   `probes.jsonl`), then approve it ([Approve](#approve)).
