@@ -90,7 +90,8 @@ import { budgetSummary, settlePaid } from '../lib/router/budget.mjs';
 import { skillEvidence } from '../lib/router/skill-refusals.mjs';
 import { sessionObservation } from '../lib/router/session-observation.mjs';
 import { jsonLines } from '../chain/codex.mjs';
-import { readAttempts, reconcilePendingAttempt, recoveryDecision, drainPinnedRecoveryDecision, beginAttempt, completeAttempt, withdrawAttempt } from '../lib/router/attempts.mjs';
+import { readAttempts, reconcilePendingAttempt, recoveryDecision, drainPinnedRecoveryDecision, beginAttempt, completeAttempt, withdrawAttempt,
+  bugbashContext, recoveryNote, rungsOf, CHALLENGE_PREFIX, RECOVERY_CLASSES } from '../lib/router/attempts.mjs';
 import { acceptanceSnapshot, verifyCompletion } from '../lib/router/completion.mjs';
 import { registerParent, revokeParent, attachParent, delegationBrief, readParent } from '../lib/router/children.mjs';
 import { siteRoute } from '../lib/router/launch-site.mjs';
@@ -443,6 +444,25 @@ function refusedRun({ root, task, dir, provider, requested, flags, now, refusal 
   } catch { /* the refusal itself still stands */ }
 }
 
+/**
+ * The Router's decision for the next attempt on `artifact` (a worktree and task): the attempts reconciled with the
+ * pull request's CI, the bugbash ladder re-read now (null outside a bugbash initiative), then recoveryDecision. A first
+ * attempt keeps `decision` unless a bugbash ladder is in force, which puts it on rung 1. Returns { attempts, bugbash, decision }.
+ */
+export function recoveryRoute({ main, task, artifact, dir, decision, activation, env = process.env, now = Date.now(),
+  gatesFor = harness => activationGates(main, harness, activation, { now }), execute }) {
+  const attempts = reconcilePendingAttempt({ main, artifact, dir, env, ...(execute ? { execute } : {}) });
+  const predecessor = attempts.attempts.at(-1);
+  const bugbash = bugbashContext({ main, task, state: attempts, now, env });
+  return { attempts, bugbash, decision: recoveryDecision(decision, attempts, activation, { gates: predecessor ? gatesFor(predecessor.choice.harness) : null, now, bugbash }) };
+}
+
+/** beginAttempt with the bugbash ladder re-read at the moment of launch: a withdrawn or expired exception stops this rung. */
+export function beginRouted({ main, task, artifact, env = process.env, now = Date.now(), ...attempt }) {
+  const bugbash = bugbashContext({ main, task, state: readAttempts(main, artifact), now, env });
+  return beginAttempt({ main, artifact, ...attempt, bugbash });
+}
+
 /** launch: write the run folder, start the monitor in a session of its own, record its pid. */
 export function launch(...args) {
   const release = acquireActivation({ home: args[0]?.env?.HOME, env: args[0]?.env });
@@ -495,6 +515,8 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
             choice: result.executed,
             gates: predecessor ? activationGates(context.main, predecessor.choice.harness, activation, { now: +now }) : gates,
             now: +now,
+            // A bugbash ladder re-read at this rung, so a withdrawn exception holds a restarted drain's next attempt.
+            bugbash: bugbashContext({ main: context.main, task, state: attempts, now: +now, env, pinned: profile }),
           });
           if (check.outcome !== 'selected' || !check.recovery) {
             const detail = check.reasons?.[0]?.detail ?? 'drain pinned-profile recovery held';
@@ -528,11 +550,7 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
       }
       if (!decision && !decisionFile) decision = buildDecision({ dir, task, boundary: 'headless', env, context, offlineWorkspace: portableFlags, harness: routerHarness ? null : provider,
         requires: { tools: ['read', 'shell', 'edit'], permissions: [flags.some(f => ['--dangerously-skip-permissions', '--dangerously-bypass-approvals-and-sandbox', 'auto'].includes(f)) ? 'unrestricted-write' : 'workspace-write'] } }).decision;
-      if (activation && context.mode === 'automatic') {
-        const attempts = reconcilePendingAttempt({ main: context.main, artifact, dir, env });
-        const predecessor = attempts.attempts.at(-1);
-        decision = recoveryDecision(decision, attempts, activation, { gates: predecessor ? activationGates(context.main, predecessor.choice.harness, activation, { now: +now }) : null, now: +now });
-      }
+      if (activation && context.mode === 'automatic') decision = recoveryRoute({ main: context.main, task, artifact, dir, decision, activation, env, now: +now }).decision;
       // A pinned harness reads its own gates and is never left: a decision for another one is refused below (site-harness).
       const gated = routerHarness ? decision?.choice?.harness ?? provider : provider;
       try {
@@ -594,7 +612,8 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
     // takes the lasting lock its pinned dispatch reserves, since no hook of Mirror's will claim the launch reservation.
     if (forms?.[provider]) brief = forms[provider];
     if (decision?.recovery && !brief.includes('Bounded recovery: the predecessor has stopped.')) {
-      brief = `${brief}\n\nBounded recovery: the predecessor has stopped. Continue the existing branch and PR. Preserve its changes. This is the final worker attempt.\n${JSON.stringify(decision.recovery.diagnostics ?? [])}`;
+      const r = decision.recovery;
+      brief = `${brief}${recoveryNote({ attempt: r.attempt, cap: r.cap ?? 2, bugbash: Boolean(r.exception), diagnostics: r.diagnostics ?? [] })}`;
     }
     if (routerHarness && provider === 'mirror') mirrorLock = holdForMirror(dir);
     // This is the launch's pack delivery. Mirror's one turn starts with the pack.
@@ -636,7 +655,7 @@ function launchActivated({ task, provider, dir, brief, briefs = null, flags = []
       const prior = readAttempts(context.main, artifact).attempts.at(-1);
       const acceptance = prior?.acceptance ?? acceptanceSnapshot(context, task, dir);
       const branch = spawnSync('git', ['branch', '--show-current'], { cwd: dir, encoding: 'utf8' }).stdout.trim();
-      beginAttempt({ main: context.main, artifact, id: launchId, choice: result.executed, acceptance, branch, grant: activation.reference, recovery: decision?.recovery, drainPinned });
+      beginRouted({ main: context.main, task, artifact, id: launchId, choice: result.executed, acceptance, branch, grant: activation.reference, recovery: decision?.recovery, drainPinned, env, now: +now });
       recovery = { main: context.main, artifact, id: launchId, acceptance };
     }
     // No Router children are qualified on Antigravity: it is no parent (NF-MWWRKC0OCHUR, a follow-up).
@@ -783,7 +802,7 @@ async function monitorAntigravity(runDir, run, brief, release) {
     writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ harness: 'antigravity', model, model_provider: provider, code: answered ? 0 : 1,
       signal: outcome.exit?.signal ?? null, process: outcome.exit ?? null, ended: at, state: outcome.state, session: outcome.session ?? null,
       failure: outcome.failure ?? null, cost_usd: cost, ...(tokens ? { usage: tokens } : {}) })}\n`);
-    completeWorker(runDir, run, brief, { code: answered ? 0 : 1, signal: outcome.exit?.signal, usage: tokens, paid_usd: paidUsd, session: outcome.session });
+    completeWorker(runDir, run, brief, { code: answered ? 0 : 1, signal: outcome.exit?.signal, usage: tokens, paid_usd: paidUsd, cost_usd: cost, session: outcome.session });
   };
   let plan;
   try {
@@ -832,27 +851,45 @@ function endLaunch(runDir, run, usage, extra = {}) {
     message => writeFileSync(join(runDir, 'stderr.log'), `dispatch: ${message}\n`, { flag: 'a' }));
 }
 
-/** Both monitors publish exit before transferring the same artifact to a bounded successor. `session` is the session the monitor saw end. */
-function completeWorker(runDir, run, brief, { code, signal, usage = null, paid_usd = null, env = process.env, session = null }) {
+/** The evidence a worker gave when it challenged its reproducer (its state record's next_action), or null. */
+function challengeOf(runDir) {
+  const next = readStateRecord(runDir).record?.next_action;
+  return typeof next === 'string' && next.startsWith(CHALLENGE_PREFIX) ? next.slice(CHALLENGE_PREFIX.length).trim() || 'no evidence given' : null;
+}
+
+/**
+ * Both monitors publish exit before transferring the same artifact to a bounded successor. `session` is the session the
+ * monitor saw end. A verified implementation failure hands off while attempts remain: one more under the shared
+ * allowance, or the next rung of a bugbash ladder in force (bugbashContext, re-read now). A worker that challenged its
+ * reproducer, an edited reproducer, or an exhausted or unknown budget hands off nothing. `execute` and `relaunch` are
+ * the process boundaries: verification's subprocesses and the next launch.
+ */
+export function completeWorker(runDir, run, brief, { code, signal, usage = null, paid_usd = null, cost_usd = null, env = process.env, session = null, execute, relaunch = launch, now = Date.now() } = {}) {
   if (!run.recovery) return;
   try {
-    const verified = verifyCompletion({ dir: run.worktree, acceptance: run.recovery.acceptance, env });
+    const verified = verifyCompletion({ dir: run.worktree, acceptance: run.recovery.acceptance, env, ...(execute ? { execute } : {}) });
     if (code !== 0 || signal) verified.failure = null;
-    completeAttempt({ ...run.recovery, ...verified, usage: { tokens: usage, paid_usd } });
+    const challenge = challengeOf(runDir);
+    if (challenge) verified.failure = { verified: true, class: 'reproducer-challenged', source: 'worker-challenge', evidence: challenge.slice(0, 4000) };
+    completeAttempt({ ...run.recovery, ...verified, usage: { tokens: usage, paid_usd, cost_usd } });
     const state = readAttempts(run.recovery.main, run.recovery.artifact);
-    if (!run.requested?.profile && state.attempts.length === 1 && verified.failure && verified.pending_ci === false) {
-      const note = `\n\nBounded recovery: the predecessor has stopped. Continue the existing branch and PR. Preserve its changes. This is the final worker attempt.\n${JSON.stringify(verified.diagnostics)}`;
-      // "Let Orbit decide" recovers as it was dispatched: from the harness and flags that were asked for, with the
-      // Router naming the successor, which may run on another harness. The harness that ran is only where the first
-      // attempt was routed: relaunching it as --provider refused an Antigravity attempt for its missing --profile
-      // before the Router could escalate (BF-MX4KRPE43MX2). A pinned harness recovers within itself, as before.
-      const open = run.requested?.pinned === false;
-      const forms = open ? readJson(join(runDir, 'briefs.json')) : null;
-      if (open) handOver(run.worktree, session ?? run.session ?? null);
-      launch({ task: run.task, provider: open ? run.requested.harness : run.provider, dir: run.worktree, flags: open ? run.requested_flags ?? run.flags : run.flags,
-        routerHarness: open, root: resolve(runDir, '..'), env, brief: `${forms?.[run.requested.harness] ?? brief}${note}`,
-        ...(forms ? { briefs: Object.fromEntries(Object.entries(forms).map(([harness, text]) => [harness, `${text}${note}`])) } : {}) });
-    }
+    const ladder = bugbashContext({ main: run.recovery.main, task: run.task, state, env, now });
+    const climbing = Boolean(ladder?.in_force), cap = climbing ? ladder.cap : 2;
+    if (run.requested?.profile || state.attempts.length >= cap || !verified.failure?.verified || !RECOVERY_CLASSES.includes(verified.failure.class) || verified.pending_ci !== false) return;
+    if (climbing && ladder.budget && !ladder.budget.ok) throw new Error(`${ladder.budget.code}: ${ladder.budget.detail}`);
+    const note = recoveryNote({ attempt: state.attempts.length + 1, cap, bugbash: climbing, diagnostics: climbing ? rungsOf(state) : verified.diagnostics });
+    // "Let Orbit decide" recovers as it was dispatched: from the harness and flags that were asked for, with the
+    // Router naming the successor, which may run on another harness. The harness that ran is only where the first
+    // attempt was routed: relaunching it as --provider refused an Antigravity attempt for its missing --profile
+    // before the Router could escalate (BF-MX4KRPE43MX2). A pinned harness recovers within itself, as before.
+    const open = run.requested?.pinned === false;
+    const forms = open ? readJson(join(runDir, 'briefs.json')) : null;
+    if (open) handOver(run.worktree, session ?? run.session ?? null);
+    // A rung's brief carries its own recovery note: the next rung's replaces it, so each brief names one rung.
+    const fresh = text => `${String(text).split('\n\nBounded recovery: the predecessor has stopped.')[0]}${note}`;
+    relaunch({ task: run.task, provider: open ? run.requested.harness : run.provider, dir: run.worktree, flags: open ? run.requested_flags ?? run.flags : run.flags,
+      routerHarness: open, root: resolve(runDir, '..'), env, brief: fresh(forms?.[run.requested.harness] ?? brief),
+      ...(forms ? { briefs: Object.fromEntries(Object.entries(forms).map(([harness, text]) => [harness, fresh(text)])) } : {}) });
   } catch (e) { writeFileSync(join(runDir, 'stderr.log'), `dispatch: recovery stopped: ${e.message}\n`, { flag: 'a' }); }
 }
 
@@ -975,7 +1012,7 @@ function monitorActivated(runDir, release) {
     const final = (existsSync(last) ? readFileSync(last, 'utf8') : '').trim() || finalFromEvents(run.provider, events ?? '');
     writeAtomic(join(runDir, 'final.md'), `${final}\n`);
     writeAtomic(join(runDir, 'exit.json'), `${JSON.stringify({ code, signal, ended })}\n`);
-    completeWorker(runDir, run, brief, { code, signal, usage: actuals?.usage, paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, env, session });
+    completeWorker(runDir, run, brief, { code, signal, usage: actuals?.usage, paid_usd: run.paid_reservation ? actuals?.cost_usd ?? null : null, cost_usd: actuals?.cost_usd ?? null, env, session });
   };
   const strictMcp = Boolean(process.env.ORBIT_DRAIN_ID && process.env.ORBIT_ALLOW_MCP !== '1');
   const argv = providerArgs(run.provider, { brief, runDir, flags: run.flags ?? [], childArgs: run.child_caps?.args ?? [], route: run.route ?? null, strictMcp, ...(run.session ? { session: run.session } : {}) });
